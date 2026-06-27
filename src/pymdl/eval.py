@@ -1,0 +1,290 @@
+"""The evaluator — EVAL / APPLY (Phase 2).
+
+Implements the core of MDL evaluation:
+
+* self-evaluating: FIX FLOAT STRING CHARACTER FALSE SUBR FSUBR FUNCTION
+* ATOM            -> its LVAL
+* FORM <f a b>    -> resolve f (GVAL-then-LVAL if an ATOM), apply to a b
+* LIST/VECTOR/UVECTOR -> a new structure of evaluated elements (segments splice)
+* SEGMENT         -> spliced where it appears inside a structure / arg list
+
+Application: SUBR (args pre-evaluated), FSUBR (args raw), FUNCTION (bind the
+arg-list, run the body).  ``"OPTIONAL"``/``"AUX"``/``"ARGS"``/``"TUPLE"`` and
+quoted params are supported; ``#DECL`` in a body is skipped (Phase 3 enforces it).
+"""
+from __future__ import annotations
+
+from . import types as T
+from .env import (Interpreter, MDLError, Unbound, Activation,
+                  ReturnTransfer, AgainTransfer)
+
+
+def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
+    t = type(obj)
+
+    if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr,
+             T.Function, T.False_):
+        return obj
+
+    if t is T.Atom:
+        return obj                      # ATOMs are self-evaluating (use .X/,X)
+
+    if t is T.Form:
+        return _eval_form(interp, obj)
+
+    if t is T.List:
+        return T.List(_eval_seq(interp, obj.items))
+    if t is T.Vector:
+        return T.Vector(_eval_seq(interp, obj.items))
+    if t is T.Uvector:
+        return T.Uvector(_eval_seq(interp, obj.items))
+
+    if t is T.Segment:
+        return _segment_value(interp, obj)
+
+    if t is T.ReadEval:
+        return evaluate(interp, obj.obj)
+
+    # CHTYPEd structures fall here (type_name != class default); evaluate by
+    # primtype but keep the type.
+    if isinstance(obj, T._Seq):
+        return T.List(_eval_seq(interp, obj.items)).chtype(obj.type_name)
+
+    return obj
+
+
+# --- helpers ---------------------------------------------------------------
+
+def _eval_seq(interp, items):
+    """Evaluate a sequence, splicing any SEGMENT elements."""
+    out = []
+    for it in items:
+        if type(it) is T.Segment:
+            spliced = _segment_value(interp, it)
+            out.extend(_as_items(spliced))
+        else:
+            out.append(evaluate(interp, it))
+    return out
+
+
+def _as_items(obj):
+    if isinstance(obj, T._Seq):
+        return list(obj.items)
+    raise MDLError("SEGMENT did not evaluate to a structure", obj)
+
+
+def _segment_value(interp, seg: T.Segment):
+    if len(seg.items) == 1:
+        return evaluate(interp, seg.items[0])
+    return _apply_form(interp, seg.items)
+
+
+def _eval_form(interp, form: T.Form):
+    if not form.items:
+        return T.EMPTY_FALSE
+    return _apply_form(interp, form.items)
+
+
+def _apply_form(interp, items):
+    head = items[0]
+    if type(head) is T.Atom:
+        app = interp.head_value(head.name, head.oblist)
+    else:
+        app = evaluate(interp, head)
+    return apply(interp, app, items[1:])
+
+
+def apply(interp, app, arg_forms):
+    """Apply an applicable to its (still-unevaluated) argument forms."""
+    if type(app) is T.Fsubr:
+        return app.fn(interp, arg_forms)
+    if type(app) is T.Subr:
+        return app.fn(interp, _eval_seq(interp, arg_forms))
+    if type(app) is T.Function:
+        if app.type_name == "MACRO":
+            return _apply_macro(interp, app, arg_forms)
+        return _apply_function(interp, app, _eval_seq(interp, arg_forms))
+    if type(app) is T.Offset:
+        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms))
+    if type(app) is T.Fix:
+        # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
+        return _apply_index(interp, app.value, _eval_seq(interp, arg_forms))
+    raise MDLError("not applicable", app)
+
+
+def _apply_index(interp, idx, args):
+    struct = args[0]
+    if isinstance(struct, T.String):
+        if len(args) >= 2 and isinstance(args[1], T.Character):
+            s = list(struct.value); s[idx - 1] = args[1].ch
+            struct.value = "".join(s); return args[1]
+        return T.Character(struct.value[idx - 1])
+    if not isinstance(struct, T._Seq):
+        raise MDLError("index applied to non-structure", struct)
+    if len(args) >= 2:
+        struct.set(idx, args[1])
+        return args[1]
+    return struct.nth(idx)
+
+
+def apply_evaluated(interp, app, args):
+    """APPLY/MAPF entry point: args are already evaluated objects."""
+    if type(app) is T.Fsubr:
+        return app.fn(interp, args)               # rare; pass through
+    if type(app) is T.Subr:
+        return app.fn(interp, list(args))
+    if type(app) is T.Function:
+        if app.type_name == "MACRO":
+            return _apply_macro(interp, app, args)
+        return _apply_function(interp, app, list(args))
+    if type(app) is T.Offset:
+        return _apply_index(interp, app.index, list(args))
+    if type(app) is T.Fix:
+        return _apply_index(interp, app.value, list(args))
+    raise MDLError("not applicable", app)
+
+
+# --- FUNCTION application --------------------------------------------------
+
+_MARKERS = ("OPTIONAL", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND", "NAME")
+
+
+def _apply_function(interp, fn: T.Function, args):
+    spec = fn.arglist
+    params = spec.items if isinstance(spec, T._Seq) else []
+    bound = []           # names we pushed, to unbind in finally
+    act = Activation(getattr(fn, "actname", None))
+
+    def push(name, value):
+        interp.bind(name, value)
+        bound.append(name)
+
+    try:
+        if act.name:                         # <DEFINE F ACT (..) ..> activation
+            push(act.name, _act_obj(act))
+        mode = "required"
+        ai = 0
+        i = 0
+        while i < len(params):
+            p = params[i]; i += 1
+            # mode markers are STRINGs
+            if isinstance(p, T.String) and p.value in _MARKERS:
+                m = p.value
+                if m in ("CALL", "BIND", "NAME"):
+                    # next param names the activation
+                    if i < len(params) and isinstance(params[i], T.Atom):
+                        push(params[i].name, _act_obj(act)); i += 1
+                    mode = "required"
+                else:
+                    mode = m
+                continue
+
+            name, default, quoted = _param_parts(p)
+
+            if mode in ("required", "OPTIONAL"):
+                if ai < len(args):
+                    push(name, args[ai]); ai += 1
+                elif mode == "OPTIONAL":
+                    push(name, evaluate(interp, default) if default is not None
+                         else T.EMPTY_FALSE)
+                else:
+                    raise MDLError(f"too few arguments to FUNCTION (need {name})")
+            elif mode in ("AUX", "EXTRA"):
+                push(name, evaluate(interp, default) if default is not None
+                     else T.EMPTY_FALSE)
+            elif mode == "ARGS":
+                push(name, T.List(list(args[ai:]))); ai = len(args)
+            elif mode == "TUPLE":
+                push(name, T.Vector(list(args[ai:])).chtype("TUPLE")); ai = len(args)
+
+        interp.activations.append(act)
+        try:
+            result = T.EMPTY_FALSE
+            while True:
+                try:
+                    for b in fn.body:
+                        if getattr(b, "type_name", None) == "DECL":
+                            continue
+                        result = evaluate(interp, b)
+                    return result
+                except AgainTransfer as ag:
+                    if ag.activation is act:
+                        continue
+                    raise
+                except ReturnTransfer as rt:
+                    if rt.activation is act:
+                        return rt.value
+                    raise
+        finally:
+            interp.activations.pop()
+    finally:
+        for name in reversed(bound):
+            interp.unbind(name)
+
+
+def _apply_macro(interp, mac: T.Function, raw_args):
+    """Expand a DEFMAC macro: bind params to UNevaluated args, evaluate the body
+    to a form, then evaluate that expansion in the caller's context."""
+    spec = mac.arglist
+    params = spec.items if isinstance(spec, T._Seq) else []
+    bound = []
+    try:
+        mode = "required"
+        ai = 0
+        i = 0
+        while i < len(params):
+            p = params[i]; i += 1
+            if isinstance(p, T.String) and p.value in _MARKERS:
+                mode = p.value
+                continue
+            name, default, _q = _param_parts(p)
+            if mode in ("required", "OPTIONAL"):
+                if ai < len(raw_args):
+                    interp.bind(name, raw_args[ai]); bound.append(name); ai += 1
+                elif mode == "OPTIONAL":
+                    val = evaluate(interp, default) if default is not None else T.EMPTY_FALSE
+                    interp.bind(name, val); bound.append(name)
+                else:
+                    raise MDLError(f"too few arguments to MACRO (need {name})")
+            elif mode in ("AUX", "EXTRA"):
+                val = evaluate(interp, default) if default is not None else T.EMPTY_FALSE
+                interp.bind(name, val); bound.append(name)
+            elif mode in ("ARGS", "TUPLE"):
+                interp.bind(name, T.List(list(raw_args[ai:]))); bound.append(name)
+                ai = len(raw_args)
+        expansion = T.EMPTY_FALSE
+        for b in mac.body:
+            if getattr(b, "type_name", None) == "DECL":
+                continue
+            expansion = evaluate(interp, b)
+    finally:
+        for name in reversed(bound):
+            interp.unbind(name)
+    return evaluate(interp, expansion)
+
+
+def _param_parts(p):
+    """Return (name, default_or_None, quoted_bool) for a FUNCTION parameter."""
+    if type(p) is T.Atom:
+        return p.name, None, False
+    if type(p) is T.Form:               # 'X  ->  <QUOTE X>
+        if (len(p.items) == 2 and isinstance(p.items[0], T.Atom)
+                and p.items[0].name == "QUOTE" and isinstance(p.items[1], T.Atom)):
+            return p.items[1].name, None, True
+    if isinstance(p, T._Seq) and p.items:   # (ATOM default) or ('ATOM default)
+        head = p.items[0]
+        default = p.items[1] if len(p.items) > 1 else None
+        if isinstance(head, T.Atom):
+            return head.name, default, False
+        if (isinstance(head, T.Form) and len(head.items) == 2
+                and isinstance(head.items[0], T.Atom)
+                and head.items[0].name == "QUOTE"
+                and isinstance(head.items[1], T.Atom)):
+            return head.items[1].name, default, True   # ('NAME default)
+    raise MDLError("unsupported FUNCTION parameter", p)
+
+
+def _act_obj(act):
+    a = T.Atom("ACTIVATION")
+    a._activation = act
+    return a

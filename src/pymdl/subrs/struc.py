@@ -1,0 +1,264 @@
+"""Structure SUBRs: LENGTH EMPTY? REST NTH GET PUT PUTREST MEMQ MEMBER SUBSTRUC,
+constructors LIST VECTOR UVECTOR FORM STRING, and the I-constructors.
+
+Phase 2 uses copy semantics for REST/MEMQ (they return a fresh structure of the
+same type rather than a shared view); true shared substructures and TOP/BACK
+arrive with the storage model in a later phase.
+"""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+from .registry import subr
+from .pred import mdl_bool, eq_exact
+
+_SEQ = (T.List, T.Form, T.Vector, T.Uvector, T.Segment, T.False_, T.Function)
+
+
+def _same(struct, items):
+    """A new structure of struct's class+type holding items."""
+    new = type(struct)(items)
+    new.type_name = struct.type_name
+    return new
+
+
+def _index(o):
+    """An index argument may be a FIX or an OFFSET."""
+    if isinstance(o, T.Offset):
+        return o.index
+    if isinstance(o, T.Fix):
+        return o.value
+    raise MDLError("index must be a FIX or OFFSET", o)
+
+
+def _len(o):
+    if isinstance(o, T.String):
+        return len(o.value)
+    if isinstance(o, T._Seq):
+        return len(o.items)
+    raise MDLError("not a structure", o)
+
+
+@subr("LENGTH")
+def s_length(interp, args):
+    return T.Fix(_len(args[0]))
+
+
+@subr("EMPTY?")
+def s_empty(interp, args):
+    return mdl_bool(_len(args[0]) == 0)
+
+
+@subr("LENGTH?")
+def s_lengthp(interp, args):
+    n = _len(args[0])
+    limit = args[1].value
+    return T.Fix(n) if n <= limit else T.False_()
+
+
+_STRUCT = (T._Seq, T.String)
+
+
+@subr("REST")
+def s_rest(interp, args):
+    o = args[0]
+    n = args[1].value if len(args) > 1 else 1
+    if isinstance(o, _STRUCT):
+        return o.view(n)                 # shares storage with the original
+    raise MDLError("REST of non-structure", o)
+
+
+@subr("TOP")
+def s_top(interp, args):
+    o = args[0]
+    if isinstance(o, _STRUCT):
+        return o.top()
+    raise MDLError("TOP of non-structure", o)
+
+
+@subr("BACK")
+def s_back(interp, args):
+    o = args[0]
+    n = args[1].value if len(args) > 1 else 1
+    if isinstance(o, _STRUCT):
+        try:
+            return o.back(n)
+        except IndexError as e:
+            raise MDLError(str(e), o)
+    raise MDLError("BACK of non-structure", o)
+
+
+@subr("NTH")
+def s_nth(interp, args):
+    o = args[0]
+    i = _index(args[1])
+    if isinstance(o, T.String):
+        if not (1 <= i <= len(o.value)):
+            raise MDLError("NTH out of range", o)
+        return T.Character(o.value[i - 1])
+    if isinstance(o, T._Seq):
+        if not (1 <= i <= o.length()):
+            raise MDLError("NTH out of range", o)
+        return o.nth(i)
+    raise MDLError("NTH of non-structure", o)
+
+
+@subr("GET")
+def s_get(interp, args):
+    """GET on a structure behaves like NTH but returns FALSE if out of range;
+    on an ATOM it reads an association (delegated to assoc.GETPROP)."""
+    o = args[0]
+    if isinstance(o, T.Atom):
+        from .assoc import getprop
+        return getprop(interp, o, args[1])
+    i = _index(args[1])
+    if isinstance(o, T.String):
+        return T.Character(o.value[i - 1]) if 1 <= i <= len(o.value) else T.False_()
+    if isinstance(o, T._Seq):
+        return o.nth(i) if 1 <= i <= o.length() else T.False_()
+    raise MDLError("GET of non-structure", o)
+
+
+@subr("PUT")
+def s_put(interp, args):
+    o = args[0]
+    if isinstance(o, T.Atom):           # PUT atom indicator value  -> PUTPROP
+        from .assoc import putprop
+        return putprop(interp, o, args[1], args[2])
+    i, val = _index(args[1]), args[2]
+    if isinstance(o, T.String):
+        if not isinstance(val, T.Character):
+            raise MDLError("PUT into STRING needs a CHARACTER", val)
+        o.set(i, val)                    # in place: preserves shared views
+        return o
+    if isinstance(o, T._Seq):
+        if not (1 <= i <= o.length()):
+            raise MDLError("PUT out of range", o)
+        o.set(i, val)
+        return o
+    raise MDLError("PUT into non-structure", o)
+
+
+@subr("PUTREST")
+def s_putrest(interp, args):
+    o, rest = args[0], args[1]
+    if not isinstance(o, T._Seq) or not isinstance(rest, T._Seq):
+        raise MDLError("PUTREST needs structures", o)
+    o.putrest(rest)
+    return o
+
+
+@subr("MEMQ")
+def s_memq(interp, args):
+    x, o = args[0], args[1]
+    for idx in range(o.length()):
+        if eq_exact(x, o.nth(idx + 1)):
+            return o.view(idx)
+    return T.False_()
+
+
+@subr("MEMBER")
+def s_member(interp, args):
+    x, o = args[0], args[1]
+    for idx in range(o.length()):
+        if x == o.nth(idx + 1):
+            return o.view(idx)
+    return T.False_()
+
+
+@subr("SUBSTRUC")
+def s_substruc(interp, args):
+    """<SUBSTRUC src [rest [amount [dest]]]> — copy a slice of src.
+
+    With a 4th arg, copy the slice *into* dest (in place, preserving dest's
+    backing) and return dest; otherwise return a fresh structure.  The in-place
+    form is what LEX uses to fill its fixed-size word buffers.
+    """
+    o = args[0]
+    rest = args[1].value if len(args) > 1 else 0
+    amount = args[2].value if len(args) > 2 else _len(o) - rest
+    dest = args[3] if len(args) > 3 else None
+    if isinstance(o, T.String):
+        chunk = o.value[rest:rest + amount]
+        if dest is not None and isinstance(dest, T.String):
+            for i, ch in enumerate(chunk):
+                dest.set(i + 1, ch)
+            return dest
+        return T.String(chunk)
+    chunk = o.items[rest:rest + amount]
+    if dest is not None and isinstance(dest, T._Seq):
+        for i, v in enumerate(chunk):
+            dest.set(i + 1, v)
+        return dest
+    return _same(o, chunk)
+
+
+# --- constructors ----------------------------------------------------------
+
+@subr("LIST")
+def s_list(interp, args):
+    return T.List(list(args))
+
+
+@subr("VECTOR")
+def s_vector(interp, args):
+    return T.Vector(list(args))
+
+
+@subr("UVECTOR")
+def s_uvector(interp, args):
+    return T.Uvector(list(args))
+
+
+@subr("FORM")
+def s_form(interp, args):
+    return T.Form(list(args))
+
+
+@subr("STRING")
+def s_string(interp, args):
+    out = []
+    for a in args:
+        if isinstance(a, T.String):
+            out.append(a.value)
+        elif isinstance(a, T.Character):
+            out.append(a.ch)
+        else:
+            raise MDLError("STRING needs STRINGs/CHARACTERs", a)
+    return T.String("".join(out))
+
+
+def _ielems(interp, args):
+    """N elements: if the init is a FORM/applicable it is evaluated once *per
+    element* (MDL idiom <IVECTOR 10 '<...>> -> 10 distinct objects); otherwise
+    the single init value is reused."""
+    n = args[0].value
+    if len(args) < 2:
+        return [T.Fix(0)] * n
+    init = args[1]
+    if isinstance(init, T.Form) or T.is_applicable(init):
+        from .. import eval as _ev
+        return [_ev.evaluate(interp, init) for _ in range(n)]
+    return [init] * n
+
+
+@subr("ILIST")
+def s_ilist(interp, args):
+    return T.List(_ielems(interp, args))
+
+
+@subr("IVECTOR")
+def s_ivector(interp, args):
+    return T.Vector(_ielems(interp, args))
+
+
+@subr("IUVECTOR")
+def s_iuvector(interp, args):
+    return T.Uvector(_ielems(interp, args))
+
+
+@subr("ISTRING")
+def s_istring(interp, args):
+    n = args[0].value
+    ch = args[1].ch if len(args) > 1 and isinstance(args[1], T.Character) else " "
+    return T.String(ch * n)

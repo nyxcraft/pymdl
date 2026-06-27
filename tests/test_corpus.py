@@ -34,14 +34,11 @@ def test_parse_and_roundtrip(rel):
         assert read_all(unparse(o))[0] == o
 
 
-def test_dung_uses_deferred_macro():
-    """dung.56 should parse up to the first '{' game read-macro, then stop."""
-    from pymdl import Reader, ReadError
+def test_dung_parses_with_brace_macro():
+    """dung.56 fully parses now that #TYPE{...} -> <TYPE ...> is supported."""
+    from pymdl import read_all, unparse
     text = open(os.path.join(ZORK, "dung.56"), encoding="latin-1").read()
-    r = Reader(text)
-    n = 0
-    with pytest.raises(ReadError, match="Phase-4 game extension"):
-        while not r.at_end():
-            r.read()
-            n += 1
-    assert n > 0
+    objs = read_all(text)
+    assert len(objs) > 500
+    # #ROOM {"WHOUS" ...} reads as the constructor call <ROOM "WHOUS" ...>
+    assert any(unparse(o).startswith('<ROOM "WHOUS"') for o in objs)

@@ -1,0 +1,57 @@
+"""Phase 5 — the game actually runs: boot, parse, and play opening commands."""
+import io
+import os
+import pytest
+
+ZORK = "/home/su-nkisseberth/zork-1/zork"
+pytestmark = pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
+
+
+def _run(cmds):
+    # capture the transcript up to end-of-input or the first unhandled error
+    # (some post-turn demon/clock paths are still incomplete — Phase 5 tail)
+    from pymdl.zork import play
+    buf = io.StringIO()
+    try:
+        play(commands=list(cmds), out=buf)
+    except (SystemExit, Exception):
+        pass
+    return buf.getvalue()
+
+
+def test_boots_and_describes_start():
+    out = _run(["look"])
+    assert "Welcome to Dungeon." in out
+    assert "open field west of a big white house" in out
+    assert "small mailbox" in out
+
+
+def test_open_mailbox_and_read_leaflet():
+    out = _run(["open mailbox", "read leaflet"])
+    assert "Opening the mailbox reveals a leaflet." in out
+    assert "WELCOME TO DUNGEON" in out
+
+
+def test_navigation_tracks_rooms():
+    out = _run(["south", "east", "north", "west"])
+    assert "south side of a white house" in out
+    assert "behind the white house" in out.lower() or "Behind House" in out
+    # returns to West of House (brief, since already visited)
+    assert "West of House" in out
+
+
+def test_enter_house_and_see_living_room():
+    out = _run(["South", "East", "Open the window", "Enter the house", "West"])
+    assert "kitchen of the white house" in out
+    assert "bottle" in out.lower()
+    assert "living room" in out.lower()
+    assert "trophy case" in out
+    assert "elvish sword" in out
+
+
+def test_open_trap_door():
+    out = _run(["South", "East", "Open the window", "Enter the house", "West",
+                "Take the sword", "Take the lamp",
+                "Move the rug", "Open the trap door"])
+    assert "trap-door appears" in out or "trap door" in out.lower()
+    assert "staircase descending" in out

@@ -1,0 +1,217 @@
+"""Phase 2 — evaluator and core SUBR/FSUBRs."""
+import io
+import pytest
+
+from pymdl import new_interpreter, read, read_all, evaluate, unparse, types as T
+from pymdl.env import MDLError
+from pymdl.subrs.arith import wrap_fix
+
+
+def ev(src, interp=None):
+    interp = interp or new_interpreter()
+    r = None
+    for o in read_all(src):
+        r = evaluate(interp, o)
+    return r
+
+
+def s(src, interp=None):
+    return unparse(ev(src, interp))
+
+
+# --- arithmetic ------------------------------------------------------------
+@pytest.mark.parametrize("src,want", [
+    ("<+ 1 2 3>", "6"), ("<* 4 5>", "20"), ("<- 10 3 2>", "5"),
+    ("</ 17 5>", "3"), ("<MOD 17 5>", "2"), ("<MOD -17 5>", "-2"),
+    ("<MIN 3 1 2>", "1"), ("<MAX 3 1 2>", "3"), ("<ABS -4>", "4"),
+    ("<+ 1.0 2>", "3.0"), ("<+>", "0"), ("<* 2 3.0>", "6.0"),
+])
+def test_arith(src, want):
+    assert s(src) == want
+
+
+def test_fix_wraparound():
+    assert wrap_fix(2**35) == -(2**35)
+    assert wrap_fix(2**36) == 0
+    # (2^35 - 1) + 1 wraps to -2^35
+    assert s(f"<+ {2**35 - 1} 1>") == str(-(2**35))
+
+
+def test_fix_float_coerce():
+    assert isinstance(ev("<FIX 3.9>"), T.Fix)
+    assert ev("<FIX 3.9>").value == 3
+    assert isinstance(ev("<FLOAT 3>"), T.Float)
+
+
+# --- comparisons / equality -----------------------------------------------
+def test_compare():
+    assert s("<G? 5 3>") == "T"
+    assert T.is_false(ev("<G? 3 5>"))
+    assert s("<0? 0>") == "T"
+    assert s("<1? 1>") == "T"
+
+
+def test_eqeq_vs_eq():
+    assert s("<=? (1 2) (1 2)>") == "T"          # structural
+    assert T.is_false(ev("<==? (1 2) (1 2)>"))   # identity
+    assert s("<==? 5 5>") == "T"                  # scalars by value
+
+
+# --- COND / AND / OR / NOT -------------------------------------------------
+def test_cond():
+    assert s("<COND (<G? 1 2> A) (T B)>") == "B"
+    assert s("<COND (5 FOO)>") == "FOO"           # truthy test returns body
+    assert T.is_false(ev("<COND (<>)>"))
+
+
+def test_and_or_not():
+    assert s("<AND 1 2 3>") == "3"
+    assert T.is_false(ev("<AND 1 <> 3>"))
+    assert s("<OR <> <> 7>") == "7"
+    assert s("<NOT <>>") == "T"
+    assert T.is_false(ev("<NOT 1>"))
+
+
+# --- DEFINE / FUNCTION / recursion / params --------------------------------
+def test_define_and_call():
+    ip = new_interpreter()
+    s("<DEFINE SQ (N) <* .N .N>>", ip)
+    assert s("<SQ 9>", ip) == "81"
+
+
+def test_recursion():
+    ip = new_interpreter()
+    s("<DEFINE FACT (N) <COND (<L? .N 2> 1) (T <* .N <FACT <- .N 1>>>)>>", ip)
+    assert s("<FACT 6>", ip) == "720"
+
+
+def test_optional_and_aux():
+    ip = new_interpreter()
+    s('<DEFINE F (A "OPTIONAL" (B 10) "AUX" (C 0)) <SET C <+ .A .B>> .C>', ip)
+    assert s("<F 5>", ip) == "15"
+    assert s("<F 5 100>", ip) == "105"
+
+
+def test_define_redefine_allowed():
+    # our flat namespace makes a hard redefine-guard counterproductive; DEFINE
+    # redefines (see control.f_define) so loading the game's files works.
+    ip = new_interpreter()
+    s("<DEFINE G () 1>", ip)
+    s("<DEFINE G () 2>", ip)
+    assert s("<G>", ip) == "2"
+
+
+def test_anonymous_function_apply():
+    assert s("<APPLY <FUNCTION (X Y) <+ .X .Y>> 3 4>") == "7"
+
+
+# --- SET / SETG / LVAL / GVAL / VALUE --------------------------------------
+def test_binding():
+    ip = new_interpreter()
+    s("<SET X 5>", ip); s("<SETG Y 9>", ip)
+    assert s("<+ .X ,Y>", ip) == "14"
+    assert s("<VALUE X>", ip) == "5"
+    assert s("<GASSIGNED? Y>", ip) == "T"
+    assert T.is_false(ev("<ASSIGNED? NOPE>", ip))
+
+
+# --- structures ------------------------------------------------------------
+def test_structure_ops():
+    assert s("<LENGTH (A B C)>") == "3"
+    assert s("<EMPTY? ()>") == "T"
+    assert s("<NTH [10 20 30] 2>") == "20"
+    assert s("<REST (1 2 3 4)>") == "(2 3 4)"
+    assert s("<REST (1 2 3 4) 2>") == "(3 4)"
+    assert s("<SUBSTRUC (A B C D E) 1 2>") == "(B C)"
+    assert s('<STRING "ab" !\\c "de">') == '"abcde"'
+
+
+def test_put_mutates():
+    ip = new_interpreter()
+    s("<SET V [1 2 3]>", ip)
+    s("<PUT .V 2 99>", ip)
+    assert s(".V", ip) == "[1 99 3]"
+
+
+def test_memq_member():
+    assert s("<MEMQ 3 (1 2 3 4)>") == "(3 4)"
+    assert T.is_false(ev("<MEMQ 9 (1 2 3)>"))
+    assert s("<MEMBER (1) ((0) (1) (2))>") == "((1) (2))"
+
+
+def test_constructors():
+    assert s("<LIST 1 2 3>") == "(1 2 3)"
+    assert s("<VECTOR 1 2>") == "[1 2]"
+    assert s("<IVECTOR 3 0>") == "[0 0 0]"
+
+
+# --- MAP family ------------------------------------------------------------
+def test_mapf():
+    assert s("<MAPF ,LIST <FUNCTION (X) <* .X .X>> (1 2 3 4)>") == "(1 4 9 16)"
+    # parallel iteration over two structures
+    assert s("<MAPF ,VECTOR <FUNCTION (A B) <+ .A .B>> (1 2 3) [10 20 30]>") == "[11 22 33]"
+    # FALSE finalizer returns last value
+    assert s("<MAPF <> <FUNCTION (X) .X> (1 2 9)>") == "9"
+
+
+def test_mapleave():
+    assert s("<MAPF ,LIST <FUNCTION (X) <COND (<G? .X 3> <MAPLEAVE STOP>) (T .X)>> (1 2 3 4 5)>") == "STOP"
+
+
+# --- PROG / REPEAT / RETURN / AGAIN ----------------------------------------
+def test_prog_repeat():
+    src = ("<PROG ((I 0) (S 0)) <REPEAT ()"
+           " <COND (<G? .I 5> <RETURN .S>)>"
+           " <SET S <+ .S .I>> <SET I <+ .I 1>>>>")
+    assert s(src) == "15"
+
+
+def test_named_activation_return():
+    src = ("<PROG OUT ((I 0)) <REPEAT ((J 0))"
+           " <COND (<==? .J 3> <RETURN .I .OUT>)>"
+           " <SET I <+ .I .J>> <SET J <+ .J 1>>>>")
+    assert s(src) == "3"
+
+
+# --- types -----------------------------------------------------------------
+def test_type_ops():
+    assert s("<TYPE 5>") == "FIX"
+    assert s("<PRIMTYPE [1 2]>") == "VECTOR"
+    assert s("<CHTYPE [A B] ROOM>") == "#ROOM [A B]"
+    assert s("<TYPE <CHTYPE [1] FOO>>") == "FOO"
+
+
+def test_newtype():
+    ip = new_interpreter()
+    s("<NEWTYPE BUZZ STRING>", ip)
+    assert "BUZZ" in ip.newtypes
+
+
+# --- segments --------------------------------------------------------------
+def test_segment_splice():
+    ip = new_interpreter()
+    s("<SET L (2 3 4)>", ip)
+    assert s("<LIST 1 !.L 5>", ip) == "(1 2 3 4 5)"
+    assert s("<+ 1 !.L>", ip) == "10"          # 1+2+3+4
+
+
+# --- QUOTE / EVAL ----------------------------------------------------------
+def test_quote_eval():
+    assert s("<QUOTE <+ 1 2>>") == "<+ 1 2>"
+    assert s("<EVAL <QUOTE <+ 1 2>>>") == "3"
+
+
+# --- I/O -------------------------------------------------------------------
+def test_io():
+    ip = new_interpreter()
+    buf = io.StringIO(); ip.out = buf
+    evaluate(ip, read('<PRINC "hello">'))
+    evaluate(ip, read("<CRLF>"))
+    evaluate(ip, read('<PRIN1 "x">'))
+    assert buf.getvalue() == 'hello\n"x"'
+
+
+# --- errors ----------------------------------------------------------------
+def test_unbound_error():
+    with pytest.raises(MDLError):
+        ev("<+ .UNDEF 1>")

@@ -64,6 +64,10 @@ def _emit(obj: T.Object, princ: bool) -> str:
         return '"' + esc + '"'
     if isinstance(obj, T.Atom):
         return _atom_name(obj)
+    if isinstance(obj, T.Offset):
+        return f"#{obj.index} OFFSET" if obj.decl is None else f"#{obj.index} {_emit(obj.decl, princ)}"
+    if isinstance(obj, (T.Subr, T.Fsubr)):
+        return f"#{obj.type_name} {obj.name}"
     if isinstance(obj, T.Form):
         pre = _shorthand(obj)
         if pre is not None:
@@ -82,6 +86,9 @@ def _emit(obj: T.Object, princ: bool) -> str:
         return "![" + " ".join(_emit(x, princ) for x in obj.items) + "!]"
     if isinstance(obj, T.ReadEval):
         return ("%%" if obj.discard else "%") + _emit(obj.obj, princ)
+    # higher-level objects (OBLIST, channels, ...) without dedicated syntax
+    if isinstance(obj, T.Object):
+        return f"#{obj.type_name}"
     raise TypeError(f"cannot print {obj!r}")
 
 

@@ -222,16 +222,38 @@ class Reader:
                 buf.append(c)
 
     def _read_typed(self):
-        """#TYPE obj  ->  read obj, CHTYPE to TYPE."""
+        """#TYPE obj  ->  CHTYPE obj to TYPE.
+
+        Special game form  #TYPE { a b c }  ->  the constructor call <TYPE a b c>
+        (this is exactly how dung.56's #ROOM{...}/#EXIT{...}/#FIND-OBJ{...} read;
+        see docs/PHASE0.md §3 and PHASE4.md).
+        """
         self._skip_ws()
         name = self._read_token()
         if not isinstance(name, T.Atom):
             raise ReadError("#TYPE expects a type name")
+        self._skip_ws()
+        if self._peek() == "{":
+            args = self._read_braced()
+            return T.Form([name] + args)
         obj = self.read()
         if name.name == "FALSE":
-            f = T.False_(obj.items if isinstance(obj, T._Seq) else [obj])
-            return f
+            return T.False_(obj.items if isinstance(obj, T._Seq) else [obj])
         return obj.chtype(name.name)
+
+    def _read_braced(self):
+        """Read a { ... } group, returning the element list."""
+        assert self.s[self.i] == "{"
+        self.i += 1
+        items = []
+        while True:
+            self._skip_ws()
+            if self.i >= self.n:
+                raise ReadError("missing '}'")
+            if self.s[self.i] == "}":
+                self.i += 1
+                return items
+            items.append(self.read())
 
     # -- tokens (atoms / numbers) ------------------------------------------
     def _read_token(self):

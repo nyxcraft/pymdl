@@ -93,11 +93,55 @@ class Character(Object):
 # --- PRIMTYPE STRING -------------------------------------------------------
 
 class String(Object):
+    """A string, backed by a shared character list + offset (like _Seq) so that
+    REST/BACK/TOP return views sharing storage -- the parser's input-buffer
+    protocol (READSTRING fills a buffer; LEX walks it with REST/BACK) needs this.
+    """
     type_name = "STRING"
     primtype = STRING_PT
 
-    def __init__(self, value: str):
-        self.value = value
+    def __init__(self, value: str = ""):
+        self.store: list = list(value)
+        self.offset: int = 0
+
+    @property
+    def value(self) -> str:
+        return "".join(self.store[self.offset:])
+
+    @value.setter
+    def value(self, s: str) -> None:
+        self.store = list(s)
+        self.offset = 0
+
+    # the same view interface as _Seq, so structure SUBRs work on STRINGs
+    def length(self) -> int:
+        return len(self.store) - self.offset
+
+    def nth(self, i: int) -> "Character":
+        return Character(self.store[self.offset + i - 1])
+
+    def set(self, i: int, ch) -> None:
+        self.store[self.offset + i - 1] = ch.ch if isinstance(ch, Character) else ch
+
+    def view(self, n: int) -> "String":
+        v = object.__new__(String)
+        v.store = self.store
+        v.offset = self.offset + n
+        return v
+
+    def top(self) -> "String":
+        v = object.__new__(String)
+        v.store = self.store
+        v.offset = 0
+        return v
+
+    def back(self, n: int) -> "String":
+        if n > self.offset:
+            raise IndexError("BACK past the top of the structure")
+        v = object.__new__(String)
+        v.store = self.store
+        v.offset = self.offset - n
+        return v
 
     def __eq__(self, other):
         return isinstance(other, String) and other.value == self.value and other.type_name == self.type_name
@@ -131,9 +175,58 @@ class Atom(Object):
 # --- PRIMTYPE LIST family --------------------------------------------------
 
 class _Seq(Object):
-    """Common storage for the sequence types."""
+    """Common storage for the sequence types.
+
+    Backed by a shared list + an offset, so ``REST`` returns a *view* that
+    aliases the same storage: a ``PUT`` through a REST view is visible in the
+    original (MDL's structure-sharing semantics).  ``TOP``/``BACK`` move the
+    offset back toward the start.
+    """
     def __init__(self, items: _PyList[Object] | None = None):
-        self.items: _PyList[Object] = list(items) if items else []
+        self.store: _PyList[Object] = list(items) if items else []
+        self.offset: int = 0
+
+    # -- live view of the elements (reads); slicing it copies, which is fine --
+    @property
+    def items(self) -> _PyList[Object]:
+        return self.store[self.offset:]
+
+    def length(self) -> int:
+        return len(self.store) - self.offset
+
+    def nth(self, i: int) -> Object:        # 1-based
+        return self.store[self.offset + i - 1]
+
+    def set(self, i: int, val: Object) -> None:
+        self.store[self.offset + i - 1] = val
+
+    def view(self, n: int) -> "_Seq":
+        """A REST-by-n view sharing this structure's storage."""
+        v = object.__new__(type(self))
+        v.store = self.store
+        v.offset = self.offset + n
+        v.type_name = self.type_name
+        return v
+
+    def top(self) -> "_Seq":
+        v = object.__new__(type(self))
+        v.store = self.store
+        v.offset = 0
+        v.type_name = self.type_name
+        return v
+
+    def back(self, n: int) -> "_Seq":
+        if n > self.offset:
+            raise IndexError("BACK past the top of the structure")
+        v = object.__new__(type(self))
+        v.store = self.store
+        v.offset = self.offset - n
+        v.type_name = self.type_name
+        return v
+
+    def putrest(self, rest: "_Seq") -> None:
+        """Replace this cell's tail with ``rest``'s elements (in place)."""
+        self.store[self.offset + 1:] = list(rest.items)
 
     def __eq__(self, other):
         return (type(self) is type(other)
@@ -187,6 +280,88 @@ class False_(_Seq):
 
 #: shared singleton-ish empty false used by the evaluator later
 EMPTY_FALSE = False_()
+
+
+# --- Applicables -----------------------------------------------------------
+
+class Subr(Object):
+    """A built-in whose arguments are evaluated before the call.
+
+    ``fn`` has signature ``fn(interp, args)`` where ``args`` is the list of
+    already-evaluated argument objects.
+    """
+    type_name = "SUBR"
+    primtype = WORD
+
+    def __init__(self, name: str, fn):
+        self.name = name
+        self.fn = fn
+
+    def __eq__(self, other):
+        return isinstance(other, Subr) and other.fn is self.fn
+
+    def __hash__(self):
+        return hash((self.type_name, id(self.fn)))
+
+
+class Fsubr(Object):
+    """A built-in whose arguments are passed UNevaluated (a special form).
+
+    ``fn`` has signature ``fn(interp, arg_forms)`` — the raw argument objects.
+    """
+    type_name = "FSUBR"
+    primtype = WORD
+
+    def __init__(self, name: str, fn):
+        self.name = name
+        self.fn = fn
+
+    def __eq__(self, other):
+        return isinstance(other, Fsubr) and other.fn is self.fn
+
+    def __hash__(self):
+        return hash((self.type_name, id(self.fn)))
+
+
+class Function(_Seq):
+    """A user FUNCTION: PRIMTYPE LIST; items[0] is the arg-list, rest is body."""
+    type_name = "FUNCTION"
+    primtype = LIST_PT
+
+    @property
+    def arglist(self):
+        return self.items[0] if self.items else List([])
+
+    @property
+    def body(self):
+        return self.items[1:]
+
+
+class Offset(Object):
+    """A structure slot index (what NEWSTRUC binds each field name to).
+
+    Applicable: ``<offset struct>`` reads the slot, ``<offset struct val>`` sets
+    it.  Also accepted directly as the index argument to GET/PUT/NTH.
+    """
+    type_name = "OFFSET"
+    primtype = WORD
+
+    def __init__(self, index: int, decl=None):
+        self.index = index
+        self.decl = decl
+
+    def __eq__(self, other):
+        return isinstance(other, Offset) and other.index == self.index
+
+    def __hash__(self):
+        return hash((self.type_name, self.index))
+
+
+APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset)
+
+
+def is_applicable(obj: Object) -> bool:
+    return isinstance(obj, APPLICABLE_TYPES)
 
 
 # --- Read-time constructs we cannot evaluate yet ---------------------------

@@ -1,0 +1,139 @@
+"""Phase 3 — shared substructures, associations, oblists, macros, NEWSTRUC."""
+import os
+import pytest
+
+from pymdl import new_interpreter, read_all, evaluate, unparse, types as T
+
+
+def ev(src, interp):
+    r = None
+    for o in read_all(src):
+        r = evaluate(interp, o)
+    return r
+
+
+def s(src, interp):
+    return unparse(ev(src, interp))
+
+
+@pytest.fixture
+def ip():
+    return new_interpreter()
+
+
+# --- shared substructures --------------------------------------------------
+def test_rest_shares_storage(ip):
+    s("<SET V [10 20 30 40]>", ip)
+    s("<SET R <REST .V 2>>", ip)        # view onto [30 40]
+    s("<PUT .R 1 99>", ip)              # mutate through the view
+    assert s(".V", ip) == "[10 20 99 40]"   # visible in the original
+    assert s(".R", ip) == "[99 40]"
+
+
+def test_top_back(ip):
+    s("<SET V (1 2 3 4)>", ip)
+    s("<SET R <REST .V 3>>", ip)
+    assert s(".R", ip) == "(4)"
+    assert s("<TOP .R>", ip) == "(1 2 3 4)"
+    assert s("<BACK .R 1>", ip) == "(3 4)"      # offset 3 -> 2
+
+
+def test_putrest(ip):
+    s("<SET V (1 2 3)>", ip)
+    s("<PUTREST .V (9 8)>", ip)
+    assert s(".V", ip) == "(1 9 8)"
+
+
+def test_memq_returns_shared_tail(ip):
+    s("<SET V [1 2 3 4]>", ip)
+    s("<PUT <MEMQ 3 .V> 1 77>", ip)
+    assert s(".V", ip) == "[1 2 77 4]"
+
+
+# --- associations ----------------------------------------------------------
+def test_putprop_getprop(ip):
+    s("<PUTPROP FOO COLOR RED>", ip)
+    assert s("<GETPROP FOO COLOR>", ip) == "RED"
+    assert T.is_false(ev("<GETPROP FOO SIZE>", ip))
+
+
+def test_put_get_on_atom(ip):
+    s("<PUT BAR DECL '<OR ATOM FALSE>>", ip)     # QUOTE keeps the form literal
+    assert s("<GET BAR DECL>", ip) == "<OR ATOM FALSE>"
+
+
+def test_putprop_remove(ip):
+    s("<PUTPROP A B C>", ip)
+    s("<PUTPROP A B>", ip)              # 2-arg removes
+    assert T.is_false(ev("<GETPROP A B>", ip))
+
+
+# --- oblists ---------------------------------------------------------------
+def test_oblist_intern(ip):
+    s("<SET OB <MOBLIST MYOB>>", ip)
+    a1 = ev("<INSERT \"WORD\" .OB>", ip)
+    a2 = ev("<LOOKUP \"WORD\" .OB>", ip)
+    assert isinstance(a1, T.Atom) and a1 is a2          # interned: same object
+    assert T.is_false(ev("<LOOKUP \"NOPE\" .OB>", ip))
+
+
+# --- macros (DEFMAC expand) ------------------------------------------------
+def test_defmac_expand(ip):
+    # INC builds <SET X <+ .X 1>> and the expansion is evaluated
+    s("<DEFMAC INC ('A) <FORM SET .A <FORM + <FORM LVAL .A> 1>>>", ip)
+    s("<SET N 5>", ip)
+    s("<INC N>", ip)
+    assert s(".N", ip) == "6"
+
+
+# --- NEWSTRUC / OFFSET / FLAGWORD ------------------------------------------
+def test_newstruc_offset(ip):
+    s("<NEWSTRUC PT VECTOR PX FIX PY FIX>", ip)
+    assert isinstance(ev(",PX", ip), T.Offset)
+    s("<SET P <CHTYPE [3 4] PT>>", ip)
+    assert s("<PX .P>", ip) == "3"             # offset applied as accessor
+    s("<PX .P 30>", ip)                        # offset applied as setter
+    assert s("<PX .P>", ip) == "30"
+    assert s("<PUT .P ,PY 40>", ip) == "#PT [30 40]"   # offset as PUT index
+
+
+def test_flagword(ip):
+    s("<FLAGWORD AAA <> BBB <> CCC <>>", ip)
+    assert s(",AAA", ip) == "1"
+    assert s(",BBB", ip) == "2"
+    assert s(",CCC", ip) == "4"
+
+
+def test_bit_ops(ip):
+    assert s("<ANDB 12 10>", ip) == "8"
+    assert s("<ORB 12 10>", ip) == "14"
+    assert s("<XORB 12 10>", ip) == "6"
+    assert s("<LSH 1 4>", ip) == "16"
+
+
+def test_and_p_or_p(ip):
+    assert s("<AND? 1 2 3>", ip) == "3"
+    assert T.is_false(ev("<AND? 1 <> 3>", ip))
+    assert s("<OR? <> 7 8>", ip) == "7"
+
+
+def test_psetg_msetg(ip):
+    s("<PSETG GG '[A B]>", ip)
+    assert s(",GG", ip) == "[A B]"
+
+
+# --- corpus: the real Zork definition + constructor files load -------------
+ZORK = "/home/su-nkisseberth/zork-1/zork"
+
+@pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
+def test_load_defs_and_makstr():
+    ip = new_interpreter()
+    for rel in ["lcf/defs.63", "lcf/makstr.7"]:
+        text = open(os.path.join(ZORK, rel), encoding="latin-1").read()
+        for o in read_all(text):
+            evaluate(ip, o)
+    # NEWSTRUC fields, FLAGWORD bits, and constructors are all present
+    assert isinstance(ip.gval("OFLAGS"), T.Offset)
+    assert ip.gval("RLANDBIT").value == 1
+    assert ip.gval("ROOM").type_name == "FUNCTION"      # makstr constructor
+    assert ip.gval("ADD-OBJECT").type_name == "FUNCTION"

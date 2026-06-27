@@ -19,8 +19,15 @@ Not a dependency we vendor wholesale — we read it and copy pieces in deliberat
 | ITS Muddle (PDP-10 assembly) | [MUDDLE/](/home/su-nkisseberth/muddle/MUDDLE/) | Earliest interpreter |
 | Compiled binaries | [lcml/](/home/su-nkisseberth/muddle/lcml/) | `mdl104.exe` (oracle interpreter), `madadv.save` (Zork save image) |
 
-Note: the manual PDFs have **no text layer** (scanned). The `.mud` and `.mcr`
-sources are the machine-readable spec.
+Note: the local manual PDFs have **no text layer** (scanned). But a **full HTML
+transcription of "The MDL Programming Language" is online** and is now our primary
+language reference: <https://mdl-language.readthedocs.io/> (per-chapter; e.g.
+ch.4 Values of Atoms, ch.5 evaluation, ch.7 structures, ch.14 DECL). The `.mud`
+and `.mcr` sources remain the ground-truth for edge cases.
+
+Key semantic confirmed there (foundational for the evaluator): EVAL of a FORM
+examines the first element; if it's an ATOM, its value is taken **global then
+local** (GVAL before LVAL). A bare ATOM evaluated elsewhere yields its LVAL.
 
 ## 2. The Zork MDL source — https://github.com/PDP-10/zork-1
 
@@ -54,4 +61,9 @@ Record every file copied from a reference into this repo, so provenance is clear
 
 | Copied to | From | When | Why |
 |---|---|---|---|
-| _(none yet — source is read from the sibling clone above)_ | | | |
+| `zork/78melee.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/78melee.mud` | 2026-06-27 | Phase 4 (hybrid): the 1978 melee/combat the 1977 source is missing (`ADD-MELEE`, `BLOW`, `WINNING?`, `*-MELEE` tables). sha1 56812fb3 |
+| `zork/77patch.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/77patch.mud` | 2026-06-27 | Phase 4 (hybrid): driver/save glue (`OBJECTS`, `DO-SAVE`/`DO-RESTORE`, `START-ZORK`, TELL bit-flags). sha1 ef004cc7 |
+
+The 8 original 1977 files are still read from the sibling clone; only these two
+genuinely-missing pieces are vendored (the "hybrid" strategy — see PHASE4.md).
+TELL/NEWSTRUC/FLAGWORD/prim helpers remain our Python prelude.

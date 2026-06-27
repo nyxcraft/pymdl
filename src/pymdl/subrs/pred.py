@@ -1,0 +1,152 @@
+"""Predicates and comparisons: ==? N==? =? N=? G? L? G=? L=? 0? 1?
+NOT TYPE? APPLICABLE? ASSIGNED? GASSIGNED?.
+
+MDL truth: only FALSE-typed values are false.  Predicates return the atom T for
+true and ``#FALSE ()`` for false.
+"""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+from .registry import subr
+
+TRUE = T.Atom("T")
+FALSE = T.EMPTY_FALSE
+
+
+def mdl_bool(b):
+    return TRUE if b else T.False_()
+
+
+def _scalar(o):
+    return isinstance(o, (T.Fix, T.Float, T.Character))
+
+
+def eq_exact(a, b):
+    """==? : same object, same scalar value/type, or the same ATOM.
+
+    MDL ATOMs are interned (unique per name+oblist), so two atoms with the same
+    name+oblist are ==?.  We don't physically intern, so compare structurally.
+    """
+    if a is b:
+        return True
+    if _scalar(a) and _scalar(b):
+        return type(a) is type(b) and _value(a) == _value(b)
+    if isinstance(a, T.Atom) and isinstance(b, T.Atom):
+        return a.name == b.name and a.oblist == b.oblist
+    return False
+
+
+def _value(o):
+    return o.ch if isinstance(o, T.Character) else o.value
+
+
+@subr("==?")
+def s_eqeq(interp, args):
+    return mdl_bool(eq_exact(args[0], args[1]))
+
+
+@subr("N==?")
+def s_neqeq(interp, args):
+    return mdl_bool(not eq_exact(args[0], args[1]))
+
+
+@subr("=?")
+def s_eq(interp, args):
+    return mdl_bool(args[0] == args[1])
+
+
+@subr("N=?")
+def s_neq(interp, args):
+    return mdl_bool(not (args[0] == args[1]))
+
+
+def _nv(o):
+    if isinstance(o, (T.Fix, T.Float)):
+        return o.value
+    raise MDLError("comparison on non-number", o)
+
+
+@subr("G?")
+def s_gt(interp, args):
+    return mdl_bool(_nv(args[0]) > _nv(args[1]))
+
+
+@subr("L?")
+def s_lt(interp, args):
+    return mdl_bool(_nv(args[0]) < _nv(args[1]))
+
+
+@subr("G=?")
+def s_ge(interp, args):
+    return mdl_bool(_nv(args[0]) >= _nv(args[1]))
+
+
+@subr("L=?")
+def s_le(interp, args):
+    return mdl_bool(_nv(args[0]) <= _nv(args[1]))
+
+
+@subr("0?")
+def s_zero(interp, args):
+    o = args[0]
+    return mdl_bool(isinstance(o, (T.Fix, T.Float)) and o.value == 0)
+
+
+@subr("1?")
+def s_one(interp, args):
+    o = args[0]
+    return mdl_bool(isinstance(o, (T.Fix, T.Float)) and o.value == 1)
+
+
+@subr("NOT")
+def s_not(interp, args):
+    return mdl_bool(T.is_false(args[0]))
+
+
+@subr("AND?")
+def s_andp(interp, args):
+    result = T.Atom("T")
+    for a in args:
+        if T.is_false(a):
+            return a
+        result = a
+    return result
+
+
+@subr("OR?")
+def s_orp(interp, args):
+    for a in args:
+        if not T.is_false(a):
+            return a
+    return T.False_()
+
+
+@subr("TYPE?")
+def s_typep(interp, args):
+    obj = args[0]
+    for ty in args[1:]:
+        if isinstance(ty, T.Atom) and obj.type_name == ty.name:
+            return ty
+    return T.False_()
+
+
+@subr("APPLICABLE?")
+def s_applicablep(interp, args):
+    return mdl_bool(T.is_applicable(args[0]))
+
+
+@subr("ASSIGNED?")
+def s_assignedp(interp, args):
+    a = args[0]
+    if not isinstance(a, T.Atom):
+        raise MDLError("ASSIGNED? needs an ATOM", a)
+    return mdl_bool(interp.assigned(a.name))
+
+
+@subr("GASSIGNED?")
+def s_gassignedp(interp, args):
+    a = args[0]
+    if not isinstance(a, T.Atom):
+        raise MDLError("GASSIGNED? needs an ATOM", a)
+    return mdl_bool(interp.gassigned(a.name, a.oblist))

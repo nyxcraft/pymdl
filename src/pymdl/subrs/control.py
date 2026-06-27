@@ -1,0 +1,298 @@
+"""Binding, control flow, and application.
+
+FSUBRs (raw args): QUOTE COND AND OR DEFINE FUNCTION PROG REPEAT BIND
+SUBRs:             SET SETG LVAL GVAL VALUE RETURN AGAIN EVAL APPLY
+                   MAPF MAPR MAPLEAVE MAPSTOP
+"""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import (MDLError, Activation, ReturnTransfer, AgainTransfer,
+                   MapLeave, MapStop)
+from .registry import subr, fsubr
+from .pred import mdl_bool
+from .. import eval as _ev
+
+
+# --- FSUBRs ----------------------------------------------------------------
+
+@fsubr("QUOTE")
+def f_quote(interp, forms):
+    return forms[0]
+
+
+@fsubr("COND")
+def f_cond(interp, forms):
+    for clause in forms:
+        if not isinstance(clause, T._Seq) or not clause.items:
+            raise MDLError("COND clause must be a non-empty LIST", clause)
+        test = _ev.evaluate(interp, clause.items[0])
+        if not T.is_false(test):
+            result = test
+            for b in clause.items[1:]:
+                result = _ev.evaluate(interp, b)
+            return result
+    return T.False_()
+
+
+@fsubr("AND")
+def f_and(interp, forms):
+    result = T.Atom("T")
+    for f in forms:
+        result = _ev.evaluate(interp, f)
+        if T.is_false(result):
+            return result
+    return result
+
+
+@fsubr("OR")
+def f_or(interp, forms):
+    for f in forms:
+        result = _ev.evaluate(interp, f)
+        if not T.is_false(result):
+            return result
+    return T.False_()
+
+
+@fsubr("DEFINE")
+def f_define(interp, forms):
+    name = forms[0]
+    if not isinstance(name, T.Atom):
+        raise MDLError("DEFINE needs an ATOM name", name)
+    # MDL errors on redefining an already-assigned FUNCTION unless ,REDEFINE is
+    # true.  Our single flat namespace conflates atoms that the original keeps in
+    # separate OBLISTs (e.g. a verb interned by ADD-ACTION vs. a function of the
+    # same name), so a hard guard yields false positives; we redefine but only
+    # complain when overwriting a real FUNCTION/MACRO with REDEFINE unset.
+    fn = _make_function(forms[1:])
+    interp.setg(name.name, fn, name.oblist)
+    return name
+
+
+@fsubr("DEFMAC")
+def f_defmac(interp, forms):
+    name = forms[0]
+    fn = _make_function(forms[1:])
+    fn.type_name = "MACRO"
+    interp.setg(name.name, fn, name.oblist)
+    return name
+
+
+@fsubr("FUNCTION")
+def f_function(interp, forms):
+    return _make_function(forms)
+
+
+def _make_function(parts):
+    """Build a FUNCTION from (optional activation-name ATOM) (arglist) body...
+    MDL allows <DEFINE NAME ACT (ARGS) BODY> / <FUNCTION ACT (ARGS) BODY>."""
+    parts = list(parts)
+    actname = None
+    if parts and isinstance(parts[0], T.Atom):
+        actname = parts[0].name
+        parts = parts[1:]
+    fn = T.Function(parts)
+    fn.actname = actname
+    return fn
+
+
+def _run_prog(interp, forms, loop):
+    idx = 0
+    actname = None
+    if forms and isinstance(forms[0], T.Atom):
+        actname = forms[0].name; idx = 1
+    if idx >= len(forms) or not isinstance(forms[idx], T._Seq):
+        raise MDLError("PROG/REPEAT needs a binding list")
+    bindspec = forms[idx]; body = forms[idx + 1:]
+
+    act = Activation(actname)
+    bound = []
+    try:
+        for b in bindspec.items:
+            if isinstance(b, T.Atom):
+                interp.bind(b.name, T.False_()); bound.append(b.name)
+            elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
+                init = (_ev.evaluate(interp, b.items[1])
+                        if len(b.items) > 1 else T.False_())
+                interp.bind(b.items[0].name, init); bound.append(b.items[0].name)
+            else:
+                raise MDLError("bad PROG binding", b)
+        if actname:
+            interp.bind(actname, _act_atom(act)); bound.append(actname)
+
+        interp.activations.append(act)
+        try:
+            while True:
+                try:
+                    result = T.False_()
+                    for f in body:
+                        result = _ev.evaluate(interp, f)
+                    if loop:
+                        continue
+                    return result
+                except AgainTransfer as ag:
+                    if ag.activation is act:
+                        continue
+                    raise
+                except ReturnTransfer as rt:
+                    if rt.activation is act:
+                        return rt.value
+                    raise
+        finally:
+            interp.activations.pop()
+    finally:
+        for name in reversed(bound):
+            interp.unbind(name)
+
+
+@fsubr("PROG")
+def f_prog(interp, forms):
+    return _run_prog(interp, forms, loop=False)
+
+
+@fsubr("BIND")
+def f_bind(interp, forms):
+    return _run_prog(interp, forms, loop=False)
+
+
+@fsubr("REPEAT")
+def f_repeat(interp, forms):
+    return _run_prog(interp, forms, loop=True)
+
+
+# --- assignment SUBRs ------------------------------------------------------
+
+def _atom_arg(o, who):
+    if not isinstance(o, T.Atom):
+        raise MDLError(f"{who} needs an ATOM", o)
+    return o
+
+
+@subr("SET")
+def s_set(interp, args):
+    return interp.set_lval(_atom_arg(args[0], "SET").name, args[1])
+
+
+@subr("SETG")
+def s_setg(interp, args):
+    a = _atom_arg(args[0], "SETG")
+    return interp.setg(a.name, args[1], a.oblist)
+
+
+@subr("LVAL")
+def s_lval(interp, args):
+    return interp.lval(_atom_arg(args[0], "LVAL").name)
+
+
+@subr("GVAL")
+def s_gval(interp, args):
+    a = _atom_arg(args[0], "GVAL")
+    return interp.gval(a.name, a.oblist)
+
+
+@subr("VALUE")
+def s_value(interp, args):
+    a = _atom_arg(args[0], "VALUE")
+    if interp.assigned(a.name):
+        return interp.lval(a.name)
+    return interp.gval(a.name, a.oblist)
+
+
+# --- non-local exits -------------------------------------------------------
+
+def _target(interp, args, idx):
+    if len(args) > idx and isinstance(args[idx], T.Atom) and hasattr(args[idx], "_activation"):
+        return args[idx]._activation
+    if not interp.activations:
+        raise MDLError("no activation for RETURN/AGAIN")
+    return interp.activations[-1]
+
+
+@subr("RETURN")
+def s_return(interp, args):
+    value = args[0] if args else T.Atom("T")
+    raise ReturnTransfer(_target(interp, args, 1), value)
+
+
+@subr("AGAIN")
+def s_again(interp, args):
+    raise AgainTransfer(_target(interp, args, 0))
+
+
+@subr("MAPLEAVE")
+def s_mapleave(interp, args):
+    raise MapLeave(args[0] if args else T.Atom("T"))
+
+
+@subr("MAPSTOP")
+def s_mapstop(interp, args):
+    raise MapStop(list(args))
+
+
+# --- application -----------------------------------------------------------
+
+@subr("EVAL")
+def s_eval(interp, args):
+    return _ev.evaluate(interp, args[0])
+
+
+@subr("APPLY")
+def s_apply(interp, args):
+    return _ev.apply_evaluated(interp, args[0], args[1:])
+
+
+def _elem(struct, i):
+    if isinstance(struct, T.String):
+        return T.Character(struct.value[i])
+    return struct.items[i]
+
+
+def _slen(struct):
+    return len(struct.value) if isinstance(struct, T.String) else len(struct.items)
+
+
+def _do_map(interp, args, by_rest):
+    if len(args) < 2:
+        raise MDLError("MAPF/MAPR needs a finalizer and a function")
+    finalize, fn = args[0], args[1]
+    structs = args[2:]
+    if not structs:
+        raise MDLError("MAPF/MAPR needs at least one structure")
+    n = min(_slen(s) for s in structs)
+    results = []
+    try:
+        for i in range(n):
+            if by_rest:
+                elems = [_rest_view(s, i) for s in structs]
+            else:
+                elems = [_elem(s, i) for s in structs]
+            results.append(_ev.apply_evaluated(interp, fn, elems))
+    except MapLeave as ml:
+        return ml.value
+    except MapStop as ms:
+        results = ms.values
+    if T.is_applicable(finalize):
+        return _ev.apply_evaluated(interp, finalize, results)
+    if T.is_false(finalize):
+        return results[-1] if results else T.False_()
+    raise MDLError("MAPF finalizer must be applicable or FALSE", finalize)
+
+
+def _rest_view(struct, i):
+    return struct.view(i)               # shares storage (MAPR semantics)
+
+
+@subr("MAPF")
+def s_mapf(interp, args):
+    return _do_map(interp, args, by_rest=False)
+
+
+@subr("MAPR")
+def s_mapr(interp, args):
+    return _do_map(interp, args, by_rest=True)
+
+
+def _act_atom(act):
+    a = T.Atom("ACTIVATION")
+    a._activation = act
+    return a

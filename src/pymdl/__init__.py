@@ -1,14 +1,73 @@
 """pymdl — an MDL (MUDDLE) interpreter in Python.
 
-Phase 1 surface: the reader, the type system, and the printer (round-trip), plus
-a read-print REPL.  The evaluator and builtins arrive in later phases.
+Phases 1-2: reader, type system, printer (round-trip), the evaluator, and the
+core SUBR/FSUBR set.  Builtin breadth, DECL, and loading Zork come later.
 """
 from . import types
 from .reader import read, read_all, Reader, ReadError
 from .printer import unparse, princ
+from .env import Interpreter, MDLError
+from .eval import evaluate, apply_evaluated
+from .subrs import register_all
+
+
+def new_interpreter() -> Interpreter:
+    """A fresh interpreter with all built-in SUBR/FSUBRs installed."""
+    interp = Interpreter()
+    register_all(interp)
+    # version stamp: Zork's `<L? ,MUDDLE 100>` gate must be false (we target 104+)
+    interp.setg("MUDDLE", types.Fix(105))
+    # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
+    # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
+    # init/prelude, not in the game source).
+    from .subrs.oblist import get_oblist
+    get_oblist(interp, "ROOT")
+    get_oblist(interp, "INITIAL")
+    for name in ("WORDS", "ACTIONS", "FLAG",
+                 "DIRECTIONS", "BUZZ", "PREPOSITIONS", "PREPS", "ADJECTIVES"):
+        interp.setg(name, get_oblist(interp, name))
+    # FIND-ROOM/FIND-OBJ insert into ,ROOM-OBL / ,OBJECT-OBL; name those oblists
+    # ROOMS / OBJECTS so the interned atoms carry the !-ROOMS / !-OBJECTS
+    # trailers the source uses to reference room/object globals.
+    interp.setg("ROOM-OBL", get_oblist(interp, "ROOMS"))
+    interp.setg("OBJECT-OBL", get_oblist(interp, "OBJECTS"))
+    # constructors do <GET <atom> OBLIST>; associate each named atom with its OBLIST.
+    from .subrs.assoc import putprop
+    obl = types.Atom("OBLIST")
+    for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE",
+               "ROOMS", "OBJECTS"):
+        putprop(interp, types.Atom(nm), obl, get_oblist(interp, nm))
+    # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
+    # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
+    outchan = types.Vector([types.Fix(0) for _ in range(30)])
+    # INCHAN cells are sub-vectors: CONTIN does <PUT <1 <BACK ,INCHAN>> 6 ...>
+    inchan = types.Vector([types.Vector([types.Fix(0) for _ in range(40)])
+                           for _ in range(30)]).view(3)
+    interp.setg("OUTCHAN", outchan)
+    interp.setg("INCHAN", inchan)
+    interp.setg("INBUF", types.String(" " * 200))
+    interp.setg("READER-STRING", types.String(""))
+    # runtime globals normally initialised by the environment / first listen
+    interp.setg("NULL", types.False_())
+    interp.setg("TELL-FLAG", types.False_())
+    interp.setg("PARSE-WON", types.False_())
+    interp.setg("ALT-FLAG", types.False_())
+    return interp
+
+
+def evaluate_str(text: str, interp: Interpreter | None = None):
+    """Read and evaluate every object in ``text``; return the last value."""
+    interp = interp or new_interpreter()
+    result = None
+    for obj in read_all(text):
+        result = evaluate(interp, obj)
+    return result
+
 
 __all__ = [
     "types",
     "read", "read_all", "Reader", "ReadError",
     "unparse", "princ",
+    "Interpreter", "MDLError", "evaluate", "apply_evaluated",
+    "register_all", "new_interpreter", "evaluate_str",
 ]

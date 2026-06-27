@@ -1,0 +1,172 @@
+"""Arithmetic SUBRs: + - * / MOD MIN MAX ABS, and FIX/FLOAT coercion."""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+from .registry import subr
+
+_BITS = 36
+_MOD = 1 << _BITS
+_HALF = 1 << (_BITS - 1)
+
+
+def wrap_fix(x: int) -> int:
+    """Two's-complement wrap to a 36-bit signed integer (MDL FIX semantics)."""
+    return ((int(x) + _HALF) % _MOD) - _HALF
+
+
+def _num(o):
+    if isinstance(o, T.Fix):
+        return o.value, False
+    if isinstance(o, T.Float):
+        return o.value, True
+    raise MDLError("arithmetic on non-number", o)
+
+
+def _result(val, is_float):
+    return T.Float(val) if is_float else T.Fix(wrap_fix(val))
+
+
+def _fold(args, op, ident, unary=None):
+    if not args:
+        return T.Fix(ident)
+    vals = [_num(a) for a in args]
+    if len(vals) == 1 and unary is not None:
+        v, f = vals[0]
+        return _result(unary(v), f)
+    acc, isf = vals[0]
+    for v, f in vals[1:]:
+        isf = isf or f
+        acc = op(acc, v)
+    return _result(acc, isf)
+
+
+@subr("+")
+def s_add(interp, args):
+    return _fold(args, lambda a, b: a + b, 0)
+
+
+@subr("-")
+def s_sub(interp, args):
+    return _fold(args, lambda a, b: a - b, 0, unary=lambda v: -v)
+
+
+@subr("*")
+def s_mul(interp, args):
+    return _fold(args, lambda a, b: a * b, 1)
+
+
+@subr("/")
+def s_div(interp, args):
+    if not args:
+        return T.Fix(1)
+    vals = [_num(a) for a in args]
+    acc, isf = vals[0]
+    if len(vals) == 1:
+        return args[0]
+    for v, f in vals[1:]:
+        isf = isf or f
+        if isf:
+            acc = acc / v
+        else:
+            if v == 0:
+                raise MDLError("division by zero")
+            acc = int(acc / v)          # truncate toward zero
+    return _result(acc, isf)
+
+
+@subr("MOD")
+def s_mod(interp, args):
+    if len(args) != 2:
+        raise MDLError("MOD needs 2 arguments")
+    a, _ = _num(args[0]); b, _ = _num(args[1])
+    if b == 0:
+        raise MDLError("MOD by zero")
+    r = abs(a) % abs(b)
+    return T.Fix(wrap_fix(r if a >= 0 else -r))
+
+
+@subr("MIN")
+def s_min(interp, args):
+    if not args:                       # identity: the largest FIX (cf. BIGFIX)
+        return T.Fix(_HALF - 1)
+    vals = [_num(a) for a in args]
+    best = min(v for v, _ in vals)
+    return _result(best, any(f for _, f in vals))
+
+
+@subr("MAX")
+def s_max(interp, args):
+    if not args:                       # identity: the most-negative FIX
+        return T.Fix(-_HALF)
+    vals = [_num(a) for a in args]
+    best = max(v for v, _ in vals)
+    return _result(best, any(f for _, f in vals))
+
+
+@subr("ABS")
+def s_abs(interp, args):
+    v, f = _num(args[0])
+    return _result(abs(v), f)
+
+
+@subr("FIX")
+def s_fix(interp, args):
+    v, _ = _num(args[0])
+    return T.Fix(wrap_fix(int(v)))
+
+
+@subr("FLOAT")
+def s_float(interp, args):
+    v, _ = _num(args[0])
+    return T.Float(float(v))
+
+
+# --- bitwise (operate on the 36-bit word) ----------------------------------
+
+_MASK36 = _MOD - 1
+
+
+def _ubits(o):
+    if not isinstance(o, T.Fix):
+        raise MDLError("bit operation on non-FIX", o)
+    return o.value & _MASK36
+
+
+@subr("ANDB")
+def s_andb(interp, args):
+    acc = _MASK36
+    for a in args:
+        acc &= _ubits(a)
+    return T.Fix(wrap_fix(acc))
+
+
+@subr("ORB")
+def s_orb(interp, args):
+    acc = 0
+    for a in args:
+        acc |= _ubits(a)
+    return T.Fix(wrap_fix(acc))
+
+
+@subr("XORB")
+def s_xorb(interp, args):
+    acc = 0
+    for a in args:
+        acc ^= _ubits(a)
+    return T.Fix(wrap_fix(acc))
+
+
+@subr("EQVB")
+def s_eqvb(interp, args):
+    acc = 0
+    for a in args:
+        acc ^= _ubits(a)
+    return T.Fix(wrap_fix(acc ^ _MASK36))
+
+
+@subr("LSH")
+def s_lsh(interp, args):
+    val = _ubits(args[0]); n = args[1].value
+    res = (val << n) if n >= 0 else (val >> -n)
+    return T.Fix(wrap_fix(res & _MASK36))
