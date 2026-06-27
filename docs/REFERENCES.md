@@ -55,6 +55,21 @@ scanners read from there. Note: this source is **~95% complete** — 7 game
 symbols are missing (`STARTER`, `ADD-MELEE`, `BLOW`, `SAVE-GAME`,
 `RESTORE-GAME`, `WINNING?`, `SAVE`); see [PHASE0.md §6](PHASE0.md).
 
+## 3. MDL interpreter source archive — https://github.com/MITDDC/mdl-1971-1987
+
+The MDL/Muddle **interpreter** source across versions 54/55/post-55 (ToTS
+collection): MUDSYS (interpreter), COMPIL/NCOMPI (compiler), MPROG (assembler),
+runtime. Directories are tape/date codes; version markers appear as suffixes
+(`agc.mud55`, `squoze.tab104`, `agc.mbt104`). **Our `madadv.save` is MUDDLE
+version 104**, so the `squoze.tab104`/`agc.mbt104` files (dirs `7005458`,
+`9006255`) are the matching-era system, and `mdl/100159/mdl/int/save.mid.176`
+is the **SAVE/RESTORE source** — the v104-era format spec for Route A.
+
+Use: (a) finish the Route A save decode (save.mid.176 = the paged format spec),
+(b) cross-check pymdl builtin/type semantics against ground-truth assembly.
+Exact version↔file mapping is still being pinned down (the date-coded dirs don't
+map 1:1 to MUDDLE version numbers).
+
 ## Copied-in files log
 
 Record every file copied from a reference into this repo, so provenance is clear.
