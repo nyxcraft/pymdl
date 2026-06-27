@@ -42,10 +42,16 @@ zork/madman/ madadv.save omadad.save madadv.help
 Proposed load order: `defs → rooms → dung → act1 → act2 → act3 → np → makstr`
 (confirm in Phase 0).
 
+**Clone location (Phase 0):** `git clone https://github.com/PDP-10/zork-1` →
+`/home/su-nkisseberth/zork-1` (read-only sibling; not vendored). The `tools/`
+scanners read from there. Note: this source is **~95% complete** — 7 game
+symbols are missing (`STARTER`, `ADD-MELEE`, `BLOW`, `SAVE-GAME`,
+`RESTORE-GAME`, `WINNING?`, `SAVE`); see [PHASE0.md §6](PHASE0.md).
+
 ## Copied-in files log
 
 Record every file copied from a reference into this repo, so provenance is clear.
 
 | Copied to | From | When | Why |
 |---|---|---|---|
-| _(none yet)_ | | | |
+| _(none yet — source is read from the sibling clone above)_ | | | |

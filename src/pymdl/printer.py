@@ -1,0 +1,95 @@
+"""The MDL printer — UNPARSE / PRINT / PRINC.
+
+``unparse`` produces text that the reader reads back to an equal object
+(round-trip faithful).  ``princ`` is the human form: strings and characters are
+emitted without their quoting syntax.
+"""
+from __future__ import annotations
+
+from . import types as T
+
+_PREFIX = {"LVAL": ".", "GVAL": ",", "QUOTE": "'"}
+_SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
+
+
+def _atom_name(a: T.Atom) -> str:
+    out = []
+    for ch in a.name:
+        if ch in _SPECIAL:
+            out.append("\\")
+        out.append(ch)
+    name = "".join(out)
+    if a.oblist is not None:
+        name += "!-" + a.oblist
+    return name
+
+
+def _shorthand(form: T.Form):
+    """Return '.'/','/''' prefix if a Form is an LVAL/GVAL/QUOTE pair."""
+    if len(form.items) == 2 and isinstance(form.items[0], T.Atom):
+        head = form.items[0]
+        if head.oblist is None and head.name in _PREFIX:
+            return _PREFIX[head.name]
+    return None
+
+
+def _natural_type(obj: T.Object) -> str:
+    return type(obj).type_name
+
+
+def _emit(obj: T.Object, princ: bool) -> str:
+    # FALSE prints as #FALSE ( ... )
+    if isinstance(obj, T.False_):
+        return "#FALSE (" + " ".join(_emit(x, princ) for x in obj.items) + ")"
+
+    # a CHTYPEd object: #TYPE <primtype representation>
+    if obj.type_name != _natural_type(obj):
+        saved = obj.type_name
+        obj.type_name = _natural_type(obj)
+        try:
+            return "#" + saved + " " + _emit(obj, princ)
+        finally:
+            obj.type_name = saved
+
+    if isinstance(obj, T.Fix):
+        return str(obj.value)
+    if isinstance(obj, T.Float):
+        return repr(obj.value)
+    if isinstance(obj, T.Character):
+        return obj.ch if princ else "!\\" + obj.ch
+    if isinstance(obj, T.String):
+        if princ:
+            return obj.value
+        esc = obj.value.replace("\\", "\\\\").replace('"', '\\"')
+        return '"' + esc + '"'
+    if isinstance(obj, T.Atom):
+        return _atom_name(obj)
+    if isinstance(obj, T.Form):
+        pre = _shorthand(obj)
+        if pre is not None:
+            return pre + _emit(obj.items[1], princ)
+        return "<" + " ".join(_emit(x, princ) for x in obj.items) + ">"
+    if isinstance(obj, T.Segment):
+        if (len(obj.items) == 1 and isinstance(obj.items[0], T.Form)
+                and _shorthand(obj.items[0])):
+            return "!" + _emit(obj.items[0], princ)
+        return "!<" + " ".join(_emit(x, princ) for x in obj.items) + "!>"
+    if isinstance(obj, T.List):
+        return "(" + " ".join(_emit(x, princ) for x in obj.items) + ")"
+    if isinstance(obj, T.Vector):
+        return "[" + " ".join(_emit(x, princ) for x in obj.items) + "]"
+    if isinstance(obj, T.Uvector):
+        return "![" + " ".join(_emit(x, princ) for x in obj.items) + "!]"
+    if isinstance(obj, T.ReadEval):
+        return ("%%" if obj.discard else "%") + _emit(obj.obj, princ)
+    raise TypeError(f"cannot print {obj!r}")
+
+
+def unparse(obj: T.Object) -> str:
+    """Readable, round-trippable text (PRINT / PRIN1)."""
+    return _emit(obj, princ=False)
+
+
+def princ(obj: T.Object) -> str:
+    """Human text — strings/characters without quoting (PRINC)."""
+    return _emit(obj, princ=True)

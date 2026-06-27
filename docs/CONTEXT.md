@@ -60,5 +60,15 @@ Package `pymdl/`: `types`, `oblist`, `reader`, `printer`, `env`, `eval`,
 
 ## Immediate next action
 
-Execute **Phase 0**. Nothing is implemented yet; `pymdl/` and `tests/` are empty
-scaffolding.
+**Phase 0 is DONE** (2026-06-27) — gate PASSED, see [PHASE0.md](PHASE0.md).
+Key results: source is interpreted MDL; ~120 ordinary MDL primitives needed
+(`tools/census.py`); LSRTNS dependency drops out (version-gated <100); load order
+`defs→makstr→rooms→dung→act1→act2→act3→np`; a tiny prelude (`TELL`/`NEWSTRUC`/
+`FLAGWORD`/`PSETG`/`MSETG`) must be supplied; and the cloned source is missing 7
+game symbols (driver/combat/save) to fill from the binary save in Phase 4–5.
+
+**Phase 1 is DONE** (2026-06-27) — see [PHASE1.md](PHASE1.md). Reader + types +
+printer + read-print REPL, 65 tests green; 8/9 real Zork source files round-trip
+(dung.56 needs the Phase-4 `{}` game macro).
+
+Next: execute **Phase 2** (evaluator + ~40 essential SUBR/FSUBRs).

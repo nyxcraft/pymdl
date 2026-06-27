@@ -1,0 +1,329 @@
+"""The MDL reader (parser) — Phase 1, standard surface syntax.
+
+Recursive-descent over a character buffer.  Covers the syntax used by the MDL
+manual / Primer and by most of the Zork sources:
+
+    < ... >      FORM            ( ... )   LIST          [ ... ]   VECTOR
+    ![ ... !]    UVECTOR         !< ... !> SEGMENT        "str"     STRING
+    .X ,X 'X     LVAL/GVAL/QUOTE shorthand                %X %%X    read-eval
+    #TYPE obj    typed read      !\\c       CHARACTER      FOO!-OBL  atom trailer
+    123  -5  1.5  1E3  *377*     numbers (decimal / float / octal)
+    ;obj         comment (obj is read and discarded)
+
+Deferred to Phase 4 (the game installs its own read-table macros): the ``{ ... }``
+bracket used after ``#ROOM``/``#OBJECT``/etc. — see docs/PHASE0.md §3.
+"""
+from __future__ import annotations
+
+import re
+
+from . import types as T
+
+# octal *377*  |  float (with '.' or exponent)  |  decimal int (opt trailing '.')
+_NUMBER_RE = re.compile(
+    r"""\*[0-7]+\*                       # octal
+      | [+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?   # float w/ point
+      | [+-]?\d+[eE][+-]?\d+             # float w/ exponent only
+      | [+-]?\d+\.?                      # decimal int, optional radix dot
+    """,
+    re.VERBOSE,
+)
+
+
+class ReadError(Exception):
+    pass
+
+
+_WS = " \t\n\r\f"
+# characters that always delimit / are syntactically special
+_SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
+
+
+def _is_constituent(c: str) -> bool:
+    return c != "" and c not in _SPECIAL
+
+
+class Reader:
+    def __init__(self, text: str):
+        self.s = text
+        self.i = 0
+        self.n = len(text)
+
+    # -- low-level ----------------------------------------------------------
+    def _peek(self, k: int = 0) -> str:
+        j = self.i + k
+        return self.s[j] if j < self.n else ""
+
+    def _next(self) -> str:
+        c = self._peek()
+        self.i += 1
+        return c
+
+    def _skip_ws(self) -> None:
+        """Skip the ignorable: whitespace, lone backslashes, and comments.
+
+        A comment ``;obj`` reads and discards the following object (which may be
+        a nested structure), so it is handled here rather than as an object.
+        """
+        while self.i < self.n:
+            c = self.s[self.i]
+            if c in _WS:
+                self.i += 1
+            elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
+                # a lone '\' used as a page/section separator in the sources
+                self.i += 1
+            elif c == ";":
+                self.i += 1
+                self.read()          # discard the commented object
+            else:
+                break
+
+    # -- public -------------------------------------------------------------
+    def at_end(self) -> bool:
+        self._skip_ws()
+        return self.i >= self.n
+
+    def read_all(self):
+        out = []
+        while not self.at_end():
+            out.append(self.read())
+        return out
+
+    def read(self) -> T.Object:
+        self._skip_ws()
+        if self.i >= self.n:
+            raise ReadError("unexpected end of input")
+        c = self.s[self.i]
+
+        if c == "<":
+            return self._read_seq("<", ">", T.Form)
+        if c == "(":
+            return self._read_seq("(", ")", T.List)
+        if c == "[":
+            return self._read_seq("[", "]", T.Vector)
+        if c == '"':
+            return self._read_string()
+        if c == ".":
+            num = self._try_number()                 # .5 -> float
+            if num is not None:
+                return num
+            self.i += 1                              # .X -> <LVAL X> (incl. .1ST)
+            return T.Form([T.Atom("LVAL"), self.read()])
+        if c == ",":
+            self.i += 1
+            return T.Form([T.Atom("GVAL"), self.read()])
+        if c == "'":
+            self.i += 1
+            return T.Form([T.Atom("QUOTE"), self.read()])
+        if c == "%":
+            self.i += 1
+            discard = False
+            if self._peek() == "%":
+                self.i += 1
+                discard = True
+            return T.ReadEval(self.read(), discard=discard)
+        if c == "#":
+            self.i += 1
+            return self._read_typed()
+        if c == "!":
+            return self._read_bang()
+        if c in ")]>}":
+            raise ReadError(f"unbalanced '{c}' at {self.i}")
+        if c in "{}":
+            raise ReadError(
+                f"'{c}' read-macro is a Phase-4 game extension, not yet supported")
+        # otherwise: a token (atom / number / octal / char-name)
+        return self._read_token()
+
+    # -- structures ---------------------------------------------------------
+    def _read_seq(self, open_c, close_c, cls):
+        assert self.s[self.i] == open_c
+        self.i += 1
+        items = []
+        while True:
+            self._skip_ws()
+            if self.i >= self.n:
+                raise ReadError(f"missing '{close_c}'")
+            if self.s[self.i] == close_c:
+                self.i += 1
+                return cls(items)
+            items.append(self.read())
+
+    def _read_bang(self):
+        """Handle the '!' family: ![ uvector, !< segment, !.X/!,X segment, !\\ char."""
+        nxt = self._peek(1)
+        if nxt == "[":
+            self.i += 1                      # consume '!', leaving '['
+            return self._read_uvector()
+        if nxt == "\\":
+            self.i += 2                      # consume '!\'
+            ch = self._next()
+            if ch == "":
+                raise ReadError("EOF after !\\")
+            return T.Character(ch)
+        if nxt == "<":
+            self.i += 1                      # consume '!', leaving '<'
+            return self._read_segment_form()
+        if nxt in ".,'":
+            self.i += 1                      # consume '!', the macro reads next
+            inner = self.read()
+            return T.Segment([inner])
+        # bare '!' before something else: treat as segment of the next object
+        self.i += 1
+        return T.Segment([self.read()])
+
+    def _read_uvector(self):
+        assert self.s[self.i] == "["
+        self.i += 1
+        items = []
+        while True:
+            self._skip_ws()
+            if self.i >= self.n:
+                raise ReadError("missing '!]'")
+            if self.s[self.i] == "!" and self._peek(1) == "]":
+                self.i += 2
+                return T.Uvector(items)
+            if self.s[self.i] == "]":             # tolerate plain ']' close
+                self.i += 1
+                return T.Uvector(items)
+            items.append(self.read())
+
+    def _read_segment_form(self):
+        assert self.s[self.i] == "<"
+        self.i += 1
+        items = []
+        while True:
+            self._skip_ws()
+            if self.i >= self.n:
+                raise ReadError("missing '!>'")
+            if self.s[self.i] == "!" and self._peek(1) == ">":
+                self.i += 2
+                return T.Segment(items)
+            if self.s[self.i] == ">":             # tolerate plain '>' close
+                self.i += 1
+                return T.Segment(items)
+            items.append(self.read())
+
+    def _read_string(self):
+        assert self.s[self.i] == '"'
+        self.i += 1
+        buf = []
+        while True:
+            if self.i >= self.n:
+                raise ReadError("unterminated string")
+            c = self.s[self.i]; self.i += 1
+            if c == "\\":
+                if self.i >= self.n:
+                    raise ReadError("EOF after backslash in string")
+                buf.append(self.s[self.i]); self.i += 1
+            elif c == '"':
+                return T.String("".join(buf))
+            else:
+                buf.append(c)
+
+    def _read_typed(self):
+        """#TYPE obj  ->  read obj, CHTYPE to TYPE."""
+        self._skip_ws()
+        name = self._read_token()
+        if not isinstance(name, T.Atom):
+            raise ReadError("#TYPE expects a type name")
+        obj = self.read()
+        if name.name == "FALSE":
+            f = T.False_(obj.items if isinstance(obj, T._Seq) else [obj])
+            return f
+        return obj.chtype(name.name)
+
+    # -- tokens (atoms / numbers) ------------------------------------------
+    def _read_token(self):
+        start = self.i
+        # try a numeric literal first; accept only if it ends at a delimiter
+        # (so "1ADD-ACTION" and "1?" stay atoms, but "1.5" / "-7" are numbers)
+        num = self._try_number()
+        if num is not None:
+            return num
+        buf = []
+        while self.i < self.n:
+            c = self.s[self.i]
+            if c == "\\":                         # escape next char into atom
+                self.i += 1
+                if self.i < self.n:
+                    buf.append(self.s[self.i]); self.i += 1
+                continue
+            if c == "!" and self._peek(1) == "-":  # OBLIST trailer
+                break
+            if not _is_constituent(c):
+                break
+            buf.append(c); self.i += 1
+        tok = "".join(buf)
+        # optional OBLIST trailer  FOO!-OBL
+        trailer = None
+        if self._peek() == "!" and self._peek(1) == "-":
+            self.i += 2
+            tbuf = []
+            while self.i < self.n and _is_constituent(self.s[self.i]):
+                tbuf.append(self.s[self.i]); self.i += 1
+            trailer = "".join(tbuf)
+        if tok == "" and trailer is None:
+            raise ReadError(f"empty token at {start}")
+        return T.Atom(tok, trailer)
+
+    def _try_number(self):
+        """Match a number at the cursor; consume + return it, or return None.
+
+        A match is accepted only when the literal is followed by a delimiter
+        (or EOF) — otherwise the digits are really the start of an atom.
+        """
+        m = _NUMBER_RE.match(self.s, self.i)
+        if not m:
+            return None
+        end = m.end()
+        after = self.s[end] if end < self.n else ""
+        if _is_constituent(after) or after == "\\":
+            return None                            # e.g. "1ADD" / "1?" -> atom
+        tok = m.group(0)
+        val = _parse_number(tok)
+        if val is None:
+            return None
+        self.i = end
+        return val
+
+
+def _parse_number(tok: str):
+    """Return a Fix/Float for a numeric token, else None."""
+    if tok == "":
+        return None
+    # octal  *377*
+    if len(tok) >= 3 and tok[0] == "*" and tok[-1] == "*":
+        body = tok[1:-1]
+        if body and all(ch in "01234567" for ch in body):
+            return T.Fix(int(body, 8))
+        return None
+    body = tok
+    sign = ""
+    if body[0] in "+-":
+        sign, body = body[0], body[1:]
+    if body == "":
+        return None
+    # float: has '.' (not just trailing) or an exponent
+    has_dot = "." in body
+    has_exp = "e" in body.lower()
+    if has_exp or (has_dot and not body.endswith(".")):
+        try:
+            return T.Float(float(tok))
+        except ValueError:
+            return None
+    # decimal integer, possibly with a trailing '.' (radix marker)
+    digits = body[:-1] if body.endswith(".") else body
+    if digits and digits.isdigit():
+        return T.Fix(int(sign + digits))
+    return None
+
+
+def read(text: str) -> T.Object:
+    """Read a single MDL object from text."""
+    return Reader(text).read()
+
+
+def read_all(text: str):
+    """Read every MDL object from text."""
+    return Reader(text).read_all()

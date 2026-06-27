@@ -1,0 +1,129 @@
+"""Phase 1 — reader/printer round-trip and parsing tests."""
+import pytest
+
+from pymdl import read, read_all, unparse, princ, types as T
+
+
+# ---------------------------------------------------------------------------
+# Round-trip: unparse(read(s)) == canonical form
+# ---------------------------------------------------------------------------
+ROUNDTRIP = [
+    # scalars
+    "5", "-17", "0", "1.5", "1000000",
+    '"hello"', r'"a \"quote\" inside"', '""',
+    # atoms incl. punctuation-named SUBRs and predicates
+    "FOO", "==?", "G=?", "1?", "+", "-", "*", "/", "RESTORE-GAME", "$DNAME",
+    # structures
+    "<+ 1 2>", "(A B C)", "[1 2 3]", "<>", "()", "[]",
+    "<FOO <BAR 1> (X Y) [Q]>",
+    # reader-macro shorthand
+    ".X", ",WINNER", "'FOO", ".PRSO", ",ROOMS",
+    "<SET X .Y>", "<COND (.A <TELL \"hi\">)>",
+    # uvector / segment
+    "![1 2 3!]", "![!]",
+    # typed read
+    "#DECL (X FIX)", "#ROOM [A B]", "#OBJECT [1 2]",
+    # nested / realistic
+    "<DEFINE F (X) <+ .X 1>>",
+    "<MAPF <> <FUNCTION (X) .X> .L>",
+]
+
+
+@pytest.mark.parametrize("src", ROUNDTRIP)
+def test_roundtrip(src):
+    obj = read(src)
+    printed = unparse(obj)
+    # printed form must itself read back to an equal object (stable round-trip)
+    assert read(printed) == obj
+    # and re-printing is a fixed point
+    assert unparse(read(printed)) == printed
+
+
+# ---------------------------------------------------------------------------
+# Specific parse results
+# ---------------------------------------------------------------------------
+def test_fix():
+    assert read("42") == T.Fix(42)
+    assert read("-7") == T.Fix(-7)
+
+def test_octal():
+    assert read("*377*") == T.Fix(0o377)
+
+def test_float():
+    assert isinstance(read("1.5"), T.Float)
+    assert read("1.5").value == 1.5
+    assert isinstance(read("3.0E2"), T.Float)
+
+def test_string_escapes():
+    assert read(r'"a\"b"') == T.String('a"b')
+    assert read(r'"back\\slash"') == T.String("back\\slash")
+
+def test_atom_trailer():
+    a = read("KITCHEN-WINDOW!-FLAG")
+    assert isinstance(a, T.Atom)
+    assert a.name == "KITCHEN-WINDOW"
+    assert a.oblist == "FLAG"
+    assert unparse(a) == "KITCHEN-WINDOW!-FLAG"
+
+def test_form_and_list_types():
+    assert isinstance(read("<A B>"), T.Form)
+    assert isinstance(read("(A B)"), T.List)
+    assert isinstance(read("[A B]"), T.Vector)
+    assert isinstance(read("![A B!]"), T.Uvector)
+
+def test_lval_gval_quote():
+    assert read(".X") == T.Form([T.Atom("LVAL"), T.Atom("X")])
+    assert read(",X") == T.Form([T.Atom("GVAL"), T.Atom("X")])
+    assert read("'X") == T.Form([T.Atom("QUOTE"), T.Atom("X")])
+
+def test_character():
+    assert read("!\\A") == T.Character("A")
+    assert read("!\\<") == T.Character("<")
+    assert unparse(read("!\\A")) == "!\\A"
+
+def test_empty_form_is_form():
+    assert read("<>") == T.Form([])
+
+def test_typed_chtype():
+    obj = read("#ROOM [A B]")
+    assert obj.type_name == "ROOM"
+    assert obj.primtype == T.VECTOR_PT
+    assert unparse(obj) == "#ROOM [A B]"
+
+def test_false():
+    f = read("#FALSE ()")
+    assert T.is_false(f)
+    assert unparse(f) == "#FALSE ()"
+
+def test_readeval():
+    r = read("%<FOO>")
+    assert isinstance(r, T.ReadEval) and not r.discard
+    assert unparse(r) == "%<FOO>"
+    assert read("%%X").discard is True
+
+
+# ---------------------------------------------------------------------------
+# Comments are read-and-discarded
+# ---------------------------------------------------------------------------
+def test_comment_skipped():
+    assert read('; "a comment" 5') == T.Fix(5)
+    objs = read_all('<A> ;<discarded> <B>')
+    assert [unparse(o) for o in objs] == ["<A>", "<B>"]
+
+
+# ---------------------------------------------------------------------------
+# read_all + whitespace / lone-backslash dividers
+# ---------------------------------------------------------------------------
+def test_read_all_and_dividers():
+    src = "<A>\n\\\n<B>   <C>"
+    objs = read_all(src)
+    assert [unparse(o) for o in objs] == ["<A>", "<B>", "<C>"]
+
+
+# ---------------------------------------------------------------------------
+# princ vs unparse
+# ---------------------------------------------------------------------------
+def test_princ():
+    assert princ(read('"hello"')) == "hello"
+    assert unparse(read('"hello"')) == '"hello"'
+    assert princ(read("!\\A")) == "A"
