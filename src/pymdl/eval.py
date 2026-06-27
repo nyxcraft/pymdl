@@ -19,7 +19,28 @@ from .env import (Interpreter, MDLError, Unbound, Activation,
                   ReturnTransfer, AgainTransfer)
 
 
+_MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
+                           # (new_interpreter raises sys recursionlimit to suit)
+
+
 def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
+    # once depth is exceeded we latch "aborting" so every nested eval (incl.
+    # UNWIND cleanups, which run as the stack pops) fails fast and the whole
+    # stack unwinds to the top instead of re-recursing.
+    if getattr(interp, "_aborting", False):
+        raise MDLError("evaluation aborted (runaway recursion)")
+    d = getattr(interp, "_depth", 0) + 1
+    interp._depth = d
+    try:
+        if d > _MAX_DEPTH:
+            interp._aborting = True
+            raise MDLError("evaluation too deep (runaway recursion)")
+        return _evaluate(interp, obj)
+    finally:
+        interp._depth = d - 1
+
+
+def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     t = type(obj)
 
     if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr,
@@ -210,6 +231,9 @@ def _apply_function(interp, fn: T.Function, args):
             elif mode == "TUPLE":
                 push(name, T.Vector(list(args[ai:])).chtype("TUPLE")); ai = len(args)
 
+        if interp.enforce_decl:
+            from . import decl as _decl
+            _decl.check_args(interp, fn.body, bound)
         interp.activations.append(act)
         try:
             result = T.EMPTY_FALSE

@@ -13,6 +13,12 @@ from .subrs import register_all
 
 def new_interpreter() -> Interpreter:
     """A fresh interpreter with all built-in SUBR/FSUBRs installed."""
+    import sys as _sys
+    # our evaluator uses ~7 Python frames per MDL call; give the eval depth
+    # guard (eval._MAX_DEPTH) headroom to fire as a clean MDLError before
+    # CPython's RecursionError.
+    if _sys.getrecursionlimit() < 12000:
+        _sys.setrecursionlimit(12000)
     interp = Interpreter()
     register_all(interp)
     # version stamp: Zork's `<L? ,MUDDLE 100>` gate must be false (we target 104+)

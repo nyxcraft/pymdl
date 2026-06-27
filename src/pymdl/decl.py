@@ -1,0 +1,142 @@
+"""#DECL type-checking engine.
+
+MDL's DECL system declares the types of variables/values.  We implement a
+pattern matcher over the documented forms and an optional enforcement pass for
+FUNCTION arguments (off by default -- the game ran with checking, but we don't
+need it for play and over-strict checking would break loading).
+
+Patterns (an MDL object):
+  ANY                       -> matches anything
+  <type-name>               -> obj.type_name == name  (FIX STRING ROOM ...)
+  STRUCTURED / APPLICABLE   -> category predicates
+  <PRIMTYPE p>              -> obj.primtype == p
+  <OR p1 p2 ...>            -> any sub-pattern matches
+  <LIST p1 p2 ...>          -> a LIST whose elements match p1,p2,... in order
+  <VECTOR [REST p]>         -> a VECTOR all of whose elements match p
+  <type ... [REST p]>       -> fixed prefix patterns, then p repeats
+"""
+from __future__ import annotations
+
+from . import types as T
+
+_CATEGORY = {
+    "ANY": lambda o: True,
+    "STRUCTURED": lambda o: isinstance(o, (T._Seq, T.String)),
+    "APPLICABLE": lambda o: T.is_applicable(o),
+    "ATOM": lambda o: isinstance(o, T.Atom),
+}
+
+
+def _atom_name(p):
+    return p.name if isinstance(p, T.Atom) else None
+
+
+def matches(interp, obj, pattern) -> bool:
+    # a bare atom: a type name or a category
+    name = _atom_name(pattern)
+    if name is not None:
+        if name in _CATEGORY:
+            return _CATEGORY[name](obj)
+        if name == "FALSE":
+            return T.is_false(obj)
+        return obj.type_name == name
+
+    # a FORM pattern: <OR ...> / <PRIMTYPE ...> / <type elt-patterns...>
+    if isinstance(pattern, T.Form) and pattern.items:
+        head = _atom_name(pattern.items[0])
+        rest = pattern.items[1:]
+        if head == "OR":
+            return any(matches(interp, obj, p) for p in rest)
+        if head == "PRIMTYPE":
+            want = _atom_name(rest[0]) if rest else None
+            return obj.primtype == want
+        if head == "ANY":
+            return True
+        # <type ...elt-patterns...> : obj must be that type/category, and its
+        # elements must match the element patterns (supporting a [REST p] tail)
+        if head is not None:
+            if not (matches(interp, obj, pattern.items[0])):
+                # head may be a category (STRUCTURED) or a type name
+                if head not in _CATEGORY and obj.type_name != head:
+                    return False
+            return _match_elements(interp, obj, rest)
+
+    # a VECTOR pattern (e.g. the [REST p] form, or a structure template)
+    if isinstance(pattern, T.Vector):
+        return _match_elements(interp, obj, pattern.items)
+
+    return False
+
+
+def _match_elements(interp, obj, elt_patterns) -> bool:
+    """Match a structure's elements against a list of patterns, where a
+    `[REST p...]` vector means the remaining elements each match p (cyclically)."""
+    if not isinstance(obj, (T._Seq, T.String)):
+        return not elt_patterns
+    elems = (list(obj.value) if isinstance(obj, T.String) else list(obj.items))
+    i = 0
+    for pat in elt_patterns:
+        # a [REST ...] vector consumes all remaining elements
+        if isinstance(pat, T.Vector) and pat.items and _atom_name(pat.items[0]) == "REST":
+            reps = pat.items[1:]
+            k = 0
+            while i < len(elems):
+                rp = reps[k % len(reps)] if reps else None
+                if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                    return False
+                i += 1
+                k += 1
+            return True
+        if i >= len(elems):
+            return False
+        if not _scalar_or_match(interp, elems[i], pat):
+            return False
+        i += 1
+    return i == len(elems)
+
+
+def _scalar_or_match(interp, elem, pat):
+    # string elements are characters; just accept against CHARACTER/ANY
+    if isinstance(elem, str):
+        n = _atom_name(pat)
+        return n in (None, "ANY", "CHARACTER")
+    return matches(interp, elem, pat)
+
+
+def parse_decl(declobj):
+    """A #DECL body -> {param-name: pattern}.  Body is
+    ((P1 P2) PAT (P3) PAT ...); also tolerates "VALUE"/"OPTIONAL" string markers."""
+    out = {}
+    items = declobj.items if isinstance(declobj, T._Seq) else []
+    i = 0
+    while i + 1 < len(items) + 1 and i < len(items):
+        names = items[i]
+        if isinstance(names, T.String):          # "VALUE"/"OPTIONAL" marker
+            i += 2
+            continue
+        if not isinstance(names, T._Seq):
+            i += 1
+            continue
+        pat = items[i + 1] if i + 1 < len(items) else None
+        i += 2
+        for nm in names.items:
+            if isinstance(nm, T.Atom) and pat is not None:
+                out[nm.name] = pat
+    return out
+
+
+def check_args(interp, body, bound_names):
+    """Optional: if body starts with a #DECL, verify each bound param matches.
+    Returns None or raises MDLError on the first violation."""
+    from .env import MDLError
+    for b in body:
+        if getattr(b, "type_name", None) == "DECL":
+            decls = parse_decl(b)
+            for name in bound_names:
+                if name in decls and interp.assigned(name):
+                    val = interp.lval(name)
+                    if not matches(interp, val, decls[name]):
+                        raise MDLError(
+                            f"DECL violation: {name} is {val.type_name}, "
+                            f"not declared type")
+            return

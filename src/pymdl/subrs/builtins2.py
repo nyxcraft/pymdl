@@ -177,9 +177,24 @@ def s_channel(interp, args):
 
 @subr("SAVE")
 def s_save(interp, args):
-    return T.False_()          # "save failed" -> game prints a failure message
+    """<SAVE [filename]> -> snapshot the game state under that name; return T."""
+    name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
+    if not hasattr(interp, "_saves"):
+        interp._saves = {}
+    interp._saves[name] = interp.snapshot()
+    return T.Atom("T")
 
 
 @subr("RESTORE")
 def s_restore(interp, args):
-    return T.False_()
+    """<RESTORE [filename]> -> reload the snapshot; FALSE if none.
+
+    (The real MDL RESTORE doesn't return on success -- it resumes the saved
+    continuation; here the state is overlaid and the listener loop continues
+    with the restored world, which is equivalent for play.)"""
+    name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
+    saves = getattr(interp, "_saves", {})
+    if name not in saves:
+        return T.False_()
+    interp.restore(saves[name])
+    return T.Atom("T")

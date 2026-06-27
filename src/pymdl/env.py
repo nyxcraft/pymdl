@@ -75,6 +75,38 @@ class Interpreter:
         self.input_lines: list = []          # queued input lines (scripted play)
         self.input_reader = None             # or a callable () -> str for stdin
         self.scripted = False                # scripted play ends when queue empties
+        self.enforce_decl = False            # optional #DECL type-checking (off)
+
+    # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
+    # The whole MDL heap would be saved by the real interpreter; we snapshot the
+    # parts that change during play (GVALs that aren't builtins, dynamic LVAL
+    # bindings, ASSOCIATIONs, the OBLIST tables, RNG state) as one deepcopy so
+    # shared/cyclic structure (rooms<->exits, object lists) is preserved.
+    def snapshot(self):
+        import copy
+        from . import types as T
+        gv = {k: v for k, v in self.gvals.items()
+              if not isinstance(v, (T.Subr, T.Fsubr))}
+        oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
+        state = (gv, self.lvals, dict(self.assocs), oblists,
+                 getattr(self, "_rng", None))
+        return copy.deepcopy(state)
+
+    def restore(self, snap):
+        import copy
+        gv, lvals, assocs, oblists, rng = copy.deepcopy(snap)
+        # keep builtins, replace the game GVALs
+        from . import types as T
+        for k in [k for k, v in self.gvals.items()
+                  if not isinstance(v, (T.Subr, T.Fsubr))]:
+            del self.gvals[k]
+        self.gvals.update(gv)
+        self.lvals = lvals
+        self.assocs = assocs
+        for nm, table in oblists.items():
+            self.oblists[nm].table = table
+        if rng is not None:
+            self._rng = rng
 
     def _read_line(self) -> str:
         if self.input_lines:
