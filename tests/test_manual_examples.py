@@ -76,6 +76,55 @@ def test_ch13_associations():
     ])
 
 
+def test_ch5_function_application_and_scope():
+    # docs/mdl/05-simple-functions.md -- applying a #FUNCTION literal; arg ATOMs
+    # are rebound (restored after), non-arg SETs persist.
+    _seq([
+        ('<#FUNCTION ((X) <* .X .X>) 5>', '25'),
+        ('<SET X 0>', '0'),
+        ('<#FUNCTION ((X) <SET X <* .X .X>>) 5>', '25'),
+        ('.X', '0'),
+        ('<SET Y 0>', '0'),
+        ('<#FUNCTION ((X) <SET Y <* .X .X>>) 5>', '25'),
+        ('.Y', '25'),
+    ])
+
+
+def test_ch9_quoted_params_and_aux():
+    # docs/mdl/09-functions.md -- 'B binds the UNevaluated arg; "AUX" defaults
+    # may reference just-bound params.
+    _seq([
+        ("<DEFINE Q2 (A 'B) (.A .B)>", 'Q2'),
+        ('<Q2 <+ 1 2> <+ 1 2>>', '(3 <+ 1 2>)'),
+        ('<DEFINE AUXEX ("TUPLE" T "AUX" (A <LENGTH .T>) (B <* 2 .A>)) ![.A .B]>',
+         'AUXEX'),
+        ('<AUXEX 1 2 "FOO">', '![3 6!]'),
+    ])
+
+
+def test_ch10_mapf_with_function_literals():
+    # docs/mdl/10-looping.md -- MAPF/MAPR over #FUNCTION literals (these bind
+    # their params correctly now).
+    _seq([
+        ("<MAPF ,LIST ,+ '(1 2 3 4) '(10 11 12 13)>", '(11 13 15 17)'),
+        ("<SET UV '![5 6 7 8 9]>", '![5 6 7 8 9!]'),
+        ('<MAPR <> #FUNCTION ((L) <PUT .L 1 <* <1 .L> 2>>) .UV>', '![18!]'),
+        ('.UV', '![10 12 14 16 18!]'),
+        ('<MAPF ,STRING 1 \'["MODELING" "DEVELOPMENT" "LIBRARY"]>', '"MDL"'),
+        ('<MAPF ,+ #FUNCTION ((N) <* .N .N>) \'![3 4]>', '25'),
+    ])
+
+
+def test_ch17_read_time_eval_void():
+    # docs/mdl/17-macro-operations.md -- %form substitutes its value, %%form
+    # evaluates for side effect and substitutes NOTHING.
+    _seq([
+        ('<DEFINE SETUP () <SET A 0>>', 'SETUP'),
+        ('<DEFINE NXT () <SET A <+ .A 1>>>', 'NXT'),
+        ('[%%<SETUP> %<NXT> %<NXT> (%%<SETUP>) %<NXT>]', '[1 2 () 1]'),
+    ])
+
+
 @pytest.mark.xfail(reason="SEGMENT direct-representation non-copying not modeled "
                           "(docs/mdl/08-truth.md): <==? .A (!.A)> should be T")
 def test_ch8_segment_direct_representation():

@@ -93,6 +93,8 @@ def _eval_seq(interp, items):
         if getattr(it, "type_name", None) == "SEGMENT":
             spliced = _segment_value(interp, it)
             out.extend(_as_items(spliced))
+        elif type(it) is T.ReadEval and it.discard:
+            evaluate(interp, it.obj)      # %%form: eval for side effect, splice nothing
         else:
             out.append(evaluate(interp, it))
     return out
@@ -134,7 +136,7 @@ def apply(interp, app, arg_forms):
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, arg_forms)
-        return _apply_function(interp, app, _eval_seq(interp, arg_forms))
+        return _apply_function(interp, app, arg_forms, raw=True)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms))
     if type(app) is T.Fix:
@@ -170,7 +172,7 @@ def apply_evaluated(interp, app, args):
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, args)
-        return _apply_function(interp, app, list(args))
+        return _apply_function(interp, app, list(args), raw=False)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, list(args))
     if type(app) is T.Fix:
@@ -183,11 +185,32 @@ def apply_evaluated(interp, app, args):
 _MARKERS = ("OPTIONAL", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND", "NAME")
 
 
-def _apply_function(interp, fn: T.Function, args):
+def _apply_function(interp, fn: T.Function, args, raw=False):
     spec = fn.arglist
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []           # names we pushed, to unbind in finally
     act = Activation(getattr(fn, "actname", None))
+
+    # Positional argument items as (kind, payload): "raw" = an unevaluated form
+    # (from the FORM path), "val" = an already-evaluated value (from APPLY/MAPF,
+    # or a SEGMENT spliced in).  Quoted params bind the raw form; everything else
+    # is evaluated.  "ARGS" gets the unevaluated rest, "TUPLE" the evaluated rest.
+    if raw:
+        items = []
+        for f in args:
+            if getattr(f, "type_name", None) == "SEGMENT":
+                items.extend(("val", v) for v in _as_items(_segment_value(interp, f)))
+            else:
+                items.append(("raw", f))
+    else:
+        items = [("val", v) for v in args]
+
+    def as_val(item):
+        kind, pay = item
+        return pay if kind == "val" else evaluate(interp, pay)
+
+    def as_raw(item):
+        return item[1]                       # the form (or value, for spliced)
 
     def push(name, value):
         interp.bind(name, value)
@@ -216,8 +239,9 @@ def _apply_function(interp, fn: T.Function, args):
             name, default, quoted = _param_parts(p)
 
             if mode in ("required", "OPTIONAL"):
-                if ai < len(args):
-                    push(name, args[ai]); ai += 1
+                if ai < len(items):
+                    it = items[ai]; ai += 1
+                    push(name, as_raw(it) if quoted else as_val(it))
                 elif mode == "OPTIONAL":
                     push(name, evaluate(interp, default) if default is not None
                          else T.EMPTY_FALSE)
@@ -227,9 +251,10 @@ def _apply_function(interp, fn: T.Function, args):
                 push(name, evaluate(interp, default) if default is not None
                      else T.EMPTY_FALSE)
             elif mode == "ARGS":
-                push(name, T.List(list(args[ai:]))); ai = len(args)
+                push(name, T.List([as_raw(it) for it in items[ai:]])); ai = len(items)
             elif mode == "TUPLE":
-                push(name, T.Vector(list(args[ai:])).chtype("TUPLE")); ai = len(args)
+                push(name, T.Vector([as_val(it) for it in items[ai:]]).chtype("TUPLE"))
+                ai = len(items)
 
         if interp.enforce_decl:
             from . import decl as _decl

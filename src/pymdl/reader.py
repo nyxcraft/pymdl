@@ -239,6 +239,12 @@ class Reader:
         obj = self.read()
         if name.name == "FALSE":
             return T.False_(obj.items if isinstance(obj, T._Seq) else [obj])
+        if name.name in ("FUNCTION", "MACRO") and isinstance(obj, T._Seq):
+            # #FUNCTION ((args) body...) must be an applicable FUNCTION object
+            # (items[0]=arglist, rest=body) -- not a LIST whose body gets EVALed.
+            fn = T.Function(list(obj.items))
+            fn.type_name = name.name
+            return fn
         return obj.chtype(name.name)
 
     def _read_braced(self):
