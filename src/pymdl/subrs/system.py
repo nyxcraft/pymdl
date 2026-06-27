@@ -105,6 +105,25 @@ def s_quit(interp, args):
 
 @subr("RANDOM")
 def s_random(interp, args):
-    # deterministic placeholder until a faithful PRNG lands (scoring/combat)
-    interp._rng = (getattr(interp, "_rng", 12345) * 1103515245 + 12345) & ((1 << 31) - 1)
-    return T.Fix(interp._rng - (1 << 30))
+    """A deterministic, well-distributed PRNG returning a non-negative 35-bit
+    FIX (so <MOD <RANDOM> n> is 0..n-1).  <RANDOM seed> reseeds.  Uses a
+    full-period xorshift so the low bits the game relies on are unbiased,
+    unlike a plain LCG."""
+    if args and isinstance(args[0], T.Fix):
+        interp._rng = (args[0].value & ((1 << 35) - 1)) or 0x1234567
+    x = getattr(interp, "_rng", 0x9E3779B9)
+    x ^= (x << 13) & ((1 << 64) - 1)
+    x ^= x >> 7
+    x ^= (x << 17) & ((1 << 64) - 1)
+    interp._rng = x & ((1 << 64) - 1)
+    return T.Fix((interp._rng >> 20) & ((1 << 35) - 1))
+
+
+@subr("OPEN")
+def s_open(interp, args):
+    return T.False_()          # channel open fails -> no restore from disk
+
+
+@subr("CLOSE")
+def s_close(interp, args):
+    return args[0] if args else T.False_()

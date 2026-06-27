@@ -29,6 +29,11 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     if t is T.Atom:
         return obj                      # ATOMs are self-evaluating (use .X/,X)
 
+    # type declarations are data, not code: a #DECL must not have its type
+    # patterns (e.g. <<PRIMTYPE VECTOR> ATOM CEXIT>) evaluated/applied
+    if getattr(obj, "type_name", None) == "DECL":
+        return obj
+
     if t is T.Form:
         return _eval_form(interp, obj)
 
@@ -56,10 +61,15 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
 # --- helpers ---------------------------------------------------------------
 
 def _eval_seq(interp, items):
-    """Evaluate a sequence, splicing any SEGMENT elements."""
+    """Evaluate a sequence, splicing any SEGMENT elements.
+
+    A segment is anything whose TYPE is SEGMENT — both the reader's Segment
+    objects and a structure CHTYPEd to SEGMENT (e.g. INSERT-OBJECT builds
+    ``<CHTYPE <ROBJS .ROOM> SEGMENT>`` to splice the existing object list).
+    """
     out = []
     for it in items:
-        if type(it) is T.Segment:
+        if getattr(it, "type_name", None) == "SEGMENT":
             spliced = _segment_value(interp, it)
             out.extend(_as_items(spliced))
         else:
@@ -114,13 +124,16 @@ def apply(interp, app, arg_forms):
 
 def _apply_index(interp, idx, args):
     struct = args[0]
-    if isinstance(struct, T.String):
-        if len(args) >= 2 and isinstance(args[1], T.Character):
-            s = list(struct.value); s[idx - 1] = args[1].ch
-            struct.value = "".join(s); return args[1]
-        return T.Character(struct.value[idx - 1])
-    if not isinstance(struct, T._Seq):
+    if isinstance(struct, (T._Seq, T.String)):
+        n = struct.length()
+        if not (1 <= idx <= n):
+            raise MDLError(f"index {idx} out of range (length {n})", struct)
+    elif not isinstance(struct, T._Seq):
         raise MDLError("index applied to non-structure", struct)
+    if isinstance(struct, T.String):
+        if len(args) >= 2 and isinstance(args[1], (T.Character, T.Fix)):
+            struct.set(idx, args[1]); return args[1]
+        return T.Character(struct.value[idx - 1])
     if len(args) >= 2:
         struct.set(idx, args[1])
         return args[1]

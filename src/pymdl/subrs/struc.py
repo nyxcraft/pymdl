@@ -127,7 +127,7 @@ def s_put(interp, args):
         return putprop(interp, o, args[1], args[2])
     i, val = _index(args[1]), args[2]
     if isinstance(o, T.String):
-        if not isinstance(val, T.Character):
+        if not isinstance(val, (T.Character, T.Fix)):  # FIX = char code (MDL)
             raise MDLError("PUT into STRING needs a CHARACTER", val)
         o.set(i, val)                    # in place: preserves shared views
         return o

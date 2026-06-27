@@ -121,7 +121,13 @@ class String(Object):
         return Character(self.store[self.offset + i - 1])
 
     def set(self, i: int, ch) -> None:
-        self.store[self.offset + i - 1] = ch.ch if isinstance(ch, Character) else ch
+        if isinstance(ch, Character):
+            v = ch.ch
+        elif isinstance(ch, Fix):
+            v = chr(ch.value & 0x7f)        # a FIX is a character code
+        else:
+            v = ch
+        self.store[self.offset + i - 1] = v
 
     def view(self, n: int) -> "String":
         v = object.__new__(String)
