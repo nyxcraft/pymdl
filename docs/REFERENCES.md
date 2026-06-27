@@ -76,9 +76,54 @@ Record every file copied from a reference into this repo, so provenance is clear
 
 | Copied to | From | When | Why |
 |---|---|---|---|
-| `zork/78melee.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/78melee.mud` | 2026-06-27 | Phase 4 (hybrid): the 1978 melee/combat the 1977 source is missing (`ADD-MELEE`, `BLOW`, `WINNING?`, `*-MELEE` tables). sha1 56812fb3 |
-| `zork/77patch.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/77patch.mud` | 2026-06-27 | Phase 4 (hybrid): driver/save glue (`OBJECTS`, `DO-SAVE`/`DO-RESTORE`, `START-ZORK`, TELL bit-flags). sha1 ef004cc7 |
+| `zork/78melee.mud` | **authentic** `MITDDC/zork-1978-01 zork/lcf/melee.105` (verified == heasm66 copy) | 2026-06-27 | Phase 4 (hybrid): the 1978 melee/combat the 1977 source is missing (`ADD-MELEE`, `BLOW`, `WINNING?`, `*-MELEE` tables). Now stored **verbatim** from the MIT archive (tabs/LF, authentic `OFFSET` DECLs). |
+| `zork/77patch.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/77patch.mud` | 2026-06-27 | Phase 4 (hybrid): driver/save glue (`OBJECTS`, `DO-SAVE`/`DO-RESTORE`, `START-ZORK`, TELL bit-flags). Not a game-source file — a pymdl shim; no authentic counterpart. sha1 ef004cc7 |
 
 The 8 original 1977 files are still read from the sibling clone; only these two
 genuinely-missing pieces are vendored (the "hybrid" strategy — see PHASE4.md).
 TELL/NEWSTRUC/FLAGWORD/prim helpers remain our Python prelude.
+
+### Version verification against the MIT DSpace archive (MITDDC org) — 2026-06-27
+
+The canonical archive is the **MITDDC** GitHub org (MIT Distinctive Collections),
+holding several dated Zork snapshots plus the MDL language source:
+
+- `MITDDC/zork` — *1977* Zork. **Byte-identical to our `zork-1` base** for all 8
+  loaded files (`defs.63 act2.27 dung.56 np.93 rooms.99 act1.38 act3.13 makstr.7`,
+  diff -q clean). → our base genuinely **is** the authentic 1977 version. ✓
+- `MITDDC/zork-1978-01` — Jan 1978. Source of the authentic `melee.105` (== our
+  `78melee.mud`, content-identical modulo whitespace + the obsolete `NOFFSET`
+  tweak, now reverted to authentic `OFFSET`). Also has `defs.89 np.168 act1.71
+  act2.37 act3.18` and `.nbin` compiled binaries.
+- `MITDDC/zork-1977-07`, `MITDDC/zork-1978-04`, `MITDDC/zork-1989-01` — other
+  snapshots; `MITDDC/mdl-1971-1987` — the MDL interpreter/prim library.
+
+### Prelude reconstruction validated against authentic prim source — 2026-06-27
+
+`MITDDC/zork-1977-07` holds the authentic prim/macro environment our Python
+prelude stands in for (`taa/tell.35`, `marc/defs.81`–`.87`, `marc/nparse.*`,
+`marc/mazer.*`, `marc/tvguts.*`). Cross-checking our reconstructions:
+
+- **TELL** — `tell.35` is hand-written **PDP-10 MDL assembly** (`PUSH`/`JRST`/
+  `PUSHJ`/`INTERNAL-ENTRY`, compiled-for-speed). There is **no high-level MDL
+  source** to load → our Python `f_tell` reimplementation is the faithful
+  equivalent, not a shortcut.
+- **MSETG** — authentic (`defs.87:1`) is `<DEFINE MSETG (FOO BAR) <SETG .FOO
+  .BAR> <MANIFEST .FOO>>`. Ours is `setg`; `MANIFEST` only marks a global as a
+  compile-time constant (a no-op in an interpreter) → behaviorally identical.
+- **PSETG** — "pure SETG" (read-only/GC hint); the hint is a no-op for us →
+  `setg` is faithful.
+- **NEWSTRUC / FLAGWORD** — not high-level MDL anywhere in the game tree (deeper
+  MDL library / assembly); Python reimplementation justified. `}defs.1` is a
+  compiled binary, not text.
+
+Net: the hybrid strategy is sound — every reconstruction either has no loadable
+source (assembly) or matches the authentic high-level definition behaviorally.
+
+**"Defined nowhere" mystery resolved:** the MDL source files contain high-bit
+chars, so `file` calls them `data` and plain `grep` skips them as binary. With
+`grep -a`, the clock system is authentic 1977 source — `CEVENT` in `makstr.7:1`,
+and `CLOCK-DEMON`/`CLOCK-INT`/`CLOCKER` (a `HACK`) in `rooms.99:1618-1660`,
+registered via `<ADD-DEMON <SETG CLOCKER ...>>`. **Verified ticking**: the lamp's
+`LNTIN` event counts 350→349 (lit)→346 (after 3 turns), so all timed puzzles
+(lamp battery, candles, match, dynamite fuse, safe) run authentically.
