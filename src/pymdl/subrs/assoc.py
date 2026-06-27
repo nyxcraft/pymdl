@@ -23,11 +23,10 @@ def assoc_key(o):
 
 def putprop(interp, item, indicator, value=None):
     key = (assoc_key(item), assoc_key(indicator))
-    if value is None:                    # 2-arg PUTPROP removes the association
-        old = interp.assocs.pop(key, T.False_())
-        return old
+    if value is None:                    # 2-arg PUTPROP removes the association,
+        return interp.assocs.pop(key, T.False_())   # returning the old value
     interp.assocs[key] = value
-    return value
+    return item                          # PUTPROP/PUT return the ITEM (ch.13)
 
 
 def getprop(interp, item, indicator, default=None):

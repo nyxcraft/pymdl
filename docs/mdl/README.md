@@ -21,9 +21,29 @@ We use it as the spec to check pymdl's fidelity against. Most useful files:
 
 ## SUBR coverage vs Appendix 2 (measured 2026-06-27)
 
-**135 / 266 spec SUBRs implemented (~50%)**, plus a handful of non-spec
-runtime helpers — 155 builtins total. This is "enough to run 1977 Zork plus
+**149 / 266 spec SUBRs implemented (~56%)**, plus a handful of non-spec
+runtime helpers — 169 builtins total. This is "enough to run 1977 Zork plus
 common MDL," not the whole language.
+
+> Studied the manual and filled 14 general-purpose gaps (`pymdl/subrs/spec_subrs.py`,
+> tested in `tests/test_spec_subrs.py`): `STRUCTURED?`, `BOUND?`, `GBOUND?`,
+> `LEGAL?`, `UNASSIGN`, `MANIFEST?`/`UNMANIFEST` (+ `MANIFEST` now records the
+> set), `CONS`, `SORT` (records + offset + parallel-structure drag, per ch.7),
+> `ROT` (36-bit), `STRCOMP`, `TYPEPRIM`, `OFFSET`, `FLATSIZE`. Raised coverage
+> 50%→56%.
+
+## Correctness audit (manual's worked examples)
+
+`tests/test_manual_examples.py` runs the manual's own `<form>$` ⇒ result pairs
+verbatim (chapters 4, 7, 8, 13). All pass. This caught **real association bugs**
+now fixed: `PUT`/`GET` did not fall back to `PUTPROP`/`GETPROP` when the
+indicator wasn't a `FIX`/`OFFSET` (they errored), and `PUTPROP` returned the
+value instead of the *item* (ch.13).
+
+**Known gap (xfail):** `<==? .A (!.A)>` ⇒ `T` in the manual (ch.8) — a `SEGMENT`
+in Direct Representation of a `LIST` is non-copying, so the rebuilt list shares
+storage. pymdl copies, so it returns `#FALSE ()`. Subtle representation detail,
+not exercised by Zork.
 
 The ~131 unimplemented SUBRs are overwhelmingly things Zork never calls and that
 don't apply to a pure-Python host:

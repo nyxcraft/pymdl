@@ -31,6 +31,6 @@ def fsubr(name):
 def register_all(interp) -> None:
     # importing the modules populates REGISTRY via the decorators
     from . import (arith, pred, struc, control, io, type_ops, core,  # noqa: F401
-                   assoc, oblist, prelude, system, builtins2)
+                   assoc, oblist, prelude, system, builtins2, spec_subrs)
     for name, obj in REGISTRY.items():
         interp.gvals[(name, None)] = obj      # builtins live in the default oblist

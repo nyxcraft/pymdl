@@ -96,12 +96,6 @@ def s_gdecl(interp, args):
     return T.False_()
 
 
-@subr("MANIFEST")
-def s_manifest(interp, args):
-    # mark globals as compile-time constants; a no-op for the interpreter
-    return T.Atom("T")
-
-
 @subr("USE")
 def s_use(interp, args):
     # package loading: not needed (Zork's only USE is version-gated off)

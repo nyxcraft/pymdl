@@ -103,40 +103,43 @@ def s_nth(interp, args):
     raise MDLError("NTH of non-structure", o)
 
 
+def _is_index(ind):
+    return isinstance(ind, (T.Fix, T.Offset))
+
+
 @subr("GET")
 def s_get(interp, args):
-    """GET on a structure behaves like NTH but returns FALSE if out of range;
-    on an ATOM it reads an association (delegated to assoc.GETPROP)."""
-    o = args[0]
-    if isinstance(o, T.Atom):
+    """<GET item indicator [exp]>: uses NTH if item is structured and indicator
+    is a FIX/OFFSET, else reads an association via GETPROP (ch.13)."""
+    o, ind = args[0], args[1]
+    if not (isinstance(o, (T._Seq, T.String)) and _is_index(ind)):
         from .assoc import getprop
-        return getprop(interp, o, args[1])
-    i = _index(args[1])
+        return getprop(interp, o, ind, args[2] if len(args) > 2 else None)
+    i = _index(ind)
     if isinstance(o, T.String):
         return T.Character(o.value[i - 1]) if 1 <= i <= len(o.value) else T.False_()
-    if isinstance(o, T._Seq):
-        return o.nth(i) if 1 <= i <= o.length() else T.False_()
-    raise MDLError("GET of non-structure", o)
+    return o.nth(i) if 1 <= i <= o.length() else T.False_()
 
 
 @subr("PUT")
 def s_put(interp, args):
-    o = args[0]
-    if isinstance(o, T.Atom):           # PUT atom indicator value  -> PUTPROP
+    """<PUT item indicator value>: index-sets if item is structured and
+    indicator is a FIX/OFFSET, else associates via PUTPROP (ch.13).  Returns
+    the item either way."""
+    o, ind = args[0], args[1]
+    if not (isinstance(o, (T._Seq, T.String)) and _is_index(ind)):
         from .assoc import putprop
-        return putprop(interp, o, args[1], args[2])
-    i, val = _index(args[1]), args[2]
+        return putprop(interp, o, ind, args[2] if len(args) > 2 else None)
+    i, val = _index(ind), args[2]
     if isinstance(o, T.String):
         if not isinstance(val, (T.Character, T.Fix)):  # FIX = char code (MDL)
             raise MDLError("PUT into STRING needs a CHARACTER", val)
         o.set(i, val)                    # in place: preserves shared views
         return o
-    if isinstance(o, T._Seq):
-        if not (1 <= i <= o.length()):
-            raise MDLError("PUT out of range", o)
-        o.set(i, val)
-        return o
-    raise MDLError("PUT into non-structure", o)
+    if not (1 <= i <= o.length()):
+        raise MDLError("PUT out of range", o)
+    o.set(i, val)
+    return o
 
 
 @subr("PUTREST")
