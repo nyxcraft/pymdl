@@ -119,9 +119,20 @@ def s_random(interp, args):
     return T.Fix((interp._rng >> 20) & ((1 << 35) - 1))
 
 
+def _channel(status=196691):
+    """A minimal CHANNEL structure.  Field 3 is the open/status word; the
+    high-score RECORD loop polls it -- 196691 means 'done/idle' so RECORD's
+    <RETURN T> fires instead of looping forever on an IPC server we don't have."""
+    v = T.Vector([T.Fix(0) for _ in range(20)])
+    v.set(3, T.Fix(status))
+    return v.chtype("CHANNEL")
+
+
 @subr("OPEN")
 def s_open(interp, args):
-    return T.False_()          # channel open fails -> no restore from disk
+    # we have no real filesystem; return an idle channel so channel-status code
+    # (RECORD high-score logging, scripts) completes cleanly rather than crashing.
+    return _channel()
 
 
 @subr("CLOSE")

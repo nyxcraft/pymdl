@@ -182,7 +182,7 @@ def s_save(interp, args):
     if not hasattr(interp, "_saves"):
         interp._saves = {}
     interp._saves[name] = interp.snapshot()
-    return T.Atom("T")
+    return T.String("SAVED")      # MDL SAVE returns "SAVED" (the game checks this)
 
 
 @subr("RESTORE")
