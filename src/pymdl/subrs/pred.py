@@ -34,6 +34,11 @@ def eq_exact(a, b):
         return type(a) is type(b) and _value(a) == _value(b)
     if isinstance(a, T.Atom) and isinstance(b, T.Atom):
         return a.name == b.name and a.oblist == b.oblist
+    # structures are ==? when they are the same pointer: same backing store at
+    # the same offset (two REST/BACK views of one structure compare equal)
+    if (isinstance(a, (T._Seq, T.String)) and type(a) is type(b)):
+        return (a.store is b.store and a.offset == b.offset
+                and a.type_name == b.type_name)
     return False
 
 
