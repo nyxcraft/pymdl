@@ -65,6 +65,15 @@ version 104**, so the `squoze.tab104`/`agc.mbt104` files (dirs `7005458`,
 `9006255`) are the matching-era system, and `mdl/100159/mdl/int/save.mid.176`
 is the **SAVE/RESTORE source** — the v104-era format spec for Route A.
 
+### MDL language manual (vendored into `docs/mdl/`) — taradinoc/mdl-docs
+
+*The MDL Programming Language* (Galley & Pfister, MIT LCS 1979) in Markdown,
+vendored from https://github.com/taradinoc/mdl-docs — the authoritative spec we
+check pymdl against. See [`docs/mdl/README.md`](mdl/README.md). **Measured SUBR
+coverage vs Appendix 2: 135/266 (~50%)**, 155 builtins total; the gaps are
+compiled-code/RSUBR, IPC/networking, coroutines, the real interrupt+GC layers,
+locatives, and transcendental math — none used by 1977 Zork.
+
 Use: (a) finish the Route A save decode (save.mid.176 = the paged format spec),
 (b) cross-check pymdl builtin/type semantics against ground-truth assembly.
 Exact version↔file mapping is still being pinned down (the date-coded dirs don't
