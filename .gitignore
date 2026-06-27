@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# vendored reference material (record copies in docs/REFERENCES.md instead)
+/reference/
