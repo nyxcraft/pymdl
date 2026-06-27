@@ -79,3 +79,13 @@ def test_kill_troll_and_descend():
 def test_diagnose():
     out = _run(["diagnose"])
     assert "perfect health" in out
+
+
+def test_reaches_end_of_game():
+    # the 1977 game has no victory state; its terminal is FINISH/SCORE/QUIT,
+    # reached by `quit`.  Verify we get the score, rank, and the leave prompt.
+    out = _run(["quit", "yes"])
+    assert "total of 500 points" in out
+    assert "rank of" in out
+    assert "Do you wish to leave the game?" in out
+    assert "Quit." in out                         # RECORD line after confirming
