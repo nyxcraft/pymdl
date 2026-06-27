@@ -37,17 +37,21 @@ def _natural_type(obj: T.Object) -> str:
     return type(obj).type_name
 
 
-def _emit(obj: T.Object, princ: bool) -> str:
+def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
+    # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
+    # real MDL would loop too, but we fail safe instead of crashing.
+    if depth > 200:
+        return "..."
     # FALSE prints as #FALSE ( ... )
     if isinstance(obj, T.False_):
-        return "#FALSE (" + " ".join(_emit(x, princ) for x in obj.items) + ")"
+        return "#FALSE (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
 
     # a CHTYPEd object: #TYPE <primtype representation>
     if obj.type_name != _natural_type(obj):
         saved = obj.type_name
         obj.type_name = _natural_type(obj)
         try:
-            return "#" + saved + " " + _emit(obj, princ)
+            return "#" + saved + " " + _emit(obj, princ, depth + 1)
         finally:
             obj.type_name = saved
 
@@ -65,27 +69,27 @@ def _emit(obj: T.Object, princ: bool) -> str:
     if isinstance(obj, T.Atom):
         return _atom_name(obj)
     if isinstance(obj, T.Offset):
-        return f"#{obj.index} OFFSET" if obj.decl is None else f"#{obj.index} {_emit(obj.decl, princ)}"
+        return f"#{obj.index} OFFSET" if obj.decl is None else f"#{obj.index} {_emit(obj.decl, princ, depth + 1)}"
     if isinstance(obj, (T.Subr, T.Fsubr)):
         return f"#{obj.type_name} {obj.name}"
     if isinstance(obj, T.Form):
         pre = _shorthand(obj)
         if pre is not None:
-            return pre + _emit(obj.items[1], princ)
-        return "<" + " ".join(_emit(x, princ) for x in obj.items) + ">"
+            return pre + _emit(obj.items[1], princ, depth + 1)
+        return "<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ">"
     if isinstance(obj, T.Segment):
         if (len(obj.items) == 1 and isinstance(obj.items[0], T.Form)
                 and _shorthand(obj.items[0])):
-            return "!" + _emit(obj.items[0], princ)
-        return "!<" + " ".join(_emit(x, princ) for x in obj.items) + "!>"
+            return "!" + _emit(obj.items[0], princ, depth + 1)
+        return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
     if isinstance(obj, T.List):
-        return "(" + " ".join(_emit(x, princ) for x in obj.items) + ")"
+        return "(" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
     if isinstance(obj, T.Vector):
-        return "[" + " ".join(_emit(x, princ) for x in obj.items) + "]"
+        return "[" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "]"
     if isinstance(obj, T.Uvector):
-        return "![" + " ".join(_emit(x, princ) for x in obj.items) + "!]"
+        return "![" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!]"
     if isinstance(obj, T.ReadEval):
-        return ("%%" if obj.discard else "%") + _emit(obj.obj, princ)
+        return ("%%" if obj.discard else "%") + _emit(obj.obj, princ, depth + 1)
     # higher-level objects (OBLIST, channels, ...) without dedicated syntax
     if isinstance(obj, T.Object):
         return f"#{obj.type_name}"
