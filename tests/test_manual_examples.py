@@ -125,6 +125,24 @@ def test_ch17_read_time_eval_void():
     ])
 
 
+def test_ch6_type_system():
+    # docs/mdl/06-data-types.md -- TYPE / PRIMTYPE / TYPEPRIM / CHTYPE.  A LIST
+    # CHTYPEd to FORM must print as <...> (surface syntax follows TYPE, not the
+    # underlying class); VALID-TYPE? returns the type atom or FALSE.
+    _seq([
+        ('<TYPE 1>', 'FIX'),
+        ('<TYPE ,+>', 'SUBR'),
+        ('<TYPE +>', 'ATOM'),
+        ('<PRIMTYPE ,+>', 'WORD'),
+        ('<TYPEPRIM FORM>', 'LIST'),
+        ('<CHTYPE (+ 2 2) FORM>', '<+ 2 2>'),
+        ('<TYPE <CHTYPE [1 2] FORM>>', 'FORM'),
+        ('<VALID-TYPE? FIX>', 'FIX'),
+        ('<VALID-TYPE? NOTATYPE>', '#FALSE ()'),
+        ('<TYPE? 5 FIX>', 'FIX'),          # TYPE? returns the matched type atom
+    ])
+
+
 @pytest.mark.xfail(reason="SEGMENT direct-representation non-copying not modeled "
                           "(docs/mdl/08-truth.md): <==? .A (!.A)> should be T")
 def test_ch8_segment_direct_representation():

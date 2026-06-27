@@ -46,6 +46,19 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if isinstance(obj, T.False_):
         return "#FALSE (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
 
+    # FORM / SEGMENT / FUNCTION / MACRO have surface syntax that depends on the
+    # TYPE, not the underlying Python class -- so a LIST CHTYPEd to FORM still
+    # prints as <...>, not #FORM (...).  Handle these before the generic #TYPE.
+    if isinstance(obj, T._Seq) and not isinstance(obj, (T.Form, T.Segment)):
+        tn = obj.type_name
+        if tn == "FORM":
+            return "<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ">"
+        if tn == "SEGMENT":
+            return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
+        if tn in ("FUNCTION", "MACRO"):
+            return ("#" + tn + " ("
+                    + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")")
+
     # a CHTYPEd object: #TYPE <primtype representation>
     if obj.type_name != _natural_type(obj):
         saved = obj.type_name

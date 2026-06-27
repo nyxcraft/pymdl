@@ -241,6 +241,17 @@ def s_typeprim(interp, args):
     raise MDLError("TYPEPRIM: unknown type", a)
 
 
+@subr("VALID-TYPE?")
+def s_valid_typep(interp, args):
+    a = args[0]
+    if not isinstance(a, T.Atom):
+        raise MDLError("VALID-TYPE? needs an ATOM", a)
+    known = a.name in _BUILTIN_PRIMTYPE or a.name in interp.newtypes \
+        or a.name in ("SEGMENT", "TUPLE", "ASOC", "CHANNEL", "OBLIST",
+                      "ACTIVATION", "ENVIRONMENT", "FRAME", "PROCESS")
+    return T.Atom(a.name) if known else T.False_()
+
+
 @subr("OFFSET")
 def s_offset(interp, args):
     n = args[0]
