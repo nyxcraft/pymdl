@@ -55,3 +55,27 @@ def test_open_trap_door():
                 "Move the rug", "Open the trap door"])
     assert "trap-door appears" in out or "trap door" in out.lower()
     assert "staircase descending" in out
+
+
+def test_treasure_scoring():
+    # depositing the sword in the trophy case scores 10 points
+    out = _run(["S", "E", "open window", "enter", "W", "open case",
+                "take sword", "put sword in case", "score"])
+    assert "Your score would be 10" in out
+    assert "rank of Beginner" in out
+
+
+def test_kill_troll_and_descend():
+    # full combat: descend to the troll room and kill the troll (deterministic
+    # with the seeded RNG); the player survives.
+    out = _run(["S", "E", "open window", "enter", "W", "take sword", "take lamp",
+                "move rug", "open trap door", "turn on lamp", "down", "east"]
+               + ["kill troll with sword"] * 8)
+    assert "nasty-looking troll" in out          # reached the troll room
+    assert "He dies" in out or "breathes his last" in out
+    assert "you are dead" not in out
+
+
+def test_diagnose():
+    out = _run(["diagnose"])
+    assert "perfect health" in out
