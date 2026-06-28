@@ -187,6 +187,20 @@ def test_ch12_locatives():
     ])
 
 
+def test_ch10_mapret_mapstop():
+    # docs/mdl/10-looping.md 10.3 -- MAPRET contributes 0+ values per iteration
+    # and continues; MAPSTOP adds its args then forces the finalizer.
+    _seq([
+        ("<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPRET>) (T .X)>> '(1 2 3)>",
+         "(1 3)"),                                    # 0 args = drop the element
+        ("<MAPF ,LIST <FUNCTION (X) <MAPRET .X .X>> '(1 2)>", "(1 1 2 2)"),
+        ("<MAPF ,LIST <FUNCTION (X) <COND (<G? .X 2> <MAPSTOP>) (T .X)>> "
+         "'(1 2 3 4)>", "(1 2)"),
+        ("<MAPF ,LIST <FUNCTION (X) <COND (<G? .X 2> <MAPSTOP .X>) (T .X)>> "
+         "'(1 2 3 4)>", "(1 2 3)"),                   # MAPSTOP adds its arg
+    ])
+
+
 @pytest.mark.xfail(reason="SEGMENT direct-representation non-copying not modeled "
                           "(docs/mdl/08-truth.md): <==? .A (!.A)> should be T")
 def test_ch8_segment_direct_representation():

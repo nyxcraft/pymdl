@@ -54,6 +54,14 @@ class MapStop(Exception):
         self.values = values
 
 
+class MapRet(Exception):
+    """<MAPRET v ...> -- this MAPF/MAPR iteration contributes these values
+    (zero or more) to the result instead of the loop-fn's single return, then
+    the loop continues (ch.10.3.1)."""
+    def __init__(self, values):
+        self.values = values
+
+
 class Activation:
     """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry."""
     __slots__ = ("name",)

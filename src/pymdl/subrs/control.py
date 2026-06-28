@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .. import types as T
 from ..env import (MDLError, Activation, ReturnTransfer, AgainTransfer,
-                   MapLeave, MapStop)
+                   MapLeave, MapStop, MapRet)
 from .registry import subr, fsubr
 from .pred import mdl_bool
 from .. import eval as _ev
@@ -229,6 +229,11 @@ def s_mapstop(interp, args):
     raise MapStop(list(args))
 
 
+@subr("MAPRET")
+def s_mapret(interp, args):
+    raise MapRet(list(args))
+
+
 # --- application -----------------------------------------------------------
 
 @subr("EVAL")
@@ -266,11 +271,14 @@ def _do_map(interp, args, by_rest):
                 elems = [_rest_view(s, i) for s in structs]
             else:
                 elems = [_elem(s, i) for s in structs]
-            results.append(_ev.apply_evaluated(interp, fn, elems))
+            try:
+                results.append(_ev.apply_evaluated(interp, fn, elems))
+            except MapRet as mr:                 # contribute 0+ values, continue
+                results.extend(mr.values)
     except MapLeave as ml:
         return ml.value
     except MapStop as ms:
-        results = ms.values
+        results.extend(ms.values)                # add, then force the finalizer
     if T.is_applicable(finalize):
         return _ev.apply_evaluated(interp, finalize, results)
     if T.is_false(finalize):
