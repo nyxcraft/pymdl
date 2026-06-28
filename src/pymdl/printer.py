@@ -65,6 +65,11 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) in ("WORD", "BITS") and hasattr(obj, "value"):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
+    # under PRINC, anything whose PRIMTYPE is STRING (e.g. a PSTRING) prints as
+    # its characters, with no #TYPE prefix -- matching MDL's PRINC.
+    if princ and isinstance(obj, T.String):
+        return obj.value
+
     # a CHTYPEd object: #TYPE <primtype representation>
     if obj.type_name != _natural_type(obj):
         saved = obj.type_name

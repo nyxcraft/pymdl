@@ -32,7 +32,7 @@ def fsubr(name):
 # that we ALSO provide as Python for the hybrid 1977 load.  The multi-version
 # loader sets core_only=True to skip these and load them from authentic MDL
 # source instead (see pymdl/versions.py).  TELL is assembly in every version, so
-# it is supplied by a pymac (pymdl/pymac/) rather than from source.
+# it is supplied by a pymac (src/zork/<version>/py/pymac/) rather than from source.
 _PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG", "TELL"}
 
 

@@ -22,6 +22,13 @@ class Oblist(T.Object):
     def __repr__(self):
         return f"<OBLIST {self.name} ({len(self.table)})>"
 
+    @property
+    def items(self):
+        # An OBLIST is PRIMTYPE UVECTOR of hash buckets (each a LIST of atoms);
+        # MAPF over it yields buckets.  We keep one bucket holding every atom,
+        # which is all the runtime tools (ORDER, GET-WORDS) need: <MAPRET !.X>.
+        return [T.List(list(self.table.values()))]
+
 
 def get_oblist(interp, name: str) -> Oblist:
     ob = interp.oblists.get(name)
