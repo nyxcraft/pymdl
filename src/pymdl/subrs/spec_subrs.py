@@ -280,6 +280,19 @@ def s_exp(interp, args):
     return T.Float(math.exp(_fnum(args[0], "EXP")))
 
 
+@subr("FLOAD")
+def s_fload(interp, args):
+    # file load -- pymdl loads files itself (see versions.py / zork.py), so the
+    # in-source <FLOAD "PRIM NBIN"> etc. are no-ops that report success.
+    return T.String("DONE")
+
+
+@subr("PRINTTYPE")
+def s_printtype(interp, args):
+    # declare a TYPE's PRINT method; no-op for us (we print by primtype).
+    return args[0] if args else T.False_()
+
+
 @subr("VALID-TYPE?")
 def s_valid_typep(interp, args):
     a = args[0]

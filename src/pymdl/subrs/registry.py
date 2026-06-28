@@ -28,9 +28,19 @@ def fsubr(name):
     return deco
 
 
-def register_all(interp) -> None:
+# The "prim" environment: high-level MDL in the real sources (prim.mud/defs.mud)
+# that we ALSO provide as Python for the hybrid 1977 load.  The multi-version
+# loader sets core_only=True to skip these and load them from authentic MDL
+# source instead (see pymdl/versions.py).  TELL is assembly in every version, so
+# it is supplied by a pymac (pymdl/pymac/) rather than from source.
+_PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG", "TELL"}
+
+
+def register_all(interp, core_only: bool = False) -> None:
     # importing the modules populates REGISTRY via the decorators
     from . import (arith, pred, struc, control, io, type_ops, core,  # noqa: F401
                    assoc, oblist, prelude, system, builtins2, spec_subrs)
     for name, obj in REGISTRY.items():
+        if core_only and name in _PRELUDE_SHIMS:
+            continue                          # comes from MDL source / a pymac
         interp.gvals[(name, None)] = obj      # builtins live in the default oblist
