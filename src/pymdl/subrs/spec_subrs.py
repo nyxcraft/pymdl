@@ -292,6 +292,46 @@ def s_rsubr_link(interp, args):
     return T.False_()
 
 
+# --- ch19 compiled-subroutine analogs --------------------------------------
+# pymdl has no PDP-10 machine code, so an RSUBR's "code vector" slot holds an
+# applicable host/interpreted routine instead.  These constructors complete the
+# TYPE family (so TYPE?/APPLICABLE?/introspection and the manual examples work);
+# the pure/impure, CODE/PCODE, linking, and BINARY/NBIN/FBIN/fixup machinery has
+# no analog -- our host SUBRs already ARE the compiled form.
+
+@subr("RSUBR")
+def s_rsubr(interp, args):
+    """<RSUBR [code name decl ref...]> -> the VECTOR CHTYPEd to RSUBR (ch19.6)."""
+    v = args[0]
+    if not isinstance(v, T._Seq) or v.length() < 3:
+        raise MDLError("RSUBR needs a VECTOR [code name decl ...]", v)
+    return v.chtype("RSUBR")
+
+
+@subr("RSUBR-ENTRY")
+def s_rsubr_entry(interp, args):
+    """<RSUBR-ENTRY [rsubr-or-atom name decl] offset> -> an RSUBR-ENTRY (ch19.7)."""
+    v = args[0]
+    if not isinstance(v, T._Seq) or not v.items:
+        raise MDLError("RSUBR-ENTRY needs a VECTOR", v)
+    e = v.chtype("RSUBR-ENTRY")
+    e._entry_offset = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
+    return e
+
+
+@subr("ENTRY-LOC")
+def s_entry_loc(interp, args):
+    """<ENTRY-LOC rsubr-entry> -> the entry's offset into its RSUBR (ch19.7)."""
+    return T.Fix(getattr(args[0], "_entry_offset", 0))
+
+
+@subr("RGLOC")
+def s_rgloc(interp, args):
+    """<RGLOC atom [make?]> -- "relative GLOC", used by purified RSUBRs (ch19.4).
+    pymdl has no pure code, so it is identical to GLOC."""
+    return s_gloc(interp, args)
+
+
 @subr("GC-MON")
 def s_gc_mon(interp, args):
     # garbage-collection monitor on/off; no-op (Python manages storage).

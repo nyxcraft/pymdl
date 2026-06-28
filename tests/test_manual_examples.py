@@ -245,6 +245,28 @@ def test_ch18_getbits_putbits_shift():
     ])
 
 
+def test_ch19_rsubr_analogs():
+    # docs/mdl/19-compiled-programs.md -- pymdl has no PDP-10 machine code, so an
+    # RSUBR's code slot holds an applicable host/interpreted routine.  The TYPE
+    # family + constructors still work: RSUBR/RSUBR-ENTRY are APPLICABLE and apply
+    # via their code slot; ENTRY-LOC returns the offset.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG MYCODE <FUNCTION (X) <* .X .X>>>')
+    ev('<SETG SQ <RSUBR [,MYCODE SQ <>]>>')
+    assert ev('<TYPE? ,SQ RSUBR>') == 'RSUBR'      # matched type is truthy
+    assert ev('<APPLICABLE? ,SQ>') == 'T'
+    assert ev('<SQ 7>') == '49'                    # applied via the code slot
+    ev('<SETG E <RSUBR-ENTRY [,SQ E <>] 5>>')
+    assert ev('<ENTRY-LOC ,E>') == '5'
+    assert ev('<E 8>') == '64'
+    # FREEZE / RSUBR-LINK are faithful no-ops (no moving GC, direct dispatch)
+    assert ev('<FREEZE [1 2 3]>') == '[1 2 3]'
+    assert ev('<RSUBR-LINK <>>') == '#FALSE ()'
+
+
 def test_ch18_bitwise_boolean():
     # docs/mdl/18-machine-words-and-bits.md 18.5 -- ANDB/ORB/XORB/EQVB return WORD;
     # the game CHTYPEs back to FIX (and nested bit ops accept PRIMTYPE WORD).

@@ -151,6 +151,12 @@ def apply(interp, app, arg_forms):
     if type(app) is T.Fix:
         # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
         return _apply_index(interp, app.value, _eval_seq(interp, arg_forms))
+    # ch19 compiled subroutines: an RSUBR/RSUBR-ENTRY is a VECTOR whose first
+    # element is the code (the real machine code on the PDP-10; in pymdl, the
+    # applicable host/interpreted routine).  Apply by delegating to that slot.
+    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
+            and app.items:
+        return apply(interp, app.items[0], arg_forms)
     raise MDLError("not applicable", app)
 
 

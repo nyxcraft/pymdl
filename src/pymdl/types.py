@@ -489,9 +489,14 @@ class Closure(Object):
 
 APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset, Closure)
 
+# compiled-subroutine TYPEs (ch19): structurally PRIMTYPE VECTOR, applied via
+# their code slot.  pymdl has no machine code, so these are our analog wrappers.
+_RSUBR_TYPES = ("RSUBR", "RSUBR-ENTRY", "QUICK-RSUBR", "QUICK-ENTRY")
+
 
 def is_applicable(obj: Object) -> bool:
-    return isinstance(obj, APPLICABLE_TYPES)
+    return (isinstance(obj, APPLICABLE_TYPES)
+            or getattr(obj, "type_name", None) in _RSUBR_TYPES)
 
 
 # --- Read-time constructs we cannot evaluate yet ---------------------------
