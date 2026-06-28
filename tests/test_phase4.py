@@ -9,7 +9,7 @@ pytestmark = pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone no
 
 
 def _load():
-    from pymdl.versions import zork_1977
+    from zork.versions import zork_1977
     return zork_1977().load_zork(verbose=False)
 
 
