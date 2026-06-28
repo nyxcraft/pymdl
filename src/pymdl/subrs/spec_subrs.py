@@ -306,9 +306,37 @@ def s_freeze(interp, args):
 
 @subr("FLOAD")
 def s_fload(interp, args):
-    # file load -- pymdl loads files itself (see versions.py and the per-version
-    # py/load.py), so the
-    # in-source <FLOAD "PRIM NBIN"> etc. are no-ops that report success.
+    """<FLOAD name1 name2 dev snm> — READ and EVAL every object in the named file,
+    like LOAD on a freshly OPENed read channel (ch11.7.2); returns "DONE".
+
+    When no file root is configured (interp._file_root unset), or the file isn't
+    found, this is a no-op that reports success -- the per-version loaders
+    (versions.py / py/load.py) drive file loading themselves and override FLOAD,
+    so in-source <FLOAD "PRIM NBIN"> etc. don't need it."""
+    if getattr(interp, "_file_root", None) is None:
+        return T.String("DONE")
+    from .system import _candidate_paths
+    import os
+    from .. import eval as _ev
+    from ..reader import Reader
+    paths = _candidate_paths(interp, args)
+    path = next((p for p in paths if os.path.isfile(p)), None)
+    if path is None:
+        return T.String("DONE")
+    data = open(path, encoding="latin-1").read()
+    r = Reader(data, interp)
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= len(data):
+            break
+        try:
+            obj = r.read()
+        except Exception:
+            break
+        _ev.evaluate(interp, obj)
     return T.String("DONE")
 
 

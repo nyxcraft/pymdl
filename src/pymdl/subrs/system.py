@@ -73,7 +73,32 @@ def s_endblock(interp, args):
 
 @subr("RESET")
 def s_reset(interp, args):
-    return args[0] if args else T.False_()      # rewind a channel: no-op for TTY
+    """<RESET channel> — rewind the channel to its beginning (ch11.7.7).  A file
+    read channel goes back to byte 0; a write channel back to the buffer start;
+    the TTY has nothing to rewind."""
+    ch = args[0] if args else None
+    if getattr(ch, "_filedata", None) is not None:
+        ch._filepos = 0
+    elif getattr(ch, "_wbuf", None) is not None:
+        ch._wpos = 0
+    return ch if ch is not None else T.False_()
+
+
+@subr("FILE-EXISTS?")
+def s_file_exists(interp, args):
+    """<FILE-EXISTS? name1 name2 dev snm> — T if the named file exists under the
+    file root, else #FALSE (ch11.2.4)."""
+    import os
+    for c in _candidate_paths(interp, args):
+        if os.path.isfile(c):
+            return T.Atom("T")
+    return T.False_()
+
+
+@subr("CHANLIST")
+def s_chanlist(interp, args):
+    """<CHANLIST> — a LIST of the currently-open CHANNELs (ch11.2.6)."""
+    return T.List(list(getattr(interp, "_channels", [])))
 
 
 @subr("XUNAME")
@@ -191,6 +216,7 @@ def s_open(interp, args):
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
         ch._filedata = open(path, encoding="latin-1").read()
         ch._filepos = 0
+        interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     if mode.startswith("PRINT"):
         if not cands:
@@ -203,8 +229,16 @@ def s_open(interp, args):
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
+        interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     return _channel()                                  # other modes: idle channel
+
+
+@subr("OPEN-NR")
+def s_open_nr(interp, args):
+    """<OPEN-NR ...> — like OPEN but does not RESET the channel (ch11.2.2).  Our
+    channels open at their start either way, so this is OPEN."""
+    return s_open(interp, args)
 
 
 @subr("CLOSE")
@@ -214,6 +248,9 @@ def s_close(interp, args):
     if wbuf is not None:                               # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
             f.write("".join(wbuf))
+    chans = getattr(interp, "_channels", None)
+    if chans and ch in chans:
+        chans.remove(ch)                               # no longer open (CHANLIST)
     if ch is not None and hasattr(ch, "set"):
         try:
             ch.set(1, T.Fix(0))                        # mark closed

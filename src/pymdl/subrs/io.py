@@ -177,10 +177,102 @@ def s_read(interp, args):
     return _read1(line) if line else T.False_()
 
 
+def _read_char(interp, args, peek):
+    """Next character of a channel.  From an OPENed file channel, read (and unless
+    ``peek``, consume) the next byte; at EOF apply the eof-routine if given, else
+    #FALSE.  From the TTY (our input is line-buffered, read whole by READSTRING)
+    return the line-terminator stub the parser's READCHRs expect."""
+    ch = args[0] if args else None
+    data = getattr(ch, "_filedata", None)
+    if data is not None:
+        pos = ch._filepos
+        if pos >= len(data):
+            if len(args) > 1:
+                from .. import eval as _ev
+                return _ev.evaluate(interp, args[1])
+            return T.False_()
+        if not peek:
+            ch._filepos = pos + 1
+        return T.Character(data[pos])
+    return T.Character("\n")
+
+
 @subr("READCHR")
 def s_readchr(interp, args):
-    """Consume/return the line terminator after READSTRING (newline)."""
-    return T.Character("\n")
+    """<READCHR channel [eof]> — read and consume the next character (ch11.1.1.2)."""
+    return _read_char(interp, args, peek=False)
+
+
+@subr("NEXTCHR")
+def s_nextchr(interp, args):
+    """<NEXTCHR channel [eof]> — the next character WITHOUT consuming it (ch11.1.1.3)."""
+    return _read_char(interp, args, peek=True)
+
+
+@subr("TYI")
+def s_tyi(interp, args):
+    """<TYI [channel]> — read one character immediately (ch11.8.3); here the same
+    as READCHR (host stdio gives us no raw single-key mode)."""
+    return _read_char(interp, args, peek=False)
+
+
+@subr("LOAD")
+def s_load(interp, args):
+    """<LOAD channel [oblist]> — READ and EVAL every object remaining on the
+    channel, until end-of-file; returns "DONE" (ch11.7.1)."""
+    ch = args[0] if args else None
+    data = getattr(ch, "_filedata", None)
+    if data is None:
+        return T.String("DONE")
+    from ..reader import Reader
+    from .. import eval as _ev
+    r = Reader(data, interp); r.i = ch._filepos
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= len(data):
+            break
+        try:
+            obj = r.read()
+        except Exception:
+            break
+        ch._filepos = r.i
+        _ev.evaluate(interp, obj)
+    ch._filepos = len(data)
+    return T.String("DONE")
+
+
+@subr("READB")
+def s_readb(interp, args):
+    """<READB channel uvector ...> — binary read: fill UVECTOR with successive
+    byte codes from the channel; return the count actually read (ch11.4.1.1)."""
+    ch = args[0] if args else None
+    uv = args[1] if len(args) > 1 else None
+    data = getattr(ch, "_filedata", None)
+    if data is None or not isinstance(uv, T._Seq):
+        return T.Fix(0)
+    pos, got = ch._filepos, 0
+    for i in range(1, uv.length() + 1):
+        if pos >= len(data):
+            break
+        uv.set(i, T.Fix(ord(data[pos]))); pos += 1; got += 1
+    ch._filepos = pos
+    return T.Fix(got)
+
+
+@subr("PRINTB")
+def s_printb(interp, args):
+    """<PRINTB channel uvector> — binary write: emit each FIX of UVECTOR as a byte
+    to the channel; return the UVECTOR (ch11.4.2.1)."""
+    ch = args[0] if args else None
+    uv = args[1] if len(args) > 1 else (args[0] if args else None)
+    target = ch if getattr(ch, "_wbuf", None) is not None else None
+    if isinstance(uv, T._Seq):
+        s = "".join(chr(x.value & 0xff) for x in uv.items if isinstance(x, T.Fix))
+        _emit(interp, s, target)
+    return uv if uv is not None else T.False_()
 
 
 @subr("CRLF")

@@ -434,3 +434,28 @@ def test_ch16_overflow_toggle():
     assert run('<OVERFLOW <>>') == 'T'        # was enabled; returns previous
     assert run('<OVERFLOW>') == '#FALSE ()'   # current state (now disabled)
     assert run('<OVERFLOW T>') == '#FALSE ()' # was disabled; returns previous
+
+
+def test_ch11_channels_and_chars(tmp_path):
+    # docs/mdl/11-input-output.md -- file channels: OPEN/READCHR/NEXTCHR/READB/
+    # LOAD/RESET/FILE-EXISTS?/CHANLIST/OPEN-NR (the TTY path is line-buffered).
+    (tmp_path / "data.txt").write_text('<SETG GX 42> <+ ,GX 1>')
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    assert ev('<FILE-EXISTS? "DATA" "TXT">') == 'T'
+    assert ev('<FILE-EXISTS? "NOPE" "X">') == '#FALSE ()'
+    ev('<SET C <OPEN "READ" "DATA" "TXT">>')
+    assert ev('<LENGTH <CHANLIST>>') == '1'
+    assert ev('<NEXTCHR .C>') == '!\\<'                 # peek, no consume
+    assert ev('<READCHR .C>') == '!\\<'                 # consume the <
+    assert ev('<NEXTCHR .C>') == '!\\S'                 # next char now
+    ev('<RESET .C>')
+    assert ev('<NEXTCHR .C>') == '!\\<'                 # rewound
+    assert ev('<LOAD .C>') == '"DONE"' and ev(',GX') == '42'
+    ev('<CLOSE .C>')
+    assert ev('<LENGTH <CHANLIST>>') == '0'
+    # READB fills a uvector with byte codes ('<' == 60)
+    ev('<SET C2 <OPEN-NR "READ" "DATA" "TXT">>')
+    ev('<SET U <IUVECTOR 4 0>>')
+    assert ev('<READB .C2 .U>') == '4' and ev('<1 .U>') == '60'
