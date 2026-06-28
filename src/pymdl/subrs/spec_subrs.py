@@ -280,6 +280,13 @@ def s_exp(interp, args):
     return T.Float(math.exp(_fnum(args[0], "EXP")))
 
 
+@subr("FREEZE")
+def s_freeze(interp, args):
+    # pin a structure so the GC won't move it; pymdl doesn't relocate, so this
+    # is a no-op that returns its argument (ch.22 storage management).
+    return args[0] if args else T.False_()
+
+
 @subr("FLOAD")
 def s_fload(interp, args):
     # file load -- pymdl loads files itself (see versions.py / zork.py), so the
