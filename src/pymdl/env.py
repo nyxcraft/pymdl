@@ -125,10 +125,11 @@ class Interpreter:
         self.input_reader = None             # or a callable () -> str for stdin
         self.scripted = False                # scripted play ends when queue empties
         # DOCUMENTED EXCEPTION (ch14.7.1): the manual starts with DECL-CHECK ON.
-        # pymdl's #DECL enforcement is intentionally advisory/incomplete (it does
-        # not model the full type lattice), so leaving it ON mis-fires on real
-        # game runtime paths.  We default it OFF; <DECL-CHECK T> enables the
-        # (partial) checks that ARE implemented.
+        # Our checker (now handling [N p], <<PRIMTYPE..>..>, SPECIAL, opaque types,
+        # atom-ACTIVATION/FRAME) checks 1977-12-15 clean, but the later 1978
+        # sources still surface checker/representation mismatches during LOAD
+        # (04-02 drops to ~87%).  Until those are ground through, default OFF;
+        # <DECL-CHECK T> enables the (now more accurate) FUNCTION-arg + SET checks.
         self.enforce_decl = False
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------

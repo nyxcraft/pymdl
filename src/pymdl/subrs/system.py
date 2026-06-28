@@ -349,7 +349,7 @@ def s_open(interp, args):
     # meaning; the classic <... local "NET" -1 ...> form listens on `local`.
     netspec = _net_spec(args)
     if netspec is not None:
-        if not getattr(interp, "allow_net", False):
+        if not getattr(interp, "allow_net", True):     # on by default; opt OUT
             return T.False_([T.String("NET disabled"), T.Fix(0), T.Fix(0)])
         return _net_open(interp, mode, netspec)
     if getattr(interp, "_file_root", None) is None:

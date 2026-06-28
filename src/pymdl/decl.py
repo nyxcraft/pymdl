@@ -26,9 +26,23 @@ _CATEGORY = {
     "ATOM": lambda o: isinstance(o, T.Atom),
 }
 
+# "system" TYPEs whose internal layout pymdl doesn't model element-by-element:
+# a <TYPE elt...> decl on these is satisfied by the TYPE alone.
+_OPAQUE = {"CHANNEL", "ACTIVATION", "FRAME", "OBLIST", "PROCESS", "TUPLE"}
+
 
 def _atom_name(p):
     return p.name if isinstance(p, T.Atom) else None
+
+
+def _named_decl(interp, name):
+    """A *named DECL* (ch14): an ATOM given a DECL Pattern via <PUT atom DECL pat>
+    (e.g. RAPPLIC == <OR ATOM FALSE OFFSET>).  Returns the Pattern or None."""
+    from .subrs.assoc import getprop
+    pat = getprop(interp, T.Atom(name), T.Atom("DECL"))
+    if pat is None or T.is_false(pat) or pat is True:
+        return None
+    return pat
 
 
 def matches(interp, obj, pattern) -> bool:
@@ -39,7 +53,25 @@ def matches(interp, obj, pattern) -> bool:
             return _CATEGORY[name](obj)
         if name == "FALSE":
             return T.is_false(obj)
-        return obj.type_name == name
+        # pymdl represents ACTIVATIONs/FRAMEs as tagged ATOMs (see control.py)
+        if name == "ACTIVATION":
+            return obj.type_name == "ACTIVATION" or hasattr(obj, "_activation")
+        if name == "FRAME":
+            return obj.type_name == "FRAME" or hasattr(obj, "_frame")
+        # a named DECL (RAPPLIC, ...): match against its associated Pattern
+        named = _named_decl(interp, name)
+        if named is not None and _atom_name(named) != name:
+            return matches(interp, obj, named)
+        # exact TYPE, or PRIMTYPE-compatible: a chtype whose PRIMTYPE is the named
+        # base type (PSTRING satisfies STRING, ROOM satisfies VECTOR), or whose
+        # PRIMTYPE matches the named NEWTYPE's primtype (a bare ATOM satisfies the
+        # NEWTYPE ACTION, primtype ATOM).  This is the structural tolerance the
+        # spec's "checked on creation" NEWTYPE model implies.
+        op = getattr(obj, "primtype", None)
+        if obj.type_name == name or op == name:
+            return True
+        nt = getattr(interp, "newtypes", {})
+        return name in nt and op == nt[name]
 
     # a FORM pattern: <OR ...> / <PRIMTYPE ...> / <type elt-patterns...>
     if isinstance(pattern, T.Form) and pattern.items:
@@ -52,6 +84,12 @@ def matches(interp, obj, pattern) -> bool:
             return obj.primtype == want
         if head == "ANY":
             return True
+        if head in ("SPECIAL", "UNSPECIAL"):      # specialty wrapper: match inner
+            return matches(interp, obj, rest[0]) if rest else True
+        # opaque "system" types whose internal layout we don't model element-wise
+        # (CHANNEL/ACTIVATION/FRAME/...): a <TYPE elt...> decl matches on type alone
+        if head in _OPAQUE and obj.type_name == head:
+            return True
         # <type ...elt-patterns...> : obj must be that type/category, and its
         # elements must match the element patterns (supporting a [REST p] tail)
         if head is not None:
@@ -59,6 +97,12 @@ def matches(interp, obj, pattern) -> bool:
                 # head may be a category (STRUCTURED) or a type name
                 if head not in _CATEGORY and obj.type_name != head:
                     return False
+            return _match_elements(interp, obj, rest)
+        # the head is itself a pattern, e.g. <<PRIMTYPE VECTOR> [REST ...]> : the
+        # object must satisfy that head-pattern, then its elements match the rest
+        if isinstance(pattern.items[0], (T.Form, T.Vector)):
+            if not matches(interp, obj, pattern.items[0]):
+                return False
             return _match_elements(interp, obj, rest)
 
     # a VECTOR pattern (e.g. the [REST p] form, or a structure template)
@@ -76,17 +120,42 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
     elems = (list(obj.value) if isinstance(obj, T.String) else list(obj.items))
     i = 0
     for pat in elt_patterns:
-        # a [REST ...] vector consumes all remaining elements
-        if isinstance(pat, T.Vector) and pat.items and _atom_name(pat.items[0]) == "REST":
-            reps = pat.items[1:]
-            k = 0
-            while i < len(elems):
-                rp = reps[k % len(reps)] if reps else None
-                if rp is not None and not _scalar_or_match(interp, elems[i], rp):
-                    return False
-                i += 1
-                k += 1
-            return True
+        if isinstance(pat, T.Vector) and pat.items:
+            head0 = pat.items[0]
+            # [REST p...] : every remaining element matches p... (cyclically)
+            if _atom_name(head0) == "REST":
+                reps = pat.items[1:]
+                k = 0
+                while i < len(elems):
+                    rp = reps[k % len(reps)] if reps else None
+                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                        return False
+                    i += 1
+                    k += 1
+                return True
+            # [N p...] : exactly N elements match p... (cyclically); a trailing
+            # REST after the count means "N or more" (e.g. [3 ANY], [1 REST FIX])
+            if isinstance(head0, T.Fix):
+                count = head0.value
+                tail = pat.items[1:]
+                rest = bool(tail) and _atom_name(tail[0]) == "REST"
+                reps = tail[1:] if rest else tail
+                for k in range(count):
+                    if i >= len(elems):
+                        return False
+                    rp = reps[k % len(reps)] if reps else None
+                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                        return False
+                    i += 1
+                if rest:
+                    k = 0
+                    while i < len(elems):
+                        rp = reps[k % len(reps)] if reps else None
+                        if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                            return False
+                        i += 1; k += 1
+                    return True
+                continue
         if i >= len(elems):
             return False
         if not _scalar_or_match(interp, elems[i], pat):

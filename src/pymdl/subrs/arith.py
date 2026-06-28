@@ -27,33 +27,43 @@ def _result(val, is_float):
     return T.Float(val) if is_float else T.Fix(wrap_fix(val))
 
 
-def _fold(args, op, ident, unary=None):
+def _checked(interp, val, is_float):
+    """Result for + - * / : when OVERFLOW is enabled (default; ch16.9), signal an
+    error if a FIX result leaves the 36-bit signed range, instead of wrapping
+    silently.  (Bit ops and MIN/MAX/ABS keep plain wrapping -- not in scope.)"""
+    if (not is_float and getattr(interp, "_overflow", True)
+            and not (-_HALF <= val < _HALF)):
+        raise MDLError("ARITHMETIC-OVERFLOW", T.Fix(wrap_fix(val)))
+    return _result(val, is_float)
+
+
+def _fold(interp, args, op, ident, unary=None):
     if not args:
         return T.Fix(ident)
     vals = [_num(a) for a in args]
     if len(vals) == 1 and unary is not None:
         v, f = vals[0]
-        return _result(unary(v), f)
+        return _checked(interp, unary(v), f)
     acc, isf = vals[0]
     for v, f in vals[1:]:
         isf = isf or f
         acc = op(acc, v)
-    return _result(acc, isf)
+    return _checked(interp, acc, isf)
 
 
 @subr("+")
 def s_add(interp, args):
-    return _fold(args, lambda a, b: a + b, 0)
+    return _fold(interp, args, lambda a, b: a + b, 0)
 
 
 @subr("-")
 def s_sub(interp, args):
-    return _fold(args, lambda a, b: a - b, 0, unary=lambda v: -v)
+    return _fold(interp, args, lambda a, b: a - b, 0, unary=lambda v: -v)
 
 
 @subr("*")
 def s_mul(interp, args):
-    return _fold(args, lambda a, b: a * b, 1)
+    return _fold(interp, args, lambda a, b: a * b, 1)
 
 
 @subr("/")
@@ -72,7 +82,7 @@ def s_div(interp, args):
             if v == 0:
                 raise MDLError("division by zero")
             acc = int(acc / v)          # truncate toward zero
-    return _result(acc, isf)
+    return _checked(interp, acc, isf)
 
 
 @subr("MOD")

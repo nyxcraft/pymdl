@@ -78,8 +78,13 @@ def test_enforcement(ip):
 
 
 def test_enforcement_off_by_default():
+    # DECL-CHECK defaults OFF here (documented exception: the 1978 sources surface
+    # checker/representation mismatches under our partial checker); <DECL-CHECK T>
+    # turns on the FUNCTION-arg + SET checks.
     ip = new_interpreter()
     assert ip.enforce_decl is False
     evaluate(ip, read('<DEFINE G (N) #DECL ((N) FIX) 1>'))
-    # no error even with a wrong-typed arg when checking is off
-    assert evaluate(ip, read('<G "x">')).value == 1
+    assert evaluate(ip, read('<G "x">')).value == 1     # not checked while off
+    evaluate(ip, read('<DECL-CHECK T>'))
+    with pytest.raises(MDLError):
+        evaluate(ip, read('<G "x">'))                   # now caught

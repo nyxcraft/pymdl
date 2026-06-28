@@ -500,7 +500,7 @@ def test_ch11_int_channels():
 
 
 def test_ch11_net_tcp():
-    # docs/mdl/11-io.md 11.10 -- NET as a modern TCP substitute, off by default.
+    # docs/mdl/11-io.md 11.10 -- NET as a modern TCP substitute, on by default.
     import socket, threading
     from pymdl import read_all
     def run(ip, s):
@@ -508,8 +508,8 @@ def test_ch11_net_tcp():
         for o in read_all(s):
             r = evaluate(ip, o)
         return unparse(r)
-    # off by default -> #FALSE (device unavailable)
-    ip = new_interpreter()
+    # opting out (allow_net False) -> #FALSE (device unavailable)
+    ip = new_interpreter(); ip.allow_net = False
     assert run(ip, '<OPEN "PRINT" "NET:127.0.0.1:65000">').startswith('#FALSE')
     # a one-shot localhost server we drive from pymdl
     def serve(handler):
@@ -536,3 +536,21 @@ def test_ch11_net_tcp():
     assert run(ip, '<SET R <OPEN "READ" "NET:127.0.0.1:%d">> '
                    '(<READCHR .R> <READCHR .R> <READCHR .R>)' % port) == '(!\\w !\\o !\\r)'
     assert run(ip, '<1 <NETSTATE .R>>') == '1'
+
+
+def test_ch18_octal_sign_extension_and_overflow():
+    # docs/mdl/18-machine-words-and-bits.md -- octal *...* is a 36-bit word, so
+    # the top bit makes it a negative FIX; flag-combining stays in range.  And
+    # OVERFLOW (ch16.9, on by default) signals out-of-range +,-,*,/.
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    assert ev('*377*') == '255'
+    assert ev('*400000000000*') == '-34359738368'    # 2^35 -> -2^35 (sign bit)
+    assert ev('*777777777777*') == '-1'              # all ones
+    # LONG-TELL+1 pattern: <+ -2^35 1> is in range (no false overflow)
+    assert ev('<+ *400000000000* 1>') == '-34359738367'
+    # a genuine out-of-range result errors while OVERFLOW is on
+    import pytest as _pt
+    with _pt.raises(Exception):
+        ev('<* 1000000 1000000>')                    # 10^12 > 2^35-1

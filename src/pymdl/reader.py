@@ -390,11 +390,14 @@ def _parse_number(tok: str):
     """Return a Fix/Float for a numeric token, else None."""
     if tok == "":
         return None
-    # octal  *377*
+    # octal  *377*  -- a 36-bit word pattern, so sign-extend: a value with the
+    # top (2^35) bit set is a negative FIX in two's complement (e.g.
+    # *400000000000* is -2^35, *777777777777* is -1).
     if len(tok) >= 3 and tok[0] == "*" and tok[-1] == "*":
         body = tok[1:-1]
         if body and all(ch in "01234567" for ch in body):
-            return T.Fix(int(body, 8))
+            v = int(body, 8)
+            return T.Fix(((v + (1 << 35)) % (1 << 36)) - (1 << 35))
         return None
     body = tok
     sign = ""

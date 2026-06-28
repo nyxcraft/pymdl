@@ -33,8 +33,11 @@ def test_arith(src, want):
 def test_fix_wraparound():
     assert wrap_fix(2**35) == -(2**35)
     assert wrap_fix(2**36) == 0
-    # (2^35 - 1) + 1 wraps to -2^35
-    assert s(f"<+ {2**35 - 1} 1>") == str(-(2**35))
+    # OVERFLOW is enabled by default (ch16.9): an out-of-range + signals an error
+    with pytest.raises(MDLError):
+        s(f"<+ {2**35 - 1} 1>")
+    # with OVERFLOW disabled, (2^35 - 1) + 1 wraps to -2^35
+    assert s(f"<PROG () <OVERFLOW <>> <+ {2**35 - 1} 1>>") == str(-(2**35))
 
 
 def test_fix_float_coerce():

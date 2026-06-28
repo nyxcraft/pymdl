@@ -51,10 +51,10 @@ def new_interpreter() -> Interpreter:
         putprop(interp, types.Atom(nm), obl, get_oblist(interp, nm))
     # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
     # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
-    outchan = types.Vector([types.Fix(0) for _ in range(30)])
+    outchan = types.Vector([types.Fix(0) for _ in range(30)]).chtype("CHANNEL")
     # INCHAN cells are sub-vectors: CONTIN does <PUT <1 <BACK ,INCHAN>> 6 ...>
     inchan = types.Vector([types.Vector([types.Fix(0) for _ in range(40)])
-                           for _ in range(30)]).view(3)
+                           for _ in range(30)]).view(3).chtype("CHANNEL")
     interp.setg("OUTCHAN", outchan)
     interp.setg("INCHAN", inchan)
     interp.setg("INBUF", types.String(" " * 200))
