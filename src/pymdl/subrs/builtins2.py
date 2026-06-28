@@ -217,21 +217,24 @@ def f_unwind(interp, forms):
 
 @subr("PARSE")
 def s_parse(interp, args):
-    from ..reader import read
+    from ..reader import Reader, _SKIP
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
     try:
-        return read(text)
+        # eval_pct: % / %% evaluate at parse time, in the current dynamic
+        # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom)
+        obj = Reader(text, interp, eval_pct=True).read()
+        return T.False_() if obj is _SKIP else obj   # bare %%: no object
     except Exception:
         return T.False_()
 
 
 @subr("LPARSE")
 def s_lparse(interp, args):
-    from ..reader import read_all
+    from ..reader import Reader
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
-    return T.List(read_all(text))
+    return T.List(Reader(text, interp, eval_pct=True).read_all())
 
 
 @subr("UNPARSE")

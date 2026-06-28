@@ -125,6 +125,39 @@ def test_ch17_read_time_eval_void():
     ])
 
 
+def test_ch17_defmac_and_expand():
+    # docs/mdl/17-macro-operations.md 17.2.1 -- a MACRO EVALs twice; EXPAND does
+    # only the first EVAL (the expansion).
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip, eval_pct=True).read()))
+    ev('<DEFMAC INC (ATM "OPTIONAL" (N 1))'
+       '        <FORM SET .ATM <FORM + <FORM LVAL .ATM> .N>>>')
+    assert ev('<SET X 1>') == '1'
+    assert ev('<INC X>') == '2'
+    assert ev('.X') == '2'
+    assert ev("<EXPAND '<INC X>>") == '<SET X <+ .X 1>>'
+
+
+def test_ch17_macro_via_parse_and_percent():
+    # docs/mdl/17-macro-operations.md 17.2.1 -- the "clearer" PARSE + % form.
+    # % is evaluated at PARSE time, in the macro's just-bound environment, so the
+    # macro args appear in the expansion.  (The manual's terse "<+ %.ATM %.N>" is
+    # illustrative; the runnable form needs .%.ATM so the expansion reads .X, not
+    # the bare atom X -- bare atoms self-EVAL in MDL and aren't numbers.)
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip, eval_pct=True).read()))
+    ev('<DEFMAC INC (ATM "OPTIONAL" (N 1))'
+       '        <PARSE "<SET %.ATM <+ .%.ATM %.N>>">>')
+    assert ev('<SET Y 5>') == '5'
+    assert ev('<INC Y>') == '6'
+    assert ev('.Y') == '6'
+    assert ev("<EXPAND '<INC Y>>") == '<SET Y <+ .Y 1>>'
+
+
 def test_ch6_type_system():
     # docs/mdl/06-data-types.md -- TYPE / PRIMTYPE / TYPEPRIM / CHTYPE.  A LIST
     # CHTYPEd to FORM must print as <...> (surface syntax follows TYPE, not the

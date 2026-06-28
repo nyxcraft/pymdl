@@ -34,6 +34,11 @@ class ReadError(Exception):
     pass
 
 
+# sentinel returned for a read-time-evaluated `%%form` (eval for side effect,
+# contribute nothing to the structure being built); callers skip it.
+_SKIP = object()
+
+
 _WS = " \t\n\r\f"
 # characters that always delimit / are syntactically special
 _SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
@@ -74,11 +79,18 @@ def _oblist_path(interp):
 
 
 class Reader:
-    def __init__(self, text: str, interp=None):
+    def __init__(self, text: str, interp=None, eval_pct=False):
         self.s = text
         self.i = 0
         self.n = len(text)
         self.interp = interp        # when set, honor an active <BLOCK> read path
+        # eval_pct: evaluate % / %% *immediately* during READ (ch17.1.1).  This is
+        # MDL's true semantics, but the file-LOAD pipeline is built around deferred
+        # ReadEval nodes (a file's %,GVAL may reference a global defined by a later
+        # form, and game macro/object templates bake % at apply time), so LOAD
+        # leaves this off.  PARSE/LPARSE turn it on, which is what the ch17.2.1
+        # "PARSE + %" macro idiom needs: % must see the macro's just-bound args.
+        self.eval_pct = eval_pct
 
     def _intern_bare(self, name: str) -> "T.Atom":
         """Resolve a bare PNAME against the reader's current OBLIST path -- MDL's
@@ -153,7 +165,9 @@ class Reader:
     def read_all(self):
         out = []
         while not self.at_end():
-            out.append(self.read())
+            obj = self.read()
+            if obj is not _SKIP:                 # %%form at top level: side effect only
+                out.append(obj)
         return out
 
     def read(self) -> T.Object:
@@ -188,7 +202,14 @@ class Reader:
             if self._peek() == "%":
                 self.i += 1
                 discard = True
-            return T.ReadEval(self.read(), discard=discard)
+            inner = self.read()
+            # Immediate read-time eval only when eval_pct is set (PARSE/LPARSE);
+            # otherwise defer via a ReadEval node (file LOAD, pure parsing).
+            if self.eval_pct and self.interp is not None:
+                from . import eval as _ev
+                val = _ev.evaluate(self.interp, inner)
+                return _SKIP if discard else val
+            return T.ReadEval(inner, discard=discard)
         if c == "#":
             self.i += 1
             return self._read_typed()
@@ -214,7 +235,9 @@ class Reader:
             if self.s[self.i] == close_c:
                 self.i += 1
                 return cls(items)
-            items.append(self.read())
+            obj = self.read()
+            if obj is not _SKIP:                 # %%form: evaluated, splices nothing
+                items.append(obj)
 
     def _read_bang(self):
         """Handle the '!' family: ![ uvector, !< segment, !.X/!,X segment, !\\ char."""
@@ -253,7 +276,9 @@ class Reader:
             if self.s[self.i] == "]":             # tolerate plain ']' close
                 self.i += 1
                 return T.Uvector(items)
-            items.append(self.read())
+            obj = self.read()
+            if obj is not _SKIP:                  # %%form: evaluated, splices nothing
+                items.append(obj)
 
     def _read_segment_form(self):
         assert self.s[self.i] == "<"
