@@ -14,10 +14,15 @@ def _load():
 
 
 def test_all_files_load_fully():
-    """Every top-level form in all ten files must evaluate without error."""
+    """Every high-level form in all loaded files must evaluate without error.
+
+    Report rows are (name, ok|status, total, asm, first_err); rows whose 2nd
+    field is a status string (prim->'shims', tell->'pymac') have no forms."""
     ip, report = _load()
-    for label, total, ok, err in report:
-        assert ok == total, f"{label}: {ok}/{total} ({err})"
+    for name, ok, total, asm, err in report:
+        if not isinstance(ok, int):
+            continue
+        assert ok == total, f"{name}: {ok}/{total} ({err})"
 
 
 def test_world_is_populated():
