@@ -84,6 +84,7 @@ class Interpreter:
         self.activations: list = []          # PROG/REPEAT/FUNCTION targets
         self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
         self.assocs: dict = {}               # (item-key, indicator-key) -> value
+        self.gdecls: dict = {}               # (atom-name, oblist) -> global DECL pattern
         self.oblists: dict = {}              # oblist name -> {atom-name: Atom}
         self.out = sys.stdout                # current output channel (TTY)
         self.input_lines: list = []          # queued input lines (scripted play)
@@ -103,12 +104,13 @@ class Interpreter:
               if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
         state = (gv, self.lvals, dict(self.assocs), oblists,
-                 getattr(self, "_rng", None))
+                 getattr(self, "_rng", None), dict(self.gdecls))
         return copy.deepcopy(state)
 
     def restore(self, snap):
         import copy
-        gv, lvals, assocs, oblists, rng = copy.deepcopy(snap)
+        gv, lvals, assocs, oblists, rng, gdecls = copy.deepcopy(snap)
+        self.gdecls = gdecls
         # keep builtins, replace the game GVALs
         from . import types as T
         for k in [k for k, v in self.gvals.items()

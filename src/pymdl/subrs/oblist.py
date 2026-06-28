@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
-from .registry import subr
+from .registry import subr, fsubr
 from .pred import mdl_bool
 
 
@@ -113,10 +113,53 @@ def s_gunassign(interp, args):
     return a
 
 
-@subr("GDECL")
-def s_gdecl(interp, args):
-    # global DECL declaration: recorded but not enforced in Phase 3
+def _decl_key(o):
+    """The gdecls key for an ATOM or a GVAL locative (LOCD from GLOC)."""
+    if isinstance(o, T.Atom):
+        return (o.name, o.oblist)
+    if isinstance(o, T.Locative) and o.kind == "dict" and isinstance(o.key, tuple):
+        return o.key                         # (name, oblist) of a GVAL slot
+    return None
+
+
+@fsubr("GDECL")
+def s_gdecl(interp, forms):
+    """<GDECL (atom...) decl (atom...) decl ...> — record the DECL of each atom's
+    global value (advisory; retrievable with GET-DECL).  Not enforced (ch14)."""
+    for i in range(0, len(forms) - 1, 2):
+        names, pat = forms[i], forms[i + 1]
+        if isinstance(names, T._Seq):
+            for nm in names.items:
+                if isinstance(nm, T.Atom):
+                    interp.gdecls[(nm.name, nm.oblist)] = pat
+    return T.Atom("T")
+
+
+@subr("GET-DECL")
+def s_get_decl(interp, args):
+    """<GET-DECL loc-or-offset> — the DECL of an OFFSET, or of an ATOM's global
+    value (via the ATOM or a GLOC locative); #FALSE if none (ch14)."""
+    o = args[0]
+    if isinstance(o, T.Offset):
+        return o.decl if o.decl is not None else T.False_()
+    key = _decl_key(o)
+    if key is not None:
+        return interp.gdecls.get(key, T.False_())
     return T.False_()
+
+
+@subr("PUT-DECL")
+def s_put_decl(interp, args):
+    """<PUT-DECL loc-or-offset pattern> — set the DECL of an OFFSET or an ATOM's
+    global value; returns the identifier (ch14)."""
+    o, pat = args[0], args[1]
+    if isinstance(o, T.Offset):
+        o.decl = pat
+        return o
+    key = _decl_key(o)
+    if key is not None:
+        interp.gdecls[key] = pat
+    return o
 
 
 @subr("USE")

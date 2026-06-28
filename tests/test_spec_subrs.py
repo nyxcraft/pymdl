@@ -152,3 +152,26 @@ def test_read_objects_from_channel(tmp_path):
     assert s('<READ ,IN>', ip) == "(1 2 3)"
     assert s('<READ ,IN>', ip) == "#FALSE ()"            # EOF
     assert s("<READ ,IN '<QUOTE DONE>>", ip) == "DONE"   # EOF routine
+
+
+def test_gdecl_get_put_decl():
+    """GDECL records a global value's DECL; GET-DECL/PUT-DECL retrieve/set it
+    (ch14).  Advisory only -- not enforced."""
+    ip = new_interpreter()
+    # GDECL is an FSUBR: atoms and pattern are literal (no quoting)
+    s('<GDECL (X Y) <OR FIX FLOAT>>', ip)
+    assert s("<GET-DECL 'X>", ip) == "<OR FIX FLOAT>"
+    assert s("<GET-DECL 'Y>", ip) == "<OR FIX FLOAT>"
+    assert s("<GET-DECL 'UNDECLARED>", ip) == "#FALSE ()"
+    # also reachable through a GLOC locative
+    s('<SETG X 5>', ip)
+    assert s('<GET-DECL <GLOC X>>', ip) == "<OR FIX FLOAT>"
+    # PUT-DECL sets an atom's global DECL (pattern is evaluated -> quote it)
+    s("<PUT-DECL 'Z '<LIST [REST FIX]>>", ip)
+    assert s("<GET-DECL 'Z>", ip) == "<LIST [REST FIX]>"
+    # OFFSET DECLs
+    assert s('<GET-DECL <OFFSET 3 FIX>>', ip) == "FIX"
+    assert s("<SET O <OFFSET 5>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "STRING"
+    # a recorded DECL drives DECL?
+    assert s("<DECL? 3 <GET-DECL 'X>>", ip) == "T"
+    assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"
