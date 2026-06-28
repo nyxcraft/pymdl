@@ -1,7 +1,7 @@
 """The MDL reader (parser) — Phase 1, standard surface syntax.
 
 Recursive-descent over a character buffer.  Covers the syntax used by the MDL
-manual / Primer and by most of the Zork sources:
+manual / Primer:
 
     < ... >      FORM            ( ... )   LIST          [ ... ]   VECTOR
     ![ ... !]    UVECTOR         !< ... !> SEGMENT        "str"     STRING
@@ -225,7 +225,7 @@ class Reader:
         """#TYPE obj  ->  CHTYPE obj to TYPE.
 
         Special game form  #TYPE { a b c }  ->  the constructor call <TYPE a b c>
-        (this is exactly how dung.56's #ROOM{...}/#EXIT{...}/#FIND-OBJ{...} read;
+        (this is how a game's #ROOM{...}/#EXIT{...}/#FIND-OBJ{...} templates read;
         see docs/PHASE0.md §3 and PHASE4.md).
         """
         self._skip_ws()

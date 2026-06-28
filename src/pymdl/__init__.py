@@ -1,7 +1,7 @@
 """pymdl — an MDL (MUDDLE) interpreter in Python.
 
 Phases 1-2: reader, type system, printer (round-trip), the evaluator, and the
-core SUBR/FSUBR set.  Builtin breadth, DECL, and loading Zork come later.
+core SUBR/FSUBR set.  Builtin breadth, DECL, and game loading come later.
 """
 from . import types
 from .reader import read, read_all, Reader, ReadError
@@ -21,7 +21,7 @@ def new_interpreter() -> Interpreter:
         _sys.setrecursionlimit(12000)
     interp = Interpreter()
     register_all(interp)
-    # version stamp: Zork's `<L? ,MUDDLE 100>` gate must be false (we target 104+)
+    # version stamp: an MDL program's `<L? ,MUDDLE 100>` gate must be false (we target 104+)
     interp.setg("MUDDLE", types.Fix(105))
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its

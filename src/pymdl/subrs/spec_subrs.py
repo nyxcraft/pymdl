@@ -1,5 +1,5 @@
-"""General-purpose SUBRs from the MDL manual (Appendix 2) that Zork doesn't
-use but that round out the language: predicates (STRUCTURED?/BOUND?/GBOUND?/
+"""General-purpose SUBRs from the MDL manual (Appendix 2) that the games
+don't use but that round out the language: predicates (STRUCTURED?/BOUND?/GBOUND?/
 LEGAL?/MANIFEST?), structure ops (CONS/SORT/SUBSTRUC kin), word ops (ROT),
 string compare (STRCOMP), type/offset helpers (TYPEPRIM/OFFSET), and the
 binding mutators (UNASSIGN/MANIFEST/UNMANIFEST).
@@ -301,7 +301,8 @@ def s_freeze(interp, args):
 
 @subr("FLOAD")
 def s_fload(interp, args):
-    # file load -- pymdl loads files itself (see versions.py / zork.py), so the
+    # file load -- pymdl loads files itself (see versions.py and the per-version
+    # py/load.py), so the
     # in-source <FLOAD "PRIM NBIN"> etc. are no-ops that report success.
     return T.String("DONE")
 

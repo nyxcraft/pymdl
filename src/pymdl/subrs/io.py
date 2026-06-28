@@ -1,6 +1,6 @@
 """TTY output SUBRs: PRINC PRIN1 PRINT CRLF TERPRI.
 
-Zork's runtime is overwhelmingly TTY in/out; channels and READ arrive in Phase 3.
+MDL game runtimes are overwhelmingly TTY in/out; channels and READ arrive in Phase 3.
 Output goes to ``interp.out``.
 """
 from __future__ import annotations

@@ -105,5 +105,5 @@ def s_gdecl(interp, args):
 
 @subr("USE")
 def s_use(interp, args):
-    # package loading: not needed (Zork's only USE is version-gated off)
+    # package loading: not needed (the games we load gate their only USE off by version)
     return T.False_()

@@ -10,10 +10,10 @@ pytestmark = pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone no
 def _run(cmds):
     # capture the transcript up to end-of-input or the first unhandled error
     # (some post-turn demon/clock paths are still incomplete — Phase 5 tail)
-    from pymdl.zork import play
+    from pymdl.versions import zork_1977
     buf = io.StringIO()
     try:
-        play(commands=list(cmds), out=buf)
+        zork_1977().play(commands=list(cmds), out=buf)
     except (SystemExit, Exception):
         pass
     return buf.getvalue()

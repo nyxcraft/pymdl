@@ -1,4 +1,4 @@
-"""Standard-library macros Zork relies on but that aren't in its source.
+"""Standard-library macros MDL programs rely on but that aren't in core MDL.
 
 These were resident in the version-104 environment (see docs/PHASE0.md §4):
 NEWSTRUC, FLAGWORD, PSETG, MSETG, and TELL.  Implemented in Python here so the
@@ -81,7 +81,7 @@ def f_tell(interp, forms):
     """TELL: print STRING/value args in order; FIX args are CRLF control bits
     (1=POST-CRLF, 2=PRE-CRLF, 0=none); default is POST-CRLF if no bits given.
     Atoms D/CR are handled (D prints the current object's short description,
-    as used by the melee tables); other atoms print via PRINC.
+    as used by message tables); other atoms print via PRINC.
     """
     vals = [_ev.evaluate(interp, f) for f in forms]
     bits = None
@@ -112,7 +112,7 @@ def f_tell(interp, forms):
 
 def _describe_current(interp):
     """The 'D' token: short description of the object being talked about
-    (the parser direct object ,PRSO), used by the melee message tables."""
+    (the parser direct object ,PRSO), used by message tables."""
     if interp.gassigned("PRSO"):
         obj = interp.gval("PRSO")
         if isinstance(obj, T._Seq) and obj.length() >= 3:
