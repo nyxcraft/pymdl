@@ -174,7 +174,11 @@ def s_open(interp, args):
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
         if path is None:
-            return T.False_()
+            # A failed OPEN is a FALSE carrying items, so callers that probe the
+            # error code -- RECOPEN does <3 .CH> -- don't fault; item 3 is a
+            # generic "not found" (not ITS file-busy/no-access), so RECOPEN falls
+            # through to creating the log with OPEN "PRINT".
+            return T.False_([T.Fix(0), T.Fix(0), T.Fix(0)])
         ch = _channel()
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
         ch._filedata = open(path, encoding="latin-1").read()
