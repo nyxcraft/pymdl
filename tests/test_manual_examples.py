@@ -419,3 +419,18 @@ def test_ch14_special_declarations():
     assert run('<SPECIAL-MODE>') == 'UNSPECIAL'        # initial default
     assert run('<SPECIAL-MODE SPECIAL>') == 'UNSPECIAL' and run('<SPECIAL-MODE>') == 'SPECIAL'
     assert run('<UNSPECIAL FOO>') == 'FOO'
+
+
+def test_ch16_overflow_toggle():
+    # docs/mdl/16-errors-frames-etc.md 16.9 -- OVERFLOW toggles over/underflow
+    # errors (initially enabled) and returns the previous (or current) state.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<OVERFLOW <>>') == 'T'        # was enabled; returns previous
+    assert run('<OVERFLOW>') == '#FALSE ()'   # current state (now disabled)
+    assert run('<OVERFLOW T>') == '#FALSE ()' # was disabled; returns previous

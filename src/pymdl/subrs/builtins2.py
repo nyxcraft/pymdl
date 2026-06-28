@@ -151,6 +151,22 @@ def s_error(interp, args):
     raise MDLError(msg or "ERROR", *args)
 
 
+@subr("OVERFLOW")
+def s_overflow(interp, args):
+    """<OVERFLOW false-or-any> — enable/disable arithmetic over/underflow errors;
+    returns the previous state (with no argument, the current state).  Initial
+    state is enabled (ch16.9).
+
+    DOCUMENTED EXCEPTION: pymdl's FIX arithmetic is exact 36-bit two's-complement
+    WRAPPING (the flag words the game builds rely on bits up through the sign
+    bit), so +/-/*//  never actually signal overflow.  This toggle tracks state
+    faithfully but has no enforcement effect."""
+    prev = getattr(interp, "_overflow", True)
+    if args:
+        interp._overflow = not T.is_false(args[0])
+    return T.Atom("T") if prev else T.False_()
+
+
 @subr("ERRET")
 def s_erret(interp, args):
     """<ERRET value [frame]> -- strip the control stack to ``frame`` (default: the
