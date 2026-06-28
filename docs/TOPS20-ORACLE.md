@@ -21,32 +21,42 @@ The gunkies recipe (Running TOPS-20 V4.1 under SIMH) is the route.
   must be unpacked to real 36-bit PDP-10 words before a PDP-10 can use them.
 
 ## Progress (2026-06-27)
-**Fully automated the TOPS-20 V4.1 install up to the monitor booting.** The
-script `tools/oracle/tops20-install.ini` drives, non-interactively via
-EXPECT/SEND, the entire dialog:
+**TOPS-20 V4.1 is fully installed under automation.** `tools/oracle/tops20-install.ini`
+drives the ENTIRE install non-interactively via EXPECT/SEND and restores all
+three savesets to `t20.dsk` (now ~317 MB):
 
-- the **V4.1 boot workaround** (`break 7` → `boot tu` → `dep 40127
-  770000000000` → continue) → reaches `MTBOOT>`,
-- `MTBOOT>/L`, `/G143`,
-- the structure dialog (replace FS, define PS, 1 pack, channel/unit 0,0, default
-  swapping/front-end/bootstrap, prototype BAT blocks) → `[STRUCTURE "PS"
-  SUCCESSFULLY DEFINED]` `[PS MOUNTED]`,
-- date/time + confirm, `WHY RELOAD? INSTALLATION`,
-- → the monitor comes up: `RUNNING DDMP`, `NO SYSJOB`.
+- V4.1 boot workaround (`break 7` → `boot tu` → `dep 40127 770000000000` →
+  continue) → `MTBOOT>` → `/L`, `/G143`,
+- structure dialog → `[STRUCTURE "PS" SUCCESSFULLY DEFINED]`, date, `WHY RELOAD?
+  INSTALLATION` → monitor up (`NO SYSJOB`),
+- `^C` (sent on `NO SYSJOB`, after a delay) → `NO EXEC` → `MX>`,
+- `MX>` `GMTA0:` ×2, `S` → the EXEC banner `TOPS-20 Command processor 5.1(1354)`,
+- `@ENABLE`, `$RUN MTA0:` → DLUSER `LOAD`/`EXIT`, `$RUN MTA0:` → DUMPER,
+- DUMPER `TAPE MTA0:` then `RESTORE PS:<*>*.*.* PS:<SYSTEM>*.*.*` (and `<SUBSYS>`,
+  `<UETP.LIB>`) → three "End of saveset", `EXIT`, `UNLOAD MTA0:`.
 
-That is TOPS-20 booting under full automation. Verified reproducible.
+**Two non-obvious tricks** that unblocked it: (a) the V4.1 boot bug deposit;
+(b) the mini-exec `MX>` recognises commands on the **first character**, so full
+words spill extra letters as commands (`START` → START + the `R` fires RESET) —
+send only the recognition char + arg (`GMTA0:`, `S`).  The TOPS-20 EXEC ($/@)
+takes full words fine.
 
 ## Open items (next session)
-1. **Wake the operator EXEC.** After `NO SYSJOB` the monitor idles; a `^C` should
-   give the `@` EXEC. `send after=2000000,"\003"` hasn't yielded `@` yet — try a
-   larger delay, a CR after, or sending to the FE line explicitly.
-2. **Restore the full system from tape** (DUMPER) so `<SUBSYS>` programs exist;
-   then `SAVE` a bootable monitor and reboot from `t20.dsk`.
-3. **Get MDL + save into TOPS-20.** Unpack `mdl104.exe`/`madadv.save` from the
+1. **Boot the installed disk.** `boot rp` currently HALTs at PC 377033 — the disk
+   isn't booting via the plain command. Likely a missing post-restore config step
+   (make-bootable / write the boot block / SETSPD) before shutdown, or the KS10
+   needs a different disk-boot sequence. The full stock install does system
+   config after `UNLOAD` (the gunkies transcript's "disk usage / config before
+   ^F"); we stopped at `UNLOAD`. Add those steps, then boot from `t20.dsk` to a
+   real `@` EXEC (no `MX>`).
+2. **Get MDL + save into TOPS-20.** Unpack `mdl104.exe`/`madadv.save` from the
    5-byte transport format to real 36-bit words (reuse the `tools/save_decode.py`
-   word codec), wrap them in a SIMH `.tap`, and DUMPER-restore into the FS.
-4. **Run.** `@RUN MDL104` then `<RESTORE "madadv.save">` → authentic game →
+   word codec), wrap in a SIMH `.tap`, DUMPER-restore into the FS.
+3. **Run.** `@RUN MDL104`, then `<RESTORE "madadv.save">` → authentic game →
    diff transcripts against pymdl (`tools/playthrough.py`).
+
+`tools/oracle/tops20-install.ini` is the verified installer (uses relative
+`i.tap`/`t20.dsk`; run it from `~/tops20-oracle/`).
 
 ## Note
 `~/tops20-oracle/` (tape, disk, logs) is outside the repo. Only the recipe
