@@ -280,6 +280,18 @@ def s_exp(interp, args):
     return T.Float(math.exp(_fnum(args[0], "EXP")))
 
 
+@subr("RSUBR-LINK")
+def s_rsubr_link(interp, args):
+    # toggles the compiled-RSUBR auto-link feature; nothing to link in pymdl.
+    return T.False_()
+
+
+@subr("GC-MON")
+def s_gc_mon(interp, args):
+    # garbage-collection monitor on/off; no-op (Python manages storage).
+    return args[0] if args else T.False_()
+
+
 @subr("FREEZE")
 def s_freeze(interp, args):
     # pin a structure so the GC won't move it; pymdl doesn't relocate, so this
