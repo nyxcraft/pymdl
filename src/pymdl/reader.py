@@ -43,11 +43,63 @@ def _is_constituent(c: str) -> bool:
     return c != "" and c not in _SPECIAL
 
 
+# OBLISTs whose interned atoms carry the default (None) namespace tag, so the
+# existing (name, None) global keying is preserved: MDL's INITIAL (default user
+# oblist) and ROOT (where the SUBRs live) both map to None here.
+_DEFAULT_OBLISTS = ("INITIAL", "ROOT")
+
+
+def _intern(ob, name: str) -> "T.Atom":
+    """Find-or-create the atom NAME in OBLIST ``ob`` (one atom per pname/oblist)."""
+    a = ob.table.get(name)
+    if a is None:
+        a = T.Atom(name, None if ob.name in _DEFAULT_OBLISTS else ob.name)
+        ob.table[name] = a
+    return a
+
+
 class Reader:
-    def __init__(self, text: str):
+    def __init__(self, text: str, interp=None):
         self.s = text
         self.i = 0
         self.n = len(text)
+        self.interp = interp        # when set, honor an active <BLOCK> read path
+
+    def _intern_bare(self, name: str) -> "T.Atom":
+        """Resolve a bare PNAME against the reader's current OBLIST path -- MDL's
+        ``.OBLIST`` mechanism (manual ch.15).
+
+        Search the path oblists in order and reuse the first interned atom found;
+        a builtin/global resolves in the default namespace; otherwise intern the
+        PNAME into the path's FIRST oblist.  ``<BLOCK>`` rebinds the path (e.g.
+        ``(FLAG INITIAL ROOT)`` in rooms.99), so a never-before-seen flag name is
+        interned into FLAG -- the same atom dung.56 reaches via
+        ``KITCHEN-WINDOW!-FLAG`` -- while known atoms (UVECTOR, the GDECL'd
+        FLAG-NAMES var) stay in the default namespace."""
+        interp = self.interp
+        path = getattr(interp, "_read_oblist_path", None)
+        if not path:
+            return T.Atom(name, None)
+        for ob in path:
+            a = ob.table.get(name)
+            if a is not None:
+                return a
+        if interp.gassigned(name, None):          # builtin/global -> default end
+            return T.Atom(name, None)
+        return _intern(path[0], name)             # new -> first oblist of the path
+
+    def _intern_trailer(self, name: str, oblist_name: str) -> "T.Atom":
+        """Intern ``PNAME!-OBL`` into the named OBLIST, sharing one atom per
+        (pname, oblist) so trailered references and block-interned atoms unify."""
+        interp = self.interp
+        obls = getattr(interp, "oblists", None)
+        if obls is None:
+            return T.Atom(name, oblist_name)
+        ob = obls.get(oblist_name)
+        if ob is None:
+            from .subrs.oblist import get_oblist
+            ob = get_oblist(interp, oblist_name)
+        return _intern(ob, name)
 
     # -- low-level ----------------------------------------------------------
     def _peek(self, k: int = 0) -> str:
@@ -293,6 +345,9 @@ class Reader:
             trailer = "".join(tbuf)
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
+        if self.interp is not None:               # intern via the OBLIST path
+            return (self._intern_trailer(tok, trailer) if trailer is not None
+                    else self._intern_bare(tok))
         return T.Atom(tok, trailer)
 
     def _try_number(self):

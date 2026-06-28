@@ -29,6 +29,10 @@ def new_interpreter() -> Interpreter:
     from .subrs.oblist import get_oblist
     get_oblist(interp, "ROOT")
     get_oblist(interp, "INITIAL")
+    # the reader's OBLIST path (.OBLIST): default user oblist then ROOT; <BLOCK>
+    # rebinds it.  Bare atoms read during loading intern/resolve along this path.
+    interp._read_oblist_path = [get_oblist(interp, "INITIAL"),
+                                get_oblist(interp, "ROOT")]
     for name in ("WORDS", "ACTIONS", "FLAG",
                  "DIRECTIONS", "BUZZ", "PREPOSITIONS", "PREPS", "ADJECTIVES"):
         interp.setg(name, get_oblist(interp, name))

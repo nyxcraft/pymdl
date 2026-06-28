@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .. import types as T
 from .registry import subr
-from .oblist import get_oblist
+from .oblist import get_oblist, Oblist
 
 
 # --- interrupt system (stubs) ----------------------------------------------
@@ -47,17 +47,29 @@ def s_int_level(interp, args):
 
 @subr("BLOCK")
 def s_block(interp, args):
-    # <BLOCK (oblist ...)> pushes a read/lookup path; tracked loosely for now
-    interp._block_stack = getattr(interp, "_block_stack", [])
-    interp._block_stack.append(args[0] if args else T.False_())
-    return args[0] if args else get_oblist(interp, "INITIAL")
+    """<BLOCK (oblist ...)> -- bind the reader's current OBLIST path (``.OBLIST``).
+
+    A bare PNAME read while this is in effect resolves along the path in order,
+    and a PNAME found nowhere is interned into the path's first oblist.  This is
+    read-time state the Reader consults during file loading (read and eval
+    interleave, so a <BLOCK> form governs the forms read after it, until the
+    matching <ENDBLOCK>)."""
+    path = args[0] if args else None
+    obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
+    interp.__dict__.setdefault("_oblist_stack", []).append(
+        getattr(interp, "_read_oblist_path", None))
+    interp._read_oblist_path = obs or [get_oblist(interp, "INITIAL")]
+    return path if path is not None else interp._read_oblist_path[0]
 
 
 @subr("ENDBLOCK")
 def s_endblock(interp, args):
-    stack = getattr(interp, "_block_stack", [])
+    """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK>."""
+    stack = getattr(interp, "_oblist_stack", None)
     if stack:
-        stack.pop()
+        interp._read_oblist_path = stack.pop()
+    if not getattr(interp, "_read_oblist_path", None):
+        interp._read_oblist_path = [get_oblist(interp, "INITIAL")]
     return T.Atom("T")
 
 

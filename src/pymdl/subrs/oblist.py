@@ -11,6 +11,16 @@ from .registry import subr, fsubr
 from .pred import mdl_bool
 
 
+# OBLISTs whose atoms carry the default (None) namespace tag -- preserving the
+# (name, None) global keying.  MDL's INITIAL (default user oblist) and ROOT
+# (home of the SUBRs) both map to None here.
+_DEFAULT_OBLISTS = ("INITIAL", "ROOT")
+
+
+def _tag(ob) -> "str | None":
+    return None if ob.name in _DEFAULT_OBLISTS else ob.name
+
+
 class Oblist(T.Object):
     type_name = "OBLIST"
     primtype = "UVECTOR"
@@ -65,7 +75,7 @@ def s_insert(interp, args):
         raise MDLError("INSERT needs an OBLIST", ob)
     if name in ob.table:
         return ob.table[name]
-    atom = T.Atom(name, None if ob.name == "INITIAL" else ob.name)
+    atom = T.Atom(name, _tag(ob))
     ob.table[name] = atom
     return atom
 
