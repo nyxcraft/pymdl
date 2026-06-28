@@ -175,3 +175,33 @@ def test_gdecl_get_put_decl():
     # a recorded DECL drives DECL?
     assert s("<DECL? 3 <GET-DECL 'X>>", ip) == "T"
     assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"
+
+
+def test_decl_check_enforcement():
+    """DECL-CHECK toggles enforcement of GDECL (on SETG) and #DECL (on args)."""
+    ip = new_interpreter()
+    s('<GDECL (N) FIX>', ip)
+    # default: off -> a violating SETG is allowed; DECL-CHECK returns prior state
+    assert s('<SETG N "x">', ip) == '"x"'
+    assert s('<DECL-CHECK T>', ip) == "#FALSE ()"      # was off
+    assert s('<SETG N 5>', ip) == "5"                  # matches FIX
+    with pytest.raises(Exception):
+        s('<SETG N "x">', ip)                          # violates FIX
+    assert s('<SETG UNDECLARED "anything">', ip) == '"anything"'   # no GDECL -> ok
+    assert s('<DECL-CHECK <>>', ip) == "T"             # was on
+    assert s('<SETG N "x">', ip) == '"x"'              # off again
+    # function-arg #DECL is gated by the same switch
+    s('<DEFINE F (A) #DECL ((A) FIX) .A>', ip)
+    s('<DECL-CHECK T>', ip)
+    assert s('<F 5>', ip) == "5"
+    with pytest.raises(Exception):
+        s('<F "x">', ip)
+
+
+def test_time():
+    """TIME returns elapsed execution time as a FLOAT; args are ignored (ch23)."""
+    ip = new_interpreter()
+    assert s('<TYPE <TIME>>', ip) == "FLOAT"
+    assert s('<G=? <TIME> 0.0>', ip) == "T"
+    # monotonic non-decreasing, and extra args are accepted + ignored
+    assert s('<SET T1 <TIME>> <G=? <TIME 1 2 "x"> .T1>', ip) == "T"

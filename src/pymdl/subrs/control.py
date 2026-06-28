@@ -176,7 +176,13 @@ def s_set(interp, args):
 @subr("SETG")
 def s_setg(interp, args):
     a = _atom_arg(args[0], "SETG")
-    return interp.setg(a.name, args[1], a.oblist)
+    val = args[1]
+    if interp.enforce_decl:                       # DECL-CHECK on: honor the GDECL
+        from ..decl import matches
+        pat = interp.gdecls.get((a.name, a.oblist))
+        if pat is not None and not matches(interp, val, pat):
+            raise MDLError(f"DECL violation: SETG {a.name} is a {val.type_name}", val)
+    return interp.setg(a.name, val, a.oblist)
 
 
 @subr("LVAL")

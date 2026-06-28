@@ -212,3 +212,11 @@ def s_close(interp, args):
         except Exception:
             pass
     return ch if ch is not None else T.False_()
+
+
+@subr("TIME")
+def s_time(interp, args):
+    """<TIME ...> — elapsed execution (CPU) time in seconds, as a FLOAT (ch23).
+    Arguments are evaluated by the caller but ignored."""
+    import time
+    return T.Float(time.process_time())

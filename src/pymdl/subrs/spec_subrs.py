@@ -448,3 +448,14 @@ def s_declp(interp, args):
     """True if OBJECT matches the type-declaration PATTERN (ch14)."""
     from ..decl import matches
     return T.Atom("T") if matches(interp, args[0], args[1]) else T.False_()
+
+
+@subr("DECL-CHECK")
+def s_decl_check(interp, args):
+    """<DECL-CHECK boolean> — turn DECL enforcement on/off and return the previous
+    setting (ch14).  When on, SETG is checked against an atom's GDECL and a
+    FUNCTION's args against its #DECL; a mismatch is an error."""
+    prev = interp.enforce_decl
+    if args:
+        interp.enforce_decl = not T.is_false(args[0])
+    return T.Atom("T") if prev else T.False_()
