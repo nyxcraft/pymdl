@@ -394,6 +394,8 @@ class Locative(Object):
 
     def read(self):
         from .env import MDLError
+        if self.kind == "asoc":                    # locative to an ASOC's value
+            return self.container.value
         if self.kind == "dict":
             if self.key not in self.container:
                 raise MDLError("locative points to a vanished GVAL")
@@ -406,6 +408,9 @@ class Locative(Object):
 
     def write(self, val):
         from .env import MDLError
+        if self.kind == "asoc":                    # locative to an ASOC's value
+            self.container.value = val
+            return val
         if self.kind == "dict":
             self.container[self.key] = val
         elif self.kind == "list":

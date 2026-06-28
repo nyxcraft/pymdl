@@ -63,6 +63,30 @@ def s_getprop(interp, args):
     return default if default is not None else T.False_()
 
 
+@subr("GETPL")
+def s_getpl(interp, args):
+    """<GETPL item indicator [if-none]> — a locative (LOCAS) to the association's
+    value, or IF-NONE (default #FALSE) if there is no such association (ch13)."""
+    if_none = args[2] if len(args) > 2 else T.False_()
+    a = interp.assocs.get((assoc_key(args[0]), assoc_key(args[1])))
+    return T.Locative("asoc", a, None, "LOCAS") if a is not None else if_none
+
+
+@subr("GETL")
+def s_getl(interp, args):
+    """<GETL item indicator [if-none]> — like GET: a structure-element locative
+    (AT) when indicator is a FIX/OFFSET into a structure, else the association
+    locative (GETPL) (ch13)."""
+    item, ind = args[0], args[1]
+    if isinstance(item, (T._Seq, T.String)) and isinstance(ind, (T.Fix, T.Offset)):
+        n = ind.value if isinstance(ind, T.Fix) else ind.index
+        if 1 <= n <= item.length():
+            from .spec_subrs import s_at
+            return s_at(interp, [item, T.Fix(n)])
+        return args[2] if len(args) > 2 else T.False_()
+    return s_getpl(interp, args)
+
+
 @subr("ASSOCIATIONS")
 def s_associations(interp, args):
     """The first ASOC in the global association chain, or #FALSE (ch13)."""

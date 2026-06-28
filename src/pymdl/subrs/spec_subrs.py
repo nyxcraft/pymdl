@@ -324,6 +324,68 @@ def s_valid_typep(interp, args):
     return T.Atom(a.name) if known else T.False_()
 
 
+# --- TYPE-C / TYPE-W / PRIMTYPE-C (ch6.4.2 / ch19.5) -----------------------
+# Internal type codes for pure-program use.  All PRIMTYPE WORD; codes are
+# assigned per interpreter "run" (a fresh registry), which is the whole point --
+# NEWTYPE codes must be free to differ between runs.
+
+def _type_name_of(o):
+    return o.name if isinstance(o, T.Atom) else getattr(o, "type_name", None)
+
+
+def _primtype_of(interp, name):
+    """The PRIMTYPE of a TYPE name (mirrors TYPEPRIM)."""
+    if name in _BUILTIN_PRIMTYPE:
+        return _BUILTIN_PRIMTYPE[name]
+    if name in interp.newtypes:
+        pt = interp.newtypes[name]
+        return _BUILTIN_PRIMTYPE.get(pt, pt)
+    return name
+
+
+def _type_code(interp, key):
+    reg = interp.__dict__.setdefault("_type_codes", {})
+    if key not in reg:
+        reg[key] = 0o1000 + len(reg)          # stable within a run, arbitrary
+    return reg[key]
+
+
+def _maybe_newtype(interp, name, args):
+    """ch19.5: an unknown TYPE is auto-NEWTYPE'd (using the optional primtype)."""
+    if name not in _BUILTIN_PRIMTYPE and name not in interp.newtypes \
+            and len(args) > 1 and isinstance(args[1], T.Atom):
+        interp.newtypes[name] = args[1].name
+
+
+@subr("TYPE-C")
+def s_type_c(interp, args):
+    """<TYPE-C type [primtype]> — an internal TYPE code (a TYPE-C, PRIMTYPE
+    WORD).  The optional primtype is a check / auto-NEWTYPEs an unknown type."""
+    name = _type_name_of(args[0])
+    _maybe_newtype(interp, name, args)
+    return T.Fix(_type_code(interp, name)).chtype("TYPE-C")
+
+
+@subr("TYPE-W")
+def s_type_w(interp, args):
+    """<TYPE-W type [primtype] [right-half]> — a prototype TYPE word (a TYPE-W,
+    PRIMTYPE WORD): the type code in the left half, an optional WORD's right half
+    in the right half."""
+    name = _type_name_of(args[0])
+    _maybe_newtype(interp, name, args)
+    rh = args[2].value if len(args) > 2 and hasattr(args[2], "value") else 0
+    return T.Fix((_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1))).chtype("TYPE-W")
+
+
+@subr("PRIMTYPE-C")
+def s_primtype_c(interp, args):
+    """<PRIMTYPE-C type> — a storage-allocation code (a PRIMTYPE-C, PRIMTYPE
+    WORD); keyed by the type's PRIMTYPE, so it agrees with TYPEPRIM except for
+    distinct TEMPLATE types (ch19.5)."""
+    name = _type_name_of(args[0])
+    return T.Fix(_type_code(interp, "PRIM:" + _primtype_of(interp, name))).chtype("PRIMTYPE-C")
+
+
 @subr("OFFSET")
 def s_offset(interp, args):
     n = args[0]

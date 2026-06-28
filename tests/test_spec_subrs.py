@@ -239,3 +239,43 @@ def test_expand_macro():
     assert s('.N', ip) == "6"
     # EXPAND of a non-macro form just evaluates it
     assert s("<EXPAND '<+ 2 3>>", ip) == "5"
+
+
+def test_getpl_getl():
+    """GETPL/GETL return locatives to associations (and GETL to elements) — ch13."""
+    ip = new_interpreter()
+    s('<PUTPROP FOO COLOR "red">', ip)
+    assert s('<TYPE <GETPL FOO COLOR>>', ip) == "LOCAS"
+    assert s('<IN <GETPL FOO COLOR>>', ip) == '"red"'           # read through it
+    s('<SETLOC <GETPL FOO COLOR> "blue">', ip)                  # write through it
+    assert s('<GETPROP FOO COLOR>', ip) == '"blue"'
+    assert s('<GETPL FOO MISSING>', ip) == "#FALSE ()"          # no association
+    assert s('<GETPL FOO MISSING 42>', ip) == "42"              # if-none
+    # GETL dispatches to AT for a structure element
+    s('<SET V [10 20 30]>', ip)
+    assert s('<IN <GETL .V 2>>', ip) == "20"
+    s('<SETLOC <GETL .V 2> 99>', ip)
+    assert s('.V', ip) == "[10 99 30]"
+    # GETL on an association behaves like GETPL
+    assert s('<IN <GETL FOO COLOR>>', ip) == '"blue"'
+
+
+def test_type_codes():
+    """TYPE-C / TYPE-W / PRIMTYPE-C — internal type codes, all PRIMTYPE WORD
+    (ch6.4.2 / ch19.5)."""
+    ip = new_interpreter()
+    assert s('<TYPE <TYPE-C FIX>>', ip) == "TYPE-C"
+    assert s('<PRIMTYPE <TYPE-C FIX>>', ip) == "WORD"
+    assert s('<==? <TYPE-C FIX> <TYPE-C FIX>>', ip) == "T"        # stable in a run
+    assert s('<==? <TYPE-C FIX> <TYPE-C LIST>>', ip) == "#FALSE ()"
+    assert s('<TYPE <TYPE-W FIX>>', ip) == "TYPE-W"
+    assert s('<PRIMTYPE <TYPE-W FIX>>', ip) == "WORD"
+    assert s('<TYPE <PRIMTYPE-C FIX>>', ip) == "PRIMTYPE-C"
+    # PRIMTYPE-C is keyed by primtype (agrees with TYPEPRIM)
+    assert s('<==? <PRIMTYPE-C FIX> <PRIMTYPE-C CHARACTER>>', ip) == "T"
+    assert s('<==? <PRIMTYPE-C LIST> <PRIMTYPE-C FIX>>', ip) == "#FALSE ()"
+    # an unknown type is auto-NEWTYPE'd from the optional primtype
+    s('<TYPE-C MYTYPE VECTOR>', ip)
+    assert s('<TYPEPRIM MYTYPE>', ip) == "VECTOR"
+    # TYPE-W packs an optional right-half into the low 18 bits
+    assert s('<ANDB <TYPE-W FIX <> 5> *777777*>', ip) == "5"
