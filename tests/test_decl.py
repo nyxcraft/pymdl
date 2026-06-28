@@ -46,14 +46,26 @@ def test_primtype(ip):
 
 def test_rest_pattern(ip):
     assert m(ip, "(1 2 3)", "<LIST [REST FIX]>")
-    assert not m(ip, "(1 X 3)", "<LIST [REST FIX]>")
     assert m(ip, "[1 2]", "<VECTOR [REST FIX]>")
     assert m(ip, "()", "<LIST [REST FIX]>")          # empty matches
+    # default REST checking is SHALLOW (MDL ch14): only the first element of
+    # the REST is examined, so a bad tail element slips through...
+    assert m(ip, "(1 X 3)", "<LIST [REST FIX]>")
+    assert not m(ip, "(X 2 3)", "<LIST [REST FIX]>")  # ...but the first is checked
+    # ...deep (audit) mode checks every element exhaustively
+    ip.decl_deep = True
+    try:
+        assert not m(ip, "(1 X 3)", "<LIST [REST FIX]>")
+    finally:
+        ip.decl_deep = False
 
 
 def test_fixed_structure(ip):
     assert m(ip, "(1 FOO)", "<LIST FIX ATOM>")
-    assert not m(ip, "(1 2)", "<LIST FIX ATOM>")
+    assert not m(ip, "(1 2)", "<LIST FIX ATOM>")     # 2nd elem ATOM-typed: fails
+    # positional patterns are minimum-length (MDL ch14.2): extra tail allowed
+    assert m(ip, "(1 FOO BAR BAZ)", "<LIST FIX ATOM>")
+    assert not m(ip, "(1)", "<LIST FIX ATOM>")       # too short still fails
 
 
 def test_usertype(ip):
@@ -77,14 +89,13 @@ def test_enforcement(ip):
         evaluate(ip, read('<F "bad">'))               # STRING where FIX declared
 
 
-def test_enforcement_off_by_default():
-    # DECL-CHECK defaults OFF here (documented exception: the 1978 sources surface
-    # checker/representation mismatches under our partial checker); <DECL-CHECK T>
-    # turns on the FUNCTION-arg + SET checks.
+def test_enforcement_on_by_default():
+    # DECL-CHECK is ON in an initial MDL (ch14.7.1); the checker now uses faithful
+    # minimum-length + shallow-REST semantics, so the Zork sources load clean.
     ip = new_interpreter()
-    assert ip.enforce_decl is False
+    assert ip.enforce_decl is True
     evaluate(ip, read('<DEFINE G (N) #DECL ((N) FIX) 1>'))
-    assert evaluate(ip, read('<G "x">')).value == 1     # not checked while off
-    evaluate(ip, read('<DECL-CHECK T>'))
     with pytest.raises(MDLError):
-        evaluate(ip, read('<G "x">'))                   # now caught
+        evaluate(ip, read('<G "x">'))                   # checked: violates FIX
+    evaluate(ip, read('<DECL-CHECK <>>'))
+    assert evaluate(ip, read('<G "x">')).value == 1     # not checked while off

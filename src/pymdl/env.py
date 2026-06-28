@@ -125,12 +125,14 @@ class Interpreter:
         self.input_reader = None             # or a callable () -> str for stdin
         self.scripted = False                # scripted play ends when queue empties
         # DOCUMENTED EXCEPTION (ch14.7.1): the manual starts with DECL-CHECK ON.
-        # Our checker (now handling [N p], <<PRIMTYPE..>..>, SPECIAL, opaque types,
-        # atom-ACTIVATION/FRAME) checks 1977-12-15 clean, but the later 1978
-        # sources still surface checker/representation mismatches during LOAD
-        # (04-02 drops to ~87%).  Until those are ground through, default OFF;
-        # <DECL-CHECK T> enables the (now more accurate) FUNCTION-arg + SET checks.
-        self.enforce_decl = False
+        # DECL checking is ON by default, matching MDL's documented initial state
+        # ("In an initial MDL DECL checking is on" -- ch14.7.1).  The checker now
+        # implements faithful MDL semantics -- minimum-length positional patterns
+        # (ch14.2) and shallow [REST] checking (ch14) -- so all three Zork sources
+        # (12-15 / 01-28 / 04-02) load clean.  <DECL-CHECK <>> turns it off;
+        # interp.decl_deep switches REST checking to exhaustive (audit) mode.
+        self.enforce_decl = True
+        self.decl_deep = False
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

@@ -181,15 +181,14 @@ def test_decl_check_enforcement():
     """DECL-CHECK toggles enforcement of GDECL (on SETG) and #DECL (on args)."""
     ip = new_interpreter()
     s('<GDECL (N) FIX>', ip)
-    # default: off -> a violating SETG is allowed; DECL-CHECK returns prior state
-    assert s('<SETG N "x">', ip) == '"x"'
-    assert s('<DECL-CHECK T>', ip) == "#FALSE ()"      # was off
+    # default: ON (MDL initial state) -> a violating SETG is caught
     assert s('<SETG N 5>', ip) == "5"                  # matches FIX
     with pytest.raises(Exception):
         s('<SETG N "x">', ip)                          # violates FIX
     assert s('<SETG UNDECLARED "anything">', ip) == '"anything"'   # no GDECL -> ok
-    assert s('<DECL-CHECK <>>', ip) == "T"             # was on
-    assert s('<SETG N "x">', ip) == '"x"'              # off again
+    assert s('<DECL-CHECK <>>', ip) == "T"             # was on -> turn off
+    assert s('<SETG N "x">', ip) == '"x"'              # off: violation allowed
+    assert s('<DECL-CHECK T>', ip) == "#FALSE ()"      # was off -> back on
     # function-arg #DECL is gated by the same switch
     s('<DEFINE F (A) #DECL ((A) FIX) .A>', ip)
     s('<DECL-CHECK T>', ip)

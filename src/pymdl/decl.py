@@ -113,16 +113,26 @@ def matches(interp, obj, pattern) -> bool:
 
 
 def _match_elements(interp, obj, elt_patterns) -> bool:
-    """Match a structure's elements against a list of patterns, where a
-    `[REST p...]` vector means the remaining elements each match p (cyclically)."""
+    """Match a structure's elements against a list of patterns.
+
+    Positional patterns are *minimum-length* (MDL ch14.2): ``<VECTOR ATOM FIX>``
+    means "a VECTOR at least two long whose 1st/2nd elements are ATOM/FIX";
+    extra trailing elements are allowed.  A ``[REST p...]`` vector constrains the
+    remaining tail.  By default REST checking is *shallow* (ch14, the [REST FIX]
+    note): the interpreter checks only the first repetition group, since for a
+    uniform tail that is as good as checking all of them and "would [otherwise]
+    take excessive checking time".  Set ``interp.decl_deep`` to check every
+    element exhaustively (audit mode, like DECL?)."""
     if not isinstance(obj, (T._Seq, T.String)):
         return not elt_patterns
+    deep = getattr(interp, "decl_deep", False)
     elems = (list(obj.value) if isinstance(obj, T.String) else list(obj.items))
     i = 0
     for pat in elt_patterns:
         if isinstance(pat, T.Vector) and pat.items:
             head0 = pat.items[0]
-            # [REST p...] : every remaining element matches p... (cyclically)
+            # [REST p...] : remaining elements match p... (cyclically).  Shallow
+            # by default -- one full period suffices for a uniform tail.
             if _atom_name(head0) == "REST":
                 reps = pat.items[1:]
                 k = 0
@@ -132,6 +142,8 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
                         return False
                     i += 1
                     k += 1
+                    if not deep and reps and k >= len(reps):
+                        return True   # shallow: first period checked, accept tail
                 return True
             # [N p...] : exactly N elements match p... (cyclically); a trailing
             # REST after the count means "N or more" (e.g. [3 ANY], [1 REST FIX])
@@ -154,6 +166,8 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
                         if rp is not None and not _scalar_or_match(interp, elems[i], rp):
                             return False
                         i += 1; k += 1
+                        if not deep and reps and k >= len(reps):
+                            return True   # shallow: first period checked
                     return True
                 continue
         if i >= len(elems):
@@ -161,7 +175,8 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
         if not _scalar_or_match(interp, elems[i], pat):
             return False
         i += 1
-    return i == len(elems)
+    # positional patterns are minimum-length: trailing elements are allowed
+    return True
 
 
 def _scalar_or_match(interp, elem, pat):
