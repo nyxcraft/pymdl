@@ -56,18 +56,124 @@ def s_tuple(interp, args):
     return T.Vector(list(args)).chtype("TUPLE")
 
 
-# --- errors / control ------------------------------------------------------
+# --- errors / frames / LISTEN levels (ch16) --------------------------------
+
+def _error_frames(interp):
+    return interp.__dict__.setdefault("_error_frames", [])
+
+
+def _resolve_frame(interp, obj):
+    """An ERRET/RETRY frame argument -> the ErrorFrame it denotes (or None)."""
+    from ..env import ErrorFrame
+    if isinstance(obj, ErrorFrame):
+        return obj
+    ef = getattr(obj, "_errorframe", None)         # a FRAME object wrapping a level
+    return ef if isinstance(ef, ErrorFrame) else None
+
+
+def _listen_loop(interp, frame):
+    """The READ-EVAL-PRINT body of one LISTEN/ERROR level: read forms from the
+    current input, EVAL and PRINT each, until input is exhausted (return the last
+    value) -- ERRET/RETRY unwind out via their transfer exceptions."""
+    from ..reader import Reader
+    result = T.False_()
+    while True:
+        try:
+            line = interp._read_line()
+        except SystemExit:
+            return result                          # end of input: leave this level
+        r = Reader(line, interp)
+        while not r.at_end():
+            val = r.read()
+            result = _ev.evaluate(interp, val)
+            interp.out.write(unparse(result) + "\n")
+
+
+def _error_level(interp, args, is_error):
+    """Enter a LISTEN level (a new control-stack frame), running its loop.  An
+    <ERRET v> targeting this level returns v as the level's value; <RETRY> re-runs
+    the loop.  ERROR (16.2) first prints ``*ERROR*`` and its arguments."""
+    from ..env import ErrorFrame, ErretTransfer, RetryTransfer
+    frames = _error_frames(interp)
+    level = len(frames) + 2                         # the base REPL is level 1
+    frame = ErrorFrame(level)
+    if is_error:
+        interp.out.write("\n*ERROR*\n"
+                         + " ".join(princ(a) if isinstance(a, T.String)
+                                    else unparse(a) for a in args) + "\n")
+    interp.out.write("LISTENING-AT-LEVEL %d PROCESS 1\n" % level)
+    frames.append(frame)
+    try:
+        while True:
+            try:
+                return _listen_loop(interp, frame)
+            except RetryTransfer as rt:
+                if rt.target is frame:
+                    continue                       # re-run this level's loop
+                raise
+            except ErretTransfer as e:
+                if e.target is frame:
+                    return e.value
+                raise
+    finally:
+        if frames and frames[-1] is frame:
+            frames.pop()
+
+
+@subr("LISTEN")
+def s_listen(interp, args):
+    """<LISTEN ...> -- enter a new READ-EVAL-PRINT level (ch16.1); returns the
+    value an <ERRET> hands it, or its last result when input ends."""
+    return _error_level(interp, args, is_error=False)
+
 
 @subr("ERROR")
 def s_error(interp, args):
+    """<ERROR ...> -- signal an error.  With ``interp.interactive_errors`` set it
+    PRINTs ``*ERROR*`` and enters a resumable LISTEN level (ch16.2), returning
+    whatever ERRET/RETRY yield; otherwise (batch/default) it raises an MDLError,
+    so the SUBR that called ERROR propagates it."""
+    if getattr(interp, "interactive_errors", False):
+        return _error_level(interp, args, is_error=True)
     msg = " ".join(princ(a) if isinstance(a, T.String) else unparse(a) for a in args)
     raise MDLError(msg or "ERROR", *args)
 
 
 @subr("ERRET")
 def s_erret(interp, args):
-    # "return this value from the error" -- we just yield the value
-    return args[0] if args else T.False_()
+    """<ERRET value [frame]> -- strip the control stack to ``frame`` (default: the
+    innermost ERROR/LISTEN level) and make it return ``value`` (ch16.4).  An
+    explicit FRAME wrapping an ACTIVATION returns from that activation instead.
+    With no arguments, drop to the lowest level."""
+    from ..env import ErretTransfer, ReturnTransfer
+    value = args[0] if args else T.False_()
+    frames = _error_frames(interp)
+    if len(args) > 1:
+        ef = _resolve_frame(interp, args[1])
+        if ef is not None:
+            raise ErretTransfer(ef, value)
+        act = getattr(args[1], "_frame", None) or getattr(args[1], "_activation", None)
+        if act is not None:
+            raise ReturnTransfer(act, value)
+    if not args:                                    # drop to the bottom level
+        if frames:
+            raise ErretTransfer(frames[0], value)
+        return value
+    if frames:                                      # default: innermost level
+        raise ErretTransfer(frames[-1], value)
+    return value
+
+
+@subr("RETRY")
+def s_retry(interp, args):
+    """<RETRY [frame]> -- strip the stack to ``frame`` (default: the innermost
+    ERROR/LISTEN level) and re-run it (ch16.5)."""
+    from ..env import RetryTransfer
+    frames = _error_frames(interp)
+    ef = _resolve_frame(interp, args[0]) if args else (frames[-1] if frames else None)
+    if ef is not None:
+        raise RetryTransfer(ef)
+    return T.False_()
 
 
 @fsubr("UNWIND")

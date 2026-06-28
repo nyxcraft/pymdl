@@ -260,3 +260,46 @@ def test_ch15_block_reader_interning():
     assert "UVECTOR" not in foo.table       # a builtin resolves via ROOT
     # the path was restored after <ENDBLOCK>
     assert unparse(evaluate(ip, read("<LENGTH .OBLIST>"))) == "2"
+
+
+def _error_run(form, lines):
+    """Run FORM with interactive error levels on, feeding LINES to the LISTEN
+    loop; return (result, transcript)."""
+    import io
+    ip = new_interpreter()
+    ip.interactive_errors = True
+    ip.out = io.StringIO()
+    ip.input_lines = list(lines)
+    return unparse(evaluate(ip, read(form))), ip.out.getvalue()
+
+
+def test_ch16_error_and_listen_levels():
+    # docs/mdl/16-errors-frames-etc.md -- ERROR enters a resumable LISTEN level
+    # (16.2); ERRET returns a value from it so the erroring application returns
+    # that value (16.4); LISTEN is a REPL (16.1); ERRET defaults to innermost.
+    got, log = _error_run('<+ <ERROR "ARG-WRONG-TYPE"> 10>', ['<ERRET 5>'])
+    assert got == '15'                              # the + returns ERRET's 5
+    assert '*ERROR*' in log and 'LISTENING-AT-LEVEL 2 PROCESS 1' in log
+    got, _ = _error_run('<LISTEN>', ['<+ 1 2>', '<ERRET 99>'])
+    assert got == '99'                             # LISTEN evals, then ERRET out
+    got, _ = _error_run('<* 2 <ERROR "X">>', ['<ERRET 7>'])
+    assert got == '14'                             # ERRET v -> innermost level
+
+
+def test_ch16_retry_reruns_the_level():
+    # docs/mdl/16-errors-frames-etc.md 16.5 -- RETRY re-runs the level
+    import io
+    ip = new_interpreter(); ip.interactive_errors = True; ip.out = io.StringIO()
+    evaluate(ip, read('<SETG C 0>'))
+    ip.input_lines = ['<SETG C <+ ,C 1>>', '<COND (<L? ,C 2> <RETRY>) (<ERRET ,C>)>',
+                      '<SETG C <+ ,C 1>>', '<COND (<L? ,C 2> <RETRY>) (<ERRET ,C>)>']
+    assert unparse(evaluate(ip, read('<LISTEN>'))) == '2'
+
+
+def test_ch16_error_default_raises():
+    # without interp.interactive_errors, ERROR raises (batch behavior the game
+    # and loaders rely on) rather than entering an interactive level.
+    from pymdl.env import MDLError
+    ip = new_interpreter()
+    with pytest.raises(MDLError):
+        evaluate(ip, read('<ERROR "boom">'))
