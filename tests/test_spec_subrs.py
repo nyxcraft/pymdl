@@ -205,3 +205,37 @@ def test_time():
     assert s('<G=? <TIME> 0.0>', ip) == "T"
     # monotonic non-decreasing, and extra args are accepted + ignored
     assert s('<SET T1 <TIME>> <G=? <TIME 1 2 "x"> .T1>', ip) == "T"
+
+
+def test_local_set_decl_enforcement():
+    """With DECL-CHECK on, mid-body <SET> honors the active FUNCTION's #DECL."""
+    ip = new_interpreter()
+    s('<DECL-CHECK T>', ip)
+    # SET a declared FIX local to a FIX: ok
+    s('<DEFINE F (A) #DECL ((A) FIX (X) FIX) <PROG ((X 0)) <SET X .A> .X>>', ip)
+    assert s('<F 5>', ip) == "5"
+    # SET a declared FIX local to a STRING: error
+    s('<DEFINE G () #DECL ((Y) FIX) <PROG ((Y 1)) <SET Y "bad"> .Y>>', ip)
+    with pytest.raises(Exception):
+        s('<G>', ip)
+    # undeclared local: never constrained
+    s('<DEFINE H () <PROG ((Z 1)) <SET Z "any"> .Z>>', ip)
+    assert s('<H>', ip) == '"any"'
+    # checking off -> the violating SET is allowed again
+    s('<DECL-CHECK <>>', ip)
+    assert s('<G>', ip) == '"bad"'
+
+
+def test_expand_macro():
+    """EXPAND performs only a MACRO's first EVAL (the expansion) — ch17.2.1."""
+    ip = new_interpreter()
+    s("<DEFMAC INC ('A) <FORM SET .A <FORM + <FORM LVAL .A> 1>>>", ip)
+    s('<SET N 5>', ip)
+    # EXPAND returns the expansion FORM and does NOT run it (no 2nd EVAL)
+    assert s("<EXPAND '<INC N>>", ip) == "<SET N <+ .N 1>>"
+    assert s('.N', ip) == "5"                  # unchanged; top-level env restored
+    # applying the macro normally does both EVALs
+    assert s('<INC N>', ip) == "6"
+    assert s('.N', ip) == "6"
+    # EXPAND of a non-macro form just evaluates it
+    assert s("<EXPAND '<+ 2 3>>", ip) == "5"

@@ -170,7 +170,41 @@ def _atom_arg(o, who):
 
 @subr("SET")
 def s_set(interp, args):
-    return interp.set_lval(_atom_arg(args[0], "SET").name, args[1])
+    a = _atom_arg(args[0], "SET")
+    val = args[1]
+    if interp.enforce_decl:                       # DECL-CHECK on: honor the active
+        from ..decl import matches                # FUNCTION's #DECL for this local
+        for frame in reversed(getattr(interp, "_decl_stack", [])):
+            if a.name in frame:
+                if not matches(interp, val, frame[a.name]):
+                    raise MDLError(f"DECL violation: SET {a.name} is a "
+                                   f"{val.type_name}", val)
+                break
+    return interp.set_lval(a.name, val)
+
+
+@subr("EXPAND")
+def s_expand(interp, args):
+    """<EXPAND form> — the FIRST of a MACRO's two EVALs (ch17.2.1): if FORM is a
+    macro application, return its expansion (the first EVAL, not the second);
+    otherwise just evaluate FORM.  Done in a top-level environment so identical
+    invocations expand identically."""
+    form = args[0] if args else T.False_()
+    saved = interp.lvals
+    interp.lvals = {}                              # top-level environment
+    try:
+        if isinstance(form, T.Form) and form.items:
+            fn = form.items[0]
+            if isinstance(fn, T.Atom):
+                try:
+                    fn = interp.gval(fn.name, fn.oblist)
+                except Exception:
+                    fn = None
+            if isinstance(fn, T.Function) and fn.type_name == "MACRO":
+                return _ev._expand_macro(interp, fn, form.items[1:])
+        return _ev.evaluate(interp, form)
+    finally:
+        interp.lvals = saved
 
 
 @subr("SETG")

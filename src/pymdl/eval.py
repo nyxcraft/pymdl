@@ -256,9 +256,18 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
                 push(name, T.Vector([as_val(it) for it in items[ai:]]).chtype("TUPLE"))
                 ai = len(items)
 
+        pushed_decl = False
         if interp.enforce_decl:
             from . import decl as _decl
             _decl.check_args(interp, fn.body, bound)
+            # track this FUNCTION's #DECL so mid-body <SET>s can be checked too
+            fn_decls = {}
+            for b in fn.body:
+                if getattr(b, "type_name", None) == "DECL":
+                    fn_decls = _decl.parse_decl(b)
+                    break
+            interp.__dict__.setdefault("_decl_stack", []).append(fn_decls)
+            pushed_decl = True
         interp.activations.append(act)
         try:
             result = T.EMPTY_FALSE
@@ -279,14 +288,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
                     raise
         finally:
             interp.activations.pop()
+            if pushed_decl:
+                interp._decl_stack.pop()
     finally:
         for name in reversed(bound):
             interp.unbind(name)
 
 
-def _apply_macro(interp, mac: T.Function, raw_args):
-    """Expand a DEFMAC macro: bind params to UNevaluated args, evaluate the body
-    to a form, then evaluate that expansion in the caller's context."""
+def _expand_macro(interp, mac: T.Function, raw_args):
+    """The FIRST EVAL of a MACRO (ch17): bind params to the UNevaluated args,
+    evaluate the body, and return the expansion -- WITHOUT the second EVAL.
+    EXPAND uses this; _apply_macro adds the second EVAL."""
     spec = mac.arglist
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []
@@ -322,7 +334,12 @@ def _apply_macro(interp, mac: T.Function, raw_args):
     finally:
         for name in reversed(bound):
             interp.unbind(name)
-    return evaluate(interp, expansion)
+    return expansion
+
+
+def _apply_macro(interp, mac: T.Function, raw_args):
+    """Apply a MACRO: expand it (first EVAL) then EVAL the expansion (ch17)."""
+    return evaluate(interp, _expand_macro(interp, mac, raw_args))
 
 
 def _param_parts(p):
