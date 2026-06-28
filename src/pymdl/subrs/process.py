@@ -1,0 +1,200 @@
+"""Coroutines -- PROCESS / RESUME and friends (ch20).
+
+MDL coroutines are cooperative and single-threaded: a PROCESS saves/restores the
+interpreter's control stack ("depth of application, position within each applied
+function"), and only one PROCESS ever runs at a time -- control is handed back
+and forth by RESUME.  pymdl is a recursive tree-walker, so to freeze a
+computation at arbitrary depth and continue it later we swap the call stack with
+``greenlet`` -- a tiny cooperative-coroutine library that does exactly what
+MDL's control-stack swap did (single-threaded, no concurrency).  This is the
+faithful analog of the original mechanism, unlike OS threads.
+
+greenlet is an *optional* dependency: the core interpreter (loading/playing the
+game) never uses coroutines, and the side-effect-free ch20 SUBRs (PROCESS the
+TYPE, <PROCESS>, STATE, ME, MAIN, RESUMER) work with pure stdlib.  Only the
+stack-swapping SUBRs (RESUME/SUICIDE/BREAK-SEQ) need greenlet; without it they
+raise a clear error rather than crashing.
+"""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+from .registry import subr
+from .. import eval as _ev
+
+
+def _greenlet():
+    try:
+        import greenlet
+    except ImportError:                      # pragma: no cover - optional dep
+        raise MDLError(
+            "coroutine RESUME needs the optional 'greenlet' package "
+            "(pip install greenlet)")
+    return greenlet
+
+
+def _init(interp):
+    """Set up MAIN as the running PROCESS (pure stdlib; no greenlet needed yet)."""
+    if getattr(interp, "_main_process", None) is not None:
+        return
+    main = T.Process(1)
+    main.state = "RUNNING"
+    main.started = True
+    main._greenlet = None                    # captured lazily on first RESUME
+    interp._main_process = main
+    interp._current_process = main
+    interp._proc_counter = 1
+    interp.setg("THIS-PROCESS", main)
+
+
+def _current(interp):
+    _init(interp)
+    return interp._current_process
+
+
+def _run_breakseq(interp, proc):
+    """EVAL any BREAK-SEQ thunks queued on *proc*, LIFO, in this PROCESS (ch20.7.1)."""
+    while proc.breakseq:
+        _ev.evaluate(interp, proc.breakseq.pop())
+
+
+def _proc_body(interp, proc, first_value):
+    """A worker greenlet: apply the starter to its first value; when it returns,
+    the PROCESS becomes DEAD and control passes to its resumer (ch20.5.2)."""
+    try:
+        _run_breakseq(interp, proc)
+        result = _ev.apply_evaluated(interp, proc.starter, [first_value])
+        err = None
+    except BaseException as e:                # propagate to the resumer
+        result, err = None, e
+    back = proc.resumer or interp._main_process
+    proc.state = "DEAD"
+    back.state = "RUNNING"
+    back.error = err
+    interp._current_process = back
+    back._greenlet.switch(result)            # hand control back; never returns
+
+
+def _switch(interp, target, value):
+    """Hand control to *target* (delivering *value*) and block the caller until it
+    is RESUMEd again; return the value it is then handed."""
+    g = _greenlet()
+    _init(interp)
+    cur = interp._current_process
+    if cur._greenlet is None:                # capture the running greenlet lazily
+        cur._greenlet = g.getcurrent()
+    if target._greenlet is None and target is not interp._main_process:
+        gl = g.greenlet(lambda v: _proc_body(interp, target, v))
+        if interp._main_process._greenlet is not None:
+            gl.parent = interp._main_process._greenlet
+        target._greenlet = gl
+    if cur.state == "RUNNING":
+        cur.state = "RESUMABLE"
+    target.state = "RUNNING"
+    target.resumer = cur
+    interp._current_process = target
+    back = target._greenlet.switch(value)    # -> target; returns when resumed
+    if cur.error is not None:
+        e = cur.error
+        cur.error = None
+        raise e
+    _run_breakseq(interp, cur)
+    return back
+
+
+# --- the SUBRs -------------------------------------------------------------
+
+@subr("PROCESS")
+def s_process(interp, args):
+    """<PROCESS starter> -> a new RUNABLE PROCESS (not yet run); starter is
+    applied to one argument when the PROCESS is first RESUMEd (ch20.3)."""
+    _init(interp)
+    if not args or not T.is_applicable(args[0]):
+        raise MDLError("PROCESS needs an APPLICABLE starter", *args)
+    interp._proc_counter += 1
+    p = T.Process(interp._proc_counter, args[0])
+    p._greenlet = None
+    return p
+
+
+@subr("RESUME")
+def s_resume(interp, args):
+    """<RESUME retval [process]> -- start/continue *process*, handing it *retval*;
+    returns the value the next RESUME hands back (ch20.4).  *process* defaults to
+    the RESUMER of the current PROCESS."""
+    _init(interp)
+    retval = args[0] if args else T.False_()
+    if len(args) > 1:
+        target = args[1]
+    else:
+        target = interp._current_process.resumer
+        if target is None:
+            raise MDLError("RESUME: no resumer to default to")
+    if not isinstance(target, T.Process):
+        raise MDLError("RESUME needs a PROCESS", target)
+    if target.state == "DEAD":
+        raise MDLError("RESUME of a DEAD process", target)
+    return _switch(interp, target, retval)
+
+
+@subr("STATE")
+def s_state(interp, args):
+    """<STATE process> -> RUNABLE / RUNNING / RESUMABLE / DEAD (an ATOM, ch20.2)."""
+    p = args[0]
+    if not isinstance(p, T.Process):
+        raise MDLError("STATE needs a PROCESS", p)
+    return T.Atom(p.state)
+
+
+@subr("ME")
+def s_me(interp, args):
+    """<ME> -> the PROCESS in which it is evaluated (ch20.7.3)."""
+    return _current(interp)
+
+
+@subr("MAIN")
+def s_main(interp, args):
+    """<MAIN> -> the initial PROCESS, #PROCESS 1 (ch20.7.2)."""
+    _init(interp)
+    return interp._main_process
+
+
+@subr("RESUMER")
+def s_resumer(interp, args):
+    """<RESUMER [process]> -> the PROCESS that last RESUMEd it (<ME> by default),
+    else #FALSE () (ch20.7.4)."""
+    p = args[0] if args else _current(interp)
+    if not isinstance(p, T.Process):
+        raise MDLError("RESUMER needs a PROCESS", p)
+    return p.resumer if p.resumer is not None else T.False_()
+
+
+@subr("SUICIDE")
+def s_suicide(interp, args):
+    """<SUICIDE retval [process]> -- like RESUME, but mark the current PROCESS
+    DEAD (it cannot be MAIN) (ch20.7.5)."""
+    _init(interp)
+    cur = interp._current_process
+    if cur is interp._main_process:
+        raise MDLError("SUICIDE: MAIN cannot die")
+    retval = args[0] if args else T.False_()
+    target = args[1] if len(args) > 1 else cur.resumer
+    if not isinstance(target, T.Process):
+        raise MDLError("SUICIDE needs a PROCESS", target)
+    if target.state == "DEAD":
+        raise MDLError("SUICIDE into a DEAD process", target)
+    cur.state = "DEAD"
+    return _switch(interp, target, retval)   # cur is dead; this never returns
+
+
+@subr("BREAK-SEQ")
+def s_break_seq(interp, args):
+    """<BREAK-SEQ any process> -- arrange that when *process* (RESUMABLE) is next
+    RESUMEd it first EVALs *any* (LIFO if stacked), then resumes normally (ch20.7.1)."""
+    if len(args) < 2 or not isinstance(args[1], T.Process):
+        raise MDLError("BREAK-SEQ needs: any process", *args)
+    proc = args[1]
+    if proc.state != "RESUMABLE":
+        raise MDLError("BREAK-SEQ needs a RESUMABLE process", proc)
+    proc.breakseq.append(args[0])
+    return proc

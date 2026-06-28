@@ -542,6 +542,26 @@ class Link(Object):
         return hash((self.type_name, self.name, self.oblist))
 
 
+class Process(Object):
+    """A coroutine (ch20): a captured computation that can be RESUMEd.  pymdl runs
+    each PROCESS on its own Python thread with cooperative hand-off (only one runs
+    at a time), so symmetric RESUME works.  Opaque (PRIMTYPE PROCESS)."""
+    type_name = "PROCESS"
+    primtype = "PROCESS"
+
+    def __init__(self, pid: int, starter=None):
+        self.id = pid
+        self.starter = starter          # applicable of one arg (None for MAIN)
+        self.state = "RUNABLE"          # RUNABLE / RUNNING / RESUMABLE / DEAD
+        self.resumer = None             # last PROCESS to RESUME this one
+        self.thread = None
+        self.started = False
+        self.inbox = None               # value delivered by a RESUME
+        self.error = None               # exception to re-raise on return
+        self.breakseq = []              # BREAK-SEQ thunks, LIFO
+        self.stepping_by = None         # the PROCESS that 1STEP'd this one
+
+
 def is_false(obj: Object) -> bool:
     """MDL truth: only FALSE-typed objects are false."""
     return isinstance(obj, False_) or obj.type_name == "FALSE"

@@ -116,6 +116,61 @@ def test_ch10_mapf_with_function_literals():
     ])
 
 
+def test_ch20_process_introspection():
+    # docs/mdl/20-coroutines.md -- the side-effect-free parts work with pure
+    # stdlib (no greenlet): the PROCESS type, <PROCESS>, STATE, ME, MAIN, RESUMER.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev('<==? <ME> <MAIN>>') == 'T'                 # MAIN is the running one
+    assert ev('<TYPE <MAIN>>') == 'PROCESS'
+    assert ev('<TYPE? <MAIN> PROCESS>') == 'PROCESS'
+    assert ev('<STATE <PROCESS ,+>>') == 'RUNABLE'        # new PROCESS not yet run
+    assert ev('<RESUMER <MAIN>>') == '#FALSE ()'          # MAIN has no resumer
+
+
+def test_ch20_coroutines_resume():
+    # docs/mdl/20-coroutines.md 20.6 -- the SUM3/SUMUP symmetric-RESUME example,
+    # plus DEAD-on-return, RESUMER, BREAK-SEQ, SUICIDE.  Needs greenlet (the
+    # faithful cooperative stack-swap); skipped if the optional dep is absent.
+    pytest.importorskip("greenlet")
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<DEFINE SUM3 (A) <REPEAT ((S .A))'
+       '   <SET S <+ .S <RESUME "GOT 1">>>'
+       '   <SET S <+ .S <RESUME "GOT 2">>>'
+       '   <SET S <RESUME .S>>>>')
+    ev('<SETG SUMUP <PROCESS ,SUM3>>')
+    assert ev('<RESUME 5 ,SUMUP>') == '"GOT 1"'
+    assert ev('<RESUME 1 ,SUMUP>') == '"GOT 2"'
+    assert ev('<RESUME 2 ,SUMUP>') == '8'                 # 5 + 1 + 2
+    assert ev('<STATE ,SUMUP>') == 'RESUMABLE'
+    # starter returning -> DEAD, value back to the resumer (20.5.2)
+    ev('<DEFINE DBL (X) <* .X 2>>')
+    ev('<SETG D <PROCESS ,DBL>>')
+    assert ev('<RESUME 21 ,D>') == '42'
+    assert ev('<STATE ,D>') == 'DEAD'
+    # RESUMER inside the PROCESS (20.7.4)
+    ev('<DEFINE WHO (X) <==? <RESUMER> <MAIN>>>')
+    assert ev('<RESUME 0 <PROCESS ,WHO>>') == 'T'
+    # BREAK-SEQ runs a form before the next RESUME continues (20.7.1)
+    ev('<DEFINE CO (X) <REPEAT () <RESUME .X>>>')
+    ev('<SETG C <PROCESS ,CO>>')
+    ev('<RESUME 7 ,C>')
+    ev('<SETG MARK 0>')
+    ev("<BREAK-SEQ '<SETG MARK 99> ,C>")
+    ev('<RESUME 7 ,C>')
+    assert ev(',MARK') == '99'
+    # SUICIDE: like RESUME but the current PROCESS dies (20.7.5)
+    ev('<DEFINE SU (X) <SUICIDE 55 <RESUMER>>>')
+    ev('<SETG S <PROCESS ,SU>>')
+    assert ev('<RESUME 0 ,S>') == '55'
+    assert ev('<STATE ,S>') == 'DEAD'
+
+
 def test_ch17_read_time_eval_void():
     # docs/mdl/17-macro-operations.md -- %form substitutes its value, %%form
     # evaluates for side effect and substitutes NOTHING.

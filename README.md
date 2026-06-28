@@ -7,6 +7,17 @@ MDL is the MIT Lisp-family language Zork/Dungeon was written in. This project
 recreates the language runtime (reader, type system, evaluator, builtins) in
 Python, then loads the Zork MDL source and runs it.
 
+## Requirements
+
+Pure Python 3 standard library — loading and playing Zork needs **no third-party
+packages**. `pytest` is used for the test suite.
+
+Optional: **`greenlet`** (`pip install greenlet`) enables MDL coroutines
+(ch20: `RESUME`/`SUICIDE`/`BREAK-SEQ`) via faithful cooperative stack-swapping.
+It ships prebuilt wheels for Linux/macOS/Windows. Without it, the rest of ch20
+still works (`PROCESS`, `STATE`, `ME`, `MAIN`, `RESUMER`) and `RESUME` raises a
+clear "needs greenlet" message — the game itself uses no coroutines.
+
 ## Status
 
 Planning complete; implementation not started. See:
