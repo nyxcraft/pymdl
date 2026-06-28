@@ -52,8 +52,13 @@ def s_gboundp(interp, args):
 
 @subr("LEGAL?")
 def s_legalp(interp, args):
-    # stack objects can go "illegal" when their frame dies; pymdl values never
-    # do (Python keeps them alive), so everything is always legal.
+    # stack objects go "illegal" when their frame dies: a TAG (or an ACTIVATION)
+    # into a PROG/REPEAT/FUNCTION that has returned (ch10.4).  Other pymdl values
+    # never do (Python keeps them alive), so they are always legal.
+    o = args[0] if args else None
+    act = getattr(o, "activation", None) or getattr(o, "_activation", None)
+    if act is not None and getattr(act, "dead", False):
+        return T.False_()
     return TRUE
 
 

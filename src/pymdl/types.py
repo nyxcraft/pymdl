@@ -455,7 +455,31 @@ class Locative(Object):
         return val
 
 
-APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset)
+class Tag(Object):
+    """<TAG atom> (ch10.4): a jumpable position -- the PROG/REPEAT ``activation``
+    and the body ``index`` just after the label -- usable by GO from within
+    nested calls.  Goes illegal once that PROG/REPEAT returns."""
+    type_name = "TAG"
+    primtype = "TAG"
+
+    def __init__(self, activation, index):
+        self.activation = activation
+        self.index = index
+
+
+class Closure(Object):
+    """<CLOSURE function atom...> (ch9.11): an applicable that, when applied,
+    first binds the captured ATOMs to the VALUEs they had when the CLOSURE was
+    made, then applies ``fn`` -- a "poor man's funarg"."""
+    type_name = "CLOSURE"
+    primtype = "LIST"
+
+    def __init__(self, fn, captures):
+        self.fn = fn
+        self.captures = captures            # list of (atom-name, captured value)
+
+
+APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset, Closure)
 
 
 def is_applicable(obj: Object) -> bool:

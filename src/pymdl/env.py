@@ -50,6 +50,14 @@ class AgainTransfer(_Transfer):
     pass
 
 
+class GoTransfer(Exception):
+    """<GO atom|tag> -- resume the PROG/REPEAT with ``activation`` at body
+    position ``index`` (ch10.4)."""
+    def __init__(self, activation, index):
+        self.activation = activation
+        self.index = index
+
+
 class ErretTransfer(Exception):
     """<ERRET value [frame]> -- strip the control stack to ``target`` (the
     Activation of an ERROR/LISTEN level) and make that level return ``value``
@@ -88,14 +96,19 @@ class Activation:
     """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry.
 
     For FUNCTION entries it also records the call as a FRAME (ch16): ``funct``
-    (the applied ATOM) and ``args`` (the argument TUPLE)."""
-    __slots__ = ("name", "funct", "args")
+    (the applied ATOM) and ``args`` (the argument TUPLE).  PROG/REPEAT entries
+    set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
+    a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
+    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead")
     _counter = 0
 
     def __init__(self, name=None):
         self.name = name
         self.funct = None
         self.args = None
+        self.is_prog = False
+        self.body = None
+        self.dead = False
 
 
 class Interpreter:
@@ -111,7 +124,12 @@ class Interpreter:
         self.input_lines: list = []          # queued input lines (scripted play)
         self.input_reader = None             # or a callable () -> str for stdin
         self.scripted = False                # scripted play ends when queue empties
-        self.enforce_decl = False            # optional #DECL type-checking (off)
+        # DOCUMENTED EXCEPTION (ch14.7.1): the manual starts with DECL-CHECK ON.
+        # pymdl's #DECL enforcement is intentionally advisory/incomplete (it does
+        # not model the full type lattice), so leaving it ON mis-fires on real
+        # game runtime paths.  We default it OFF; <DECL-CHECK T> enables the
+        # (partial) checks that ARE implemented.
+        self.enforce_decl = False
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

@@ -260,6 +260,13 @@ def s_iuvector(interp, args):
     return T.Uvector(_ielems(interp, args))
 
 
+@subr("ITUPLE")
+def s_ituple(interp, args):
+    """<ITUPLE n [init]> — an implicit TUPLE of n elements, analogous to IVECTOR
+    (a TUPLE is a VECTOR on the control stack) (ch9.2.2)."""
+    return T.Vector(_ielems(interp, args)).chtype("TUPLE")
+
+
 @subr("IFORM")
 def s_iform(interp, args):
     """<IFORM n [init]> — an implicit FORM of n elements, analogous to ILIST

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .. import types as T
 from ..env import (MDLError, Activation, ReturnTransfer, AgainTransfer,
-                   MapLeave, MapStop, MapRet)
+                   GoTransfer, MapLeave, MapStop, MapRet)
 from .registry import subr, fsubr
 from .pred import mdl_bool
 from .. import eval as _ev
@@ -85,6 +85,23 @@ def f_function(interp, forms):
     return _make_function(forms)
 
 
+@subr("CLOSURE")
+def s_closure(interp, args):
+    """<CLOSURE function atom...> — a CLOSURE that captures each ATOM's current
+    VALUE; applying it rebinds those ATOMs to the captured values, then applies
+    function ("poor man's funarg", ch9.11)."""
+    fn = args[0] if args else T.False_()
+    captures = []
+    for a in args[1:]:
+        if not isinstance(a, T.Atom):
+            continue
+        if interp.assigned(a.name):
+            captures.append((a.name, interp.lval(a.name)))
+        elif interp.gassigned(a.name, a.oblist):
+            captures.append((a.name, interp.gval(a.name, a.oblist)))
+    return T.Closure(fn, captures)
+
+
 def _make_function(parts):
     """Build a FUNCTION from (optional activation-name ATOM) (arglist) body...
     MDL allows <DEFINE NAME ACT (ARGS) BODY> / <FUNCTION ACT (ARGS) BODY>."""
@@ -122,16 +139,29 @@ def _run_prog(interp, forms, loop):
         if actname:
             interp.bind(actname, _act_atom(act)); bound.append(actname)
 
+        act.is_prog = True          # for GO/TAG (ch10.4): the body is searchable
+        act.body = body
         interp.activations.append(act)
         try:
+            start = 0
             while True:
                 try:
                     result = T.False_()
-                    for f in body:
+                    i = start
+                    start = 0
+                    while i < len(body):
+                        f = body[i]; i += 1
+                        if isinstance(f, T.Atom):       # a GO label: no-op in flow
+                            continue
                         result = _ev.evaluate(interp, f)
                     if loop:
                         continue
                     return result
+                except GoTransfer as g:
+                    if g.activation is act:
+                        start = g.index                 # resume just after the label
+                        continue
+                    raise
                 except AgainTransfer as ag:
                     if ag.activation is act:
                         continue
@@ -141,6 +171,7 @@ def _run_prog(interp, forms, loop):
                         return rt.value
                     raise
         finally:
+            act.dead = True                             # TAGs into here now illegal
             interp.activations.pop()
     finally:
         for name in reversed(bound):
@@ -330,6 +361,67 @@ def _do_map(interp, args, by_rest):
 
 def _rest_view(struct, i):
     return struct.view(i)               # shares storage (MAPR semantics)
+
+
+# --- GO / TAG (ch10.4) ------------------------------------------------------
+
+def _innermost_prog(interp):
+    for a in reversed(getattr(interp, "activations", [])):
+        if getattr(a, "is_prog", False):
+            return a
+    raise MDLError("GO/TAG outside a PROG or REPEAT")
+
+
+def _label_index(act, name):
+    """Body position just after the top-level label ATOM ``name`` (a MEMQ)."""
+    body = act.body or []
+    for i, f in enumerate(body):
+        if isinstance(f, T.Atom) and f.name == name:
+            return i + 1
+    raise MDLError("GO/TAG: no such label", T.Atom(name))
+
+
+@subr("GO")
+def s_go(interp, args):
+    """<GO atom|tag> — resume the enclosing PROG/REPEAT just after the named label
+    (ATOM: the immediately surrounding one; TAG: any still-legal one) (ch10.4)."""
+    target = args[0]
+    if isinstance(target, T.Tag):
+        if target.activation.dead:
+            raise MDLError("GO to a TAG whose PROG/REPEAT has returned")
+        raise GoTransfer(target.activation, target.index)
+    if isinstance(target, T.Atom):
+        act = _innermost_prog(interp)
+        raise GoTransfer(act, _label_index(act, target.name))
+    raise MDLError("GO needs an ATOM or TAG", target)
+
+
+@subr("TAG")
+def s_tag(interp, args):
+    """<TAG atom> — a TAG for that label in the immediately surrounding PROG/
+    REPEAT, usable with GO from within nested calls (ch10.4)."""
+    a = args[0]
+    if not isinstance(a, T.Atom):
+        raise MDLError("TAG needs an ATOM", a)
+    act = _innermost_prog(interp)
+    return T.Tag(act, _label_index(act, a.name))
+
+
+@fsubr("STACKFORM")
+def f_stackform(interp, forms):
+    """<STACKFORM function arg pred> (archaic, ch10.3.5) -- equivalent to
+    <MAPF function <FUNCTION () <COND (pred arg) (T <MAPSTOP>)>>>."""
+    function = _ev.evaluate(interp, forms[0])
+    arg_form, pred_form = forms[1], forms[2]
+    collected = []
+    try:
+        while not T.is_false(_ev.evaluate(interp, pred_form)):
+            collected.append(_ev.evaluate(interp, arg_form))
+    except MapStop as ms:
+        collected.extend(ms.values)
+    except MapLeave as ml:
+        return ml.value
+    return _ev.apply_evaluated(interp, function, collected)
 
 
 @subr("MAPF")

@@ -137,6 +137,15 @@ def apply(interp, app, arg_forms):
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, arg_forms)
         return _apply_function(interp, app, arg_forms, raw=True)
+    if type(app) is T.Closure:
+        bound = []
+        try:
+            for name, val in app.captures:        # restore captured VALUEs (ch9.11)
+                interp.bind(name, val); bound.append(name)
+            return apply(interp, app.fn, arg_forms)
+        finally:
+            for name in reversed(bound):
+                interp.unbind(name)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms))
     if type(app) is T.Fix:

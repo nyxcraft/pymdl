@@ -255,6 +255,34 @@ def s_special(interp, args):
     return args[0] if args else T.False_()
 
 
+@subr("UNSPECIAL")
+def s_unspecial(interp, args):
+    # the complementary specialty declaration; like SPECIAL, no runtime effect in
+    # the interpreter (all bindings are dynamic) -- it matters only to a compiler.
+    return args[0] if args else T.False_()
+
+
+@subr("SPECIAL-CHECK")
+def s_special_check(interp, args):
+    """<SPECIAL-CHECK false-or-any> — turn run-time SPECIAL checking on/off
+    (initially off); returns the previous setting (ch14.7.2).  No-op in effect:
+    the interpreter binds everything dynamically, so SPECIAL is always satisfied."""
+    prev = getattr(interp, "_special_check", False)
+    if args:
+        interp._special_check = not T.is_false(args[0])
+    return T.Atom("T") if prev else T.False_()
+
+
+@subr("SPECIAL-MODE")
+def s_special_mode(interp, args):
+    """<SPECIAL-MODE specialty:atom> — set the default specialty for undeclared
+    ATOMs (initially UNSPECIAL); returns the previous default (ch14.7.2)."""
+    prev = getattr(interp, "_special_mode", None) or T.Atom("UNSPECIAL")
+    if args and isinstance(args[0], T.Atom):
+        interp._special_mode = args[0]
+    return prev
+
+
 @subr("SNAME")
 def s_sname(interp, args):
     return T.String("DSK") if not args else args[0]

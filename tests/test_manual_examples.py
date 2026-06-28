@@ -357,3 +357,65 @@ def test_ch7_iform_and_grow():
     assert run('<SET D [9]> <GROW .D 1 2>') == '[0 0 9 0]'
     assert run('.D') == '[9]' and run('<LENGTH .D>') == '1'
     assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![2 3!]'   # remove both ends
+
+
+def test_ch9_ituple_and_closure():
+    # docs/mdl/09-functions.md 9.2.2 (ITUPLE) and 9.11 (CLOSURE)
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<TYPE <ITUPLE 3 5>>') == 'TUPLE'
+    assert run('<ITUPLE 3 5>') == '#TUPLE [5 5 5]'
+    # a CLOSURE rebinds captured ATOMs to their captured VALUEs, then applies fn;
+    # state persists by mutating a captured structure (ch9.11 use case).
+    assert run('<TYPE <CLOSURE <FUNCTION () 1>>>') == 'CLOSURE'
+    assert run("""
+        <DEFINE MKGEN () <SET S (0)>
+           <CLOSURE <FUNCTION () <PUT .S 1 <+ <1 .S> 1>> <1 .S>> S>>
+        <SET G <MKGEN>> (<G> <G> <G>)""") == '(1 2 3)'
+
+
+def test_ch10_go_tag_stackform():
+    # docs/mdl/10-looping.md 10.4 (GO/TAG) and 10.3.5 (STACKFORM)
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    # GO to a label loops the PROG: sum 1..5
+    assert run('<PROG ((I 0)(SUM 0)) TOP <SET I <+ .I 1>> <SET SUM <+ .SUM .I>> '
+               '<COND (<L? .I 5> <GO TOP>)> .SUM>') == '15'
+    # STACKFORM (archaic) == MAPF function <gen until pred false>
+    assert run('<SET I 0> <STACKFORM ,LIST <SET I <+ .I 1>> <L? .I 4>>') == '(1 2 3 4)'
+    # GO with a TAG jumps back into a PROG from a nested function
+    assert run("""
+        <DEFINE OUTER () <PROG (R (N 0)) <SET R <TAG BACK>>
+           BACK <SET N <+ .N 1>> <COND (<L? .N 3> <INNER .R>)> .N>>
+        <DEFINE INNER (TG) <GO .TG>>
+        <OUTER>""") == '3'
+    # a TAG is illegal once its PROG has returned (LEGAL?)
+    assert run('<DEFINE GT () <PROG () HERE <TAG HERE>>> <LEGAL? <GT>>') == '#FALSE ()'
+
+
+def test_ch14_special_declarations():
+    # docs/mdl/14-data-type-declarations.md 14.7.2 -- SPECIAL-CHECK (initially
+    # off), SPECIAL-MODE (initially UNSPECIAL), UNSPECIAL.  These are compiler
+    # declarations with no run-time effect in the interpreter.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<SPECIAL-CHECK T>') == '#FALSE ()'     # was off; returns previous
+    assert run('<SPECIAL-CHECK <>>') == 'T'            # was on; returns previous
+    assert run('<SPECIAL-MODE>') == 'UNSPECIAL'        # initial default
+    assert run('<SPECIAL-MODE SPECIAL>') == 'UNSPECIAL' and run('<SPECIAL-MODE>') == 'SPECIAL'
+    assert run('<UNSPECIAL FOO>') == 'FOO'
