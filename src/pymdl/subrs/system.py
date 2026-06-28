@@ -101,6 +101,51 @@ def s_chanlist(interp, args):
     return T.List(list(getattr(interp, "_channels", [])))
 
 
+@subr("RENAME")
+def s_rename(interp, args):
+    """<RENAME old TO new> renames; <RENAME name> deletes; returns T or
+    #FALSE (reason status) (ch11.7.9)."""
+    import os
+    parts = list(args)
+    to_i = next((i for i, a in enumerate(parts)
+                 if isinstance(a, T.Atom) and a.name == "TO"), None)
+    def resolve(specs):
+        cands = _candidate_paths(interp, [p for p in specs if isinstance(p, T.String)])
+        return cands[0] if cands else None
+    fail = lambda why: T.False_([T.String(why), T.Fix(0)])
+    try:
+        if to_i is not None:                              # (a) rename old -> new
+            old, new = resolve(parts[:to_i]), resolve(parts[to_i + 1:])
+            if not (old and new and os.path.isfile(old)):
+                return fail("rename: source not found")
+            os.makedirs(os.path.dirname(new) or ".", exist_ok=True)
+            os.rename(old, new)
+            return T.Atom("T")
+        path = resolve(parts)                             # (b) delete
+        if not (path and os.path.isfile(path)):
+            return fail("rename: file not found")
+        os.remove(path)
+        return T.Atom("T")
+    except OSError as e:
+        return fail(str(e))
+
+
+@subr("BUFOUT")
+def s_bufout(interp, args):
+    """<BUFOUT channel> — flush a write channel's buffered output to disk without
+    closing it; returns the channel (ch11.7.8)."""
+    ch = args[0] if args else None
+    wbuf = getattr(ch, "_wbuf", None)
+    if wbuf is not None and getattr(ch, "_wpath", None):
+        with open(ch._wpath, "w", encoding="latin-1") as f:
+            f.write("".join(wbuf))
+    try:
+        interp.out.flush()
+    except Exception:
+        pass
+    return ch if ch is not None else T.False_()
+
+
 @subr("XUNAME")
 def s_xuname(interp, args):
     return T.String("player")
@@ -192,6 +237,90 @@ def _candidate_paths(interp, parts):
     return out
 
 
+def _net_spec(args):
+    """(host, port, listen?) for an OPEN NET call, or None if it isn't one.
+    "NET:host:port" connects ("*"/empty host listens); bare "NET" with the
+    classic <local "NET" foreign> listens when foreign is -1 (a FIX foreign host
+    has no modern meaning -> (None,...) => unsupported)."""
+    for i, a in enumerate(args):
+        if isinstance(a, T.String) and a.value.upper().startswith("NET"):
+            v = a.value
+            if len(v) > 3 and v[3] == ":":                 # "NET:host:port"
+                bits = v[4:].split(":")
+                host = bits[0]
+                port = int(bits[1]) if len(bits) > 1 and bits[1].lstrip("-").isdigit() else 0
+                return (host, port, host in ("", "*"))
+            local = args[i - 1].value if i > 0 and isinstance(args[i - 1], T.Fix) else 0
+            foreign = args[i + 1].value if i + 1 < len(args) and isinstance(args[i + 1], T.Fix) else -1
+            return ("", local, True) if foreign == -1 else (None, 0, False)
+    return None
+
+
+def _net_open(interp, mode, spec):
+    import socket
+    host, port, listen = spec
+    ch = _channel(); ch.set(1, T.Fix(1))
+    ch._net_mode = "READ" if mode.startswith("READ") else "PRINT"
+    try:
+        if listen:
+            srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            srv.bind(("127.0.0.1", port)); srv.listen(1)
+            ch._net_listen = srv
+            ch.set(2, T.Fix(srv.getsockname()[1]))         # the actual local port
+        elif host is None:
+            return T.False_([T.String("NET: use NET:host:port to connect"),
+                             T.Fix(0), T.Fix(0)])
+        else:
+            ch._net_sock = socket.create_connection((host or "127.0.0.1", port))
+    except OSError as e:
+        return T.False_([T.String(str(e)), T.Fix(0), T.Fix(0)])
+    interp.__dict__.setdefault("_channels", []).append(ch)
+    return ch
+
+
+@subr("NETSTATE")
+def s_netstate(interp, args):
+    """<NETSTATE channel> -> [state close-code bits-available] (ch11.10.1).
+    state: 1 connected, 2 listening, 0 closed; bits = available input * 8."""
+    import select, socket as _s
+    ch = args[0] if args else None
+    sock = getattr(ch, "_net_sock", None)
+    state = 1 if sock is not None else (2 if getattr(ch, "_net_listen", None) else 0)
+    bits = 0
+    if sock is not None:
+        try:
+            r, _, _ = select.select([sock], [], [], 0)
+            if r:
+                bits = len(sock.recv(65536, _s.MSG_PEEK)) * 8
+        except OSError:
+            state = 0
+    return T.Uvector([T.Fix(state), T.Fix(0), T.Fix(bits)])
+
+
+@subr("NETACC")
+def s_netacc(interp, args):
+    """<NETACC channel> — accept a connection on a listening NET channel; returns
+    the channel (now connected), or #FALSE (ch11.10.2)."""
+    ch = args[0] if args else None
+    srv = getattr(ch, "_net_listen", None)
+    if srv is None:
+        return T.False_()
+    try:
+        conn, _addr = srv.accept()
+    except OSError:
+        return T.False_()
+    ch._net_sock = conn
+    return ch
+
+
+@subr("NETS")
+def s_nets(interp, args):
+    """<NETS channel> — force buffered network output out (ch11.10.3).  TCP
+    sendall already flushes, so this just returns its argument."""
+    return args[0] if args else T.False_()
+
+
 @subr("OPEN")
 def s_open(interp, args):
     """<OPEN mode name1 name2 dev snm>.  Serves real files under the version's
@@ -200,9 +329,31 @@ def s_open(interp, args):
     file (append/update, for RECORD's cumulative log).  Buffer flushes on CLOSE.
     A missing read file -> FALSE (callers print "File not found.")."""
     import os
+    mode = (args[0].value if args and isinstance(args[0], T.String) else "").upper()
+    # INT device (ch11.9): an internal CHANNEL backed by a function -- for READ
+    # the function yields a CHARACTER per call; for PRINT it is handed each
+    # CHARACTER.  No external device, so this works without a file root.
+    if any(isinstance(a, T.String) and a.value.upper() == "INT" for a in args):
+        fn = next((a for a in args if T.is_applicable(a)), None)
+        ch = _channel(); ch.set(1, T.Fix(1))
+        if mode.startswith("READ"):
+            ch._int_read = fn
+        else:
+            ch._int_write = fn
+        interp.__dict__.setdefault("_channels", []).append(ch)
+        return ch
+    # NET device (ch11.10): the 1970s ARPAnet/NCP is gone, so this is a modern
+    # TCP substitute, OFF by default (interp.allow_net) -> #FALSE = device
+    # unavailable.  Addressing uses the Tenex string form "NET:host:port"
+    # ("*"/empty host => listen) since NCP host/socket FIXes have no modern
+    # meaning; the classic <... local "NET" -1 ...> form listens on `local`.
+    netspec = _net_spec(args)
+    if netspec is not None:
+        if not getattr(interp, "allow_net", False):
+            return T.False_([T.String("NET disabled"), T.Fix(0), T.Fix(0)])
+        return _net_open(interp, mode, netspec)
     if getattr(interp, "_file_root", None) is None:
         return _channel()          # no file serving configured: old idle-channel behavior
-    mode = (args[0].value if args and isinstance(args[0], T.String) else "").upper()
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
@@ -248,6 +399,13 @@ def s_close(interp, args):
     if wbuf is not None:                               # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
             f.write("".join(wbuf))
+    for attr in ("_net_sock", "_net_listen"):          # close any NET sockets
+        s = getattr(ch, attr, None)
+        if s is not None:
+            try:
+                s.close()
+            except OSError:
+                pass
     chans = getattr(interp, "_channels", None)
     if chans and ch in chans:
         chans.remove(ch)                               # no longer open (CHANLIST)

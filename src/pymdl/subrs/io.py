@@ -29,6 +29,18 @@ def _write_chan(interp, explicit):
 
 
 def _emit(interp, text, explicit=None):
+    if explicit is not None and getattr(explicit, "_net_sock", None) is not None \
+            and getattr(explicit, "_net_mode", "") == "PRINT":
+        try:
+            explicit._net_sock.sendall(text.encode("latin-1"))
+        except OSError:
+            pass
+        return
+    if explicit is not None and getattr(explicit, "_int_write", None) is not None:
+        from .. import eval as _ev          # INT channel: hand each char to its fn
+        for c in text:
+            _ev.apply_evaluated(interp, explicit._int_write, [T.Character(c)])
+        return
     ch = _write_chan(interp, explicit)
     if ch is None:
         interp.out.write(text)
@@ -183,6 +195,33 @@ def _read_char(interp, args, peek):
     #FALSE.  From the TTY (our input is line-buffered, read whole by READSTRING)
     return the line-terminator stub the parser's READCHRs expect."""
     ch = args[0] if args else None
+    sock = getattr(ch, "_net_sock", None)
+    if sock is not None and getattr(ch, "_net_mode", "") == "READ":
+        buf, pos = getattr(ch, "_netbuf", ""), getattr(ch, "_netpos", 0)
+        if pos >= len(buf):
+            try:
+                data = sock.recv(4096)
+            except OSError:
+                data = b""
+            if not data:                     # connection closed -> EOF
+                if len(args) > 1:
+                    from .. import eval as _ev
+                    return _ev.evaluate(interp, args[1])
+                return T.False_()
+            buf = buf + data.decode("latin-1"); ch._netbuf = buf
+        if not peek:
+            ch._netpos = pos + 1
+        return T.Character(buf[pos])
+    fn = getattr(ch, "_int_read", None)
+    if fn is not None:                       # INT channel: a function yields chars
+        from .. import eval as _ev
+        if peek:
+            if getattr(ch, "_int_peek", None) is None:
+                ch._int_peek = _ev.apply_evaluated(interp, fn, [])
+            return ch._int_peek
+        if getattr(ch, "_int_peek", None) is not None:
+            c = ch._int_peek; ch._int_peek = None; return c
+        return _ev.apply_evaluated(interp, fn, [])
     data = getattr(ch, "_filedata", None)
     if data is not None:
         pos = ch._filepos
@@ -242,6 +281,51 @@ def s_load(interp, args):
         _ev.evaluate(interp, obj)
     ch._filepos = len(data)
     return T.String("DONE")
+
+
+def _bound_chan(interp, name):
+    for get in (lambda: interp.lval(name), lambda: interp.gval(name)):
+        try:
+            return get()
+        except Exception:
+            continue
+    return None
+
+
+@subr("FILECOPY")
+def s_filecopy(interp, args):
+    """<FILECOPY input output> — copy characters from input to output until EOF on
+    input (closing input); returns the count copied.  Defaults: ,INCHAN / ,OUTCHAN
+    (ch11.7.6)."""
+    inp = args[0] if len(args) > 0 else _bound_chan(interp, "INCHAN")
+    out = args[1] if len(args) > 1 else _bound_chan(interp, "OUTCHAN")
+    data = getattr(inp, "_filedata", None)
+    if data is None:
+        return T.Fix(0)
+    chunk = data[inp._filepos:]
+    inp._filepos = len(data)
+    _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None)
+    from .system import s_close
+    s_close(interp, [inp])
+    return T.Fix(len(chunk))
+
+
+@subr("GC-DUMP")
+def s_gc_dump(interp, args):
+    """<GC-DUMP object channel> — dump an object to a channel for later GC-READ.
+    pymdl-native textual serialization (UNPARSE), not the PDP-10 binary format;
+    round-trips any legible object (ch11.5.1)."""
+    obj = args[0] if args else T.False_()
+    ch = args[1] if len(args) > 1 else None
+    target = ch if getattr(ch, "_wbuf", None) is not None else None
+    _emit(interp, unparse(obj) + " ", target)
+    return obj
+
+
+@subr("GC-READ")
+def s_gc_read(interp, args):
+    """<GC-READ channel eof> — read one object dumped by GC-DUMP (ch11.5.2)."""
+    return s_read(interp, args)
 
 
 @subr("READB")

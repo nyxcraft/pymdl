@@ -349,29 +349,67 @@ def s_channel(interp, args):
     return T.Vector([T.Fix(0) for _ in range(30)]).chtype("CHANNEL")
 
 
+def _save_path(interp, args):
+    """A filesystem path for a file-backed SAVE, or None for memory-only.  Uses
+    the OPEN file spec (name1 name2 dev snm) under the file root, with a .save
+    extension; pymdl-native pickle, not a PDP-10 address-space image (ch11.6)."""
+    if getattr(interp, "_file_root", None) is None:
+        return None
+    from .system import _candidate_paths
+    cands = _candidate_paths(interp, args)
+    return (cands[0] + ".save") if cands else None
+
+
 @subr("SAVE")
 def s_save(interp, args):
-    """<SAVE [filename]> -> snapshot the game state under that name; return T."""
+    """<SAVE [filespec]> -> snapshot the game state; return "SAVED".  Kept in
+    memory under the name, and (when a file root is configured) also written to a
+    file so it survives across interpreter instances -- a pymdl-native pickle, not
+    the PDP-10 address-space image of the manual (ch11.6)."""
     name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
-    if not hasattr(interp, "_saves"):
-        interp._saves = {}
-    interp._saves[name] = interp.snapshot()
+    snap = interp.snapshot()
+    interp.__dict__.setdefault("_saves", {})[name] = snap
+    path = _save_path(interp, args)
+    if path is not None:
+        try:
+            import pickle, os
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "wb") as f:
+                pickle.dump((interp.gval("MUDDLE").value, snap), f)
+        except Exception:
+            pass
     return T.String("SAVED")      # MDL SAVE returns "SAVED" (the game checks this)
 
 
 @subr("RESTORE")
 def s_restore(interp, args):
-    """<RESTORE [filename]> -> reload the snapshot; FALSE if none.
+    """<RESTORE [filespec]> -> reload the snapshot (memory first, then the SAVE
+    file); #FALSE if none.  The release number (,MUDDLE) is checked against the
+    file's, per ch11.6.
 
-    (The real MDL RESTORE doesn't return on success -- it resumes the saved
-    continuation; here the state is overlaid and the listener loop continues
-    with the restored world, which is equivalent for play.)"""
+    (Real MDL RESTORE resumes the saved continuation; here the state is overlaid
+    and play continues with the restored world, which is equivalent for play.)"""
     name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
     saves = getattr(interp, "_saves", {})
-    if name not in saves:
-        return T.False_()
-    interp.restore(saves[name])
-    return T.Atom("T")
+    if name in saves:
+        interp.restore(saves[name])
+        return T.Atom("T")
+    path = _save_path(interp, args)
+    if path is not None:
+        try:
+            import pickle, os
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    rel, snap = pickle.load(f)
+                if rel != interp.gval("MUDDLE").value:
+                    raise MDLError("RESTORE: SAVE file is from a different release")
+                interp.restore(snap)
+                return T.Atom("T")
+        except MDLError:
+            raise
+        except Exception:
+            pass
+    return T.False_()
 
 
 # --- byte-strings (ch18) ---------------------------------------------------

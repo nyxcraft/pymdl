@@ -459,3 +459,80 @@ def test_ch11_channels_and_chars(tmp_path):
     ev('<SET C2 <OPEN-NR "READ" "DATA" "TXT">>')
     ev('<SET U <IUVECTOR 4 0>>')
     assert ev('<READB .C2 .U>') == '4' and ev('<1 .U>') == '60'
+
+
+def test_ch11_filesystem_and_dump(tmp_path):
+    # docs/mdl/11-io.md -- RENAME (11.7.9), FILECOPY (11.7.6), GC-DUMP/GC-READ
+    # (11.5), file-backed SAVE/RESTORE (11.6), INT channels (11.9).
+    (tmp_path / "src.txt").write_text('copyme')
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    # RENAME: rename then delete
+    assert ev('<RENAME "SRC" "TXT" TO "DST" "TXT">') == 'T'
+    assert ev('<FILE-EXISTS? "DST" "TXT">') == 'T'
+    assert ev('<RENAME "DST" "TXT">') == 'T' and ev('<FILE-EXISTS? "DST" "TXT">') == '#FALSE ()'
+    # GC-DUMP / GC-READ round-trip
+    ev('<SET D <OPEN "PRINT" "D" "GC">>'); ev('<GC-DUMP (1 2 3) .D>'); ev('<GC-DUMP "hi" .D>'); ev('<CLOSE .D>')
+    ev('<SET R <OPEN "READ" "D" "GC">>')
+    assert ev('<GC-READ .R>') == '(1 2 3)' and ev('<GC-READ .R>') == '"hi"'
+    # file-backed SAVE / RESTORE
+    ev('<SETG SC 100>'); ev('<SAVE "G">'); ev('<SETG SC 0>')
+    assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
+
+
+def test_ch11_int_channels():
+    # docs/mdl/11-io.md 11.9 -- internal CHANNELs backed by a function.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    # PRINT INT: each character is handed to the function
+    assert run('<SETG ACC ()> <SET W <OPEN "PRINT" "INT" '
+               '<FUNCTION (C) <SETG ACC (!,ACC .C)>>>> <PRINC "Hi" .W> ,ACC') == '(!\\H !\\i)'
+    # READ INT: the function yields a CHARACTER per READCHR; NEXTCHR peeks
+    assert run('<SET SRC "AB"> <SET J 0> <SET RC <OPEN "READ" "INT" '
+               '<FUNCTION () <SET J <+ .J 1>> <NTH .SRC .J>>>> '
+               '(<NEXTCHR .RC> <READCHR .RC> <READCHR .RC>)') == '(!\\A !\\A !\\B)'
+
+
+def test_ch11_net_tcp():
+    # docs/mdl/11-io.md 11.10 -- NET as a modern TCP substitute, off by default.
+    import socket, threading
+    from pymdl import read_all
+    def run(ip, s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    # off by default -> #FALSE (device unavailable)
+    ip = new_interpreter()
+    assert run(ip, '<OPEN "PRINT" "NET:127.0.0.1:65000">').startswith('#FALSE')
+    # a one-shot localhost server we drive from pymdl
+    def serve(handler):
+        srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0)); srv.listen(1); srv.settimeout(5)
+        port = srv.getsockname()[1]
+        def go():
+            try:
+                c, _ = srv.accept(); handler(c); c.close()
+            finally:
+                srv.close()
+        threading.Thread(target=go, daemon=True).start()
+        return port
+    # PRINT: pymdl -> server
+    got = []
+    port = serve(lambda c: got.append(c.recv(100)))
+    ip = new_interpreter(); ip.allow_net = True
+    run(ip, '<SET W <OPEN "PRINT" "NET:127.0.0.1:%d">> <PRINC "hello" .W> <NETS .W>' % port)
+    import time; time.sleep(0.3)
+    assert got and got[0] == b'hello'
+    # READ: server -> pymdl, plus NETSTATE reports connected
+    port = serve(lambda c: c.sendall(b'world'))
+    ip = new_interpreter(); ip.allow_net = True
+    assert run(ip, '<SET R <OPEN "READ" "NET:127.0.0.1:%d">> '
+                   '(<READCHR .R> <READCHR .R> <READCHR .R>)' % port) == '(!\\w !\\o !\\r)'
+    assert run(ip, '<1 <NETSTATE .R>>') == '1'
