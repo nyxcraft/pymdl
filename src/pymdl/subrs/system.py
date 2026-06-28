@@ -128,13 +128,83 @@ def _channel(status=196691):
     return v.chtype("CHANNEL")
 
 
+def _gval_str(interp, name):
+    try:
+        v = interp.gval(name)
+        return v.value if isinstance(v, T.String) else ""
+    except Exception:
+        return ""
+
+
+def _candidate_paths(interp, parts):
+    """An ITS open spec (name1 [name2] [dev] [snm]) -> candidate filesystem paths
+    under the file root.  The sname (explicit, else the ,SNM global) maps to a
+    subdir, exactly how the repo mirrors ``LCF;`` -> ``lcf/`` (so ``DSK:MDL;MADADV
+    INFO`` -> ``<root>/mdl/madadv.info``); the bare root is a fallback."""
+    import os
+    root = getattr(interp, "_file_root", None)
+    if not root:
+        return []
+    strs = [p.value for p in parts if isinstance(p, T.String)]
+    if not strs:
+        return []
+    name1 = strs[0]
+    name2 = strs[1] if len(strs) > 1 else ""
+    snm = strs[3] if len(strs) > 3 else _gval_str(interp, "SNM")   # name1 name2 DEV SNM
+    fname = (name1 + ("." + name2 if name2 else "")).lower()
+    out = []
+    if snm:
+        out.append(os.path.join(root, snm.lower(), fname))
+    out.append(os.path.join(root, fname))
+    return out
+
+
 @subr("OPEN")
 def s_open(interp, args):
-    # we have no real filesystem; return an idle channel so channel-status code
-    # (RECORD high-score logging, scripts) completes cleanly rather than crashing.
-    return _channel()
+    """<OPEN mode name1 name2 dev snm>.  Serves real files under the version's
+    file root: READ/READB -> a read channel (INFO/HELP, LOG-CONS); PRINT -> a
+    fresh write channel; PRINT[O/B/I] -> a write channel seeded with the existing
+    file (append/update, for RECORD's cumulative log).  Buffer flushes on CLOSE.
+    A missing read file -> FALSE (callers print "File not found.")."""
+    import os
+    if getattr(interp, "_file_root", None) is None:
+        return _channel()          # no file serving configured: old idle-channel behavior
+    mode = (args[0].value if args and isinstance(args[0], T.String) else "").upper()
+    cands = _candidate_paths(interp, args[1:])
+    if mode.startswith("READ"):
+        path = next((c for c in cands if os.path.isfile(c)), None)
+        if path is None:
+            return T.False_()
+        ch = _channel()
+        ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
+        ch._filedata = open(path, encoding="latin-1").read()
+        ch._filepos = 0
+        return ch
+    if mode.startswith("PRINT"):
+        if not cands:
+            return T.False_()
+        path = cands[0]                                # write to the sname subdir
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        seed = (mode != "PRINT" and os.path.isfile(path))   # PRINTO/B/I keep content
+        ch = _channel()
+        ch.set(1, T.Fix(1))
+        ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
+        ch._wpos = len(ch._wbuf)
+        ch._wpath = path
+        return ch
+    return _channel()                                  # other modes: idle channel
 
 
 @subr("CLOSE")
 def s_close(interp, args):
-    return args[0] if args else T.False_()
+    ch = args[0] if args else None
+    wbuf = getattr(ch, "_wbuf", None)
+    if wbuf is not None:                               # flush a write channel to disk
+        with open(ch._wpath, "w", encoding="latin-1") as f:
+            f.write("".join(wbuf))
+    if ch is not None and hasattr(ch, "set"):
+        try:
+            ch.set(1, T.Fix(0))                        # mark closed
+        except Exception:
+            pass
+    return ch if ch is not None else T.False_()

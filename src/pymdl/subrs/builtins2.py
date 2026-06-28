@@ -162,12 +162,25 @@ def s_gxuname(interp, args):
 
 @subr("FILE-LENGTH")
 def s_file_length(interp, args):
-    return T.Fix(0)
+    ch = args[0] if args else None
+    data = getattr(ch, "_filedata", None)
+    if data is not None:
+        return T.Fix(len(data))
+    wbuf = getattr(ch, "_wbuf", None)
+    return T.Fix(len(wbuf) if wbuf is not None else 0)
 
 
 @subr("ACCESS")
 def s_access(interp, args):
-    return args[0] if args else T.Fix(0)
+    """<ACCESS channel n> — seek to byte n (random access; RECORD positions the
+    log for append)."""
+    ch = args[0] if args else None
+    n = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
+    if getattr(ch, "_wbuf", None) is not None:
+        ch._wpos = n
+    elif getattr(ch, "_filedata", None) is not None:
+        ch._filepos = n
+    return ch if ch is not None else T.Fix(0)
 
 
 @subr("CHANNEL")
