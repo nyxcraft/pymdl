@@ -56,20 +56,16 @@ def s_block(interp, args):
     matching <ENDBLOCK>)."""
     path = args[0] if args else None
     obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
-    interp.__dict__.setdefault("_oblist_stack", []).append(
-        getattr(interp, "_read_oblist_path", None))
-    interp._read_oblist_path = obs or [get_oblist(interp, "INITIAL")]
-    return path if path is not None else interp._read_oblist_path[0]
+    val = path if obs else T.List([get_oblist(interp, "INITIAL"),
+                                   get_oblist(interp, "ROOT")])
+    interp.bind("OBLIST", val)            # rebind .OBLIST (pushed; ENDBLOCK pops)
+    return val
 
 
 @subr("ENDBLOCK")
 def s_endblock(interp, args):
     """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK>."""
-    stack = getattr(interp, "_oblist_stack", None)
-    if stack:
-        interp._read_oblist_path = stack.pop()
-    if not getattr(interp, "_read_oblist_path", None):
-        interp._read_oblist_path = [get_oblist(interp, "INITIAL")]
+    interp.unbind("OBLIST")
     return T.Atom("T")
 
 

@@ -20,10 +20,15 @@ def s_spname(interp, args):
 
 @subr("ATOM")
 def s_atom(interp, args):
+    """<ATOM string> -- a brand-new ATOM of that PNAME, guaranteed on no OBLIST
+    (ch15.7.4).  It PRINTs with a ``!-#FALSE ()`` trailer and is distinct from
+    every other ATOM (even same-PNAME ones)."""
     s = args[0]
     if not isinstance(s, T.String):
         raise MDLError("ATOM needs a STRING", s)
-    return T.Atom(s.value)
+    a = T.Atom(s.value)
+    a.uninterned = True
+    return a
 
 
 @subr("PNAME")

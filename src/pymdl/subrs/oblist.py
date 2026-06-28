@@ -8,7 +8,6 @@ from __future__ import annotations
 from .. import types as T
 from ..env import MDLError
 from .registry import subr, fsubr
-from .pred import mdl_bool
 
 
 # OBLISTs whose atoms carry the default (None) namespace tag -- preserving the
@@ -46,6 +45,15 @@ def get_oblist(interp, name: str) -> Oblist:
         ob = Oblist(name)
         interp.oblists[name] = ob
     return ob
+
+
+def intern_builtins(interp) -> None:
+    """Intern every builtin SUBR/FSUBR into ROOT, so the OBLIST path resolves them
+    at its ROOT end (MDL keeps the SUBRs in ROOT) instead of re-interning."""
+    root = get_oblist(interp, "ROOT")
+    for (name, ob), val in list(interp.gvals.items()):
+        if ob is None and isinstance(val, (T.Subr, T.Fsubr)) and name not in root.table:
+            root.table[name] = T.Atom(name, _tag(root))
 
 
 def _name_of(o):
@@ -98,10 +106,20 @@ def s_remove(interp, args):
 
 @subr("MOBLIST")
 def s_moblist(interp, args):
+    """<MOBLIST atom [fix]> -- find-or-create the OBLIST named ATOM and associate
+    it with ATOM, so <GET atom OBLIST> retrieves it (ch15.2.2).  Returns the
+    EXISTING OBLIST of that name unchanged if one exists (so the standard
+    <OR <GET x OBLIST> <MOBLIST x>> idiom never clears a live oblist); ``fix``,
+    the bucket count, is advisory and ignored here."""
     nm = args[0]
     name = nm.name if isinstance(nm, T.Atom) else _name_of(nm)
-    ob = Oblist(name)
-    interp.oblists[name] = ob
+    ob = interp.oblists.get(name)
+    if ob is None:
+        ob = Oblist(name)
+        interp.oblists[name] = ob
+    if isinstance(nm, T.Atom):
+        from .assoc import putprop
+        putprop(interp, nm, T.Atom("OBLIST"), ob)
     return ob
 
 
@@ -112,7 +130,15 @@ def s_root(interp, args):
 
 @subr("OBLIST?")
 def s_oblistp(interp, args):
-    return mdl_bool(isinstance(args[0], Oblist))
+    """<OBLIST? atom> -- the OBLIST containing ATOM, or #FALSE if it is on none
+    (ch15.2.3).  (An OBLIST argument is itself, for convenience.)"""
+    a = args[0]
+    if isinstance(a, Oblist):
+        return a
+    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False):
+        return T.False_()
+    ob = interp.oblists.get(a.oblist if a.oblist is not None else "INITIAL")
+    return ob if ob is not None else T.False_()
 
 
 @subr("GUNASSIGN")

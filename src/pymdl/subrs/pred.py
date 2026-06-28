@@ -33,6 +33,10 @@ def eq_exact(a, b):
     if _scalar(a) and _scalar(b):
         return type(a) is type(b) and _value(a) == _value(b)
     if isinstance(a, T.Atom) and isinstance(b, T.Atom):
+        # an uninterned ATOM (<ATOM ...>) is ==? only to itself (a is b, handled
+        # above); otherwise atoms are interned-unique per name+oblist.
+        if getattr(a, "uninterned", False) or getattr(b, "uninterned", False):
+            return False
         return a.name == b.name and a.oblist == b.oblist
     # structures are ==? when they are the same pointer: same backing store at
     # the same offset (two REST/BACK views of one structure compare equal)

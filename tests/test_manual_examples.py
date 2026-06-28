@@ -207,3 +207,56 @@ def test_ch8_segment_direct_representation():
     ip = new_interpreter()
     evaluate(ip, read("<SET A '(1 2 3)>"))
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
+
+
+def test_ch15_oblists_and_atoms():
+    # docs/mdl/15-lexical-blocking.md -- MOBLIST/OBLIST?/ATOM/LOOKUP/INSERT/REMOVE/
+    # PNAME and the .OBLIST reader path, checked against the chapter's semantics.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    # 15.2.2 MOBLIST: make-or-find, associate with the atom (<GET atom OBLIST>)
+    assert ev('<TYPE <MOBLIST INCO 1>>') == 'OBLIST'
+    assert ev('<==? <GET INCO OBLIST> <MOBLIST INCO 1>>') == 'T'    # find-or-create
+    # 15.7.3/6/3 LOOKUP / INSERT / LOOKUP: interned, so same ATOM each time
+    assert ev('<LOOKUP "FOO" <MOBLIST INCO 1>>') == '#FALSE ()'
+    assert ev('<TYPE <INSERT "FOO" <MOBLIST INCO 1>>>') == 'ATOM'
+    assert ev('<==? <LOOKUP "FOO" <MOBLIST INCO 1>> '
+              '<LOOKUP "FOO" <MOBLIST INCO 1>>>') == 'T'
+    # 15.2.3 OBLIST?: the home OBLIST of an interned atom, #FALSE for an uninterned
+    assert ev('<TYPE <OBLIST? <LOOKUP "FOO" <MOBLIST INCO 1>>>>') == 'OBLIST'
+    # 15.7.4 ATOM: uninterned -> prints with !-#FALSE (), distinct from all others
+    assert ev('<ATOM "BAR">') == 'BAR!-#FALSE ()'
+    assert ev('<OBLIST? <ATOM "BAR">>') == '#FALSE ()'
+    assert ev('<==? <ATOM "BAZ"> <ATOM "BAZ">>') == '#FALSE ()'
+    # 15.7.5 REMOVE: takes it out of the oblist; LOOKUP then fails
+    assert ev('<TYPE <REMOVE "FOO" <MOBLIST INCO 1>>>') == 'ATOM'
+    assert ev('<LOOKUP "FOO" <MOBLIST INCO 1>>') == '#FALSE ()'
+    # 15.7.7 PNAME: the print-name STRING
+    assert ev('<PNAME <INSERT "QUUX" <MOBLIST INCO 1>>>') == '"QUUX"'
+    # 15.4 the reader path is the LVAL of OBLIST (default (INITIAL ROOT))
+    assert ev('<TYPE <1 .OBLIST>>') == 'OBLIST'
+    assert ev('<LENGTH .OBLIST>') == '2'
+
+
+def test_ch15_block_reader_interning():
+    # docs/mdl/15-lexical-blocking.md 15.4-15.5 -- a bare PNAME read while a
+    # <BLOCK> is in effect resolves along the path, and a never-seen PNAME is
+    # interned into the path's FIRST oblist (read and eval interleave during load).
+    from zork.versions import read_resilient
+    ip = new_interpreter()
+    src = """
+    <MOBLIST FOO 1>
+    <SETG KNOWN 5>
+    <BLOCK (<GET FOO OBLIST> <GET INITIAL OBLIST> <ROOT>)>
+    <SETG LST [KNOWN BRANDNEW]>
+    <ENDBLOCK>
+    """
+    for kind, val in read_resilient(src, ip):
+        if kind == "form":
+            evaluate(ip, val)
+    foo = ip.oblists["FOO"]
+    assert "BRANDNEW" in foo.table          # never seen -> interned into first oblist
+    assert "KNOWN" not in foo.table         # already in INITIAL -> resolves there
+    assert "UVECTOR" not in foo.table       # a builtin resolves via ROOT
+    # the path was restored after <ENDBLOCK>
+    assert unparse(evaluate(ip, read("<LENGTH .OBLIST>"))) == "2"

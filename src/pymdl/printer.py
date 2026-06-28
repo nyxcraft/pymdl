@@ -19,7 +19,9 @@ def _atom_name(a: T.Atom) -> str:
             out.append("\\")
         out.append(ch)
     name = "".join(out)
-    if a.oblist is not None:
+    if getattr(a, "uninterned", False):
+        name += "!-#FALSE ()"            # an ATOM on no OBLIST (ch15.7.4)
+    elif a.oblist is not None:
         name += "!-" + a.oblist
     return name
 

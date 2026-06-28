@@ -159,7 +159,7 @@ def s_read(interp, args):
     ch = args[0] if args else None
     data = getattr(ch, "_filedata", None)
     if data is not None:
-        r = Reader(data)
+        r = Reader(data, interp)
         r.i = ch._filepos
         try:
             r._skip_ws()

@@ -58,6 +58,21 @@ def _intern(ob, name: str) -> "T.Atom":
     return a
 
 
+def _oblist_path(interp):
+    """The reader's current OBLIST search path -- the LVAL of OBLIST (``.OBLIST``),
+    a LIST of OBLISTs.  <BLOCK> rebinds it; the default is (INITIAL ROOT)."""
+    if interp is None:
+        return None
+    stk = interp.lvals.get("OBLIST")
+    if not stk:
+        return None
+    v = stk[-1]
+    if isinstance(v, T._Seq):
+        path = [o for o in v.items if getattr(o, "type_name", None) == "OBLIST"]
+        return path or None
+    return None
+
+
 class Reader:
     def __init__(self, text: str, interp=None):
         self.s = text
@@ -77,7 +92,7 @@ class Reader:
         ``KITCHEN-WINDOW!-FLAG`` -- while known atoms (UVECTOR, the GDECL'd
         FLAG-NAMES var) stay in the default namespace."""
         interp = self.interp
-        path = getattr(interp, "_read_oblist_path", None)
+        path = _oblist_path(interp)
         if not path:
             return T.Atom(name, None)
         for ob in path:

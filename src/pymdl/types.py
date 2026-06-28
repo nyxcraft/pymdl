@@ -173,9 +173,15 @@ class Atom(Object):
         self.oblist = oblist  # trailer text after '!-', or None
 
     def __eq__(self, other):
+        # an uninterned ATOM (<ATOM ...>) is distinct from every other ATOM,
+        # even a same-PNAME one -- so it compares by identity (ch15.7.4).
+        if getattr(self, "uninterned", False) or getattr(other, "uninterned", False):
+            return self is other
         return isinstance(other, Atom) and other.name == self.name and other.oblist == self.oblist
 
     def __hash__(self):
+        if getattr(self, "uninterned", False):
+            return id(self)
         return hash((self.type_name, self.name, self.oblist))
 
 

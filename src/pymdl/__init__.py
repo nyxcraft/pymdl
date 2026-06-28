@@ -26,13 +26,15 @@ def new_interpreter() -> Interpreter:
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
     # init/prelude, not in the game source).
-    from .subrs.oblist import get_oblist
+    from .subrs.oblist import get_oblist, intern_builtins
     get_oblist(interp, "ROOT")
     get_oblist(interp, "INITIAL")
-    # the reader's OBLIST path (.OBLIST): default user oblist then ROOT; <BLOCK>
-    # rebinds it.  Bare atoms read during loading intern/resolve along this path.
-    interp._read_oblist_path = [get_oblist(interp, "INITIAL"),
-                                get_oblist(interp, "ROOT")]
+    intern_builtins(interp)             # SUBRs/FSUBRs live in ROOT (the path's end)
+    # the reader's OBLIST path is the LVAL of OBLIST (.OBLIST): default user oblist
+    # then ROOT; <BLOCK> rebinds it.  Bare atoms read during loading resolve along
+    # this path (first match) or intern into its first oblist.
+    interp.bind("OBLIST", types.List([get_oblist(interp, "INITIAL"),
+                                      get_oblist(interp, "ROOT")]))
     for name in ("WORDS", "ACTIONS", "FLAG",
                  "DIRECTIONS", "BUZZ", "PREPOSITIONS", "PREPS", "ADJECTIVES"):
         interp.setg(name, get_oblist(interp, name))
