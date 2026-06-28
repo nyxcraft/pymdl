@@ -194,12 +194,13 @@ _WMASK = (1 << _W) - 1
 
 @subr("ROT")
 def s_rot(interp, args):
-    """Rotate the bits of a 36-bit word left by AMOUNT (negative = right)."""
-    word = args[0].value & _WMASK
+    """<ROT from amount> (ch18.6): rotate the 36 bits of FROM left by AMOUNT
+    (negative = right); returns a new WORD.  FROM is any PRIMTYPE WORD."""
+    from .builtins2 import word_val, make_word
+    word = word_val(args[0])
     amt = args[1].value % _W
     rotated = ((word << amt) | (word >> (_W - amt))) & _WMASK if amt else word
-    return T.Fix(rotated).chtype(args[0].type_name) if args[0].type_name != "FIX" \
-        else T.Fix(rotated)
+    return make_word(rotated)
 
 
 # --- strings ---------------------------------------------------------------

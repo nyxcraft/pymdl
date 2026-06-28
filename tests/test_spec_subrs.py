@@ -32,10 +32,10 @@ def s(src, interp=None):
     # CONS
     ('<CONS 0 (1 2 3)>', "(0 1 2 3)"),
     ('<CONS (1) ()>', "((1))"),
-    # ROT (36-bit rotate)
-    ('<ROT 1 1>', "2"),
-    ('<ROT 1 -1>', "34359738368"),
-    ('<ROT 4 -2>', "1"),
+    # ROT (36-bit rotate) -- returns a WORD (ch18.6)
+    ('<ROT 1 1>', "#WORD *000000000002*"),
+    ('<ROT 1 -1>', "#WORD *400000000000*"),
+    ('<ROT 4 -2>', "#WORD *000000000001*"),
     # STRCOMP -> -1 / 0 / 1
     ('<STRCOMP "abc" "abc">', "0"),
     ('<STRCOMP "abc" "abd">', "-1"),
@@ -276,8 +276,8 @@ def test_type_codes():
     # an unknown type is auto-NEWTYPE'd from the optional primtype
     s('<TYPE-C MYTYPE VECTOR>', ip)
     assert s('<TYPEPRIM MYTYPE>', ip) == "VECTOR"
-    # TYPE-W packs an optional right-half into the low 18 bits
-    assert s('<ANDB <TYPE-W FIX <> 5> *777777*>', ip) == "5"
+    # TYPE-W packs an optional right-half into the low 18 bits (ANDB -> WORD)
+    assert s('<CHTYPE <ANDB <TYPE-W FIX <> 5> *777777*> FIX>', ip) == "5"
 
 
 def test_byte_strings():

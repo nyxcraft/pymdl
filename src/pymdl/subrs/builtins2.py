@@ -15,38 +15,60 @@ from .arith import wrap_fix, _MASK36
 
 # --- bit fields ------------------------------------------------------------
 
+def word_val(o):
+    """The 36-bit pattern of any PRIMTYPE WORD object (FIX/WORD/BITS/CHARACTER)."""
+    if isinstance(o, T.Character):
+        return ord(o.ch) & _MASK36
+    v = getattr(o, "value", None)
+    if isinstance(v, int):
+        return v & _MASK36
+    raise MDLError("expected a PRIMTYPE WORD", o)
+
+
+def make_word(v):
+    """A fresh object of TYPE WORD holding the low 36 bits of v."""
+    return T.Fix(wrap_fix(v & _MASK36)).chtype("WORD")
+
+
 @subr("BITS")
 def s_bits(interp, args):
-    """<BITS width pos> -> a bit-pointer (width-bit field, low bit at pos)."""
+    """<BITS width right-edge> -> a BITS (ch18.2): a PDP-10 byte pointer, PRIMTYPE
+    WORD, with size S=width (bits 6-11) and position P=right-edge (bits 0-5, i.e.
+    the high 6 bits in MDL's right-to-left numbering)."""
     width = args[0].value
     pos = args[1].value if len(args) > 1 else 0
-    return T.Vector([T.Fix(width), T.Fix(pos)]).chtype("BITS")
+    bp = ((pos & 0o77) << 30) | ((width & 0o77) << 24)
+    return T.Fix(wrap_fix(bp)).chtype("BITS")
 
 
 def _wp(bitsobj):
+    """(width, position) of a BITS byte pointer (or a legacy [width pos] vector)."""
     if isinstance(bitsobj, T._Seq) and bitsobj.length() >= 2:
         return bitsobj.nth(1).value, bitsobj.nth(2).value
-    if isinstance(bitsobj, T.Fix):
-        return bitsobj.value, 0
+    v = getattr(bitsobj, "value", None)
+    if isinstance(v, int):
+        if getattr(bitsobj, "type_name", None) == "BITS":
+            return (v >> 24) & 0o77, (v >> 30) & 0o77
+        return v, 0                      # a bare FIX width, position 0
     raise MDLError("expected a BITS object", bitsobj)
 
 
 @subr("GETBITS")
 def s_getbits(interp, args):
-    val = args[0].value & _MASK36
+    val = word_val(args[0])
     width, pos = _wp(args[1])
     mask = (1 << width) - 1
-    return T.Fix((val >> pos) & mask)
+    return make_word((val >> pos) & mask)
 
 
 @subr("PUTBITS")
 def s_putbits(interp, args):
-    val = args[0].value & _MASK36
+    val = word_val(args[0])
     width, pos = _wp(args[1])
-    new = args[2].value if len(args) > 2 else 0
+    new = word_val(args[2]) if len(args) > 2 else 0
     mask = (1 << width) - 1
     val = (val & ~(mask << pos)) | ((new & mask) << pos)
-    return T.Fix(wrap_fix(val))
+    return make_word(val)
 
 
 # --- TUPLE -----------------------------------------------------------------
@@ -215,6 +237,15 @@ def f_unwind(interp, forms):
 
 # --- parsing / printing ----------------------------------------------------
 
+def _parse_table_arg(args):
+    # <PARSE string radix look-up parse-table look-ahead> -- the 4th arg is the
+    # parse-table VECTOR (ch17.1.3.3); accept any VECTOR among the extra args.
+    for a in args[3:4]:
+        if isinstance(a, T._Seq):
+            return a
+    return None
+
+
 @subr("PARSE")
 def s_parse(interp, args):
     from ..reader import Reader, _SKIP
@@ -222,8 +253,10 @@ def s_parse(interp, args):
     text = s.value if isinstance(s, T.String) else princ(s)
     try:
         # eval_pct: % / %% evaluate at parse time, in the current dynamic
-        # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom)
-        obj = Reader(text, interp, eval_pct=True).read()
+        # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom).  PARSE
+        # consults PARSE-TABLE (or an explicit parse-table arg) for macro-chars.
+        obj = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
+                     read_table=_parse_table_arg(args)).read()
         return T.False_() if obj is _SKIP else obj   # bare %%: no object
     except Exception:
         return T.False_()
@@ -234,7 +267,8 @@ def s_lparse(interp, args):
     from ..reader import Reader
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
-    return T.List(Reader(text, interp, eval_pct=True).read_all())
+    return T.List(Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
+                         read_table=_parse_table_arg(args)).read_all())
 
 
 @subr("UNPARSE")

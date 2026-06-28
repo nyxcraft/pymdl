@@ -137,10 +137,19 @@ def s_float(interp, args):
 _MASK36 = _MOD - 1
 
 
+# ch18 bit ops take any PRIMTYPE WORD (FIX/WORD/BITS/CHARACTER) and return a WORD.
 def _ubits(o):
-    if not isinstance(o, T.Fix):
-        raise MDLError("bit operation on non-FIX", o)
-    return o.value & _MASK36
+    if isinstance(o, T.Character):
+        return ord(o.ch) & _MASK36
+    v = getattr(o, "value", None)
+    if isinstance(v, int):
+        return v & _MASK36
+    raise MDLError("bit operation needs a PRIMTYPE WORD", o)
+
+
+def _word(v):
+    """A fresh object of TYPE WORD holding the low 36 bits of v (ch18)."""
+    return T.Fix(wrap_fix(v & _MASK36)).chtype("WORD")
 
 
 @subr("ANDB")
@@ -148,7 +157,7 @@ def s_andb(interp, args):
     acc = _MASK36
     for a in args:
         acc &= _ubits(a)
-    return T.Fix(wrap_fix(acc))
+    return _word(acc)
 
 
 @subr("ORB")
@@ -156,7 +165,7 @@ def s_orb(interp, args):
     acc = 0
     for a in args:
         acc |= _ubits(a)
-    return T.Fix(wrap_fix(acc))
+    return _word(acc)
 
 
 @subr("XORB")
@@ -164,7 +173,7 @@ def s_xorb(interp, args):
     acc = 0
     for a in args:
         acc ^= _ubits(a)
-    return T.Fix(wrap_fix(acc))
+    return _word(acc)
 
 
 @subr("EQVB")
@@ -172,11 +181,11 @@ def s_eqvb(interp, args):
     acc = 0
     for a in args:
         acc ^= _ubits(a)
-    return T.Fix(wrap_fix(acc ^ _MASK36))
+    return _word(acc ^ _MASK36)
 
 
 @subr("LSH")
 def s_lsh(interp, args):
     val = _ubits(args[0]); n = args[1].value
     res = (val << n) if n >= 0 else (val >> -n)
-    return T.Fix(wrap_fix(res & _MASK36))
+    return _word(res & _MASK36)

@@ -88,6 +88,31 @@ def s_insert(interp, args):
     return atom
 
 
+@subr("LINK")
+def s_link(interp, args):
+    """<LINK exp string oblist> (ch17.1.2): create a LINK with PNAME *string* in
+    *oblist* (default <1 .OBLIST>) whose "value" is *exp*; READ substitutes the
+    value when it next reads that PNAME.  Created via INSERT, so an existing ATOM
+    or LINK of that PNAME is an error.  Returns *exp*."""
+    if len(args) < 2:
+        raise MDLError("LINK needs exp and string", *args)
+    exp = args[0]
+    name = _name_of(args[1])
+    if len(args) >= 3 and isinstance(args[2], Oblist):
+        ob = args[2]
+    else:
+        from ..reader import _oblist_path
+        path = _oblist_path(interp)
+        if not path:
+            raise MDLError("LINK: no current OBLIST")
+        ob = path[0]
+    if name in ob.table:
+        raise MDLError("LINK: already INSERTed", args[1])
+    link = T.Link(exp, name, _tag(ob))
+    ob.table[name] = link
+    return exp
+
+
 @subr("REMOVE")
 def s_remove(interp, args):
     """<REMOVE pname [oblist]> — remove an ATOM from an OBLIST (ch15).  Returns

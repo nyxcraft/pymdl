@@ -168,10 +168,18 @@ def s_read(interp, args):
     the eof-routine if given, else return #FALSE.  Otherwise read one object from
     the next line of TTY/scripted input."""
     from ..reader import Reader, read as _read1
+    # inside a read-table macro-character routine, <READ> continues from the
+    # active reader's stream (ch17.1.3.1) -- e.g. <LIST COLON <READ>>
+    ar = getattr(interp, "_active_reader", None)
+    if ar is not None and not args:
+        return ar.read()
     ch = args[0] if args else None
+    # fullest call <READ channel eof-routine look-up read-table:vector>; a VECTOR
+    # 4th arg is the read-table to use for this call (ch17.1.3.1).
+    rt = args[3] if len(args) > 3 and isinstance(args[3], T._Seq) else None
     data = getattr(ch, "_filedata", None)
     if data is not None:
-        r = Reader(data, interp)
+        r = Reader(data, interp, read_table=rt)
         r.i = ch._filepos
         try:
             r._skip_ws()

@@ -277,7 +277,13 @@ Perhaps the intention is clearer if `PARSE` and `%` are used:
 
     <DEFMAC INC (ATM "OPTIONAL" (N 1))
             #DECL (...)
-            <PARSE "<SET %.ATM <+ %.ATM %.N>>">>
+            <PARSE "<SET %.ATM <+ .%.ATM %.N>>">>
+
+(Editorial correction: the second occurrence is `.%.ATM`, not `%.ATM`.  `%.ATM`
+substitutes the `ATOM` itself, so `<+ %.ATM %.N>` would expand to `<+ X 1>`;
+since a bare `ATOM` `EVAL`s to itself -- not to its `LVAL` -- that would be an
+error.  `.%.ATM` reads as `<LVAL <! %.ATM>>`, expanding to `<+ .X 1>` and
+matching the `<FORM + <FORM LVAL .ATM> .N>` version above.)
 
 `MACRO`s really exhibit their advantages when they are compiled.  The
 compiler will simply cause the first `EVAL`uation to occur (via

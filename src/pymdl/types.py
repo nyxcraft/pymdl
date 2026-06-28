@@ -517,6 +517,26 @@ class ReadEval(Object):
         return hash((self.type_name, self.obj, self.discard))
 
 
+class Link(Object):
+    """``<LINK exp string oblist>`` (ch17.1.2): an ATOM-like object with a PNAME
+    that resides in an OBLIST and carries a "value".  When READ encounters its
+    PNAME, it substitutes the value -- exactly as if the value had been read."""
+    type_name = "LINK"
+    primtype = ATOM_PT
+
+    def __init__(self, value: Object, name: str, oblist: str | None = None):
+        self.value = value
+        self.name = name
+        self.oblist = oblist
+
+    def __eq__(self, other):
+        return (isinstance(other, Link) and other.name == self.name
+                and other.oblist == self.oblist)
+
+    def __hash__(self):
+        return hash((self.type_name, self.name, self.oblist))
+
+
 def is_false(obj: Object) -> bool:
     """MDL truth: only FALSE-typed objects are false."""
     return isinstance(obj, False_) or obj.type_name == "FALSE"

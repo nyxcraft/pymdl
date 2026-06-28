@@ -125,6 +125,33 @@ def test_ch17_read_time_eval_void():
     ])
 
 
+def test_ch17_link_substitution():
+    # docs/mdl/17-macro-operations.md 17.1.2 -- a LINK's PNAME, when READ,
+    # substitutes the LINK's value (quoted, so the FORM is preserved).
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev("<LINK '<+ 2 3> \"FUM\" <1 .OBLIST>>") == '<+ 2 3>'
+    assert ev('FUM') == '5'                  # reading FUM yields <+ 2 3> -> 5
+    assert ev('<+ FUM 100>') == '105'
+
+
+def test_ch17_read_table_macro_chars():
+    # docs/mdl/17-macro-operations.md 17.1.3.2 -- program-defined macro-chars.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SET READ-TABLE <IVECTOR 256 0>>')
+    ev('<PUT .READ-TABLE <+ 1 <ASCII !\\a>> !\\A>')          # CHARACTER: a -> A
+    assert ev('abc') == 'Abc'
+    # APPLICABLE break character: ':' reads as (COLON <READ>)
+    ev('<PUT .READ-TABLE <+ 1 <ASCII !\\:>> #FUNCTION ((X) <LIST COLON <READ>>)>')
+    assert ev(':A') == '(COLON A)'
+    assert ev(':::FOO') == '(COLON (COLON (COLON FOO)))'
+
+
 def test_ch17_defmac_and_expand():
     # docs/mdl/17-macro-operations.md 17.2.1 -- a MACRO EVALs twice; EXPAND does
     # only the first EVAL (the expansion).
@@ -198,6 +225,34 @@ def test_ch18_machine_words_octal():
         ('#WORD *525252525252*', '#WORD *525252525252*'),
         ('<CHTYPE 1024 WORD>', '#WORD *000000002000*'),
         ('5', '5'),                      # plain FIX stays decimal
+    ])
+
+
+def test_ch18_getbits_putbits_shift():
+    # docs/mdl/18-machine-words-and-bits.md 18.3-18.6 -- GETBITS/PUTBITS/LSH/ROT
+    # take PRIMTYPE WORD and return a WORD (octal).
+    _seq([
+        ('<GETBITS #WORD *777777777777* <BITS 3>>', '#WORD *000000000007*'),
+        ('<GETBITS *012345670123* <BITS 6 18>>', '#WORD *000000000045*'),
+        ('<PUTBITS #WORD *777777777777* <BITS 6 3>>', '#WORD *777777777007*'),
+        ('<PUTBITS #WORD *666777000111* <BITS 5 15> #WORD *123*>',
+         '#WORD *666776300111*'),
+        ('<PUTBITS #WORD *765432107654* <BITS 18>>', '#WORD *765432000000*'),
+        ('<LSH 8 6>', '#WORD *000000001000*'),
+        ('<LSH 8 -6>', '#WORD *000000000000*'),
+        ('<ROT 8 6>', '#WORD *000000001000*'),
+        ('<ROT 8 -6>', '#WORD *100000000000*'),
+    ])
+
+
+def test_ch18_bitwise_boolean():
+    # docs/mdl/18-machine-words-and-bits.md 18.5 -- ANDB/ORB/XORB/EQVB return WORD;
+    # the game CHTYPEs back to FIX (and nested bit ops accept PRIMTYPE WORD).
+    _seq([
+        ('<ANDB #WORD *777* #WORD *70*>', '#WORD *000000000070*'),
+        ('<ORB #WORD *700* #WORD *7*>', '#WORD *000000000707*'),
+        ('<CHTYPE <ANDB 12 10> FIX>', '8'),           # nested WORD -> FIX boundary
+        ('<CHTYPE <XORB <XORB 5 3> 6> FIX>', '0'),    # WORD feeds WORD feeds CHTYPE
     ])
 
 

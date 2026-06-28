@@ -79,7 +79,8 @@ def _oblist_path(interp):
 
 
 class Reader:
-    def __init__(self, text: str, interp=None, eval_pct=False):
+    def __init__(self, text: str, interp=None, eval_pct=False,
+                 table_atom="READ-TABLE", read_table=None):
         self.s = text
         self.i = 0
         self.n = len(text)
@@ -91,6 +92,68 @@ class Reader:
         # leaves this off.  PARSE/LPARSE turn it on, which is what the ch17.2.1
         # "PARSE + %" macro idiom needs: % must see the macro's just-bound args.
         self.eval_pct = eval_pct
+        # read-table (ch17.1.3): program-defined macro-characters.  The active
+        # table is an explicit override, else the LVAL of table_atom (READ-TABLE
+        # for READ, PARSE-TABLE for PARSE/LPARSE) if assigned, else none.
+        self.table_atom = table_atom
+        self._read_table = read_table
+
+    def _macro_table(self):
+        """The active read-macro VECTOR, or None (the common case -> no overhead)."""
+        if self._read_table is not None:
+            return self._read_table
+        interp = self.interp
+        if interp is None or self.table_atom is None:
+            return None
+        try:
+            t = interp.lval(self.table_atom)
+        except Exception:
+            return None
+        return t if isinstance(t, T._Seq) else None
+
+    def _macro_entry(self, c):
+        """The read-table action for character ``c`` (ch17.1.3.1), or None.
+
+        Returns one of: ('xlate', ch)  translate c -> CHARACTER ch (then handle
+        normally); ('alias', ch, brk)  treat c as ASCII ch, breaking iff brk;
+        ('apply', fn, brk)  APPLY fn to the CHARACTER, a break char iff brk."""
+        table = self._macro_table()
+        if table is None:
+            return None
+        idx = ord(c)                         # element = <NTH table <+ 1 <ASCII c>>>
+        items = table.items
+        if idx >= len(items):
+            return None
+        e = items[idx]
+        if isinstance(e, T.Fix):
+            if e.value == 0:
+                return None
+            return ('alias', chr(e.value & 0x7F), True)
+        if isinstance(e, T.Character):
+            return ('xlate', e.ch)
+        if T.is_applicable(e):
+            return ('apply', e, True)
+        if isinstance(e, T._Seq) and e.type_name == "LIST" and e.items:
+            inner = e.items[0]
+            if isinstance(inner, T.Fix):
+                return ('alias', chr(inner.value & 0x7F), False)
+            if T.is_applicable(inner):
+                return ('apply', inner, False)
+        return None
+
+    def _run_read_macro(self, fn, c):
+        """A macro-character's function is APPLYed to the CHARACTER (ch17.1.3.1).
+        Its result is what was read; a SPLICE result asks the caller to splice
+        its (PRIMTYPE LIST) elements in.  While it runs, <READ> continues from
+        this reader (so a routine like <LIST COLON <READ>> works)."""
+        from . import eval as _ev
+        self.i += 1                              # consume the macro character
+        prev = getattr(self.interp, "_active_reader", None)
+        self.interp._active_reader = self
+        try:
+            return _ev.apply_evaluated(self.interp, fn, [T.Character(c)])
+        finally:
+            self.interp._active_reader = prev
 
     def _intern_bare(self, name: str) -> "T.Atom":
         """Resolve a bare PNAME against the reader's current OBLIST path -- MDL's
@@ -176,6 +239,13 @@ class Reader:
             raise ReadError("unexpected end of input")
         c = self.s[self.i]
 
+        # read-table macro-characters (ch17.1.3): a no-op unless a table is set.
+        me = self._macro_entry(c) if self.interp is not None else None
+        if me is not None:
+            if me[0] == 'apply':                 # a reader-macro / break character
+                return self._run_read_macro(me[1], c)
+            c = me[1]                            # translate / alias: dispatch on it
+
         if c == "<":
             return self._read_seq("<", ">", T.Form)
         if c == "(":
@@ -236,7 +306,11 @@ class Reader:
                 self.i += 1
                 return cls(items)
             obj = self.read()
-            if obj is not _SKIP:                 # %%form: evaluated, splices nothing
+            if obj is _SKIP:                     # %%form: evaluated, splices nothing
+                continue
+            if getattr(obj, "type_name", None) == "SPLICE":   # read-macro splice
+                items.extend(obj.items)
+            else:
                 items.append(obj)
 
     def _read_bang(self):
@@ -277,7 +351,11 @@ class Reader:
                 self.i += 1
                 return T.Uvector(items)
             obj = self.read()
-            if obj is not _SKIP:                  # %%form: evaluated, splices nothing
+            if obj is _SKIP:                      # %%form: evaluated, splices nothing
+                continue
+            if getattr(obj, "type_name", None) == "SPLICE":
+                items.extend(obj.items)
+            else:
                 items.append(obj)
 
     def _read_segment_form(self):
@@ -371,6 +449,21 @@ class Reader:
                 continue
             if c == "!" and self._peek(1) == "-":  # OBLIST trailer
                 break
+            # read-table entry for this character (mid-token), if any
+            me = self._macro_entry(c) if self.interp is not None else None
+            if me is not None:
+                kind = me[0]
+                if kind == 'xlate':               # translate -> add the CHARACTER
+                    buf.append(me[1]); self.i += 1; continue
+                if kind == 'alias':               # treat as another ASCII char
+                    ch, brk = me[1], me[2]
+                    if brk and not _is_constituent(ch):
+                        break                     # a break alias terminates the token
+                    buf.append(ch); self.i += 1; continue
+                if kind == 'apply':               # non-break macro -> part of token
+                    if not me[2]:
+                        buf.append(c); self.i += 1; continue
+                    break                         # a break macro terminates the token
             if not _is_constituent(c):
                 break
             buf.append(c); self.i += 1
@@ -386,8 +479,11 @@ class Reader:
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
         if self.interp is not None:               # intern via the OBLIST path
-            return (self._intern_trailer(tok, trailer) if trailer is not None
-                    else self._intern_bare(tok))
+            a = (self._intern_trailer(tok, trailer) if trailer is not None
+                 else self._intern_bare(tok))
+            if isinstance(a, T.Link):             # a LINK substitutes its value
+                return a.value
+            return a
         return T.Atom(tok, trailer)
 
     def _try_number(self):

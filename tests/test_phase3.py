@@ -105,10 +105,12 @@ def test_flagword(ip):
 
 
 def test_bit_ops(ip):
-    assert s("<ANDB 12 10>", ip) == "8"
-    assert s("<ORB 12 10>", ip) == "14"
-    assert s("<XORB 12 10>", ip) == "6"
-    assert s("<LSH 1 4>", ip) == "16"
+    # ch18: bit ops return a WORD (printed in octal); the game CHTYPEs to FIX
+    assert s("<ANDB 12 10>", ip) == "#WORD *000000000010*"      # 8
+    assert s("<ORB 12 10>", ip) == "#WORD *000000000016*"       # 14
+    assert s("<XORB 12 10>", ip) == "#WORD *000000000006*"      # 6
+    assert s("<LSH 1 4>", ip) == "#WORD *000000000020*"         # 16
+    assert s("<CHTYPE <ANDB 12 10> FIX>", ip) == "8"            # ...back to FIX
 
 
 def test_and_p_or_p(ip):
