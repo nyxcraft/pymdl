@@ -362,6 +362,27 @@ def _frame_obj(act):
     return a
 
 
+def _toplevel_frame(interp):
+    """The synthetic bottom FRAME: its FUNCT is TOPLEVEL (ch16.3.3)."""
+    act = getattr(interp, "_toplevel_act", None)
+    if act is None:
+        act = Activation()
+        act.funct = T.Atom("TOPLEVEL")
+        act.args = T.Vector([]).chtype("TUPLE")
+        interp._toplevel_act = act
+    return act
+
+
+def _top_frame(interp):
+    """The current topmost FRAME: an ERROR/LISTEN level (LERR) if one is active,
+    else the innermost application frame, else TOPLEVEL."""
+    errs = getattr(interp, "_error_frames", [])
+    if errs:
+        return errs[-1]
+    frames = getattr(interp, "_frames", [])
+    return frames[-1] if frames else _toplevel_frame(interp)
+
+
 def _frame_arg(interp, args, idx):
     """The Activation named by args[idx] (a FRAME or ACTIVATION), else the top."""
     if len(args) > idx:
@@ -370,29 +391,25 @@ def _frame_arg(interp, args, idx):
             return a._frame
         if hasattr(a, "_activation"):
             return a._activation
-    frames = getattr(interp, "_frames", [])
-    if not frames:
-        raise MDLError("no frame on the control stack")
-    return frames[-1]
+    return _top_frame(interp)
 
 
 @subr("FRAME")
 def s_frame(interp, args):
-    """<FRAME ["OPTIONAL" frame]> — the topmost FUNCTION frame, or, given a
-    frame, the one a level deeper on the control stack (ch16)."""
+    """<FRAME [frame]> — given a FRAME, the one stacked BEFORE it (a level deeper,
+    bottoming out at the TOPLEVEL frame); with no argument, the topmost ERROR/
+    LISTEN frame (LERR), else the topmost application frame (ch16.3.3)."""
     frames = getattr(interp, "_frames", [])
     if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
         act = _frame_arg(interp, args, 0)
+        if act is getattr(interp, "_toplevel_act", None):
+            raise MDLError("no frame before TOPLEVEL")
         try:
             i = frames.index(act)
         except ValueError:
             raise MDLError("FRAME not on the control stack", args[0])
-        if i == 0:
-            raise MDLError("no previous frame (bottom of stack)")
-        return _frame_obj(frames[i - 1])
-    if not frames:
-        raise MDLError("no frame on the control stack")
-    return _frame_obj(frames[-1])
+        return _frame_obj(frames[i - 1] if i > 0 else _toplevel_frame(interp))
+    return _frame_obj(_top_frame(interp))
 
 
 @subr("ARGS")

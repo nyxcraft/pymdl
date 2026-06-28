@@ -303,3 +303,38 @@ def test_ch16_error_default_raises():
     ip = new_interpreter()
     with pytest.raises(MDLError):
         evaluate(ip, read('<ERROR "boom">'))
+
+
+def test_ch16_frame_over_error_levels():
+    # docs/mdl/16-errors-frames-etc.md 16.3.3/16.3.4 -- inside an ERROR's LISTEN
+    # loop, <FRAME> is the ERROR level (== .LERR), <FUNCT <FRAME>> is ERROR, and
+    # <FRAME <FRAME>> is the frame that called ERROR (here the function F).
+    import io
+    ip = new_interpreter(); ip.interactive_errors = True; ip.out = io.StringIO()
+    evaluate(ip, read('<DEFINE F (A) <ERROR "OOPS" A>>'))
+    ip.input_lines = ['<FUNCT <FRAME>>', '<FUNCT <FRAME <FRAME>>>',
+                      '<ARGS <FRAME <FRAME>>>', '<==? <FRAME> .LERR>', '<ERRET 0>']
+    evaluate(ip, read('<F 42>'))
+    out = ip.out.getvalue().splitlines()
+    res = out[out.index('LISTENING-AT-LEVEL 2 PROCESS 1') + 1:]
+    assert res[0] == 'ERROR'              # <FUNCT <FRAME>>
+    assert res[1] == 'F'                  # <FUNCT <FRAME <FRAME>>> = caller of ERROR
+    assert res[2] == '#TUPLE [42]'        # <ARGS <FRAME <FRAME>>>  = F's args
+    assert res[3] == 'T'                  # <FRAME> is .LERR
+
+
+def test_ch16_lerr_interrupts_atom():
+    # docs/mdl/16-errors-frames-etc.md 16.3.3 -- the level's FRAME is bound to
+    # LERR!-INTERRUPTS ("last error"); the atom lives in the INTERRUPTS oblist.
+    import io
+    ip = new_interpreter(); ip.interactive_errors = True; ip.out = io.StringIO()
+    ip.input_lines = ['<==? .LERR!-INTERRUPTS <FRAME>>',
+                      '<FUNCT .LERR!-INTERRUPTS>',
+                      '<TYPE <OBLIST? LERR!-INTERRUPTS>>',
+                      '<ERRET 0>']
+    evaluate(ip, read('<ERROR "X">'))
+    res = ip.out.getvalue().splitlines()
+    res = res[res.index('LISTENING-AT-LEVEL 2 PROCESS 1') + 1:]
+    assert res[0] == 'T'          # .LERR!-INTERRUPTS is the current error FRAME
+    assert res[1] == 'ERROR'      # ...whose FUNCT is ERROR
+    assert res[2] == 'OBLIST'     # the atom is interned in the INTERRUPTS oblist

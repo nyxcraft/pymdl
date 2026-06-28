@@ -50,18 +50,10 @@ class AgainTransfer(_Transfer):
     pass
 
 
-class ErrorFrame:
-    """A LISTEN/ERROR level on the control stack (ch16).  ERRET/RETRY target one
-    of these; the level's loop catches the matching transfer."""
-    __slots__ = ("level",)
-
-    def __init__(self, level):
-        self.level = level
-
-
 class ErretTransfer(Exception):
-    """<ERRET value [frame]> -- strip the control stack to ``target`` (an
-    ErrorFrame) and make that level return ``value`` (ch16.4)."""
+    """<ERRET value [frame]> -- strip the control stack to ``target`` (the
+    Activation of an ERROR/LISTEN level) and make that level return ``value``
+    (ch16.4)."""
     def __init__(self, target, value):
         self.target = target
         self.value = value

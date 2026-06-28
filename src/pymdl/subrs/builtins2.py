@@ -63,12 +63,9 @@ def _error_frames(interp):
 
 
 def _resolve_frame(interp, obj):
-    """An ERRET/RETRY frame argument -> the ErrorFrame it denotes (or None)."""
-    from ..env import ErrorFrame
-    if isinstance(obj, ErrorFrame):
-        return obj
-    ef = getattr(obj, "_errorframe", None)         # a FRAME object wrapping a level
-    return ef if isinstance(ef, ErrorFrame) else None
+    """An ERRET/RETRY frame argument -> the Activation it denotes (or None).
+    Accepts a FRAME object (from FRAME/FUNCT/ARGS) or an ACTIVATION."""
+    return getattr(obj, "_frame", None) or getattr(obj, "_activation", None)
 
 
 def _listen_loop(interp, frame):
@@ -90,34 +87,49 @@ def _listen_loop(interp, frame):
 
 
 def _error_level(interp, args, is_error):
-    """Enter a LISTEN level (a new control-stack frame), running its loop.  An
+    """Enter a LISTEN level: a new FRAME on the control stack (FUNCT ERROR or
+    LISTEN, ARGS the call's TUPLE), bound to LERR, running its REPL loop.  An
     <ERRET v> targeting this level returns v as the level's value; <RETRY> re-runs
-    the loop.  ERROR (16.2) first prints ``*ERROR*`` and its arguments."""
-    from ..env import ErrorFrame, ErretTransfer, RetryTransfer
-    frames = _error_frames(interp)
-    level = len(frames) + 2                         # the base REPL is level 1
-    frame = ErrorFrame(level)
+    the loop.  ERROR (16.2) first PRINTs ``*ERROR*`` and its arguments."""
+    from ..env import Activation, ErretTransfer, RetryTransfer
+    from .control import _frame_obj
+    act = Activation()
+    act.funct = T.Atom("ERROR" if is_error else "LISTEN")
+    act.args = T.Vector(list(args)).chtype("TUPLE")
+    stack = interp.__dict__.setdefault("_frames", [])
+    errs = _error_frames(interp)
+    level = len(errs) + 2                           # the base REPL is level 1
     if is_error:
         interp.out.write("\n*ERROR*\n"
                          + " ".join(princ(a) if isinstance(a, T.String)
                                     else unparse(a) for a in args) + "\n")
     interp.out.write("LISTENING-AT-LEVEL %d PROCESS 1\n" % level)
-    frames.append(frame)
+    stack.append(act)
+    errs.append(act)
+    # ch16.3.3: the level's FRAME is bound to LERR!-INTERRUPTS ("last error").
+    from .oblist import get_oblist
+    iob = get_oblist(interp, "INTERRUPTS")
+    iob.table.setdefault("LERR", T.Atom("LERR", "INTERRUPTS"))
+    interp.bind("LERR", _frame_obj(act))            # LVALs are name-keyed: .LERR
+                                                    # and .LERR!-INTERRUPTS both hit
     try:
         while True:
             try:
-                return _listen_loop(interp, frame)
+                return _listen_loop(interp, act)
             except RetryTransfer as rt:
-                if rt.target is frame:
-                    continue                       # re-run this level's loop
+                if rt.target is act:
+                    continue                        # re-run this level's loop
                 raise
             except ErretTransfer as e:
-                if e.target is frame:
+                if e.target is act:
                     return e.value
                 raise
     finally:
-        if frames and frames[-1] is frame:
-            frames.pop()
+        interp.unbind("LERR")
+        if errs and errs[-1] is act:
+            errs.pop()
+        if stack and stack[-1] is act:
+            stack.pop()
 
 
 @subr("LISTEN")
@@ -147,20 +159,19 @@ def s_erret(interp, args):
     With no arguments, drop to the lowest level."""
     from ..env import ErretTransfer, ReturnTransfer
     value = args[0] if args else T.False_()
-    frames = _error_frames(interp)
-    if len(args) > 1:
-        ef = _resolve_frame(interp, args[1])
-        if ef is not None:
-            raise ErretTransfer(ef, value)
-        act = getattr(args[1], "_frame", None) or getattr(args[1], "_activation", None)
+    errs = _error_frames(interp)
+    if len(args) > 1:                               # explicit target frame
+        act = _resolve_frame(interp, args[1])
         if act is not None:
-            raise ReturnTransfer(act, value)
+            # an ERROR/LISTEN level returns value; any other frame returns from
+            # its application (a non-local RETURN to that activation).
+            raise (ErretTransfer if act in errs else ReturnTransfer)(act, value)
     if not args:                                    # drop to the bottom level
-        if frames:
-            raise ErretTransfer(frames[0], value)
+        if errs:
+            raise ErretTransfer(errs[0], value)
         return value
-    if frames:                                      # default: innermost level
-        raise ErretTransfer(frames[-1], value)
+    if errs:                                        # default: innermost level
+        raise ErretTransfer(errs[-1], value)
     return value
 
 
