@@ -363,6 +363,48 @@ class Offset(Object):
         return hash((self.type_name, self.index))
 
 
+class Locative(Object):
+    """A "pointer" to a value cell (chapter 12): the LVAL/GVAL of an ATOM
+    (TYPE LOCD) or an element of a structure (LOCL/LOCV/LOCU/LOCS/LOCA).
+    Read with IN, written with SETLOC -- direct replacement without re-copying.
+
+    Backed by (kind, container, key): a Python list slot (atom binding), a dict
+    slot (global), or a structure + 1-based index.  Capturing the container/key
+    at creation makes the locative independent of later re-binding / REST / etc.
+    """
+    primtype = WORD
+
+    def __init__(self, kind, container, key, type_name="LOCD"):
+        self.kind = kind                 # 'list' | 'dict' | 'struct'
+        self.container = container
+        self.key = key
+        self.type_name = type_name
+
+    def read(self):
+        from .env import MDLError
+        if self.kind == "dict":
+            if self.key not in self.container:
+                raise MDLError("locative points to a vanished GVAL")
+            return self.container[self.key]
+        if self.kind == "list":
+            if not (0 <= self.key < len(self.container)):
+                raise MDLError("locative points to an unbound LVAL")
+            return self.container[self.key]
+        return self.container.nth(self.key)        # struct
+
+    def write(self, val):
+        from .env import MDLError
+        if self.kind == "dict":
+            self.container[self.key] = val
+        elif self.kind == "list":
+            if not (0 <= self.key < len(self.container)):
+                raise MDLError("locative points to an unbound LVAL")
+            self.container[self.key] = val
+        else:
+            self.container.set(self.key, val)      # struct
+        return val
+
+
 APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset)
 
 

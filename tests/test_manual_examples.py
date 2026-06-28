@@ -143,6 +143,50 @@ def test_ch6_type_system():
     ])
 
 
+def test_ch3_arithmetic_and_math():
+    # docs/mdl/03-built-in-functions.md -- arithmetic, contagious FLOAT, SQRT.
+    _seq([
+        ('<+ 2 4 6>', '12'),
+        ('<FIX 1.0>', '1'),
+        ('<- 5 3 2>', '0'),
+        ('<- 5>', '-5'),
+        ('<MIN 1 2.0>', '1.0'),          # contagious float
+        ('</ 11 7 2.0>', '0.5'),         # <11/7>=1 then 1/2.0
+        ('<SQRT <+ <* 3 3> <* 4 4>>>', '5.0'),
+    ])
+
+
+def test_ch18_machine_words_octal():
+    # docs/mdl/18-machine-words-and-bits.md -- a WORD always prints in octal
+    # # format; the *...* reader notation is octal input.
+    _seq([
+        ('#WORD 0', '#WORD *000000000000*'),
+        ('#WORD *2000*', '#WORD *000000002000*'),
+        ('#WORD *525252525252*', '#WORD *525252525252*'),
+        ('<CHTYPE 1024 WORD>', '#WORD *000000002000*'),
+        ('5', '5'),                      # plain FIX stays decimal
+    ])
+
+
+def test_ch12_locatives():
+    # docs/mdl/12-locatives.md -- LLOC/GLOC/AT give locatives; IN reads,
+    # SETLOC writes through them (direct replacement without re-copying).
+    _seq([
+        ('<SET A 1>', '1'),
+        ('<IN <LLOC A>>', '1'),
+        ('<SET A (1 2 3)>', '(1 2 3)'),
+        ('<SETLOC <AT .A 2> HI>', 'HI'),
+        ('.A', '(1 HI 3)'),
+        ('<SETG GV 5>', '5'),
+        ('<IN <GLOC GV>>', '5'),
+        ('<SETLOC <GLOC GV> 9>', '9'),
+        (',GV', '9'),
+        ('<LOCATIVE? <AT [10 20] 1>>', 'T'),
+        ('<LOCATIVE? 5>', '#FALSE ()'),
+        ('<TYPE <AT [10 20] 1>>', 'LOCV'),
+    ])
+
+
 @pytest.mark.xfail(reason="SEGMENT direct-representation non-copying not modeled "
                           "(docs/mdl/08-truth.md): <==? .A (!.A)> should be T")
 def test_ch8_segment_direct_representation():

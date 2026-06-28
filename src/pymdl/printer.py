@@ -59,6 +59,12 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             return ("#" + tn + " ("
                     + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")")
 
+    # a WORD (or BITS, a byte-pointer) always PRINTs in # format, octal, as 12
+    # digits between *...* (ch18). FIX has PRIMTYPE WORD but prints decimal --
+    # only the WORD/BITS *TYPE* prints octal.
+    if getattr(obj, "type_name", None) in ("WORD", "BITS") and hasattr(obj, "value"):
+        return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
+
     # a CHTYPEd object: #TYPE <primtype representation>
     if obj.type_name != _natural_type(obj):
         saved = obj.type_name

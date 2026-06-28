@@ -9,6 +9,7 @@ Semantics follow docs/mdl/appendix-2-predefined-subroutines.md.
 from __future__ import annotations
 
 import functools
+import math
 
 from .. import types as T
 from ..env import MDLError
@@ -241,6 +242,44 @@ def s_typeprim(interp, args):
     raise MDLError("TYPEPRIM: unknown type", a)
 
 
+# --- transcendental math (ch3; all return FLOAT) ---------------------------
+
+def _fnum(o, who):
+    if isinstance(o, (T.Fix, T.Float)):
+        return float(o.value)
+    raise MDLError(f"{who} needs a number", o)
+
+
+@subr("SQRT")
+def s_sqrt(interp, args):
+    return T.Float(math.sqrt(_fnum(args[0], "SQRT")))
+
+
+@subr("SIN")
+def s_sin(interp, args):
+    return T.Float(math.sin(_fnum(args[0], "SIN")))
+
+
+@subr("COS")
+def s_cos(interp, args):
+    return T.Float(math.cos(_fnum(args[0], "COS")))
+
+
+@subr("ATAN")
+def s_atan(interp, args):
+    return T.Float(math.atan(_fnum(args[0], "ATAN")))
+
+
+@subr("LOG")
+def s_log(interp, args):
+    return T.Float(math.log(_fnum(args[0], "LOG")))
+
+
+@subr("EXP")
+def s_exp(interp, args):
+    return T.Float(math.exp(_fnum(args[0], "EXP")))
+
+
 @subr("VALID-TYPE?")
 def s_valid_typep(interp, args):
     a = args[0]
@@ -259,6 +298,69 @@ def s_offset(interp, args):
         raise MDLError("OFFSET needs a FIX index", n)
     pattern = args[1] if len(args) > 1 else None
     return T.Offset(n.value, pattern)
+
+
+# --- locatives (chapter 12) ------------------------------------------------
+
+_AT_LOCTYPE = {"LIST": "LOCL", "VECTOR": "LOCV", "UVECTOR": "LOCU",
+               "STRING": "LOCS", "BYTES": "LOCB", "TUPLE": "LOCA"}
+
+
+@subr("LLOC")
+def s_lloc(interp, args):
+    """Locative (LOCD) to the current binding of an ATOM's LVAL."""
+    a = _atom(args, "LLOC")
+    stk = interp.lvals.get(a.name)
+    if not stk:
+        raise MDLError("LLOC of an unbound ATOM", a)
+    return T.Locative("list", stk, len(stk) - 1, "LOCD")
+
+
+@subr("GLOC")
+def s_gloc(interp, args):
+    """Locative (LOCD) to an ATOM's GVAL slot.  With a true 2nd arg, create the
+    slot if absent."""
+    a = _atom(args, "GLOC")
+    key = (a.name, a.oblist)
+    if key not in interp.gvals:
+        if len(args) > 1 and not isinstance(args[1], T.False_):
+            interp.gvals[key] = T.False_()
+        else:
+            raise MDLError("GLOC: ATOM has no GVAL slot", a)
+    return T.Locative("dict", interp.gvals, key, "LOCD")
+
+
+@subr("AT")
+def s_at(interp, args):
+    """Locative to the Nth element of a structure (LOCL/LOCV/LOCU/LOCS/LOCA)."""
+    struc = args[0]
+    n = args[1].value if len(args) > 1 and isinstance(args[1], (T.Fix, T.Offset)) \
+        else (args[1].index if len(args) > 1 else 1)
+    if not isinstance(struc, (T._Seq, T.String)):
+        raise MDLError("AT needs a structure", struc)
+    if not (1 <= n <= struc.length()):
+        raise MDLError(f"AT index {n} out of range", struc)
+    loctype = _AT_LOCTYPE.get(struc.primtype, "LOCV")
+    return T.Locative("struct", struc, n, loctype)
+
+
+@subr("IN")
+def s_in(interp, args):
+    if not isinstance(args[0], T.Locative):
+        raise MDLError("IN needs a locative", args[0])
+    return args[0].read()
+
+
+@subr("SETLOC")
+def s_setloc(interp, args):
+    if not isinstance(args[0], T.Locative):
+        raise MDLError("SETLOC needs a locative", args[0])
+    return args[0].write(args[1])
+
+
+@subr("LOCATIVE?")
+def s_locativep(interp, args):
+    return _bool(isinstance(args[0], T.Locative))
 
 
 # --- printing measure ------------------------------------------------------

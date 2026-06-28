@@ -21,8 +21,8 @@ We use it as the spec to check pymdl's fidelity against. Most useful files:
 
 ## SUBR coverage vs Appendix 2 (measured 2026-06-27)
 
-**149 / 266 spec SUBRs implemented (~56%)**, plus a handful of non-spec
-runtime helpers — 169 builtins total. This is "enough to run 1977 Zork plus
+**162 / 266 spec SUBRs implemented (~60%)**, plus a handful of non-spec
+runtime helpers — 182 builtins total. This is "enough to run 1977 Zork plus
 common MDL," not the whole language.
 
 > Studied the manual and filled 14 general-purpose gaps (`pymdl/subrs/spec_subrs.py`,
