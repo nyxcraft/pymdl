@@ -343,6 +343,18 @@ class Function(_Seq):
         return self.items[1:]
 
 
+class Asoc(Object):
+    """An ASSOCIATION (ch13): links (ITEM, INDICATOR) -> a value, and is a node
+    in the global association chain walked by ASSOCIATIONS/NEXT."""
+    type_name = "ASOC"
+    primtype = "ASOC"
+
+    def __init__(self, item, indicator, value):
+        self.item = item
+        self.indicator = indicator
+        self.value = value
+
+
 class Offset(Object):
     """A structure slot index (what NEWSTRUC binds each field name to).
 

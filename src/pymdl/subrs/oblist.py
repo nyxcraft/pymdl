@@ -70,6 +70,22 @@ def s_insert(interp, args):
     return atom
 
 
+@subr("REMOVE")
+def s_remove(interp, args):
+    """<REMOVE pname [oblist]> — remove an ATOM from an OBLIST (ch15).  Returns
+    the removed ATOM, or #FALSE if it wasn't there.  With no OBLIST, an ATOM
+    argument is removed from its own home OBLIST."""
+    pn = args[0]
+    name = _name_of(pn)
+    ob = args[1] if len(args) > 1 else None
+    if ob is None and isinstance(pn, T.Atom):
+        ob = get_oblist(interp, pn.oblist or "INITIAL")
+    if not isinstance(ob, Oblist):
+        raise MDLError("REMOVE needs an OBLIST", ob)
+    atom = ob.table.pop(name, None)
+    return atom if atom is not None else T.False_()
+
+
 @subr("MOBLIST")
 def s_moblist(interp, args):
     nm = args[0]

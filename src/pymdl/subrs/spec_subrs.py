@@ -406,3 +406,45 @@ def s_flatsize(interp, args):
     if mx is not None and n > mx:
         return T.False_()
     return T.Fix(n)
+
+
+# --- manual-fidelity additions (ch7/12/14) ---------------------------------
+
+@subr("MONAD?")
+def s_monadp(interp, args):
+    """True if OBJECT is unstructured or an empty structure (ch7, appendix-2)."""
+    o = args[0]
+    if isinstance(o, T.String):
+        return T.False_() if len(o.value) > 0 else T.Atom("T")
+    if isinstance(o, T._Seq):
+        return T.False_() if o.length() > 0 else T.Atom("T")
+    return T.Atom("T")                       # FIX/FLOAT/ATOM/CHARACTER/... -> monad
+
+
+@subr("UTYPE")
+def s_utype(interp, args):
+    """The data type (an ATOM) of a uniform vector's elements (ch7)."""
+    uv = args[0]
+    if isinstance(uv, T.Uvector):
+        if uv.length() > 0:
+            return T.Atom(uv.nth(1).type_name)
+        ut = getattr(uv, "_utype", None)     # IUVECTOR-set type, if any
+        if ut:
+            return T.Atom(ut)
+    raise MDLError("UTYPE needs a UVECTOR with a determinable element type", uv)
+
+
+@subr("INDEX")
+def s_index(interp, args):
+    """The integral part (index) of an OFFSET (ch12)."""
+    o = args[0]
+    if isinstance(o, T.Offset):
+        return T.Fix(o.index)
+    raise MDLError("INDEX needs an OFFSET", o)
+
+
+@subr("DECL?")
+def s_declp(interp, args):
+    """True if OBJECT matches the type-declaration PATTERN (ch14)."""
+    from ..decl import matches
+    return T.Atom("T") if matches(interp, args[0], args[1]) else T.False_()

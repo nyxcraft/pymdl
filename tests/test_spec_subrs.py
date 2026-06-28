@@ -81,3 +81,74 @@ def test_sort_drags_parallel_structure():
     s('<SET KK [3 1 2]> <SET TT ![30 10 20!]> <SORT <> .KK 1 0 .TT 1>', ip)
     assert s('.KK', ip) == "[1 2 3]"
     assert s('.TT', ip) == "![10 20 30!]"
+
+
+@pytest.mark.parametrize("src,want", [
+    # MONAD? (ch7): unstructured or empty structure
+    ('<MONAD? 5>', "T"),
+    ('<MONAD? FOO>', "T"),
+    ('<MONAD? "">', "T"),
+    ('<MONAD? ()>', "T"),
+    ('<MONAD? "ab">', "#FALSE ()"),
+    ('<MONAD? (1 2)>', "#FALSE ()"),
+    # UTYPE (ch7): element type of a uniform vector
+    ('<UTYPE ![1 2 3]>', "FIX"),
+    ('<UTYPE !["a" "b"]>', "STRING"),
+    # INDEX (ch12): integral part of an OFFSET
+    ('<INDEX <OFFSET 3 FIX>>', "3"),
+    # DECL? (ch14): does an object match a (quoted) decl pattern
+    ('<DECL? 5 FIX>', "T"),
+    ('<DECL? 5 FLOAT>', "#FALSE ()"),
+    ("<DECL? 5 '<OR FIX FLOAT>>", "T"),
+    ("<DECL? \"x\" '<OR FIX STRING>>", "T"),
+    ("<DECL? (1 2) '<LIST [REST FIX]>>", "T"),
+    ("<DECL? (1 2) '<VECTOR [REST FIX]>>", "#FALSE ()"),
+])
+def test_manual_fidelity_subrs(src, want):
+    assert s(src) == want
+
+
+def test_remove_from_oblist():
+    ip = new_interpreter()
+    s('<SETG OB <MOBLIST FOO-OBL>>', ip)
+    assert s('<SPNAME <INSERT "BAR" ,OB>>', ip) == '"BAR"'
+    # REMOVE returns the very atom LOOKUP finds, then it's gone
+    assert s('<==? <LOOKUP "BAR" ,OB> <REMOVE "BAR" ,OB>>', ip) == "T"
+    assert s('<LOOKUP "BAR" ,OB>', ip) == "#FALSE ()"
+    assert s('<REMOVE "BAR" ,OB>', ip) == "#FALSE ()"   # already gone
+
+
+def test_association_chain():
+    """ASSOCIATIONS/NEXT/ITEM/INDICATOR/AVALUE (ch13)."""
+    ip = new_interpreter()
+    s('<PUTPROP MY-ITEM MY-IND 42>', ip)
+    # walk the global chain to find our association
+    s('''<DEFINE FA (IT "AUX" (A <ASSOCIATIONS>))
+            <REPEAT () <COND (<NOT .A> <RETURN <>>)
+                             (<==? <ITEM .A> .IT> <RETURN .A>)
+                             (T <SET A <NEXT .A>>)>>>''', ip)
+    assert s('<TYPE <FA MY-ITEM>>', ip) == "ASOC"
+    assert s('<AVALUE <FA MY-ITEM>>', ip) == "42"
+    assert s('<SPNAME <ITEM <FA MY-ITEM>>>', ip) == '"MY-ITEM"'
+    assert s('<SPNAME <INDICATOR <FA MY-ITEM>>>', ip) == '"MY-IND"'
+    # update keeps the same association (value changes)
+    s('<PUTPROP MY-ITEM MY-IND 99>', ip)
+    assert s('<AVALUE <FA MY-ITEM>>', ip) == "99"
+    # 2-arg PUTPROP removes it (returns old value); then it's gone from the chain
+    assert s('<PUTPROP MY-ITEM MY-IND>', ip) == "99"
+    assert s('<FA MY-ITEM>', ip) == "#FALSE ()"
+
+
+def test_read_objects_from_channel(tmp_path):
+    """READ parses successive MDL objects from a file channel (ch11)."""
+    ip = new_interpreter()
+    ip._file_root = str(tmp_path)
+    s('<SETG CH <OPEN "PRINT" "DATA" "MUD">>', ip)
+    s('<PRIN1 FOO ,CH> <PRINC " " ,CH> <PRIN1 42 ,CH> <PRINC " " ,CH> <PRIN1 (1 2 3) ,CH>', ip)
+    s('<CLOSE ,CH>', ip)
+    s('<SETG IN <OPEN "READ" "DATA" "MUD">>', ip)
+    assert s('<READ ,IN>', ip) == "FOO"
+    assert s('<READ ,IN>', ip) == "42"
+    assert s('<READ ,IN>', ip) == "(1 2 3)"
+    assert s('<READ ,IN>', ip) == "#FALSE ()"            # EOF
+    assert s("<READ ,IN '<QUOTE DONE>>", ip) == "DONE"   # EOF routine

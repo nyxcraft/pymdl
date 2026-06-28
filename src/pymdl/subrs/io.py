@@ -149,6 +149,34 @@ def s_readstring(interp, args):
     return T.Fix(len(line))
 
 
+@subr("READ")
+def s_read(interp, args):
+    """<READ [channel] [eof-routine] ...> — read one MDL object (ch11).  From an
+    OPENed file channel, parse the next object and advance past it; at EOF apply
+    the eof-routine if given, else return #FALSE.  Otherwise read one object from
+    the next line of TTY/scripted input."""
+    from ..reader import Reader, read as _read1
+    ch = args[0] if args else None
+    data = getattr(ch, "_filedata", None)
+    if data is not None:
+        r = Reader(data)
+        r.i = ch._filepos
+        try:
+            r._skip_ws()
+        except Exception:
+            pass
+        if r.i >= len(data):
+            if len(args) > 1:
+                from .. import eval as _ev
+                return _ev.evaluate(interp, args[1])
+            return T.False_()
+        obj = r.read()
+        ch._filepos = r.i
+        return obj
+    line = interp._read_line()
+    return _read1(line) if line else T.False_()
+
+
 @subr("READCHR")
 def s_readchr(interp, args):
     """Consume/return the line terminator after READSTRING (newline)."""
