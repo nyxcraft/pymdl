@@ -27,6 +27,12 @@ class Unbound(MDLError):
     pass
 
 
+# Sentinel for an LVAL binding that exists but has no value yet -- an "AUX" or
+# "OPTIONAL" parameter (or a PROG/REPEAT AUX) given no default.  In MDL such an
+# atom is BOUND but UNASSIGNED: <ASSIGNED? X> is false and .X errors until SET.
+UNASSIGNED = object()
+
+
 # --- non-local control transfers -------------------------------------------
 
 class _Transfer(Exception):
@@ -146,12 +152,15 @@ class Interpreter:
     # -- locals (dynamic) ---------------------------------------------------
     def lval(self, name: str) -> T.Object:
         stk = self.lvals.get(name)
-        if not stk:
+        if not stk or stk[-1] is UNASSIGNED:
             raise Unbound(f"LVAL of unbound atom: {name}")
         return stk[-1]
 
     def assigned(self, name: str) -> bool:
-        return bool(self.lvals.get(name))
+        # bound AND has a value: an "AUX"/"OPTIONAL" var with no default is bound
+        # but UNASSIGNED, so <ASSIGNED? X> is false until it is SET (ch.5/9).
+        stk = self.lvals.get(name)
+        return bool(stk) and stk[-1] is not UNASSIGNED
 
     def set_lval(self, name: str, value: T.Object) -> T.Object:
         stk = self.lvals.get(name)

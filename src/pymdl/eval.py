@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from . import types as T
 from .env import (Interpreter, MDLError, Unbound, Activation,
-                  ReturnTransfer, AgainTransfer)
+                  ReturnTransfer, AgainTransfer, UNASSIGNED)
 
 
 _MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
@@ -244,12 +244,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
                     push(name, as_raw(it) if quoted else as_val(it))
                 elif mode == "OPTIONAL":
                     push(name, evaluate(interp, default) if default is not None
-                         else T.EMPTY_FALSE)
+                         else UNASSIGNED)
                 else:
                     raise MDLError(f"too few arguments to FUNCTION (need {name})")
             elif mode in ("AUX", "EXTRA"):
                 push(name, evaluate(interp, default) if default is not None
-                     else T.EMPTY_FALSE)
+                     else UNASSIGNED)
             elif mode == "ARGS":
                 push(name, T.List([as_raw(it) for it in items[ai:]])); ai = len(items)
             elif mode == "TUPLE":
@@ -304,12 +304,12 @@ def _apply_macro(interp, mac: T.Function, raw_args):
                 if ai < len(raw_args):
                     interp.bind(name, raw_args[ai]); bound.append(name); ai += 1
                 elif mode == "OPTIONAL":
-                    val = evaluate(interp, default) if default is not None else T.EMPTY_FALSE
+                    val = evaluate(interp, default) if default is not None else UNASSIGNED
                     interp.bind(name, val); bound.append(name)
                 else:
                     raise MDLError(f"too few arguments to MACRO (need {name})")
             elif mode in ("AUX", "EXTRA"):
-                val = evaluate(interp, default) if default is not None else T.EMPTY_FALSE
+                val = evaluate(interp, default) if default is not None else UNASSIGNED
                 interp.bind(name, val); bound.append(name)
             elif mode in ("ARGS", "TUPLE"):
                 interp.bind(name, T.List(list(raw_args[ai:]))); bound.append(name)
