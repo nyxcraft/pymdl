@@ -559,7 +559,9 @@ class Process(Object):
         self.inbox = None               # value delivered by a RESUME
         self.error = None               # exception to re-raise on return
         self.breakseq = []              # BREAK-SEQ thunks, LIFO
-        self.stepping_by = None         # the PROCESS that 1STEP'd this one
+        self.stepping_by = None         # the PROCESS that 1STEP'd this one (ch20.7.6)
+        self.eval_depth = 0             # EVAL nesting while single-stepping
+        self.dismiss_floor = None       # depth below which a DISMISS suppresses breaks
 
 
 def is_false(obj: Object) -> bool:

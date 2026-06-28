@@ -22,6 +22,10 @@ from .env import (Interpreter, MDLError, Unbound, Activation,
 _MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
                            # (new_interpreter raises sys recursionlimit to suit)
 
+# set by subrs.process when a PROCESS is in single-step mode (ch20.7.6); a no-op
+# slot otherwise, so the EVAL hot path stays a single truthy check
+_step_hook = None
+
 
 def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     # once depth is exceeded we latch "aborting" so every nested eval (incl.
@@ -35,6 +39,8 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
         if d > _MAX_DEPTH:
             interp._aborting = True
             raise MDLError("evaluation too deep (runaway recursion)")
+        if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
+            return _step_hook(interp, obj)        # 1STEP single-step break (ch20.7.6)
         return _evaluate(interp, obj)
     finally:
         interp._depth = d - 1

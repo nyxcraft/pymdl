@@ -187,6 +187,71 @@ def s_suicide(interp, args):
     return _switch(interp, target, retval)   # cur is dead; this never returns
 
 
+def _stepped_evaluate(interp, obj):
+    """EVAL hook for single-step mode (ch20.7.6).  When the running PROCESS is
+    being 1STEP'd, RESUME its stepper with an EVLIN TUPLE before evaluating and an
+    EVLOUT TUPLE after, so the stepper sees each EVAL begin and finish.  A DISMISS
+    retval at an EVLIN suppresses breaks for the nested EVALs of that call (the
+    stepper still sees its EVLOUT)."""
+    proc = getattr(interp, "_current_process", None)
+    if proc is None or proc.stepping_by is None:
+        return _ev._evaluate(interp, obj)        # not actually being stepped
+    proc.eval_depth += 1
+    d = proc.eval_depth
+    try:
+        suppressed = proc.dismiss_floor is not None and d > proc.dismiss_floor
+        if not suppressed:
+            tup = T.Vector([T.Atom("EVLIN"), obj]).chtype("TUPLE")
+            r = _switch(interp, proc.stepping_by, tup)
+            if proc.stepping_by is not None and getattr(r, "type_name", None) == "DISMISS":
+                proc.dismiss_floor = d
+        result = _ev._evaluate(interp, obj)
+        if proc.stepping_by is not None and not (
+                proc.dismiss_floor is not None and d > proc.dismiss_floor):
+            tup = T.Vector([T.Atom("EVLOUT"), result]).chtype("TUPLE")
+            _switch(interp, proc.stepping_by, tup)
+            if proc.dismiss_floor == d:
+                proc.dismiss_floor = None
+        return result
+    finally:
+        proc.eval_depth -= 1
+
+
+@subr("1STEP")
+def s_1step(interp, args):
+    """<1STEP process> -- put *process* into single-step mode and return it
+    (ch20.7.6).  Thereafter each RESUME of it stops before and after every EVAL,
+    handing the stepper an EVLIN/EVLOUT TUPLE."""
+    _init(interp)
+    p = args[0] if args else None
+    if not isinstance(p, T.Process):
+        raise MDLError("1STEP needs a PROCESS", p)
+    if p.state == "DEAD":
+        raise MDLError("1STEP of a DEAD process", p)
+    if p.stepping_by is None:
+        interp._any_stepping = getattr(interp, "_any_stepping", 0) + 1
+    p.stepping_by = interp._current_process
+    p.dismiss_floor = None
+    p.eval_depth = 0
+    return p
+
+
+@subr("FREE-RUN")
+def s_free_run(interp, args):
+    """<FREE-RUN process> -- take *process* out of single-step mode (ch20.7.7).
+    Only the PROCESS that 1STEP'd it may; otherwise returns #FALSE ()."""
+    _init(interp)
+    p = args[0] if args else None
+    if not isinstance(p, T.Process):
+        raise MDLError("FREE-RUN needs a PROCESS", p)
+    if p.stepping_by is not interp._current_process:
+        return T.False_()
+    p.stepping_by = None
+    p.dismiss_floor = None
+    interp._any_stepping = max(0, getattr(interp, "_any_stepping", 0) - 1)
+    return p
+
+
 @subr("BREAK-SEQ")
 def s_break_seq(interp, args):
     """<BREAK-SEQ any process> -- arrange that when *process* (RESUMABLE) is next
@@ -198,3 +263,7 @@ def s_break_seq(interp, args):
         raise MDLError("BREAK-SEQ needs a RESUMABLE process", proc)
     proc.breakseq.append(args[0])
     return proc
+
+
+# install the EVAL single-step hook (a no-op until some PROCESS is 1STEP'd)
+_ev._step_hook = _stepped_evaluate

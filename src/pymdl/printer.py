@@ -67,6 +67,10 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) in ("WORD", "BITS") and hasattr(obj, "value"):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
+    # a PROCESS prints as #PROCESS p, where p is its unique PROCESS number (ch20.1)
+    if getattr(obj, "type_name", None) == "PROCESS" and hasattr(obj, "id"):
+        return f"#PROCESS {obj.id}"
+
     # under PRINC, anything whose PRIMTYPE is STRING (e.g. a PSTRING) prints as
     # its characters, with no #TYPE prefix -- matching MDL's PRINC.
     if princ and isinstance(obj, T.String):

@@ -133,6 +133,7 @@ class Interpreter:
         # interp.decl_deep switches REST checking to exhaustive (audit) mode.
         self.enforce_decl = True
         self.decl_deep = False
+        self._any_stepping = 0               # >0 when a PROCESS is 1STEP'd (ch20.7.6)
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

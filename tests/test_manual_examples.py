@@ -171,6 +171,61 @@ def test_ch20_coroutines_resume():
     assert ev('<STATE ,S>') == 'DEAD'
 
 
+def test_ch20_single_step():
+    # docs/mdl/20-coroutines.md 20.7.6-7 -- 1STEP makes a PROCESS stop before and
+    # after every EVAL (handing the stepper an EVLIN/EVLOUT TUPLE); a DISMISS
+    # retval skips the nested EVALs; FREE-RUN ends single-step mode.
+    pytest.importorskip("greenlet")
+    from pymdl.reader import Reader
+    from pymdl import eval as E
+    ip = new_interpreter()
+    def ev(s):
+        return E.evaluate(ip, Reader(s, ip).read())
+    ev('<DEFINE WORK (X) <+ 1 2>>')
+    ev('<SETG P <PROCESS ,WORK>>')
+    assert unparse(ev('<1STEP ,P>')).startswith('#PROCESS')   # returns the PROCESS
+    proc = ip.gval('P')
+    resume = lambda v: E.apply_evaluated(ip, ip.gval('RESUME'), [v, proc])
+    zero = ev('0')
+
+    # full trace: each EVAL begins (EVLIN) and finishes (EVLOUT)
+    seen = []
+    r = resume(zero)
+    guard = 0
+    while proc.state != "DEAD" and guard < 50:
+        guard += 1
+        seen.append((r.items[0].name, unparse(r.items[1])))
+        r = resume(zero)
+    assert seen == [('EVLIN', '<+ 1 2>'), ('EVLIN', '1'), ('EVLOUT', '1'),
+                    ('EVLIN', '2'), ('EVLOUT', '2'), ('EVLOUT', '3')]
+    assert unparse(r) == '3'                      # WORK's return; PROCESS now DEAD
+
+    # DISMISS at an EVLIN skips that call's nested EVALs (still breaks at EVLOUT)
+    ip2 = new_interpreter()
+    def ev2(s):
+        return E.evaluate(ip2, Reader(s, ip2).read())
+    ev2('<DEFINE WORK (X) <+ 1 2>>'); ev2('<SETG P <PROCESS ,WORK>>'); ev2('<1STEP ,P>')
+    p2 = ip2.gval('P')
+    res2 = lambda v: E.apply_evaluated(ip2, ip2.gval('RESUME'), [v, p2])
+    dismiss = ev2('<CHTYPE DISM DISMISS>')
+    first = res2(ev2('0'))
+    assert (first.items[0].name, unparse(first.items[1])) == ('EVLIN', '<+ 1 2>')
+    after = res2(dismiss)                         # skip nested 1/2 evals
+    assert (after.items[0].name, unparse(after.items[1])) == ('EVLOUT', '3')
+
+    # FREE-RUN ends single-step mode -> the process runs to completion, no breaks
+    ip3 = new_interpreter()
+    def ev3(s):
+        return E.evaluate(ip3, Reader(s, ip3).read())
+    ev3('<DEFINE WORK (X) <+ 1 2>>'); ev3('<SETG P <PROCESS ,WORK>>'); ev3('<1STEP ,P>')
+    p3 = ip3.gval('P')
+    res3 = lambda v: E.apply_evaluated(ip3, ip3.gval('RESUME'), [v, p3])
+    res3(ev3('0'))                               # one break (first EVLIN)
+    ev3('<FREE-RUN ,P>')
+    assert p3.stepping_by is None
+    assert unparse(res3(ev3('0'))) == '3'        # runs straight through to return
+
+
 def test_ch17_read_time_eval_void():
     # docs/mdl/17-macro-operations.md -- %form substitutes its value, %%form
     # evaluates for side effect and substitutes NOTHING.
