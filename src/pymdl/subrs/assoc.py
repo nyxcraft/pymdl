@@ -89,18 +89,20 @@ def s_getl(interp, args):
 
 @subr("ASSOCIATIONS")
 def s_associations(interp, args):
-    """The first ASOC in the global association chain, or #FALSE (ch13)."""
-    for a in interp.assocs.values():
+    """The first ASOC in the global association chain, or #FALSE.  The chain is
+    in order of creation, NEWEST first (ch13.4)."""
+    for a in reversed(interp.assocs.values()):
         return a
     return T.False_()
 
 
 @subr("NEXT")
 def s_next(interp, args):
-    """The next ASOC after the given one in the chain, or #FALSE (ch13)."""
+    """The next ASOC after the given one in the chain (newest-first), or #FALSE
+    (ch13.4)."""
     cur = args[0]
     seen = False
-    for a in interp.assocs.values():
+    for a in reversed(interp.assocs.values()):
         if seen:
             return a
         if a is cur:
