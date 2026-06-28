@@ -338,3 +338,22 @@ def test_ch16_lerr_interrupts_atom():
     assert res[0] == 'T'          # .LERR!-INTERRUPTS is the current error FRAME
     assert res[1] == 'ERROR'      # ...whose FUNCT is ERROR
     assert res[2] == 'OBLIST'     # the atom is interned in the INTERRUPTS oblist
+
+
+def test_ch7_iform_and_grow():
+    # docs/mdl/07-structured-objects.md 7.5.5 (IFORM) and 7.6.3.1 (GROW)
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        from pymdl import read_all
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<IFORM 3 0>') == '<0 0 0>'
+    assert run("<SET N 0> <IFORM 3 '<SET N <+ .N 1>>>") == '<1 2 3>'  # eval per elt
+    # GROW: returns the whole TOPped object; vu keeps its original elements
+    assert run('<SET A ![1!]> <GROW .A 0 1>') == '![0 1!]'
+    assert run('.A') == '![1!]'
+    assert run('<SET D [9]> <GROW .D 1 2>') == '[0 0 9 0]'
+    assert run('.D') == '[9]' and run('<LENGTH .D>') == '1'
+    assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![2 3!]'   # remove both ends

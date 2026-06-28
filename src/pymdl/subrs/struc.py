@@ -260,8 +260,40 @@ def s_iuvector(interp, args):
     return T.Uvector(_ielems(interp, args))
 
 
+@subr("IFORM")
+def s_iform(interp, args):
+    """<IFORM n [init]> — an implicit FORM of n elements, analogous to ILIST
+    (the init is EVAL'd once per element if applicable) (ch7.5.5)."""
+    return T.Form(_ielems(interp, args))
+
+
 @subr("ISTRING")
 def s_istring(interp, args):
     n = args[0].value
     ch = args[1].ch if len(args) > 1 and isinstance(args[1], T.Character) else " "
     return T.String(ch * n)
+
+
+@subr("GROW")
+def s_grow(interp, args):
+    """<GROW vu end beg> — add END elements at the end and BEG at the beginning of
+    a PRIMTYPE VECTOR/UVECTOR vu (a negative count removes from that end), in
+    place; return the whole (TOPped) result.  vu itself keeps referring to its
+    original elements, now embedded in the grown storage (ch7.6.3.1)."""
+    vu = args[0]
+    end = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
+    beg = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 0
+    if not isinstance(vu, T._Seq) or isinstance(vu, (T.String,)):
+        raise MDLError("GROW needs a VECTOR or UVECTOR", vu)
+    elems = list(vu.items)
+    if beg < 0:                              # remove from the beginning
+        elems = elems[-beg:]; beg = 0
+    if end < 0:                              # remove from the end
+        elems = elems[:len(elems) + end]; end = 0
+    fill = lambda k: [T.Fix(0) for _ in range(k)]
+    vu.store = fill(beg) + elems + fill(end)
+    vu.offset = beg                          # vu still spans its original elements
+    vu._end = beg + len(elems)               # ...excluding any appended END fill
+    top = vu.top()                           # the whole grown object (no _end cap)
+    top._end = None
+    return top

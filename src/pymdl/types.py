@@ -200,12 +200,17 @@ class _Seq(Object):
         self.offset: int = 0
 
     # -- live view of the elements (reads); slicing it copies, which is fine --
+    # An optional ``_end`` caps the structure short of its storage end, so a
+    # structure can be shorter than its backing store -- needed by GROW (ch7),
+    # which appends to the storage past the original structure's extent.  Default
+    # (absent) means "runs to the end of the store".
     @property
     def items(self) -> _PyList[Object]:
-        return self.store[self.offset:]
+        return self.store[self.offset:getattr(self, "_end", None)]
 
     def length(self) -> int:
-        return len(self.store) - self.offset
+        end = getattr(self, "_end", None)
+        return (len(self.store) if end is None else end) - self.offset
 
     def nth(self, i: int) -> Object:        # 1-based
         return self.store[self.offset + i - 1]
