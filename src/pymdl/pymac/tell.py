@@ -96,13 +96,23 @@ def install(interp):
     def pinsert(interp, args):           # <PINSERT string poblist value>
         s, pobl = args[0], args[1]
         val = args[2] if len(args) > 2 else T.False_()
+        name = _pkey(s)
         d = getattr(pobl, "_pdict", None)
         if d is None:
             try:
                 d = pobl._pdict = {}
             except Exception:
-                return val
-        d[_pkey(s)] = val
+                d = None
+        if d is not None:
+            d[name] = val
+        # Also intern the word as an ATOM in the WORDS oblist with GVAL=value, so
+        # <LOOKUP str <GET WORDS OBLIST>> and ,that-atom resolve -- the net effect
+        # the real (assembly) parser relies on, e.g. ADD-BUNCHER.
+        wob = interp.oblists.get("WORDS")
+        if wob is not None:
+            if name not in wob.table:
+                wob.table[name] = T.Atom(name, "WORDS")
+            interp.setg(name, val, "WORDS")
         return val
 
     def plookup(interp, args):           # <PLOOKUP string poblist>
