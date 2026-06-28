@@ -243,8 +243,16 @@ class _Seq(Object):
         return v
 
     def putrest(self, rest: "_Seq") -> None:
-        """Replace this cell's tail with ``rest``'s elements (in place)."""
-        self.store[self.offset + 1:] = list(rest.items)
+        """Splice ``rest`` on as this cell's tail (MDL cons semantics): copy its
+        elements in after this one, and re-point ``rest`` to share this backing
+        store at the new position.  That way a spine built incrementally with
+        ``<PUTREST .L <SET L (x)>>`` actually links up -- a later PUTREST through
+        the shared tail is visible from the head (e.g. NEWSTRUC building a DECL)."""
+        items = list(rest.items)
+        self.store[self.offset + 1:] = items
+        if isinstance(rest, _Seq):
+            rest.store = self.store
+            rest.offset = self.offset + 1
 
     def __eq__(self, other):
         return (type(self) is type(other)
