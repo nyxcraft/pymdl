@@ -69,12 +69,17 @@ class MapRet(Exception):
 
 
 class Activation:
-    """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry."""
-    __slots__ = ("name",)
+    """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry.
+
+    For FUNCTION entries it also records the call as a FRAME (ch16): ``funct``
+    (the applied ATOM) and ``args`` (the argument TUPLE)."""
+    __slots__ = ("name", "funct", "args")
     _counter = 0
 
     def __init__(self, name=None):
         self.name = name
+        self.funct = None
+        self.args = None
 
 
 class Interpreter:

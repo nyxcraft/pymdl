@@ -65,6 +65,7 @@ def f_define(interp, forms):
     # same name), so a hard guard yields false positives; we redefine but only
     # complain when overwriting a real FUNCTION/MACRO with REDEFINE unset.
     fn = _make_function(forms[1:])
+    fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
     interp.setg(name.name, fn, name.oblist)
     return name
 
@@ -74,6 +75,7 @@ def f_defmac(interp, forms):
     name = forms[0]
     fn = _make_function(forms[1:])
     fn.type_name = "MACRO"
+    fn._defname = name
     interp.setg(name.name, fn, name.oblist)
     return name
 
@@ -344,3 +346,64 @@ def _act_atom(act):
     a = T.Atom("ACTIVATION")
     a._activation = act
     return a
+
+
+# --- frames / stack introspection (ch16) -----------------------------------
+# Every FUNCTION application pushes its Activation onto interp._frames (see
+# eval._apply_function); these expose that stack as MDL FRAME objects.
+
+def _frame_obj(act):
+    """Wrap an Activation as a FRAME object: an ATOM CHTYPEd to FRAME, named
+    after the applied function so it PRINTs as ``#FRAME funcname`` (ch16)."""
+    nm = act.funct.name if isinstance(act.funct, T.Atom) else "FRAME"
+    a = T.Atom(nm)
+    a._frame = act
+    a.chtype("FRAME")
+    return a
+
+
+def _frame_arg(interp, args, idx):
+    """The Activation named by args[idx] (a FRAME or ACTIVATION), else the top."""
+    if len(args) > idx:
+        a = args[idx]
+        if hasattr(a, "_frame"):
+            return a._frame
+        if hasattr(a, "_activation"):
+            return a._activation
+    frames = getattr(interp, "_frames", [])
+    if not frames:
+        raise MDLError("no frame on the control stack")
+    return frames[-1]
+
+
+@subr("FRAME")
+def s_frame(interp, args):
+    """<FRAME ["OPTIONAL" frame]> — the topmost FUNCTION frame, or, given a
+    frame, the one a level deeper on the control stack (ch16)."""
+    frames = getattr(interp, "_frames", [])
+    if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
+        act = _frame_arg(interp, args, 0)
+        try:
+            i = frames.index(act)
+        except ValueError:
+            raise MDLError("FRAME not on the control stack", args[0])
+        if i == 0:
+            raise MDLError("no previous frame (bottom of stack)")
+        return _frame_obj(frames[i - 1])
+    if not frames:
+        raise MDLError("no frame on the control stack")
+    return _frame_obj(frames[-1])
+
+
+@subr("ARGS")
+def s_args(interp, args):
+    """<ARGS frame> — the argument TUPLE of that frame's call (ch16)."""
+    act = _frame_arg(interp, args, 0)
+    return act.args if act.args is not None else T.Vector([]).chtype("TUPLE")
+
+
+@subr("FUNCT")
+def s_funct(interp, args):
+    """<FUNCT frame> — the ATOM whose value was applied in that frame (ch16)."""
+    act = _frame_arg(interp, args, 0)
+    return act.funct if isinstance(act.funct, T.Atom) else T.False_()

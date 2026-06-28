@@ -216,6 +216,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
         interp.bind(name, value)
         bound.append(name)
 
+    argvals = []                             # the call's arguments (for the FRAME)
+    pushed_frame = False
     try:
         if act.name:                         # <DEFINE F ACT (..) ..> activation
             push(act.name, _act_obj(act))
@@ -241,7 +243,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
             if mode in ("required", "OPTIONAL"):
                 if ai < len(items):
                     it = items[ai]; ai += 1
-                    push(name, as_raw(it) if quoted else as_val(it))
+                    v = as_raw(it) if quoted else as_val(it)
+                    push(name, v); argvals.append(v)
                 elif mode == "OPTIONAL":
                     push(name, evaluate(interp, default) if default is not None
                          else UNASSIGNED)
@@ -251,10 +254,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
                 push(name, evaluate(interp, default) if default is not None
                      else UNASSIGNED)
             elif mode == "ARGS":
-                push(name, T.List([as_raw(it) for it in items[ai:]])); ai = len(items)
+                forms = [as_raw(it) for it in items[ai:]]
+                push(name, T.List(forms)); argvals.extend(forms); ai = len(items)
             elif mode == "TUPLE":
-                push(name, T.Vector([as_val(it) for it in items[ai:]]).chtype("TUPLE"))
+                vals = [as_val(it) for it in items[ai:]]
+                push(name, T.Vector(vals).chtype("TUPLE")); argvals.extend(vals)
                 ai = len(items)
+
+        act.funct = getattr(fn, "_defname", None)        # FRAME info (ch16)
+        act.args = T.Vector(argvals).chtype("TUPLE")
+        interp.__dict__.setdefault("_frames", []).append(act)
+        pushed_frame = True
 
         pushed_decl = False
         if interp.enforce_decl:
@@ -291,6 +301,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
             if pushed_decl:
                 interp._decl_stack.pop()
     finally:
+        if pushed_frame:
+            interp._frames.pop()
         for name in reversed(bound):
             interp.unbind(name)
 

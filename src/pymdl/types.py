@@ -21,6 +21,7 @@ FLOAT_PT = "WORD"    # FLOAT is also PRIMTYPE WORD in MDL
 LIST_PT = "LIST"
 VECTOR_PT = "VECTOR"
 UVECTOR_PT = "UVECTOR"
+BYTES_PT = "BYTES"   # a byte-string is its own PRIMTYPE (appendix 3)
 STRING_PT = "STRING"
 ATOM_PT = "ATOM"
 
@@ -271,6 +272,27 @@ class Uvector(_Seq):
     """![ ... !] — PRIMTYPE UVECTOR (uniform vector)."""
     type_name = "UVECTOR"
     primtype = UVECTOR_PT
+
+
+class Bytes(_Seq):
+    """A byte-string (ch18): a STRUCTURED uniform vector of FIX bytes, each
+    ``byte_size`` bits wide.  Its own PRIMTYPE (appendix 3)."""
+    type_name = "BYTES"
+    primtype = BYTES_PT
+
+    def __init__(self, items=None, byte_size: int = 8):
+        super().__init__(items)
+        self.byte_size = byte_size
+
+    def view(self, n: int):
+        v = super().view(n)               # _Seq.view doesn't copy custom attrs
+        v.byte_size = self.byte_size
+        return v
+
+    def set(self, i: int, val) -> None:   # PUT masks to the byte width
+        if isinstance(val, Fix):
+            val = Fix(val.value & ((1 << self.byte_size) - 1))
+        super().set(i, val)
 
 
 # --- The canonical FALSE ---------------------------------------------------

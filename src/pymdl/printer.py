@@ -106,6 +106,8 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
                 and _shorthand(obj.items[0])):
             return "!" + _emit(obj.items[0], princ, depth + 1)
         return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
+    if isinstance(obj, T.Bytes):
+        return "#BYTES [" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "]"
     if isinstance(obj, T.List):
         return "(" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
     if isinstance(obj, T.Vector):

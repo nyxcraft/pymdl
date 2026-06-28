@@ -279,3 +279,41 @@ def test_type_codes():
     assert s('<TYPEPRIM MYTYPE>', ip) == "VECTOR"
     # TYPE-W packs an optional right-half into the low 18 bits
     assert s('<ANDB <TYPE-W FIX <> 5> *777777*>', ip) == "5"
+
+
+def test_byte_strings():
+    """BYTES / IBYTES / BYTE-SIZE — byte-strings, PRIMTYPE BYTES (ch18)."""
+    ip = new_interpreter()
+    assert s('<TYPE <BYTES 8 65 66 67>>', ip) == "BYTES"
+    assert s('<PRIMTYPE <BYTES 8 65 66 67>>', ip) == "BYTES"   # its own primtype
+    assert s('<TYPEPRIM BYTES>', ip) == "BYTES"
+    assert s('<STRUCTURED? <BYTES 8 1 2>>', ip) == "T"
+    assert s('<LENGTH <BYTES 8 65 66 67>>', ip) == "3"
+    assert s('<NTH <BYTES 8 65 66 67> 2>', ip) == "66"
+    assert s('<BYTE-SIZE <BYTES 8 65 66 67>>', ip) == "8"
+    # IBYTES
+    assert s('<LENGTH <IBYTES 8 4>>', ip) == "4"
+    assert s('<NTH <IBYTES 4 3 9> 2>', ip) == "9"
+    assert s('<BYTE-SIZE <IBYTES 4 3 9>>', ip) == "4"
+    # values are masked to the byte width, on construction and on PUT
+    assert s('<NTH <BYTES 8 300> 1>', ip) == "44"             # 300 & 255
+    assert s('<SET B <BYTES 8 10 20 30>> <PUT .B 2 257> <NTH .B 2>', ip) == "1"
+    # REST view preserves the byte size; MAPF iterates the bytes
+    assert s('<BYTE-SIZE <REST <BYTES 4 1 2 3> 1>>', ip) == "4"
+    assert s('<MAPF ,+ <FUNCTION (X) .X> <BYTES 8 1 2 3 4>>', ip) == "10"
+
+
+def test_frames():
+    """FUNCT / FRAME / ARGS — frame & stack introspection (ch16)."""
+    ip = new_interpreter()
+    s('<DEFINE FOO (A B) <BAR <+ .A .B>>>', ip)
+    # <FRAME> is the current FUNCTION's frame; FUNCT/ARGS read it
+    s('<DEFINE BAR (X) <LIST <FUNCT <FRAME>> <ARGS <FRAME>>>>', ip)
+    assert s('<FOO 2 3>', ip) == "(BAR #TUPLE [5])"
+    # <FRAME <FRAME>> walks one level deeper — to BAR's caller, FOO
+    s('<DEFINE BAR (X) <LIST <FUNCT <FRAME <FRAME>>> <ARGS <FRAME <FRAME>>>>>', ip)
+    assert s('<FOO 2 3>', ip) == "(FOO #TUPLE [2 3])"
+    # a FRAME has TYPE FRAME and PRINTs after its function's name
+    s('<DEFINE Q (X) <FRAME>>', ip)
+    assert s('<TYPE <Q 5>>', ip) == "FRAME"
+    assert s('<Q 5>', ip) == "#FRAME Q"

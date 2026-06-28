@@ -222,7 +222,7 @@ _BUILTIN_PRIMTYPE = {
     "SEGMENT": "LIST", "FALSE": "LIST",
     "VECTOR": "VECTOR", "TUPLE": "VECTOR",
     "UVECTOR": "UVECTOR",
-    "STRING": "STRING", "BYTES": "STRING",
+    "STRING": "STRING", "BYTES": "BYTES",
     "ATOM": "ATOM",
 }
 

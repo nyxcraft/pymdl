@@ -211,3 +211,31 @@ def s_restore(interp, args):
         return T.False_()
     interp.restore(saves[name])
     return T.Atom("T")
+
+
+# --- byte-strings (ch18) ---------------------------------------------------
+
+@subr("BYTES")
+def s_bytes(interp, args):
+    """<BYTES size byte ...> — a byte-string of SIZE-bit FIX bytes (masked)."""
+    size = args[0].value if args and isinstance(args[0], T.Fix) else 8
+    mask = (1 << size) - 1
+    elems = [T.Fix((a.value if isinstance(a, T.Fix) else 0) & mask) for a in args[1:]]
+    return T.Bytes(elems, size)
+
+
+@subr("IBYTES")
+def s_ibytes(interp, args):
+    """<IBYTES size length [element]> — a byte-string of LENGTH SIZE-bit bytes,
+    each ELEMENT (default 0)."""
+    size = args[0].value
+    length = args[1].value
+    e = args[2] if len(args) > 2 else None
+    ev = (e.value & ((1 << size) - 1)) if isinstance(e, T.Fix) else 0
+    return T.Bytes([T.Fix(ev) for _ in range(length)], size)
+
+
+@subr("BYTE-SIZE")
+def s_byte_size(interp, args):
+    """<BYTE-SIZE byte-string> — the bit-width of each byte."""
+    return T.Fix(getattr(args[0], "byte_size", 8))
