@@ -192,6 +192,9 @@ def apply_evaluated(interp, app, args):
         return _apply_index(interp, app.index, list(args))
     if type(app) is T.Fix:
         return _apply_index(interp, app.value, list(args))
+    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
+            and app.items:
+        return apply_evaluated(interp, app.items[0], args)   # ch19: via code slot
     raise MDLError("not applicable", app)
 
 

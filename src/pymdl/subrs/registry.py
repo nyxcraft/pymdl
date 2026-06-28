@@ -39,7 +39,7 @@ _PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG", "TELL"}
 def register_all(interp, core_only: bool = False) -> None:
     # importing the modules populates REGISTRY via the decorators
     from . import (arith, pred, struc, control, io, type_ops, core,  # noqa: F401
-                   assoc, oblist, prelude, system, builtins2, spec_subrs)
+                   assoc, oblist, prelude, system, builtins2, spec_subrs, embed)
     for name, obj in REGISTRY.items():
         if core_only and name in _PRELUDE_SHIMS:
             continue                          # comes from MDL source / a pymac

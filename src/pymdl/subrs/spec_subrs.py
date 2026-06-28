@@ -378,6 +378,8 @@ def s_fload(interp, args):
         except Exception:
             break
         _ev.evaluate(interp, obj)
+    from .embed import load_sidecar           # autodetect a <path>.py sidecar
+    load_sidecar(interp, path)
     return T.String("DONE")
 
 

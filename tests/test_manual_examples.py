@@ -8,6 +8,7 @@ the value instead of the item).
 import pytest
 
 from pymdl import new_interpreter, read, evaluate, unparse
+from pymdl.env import MDLError
 
 
 def _seq(pairs):
@@ -265,6 +266,54 @@ def test_ch19_rsubr_analogs():
     # FREEZE / RSUBR-LINK are faithful no-ops (no moving GC, direct dispatch)
     assert ev('<FREEZE [1 2 3]>') == '[1 2 3]'
     assert ev('<RSUBR-LINK <>>') == '#FALSE ()'
+
+
+def test_ch19_embed_python():
+    # pymdl extension (ch19 analog): new MDL source can embed Python, yielding a
+    # genuine RSUBR.  Additive -- no authentic game file uses PYCODE/PYDEFINE.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG SQUARE <PYCODE "lambda interp, args: T.Fix(args[0].value ** 2)">>')
+    assert ev('<TYPE ,SQUARE>') == 'RSUBR'
+    assert ev('<APPLICABLE? ,SQUARE>') == 'T'
+    assert ev('<SQUARE 7>') == '49'
+    assert ev('<PYDEFINE CUBE (N) "return T.Fix(args[0].value ** 3)">') == 'CUBE'
+    assert ev('<CUBE 3>') == '27'
+    # embedded RSUBRs work through MAPF/APPLY like any applicable
+    ev('<PYDEFINE ADD1 (N) "return T.Fix(args[0].value + 1)">')
+    assert ev('<MAPF ,LIST ,ADD1 (10 20 30)>') == '(11 21 31)'
+    # can be refused for untrusted source
+    ip.allow_pycode = False
+    with pytest.raises(MDLError):
+        ev('<PYCODE "lambda i, a: 1">')
+
+
+def test_ch19_python_sidecar(tmp_path):
+    # pymdl extension: a <path>.py sidecar is autodetected when its MDL file is
+    # loaded (per-file analog of the pymac side-load).  Additive -- authentic
+    # game files have no sidecar.
+    from zork.versions import _new_core_interpreter, _load_source_file
+    mdl = tmp_path / "mygame.mud"
+    mdl.write_text('<DEFINE GREET () <DOUBLE 21>>\n')
+    (tmp_path / "mygame.mud.py").write_text(
+        '@subr("DOUBLE")\n'
+        'def double(interp, args):\n'
+        '    return T.Fix(args[0].value * 2)\n'
+        '\n'
+        'def install(interp):\n'
+        '    interp.gvals[("SIDECAR-RAN", None)] = T.Fix(1)\n')
+    ip = _new_core_interpreter()
+    _load_source_file(ip, str(mdl))
+    assert ("DOUBLE", None) in ip.gvals                  # native SUBR installed
+    assert ("SIDECAR-RAN", None) in ip.gvals             # install(interp) ran
+    assert unparse(evaluate(ip, read('<GREET>'))) == '42'  # MDL calls the Python
+    # disabled when allow_pycode is false
+    ip2 = _new_core_interpreter()
+    ip2.allow_pycode = False
+    _load_source_file(ip2, str(mdl))
+    assert ("DOUBLE", None) not in ip2.gvals
 
 
 def test_ch18_bitwise_boolean():
