@@ -75,6 +75,24 @@ def test_rest_pattern(ip):
         ip.decl_deep = False
 
 
+def test_opt_pattern(ip):
+    # MDL ch14.2: [OPT p...] / [OPTIONAL p...] -- the following element decls are
+    # each optional, matched positionally; as a tail group it admits no extras.
+    assert m(ip, "(5)", "<LIST [OPT FIX]>")          # one optional FIX, present
+    assert m(ip, "()", "<LIST [OPT FIX]>")           # absent
+    assert not m(ip, "(5 10)", "<LIST [OPT FIX]>")   # too many
+    assert not m(ip, "(FOO)", "<LIST [OPT FIX]>")    # present but wrong type
+    assert m(ip, "(5)", "<LIST [OPTIONAL FIX]>")     # spelled out
+    # SEGMENT-wrapped decl (ZAP's <DEFPSEUDO *TABLE !<LIST [OPT FIX]>>)
+    assert m(ip, "(5)", "!<LIST [OPT FIX]>")
+    assert m(ip, "()", "!<LIST [OPT FIX]>")
+    # multiple optionals are a positional prefix; a leading fixed element is fine
+    assert m(ip, "(5)", "<LIST [OPT FIX ATOM]>")     # 2nd optional absent
+    assert m(ip, "(5 X)", "<LIST [OPT FIX ATOM]>")
+    assert m(ip, "(FOO 5)", "<LIST ATOM [OPT FIX]>")
+    assert m(ip, "(FOO)", "<LIST ATOM [OPT FIX]>")   # the optional FIX absent
+
+
 def test_fixed_structure(ip):
     assert m(ip, "(1 FOO)", "<LIST FIX ATOM>")
     assert not m(ip, "(1 2)", "<LIST FIX ATOM>")     # 2nd elem ATOM-typed: fails

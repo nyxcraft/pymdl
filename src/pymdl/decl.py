@@ -154,9 +154,26 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
     deep = getattr(interp, "decl_deep", False)
     elems = (list(obj.value) if isinstance(obj, T.String) else list(obj.items))
     i = 0
-    for pat in elt_patterns:
+    for pi, pat in enumerate(elt_patterns):
         if isinstance(pat, T.Vector) and pat.items:
             head0 = pat.items[0]
+            # [OPT p...] / [OPTIONAL p...] : the following element decls are each
+            # optional, matched positionally (ch14.2).  Consume up to len(p...)
+            # elements -- a present one must match its pattern; once an element is
+            # absent the rest of the group is too.  Like REST it is a tail
+            # constraint: if it is the last pattern group, no extra elements may
+            # remain ([OPT FIX] accepts (), (5), but not (5 10)).
+            if _atom_name(head0) in ("OPT", "OPTIONAL"):
+                reps = pat.items[1:]
+                for rp in reps:
+                    if i >= len(elems):
+                        break                     # remaining optionals absent -- OK
+                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                        return False              # a present optional must match
+                    i += 1
+                if pi == len(elt_patterns) - 1:
+                    return i >= len(elems)        # last group: no extra allowed
+                continue
             # [REST p...] : remaining elements match p... (cyclically).  Shallow
             # by default -- one full period suffices for a uniform tail.
             if _atom_name(head0) == "REST":
