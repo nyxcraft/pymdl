@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
-from .registry import subr, fsubr
+from .registry import subr, fsubr, REGISTRY
 
 
 # OBLISTs whose atoms carry the default (None) namespace tag -- preserving the
@@ -223,7 +223,96 @@ def s_put_decl(interp, args):
     return o
 
 
+def _path_list(interp):
+    """The current .OBLIST search path as a Python list of OBLISTs."""
+    from ..reader import _oblist_path
+    return list(_oblist_path(interp) or [])
+
+
+def _set_path(interp, oblists):
+    interp.set_lval("OBLIST", T.List(oblists))
+
+
 @subr("USE")
 def s_use(interp, args):
-    # package loading: not needed (the games we load gate their only USE off by version)
-    return T.False_()
+    """<USE pkg...> -- add each package's OBLIST to the current .OBLIST search
+    path so its ENTRY symbols resolve (the MDL package system).  An unknown
+    package name yields a fresh empty OBLIST (so a forward/absent USE is a no-op
+    rather than an error).  Returns the new .OBLIST."""
+    path = _path_list(interp)
+    added = []
+    for a in args:
+        name = _name_of(a)
+        ob = interp.oblists.get(name) or get_oblist(interp, name)
+        if ob not in path and ob not in added:
+            added.append(ob)
+    if added:
+        # insert after the first (working) oblist, ahead of INITIAL/ROOT
+        _set_path(interp, path[:1] + added + path[1:])
+    return interp.lval("OBLIST") if interp.assigned("OBLIST") else T.False_()
+
+
+@subr("UNUSE")
+def s_unuse(interp, args):
+    """<UNUSE pkg...> -- remove each package's OBLIST from the .OBLIST path."""
+    names = {_name_of(a) for a in args}
+    path = [o for o in _path_list(interp) if o.name not in names]
+    _set_path(interp, path)
+    return interp.lval("OBLIST") if interp.assigned("OBLIST") else T.False_()
+
+
+# USE-DATUM / USE-TOTAL splice the same way here (no separate data oblist split)
+REGISTRY["USE-DATUM"] = REGISTRY["USE"]
+REGISTRY["USE-TOTAL"] = REGISTRY["USE"]
+
+
+@subr("PACKAGE")
+def s_package(interp, args):
+    """<PACKAGE name> -- begin a package: bind .OBLIST so new ATOMs land in an
+    internal OBLIST and ENTRYs go in the package's (external) OBLIST.  Pair with
+    ENDPACKAGE (the MDL package system)."""
+    name = _name_of(args[0])
+    pkg = get_oblist(interp, name)                       # external (entry) oblist
+    internal = get_oblist(interp, "I" + name)            # internal oblist
+    interp.bind("OBLIST", T.List([internal, pkg,
+                                  get_oblist(interp, "INITIAL"),
+                                  get_oblist(interp, "ROOT")]))
+    interp.__dict__.setdefault("_pkg_stack", []).append(
+        {"name": name, "pkg": pkg, "internal": internal})
+    return args[0]
+
+
+@fsubr("ENTRY")
+def s_entry(interp, forms):
+    """<ENTRY atom...> -- declare ATOMs as the package's external entries: move
+    them from the internal OBLIST into the package OBLIST so USErs can see them."""
+    stack = getattr(interp, "_pkg_stack", None)
+    if not stack:
+        return T.Atom("T")
+    pkg, internal = stack[-1]["pkg"], stack[-1]["internal"]
+    for f in forms:
+        if not isinstance(f, T.Atom):
+            continue
+        internal.table.pop(f.name, None)                # drop the internal copy
+        a = pkg.table.get(f.name)
+        if a is None:
+            a = T.Atom(f.name, pkg.name)
+            pkg.table[f.name] = a
+    return T.Atom("T")
+
+
+REGISTRY["RENTRY"] = REGISTRY["ENTRY"]                   # read-only entry: same here
+
+
+@subr("ENDPACKAGE")
+def s_endpackage(interp, args):
+    """<ENDPACKAGE> -- end the current package, restoring the prior .OBLIST."""
+    if interp.assigned("OBLIST"):
+        interp.unbind("OBLIST")
+    stack = getattr(interp, "_pkg_stack", None)
+    if stack:
+        stack.pop()
+    return T.Atom("T")
+
+
+REGISTRY["END-PACKAGE"] = REGISTRY["ENDPACKAGE"]

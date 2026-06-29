@@ -237,6 +237,28 @@ def test_ch21_blocked_interrupt():
     assert ev(',BL') == '1'
 
 
+def test_ch15_package_system_use():
+    # The MDL package system: PACKAGE/ENTRY/ENDPACKAGE define a package whose
+    # ENTRY symbols become visible elsewhere via USE (which splices the package
+    # OBLIST into the .OBLIST search path).
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<PACKAGE "MATHX">')
+    ev('<ENTRY SQUARE>')
+    ev('<DEFINE SQUARE (N) <* .N .N>>')
+    ev('<SETG HIDDEN 99>')                            # internal, not an ENTRY
+    ev('<ENDPACKAGE>')
+    assert 'SQUARE' in ip.oblists['MATHX'].table      # entry is external
+    assert 'HIDDEN' not in ip.oblists['MATHX'].table  # internal stays hidden
+    ev('<USE "MATHX">')
+    assert ev('<SQUARE 6>') == '36'                   # entry now resolves
+    ev('<UNUSE "MATHX">')
+    # USE of an absent package is a lenient no-op (empty oblist), not an error
+    assert ev('<TYPE <USE "NOSUCHPKG">>') == 'LIST'
+
+
 def test_ch23_names_and_exits():
     # docs/mdl/23-mdl-as-a-system-process.md 23.1-23.3
     _seq([
