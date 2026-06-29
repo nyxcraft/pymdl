@@ -548,10 +548,31 @@ def test_ch17_read_table_macro_chars():
     ev('<SET READ-TABLE <IVECTOR 256 0>>')
     ev('<PUT .READ-TABLE <+ 1 <ASCII !\\a>> !\\A>')          # CHARACTER: a -> A
     assert ev('abc') == 'Abc'
+    # FIX entry: '%' borrows the treatment of <ASCII A> (a constituent), so it
+    # stays PART of the atom -- and the ORIGINAL '%' is kept, not replaced by 'A'.
+    ev('<PUT .READ-TABLE <+ 1 <ASCII !\\%>> <ASCII !\\A>>')
+    assert ev('A%BC') == 'A\\%BC'                            # atom A%BC (% escaped on print)
+    # <LIST FIX>: ',' non-breaking -> part of the atom, original ',' kept
+    ev('<PUT .READ-TABLE <+ 1 <ASCII !\\,>> (<ASCII !\\,>)>')
+    assert ev('A,B') == 'A\\,B'                              # atom A,B
     # APPLICABLE break character: ':' reads as (COLON <READ>)
     ev('<PUT .READ-TABLE <+ 1 <ASCII !\\:>> #FUNCTION ((X) <LIST COLON <READ>>)>')
     assert ev(':A') == '(COLON A)'
     assert ev(':::FOO') == '(COLON (COLON (COLON FOO)))'
+
+
+def test_read_table_fix_alias_keeps_original_char():
+    # Regression (docs/reports/2026-06-29-readtable-fix-entry-...): a read-table
+    # built from FIX entries classifies characters but must keep each character's
+    # identity.  A table of all <ASCII A> makes every char a constituent, so
+    # ".INSERT" reads as the single ATOM .INSERT (not "AAAAAAA").
+    import pymdl
+    from pymdl.reader import Reader
+    ip = pymdl.new_interpreter()
+    rt = pymdl.evaluate_str("<IVECTOR 128 65>", ip)   # 65 = <ASCII A>, a constituent
+    obj = Reader(".INSERT", ip, read_table=rt).read()
+    assert obj.type_name == "ATOM"
+    assert obj.name == ".INSERT"
 
 
 def test_ch17_defmac_and_expand():

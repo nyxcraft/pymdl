@@ -115,8 +115,16 @@ class Reader:
         """The read-table action for character ``c`` (ch17.1.3.1), or None.
 
         Returns one of: ('xlate', ch)  translate c -> CHARACTER ch (then handle
-        normally); ('alias', ch, brk)  treat c as ASCII ch, breaking iff brk;
-        ('apply', fn, brk)  APPLY fn to the CHARACTER, a break char iff brk."""
+        normally); ('alias', ch, brk)  give c the same *treatment* as ASCII ch
+        (its lexical class), breaking iff brk -- the ORIGINAL c is what ends up in
+        the token, not ch; ('apply', fn, brk)  APPLY fn to the CHARACTER, a break
+        char iff brk.
+
+        A FIX entry is the ASCII value of the character whose treatment to borrow
+        (ch17.1.3.1: "given the same treatment as the character with the ASCII
+        value of the FIX") -- e.g. a table whose entries are all the ASCII value
+        of A makes every character a constituent, but each character keeps its
+        own identity."""
         table = self._macro_table()
         if table is None:
             return None
@@ -455,11 +463,12 @@ class Reader:
                 kind = me[0]
                 if kind == 'xlate':               # translate -> add the CHARACTER
                     buf.append(me[1]); self.i += 1; continue
-                if kind == 'alias':               # treat as another ASCII char
+                if kind == 'alias':               # borrow another char's treatment
                     ch, brk = me[1], me[2]
                     if brk and not _is_constituent(ch):
                         break                     # a break alias terminates the token
-                    buf.append(ch); self.i += 1; continue
+                    # the alias gives c a class (constituent here); keep ORIGINAL c
+                    buf.append(c); self.i += 1; continue
                 if kind == 'apply':               # non-break macro -> part of token
                     if not me[2]:
                         buf.append(c); self.i += 1; continue
