@@ -215,10 +215,19 @@ class Reader:
 
         A comment ``;obj`` reads and discards the following object (which may be
         a nested structure), so it is handled here rather than as an object.
+
+        A program-defined read-table may promote an otherwise-ignorable character
+        (whitespace, or ``;``) to a significant token; such a character is left
+        for ``read()`` to dispatch instead of being skipped here.
         """
+        # the active read-table, if any -- consulted only when one is set, so the
+        # common (no-table) whitespace skip stays a plain membership test
+        table = self._macro_table() if self.interp is not None else None
         while self.i < self.n:
             c = self.s[self.i]
             if c in _WS:
+                if table is not None and self._macro_entry(c) is not None:
+                    break            # the read-table makes this whitespace significant
                 self.i += 1
             elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
                 # a lone '\' used as a page/section separator in the sources
@@ -227,7 +236,7 @@ class Reader:
                 # ';' is the built-in comment reader of the DEFAULT read-table; a
                 # program-defined read-table may override it (e.g. ZAP's
                 # FLUSH-COMMENT), in which case leave it for read() to dispatch.
-                if self.interp is not None and self._macro_entry(";") is not None:
+                if table is not None and self._macro_entry(";") is not None:
                     break
                 self.i += 1
                 self.read()          # discard the commented object

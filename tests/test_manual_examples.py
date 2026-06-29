@@ -614,6 +614,26 @@ def test_readchr_in_read_macro_drives_active_reader():
     assert unparse(Reader("@hello!", ip, read_table=rt).read()) == '"hello"'
 
 
+def test_read_table_significant_whitespace():
+    # Regression (docs/reports skip-ws-skips-readtable-significant-whitespace):
+    # a read-table can promote a whitespace char (e.g. LF) to a significant token;
+    # _skip_ws must not skip it.  ZAP marks LF significant to delimit statements.
+    import pymdl
+    from pymdl.reader import Reader
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return evaluate(ip, Reader(s, ip).read())
+    ev("<SETG RT <IVECTOR 128 0>>")
+    ev("<PUT ,RT 11 <FUNCTION (C) .C>>")        # LF (ASCII 10) -> macro returns it
+    rt = ev(",RT")
+    r = Reader("A\nB", ip, read_table=rt)
+    assert unparse(r.read()) == "A"
+    assert unparse(r.read()) == "!\\\n"          # CHARACTER line-feed
+    assert unparse(r.read()) == "B"
+    # without a read-table, whitespace is still skipped
+    assert unparse(Reader("  X  ", ip).read()) == "X"
+
+
 def test_read_macro_repeat_and_splice():
     # Regression (docs/reports activation-below / readchr): a read-macro FUNCTION
     # may open an activation (REPEAT/PROG) and scan with READCHR; a literal
