@@ -78,6 +78,23 @@ def s_print(interp, args):
     return args[0]
 
 
+# Ampersand printing (docs/mdl-environment 3.1.3): print an object on a SINGLE
+# line, `&` analogous to PRINT and `&1` to PRIN1.  The real PP-package version
+# abbreviates big objects with `&` markers; this minimal builtin prints in full
+# on one line (collapsing newlines), which is what TRACE needs for arg/value
+# display -- PPRINT can override these with the abbreviating version when loaded.
+@subr("&1")
+def s_amp1(interp, args):
+    _emit(interp, unparse(args[0]).replace("\n", " "), _chan_arg(args, 1))
+    return args[0]
+
+
+@subr("&")
+def s_amp(interp, args):
+    _emit(interp, "\n" + unparse(args[0]).replace("\n", " ") + " ", _chan_arg(args, 1))
+    return args[0]
+
+
 @subr("PRINTSTRING")
 def s_printstring(interp, args):
     """<PRINTSTRING str [channel] [count]> — write (up to count chars of) str."""

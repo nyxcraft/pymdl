@@ -1,0 +1,70 @@
+"""Loader for the vendored MUDBUG development tools (docs/mdl-environment ch3).
+
+MUDBUG is the authentic MDL/MUDDLE development environment (debugger, tracer,
+structure editor, pretty-printer, frame inspection, ...) from the PDP-10 ITS
+``src/mudbug`` tree.  The sources are vendored, null-stripped, under
+``src/pymdl/mdl/mudbug/``; each is a self-contained ``<PACKAGE ...>`` loaded over
+the authentic package system (see pkgsys / npck).
+
+These are *development tools*, not needed to run Zork; they are restored so the
+ch3 documentation can be exercised against the real code.  ``load_tool`` loads a
+tool's package into an interpreter (form by form, resiliently); use it then
+``<USE "NAME">`` to bring its ENTRYs into scope.
+"""
+from __future__ import annotations
+
+import os
+
+from .reader import Reader, _SKIP
+from . import eval as _ev
+
+_MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
+
+# vendored tool file -> the PACKAGE name it defines
+TOOLS = {
+    "TRACE": "trace.mud",
+}
+
+
+def load_tool(interp, name: str) -> dict:
+    """Load the vendored MUDBUG tool ``name`` (a PACKAGE) into ``interp``.
+
+    Reads the package source form by form and evaluates each, skipping a form
+    that won't parse or evaluate (assembly bodies / machinery we lack).  Returns
+    a report dict ``{ok, total, first_err}``.  Follow with ``<USE name>`` to make
+    the tool's ENTRYs available."""
+    fname = TOOLS.get(name.upper())
+    if fname is None:
+        raise ValueError(f"unknown MUDBUG tool: {name}")
+    path = os.path.join(_MUDBUG, fname)
+    text = open(path, encoding="latin-1").read().replace("\x00", "")
+    r = Reader(text, interp)
+    n = len(text)
+    ok = total = 0
+    first = None
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= n:
+            break
+        start = r.i
+        try:
+            obj = r.read()
+        except Exception:
+            nxt = text.find("\n<", start + 1)
+            if nxt < 0:
+                break
+            r.i = nxt + 1
+            continue
+        if obj is _SKIP:
+            continue
+        total += 1
+        try:
+            _ev.evaluate(interp, obj)
+            ok += 1
+        except Exception as e:
+            if first is None:
+                first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+    return {"ok": ok, "total": total, "first_err": first}

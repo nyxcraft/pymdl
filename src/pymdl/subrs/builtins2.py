@@ -345,6 +345,21 @@ def s_evaltype(interp, args):
 
 @subr("APPLYTYPE")
 def s_applytype(interp, args):
+    """<APPLYTYPE type [how]> (ch6.4.4): declare how a TYPE is applied.  With
+    ``how`` (an applicable, or the SUBR APPLY for "no special treatment"), an
+    object of that TYPE, when APPLYed, has ``how`` called with the object then
+    its argument objects.  With only ``type``, returns the current ``how`` or
+    #FALSE.  Used by TRACE (applying a CHTYPEd TFUNCTION dispatches to TRACER)."""
+    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
+    table = interp.__dict__.setdefault("_applytypes", {})
+    if len(args) < 2:
+        return table.get(tn, T.False_())
+    how = args[1]
+    # APPLY (the SUBR) means "no special treatment": clear any registration
+    if isinstance(how, T.Subr) and how.name == "APPLY":
+        table.pop(tn, None)
+    else:
+        table[tn] = how
     return args[0]
 
 

@@ -154,6 +154,15 @@ def _apply_form(interp, items):
 
 def apply(interp, app, arg_forms):
     """Apply an applicable to its (still-unevaluated) argument forms."""
+    # APPLYTYPE (ch6.4.4): a TYPE with a registered applier dispatches to it --
+    # ``how`` is called with the object then its (evaluated) argument objects.
+    # (TRACE CHTYPEs a function to TFUNCTION and registers <APPLYTYPE TFUNCTION
+    # ,TRACER>, so applying it routes through TRACER.)
+    at = interp.__dict__.get("_applytypes")
+    if at:
+        how = at.get(getattr(app, "type_name", None))
+        if how is not None:
+            return apply_evaluated(interp, how, [app] + _eval_seq(interp, arg_forms))
     if type(app) is T.Fsubr:
         return app.fn(interp, arg_forms)
     if type(app) is T.Subr:
@@ -212,6 +221,11 @@ def _apply_index(interp, idx, args):
 
 def apply_evaluated(interp, app, args):
     """APPLY/MAPF entry point: args are already evaluated objects."""
+    at = interp.__dict__.get("_applytypes")       # APPLYTYPE dispatch (ch6.4.4)
+    if at:
+        how = at.get(getattr(app, "type_name", None))
+        if how is not None and how is not app:    # guard self-reference
+            return apply_evaluated(interp, how, [app] + list(args))
     if type(app) is T.Fsubr:
         return app.fn(interp, args)               # rare; pass through
     if type(app) is T.Subr:

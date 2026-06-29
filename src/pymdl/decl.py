@@ -35,14 +35,27 @@ def _atom_name(p):
     return p.name if isinstance(p, T.Atom) else None
 
 
-def _named_decl(interp, name):
+def _named_decl(interp, atom):
     """A *named DECL* (ch14): an ATOM given a DECL Pattern via <PUT atom DECL pat>
-    (e.g. RAPPLIC == <OR ATOM FALSE OFFSET>).  Returns the Pattern or None."""
+    (e.g. RAPPLIC == <OR ATOM FALSE OFFSET>, APPTRACE == <OR TFUNCTION ...>).
+    Returns the Pattern or None.
+
+    ``atom`` is the actual pattern ATOM, so the association is looked up on the
+    atom's own OBLIST -- a named DECL defined inside a PACKAGE (e.g. APPTRACE in
+    the TRACE package) lives on that package's OBLIST, not the default one."""
     from .subrs.assoc import getprop
-    pat = getprop(interp, T.Atom(name), T.Atom("DECL"))
-    if pat is None or T.is_false(pat) or pat is True:
-        return None
-    return pat
+    if not isinstance(atom, T.Atom):
+        atom = T.Atom(atom)
+    # The DECL indicator is interned in the same lexical context as the named-DECL
+    # atom, so inside a PACKAGE it lives on that package's OBLIST (a bare `DECL`
+    # read there is not the default-oblist DECL).  Look it up on the atom's own
+    # OBLIST first, then fall back to the default.
+    ob = getattr(atom, "oblist", None)
+    for ind in ((T.Atom("DECL", ob),) if ob is not None else ()) + (T.Atom("DECL"),):
+        pat = getprop(interp, atom, ind)
+        if pat is not None and not T.is_false(pat) and pat is not True:
+            return pat
+    return None
 
 
 def matches(interp, obj, pattern) -> bool:
@@ -65,7 +78,7 @@ def matches(interp, obj, pattern) -> bool:
         if name == "FRAME":
             return obj.type_name == "FRAME" or hasattr(obj, "_frame")
         # a named DECL (RAPPLIC, ...): match against its associated Pattern
-        named = _named_decl(interp, name)
+        named = _named_decl(interp, pattern)
         if named is not None and _atom_name(named) != name:
             return matches(interp, obj, named)
         # exact TYPE, or PRIMTYPE-compatible: a chtype whose PRIMTYPE is the named
