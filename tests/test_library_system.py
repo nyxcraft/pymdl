@@ -25,6 +25,57 @@ def ev(ip, s):
     return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
 
 
+def _define_package(ip):
+    # a tiny PACKAGE with one ENTRY (PUB) and one internal atom (PRIV), loaded
+    # form by form the way a real file load does.
+    for form in ('<PACKAGE "TP">', "<ENTRY PUB>", "<SETG PUB 1>",
+                 "<SETG PRIV 2>", "<ENDPACKAGE>"):
+        _ev.evaluate(ip, Reader(form, ip).read())
+
+
+def test_use_exposes_entries_not_internals():
+    # docs/mdl-environment 2.3 / 4: plain USE splices a PACKAGE's ENTRY oblist --
+    # its entries are visible, its internal atoms are not.
+    ip = pymdl.new_interpreter()
+    _define_package(ip)
+    ev(ip, '<USE "TP">')
+    assert ev(ip, ",PUB") == "1"                       # entry visible
+    try:
+        ev(ip, ",PRIV"); assert False, "PRIV should be hidden after plain USE"
+    except Exception:
+        pass
+
+
+def test_use_total_also_exposes_internals():
+    # docs/mdl-environment 4.1.4: USE-TOTAL additionally splices the PACKAGE's
+    # internal OBLIST, so its internal atoms become accessible too.
+    ip = pymdl.new_interpreter()
+    _define_package(ip)
+    ev(ip, '<USE-TOTAL "TP">')
+    assert ev(ip, ",PUB") == "1"                       # entry
+    assert ev(ip, ",PRIV") == "2"                      # internal, exposed by USE-TOTAL
+
+
+def test_translate_registry_and_listing():
+    # docs/mdl-environment 4.1.5: TRANSLATE records a name->name mapping in
+    # L-TRANSLATIONS; TRANSLATIONS lists it; UNTRANSLATE removes it.
+    ip = pymdl.new_interpreter()
+    assert ev(ip, '<TRANSLATE "FOO" "BAR">') == '"BAR"'
+    assert ev(ip, ",L-TRANSLATIONS") == '("FOO" "BAR")'
+    assert ev(ip, '<UNTRANSLATE "FOO">') == '"FOO"'
+    assert ev(ip, ",L-TRANSLATIONS") == "()"
+
+
+def test_translate_redirects_use():
+    # docs/mdl-environment 4.1.5: <TRANSLATE old new> makes <USE old> behave as if
+    # the named PACKAGE were new -- so USEing the alias splices new's oblist.
+    ip = pymdl.new_interpreter()
+    _define_package(ip)
+    ev(ip, '<TRANSLATE "ALIAS" "TP">')
+    ev(ip, '<USE "ALIAS">')
+    assert ev(ip, ",PUB") == "1"                       # resolved through the translation
+
+
 def test_oblist_carries_its_name():
     # the reverse association the doc's L-OBL relies on: <GET oblist OBLIST> is
     # the OBLIST's name ATOM (ch15.2.2).  Both the standard oblists and one made

@@ -40,16 +40,36 @@ _SCAFFOLD = """
 """
 
 
+def _translate_name(interp, name: str) -> str | None:
+    """Apply any <TRANSLATE old new> in effect (ch4.1.5): map ``name`` through the
+    L-TRANSLATIONS pair-list.  Returns the translated name, the name unchanged, or
+    None if it translates to a FALSE (meaning "load as a non-package")."""
+    try:
+        items = list(getattr(interp.gval("L-TRANSLATIONS"), "items", []))
+    except Exception:
+        return name
+    for k in range(0, len(items) - 1, 2):
+        frm = items[k]
+        if isinstance(frm, T.String) and frm.value == name:
+            to = items[k + 1]
+            return to.value if isinstance(to, T.String) else None
+    return name
+
+
 def _find_load(interp, args):
     """Lenient FIND/LOAD: return an already-defined package's ATOM (so USE splices
-    its OBLIST), else T (USE then does nothing).  No on-disk library here."""
+    its OBLIST), else T (USE then does nothing).  No on-disk library here, but a
+    TRANSLATE'd name is honored so <USE old> finds the package loaded as new."""
     if not args or not isinstance(args[0], T.String):
+        return T.Atom("T")
+    name = _translate_name(interp, args[0].value)
+    if name is None:                              # translated to FALSE: non-package
         return T.Atom("T")
     try:
         pkgob = interp.gval("PKG-OB")             # the source sets this up itself
     except Exception:
         return T.Atom("T")
-    atom = getattr(pkgob, "table", {}).get(args[0].value)
+    atom = getattr(pkgob, "table", {}).get(name)
     if atom is not None and interp.gassigned(atom.name, atom.oblist):
         return atom
     return T.Atom("T")
