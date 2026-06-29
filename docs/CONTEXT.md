@@ -32,6 +32,24 @@ Recreate MDL (MUDDLE) in Python and **run the original Zork**. "Be complete"
 - SAVE/RESTORE binary format is documented in
   `/home/su-nkisseberth/muddle/sumex/save.mcr083` (748 lines) — only needed if we
   ever do Route A (we don't, by default).
+- **Line endings (CR vs CRLF).** MDL follows the PDP-10 (ITS/TENEX/TOPS-20)
+  convention: the *significant* end-of-line character is **CR (ASCII 13)**, and
+  text/source files on disk are **CRLF**-terminated (CR then LF). MDL *output*
+  emits CRLF — `<CRLF>` and the REPL's automatic newline "print a carriage-return
+  and line-feed" (manual §11.1.2.5, §2); `PRINT`/`PRIN1`/`PRINC` deliberately do
+  **not** add an LF after a CR (§11.8, for overstriking). Character-level line
+  scanners test for CR=13 — e.g. the §11.8 `TYI` "read until end of line" idiom
+  `<==? 13 <ASCII <TYI>>>`, and ZAP's `FLUSH-COMMENT`
+  `<REPEAT () <AND <==? <READCHR> <ASCII 13>> <RETURN>>>`. **But** the MDL *reader*
+  treats CR, LF, tab, space, form-feed, vtab as equivalent token separators
+  (§2.4, §5, §15.1), so reading MDL *source* is EOL-agnostic; CR-vs-CRLF only
+  matters to code doing raw character/line scanning (READSTRING-to-CR, ZAP's
+  `.zap` text). **pymdl consequence:** `<OPEN "READ" ...>` reads with
+  `newline=""` (`subrs/system.py`) so CR survives — Python text mode's
+  universal-newline translation would strip it and hang any CR=13 scan (this was
+  the ZAP pass-1 stack-overflow, `docs/reports/2026-06-29-HANDOFF-...read_char`).
+  pymdl's reader already treats CR/LF as whitespace, so preserving CR is safe for
+  ordinary source loading.
 
 ## Chosen approach (see PLAN.md for detail)
 
