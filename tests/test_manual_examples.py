@@ -618,6 +618,23 @@ def test_ch3_arithmetic_and_math():
     ])
 
 
+def test_appendix1_eqeq_pair_semantics():
+    # docs/mdl/appendix-1 -- ==? compares the underlying pair (bit pattern):
+    # one-word values by value; structures by pointer; and empty objects of the
+    # same TYPE are ==? (the empty pair's pointer is 0 -> identical bits).
+    _seq([
+        ('<==? 5 5>', 'T'),                           # one-word, same bits
+        ('<==? 5 6>', '#FALSE ()'),
+        ('<==? () ()>', 'T'),                         # empty LIST, same TYPE
+        ('<==? <VECTOR> <VECTOR>>', 'T'),             # empty VECTOR
+        ('<==? "" "">', 'T'),                         # empty STRING
+        ('<==? () <VECTOR>>', '#FALSE ()'),           # different TYPE
+        ('<==? (1) (1)>', '#FALSE ()'),               # non-empty distinct pairs
+        ('<==? () (1)>', '#FALSE ()'),
+        ('<=? (1) (1)>', 'T'),                        # =? is structural, not pair
+    ])
+
+
 def test_ch24_efficient_idioms():
     # docs/mdl/24-efficiency-and-tastefulness.md is advisory (no new SUBRs); verify
     # its recommended idioms run: ILIST counter (24.1), forward-order LIST via

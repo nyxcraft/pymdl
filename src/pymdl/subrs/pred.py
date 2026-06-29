@@ -41,9 +41,18 @@ def eq_exact(a, b):
     # structures are ==? when they are the same pointer: same backing store at
     # the same offset (two REST/BACK views of one structure compare equal)
     if (isinstance(a, (T._Seq, T.String)) and type(a) is type(b)):
-        return (a.store is b.store and a.offset == b.offset
-                and a.type_name == b.type_name)
+        if (a.store is b.store and a.offset == b.offset
+                and a.type_name == b.type_name):
+            return True
+        # appendix-1: empty objects of the same TYPE are ==? (the empty pair's
+        # pointer is 0, so the bit patterns are identical)
+        return (a.type_name == b.type_name
+                and _struc_len(a) == 0 and _struc_len(b) == 0)
     return False
+
+
+def _struc_len(o):
+    return len(o.value) if isinstance(o, T.String) else o.length()
 
 
 def _value(o):
