@@ -640,6 +640,21 @@ def test_appendix5_initial_settings():
         assert ev('<GASSIGNED? %s>' % nm) == '#FALSE ()', nm
 
 
+def test_appendix8_name_index_aliases():
+    # docs/mdl/appendix-8 -- name-index cross-check surfaced two documented SUBR
+    # names absent from the registry, both aliases the manual names explicitly:
+    #   FSAVE  -- "an alias for SAVE that may be seen in old programs" (11.6.1)
+    #   SORTX  -- "the SUBR SORT calls the RSUBR SORTX" (7.6.3.2)
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev('<APPLICABLE? ,FSAVE>') == 'T'
+    assert ev('<FSAVE "X">') == '"SAVED"'              # FSAVE behaves as SAVE
+    assert ev('<APPLICABLE? ,SORTX>') == 'T'
+    assert ev('<SORTX ,L? [3 1 2]>') == '[3 2 1]'      # SORTX behaves as SORT
+
+
 def test_appendix4_error_names():
     # docs/mdl/appendix-4 -- the standard error-naming ATOMs are interned in the
     # ERRORS OBLIST, and structure-access errors signal those canonical names.

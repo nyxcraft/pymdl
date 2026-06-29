@@ -442,6 +442,7 @@ def _save_path(interp, args):
     return (cands[0] + ".save") if cands else None
 
 
+@subr("FSAVE")      # old programs call FSAVE; the manual (11.6.1) calls it an alias for SAVE
 @subr("SAVE")
 def s_save(interp, args):
     """<SAVE [filespec]> -> snapshot the game state; return "SAVED".  Kept in

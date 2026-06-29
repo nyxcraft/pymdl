@@ -123,6 +123,7 @@ def _sort_key(o):
     return (3, id(o))
 
 
+@subr("SORTX")      # the SUBR SORT calls the RSUBR SORTX (7.6.3.2); same behavior here
 @subr("SORT")
 def s_sort(interp, args):
     """<SORT PRED KEY-STRUC [REC-LEN [KEY-OFFSET [OTHER-STRUC OTHER-LEN ...]]]>
