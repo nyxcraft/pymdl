@@ -618,6 +618,31 @@ def test_ch3_arithmetic_and_math():
     ])
 
 
+def test_appendix3_typeprim_table():
+    # docs/mdl/appendix-3 -- TYPEPRIM resolves for every predefined TYPE, and
+    # agrees with the PRIMTYPE of an actual object of that TYPE.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    # a sampling of appendix-3's TYPE -> TYPEPRIM rows (the ones with a TYPEPRIM
+    # that differs from the type name)
+    expect = {
+        'ACTIVATION': 'FRAME', 'CHANNEL': 'VECTOR', 'CLOSURE': 'LIST',
+        'CODE': 'UVECTOR', 'DECL': 'LIST', 'DISMISS': 'ATOM', 'FALSE': 'LIST',
+        'FORM': 'LIST', 'HANDLER': 'VECTOR', 'IHEADER': 'VECTOR', 'LINK': 'ATOM',
+        'MACRO': 'LIST', 'OBLIST': 'UVECTOR', 'RSUBR': 'VECTOR', 'SPLICE': 'LIST',
+        'TAG': 'VECTOR', 'TUPLE': 'VECTOR',
+    }
+    for ty, prim in expect.items():
+        assert ev('<TYPEPRIM %s>' % ty) == prim, ty
+    # the invariant: TYPEPRIM(T) == <PRIMTYPE obj-of-T>
+    pairs = [('<EVENT "Q" 1>', 'IHEADER'), ('<CLOSURE <FUNCTION () 1>>', 'CLOSURE'),
+             ('<ROOT>', 'OBLIST'), ('<BITS 3>', 'BITS'), ('<ITUPLE 2>', 'TUPLE')]
+    for expr, ty in pairs:
+        assert ev('<PRIMTYPE %s>' % expr) == ev('<TYPEPRIM %s>' % ty)
+
+
 def test_appendix2_added_primitives():
     # docs/mdl/appendix-2 completeness pass: the oblist accessors and the
     # interrupt-apply primitive that were missing now exist.
