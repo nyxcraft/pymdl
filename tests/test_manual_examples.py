@@ -103,6 +103,21 @@ def test_ch9_quoted_params_and_aux():
     ])
 
 
+def test_segment_arg_quote_vs_splice():
+    # A !<...> SEGMENT argument is SPLICED into the args of a value param, but a
+    # QUOTE param binds the raw SEGMENT itself, unspliced (regression: docs/reports
+    # segment-arg-to-quoted-param-reduced-to-element).
+    _seq([
+        ("<DEFINE DP (PA 'DCL) <CHTYPE (.DCL X) LIST>>", "DP"),
+        ("<DP FOO !<LIST ZSTR>>", "(!<LIST ZSTR!> X)"),   # SEGMENT kept as one element
+        ("<DP FOO <LIST ZSTR>>", "(<LIST ZSTR> X)"),      # a plain FORM, likewise
+        ("<DEFINE F3 (A B C) (.A .B .C)>", "F3"),
+        ("<F3 !<LIST 1 2 3>>", "(1 2 3)"),                # spliced across value params
+        ('<DEFINE FT ("TUPLE" T) .T>', "FT"),
+        ("<FT 1 !<LIST 2 3> 4>", "#TUPLE [1 2 3 4]"),     # spliced into the TUPLE
+    ])
+
+
 def test_ch10_mapf_with_function_literals():
     # docs/mdl/10-looping.md -- MAPF/MAPR over #FUNCTION literals (these bind
     # their params correctly now).

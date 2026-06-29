@@ -260,12 +260,10 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
     # or a SEGMENT spliced in).  Quoted params bind the raw form; everything else
     # is evaluated.  "ARGS" gets the unevaluated rest, "TUPLE" the evaluated rest.
     if raw:
-        items = []
-        for f in args:
-            if getattr(f, "type_name", None) == "SEGMENT":
-                items.extend(("val", v) for v in _as_items(_segment_value(interp, f)))
-            else:
-                items.append(("raw", f))
+        # keep a SEGMENT arg as a raw form here; it is spliced only when a NON-quote
+        # param consumes it (see seg_splice).  A QUOTE param binds the raw SEGMENT
+        # itself, unspliced (bug report: !<...> to a 'param must stay a SEGMENT).
+        items = [("raw", f) for f in args]
     else:
         items = [("val", v) for v in args]
 
@@ -275,6 +273,18 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
 
     def as_raw(item):
         return item[1]                       # the form (or value, for spliced)
+
+    def is_seg(item):
+        return item[0] == "raw" and getattr(item[1], "type_name", None) == "SEGMENT"
+
+    def seg_splice(ai):
+        """If items[ai] is a raw SEGMENT (consumed by a value param), replace it in
+        place with its EVALuated, spliced elements (0+ values)."""
+        while ai < len(items) and is_seg(items[ai]):
+            vals = _as_items(_segment_value(interp, items[ai][1]))
+            items[ai:ai + 1] = [("val", v) for v in vals]
+            if vals:
+                break                        # items[ai] is now the first spliced value
 
     def push(name, value):
         interp.bind(name, value)
@@ -305,6 +315,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
             name, default, quoted = _param_parts(p)
 
             if mode in ("required", "OPTIONAL"):
+                if not quoted:
+                    seg_splice(ai)           # a value param splices a SEGMENT arg
                 if ai < len(items):
                     it = items[ai]; ai += 1
                     v = as_raw(it) if quoted else as_val(it)
@@ -321,7 +333,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
                 forms = [as_raw(it) for it in items[ai:]]
                 push(name, T.List(forms)); argvals.extend(forms); ai = len(items)
             elif mode == "TUPLE":
-                vals = [as_val(it) for it in items[ai:]]
+                vals = []                    # evaluated rest; SEGMENTs splice in
+                for it in items[ai:]:
+                    if is_seg(it):
+                        vals.extend(_as_items(_segment_value(interp, it[1])))
+                    else:
+                        vals.append(as_val(it))
                 push(name, T.Vector(vals).chtype("TUPLE")); argvals.extend(vals)
                 ai = len(items)
 
