@@ -237,6 +237,39 @@ def test_ch21_blocked_interrupt():
     assert ev(',BL') == '1'
 
 
+def test_ch23_names_and_exits():
+    # docs/mdl/23-mdl-as-a-system-process.md 23.1-23.3
+    _seq([
+        ('<TYPE <TIME>>', 'FLOAT'),                   # CPU seconds
+        ('<UNAME>', '"player"'),
+        ('<JNAME>', '"mdl"'),
+        ('<XJNAME>', '"mdl"'),
+        ('<LOGOUT>', '#FALSE ()'),                    # not top-level
+        ('<VALRET "x">', '#FALSE ()'),                # no superior
+        ('<DEMSIG "d">', '#FALSE ()'),                # no daemon
+    ])
+
+
+def test_ch23_ipc_remote_eval():
+    # docs/mdl/23.4.2 -- the built-in IPC-HANDLER: a type-1 STRING message is
+    # PARSEd and EVALuated by the receiver (the ITS daemon-command pattern).
+    import io, time
+    from pymdl.reader import Reader
+    A = new_interpreter()
+    B = new_interpreter()
+    B.out = io.StringIO()
+    def evA(s): return unparse(evaluate(A, Reader(s, A).read()))
+    def evB(s): return unparse(evaluate(B, Reader(s, B).read()))
+    try:
+        evB('<IPC-ON "w" "1">')                       # installs default IPC-HANDLER
+        assert evA('<SEND "w" "1" "<SETG REMOTE 42>" 1 "a" "1">') == 'T'
+        time.sleep(0.15)
+        evB('<SLEEP 0>')                              # poll delivers + handler runs
+        assert evB(',REMOTE') == '42'                 # remote command executed
+    finally:
+        evB('<IPC-OFF>')
+
+
 def test_ch21_char_interrupt():
     # docs/mdl/21-interrupts.md 21.8.1 -- "CHAR": an "interesting" input character
     # fires the handler (char, channel) and is omitted from the input stream.

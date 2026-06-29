@@ -124,7 +124,43 @@ def s_xuname(interp, args):
 
 @subr("UNAME")
 def s_uname(interp, args):
-    return T.String("player")
+    """<UNAME> -> the process's user name (ch23.2); pymdl's IPC identity name1."""
+    return T.String(getattr(interp, "_uname", "player"))
+
+
+@subr("JNAME")
+def s_jname(interp, args):
+    """<JNAME> -> the process's job name (ch23.2); pymdl's IPC identity name2."""
+    return T.String(getattr(interp, "_jname", "mdl"))
+
+
+@subr("XJNAME")
+def s_xjname(interp, args):
+    """<XJNAME> -> intended job name; == <JNAME> off ITS (ch23.2)."""
+    return T.String(getattr(interp, "_jname", "mdl"))
+
+
+# --- exits (ch23.3): no superior process here, so these report failure ---------
+
+@subr("LOGOUT")
+def s_logout(interp, args):
+    """<LOGOUT> -- only succeeds for a top-level/disowned process; pymdl is not,
+    so it returns #FALSE () (ch23.3)."""
+    return T.False_()
+
+
+@subr("VALRET")
+def s_valret(interp, args):
+    """<VALRET string-or-fix> -- pass a message to MDL's superior; pymdl has no
+    superior process, so it returns #FALSE () (ch23.3)."""
+    return T.False_()
+
+
+@subr("DEMSIG")
+def s_demsig(interp, args):
+    """<DEMSIG daemon> -- signal an ITS daemon to run; none exist here, so it
+    returns #FALSE () (ch23.4.5)."""
+    return T.False_()
 
 
 @subr("GET-NAME")

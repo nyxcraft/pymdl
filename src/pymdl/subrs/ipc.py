@@ -45,11 +45,11 @@ def _ipc_path(n1, n2):
 
 
 def _uname(interp):
-    return getattr(interp, "_ipc_uname", "player")
+    return getattr(interp, "_uname", "player")     # == <UNAME> (ch23.2)
 
 
 def _jname(interp):
-    return getattr(interp, "_ipc_jname", "mdl")
+    return getattr(interp, "_jname", "mdl")         # == <JNAME> (ch23.2)
 
 
 def _body_text(body):
@@ -91,8 +91,12 @@ def s_ipc_on(interp, args):
     th = threading.Thread(target=_reader, daemon=True)
     interp._ipc = {"sock": sock, "thread": th, "path": path, "names": (n1, n2),
                    "inbox": inbox, "lock": lock, "stop": stop}
-    # ensure an enabled "IPC" IHEADER exists (priority 1, ch23.4.4)
-    s_event(interp, [T.String("IPC"), T.Fix(1)])
+    # ensure an enabled "IPC" IHEADER exists with the built-in handler at
+    # priority 1 (ch23.4.4), unless the program has already added its own
+    from .interrupts import s_handler, _handlers
+    ih = s_event(interp, [T.String("IPC"), T.Fix(1)])
+    if not _handlers(ih):
+        s_handler(interp, [ih, interp.gval("IPC-HANDLER")])
     th.start()
     _arm(interp)                                        # so the EVAL poll delivers
     return T.Atom("T")
@@ -161,6 +165,28 @@ def s_send_wait(interp, args):
         if _do_send(interp, args):
             return T.Atom("T")
         time.sleep(0.05)
+    return T.False_()
+
+
+@subr("IPC-HANDLER")
+def s_ipc_handler(interp, args):
+    """The built-in "IPC" handler (ch23.4.2): print the *body*, sender, and *type*
+    (if not 0); if *type* is 1 and *body* a STRING, PARSE and EVAL it."""
+    body = args[0] if args else T.String("")
+    typ = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
+    f1 = args[2].value if len(args) > 2 and isinstance(args[2], T.String) else ""
+    f2 = args[3].value if len(args) > 3 and isinstance(args[3], T.String) else ""
+    from ..printer import princ
+    msg = "\n[IPC from %s %s%s] %s\n" % (
+        f1, f2, ("" if typ == 0 else " type %d" % typ), princ(body))
+    interp.out.write(msg)
+    if typ == 1 and isinstance(body, T.String):
+        from ..reader import Reader
+        from .. import eval as _ev
+        try:
+            _ev.evaluate(interp, Reader(body.value, interp).read())
+        except Exception:
+            pass
     return T.False_()
 
 
