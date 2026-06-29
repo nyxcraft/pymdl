@@ -242,6 +242,28 @@ def _channel(status=196691):
     return v.chtype("CHANNEL")
 
 
+def _set_channel_names(ch, args, path=None):
+    """Record an OPENed file's names in the CHANNEL's name slots (ch11.2.8.1):
+    3/4/5/6 = name1/name2/device/dir args, 7/8/9/10 = the resolved names.  Slot 8
+    (the real file name) holds the resolved leaf incl. extension, e.g. "TEST.ZIL",
+    which programs read back via <8 .CHANNEL> (e.g. ZILCH's ID-GEN)."""
+    import os
+
+    def arg(i):
+        return args[i] if len(args) > i and isinstance(args[i], T.String) else None
+
+    name1, name2, dev, dirn = arg(1), arg(2), arg(3), arg(4)
+    for slot, val in ((3, name1), (4, name2), (5, dev), (6, dirn),
+                      (7, name1), (9, dev), (10, dirn)):
+        if val is not None:
+            ch.set(slot, val)
+    # slot 8: the real file name -- prefer the resolved path's leaf (has the ext)
+    if path:
+        ch.set(8, T.String(os.path.basename(path)))
+    elif name1 is not None:
+        ch.set(8, T.String(name1.value + ("." + name2.value if name2 else "")))
+
+
 def _gval_str(interp, name):
     try:
         v = interp.gval(name)
@@ -403,6 +425,7 @@ def s_open(interp, args):
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
         ch._filedata = open(path, encoding="latin-1").read()
         ch._filepos = 0
+        _set_channel_names(ch, args, path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     if mode.startswith("PRINT"):
@@ -416,6 +439,7 @@ def s_open(interp, args):
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
+        _set_channel_names(ch, args, path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     return _channel()                                  # other modes: idle channel
