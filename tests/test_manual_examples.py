@@ -153,6 +153,31 @@ def test_ch21_user_defined_interrupts():
     assert ev('<TYPE <OFF ,HH>>') == 'HANDLER'
 
 
+def test_ch21_emulated_timers():
+    # docs/mdl/21-interrupts.md 21.8.6/21.8.14 -- emulated event sources: CLOCK,
+    # REALTIMER->REALT, RUNTIMER->RUNT.  MDL delivers interrupts at safe poll
+    # points (ch21.7.1); pymdl polls during SLEEP/HANG and (throttled) at EVAL.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG TICKS 0>')
+    ev('<DEFINE TICK () <SETG TICKS <+ ,TICKS 1>>>')
+    # REALT every 0.05s; HANG until >=3 ticks -> fires during the wait
+    ev('<ON "REALT" ,TICK 1>'); ev('<REALTIMER 0.05>')
+    ev('<DEFINE DONE () <G? ,TICKS 2>>')
+    assert ev('<HANG ,DONE>') == 'T'
+    assert int(ev(',TICKS')) >= 3
+    ev('<OFF "REALT">')
+    # RUNTIMER one-shot: exactly one RUNT over a SLEEP longer than the interval
+    ev('<SETG TICKS 0>'); ev('<ON "RUNT" ,TICK 1>'); ev('<RUNTIMER 0.05>')
+    ev('<SLEEP 0.2>')
+    assert ev(',TICKS') == '1'
+    ev('<OFF "RUNT">')
+    # disarming leaves nothing armed -> no poll overhead
+    assert ip._int_armed == 0
+
+
 def test_ch21_sleep_and_hang():
     # docs/mdl/21-interrupts.md 21.10 -- SLEEP returns T; HANG evaluates its pred
     # (no async interrupt source, so a non-FALSE pred returns, else it errors

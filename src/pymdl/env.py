@@ -134,6 +134,8 @@ class Interpreter:
         self.enforce_decl = True
         self.decl_deep = False
         self._any_stepping = 0               # >0 when a PROCESS is 1STEP'd (ch20.7.6)
+        self._int_armed = 0                  # >0 when interrupt timers are armed (ch21.8)
+        self._int_tick = 0                   # eval-poll throttle counter
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

@@ -26,6 +26,10 @@ _MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
 # slot otherwise, so the EVAL hot path stays a single truthy check
 _step_hook = None
 
+# set by subrs.interrupts; polled at a throttled cadence when interrupt sources
+# (timers) are armed -- MDL delivers interrupts at "well-defined points" (ch21.7.1)
+_int_poll = None
+
 
 def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     # once depth is exceeded we latch "aborting" so every nested eval (incl.
@@ -41,6 +45,11 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             raise MDLError("evaluation too deep (runaway recursion)")
         if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
             return _step_hook(interp, obj)        # 1STEP single-step break (ch20.7.6)
+        if interp._int_armed and _int_poll is not None:
+            interp._int_tick += 1                 # throttle: poll every 64 evals
+            if interp._int_tick >= 64:
+                interp._int_tick = 0
+                _int_poll(interp)
         return _evaluate(interp, obj)
     finally:
         interp._depth = d - 1

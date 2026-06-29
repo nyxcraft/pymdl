@@ -125,6 +125,8 @@ def s_event(interp, args):
         return existing
     ih = make_iheader(item, pri)
     putprop(interp, item, _ind(), ih)
+    if isinstance(natom, T.Atom) and natom.name == "CLOCK":
+        _add_timer(interp, "CLOCK", 0.5, repeat=True)   # ITS slow-clock (ch21.8.6)
     return ih
 
 
@@ -183,6 +185,8 @@ def s_off(interp, args):
     if _is(ih, "IHEADER"):
         putprop(interp, item, _ind())
         ih.set(2, T.Fix(-1))
+        if isinstance(natom, T.Atom) and natom.name in ("CLOCK", "REALT", "RUNT"):
+            _add_timer(interp, natom.name, None, repeat=False)   # disarm its timer
         return ih
     return T.False_()
 
@@ -242,6 +246,25 @@ def _run_handlers(interp, ih, hargs):
     return T.Atom("T")
 
 
+def _find_ih(interp, name, which=None):
+    if _is(name, "IHEADER"):
+        return name
+    natom = _name_atom(interp, name)
+    return getprop(interp, _assoc_item(interp, natom, which), _ind())
+
+
+def _fire(interp, ih, hargs):
+    """Deliver an occurrence of *ih*: run its handlers now if its priority beats
+    the current INT-LEVEL, else queue it (ch21.7).  Returns T if enabled."""
+    if not _is(ih, "IHEADER") or ih.nth(2).value != 0:
+        return T.False_()
+    if ih.nth(4).value <= getattr(interp, "_int_level", 0):
+        interp.__dict__.setdefault("_int_queue", []).append((ih, hargs))
+        return T.Atom("T")                       # queued; runs when level drops
+    _run_handlers(interp, ih, hargs)
+    return T.Atom("T")
+
+
 @subr("INTERRUPT")
 def s_interrupt(interp, args):
     """<INTERRUPT name arg...> -- fire a (usually program-defined) interrupt: run
@@ -249,19 +272,83 @@ def s_interrupt(interp, args):
     the interrupt is enabled (it may be queued), else #FALSE ()."""
     if not args:
         raise MDLError("INTERRUPT needs a name")
-    if _is(args[0], "IHEADER"):
-        ih = args[0]
-    else:
-        natom = _name_atom(interp, args[0])
-        ih = getprop(interp, _assoc_item(interp, natom, None), _ind())
-    if not _is(ih, "IHEADER") or ih.nth(2).value != 0:
+    return _fire(interp, _find_ih(interp, args[0]), list(args[1:]))
+
+
+# --- emulated event sources (ch21.8): real timers, delivered at safe points ----
+# MDL interrupts are POLLED, not preemptive (ch21.7.1): they occur "at well-
+# defined points" -- here, at the EVAL poll below and during SLEEP/HANG waits.
+# A timer is {name, interval, next, repeat}; when due it enqueues an occurrence.
+
+def _arm(interp):
+    interp._int_armed = len(getattr(interp, "_int_timers", ()))
+
+
+def _add_timer(interp, name, interval, repeat):
+    import time
+    timers = interp.__dict__.setdefault("_int_timers", [])
+    timers[:] = [t for t in timers if t["name"] != name]      # one per name
+    if interval is not None:
+        timers.append({"name": name, "interval": float(interval),
+                       "next": time.monotonic() + float(interval), "repeat": repeat})
+    _arm(interp)
+
+
+def _poll(interp):
+    """Check timers and deliver any due/queued interrupts (a safe poll point)."""
+    import time
+    timers = getattr(interp, "_int_timers", None)
+    if timers:
+        now = time.monotonic()
+        due = [t for t in timers if now >= t["next"]]
+        for t in due:
+            if t["repeat"]:
+                t["next"] = now + t["interval"]
+            else:
+                timers.remove(t)
+            ih = _find_ih(interp, T.String(t["name"]))
+            if _is(ih, "IHEADER"):
+                _fire(interp, ih, [])
+        if due:
+            _arm(interp)
+    _drain_queue(interp)
+
+
+# called from eval at a throttled cadence when sources are armed (see eval.py)
+def poll_hook(interp):
+    _poll(interp)
+
+
+_ev._int_poll = poll_hook        # install the EVAL poll hook (no-op until armed)
+
+
+@subr("REALTIMER")
+def s_realtimer(interp, args):
+    """<REALTIMER N> -- after this, "REALT" occurs every N real seconds; <REALTIMER
+    0> stops it; <REALTIMER> returns the current N or #FALSE () (ch21.8.14)."""
+    if not args:
+        for t in getattr(interp, "_int_timers", ()):
+            if t["name"] == "REALT":
+                return T.Fix(int(t["interval"]))
         return T.False_()
-    hargs = list(args[1:])
-    if ih.nth(4).value <= getattr(interp, "_int_level", 0):
-        interp.__dict__.setdefault("_int_queue", []).append((ih, hargs))
-        return T.Atom("T")                       # queued; will run when level drops
-    _run_handlers(interp, ih, hargs)
-    return T.Atom("T")
+    n = args[0].value
+    _add_timer(interp, "REALT", None if n == 0 else n, repeat=True)
+    return args[0]
+
+
+@subr("RUNTIMER")
+def s_runtimer(interp, args):
+    """<RUNTIMER N> -- "RUNT" occurs once, N seconds of run time later; <RUNTIMER>
+    returns the seconds left or #FALSE () (ch21.8.14).  pymdl approximates run
+    time with elapsed wall time."""
+    import time
+    if not args:
+        for t in getattr(interp, "_int_timers", ()):
+            if t["name"] == "RUNT":
+                return T.Fix(max(0, int(t["next"] - time.monotonic())))
+        return T.False_()
+    _add_timer(interp, "RUNT", args[0].value, repeat=False)
+    return args[0]
 
 
 @subr("DISMISS")
@@ -274,25 +361,52 @@ def s_dismiss(interp, args):
 
 # --- waiting (ch21.10) -----------------------------------------------------
 
+def _wait(interp, deadline, pred):
+    """Wait until *deadline* (monotonic, or None=forever), polling emulated
+    interrupt timers in small slices so they fire during the wait; if *pred* is
+    given, evaluate it after each poll and return its value when non-FALSE, else
+    None at the deadline."""
+    while True:
+        _poll(interp)
+        if pred is not None:
+            r = _ev.apply_evaluated(interp, pred, [])
+            if not T.is_false(r):
+                return r
+        now = time.monotonic()
+        if deadline is not None and now >= deadline:
+            return None
+        nxt = deadline if deadline is not None else now + 3600
+        for t in getattr(interp, "_int_timers", ()):
+            nxt = min(nxt, t["next"])
+        slice_ = min(max(nxt - now, 0.0), 0.05)
+        time.sleep(slice_ if slice_ > 0 else 0.01)
+
+
 @subr("SLEEP")
 def s_sleep(interp, args):
-    """<SLEEP time pred> -- suspend for *time* seconds, then return T (ch21.10.2).
-    pred would early-return on an interrupt, but pymdl has no async interrupt
-    source, so we simply wait the duration."""
-    if args and isinstance(args[0], (T.Fix, T.Float)):
-        t = float(args[0].value)
-        if t > 0:
-            time.sleep(t)
-    return T.Atom("T")
+    """<SLEEP time pred> -- suspend for *time* seconds, then return T (ch21.10.2);
+    emulated interrupt timers fire during the wait, and a non-FALSE *pred*
+    (evaluated on each interrupt) returns early."""
+    t = float(args[0].value) if args and isinstance(args[0], (T.Fix, T.Float)) else 0.0
+    pred = args[1] if len(args) > 1 and T.is_applicable(args[1]) else None
+    if t <= 0:
+        _poll(interp)
+        return T.Atom("T")
+    r = _wait(interp, time.monotonic() + t, pred)
+    return r if r is not None else T.Atom("T")
 
 
 @subr("HANG")
 def s_hang(interp, args):
-    """<HANG pred> -- wait for an interrupt (ch21.10.1).  pymdl has no async
-    interrupt source, so HANG with a pred evaluates it once and returns it if
-    non-FALSE; otherwise it would wait forever, which we report rather than do."""
-    if args:
-        r = _ev.apply_evaluated(interp, args[0], [])
+    """<HANG pred> -- hang interruptibly until *pred* (evaluated on each emulated
+    interrupt) returns non-FALSE (ch21.10.1).  With no armed interrupt source
+    nothing can change, so rather than hang forever we evaluate *pred* once and,
+    if still FALSE, report it."""
+    pred = args[0] if args and T.is_applicable(args[0]) else None
+    if pred is not None:
+        r = _ev.apply_evaluated(interp, pred, [])
         if not T.is_false(r):
             return r
-    raise MDLError("HANG: no interrupt source to wake from (would hang forever)")
+    if not getattr(interp, "_int_timers", None):
+        raise MDLError("HANG: no interrupt source to wake from (would hang forever)")
+    return _wait(interp, None, pred)
