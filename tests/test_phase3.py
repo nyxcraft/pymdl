@@ -74,6 +74,17 @@ def test_mapf_nonstructure_is_mdl_error(ip):
     assert s("<MAPF ,LIST <FUNCTION (N) <* .N .N>> '(1 2 3)>", ip) == "(1 4 9)"
 
 
+def test_mapf_no_structures_is_function_driven(ip):
+    # <MAPF fin fcn> with NO structures: apply fcn to no args until it MAPSTOPs /
+    # MAPLEAVEs (regression: docs/reports mapf-structureless-form-rejected).
+    ev("<SETG N 0>", ip)
+    assert s("<MAPF ,LIST <FUNCTION () <COND (<G? <SETG N <+ ,N 1>> 3> <MAPSTOP>)"
+             "                                (T ,N)>>>", ip) == "(1 2 3)"
+    ev("<SETG N 0>", ip)
+    assert s('<MAPF ,LIST <FUNCTION () <COND (<G? <SETG N <+ ,N 1>> 5> <MAPLEAVE "z">)'
+             '                                (T ,N)>>>', ip) == '"z"'
+
+
 # --- associations ----------------------------------------------------------
 def test_putprop_getprop(ip):
     s("<PUTPROP FOO COLOR RED>", ip)

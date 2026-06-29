@@ -345,20 +345,28 @@ def _do_map(interp, args, by_rest):
         raise MDLError("MAPF/MAPR needs a finalizer and a function")
     finalize, fn = args[0], args[1]
     structs = args[2:]
-    if not structs:
-        raise MDLError("MAPF/MAPR needs at least one structure")
-    n = min(_slen(s) for s in structs)
     results = []
     try:
-        for i in range(n):
-            if by_rest:
-                elems = [_rest_view(s, i) for s in structs]
-            else:
-                elems = [_elem(s, i) for s in structs]
-            try:
-                results.append(_ev.apply_evaluated(interp, fn, elems))
-            except MapRet as mr:                 # contribute 0+ values, continue
-                results.extend(mr.values)
+        if not structs:
+            # function-driven iteration (MAPF): with NO structures, apply the
+            # function to no arguments repeatedly; the function bounds the loop
+            # itself via MAPSTOP / MAPLEAVE (MAPRET contributes values).
+            while True:
+                try:
+                    results.append(_ev.apply_evaluated(interp, fn, []))
+                except MapRet as mr:
+                    results.extend(mr.values)
+        else:
+            n = min(_slen(s) for s in structs)
+            for i in range(n):
+                if by_rest:
+                    elems = [_rest_view(s, i) for s in structs]
+                else:
+                    elems = [_elem(s, i) for s in structs]
+                try:
+                    results.append(_ev.apply_evaluated(interp, fn, elems))
+                except MapRet as mr:             # contribute 0+ values, continue
+                    results.extend(mr.values)
     except MapLeave as ml:
         return ml.value
     except MapStop as ms:
