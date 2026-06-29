@@ -334,8 +334,16 @@ def s_rgloc(interp, args):
 
 @subr("GC-MON")
 def s_gc_mon(interp, args):
-    # garbage-collection monitor on/off; no-op (Python manages storage).
-    return args[0] if args else T.False_()
+    # garbage-collection monitor on/off (ch22.8); no-op -- Python manages storage,
+    # so there is no MDL GC start/finish to print.  Tracks/returns the state.
+    prev = getattr(interp, "_gc_mon", T.False_())
+    if args:
+        interp._gc_mon = args[0]
+    return prev
+
+
+from .registry import REGISTRY as _REG          # GC-MOND is the manual's (ch22.8) spelling
+_REG["GC-MOND"] = _REG["GC-MON"]
 
 
 @subr("FREEZE")

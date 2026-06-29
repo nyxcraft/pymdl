@@ -180,7 +180,36 @@ def s_gc(interp, args):
 
 @subr("BLOAT")
 def s_bloat(interp, args):
-    return T.Fix(0)
+    # pre-expand storage to avoid GCs while loading (ch22.6); Python grows on
+    # demand, so report the requested free-word count as satisfied.
+    return args[0] if args and isinstance(args[0], T.Fix) else T.Fix(0)
+
+
+@subr("PURIFY")
+def s_purify(interp, args):
+    """<PURIFY any...> (ch22.9.2) -- make the arguments pure/sharable and return
+    the last.  pymdl has no pure storage, so this is a no-op returning its last
+    argument."""
+    return args[-1] if args else T.False_()
+
+
+@subr("BLOAT-STAT")
+def s_bloat_stat(interp, args):
+    """<BLOAT-STAT uvector> (ch22.7) -- fill a length-27 UTYPE-FIX UVECTOR with
+    storage statistics.  pymdl doesn't run MDL's collector, so the 8 GC-cause
+    counters are 0; the storage figures are best-effort from the live tables."""
+    stat = [0] * 27
+    stat[17] = stat[18] = len(interp.gvals)          # GVAL slots / GVALs existing
+    nt = len(getattr(interp, "newtypes", {}))
+    stat[19] = stat[20] = nt + 64                     # TYPE slots / TYPEs existing
+    stat[15] = stat[16] = len(interp.lvals)           # top-level LVAL slots / count
+    vec = args[0] if args and isinstance(args[0], T._Seq) else None
+    cells = [T.Fix(v) for v in stat]
+    if vec is not None and vec.length() >= 27:
+        for i, c in enumerate(cells):
+            vec.set(i + 1, c)
+        return vec
+    return T.Uvector(cells)
 
 
 @subr("QUIT")
