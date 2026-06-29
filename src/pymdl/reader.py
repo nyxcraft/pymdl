@@ -78,6 +78,23 @@ def _oblist_path(interp):
     return None
 
 
+def _default_insert_oblist(interp, path):
+    """The OBLIST a newly-read ATOM is interned into (manual 15.3).  Normally the
+    first OBLIST of the path, but if the ATOM ``DEFAULT`` appears in ``.OBLIST``,
+    the OBLIST *following* it is used instead (ZAP relies on this to land new
+    symbols in UNDEFINED rather than its LOCALS oblist)."""
+    stk = interp.lvals.get("OBLIST") if interp is not None else None
+    if stk:
+        items = getattr(stk[-1], "items", None) or ()
+        for k, o in enumerate(items):
+            if isinstance(o, T.Atom) and o.name == "DEFAULT":
+                for nxt in items[k + 1:]:        # the OBLIST after DEFAULT
+                    if getattr(nxt, "type_name", None) == "OBLIST":
+                        return nxt
+                break
+    return path[0]
+
+
 class Reader:
     def __init__(self, text: str, interp=None, eval_pct=True,
                  table_atom="READ-TABLE", read_table=None):
@@ -185,7 +202,8 @@ class Reader:
                 return a
         if interp.gassigned(name, None):          # builtin/global -> default end
             return T.Atom(name, None)
-        return _intern(path[0], name)             # new -> first oblist of the path
+        # new atom: first oblist of the path, or the one after a DEFAULT marker (15.3)
+        return _intern(_default_insert_oblist(interp, path), name)
 
     def _intern_trailer(self, name: str, oblist_name: str) -> "T.Atom":
         """Intern ``PNAME!-OBL`` into the named OBLIST, sharing one atom per

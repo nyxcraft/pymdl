@@ -121,6 +121,34 @@ def test_read_all_and_dividers():
 
 
 # ---------------------------------------------------------------------------
+# Lexical blocking: new-ATOM insertion honors the DEFAULT marker (manual 15.3)
+# ---------------------------------------------------------------------------
+def test_read_inserts_after_default_marker():
+    # manual 15.3: when interning a not-found ATOM, READ uses <1 .OBLIST> -- but
+    # if the ATOM DEFAULT is in the path, it inserts into the OBLIST *following*
+    # DEFAULT instead.  (ZAP relies on this to land new symbols in UNDEFINED.)
+    import pymdl
+    i = pymdl.new_interpreter()
+    ev = lambda s: pymdl.evaluate_str(s, i)
+    ev("<SETG OBA <MOBLIST A 1>>"); ev("<SETG OBB <MOBLIST B 1>>")
+    ev("<SET OBLIST (,OBA DEFAULT ,OBB <ROOT>)>")
+    ev('<SETG X <PARSE "NEWATOM99">>')
+    assert unparse(ev("<==? <OBLIST? ,X> ,OBB>")) == "T"      # after DEFAULT
+    assert unparse(ev("<==? <OBLIST? ,X> ,OBA>")) == "#FALSE ()"
+
+
+def test_read_without_default_uses_first_oblist():
+    # no DEFAULT in the path -> the old rule: insert into <1 .OBLIST>.
+    import pymdl
+    i = pymdl.new_interpreter()
+    ev = lambda s: pymdl.evaluate_str(s, i)
+    ev("<SETG OBA <MOBLIST A 1>>"); ev("<SETG OBB <MOBLIST B 1>>")
+    ev("<SET OBLIST (,OBA ,OBB <ROOT>)>")
+    ev('<SETG Y <PARSE "NEWATOM88">>')
+    assert unparse(ev("<==? <OBLIST? ,Y> ,OBA>")) == "T"
+
+
+# ---------------------------------------------------------------------------
 # princ vs unparse
 # ---------------------------------------------------------------------------
 def test_princ():
