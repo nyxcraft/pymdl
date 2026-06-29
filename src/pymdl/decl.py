@@ -24,6 +24,8 @@ _CATEGORY = {
     "STRUCTURED": lambda o: isinstance(o, (T._Seq, T.String)),
     "APPLICABLE": lambda o: T.is_applicable(o),
     "ATOM": lambda o: isinstance(o, T.Atom),
+    # the category of all locative TYPEs (LOCD/LOCL/LOCV/LOCS/LOCA/...), ch12
+    "LOCATIVE": lambda o: isinstance(o, T.Locative),
 }
 
 # "system" TYPEs whose internal layout pymdl doesn't model element-by-element:
@@ -98,6 +100,11 @@ def matches(interp, obj, pattern) -> bool:
         rest = pattern.items[1:]
         if head == "OR":
             return any(matches(interp, obj, p) for p in rest)
+        if head == "QUOTE":
+            # a 'value pattern: the object must be ==? that specific value
+            # (e.g. <OR 'T FALSE> -- the atom T, or a FALSE)
+            from .subrs.pred import eq_exact
+            return bool(rest) and eq_exact(obj, rest[0])
         if head == "PRIMTYPE":
             want = _atom_name(rest[0]) if rest else None
             return obj.primtype == want

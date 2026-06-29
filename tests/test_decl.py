@@ -111,3 +111,21 @@ def test_enforcement_on_by_default():
         evaluate(ip, read('<G "x">'))                   # checked: violates FIX
     evaluate(ip, read('<DECL-CHECK <>>'))
     assert evaluate(ip, read('<G "x">')).value == 1     # not checked while off
+
+
+def test_locative_category(ip):
+    # LOCATIVE is the category of all locative TYPEs (ch12); a LOCD satisfies it.
+    evaluate(ip, read("<SET V 5>"))
+    loc = evaluate(ip, read("<LLOC V>"))
+    assert decl.matches(ip, loc, read("LOCATIVE"))
+    assert not decl.matches(ip, read("5"), read("LOCATIVE"))
+
+
+def test_quote_value_pattern(ip):
+    # a 'value DECL pattern matches only that specific value (==?), e.g. the EDIT
+    # idiom <OR 'T FALSE>: the atom T or a FALSE.
+    assert decl.matches(ip, read("T"), read("'T"))
+    assert not decl.matches(ip, read("NOT-T"), read("'T"))
+    assert decl.matches(ip, read("T"), read("<OR 'T FALSE>"))
+    assert decl.matches(ip, evaluate(ip, read("<>")), read("<OR 'T FALSE>"))
+    assert not decl.matches(ip, read("5"), read("<OR 'T FALSE>"))
