@@ -304,8 +304,12 @@ def s_exp(interp, args):
 
 @subr("RSUBR-LINK")
 def s_rsubr_link(interp, args):
-    # toggles the compiled-RSUBR auto-link feature; nothing to link in pymdl.
-    return T.False_()
+    # the compiled-RSUBR auto-link flag, initially T (appendix-5).  Nothing to
+    # link in pymdl, so it just tracks and returns its state.
+    prev = getattr(interp, "_rsubr_link", T.Atom("T"))
+    if args:
+        interp._rsubr_link = args[0]
+    return prev
 
 
 # --- ch19 compiled-subroutine analogs --------------------------------------

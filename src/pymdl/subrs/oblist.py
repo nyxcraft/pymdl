@@ -165,6 +165,16 @@ def s_errors(interp, args):
     return get_oblist(interp, "ERRORS")
 
 
+def populate_errors(interp):
+    """Pre-intern the standard error-naming ATOMs (appendix-4) into the ERRORS
+    OBLIST, so <ERRORS> matches the manual and NAME!-ERRORS references resolve to
+    one canonical atom."""
+    from ..errnames import ERROR_NAMES
+    ob = get_oblist(interp, "ERRORS")
+    for nm in ERROR_NAMES:
+        ob.table.setdefault(nm, T.Atom(nm, "ERRORS"))
+
+
 @subr("OBLIST?")
 def s_oblistp(interp, args):
     """<OBLIST? atom> -- the OBLIST containing ATOM, or #FALSE if it is on none

@@ -64,6 +64,10 @@ def new_interpreter() -> Interpreter:
     interp.setg("TELL-FLAG", types.False_())
     interp.setg("PARSE-WON", types.False_())
     interp.setg("ALT-FLAG", types.False_())
+    from .subrs.oblist import populate_errors
+    populate_errors(interp)              # appendix-4 names in the ERRORS oblist
+    from .subrs.process import _init as _proc_init
+    _proc_init(interp)                   # THIS-PROCESS = <MAIN> (appendix-5)
     # load the authentic MDL package system (PACKAGE/ENTRY/USE/...) over the
     # bootstrap Python builtins; falls back to the builtins if it can't load
     from .pkgsys import install_package_system

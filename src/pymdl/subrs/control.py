@@ -337,7 +337,7 @@ def _slen(struct):
     items = getattr(struct, "items", None)        # _Seq, OBLIST, ... are mappable
     if items is not None:
         return len(items)
-    raise MDLError("MAPF/MAPR: argument is not a structure", struct)
+    raise MDLError("ARG-WRONG-TYPE", struct)         # appendix-4 canonical name
 
 
 def _do_map(interp, args, by_rest):

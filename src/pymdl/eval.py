@@ -180,9 +180,10 @@ def _apply_index(interp, idx, args):
     if isinstance(struct, (T._Seq, T.String)):
         n = struct.length()
         if not (1 <= idx <= n):
-            raise MDLError(f"index {idx} out of range (length {n})", struct)
+            raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)   # appendix-4
     elif not isinstance(struct, T._Seq):
-        raise MDLError("index applied to non-structure", struct)
+        raise MDLError("NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK",
+                       struct)
     if isinstance(struct, T.String):
         if len(args) >= 2 and isinstance(args[1], (T.Character, T.Fix)):
             struct.set(idx, args[1]); return args[1]

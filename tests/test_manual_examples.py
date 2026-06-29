@@ -618,6 +618,55 @@ def test_ch3_arithmetic_and_math():
     ])
 
 
+def test_appendix5_initial_settings():
+    # docs/mdl/appendix-5 -- the initial switch/variable settings of a fresh MDL.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert set(ev('<ACTIVATE-CHARS>')) == set('"\x07\x0f\x13"')  # ^G ^O ^S
+    assert ev('<DECL-CHECK>') == 'T'
+    assert ev('<OVERFLOW>') == 'T'
+    assert ev('<GC-MON>') == '#FALSE ()'
+    assert ev('<SPECIAL-CHECK>') == '#FALSE ()'
+    assert ev('<SPECIAL-MODE>') == 'UNSPECIAL'
+    assert ev('<RSUBR-LINK>') == 'T'
+    assert ev('<==? ,THIS-PROCESS <MAIN>>') == 'T'              # #PROCESS 1
+    assert ev('<TYPE ,INCHAN>') == 'CHANNEL' and ev('<TYPE ,OUTCHAN>') == 'CHANNEL'
+    # .OBLIST and ,OBLIST are both the (INITIAL ROOT) path
+    assert ev('<TYPE .OBLIST>') == 'LIST' and ev('<TYPE ,OBLIST>') == 'LIST'
+    # DEV / NM1 / NM2 / KEEP-FIXUPS / REDEFINE start unassigned
+    for nm in ('DEV', 'NM1', 'NM2', 'KEEP-FIXUPS', 'REDEFINE'):
+        assert ev('<GASSIGNED? %s>' % nm) == '#FALSE ()', nm
+
+
+def test_appendix4_error_names():
+    # docs/mdl/appendix-4 -- the standard error-naming ATOMs are interned in the
+    # ERRORS OBLIST, and structure-access errors signal those canonical names.
+    from pymdl.reader import Reader
+    from pymdl.env import MDLError
+    from pymdl.subrs.oblist import get_oblist
+    ip = new_interpreter()
+    def ev(s):
+        return evaluate(ip, Reader(s, ip).read())
+    errs = get_oblist(ip, "ERRORS").table
+    for nm in ("CANT-CHTYPE-INTO", "ARGUMENT-OUT-OF-RANGE", "ATOM-ALREADY-THERE",
+               "NTH-REST-PUT-OUT-OF-RANGE", "SECOND-ARG-WRONG-TYPE"):
+        assert nm in errs, nm
+    # the condition signalled matches the canonical appendix-4 name
+    cases = {
+        '<MEMQ 1 2>': 'SECOND-ARG-WRONG-TYPE',
+        '<NTH (1 2) 9>': 'NTH-REST-PUT-OUT-OF-RANGE',
+        '<3 (1 2)>': 'NTH-REST-PUT-OUT-OF-RANGE',
+        '<REST 5>': 'NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK',
+        '<MAPF <> ,LENGTH 5>': 'ARG-WRONG-TYPE',
+    }
+    for src, name in cases.items():
+        with pytest.raises(MDLError) as ei:
+            ev(src)
+        assert str(ei.value) == name, src
+
+
 def test_appendix3_typeprim_table():
     # docs/mdl/appendix-3 -- TYPEPRIM resolves for every predefined TYPE, and
     # agrees with the PRIMTYPE of an actual object of that TYPE.
@@ -776,9 +825,10 @@ def test_ch19_rsubr_analogs():
     ev('<SETG E <RSUBR-ENTRY [,SQ E <>] 5>>')
     assert ev('<ENTRY-LOC ,E>') == '5'
     assert ev('<E 8>') == '64'
-    # FREEZE / RSUBR-LINK are faithful no-ops (no moving GC, direct dispatch)
+    # FREEZE / RSUBR-LINK are faithful no-ops (no moving GC, direct dispatch);
+    # RSUBR-LINK tracks state, initially T (appendix-5), and returns the prior
     assert ev('<FREEZE [1 2 3]>') == '[1 2 3]'
-    assert ev('<RSUBR-LINK <>>') == '#FALSE ()'
+    assert ev('<RSUBR-LINK <>>') == 'T'
 
 
 def test_ch19_embed_python():

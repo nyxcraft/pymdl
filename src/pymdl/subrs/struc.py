@@ -12,6 +12,10 @@ from ..env import MDLError
 from .registry import subr
 from .pred import mdl_bool, eq_exact
 
+# canonical ERRORS-oblist condition names (appendix-4)
+_E_NONSTRUC = "NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK"
+_E_RANGE = "NTH-REST-PUT-OUT-OF-RANGE"
+
 _SEQ = (T.List, T.Form, T.Vector, T.Uvector, T.Segment, T.False_, T.Function)
 
 
@@ -36,7 +40,7 @@ def _len(o):
         return len(o.value)
     if isinstance(o, T._Seq):
         return len(o.items)
-    raise MDLError("not a structure", o)
+    raise MDLError("ARG-WRONG-TYPE", o)
 
 
 @subr("LENGTH")
@@ -65,7 +69,7 @@ def s_rest(interp, args):
     n = args[1].value if len(args) > 1 else 1
     if isinstance(o, _STRUCT):
         return o.view(n)                 # shares storage with the original
-    raise MDLError("REST of non-structure", o)
+    raise MDLError(_E_NONSTRUC, o)
 
 
 @subr("TOP")
@@ -73,7 +77,7 @@ def s_top(interp, args):
     o = args[0]
     if isinstance(o, _STRUCT):
         return o.top()
-    raise MDLError("TOP of non-structure", o)
+    raise MDLError(_E_NONSTRUC, o)
 
 
 @subr("BACK")
@@ -85,7 +89,7 @@ def s_back(interp, args):
             return o.back(n)
         except IndexError as e:
             raise MDLError(str(e), o)
-    raise MDLError("BACK of non-structure", o)
+    raise MDLError(_E_NONSTRUC, o)
 
 
 @subr("NTH")
@@ -94,16 +98,16 @@ def s_nth(interp, args):
     i = _index(args[1])
     if isinstance(o, T.String):
         if not (1 <= i <= len(o.value)):
-            raise MDLError("NTH out of range", o)
+            raise MDLError(_E_RANGE, o)
         return T.Character(o.value[i - 1])
     if isinstance(o, T._Seq):
         if not (1 <= i <= o.length()):
-            raise MDLError("NTH out of range", o)
+            raise MDLError(_E_RANGE, o)
         if interp._rmon:                          # ch21.8.9 READ monitor
             from .interrupts import monitor_read
             monitor_read(interp, o, i)
         return o.nth(i)
-    raise MDLError("NTH of non-structure", o)
+    raise MDLError(_E_NONSTRUC, o)
 
 
 def _is_index(ind):
@@ -140,7 +144,7 @@ def s_put(interp, args):
         o.set(i, val)                    # in place: preserves shared views
         return o
     if not (1 <= i <= o.length()):
-        raise MDLError("PUT out of range", o)
+        raise MDLError(_E_RANGE, o)
     if interp._wmon:                              # ch21.8.9 WRITE monitor
         from .interrupts import monitor_write
         monitor_write(interp, o, i, val)
@@ -152,7 +156,7 @@ def s_put(interp, args):
 def s_putrest(interp, args):
     o, rest = args[0], args[1]
     if not isinstance(o, T._Seq) or not isinstance(rest, T._Seq):
-        raise MDLError("PUTREST needs structures", o)
+        raise MDLError(_E_NONSTRUC, o)
     o.putrest(rest)
     return o
 
@@ -161,7 +165,7 @@ def s_putrest(interp, args):
 def s_memq(interp, args):
     x, o = args[0], args[1]
     if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
-        raise MDLError("MEMQ: second argument is not a structure", o)
+        raise MDLError("SECOND-ARG-WRONG-TYPE", o)
     for idx in range(o.length()):
         if eq_exact(x, o.nth(idx + 1)):
             return o.view(idx)
@@ -172,7 +176,7 @@ def s_memq(interp, args):
 def s_member(interp, args):
     x, o = args[0], args[1]
     if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
-        raise MDLError("MEMBER: second argument is not a structure", o)
+        raise MDLError("SECOND-ARG-WRONG-TYPE", o)
     for idx in range(o.length()):
         if x == o.nth(idx + 1):
             return o.view(idx)
