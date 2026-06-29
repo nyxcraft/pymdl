@@ -21,21 +21,47 @@ uses no coroutines.
 
 ## Status
 
-Planning complete; implementation not started. See:
+**Route B works: the interpreter loads authentic MDL Zork source and plays.**
+`zork-1977-12-15` boots through to the ending; the loader also drives the
+`zork-1978-01-28` and `zork-1978-04-02` source trees.
 
-- [docs/PLAN.md](docs/PLAN.md) — full architecture, routes, and phased build plan.
+- **Interpreter** — reader, type system, printer (round-trip), evaluator,
+  the SUBR/FSUBR set, `#DECL`/`GDECL`, OBLISTs, associations, locatives,
+  `FUNCTION`/`MACRO`/`FSUBR`, the package system (`PACKAGE`/`ENTRY`/`USE`,
+  loaded from authentic `npck` source), coroutines (ch20), and interrupts
+  (ch21, polled + emulated event sources incl. IPC over Unix sockets).
+- **Manual audit** — *The MDL Programming Language* (Galley & Pfister) has been
+  audited chapter by chapter, ch00–24 plus all 9 appendices, against the
+  implementation. See [docs/mdl/](docs/mdl/).
+- **Tests** — `pytest` green (268 passed, 2 skipped, 2 xfailed).
+
+See also:
+
+- [docs/PLAN.md](docs/PLAN.md) — architecture, routes, and the original build plan.
 - [docs/CONTEXT.md](docs/CONTEXT.md) — decisions, findings, and conversation handoff.
 - [docs/REFERENCES.md](docs/REFERENCES.md) — where the reference material lives.
 
-## Plan in one paragraph
+## Running
 
-Build `pymdl/` (reader → type system → evaluator → builtins → `#DECL`), then
-**Route B**: `FLOAD` the 1977 MDL Zork source from
-[PDP-10/zork-1](https://github.com/PDP-10/zork-1) in dependency order
-(`defs → rooms → dung → act1/2/3 → np → makstr`) and enter the game loop. A
-PDP-10 emulator running the archive's `mdl104.exe` serves as the behavioral
-oracle to diff against. The hardest task — decoding the binary `.save` heap
-image — is deliberately **off the critical path** because we load source.
+```sh
+PYTHONPATH=src python -m pytest -q          # the test suite
+
+# play the 1977-12-15 game (interactive: omit commands=)
+PYTHONPATH=src python -c "
+from zork.versions import zork_1977
+zork_1977().play(commands=['look', 'open mailbox', 'quit'])
+"
+```
+
+## How it works, in one paragraph
+
+`pymdl/` is the language runtime (reader → type system → evaluator → builtins →
+`#DECL`). On top of it, **Route B** loads the dated MDL Zork source trees under
+[src/zork/](src/zork/) (vendored from sources such as
+[PDP-10/zork-1](https://github.com/PDP-10/zork-1)) in dependency order and enters
+the game loop. Hand-assembled PDP-10 routines in the source are skipped on load
+and supplied by per-version Python (`pymac`). Decoding the binary `.save` heap
+image (Route A) is deliberately **off the critical path** because we load source.
 
 ## Reference archive
 
@@ -43,8 +69,3 @@ This project is driven by the MDL preservation archive at
 **`/home/su-nkisseberth/muddle`** (manuals, the MDL-in-MDL interpreter, PDP-10
 assembly sources, and compiled binaries). We copy in only the pieces we need;
 the archive itself stays the source of truth. See [docs/REFERENCES.md](docs/REFERENCES.md).
-
-## Next action
-
-Execute **Phase 0** (feasibility spike): clone `zork-1`, scan it for the exact
-SUBR/FSUBR set and file load order, and stand up the emulator oracle.
