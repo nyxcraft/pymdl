@@ -140,6 +140,25 @@ def test_edit_runs_a_session():
     assert "|" in out                                 # with the edit cursor
 
 
+def test_edit_mutates_a_structure():
+    # EDIT edits the opened structure in place: move Right 1 (cursor before the
+    # 2nd element), Change the next object to 99, Quit -> (1 2 3) becomes (1 99 3).
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "EDIT">')
+    ev("<SETG L (1 2 3)>")
+    ch = _string_channel("R 1 C 99 Q\n")
+    ip.setg("INCHAN", ch); ip.set_lval("INCHAN", ch)
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader("<EDIT ,L>", ip).read())
+    ip.out = None
+    assert ev(",L") == "(1 99 3)"                     # the change persisted in place
+
+
 def test_frlval_shows_binding_per_frame():
     # docs/mdl-environment 3.1.4: FRLVAL shows an ATOM's binding at each frame down
     # the control stack -- exercising frame-aware <BOUND? a frame> / <LLOC a frame>.
