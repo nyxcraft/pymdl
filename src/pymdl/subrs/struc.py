@@ -270,6 +270,14 @@ def s_iuvector(interp, args):
     return T.Uvector(_ielems(interp, args))
 
 
+@subr("ISTORAGE")
+def s_istorage(interp, args):
+    """<ISTORAGE n [init]> -- an implicit immovable garbage-collected block
+    (ch22.2.2 / appendix-2).  pymdl has no immovable/movable distinction, so it
+    is an IUVECTOR."""
+    return T.Uvector(_ielems(interp, args))
+
+
 @subr("ITUPLE")
 def s_ituple(interp, args):
     """<ITUPLE n [init]> — an implicit TUPLE of n elements, analogous to IVECTOR

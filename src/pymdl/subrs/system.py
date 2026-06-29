@@ -122,6 +122,27 @@ def s_xuname(interp, args):
     return T.String("player")
 
 
+@subr("TTYECHO")
+def s_ttyecho(interp, args):
+    """<TTYECHO channel switch> -- enable/disable terminal echo (ITS); no real
+    terminal here, so a no-op returning the CHANNEL (appendix-2)."""
+    return args[0] if args else T.False_()
+
+
+@subr("ECHOPAIR")
+def s_echopair(interp, args):
+    """<ECHOPAIR in out> -- tie an input and output terminal CHANNEL for echoing
+    (ITS); no-op returning the input CHANNEL (appendix-2)."""
+    return args[0] if args else T.False_()
+
+
+@subr("SQUOTA")
+def s_squota(interp, args):
+    """<SQUOTA symbol> -- an ITS disk-quota query; not available here, so #FALSE
+    () (appendix-2)."""
+    return T.False_()
+
+
 @subr("UNAME")
 def s_uname(interp, args):
     """<UNAME> -> the process's user name (ch23.2); pymdl's IPC identity name1."""

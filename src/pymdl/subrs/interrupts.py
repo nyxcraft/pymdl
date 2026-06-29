@@ -569,6 +569,16 @@ def _drain_gc(interp):
             _fire(interp, ih, [T.Float(0.0), T.Fix(0), T.Atom("GC")])
 
 
+@subr("RUNINT")
+def s_runint(interp, args):
+    """<RUNINT handler arg...> -- apply an interrupt *handler* to its arguments
+    (ch21.5.2).  The handler's PROCESS slot would direct which PROCESS runs it;
+    pymdl shares LVALs across PROCESSes, so we apply it in the current one."""
+    if not args:
+        raise MDLError("RUNINT needs a handler")
+    return _ev.apply_evaluated(interp, args[0], list(args[1:]))
+
+
 @subr("DISMISS")
 def s_dismiss(interp, args):
     """<DISMISS value activation int-level> (ch21.7.3).  With an *activation*, it

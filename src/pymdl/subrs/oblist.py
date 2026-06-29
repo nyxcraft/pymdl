@@ -153,6 +153,18 @@ def s_root(interp, args):
     return get_oblist(interp, "ROOT")
 
 
+@subr("INTERRUPTS")
+def s_interrupts(interp, args):
+    """<INTERRUPTS> -> the OBLIST where interrupt names are kept (ch21.1)."""
+    return get_oblist(interp, "INTERRUPTS")
+
+
+@subr("ERRORS")
+def s_errors(interp, args):
+    """<ERRORS> -> the OBLIST where error-message names are kept (ch16/appendix-4)."""
+    return get_oblist(interp, "ERRORS")
+
+
 @subr("OBLIST?")
 def s_oblistp(interp, args):
     """<OBLIST? atom> -- the OBLIST containing ATOM, or #FALSE if it is on none

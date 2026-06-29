@@ -618,6 +618,18 @@ def test_ch3_arithmetic_and_math():
     ])
 
 
+def test_appendix2_added_primitives():
+    # docs/mdl/appendix-2 completeness pass: the oblist accessors and the
+    # interrupt-apply primitive that were missing now exist.
+    _seq([
+        ('<TYPE <INTERRUPTS>>', 'OBLIST'),           # ch21.1
+        ('<TYPE <ERRORS>>', 'OBLIST'),               # ch16 / appendix-4
+        ('<RUNINT <FUNCTION (X) <* .X 3>> 4>', '12'),  # ch21.5.2 apply a handler
+        ('<SQUOTA 0>', '#FALSE ()'),                 # ITS quota: n/a
+        ('<ISTORAGE 3 7>', '![7 7 7!]'),             # immovable block -> IUVECTOR
+    ])
+
+
 def test_appendix1_eqeq_pair_semantics():
     # docs/mdl/appendix-1 -- ==? compares the underlying pair (bit pattern):
     # one-word values by value; structures by pointer; and empty objects of the
