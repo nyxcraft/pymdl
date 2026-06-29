@@ -44,11 +44,15 @@ def new_interpreter() -> Interpreter:
     interp.setg("ROOM-OBL", get_oblist(interp, "ROOMS"))
     interp.setg("OBJECT-OBL", get_oblist(interp, "OBJECTS"))
     # constructors do <GET <atom> OBLIST>; associate each named atom with its OBLIST.
+    # Also the reverse, <GET oblist OBLIST> -> name ATOM, which L-OBL / L-PATH use
+    # to report an atom's home OBLIST (ch15.2.2).
     from .subrs.assoc import putprop
     obl = types.Atom("OBLIST")
     for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE",
                "ROOMS", "OBJECTS"):
-        putprop(interp, types.Atom(nm), obl, get_oblist(interp, nm))
+        ob = get_oblist(interp, nm)
+        putprop(interp, types.Atom(nm), obl, ob)
+        putprop(interp, ob, obl, types.Atom(nm))
     # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
     # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
     outchan = types.Vector([types.Fix(0) for _ in range(30)]).chtype("CHANNEL")

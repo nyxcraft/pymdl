@@ -150,7 +150,8 @@ def s_moblist(interp, args):
         interp.oblists[name] = ob
     if isinstance(nm, T.Atom):
         from .assoc import putprop
-        putprop(interp, nm, T.Atom("OBLIST"), ob)
+        putprop(interp, nm, T.Atom("OBLIST"), ob)   # name -> oblist (<GET atom OBLIST>)
+        putprop(interp, ob, T.Atom("OBLIST"), nm)   # oblist -> name (<GET oblist OBLIST>, L-OBL)
     return ob
 
 

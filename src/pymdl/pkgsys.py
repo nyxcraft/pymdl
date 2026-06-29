@@ -25,6 +25,12 @@ from . import types as T
 from .subrs.registry import subr  # noqa: F401  (kept for parity / future use)
 
 _NPCK = os.path.join(os.path.dirname(__file__), "mdl", "npck.mud")
+# PACKAGE "L", the library-utility package (Lebling ch4.1.8): library listing
+# functions plus the library-INdependent L-OBL (an atom's home OBLIST) and
+# L-PATH (the OBLISTs in the current path).  The listing functions need the
+# on-disk binary library (PACKAGE "LIB"), which pymdl doesn't have, so they
+# define but don't run; L-OBL / L-PATH work (they only need <GET oblist OBLIST>).
+_NL = os.path.join(os.path.dirname(__file__), "libmud", "nl.2")
 
 _SCAFFOLD = """
 <SETG L-TRANSLATIONS ()>  <SETG L-SEARCH-PATH ()>  <SETG L-USE-DATFILE <>>
@@ -49,47 +55,57 @@ def _find_load(interp, args):
     return T.Atom("T")
 
 
+def _load_resilient(interp, path):
+    """Read ``path`` form by form and evaluate each, skipping a form that won't
+    parse or evaluate (the compiled/assembler header, or forms that need the
+    absent file-loading machinery)."""
+    from . import eval as _ev
+    from .reader import Reader, _SKIP
+    with open(path, encoding="latin-1") as f:
+        text = f.read().replace("\x00", "")
+    r = Reader(text, interp)
+    n = len(text)
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= n:
+            break
+        start = r.i
+        try:
+            obj = r.read()
+        except Exception:
+            nxt = text.find("\n<", start + 1)
+            if nxt < 0:
+                break
+            r.i = nxt + 1
+            continue
+        if obj is _SKIP:
+            continue
+        try:
+            _ev.evaluate(interp, obj)
+        except Exception:
+            pass                              # header / file-machinery forms
+
+
 def install_package_system(interp) -> bool:
     """Load the authentic PACKAGE/ENTRY/USE/... over the bootstrap builtins.
     Returns True on success; on any failure leaves the Python builtins in place."""
     try:
         from . import eval as _ev
-        from .reader import Reader, _SKIP
         from . import read_all
-        from .subrs.registry import REGISTRY
         # scaffolding the source references
         for form in read_all(_SCAFFOLD):
             _ev.evaluate(interp, form)
-        # load the real package definitions (skip the compiled/assembler header
-        # and any form that needs the absent file-loading machinery)
-        with open(_NPCK, encoding="latin-1") as f:
-            text = f.read().replace("\x00", "")
-        r = Reader(text, interp)
-        n = len(text)
-        while True:
-            try:
-                r._skip_ws()
-            except Exception:
-                break
-            if r.i >= n:
-                break
-            start = r.i
-            try:
-                obj = r.read()
-            except Exception:
-                nxt = text.find("\n<", start + 1)
-                if nxt < 0:
-                    break
-                r.i = nxt + 1
-                continue
-            if obj is _SKIP:
-                continue
-            try:
-                _ev.evaluate(interp, obj)
-            except Exception:
-                pass                              # header / file-machinery forms
+        # load the real package definitions
+        _load_resilient(interp, _NPCK)
         # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined
         interp.gvals[("FIND/LOAD", None)] = T.Subr("FIND/LOAD", _find_load)
-        return isinstance(interp.gvals.get(("USE", None)), T.Function)
+        ok = isinstance(interp.gvals.get(("USE", None)), T.Function)
+        # the standard library-utility PACKAGE "L" (L-OBL / L-PATH and friends)
+        if ok:
+            _load_resilient(interp, _NL)
+        return ok
     except Exception:
         return False
