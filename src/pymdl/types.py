@@ -24,6 +24,7 @@ UVECTOR_PT = "UVECTOR"
 BYTES_PT = "BYTES"   # a byte-string is its own PRIMTYPE (appendix 3)
 STRING_PT = "STRING"
 ATOM_PT = "ATOM"
+TEMPLATE_PT = "TEMPLATE"   # PRIMTYPE TEMPLATE (env-manual ch6.6)
 
 
 class Object:
@@ -312,6 +313,16 @@ class Bytes(_Seq):
         if isinstance(val, Fix):
             val = Fix(val.value & ((1 << self.byte_size) - 1))
         super().set(i, val)
+
+
+class Template(_Seq):
+    """{ ... } — PRIMTYPE TEMPLATE (env-manual ch6.6): a compact typed record.
+    Stored like a VECTOR, but every TEMPLATE TYPE is a distinct primitive type and
+    element access is type-checked against the TYPE's field specs (kept in
+    ``interp._templates``).  Each instance's ``type_name`` is its TEMPLATE TYPE
+    (e.g. ``BAR``); ``primtype`` is TEMPLATE."""
+    type_name = "TEMPLATE"
+    primtype = TEMPLATE_PT
 
 
 # --- The canonical FALSE ---------------------------------------------------

@@ -61,6 +61,11 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             return ("#" + tn + " ("
                     + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")")
 
+    # a TEMPLATE instance prints as #name {elements} (env-manual ch6.6)
+    if isinstance(obj, T._Seq) and getattr(obj, "primtype", None) == T.TEMPLATE_PT:
+        return ("#" + obj.type_name + " {"
+                + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "}")
+
     # a WORD (or BITS, a byte-pointer) always PRINTs in # format, octal, as 12
     # digits between *...* (ch18). FIX has PRIMTYPE WORD but prints decimal --
     # only the WORD/BITS *TYPE* prints octal.

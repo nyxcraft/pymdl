@@ -145,6 +145,9 @@ def s_put(interp, args):
         return o
     if not (1 <= i <= o.length()):
         raise MDLError(_E_RANGE, o)
+    if isinstance(o, T.Template):                 # ch6.6: element type-check
+        from .template import template_put_check
+        template_put_check(interp, o, i, val)
     if interp._wmon:                              # ch21.8.9 WRITE monitor
         from .interrupts import monitor_write
         monitor_write(interp, o, i, val)

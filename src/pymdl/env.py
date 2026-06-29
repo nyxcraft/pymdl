@@ -122,6 +122,7 @@ class Interpreter:
         self.lval_frames: dict[str, list] = {}
         self.activations: list = []          # PROG/REPEAT/FUNCTION targets
         self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
+        self._templates: dict = {}           # TEMPLATE TYPE name -> parsed field specs (ch6.6)
         self.assocs: dict = {}               # (item-key, indicator-key) -> value
         self.gdecls: dict = {}               # (atom-name, oblist) -> global DECL pattern
         self.oblists: dict = {}              # oblist name -> {atom-name: Atom}
