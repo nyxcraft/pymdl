@@ -76,11 +76,19 @@ def new_interpreter() -> Interpreter:
 
 
 def evaluate_str(text: str, interp: Interpreter | None = None):
-    """Read and evaluate every object in ``text``; return the last value."""
+    """Read and evaluate every object in ``text``; return the last value.
+
+    Reads interp-aware and one-form-at-a-time (read one, evaluate it, then read
+    the next), so read-time ``%``/``%%`` see the globals an earlier form defined
+    -- MDL's load order (ch17.1.1)."""
+    from .reader import _SKIP
     interp = interp or new_interpreter()
+    r = Reader(text, interp)
     result = None
-    for obj in read_all(text):
-        result = evaluate(interp, obj)
+    while not r.at_end():
+        obj = r.read()
+        if obj is not _SKIP:                 # a top-level %%form contributes nothing
+            result = evaluate(interp, obj)
     return result
 
 

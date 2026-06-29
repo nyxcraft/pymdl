@@ -73,23 +73,33 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     if t is T.Form:
         return _eval_form(interp, obj)
 
-    if t is T.List:
+    # Only a *true* LIST/VECTOR/UVECTOR evaluates element-wise (a new structure of
+    # the EVALs of its elements).  A structure CHTYPEd to a custom TYPE keeps its
+    # Python class but has a different type_name; per the manual (7.5) it is NOT
+    # evaluated element-wise (it has no EVALTYPE) -- it evaluates to itself.  This
+    # also avoids infinite recursion on cyclic custom structures such as the maze's
+    # CEXIT exits (which point back to their rooms).
+    if t is T.List and obj.type_name == "LIST":
         return T.List(_eval_seq(interp, obj.items))
-    if t is T.Vector:
+    if t is T.Vector and obj.type_name == "VECTOR":
         return T.Vector(_eval_seq(interp, obj.items))
-    if t is T.Uvector:
+    if t is T.Uvector and obj.type_name == "UVECTOR":
         return T.Uvector(_eval_seq(interp, obj.items))
 
-    if t is T.Segment:
+    if obj.type_name == "SEGMENT":          # reader Segment or CHTYPE'd-to-SEGMENT
         return _segment_value(interp, obj)
 
     if t is T.ReadEval:
         return evaluate(interp, obj.obj)
 
-    # CHTYPEd structures fall here (type_name != class default); evaluate by
-    # primtype but keep the type.
+    # A CHTYPEd structure (a custom TYPE whose TYPEPRIM is LIST/VECTOR/UVECTOR)
+    # is NOT evaluated element-wise.  Per the manual (7.5): EVAL of such a TYPE
+    # returns the object itself unless the TYPE has an EVALTYPE -- the built-in
+    # EVALTYPEs (FORM, SEGMENT) are handled above, and user EVALTYPEs are a no-op
+    # here.  Evaluating element-wise would recurse forever on cyclic data (e.g.
+    # the maze's CEXIT exits, which point back to their rooms).
     if isinstance(obj, T._Seq):
-        return T.List(_eval_seq(interp, obj.items)).chtype(obj.type_name)
+        return obj
 
     return obj
 

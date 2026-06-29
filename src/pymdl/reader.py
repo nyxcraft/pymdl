@@ -79,18 +79,19 @@ def _oblist_path(interp):
 
 
 class Reader:
-    def __init__(self, text: str, interp=None, eval_pct=False,
+    def __init__(self, text: str, interp=None, eval_pct=True,
                  table_atom="READ-TABLE", read_table=None):
         self.s = text
         self.i = 0
         self.n = len(text)
         self.interp = interp        # when set, honor an active <BLOCK> read path
-        # eval_pct: evaluate % / %% *immediately* during READ (ch17.1.1).  This is
-        # MDL's true semantics, but the file-LOAD pipeline is built around deferred
-        # ReadEval nodes (a file's %,GVAL may reference a global defined by a later
-        # form, and game macro/object templates bake % at apply time), so LOAD
-        # leaves this off.  PARSE/LPARSE turn it on, which is what the ch17.2.1
-        # "PARSE + %" macro idiom needs: % must see the macro's just-bound args.
+        # eval_pct: evaluate % / %% *immediately* during READ (ch17.1.1) -- MDL's
+        # true semantics: `%E` means "use EVAL of E in place of E", at read time.
+        # This is the default; it needs `interp`, so a Reader built without one
+        # (pure parsing) still defers into a ReadEval node.  Read-one-eval-one in
+        # the file loader makes the globals an earlier form defined available, and
+        # the inline-macro idiom `%%<SETG ERR '<...>>` + `%,ERR` (zork-1979, ZAP)
+        # works because the FORM is spliced into the body before DEFINE stores it.
         self.eval_pct = eval_pct
         # read-table (ch17.1.3): program-defined macro-characters.  The active
         # table is an explicit override, else the LVAL of table_atom (READ-TABLE

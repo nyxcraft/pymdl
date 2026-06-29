@@ -527,6 +527,39 @@ def test_ch17_read_time_eval_void():
     ])
 
 
+def test_ch17_percent_splices_code_form():
+    # docs/mdl/17.1.1 -- %E is evaluated at READ time and its result is used in
+    # place of E.  The inline-macro idiom (zork-1979, ZAP): %%<SETG ERR '<form>>
+    # defines a code FORM at read time; %,ERR then splices that FORM *as code*
+    # into the body, so it runs when the guard fails.
+    import pymdl
+    from pymdl.reader import Reader
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev("<SETG ERR '<+ 100 1>>")
+    ev('<DEFINE F (X) <OR <0? .X> %,ERR>>')   # %,ERR spliced as <+ 100 1>
+    assert ev('<F 5>') == '101'               # guard false -> spliced form runs
+    assert ev('<F 0>') == 'T'                 # guard true -> short-circuits
+
+
+def test_custom_type_structure_self_evaluates():
+    # docs/mdl/7.5 -- a TYPE whose TYPEPRIM is VECTOR/LIST/UVECTOR but which has
+    # no EVALTYPE is NOT evaluated element-wise; EVAL returns the object itself.
+    # This must hold even for a *cyclic* structure (e.g. the maze's CEXIT exits),
+    # else evaluation would recurse forever.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<NEWTYPE FOO <PRIMTYPE VECTOR>>')
+    ev('<SET V <CHTYPE [0] FOO>>')
+    ev('<PUT .V 1 .V>')                       # make it self-referential (cyclic)
+    assert ev('<==? <EVAL .V> .V>') == 'T'    # EVAL returns it unchanged, no recursion
+    # a real VECTOR still evaluates element-wise (its elements are EVALed)
+    assert ev('[1 <+ 2 3> 4]') == '[1 5 4]'
+
+
 def test_ch17_link_substitution():
     # docs/mdl/17-macro-operations.md 17.1.2 -- a LINK's PNAME, when READ,
     # substitutes the LINK's value (quoted, so the FORM is preserved).
