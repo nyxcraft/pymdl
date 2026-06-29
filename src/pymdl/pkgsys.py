@@ -13,6 +13,9 @@ master oblists, the L-* control globals, NULL-OBLIST) and a lenient FIND/LOAD:
 pymdl has no on-disk library to load from, so FIND/LOAD resolves an
 already-defined package and otherwise returns T (a no-op USE), instead of the
 real source's file search.
+
+``mdl/npck.mud`` is a vendored, null-stripped copy of the library distribution's
+``libmud/npck.26`` (kept in-tree so pymdl is self-contained).
 """
 from __future__ import annotations
 
@@ -21,7 +24,7 @@ import os
 from . import types as T
 from .subrs.registry import subr  # noqa: F401  (kept for parity / future use)
 
-_NPCK = os.path.join(os.path.dirname(__file__), "libmud", "npck.26")
+_NPCK = os.path.join(os.path.dirname(__file__), "mdl", "npck.mud")
 
 _SCAFFOLD = """
 <SETG L-TRANSLATIONS ()>  <SETG L-SEARCH-PATH ()>  <SETG L-USE-DATFILE <>>
