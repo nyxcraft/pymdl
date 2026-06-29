@@ -7,7 +7,7 @@ the value instead of the item).
 """
 import pytest
 
-from pymdl import new_interpreter, read, evaluate, unparse
+from pymdl import new_interpreter, read, read_all, evaluate, unparse
 from pymdl.env import MDLError
 
 
@@ -616,6 +616,64 @@ def test_ch3_arithmetic_and_math():
         ('</ 11 7 2.0>', '0.5'),         # <11/7>=1 then 1/2.0
         ('<SQRT <+ <* 3 3> <* 4 4>>>', '5.0'),
     ])
+
+
+def test_ch24_efficient_idioms():
+    # docs/mdl/24-efficiency-and-tastefulness.md is advisory (no new SUBRs); verify
+    # its recommended idioms run: ILIST counter (24.1), forward-order LIST via
+    # PUTREST and MAPF ,LIST (24.2), table search via MEMQ and OBLIST (24.6),
+    # array offsets via SETG (24.5).
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SET X 0>')
+    assert ev("<ILIST 4 '<SET X <+ .X 1>>>") == '(1 2 3 4)'
+    assert ev('<REPEAT ((FIRST (T)) (LAST .FIRST) (I 0))'
+              '  <COND (<G? <SET I <+ .I 1>> 3> <RETURN <REST .FIRST>>)>'
+              '  <SET LAST <REST <PUTREST .LAST (.I)>>>>') == '(1 2 3)'
+    assert ev("<MAPF ,LIST <FUNCTION (N) <* .N .N>> '(1 2 3 4)>") == '(1 4 9 16)'
+    assert ev('<MEMQ B (A B C)>') == '(B C)'
+    ev('<SETG TBL <MOBLIST TABLEOB 1>>')
+    ev('<INSERT "K" ,TBL>')
+    assert ev('<==? <INSERT "K" ,TBL> <LOOKUP "K" ,TBL>>') == 'T'   # one atom per name
+    ev('<SETG FOO-X 1>'); ev('<MANIFEST FOO-X>')
+    assert ev('<FOO-X [10 20 30]>') == '10'           # ATOM offset via GVAL
+
+
+def test_ch24_plotvdsk_versions_agree():
+    # docs/mdl/24-efficiency-and-tastefulness.md 24.1.1 -- the worked example: a
+    # function "done wrong" (copy-the-LIST-each-step + index-down-the-LIST) and the
+    # tasteful MAPF rewrite compute exactly the same output.
+    import io
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    for o in read_all(
+        '<DEFINE TRANS (X Y) (<+ 64 .X> <+ 64 .Y>)>'
+        '<DEFINE PLOTBAD (X Y "AUX" (L <LENGTH .X>) LST)'
+        '   <SET LST (29)>'
+        '   <REPEAT ((N 1))'
+        '       <SET LST (!.LST !<TRANS <.N .X> <.N .Y>>)>'
+        '       <COND (<G? <SET N <+ .N 1>> .L> <RETURN>)>>'
+        '   <REPEAT ((N 1) (L1 <LENGTH .LST>))'
+        '       <PRINC <ASCII <.N .LST>>>'
+        '       <COND (<G? <SET N <+ .N 1>> .L1> <RETURN "DONE">)>>>'
+        '<DEFINE PLOTGOOD (X Y)'
+        '   <PRINC <ASCII 29>>'
+        '   <MAPF <> <FUNCTION (XE YE)'
+        '              <MAPF <> <FUNCTION (TT) <PRINC <ASCII .TT>>> <TRANS .XE .YE>>>'
+        '          .X .Y>'
+        '   "DONE">'):
+        evaluate(ip, o)
+
+    def cap(call):
+        ip.out = io.StringIO()
+        evaluate(ip, Reader(call, ip).read())
+        return ip.out.getvalue()
+
+    bad = cap('<PLOTBAD (1 2) (3 4)>')
+    good = cap('<PLOTGOOD (1 2) (3 4)>')
+    assert bad == good == '\x1dACBD'                 # 29, then TRANS chars per point
 
 
 def test_ch18_machine_words_octal():
