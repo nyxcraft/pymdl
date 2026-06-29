@@ -55,23 +55,28 @@ def test_pprint_pretty_prints_a_function():
     assert big.count(".AAAAA") == 4
 
 
-def test_findatom_exact_search():
-    # docs/mdl-environment 3.8: FINDATOM searches atoms; an exact name reports the
-    # atom with its GASSIGNED/type info.  (Wildcard =/* matching is a known gap.)
+def test_findatom_exact_and_wildcard_search():
+    # docs/mdl-environment 3.8: FINDATOM searches atoms by name (exact or with the
+    # = / * wildcards), reporting GASSIGNED/type info.
     import io
     ip = pymdl.new_interpreter()
     rep = load_tool(ip, "FINDATOM")
     assert rep["first_err"] is None and rep["ok"] == rep["total"]
     def ev(s):
         return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    def find(spec):
+        buf = io.StringIO(); ip.out = buf
+        _ev.evaluate(ip, Reader('<FINDATOM "%s">' % spec, ip).read())
+        ip.out = None
+        return buf.getvalue()
     ev('<USE "FINDATOM">')
     assert ev("<APPLICABLE? ,FINDATOM>") == "T"
     ev("<SETG MYUNIQUEVAR 42>")
-    buf = io.StringIO(); ip.out = buf
-    _ev.evaluate(ip, Reader('<FINDATOM "MYUNIQUEVAR">', ip).read())
-    ip.out = None
-    out = buf.getvalue()
+    out = find("MYUNIQUEVAR")
     assert "MYUNIQUEVAR" in out and "Found 1" in out
+    # wildcards: '*' matches any run, so MYUNIQ* finds it
+    assert "Found 1" in find("MYUNIQ*")
+    assert "MYUNIQUEVAR" in find("*UNIQUE*")
 
 
 def test_trace_loads_and_is_usable():

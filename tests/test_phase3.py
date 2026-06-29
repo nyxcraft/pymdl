@@ -50,6 +50,15 @@ def test_memq_returns_shared_tail(ip):
     assert s(".V", ip) == "[1 2 77 4]"
 
 
+def test_member_string_substring_search(ip):
+    # docs/mdl/8.2.2: with PRIMTYPE STRING args, MEMBER/MEMQ do a SUBSTRING search,
+    # returning the REST of the 2nd arg at the match (used by FINDATOM wildcards).
+    assert s('<MEMBER "PART" "SUM OF PARTS">', ip) == '"PARTS"'   # manual example
+    assert s('<MEMQ "PART" "SUM OF PARTS">', ip) == '"PARTS"'
+    assert s('<MEMBER "VAR" "MYVAR1">', ip) == '"VAR1"'
+    assert s('<MEMBER "XYZ" "MYVAR1">', ip) == "#FALSE ()"
+
+
 def test_memq_member_nonstructure_is_mdl_error(ip):
     # MEMQ/MEMBER on a non-structured 2nd arg signal a catchable MDL TYPE error,
     # not a raw Python AttributeError (regression: docs/reports memq AttributeError).

@@ -161,11 +161,20 @@ def s_putrest(interp, args):
     return o
 
 
+def _string_member(x, o):
+    """MEMBER/MEMQ substring search when both args are PRIMTYPE STRING (ch8.2.2):
+    the REST of ``o`` at the first occurrence of ``x``, else #FALSE."""
+    pos = o.value.find(x.value)
+    return o.view(pos) if pos >= 0 else T.False_()
+
+
 @subr("MEMQ")
 def s_memq(interp, args):
     x, o = args[0], args[1]
     if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
+    if isinstance(x, T.String) and isinstance(o, T.String):
+        return _string_member(x, o)
     for idx in range(o.length()):
         if eq_exact(x, o.nth(idx + 1)):
             return o.view(idx)
@@ -177,6 +186,10 @@ def s_member(interp, args):
     x, o = args[0], args[1]
     if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
+    # PRIMTYPE STRING args do a SUBSTRING search (ch8.2.2), e.g.
+    # <MEMBER "PART" "SUM OF PARTS"> => "PARTS" -- the REST at the match.
+    if isinstance(x, T.String) and isinstance(o, T.String):
+        return _string_member(x, o)
     for idx in range(o.length()):
         if x == o.nth(idx + 1):
             return o.view(idx)
