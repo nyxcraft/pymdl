@@ -173,23 +173,31 @@ class Interpreter:
 
     def _read_line(self) -> str:
         if self.input_lines:
-            return self.input_lines.pop(0)
+            return self._after_input(self.input_lines.pop(0))
         if self.input_reader is not None:
             # a real blocking terminal read -> "BLOCKED"/"UNBLOCKED" (ch21.8.7-8)
             if self._int_armed:
                 from .subrs.interrupts import on_input_block, on_input_unblock
                 on_input_block(self)
                 try:
-                    return self.input_reader()
+                    line = self.input_reader()
                 except EOFError:
                     raise SystemExit(0)
                 finally:
                     on_input_unblock(self)
+                return self._after_input(line)
             try:
                 return self.input_reader()
             except EOFError:
                 raise SystemExit(0)
         raise SystemExit(0)                  # end of scripted input
+
+    def _after_input(self, line):
+        # fire "CHAR" for active characters and strip them from the stream (ch21.8.1)
+        if getattr(self, "_char_armed", False):
+            from .subrs.interrupts import on_input_chars
+            return on_input_chars(self, line)
+        return line
 
     # -- globals (keyed by (name, oblist) so vocabulary atoms interned in the
     #    WORDS/ACTIONS/... OBLISTs don't collide with same-named default-oblist

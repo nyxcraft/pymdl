@@ -133,6 +133,8 @@ def s_event(interp, args):
         interp._block_armed = True; _arm(interp)        # input wait -> ch21.8.7-8
     if isinstance(natom, T.Atom) and natom.name in ("READ", "WRITE"):
         _register_monitor(interp, natom.name, which, ih)   # ch21.8.9 monitors
+    if isinstance(natom, T.Atom) and natom.name == "CHAR":
+        interp._char_armed = True; _arm(interp)            # input chars -> ch21.8.1
     return ih
 
 
@@ -296,7 +298,8 @@ def _arm(interp):
     interp._int_armed = (len(getattr(interp, "_int_timers", ()))
                          + (1 if getattr(interp, "_ipc", None) else 0)
                          + (1 if getattr(interp, "_gc_cb", None) else 0)
-                         + (1 if getattr(interp, "_block_armed", False) else 0))
+                         + (1 if getattr(interp, "_block_armed", False) else 0)
+                         + (1 if getattr(interp, "_char_armed", False) else 0))
 
 
 def _add_timer(interp, name, interval, repeat):
@@ -444,6 +447,54 @@ def on_input_unblock(interp):
     if _is(ih, "IHEADER") and ih.nth(2).value == 0:
         ch = interp.gval("INCHAN") if interp.gassigned("INCHAN", None) else T.False_()
         _fire(interp, ih, [ch])
+
+
+# --- CHAR source (ch21.8.1): "interesting" input characters ------------------
+# Our REPL is line-based, so we scan each input line for "active" characters,
+# fire "CHAR" (char, channel) for each, and omit them from the stream (the
+# manual: the interrupting character "is omitted from the input stream").
+
+_DEFAULT_ACTIVE = "\x07\x13\x0f"                 # ^G ^S ^O (ch21.8.1 initial set)
+
+
+@subr("ACTIVATE-CHARS")
+def s_activate_chars(interp, args):
+    """<ACTIVATE-CHARS string> -- set the characters that cause a "CHAR" input
+    interrupt; <ACTIVATE-CHARS> returns the current set (ch21.8.1)."""
+    if args and isinstance(args[0], T.String):
+        interp._active_chars = set(args[0].value)
+        return args[0]
+    cur = getattr(interp, "_active_chars", None)
+    if cur is None:
+        cur = set(_DEFAULT_ACTIVE)
+        interp._active_chars = cur
+    return T.String("".join(sorted(cur)))
+
+
+@subr("QUITTER")
+def s_quitter(interp, args):
+    """The built-in "CHAR" handler for ^G/^S on ,INCHAN (ch21.8.1).  pymdl has no
+    real terminal control characters, so this is a benign no-op handler."""
+    return T.False_()
+
+
+def on_input_chars(interp, line):
+    """Fire "CHAR" for each active character in *line* and return the line with
+    those characters removed (called from env._read_line when CHAR is armed)."""
+    active = getattr(interp, "_active_chars", None)
+    if active is None:
+        active = set(_DEFAULT_ACTIVE)
+    if not any(c in active for c in line):
+        return line
+    ch = interp.gval("INCHAN") if interp.gassigned("INCHAN", None) else T.False_()
+    ih = _find_ih(interp, T.String("CHAR"), which=ch)
+    out = []
+    for c in line:
+        if c in active and _is(ih, "IHEADER") and ih.nth(2).value == 0:
+            _fire(interp, ih, [T.Character(c), ch])
+        else:
+            out.append(c)
+    return "".join(out)
 
 
 # --- GC source (ch21.8.4): Python's gc, surfaced as the MDL "GC" interrupt ----

@@ -237,6 +237,29 @@ def test_ch21_blocked_interrupt():
     assert ev(',BL') == '1'
 
 
+def test_ch21_char_interrupt():
+    # docs/mdl/21-interrupts.md 21.8.1 -- "CHAR": an "interesting" input character
+    # fires the handler (char, channel) and is omitted from the input stream.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG LOG ()>')
+    ev('<DEFINE CH (CHAR CHAN) <SETG LOG (.CHAR !,LOG)>>')
+    ev('<ON "CHAR" ,CH 8 0 ,INCHAN>')
+    # ^G (\x07) is active by default; it fires and is stripped from the line
+    ip.input_lines = ['ab\x07cd']
+    assert ip._read_line() == 'abcd'
+    assert ev('<LENGTH ,LOG>') == '1'                 # one CHAR fired
+    assert ev('<TYPE <1 ,LOG>>') == 'CHARACTER'
+    # ACTIVATE-CHARS changes the active set; non-active chars pass through
+    assert '\x07' in ev('<ACTIVATE-CHARS>')           # default set includes ^G
+    ev('<SETG LOG ()>')
+    ip.input_lines = ['plain']
+    assert ip._read_line() == 'plain'
+    assert ev(',LOG') == '()'                          # nothing fired
+
+
 def test_ch21_ipc_domain_sockets():
     # docs/mdl/23.4 / 21.8.12 -- IPC over a Unix domain socket between two
     # interpreters; an incoming message fires the "IPC" interrupt.
