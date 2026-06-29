@@ -655,6 +655,50 @@ def test_appendix8_name_index_aliases():
     assert ev('<SORTX ,L? [3 1 2]>') == '[3 2 1]'      # SORTX behaves as SORT
 
 
+def test_sort_examples_from_7632():
+    # The three worked examples of section 7.6.3.2, run SEQUENTIALLY (each mutates
+    # .V in place, as the manual prints them).  Argument parsing matches the
+    # authentic SORTX (muddle/sort.3): REC-LEN, KEY-OFFSET, and each additional
+    # structure's REC-LEN are independently optional FIXes -- a trailing structure
+    # may omit its length (the third example's .V), defaulting to 1.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SET V [1 MONEY 2 SHOW 3 READY 4 GO]>')
+    assert ev('<SORT <> .V 2 1>') == '[4 GO 1 MONEY 3 READY 2 SHOW]'   # by PNAME, recs of 2
+    assert ev('<SORT ,L? .V 2>') == '[4 GO 3 READY 2 SHOW 1 MONEY]'    # by FIX, descending
+    # parallel sort: main UVECTOR ascending, .V rearranged by the SAME permutation
+    assert ev('<SORT <> ![2 1 4 3 6 5 8 7] 1 0 .V>') == '![1 2 3 4 5 6 7 8!]'
+    assert ev('.V') == '[GO 4 READY 3 SHOW 2 MONEY 1]'                 # the length-less trailing struc
+
+
+def test_sortx_error_conditions():
+    # The SLOSE* checks of the authentic SORTX (muddle/sort.3) signal canonical
+    # ATOMs in the ERRORS oblist; pymdl reports the same names.
+    from pymdl.reader import Reader
+    from pymdl.env import MDLError
+    from pymdl.subrs.oblist import get_oblist
+    import pytest
+    ip = new_interpreter()
+    def err(s):
+        with pytest.raises(MDLError) as e:
+            evaluate(ip, Reader(s, ip).read())
+        return e.value.message
+    assert err('<SORT <> [<LIST 1>]>') == 'KEYS-WRONG-TYPE'
+    assert err('<SORT <> [1 "a"]>') == 'KEY-TYPES-DIFFER'
+    assert err('<SORT <> [1 2 3 4] 2 5>') == 'KEY-OFFSET-OUTSIDE-RECORD'
+    assert err('<SORT <> [1 2 3] 2>') == 'NON-INTEGER-NO.-OF-RECORDS'
+    assert err('<SORT <> [1 2 3 4] 1 0 [9 9]>') == 'VECTOR-LENGTHS-DIFFER'
+    assert err('<SORT <> (1 2 3)>') == 'UNIFORM-VECTORS-TYPE-DIFFERS'
+    # all six names are interned in the ERRORS oblist
+    errs = get_oblist(ip, "ERRORS").table
+    for nm in ("KEYS-WRONG-TYPE", "KEY-TYPES-DIFFER", "KEY-OFFSET-OUTSIDE-RECORD",
+               "NON-INTEGER-NO.-OF-RECORDS", "VECTOR-LENGTHS-DIFFER",
+               "UNIFORM-VECTORS-TYPE-DIFFERS"):
+        assert nm in errs, nm
+
+
 def test_appendix4_error_names():
     # docs/mdl/appendix-4 -- the standard error-naming ATOMs are interned in the
     # ERRORS OBLIST, and structure-access errors signal those canonical names.

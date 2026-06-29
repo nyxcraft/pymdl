@@ -109,6 +109,15 @@ def s_cons(interp, args):
     return T.List([new] + list(lst.items))
 
 
+# Canonical SORTX error names (muddle/sort.3), interned in the ERRORS oblist.
+_E_SORT_WRONGTYPE = "UNIFORM-VECTORS-TYPE-DIFFERS"  # arg not a sortable structure
+_E_SORT_LENDIFFER = "VECTOR-LENGTHS-DIFFER"
+_E_SORT_KEYWRONG = "KEYS-WRONG-TYPE"
+_E_SORT_KEYTYPES = "KEY-TYPES-DIFFER"
+_E_SORT_KEYOFF = "KEY-OFFSET-OUTSIDE-RECORD"
+_E_SORT_NONINT = "NON-INTEGER-NO.-OF-RECORDS"
+
+
 def _sort_key(o):
     """Default ordering for SORT/STRCOMP-free comparison: numbers, then
     characters, then strings, then atoms by print-name."""
@@ -133,26 +142,76 @@ def s_sort(interp, args):
     PRED is a "greater-than" predicate applied to two keys.  Extra
     (struc, rec-len) pairs are rearranged by the same permutation.
     """
+    # Argument layout follows the authentic SORTX (muddle/sort.3): each numeric
+    # field is read by NXFIX -- consumed only if the next arg is actually a FIX,
+    # else its default is used.  So REC-LEN (default 1), KEY-OFFSET (default 0),
+    # and every additional structure's REC-LEN (default 1) are independently
+    # optional and interleaved with the structures -- a trailing structure may
+    # omit its length (manual 7.6.3.2 example: <SORT <> ![..!] 1 0 .V>).
     pred = args[0]
-    key = args[1]
-    reclen = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 1
-    keyoff = args[3].value if len(args) > 3 and isinstance(args[3], T.Fix) else 0
+    i = 1
+    key = args[i]; i += 1
+    reclen = 1
+    if i < len(args) and isinstance(args[i], T.Fix):
+        reclen = args[i].value; i += 1
+    keyoff = 0
+    if i < len(args) and isinstance(args[i], T.Fix):
+        keyoff = args[i].value; i += 1
     others = []
-    i = 4
-    while i + 1 < len(args):
-        others.append((args[i], args[i + 1].value))
-        i += 2
-    if not isinstance(key, T._Seq):
-        raise MDLError("SORT needs a structured KEY-STRUC", key)
+    while i < len(args):
+        struc = args[i]; i += 1
+        rl = 1
+        if i < len(args) and isinstance(args[i], T.Fix):
+            rl = args[i].value; i += 1
+        others.append((struc, rl))
+    # --- validation, faithful to the SLOSE* checks of authentic SORTX ---------
+    # PRED must be TYPE FALSE (default radix sort) or applicable (shell sort).
+    pred_false = isinstance(pred, T.False_)
+    if not pred_false and not T.is_applicable(pred):
+        raise MDLError("FIRST-ARG-WRONG-TYPE", pred)
+    if reclen < 1:
+        raise MDLError(_E_SORT_NONINT, T.Fix(reclen))
+    # KEY-OFFSET must lie within a record (0 <= off < REC-LEN).
+    if keyoff < 0 or keyoff >= reclen:
+        raise MDLError(_E_SORT_KEYOFF, T.Fix(keyoff))
+    # Every structure must be PRIMTYPE VECTOR/UVECTOR/TUPLE (TUPLE is a VECTOR);
+    # LISTs and non-structures are rejected, as in the WTYP path.
+    def _check_struc(s):
+        if not (isinstance(s, T._Seq) and s.primtype in ("VECTOR", "UVECTOR")):
+            raise MDLError(_E_SORT_WRONGTYPE, s)
+    _check_struc(key)
+    for struc, _rl in others:
+        _check_struc(struc)
 
     items = list(key.items)
+    if len(items) % reclen:                     # length not a whole # of records
+        raise MDLError(_E_SORT_NONINT, key)
     nrec = len(items) // reclen
+    # All structures must hold the same number of records (rearranged in parallel).
+    for struc, rl in others:
+        if rl < 1:
+            raise MDLError(_E_SORT_NONINT, T.Fix(rl))
+        if len(struc.items) % rl:
+            raise MDLError(_E_SORT_NONINT, struc)
+        if len(struc.items) // rl != nrec:
+            raise MDLError(_E_SORT_LENDIFFER, struc)
     recs = list(range(nrec))
 
     def keyval(r):
         return items[r * reclen + keyoff]
 
-    use_pred = T.is_applicable(pred)
+    # With a FALSE pred, the radix sort needs keys all of one TYPE, of PRIMTYPE
+    # WORD, ATOM or STRING (a user pred may compare any keys, so skip the check).
+    if pred_false and nrec:
+        t0 = keyval(0).type_name
+        for r in range(nrec):
+            k = keyval(r)
+            if k.primtype not in ("WORD", "ATOM", "STRING"):
+                raise MDLError(_E_SORT_KEYWRONG, k)
+            if k.type_name != t0:
+                raise MDLError(_E_SORT_KEYTYPES, k)
+
+    use_pred = not pred_false
 
     def greater(a, b):
         if use_pred:
@@ -181,9 +240,8 @@ def s_sort(interp, args):
             struc.set(idx, v)
 
     reorder(key, reclen)
-    for struc, rl in others:
-        if isinstance(struc, T._Seq):
-            reorder(struc, rl)
+    for struc, rl in others:           # all validated as sortable structures above
+        reorder(struc, rl)
     return key
 
 
