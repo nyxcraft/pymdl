@@ -46,6 +46,12 @@ def _named_decl(interp, name):
 
 
 def matches(interp, obj, pattern) -> bool:
+    # a SEGMENT-prefixed decl, e.g. !<LIST OBLIST ...>, means the same as the FORM
+    # <LIST OBLIST ...> -- the `!` is a source-form artifact in DECL position (the
+    # segment carries the form's elements).  Rebuild the FORM so the GDECL/SETG
+    # path agrees with DECL? (bug report 2026-06-29).
+    if isinstance(pattern, T.Segment):
+        return matches(interp, obj, T.Form(list(pattern.items)))
     # a bare atom: a type name or a category
     name = _atom_name(pattern)
     if name is not None:

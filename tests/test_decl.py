@@ -1,6 +1,6 @@
 """Stretch: #DECL type-checking engine (pymdl/decl.py)."""
 import pytest
-from pymdl import new_interpreter, read, evaluate, read_all, types as T
+from pymdl import new_interpreter, read, evaluate, read_all, unparse, types as T
 from pymdl.env import MDLError
 from pymdl import decl
 
@@ -66,6 +66,18 @@ def test_fixed_structure(ip):
     # positional patterns are minimum-length (MDL ch14.2): extra tail allowed
     assert m(ip, "(1 FOO BAR BAZ)", "<LIST FIX ATOM>")
     assert not m(ip, "(1)", "<LIST FIX ATOM>")       # too short still fails
+
+
+def test_segment_prefixed_decl(ip):
+    # a !-SEGMENT-prefixed decl means the same as its content (regression:
+    # docs/reports 2026-06-29 -- GDECL !<LIST ...> wrongly rejected valid values)
+    assert m(ip, "(1 2)", "!<LIST FIX FIX>")          # == <LIST FIX FIX>
+    assert not m(ip, '(1 "x")', "!<LIST FIX FIX>")    # still rejects wrong shape
+    # the GDECL/SETG enforcement path must agree
+    evaluate(ip, read("<GDECL (Z) !<LIST FIX FIX>>"))
+    assert unparse(evaluate(ip, read("<SETG Z (1 2)>"))) == "(1 2)"
+    with pytest.raises(MDLError):
+        evaluate(ip, read('<SETG Z ("a" "b")>'))
 
 
 def test_usertype(ip):
