@@ -594,6 +594,26 @@ def test_ch17_read_table_macro_chars():
     assert ev(':::FOO') == '(COLON (COLON (COLON FOO)))'
 
 
+def test_readchr_in_read_macro_drives_active_reader():
+    # Regression (docs/reports readchr-nextchr-ignore-active-reader): inside a
+    # read-macro, <READCHR>/<NEXTCHR> with no channel must read from the SAME
+    # cursor <READ> uses, not an endless newline stub.  A '@' macro that scans
+    # the input with READCHR (until '!', via a structure-less MAPF) collects it.
+    import pymdl
+    from pymdl.reader import Reader
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev("<SETG RT <IVECTOR 128 0>>")
+    ev("<PUT ,RT 65 <FUNCTION (C) <READCHR>>>")          # '@' -> read & return next char
+    rt = evaluate(ip, Reader(",RT", ip).read())
+    assert unparse(Reader("@X", ip, read_table=rt).read()) == "!\\X"   # CHARACTER X
+    ev("<PUT ,RT 65 <FUNCTION (C) <MAPF ,STRING <FUNCTION ()"
+       "   <COND (<==? <SET C <READCHR>> !\\!> <MAPSTOP>) (T .C)>>>>>")
+    rt = evaluate(ip, Reader(",RT", ip).read())
+    assert unparse(Reader("@hello!", ip, read_table=rt).read()) == '"hello"'
+
+
 def test_read_table_fix_alias_keeps_original_char():
     # Regression (docs/reports/2026-06-29-readtable-fix-entry-...): a read-table
     # built from FIX entries classifies characters but must keep each character's

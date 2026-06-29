@@ -28,7 +28,46 @@ def _write_chan(interp, explicit):
     return None
 
 
+def _outchan(interp):
+    """The active output CHANNEL (the OUTCHAN LVAL, else GVAL), or None."""
+    for get in (lambda: interp.lval("OUTCHAN"), lambda: interp.gval("OUTCHAN")):
+        try:
+            ch = get()
+        except Exception:
+            continue
+        if getattr(ch, "type_name", "") == "CHANNEL":
+            return ch
+    return None
+
+
+def _track_column(ch, text):
+    """Maintain the channel's current output column (slot 14, 1-indexed): a newline
+    resets to 0, a TAB advances to the next 8-column stop, any other character is
+    one column.  PPRINT/COLPP read <14 ch> to fit objects within <13 ch> (the line
+    width), and INDENT-TO relies on TABs landing on 8-column boundaries."""
+    if ch is None or not text:
+        return
+    cur = ch.nth(14)
+    col = cur.value if isinstance(cur, T.Fix) else 0
+    for c in text:
+        if c == "\n":
+            col = 0
+        elif c == "\t":
+            col = (col // 8 + 1) * 8
+        else:
+            col += 1
+    try:
+        ch.set(14, T.Fix(col))
+    except Exception:
+        pass
+
+
 def _emit(interp, text, explicit=None):
+    # keep the output column current for PPRINT/COLUMN (the channel actually
+    # written to; an explicit CHANNEL arg wins, else the active OUTCHAN)
+    _track_column(explicit if (explicit is not None
+                  and getattr(explicit, "type_name", "") == "CHANNEL")
+                  else _outchan(interp), text)
     if explicit is not None and getattr(explicit, "_net_sock", None) is not None \
             and getattr(explicit, "_net_mode", "") == "PRINT":
         try:
@@ -220,6 +259,22 @@ def _read_char(interp, args, peek):
     #FALSE.  From the TTY (our input is line-buffered, read whole by READSTRING)
     return the line-terminator stub the parser's READCHRs expect."""
     ch = args[0] if args else None
+    # Inside a read-macro, <READ> continues from the active reader (see s_read);
+    # so must READCHR/NEXTCHR/TYI with no channel -- a macro that scans the input
+    # with <READCHR> reads from the same cursor (consuming, or peeking for NEXTCHR)
+    # instead of getting an endless newline stub (ch17.1.3 read-macros).
+    if ch is None:
+        ar = getattr(interp, "_active_reader", None)
+        if ar is not None:
+            if ar.i >= ar.n:                 # EOF: eof-routine if given, else #FALSE
+                if len(args) > 1:
+                    from .. import eval as _ev
+                    return _ev.evaluate(interp, args[1])
+                return T.False_()
+            c = ar.s[ar.i]
+            if not peek:
+                ar.i += 1
+            return T.Character(c)
     sock = getattr(ch, "_net_sock", None)
     if sock is not None and getattr(ch, "_net_mode", "") == "READ":
         buf, pos = getattr(ch, "_netbuf", ""), getattr(ch, "_netpos", 0)

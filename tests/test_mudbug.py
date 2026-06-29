@@ -21,10 +21,10 @@ def _ip():
 
 
 def test_pprint_pretty_prints_a_function():
-    # docs/mdl-environment 3.1: PPRINT pretty-prints an object's structure.  Its
-    # ENTRYs are RENTRYed to ROOT, so PPRINT is callable without USE.  (Line-width
-    # fitting needs output-column tracking <14 .OUTCHAN>, not yet modelled, so the
-    # layout over-breaks; the structure is correct.)
+    # docs/mdl-environment 3.1: PPRINT pretty-prints an object's structure,
+    # fitting it within the line width (<13 .OUTCHAN>) using output-column
+    # tracking (<14 .OUTCHAN>).  Its ENTRYs are RENTRYed to ROOT, so PPRINT is
+    # callable without USE.
     import io
     ip = pymdl.new_interpreter()
     rep = load_tool(ip, "PP")
@@ -33,12 +33,26 @@ def test_pprint_pretty_prints_a_function():
     def ev(s):
         return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
     assert ev("<APPLICABLE? ,PPRINT>") == "T"
+    # a small function fits on one line
     ev("<DEFINE G (N) <COND (<0? .N> 1) (T <* .N .N>)>>")
     buf = io.StringIO(); ip.out = buf
     _ev.evaluate(ip, Reader("<PPRINT ,G>", ip).read())
     ip.out = None
     out = buf.getvalue()
-    assert "#FUNCTION" in out and "COND" in out and "\n" in out.strip()
+    assert "#FUNCTION" in out and "COND" in out
+    # fits within the line width -> printed on one line (column tracking works)
+    assert out.strip() == "#FUNCTION ((N) <COND (<0? .N> 1) (T <* .N .N>)>)"
+    # a wide function must break across lines, each within the line width
+    ev("<DEFINE BIG (AAAAA BBBBB CCCCC) <+ .AAAAA .BBBBB .CCCCC .AAAAA .BBBBB"
+       "                                   .CCCCC .AAAAA .BBBBB .CCCCC .AAAAA>>")
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader("<PPRINT ,BIG>", ip).read())
+    ip.out = None
+    big = buf.getvalue()
+    assert "\n" in big.strip()                       # broke across lines
+    assert all(len(line) <= 79 for line in big.splitlines())
+    # the args align (tab/space indentation lands on a column, not over-broken)
+    assert big.count(".AAAAA") == 4
 
 
 def test_findatom_exact_search():

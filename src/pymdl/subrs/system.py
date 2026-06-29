@@ -260,6 +260,8 @@ def _channel(status=196691):
     <RETURN T> fires instead of looping forever on an IPC server we don't have."""
     v = T.Vector([T.Fix(0) for _ in range(20)])
     v.set(3, T.Fix(status))
+    v.set(13, T.Fix(79))               # line length (rightmost column) -- PP reads <13 ch>
+    v.set(14, T.Fix(0))                # current output column -- PP reads <14 ch>
     return v.chtype("CHANNEL")
 
 
