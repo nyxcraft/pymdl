@@ -452,7 +452,11 @@ def s_open(interp, args):
             return T.False_([T.Fix(0), T.Fix(0), T.Fix(0)])
         ch = _channel()
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
-        ch._filedata = open(path, encoding="latin-1").read()
+        # newline="" disables universal-newline translation: an MDL program reads
+        # the file as a raw character stream and CR (ASCII 13) is significant -- e.g.
+        # ZAP's FLUSH-COMMENT scans <READCHR> until <ASCII 13>, so stripping CR from
+        # the CRLF-terminated .ZAP source would loop forever.
+        ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
         _set_channel_names(ch, args, path)
         interp.__dict__.setdefault("_channels", []).append(ch)
