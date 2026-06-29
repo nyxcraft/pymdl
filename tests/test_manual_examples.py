@@ -288,25 +288,27 @@ def test_ch21_blocked_interrupt():
 
 
 def test_ch15_package_system_use():
-    # The MDL package system: PACKAGE/ENTRY/ENDPACKAGE define a package whose
-    # ENTRY symbols become visible elsewhere via USE (which splices the package
-    # OBLIST into the .OBLIST search path).
+    # The authentic MDL package system (loaded from libmud/npck.26): a package's
+    # <ENTRY> symbols become visible elsewhere via <USE>, while package-internal
+    # symbols stay hidden -- the internal/external OBLIST split.
     from pymdl.reader import Reader
+    from pymdl.env import Unbound
     ip = new_interpreter()
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<PACKAGE "MATHX">')
-    ev('<ENTRY SQUARE>')
+    ev('<ENTRY SQUARE USES-HIDDEN>')                  # entries declared first (ch2.3.1)
     ev('<DEFINE SQUARE (N) <* .N .N>>')
     ev('<SETG HIDDEN 99>')                            # internal, not an ENTRY
+    ev('<DEFINE USES-HIDDEN () <+ ,HIDDEN 1>>')       # entry reading its internal
     ev('<ENDPACKAGE>')
-    assert 'SQUARE' in ip.oblists['MATHX'].table      # entry is external
-    assert 'HIDDEN' not in ip.oblists['MATHX'].table  # internal stays hidden
     ev('<USE "MATHX">')
-    assert ev('<SQUARE 6>') == '36'                   # entry now resolves
-    ev('<UNUSE "MATHX">')
-    # USE of an absent package is a lenient no-op (empty oblist), not an error
-    assert ev('<TYPE <USE "NOSUCHPKG">>') == 'LIST'
+    assert ev('<SQUARE 6>') == '36'                   # entry resolves after USE
+    assert ev('<USES-HIDDEN>') == '100'              # entry can read its internal
+    with pytest.raises(Unbound):
+        ev(',HIDDEN')                                 # internal hidden outside
+    # USE of an absent package is a lenient no-op (no on-disk library), not an error
+    ev('<USE "NOSUCHPKG">')
 
 
 def test_ch23_names_and_exits():
@@ -1037,6 +1039,21 @@ def test_ch11_filesystem_and_dump(tmp_path):
     # file-backed SAVE / RESTORE
     ev('<SETG SC 100>'); ev('<SAVE "G">'); ev('<SETG SC 0>')
     assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
+
+
+def test_ch11_channel_name_slots(tmp_path):
+    # docs/mdl/11-io.md 11.2.8.1 -- OPEN records the file names in the CHANNEL's
+    # slots; <8 .CHANNEL> is the real file name (regression: docs/reports
+    # 2026-06-29 channel-file-name-slots, which ZILCH's ID-GEN reads).
+    (tmp_path / "test.zil").write_text('<+ 1 2>')
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<SETG CH <OPEN "READ" "TEST.ZIL">>')
+    assert ev('<TYPE ,CH>') == 'CHANNEL'
+    assert ev('<3 ,CH>') == '"TEST.ZIL"'             # first file-name arg
+    assert ev('<8 ,CH>') == '"test.zil"'             # real file name (with ext)
+    assert ev('<MEMQ !\\. <8 ,CH>>') == '".zil"'      # ID-GEN-style scan works
 
 
 def test_ch11_int_channels():
