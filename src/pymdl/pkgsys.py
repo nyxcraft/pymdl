@@ -1,0 +1,92 @@
+"""The authentic MDL package system, loaded from the real library source.
+
+Rather than approximate PACKAGE/ENTRY/USE in Python, we load the genuine
+interpreted-MDL definitions from the MDL library distribution
+(``libmud/npck.26`` -- Lebling's "The MDL Programming Environment", ch4: the
+package/library system).  These DEFINEs override the bootstrap Python builtins,
+giving faithful semantics -- in particular the internal/external OBLIST split
+(an ATOM declared with <ENTRY> is visible to USErs; a package-internal ATOM is
+not), which the Python approximation didn't reproduce.
+
+We provide the surrounding scaffolding the source expects (the PKG-OB/COL-OB
+master oblists, the L-* control globals, NULL-OBLIST) and a lenient FIND/LOAD:
+pymdl has no on-disk library to load from, so FIND/LOAD resolves an
+already-defined package and otherwise returns T (a no-op USE), instead of the
+real source's file search.
+"""
+from __future__ import annotations
+
+import os
+
+from . import types as T
+from .subrs.registry import subr  # noqa: F401  (kept for parity / future use)
+
+_NPCK = os.path.join(os.path.dirname(__file__), "libmud", "npck.26")
+
+_SCAFFOLD = """
+<SETG L-TRANSLATIONS ()>  <SETG L-SEARCH-PATH ()>  <SETG L-USE-DATFILE <>>
+<SETG L-ALWAYS-DATFILE <>>  <SETG L-NOISY <>>  <SETG L-NO-DEFER <>>
+<SETG PKG-OB <MOBLIST PACKAGES 1>>  <SETG COL-OB <MOBLIST COLLECTIONS 1>>
+<SETG NULL-OBLIST <MOBLIST NULLOB 1>>
+"""
+
+
+def _find_load(interp, args):
+    """Lenient FIND/LOAD: return an already-defined package's ATOM (so USE splices
+    its OBLIST), else T (USE then does nothing).  No on-disk library here."""
+    if not args or not isinstance(args[0], T.String):
+        return T.Atom("T")
+    try:
+        pkgob = interp.gval("PKG-OB")             # the source sets this up itself
+    except Exception:
+        return T.Atom("T")
+    atom = getattr(pkgob, "table", {}).get(args[0].value)
+    if atom is not None and interp.gassigned(atom.name, atom.oblist):
+        return atom
+    return T.Atom("T")
+
+
+def install_package_system(interp) -> bool:
+    """Load the authentic PACKAGE/ENTRY/USE/... over the bootstrap builtins.
+    Returns True on success; on any failure leaves the Python builtins in place."""
+    try:
+        from . import eval as _ev
+        from .reader import Reader, _SKIP
+        from . import read_all
+        from .subrs.registry import REGISTRY
+        # scaffolding the source references
+        for form in read_all(_SCAFFOLD):
+            _ev.evaluate(interp, form)
+        # load the real package definitions (skip the compiled/assembler header
+        # and any form that needs the absent file-loading machinery)
+        with open(_NPCK, encoding="latin-1") as f:
+            text = f.read().replace("\x00", "")
+        r = Reader(text, interp)
+        n = len(text)
+        while True:
+            try:
+                r._skip_ws()
+            except Exception:
+                break
+            if r.i >= n:
+                break
+            start = r.i
+            try:
+                obj = r.read()
+            except Exception:
+                nxt = text.find("\n<", start + 1)
+                if nxt < 0:
+                    break
+                r.i = nxt + 1
+                continue
+            if obj is _SKIP:
+                continue
+            try:
+                _ev.evaluate(interp, obj)
+            except Exception:
+                pass                              # header / file-machinery forms
+        # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined
+        interp.gvals[("FIND/LOAD", None)] = T.Subr("FIND/LOAD", _find_load)
+        return isinstance(interp.gvals.get(("USE", None)), T.Function)
+    except Exception:
+        return False
