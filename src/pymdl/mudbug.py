@@ -28,7 +28,16 @@ TOOLS = {
     "EDIT": "edit.mud",
     "DEBUGR": "debugr.mud",
     "DFL": "dfl.mud",
+    "FRMSP": "frmsp.mud",
+    "FR&": "frand.mud",
 }
+
+# Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
+# clear them (from ROOT and the GVAL table) before loading so the package's
+# ENTRY can re-home its own definition cleanly instead of hitting
+# ALREADY-USED-ELSEWHERE.  FR& supplies the real abbreviating &/&1 (ch3.1.3),
+# superseding the minimal builtins; <USE "PP"> means PP must be loaded first.
+_PRE_CLEAR = {"FR&": ("&", "&1")}
 
 
 def load_tool(interp, name: str) -> dict:
@@ -41,6 +50,11 @@ def load_tool(interp, name: str) -> dict:
     fname = TOOLS.get(name.upper())
     if fname is None:
         raise ValueError(f"unknown MUDBUG tool: {name}")
+    for atom in _PRE_CLEAR.get(name.upper(), ()):     # let the package re-home its own
+        interp.gvals.pop((atom, None), None)
+        root = getattr(interp, "oblists", {}).get("ROOT")
+        if root is not None:
+            root.table.pop(atom, None)
     path = os.path.join(_MUDBUG, fname)
     text = open(path, encoding="latin-1").read().replace("\x00", "")
     r = Reader(text, interp)

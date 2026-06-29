@@ -86,6 +86,49 @@ def test_frames_walks_the_control_stack():
     assert "TOPLEVEL" not in out                 # stopped before listing TOPLEVEL
 
 
+def test_frand_ampersand_printer():
+    # docs/mdl-environment 3.1.3: FR& supplies the real & / &1 ampersand printers
+    # (RENTRYed to ROOT), which print on one line and abbreviate objects too wide
+    # to fit with a '&' marker.  load_tool clears the placeholder &/&1 first.
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")                       # FR& <USE>s PP
+    rep = load_tool(ip, "FR&")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def run(s):
+        buf = io.StringIO(); ip.out = buf
+        _ev.evaluate(ip, Reader(s, ip).read())
+        ip.out = None
+        return buf.getvalue()
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    assert ev("<APPLICABLE? ,&>") == "T" and ev("<APPLICABLE? ,&1>") == "T"
+    assert run("<&1 [1 2 3]>") == "[1 2 3]"             # fits -> printed in full
+    big = run("<&1 <IVECTOR 60 1>>")                    # too wide -> abbreviated
+    assert "&" in big and big != "[" + " ".join(["1"] * 60) + "]"
+
+
+def test_frmsp_framesp_lists_process_frames():
+    # docs/mdl-environment 3.1.4: FRMSP's FRAMESP wraps FRAMES with a PROCESS/frame
+    # spec; <FRAMESP> lists the current process's control stack.
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    load_tool(ip, "FRMSP")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "FRMSP">')
+    assert ev("<APPLICABLE? ,FRAMESP>") == "T"
+    ev("<DEFINE H2 (P Q) <FRAMESP>>")
+    ev("<DEFINE H1 (A) <H2 .A 88>>")
+    buf = io.StringIO(); ip.out = buf
+    r = unparse(_ev.evaluate(ip, Reader("<H1 6>", ip).read()))
+    ip.out = None
+    out = buf.getvalue()
+    assert r == "TOPLEVEL"
+    assert "H2\t#TUPLE [6 88]" in out and "H1\t#TUPLE [6]" in out
+
+
 def test_findatom_exact_and_wildcard_search():
     # docs/mdl-environment 3.8: FINDATOM searches atoms by name (exact or with the
     # = / * wildcards), reporting GASSIGNED/type info.
