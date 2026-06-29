@@ -614,6 +614,33 @@ def test_readchr_in_read_macro_drives_active_reader():
     assert unparse(Reader("@hello!", ip, read_table=rt).read()) == '"hello"'
 
 
+def test_read_macro_repeat_and_splice():
+    # Regression (docs/reports activation-below / readchr): a read-macro FUNCTION
+    # may open an activation (REPEAT/PROG) and scan with READCHR; a literal
+    # #SPLICE it RETURNS contributes its elements (empty => nothing), while a
+    # literal #SPLICE read as data is kept.  Also: a read-table ';' overrides the
+    # built-in comment.
+    import pymdl
+    from pymdl.reader import Reader
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return evaluate(ip, Reader(s, ip).read())
+    ev("<SETG RT <IVECTOR 128 0>>")
+    # a macro using REPEAT + READCHR (the _below crash case) reads the next char
+    ev("<PUT ,RT 65 <FUNCTION (C) <REPEAT () <RETURN <READCHR>>>>>")
+    assert unparse(Reader("@X", ip, read_table=ev(",RT")).read()) == "!\\X"
+    # a macro returning a non-empty SPLICE splices its elements in
+    ev("<PUT ,RT 65 <FUNCTION (C) #SPLICE (1 2 3)>>")
+    assert unparse(Reader("[@ 9]", ip, read_table=ev(",RT")).read()) == "[1 2 3 9]"
+    # ';' overridden as a comment macro (reads to CR, returns empty SPLICE)
+    ev("<PUT ,RT 60 <FUNCTION (C) <REPEAT () <AND <==? <READCHR> <ASCII 13>>"
+       "                                          <RETURN>>> #SPLICE ()>>")
+    rt = ev(",RT")
+    assert unparse(Reader("<+ 1 ;skip this\r 2>", ip, read_table=rt).read()) == "<+ 1 2>"
+    # the built-in ';' comment still works when no read-table overrides it
+    assert unparse(Reader("<+ 1 ;discard 2>", ip).read()) == "<+ 1 2>"
+
+
 def test_read_table_fix_alias_keeps_original_char():
     # Regression (docs/reports/2026-06-29-readtable-fix-entry-...): a read-table
     # built from FIX entries classifies characters but must keep each character's

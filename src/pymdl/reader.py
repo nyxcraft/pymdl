@@ -224,6 +224,11 @@ class Reader:
                 # a lone '\' used as a page/section separator in the sources
                 self.i += 1
             elif c == ";":
+                # ';' is the built-in comment reader of the DEFAULT read-table; a
+                # program-defined read-table may override it (e.g. ZAP's
+                # FLUSH-COMMENT), in which case leave it for read() to dispatch.
+                if self.interp is not None and self._macro_entry(";") is not None:
+                    break
                 self.i += 1
                 self.read()          # discard the commented object
             else:
@@ -314,13 +319,23 @@ class Reader:
             if self.s[self.i] == close_c:
                 self.i += 1
                 return cls(items)
-            obj = self.read()
-            if obj is _SKIP:                     # %%form: evaluated, splices nothing
-                continue
-            if getattr(obj, "type_name", None) == "SPLICE":   # read-macro splice
-                items.extend(obj.items)
-            else:
-                items.append(obj)
+            self._read_element(items)
+
+    def _read_element(self, items):
+        """Read one element into ``items``.  A SPLICE *returned by a read-macro*
+        (ch17.1.3.1) has its elements spliced in; a literal ``#SPLICE (...)`` read
+        as data is appended as-is (so e.g. a read-macro FUNCTION can RETURN
+        ``#SPLICE ()`` to contribute nothing -- ZAP's FLUSH-COMMENT)."""
+        c0 = self.s[self.i] if self.i < self.n else ""
+        me = self._macro_entry(c0) if (c0 and self.interp is not None) else None
+        from_macro = me is not None and me[0] == "apply"
+        obj = self.read()
+        if obj is _SKIP:                         # %%form: evaluated, splices nothing
+            return
+        if from_macro and getattr(obj, "type_name", None) == "SPLICE":
+            items.extend(obj.items)
+        else:
+            items.append(obj)
 
     def _read_bang(self):
         """Handle the '!' family: ![ uvector, !< segment, !.X/!,X segment, !\\ char."""
@@ -359,13 +374,7 @@ class Reader:
             if self.s[self.i] == "]":             # tolerate plain ']' close
                 self.i += 1
                 return T.Uvector(items)
-            obj = self.read()
-            if obj is _SKIP:                      # %%form: evaluated, splices nothing
-                continue
-            if getattr(obj, "type_name", None) == "SPLICE":
-                items.extend(obj.items)
-            else:
-                items.append(obj)
+            self._read_element(items)
 
     def _read_segment_form(self):
         assert self.s[self.i] == "<"
