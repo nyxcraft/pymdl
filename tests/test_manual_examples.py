@@ -116,6 +116,60 @@ def test_ch10_mapf_with_function_literals():
     ])
 
 
+def test_ch21_user_defined_interrupts():
+    # docs/mdl/21-interrupts.md 21.9 -- program-defined interrupts work fully:
+    # ON/EVENT/HANDLER register, INTERRUPT fires the enabled handlers, a DISMISS
+    # stops the rest, DISABLE/ENABLE gate, and INT-LEVEL queues low-priority ones.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG LOG ()>')
+    ev('<DEFINE H (X) <SETG LOG (.X !,LOG)>>')
+    assert ev('<TYPE <SETG IH <EVENT "FOO" 5>>>') == 'IHEADER'
+    assert ev('<TYPE <HANDLER ,IH ,H>>') == 'HANDLER'
+    assert ev('<INTERRUPT "FOO" 42>') == 'T'
+    assert ev(',LOG') == '(42)'                       # handler ran
+    # a DISMISS-returning handler stops the remaining actions (handlers run LIFO)
+    ev('<DEFINE H2 (X) <SETG LOG (SECOND !,LOG)> <DISMISS T>>')
+    ev('<DEFINE H3 (X) <SETG LOG (THIRD !,LOG)>>')
+    ev('<ON "BAR" ,H2 5>'); ev('<ON "BAR" ,H3 5>'); ev('<SETG LOG ()>')
+    ev('<INTERRUPT "BAR" 0>')
+    assert ev(',LOG') == '(SECOND THIRD)'             # H3 (front) ran, H2 dismissed
+    # DISABLE gates firing; ENABLE restores
+    ev('<DISABLE ,IH>'); ev('<SETG LOG ()>')
+    assert ev('<INTERRUPT "FOO" 9>') == '#FALSE ()'
+    assert ev(',LOG') == '()'
+    ev('<ENABLE ,IH>')
+    # INT-LEVEL queues an interrupt of priority <= level; lowering runs it
+    ev('<SETG LOG ()>')
+    assert ev('<INT-LEVEL 100>') == '0'
+    assert ev('<INTERRUPT "FOO" 7>') == 'T'           # priority 5 <= 100 -> queued
+    assert ev(',LOG') == '()'
+    ev('<INT-LEVEL 0>')
+    assert ev(',LOG') == '(7)'                        # drained when level dropped
+    # OFF removes a single handler
+    ev('<SETG HH <HANDLER ,IH ,H>>')
+    assert ev('<TYPE <OFF ,HH>>') == 'HANDLER'
+
+
+def test_ch21_sleep_and_hang():
+    # docs/mdl/21-interrupts.md 21.10 -- SLEEP returns T; HANG evaluates its pred
+    # (no async interrupt source, so a non-FALSE pred returns, else it errors
+    # rather than hang forever).
+    from pymdl.reader import Reader
+    from pymdl.env import MDLError
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev('<SLEEP 0>') == 'T'
+    ev('<DEFINE READY () T>')
+    assert ev('<HANG ,READY>') == 'T'                 # pred non-FALSE -> returns it
+    ev('<DEFINE NEVER () <>>')
+    with pytest.raises(MDLError):
+        ev('<HANG ,NEVER>')                           # nothing to wake from
+
+
 def test_ch20_process_introspection():
     # docs/mdl/20-coroutines.md -- the side-effect-free parts work with pure
     # stdlib (no greenlet): the PROCESS type, <PROCESS>, STATE, ME, MAIN, RESUMER.

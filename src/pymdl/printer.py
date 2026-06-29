@@ -71,6 +71,16 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) == "PROCESS" and hasattr(obj, "id"):
         return f"#PROCESS {obj.id}"
 
+    # IHEADER/HANDLER are self-referencing (ch21.5): print only the most
+    # interesting component to avoid infinite recursion on the doubly-linked list
+    if getattr(obj, "type_name", None) == "IHEADER" and getattr(obj, "items", None):
+        return f"#IHEADER {_emit(obj.items[0], princ, depth + 1)}"   # the name
+    if getattr(obj, "type_name", None) == "HANDLER":
+        its = getattr(obj, "items", None)
+        if its and len(its) >= 3:
+            return f"#HANDLER {_emit(its[2], princ, depth + 1)}"     # the applicable
+        return "#HANDLER []"
+
     # under PRINC, anything whose PRIMTYPE is STRING (e.g. a PSTRING) prints as
     # its characters, with no #TYPE prefix -- matching MDL's PRINC.
     if princ and isinstance(obj, T.String):

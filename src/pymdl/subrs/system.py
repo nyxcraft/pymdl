@@ -11,36 +11,7 @@ from .registry import subr
 from .oblist import get_oblist, Oblist
 
 
-# --- interrupt system (stubs) ----------------------------------------------
-
-@subr("HANDLER")
-def s_handler(interp, args):
-    return T.False_()
-
-
-@subr("EVENT")
-def s_event(interp, args):
-    return args[0] if args else T.False_()
-
-
-@subr("ON")
-def s_on(interp, args):
-    return args[0] if args else T.Atom("T")
-
-
-@subr("OFF")
-def s_off(interp, args):
-    return T.False_()
-
-
-@subr("DISMISS")
-def s_dismiss(interp, args):
-    return args[0] if args else T.False_()
-
-
-@subr("INT-LEVEL")
-def s_int_level(interp, args):
-    return T.Fix(0)
+# --- interrupt system: see subrs/interrupts.py (ch21) ----------------------
 
 
 # --- lexical blocking (search path) ----------------------------------------

@@ -343,11 +343,6 @@ def s_sname(interp, args):
 
 # --- system / time / files (stubs sufficient for play) ---------------------
 
-@subr("SLEEP")
-def s_sleep(interp, args):
-    return T.False_()
-
-
 @subr("DSKDATE")
 def s_dskdate(interp, args):
     return T.Fix(0)
