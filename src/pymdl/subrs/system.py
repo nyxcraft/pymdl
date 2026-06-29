@@ -257,11 +257,17 @@ def _set_channel_names(ch, args, path=None):
                       (7, name1), (9, dev), (10, dirn)):
         if val is not None:
             ch.set(slot, val)
-    # slot 8: the real file name -- prefer the resolved path's leaf (has the ext)
+    # slot 8: the real file name, ITS-style NAME.EXT;VERSION -- prefer the
+    # resolved path's leaf (has the ext); append ;1 so programs that split on the
+    # version delimiter (e.g. ZILCH's ID-GEN) find it.
     if path:
-        ch.set(8, T.String(os.path.basename(path)))
+        leaf = os.path.basename(path)
     elif name1 is not None:
-        ch.set(8, T.String(name1.value + ("." + name2.value if name2 else "")))
+        leaf = name1.value + ("." + name2.value if name2 else "")
+    else:
+        leaf = None
+    if leaf is not None:
+        ch.set(8, T.String(leaf + ";1"))
 
 
 def _gval_str(interp, name):

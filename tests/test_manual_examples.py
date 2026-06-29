@@ -1052,8 +1052,10 @@ def test_ch11_channel_name_slots(tmp_path):
     ev('<SETG CH <OPEN "READ" "TEST.ZIL">>')
     assert ev('<TYPE ,CH>') == 'CHANNEL'
     assert ev('<3 ,CH>') == '"TEST.ZIL"'             # first file-name arg
-    assert ev('<8 ,CH>') == '"test.zil"'             # real file name (with ext)
-    assert ev('<MEMQ !\\. <8 ,CH>>') == '".zil"'      # ID-GEN-style scan works
+    assert ev('<8 ,CH>') == '"test.zil;1"'           # real name, ITS NAME.EXT;VERSION
+    # ID-GEN-style parse: find ".", then ";version" within it
+    assert ev('<MEMQ !\\. <8 ,CH>>') == '".zil;1"'
+    assert ev('<MEMQ !\\; <MEMQ !\\. <8 ,CH>>>') == '";1"'
 
 
 def test_ch11_int_channels():
