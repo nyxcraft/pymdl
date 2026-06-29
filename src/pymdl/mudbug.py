@@ -39,6 +39,12 @@ TOOLS = {
 # superseding the minimal builtins; <USE "PP"> means PP must be loaded first.
 _PRE_CLEAR = {"FR&": ("&", "&1")}
 
+# MDL forms to evaluate before loading a tool, to provide environment state the
+# package expects to already exist.  DEBUGR reads <GET ,INCHAN INTERRUPT> -- the
+# input channel's interrupt IHEADER, which in MDL exists from when the channel
+# was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
+_PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',)}
+
 
 def load_tool(interp, name: str) -> dict:
     """Load the vendored MUDBUG tool ``name`` (a PACKAGE) into ``interp``.
@@ -55,6 +61,11 @@ def load_tool(interp, name: str) -> dict:
         root = getattr(interp, "oblists", {}).get("ROOT")
         if root is not None:
             root.table.pop(atom, None)
+    for form in _PRE_SETUP.get(name.upper(), ()):     # environment state the tool expects
+        try:
+            _ev.evaluate(interp, Reader(form, interp).read())
+        except Exception:
+            pass
     path = os.path.join(_MUDBUG, fname)
     text = open(path, encoding="latin-1").read().replace("\x00", "")
     r = Reader(text, interp)

@@ -199,6 +199,23 @@ def test_frmsp_framesp_lists_process_frames():
     assert "H2\t#TUPLE [6 88]" in out and "H1\t#TUPLE [6]" in out
 
 
+def test_debugr_loads_and_debug_is_applicable():
+    # docs/mdl-environment 3.5: DEBUGR is the interactive one-step debugger.  It
+    # reads <GET ,INCHAN INTERRUPT> at load (the input channel's "CHAR" interrupt
+    # IHEADER), which load_tool's _PRE_SETUP provides via <EVENT "CHAR" 0 ,INCHAN>;
+    # with that the whole package loads clean.  DEBUG itself drives a PROCESS-based
+    # single-stepper (greenlet) reading char interrupts from the terminal, so its
+    # interactive operation needs a TTY -- here we assert it loads and is callable.
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    rep = load_tool(ip, "DEBUGR")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]   # 25/25, loads clean
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "DEBUGR">')
+    assert ev("<APPLICABLE? ,DEBUG>") == "T"
+
+
 def test_findatom_exact_and_wildcard_search():
     # docs/mdl-environment 3.8: FINDATOM searches atoms by name (exact or with the
     # = / * wildcards), reporting GASSIGNED/type info.
