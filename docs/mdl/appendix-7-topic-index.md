@@ -42,9 +42,9 @@ Parenthesized words refer to other items in this index.
 | interrupts       | `EVENT` `HANDLER` `ON` `OFF` `ENABLE` `DISABLE` `INT-LEVEL` `DISMISS` `INTERRUPT`                                                                                 |
 | iteration        | (loops)                                                                                                                                                           |
 | leave            | (quit)                                                                                                                                                            |
-| loading          | `FLOAD` `SAVE` `RESTORE` `LOAO`                                                                                                                                   |
+| loading          | `FLOAD` `SAVE` `RESTORE` `LOAD`                                                                                                                                   |
 | location         | (pointer)                                                                                                                                                         |
-| loops            | `REPEAT` `PROG` `RETURN` `GO` `ACTIVATION` `AGAIN` `MAPF` `MAPR` `ILIST` `IVECTOR` `IUVECTOR` `ISTRING` `IBYTES` `IFORH`                                          |
+| loops            | `REPEAT` `PROG` `RETURN` `GO` `ACTIVATION` `AGAIN` `MAPF` `MAPR` `ILIST` `IVECTOR` `IUVECTOR` `ISTRING` `IBYTES` `IFORM`                                          |
 | macro            | `%` `%%` `LINK` `READ-TABLE` `PARSE-TABLE` `DEFMAC` `EXPAND` `MACRO`                                                                                              |
 | monitor          | `"READ"` `"WRITE"`                                                                                                                                                |
 | multi-processing | (coroutine)                                                                                                                                                       |
