@@ -178,6 +178,56 @@ def test_ch21_emulated_timers():
     assert ip._int_armed == 0
 
 
+def test_ch21_error_interrupt():
+    # docs/mdl/21-interrupts.md 21.8.11 -- an <ERROR> first offers itself to the
+    # "ERROR" interrupt; a handler may recover via <ERRET> (or <DISMISS val frame>).
+    from pymdl.reader import Reader
+    from pymdl.env import MDLError
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    # handler recovers, returning a value from the error frame
+    ev('<DEFINE EH (FRM TUP) <INT-LEVEL 0> <ERRET 42 .FRM>>')
+    ev('<ON "ERROR" ,EH 8>')
+    assert ev('<+ 1 <ERROR "boom">>') == '43'         # ERROR -> 42, then +1
+    # recover via DISMISS value+frame instead (ch21.7.3)
+    ev('<OFF "ERROR">')
+    ev('<DEFINE EH2 (FRM TUP) <DISMISS 77 .FRM 0>>')
+    ev('<ON "ERROR" ,EH2 8>')
+    assert ev('<ERROR "x">') == '77'
+    # a handler that does not recover -> falls into the normal (raising) ERROR,
+    # but it still observed the ERROR's argument TUPLE
+    ev('<OFF "ERROR">')
+    ev('<SETG SAW <>>')
+    ev('<DEFINE EH3 (FRM TUP) <SETG SAW .TUP>>')
+    ev('<ON "ERROR" ,EH3 8>')
+    with pytest.raises(MDLError):
+        ev('<ERROR "oops">')
+    assert unparse(ip.gval('SAW')) == '#TUPLE ["oops"]'   # a TUPLE of the args
+
+
+def test_ch21_global_monitors():
+    # docs/mdl/21-interrupts.md 21.8.9 -- READ/WRITE monitors on an ATOM's GVAL
+    # slot, set via a GLOC locative.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG WATCHED 1>')
+    ev('<SETG LOG ()>')
+    ev('<DEFINE WH (OBJ VAL FRM) <SETG LOG (.VAL !,LOG)>>')
+    ev('<ON "WRITE" ,WH 4 0 <GLOC WATCHED>>')
+    ev('<SETG WATCHED 7>')
+    assert ev(',LOG') == '(7)'                         # write fired
+    ev('<SETG OTHER 9>')                               # not monitored
+    assert ev(',LOG') == '(7)'
+    ev('<SETG RLOG ()>')
+    ev('<DEFINE RH (OBJ FRM) <SETG RLOG (R !,RLOG)>>')
+    ev('<ON "READ" ,RH 4 0 <GLOC WATCHED>>')
+    ev(',WATCHED')
+    assert ev(',RLOG') == '(R)'                        # read fired
+
+
 def test_ch21_read_write_monitors():
     # docs/mdl/21-interrupts.md 21.8.9 -- monitoring an object via a locative: a
     # WRITE/READ to the monitored slot fires the handler.

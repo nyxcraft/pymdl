@@ -251,7 +251,19 @@ def _run_handlers(interp, ih, hargs):
     interp._int_level = ih.nth(4).value
     try:
         for h in _handlers(ih):
-            r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
+            # ch21.5.2: a HANDLER may name a PROCESS to run in; honor it for <ME>/
+            # <RESUMER> (our coroutines share LVALs, so this is the observable part)
+            proc = h.nth(4)
+            run_in = (proc if isinstance(proc, T.Process) and proc.id != 0
+                      and proc.state == "RESUMABLE" else None)
+            saved = getattr(interp, "_current_process", None)
+            if run_in is not None:
+                interp._current_process = run_in
+            try:
+                r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
+            finally:
+                if run_in is not None:
+                    interp._current_process = saved
             if _is(r, "DISMISS"):                # a handler dismissed the rest
                 break
     finally:
@@ -432,6 +444,26 @@ def monitor_write(interp, struct, index, newval):
             _fire_unqueued(interp, ih, [loc, newval, _frame_obj(interp, "PUT")])
 
 
+def monitor_gval(interp, name, oblist):
+    """READ monitor on an ATOM's GVAL slot (ch21.8.9), keyed off a GLOC locative."""
+    reg = getattr(interp, "_rmon", None)
+    if reg:
+        ih = reg.get(("g", (name, oblist)))
+        if ih is not None:
+            loc = T.Locative("dict", interp.gvals, (name, oblist), "LOCD")
+            _fire_unqueued(interp, ih, [loc, _frame_obj(interp, "GVAL")])
+
+
+def monitor_setg(interp, name, oblist, newval):
+    """WRITE monitor on an ATOM's GVAL slot (ch21.8.9)."""
+    reg = getattr(interp, "_wmon", None)
+    if reg:
+        ih = reg.get(("g", (name, oblist)))
+        if ih is not None:
+            loc = T.Locative("dict", interp.gvals, (name, oblist), "LOCD")
+            _fire_unqueued(interp, ih, [loc, newval, _frame_obj(interp, "SETG")])
+
+
 # --- input-driven sources: BLOCKED / UNBLOCKED (ch21.8.7-8) ----------------
 # Called from env._read_line around a real (blocking) terminal read.
 
@@ -539,9 +571,21 @@ def _drain_gc(interp):
 
 @subr("DISMISS")
 def s_dismiss(interp, args):
-    """<DISMISS value ...> -- a handler's value of TYPE DISMISS stops the rest of
-    the action list (ch21.3/21.7.3).  We return the value CHTYPEd to DISMISS."""
+    """<DISMISS value activation int-level> (ch21.7.3).  With an *activation*, it
+    returns *value* from that ACTIVATION (an ERRET/RETURN-like transfer), after
+    setting INT-LEVEL (the *int-level* arg, else leaving it).  With no activation,
+    it returns to the place interrupted from: we yield a DISMISS-typed value,
+    which stops the rest of the handler action list (ch21.3)."""
     val = args[0] if args else T.False_()
+    if len(args) > 1 and args[1] is not None and not T.is_false(args[1]):
+        from .builtins2 import _resolve_frame, _error_frames
+        from ..env import ErretTransfer, ReturnTransfer
+        act = _resolve_frame(interp, args[1])
+        if act is not None:
+            if len(args) > 2 and isinstance(args[2], T.Fix):
+                interp._int_level = args[2].value
+            errs = _error_frames(interp)
+            raise (ErretTransfer if act in errs else ReturnTransfer)(act, val)
     return val.chtype("DISMISS") if hasattr(val, "chtype") else T.Atom("DISMISS").chtype("DISMISS")
 
 

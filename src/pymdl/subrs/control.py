@@ -249,6 +249,9 @@ def s_setg(interp, args):
         pat = interp.gdecls.get((a.name, a.oblist))
         if pat is not None and not matches(interp, val, pat):
             raise MDLError(f"DECL violation: SETG {a.name} is a {val.type_name}", val)
+    if interp._wmon:                              # ch21.8.9 WRITE monitor
+        from .interrupts import monitor_setg
+        monitor_setg(interp, a.name, a.oblist, val)
     return interp.setg(a.name, val, a.oblist)
 
 
@@ -260,6 +263,9 @@ def s_lval(interp, args):
 @subr("GVAL")
 def s_gval(interp, args):
     a = _atom_arg(args[0], "GVAL")
+    if interp._rmon:                              # ch21.8.9 READ monitor
+        from .interrupts import monitor_gval
+        monitor_gval(interp, a.name, a.oblist)
     return interp.gval(a.name, a.oblist)
 
 

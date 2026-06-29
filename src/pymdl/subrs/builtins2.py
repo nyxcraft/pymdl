@@ -161,12 +161,62 @@ def s_listen(interp, args):
     return _error_level(interp, args, is_error=False)
 
 
+_NO_HANDLE = object()
+
+
+def _fire_error_interrupt(interp, args):
+    """ch21.8.11: an error first offers itself to the "ERROR" interrupt.  Handlers
+    are applied to (FRAME-of-the-error, TUPLE-of-args); one that "takes care of
+    it" does <INT-LEVEL 0> then <ERRET value frame> to return from the error.
+    Returns the handled value, or _NO_HANDLE to fall into the normal ERROR.  Not
+    fired if INT-LEVEL is already >= the interrupt's priority (cannot be queued)."""
+    from .interrupts import _find_ih, _handlers, _is
+    ih = _find_ih(interp, T.String("ERROR"))
+    if not _is(ih, "IHEADER") or ih.nth(2).value != 0:
+        return _NO_HANDLE
+    if ih.nth(4).value <= getattr(interp, "_int_level", 0):
+        return _NO_HANDLE
+    handlers = _handlers(ih)
+    if not handlers:
+        return _NO_HANDLE
+    from ..env import Activation, ErretTransfer
+    from .control import _frame_obj
+    act = Activation()
+    act.funct = T.Atom("ERROR")
+    act.args = T.Vector(list(args)).chtype("TUPLE")
+    errs = _error_frames(interp)
+    stack = interp.__dict__.setdefault("_frames", [])
+    stack.append(act)
+    errs.append(act)
+    frame = _frame_obj(act)
+    tup = T.Vector(list(args)).chtype("TUPLE")
+    try:
+        for h in handlers:                          # ch21.8.11: TUPLE of args
+            r = _ev.apply_evaluated(interp, h.nth(3), [frame, tup])
+            if getattr(r, "type_name", None) == "DISMISS":
+                break
+        return _NO_HANDLE                           # no handler took care of it
+    except ErretTransfer as e:
+        if e.target is act:
+            return e.value                          # handled: ERRET from the error
+        raise
+    finally:
+        if errs and errs[-1] is act:
+            errs.pop()
+        if stack and stack[-1] is act:
+            stack.pop()
+
+
 @subr("ERROR")
 def s_error(interp, args):
-    """<ERROR ...> -- signal an error.  With ``interp.interactive_errors`` set it
-    PRINTs ``*ERROR*`` and enters a resumable LISTEN level (ch16.2), returning
-    whatever ERRET/RETRY yield; otherwise (batch/default) it raises an MDLError,
-    so the SUBR that called ERROR propagates it."""
+    """<ERROR ...> -- signal an error.  It first fires the "ERROR" interrupt
+    (ch21.8.11); a handler may <INT-LEVEL 0> + <ERRET> to recover, whose value is
+    returned.  Otherwise, with ``interp.interactive_errors`` it PRINTs ``*ERROR*``
+    and enters a resumable LISTEN level (ch16.2); else (batch/default) it raises
+    an MDLError."""
+    handled = _fire_error_interrupt(interp, args)
+    if handled is not _NO_HANDLE:
+        return handled
     if getattr(interp, "interactive_errors", False):
         return _error_level(interp, args, is_error=True)
     msg = " ".join(princ(a) if isinstance(a, T.String) else unparse(a) for a in args)
