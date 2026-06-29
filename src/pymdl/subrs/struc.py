@@ -160,6 +160,8 @@ def s_putrest(interp, args):
 @subr("MEMQ")
 def s_memq(interp, args):
     x, o = args[0], args[1]
+    if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
+        raise MDLError("MEMQ: second argument is not a structure", o)
     for idx in range(o.length()):
         if eq_exact(x, o.nth(idx + 1)):
             return o.view(idx)
@@ -169,6 +171,8 @@ def s_memq(interp, args):
 @subr("MEMBER")
 def s_member(interp, args):
     x, o = args[0], args[1]
+    if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
+        raise MDLError("MEMBER: second argument is not a structure", o)
     for idx in range(o.length()):
         if x == o.nth(idx + 1):
             return o.view(idx)

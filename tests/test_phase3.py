@@ -50,6 +50,20 @@ def test_memq_returns_shared_tail(ip):
     assert s(".V", ip) == "[1 2 77 4]"
 
 
+def test_memq_member_nonstructure_is_mdl_error(ip):
+    # MEMQ/MEMBER on a non-structured 2nd arg signal a catchable MDL TYPE error,
+    # not a raw Python AttributeError (regression: docs/reports memq AttributeError).
+    from pymdl.env import MDLError
+    for src in ("<MEMQ 1 2>", "<MEMBER 1 2>", "<MEMQ !\\. 0>"):
+        with pytest.raises(MDLError):
+            ev(src, ip)
+    # still works on every STRUCTURED type, including STRING
+    assert s("<MEMQ 2 (1 2 3)>", ip) == "(2 3)"
+    assert s('<MEMQ !\\b "abc">', ip) == '"bc"'
+    assert s("<MEMBER 2 [1 2 3]>", ip) == "[2 3]"
+    assert T.is_false(ev("<MEMQ 9 (1 2 3)>", ip))
+
+
 # --- associations ----------------------------------------------------------
 def test_putprop_getprop(ip):
     s("<PUTPROP FOO COLOR RED>", ip)
