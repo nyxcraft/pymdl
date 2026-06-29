@@ -64,6 +64,16 @@ def test_memq_member_nonstructure_is_mdl_error(ip):
     assert T.is_false(ev("<MEMQ 9 (1 2 3)>", ip))
 
 
+def test_mapf_nonstructure_is_mdl_error(ip):
+    # MAPF/MAPR over a non-structure signal a catchable MDL TYPE error, not a raw
+    # AttributeError (regression: docs/reports mapf-slen-raw-attributeerror).
+    from pymdl.env import MDLError
+    for src in ("<MAPF <> ,LENGTH <QUOTE FOO>>", "<MAPR <> ,LENGTH 5>"):
+        with pytest.raises(MDLError):
+            ev(src, ip)
+    assert s("<MAPF ,LIST <FUNCTION (N) <* .N .N>> '(1 2 3)>", ip) == "(1 4 9)"
+
+
 # --- associations ----------------------------------------------------------
 def test_putprop_getprop(ip):
     s("<PUTPROP FOO COLOR RED>", ip)

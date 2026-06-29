@@ -332,7 +332,12 @@ def _elem(struct, i):
 
 
 def _slen(struct):
-    return len(struct.value) if isinstance(struct, T.String) else len(struct.items)
+    if isinstance(struct, T.String):
+        return len(struct.value)
+    items = getattr(struct, "items", None)        # _Seq, OBLIST, ... are mappable
+    if items is not None:
+        return len(items)
+    raise MDLError("MAPF/MAPR: argument is not a structure", struct)
 
 
 def _do_map(interp, args, by_rest):
