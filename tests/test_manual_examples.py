@@ -614,6 +614,26 @@ def test_readchr_in_read_macro_drives_active_reader():
     assert unparse(Reader("@hello!", ip, read_table=rt).read()) == '"hello"'
 
 
+def test_read_uses_oblist_argument():
+    # docs/mdl/11.3: <READ channel eof look-up read-table> -- atoms read are
+    # interned along the 3rd-arg OBLIST (or LIST of OBLISTs), not the current
+    # .OBLIST (regression: docs/reports read-ignores-oblist-argument).
+    import pymdl
+    from pymdl.reader import Reader
+    from pymdl import types as T
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return evaluate(ip, Reader(s, ip).read())
+    tgt = ev("<SETG TARGET <MOBLIST TARGET 1>>")
+    ev("<SET OBLIST (<MOBLIST CURRENT 1> <ROOT>)>")     # current path: no TARGET
+    ch = T.Vector([T.Fix(0) for _ in range(20)]).chtype("CHANNEL")
+    ch._filedata = "FOO\n"; ch._filepos = 0
+    ip.setg("CH", ch)
+    ev("<READ ,CH <> (,TARGET <ROOT>)>")
+    assert "FOO" in tgt.table                           # interned in the supplied oblist
+    assert "FOO" not in ip.oblists.get("CURRENT").table
+
+
 def test_read_table_significant_whitespace():
     # Regression (docs/reports skip-ws-skips-readtable-significant-whitespace):
     # a read-table can promote a whitespace char (e.g. LF) to a significant token;

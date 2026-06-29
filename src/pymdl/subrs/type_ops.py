@@ -21,7 +21,15 @@ def s_chtype(interp, args):
     obj, ty = args[0], args[1]
     if not isinstance(ty, T.Atom):
         raise MDLError("CHTYPE needs a type ATOM", ty)
-    return _shallow_copy(obj).chtype(ty.name)
+    name = ty.name
+    # CHARACTER and FIX are both PRIMTYPE WORD, so CHTYPE between them reinterprets
+    # the word (ch6): a CHARACTER's word is its ASCII code (<CHTYPE !\Q FIX> => 81)
+    # and back (<CHTYPE 65 CHARACTER> => !\A).  EDIT/ZAP compare chars this way.
+    if name == "FIX" and isinstance(obj, T.Character):
+        return T.Fix(ord(obj.ch))
+    if name == "CHARACTER" and isinstance(obj, T.Fix):
+        return T.Character(chr(obj.value & 0x7F))
+    return _shallow_copy(obj).chtype(name)
 
 
 @subr("CHUTYPE")

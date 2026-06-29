@@ -175,12 +175,11 @@ def _readstring_file(buf, ch, data, arg):
         end = pos
         found = False
         while end < n and (end - pos) < buflen:
-            c = data[end]
-            end += 1
-            if c in breaks:
+            if data[end] in breaks:
                 found = True
-                break
-        chunk = data[pos:end]
+                break                        # stop AT the break char -- leave it in
+            end += 1                         # the input, and don't store it (ch11.4.1.2)
+        chunk = data[pos:end]                # excludes the break char
         ch._eof = not found and end >= n     # EOF reached before a break char
     else:
         chunk = data[pos:pos + min(buflen, n - pos)]
@@ -230,27 +229,42 @@ def s_read(interp, args):
     if ar is not None and not args:
         return ar.read()
     ch = args[0] if args else None
-    # fullest call <READ channel eof-routine look-up read-table:vector>; a VECTOR
-    # 4th arg is the read-table to use for this call (ch17.1.3.1).
+    # fullest call <READ channel eof-routine look-up read-table:vector> (ch11.3):
+    # the 3rd arg is the OBLIST (or LIST of OBLISTs) to read against, the 4th a
+    # VECTOR read-table to use for this call (ch17.1.3.1).
     rt = args[3] if len(args) > 3 and isinstance(args[3], T._Seq) else None
-    data = getattr(ch, "_filedata", None)
-    if data is not None:
-        r = Reader(data, interp, read_table=rt)
-        r.i = ch._filepos
-        try:
-            r._skip_ws()
-        except Exception:
-            pass
-        if r.i >= len(data):
-            if len(args) > 1:
-                from .. import eval as _ev
-                return _ev.evaluate(interp, args[1])
-            return T.False_()
-        obj = r.read()
-        ch._filepos = r.i
-        return obj
-    line = interp._read_line()
-    return _read1(line) if line else T.False_()
+    lookup = args[2] if len(args) > 2 else None
+    path = None                                 # an explicit OBLIST path for this read
+    if lookup is not None and getattr(lookup, "type_name", "") == "OBLIST":
+        path = T.List([lookup])
+    elif (isinstance(lookup, T._Seq) and getattr(lookup, "type_name", "") == "LIST"
+          and getattr(lookup, "items", None)):
+        path = lookup
+    bound = False
+    if path is not None:                        # bind .OBLIST so atoms read intern there
+        interp.bind("OBLIST", path); bound = True
+    try:
+        data = getattr(ch, "_filedata", None)
+        if data is not None:
+            r = Reader(data, interp, read_table=rt)
+            r.i = ch._filepos
+            try:
+                r._skip_ws()
+            except Exception:
+                pass
+            if r.i >= len(data):
+                if len(args) > 1:
+                    from .. import eval as _ev
+                    return _ev.evaluate(interp, args[1])
+                return T.False_()
+            obj = r.read()
+            ch._filepos = r.i
+            return obj
+        line = interp._read_line()
+        return _read1(line) if line else T.False_()
+    finally:
+        if bound:
+            interp.unbind("OBLIST")
 
 
 def _read_char(interp, args, peek):

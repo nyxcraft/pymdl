@@ -108,6 +108,38 @@ def test_frand_ampersand_printer():
     assert "&" in big and big != "[" + " ".join(["1"] * 60) + "]"
 
 
+def _string_channel(commands):
+    """An in-memory READ CHANNEL whose input is ``commands`` (for driving the
+    char-level interactive tools without a TTY)."""
+    from pymdl import types as T
+    ch = T.Vector([T.Fix(0) for _ in range(20)]).chtype("CHANNEL")
+    ch._filedata = commands
+    ch._filepos = 0
+    return ch
+
+
+def test_edit_runs_a_session():
+    # docs/mdl-environment 3.2: EDIT is the interactive structure editor; driven
+    # from an in-memory input channel it opens an object, runs commands (PT =
+    # pretty-print the whole open object, with the cursor '|'), and Q quits.
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "EDIT">')
+    ev("<DEFINE FOO (N) <+ .N 1>>")
+    ch = _string_channel("PT\nQ\n")
+    ip.setg("INCHAN", ch); ip.set_lval("INCHAN", ch)
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader("<EDIT ,FOO>", ip).read())
+    ip.out = None
+    out = buf.getvalue()
+    assert "#FUNCTION" in out and "<+ .N 1>" in out   # printed the function
+    assert "|" in out                                 # with the edit cursor
+
+
 def test_frlval_shows_binding_per_frame():
     # docs/mdl-environment 3.1.4: FRLVAL shows an ATOM's binding at each frame down
     # the control stack -- exercising frame-aware <BOUND? a frame> / <LLOC a frame>.
