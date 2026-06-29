@@ -334,6 +334,13 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
         act._below = _frames[-1] if _frames else None
         _frames.append(act)
         pushed_frame = True
+        # the parameters were bound before this frame was pushed, so bind() tagged
+        # them with the CALLER; re-tag them to this frame so <LLOC atom frame>
+        # attributes a binding to the function that made it (ch16 / FRLVAL).
+        for nm in bound:
+            fr = interp.lval_frames.get(nm)
+            if fr:
+                fr[-1] = act
 
         pushed_decl = False
         if interp.enforce_decl:

@@ -116,6 +116,10 @@ class Interpreter:
     def __init__(self):
         self.gvals: dict[str, T.Object] = {}
         self.lvals: dict[str, list] = {}     # name -> stack of values
+        # parallel to lvals: the FUNCTION Activation that created each binding,
+        # so <BOUND? atom frame> / <LLOC atom frame> can ask which binding is
+        # visible at a given FRAME (ch16 / FRLVAL).  Best-effort (debug only).
+        self.lval_frames: dict[str, list] = {}
         self.activations: list = []          # PROG/REPEAT/FUNCTION targets
         self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
         self.assocs: dict = {}               # (item-key, indicator-key) -> value
@@ -233,15 +237,21 @@ class Interpreter:
     def set_lval(self, name: str, value: T.Object) -> T.Object:
         stk = self.lvals.get(name)
         if stk:
-            stk[-1] = value
+            stk[-1] = value                  # replace in place; binding frame unchanged
         else:
-            self.lvals[name] = [value]       # lenient top-level SET
+            self.lvals[name] = [value]       # lenient top-level SET (no frame)
+            self.lval_frames[name] = [None]
         return value
 
     def bind(self, name: str, value: T.Object) -> None:
         self.lvals.setdefault(name, []).append(value)
+        frames = self.__dict__.get("_frames")
+        self.lval_frames.setdefault(name, []).append(frames[-1] if frames else None)
 
     def unbind(self, name: str) -> None:
+        fr = self.lval_frames.get(name)
+        if fr:
+            fr.pop()
         stk = self.lvals.get(name)
         if stk:
             stk.pop()

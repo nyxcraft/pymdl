@@ -38,6 +38,11 @@ def eq_exact(a, b):
         if getattr(a, "uninterned", False) or getattr(b, "uninterned", False):
             return False
         return a.name == b.name and a.oblist == b.oblist
+    # two LOCATIVEs are ==? when they point at the same cell (ch12): same kind,
+    # same backing container, same key/index -- so e.g. <LLOC X F1> and
+    # <LLOC X F2> compare equal when they reference the same binding (FRLVAL).
+    if isinstance(a, T.Locative) and isinstance(b, T.Locative):
+        return (a.kind == b.kind and a.container is b.container and a.key == b.key)
     # structures are ==? when they are the same pointer: same backing store at
     # the same offset (two REST/BACK views of one structure compare equal)
     if (isinstance(a, (T._Seq, T.String)) and type(a) is type(b)):

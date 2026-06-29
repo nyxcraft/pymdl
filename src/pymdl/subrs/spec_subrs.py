@@ -38,10 +38,42 @@ def s_structuredp(interp, args):
     return _bool(isinstance(args[0], (T._Seq, T.String)))
 
 
+def _frame_act(obj):
+    """The Activation a FRAME/ACTIVATION argument refers to, else None."""
+    return getattr(obj, "_frame", None) or getattr(obj, "_activation", None)
+
+
+def _binding_index_at(interp, name, frame_act):
+    """Index in lvals[name] of the binding visible AT ``frame_act`` (ch16): the
+    most recent binding made by that frame or one of its callers (its _below
+    chain); a frame-less binding (None, e.g. a global SET) is always visible.
+    Returns None if the atom has no binding visible there."""
+    stk = interp.lvals.get(name)
+    if not stk:
+        return None
+    if frame_act is None:
+        return len(stk) - 1
+    visible = set()
+    a = frame_act
+    while a is not None:
+        visible.add(id(a))
+        a = getattr(a, "_below", None)
+    fr = interp.lval_frames.get(name, [])
+    for i in range(len(stk) - 1, -1, -1):
+        f = fr[i] if i < len(fr) else None
+        if f is None or id(f) in visible:
+            return i
+    return None
+
+
 @subr("BOUND?")
 def s_boundp(interp, args):
+    a = _atom(args, "BOUND?")
+    # <BOUND? atom frame>: is the atom bound as seen from that FRAME (ch16/FRLVAL)
+    if len(args) > 1 and _frame_act(args[1]) is not None:
+        return _bool(_binding_index_at(interp, a.name, _frame_act(args[1])) is not None)
     # has a local binding (we don't separate "bound but unassigned")
-    return _bool(interp.assigned(_atom(args, "BOUND?").name))
+    return _bool(interp.assigned(a.name))
 
 
 @subr("GBOUND?")
@@ -566,11 +598,17 @@ _AT_LOCTYPE = {"LIST": "LOCL", "VECTOR": "LOCV", "UVECTOR": "LOCU",
 
 @subr("LLOC")
 def s_lloc(interp, args):
-    """Locative (LOCD) to the current binding of an ATOM's LVAL."""
+    """<LLOC atom [frame]> -- locative (LOCD) to an ATOM's LVAL binding: the
+    current one, or (with a FRAME) the binding visible at that frame (ch16)."""
     a = _atom(args, "LLOC")
     stk = interp.lvals.get(a.name)
     if not stk:
         raise MDLError("LLOC of an unbound ATOM", a)
+    if len(args) > 1 and _frame_act(args[1]) is not None:
+        idx = _binding_index_at(interp, a.name, _frame_act(args[1]))
+        if idx is None:
+            raise MDLError("LLOC of an unbound ATOM", a)
+        return T.Locative("list", stk, idx, "LOCD")
     return T.Locative("list", stk, len(stk) - 1, "LOCD")
 
 

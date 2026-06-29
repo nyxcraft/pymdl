@@ -1187,6 +1187,21 @@ def test_ch16_error_default_raises():
         evaluate(ip, read('<ERROR "boom">'))
 
 
+def test_frame_aware_lloc_and_locative_equality():
+    # ch12/ch16: <LLOC atom frame> gives the binding visible AT that frame; two
+    # locatives to the same cell are ==? (used by FRLVAL to detect changes).
+    import io
+    ip = new_interpreter(); ip.out = io.StringIO()
+    # nested bindings of X; capture the frames and check LLOC/IN per frame
+    evaluate(ip, read("<DEFINE INNER (X) "
+                      "  <LIST <IN <LLOC X <FRAME>>>"            # X here (innermost)
+                      "        <IN <LLOC X <FRAME <FRAME>>>>"    # X one frame up
+                      "        <==? <LLOC X <FRAME>> <LLOC X <FRAME>>>>>"))
+    evaluate(ip, read("<DEFINE OUTER (X) <INNER <* .X 10>>>"))
+    res = unparse(evaluate(ip, read("<OUTER 4>")))   # X: OUTER=4, INNER=40
+    assert res == "(40 4 T)"   # innermost X=40, caller X=4, same-cell locatives ==?
+
+
 def test_ch16_frame_over_error_levels():
     # docs/mdl/16-errors-frames-etc.md 16.3.3/16.3.4 -- inside an ERROR's LISTEN
     # loop, <FRAME> is the ERROR level (== .LERR), <FUNCT <FRAME>> is ERROR, and

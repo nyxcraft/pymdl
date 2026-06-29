@@ -108,6 +108,25 @@ def test_frand_ampersand_printer():
     assert "&" in big and big != "[" + " ".join(["1"] * 60) + "]"
 
 
+def test_frlval_shows_binding_per_frame():
+    # docs/mdl-environment 3.1.4: FRLVAL shows an ATOM's binding at each frame down
+    # the control stack -- exercising frame-aware <BOUND? a frame> / <LLOC a frame>.
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev("<DEFINE D3 (X) <FRLVAL X>>")
+    ev("<DEFINE D2 (X) <D3 <* .X 10>>>")
+    ev("<DEFINE D1 (X) <D2 <+ .X 1>>>")
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader("<D1 5>", ip).read())   # X bound 5 -> 6 -> 60 down the stack
+    ip.out = None
+    out = buf.getvalue()
+    assert "60" in out and "6" in out               # the deeper bindings
+    assert "Toplevel binding: 5" in out             # the outermost (D1) binding
+
+
 def test_frmsp_framesp_lists_process_frames():
     # docs/mdl-environment 3.1.4: FRMSP's FRAMESP wraps FRAMES with a PROCESS/frame
     # spec; <FRAMESP> lists the current process's control stack.
