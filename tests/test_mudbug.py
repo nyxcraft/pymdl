@@ -66,6 +66,26 @@ def test_pprint_pretty_prints_a_function():
     assert big.count(".AAAAA") == 4
 
 
+def test_frames_walks_the_control_stack():
+    # docs/mdl-environment 3.1.4: FRAMES lists FUNCT and ARGS for frames down the
+    # control stack (FRM/FRAME walking), stopping at TOPLEVEL.
+    import io
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev("<DEFINE F2 (P Q) <FRAMES 5>>")
+    ev("<DEFINE F1 (A) <F2 .A 99>>")
+    buf = io.StringIO(); ip.out = buf
+    r = unparse(_ev.evaluate(ip, Reader("<F1 7>", ip).read()))
+    ip.out = None
+    out = buf.getvalue()
+    assert r == "TOPLEVEL"                       # walk bottomed out cleanly
+    assert "F2\t#TUPLE [7 99]" in out            # the caller frames with their args
+    assert "F1\t#TUPLE [7]" in out
+    assert "TOPLEVEL" not in out                 # stopped before listing TOPLEVEL
+
+
 def test_findatom_exact_and_wildcard_search():
     # docs/mdl-environment 3.8: FINDATOM searches atoms by name (exact or with the
     # = / * wildcards), reporting GASSIGNED/type info.

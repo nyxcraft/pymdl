@@ -327,7 +327,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
 
         act.funct = getattr(fn, "_defname", None)        # FRAME info (ch16)
         act.args = T.Vector(argvals).chtype("TUPLE")
-        interp.__dict__.setdefault("_frames", []).append(act)
+        _frames = interp.__dict__.setdefault("_frames", [])
+        # link to the caller's Activation so <FRAME f> can walk down the control
+        # stack even after f's own call has returned (FRM/FRAMES, ch16.3.3) -- the
+        # live list is popped on return, but the chain persists.
+        act._below = _frames[-1] if _frames else None
+        _frames.append(act)
         pushed_frame = True
 
         pushed_decl = False

@@ -54,6 +54,12 @@ def intern_builtins(interp) -> None:
     for (name, ob), val in list(interp.gvals.items()):
         if ob is None and isinstance(val, (T.Subr, T.Fsubr)) and name not in root.table:
             root.table[name] = T.Atom(name, _tag(root))
+    # canonical marker ATOMs that live in ROOT, so a bare reference anywhere
+    # (e.g. PP's FRAMES/FRM comparing <FUNCT frame> to TOPLEVEL) resolves to the
+    # same atom the interpreter uses, not a fresh per-package one.
+    for marker in ("TOPLEVEL",):
+        if marker not in root.table:
+            root.table[marker] = T.Atom(marker, _tag(root))
 
 
 def _name_of(o):

@@ -126,6 +126,7 @@ def _error_level(interp, args, is_error):
                          + " ".join(princ(a) if isinstance(a, T.String)
                                     else unparse(a) for a in args) + "\n")
     interp.out.write("LISTENING-AT-LEVEL %d PROCESS 1\n" % level)
+    act._below = stack[-1] if stack else None       # link to the frame that errored
     stack.append(act)
     errs.append(act)
     # ch16.3.3: the level's FRAME is bound to LERR!-INTERRUPTS ("last error").

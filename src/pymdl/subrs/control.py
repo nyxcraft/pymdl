@@ -510,16 +510,14 @@ def s_frame(interp, args):
     """<FRAME [frame]> — given a FRAME, the one stacked BEFORE it (a level deeper,
     bottoming out at the TOPLEVEL frame); with no argument, the topmost ERROR/
     LISTEN frame (LERR), else the topmost application frame (ch16.3.3)."""
-    frames = getattr(interp, "_frames", [])
     if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
         act = _frame_arg(interp, args, 0)
         if act is getattr(interp, "_toplevel_act", None):
             raise MDLError("no frame before TOPLEVEL")
-        try:
-            i = frames.index(act)
-        except ValueError:
-            raise MDLError("FRAME not on the control stack", args[0])
-        return _frame_obj(frames[i - 1] if i > 0 else _toplevel_frame(interp))
+        # follow the caller chain set at push (eval._apply_function); this works
+        # even after act's own call returned and left the live _frames list.
+        below = getattr(act, "_below", None)
+        return _frame_obj(below if below is not None else _toplevel_frame(interp))
     return _frame_obj(_top_frame(interp))
 
 

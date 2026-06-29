@@ -99,7 +99,7 @@ class Activation:
     (the applied ATOM) and ``args`` (the argument TUPLE).  PROG/REPEAT entries
     set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
     a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
-    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead")
+    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below")
     _counter = 0
 
     def __init__(self, name=None):
@@ -109,6 +109,7 @@ class Activation:
         self.is_prog = False
         self.body = None
         self.dead = False
+        self._below = None      # caller's Activation (FRAME control-stack chain)
 
 
 class Interpreter:
