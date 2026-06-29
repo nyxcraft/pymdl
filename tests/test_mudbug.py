@@ -5,11 +5,22 @@ over the package system and exercise them.
 """
 import io
 
+import pytest
+
 import pymdl
-from pymdl.mudbug import load_tool
+from pymdl.mudbug import load_tool, TOOLS
 from pymdl.reader import Reader
 from pymdl import eval as _ev
 from pymdl.printer import unparse
+
+
+@pytest.mark.parametrize("name", sorted(TOOLS))
+def test_tool_loads(name):
+    # every vendored MUDBUG tool loads as a package; at most one form is skipped
+    # (a benign ENTRY conflict with a builtin, or machinery we lack).
+    ip = pymdl.new_interpreter()
+    rep = load_tool(ip, name)
+    assert rep["ok"] >= rep["total"] - 1, (name, rep)
 
 
 def _ip():

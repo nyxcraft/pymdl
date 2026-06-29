@@ -25,6 +25,9 @@ TOOLS = {
     "TRACE": "trace.mud",
     "FINDATOM": "findatom.mud",
     "PP": "pprint.mud",
+    "EDIT": "edit.mud",
+    "DEBUGR": "debugr.mud",
+    "DFL": "dfl.mud",
 }
 
 

@@ -204,7 +204,7 @@
 		       <TERPRI .OUTCHAN>
 		       <RETURN TOPLEVEL>)
 		      (<AND		  ;"Don't print repetitious FSUBR args."
-			    <OR <AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>>
+			    <OR <AND <GASSIGNED? .FUNF> <TYPE? ,.FUNF FSUBR>>
 				<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>>
 			    <==? <FUNCT <SET FRMF <FRAME .F>>> EVAL>
 			    <TYPE? <SET X <1 <ARGS .FRMF>>> FORM>
