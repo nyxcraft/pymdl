@@ -99,6 +99,9 @@ def s_nth(interp, args):
     if isinstance(o, T._Seq):
         if not (1 <= i <= o.length()):
             raise MDLError("NTH out of range", o)
+        if interp._rmon:                          # ch21.8.9 READ monitor
+            from .interrupts import monitor_read
+            monitor_read(interp, o, i)
         return o.nth(i)
     raise MDLError("NTH of non-structure", o)
 
@@ -138,6 +141,9 @@ def s_put(interp, args):
         return o
     if not (1 <= i <= o.length()):
         raise MDLError("PUT out of range", o)
+    if interp._wmon:                              # ch21.8.9 WRITE monitor
+        from .interrupts import monitor_write
+        monitor_write(interp, o, i, val)
     o.set(i, val)
     return o
 

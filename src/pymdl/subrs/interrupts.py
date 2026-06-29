@@ -127,6 +127,12 @@ def s_event(interp, args):
     putprop(interp, item, _ind(), ih)
     if isinstance(natom, T.Atom) and natom.name == "CLOCK":
         _add_timer(interp, "CLOCK", 0.5, repeat=True)   # ITS slow-clock (ch21.8.6)
+    if isinstance(natom, T.Atom) and natom.name == "GC":
+        _arm_gc(interp); _arm(interp)                   # Python gc -> "GC" (ch21.8.4)
+    if isinstance(natom, T.Atom) and natom.name in ("BLOCKED", "UNBLOCKED"):
+        interp._block_armed = True; _arm(interp)        # input wait -> ch21.8.7-8
+    if isinstance(natom, T.Atom) and natom.name in ("READ", "WRITE"):
+        _register_monitor(interp, natom.name, which, ih)   # ch21.8.9 monitors
     return ih
 
 
@@ -187,6 +193,12 @@ def s_off(interp, args):
         ih.set(2, T.Fix(-1))
         if isinstance(natom, T.Atom) and natom.name in ("CLOCK", "REALT", "RUNT"):
             _add_timer(interp, natom.name, None, repeat=False)   # disarm its timer
+        if isinstance(natom, T.Atom) and natom.name == "GC":
+            _disarm_gc(interp); _arm(interp)
+        if isinstance(natom, T.Atom) and natom.name in ("READ", "WRITE"):
+            reg = getattr(interp, "_rmon" if natom.name == "READ" else "_wmon", None)
+            if reg is not None:
+                reg.pop(_loc_key(which), None)
         return ih
     return T.False_()
 
@@ -281,7 +293,10 @@ def s_interrupt(interp, args):
 # A timer is {name, interval, next, repeat}; when due it enqueues an occurrence.
 
 def _arm(interp):
-    interp._int_armed = len(getattr(interp, "_int_timers", ()))
+    interp._int_armed = (len(getattr(interp, "_int_timers", ()))
+                         + (1 if getattr(interp, "_ipc", None) else 0)
+                         + (1 if getattr(interp, "_gc_cb", None) else 0)
+                         + (1 if getattr(interp, "_block_armed", False) else 0))
 
 
 def _add_timer(interp, name, interval, repeat):
@@ -295,8 +310,13 @@ def _add_timer(interp, name, interval, repeat):
 
 
 def _poll(interp):
-    """Check timers and deliver any due/queued interrupts (a safe poll point)."""
+    """Check timers/IPC and deliver any due/queued interrupts (a safe poll point)."""
     import time
+    if getattr(interp, "_ipc", None):
+        from . import ipc
+        ipc.drain_ipc(interp)
+    if getattr(interp, "_gc_pending", None):
+        _drain_gc(interp)
     timers = getattr(interp, "_int_timers", None)
     if timers:
         now = time.monotonic()
@@ -349,6 +369,121 @@ def s_runtimer(interp, args):
         return T.False_()
     _add_timer(interp, "RUNT", args[0].value, repeat=False)
     return args[0]
+
+
+# --- READ/WRITE monitors (ch21.8.9): fire when a monitored slot is used --------
+# A monitor is set via a locative `which`; we key the slot so the read/write hooks
+# (eval._apply_index and the NTH/PUT subrs) can find it.  These cannot be queued.
+
+def _loc_key(loc):
+    if not isinstance(loc, T.Locative):
+        return None
+    if loc.kind == "struct":
+        return ("s", id(loc.container), loc.key)
+    if loc.kind == "dict":
+        return ("g", loc.key)
+    if loc.kind == "list":
+        return ("l", id(loc.container), loc.key)
+    return None
+
+
+def _register_monitor(interp, name, which, ih):
+    key = _loc_key(which)
+    if key is None:
+        return
+    reg = "_rmon" if name == "READ" else "_wmon"
+    interp.__dict__.setdefault(reg, {})[key] = ih
+
+
+def _fire_unqueued(interp, ih, hargs):
+    """READ/WRITE occurrences cannot be queued (ch21.8.9): error if INT-LEVEL is
+    too high, else run the handlers now."""
+    if not _is(ih, "IHEADER") or ih.nth(2).value != 0:
+        return
+    if ih.nth(4).value <= getattr(interp, "_int_level", 0):
+        raise MDLError("READ/WRITE interrupt cannot be queued at this INT-LEVEL")
+    _run_handlers(interp, ih, hargs)
+
+
+def _frame_obj(interp, opname):
+    f = T.Atom(opname)
+    f.type_name = "FRAME"                         # a stand-in #FRAME naming the op
+    return f
+
+
+def monitor_read(interp, struct, index):
+    reg = getattr(interp, "_rmon", None)
+    if reg:
+        ih = reg.get(("s", id(struct), index))
+        if ih is not None:
+            loc = T.Locative("struct", struct, index, "LOCV")
+            _fire_unqueued(interp, ih, [loc, _frame_obj(interp, "NTH")])
+
+
+def monitor_write(interp, struct, index, newval):
+    reg = getattr(interp, "_wmon", None)
+    if reg:
+        ih = reg.get(("s", id(struct), index))
+        if ih is not None:
+            loc = T.Locative("struct", struct, index, "LOCV")
+            _fire_unqueued(interp, ih, [loc, newval, _frame_obj(interp, "PUT")])
+
+
+# --- input-driven sources: BLOCKED / UNBLOCKED (ch21.8.7-8) ----------------
+# Called from env._read_line around a real (blocking) terminal read.
+
+def on_input_block(interp):
+    ih = _find_ih(interp, T.String("BLOCKED"))
+    if _is(ih, "IHEADER") and ih.nth(2).value == 0:
+        from .process import _current
+        _fire(interp, ih, [_current(interp)])
+
+
+def on_input_unblock(interp):
+    ih = _find_ih(interp, T.String("UNBLOCKED"))
+    if _is(ih, "IHEADER") and ih.nth(2).value == 0:
+        ch = interp.gval("INCHAN") if interp.gassigned("INCHAN", None) else T.False_()
+        _fire(interp, ih, [ch])
+
+
+# --- GC source (ch21.8.4): Python's gc, surfaced as the MDL "GC" interrupt ----
+
+def _gc_callback_factory(interp):
+    def _cb(phase, info):
+        if phase == "stop":                      # just after a Python collection
+            interp.__dict__.setdefault("_gc_pending", []).append(info)
+    return _cb
+
+
+def _arm_gc(interp):
+    import gc
+    if getattr(interp, "_gc_cb", None) is None:
+        cb = _gc_callback_factory(interp)
+        interp._gc_cb = cb
+        gc.callbacks.append(cb)
+
+
+def _disarm_gc(interp):
+    import gc
+    cb = getattr(interp, "_gc_cb", None)
+    if cb is not None:
+        try:
+            gc.callbacks.remove(cb)
+        except ValueError:
+            pass
+        interp._gc_cb = None
+
+
+def _drain_gc(interp):
+    pend = getattr(interp, "_gc_pending", None)
+    if not pend:
+        return
+    n = len(pend)
+    pend.clear()
+    ih = _find_ih(interp, T.String("GC"))
+    if _is(ih, "IHEADER"):
+        for _ in range(n):                       # (seconds, cause, initiator) ch21.8.4
+            _fire(interp, ih, [T.Float(0.0), T.Fix(0), T.Atom("GC")])
 
 
 @subr("DISMISS")

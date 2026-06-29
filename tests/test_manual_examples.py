@@ -178,6 +178,88 @@ def test_ch21_emulated_timers():
     assert ip._int_armed == 0
 
 
+def test_ch21_read_write_monitors():
+    # docs/mdl/21-interrupts.md 21.8.9 -- monitoring an object via a locative: a
+    # WRITE/READ to the monitored slot fires the handler.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG LOG ()>')
+    ev('<SET A (1 2 3)>')
+    ev('<SET B <AT .A 2>>')
+    ev('<DEFINE WH (OBJ VAL FRM) <SETG LOG (.VAL !,LOG)>>')
+    ev('<ON "WRITE" ,WH 4 0 .B>')
+    ev('<2 .A 20>')                                   # monitored -> fires
+    assert ev(',LOG') == '(20)'
+    ev('<1 .A 10>')                                   # not monitored -> silent
+    assert ev(',LOG') == '(20)'
+    ev('<OFF "WRITE" .B>')
+    ev('<2 .A 99>')                                   # monitor removed
+    assert ev(',LOG') == '(20)'
+    # READ monitor
+    ev('<SETG RLOG ()>')
+    ev('<DEFINE RH (OBJ FRM) <SETG RLOG (READ !,RLOG)>>')
+    ev('<ON "READ" ,RH 4 0 <AT .A 3>>')
+    ev('<3 .A>')
+    assert ev(',RLOG') == '(READ)'
+
+
+def test_ch21_gc_interrupt():
+    # docs/mdl/21-interrupts.md 21.8.4 -- the "GC" interrupt, surfaced from
+    # Python's own garbage collector and delivered at a poll point.
+    import gc
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG N 0>')
+    ev('<DEFINE GH (S C I) <SETG N <+ ,N 1>>>')
+    ev('<ON "GC" ,GH 11>')
+    gc.collect()
+    ev('<SLEEP 0>')                                   # poll delivers it
+    assert int(ev(',N')) >= 1
+    ev('<OFF "GC">')
+
+
+def test_ch21_blocked_interrupt():
+    # docs/mdl/21-interrupts.md 21.8.7 -- "BLOCKED" fires when a real terminal
+    # read would wait.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG BL 0>')
+    ev('<DEFINE BH (P) <SETG BL <+ ,BL 1>>>')
+    ev('<ON "BLOCKED" ,BH 5>')
+    ip.input_reader = lambda: "x"
+    ip._read_line()
+    assert ev(',BL') == '1'
+
+
+def test_ch21_ipc_domain_sockets():
+    # docs/mdl/23.4 / 21.8.12 -- IPC over a Unix domain socket between two
+    # interpreters; an incoming message fires the "IPC" interrupt.
+    import time
+    from pymdl.reader import Reader
+    A = new_interpreter()
+    B = new_interpreter()
+    def evA(s): return unparse(evaluate(A, Reader(s, A).read()))
+    def evB(s): return unparse(evaluate(B, Reader(s, B).read()))
+    try:
+        evB('<SETG GOT ()>')
+        evB('<DEFINE IPCH (BODY TYP F1 F2) <SETG GOT (.BODY !,GOT)>>')
+        evB('<IPC-ON "worker" "1">')
+        evB('<ON "IPC" ,IPCH 1>')
+        assert evA('<SEND "worker" "1" "hello" 0 "boss" "1">') == 'T'
+        assert evA('<SEND "ghost" "x" "hi">') == '#FALSE ()'   # no listener
+        time.sleep(0.15)
+        evB('<SLEEP 0>')                              # poll delivers the message
+        assert evB(',GOT') == '("hello")'
+    finally:
+        evB('<IPC-OFF>')
+
+
 def test_ch21_sleep_and_hang():
     # docs/mdl/21-interrupts.md 21.10 -- SLEEP returns T; HANG evaluates its pred
     # (no async interrupt source, so a non-FALSE pred returns, else it errors

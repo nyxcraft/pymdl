@@ -136,6 +136,8 @@ class Interpreter:
         self._any_stepping = 0               # >0 when a PROCESS is 1STEP'd (ch20.7.6)
         self._int_armed = 0                  # >0 when interrupt timers are armed (ch21.8)
         self._int_tick = 0                   # eval-poll throttle counter
+        self._rmon = {}                      # ch21.8.9 READ monitors (slot-key -> IHEADER)
+        self._wmon = {}                      # ch21.8.9 WRITE monitors
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the
@@ -173,6 +175,16 @@ class Interpreter:
         if self.input_lines:
             return self.input_lines.pop(0)
         if self.input_reader is not None:
+            # a real blocking terminal read -> "BLOCKED"/"UNBLOCKED" (ch21.8.7-8)
+            if self._int_armed:
+                from .subrs.interrupts import on_input_block, on_input_unblock
+                on_input_block(self)
+                try:
+                    return self.input_reader()
+                except EOFError:
+                    raise SystemExit(0)
+                finally:
+                    on_input_unblock(self)
             try:
                 return self.input_reader()
             except EOFError:

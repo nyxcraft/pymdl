@@ -1,0 +1,189 @@
+"""Inter-process communication (ch23.4) -- the "IPC" interrupt, emulated.
+
+On ITS the IPC device let one MDL job send messages to another, identified by a
+pair of "sixbit" name STRINGs; an incoming message fired the "IPC" interrupt
+(ch21.8.12).  The faithful modern analog is a **Unix domain datagram socket**:
+each listening MDL identity (name1, name2) binds a socket at a deterministic path
+under a shared rendezvous directory, so two pymdl instances on one machine can
+talk.  A background thread does the blocking recv and only *enqueues* messages;
+they are delivered to handlers on the main thread at the next interrupt poll
+(ch21.7.1's "well-defined points") -- so no MDL ever runs on two threads at once.
+
+    <IPC-ON n1 n2>     listen as (n1,n2)        (defaults <UNAME> <JNAME>)
+    <IPC-OFF>          stop listening
+    <SEND on1 on2 body type mn1 mn2>      datagram to (on1,on2); FALSE if no one
+    <SEND-WAIT ...>    like SEND, but retry until accepted
+    "IPC" interrupt -> handler (body type from1 from2)
+
+Rendezvous dir: $PYMDL_IPC_DIR, else <tmpdir>/pymdl-ipc.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import socket
+import tempfile
+import threading
+import time
+
+from .. import types as T
+from ..env import MDLError
+from ..printer import unparse
+from .registry import subr
+
+
+def _ipc_dir():
+    d = os.environ.get("PYMDL_IPC_DIR") or os.path.join(tempfile.gettempdir(), "pymdl-ipc")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _ipc_path(n1, n2):
+    tag = hashlib.sha1(f"{n1}\0{n2}".encode()).hexdigest()[:16]
+    return os.path.join(_ipc_dir(), f"ipc_{tag}.sock")
+
+
+def _uname(interp):
+    return getattr(interp, "_ipc_uname", "player")
+
+
+def _jname(interp):
+    return getattr(interp, "_ipc_jname", "mdl")
+
+
+def _body_text(body):
+    return unparse(body)
+
+
+@subr("IPC-ON")
+def s_ipc_on(interp, args):
+    """<IPC-ON n1 n2> -- listen for IPC messages as (n1, n2) (ch23.4.4)."""
+    from .interrupts import _name_atom, _assoc_item, getprop, _ind, s_event, _arm
+    n1 = args[0].value if args and isinstance(args[0], T.String) else _uname(interp)
+    n2 = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else _jname(interp)
+    _ipc_off(interp)                                   # one listener at a time
+    path = _ipc_path(n1, n2)
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    sock.bind(path)
+    sock.settimeout(0.2)
+    inbox, lock, stop = [], threading.Lock(), threading.Event()
+
+    def _reader():
+        while not stop.is_set():
+            try:
+                data, _ = sock.recvfrom(1 << 16)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            try:
+                msg = json.loads(data.decode("utf-8"))
+            except Exception:
+                continue
+            with lock:
+                inbox.append(msg)
+
+    th = threading.Thread(target=_reader, daemon=True)
+    interp._ipc = {"sock": sock, "thread": th, "path": path, "names": (n1, n2),
+                   "inbox": inbox, "lock": lock, "stop": stop}
+    # ensure an enabled "IPC" IHEADER exists (priority 1, ch23.4.4)
+    s_event(interp, [T.String("IPC"), T.Fix(1)])
+    th.start()
+    _arm(interp)                                        # so the EVAL poll delivers
+    return T.Atom("T")
+
+
+def _ipc_off(interp):
+    st = getattr(interp, "_ipc", None)
+    if not st:
+        return
+    st["stop"].set()
+    try:
+        st["sock"].close()
+    except OSError:
+        pass
+    try:
+        os.unlink(st["path"])
+    except OSError:
+        pass
+    interp._ipc = None
+    from .interrupts import _arm
+    _arm(interp)
+
+
+@subr("IPC-OFF")
+def s_ipc_off(interp, args):
+    """<IPC-OFF> -- stop listening on the IPC device (ch23.4.3)."""
+    _ipc_off(interp)
+    return T.Atom("T")
+
+
+def _do_send(interp, args):
+    on1 = args[0].value
+    on2 = args[1].value
+    body = args[2] if len(args) > 2 else T.String("")
+    typ = args[3].value if len(args) > 3 and isinstance(args[3], T.Fix) else 0
+    mn1 = args[4].value if len(args) > 4 and isinstance(args[4], T.String) else _uname(interp)
+    mn2 = args[5].value if len(args) > 5 and isinstance(args[5], T.String) else _jname(interp)
+    frame = json.dumps({"n1": mn1, "n2": mn2, "type": typ, "body": _body_text(body)})
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    try:
+        s.sendto(frame.encode("utf-8"), _ipc_path(on1, on2))
+        return True
+    except (FileNotFoundError, ConnectionRefusedError, OSError):
+        return False
+    finally:
+        s.close()
+
+
+@subr("SEND")
+def s_send(interp, args):
+    """<SEND on1 on2 body type mn1 mn2> -- send an IPC message; T if delivered,
+    #FALSE () if no one is listening (ch23.4.1)."""
+    if len(args) < 2:
+        raise MDLError("SEND needs: othern1 othern2 [body type myn1 myn2]", *args)
+    return T.Atom("T") if _do_send(interp, args) else T.False_()
+
+
+@subr("SEND-WAIT")
+def s_send_wait(interp, args):
+    """<SEND-WAIT ...> -- like SEND, but retry until accepted (ch23.4.1).  Capped
+    so it cannot hang a session indefinitely."""
+    if len(args) < 2:
+        raise MDLError("SEND-WAIT needs: othern1 othern2 [body type myn1 myn2]", *args)
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        if _do_send(interp, args):
+            return T.Atom("T")
+        time.sleep(0.05)
+    return T.False_()
+
+
+def drain_ipc(interp):
+    """Move any received IPC messages into the interrupt queue (called from the
+    interrupt poll, on the main thread).  Fires "IPC" with (body type from1
+    from2)."""
+    st = getattr(interp, "_ipc", None)
+    if not st:
+        return
+    with st["lock"]:
+        msgs = st["inbox"][:]
+        st["inbox"].clear()
+    if not msgs:
+        return
+    from .interrupts import _find_ih, _fire
+    from ..reader import Reader
+    ih = _find_ih(interp, T.String("IPC"))
+    for m in msgs:
+        try:
+            body = Reader(m.get("body", '""'), interp).read()
+        except Exception:
+            body = T.String(str(m.get("body", "")))
+        hargs = [body, T.Fix(int(m.get("type", 0))),
+                 T.String(m.get("n1", "")), T.String(m.get("n2", ""))]
+        _fire(interp, ih, hargs)

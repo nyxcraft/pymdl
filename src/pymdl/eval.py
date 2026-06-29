@@ -188,8 +188,14 @@ def _apply_index(interp, idx, args):
             struct.set(idx, args[1]); return args[1]
         return T.Character(struct.value[idx - 1])
     if len(args) >= 2:
+        if interp._wmon:                          # ch21.8.9 WRITE monitor
+            from .subrs.interrupts import monitor_write
+            monitor_write(interp, struct, idx, args[1])
         struct.set(idx, args[1])
         return args[1]
+    if interp._rmon:                              # ch21.8.9 READ monitor
+        from .subrs.interrupts import monitor_read
+        monitor_read(interp, struct, idx)
     return struct.nth(idx)
 
 
