@@ -23,6 +23,8 @@ _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 # vendored tool file -> the PACKAGE name it defines
 TOOLS = {
     "TRACE": "trace.mud",
+    "FINDATOM": "findatom.mud",
+    "PP": "pprint.mud",
 }
 
 

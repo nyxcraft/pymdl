@@ -57,6 +57,11 @@ def new_interpreter() -> Interpreter:
                            for _ in range(30)]).view(3).chtype("CHANNEL")
     interp.setg("OUTCHAN", outchan)
     interp.setg("INCHAN", inchan)
+    # MDL's listener also binds OUTCHAN/INCHAN as LVALs (the current channels):
+    # `.OUTCHAN` is read by tools (PPRINT/FINDATOM/...) and COLUMN's `<14 .OUTCHAN>`.
+    from .subrs.system import _channel
+    interp.set_lval("OUTCHAN", _channel())
+    interp.set_lval("INCHAN", inchan)
     interp.setg("INBUF", types.String(" " * 200))
     interp.setg("READER-STRING", types.String(""))
     # runtime globals normally initialised by the environment / first listen

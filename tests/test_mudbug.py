@@ -20,6 +20,46 @@ def _ip():
     return ip
 
 
+def test_pprint_pretty_prints_a_function():
+    # docs/mdl-environment 3.1: PPRINT pretty-prints an object's structure.  Its
+    # ENTRYs are RENTRYed to ROOT, so PPRINT is callable without USE.  (Line-width
+    # fitting needs output-column tracking <14 .OUTCHAN>, not yet modelled, so the
+    # layout over-breaks; the structure is correct.)
+    import io
+    ip = pymdl.new_interpreter()
+    rep = load_tool(ip, "PP")
+    # only the NULL entry conflicts with the builtin; everything else loads
+    assert rep["ok"] >= rep["total"] - 1
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    assert ev("<APPLICABLE? ,PPRINT>") == "T"
+    ev("<DEFINE G (N) <COND (<0? .N> 1) (T <* .N .N>)>>")
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader("<PPRINT ,G>", ip).read())
+    ip.out = None
+    out = buf.getvalue()
+    assert "#FUNCTION" in out and "COND" in out and "\n" in out.strip()
+
+
+def test_findatom_exact_search():
+    # docs/mdl-environment 3.8: FINDATOM searches atoms; an exact name reports the
+    # atom with its GASSIGNED/type info.  (Wildcard =/* matching is a known gap.)
+    import io
+    ip = pymdl.new_interpreter()
+    rep = load_tool(ip, "FINDATOM")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "FINDATOM">')
+    assert ev("<APPLICABLE? ,FINDATOM>") == "T"
+    ev("<SETG MYUNIQUEVAR 42>")
+    buf = io.StringIO(); ip.out = buf
+    _ev.evaluate(ip, Reader('<FINDATOM "MYUNIQUEVAR">', ip).read())
+    ip.out = None
+    out = buf.getvalue()
+    assert "MYUNIQUEVAR" in out and "Found 1" in out
+
+
 def test_trace_loads_and_is_usable():
     ip = _ip()
     def ev(s):
