@@ -31,6 +31,21 @@ def test_any_and_category(ip):
     assert m(ip, "FOO", "ATOM")
 
 
+def test_special_unspecial_decl_qualifier(ip):
+    # docs/mdl-environment ch5 (compiler): SPECIAL/UNSPECIAL is a compiler storage
+    # hint, not a type.  An interpreter binds every variable on the control stack
+    # (so SPECIAL is a no-op), but it must still ACCEPT a <SPECIAL t>/<UNSPECIAL t>
+    # wrapper in a DECL and enforce the inner type t.
+    assert m(ip, "5", "<SPECIAL FIX>")
+    assert not m(ip, '"x"', "<SPECIAL FIX>")
+    assert m(ip, '"x"', "<UNSPECIAL STRING>")
+    assert not m(ip, "5", "<UNSPECIAL STRING>")
+    # used in a real #DECL the wrapper is transparent: the function runs and the
+    # inner type is what's checked.
+    evaluate(ip, read("<DEFINE FF (A) #DECL ((A) <SPECIAL FIX>) <+ .A 1>>"))
+    assert unparse(evaluate(ip, read("<FF 7>"))) == "8"
+
+
 def test_or(ip):
     assert m(ip, "5", "<OR FIX FLOAT>")
     assert m(ip, "1.5", "<OR FIX FLOAT>")

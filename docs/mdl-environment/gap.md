@@ -68,6 +68,44 @@ family, L-OBL, L-PATH) is implemented and tested. Deferred:
   `L-DATUM` return FALSE when no datum/library is available (depends on the binary-library
   work above), or guard the no-input read.
 
+### ch05 — The Compiler
+
+pymdl is an interpreter: there is no compiler, no RSUBR code generation, no object
+files. The whole chapter is therefore out of scope as *machinery* — but several of its
+concepts have interpreter **analogs** that are already handled (noted so we don't
+re-litigate them), and the rest is recorded as deferred.
+
+**Analogs already handled (NOT gaps):**
+- **DECLs / NEWTYPEs (§5.3).** The type info the compiler uses to optimize is, in the
+  interpreter, the type info enforced at runtime (`decl.py`, Phase 3). NEWTYPE works.
+- **SPECIAL / UNSPECIAL declarations (§5.1.2 `SPECIAL`).** A compiler storage hint, not a
+  type. The interpreter binds every variable on the control stack, so SPECIAL is a no-op;
+  pymdl accepts `<SPECIAL t>` / `<UNSPECIAL t>` DECL wrappers and enforces the inner type
+  (`decl.py:113`). `SPECIAL-CHECK` / `SPECIAL-MODE` / `<UNSPECIAL atom>` also present.
+- **FLOAD.** Present (load a source file inline).
+
+**Deferred (compiler-only):**
+- **Compiler drivers (§5.1.1):** `COMPILE`, `FILE-COMPILE`, `FCOMP`, `STATUS`, `PCOMP`,
+  `NPCOMP`. Produce RSUBRs / drive compilation. *Revisit:* only with a code generator.
+- **Compiler switches (§5.1.2):** `DEBUG-COMPILE`, `PRECOMPILED`, `REDO`, `PACKAGE-MODE`,
+  `TEMPNAME`, `SOURCE`, `EXPFLOAD`, `EXPSPLICE`, `CAREFUL`, `REASONABLE`, `GLUE`,
+  `MACRO-COMPILE`, `MACRO-FLUSH`, `MAX-SPACE`, `HAIRY-ANALYSIS`. All control compilation;
+  not defined in pymdl (an interpreter has nothing to switch). `GROUP-LOAD` (which reads
+  EXPFLOAD/EXPSPLICE) is likewise absent. *Revisit:* with the compiler; `EXPSPLICE` (splice
+  a top-level SPLICE into the load group) is the one with an interpreter flavor — cf. the
+  READ empty-SPLICE skip already done for ZAP comments — but it's a default-off
+  GROUP-LOAD feature, not needed at runtime.
+- **COMBAT (§5.2):** the plan-file front-end (CALICO-style UI, tailor files, compilation
+  types). Entirely a compiler workflow tool. *Revisit:* N/A without the compiler.
+- **Compiler internals (§5.3):** the passes (Modeling → Analysis → Life-and-Death →
+  Variable Allocation → Code Generation), the compiler-internal TYPEs (`NODE`, `DATUM`,
+  `AC`, `ADDRESS`, `OFFPTR`), register/AC allocation, peephole optimization, GLUE bits,
+  internal entries. *Revisit:* effectively N/A — these exist only to emit PDP-10 code.
+
+(Note: `RSUBR` / `RSUBR-ENTRY` exist as TYPEs in pymdl for reading compiled files'
+structure, but their PDP-10 code bodies are not executed by the interpreter; ZAP-style
+machine code is handled by an external pymac. See the zsystem work.)
+
 ---
 
 ## The MDL Programming Language (the first manual)
