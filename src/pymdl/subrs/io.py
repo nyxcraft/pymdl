@@ -248,18 +248,31 @@ def s_read(interp, args):
         if data is not None:
             r = Reader(data, interp, read_table=rt)
             r.i = ch._filepos
-            try:
-                r._skip_ws()
-            except Exception:
-                pass
-            if r.i >= len(data):
-                if len(args) > 1:
-                    from .. import eval as _ev
-                    return _ev.evaluate(interp, args[1])
-                return T.False_()
-            obj = r.read()
-            ch._filepos = r.i
-            return obj
+            while True:
+                try:
+                    r._skip_ws()
+                except Exception:
+                    pass
+                if r.i >= len(data):
+                    ch._filepos = r.i
+                    if len(args) > 1:
+                        from .. import eval as _ev
+                        return _ev.evaluate(interp, args[1])
+                    return T.False_()
+                # a read-macro returning an (empty) SPLICE -- e.g. ZAP's
+                # FLUSH-COMMENT for a ';' comment -- contributes no object: skip it
+                # and read the next, rather than handing the SPLICE back to <READ>
+                # (mirrors the structure reader's _read_element, ch17.1.3.1).
+                c0 = data[r.i]
+                me = r._macro_entry(c0)
+                from_macro = me is not None and me[0] == "apply"
+                obj = r.read()
+                if from_macro and getattr(obj, "type_name", None) == "SPLICE":
+                    if not obj.items:
+                        continue                  # empty splice: read the next object
+                    obj = obj.items[0]            # non-empty: the first spliced object
+                ch._filepos = r.i
+                return obj
         line = interp._read_line()
         return _read1(line) if line else T.False_()
     finally:
