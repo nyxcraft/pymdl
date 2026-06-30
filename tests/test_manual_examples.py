@@ -567,7 +567,7 @@ def test_custom_type_structure_self_evaluates():
     ip = new_interpreter()
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
-    ev('<NEWTYPE FOO <PRIMTYPE VECTOR>>')
+    ev('<NEWTYPE FOO VECTOR>')                # FOO has TYPEPRIM VECTOR
     ev('<SET V <CHTYPE [0] FOO>>')
     ev('<PUT .V 1 .V>')                       # make it self-referential (cyclic)
     assert ev('<==? <EVAL .V> .V>') == 'T'    # EVAL returns it unchanged, no recursion
@@ -746,7 +746,9 @@ def test_ch17_macro_via_parse_and_percent():
 def test_ch6_type_system():
     # docs/mdl/06-data-types.md -- TYPE / PRIMTYPE / TYPEPRIM / CHTYPE.  A LIST
     # CHTYPEd to FORM must print as <...> (surface syntax follows TYPE, not the
-    # underlying class); VALID-TYPE? returns the type atom or FALSE.
+    # underlying class).  CHTYPE (6.3.4) requires PRIMTYPE(any)==TYPEPRIM(type),
+    # so FORM (a LIST primtype) takes a LIST, not a VECTOR.  VALID-TYPE? returns
+    # the TYPE-C object <TYPE-C atom> returns, or #FALSE.
     _seq([
         ('<TYPE 1>', 'FIX'),
         ('<TYPE ,+>', 'SUBR'),
@@ -754,8 +756,8 @@ def test_ch6_type_system():
         ('<PRIMTYPE ,+>', 'WORD'),
         ('<TYPEPRIM FORM>', 'LIST'),
         ('<CHTYPE (+ 2 2) FORM>', '<+ 2 2>'),
-        ('<TYPE <CHTYPE [1 2] FORM>>', 'FORM'),
-        ('<VALID-TYPE? FIX>', 'FIX'),
+        ('<TYPE <CHTYPE (1 2) FORM>>', 'FORM'),
+        ('<TYPE <VALID-TYPE? FIX>>', 'TYPE-C'),   # success -> a TYPE-C
         ('<VALID-TYPE? NOTATYPE>', '#FALSE ()'),
         ('<TYPE? 5 FIX>', 'FIX'),          # TYPE? returns the matched type atom
     ])

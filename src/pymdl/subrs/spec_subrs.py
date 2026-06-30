@@ -516,7 +516,8 @@ def s_valid_typep(interp, args):
     known = a.name in _BUILTIN_PRIMTYPE or a.name in interp.newtypes \
         or a.name in ("SEGMENT", "TUPLE", "ASOC", "CHANNEL", "OBLIST",
                       "ACTIVATION", "ENVIRONMENT", "FRAME", "PROCESS")
-    return T.Atom(a.name) if known else T.False_()
+    # 6.4.2: #FALSE if not a type, else the same object <TYPE-C atom> returns.
+    return T.Fix(_type_code(interp, a.name)).chtype("TYPE-C") if known else T.False_()
 
 
 # --- TYPE-C / TYPE-W / PRIMTYPE-C (ch6.4.2 / ch19.5) -----------------------

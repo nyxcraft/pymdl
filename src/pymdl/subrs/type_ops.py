@@ -16,6 +16,18 @@ def s_primtype(interp, args):
     return T.Atom(args[0].primtype)
 
 
+def _typeprim_of(interp, name):
+    """The PRIMTYPE of a TYPE name, or None if it is not a known TYPE (mirrors
+    TYPEPRIM without raising)."""
+    from .spec_subrs import _BUILTIN_PRIMTYPE      # lazy: avoid import cycle
+    if name in _BUILTIN_PRIMTYPE:
+        return _BUILTIN_PRIMTYPE[name]
+    if name in interp.newtypes:
+        pt = interp.newtypes[name]
+        return _BUILTIN_PRIMTYPE.get(pt, pt)
+    return None
+
+
 @subr("CHTYPE")
 def s_chtype(interp, args):
     obj, ty = args[0], args[1]
@@ -29,6 +41,12 @@ def s_chtype(interp, args):
         return T.Fix(ord(obj.ch))
     if name == "CHARACTER" and isinstance(obj, T.Fix):
         return T.Character(chr(obj.value & 0x7F))
+    # 6.3.4: target must name a TYPE, and <PRIMTYPE any> must equal <TYPEPRIM type>.
+    target_prim = _typeprim_of(interp, name)
+    if target_prim is None:
+        raise MDLError("CHTYPE: not a type", ty)
+    if getattr(obj, "primtype", None) != target_prim:
+        raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
     return _shallow_copy(obj).chtype(name)
 
 
@@ -52,10 +70,22 @@ def s_newtype(interp, args):
 
 @subr("ALLTYPES")
 def s_alltypes(interp, args):
-    base = ["FIX", "FLOAT", "ATOM", "LIST", "FORM", "VECTOR", "UVECTOR",
+    # 6.4.1: every ATOM that TYPE or PRIMTYPE can return -- the full predefined set
+    # (appendix-3), then any NEWTYPEs.  The leading order is kept stable because the
+    # game indexes fixed slots (<PUT <ALLTYPES> 6 <7 <ALLTYPES>>>); pymdl returns a
+    # fresh VECTOR (not the interpreter's own TYPE vector), so that PUT is a no-op.
+    from .spec_subrs import _BUILTIN_PRIMTYPE      # lazy: avoid import cycle
+    lead = ["FIX", "FLOAT", "ATOM", "LIST", "FORM", "VECTOR", "UVECTOR",
             "STRING", "CHARACTER", "FUNCTION", "SUBR", "FSUBR", "FALSE",
             "SEGMENT", "TUPLE"]
-    names = base + list(interp.newtypes)
+    seen = set(lead)
+    names = list(lead)
+    for n in _BUILTIN_PRIMTYPE:                    # the rest of the predefined TYPEs
+        if n not in seen:
+            seen.add(n); names.append(n)
+    for n in interp.newtypes:
+        if n not in seen:
+            seen.add(n); names.append(n)
     return T.Vector([T.Atom(n) for n in names])
 
 

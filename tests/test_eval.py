@@ -187,16 +187,46 @@ def test_named_activation_return():
 
 # --- types -----------------------------------------------------------------
 def test_type_ops():
-    assert s("<TYPE 5>") == "FIX"
-    assert s("<PRIMTYPE [1 2]>") == "VECTOR"
-    assert s("<CHTYPE [A B] ROOM>") == "#ROOM [A B]"
-    assert s("<TYPE <CHTYPE [1] FOO>>") == "FOO"
+    ip = new_interpreter()
+    assert s("<TYPE 5>", ip) == "FIX"
+    assert s("<PRIMTYPE [1 2]>", ip) == "VECTOR"
+    # CHTYPE (6.3.4) needs the target to be a TYPE whose TYPEPRIM matches: NEWTYPE first
+    s("<NEWTYPE ROOM VECTOR>", ip); s("<NEWTYPE FOO VECTOR>", ip)
+    assert s("<CHTYPE [A B] ROOM>", ip) == "#ROOM [A B]"
+    assert s("<TYPE <CHTYPE [1] FOO>>", ip) == "FOO"
 
 
 def test_newtype():
     ip = new_interpreter()
     s("<NEWTYPE BUZZ STRING>", ip)
     assert "BUZZ" in ip.newtypes
+
+
+def test_chtype_enforces_primtype_and_valid_type():
+    # 6.3.4: target must name a TYPE and <PRIMTYPE any> == <TYPEPRIM type>.
+    ip = new_interpreter()
+    assert s("<CHTYPE (+ 2 2) FORM>", ip) == "<+ 2 2>"     # LIST -> FORM (both LIST)
+    assert s("<CHTYPE 65 CHARACTER>", ip) == "!\\A"        # FIX<->CHAR reinterpret (WORD)
+    with pytest.raises(MDLError):
+        ev("<CHTYPE [1 2] FORM>", ip)                      # VECTOR -> FORM: primtype clash
+    with pytest.raises(MDLError):
+        ev("<CHTYPE 1 NOTATYPE>", ip)                      # unknown target type
+
+
+def test_alltypes_is_full_set_plus_newtypes():
+    # 6.4.1: every TYPE TYPE/PRIMTYPE can return, not just a handful.
+    ip = new_interpreter()
+    assert s("<MEMQ CHANNEL <ALLTYPES>>", ip) != "#FALSE ()"
+    assert s("<MEMQ TEMPLATE <ALLTYPES>>", ip) != "#FALSE ()"
+    s("<NEWTYPE GARGLE FIX>", ip)
+    assert s("<MEMQ GARGLE <ALLTYPES>>", ip) != "#FALSE ()"   # NEWTYPEs included
+
+
+def test_valid_type_returns_type_c():
+    # 6.4.2: #FALSE if not a type, else the object <TYPE-C atom> returns (a TYPE-C).
+    ip = new_interpreter()
+    assert s("<TYPE <VALID-TYPE? FIX>>", ip) == "TYPE-C"
+    assert s("<VALID-TYPE? NOTATYPE>", ip) == "#FALSE ()"
 
 
 # --- segments --------------------------------------------------------------

@@ -204,33 +204,47 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 2 (read/eval/print).** FLOAT is a Python double, not a 36-bit PDP-10 float:
   wider range/precision, and it PRINTs via Python repr (`1.2345`) rather than MDL's
   fixed significant-figure form (`1.2345000`). *Revisit:* an MDL float-formatter (needs
-  the exact algorithm — e.g. `1.2345`→`1.2345000` but `1.0`→`1.0`). (Closed: `10E1`→FIX,
-  oversized-literal→FLOAT, and the PARSE/UNPARSE/FLATSIZE radix arg.)
-- **Chapter 3 (built-in functions / arithmetic).** Deliberate deviation: `<MIN>`/`<MAX>`
-  (0 args) return the largest/smallest **FIX**, though §3.5 (PDF-confirmed) says the
-  greatest/least FLOAT. The game does `</ <CHTYPE <MIN> FIX> 2>` (defs.mud) — it
-  bit-reinterprets the greatest FLOAT (`0377777777777`) to the FIX `2³⁵−1`; pymdl FLOATs are
-  Python doubles and can't do that 36-bit reinterpretation, so returning the FIX extreme
-  directly gives the identical result (BIGFIX = `(2³⁵−1)/2`). Observably equivalent.
-  (Closed: `</ N>` 1-arg → `</ 1 N>`; MOD → number-theoretic residue; RANDOM → full signed
-  range, deterministic by default with `seed_random`/`repl --random`; not bit-compatible
-  with real MDL's RANDOM, so its sequence isn't authoritative.)
+  the exact algorithm — e.g. `1.2345`→`1.2345000` but `1.0`→`1.0`).
+- **Chapter 3 (built-in functions / arithmetic).** Two differences:
+  - Deliberate deviation: `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**,
+    though §3.5 (PDF-confirmed) says the greatest/least FLOAT. The game does
+    `</ <CHTYPE <MIN> FIX> 2>` (defs.mud) — it bit-reinterprets the greatest FLOAT
+    (`0377777777777`) to the FIX `2³⁵−1`; pymdl FLOATs are Python doubles and can't do that
+    36-bit reinterpretation, so returning the FIX extreme directly gives the identical
+    result (BIGFIX = `(2³⁵−1)/2`). Observably equivalent.
+  - `RANDOM` is not bit-compatible with real MDL's generator, so its sequence isn't
+    authoritative (deterministic by default; `seed_random` / `repl --random` vary it).
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** One difference:
   - READ discards comments (`;obj`) rather than remembering/associating them with their
     position (§5.5 / ch13 associations). Deferred to the ch13 audit (associations).
-- **Chapter 6 (data types).** Five differences:
-  - `CHTYPE` doesn't enforce §6.3.4: it neither requires `<PRIMTYPE any>` == `<TYPEPRIM type>`
-    (`<CHTYPE (1 2) FIX>` returns `#FIX (1 2)` instead of erroring) nor rejects an unknown /
-    senseless target type (`<CHTYPE 1 NOSUCHTYPE>` fabricates `#NOSUCHTYPE 1`).
+- **Chapter 6 (data types).** Differences:
   - `EVALTYPE` is a no-op (§6.4.4): a custom evaluation rule isn't honored
     (`<EVALTYPE GRITCH LIST>` then `#GRITCH (A <+ 1 2>)` stays unevaluated), and the 1-arg
     query returns the type itself instead of `#FALSE ()` / the current *how*.
   - `PRINTTYPE` is a no-op (§6.4.4): a custom PRINT rule isn't honored (the ROMAN-PRINT
     example doesn't take effect), and the 1-arg query returns the type instead of
     `#FALSE ()` / the current *how*.
-  - `ALLTYPES` returns a hardcoded 15-element subset, not the full predefined TYPE set
-    (~80, appendix-3) plus NEWTYPEs (§6.4.1); it also builds a fresh VECTOR each call rather
-    than being the interpreter's own TYPE vector.
-  - `VALID-TYPE?` returns the TYPE ATOM on success, not the `TYPE-C` object that
-    `<TYPE-C atom>` returns (§6.4.2).
+  - The reader's `#type` notation CHTYPEs via a direct, un-checked `.chtype()`, so a `#type`
+    literal whose primtype doesn't match (or names an undefined TYPE) is read without the
+    §6.3.4 error that `<CHTYPE>` now raises.
+  - `ALLTYPES` returns a fresh VECTOR, not the interpreter's own TYPE vector (§6.4.1 "look,
+    but don't touch"), so the game's `<PUT <ALLTYPES> 6 …>` is a no-op.
+- **Chapter 7 (structured objects).** Differences:
+  - `REST` doesn't CHTYPE its result to the `PRIMTYPE` (§7.1.3): `<REST '<A B C>>` stays a
+    `FORM` (`<B C>`) instead of becoming a `LIST` (`(B C)`), and `<REST x 0>` — whose only
+    documented effect is that `TYPE`→`PRIMTYPE` change — is a no-op. Affects `FORM`,
+    `SEGMENT`, and any `NEWTYPE` whose `TYPE` differs from its `PRIMTYPE`.
+  - `ILIST`/`IVECTOR`/`IUVECTOR` with no *expression* fill with `FIX` `0`, not `LOSE`
+    placeholders (§7.5.4); `ISTRING` with no *expression* fills with spaces, not `^@`
+    (NUL). (Knock-on: a `LOSE`-filled UVECTOR can't be `CHUTYPE`d from `LOSE` per §7.6.5.2.)
+  - A `PRIMTYPE` `STRING` (or `BYTES`) spliced as a `SEGMENT` into a structure errors
+    ("SEGMENT did not evaluate to a structure") instead of splicing its `CHARACTER`s —
+    `(!.S)` for a `STRING` `.S` should give `(!\S !\T …)` (§7.7.3). `LIST`/`VECTOR`/
+    `UVECTOR` segments work.
+  - `GROW` adds exactly the requested count, not rounded up to a multiple of 32 (`VECTOR`)
+    / 64 (`UVECTOR`), and doesn't force a garbage collection (§7.6.3.1).
+  - A `BYTES` prints and reads as `#BYTES n [...]`, not the manual's `#n {...}` (§7.2.5,
+    §7.6.7); chosen for unambiguous round-trip (see the resolved GC-DUMP report).
+  - `PRINT`/`LENGTH` of a self-referencing structure terminate (cycle-guarded) rather than
+    recursing forever as real MDL does (§7.8) — benign.
