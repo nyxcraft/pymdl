@@ -201,10 +201,11 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
-- **Chapter 2 (read/eval/print).** FLOAT is a Python double, not a 36-bit PDP-10 float:
-  wider range/precision, and it PRINTs via Python repr (`1.2345`) rather than MDL's
-  fixed significant-figure form (`1.2345000`). *Revisit:* an MDL float-formatter (needs
-  the exact algorithm — e.g. `1.2345`→`1.2345000` but `1.0`→`1.0`).
+- **Chapter 2 (read/eval/print).** One difference:
+  - FLOAT is a Python double, not a 36-bit PDP-10 float: wider range/precision, and it
+    PRINTs via Python repr (`1.2345`) rather than MDL's fixed significant-figure form
+    (`1.2345000`). *Revisit:* an MDL float-formatter (needs the exact algorithm — e.g.
+    `1.2345`→`1.2345000` but `1.0`→`1.0`).
 - **Chapter 3 (built-in functions / arithmetic).** Two differences:
   - Deliberate deviation: `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**,
     though §3.5 (PDF-confirmed) says the greatest/least FLOAT. The game does
@@ -257,22 +258,29 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     current environment (the WRONG/RIGHT and "correct INC" idioms don't distinguish envs).
   - `LEGAL?` always returns `T` for a `TUPLE`/`ACTIVATION` returned from its generating
     Function (§9.2.1, §9.8): pymdl keeps stack objects alive (Python GC), so they never go
-    "illegal". Architectural. (`LEGAL?` of a dead `TAG` does work — see ch10.)
+    "illegal". Architectural.
 - **Chapter 10 (looping).** No gaps.
-- **Chapter 11 (input/output).** All ch11 SUBRs exist and conversion I/O is faithful
-  (`READ`/`READCHR`/`NEXTCHR`, `PRINT`/`PRIN1`/`PRINC`, `CRLF`, `FLATSIZE` with radix,
-  `READSTRING`/`PRINTSTRING`/`READB`/`PRINTB`/`IMAGE`, internal `"INT"` channels, the EOF
-  routine). Differences:
-  - `TERPRI` returns the channel / `T`, not `#FALSE ()` (§11.1.2.4) — so the §10.4.1
-    "watch out for TERPRI in an `AND`" caveat doesn't reproduce.
-  - The internal device is recognized only as the bare string `"INT"`, not the documented
-    single-string `"INT:"` form (§11.9): `<OPEN "PRINT" "INT:" ,FCN>` yields an ordinary
-    (non-internal) CHANNEL, so the gobbler is never called.
-  - Environment-class differences (not behavioral bugs, given pymdl has no PDP-10/ITS host):
-    `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
+- **Chapter 11 (input/output).** Differences, all environment-class (pymdl has no
+  PDP-10/ITS host):
+  - `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
     address-space image, and `RESTORE` returns `T` inline instead of never-returning and
-    causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6); the
-    `"NET"` device is a modern TCP substitute, not ARPAnet NCP — addressing uses the Tenex
-    `"NET:host:port"` form and `NETSTATE`/`NETACC` codes aren't the original values (§11.10);
-    real-terminal features (`ECHOPAIR`/`TTYECHO`, display modes, the ITS pseudo-terminal
-    `READCHR`→`-1` convention) presuppose a controlling tty pymdl doesn't have (§11.8).
+    causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6).
+  - The `"NET"` device is a modern TCP substitute, not ARPAnet NCP — addressing uses the
+    Tenex `"NET:host:port"` form and `NETSTATE`/`NETACC` codes aren't the original (§11.10).
+  - `ECHOPAIR` (tying an input/output channel pair for rubout echo), display modes, and
+    the ITS pseudo-terminal `READCHR`→`-1` convention have no analogue (§11.8).
+- **Chapter 12 (locatives).** One difference:
+  - `LEGAL?` of a `LOCD` to an `LVAL` whose binding has been popped returns `T` (and `IN`
+    still works) rather than going illegal (§12.1.1) — same architectural cause as the ch9
+    `TUPLE`/`ACTIVATION` note: pymdl keeps stack bindings alive (Python GC).
+- **Chapter 13 (association / properties).** Differences:
+  - Associations key structures/strings/locatives by Python object identity (`id`), not MDL
+    `==?` (§13.2.1): two `==?`-equal but distinct objects — REST views of the same structure
+    (`<GET <REST .L 2> X>` after `<PUT <REST .L 2> X …>`), or two `<GETPL …>` locatives to
+    the same cell (the cascaded-association idiom) — don't match. Scalars/ATOMs key by value
+    and work.
+  - An `ASOC` prints as `#ASOC`, not `#ASOC (item indicator value)` (§13.4).
+  - READ doesn't remember comments: a `;comment` isn't attached to the following object's
+    position as a `COMMENT` association (`<GET <REST .N 2> COMMENT>`), and a top-level
+    comment isn't `PUT` on the CHANNEL (§13.3; the ch5-deferred feature). Also blocked by the
+    `==?`-keying gap above, since the comment is keyed on a structure position.

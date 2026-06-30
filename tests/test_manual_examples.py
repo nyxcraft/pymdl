@@ -1507,6 +1507,25 @@ def test_ch11_int_channels():
     assert run('<SET SRC "AB"> <SET J 0> <SET RC <OPEN "READ" "INT" '
                '<FUNCTION () <SET J <+ .J 1>> <NTH .SRC .J>>>> '
                '(<NEXTCHR .RC> <READCHR .RC> <READCHR .RC>)') == '(!\\A !\\A !\\B)'
+    # 11.9: the single-spec device form "INT:" (as in the manual's example) also
+    # makes an internal CHANNEL, so the gobbler is invoked
+    assert run('<SETG ACC ()> <SET W <OPEN "PRINT" "INT:" '
+               '<FUNCTION (C) <SETG ACC (!,ACC .C)>>>> <PRINC "Hi" .W> ,ACC') == '(!\\H !\\i)'
+
+
+def test_ch11_terpri_returns_false():
+    # 11.1.2.4: TERPRI outputs CRLF and returns #FALSE () (CRLF returns T) -- the
+    # emphasized return value behind the 10.4.1 "watch out for TERPRI in AND" caveat.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<TERPRI>') == '#FALSE ()'
+    assert run('<CRLF>') == 'T'
+    assert run('<AND 1 <TERPRI> 3>') == '#FALSE ()'   # TERPRI short-circuits the AND
 
 
 def test_ch11_net_tcp():

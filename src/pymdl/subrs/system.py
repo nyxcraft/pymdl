@@ -124,8 +124,22 @@ def s_xuname(interp, args):
 
 @subr("TTYECHO")
 def s_ttyecho(interp, args):
-    """<TTYECHO channel switch> -- enable/disable terminal echo (ITS); no real
-    terminal here, so a no-op returning the CHANNEL (appendix-2)."""
+    """<TTYECHO channel pred> -- turn typed-character echo off/on (ch11.8.2),
+    according to whether pred is FALSE.  In an interactive session, toggle the
+    real terminal's ECHO bit; otherwise (no controlling tty) a no-op.  Returns
+    the CHANNEL."""
+    fd = getattr(interp, "_tty_fd", None)
+    if fd is not None and len(args) > 1:
+        try:
+            import termios
+            attrs = termios.tcgetattr(fd)
+            if T.is_false(args[1]):
+                attrs[3] &= ~termios.ECHO
+            else:
+                attrs[3] |= termios.ECHO
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        except Exception:
+            pass
     return args[0] if args else T.False_()
 
 
@@ -435,7 +449,9 @@ def s_open(interp, args):
     # INT device (ch11.9): an internal CHANNEL backed by a function -- for READ
     # the function yields a CHARACTER per call; for PRINT it is handed each
     # CHARACTER.  No external device, so this works without a file root.
-    if any(isinstance(a, T.String) and a.value.upper() == "INT" for a in args):
+    # accept both the device arg "INT" and the single-spec form "INT:" (11.9)
+    if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "INT"
+           for a in args):
         fn = next((a for a in args if T.is_applicable(a)), None)
         ch = _channel(); ch.set(1, T.Fix(1))
         if mode.startswith("READ"):

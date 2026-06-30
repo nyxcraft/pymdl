@@ -92,3 +92,34 @@ def test_random_signed_deterministic_and_seedable():
     assert all(1 <= p <= 10 for p in picks)
     c = pymdl.new_interpreter(); pymdl.seed_random(c, 42)
     assert [pymdl.evaluate_str("<RANDOM>", c).value for _ in range(5)] != seqa[:5]
+
+
+def test_tyi_reads_live_key_in_interactive_mode():
+    # ch11.8.3: with the tty in cbreak (the interactive listener sets interp._tty_fd),
+    # <TYI> reads one raw key directly instead of waiting for ESC; outside interactive
+    # mode there is no _tty_fd and TYI falls back to READCHR.
+    i = pymdl.new_interpreter()
+    r, w = os.pipe()
+    i._tty_fd = r                                  # stand in for the cbreak tty
+    os.write(w, b"XYZ")
+    assert unparse(pymdl.evaluate_str("<TYI>", i)) == "!\\X"
+    assert unparse(pymdl.evaluate_str("<TYI ,INCHAN>", i)) == "!\\Y"   # explicit terminal chan
+    assert unparse(pymdl.evaluate_str("<TYI>", i)) == "!\\Z"
+    os.close(w)                                    # EOF -> the eof routine
+    assert unparse(pymdl.evaluate_str("<TYI ,INCHAN '<+ 7 0>>", i)) == "7"
+    os.close(r)
+
+
+def test_ttyecho_toggles_terminal_echo_in_interactive_mode():
+    import pty, termios
+    i = pymdl.new_interpreter()
+    m, s = pty.openpty()
+    try:
+        i._tty_fd = s
+        assert termios.tcgetattr(s)[3] & termios.ECHO          # echo on initially
+        pymdl.evaluate_str("<TTYECHO ,INCHAN <>>", i)
+        assert not (termios.tcgetattr(s)[3] & termios.ECHO)    # turned off
+        pymdl.evaluate_str("<TTYECHO ,INCHAN T>", i)
+        assert termios.tcgetattr(s)[3] & termios.ECHO          # back on
+    finally:
+        os.close(m); os.close(s)

@@ -355,10 +355,35 @@ def s_nextchr(interp, args):
     return _read_char(interp, args, peek=True)
 
 
+def _is_terminal_chan(ch):
+    """True if ch is the terminal input channel (no file/INT/NET backing) or None."""
+    if ch is None:
+        return True
+    return not any(getattr(ch, a, None) is not None
+                   for a in ("_filedata", "_int_read", "_net_sock"))
+
+
 @subr("TYI")
 def s_tyi(interp, args):
-    """<TYI [channel]> — read one character immediately (ch11.8.3); here the same
-    as READCHR (host stdio gives us no raw single-key mode)."""
+    """<TYI [channel] [eof]> — read one CHARACTER immediately, without waiting for
+    ESC (ch11.8.3).  In an interactive session the listener has put the tty in
+    cbreak, so read a raw key from it directly; otherwise (batch/piped input, an
+    explicit non-terminal channel, or inside a read-macro) fall back to READCHR."""
+    fd = getattr(interp, "_tty_fd", None)
+    ch = args[0] if args else None
+    if (fd is not None and _is_terminal_chan(ch)
+            and getattr(interp, "_active_reader", None) is None):
+        import os
+        try:
+            b = os.read(fd, 1)
+        except OSError:
+            b = b""
+        if not b:                                # EOF on the tty
+            if len(args) > 1:
+                from .. import eval as _ev
+                return _ev.evaluate(interp, args[1])
+            return T.False_()
+        return T.Character(chr(b[0] & 0x7f))
     return _read_char(interp, args, peek=False)
 
 
@@ -475,4 +500,4 @@ def s_crlf(interp, args):
 @subr("TERPRI")
 def s_terpri(interp, args):
     _emit(interp, "\n", _chan_arg(args, 0))
-    return args[0] if args else T.Atom("T")
+    return T.False_()                  # 11.1.2.4: TERPRI returns #FALSE () (CRLF returns T)

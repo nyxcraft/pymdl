@@ -161,6 +161,9 @@ def interactive(interp, out=sys.stdout) -> None:
     old = termios.tcgetattr(fd)
     try:
         tty.setcbreak(fd)
+        # the tty is now a live single-key stream: let program-level <TYI>/<TTYECHO>
+        # read/control it directly (ch11.8) while we are blocked in _eval_print.
+        interp._tty_fd = fd
         while True:
             try:
                 ch = sys.stdin.read(1)
@@ -178,6 +181,7 @@ def interactive(interp, out=sys.stdout) -> None:
                         out.write("\r\n;ABORTED\r\nLISTENING-AT-LEVEL 1 PROCESS 1\r\n")
                         out.flush()
     finally:
+        interp.__dict__.pop("_tty_fd", None)
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         out.write("\n")
 
