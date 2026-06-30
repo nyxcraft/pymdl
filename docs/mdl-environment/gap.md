@@ -321,10 +321,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - No fixups: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't implemented;
     RSUBR object files aren't loaded as machine code (§19.8-19.9).
 
-- **Chapter 20 (coroutines).** Differences:
-  - After a `1STEP` single-step break returns control to the stepping `PROCESS`,
-    `<RESUMER <MAIN>>` is left pointing at the stepped `PROCESS` — `<MAIN>` must never have a
-    resumer (§20.7.4). (Normal `RESUME` keeps `<RESUMER <MAIN>>` `#FALSE`; only the step-break
-    path sets it.)
-  - A `#PROCESS` can be `READ`/`PARSE`d (`<PARSE "#PROCESS 1">` → `#PROCESS 1`); §20.1 says a
-    `PROCESS` cannot be read in by `READ`.
+- **Chapter 20 (coroutines).** No gaps.
+
+- **Chapter 21 (interrupts).** Differences:
+  - `"READ"`/`"WRITE"` monitors don't fire for an ATOM's **local** value: a monitor on
+    `<LLOC atom>` never triggers on `<SET atom ...>` or on a read of `.atom`/`<BOUND? atom>`.
+    Global (`<GLOC atom>`) and structure-element (`<AT ...>`) monitors do fire; §21.8.9 says a
+    read/write reference to an ATOM's local value (incl. `BOUND?`/`ASSIGNED?`) is monitored too.

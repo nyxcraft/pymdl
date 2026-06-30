@@ -91,7 +91,8 @@ def _switch(interp, target, value):
     if cur.state == "RUNNING":
         cur.state = "RESUMABLE"
     target.state = "RUNNING"
-    target.resumer = cur
+    if target is not interp._main_process:       # <MAIN> never has a resumer (ch20.7.2/.4)
+        target.resumer = cur
     interp._current_process = target
     back = target._greenlet.switch(value)    # -> target; returns when resumed
     if cur.error is not None:

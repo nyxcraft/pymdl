@@ -483,6 +483,8 @@ class Reader:
                 first = self.read()
             elts = list(first.items) if isinstance(first, T._Seq) else [first]
             return T.Bytes(elts, size)
+        if name.name == "PROCESS":
+            raise ReadError("a PROCESS cannot be read in by READ (ch20.1)")
         obj = self.read()
         if name.name == "FALSE":
             return T.False_(obj.items if isinstance(obj, T._Seq) else [obj])
