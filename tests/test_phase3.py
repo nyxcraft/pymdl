@@ -44,6 +44,27 @@ def test_putrest(ip):
     assert s(".V", ip) == "(1 9 8)"
 
 
+def test_putrest_tail_pointer_stays_valid_under_splice(ip):
+    # cons semantics (ch7.6.1): a tail pointer (a REST) must remain valid when the
+    # spine is spliced elsewhere -- PUTREST relinks a cdr, it doesn't mutate a shared
+    # array.  (This is the ZILCH EMIT instruction-list bug.)
+    s("<SET H (a b c)>", ip)
+    s("<SET ZL <REST .H 2>>", ip)          # ZL = (c), the true tail
+    s("<PUTREST <REST .H 1> (X Y Z W)>", ip)
+    assert s(".H", ip) == "(a b X Y Z W)"  # head sees the splice
+    assert s(".ZL", ip) == "(c)"           # the old tail pointer is unaffected
+    # the EMIT idiom accumulates correctly through a shared tail pointer
+    s('<DEFINE EM ("TUPLE" T) <MAPF <> <FUNCTION (I) '
+      '<SETG ZL <REST <PUTREST ,ZL (.I)>>>> .T>>', ip)
+    s("<SET HEAD (A)>", ip); s("<SETG ZL .HEAD>", ip)
+    s("<EM PUSH 0>", ip); s("<EM RSTACK>", ip)
+    assert s(".HEAD", ip) == "(A PUSH 0 RSTACK)"
+    # the classic splice-out example (ch7.6.1.1)
+    s("<SET NUMS (1 2 3 4 5 6 7 8 9)>", ip)
+    s("<PUTREST <REST .NUMS 3> <REST .NUMS 7>>", ip)
+    assert s(".NUMS", ip) == "(1 2 3 4 8 9)"
+
+
 def test_memq_returns_shared_tail(ip):
     s("<SET V [1 2 3 4]>", ip)
     s("<PUT <MEMQ 3 .V> 1 77>", ip)

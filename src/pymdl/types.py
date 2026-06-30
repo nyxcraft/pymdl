@@ -264,19 +264,93 @@ class _Seq(Object):
         return hash((self.type_name, tuple(self.items)))
 
 
-class List(_Seq):
+class _ConsList(_Seq):
+    """PRIMTYPE LIST with cons-cell semantics over the array backing.
+
+    A LIST is a chain of cons nodes.  A node's car is ``store[offset]``; its cdr
+    (REST 1) is a STABLE object -- an explicit ``_cdr`` set by PUTREST, else a
+    *memoized* view at ``offset+1``.  All access walks these node references rather
+    than recomputed offsets, so PUTREST is O(1) (just relink the cdr) and a tail
+    pointer stays valid even when the spine is spliced elsewhere -- true cons
+    semantics (ch7.6.1, 7.8), unlike mutating a shared array.  LISTs not touched by
+    PUTREST keep ``_cdr`` unset and behave exactly like the old array view.
+    """
+    def _empty(self) -> bool:
+        return self.offset >= len(self.store) and "_cdr" not in self.__dict__
+
+    def _rest(self) -> "_ConsList":
+        if "_cdr" in self.__dict__:
+            return self._cdr
+        m = self.__dict__.get("_cdrmemo")
+        if m is None:
+            m = object.__new__(type(self))
+            m.store = self.store
+            m.offset = self.offset + 1
+            m.type_name = self.type_name
+            self._cdrmemo = m
+        return m
+
+    def _nodes(self):
+        seen = set()
+        node = self
+        while not node._empty():
+            if id(node) in seen:
+                return                       # cyclic LIST: stop (fail-safe, like PRINT)
+            seen.add(id(node))
+            yield node
+            node = node._rest()
+
+    @property
+    def items(self) -> _PyList[Object]:
+        return [n.store[n.offset] for n in self._nodes()]
+
+    def length(self) -> int:
+        n = 0
+        for _ in self._nodes():
+            n += 1
+        return n
+
+    def nth(self, i: int) -> Object:
+        node = self
+        for _ in range(i - 1):
+            node = node._rest()
+        return node.store[node.offset]
+
+    def set(self, i: int, val: Object) -> None:
+        node = self
+        for _ in range(i - 1):
+            node = node._rest()
+        node.store[node.offset] = val
+
+    def view(self, n: int) -> "_ConsList":
+        node = self
+        for _ in range(n):
+            node = node._rest()
+        return node
+
+    def putrest(self, rest: "_Seq") -> None:
+        # <PUTREST head tail>: head's cdr becomes tail (CHTYPEd to LIST), O(1).
+        if isinstance(rest, _Seq) and not isinstance(rest, _ConsList):
+            c = object.__new__(List)
+            c.store, c.offset, c.type_name = rest.store, rest.offset, "LIST"
+            rest = c
+        self._cdr = rest
+        self._cdrmemo = rest
+
+
+class List(_ConsList):
     """( ... ) — PRIMTYPE LIST."""
     type_name = "LIST"
     primtype = LIST_PT
 
 
-class Form(_Seq):
+class Form(_ConsList):
     """< ... > — an applicable LIST, evaluated by the evaluator."""
     type_name = "FORM"
     primtype = LIST_PT
 
 
-class Segment(_Seq):
+class Segment(_ConsList):
     """!< ... !> / !.X / !,X — a SEGMENT (splices when evaluated)."""
     type_name = "SEGMENT"
     primtype = LIST_PT
