@@ -10,6 +10,7 @@ from .env import Interpreter, MDLError
 from .eval import evaluate, apply_evaluated
 from .subrs import register_all
 from .subrs.system import seed_random
+from .loader import load_source, LoadReport
 
 
 def new_interpreter() -> Interpreter:
@@ -108,4 +109,5 @@ __all__ = [
     "unparse", "princ",
     "Interpreter", "MDLError", "evaluate", "apply_evaluated",
     "register_all", "new_interpreter", "evaluate_str", "seed_random",
+    "load_source", "LoadReport",
 ]
