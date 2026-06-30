@@ -33,6 +33,12 @@ def eq_exact(a, b):
     if _scalar(a) and _scalar(b):
         return type(a) is type(b) and _value(a) == _value(b)
     if isinstance(a, T.Atom) and isinstance(b, T.Atom):
+        # ==? compares the whole pair (TYPE + value), so an atom CHTYPEd to a
+        # different TYPE is NOT ==? to the original or to a differently-typed copy
+        # (appendix-1): <==? #INS FOO #LABEL FOO> is #FALSE even though both point
+        # at the atom FOO.  ZILCH's PEEPH relies on this (MEMQ of a #LABEL vs #INS).
+        if a.type_name != b.type_name:
+            return False
         # an uninterned ATOM (<ATOM ...>) is ==? only to itself (a is b, handled
         # above); otherwise atoms are interned-unique per name+oblist.
         if getattr(a, "uninterned", False) or getattr(b, "uninterned", False):

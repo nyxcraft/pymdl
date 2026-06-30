@@ -151,6 +151,19 @@ def test_memq_member():
     assert s("<MEMBER (1) ((0) (1) (2))>") == "((1) (2))"
 
 
+def test_eqeq_atom_respects_type():
+    # appendix-1/8.2.2: ==? compares the whole pair (TYPE + value), so an atom
+    # CHTYPEd to a different TYPE is NOT ==? to the original or a differently-typed
+    # copy -- ZILCH's PEEPH relies on this (MEMQ of a #LABEL vs an #INS).
+    ip = new_interpreter()
+    s("<NEWTYPE INS ATOM>", ip); s("<NEWTYPE LABEL ATOM>", ip)
+    assert s("<==? <CHTYPE FOO INS> <CHTYPE FOO LABEL>>", ip) == "#FALSE ()"
+    assert s("<==? FOO <CHTYPE FOO INS>>", ip) == "#FALSE ()"
+    assert s("<==? <CHTYPE FOO INS> <CHTYPE FOO INS>>", ip) == "T"   # same atom+type
+    assert s("<==? FOO FOO>", ip) == "T"
+    assert T.is_false(ev("<MEMQ <CHTYPE FOO LABEL> (<CHTYPE FOO INS>)>", ip))
+
+
 def test_member_bytes_substring():
     # 8.2.2: MEMBER/MEMQ of two PRIMTYPE BYTES does a sub-BYTES search (like the
     # STRING substring case), returning the REST at the first match.
