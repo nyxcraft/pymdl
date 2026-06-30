@@ -285,9 +285,9 @@ class Reader:
     def read_all(self):
         out = []
         while not self.at_end():
-            obj = self.read()
-            if obj is not _SKIP:                 # %%form at top level: side effect only
-                out.append(obj)
+            # _read_element splices a SPLICE returned by a top-level read-macro and
+            # drops %%form (_SKIP), exactly as inside a structure (ch17.1.3.1)
+            self._read_element(out)
         return out
 
     def read(self) -> T.Object:

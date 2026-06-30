@@ -298,10 +298,13 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     the huge/self-referential dump.
 
 - **Chapter 16 (errors / frames / control).** Differences:
-  - `UNWIND` runs its cleanup on *normal* return, not just on a non-local exit below the
-    frame — `f_unwind` uses `try/finally`. Per §16.6 the cleanup runs only when a non-local
-    return passes below the `UNWIND` frame (`<UNWIND <+ 2 2> <SETG CN 9>>` leaves `,CN` 9,
-    want 0).
   - Standard `LISTEN`-loop niceties absent (pymdl runs batch): no `REP` SUBR/binding to
     `APPLY`, the `L-INS`/`L-OUTS` history `LIST`s aren't maintained, and `LAST-OUT` is never
     `SET` to the last value `EVAL`ed (§16.1).
+
+- **Chapter 17 (macro-operations).** No gaps.
+
+- **Chapter 18 (machine words / bits).** Differences:
+  - A `WORD` is accepted (silently coerced) as an argument to the arithmetic `SUBR`s
+    (`<+ #WORD *10* 1>` → `9`, likewise `-`/`*`); §18.1 says a `WORD` cannot be an argument to
+    any `SUBR` but `CHTYPE`/`GETBITS`/`PUTBITS`/the bit ops, so real MDL errors.

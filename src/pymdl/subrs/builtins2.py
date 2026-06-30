@@ -278,12 +278,14 @@ def s_retry(interp, args):
 
 @fsubr("UNWIND")
 def f_unwind(interp, forms):
-    """<UNWIND normal cleanup> -- run cleanup even on non-local exit."""
+    """<UNWIND normal cleanup> -- run cleanup ONLY on a non-local exit below
+    this frame (ch16.6); on a normal return of `normal`, the cleanup is skipped."""
     try:
         return _ev.evaluate(interp, forms[0])
-    finally:
+    except BaseException:
         if len(forms) > 1:
             _ev.evaluate(interp, forms[1])
+        raise
 
 
 # --- parsing / printing ----------------------------------------------------
@@ -310,25 +312,64 @@ def _parse_table_arg(args):
     return None
 
 
+def _parse_text(interp, args):
+    """Resolve the source text for PARSE/LPARSE (ch17.1.3.3).  With a leading
+    STRING it is parsed and PARSE-STRING is rebound to it for the call; with no
+    STRING the local value of PARSE-STRING is used (and re-SET to the REST by the
+    caller).  A trailing look-ahead CHARACTER (5th arg) is logically prepended.
+    Returns (text, string_form) or (None, ...) if there is nothing to parse."""
+    string_form = bool(args) and isinstance(args[0], T.String)
+    if string_form:
+        text = args[0].value
+    else:
+        try:
+            ps = interp.lval("PARSE-STRING")
+        except Exception:
+            return None, string_form
+        text = ps.value if isinstance(ps, T.String) else princ(ps)
+    if len(args) > 4 and isinstance(args[4], T.Character):
+        text = args[4].ch + text                  # look-ahead char prepended
+    return text, string_form
+
+
 @subr("PARSE")
 def s_parse(interp, args):
     from ..reader import Reader, _SKIP
-    s = args[0]
-    text = s.value if isinstance(s, T.String) else princ(s)
+    text, string_form = _parse_text(interp, args)
+    if text is None:
+        return T.False_()
     radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
     lookup = _lookup_arg(args)
     if lookup is not None:
         interp.bind("OBLIST", lookup)             # 15.7.2: intern on this OBLIST path
+    if string_form:
+        interp.bind("PARSE-STRING", args[0])      # rebound within the call (17.1.3.3)
     try:
         # eval_pct: % / %% evaluate at parse time, in the current dynamic
         # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom).  PARSE
         # consults PARSE-TABLE (or an explicit parse-table arg) for macro-chars.
-        obj = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                     read_table=_parse_table_arg(args), radix=radix).read()
+        r = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
+                   read_table=_parse_table_arg(args), radix=radix)
+        if r.at_end():                            # nothing left to parse
+            if not string_form:
+                interp.set_lval("PARSE-STRING", T.String(""))
+            return T.False_()
+        me = r._macro_entry(r.s[r.i]) if interp is not None else None
+        from_macro = me is not None and me[0] == "apply"
+        try:
+            obj = r.read()
+        except Exception:
+            return T.False_()
+        # not building a structure: a SPLICE from a read-macro yields its first
+        # element (or nothing, if empty) -- elements after the first are ignored
+        if from_macro and getattr(obj, "type_name", None) == "SPLICE":
+            obj = obj.items[0] if obj.items else T.False_()
+        if not string_form:                       # SET PARSE-STRING to the REST
+            interp.set_lval("PARSE-STRING", T.String(text[r.i:]))
         return T.False_() if obj is _SKIP else obj   # bare %%: no object
-    except Exception:
-        return T.False_()
     finally:
+        if string_form:
+            interp.unbind("PARSE-STRING")
         if lookup is not None:
             interp.unbind("OBLIST")
 
@@ -336,16 +377,24 @@ def s_parse(interp, args):
 @subr("LPARSE")
 def s_lparse(interp, args):
     from ..reader import Reader
-    s = args[0]
-    text = s.value if isinstance(s, T.String) else princ(s)
+    text, string_form = _parse_text(interp, args)
+    if text is None:
+        return T.List([])
     radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
     lookup = _lookup_arg(args)
     if lookup is not None:
         interp.bind("OBLIST", lookup)             # 15.7.2: intern on this OBLIST path
+    if string_form:
+        interp.bind("PARSE-STRING", args[0])      # rebound within the call (17.1.3.3)
     try:
-        return T.List(Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                             read_table=_parse_table_arg(args), radix=radix).read_all())
+        out = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
+                     read_table=_parse_table_arg(args), radix=radix).read_all()
+        if not string_form:                       # whole STRING consumed
+            interp.set_lval("PARSE-STRING", T.String(""))
+        return T.List(out)
     finally:
+        if string_form:
+            interp.unbind("PARSE-STRING")
         if lookup is not None:
             interp.unbind("OBLIST")
 
