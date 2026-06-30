@@ -712,9 +712,18 @@ def s_index(interp, args):
 
 @subr("DECL?")
 def s_declp(interp, args):
-    """True if OBJECT matches the type-declaration PATTERN (ch14)."""
+    """True if OBJECT matches the type-declaration PATTERN (ch14).  DECL? checks
+    exhaustively (14.8): every element of a [REST ...] tail, not just the first --
+    unlike the interpreter's runtime SET/arg enforcement, which stays shallow for
+    speed (the 14.2 "excessive checking time" note)."""
     from ..decl import matches
-    return T.Atom("T") if matches(interp, args[0], args[1]) else T.False_()
+    saved = getattr(interp, "decl_deep", False)
+    interp.decl_deep = True
+    try:
+        ok = matches(interp, args[0], args[1])
+    finally:
+        interp.decl_deep = saved
+    return T.Atom("T") if ok else T.False_()
 
 
 @subr("DECL-CHECK")

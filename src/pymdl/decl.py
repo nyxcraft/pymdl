@@ -22,7 +22,7 @@ from . import types as T
 _CATEGORY = {
     "ANY": lambda o: True,
     "STRUCTURED": lambda o: isinstance(o, (T._Seq, T.String)),
-    "APPLICABLE": lambda o: T.is_applicable(o),
+    "APPLICABLE": lambda o: T.is_applicable_form(o),
     "ATOM": lambda o: isinstance(o, T.Atom),
     # the category of all locative TYPEs (LOCD/LOCL/LOCV/LOCS/LOCA/...), ch12
     "LOCATIVE": lambda o: isinstance(o, T.Locative),
@@ -60,13 +60,12 @@ def _named_decl(interp, atom):
     return None
 
 
-def matches(interp, obj, pattern) -> bool:
-    # a SEGMENT-prefixed decl, e.g. !<LIST OBLIST ...>, means the same as the FORM
-    # <LIST OBLIST ...> -- the `!` is a source-form artifact in DECL position (the
-    # segment carries the form's elements).  Rebuild the FORM so the GDECL/SETG
-    # path agrees with DECL? (bug report 2026-06-29).
+def matches(interp, obj, pattern, exact=False) -> bool:
+    # a SEGMENT-prefixed decl, !<struc ...>, means EXACTLY that many elements (no
+    # extra), where the plain FORM <struc ...> is "at least" (14.1).  Match the
+    # rebuilt FORM but require no trailing elements.
     if isinstance(pattern, T.Segment):
-        return matches(interp, obj, T.Form(list(pattern.items)))
+        return matches(interp, obj, T.Form(list(pattern.items)), exact=True)
     # a bare atom: a type name or a category
     name = _atom_name(pattern)
     if name is not None:
@@ -118,12 +117,7 @@ def matches(interp, obj, pattern) -> bool:
         if head == "BYTES":
             if not matches(interp, obj, pattern.items[0]):
                 return False                      # not a BYTES at all
-            elts = rest
-            if elts and isinstance(elts[0], T.Fix):
-                if getattr(obj, "byte_size", 8) != elts[0].value:
-                    return False
-                elts = elts[1:]
-            return _match_elements(interp, obj, elts)
+            return _match_bytes(obj, rest, exact)
         # opaque "system" types whose internal layout we don't model element-wise
         # (CHANNEL/ACTIVATION/FRAME/...): a <TYPE elt...> decl matches on type alone
         if head in _OPAQUE and obj.type_name == head:
@@ -135,29 +129,41 @@ def matches(interp, obj, pattern) -> bool:
                 # head may be a category (STRUCTURED) or a type name
                 if head not in _CATEGORY and obj.type_name != head:
                     return False
-            return _match_elements(interp, obj, rest)
+            return _match_elements(interp, obj, rest, exact)
         # the head is itself a pattern, e.g. <<PRIMTYPE VECTOR> [REST ...]> : the
         # object must satisfy that head-pattern, then its elements match the rest
         if isinstance(pattern.items[0], (T.Form, T.Vector)):
             if not matches(interp, obj, pattern.items[0]):
                 return False
-            elts = rest
-            # <<PRIMTYPE BYTES> n>: a leading FIX is the byte-size (as for <BYTES n>),
+            # <<PRIMTYPE BYTES> n m>: FIXes are byte-size / element count (as <BYTES>),
             # for any BYTES-primtype object incl. a CHTYPE'd one (e.g. ZSTR).
-            if getattr(obj, "primtype", None) == "BYTES" and elts and isinstance(elts[0], T.Fix):
-                if getattr(obj, "byte_size", 8) != elts[0].value:
-                    return False
-                elts = elts[1:]
-            return _match_elements(interp, obj, elts)
+            if getattr(obj, "primtype", None) == "BYTES" and rest and isinstance(rest[0], T.Fix):
+                return _match_bytes(obj, rest, exact)
+            return _match_elements(interp, obj, rest, exact)
 
     # a VECTOR pattern (e.g. the [REST p] form, or a structure template)
     if isinstance(pattern, T.Vector):
-        return _match_elements(interp, obj, pattern.items)
+        return _match_elements(interp, obj, pattern.items, exact)
 
     return False
 
 
-def _match_elements(interp, obj, elt_patterns) -> bool:
+def _match_bytes(obj, fixes, exact) -> bool:
+    """A BYTES decl carries only FIXes: <BYTES> (any), <BYTES n> (byte-size n),
+    <BYTES n m> (byte-size n, at least m elements; `!` form => exactly m).  BYTES
+    elements are always FIX, so they are never declared individually (14.1)."""
+    fixes = [f for f in fixes if isinstance(f, T.Fix)]
+    if fixes:
+        if getattr(obj, "byte_size", 8) != fixes[0].value:
+            return False
+    if len(fixes) > 1:
+        n = fixes[1].value
+        ln = obj.length() if hasattr(obj, "length") else len(getattr(obj, "items", []))
+        return ln == n if exact else ln >= n
+    return True
+
+
+def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
     """Match a structure's elements against a list of patterns.
 
     Positional patterns are *minimum-length* (MDL ch14.2): ``<VECTOR ATOM FIX>``
@@ -237,8 +243,9 @@ def _match_elements(interp, obj, elt_patterns) -> bool:
         if not _scalar_or_match(interp, elems[i], pat):
             return False
         i += 1
-    # positional patterns are minimum-length: trailing elements are allowed
-    return True
+    # positional patterns are minimum-length; a SEGMENT pattern (!<...>) is exact,
+    # so it additionally forbids trailing elements (14.1).
+    return i >= len(elems) if exact else True
 
 
 def _scalar_or_match(interp, elem, pat):

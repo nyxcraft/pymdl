@@ -277,21 +277,17 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - READ doesn't remember comments: a `;comment` isn't attached to the following object's
     position as a `COMMENT` association (`<GET <REST .N 2> COMMENT>`), and a top-level
     comment isn't `PUT` on the CHANNEL (§13.3; the ch5-deferred feature).
-- **Chapter 14 (data-type declarations).** Differences (the DECL matcher is partial):
-  - `DECL?` checks `[REST …]`/`[OPT …]` tails shallowly (only the first period), so a
-    wrong-typed later element passes: `<DECL? '[1 2.0 3] '<VECTOR [REST FIX]>>` → `T`, but
-    §14.8 expects `#FALSE`. (`matches` has a `decl_deep` mode; `DECL?` doesn't set it.)
-  - `!<struc …>` (exact-length) is treated as `<struc …>` (at-least), so extra elements pass:
-    `<DECL? '[1 2.0 9] '!<VECTOR FIX FLOAT>>` → `T` (§14.1).
-  - `<BYTES n m>` reads the count `m` as an element pattern rather than the minimum element
-    count, so a matching BYTES fails: `<DECL? <BYTES 7 1 2 3> '<BYTES 7 3>>` → `#FALSE` (§14.1).
-  - `APPLICABLE` excludes `FIX`/`OFFSET`: `<DECL? 5 'APPLICABLE>` (and `<APPLICABLE? 5>`)
-    give `#FALSE`, though a `FIX` is applicable as `NTH`/`PUT` (§14.1, §8.2.4).
-  - `MANIFEST` doesn't prevent `SETG` to a non-`==?` value (§14.5.1): `<SETG manifest-atom
-    other>` succeeds instead of erroring.
+- **Chapter 14 (data-type declarations).** Differences:
+  - The runtime SET/arg DECL enforcement checks `[REST …]`/`[OPT …]` tails *shallowly*
+    (only the first repetition), so a wrong-typed later element passes during a `SET` or
+    function call (§14.2/14.8). Deliberate: deep checking is slower and the game's own DECLs
+    aren't all deeply satisfied, so the sources only load clean shallow. (`DECL?` itself is
+    deep, per §14.8.)
   - An `OFFSET` applied to a structure doesn't check the structure against the OFFSET's
     Pattern (§14.8): `<<OFFSET 1 '<VECTOR FIX>> '[A B]>` returns `A` instead of erroring.
   - `GET-DECL` of a local/global doesn't return its declared Pattern (returns `#FALSE`),
     and correspondingly `PUT-DECL` isn't honored (§14.7.3).
   - A `NEWTYPE`'s optional DECL isn't enforced on `CHTYPE` (§14.6): `<CHTYPE [1.0 2] CNUM>`
-    succeeds though `CNUM`'s decl requires two `FLOAT`s.
+    succeeds though `CNUM`'s decl requires two `FLOAT`s. Closing it needs a recursion/cycle
+    guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement
+    RecursionErrors during load.

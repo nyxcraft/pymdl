@@ -190,3 +190,46 @@ def test_quote_value_pattern(ip):
     assert decl.matches(ip, read("T"), read("<OR 'T FALSE>"))
     assert decl.matches(ip, evaluate(ip, read("<>")), read("<OR 'T FALSE>"))
     assert not decl.matches(ip, read("5"), read("<OR 'T FALSE>"))
+
+
+def _s(ip, src):
+    import pymdl
+    return unparse(pymdl.evaluate_str(src, ip))
+
+
+def test_ch14_decl_query_deep_and_exact_and_bytes(ip):
+    # DECL? checks [REST]/[OPT] tails exhaustively (14.8), not just the first period
+    assert _s(ip, "<DECL? '[1 2.0 3] '<VECTOR [REST FIX]>>") == "#FALSE ()"
+    assert _s(ip, "<DECL? '(1 2 3 4) '<LIST [REST FIX]>>") == "T"
+    assert _s(ip, "<DECL? '(T 1 T 2) '<LIST [REST 'T FIX]>>") == "T"
+    assert _s(ip, "<DECL? '(T 1 X 2) '<LIST [REST 'T FIX]>>") == "#FALSE ()"
+    # !<struc ...> is exact-length (14.1)
+    assert _s(ip, "<DECL? '[1 2.0] '!<VECTOR FIX FLOAT>>") == "T"
+    assert _s(ip, "<DECL? '[1 2.0 9] '!<VECTOR FIX FLOAT>>") == "#FALSE ()"
+    # <BYTES n m>: byte-size n, at least m elements (14.1); ! form => exactly m
+    assert _s(ip, "<DECL? <BYTES 7 1 2 3> '<BYTES 7 3>>") == "T"
+    assert _s(ip, "<DECL? <BYTES 8 1 2 3> '<BYTES 7 3>>") == "#FALSE ()"
+    assert _s(ip, "<DECL? <BYTES 7 1 2> '<BYTES 7 3>>") == "#FALSE ()"
+    assert _s(ip, "<DECL? <BYTES 7 1 2 3 4> '!<BYTES 7 3>>") == "#FALSE ()"
+
+
+def test_ch14_applicable_includes_fix(ip):
+    # 14.1/8.2.4: a FIX is APPLICABLE (<n struct> is NTH)
+    assert _s(ip, "<APPLICABLE? 5>") == "T"
+    assert _s(ip, "<DECL? 5 'APPLICABLE>") == "T"
+    assert _s(ip, "<APPLICABLE? \"x\">") == "#FALSE ()"
+    # but a FIX is still reused as data by IVECTOR (not applied)
+    assert _s(ip, "<IVECTOR 3 6>") == "[6 6 6]"
+
+
+def test_ch14_manifest_blocks_setg(ip):
+    # 14.5.1: SETG of a MANIFEST atom errors unless globally unassigned, ==? old,
+    # or .REDEFINE is non-FALSE.
+    _s(ip, "<SETG MM 5>"); _s(ip, "<MANIFEST MM>")
+    with pytest.raises(MDLError):
+        _s(ip, "<SETG MM 6>")
+    assert _s(ip, "<SETG MM 5>") == "5"            # ==? old: ok
+    _s(ip, "<SET REDEFINE T>")
+    assert _s(ip, "<SETG MM 9>") == "9"            # REDEFINE: ok
+    _s(ip, "<SET REDEFINE <>>"); _s(ip, "<UNMANIFEST MM>")
+    assert _s(ip, "<SETG MM 7>") == "7"            # no longer manifest

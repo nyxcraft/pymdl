@@ -257,6 +257,15 @@ def s_expand(interp, args):
 def s_setg(interp, args):
     a = _atom_arg(args[0], "SETG")
     val = args[1]
+    # 14.5.1: SETG of a MANIFEST atom errors unless it was globally unassigned, the
+    # old value is ==? the new, or .REDEFINE is non-FALSE.
+    if (a.name, a.oblist) in getattr(interp, "_manifest", ()):
+        from .pred import eq_exact
+        redef = interp.lval("REDEFINE") if interp.assigned("REDEFINE") else None
+        ok_redef = redef is not None and not T.is_false(redef)
+        if not ok_redef and interp.gassigned(a.name, a.oblist):
+            if not eq_exact(val, interp.gval(a.name, a.oblist)):
+                raise MDLError("ALREADY-MANIFEST", a)
     if interp.enforce_decl:                       # DECL-CHECK on: honor the GDECL
         from ..decl import matches
         pat = interp.gdecls.get((a.name, a.oblist))

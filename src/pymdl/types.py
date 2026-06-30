@@ -584,6 +584,14 @@ def is_applicable(obj: Object) -> bool:
             or getattr(obj, "type_name", None) in _RSUBR_TYPES)
 
 
+def is_applicable_form(obj: Object) -> bool:
+    """Can OBJ legally head a FORM (be applied)?  Like ``is_applicable`` but also
+    a FIX -- ``<n struct>`` is NTH/PUT (ch7.1.6) -- so a FIX is APPLICABLE (8.2.4,
+    14.1 "FIX (!)").  Distinct from ``is_applicable``, which a FIX must NOT satisfy
+    or e.g. ``<IVECTOR 5 6>`` would try to apply its init 6 instead of reusing it."""
+    return is_applicable(obj) or isinstance(obj, Fix)
+
+
 # --- Read-time constructs we cannot evaluate yet ---------------------------
 
 class ReadEval(Object):

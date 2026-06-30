@@ -166,7 +166,7 @@ def s_typep(interp, args):
 
 @subr("APPLICABLE?")
 def s_applicablep(interp, args):
-    return mdl_bool(T.is_applicable(args[0]))
+    return mdl_bool(T.is_applicable_form(args[0]))      # a FIX is applicable (8.2.4)
 
 
 @subr("ASSIGNED?")
