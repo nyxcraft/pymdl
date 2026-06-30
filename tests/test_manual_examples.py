@@ -1333,6 +1333,43 @@ def test_ch9_ituple_and_closure():
         <DEFINE MKGEN () <SET S (0)>
            <CLOSURE <FUNCTION () <PUT .S 1 <+ <1 .S> 1>> <1 .S>> S>>
         <SET G <MKGEN>> (<G> <G> <G>)""") == '(1 2 3)'
+    # 9.10: a CLOSURE is also applicable via APPLY, not only as a FORM head
+    assert run('<SET V 10> <SET C <CLOSURE <FUNCTION () .V> V>> <SET V 99> <APPLY .C>') == '10'
+
+
+def test_ch9_arglist_aliases_and_bound():
+    # 9.1/9.8: "OPT"=="OPTIONAL" and "ACT"=="NAME" aliases; BOUND? is weaker than
+    # ASSIGNED? -- an unsupplied OPTIONAL atom (stands alone) is bound but unassigned.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<DEFINE OA (X "OPT" (N 1)) .N> <OA 5>') == '1'
+    assert run('<OA 5 9>') == '9'
+    assert run('<DEFINE AC (X "ACT" NM) <COND (<EMPTY? ()> <RETURN 7 .NM>)> 0> <AC 1>') == '7'
+    assert run('<DEFINE BT (A "OPTIONAL" B) (<BOUND? B> <ASSIGNED? B>)> <BT 1>') == '(T #FALSE ())'
+    assert run('<BT 1 2>') == '(T T)'
+    assert run('<DEFINE Z (A) <BOUND? NEVERSEEN>> <Z 1>') == '#FALSE ()'
+
+
+def test_ch9_call_binds_invoking_form():
+    # 9.6: "CALL" binds its atom to the actual invoking FORM (not the activation),
+    # so the function can inspect/rewrite its own call (ZILCH's SYNONYM idiom).
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    assert run('<DEFINE F ("CALL" C) <TYPE .C>> <F A B>') == 'FORM'
+    assert run('<DEFINE G ("CALL" C) .C> <G A B>') == '<G A B>'
+    assert run('<DEFINE H ("CALL" C) <1 .C>> <H A B>') == 'H'
+    # <PUT .FORM 1 head> rewrites the head and returns the FORM (SYNONYM)
+    assert run('<DEFINE SYN ("CALL" FOO) <PUT .FOO 1 OSYN>> <SYN W1 W2>') == '<OSYN W1 W2>'
 
 
 def test_ch10_go_tag_stackform():

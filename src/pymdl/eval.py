@@ -142,20 +142,24 @@ def _segment_value(interp, seg: T.Segment):
 def _eval_form(interp, form: T.Form):
     if not form.items:
         return T.EMPTY_FALSE
-    return _apply_form(interp, form.items)
+    return _apply_form(interp, form.items, call_form=form)
 
 
-def _apply_form(interp, items):
+def _apply_form(interp, items, call_form=None):
     head = items[0]
     if type(head) is T.Atom:
         app = interp.head_value(head.name, head.oblist)
     else:
         app = evaluate(interp, head)
-    return apply(interp, app, items[1:])
+    return apply(interp, app, items[1:], call_form=call_form)
 
 
-def apply(interp, app, arg_forms):
-    """Apply an applicable to its (still-unevaluated) argument forms."""
+def apply(interp, app, arg_forms, call_form=None):
+    """Apply an applicable to its (still-unevaluated) argument forms.
+
+    ``call_form`` is the actual FORM that invoked this application (when known),
+    passed through so a FUNCTION with a ``"CALL"`` parameter can bind it (ch9.6).
+    """
     # APPLYTYPE (ch6.4.4): a TYPE with a registered applier dispatches to it --
     # ``how`` is called with the object then its (evaluated) argument objects.
     # (TRACE CHTYPEs a function to TFUNCTION and registers <APPLYTYPE TFUNCTION
@@ -172,7 +176,7 @@ def apply(interp, app, arg_forms):
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, arg_forms)
-        return _apply_function(interp, app, arg_forms, raw=True)
+        return _apply_function(interp, app, arg_forms, raw=True, call_form=call_form)
     if type(app) is T.Closure:
         bound = []
         try:
@@ -236,6 +240,15 @@ def apply_evaluated(interp, app, args):
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, args)
         return _apply_function(interp, app, list(args), raw=False)
+    if type(app) is T.Closure:                     # ch9.11: rebind captures, then apply
+        bound = []
+        try:
+            for name, val in app.captures:
+                interp.bind(name, val); bound.append(name)
+            return apply_evaluated(interp, app.fn, args)
+        finally:
+            for name in reversed(bound):
+                interp.unbind(name)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, list(args))
     if type(app) is T.Fix:
@@ -248,10 +261,13 @@ def apply_evaluated(interp, app, args):
 
 # --- FUNCTION application --------------------------------------------------
 
-_MARKERS = ("OPTIONAL", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND", "NAME")
+_MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND",
+            "NAME", "ACT")
+# argument-list string aliases (ch9): canonicalize before dispatch
+_MARKER_ALIAS = {"OPT": "OPTIONAL", "EXTRA": "AUX", "ACT": "NAME"}
 
 
-def _apply_function(interp, fn: T.Function, args, raw=False):
+def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     spec = fn.arglist
     # a usable FUNCTION needs an argument LIST and at least one body object (5.2);
     # an ill-formed one errors only WHEN APPLIED, e.g. #FUNCTION () or ((A B C)).
@@ -308,8 +324,18 @@ def _apply_function(interp, fn: T.Function, args, raw=False):
             p = params[i]; i += 1
             # mode markers are STRINGs
             if isinstance(p, T.String) and p.value in _MARKERS:
-                m = p.value
-                if m in ("CALL", "BIND", "NAME"):
+                m = _MARKER_ALIAS.get(p.value, p.value)
+                if m == "CALL":
+                    # 9.6: bind to the actual invoking FORM (not a copy), so PUTs
+                    # into it change the calling code; reconstruct if unknown (APPLY).
+                    if i < len(params) and isinstance(params[i], T.Atom):
+                        cf = call_form
+                        if cf is None:
+                            head = getattr(fn, "_defname", None) or T.Atom("APPLY")
+                            cf = T.Form([head] + list(args))
+                        push(params[i].name, cf); i += 1
+                    mode = "required"
+                elif m in ("BIND", "NAME"):
                     # next param names the activation
                     if i < len(params) and isinstance(params[i], T.Atom):
                         push(params[i].name, _act_obj(act)); i += 1
@@ -420,7 +446,7 @@ def _expand_macro(interp, mac: T.Function, raw_args):
         while i < len(params):
             p = params[i]; i += 1
             if isinstance(p, T.String) and p.value in _MARKERS:
-                mode = p.value
+                mode = _MARKER_ALIAS.get(p.value, p.value)
                 continue
             name, default, _q = _param_parts(p)
             if mode in ("required", "OPTIONAL"):

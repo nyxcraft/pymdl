@@ -248,22 +248,14 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     round-trip and rooms↔exits cycles rely on this).
 - **Chapter 8 (truth).** No gaps.
 - **Chapter 9 (functions / argument lists).** Differences:
-  - The argument-list aliases `"OPT"` (= `"OPTIONAL"`) and `"ACT"` (= `"NAME"`) aren't
-    recognized — only the long forms work (`"AUX"`/`"EXTRA"` both do) (§9.1, §9.8).
-  - `BOUND?` is conflated with `ASSIGNED?`: both test "has a value", so an `"OPTIONAL"`/
-    `"AUX"` atom that is bound but unassigned gives `<BOUND? a>` → `#FALSE`, where §9.1 says
-    it is bound (T). The binding frame exists in the model; `BOUND?` just doesn't consult it.
   - An `ACTIVATION` is represented as a magic `ATOM` (PNAME `ACTIVATION` with a hidden
     attr), not its own TYPE: `"NAME"`/`"ACT"`/the `ACT`-before-arglist atom has `<TYPE>`
     `ATOM`, not `ACTIVATION` (§9.8). `AGAIN`/`RETURN` still work (they read the attr).
-  - `"CALL"` binds its atom to that activation, not to the calling `FORM` (§9.6): `<DEFINE C
-    ("CALL" X) <TYPE .X>>` gives `ATOM`, not `FORM`.
   - `ENVIRONMENT` is unsupported: `"BIND"` binds the activation rather than the call-time
     `ENVIRONMENT`, and `EVAL`/`SET`/`LVAL`/`VALUE`/`BOUND?`/`ASSIGNED?`/`UNASSIGN` ignore a
     final `ENVIRONMENT` argument (§9.7, §9.7.1) — so `<EVAL obj env>` evaluates in the
     current environment (the WRONG/RIGHT and "correct INC" idioms don't distinguish envs).
-  - `APPLY` of a `CLOSURE` errors ("not applicable") even though applying it as a FORM head
-    works (§9.11 / 9.10) — `apply_evaluated` doesn't handle `CLOSURE`.
   - `LEGAL?` always returns `T` for a `TUPLE`/`ACTIVATION` returned from its generating
     Function (§9.2.1, §9.8): pymdl keeps stack objects alive (Python GC), so they never go
-    "illegal". Architectural.
+    "illegal". Architectural. (`LEGAL?` of a dead `TAG` does work — see ch10.)
+- **Chapter 10 (looping).** No gaps.

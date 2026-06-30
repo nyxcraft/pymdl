@@ -72,8 +72,10 @@ def s_boundp(interp, args):
     # <BOUND? atom frame>: is the atom bound as seen from that FRAME (ch16/FRLVAL)
     if len(args) > 1 and _frame_act(args[1]) is not None:
         return _bool(_binding_index_at(interp, a.name, _frame_act(args[1])) is not None)
-    # has a local binding (we don't separate "bound but unassigned")
-    return _bool(interp.assigned(a.name))
+    # 9.1: BOUND? is T if the atom has a binding frame (via an argument LIST or a
+    # top-level SET) -- even if that binding is unassigned.  This is weaker than
+    # ASSIGNED?, which also requires a value.
+    return _bool(bool(interp.lvals.get(a.name)))
 
 
 @subr("GBOUND?")
