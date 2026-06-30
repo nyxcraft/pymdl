@@ -43,6 +43,29 @@ def _natural_type(obj: T.Object) -> str:
     return type(obj).type_name
 
 
+# Current output radix for FIX printing (manual 2.6.1 / UNPARSE/FLATSIZE radix
+# arg).  10 by default; set for the duration of an unparse/princ call.  Only FIXes
+# honor it -- FLOATs are always decimal (2.6.2).
+_RADIX = 10
+_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _fix_str(v: int) -> str:
+    if _RADIX == 10:
+        return str(v)
+    neg = v < 0
+    v = -v if neg else v
+    if v == 0:
+        s = "0"
+    else:
+        out = []
+        while v:
+            out.append(_DIGITS[v % _RADIX])
+            v //= _RADIX
+        s = "".join(reversed(out))
+    return ("-" + s) if neg else s
+
+
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
     # real MDL would loop too, but we fail safe instead of crashing.
@@ -105,7 +128,7 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             obj.type_name = saved
 
     if isinstance(obj, T.Fix):
-        return str(obj.value)
+        return _fix_str(obj.value)
     if isinstance(obj, T.Float):
         return repr(obj.value)
     if isinstance(obj, T.Character):
@@ -147,11 +170,22 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     raise TypeError(f"cannot print {obj!r}")
 
 
-def unparse(obj: T.Object) -> str:
-    """Readable, round-trippable text (PRINT / PRIN1)."""
-    return _emit(obj, princ=False)
+def _with_radix(obj, princ_, radix):
+    global _RADIX
+    old = _RADIX
+    _RADIX = radix if (isinstance(radix, int) and radix >= 2) else 10
+    try:
+        return _emit(obj, princ=princ_)
+    finally:
+        _RADIX = old
 
 
-def princ(obj: T.Object) -> str:
+def unparse(obj: T.Object, radix: int = 10) -> str:
+    """Readable, round-trippable text (PRINT / PRIN1).  FIXes print in ``radix``
+    (UNPARSE/FLATSIZE radix arg, manual 2.6.1); FLOATs are always decimal."""
+    return _emit(obj, princ=False) if radix == 10 else _with_radix(obj, False, radix)
+
+
+def princ(obj: T.Object, radix: int = 10) -> str:
     """Human text — strings/characters without quoting (PRINC)."""
-    return _emit(obj, princ=True)
+    return _emit(obj, princ=True) if radix == 10 else _with_radix(obj, True, radix)

@@ -123,6 +123,44 @@ def test_read_all_and_dividers():
 # ---------------------------------------------------------------------------
 # Lexical blocking: new-ATOM insertion honors the DEFAULT marker (manual 15.3)
 # ---------------------------------------------------------------------------
+def test_scientific_notation_fix_rule():
+    # manual 2.6.2: integer mantissa + positive exponent + in range -> FIX, else FLOAT
+    assert unparse(read("10E1")) == "100"            # FIX
+    assert read("10E1").type_name == "FIX"
+    assert read("10E-1").type_name == "FLOAT"        # negative exponent -> FLOAT
+    assert read("1.0E2").type_name == "FLOAT"        # non-integer mantissa -> FLOAT
+    assert unparse(read("-3E2")) == "-300" and read("-3E2").type_name == "FIX"
+    assert read("9E40").type_name == "FLOAT"         # out of FIX range -> FLOAT
+
+
+def test_oversized_fix_literal_reads_as_float():
+    # manual 2.6.1: a FIX literal outside the 36-bit range READs as a FLOAT
+    assert read("34359738367").type_name == "FIX"    # 2^35-1, the max FIX
+    assert read("34359738368").type_name == "FLOAT"  # 2^35, just over
+    assert read("99999999999999999999").type_name == "FLOAT"
+
+
+def test_radix_parse_and_unparse():
+    # manual 2.6.1: PARSE/UNPARSE/FLATSIZE take a radix for FIX read/print.
+    import pymdl
+    i = pymdl.new_interpreter()
+    ev = lambda s: unparse(pymdl.evaluate_str(s, i))
+    assert ev('<PARSE "10" 8>') == "8"               # octal read
+    assert ev('<PARSE "FF" 16>') == "255"            # hex (letter digits)
+    assert ev('<PARSE "ABC" 16>') == "2748"
+    assert ev('<PARSE "-7" 8>') == "-7"
+    assert ev('<PARSE "10." 8>') == "10"             # trailing dot forces decimal
+    assert ev('<PARSE "GG" 16>') == "GG"             # not valid hex -> ATOM
+    assert ev("<UNPARSE 8 8>") == '"10"'             # octal print
+    assert ev("<UNPARSE 255 16>") == '"FF"'
+    assert ev("<UNPARSE -255 16>") == '"-FF"'
+    assert ev("<UNPARSE (1 255) 16>") == '"(1 FF)"'  # nested FIXes too
+    assert ev("<FLATSIZE 255 100 16>") == "2"
+    assert ev("<PARSE <UNPARSE 2748 16> 16>") == "2748"   # round-trip
+    # default radix 10 unchanged
+    assert ev('<PARSE "10">') == "10" and ev("<UNPARSE 255>") == '"255"'
+
+
 def test_read_inserts_after_default_marker():
     # manual 15.3: when interning a not-found ATOM, READ uses <1 .OBLIST> -- but
     # if the ATOM DEFAULT is in the path, it inserts into the OBLIST *following*

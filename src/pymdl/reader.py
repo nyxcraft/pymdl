@@ -97,11 +97,14 @@ def _default_insert_oblist(interp, path):
 
 class Reader:
     def __init__(self, text: str, interp=None, eval_pct=True,
-                 table_atom="READ-TABLE", read_table=None):
+                 table_atom="READ-TABLE", read_table=None, radix=10):
         self.s = text
         self.i = 0
         self.n = len(text)
         self.interp = interp        # when set, honor an active <BLOCK> read path
+        # input radix for FIXes (manual 2.6.1 / PARSE radix arg); 10 by default.
+        # FLOATs and *octal* are always their own radix.
+        self.radix = radix if (isinstance(radix, int) and radix >= 2) else 10
         # eval_pct: evaluate % / %% *immediately* during READ (ch17.1.1) -- MDL's
         # true semantics: `%E` means "use EVAL of E in place of E", at read time.
         # This is the default; it needs `interp`, so a Reader built without one
@@ -530,6 +533,12 @@ class Reader:
             trailer = "".join(tbuf)
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
+        # a non-decimal input radix makes letter-leading digit groups (e.g. hex
+        # "FF") FIXes, not ATOMs (the regex number path only sees leading digits).
+        if trailer is None and self.radix != 10:
+            v = _int_in_radix(tok, self.radix)
+            if v is not None:
+                return T.Fix(v)
         if self.interp is not None:               # intern via the OBLIST path
             a = (self._intern_trailer(tok, trailer) if trailer is not None
                  else self._intern_bare(tok))
@@ -552,15 +561,39 @@ class Reader:
         if _is_constituent(after) or after == "\\":
             return None                            # e.g. "1ADD" / "1?" -> atom
         tok = m.group(0)
-        val = _parse_number(tok)
+        val = _parse_number(tok, self.radix)
         if val is None:
             return None
         self.i = end
         return val
 
 
-def _parse_number(tok: str):
-    """Return a Fix/Float for a numeric token, else None."""
+_RDIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _int_in_radix(tok: str, radix: int):
+    """The integer value of TOK read in RADIX (case-insensitive 0-9 A-Z, optional
+    sign), or None if TOK is not a valid integer in that radix."""
+    if not tok:
+        return None
+    body, neg = tok, False
+    if body[0] in "+-":
+        neg = body[0] == "-"
+        body = body[1:]
+    if not body:
+        return None
+    val = 0
+    for ch in body.upper():
+        d = _RDIGITS.find(ch)
+        if d < 0 or d >= radix:
+            return None
+        val = val * radix + d
+    return -val if neg else val
+
+
+def _parse_number(tok: str, radix: int = 10):
+    """Return a Fix/Float for a numeric token, else None.  ``radix`` is the input
+    radix for FIXes (PARSE radix arg); octal ``*..*`` and FLOATs are unaffected."""
     if tok == "":
         return None
     # octal  *377*  -- a 36-bit word pattern, so sign-extend: a value with the
@@ -578,10 +611,38 @@ def _parse_number(tok: str):
         sign, body = body[0], body[1:]
     if body == "":
         return None
+    # a non-decimal input radix: FLOATs are still decimal, a trailing '.' still
+    # forces decimal (10. == ten, manual 2.6.1), otherwise read the digits (which
+    # may include letters) in the radix.  No E-exponent reading (E is a digit).
+    if radix != 10:
+        if "." in body and not body.endswith("."):
+            try:
+                return T.Float(float(tok))
+            except ValueError:
+                return None
+        if body.endswith("."):
+            d = body[:-1]
+            return T.Fix(int(sign + d)) if d.isdigit() else None
+        v = _int_in_radix(sign + body, radix)
+        return T.Fix(v) if v is not None else None
     # float: has '.' (not just trailing) or an exponent
     has_dot = "." in body
     has_exp = "e" in body.lower()
+    _FIXMAX = (1 << 35) - 1
     if has_exp or (has_dot and not body.endswith(".")):
+        # scientific notation with an INTEGER mantissa and a POSITIVE exponent,
+        # giving an in-range value, is a FIX -- not a FLOAT (manual 2.6.2):
+        # 10E1 -> FIX 100, but 10E-1 -> FLOAT 1.0 and 1.0E2 -> FLOAT.
+        if has_exp and not has_dot:
+            mant, _, exp = body.lower().partition("e")
+            try:
+                e = int(exp)
+            except ValueError:
+                e = -1
+            if mant.isdigit() and e > 0:
+                v = int(sign + mant) * (10 ** e)
+                if -_FIXMAX - 1 <= v <= _FIXMAX:
+                    return T.Fix(v)
         try:
             return T.Float(float(tok))
         except ValueError:
@@ -589,7 +650,11 @@ def _parse_number(tok: str):
     # decimal integer, possibly with a trailing '.' (radix marker)
     digits = body[:-1] if body.endswith(".") else body
     if digits and digits.isdigit():
-        return T.Fix(int(sign + digits))
+        v = int(sign + digits)
+        # a FIX literal outside the 36-bit range READs as a FLOAT (manual 2.6.1)
+        if -_FIXMAX - 1 <= v <= _FIXMAX:
+            return T.Fix(v)
+        return T.Float(float(v))
     return None
 
 

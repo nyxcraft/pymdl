@@ -665,7 +665,8 @@ def s_locativep(interp, args):
 def s_flatsize(interp, args):
     obj = args[0]
     mx = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else None
-    n = len(unparse(obj))
+    radix = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 10
+    n = len(unparse(obj, radix))
     if mx is not None and n > mx:
         return T.False_()
     return T.Fix(n)

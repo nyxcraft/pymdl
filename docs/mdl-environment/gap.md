@@ -201,13 +201,8 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
-- **Chapter 2 (read/eval/print).** Numeric representation differs (Python vs PDP-10 36-bit;
-  mostly deliberate, doesn't affect Zork):
-  - FIX is an unbounded Python int — an integer literal past 2³⁵−1 stays a FIX, where MDL's
-    READ would make it a FLOAT (§2.6.1). (Arithmetic overflow at 2³⁵ *is* checked.)
-  - FLOAT is a Python double, not a 36-bit float: wider range/precision, and PRINTs via
-    Python repr (`1.2345`) instead of MDL's 7-significant-figure form (`1.2345000`).
-  - `10E1` reads as FLOAT `100.0`, not FIX `100` — the integer-mantissa/positive-exponent
-    → FIX rule (§2.6.2) isn't applied.
-  - No user-settable READ/PRINT radix (`RADIX`/`INRADIX`/`OUTRADIX` absent); the per-literal
-    `10.` (decimal) and `*10*` (octal) overrides work.
+- **Chapter 2 (read/eval/print).** FLOAT is a Python double, not a 36-bit PDP-10 float:
+  wider range/precision, and it PRINTs via Python repr (`1.2345`) rather than MDL's
+  fixed significant-figure form (`1.2345000`). *Revisit:* an MDL float-formatter (needs
+  the exact algorithm — e.g. `1.2345`→`1.2345000` but `1.0`→`1.0`). (Closed: `10E1`→FIX,
+  oversized-literal→FLOAT, and the PARSE/UNPARSE/FLATSIZE radix arg.)

@@ -302,12 +302,13 @@ def s_parse(interp, args):
     from ..reader import Reader, _SKIP
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
+    radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
     try:
         # eval_pct: % / %% evaluate at parse time, in the current dynamic
         # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom).  PARSE
         # consults PARSE-TABLE (or an explicit parse-table arg) for macro-chars.
         obj = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                     read_table=_parse_table_arg(args)).read()
+                     read_table=_parse_table_arg(args), radix=radix).read()
         return T.False_() if obj is _SKIP else obj   # bare %%: no object
     except Exception:
         return T.False_()
@@ -318,13 +319,15 @@ def s_lparse(interp, args):
     from ..reader import Reader
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
+    radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
     return T.List(Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                         read_table=_parse_table_arg(args)).read_all())
+                         read_table=_parse_table_arg(args), radix=radix).read_all())
 
 
 @subr("UNPARSE")
 def s_unparse(interp, args):
-    return T.String(unparse(args[0]))
+    radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
+    return T.String(unparse(args[0], radix))
 
 
 @subr("IMAGE")
