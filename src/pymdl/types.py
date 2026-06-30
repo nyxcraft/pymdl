@@ -501,7 +501,7 @@ class Offset(Object):
     it.  Also accepted directly as the index argument to GET/PUT/NTH.
     """
     type_name = "OFFSET"
-    primtype = WORD
+    primtype = "OFFSET"        # OFFSET is its own PRIMTYPE (appendix 3)
 
     def __init__(self, index: int, decl=None):
         self.index = index
@@ -523,13 +523,16 @@ class Locative(Object):
     slot (global), or a structure + 1-based index.  Capturing the container/key
     at creation makes the locative independent of later re-binding / REST / etc.
     """
-    primtype = WORD
 
     def __init__(self, kind, container, key, type_name="LOCD"):
         self.kind = kind                 # 'list' | 'dict' | 'struct'
         self.container = container
         self.key = key
         self.type_name = type_name
+
+    @property
+    def primtype(self):                  # each locative TYPE is its own PRIMTYPE (appendix 3)
+        return self.type_name
 
     def read(self):
         from .env import MDLError

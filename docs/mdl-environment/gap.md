@@ -359,8 +359,18 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Appendix 3 (predefined types).** Differences (cross-check: all 62 catalogued TYPEs are
   `VALID-TYPE?`, and the S/E/A flags are faithful; `EVALTYPE`/`PRINTTYPE` no-ops are tracked
   under Chapter 6):
-  - `TYPEPRIM` collapses three primtypes the table keeps distinct: `TUPLE` → `VECTOR`
-    (table: `TUPLE`), `OFFSET` → `WORD` (table: `OFFSET`), and every locative
-    (`LOCD`/`LOCV`/`LOCL`/`LOCU`/`LOCS`/`LOCB`/`LOCA`/`LOCAS`/`LOCT`/`LOCR`) → `WORD`
-    (table: each is its own `PRIMTYPE`). So `<TYPEPRIM TUPLE>`/`<PRIMTYPE <tuple>>` etc.
-    report the collapsed primtype.
+  - `TYPEPRIM TUPLE` is `VECTOR`, but the table makes `TUPLE` its own `PRIMTYPE`. Deliberate:
+    a `TUPLE` shares `VECTOR` storage throughout pymdl (structure dispatch, `FREEZE`), so
+    giving it a distinct primtype is invasive.
+
+- **Appendix 4 (error messages).** Differences (all 152 catalogued error-naming ATOMs are
+  interned in the `ERRORS` OBLIST — a 163-entry superset — so `NAME!-ERRORS` references
+  resolve):
+  - Most errors are signalled with an ad-hoc English message `STRING` rather than the
+    canonical error-naming `ATOM` (e.g. `<+ "a" 1>` raises `"arithmetic on non-number"`, not
+    `ARG-WRONG-TYPE`; `<SUICIDE <ME>>` raises `"SUICIDE: MAIN cannot die"`, not
+    `ATTEMPT-TO-SUICIDE-TO-SELF`). So an `"ERROR"`-interrupt handler can't reliably dispatch
+    on the documented error name.
+  - A few documented error conditions aren't detected at all: `<ASCII 999>` (should be
+    `BAD-ASCII-CHARACTER`/out-of-range) returns a character, and `<CLOSE ,INCHAN>` (should be
+    `ATTEMPT-TO-CLOSE-TTY-CHANNEL`) is allowed.

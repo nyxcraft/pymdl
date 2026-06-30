@@ -323,7 +323,7 @@ def s_strcomp(interp, args):
 # represents OFFSET/locatives on PRIMTYPE WORD and TUPLE on VECTOR, and these
 # entries follow pymdl's representation so the invariant above holds.
 _BUILTIN_PRIMTYPE = {
-    "FIX": "WORD", "FLOAT": "WORD", "CHARACTER": "WORD", "OFFSET": "WORD",
+    "FIX": "WORD", "FLOAT": "WORD", "CHARACTER": "WORD", "OFFSET": "OFFSET",
     "SUBR": "WORD", "FSUBR": "WORD", "WORD": "WORD",
     "BITS": "WORD", "TIME": "WORD", "TYPE-C": "WORD", "TYPE-W": "WORD",
     "PCODE": "WORD", "PRIMTYPE-C": "WORD", "ILLEGAL": "WORD", "LOSE": "WORD",
@@ -340,8 +340,8 @@ _BUILTIN_PRIMTYPE = {
     "FRAME": "FRAME", "ACTIVATION": "FRAME", "ENVIRONMENT": "FRAME", "READA": "FRAME",
     "ASOC": "ASOC", "PROCESS": "PROCESS", "STORAGE": "STORAGE", "TEMPLATE": "TEMPLATE",
     "INTERNAL": "INTERNAL-TYPE",
-    "LOCD": "WORD", "LOCL": "WORD", "LOCV": "WORD", "LOCU": "WORD", "LOCS": "WORD",
-    "LOCA": "WORD", "LOCB": "WORD", "LOCAS": "WORD", "LOCT": "WORD", "LOCR": "WORD",
+    "LOCD": "LOCD", "LOCL": "LOCL", "LOCV": "LOCV", "LOCU": "LOCU", "LOCS": "LOCS",
+    "LOCA": "LOCA", "LOCB": "LOCB", "LOCAS": "LOCAS", "LOCT": "LOCT", "LOCR": "LOCR",
 }
 
 
