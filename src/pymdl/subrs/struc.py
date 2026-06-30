@@ -39,7 +39,7 @@ def _len(o):
     if isinstance(o, T.String):
         return len(o.value)
     if isinstance(o, T._Seq):
-        return len(o.items)
+        return o.length()          # O(1) via the flat cache; .items would rebuild O(n)
     raise MDLError("ARG-WRONG-TYPE", o)
 
 

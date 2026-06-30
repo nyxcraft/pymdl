@@ -265,7 +265,9 @@ class _Seq(Object):
 
 
 _CYCLE_CAP = 1 << 20         # walk guard for a self-referential LIST (fail-safe)
-_CONS_GEN = [0]              # bumped on every PUTREST to invalidate _flat caches
+_CONS_GEN = [0]              # bumped only by a *relink* PUTREST (head/middle splice);
+                            # a tail append uses a per-node ._tailgen instead, so
+                            # appending one list doesn't invalidate every other's cache
 
 
 class _ConsList(_Seq):
@@ -305,16 +307,25 @@ class _ConsList(_Seq):
                 return
 
     def _flat(self) -> _PyList["_ConsList"]:
-        """The cons nodes from here to the end, cached until the next PUTREST.
+        """The cons nodes from here to the end, cached until this spine changes.
 
-        Caching makes LENGTH/NTH/items O(1) amortized again -- only a structural
-        change (PUTREST, which bumps ``_CONS_GEN``) invalidates it.  ``set`` changes
-        a car *value*, read live from the node, so it needs no invalidation."""
-        if self.__dict__.get("_flatgen") == _CONS_GEN[0]:
-            return self._flatcache
+        Caching makes LENGTH/NTH/items O(1) amortized.  Validity is checked
+        *locally* so an unrelated list's PUTREST can't dump this cache: the cache
+        holds iff (1) no relink-PUTREST happened anywhere (the global ``_CONS_GEN``)
+        and (2) this spine's tail node wasn't appended to (its per-node ``_tailgen``).
+        ``set`` changes a car *value*, read live from the node, so needs no
+        invalidation."""
+        gen = _CONS_GEN[0]
+        c = self.__dict__.get("_flatcache")
+        if c is not None:
+            f, fgen, ftail, ftgen = c
+            if fgen == gen and (ftail is None
+                                or ftail.__dict__.get("_tailgen", 0) == ftgen):
+                return f
         f = list(self._nodes())
-        self._flatcache = f
-        self._flatgen = _CONS_GEN[0]
+        tail = f[-1] if f else None
+        ftgen = tail.__dict__.get("_tailgen", 0) if tail is not None else 0
+        self._flatcache = (f, gen, tail, ftgen)
         return f
 
     @property
@@ -346,9 +357,18 @@ class _ConsList(_Seq):
             c = object.__new__(List)
             c.store, c.offset, c.type_name = rest.store, rest.offset, "LIST"
             rest = c
+        # An *append* -- this node's current cdr is empty -- can only lengthen lists
+        # that END here, so bump just this node's tail-generation; every disjoint
+        # list's flat cache stays valid (this is the common <PUTREST .LAST (.NEW)>
+        # tail-build idiom).  A *relink* of a non-empty cdr can change an interior
+        # node of any list sharing this node, so fall back to the global counter.
+        append = (not self._empty()) and self._rest()._empty()
         self._cdr = rest
         self._cdrmemo = rest
-        _CONS_GEN[0] += 1                  # invalidate all _flat caches (structure changed)
+        if append:
+            self._tailgen = self.__dict__.get("_tailgen", 0) + 1
+        else:
+            _CONS_GEN[0] += 1             # relink: invalidate all _flat caches
 
 
 class List(_ConsList):

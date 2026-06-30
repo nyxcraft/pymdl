@@ -187,7 +187,8 @@ interpreter features), so none have an in-interpreter analog. All deferred:
 This manual describes **the interpreter itself** (which pymdl is), so chapters are mostly
 already implemented; the audit is verify-and-find-residual-gaps. Only gaps are listed.
 
-- **Chapter 0 (front matter).** No gaps.
+- **Chapter 0 (front matter) / `index.md` (title, transcriber's notes, copyright).** No gaps.
+  (No technical content.)
 - **Chapter 1 (basic introduction).** Interrupting/aborting a *running* eval differs from
   real MDL (the typing-phase editing — ESC, `!$`, rubout, `^@`/`^D`/`^L` — is faithful):
   - `^S`/`^O` (abort): the `^S` byte never reaches pymdl. The listener runs the tty in
@@ -399,3 +400,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   new missing name — the unresolved entries are DECL keywords, by-design variables,
   PROCESS-state/marker/dummy-FRAME atoms, and file/OS concept words. The only real missing
   names, `REP` and `L-INS`/`L-OUTS`/`LAST-OUT`, are already tracked under Chapter 16.)
+
+- **Appendix 9 (official distribution list).** No gaps. (1979 ONR mailing list — no technical
+  content.)
