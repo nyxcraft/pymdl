@@ -922,15 +922,16 @@ def test_appendix2_added_primitives():
 
 
 def test_appendix1_eqeq_pair_semantics():
-    # docs/mdl/appendix-1 -- ==? compares the underlying pair (bit pattern):
-    # one-word values by value; structures by pointer; and empty objects of the
-    # same TYPE are ==? (the empty pair's pointer is 0 -> identical bits).
+    # docs/mdl/08-truth.md 8.2.2 / appendix-1 -- ==? compares the underlying pair
+    # (bit pattern): one-word values by value; structures by pointer.  Empty
+    # objects are ==? (same TYPE) ONLY for PRIMTYPE LIST -- an empty LIST's pointer
+    # is 0, but an empty array (VECTOR/STRING/...) has a distinct header.
     _seq([
         ('<==? 5 5>', 'T'),                           # one-word, same bits
         ('<==? 5 6>', '#FALSE ()'),
         ('<==? () ()>', 'T'),                         # empty LIST, same TYPE
-        ('<==? <VECTOR> <VECTOR>>', 'T'),             # empty VECTOR
-        ('<==? "" "">', 'T'),                         # empty STRING
+        ('<==? <VECTOR> <VECTOR>>', '#FALSE ()'),     # empty VECTORs: distinct headers
+        ('<==? "" "">', '#FALSE ()'),                 # empty STRINGs: distinct
         ('<==? () <VECTOR>>', '#FALSE ()'),           # different TYPE
         ('<==? (1) (1)>', '#FALSE ()'),               # non-empty distinct pairs
         ('<==? () (1)>', '#FALSE ()'),

@@ -49,9 +49,13 @@ def eq_exact(a, b):
         if (a.store is b.store and a.offset == b.offset
                 and a.type_name == b.type_name):
             return True
-        # appendix-1: empty objects of the same TYPE are ==? (the empty pair's
-        # pointer is 0, so the bit patterns are identical)
-        return (a.type_name == b.type_name
+        # 8.2.2 / appendix-1: empty objects of PRIMTYPE LIST (and no other
+        # structured PRIMTYPE) are ==? if their TYPEs match -- an empty LIST's
+        # pointer is 0, so the bit patterns are identical.  Empty arrays
+        # (VECTOR/UVECTOR/STRING/BYTES) each have a distinct header, so two
+        # separately-created empty ones are NOT ==?.
+        return (a.primtype == T.LIST_PT
+                and a.type_name == b.type_name
                 and _struc_len(a) == 0 and _struc_len(b) == 0)
     return False
 

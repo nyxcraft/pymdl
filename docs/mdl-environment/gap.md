@@ -246,3 +246,4 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     (the printer caps at depth 200 with `…`) rather than recursing forever as real MDL does
     (§7.8). Faithfulness here means an infinite loop; pymdl fails safe instead (the corpus
     round-trip and rooms↔exits cycles rely on this).
+- **Chapter 8 (truth).** No gaps.
