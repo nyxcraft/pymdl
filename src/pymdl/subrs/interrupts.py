@@ -422,6 +422,8 @@ def _register_monitor(interp, name, which, ih):
         return
     reg = "_rmon" if name == "READ" else "_wmon"
     interp.__dict__.setdefault(reg, {})[key] = ih
+    if key[0] == "l":            # an LVAL-stack monitor: arm the cheap SET/LVAL hook
+        interp.__dict__[reg + "_lval"] = True
 
 
 def _fire_unqueued(interp, ih, hargs):
@@ -476,6 +478,36 @@ def monitor_setg(interp, name, oblist, newval):
         if ih is not None:
             loc = T.Locative("dict", interp.gvals, (name, oblist), "LOCD")
             _fire_unqueued(interp, ih, [loc, newval, _frame_obj(interp, "SETG")])
+
+
+def monitor_lval(interp, name, opname="LVAL"):
+    """READ monitor on an ATOM's current local binding (ch21.8.9), keyed off the
+    LLOC locative ("l", id(stack), top-index) -- so a read of `.atom` / BOUND? /
+    ASSIGNED? fires it, just as GVAL reads fire a GLOC monitor."""
+    reg = getattr(interp, "_rmon", None)
+    if not reg:
+        return
+    stk = interp.lvals.get(name)
+    if not stk:
+        return
+    ih = reg.get(("l", id(stk), len(stk) - 1))
+    if ih is not None:
+        loc = T.Locative("list", stk, len(stk) - 1, "LOCD")
+        _fire_unqueued(interp, ih, [loc, _frame_obj(interp, opname)])
+
+
+def monitor_setlval(interp, name, newval):
+    """WRITE monitor on an ATOM's current local binding (ch21.8.9), keyed off LLOC."""
+    reg = getattr(interp, "_wmon", None)
+    if not reg:
+        return
+    stk = interp.lvals.get(name)
+    if not stk:
+        return
+    ih = reg.get(("l", id(stk), len(stk) - 1))
+    if ih is not None:
+        loc = T.Locative("list", stk, len(stk) - 1, "LOCD")
+        _fire_unqueued(interp, ih, [loc, newval, _frame_obj(interp, "SET")])
 
 
 # --- input-driven sources: BLOCKED / UNBLOCKED (ch21.8.7-8) ----------------

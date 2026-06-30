@@ -174,6 +174,9 @@ def s_assignedp(interp, args):
     a = args[0]
     if not isinstance(a, T.Atom):
         raise MDLError("ASSIGNED? needs an ATOM", a)
+    if getattr(interp, "_rmon_lval", False):     # ch21.8.9: ASSIGNED? is a read reference
+        from .interrupts import monitor_lval
+        monitor_lval(interp, a.name, "ASSIGNED?")
     return mdl_bool(interp.assigned(a.name))
 
 

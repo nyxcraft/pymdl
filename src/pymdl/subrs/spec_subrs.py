@@ -75,6 +75,9 @@ def s_boundp(interp, args):
     # 9.1: BOUND? is T if the atom has a binding frame (via an argument LIST or a
     # top-level SET) -- even if that binding is unassigned.  This is weaker than
     # ASSIGNED?, which also requires a value.
+    if getattr(interp, "_rmon_lval", False):     # ch21.8.9: BOUND? is a read reference
+        from .interrupts import monitor_lval
+        monitor_lval(interp, a.name, "BOUND?")
     return _bool(bool(interp.lvals.get(a.name)))
 
 

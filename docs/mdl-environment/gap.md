@@ -323,8 +323,17 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 20 (coroutines).** No gaps.
 
-- **Chapter 21 (interrupts).** Differences:
-  - `"READ"`/`"WRITE"` monitors don't fire for an ATOM's **local** value: a monitor on
-    `<LLOC atom>` never triggers on `<SET atom ...>` or on a read of `.atom`/`<BOUND? atom>`.
-    Global (`<GLOC atom>`) and structure-element (`<AT ...>`) monitors do fire; §21.8.9 says a
-    read/write reference to an ATOM's local value (incl. `BOUND?`/`ASSIGNED?`) is monitored too.
+- **Chapter 21 (interrupts).** No gaps.
+
+- **Chapter 22 (storage management).** Differences:
+  - No real garbage collector (pymdl relies on Python's): `GC` always returns `0` words
+    reclaimed and ignores its `min` parameter; `BLOAT` returns the requested amount without
+    expanding/collecting anything; `BLOAT-STAT` fills the 27-element `UVECTOR` with mostly
+    stub values; `PURIFY` returns its last argument but nothing actually becomes pure/shared
+    (§22.5-22.7, §22.9.2).
+  - `FREEZE` of a `TUPLE` doesn't convert it to a `VECTOR` — it returns it still a `TUPLE`;
+    §22.2.1 says the `TUPLE` case is changed to a `VECTOR`. (`VECTOR`/`STRING`/etc. preserve
+    PRIMTYPE correctly.)
+  - `SUBSTITUTE` is non-functional: it returns its *new* (first) argument instead of *old*,
+    and changes no references — §22.9.1 says it returns *old* after redirecting all references
+    from *old* to *new*.

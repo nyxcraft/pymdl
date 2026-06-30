@@ -226,6 +226,9 @@ def s_set(interp, args):
             if a.name in frame and not matches(interp, val, frame[a.name]):
                 raise MDLError(f"DECL violation: SET {a.name} is a "
                                f"{val.type_name}", val)
+    if getattr(interp, "_wmon_lval", False):     # ch21.8.9 WRITE monitor on an LVAL
+        from .interrupts import monitor_setlval
+        monitor_setlval(interp, a.name, val)
     return interp.set_lval(a.name, val)
 
 
@@ -279,7 +282,11 @@ def s_setg(interp, args):
 
 @subr("LVAL")
 def s_lval(interp, args):
-    return interp.lval(_atom_arg(args[0], "LVAL").name)
+    a = _atom_arg(args[0], "LVAL")
+    if getattr(interp, "_rmon_lval", False):     # ch21.8.9 READ monitor on an LVAL
+        from .interrupts import monitor_lval
+        monitor_lval(interp, a.name)
+    return interp.lval(a.name)
 
 
 @subr("GVAL")
