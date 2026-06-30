@@ -464,9 +464,18 @@ _REG["GC-MOND"] = _REG["GC-MON"]
 
 @subr("FREEZE")
 def s_freeze(interp, args):
-    # pin a structure so the GC won't move it; pymdl doesn't relocate, so this
-    # is a no-op that returns its argument (ch.22 storage management).
-    return args[0] if args else T.False_()
+    # pin a structure so the GC won't move it; pymdl doesn't relocate, so the
+    # "copy into non-moving space" is a no-op.  Still honor the documented retyping
+    # (ch22.2.1): the argument must be PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE,
+    # and the result is CHTYPEd to its PRIMTYPE -- which turns a TUPLE (PRIMTYPE
+    # VECTOR here) into a VECTOR.
+    if not args:
+        return T.False_()
+    obj = args[0]
+    pt = getattr(obj, "primtype", None)
+    if pt not in ("VECTOR", "UVECTOR", "STRING", "BYTES"):
+        raise MDLError("FREEZE needs a PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE", obj)
+    return obj.chtype(pt)
 
 
 @subr("FLOAD")

@@ -331,9 +331,15 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     expanding/collecting anything; `BLOAT-STAT` fills the 27-element `UVECTOR` with mostly
     stub values; `PURIFY` returns its last argument but nothing actually becomes pure/shared
     (§22.5-22.7, §22.9.2).
-  - `FREEZE` of a `TUPLE` doesn't convert it to a `VECTOR` — it returns it still a `TUPLE`;
-    §22.2.1 says the `TUPLE` case is changed to a `VECTOR`. (`VECTOR`/`STRING`/etc. preserve
-    PRIMTYPE correctly.)
   - `SUBSTITUTE` is non-functional: it returns its *new* (first) argument instead of *old*,
     and changes no references — §22.9.1 says it returns *old* after redirecting all references
     from *old* to *new*.
+
+- **Chapter 23 (MDL as a system process).** Differences (IPC is emulated over Unix-domain
+  datagram sockets, so most of §23.4 works cross-process):
+  - `SEND-WAIT` is capped (~5 s, then `#FALSE`) instead of hanging until the message is
+    accepted (§23.4.1) — a deliberate deviation so a session can't hang forever.
+  - `DEMSIG` always returns `#FALSE` — there is no ITS daemon-signalling mechanism (§23.4.5).
+  - The `"IPC"` interrupt always fires its handler with 4 arguments (body, type, sender-n1,
+    sender-n2); §23.4.2 adds the recipient name pair (6 args) when a message is addressed to
+    names other than this process's `<UNAME>`/`<JNAME>`.
