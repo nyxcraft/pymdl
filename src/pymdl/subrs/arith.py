@@ -101,9 +101,12 @@ def s_mod(interp, args):
 
 @subr("MIN")
 def s_min(interp, args):
-    # 0-arg identity: the largest FIX.  Manual 3.5 says "the greatest FLOAT",
-    # but the game's <SETG BIGFIX <MIN>> declares BIGFIX a FIX, so the FIX extreme
-    # is what actual code expects -- a deliberate deviation (see gap.md).
+    # 0-arg identity: manual 3.5 says "the greatest FLOAT", whose 36-bit pattern
+    # (0377777777777) the game reinterprets via <CHTYPE <MIN> FIX> -> 2^35-1
+    # (defs.mud: <SETG BIGFIX </ <CHTYPE <MIN> FIX> 2>>).  pymdl FLOATs are Python
+    # doubles, so that bit-reinterpretation can't be reproduced; returning the FIX
+    # extreme directly yields the identical CHTYPE result -- a deliberate,
+    # observably-equivalent deviation (see gap.md).
     if not args:
         return T.Fix(_HALF - 1)
     vals = [_num(a) for a in args]

@@ -207,9 +207,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   the exact algorithm — e.g. `1.2345`→`1.2345000` but `1.0`→`1.0`). (Closed: `10E1`→FIX,
   oversized-literal→FLOAT, and the PARSE/UNPARSE/FLATSIZE radix arg.)
 - **Chapter 3 (built-in functions / arithmetic).** Deliberate deviation: `<MIN>`/`<MAX>`
-  (0 args) return the largest/smallest **FIX**, though §3.5 says the greatest/least FLOAT —
-  the game's `<SETG BIGFIX <MIN>>` declares BIGFIX a FIX, so the FIX extreme is what code
-  needs. (Closed: `</ N>` 1-arg → `</ 1 N>`; MOD → number-theoretic residue; RANDOM → full
-  signed range, deterministic by default with `seed_random`/`repl --random` for varied play.
-  RANDOM is not bit-compatible with real MDL's, so its exact sequence isn't authoritative.)
+  (0 args) return the largest/smallest **FIX**, though §3.5 (PDF-confirmed) says the
+  greatest/least FLOAT. The game does `</ <CHTYPE <MIN> FIX> 2>` (defs.mud) — it
+  bit-reinterprets the greatest FLOAT (`0377777777777`) to the FIX `2³⁵−1`; pymdl FLOATs are
+  Python doubles and can't do that 36-bit reinterpretation, so returning the FIX extreme
+  directly gives the identical result (BIGFIX = `(2³⁵−1)/2`). Observably equivalent.
+  (Closed: `</ N>` 1-arg → `</ 1 N>`; MOD → number-theoretic residue; RANDOM → full signed
+  range, deterministic by default with `seed_random`/`repl --random`; not bit-compatible
+  with real MDL's RANDOM, so its sequence isn't authoritative.)
 - **Chapter 4 (values of atoms).** No gaps.
