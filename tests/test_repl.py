@@ -76,3 +76,19 @@ def test_fload_init_no_file_is_noop(tmp_path):
     i._file_root = str(tmp_path)
     _fload_init(i)                                   # must not raise
     assert unparse(pymdl.evaluate_str("<GASSIGNED? INIT-RAN>", i)) == "#FALSE ()"
+
+
+def test_random_signed_deterministic_and_seedable():
+    # manual 3.5: RANDOM spans the whole (signed) FIX range and, by default, a fresh
+    # interpreter reproduces the same sequence; seed_random() switches to varied play.
+    a = pymdl.new_interpreter(); b = pymdl.new_interpreter()
+    seqa = [pymdl.evaluate_str("<RANDOM>", a).value for _ in range(50)]
+    seqb = [pymdl.evaluate_str("<RANDOM>", b).value for _ in range(50)]
+    assert seqa == seqb                                   # deterministic by default
+    big = [pymdl.evaluate_str("<RANDOM>", a).value for _ in range(3000)]
+    assert any(v < 0 for v in big) and all(-(2**35) <= v <= 2**35 - 1 for v in big)
+    # <MOD <RANDOM> n> stays 0..n-1 (number-theoretic MOD), so picks are positive
+    picks = [pymdl.evaluate_str("<+ 1 <MOD <RANDOM> 10>>", a).value for _ in range(200)]
+    assert all(1 <= p <= 10 for p in picks)
+    c = pymdl.new_interpreter(); pymdl.seed_random(c, 42)
+    assert [pymdl.evaluate_str("<RANDOM>", c).value for _ in range(5)] != seqa[:5]

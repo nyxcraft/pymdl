@@ -238,20 +238,35 @@ def s_quit(interp, args):
     raise SystemExit(0)
 
 
+def seed_random(interp, seed=None):
+    """Re-seed RANDOM at the Python level.  By default RANDOM is deterministic
+    (manual 3.5: a fresh MDL always returns the same sequence); call this -- e.g.
+    from an embedder or `repl --random` -- to vary play across runs.  ``seed``
+    None draws real entropy; an int gives a chosen, reproducible stream."""
+    import os
+    s = seed if seed is not None else int.from_bytes(os.urandom(8), "big")
+    interp._rng = (int(s) & ((1 << 64) - 1)) or 0x1234567
+
+
 @subr("RANDOM")
 def s_random(interp, args):
-    """A deterministic, well-distributed PRNG returning a non-negative 35-bit
-    FIX (so <MOD <RANDOM> n> is 0..n-1).  <RANDOM seed> reseeds.  Uses a
-    full-period xorshift so the low bits the game relies on are unbiased,
-    unlike a plain LCG."""
+    """A deterministic, well-distributed PRNG returning a FIX uniformly over the
+    whole (signed) FIX range (manual 3.5).  <RANDOM seed1 seed2> reseeds.  Uses a
+    full-period xorshift so the low bits the game relies on are unbiased.  The
+    default seed is fixed, so a fresh interpreter reproduces the same sequence;
+    seed_random() switches to varied play."""
     if args and isinstance(args[0], T.Fix):
-        interp._rng = (args[0].value & ((1 << 35) - 1)) or 0x1234567
+        s = args[0].value & ((1 << 64) - 1)
+        if len(args) > 1 and isinstance(args[1], T.Fix):   # two seeds (manual 3.5)
+            s = ((s << 35) ^ (args[1].value & ((1 << 64) - 1))) & ((1 << 64) - 1)
+        interp._rng = s or 0x1234567
     x = getattr(interp, "_rng", 0x9E3779B9)
     x ^= (x << 13) & ((1 << 64) - 1)
     x ^= x >> 7
     x ^= (x << 17) & ((1 << 64) - 1)
     interp._rng = x & ((1 << 64) - 1)
-    return T.Fix((interp._rng >> 20) & ((1 << 35) - 1))
+    v = (interp._rng >> 20) & ((1 << 36) - 1)          # 36-bit word ...
+    return T.Fix(((v + (1 << 35)) % (1 << 36)) - (1 << 35))   # ... sign-extended to a FIX
 
 
 def _channel(status=196691):

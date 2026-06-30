@@ -1,6 +1,8 @@
 """Arithmetic SUBRs: + - * / MOD MIN MAX ABS, and FIX/FLOAT coercion."""
 from __future__ import annotations
 
+import sys as _sys
+
 from .. import types as T
 from ..env import MDLError
 from .registry import subr
@@ -71,9 +73,9 @@ def s_div(interp, args):
     if not args:
         return T.Fix(1)
     vals = [_num(a) for a in args]
+    if len(vals) == 1:                  # <// N> acts as <// 1 N> (manual 3.5)
+        vals = [(1, False)] + vals
     acc, isf = vals[0]
-    if len(vals) == 1:
-        return args[0]
     for v, f in vals[1:]:
         isf = isf or f
         if isf:
@@ -92,13 +94,17 @@ def s_mod(interp, args):
     a, _ = _num(args[0]); b, _ = _num(args[1])
     if b == 0:
         raise MDLError("MOD by zero")
-    r = abs(a) % abs(b)
-    return T.Fix(wrap_fix(r if a >= 0 else -r))
+    # number-theoretic residue (appendix 2): non-negative for a positive modulus,
+    # so <MOD <RANDOM> n> is 0..n-1 even when RANDOM is negative (cf. "pick 1..10").
+    return T.Fix(wrap_fix(a % b))
 
 
 @subr("MIN")
 def s_min(interp, args):
-    if not args:                       # identity: the largest FIX (cf. BIGFIX)
+    # 0-arg identity: the largest FIX.  Manual 3.5 says "the greatest FLOAT",
+    # but the game's <SETG BIGFIX <MIN>> declares BIGFIX a FIX, so the FIX extreme
+    # is what actual code expects -- a deliberate deviation (see gap.md).
+    if not args:
         return T.Fix(_HALF - 1)
     vals = [_num(a) for a in args]
     best = min(v for v, _ in vals)
@@ -107,7 +113,7 @@ def s_min(interp, args):
 
 @subr("MAX")
 def s_max(interp, args):
-    if not args:                       # identity: the most-negative FIX
+    if not args:                       # 0-arg identity: the most-negative FIX (cf. MIN)
         return T.Fix(-_HALF)
     vals = [_num(a) for a in args]
     best = max(v for v, _ in vals)

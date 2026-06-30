@@ -184,8 +184,16 @@ def interactive(interp, out=sys.stdout) -> None:
 
 def main(argv=None) -> int:
     import os
-    argv = argv if argv is not None else sys.argv[1:]
+    argv = list(argv if argv is not None else sys.argv[1:])
     interp = new_interpreter()
+    # --random[=seed]: switch RANDOM off its deterministic default for varied play
+    # (manual 3.5; deterministic is otherwise the default).
+    rnd = [a for a in argv if a == "--random" or a.startswith("--random=")]
+    for a in rnd:
+        argv.remove(a)
+        from .subrs.system import seed_random
+        _, _, s = a.partition("=")
+        seed_random(interp, int(s) if s.strip() else None)
     # An interactive MDL session loads from the current directory; enable that
     # (FLOAD is a no-op without a file root), then FLOAD the user's init file.
     if getattr(interp, "_file_root", None) is None:
