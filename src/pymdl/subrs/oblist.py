@@ -104,9 +104,11 @@ def s_insert(interp, args):
             arg.oblist = new_tag
         ob.table[name] = arg
         return arg
-    # <INSERT pname oblist>: find-or-create a fresh atom of that name
+    # <INSERT pname oblist>: a fresh atom of that name; a PNAME already in the
+    # OBLIST is an error (15.7.6) -- the find-or-create idiom is
+    # <OR <LOOKUP s ob> <INSERT s ob>>.
     if existing is not None:
-        return existing
+        raise MDLError("INSERT: PNAME already in OBLIST", arg)
     atom = T.Atom(name, _tag(ob))
     ob.table[name] = atom
     return atom

@@ -288,6 +288,19 @@ def f_unwind(interp, forms):
 
 # --- parsing / printing ----------------------------------------------------
 
+def _lookup_arg(args):
+    # <PARSE string radix look-up ...> (15.7.2): the 3rd arg is an OBLIST or a LIST
+    # of OBLISTs in which to look up / intern ATOMs, instead of .OBLIST.
+    from .oblist import Oblist
+    if len(args) > 2:
+        a = args[2]
+        if isinstance(a, Oblist):
+            return a
+        if isinstance(a, T.List) and any(isinstance(x, Oblist) for x in a.items):
+            return a
+    return None
+
+
 def _parse_table_arg(args):
     # <PARSE string radix look-up parse-table look-ahead> -- the 4th arg is the
     # parse-table VECTOR (ch17.1.3.3); accept any VECTOR among the extra args.
@@ -303,6 +316,9 @@ def s_parse(interp, args):
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
     radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
+    lookup = _lookup_arg(args)
+    if lookup is not None:
+        interp.bind("OBLIST", lookup)             # 15.7.2: intern on this OBLIST path
     try:
         # eval_pct: % / %% evaluate at parse time, in the current dynamic
         # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom).  PARSE
@@ -312,6 +328,9 @@ def s_parse(interp, args):
         return T.False_() if obj is _SKIP else obj   # bare %%: no object
     except Exception:
         return T.False_()
+    finally:
+        if lookup is not None:
+            interp.unbind("OBLIST")
 
 
 @subr("LPARSE")
@@ -320,8 +339,15 @@ def s_lparse(interp, args):
     s = args[0]
     text = s.value if isinstance(s, T.String) else princ(s)
     radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
-    return T.List(Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                         read_table=_parse_table_arg(args), radix=radix).read_all())
+    lookup = _lookup_arg(args)
+    if lookup is not None:
+        interp.bind("OBLIST", lookup)             # 15.7.2: intern on this OBLIST path
+    try:
+        return T.List(Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
+                             read_table=_parse_table_arg(args), radix=radix).read_all())
+    finally:
+        if lookup is not None:
+            interp.unbind("OBLIST")
 
 
 @subr("UNPARSE")

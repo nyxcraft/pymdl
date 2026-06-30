@@ -35,9 +35,13 @@ def s_block(interp, args):
 
 @subr("ENDBLOCK")
 def s_endblock(interp, args):
-    """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK>."""
+    """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK> and
+    return the resultant (now-current) .OBLIST (15.6)."""
     interp.unbind("OBLIST")
-    return T.Atom("T")
+    try:
+        return interp.lval("OBLIST")
+    except Exception:
+        return T.False_()
 
 
 # --- misc system -----------------------------------------------------------

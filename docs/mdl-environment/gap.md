@@ -294,11 +294,14 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 15 (lexical blocking / OBLISTs).** Differences:
   - Recursive trailers `B!-A!-OB` aren't parsed — the reader errors ("SEGMENT did not
     evaluate to a structure") instead of reading B in (A in OB) (§15.3).
-  - `INSERT` of a PNAME already present in the OBLIST returns the existing ATOM instead of
-    erroring (§15.7.6) — i.e. it behaves like `<OR <LOOKUP> <INSERT>>`.
-  - `ENDBLOCK` returns `T`, not the resultant `LIST` of OBLISTs (§15.6). (It does pop
-    `.OBLIST` correctly.)
-  - The *look-up* (OBLIST) argument to `READ`/`PARSE`/`LPARSE` is ignored: atoms are interned
-    on the current `.OBLIST` instead of the given OBLIST(s) (§15.7.1/2).
   - An `OBLIST` prints as bare `#OBLIST` (no bucket contents) (§15.4) — abbreviated to avoid
     the huge/self-referential dump.
+
+- **Chapter 16 (errors / frames / control).** Differences:
+  - `UNWIND` runs its cleanup on *normal* return, not just on a non-local exit below the
+    frame — `f_unwind` uses `try/finally`. Per §16.6 the cleanup runs only when a non-local
+    return passes below the `UNWIND` frame (`<UNWIND <+ 2 2> <SETG CN 9>>` leaves `,CN` 9,
+    want 0).
+  - Standard `LISTEN`-loop niceties absent (pymdl runs batch): no `REP` SUBR/binding to
+    `APPLY`, the `L-INS`/`L-OUTS` history `LIST`s aren't maintained, and `LAST-OUT` is never
+    `SET` to the last value `EVAL`ed (§16.1).

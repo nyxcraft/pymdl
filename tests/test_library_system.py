@@ -125,3 +125,26 @@ def test_insert_relocates_atom_preserving_value():
     assert ev(ip, "<GVAL ,A>") == "99"           # value preserved across the move
     # a STRING argument still creates a fresh atom
     assert ev(ip, '<TYPE <INSERT "BAR" ,SRC>>') == "ATOM"
+
+
+def test_ch15_endblock_insert_parse_lookup():
+    # ch15 closes: ENDBLOCK returns the restored OBLIST path; INSERT errors on a
+    # duplicate PNAME (find-or-create is <OR <LOOKUP> <INSERT>>); PARSE/LPARSE honor
+    # the look-up OBLIST argument.
+    import pytest
+    ip = pymdl.new_interpreter()
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    ev('<SETG OB <MOBLIST MYOB 13>>')
+    # ENDBLOCK -> the resultant LIST of OBLISTs (15.6)
+    ev('<SETG OBX <MOBLIST OBX 13>>'); ev('<BLOCK (,OBX <ROOT>)>')
+    assert ev('<TYPE <ENDBLOCK>>') == 'LIST'
+    # INSERT duplicate errors (15.7.6)
+    ev('<INSERT "K" ,OB>')
+    with pytest.raises(Exception):
+        ev('<INSERT "K" ,OB>')
+    assert ev('<==? <OR <LOOKUP "K" ,OB> <INSERT "K" ,OB>> <LOOKUP "K" ,OB>>') == 'T'
+    # PARSE/LPARSE look-up OBLIST arg (15.7.2) -- atoms intern there, not .OBLIST
+    assert ev('<==? <OBLIST? <PARSE "WW" 10 ,OB>> ,OB>') == 'T'
+    assert ev('<==? <OBLIST? <1 <LPARSE "XX" 10 ,OB>>> ,OB>') == 'T'
+    assert ev('<==? <OBLIST? <PARSE "ZZ" 10 (,OB)>> ,OB>') == 'T'  # LIST-of-oblists form
+    assert ev('<==? <OBLIST? <PARSE "YY">> <1 .OBLIST>>') == 'T'   # no arg -> default

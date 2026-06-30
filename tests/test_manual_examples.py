@@ -981,7 +981,12 @@ def test_ch24_efficient_idioms():
     assert ev('<MEMQ B (A B C)>') == '(B C)'
     ev('<SETG TBL <MOBLIST TABLEOB 1>>')
     ev('<INSERT "K" ,TBL>')
-    assert ev('<==? <INSERT "K" ,TBL> <LOOKUP "K" ,TBL>>') == 'T'   # one atom per name
+    # 15.7.6: a 2nd INSERT of the same PNAME errors; the find-or-create idiom is
+    # <OR <LOOKUP s ob> <INSERT s ob>>, which returns the one atom per name.
+    import pytest as _pt
+    with _pt.raises(Exception):
+        ev('<INSERT "K" ,TBL>')
+    assert ev('<==? <OR <LOOKUP "K" ,TBL> <INSERT "K" ,TBL>> <LOOKUP "K" ,TBL>>') == 'T'
     ev('<SETG FOO-X 1>'); ev('<MANIFEST FOO-X>')
     assert ev('<FOO-X [10 20 30]>') == '10'           # ATOM offset via GVAL
 

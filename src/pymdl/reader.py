@@ -72,6 +72,8 @@ def _oblist_path(interp):
     if not stk:
         return None
     v = stk[-1]
+    if getattr(v, "type_name", None) == "OBLIST":     # 15.5: .OBLIST may be a single OBLIST
+        return [v]
     if isinstance(v, T._Seq):
         path = [o for o in v.items if getattr(o, "type_name", None) == "OBLIST"]
         return path or None
