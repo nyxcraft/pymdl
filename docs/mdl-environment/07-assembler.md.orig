@@ -1,0 +1,292 @@
+# Chapter 7. The Assembler
+
+It is occasionally necessary to write MDL routines in assembly language, usually to interface with a feature
+of the operating system not available in the interpreter. The MDL assembler (which is also used by the MDL
+compiler) provides this ability,
+
+## 7.1. The Assembler
+
+The MDL assembler provides the MDL user with a means of writing RSUBRs dircctly in machine language,
+The assembler is also used as the object language of the compiler. This section is a description of the
+assembler, its use, and some of its pseudo-operations.
+
+### 7.1.1. General Organization
+
+The MDL assembler is written in Mbi. to produce code that runs in the MDL environment. It takes
+| arguments in the following form
+    <FILE-ASSEMBLE juput-filesstring
+outpul-filecstring
+quick: boolean>
+| The arguments are an inpur-file containing MDL assembly code (possibly for several RSUBRs), an optional
+oufput-file in which to put the binary output (by default the same file as jmpue but with second file name
+"NBIN"), and an optional third argument which tells whether to use NBIN format output, and which under
+normal circumstances should always be T. 'There are four other optional arguments which are the same as the
+second through fifth arguments of ASSEMBLE,
+    <ASSEMBLE body
+locals
+messages
+list
+synbols>
+(All the arguments are optional with the exception of body.)
+| body may be a CHANNEL, in which case all instructions in the file associated with the CHANNEL are assembled,
+or it may be a structured object, in which case all instructions in the abject are assembled.
+locals specifies the OBLIST to use for local symbol lookup when the body is a CHANNEL, The default is
+1 .OBLIST> when the assembler is called,
+messages is a CHANNEL to receive error messages, cic. It defaults .MESSAGE-CHANNEL.
+list is a CHANNEL to receive an assembly listing. If /ist is not supplied, no listing is generated. If fist is a
+non-FALSE non-CHANNEL, and messages is a CHANNEL, then the messages CHANNEL will receive the
+address of each label. If list is a FALSE, then no listing is produced, 'The default is .LINE-CHANNEL
+
+(Initially LINE-CHANNEL is FALSE.)
+symbols indicates if true that a DDT symbol table of all the labels for use with "RDB" (see section 7,2) will be
+generated. 'The default is .MAKE-SYM-TABLE (Initially MAKE-~SYM-TABLE is FALSE.)
+
+### 7.1.2. The Assembler as a Program
+
+The assembler also exists as program called ASSEM, which encapsulates F ILE-ASSEMBLE. .
+
+### 7.1.3. Format of Assembler's Source
+
+'The Mb. assembler's equivalent of a line of cude is a FORM, It assembles FORMs into instructions in much
+the same way that a typical assembler treats lines of source code, ATOMs at the top level (ic. not in FORMs) are
+treated as labels. 'The FORMs are assembled bused on the TYPE of the GVAL of the first ATOM in the FORM,
+'The GVALs of ATOMs whose PNAMES are the PIDP-10 instructions are of TYPE OPCODE (PRIMTYPE WORD;
+the 'value word" has the 36 bit value of the instruction. For example, in,
+    <MOVE A* 1 (B)>
+the value of MOVE (in the OP OBLIST) is HOPCODE *200000000000*. 'This FORM is assembled directly
+into an instruction,
+If the GVAL of the first ATOM in a FORM is something applicable (SUBR, FUNCTION, RSUBR clc.) the 5
+FORM is EVALed and the resulting SPLICE of FORMs is assembled. 'lhis is how macros and pscudo-ops are .
+implemented. Notice that a pseudo-op or macro may produce no code by returning an empty SPLICE, f
+
+### 7.1.4. Instruction Assembly
+
+Having determined that a FORM is going to assemble into an instruction, the assembler basically adds up
+the valucs of all the items in the FORM, In the case of items of TYPE OPCODE, a full 36 bit add is performed. "
+ltiems of TYPE ADDRESS refer to labels in the program. Since the code is all location insensitive and will
+move around during garbage collection, references to labels must be indexed by accumulator M, the base 4
+register, Therefore, label symbols include an M in the lef half and must also be added in with a full-word add,;
+liems of PRIMTYPE WORD other than OPCODEs and ADDRESSes are ANDBed with *777777* before being
+added, and the carry from right half to left half is suppressed. When ATOMs are found in FORMs that are being
+assembled into instructions, special lookup rules are in effect. If the ATOM has a global value, that value is
+used. If the ATOM does not have a global value but has a local value, it is used. If the ATOM has neither a local
+or global value, it is assumed to be a local symbol for this assembly. In this case the symbol valuc is used if it .
+has already been defined, otherwise it is added to a list of as yet undefined symbols, i
+
+Objects other than ATOMs or PRIMTYPE WORDs cause the assembler to take special action.
+- LISTsare used to indicate swapping left and right halves, For example
+    <MOVE (1)>
+| would put the 1 in the index field of the MOVE instruction (similar to MIDAS),
+- A VECTOR indicates.a constant. The VECTOR may cuntain any number of FORMs to be assembled
+at the end of the program, For example:
+! <PUSH TP* [<1 (1)>]>
+pushes a constant containing | in the right and left halves,
+    ; -- A FORM is simply EVALed and the value returned is used.
+
+### 7.1.5. Initial Symbols
+
+The OBLIST structure in effect during assembly is
+(ap nd! DEFAULT local root)
+The OBLIST op is nained OP and contains the PI 2P-10 opcodes, the MDL accumulator definitions (in both
+accumulator and address fields), and the pscudo-ops, The OBLIST wd! is named MUDDLE and contains values
+of many labels in the interpreter. 'This enables programs to do things like <IRST FINIS>. the standard way
+to exit from an RSUBR. When an instruction is assembled using a symbol from the MUDDLE OBL IST, a fixup
+is also generated so that, if the symbol gets a different value in a new MDL the code can be fixed up when it is
+loaded. Local is the user's local symbol OBLIST and rog/ is the ROOT OBL IST.
+
+As stated earlier, every accumulator has two symbols associated with it, one for the address field and one
+for the accumulator field. 'This is because there is no syntax to specify which field is intended. The address
+symbol is simply the accumulator's name, and the accumulator symbol is the name with an asterisk (*)
+appended to it; e.g. A versus A*,
+
+### 7.1.6. Macro Writing
+
+Whenever an element or subelement of an instruction is a FORM and the first element of the FORM has an
+APPLICABLE GVAL, the FORM is evaluated and the result (unless it is a SPLICE) is re-evaluated as if it were
+
+in place of the FORM, 'This feature constitutes the assembler's macro Facility,
+For compatibility between 'top-level' macros, which generate whole instructions, and macros which
+. Zenerate pars of an instruction, top-level macros may wish to return several instructions. 'I'o indicate that
+what is returned is several instructions, it is necessary to return an object of type SPLICE (PRIMTYPE L IST),
+The elements of the SPLICE are treated as individual instructions, An emply SPLICE may be returned from
+bi (Al The Assembler
+
+a macro which is part of an instruction, and the cffect is as if a 0 were returned. This is the only SPLICE
+which may be returned from a macro which is a part of an instruction,
+
+### 7.1.7. Pseudo Operations
+
+The next part of this document will describe pseudo-ops available in the MDL assembler, 'There is no
+difference between a pseudo-op and macro in the assembler except that the pscudo-operations are supplied
+by the system. .
+TITLE pwome;siring>
+'This is about the only required pseudo-op. It must be the first instruction to be assembled. It takes one
+argument, the name of the RSUBR being assembled, If additional TITLEs are found in a file being
+assembled, they are assumed to both end the previous RSUBR and begin the neat. 'The assembler prints each
+TITLE on the messuges CHANNEL as it is encountered.
+    <SUB-ENTRY enirysatom decl>
+This pscudo-op is used to define additional RSUBR-ENTRYs for the RSUBR being assembled, The entry
+argument is the name of the RSUBR-ENTRY and the optional dec! argument is a DECL for the entry.
+    <INTERNAL-ENTRY euiryzafom gangs; fix>
+is used W create an INTERNAL-ENTRY for a GLUEable RSUBR. Its arguments are the name of the
+INTERNAL-ENTRY and the number of arguments that will have been pushed on the stack for it when it is
+called, See also section 7.1.9 for details on writing GLUEable RSUBRs.
+    <DECLARE ("VALUE" dee! dec! dec! ....)>
+is used to supply declarations for the RSUBR named in the TITLE, It must occur before any code-gencrating
+instructions. DECLARE takes a LIST as its one argument. 'The format of the LIST is as described in [3]. 'The
+string "VALUE" is optional; if supplied it causes the first dee! to declare the TYPE of the value of the RSUBR,
+Each additional dec! is associated with one argument. Special STRINGs may also appear in the LIST with the
+following meanings:
+"QUOTE" The next argument is QUOTEd (not EVALed).
+"OPTIONAL" 'The rest of the arguments are optional (the RSUBR must supply any defaults for these).
+"CALL" If this appears, it must be directly after the "VALUE" deci, It says there is one argument and it is the
+FORM generating the call (see "CALL" for FUNCTIONs in [3)).
+"ARGS" 'This must be the last STRING. It says treat the rest of the arguments in the FORM as a LIST and
+pass it as the argument (see "ARGS" for FUNCTIONs in [3}). .
+"TUPLE* EVAL the rest of the arguments and pass them,
+
+--------------eeeeoereeeee
+    <END>
+indicates the end of an RSUBR or group of RSUBRs, Only the text between TITLE and END pscudu-ops will
+be processed by the assembler. This makes it possible to intermix assembler source code and normal MpL
+| source code in the same file (although assembly must be done before compilation in such cases).
+. <TYPE-<ODE {ype:atom>
+allows references to the internal TYPE codes for both system and user defined TYPEs. It takes one argument,
+the MDL TYPE name. For example:
+    <MOVSI A* <TYPE-<ODE FIX>>
+puts the TYPE code for FIX into the left half of accumulator A.
+    <TYPE-WORD fypesatom any ...>
+| generates a reference to a word containing the TYPE code for 'pe in the left half and possibly other junk in
+the right half. 'The first argument is the TYPE name and the rest of the arguments are optional but if supplied
+| are added into the right half, If the TYPE is an initial TYPE and no right half is generated, a reference to the
+| 'ST sype' location in the interpreter is generated, For example,
+' <PUSH TP* <TYPE-WORD FIX>>
+    <PUSH TP* [0]>
+would push a FIX 0 on the stack,
+| <GETYP ge Jypezatom>
+has the same form as a PIDP=10 instruction. It gets the TYPE cude for {ype into the right half of its
+"| accumulator From its address. This is done by generating an appropriate LDB (load byte) instruction,
+    <MQUOTE object:any>
+i allows the RSUBR to reference garbage collected space, It adds its argument to the RVECTOR (if it isn't
+i already there) and evaluates to an address of the form offset( R), pointing to the value word for object,
+    <PQUOTE object:any>
+4 is identical to <<MQUOTE objectzany> =1> i.e. it points to the ty pe-word, not the value-word, his is a more
+consistent way to look at things.
+| <IQUOTE object:any label:atem>
+| is like PQUOTE except that this will add a new element to the reference VECTOR each time called. The
+5 optional label if given defines the ATOM to be a label referring to that element. 'his is the only way to refer to
+that element again.
+| <PSEUDO are:any>
+evaluates its argument for its side effects and assembles no code.
+. Vl The Assembler
+
+    <SIXBIT sicing>
+makes SIXBIT of the legal characters of string.
+    <SQUOZE string sqbils:word>
+makes SQUOZE of the legal characters of string and sticks the low-order four bits of the optional sqbits in the
+high-order four bits of the value, See the MIDAS Manual [4] for an explanation of the SQUOZE code.
+    <BYTE boundanfix byte-size:fix location?
+Example: <BYTE 1 36 (C) 1 is like <("014300%) (C) 1>.
+ARG arenumn:fix>;
+is ike <(AB) <* 2 <~ .argnum 1>>>, ARG should not be used in GLUEable code. i
+    <STACK gyufsafom sym2-atoni syn3iaiom 6. ?
+makes sywi/ a symbol for <(TB) 9, sym? a symbol for <(TB) 2>, synita symbol for <(TB) 42, etc.
+STACK should not be used in GLUEable code.
+    <DPUSH g<ares?
+    <DPOP ga<args?
+
+    <DMOVE ac ares
+
+    <DMOVEM ge ares>
+are the double-word PDP-10 instructions, For example,
+
+    <DPUSH ac args?
+expands into
+
+    #SPLICE (<PUSH ac args> <PUSH ac args 1>)
+
+    <UNDEF? syybol:atom>
+evaluates to true only if the symbal has previously in the code been used as a symbol, but has not been
+defined.
+
+    <IF-NEEDED sumbol:atom instructions ...>
+If <UNDEF? symbof> evaluates to true, then all the instructions arc inserted at the current location, otherwise i
+they are not.
+
+    <* INSERT file-speccsiring>
+takes a file and reads instructions from it and inserts the instruc tions read at the current place.
+
+### 7.1.8. The Type RSUBR
+
+An RSUBR is a MDL object of PRIMTYPE VECTOR. 'The first element of an RSUBR is always of TYPE;
+CODE (or PCODE). CODE is of PR IMTYPE UVECTOR, consisting of words or instructions. The second element 7
+of an RSUBR is an ATOM which is the RSUBR's name. If the RSUBR has declarations they are the third }
+element. 'The rest of the RSUBR contains MDL objects which must be referenced by the code
+
+An RSUBR-ENTRY is a VECTOR of two or three items. 'The first item is either an RSUBR or an ATOM
+whose GVAL is an RSUBR, the second is an ATOM which is the entry's name and the third is a DECL for the
+entry, 'The difference between an RSUBR and 'an RSUBR-ENTRY is that an RSUBR always Starts running at
+| the beginning of the code when it is called while an RSUGR-ENTRY usually starts running somewhere in the
+i middle of the code,
+
+### 7.1.9. Writing Gluable RSUBRs
+
+Certain conventions must be followed when writing hand coded RSUBRs in order to gct the most benefit
+| from GLUEing. If the RSUBR (or RSUBR-ENTRY) has "TUPLE* in its DECL. it is already in the best shape
+possible. In all other cases, the code after the TI TLE or SUB-ENTRY pseudo-operation should simply push
+" the arguments onto the TP stack and PUSHJ P** to one of the internal entries based on the nuniber of items
+on the stack, After the PUSHJ it should doa <JRST FINIS>. An internal entry is sect up by using the
+i INTERNAL-ENTRY pscudo-op which takes two arguments: an avon and afix, The ato acts as if it were a
+'| label on the next instruction and nay be used asa label, 'The Jix specifies how many items (type-value pairs)
+are on the stack at this internal entry. In the simple case where there are no aptional arguments, only one
+internal entry exists and its number argument is exactly the required number of arguments, If optional
+. arguments exist, some kind of dispatch will have to be done,
+| In the rest of the body of the RSUB R, no references to AB or TB (through the ARG or STACK pscudo-ops or
+: directly) can be made, because after GLUEing their contents may be meaningless, All references to the TP
+i stack must be indexed by TP, The usual precautions concerning the possible movement of code if an INTGO
+or MCALL is done also apply (i.c. the use of <SUBM M* (P)> at the beginning and <JRST MPOPJ> at the
+} end of the code are essentially mandatory),
+
+## 7.2. Debugging Binary Code
+
+q Binary code produced by the MDL assembler or the MDL compiler may be debugged with DDT, like any
+other binary code, However, an interface between that code and the DDT environment must exist, 'That
+| interface is the "RDB" PACKAGE. It is obtained by
+i <USE "RDB">
+} The symbol table optionally produced by the assembler can be passed to DDT and at the same time the
+| RSUBR frozen (moved out of normal garbage-cullected space) by:
+a
+
+CRFREEZE name-of rsubr-atom?
+Note that namne-of-rsubr may also refer to an RSUBR-ENTRY.
+    <RBREAK naine-of rsubr:atom>
+is similar, but in addition causes ODT to puta breakpoint at the first instruction of the RSUBR.
+If there ig no symbol table, RFREEZE and RBREAK merely freeve the RSUBR and pass up symbols for the
+RSUBR name and any sub-cntries.
+In all cases the symbols passed up are made up of the legal SQUOZE characters (letters, digits, |\$, 1N\%,
+1\.) of the name, up to six characters. For example the ATOM FOO-* BLECH becomes the symbol FOOBLE.
+    <ADR object:any>
+returns the address of object as a FIX. For example, ZADR rsubr> would return the location of the rsubr in
+core,
+    <RUNBREAK naine-of-rsubriatom>
+clears the breakpoint(s) at the beginning of the RSUBR and of any of its sub-entries.
+
+## 7.3. Unassembling Binary Code
+
+: Converting compile i or assembled binary code back into something resembling the original assembler
+source code is an operation that is performed primarily in one situation: tracking down a MDL compiler bug.
+It is. however, almost invaluable in that situation, 'The PACKAGE containing the unassembler is "UNASSM".
+'The main entry is
+    <UNASSEMBLE code:rsubr-or group
+oulpul:channel-or-string !
+glue?:boolean?
+code is the object being unassembled. Icis either an RSUBR (not an RSUBR-ENTRY, note), of an ATOM whose
+LVAL is a group (as created by GROUP-LOAD).
+ou/put is where to put the output, if it is a STRING, then the output is put in a file with that name, If oufput is
+a CHANNEL, then output is done on that CHANNEL, 'Yhhe file is "code UNASSM" by default.
+give? (by default T) tells whether there are glue bits for the code loaded. If there are none, this argument
+should be given as. a FALSE.
+The output produced by UNASSEMBLE is like the MDL compiler's assembler input, with the addition of
+comments which give code and stack offsets for stack slots referenced. 'This information is useful in tracing
+exactly what is going on in the code, but it is not always accurate, since the compiler's stack model is
+sometimes too complex for the unassembler to understand.

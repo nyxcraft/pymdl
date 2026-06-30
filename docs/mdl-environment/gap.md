@@ -136,6 +136,35 @@ interprets and uses Python's own memory management, so the speed machinery has n
   into NBIN. *Revisit:* an NBIN/compiler tool; the runtime TEMPLATE feature above is what
   matters for an interpreter.
 
+### ch07 — The Assembler
+
+The whole chapter is the **PDP-10 MDL assembler** — it turns MDL assembly FORMs into
+RSUBRs (machine code) and is the object language of the compiler. pymdl interprets MDL and
+never assembles to PDP-10 instructions, so there is **no interpreter analog**; the entire
+chapter is deferred. (Distinct from zsystem's ZAP, which assembles ZIL→ZIP, not MDL→PDP-10;
+and zsystem's `zac.mud`, which *does* use these pseudo-ops to emit PDP-10 RSUBRs, is stubbed
+by a Python pymac in the zsystem-on-pymdl setup — so pymdl never needs the MDL assembler.)
+
+**Already present (NOT a gap):** `RSUBR` / `RSUBR-ENTRY` are recognized TYPEs (PRIMTYPE
+VECTOR; `<RSUBR>`/`_RSUBR_TYPES`) so compiled-file structure can be read and TYPE?-tested —
+their PDP-10 code bodies are never executed.
+
+**Deferred (PDP-10 machine-code machinery):**
+- **Assembler drivers (§7.1):** `FILE-ASSEMBLE`, `ASSEMBLE`, the `ASSEM` program.
+- **Source model (§7.1.3–7.1.6):** FORMs→instructions, `OPCODE`/`ADDRESS` TYPEs, the OP /
+  MUDDLE / local / ROOT assembly OBLIST path, accumulator symbols (`A` vs `A*`), the
+  EVAL-a-FORM macro facility.
+- **Pseudo-ops (§7.1.7):** `TITLE`, `SUB-ENTRY`, `INTERNAL-ENTRY`, `DECLARE`, `END`,
+  `TYPE-CODE`, `TYPE-WORD`, `GETYP`, `MQUOTE`/`PQUOTE`/`IQUOTE`, `PSEUDO`, `SIXBIT`,
+  `SQUOZE`, `BYTE`, `ARG`, `STACK`, `DPUSH`/`DPOP`/`DMOVE`/`DMOVEM`, `UNDEF?`, `IF-NEEDED`,
+  `*INSERT`.
+- **GLUEable-RSUBR conventions (§7.1.9)** and the **RSUBR/RSUBR-ENTRY code layout (§7.1.8)**.
+- **DDT debugging — "RDB" (§7.2):** `RFREEZE`, `RBREAK`, `ADR`, `RUNBREAK` (freeze RSUBRs,
+  pass SQUOZE symbols to DDT).
+- **Unassembler — "UNASSM" (§7.3):** `UNASSEMBLE` (compiled code → assembler source, for
+  compiler debugging).
+*Revisit:* all effectively N/A — they exist only to emit/inspect PDP-10 code.
+
 ---
 
 ## The MDL Programming Language (the first manual)
