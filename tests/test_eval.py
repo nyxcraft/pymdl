@@ -237,6 +237,24 @@ def test_segment_splice():
     assert s("<+ 1 !.L>", ip) == "10"          # 1+2+3+4
 
 
+def test_segment_splices_string_characters():
+    # 7.7.3: a STRING spliced as a SEGMENT contributes its CHARACTERs.
+    ip = new_interpreter()
+    s('<SET S "STRUNG.">', ip)
+    assert s("(!.S)", ip) == "(!\\S !\\T !\\R !\\U !\\N !\\G !\\.)"
+    assert s("![!.S!]", ip) == "![!\\S !\\T !\\R !\\U !\\N !\\G !\\.!]"
+
+
+def test_implicit_structures_fill_with_lose_and_nul():
+    # 7.5.4: with no expression, ILIST/IVECTOR/IUVECTOR fill with TYPE LOSE
+    # placeholders; ISTRING fills with ^@ (NUL), not spaces.
+    ip = new_interpreter()
+    assert s("<TYPE <1 <ILIST 2>>>", ip) == "LOSE"
+    assert s("<TYPE <1 <IVECTOR 2>>>", ip) == "LOSE"
+    assert s("<UTYPE <IUVECTOR 2>>", ip) == "LOSE"
+    assert [ord(c) for c in ev("<ISTRING 3>", ip).value] == [0, 0, 0]
+
+
 # --- QUOTE / EVAL ----------------------------------------------------------
 def test_quote_eval():
     assert s("<QUOTE <+ 1 2>>") == "<+ 1 2>"

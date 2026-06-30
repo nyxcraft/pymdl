@@ -126,8 +126,10 @@ def _eval_seq(interp, items):
 
 
 def _as_items(obj):
-    if isinstance(obj, T._Seq):
+    if isinstance(obj, T._Seq):                       # LIST/VECTOR/UVECTOR/BYTES
         return list(obj.items)
+    if isinstance(obj, T.String):                     # 7.7.3: splice its CHARACTERs
+        return [obj.nth(i) for i in range(1, obj.length() + 1)]
     raise MDLError("SEGMENT did not evaluate to a structure", obj)
 
 

@@ -231,17 +231,17 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `ALLTYPES` returns a fresh VECTOR, not the interpreter's own TYPE vector (§6.4.1 "look,
     but don't touch"), so the game's `<PUT <ALLTYPES> 6 …>` is a no-op.
 - **Chapter 7 (structured objects).** Differences:
-  - `REST` doesn't CHTYPE its result to the `PRIMTYPE` (§7.1.3): `<REST '<A B C>>` stays a
-    `FORM` (`<B C>`) instead of becoming a `LIST` (`(B C)`), and `<REST x 0>` — whose only
-    documented effect is that `TYPE`→`PRIMTYPE` change — is a no-op. Affects `FORM`,
-    `SEGMENT`, and any `NEWTYPE` whose `TYPE` differs from its `PRIMTYPE`.
-  - `ILIST`/`IVECTOR`/`IUVECTOR` with no *expression* fill with `FIX` `0`, not `LOSE`
-    placeholders (§7.5.4); `ISTRING` with no *expression* fills with spaces, not `^@`
-    (NUL). (Knock-on: a `LOSE`-filled UVECTOR can't be `CHUTYPE`d from `LOSE` per §7.6.5.2.)
-  - A `PRIMTYPE` `STRING` (or `BYTES`) spliced as a `SEGMENT` into a structure errors
-    ("SEGMENT did not evaluate to a structure") instead of splicing its `CHARACTER`s —
-    `(!.S)` for a `STRING` `.S` should give `(!\S !\T …)` (§7.7.3). `LIST`/`VECTOR`/
-    `UVECTOR` segments work.
+  - Deliberate deviation: `REST` does **not** CHTYPE its result to the `PRIMTYPE` (§7.1.3) —
+    `<REST '<A B C>>` stays a `FORM`, and `<REST x 0>` (whose only documented effect is that
+    `TYPE`→`PRIMTYPE` change) is a no-op. Making it faithful strips the game's `NEWTYPE`/
+    `TUPLE` structures to their primtype and trips the game's DECLs (`SET FS is a VECTOR`,
+    `SET PAIRS is a VECTOR`) — incompatible with pymdl's hybrid load, like the DEFINE guard.
+  - `CHUTYPE` of a `LOSE` `UVECTOR` doesn't replace the elements with "empty" objects of the
+    new type (§7.6.5.2 exception): `<CHUTYPE <IUVECTOR 2> FORM>` keeps the `#LOSE`s instead
+    of giving `![<> <>!]`.
+  - A `PRIMTYPE` `WORD` object other than `FIX` (`LOSE`, a `NEWTYPE` like `GARGLE`, a
+    `TYPE-C`) prints its word in decimal (`#LOSE 0`), not the octal `#LOSE *000000000000*`
+    form (§6.2 / appendix-1).
   - `GROW` adds exactly the requested count, not rounded up to a multiple of 32 (`VECTOR`)
     / 64 (`UVECTOR`), and doesn't force a garbage collection (§7.6.3.1).
   - A `BYTES` prints and reads as `#BYTES n [...]`, not the manual's `#n {...}` (§7.2.5,
