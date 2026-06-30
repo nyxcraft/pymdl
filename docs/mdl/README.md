@@ -17,20 +17,18 @@ We use it as the spec to check pymdl's fidelity against. Most useful files:
 | `08-truth.md` | FALSE vs everything-else semantics |
 | `14-data-type-declarations.md` | `#DECL` grammar (our `decl.py`) |
 | `17-macro-operations.md` | `DEFMAC`/macro expansion |
-| `21-interrupts.md`, `22-storage-management.md` | the parts we stub (clock aside) |
+| `21-interrupts.md`, `22-storage-management.md` | interrupts (implemented), GC (stubbed) |
 
-## SUBR coverage vs Appendix 2 (measured 2026-06-27)
+## SUBR coverage vs Appendix 2 (re-measured 2026-06-30)
 
-**162 / 266 spec SUBRs implemented (~60%)**, plus a handful of non-spec
-runtime helpers — 182 builtins total. This is "enough to run 1977 Zork plus
-common MDL," not the whole language.
+**273 / 275 catalogued F/SUBRs implemented (~99%).** The only two missing are
+`PCODE` (the pure-code-vector builder) and `REP` (the `LISTEN`-loop function); both
+are facilities pymdl models differently rather than omits (see below).
 
-> Studied the manual and filled 14 general-purpose gaps (`pymdl/subrs/spec_subrs.py`,
-> tested in `tests/test_spec_subrs.py`): `STRUCTURED?`, `BOUND?`, `GBOUND?`,
-> `LEGAL?`, `UNASSIGN`, `MANIFEST?`/`UNMANIFEST` (+ `MANIFEST` now records the
-> set), `CONS`, `SORT` (records + offset + parallel-structure drag, per ch.7),
-> `ROT` (36-bit), `STRCOMP`, `TYPEPRIM`, `OFFSET`, `FLATSIZE`. Raised coverage
-> 50%→56%.
+The full manual — chapters 1–24 and all nine appendices — has since been audited
+chapter by chapter. Residual differences (where pymdl is faithful-but-not-identical,
+or deliberately deviates) are tracked in
+[`../mdl-environment/gap.md`](../mdl-environment/gap.md), the living gap list.
 
 ## Correctness audit (manual's worked examples)
 
@@ -45,26 +43,30 @@ in Direct Representation of a `LIST` is non-copying, so the rebuilt list shares
 storage. pymdl copies, so it returns `#FALSE ()`. Subtle representation detail,
 not exercised by Zork.
 
-The ~131 unimplemented SUBRs are overwhelmingly things Zork never calls and that
-don't apply to a pure-Python host:
+## What's deliberately different (see gap.md for specifics)
 
-- **Compiled code / RSUBR:** `RSUBR`, `RSUBR-ENTRY`, `RSUBR-LINK`, `PCODE`,
-  `ENTRY-LOC`, `PURIFY`, `GLOC`/`RGLOC`, `PRIMTYPE-C`, `TYPE-C`/`TYPE-W`.
-- **IPC / networking:** `IPC-ON/OFF`, `IPC-HANDLER`, `SEND`/`SEND-WAIT`,
-  `NETACC`, `NETS`, `NETSTATE`.
-- **Coroutines / processes:** `PROCESS`, `RESUME`/`RESUMER`, `MAIN`, `ME`,
-  `STATE`, `SUICIDE`.
-- **Real interrupt system:** `ENABLE`/`DISABLE`, `INTERRUPT(S)`, `HANG`,
-  `REALTIMER`/`RUNTIMER`/`RUNINT` (note: the *game's* clock is its own
-  `CLOCK-INT`/`CEVENT` layer in `rooms.99`, which we run — see REFERENCES.md).
-- **Locatives:** `LLOC`, `GLOC`, `SETLOC`, `AT`, `LOCATIVE?`, `IN`.
-- **GC internals:** `GC-DUMP`/`GC-MON`/`GC-READ`, `BLOAT-STAT`, `FREEZE`,
-  `ISTORAGE`, `GROW`, `SQUOTA`.
-- **Transcendental math:** `SIN`, `COS`, `ATAN`, `SQRT`, `EXP`, `LOG` (Zork is
-  integer-only).
-- **Misc I/O / decl:** `READ`/`READB`/`PRINTB`, `LISTEN`, `FLOAD`/`LOAD`,
-  `GET-DECL`/`PUT-DECL`/`DECL-CHECK`, `SORT`, `REMOVE`, `CLOSURE`.
+These are modelled differently rather than implemented identically, because they
+don't map onto a pure-Python host:
 
-A few genuinely-general ones we could add cheaply if useful later: `BOUND?`,
-`GBOUND?`, `STRUCTURED?`, `LEGAL?`, `SORT`, `FLATSIZE`, `MANIFEST?`, `OFFSET`,
-`CONS`, `ROT` (binary rotate), `STRCOMP`.
+- **Compiled code / RSUBRs (ch.19):** `RSUBR`/`RSUBR-ENTRY` construct and `CHTYPE`
+  but don't execute PDP-10 machine code; where the game needs a compiled routine it
+  is supplied as a Python substitute. No `PCODE` code generation, fixups, or linking.
+- **Garbage collection (ch.22):** pymdl rides on Python's GC, so `GC`/`BLOAT`/
+  `BLOAT-STAT`/`PURIFY` are stubs and `SUBSTITUTE` is a no-op.
+- **Internal storage model (appendix 1):** Python objects, not 36-bit TYPE/value
+  pairs, dope words, byte pointers, or control-stack frames; `TUPLE` shares `VECTOR`
+  storage.
+- **Interactive `LISTEN` loop (ch.16):** no `REP`/`L-INS`/`L-OUTS`/`LAST-OUT`
+  (the host is batch / line-buffered).
+- **Error names (appendix 4):** all 152 error atoms are interned (so `NAME!-ERRORS`
+  references resolve), but errors signal with ad-hoc message strings rather than the
+  canonical `NAME!-ERRORS` atoms.
+
+Everything else is implemented, including the areas earlier versions of this note
+listed as missing: coroutines (`PROCESS`/`RESUME`/`RESUMER`/`MAIN`/`ME`/`STATE`/
+`SUICIDE`/`1STEP`), the interrupt system (`EVENT`/`HANDLER`/`ON`/`OFF`/`INT-LEVEL`/
+`DISMISS` and READ/WRITE monitors), IPC (`SEND`/`SEND-WAIT`/`IPC-ON`/`IPC-OFF` over
+Unix-domain sockets), locatives (`LLOC`/`GLOC`/`AT`/`IN`/`SETLOC`/`LOCATIVE?`),
+`FREEZE`/`GROW`, the transcendental math SUBRs (`SIN`/`COS`/`ATAN`/`SQRT`/`EXP`/`LOG`),
+and file/decl I/O (`READ`/`READB`/`PRINTB`/`LISTEN`/`LOAD`/`FLOAD`/`GET-DECL`/
+`PUT-DECL`/`DECL-CHECK`/`SORT`/`REMOVE`/`CLOSURE`).

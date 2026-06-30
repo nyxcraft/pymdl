@@ -24,161 +24,77 @@ with the commit, the way the bug reports in `docs/reports/` are closed.
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-### ch03 — Program Development tools (MUDBUG)
-
-- **DEBUGR interactive single-stepping (§3.5).** Loads clean (25/25) and the debug PROCESS
-  initializes (greenlet now installed). NOT fully exercised: `<DEBUG>` drives a
-  PROCESS/RESUME single-stepper reading `^B`/`^N` char interrupts from a TTY, and its
-  `DTRACE` trace ring-buffer hits `NTH-REST-PUT-OUT-OF-RANGE` (circular PUTREST/REST on
-  linked TRACE/TRACEND). *Revisit:* fix the ring-buffer rotation, then drive stepping from
-  a pseudo-TTY (or a scripted char-interrupt feed). See [[project-debugr-resume]] and
-  `docs/reports`-style notes.
-- **DFL — source-file reload (§3.10).** Staged but gated on a file-reload model feature.
-  *Revisit:* implement reload-from-source semantics.
-
-### ch04 — The Library System
-
-All file-/library-backed machinery; the runtime-relevant surface (USE family, TRANSLATE
-family, L-OBL, L-PATH) is implemented and tested. Deferred:
-
-- **Library searching by path (§4.1.1).** `L-SEARCH-PATH` / `L-SECOND-NAMES` directory
-  search for package files. *Revisit:* needs a real library/file layout to search.
-- **Dynamic (implicit) loading (§4.1.2).** The ERROR-interrupt handler that auto-loads a
-  PACKAGE when an unbound INITIAL-oblist atom is called. *Revisit:* needs both a library to
-  load from and the error-handler hook; `L-NO-MAGIC`/`L-ALWAYS-INQUIRE` switches go with it.
-- **Library data file / USE-DATFILE (§4.1.6).** Loading only the compiler-relevant parts
-  (MANIFEST/NEWTYPE/DECL/MACRO) of a PACKAGE from a datfile. *Revisit:* needs datfiles +
-  compiler context.
-- **Library-search utilities (§4.1.8) that need the binary library:** `L-FIND`, `L-FILE`,
-  `L-WHERE`, `L-LISTE`, `L-LISTP`, `L-COUNTE`, `L-COUNTP`, `L-LISTPE` (the DB-backed entries
-  of PACKAGE "L", which load but fail at runtime without `DB-OPEN`). *Revisit:* implement
-  the LIBMUD data-base format (PACKAGE "LIB", `nlib.17`).
-- **Internal library functions (§4.1.9):** `PACKAGE-FIND`, `ENTRY-FIND`, `DEFER-FIND`. Same
-  dependency on the binary library.
-- **Library maintenance — PACKAGE "LUP" (§4.1.10):** `LUP-ACT`, `LUP-DCT`, `LUP-ADD-PACK`,
-  `LUP-ADD-DATUM`, `LUP-DEL`, `LUP-MOVE`, `LIB-GC` (`nlup.72`). Create/modify libraries.
-  *Revisit:* needs the writable binary-library format + locking.
-- **Pure-mapping Library (§4.2):** FBIN/SAV/FIXUP memory-mapped RSUBR code, the maintainer
-  demon, `DBMAIN` (CLISTF/LISTF/FLIST/FIND-FILE/SPEC-FIND/DELETE/GET-FILE/STATUS), GC, and
-  the on-disk data-base format. *Revisit:* only meaningful with a compiler producing RSUBR
-  code; effectively N/A for an interpreter.
-- **USE-DATUM edge.** Works structurally, but on a not-found datum it falls through to
-  `L-DATUM` → a read with no input → pymdl's "scripted input exhausted" `SystemExit(0)`
-  (`env.py:198`). A library function shouldn't terminate the interpreter. *Revisit:* make
-  `L-DATUM` return FALSE when no datum/library is available (depends on the binary-library
-  work above), or guard the no-input read.
-
-### ch05 — The Compiler
-
-pymdl is an interpreter: there is no compiler, no RSUBR code generation, no object
-files. The whole chapter is therefore out of scope as *machinery* — but several of its
-concepts have interpreter **analogs** that are already handled (noted so we don't
-re-litigate them), and the rest is recorded as deferred.
-
-**Analogs already handled (NOT gaps):**
-- **DECLs / NEWTYPEs (§5.3).** The type info the compiler uses to optimize is, in the
-  interpreter, the type info enforced at runtime (`decl.py`, Phase 3). NEWTYPE works.
-- **SPECIAL / UNSPECIAL declarations (§5.1.2 `SPECIAL`).** A compiler storage hint, not a
-  type. The interpreter binds every variable on the control stack, so SPECIAL is a no-op;
-  pymdl accepts `<SPECIAL t>` / `<UNSPECIAL t>` DECL wrappers and enforces the inner type
-  (`decl.py:113`). `SPECIAL-CHECK` / `SPECIAL-MODE` / `<UNSPECIAL atom>` also present.
-- **FLOAD.** Present (load a source file inline).
-
-**Deferred (compiler-only):**
-- **Compiler drivers (§5.1.1):** `COMPILE`, `FILE-COMPILE`, `FCOMP`, `STATUS`, `PCOMP`,
-  `NPCOMP`. Produce RSUBRs / drive compilation. *Revisit:* only with a code generator.
-- **Compiler switches (§5.1.2):** `DEBUG-COMPILE`, `PRECOMPILED`, `REDO`, `PACKAGE-MODE`,
-  `TEMPNAME`, `SOURCE`, `EXPFLOAD`, `EXPSPLICE`, `CAREFUL`, `REASONABLE`, `GLUE`,
-  `MACRO-COMPILE`, `MACRO-FLUSH`, `MAX-SPACE`, `HAIRY-ANALYSIS`. All control compilation;
-  not defined in pymdl (an interpreter has nothing to switch). `GROUP-LOAD` (which reads
-  EXPFLOAD/EXPSPLICE) is likewise absent. *Revisit:* with the compiler; `EXPSPLICE` (splice
-  a top-level SPLICE into the load group) is the one with an interpreter flavor — cf. the
-  READ empty-SPLICE skip already done for ZAP comments — but it's a default-off
-  GROUP-LOAD feature, not needed at runtime.
-- **COMBAT (§5.2):** the plan-file front-end (CALICO-style UI, tailor files, compilation
-  types). Entirely a compiler workflow tool. *Revisit:* N/A without the compiler.
-- **Compiler internals (§5.3):** the passes (Modeling → Analysis → Life-and-Death →
-  Variable Allocation → Code Generation), the compiler-internal TYPEs (`NODE`, `DATUM`,
-  `AC`, `ADDRESS`, `OFFPTR`), register/AC allocation, peephole optimization, GLUE bits,
-  internal entries. *Revisit:* effectively N/A — these exist only to emit PDP-10 code.
-
-(Note: `RSUBR` / `RSUBR-ENTRY` exist as TYPEs in pymdl for reading compiled files'
-structure, but their PDP-10 code bodies are not executed by the interpreter; ZAP-style
-machine code is handled by an external pymac. See the zsystem work.)
-
-### ch06 — Making It Run Faster
-
-This chapter is about *compiled-code* performance and garbage-collector pressure. pymdl
-interprets and uses Python's own memory management, so the speed machinery has no analog.
-
-**Implemented (NOT a gap):**
-- **TEMPLATE (§6.6).** The `PRIMTYPE TEMPLATE` — compact typed records with
-  required/`"OPTIONAL"`/`"REST"` field sections. `<TEMPLATE>` constructor, generator,
-  `#name {...}` printing, and type-checked NTH/PUT (TEMPLATE-TYPE-VIOLATION) are
-  implemented (`subrs/template.py`, `types.Template`). The manual's bit-packing widths
-  (18-/36-bit) are PDP-10 storage detail with no interpreter meaning, so a `(FIX 18)`
-  field is not overflow-checked (length `count`s of sized fields are). Unused by Zork /
-  the zsystem toolchain; done for language completeness.
-- **PURIFY (§6.5).** A no-op returning its last argument (`subrs/system.py`) — pymdl has
-  no pure storage and doesn't run MDL's collector, which is the correct interpreter analog.
-
-**Deferred (compiled-code / GC machinery):**
-- **GLUE / GLUE bits (§6.1–6.2):** `GROUP-GLUE` and the per-instruction glue-bit structure
-  that splices RSUBRs so MCALLs become PUSHJs. *Revisit:* needs RSUBRs + a code model.
-- **PDUMP / FBIN (§6.3):** dump compiled code to a shared, demand-mapped FBIN (the §4.2
-  pure-mapping library). *Revisit:* needs compiled code + the binary library.
-- **SUBRFY (§6.4):** purify RSUBRs so they're PUSHJ-callable like SUBRs, emitting a
-  compiler 'preload' file. *Revisit:* compiler-only.
-- **Purification machinery (§6.5):** `GROUP-PURIFY` (RSUBR/RSUBR-ENTRY purification) and
-  the `"CLEAN"` package (`CLEANUP`/`PRINT-CLEANUP`/`FLUSH-CLEANUP`, dedup DECLs, collect
-  purifiable structures). *Revisit:* tied to MDL's collector + pure area; no analog.
-- **TEMHAK (§6.6.2):** `TEMPLATE-DUMP`/`FILE-TEMPLATE` — pre-assemble TEMPLATE generators
-  into NBIN. *Revisit:* an NBIN/compiler tool; the runtime TEMPLATE feature above is what
-  matters for an interpreter.
-
-### ch07 — The Assembler
-
-The whole chapter is the **PDP-10 MDL assembler** — it turns MDL assembly FORMs into
-RSUBRs (machine code) and is the object language of the compiler. pymdl interprets MDL and
-never assembles to PDP-10 instructions, so there is **no interpreter analog**; the entire
-chapter is deferred. (Distinct from zsystem's ZAP, which assembles ZIL→ZIP, not MDL→PDP-10;
-and zsystem's `zac.mud`, which *does* use these pseudo-ops to emit PDP-10 RSUBRs, is stubbed
-by a Python pymac in the zsystem-on-pymdl setup — so pymdl never needs the MDL assembler.)
-
-**Already present (NOT a gap):** `RSUBR` / `RSUBR-ENTRY` are recognized TYPEs (PRIMTYPE
-VECTOR; `<RSUBR>`/`_RSUBR_TYPES`) so compiled-file structure can be read and TYPE?-tested —
-their PDP-10 code bodies are never executed.
-
-**Deferred (PDP-10 machine-code machinery):**
-- **Assembler drivers (§7.1):** `FILE-ASSEMBLE`, `ASSEMBLE`, the `ASSEM` program.
-- **Source model (§7.1.3–7.1.6):** FORMs→instructions, `OPCODE`/`ADDRESS` TYPEs, the OP /
-  MUDDLE / local / ROOT assembly OBLIST path, accumulator symbols (`A` vs `A*`), the
-  EVAL-a-FORM macro facility.
-- **Pseudo-ops (§7.1.7):** `TITLE`, `SUB-ENTRY`, `INTERNAL-ENTRY`, `DECLARE`, `END`,
-  `TYPE-CODE`, `TYPE-WORD`, `GETYP`, `MQUOTE`/`PQUOTE`/`IQUOTE`, `PSEUDO`, `SIXBIT`,
-  `SQUOZE`, `BYTE`, `ARG`, `STACK`, `DPUSH`/`DPOP`/`DMOVE`/`DMOVEM`, `UNDEF?`, `IF-NEEDED`,
-  `*INSERT`.
-- **GLUEable-RSUBR conventions (§7.1.9)** and the **RSUBR/RSUBR-ENTRY code layout (§7.1.8)**.
-- **DDT debugging — "RDB" (§7.2):** `RFREEZE`, `RBREAK`, `ADR`, `RUNBREAK` (freeze RSUBRs,
-  pass SQUOZE symbols to DDT).
-- **Unassembler — "UNASSM" (§7.3):** `UNASSEMBLE` (compiled code → assembler source, for
-  compiler debugging).
-*Revisit:* all effectively N/A — they exist only to emit/inspect PDP-10 code.
-
-### ch08 — Informational Aids
-
-Three **standalone PDP-10/ITS programs** (mostly assembly, run as separate jobs — not MDL
-interpreter features), so none have an in-interpreter analog. All deferred:
-- **MUDCOM (§8.1):** an assembly program that diffs two MDL source files / checks syntax
-  (aliases `MUDCHK`, `MUDLST`, `MUDFND`); used by COMBAT to build compiler plans.
-  *Revisit:* a separate tool; a Python source-diff could approximate it if ever wanted.
-- **MAT (§8.2):** the MDL listing program — XGP/lineprinter listings with symbol tables,
-  cross-reference, subtitles, and `/D` MAT-definitions. *Revisit:* an external listing tool.
-- **MUDINQ (§8.3):** the ITS-IPC client program that PARSEs/EVALs a message in a target MDL
-  job (aliases `STATUS`, `WHOM`). The **IPC *device* it rides is present** in pymdl
-  (`subrs/ipc.py`: `IPC-ON`/`IPC-OFF`/`SEND` + the "IPC" interrupt, first-manual ch23.4,
-  emulated over a filesystem rendezvous) — only the standalone MUDINQ *program* is out of
-  scope. *Revisit:* a thin client over the existing IPC device if ever needed.
+This manual describes packages and tools layered *on* MDL (package system, debugger,
+library, compiler, assembler, standalone aids). Most of it is compiler/assembler/library
+machinery with no analog in a pure interpreter (see the structural facts above); only gaps
+are listed.
+- **Chapter 0 (front matter).** No gaps. (No technical content.)
+- **Chapter 1 (overview).** No gaps. (A roadmap of the later chapters.)
+- **Chapter 2 (the package system).** Differences (the core `PACKAGE`/`ENTRY`/`USE`/`DROP`/
+  `RENTRY`/`RPACKAGE` mechanism — entry vs internal OBLISTs, full-trailer names
+  `X!-Y!-PACKAGE!-` / `Z!-IY!-Y!-PACKAGE!-`, optional `iname`/`size`/`isize` — is implemented):
+  - `USE` of an undefined package doesn't auto-load it from a library (§2.3.2/§4.1); it returns
+    without loading. pymdl pre-loads from vendored source, so `USE` only splices an
+    already-loaded package. (Library-file search / dynamic loading is the ch4 deferral.)
+  - `USE-DATUM` of an unloaded data set isn't supported (§2.3.3) — with no file root the load
+    attempt falls through to TTY input and exits. (Datfiles are the ch4 deferral.)
+- **Chapter 3 (program writing / debugging aids).** Differences:
+  - `DEBUGR` interactive single-stepping (§3.5) loads (25/25) but isn't fully exercised: the
+    `DTRACE` trace ring-buffer hits `NTH-REST-PUT-OUT-OF-RANGE` (circular PUTREST/REST), and
+    `<DEBUG>` needs a pseudo-TTY / scripted `^B`/`^N` char-interrupt feed (line-buffered TTY).
+    See [[project-debugr-resume]].
+  - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
+- **Chapter 4 (the library system).** Differences (the runtime surface — `USE` family,
+  `TRANSLATE` family, `L-OBL`, `L-PATH` — is implemented; the file-/binary-library machinery
+  is deferred, needing an on-disk LIBMUD library / datfiles):
+  - Library search by path (§4.1.1): `L-SEARCH-PATH` / `L-SECOND-NAMES` directory search.
+  - Dynamic implicit loading (§4.1.2): the ERROR-handler that auto-loads a PACKAGE on an
+    unbound INITIAL-oblist atom (`L-NO-MAGIC` / `L-ALWAYS-INQUIRE`).
+  - `USE-DATFILE` (§4.1.6): loading only the compiler-relevant parts (MANIFEST/NEWTYPE/DECL/
+    MACRO) of a PACKAGE from a datfile.
+  - DB-backed library utilities (§4.1.8): `L-FIND`/`L-FILE`/`L-WHERE`/`L-LISTE`/`L-LISTP`/
+    `L-COUNTE`/`L-COUNTP`/`L-LISTPE` (load but fail without `DB-OPEN`).
+  - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND`.
+  - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ACT`/`LUP-DCT`/`LUP-ADD-PACK`/
+    `LUP-ADD-DATUM`/`LUP-DEL`/`LUP-MOVE`/`LIB-GC`.
+  - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR code and `DBMAIN` — N/A
+    without a compiler.
+  - `USE-DATUM` on a not-found datum falls to a no-input read → `SystemExit` instead of
+    returning FALSE.
+- **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
+  files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
+  is enforced at runtime instead, and FLOAD is present):
+  - Compiler drivers (§5.1.1): `COMPILE`/`FILE-COMPILE`/`FCOMP`/`STATUS`/`PCOMP`/`NPCOMP`.
+  - Compiler switches (§5.1.2): `DEBUG-COMPILE`/`PRECOMPILED`/`REDO`/`PACKAGE-MODE`/…/
+    `HAIRY-ANALYSIS`, and `GROUP-LOAD` (`EXPFLOAD`/`EXPSPLICE`).
+  - COMBAT (§5.2): the plan-file compiler front-end.
+  - Compiler internals (§5.3): the passes and internal TYPEs (`NODE`/`DATUM`/`AC`/`ADDRESS`/
+    `OFFPTR`), AC allocation, peephole, GLUE. (`RSUBR`/`RSUBR-ENTRY` exist as TYPEs for reading
+    compiled-file structure; their PDP-10 code bodies aren't executed.)
+- **Chapter 6 (making it run faster).** Differences (compiled-code performance / GC pressure;
+  no analog — pymdl uses Python's memory management; the runtime `TEMPLATE` type is implemented
+  and `PURIFY` is a correct no-op):
+  - A `TEMPLATE`'s bit-packing widths (§6.6) carry no interpreter meaning, so a sized field
+    like `(FIX 18)` isn't overflow-checked.
+  - GLUE / GLUE bits (§6.1–6.2): `GROUP-GLUE`.
+  - PDUMP / FBIN (§6.3); SUBRFY (§6.4).
+  - Purification machinery (§6.5): `GROUP-PURIFY`, the `"CLEAN"` package.
+  - TEMHAK (§6.6.2): `TEMPLATE-DUMP`/`FILE-TEMPLATE`.
+- **Chapter 7 (the assembler).** Differences (the PDP-10 MDL assembler turns MDL assembly
+  FORMs into RSUBRs; pymdl never assembles to machine code, so the whole chapter is deferred —
+  `RSUBR`/`RSUBR-ENTRY` exist only as readable TYPEs, their code bodies never executed):
+  - Assembler drivers (§7.1): `FILE-ASSEMBLE`/`ASSEMBLE`/`ASSEM`.
+  - Source model + pseudo-ops (§7.1.3–7.1.9): FORMs→instructions, `OPCODE`/`ADDRESS`, the
+    assembly OBLIST path, `TITLE`/`END`/`BYTE`/`SQUOZE`/`MQUOTE`/… and the GLUEable-RSUBR
+    code layout.
+  - DDT "RDB" (§7.2): `RFREEZE`/`RBREAK`/`ADR`/`RUNBREAK`.
+  - Unassembler "UNASSM" (§7.3): `UNASSEMBLE`.
+- **Chapter 8 (informational aids).** Differences (standalone PDP-10/ITS programs, not
+  interpreter features — all deferred):
+  - MUDCOM (§8.1): source diff / syntax checker (`MUDCHK`/`MUDLST`/`MUDFND`).
+  - MAT (§8.2): the MDL listing program (XGP listings, symbol/cross-reference tables).
+  - MUDINQ (§8.3): the IPC client program (`STATUS`/`WHOM`) — the IPC *device* it rides is
+    present (`subrs/ipc.py`), only the standalone program is out of scope.
 
 ---
 
