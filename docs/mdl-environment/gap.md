@@ -201,6 +201,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
+- **Chapter 3 (built-in functions / arithmetic).** Three differences from §3.5:
+  - `</ N>` (1 arg) returns `N`; should act as `</ 1 N>` (so `</ 2>` → `0`, FIX-truncated).
+  - `<MIN>`/`<MAX>` (0 args) return the largest/smallest FIX; identities should be the
+    greatest/least FLOAT.
+  - `RANDOM` yields only the non-negative half (`0..2³⁵−1`); should span the whole signed
+    FIX range. (Determinism + 2-arg reseed are correct; widening changes the sequence.)
 - **Chapter 2 (read/eval/print).** FLOAT is a Python double, not a 36-bit PDP-10 float:
   wider range/precision, and it PRINTs via Python repr (`1.2345`) rather than MDL's
   fixed significant-figure form (`1.2345000`). *Revisit:* an MDL float-formatter (needs

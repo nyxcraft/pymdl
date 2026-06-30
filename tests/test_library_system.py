@@ -107,3 +107,21 @@ def test_l_path_prints_current_oblist_path():
     ip.out = None
     out = buf.getvalue()
     assert "INITIAL" in out and "ROOT" in out
+
+
+def test_insert_relocates_atom_preserving_value():
+    # manual ch15: <INSERT atom oblist> re-homes THAT atom (identity + value),
+    # so <INSERT <REMOVE a> ob> moves it without losing its GVAL.
+    ip = pymdl.new_interpreter()
+    ev_ = lambda s: pymdl.evaluate_str(s, ip)
+    ev_("<SETG SRC <MOBLIST OSRC 1>>"); ev_("<SETG DST <MOBLIST ODST 1>>")
+    ev_('<SETG A <INSERT "FOO" ,SRC>>')          # fresh atom FOO in SRC
+    ev_("<SETG ,A 99>")                           # give it a value
+    ev_("<SETG R <REMOVE ,A ,SRC>>")
+    assert ev(ip, "<==? ,R ,A>") == "T"          # REMOVE returns the atom
+    ev_("<SETG J <INSERT ,A ,DST>>")
+    assert ev(ip, "<==? ,J ,A>") == "T"          # same atom back
+    assert ev(ip, '<==? <LOOKUP "FOO" ,DST> ,A>') == "T"
+    assert ev(ip, "<GVAL ,A>") == "99"           # value preserved across the move
+    # a STRING argument still creates a fresh atom
+    assert ev(ip, '<TYPE <INSERT "BAR" ,SRC>>') == "ATOM"

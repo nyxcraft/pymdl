@@ -83,12 +83,30 @@ def s_lookup(interp, args):
 
 @subr("INSERT")
 def s_insert(interp, args):
-    name = _name_of(args[0])
+    arg = args[0]
     ob = args[1]
     if not isinstance(ob, Oblist):
         raise MDLError("INSERT needs an OBLIST", ob)
-    if name in ob.table:
-        return ob.table[name]
+    name = _name_of(arg)
+    existing = ob.table.get(name)
+    # <INSERT atom oblist>: re-home THIS atom (preserve its identity and value),
+    # so the move idiom <INSERT <REMOVE a> ob> keeps a's value cell (manual ch15).
+    if isinstance(arg, (T.Atom, T.Link)):
+        if existing is not None:
+            if existing is arg:
+                return arg
+            raise MDLError("INSERT: PNAME already in OBLIST", arg)
+        old_tag, new_tag = getattr(arg, "oblist", None), _tag(ob)
+        if old_tag != new_tag:                    # migrate value- and decl-cells
+            for table in (interp.gvals, getattr(interp, "gdecls", {})):
+                if (name, old_tag) in table:
+                    table[(name, new_tag)] = table.pop((name, old_tag))
+            arg.oblist = new_tag
+        ob.table[name] = arg
+        return arg
+    # <INSERT pname oblist>: find-or-create a fresh atom of that name
+    if existing is not None:
+        return existing
     atom = T.Atom(name, _tag(ob))
     ob.table[name] = atom
     return atom
