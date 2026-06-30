@@ -320,8 +320,3 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     page-mapped), and `RGLOC` returns a `LOCD`, not the `LOCR` §19.4 specifies (§19.4).
   - No fixups: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't implemented;
     RSUBR object files aren't loaded as machine code (§19.8-19.9).
-  - `<TYPE-C type primtype>` ignores the optional primtype check arg — a mismatch
-    (`<TYPE-C FIX LIST>`) doesn't error (§19.5).
-  - `TYPE-C`/`TYPE-W` on an unknown type assign a code but don't auto-`NEWTYPE` it
-    (`VALID-TYPE?` stays `#FALSE`, `CHTYPE` to it errors); §19.5 says an invalid type
-    triggers an automatic `NEWTYPE`.

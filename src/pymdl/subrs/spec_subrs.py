@@ -549,10 +549,17 @@ def _type_code(interp, key):
 
 
 def _maybe_newtype(interp, name, args):
-    """ch19.5: an unknown TYPE is auto-NEWTYPE'd (using the optional primtype)."""
-    if name not in _BUILTIN_PRIMTYPE and name not in interp.newtypes \
-            and len(args) > 1 and isinstance(args[1], T.Atom):
-        interp.newtypes[name] = args[1].name
+    """ch19.5: the optional primtype arg auto-NEWTYPE's an unknown TYPE, and for a
+    known TYPE is a check against its PRIMTYPE (a mismatch is an error)."""
+    if len(args) <= 1 or not isinstance(args[1], T.Atom):
+        return
+    pt = args[1].name
+    if name in _BUILTIN_PRIMTYPE or name in interp.newtypes:
+        actual = _primtype_of(interp, name)
+        if pt != actual:
+            raise MDLError("TYPE-C/TYPE-W: primtype does not match the type", args[1])
+    else:
+        interp.newtypes[name] = pt
 
 
 @subr("TYPE-C")
