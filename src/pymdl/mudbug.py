@@ -72,7 +72,9 @@ def load_tool(interp, name: str) -> dict:
     n = len(text)
     ok = total = 0
     first = None
-    while True:
+    from .env import redefine_allowed
+    with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
+      while True:
         try:
             r._skip_ws()
         except Exception:

@@ -54,16 +54,24 @@ def f_or(interp, forms):
     return T.False_()
 
 
+def _check_redefine(interp, name):
+    """MDL 5.4: if EVAL of DEFINE's first arg already has a GVAL, DEFINE errors --
+    unless the LVAL of REDEFINE is non-FALSE (the switch, initially <UNASSIGN
+    REDEFINE>).  This guards against accidentally clobbering SUBRs/FSUBRs or an
+    existing definition.  System loaders bind .REDEFINE (env.redefine_allowed)
+    exactly as the original MDL environment did when reloading source files."""
+    if interp.gassigned(name.name, name.oblist):
+        redef = interp.lval("REDEFINE") if interp.assigned("REDEFINE") else None
+        if redef is None or T.is_false(redef):
+            raise MDLError("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE", name)
+
+
 @fsubr("DEFINE")
 def f_define(interp, forms):
     name = forms[0]
     if not isinstance(name, T.Atom):
         raise MDLError("DEFINE needs an ATOM name", name)
-    # MDL errors on redefining an already-assigned FUNCTION unless ,REDEFINE is
-    # true.  Our single flat namespace conflates atoms that the original keeps in
-    # separate OBLISTs (e.g. a verb interned by ADD-ACTION vs. a function of the
-    # same name), so a hard guard yields false positives; we redefine but only
-    # complain when overwriting a real FUNCTION/MACRO with REDEFINE unset.
+    _check_redefine(interp, name)
     fn = _make_function(forms[1:])
     fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
     interp.setg(name.name, fn, name.oblist)
@@ -73,6 +81,7 @@ def f_define(interp, forms):
 @fsubr("DEFMAC")
 def f_defmac(interp, forms):
     name = forms[0]
+    _check_redefine(interp, name)
     fn = _make_function(forms[1:])
     fn.type_name = "MACRO"
     fn._defname = name

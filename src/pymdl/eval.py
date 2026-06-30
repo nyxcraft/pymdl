@@ -251,6 +251,10 @@ _MARKERS = ("OPTIONAL", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND", "NAME")
 
 def _apply_function(interp, fn: T.Function, args, raw=False):
     spec = fn.arglist
+    # a usable FUNCTION needs an argument LIST and at least one body object (5.2);
+    # an ill-formed one errors only WHEN APPLIED, e.g. #FUNCTION () or ((A B C)).
+    if getattr(spec, "type_name", None) != "LIST" or not fn.body:
+        raise MDLError("apply: FUNCTION needs an argument LIST and a body", fn)
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []           # names we pushed, to unbind in finally
     act = Activation(getattr(fn, "actname", None))

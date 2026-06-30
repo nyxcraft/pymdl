@@ -305,6 +305,7 @@ def test_byte_strings():
 def test_frames():
     """FUNCT / FRAME / ARGS — frame & stack introspection (ch16)."""
     ip = new_interpreter()
+    s('<SET REDEFINE T>', ip)            # this test deliberately re-DEFINEs BAR (5.4 switch)
     s('<DEFINE FOO (A B) <BAR <+ .A .B>>>', ip)
     # <FRAME> is the current FUNCTION's frame; FUNCT/ARGS read it
     s('<DEFINE BAR (X) <LIST <FUNCT <FRAME>> <ARGS <FRAME>>>>', ip)

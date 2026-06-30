@@ -10,9 +10,23 @@ elsewhere uses LVAL only.
 """
 from __future__ import annotations
 
+import contextlib
 import sys
 
 from . import types as T
+
+
+@contextlib.contextmanager
+def redefine_allowed(interp):
+    """Bind .REDEFINE to T for the duration, then restore.  System loaders use
+    this so reloading source does not trip DEFINE's already-defined guard (5.4)
+    -- exactly the switch the original MDL environment set when loading files.
+    User-level DEFINE outside a load stays protected."""
+    interp.bind("REDEFINE", T.Atom("T"))
+    try:
+        yield
+    finally:
+        interp.unbind("REDEFINE")
 
 
 class MDLError(Exception):

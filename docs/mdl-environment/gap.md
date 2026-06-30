@@ -216,11 +216,21 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   range, deterministic by default with `seed_random`/`repl --random`; not bit-compatible
   with real MDL's RANDOM, so its sequence isn't authoritative.)
 - **Chapter 4 (values of atoms).** No gaps.
-- **Chapter 5 (simple functions).** Three differences:
-  - DEFINE doesn't enforce redefine-protection or the `REDEFINE` switch (§5.4) — deliberate:
-    pymdl's flatter namespace would raise false-positive "already defined" (see the comment
-    in `f_define`).
-  - A malformed FUNCTION with no body (`#FUNCTION ()`, `#FUNCTION ((A))`) returns `#FALSE`
-    when applied instead of erroring (§5.2); a non-ATOM in the arg-list does error.
+- **Chapter 5 (simple functions).** One difference:
   - READ discards comments (`;obj`) rather than remembering/associating them with their
-    position (§5.5 / ch13 associations).
+    position (§5.5 / ch13 associations). Deferred to the ch13 audit (associations).
+- **Chapter 6 (data types).** Five differences:
+  - `CHTYPE` doesn't enforce §6.3.4: it neither requires `<PRIMTYPE any>` == `<TYPEPRIM type>`
+    (`<CHTYPE (1 2) FIX>` returns `#FIX (1 2)` instead of erroring) nor rejects an unknown /
+    senseless target type (`<CHTYPE 1 NOSUCHTYPE>` fabricates `#NOSUCHTYPE 1`).
+  - `EVALTYPE` is a no-op (§6.4.4): a custom evaluation rule isn't honored
+    (`<EVALTYPE GRITCH LIST>` then `#GRITCH (A <+ 1 2>)` stays unevaluated), and the 1-arg
+    query returns the type itself instead of `#FALSE ()` / the current *how*.
+  - `PRINTTYPE` is a no-op (§6.4.4): a custom PRINT rule isn't honored (the ROMAN-PRINT
+    example doesn't take effect), and the 1-arg query returns the type instead of
+    `#FALSE ()` / the current *how*.
+  - `ALLTYPES` returns a hardcoded 15-element subset, not the full predefined TYPE set
+    (~80, appendix-3) plus NEWTYPEs (§6.4.1); it also builds a fresh VECTOR each call rather
+    than being the interpreter's own TYPE vector.
+  - `VALID-TYPE?` returns the TYPE ATOM on success, not the `TYPE-C` object that
+    `<TYPE-C atom>` returns (§6.4.2).

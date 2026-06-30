@@ -81,11 +81,13 @@ def _load_resilient(interp, path):
     absent file-loading machinery)."""
     from . import eval as _ev
     from .reader import Reader, _SKIP
+    from .env import redefine_allowed
     with open(path, encoding="latin-1") as f:
         text = f.read().replace("\x00", "")
     r = Reader(text, interp)
     n = len(text)
-    while True:
+    with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
+     while True:
         try:
             r._skip_ws()
         except Exception:
@@ -115,9 +117,11 @@ def install_package_system(interp) -> bool:
     try:
         from . import eval as _ev
         from . import read_all
+        from .env import redefine_allowed
         # scaffolding the source references
-        for form in read_all(_SCAFFOLD):
-            _ev.evaluate(interp, form)
+        with redefine_allowed(interp):                # system load: .REDEFINE T (5.4)
+            for form in read_all(_SCAFFOLD):
+                _ev.evaluate(interp, form)
         # load the real package definitions
         _load_resilient(interp, _NPCK)
         # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined

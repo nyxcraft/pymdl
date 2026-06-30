@@ -96,13 +96,21 @@ def test_optional_and_aux():
     assert s("<F 5 100>", ip) == "105"
 
 
-def test_define_redefine_allowed():
-    # our flat namespace makes a hard redefine-guard counterproductive; DEFINE
-    # redefines (see control.f_define) so loading the game's files works.
+def test_define_redefine_guarded():
+    # manual 5.4: DEFINE errors if EVAL of its first arg already has a GVAL,
+    # unless .REDEFINE is non-FALSE (initially <UNASSIGN REDEFINE>).
     ip = new_interpreter()
     s("<DEFINE G () 1>", ip)
+    with pytest.raises(MDLError):                 # second DEFINE of G -> error
+        s("<DEFINE G () 2>", ip)
+    assert s("<G>", ip) == "1"                    # original definition intact
+    # the REDEFINE switch lets it through, then can be restored
+    s("<SET REDEFINE T>", ip)
     s("<DEFINE G () 2>", ip)
     assert s("<G>", ip) == "2"
+    s("<SET REDEFINE <>>", ip)
+    with pytest.raises(MDLError):
+        s("<DEFINE G () 3>", ip)
 
 
 def test_anonymous_function_apply():
