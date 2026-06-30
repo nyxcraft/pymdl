@@ -148,7 +148,18 @@ def _eval_form(interp, form: T.Form):
 def _apply_form(interp, items, call_form=None):
     head = items[0]
     if type(head) is T.Atom:
-        app = interp.head_value(head.name, head.oblist)
+        try:
+            app = interp.head_value(head.name, head.oblist)
+        except Unbound:
+            # ch4.1.2 dynamic loading: an undefined ATOM on the INITIAL OBLIST may
+            # be the ENTRY of a not-yet-loaded PACKAGE -- load it and continue.
+            app = None
+            if head.oblist is None:
+                dl = getattr(interp, "_dyn_load", None)
+                if dl is not None:
+                    app = dl(head.name)
+            if app is None:
+                raise
     else:
         app = evaluate(interp, head)
     return apply(interp, app, items[1:], call_form=call_form)

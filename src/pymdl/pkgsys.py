@@ -131,13 +131,20 @@ def _autoload(interp, name):
     the vendored MUDBUG tools via their dedicated loader; else a <name>.<ext> file
     located by L-SEARCH-PATH / L-SECOND-NAMES (or an explicit ``_package_dirs`` /
     the vendored tree), READ/EVALed so its <PACKAGE ...> defines it."""
-    from . import mudbug
+    from . import mudbug, pymaclib
     if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
         try:
             mudbug.load_tool(interp, name)
         except Exception:
             pass
         return
+    if name in pymaclib.catalog(interp):          # a pymac (compiled) PACKAGE
+        try:
+            pymaclib.load(interp, name)
+        except Exception:
+            pass
+        if _pkg_atom(interp, name) is not None:
+            return
     bases = (name.lower(), name, name.upper())
     for d, secs in _search_dirs(interp):          # §4.1.1 library search path
         for base in bases:
@@ -149,6 +156,109 @@ def _autoload(interp, name):
             for ext in _PKG_EXTS:
                 if _try_load(interp, name, os.path.join(d, base + "." + ext)):
                     return
+
+
+# --- dynamic (implicit) loading, ch4.1.2 ----------------------------------
+# When an undefined ATOM on the INITIAL OBLIST is applied (or GVAL'd), an
+# ENTRY -> PACKAGE map says which PACKAGE provides it; we USE that PACKAGE and
+# continue with the entry's value.  The real Library System reads this map from
+# the binary library; with no binary library we derive it by scanning the
+# package *sources* on the search path for their <PACKAGE>/<ENTRY> declarations.
+
+import re as _re
+
+_PKG_RE = _re.compile(r'<R?PACKAGE\s+"([^"]+)"')
+_ENTRY_RE = _re.compile(r'<R?ENTRY\s+([^>]*)>')
+
+
+def _entry_index(interp):
+    """{entry-pname: {package-name, ...}} from scanning package sources on the
+    search path (cached on the interp).  Approximate (regex over <ENTRY ...>),
+    which is enough to resolve a console reference to its PACKAGE (ch4.1.2)."""
+    idx = interp.__dict__.get("_entry_index")
+    if idx is not None:
+        return idx
+    idx = {}
+    from .mudbug import _MUDBUG, TOOLS
+    files = set()
+    for d, secs in _search_dirs(interp):
+        exts = tuple("." + e for e in list(secs) + list(_PKG_EXTS))
+        try:
+            for fn in os.listdir(d):
+                if fn.lower().endswith(exts):
+                    files.add(os.path.join(d, fn))
+        except OSError:
+            pass
+    for d in list(getattr(interp, "_package_dirs", None) or []) + [_MUDBUG]:
+        exts = tuple("." + e for e in _PKG_EXTS)
+        try:
+            for fn in os.listdir(d):
+                if fn.lower().endswith(exts):
+                    files.add(os.path.join(d, fn))
+        except OSError:
+            pass
+    for path in files:
+        try:
+            text = open(path, encoding="latin-1").read()
+        except OSError:
+            continue
+        m = _PKG_RE.search(text)
+        if not m:
+            continue
+        pkg = m.group(1)
+        for em in _ENTRY_RE.finditer(text):
+            for atom in em.group(1).split():
+                idx.setdefault(atom, set()).add(pkg)
+    # the vendored MUDBUG tools advertise their PACKAGE name as an entry too,
+    # so a bare <TRACE ...> etc. dynamically loads the tool
+    for tool in TOOLS:
+        idx.setdefault(tool, set()).add(tool)
+    # pymac (compiled) packages contribute their ENTRYs to the dynamic loader too
+    from . import pymaclib
+    for entry, pkgs in pymaclib.entry_index(interp).items():
+        idx.setdefault(entry, set()).update(pkgs)
+    interp._entry_index = idx
+    return idx
+
+
+def _resolve_on_path(interp, pname):
+    """The value of the ATOM named *pname* reachable on the current .OBLIST path
+    (after a USE has spliced a package in), or None."""
+    from .reader import _oblist_path
+    for ob in _oblist_path(interp):
+        a = getattr(ob, "table", {}).get(pname)
+        if a is not None:
+            try:
+                return interp.head_value(a.name, a.oblist)
+            except Exception:
+                pass
+    return None
+
+
+def _dynamic_load(interp, pname):
+    """ch4.1.2: an undefined INITIAL-OBLIST reference to *pname* -- find the
+    PACKAGE that ENTRYs it, USE it, and return the entry's value (or None if no
+    such package, or dynamic loading is disabled by L-NO-MAGIC)."""
+    try:
+        if not _T_false(interp.gval("L-NO-MAGIC")):
+            return None
+    except Exception:
+        pass                                          # unset => magic on (default)
+    pkgs = _entry_index(interp).get(pname)
+    if not pkgs:
+        return None
+    pkg = sorted(pkgs)[0]                              # one; many => first (real MDL asks)
+    from . import eval as _ev
+    from .reader import Reader
+    try:
+        _ev.evaluate(interp, Reader('<USE "%s">' % pkg, interp).read())
+    except Exception:
+        return None
+    return _resolve_on_path(interp, pname)
+
+
+def _T_false(o):
+    return isinstance(o, T.False_)
 
 
 def _find_load(interp, args):
@@ -223,10 +333,16 @@ def install_package_system(interp) -> bool:
         _load_resilient(interp, _NPCK)
         # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined
         interp.gvals[("FIND/LOAD", None)] = T.Subr("FIND/LOAD", _find_load)
+        # ch4.1.2 dynamic loader: eval/GVAL call this on an undefined INITIAL atom
+        interp._dyn_load = lambda pname: _dynamic_load(interp, pname)
         ok = isinstance(interp.gvals.get(("USE", None)), T.Function)
         # the standard library-utility PACKAGE "L" (L-OBL / L-PATH and friends)
         if ok:
             _load_resilient(interp, _NL)
+            # back the read-only L-* utilities with the pymac-library catalog
+            # (ch4.1.8), replacing the binary-library-dependent versions
+            from . import pymaclib
+            pymaclib.install_library_api(interp)
         return ok
     except Exception:
         return False

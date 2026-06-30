@@ -39,14 +39,13 @@ are listed.
   - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
 - **Chapter 4 (the library system).** Differences (the file-/binary-library machinery,
   deferred — needs an on-disk LIBMUD library / datfiles):
-  - Dynamic implicit loading (§4.1.2): the ERROR-handler that auto-loads a PACKAGE on an
-    unbound INITIAL-oblist atom needs the library's ENTRY→PACKAGE map (`L-NO-MAGIC` /
-    `L-ALWAYS-INQUIRE`); `USE-DEFER` (§4.1.3) rides on it.
+  - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
+    first rather than prompting the user to choose (no interactive console).
   - `USE-DATFILE` (§4.1.6): loading only the compiler-relevant parts (MANIFEST/NEWTYPE/DECL/
     MACRO) of a PACKAGE from a datfile.
-  - DB-backed library utilities (§4.1.8): `L-FIND`/`L-FILE`/`L-WHERE`/`L-LISTE`/`L-LISTP`/
-    `L-COUNTE`/`L-COUNTP`/`L-LISTPE` (load but fail without `DB-OPEN`).
-  - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND`.
+  - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` are still the
+    binary-library versions; `USE-DEFER` (§4.1.3) errors for lack of `DEFER-FIND`. (The
+    catalog-backed `L-FIND`/`L-FILE`/`L-LISTE`/… of §4.1.8 work over a pymac library.)
   - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ACT`/`LUP-DCT`/`LUP-ADD-PACK`/
     `LUP-ADD-DATUM`/`LUP-DEL`/`LUP-MOVE`/`LIB-GC`.
   - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR code and `DBMAIN` — N/A

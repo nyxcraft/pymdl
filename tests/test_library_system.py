@@ -148,3 +148,57 @@ def test_ch15_endblock_insert_parse_lookup():
     assert ev('<==? <OBLIST? <1 <LPARSE "XX" 10 ,OB>>> ,OB>') == 'T'
     assert ev('<==? <OBLIST? <PARSE "ZZ" 10 (,OB)>> ,OB>') == 'T'  # LIST-of-oblists form
     assert ev('<==? <OBLIST? <PARSE "YY">> <1 .OBLIST>>') == 'T'   # no arg -> default
+
+
+def test_dynamic_loading(tmp_path):
+    # ch4.1.2: applying (or GVALing) an undefined ATOM on the INITIAL OBLIST whose
+    # PNAME is an ENTRY of a not-yet-loaded PACKAGE auto-loads that PACKAGE and
+    # continues with the entry's value (the source-derived ENTRY->PACKAGE index).
+    import pytest
+    (tmp_path / "greeter.mud").write_text(
+        '<PACKAGE "GREETER"><ENTRY GREET GREETING>'
+        '<DEFINE GREET (N) <STRING "hi " .N>><SETG GREETING "yo"><ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)            # default L-SEARCH-PATH has [] (SNAME)
+    assert ev(ip, '<GASSIGNED? GREET>') == '#FALSE ()'
+    assert ev(ip, '<GREET "bob">') == '"hi bob"'    # undefined call -> auto-load + apply
+    assert ev(ip, ',GREETING') == '"yo"'            # undefined GVAL -> auto-load
+    # L-NO-MAGIC disables it (ch4.1.2)
+    ip2 = pymdl.new_interpreter(); ip2._file_root = str(tmp_path)
+    ev(ip2, '<SETG L-NO-MAGIC T>')
+    with pytest.raises(Exception):
+        ev(ip2, '<GREET "x">')
+    # a name in no package still errors normally
+    with pytest.raises(Exception):
+        ev(ip, '<NO-SUCH-FN 1>')
+
+
+def test_pymac_library(tmp_path):
+    # ch4: a pymdl-native "library" = a directory of pymac modules (Python
+    # stand-ins for compiled PACKAGEs).  USE / dynamic loading bring them in by
+    # name, and the read-only L-* utilities (ch4.1.8) report on the catalog.
+    (tmp_path / "mathx.py").write_text(
+        'PACKAGE = "MATHX"\nENTRIES = ["SQUARE"]\n'
+        'def register(interp):\n'
+        '    from pymdl.pymaclib import define_entry\n'
+        '    from pymdl import types as T\n'
+        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value * a[0].value))\n')
+    (tmp_path / "greet.py").write_text(
+        'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
+        'def register(interp):\n'
+        '    from pymdl.pymaclib import define_entry\n'
+        '    from pymdl import types as T\n'
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n')
+    ip = pymdl.new_interpreter()
+    ip._pymac_dirs = [str(tmp_path)]
+    # explicit USE loads the pymac package; its ENTRY is then callable
+    assert ev(ip, '<USE "MATHX">') == 'USE'
+    assert ev(ip, '<SQUARE 7>') == '49'
+    # dynamic loading: an undefined ENTRY auto-loads its pymac package (ch4.1.2)
+    assert ev(ip, '<HELLO "bob">') == '"hi bob"'
+    # read-only library utilities over the catalog (ch4.1.8)
+    ev(ip, '<USE "L">')
+    assert ev(ip, '<L-COUNTP>') == '2'
+    assert ev(ip, '<L-COUNTE>') == '2'
+    assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
+    assert 'greet.py' in ev(ip, '<L-FILE "GREET">')

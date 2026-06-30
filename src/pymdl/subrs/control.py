@@ -7,7 +7,7 @@ SUBRs:             SET SETG LVAL GVAL VALUE RETURN AGAIN EVAL APPLY
 from __future__ import annotations
 
 from .. import types as T
-from ..env import (MDLError, Activation, ReturnTransfer, AgainTransfer,
+from ..env import (MDLError, Unbound, Activation, ReturnTransfer, AgainTransfer,
                    GoTransfer, MapLeave, MapStop, MapRet)
 from .registry import subr, fsubr
 from .pred import mdl_bool
@@ -295,7 +295,18 @@ def s_gval(interp, args):
     if interp._rmon:                              # ch21.8.9 READ monitor
         from .interrupts import monitor_gval
         monitor_gval(interp, a.name, a.oblist)
-    return interp.gval(a.name, a.oblist)
+    try:
+        return interp.gval(a.name, a.oblist)
+    except Unbound:
+        # ch4.1.2 dynamic loading: GVAL of an undefined INITIAL-OBLIST atom may be
+        # a not-yet-loaded PACKAGE ENTRY -- load it and return the entry's value.
+        if a.oblist is None:
+            dl = getattr(interp, "_dyn_load", None)
+            if dl is not None:
+                v = dl(a.name)
+                if v is not None:
+                    return v
+        raise
 
 
 @subr("VALUE")
