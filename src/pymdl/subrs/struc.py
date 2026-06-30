@@ -55,8 +55,18 @@ def s_empty(interp, args):
 
 @subr("LENGTH?")
 def s_lengthp(interp, args):
-    n = _len(args[0])
-    limit = args[1].value
+    o, limit = args[0], args[1].value
+    # 8.2.4: LENGTH? need not step to the end -- stop once it exceeds `limit`.  On a
+    # cons LIST that keeps it O(limit), not O(length) (avoids the peephole going n^2).
+    if isinstance(o, T._Seq) and hasattr(o, "_rest"):
+        node, n = o, 0
+        while not node._empty():
+            n += 1
+            if n > limit:
+                return T.False_()
+            node = node._rest()
+        return T.Fix(n)
+    n = _len(o)
     return T.Fix(n) if n <= limit else T.False_()
 
 

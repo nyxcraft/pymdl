@@ -291,3 +291,14 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     succeeds though `CNUM`'s decl requires two `FLOAT`s. Closing it needs a recursion/cycle
     guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement
     RecursionErrors during load.
+- **Chapter 15 (lexical blocking / OBLISTs).** Differences:
+  - Recursive trailers `B!-A!-OB` aren't parsed — the reader errors ("SEGMENT did not
+    evaluate to a structure") instead of reading B in (A in OB) (§15.3).
+  - `INSERT` of a PNAME already present in the OBLIST returns the existing ATOM instead of
+    erroring (§15.7.6) — i.e. it behaves like `<OR <LOOKUP> <INSERT>>`.
+  - `ENDBLOCK` returns `T`, not the resultant `LIST` of OBLISTs (§15.6). (It does pop
+    `.OBLIST` correctly.)
+  - The *look-up* (OBLIST) argument to `READ`/`PARSE`/`LPARSE` is ignored: atoms are interned
+    on the current `.OBLIST` instead of the given OBLIST(s) (§15.7.1/2).
+  - An `OBLIST` prints as bare `#OBLIST` (no bucket contents) (§15.4) — abbreviated to avoid
+    the huge/self-referential dump.

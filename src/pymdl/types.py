@@ -264,6 +264,10 @@ class _Seq(Object):
         return hash((self.type_name, tuple(self.items)))
 
 
+_CYCLE_CAP = 1 << 20         # walk guard for a self-referential LIST (fail-safe)
+_CONS_GEN = [0]              # bumped on every PUTREST to invalidate _flat caches
+
+
 class _ConsList(_Seq):
     """PRIMTYPE LIST with cons-cell semantics over the array backing.
 
@@ -291,29 +295,37 @@ class _ConsList(_Seq):
         return m
 
     def _nodes(self):
-        seen = set()
         node = self
+        steps = 0
         while not node._empty():
-            if id(node) in seen:
-                return                       # cyclic LIST: stop (fail-safe, like PRINT)
-            seen.add(id(node))
             yield node
             node = node._rest()
+            steps += 1
+            if steps > _CYCLE_CAP:           # cyclic LIST: stop (fail-safe, like PRINT)
+                return
+
+    def _flat(self) -> _PyList["_ConsList"]:
+        """The cons nodes from here to the end, cached until the next PUTREST.
+
+        Caching makes LENGTH/NTH/items O(1) amortized again -- only a structural
+        change (PUTREST, which bumps ``_CONS_GEN``) invalidates it.  ``set`` changes
+        a car *value*, read live from the node, so it needs no invalidation."""
+        if self.__dict__.get("_flatgen") == _CONS_GEN[0]:
+            return self._flatcache
+        f = list(self._nodes())
+        self._flatcache = f
+        self._flatgen = _CONS_GEN[0]
+        return f
 
     @property
     def items(self) -> _PyList[Object]:
-        return [n.store[n.offset] for n in self._nodes()]
+        return [n.store[n.offset] for n in self._flat()]
 
     def length(self) -> int:
-        n = 0
-        for _ in self._nodes():
-            n += 1
-        return n
+        return len(self._flat())
 
     def nth(self, i: int) -> Object:
-        node = self
-        for _ in range(i - 1):
-            node = node._rest()
+        node = self._flat()[i - 1]
         return node.store[node.offset]
 
     def set(self, i: int, val: Object) -> None:
@@ -336,6 +348,7 @@ class _ConsList(_Seq):
             rest = c
         self._cdr = rest
         self._cdrmemo = rest
+        _CONS_GEN[0] += 1                  # invalidate all _flat caches (structure changed)
 
 
 class List(_ConsList):
