@@ -30,19 +30,12 @@ machinery with no analog in a pure interpreter (see the structural facts above);
 are listed.
 - **Chapter 0 (front matter).** No gaps. (No technical content.)
 - **Chapter 1 (overview).** No gaps. (A roadmap of the later chapters.)
-- **Chapter 2 (the package system).** Differences (the core `PACKAGE`/`ENTRY`/`USE`/`DROP`/
-  `RENTRY`/`RPACKAGE` mechanism — entry vs internal OBLISTs, full-trailer names
-  `X!-Y!-PACKAGE!-` / `Z!-IY!-Y!-PACKAGE!-`, optional `iname`/`size`/`isize` — is implemented):
-  - `USE` of an undefined package doesn't auto-load it from a library (§2.3.2/§4.1); it returns
-    without loading. pymdl pre-loads from vendored source, so `USE` only splices an
-    already-loaded package. (Library-file search / dynamic loading is the ch4 deferral.)
-  - `USE-DATUM` of an unloaded data set isn't supported (§2.3.3) — with no file root the load
-    attempt falls through to TTY input and exits. (Datfiles are the ch4 deferral.)
+- **Chapter 2 (the package system).** No gaps. (Full on-disk LIBMUD library file format /
+  datfiles remain the ch4 deferral.)
 - **Chapter 3 (program writing / debugging aids).** Differences:
-  - `DEBUGR` interactive single-stepping (§3.5) loads (25/25) but isn't fully exercised: the
-    `DTRACE` trace ring-buffer hits `NTH-REST-PUT-OUT-OF-RANGE` (circular PUTREST/REST), and
-    `<DEBUG>` needs a pseudo-TTY / scripted `^B`/`^N` char-interrupt feed (line-buffered TTY).
-    See [[project-debugr-resume]].
+  - `<DEBUG>`'s single-stepper (§3.5) pauses in `READER` for a `^B`/`^N` command char (a
+    "CHAR" interrupt) on function-calling code, which a line-buffered host TTY can't feed
+    mid-eval, so it can't be driven to completion headlessly. See [[project-debugr-resume]].
   - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
 - **Chapter 4 (the library system).** Differences (the runtime surface — `USE` family,
   `TRANSLATE` family, `L-OBL`, `L-PATH` — is implemented; the file-/binary-library machinery

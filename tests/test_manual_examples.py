@@ -331,7 +331,7 @@ def test_ch15_package_system_use():
     # <ENTRY> symbols become visible elsewhere via <USE>, while package-internal
     # symbols stay hidden -- the internal/external OBLIST split.
     from pymdl.reader import Reader
-    from pymdl.env import Unbound
+    from pymdl.env import Unbound, MDLError
     ip = new_interpreter()
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
@@ -346,8 +346,9 @@ def test_ch15_package_system_use():
     assert ev('<USES-HIDDEN>') == '100'              # entry can read its internal
     with pytest.raises(Unbound):
         ev(',HIDDEN')                                 # internal hidden outside
-    # USE of an absent package is a lenient no-op (no on-disk library), not an error
-    ev('<USE "NOSUCHPKG">')
+    # USE of an absent package signals PACKAGE name NOT-FOUND (faithful, §2.3.2)
+    with pytest.raises(MDLError):
+        ev('<USE "NOSUCHPKG">')
 
 
 def test_ch23_names_and_exits():

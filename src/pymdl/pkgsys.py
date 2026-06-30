@@ -56,23 +56,87 @@ def _translate_name(interp, name: str) -> str | None:
     return name
 
 
+def _pkg_atom(interp, name):
+    """The ATOM naming package ``name`` on PKG-OB if it is currently defined
+    (its GVAL is the entry OBLIST), else None."""
+    try:
+        pkgob = interp.gval("PKG-OB")             # the source sets this up itself
+    except Exception:
+        return None
+    atom = getattr(pkgob, "table", {}).get(name)
+    if atom is not None and interp.gassigned(atom.name, atom.oblist):
+        return atom
+    return None
+
+
+# package-source second-names we recognise on disk (pymdl vendors interpreted
+# MDL source, so ".mud" and friends -- not the FBIN/NBIN of L-SECOND-NAMES)
+_PKG_EXTS = ("mud", "mud1", "mud56", "muddle", "mudl")
+
+
+def _pkg_dirs(interp):
+    """Directories to search for a package's source: explicit ``_package_dirs``,
+    the file root and its immediate subdirectories (the sname layout OPEN uses),
+    and the vendored MUDBUG tree."""
+    dirs = list(getattr(interp, "_package_dirs", None) or [])
+    fr = getattr(interp, "_file_root", None)
+    if fr:
+        dirs.append(fr)
+        try:
+            for sub in sorted(os.listdir(fr)):
+                p = os.path.join(fr, sub)
+                if os.path.isdir(p):
+                    dirs.append(p)
+        except OSError:
+            pass
+    from .mudbug import _MUDBUG
+    dirs.append(_MUDBUG)
+    return dirs
+
+
+def _autoload(interp, name):
+    """Find and load package ``name``'s source the proper way (ch2.3.2/4.1): the
+    vendored MUDBUG tools via their dedicated loader, otherwise a <name>.<ext>
+    file under the search path, READ/EVALed so its <PACKAGE ...> defines it."""
+    from . import mudbug
+    if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
+        try:
+            mudbug.load_tool(interp, name)
+        except Exception:
+            pass
+        return
+    for d in _pkg_dirs(interp):
+        for base in (name.lower(), name, name.upper()):
+            for ext in _PKG_EXTS:
+                path = os.path.join(d, base + "." + ext)
+                if os.path.isfile(path):
+                    try:
+                        _load_resilient(interp, path)
+                    except Exception:
+                        pass
+                    if _pkg_atom(interp, name) is not None:
+                        return
+
+
 def _find_load(interp, args):
-    """Lenient FIND/LOAD: return an already-defined package's ATOM (so USE splices
-    its OBLIST), else T (USE then does nothing).  No on-disk library here, but a
-    TRANSLATE'd name is honored so <USE old> finds the package loaded as new."""
+    """FIND/LOAD: return an already-defined package's ATOM (so USE splices its
+    OBLIST); otherwise locate and load its source from disk and return the now-
+    defined ATOM (ch2.3.2 -- USE loads an undefined package).  Only if no source
+    can be found does it fall back to T (USE then does nothing).  A TRANSLATE'd
+    name is honored so <USE old> finds the package loaded as new."""
     if not args or not isinstance(args[0], T.String):
         return T.Atom("T")
     name = _translate_name(interp, args[0].value)
     if name is None:                              # translated to FALSE: non-package
         return T.Atom("T")
-    try:
-        pkgob = interp.gval("PKG-OB")             # the source sets this up itself
-    except Exception:
-        return T.Atom("T")
-    atom = getattr(pkgob, "table", {}).get(name)
-    if atom is not None and interp.gassigned(atom.name, atom.oblist):
-        return atom
-    return T.Atom("T")
+    a = _pkg_atom(interp, name)
+    if a is not None:
+        return a
+    _autoload(interp, name)                       # not loaded: load it the proper way
+    a = _pkg_atom(interp, name)
+    # faithful: a package that can't be found is FALSE, so USE signals
+    # PACKAGE name NOT-FOUND (npck USE) rather than silently doing nothing.
+    return a if a is not None else T.False_()
 
 
 def _load_resilient(interp, path):

@@ -475,7 +475,13 @@ def s_open(interp, args):
             return T.False_([T.String("NET disabled"), T.Fix(0), T.Fix(0)])
         return _net_open(interp, mode, netspec)
     if getattr(interp, "_file_root", None) is None:
-        return _channel()          # no file serving configured: old idle-channel behavior
+        # no file serving configured: a READ open has no file to read, so it must
+        # FALSE (else callers like SEARCH/L-DATUM take a truthy idle channel for a
+        # real file and then <READ> it -- which falls through to TTY input and exits).
+        # Other modes (PRINT/...) keep the idle-channel behavior (write to nowhere).
+        if mode.startswith("READ"):
+            return T.False_([T.Fix(0), T.Fix(0), T.Fix(0)])
+        return _channel()
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
