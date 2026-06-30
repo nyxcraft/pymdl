@@ -142,6 +142,68 @@ def load(interp, pkgname):
     return True
 
 
+# --- USE-DEFER (ch4.1.3): load a pymac PACKAGE only on first reference -------
+
+def _pkg_defined(interp, name):
+    from .pkgsys import _pkg_atom
+    return _pkg_atom(interp, name) is not None
+
+
+def _make_defer_thunk(pkgname, entry):
+    """A stand-in bound to a deferred ENTRY: on first call it loads the real
+    PACKAGE (whose register() rebinds the entries) and dispatches to it."""
+    def _thunk(interp, args):
+        load(interp, pkgname)                      # register() rebinds the entries
+        real = _resolve(interp, entry)
+        if real is None or getattr(real, "fn", None) is _thunk:
+            from .env import MDLError
+            raise MDLError("USE-DEFER: entry undefined after load", T.String(entry))
+        from . import eval as _ev
+        return _ev.apply_evaluated(interp, real, list(args))
+    return _thunk
+
+
+def _resolve(interp, pname):
+    from .reader import _oblist_path
+    for ob in _oblist_path(interp):
+        a = getattr(ob, "table", {}).get(pname)
+        if a is not None:
+            try:
+                return interp.head_value(a.name, a.oblist)
+            except Exception:
+                pass
+    return None
+
+
+def use_defer(interp, args):
+    """<USE-DEFER name ...> (ch4.1.3): make a PACKAGE's ENTRYs available without
+    loading its body -- each entry is a thunk that loads the PACKAGE on first
+    call.  A name not in a pymac library (or already loaded) falls back to USE."""
+    from . import eval as _ev
+    from .reader import Reader
+    from .env import redefine_allowed
+    for arg in args:
+        if not isinstance(arg, T.String):
+            continue
+        name = arg.value
+        if name not in catalog(interp) or _pkg_defined(interp, name):
+            _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
+            continue
+        info = catalog(interp)[name]
+        with redefine_allowed(interp):
+            _ev.evaluate(interp, Reader('<PACKAGE "%s">' % name, interp).read())
+            try:
+                if info["entries"]:
+                    _ev.evaluate(interp, Reader(
+                        "<ENTRY %s>" % " ".join(info["entries"]), interp).read())
+                for e in info["entries"]:
+                    define_entry(interp, e, _make_defer_thunk(name, e))
+            finally:
+                _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())
+        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())   # splice
+    return T.Atom("T")
+
+
 # --- the read-only library API (ch4.1.8) over the catalog ------------------
 # These override the PACKAGE "L" / "PKG" versions, which need the binary library.
 
@@ -214,6 +276,7 @@ _LIBRARY_API = {
     "L-FILE": _l_file, "L-WHERE": _l_where, "L-FIND": _l_find,
     "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
     "L-COUNTP": _l_countp, "L-COUNTE": _l_counte,
+    "USE-DEFER": use_defer,                       # ch4.1.3 (catalog-backed, thunked)
 }
 
 

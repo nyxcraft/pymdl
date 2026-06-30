@@ -202,3 +202,21 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<L-COUNTE>') == '2'
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
     assert 'greet.py' in ev(ip, '<L-FILE "GREET">')
+
+
+def test_use_defer_pymac(tmp_path):
+    # ch4.1.3: USE-DEFER makes a pymac PACKAGE's ENTRYs available without loading
+    # its body; the first call to an entry loads the PACKAGE (thunk trampoline).
+    (tmp_path / "greet.py").write_text(
+        'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
+        'def register(interp):\n'
+        '    from pymdl.pymaclib import define_entry\n'
+        '    from pymdl import types as T\n'
+        '    interp.setg("GREET-LOADED", T.Atom("T"), None)\n'
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n')
+    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
+    assert ev(ip, '<USE-DEFER "GREET">') == 'T'
+    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == '#FALSE ()'   # not loaded yet
+    assert ev(ip, '<HELLO "bob">') == '"hi bob"'                # first call -> load
+    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == 'T'           # now loaded
+    assert ev(ip, '<HELLO "sue">') == '"hi sue"'                # real entry, cached

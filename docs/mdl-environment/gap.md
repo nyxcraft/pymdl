@@ -44,8 +44,8 @@ are listed.
   - `USE-DATFILE` (§4.1.6): loading only the compiler-relevant parts (MANIFEST/NEWTYPE/DECL/
     MACRO) of a PACKAGE from a datfile.
   - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` are still the
-    binary-library versions; `USE-DEFER` (§4.1.3) errors for lack of `DEFER-FIND`. (The
-    catalog-backed `L-FIND`/`L-FILE`/`L-LISTE`/… of §4.1.8 work over a pymac library.)
+    binary-library versions (unused — `USE`, dynamic loading, and `USE-DEFER` go through the
+    pymac catalog instead).
   - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ACT`/`LUP-DCT`/`LUP-ADD-PACK`/
     `LUP-ADD-DATUM`/`LUP-DEL`/`LUP-MOVE`/`LIB-GC`.
   - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR code and `DBMAIN` — N/A
