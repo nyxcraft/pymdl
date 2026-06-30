@@ -45,6 +45,20 @@ def test_bytes_decl_is_byte_size_not_element(ip):
     assert unparse(evaluate(ip, read("<SETG ZCODE <IBYTES 8 4>>"))).startswith("#BYTES")
 
 
+def test_bytes_byte_size_survives_chtype_and_primtype_head(ip):
+    # CHTYPE preserves a byte-string's byte-size, and <<PRIMTYPE BYTES> n> matches
+    # the byte-size (like <BYTES n>) for any BYTES-primtype object, incl. a ZSTR.
+    evaluate(ip, read("<NEWTYPE ZSTR BYTES '<BYTES 5>>"))
+    z = evaluate(ip, read("<CHTYPE <BYTES 5 7 7 7> ZSTR>"))
+    assert unparse(evaluate(ip, read("<BYTE-SIZE <CHTYPE <BYTES 5 7 7> ZSTR>>"))) == "5"
+    assert decl.matches(ip, z, read("<<PRIMTYPE BYTES> 5>"))      # primtype-pattern head
+    assert not decl.matches(ip, z, read("<<PRIMTYPE BYTES> 8>"))  # wrong byte-size
+    b5 = evaluate(ip, read("<BYTES 5 7 7 7>"))
+    assert decl.matches(ip, b5, read("<<PRIMTYPE BYTES> 5>"))
+    # a REST of a ZSTR is still byte-size 5 (the OUTSTR MAPR case)
+    assert unparse(evaluate(ip, read("<BYTE-SIZE <REST <CHTYPE <BYTES 5 7 7 7> ZSTR>>>"))) == "5"
+
+
 def test_special_unspecial_decl_qualifier(ip):
     # docs/mdl-environment ch5 (compiler): SPECIAL/UNSPECIAL is a compiler storage
     # hint, not a type.  An interpreter binds every variable on the control stack

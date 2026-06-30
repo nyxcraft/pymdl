@@ -141,7 +141,14 @@ def matches(interp, obj, pattern) -> bool:
         if isinstance(pattern.items[0], (T.Form, T.Vector)):
             if not matches(interp, obj, pattern.items[0]):
                 return False
-            return _match_elements(interp, obj, rest)
+            elts = rest
+            # <<PRIMTYPE BYTES> n>: a leading FIX is the byte-size (as for <BYTES n>),
+            # for any BYTES-primtype object incl. a CHTYPE'd one (e.g. ZSTR).
+            if getattr(obj, "primtype", None) == "BYTES" and elts and isinstance(elts[0], T.Fix):
+                if getattr(obj, "byte_size", 8) != elts[0].value:
+                    return False
+                elts = elts[1:]
+            return _match_elements(interp, obj, elts)
 
     # a VECTOR pattern (e.g. the [REST p] form, or a structure template)
     if isinstance(pattern, T.Vector):

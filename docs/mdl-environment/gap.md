@@ -187,7 +187,7 @@ interpreter features), so none have an in-interpreter analog. All deferred:
 This manual describes **the interpreter itself** (which pymdl is), so chapters are mostly
 already implemented; the audit is verify-and-find-residual-gaps. Only gaps are listed.
 
-- **Chapter 0 (front matter).** No gaps — documentary only.
+- **Chapter 0 (front matter).** No gaps.
 - **Chapter 1 (basic introduction).** Interrupting/aborting a *running* eval differs from
   real MDL (the typing-phase editing — ESC, `!$`, rubout, `^@`/`^D`/`^L` — is faithful):
   - `^S`/`^O` (abort): the `^S` byte never reaches pymdl. The listener runs the tty in
@@ -212,6 +212,4 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   needs. (Closed: `</ N>` 1-arg → `</ 1 N>`; MOD → number-theoretic residue; RANDOM → full
   signed range, deterministic by default with `seed_random`/`repl --random` for varied play.
   RANDOM is not bit-compatible with real MDL's, so its exact sequence isn't authoritative.)
-- **Chapter 4 (values of atoms).** No gaps — SETG/GVAL/SET/LVAL/VALUE/(G)UNASSIGN, the
-  `,`/`.` abbreviations, VALUE's local-then-global order, and FORM-head global-then-local
-  all faithful.
+- **Chapter 4 (values of atoms).** No gaps.

@@ -60,6 +60,10 @@ def s_alltypes(interp, args):
 
 
 def _shallow_copy(obj):
+    if isinstance(obj, T.Bytes):                  # carry the byte-size (CHTYPE keeps it)
+        new = T.Bytes(list(obj.items), getattr(obj, "byte_size", 8))
+        new.type_name = obj.type_name
+        return new
     if isinstance(obj, T._Seq):
         new = type(obj)(list(obj.items)); new.type_name = obj.type_name
         return new
