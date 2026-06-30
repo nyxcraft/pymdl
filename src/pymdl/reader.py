@@ -454,6 +454,12 @@ class Reader:
         """
         self._skip_ws()
         name = self._read_token()
+        # #n {elts} -- a BYTES of byte-size n (7.2.5/7.6.7), e.g. #3 {4 1 7}
+        if isinstance(name, T.Fix):
+            self._skip_ws()
+            if self._peek() == "{":
+                return T.Bytes(self._read_braced(), name.value)
+            raise ReadError("#n must be followed by { ... } (a BYTES)")
         if not isinstance(name, T.Atom):
             raise ReadError("#TYPE expects a type name")
         self._skip_ws()
@@ -461,7 +467,7 @@ class Reader:
             args = self._read_braced()
             return T.Form([name] + args)
         if name.name == "BYTES":
-            # #BYTES [elts] (byte-size 8) or #BYTES n [elts] (explicit byte-size)
+            # legacy/back-compat: #BYTES [elts] (size 8) or #BYTES n [elts]
             first = self.read()
             size = 8
             if isinstance(first, T.Fix):

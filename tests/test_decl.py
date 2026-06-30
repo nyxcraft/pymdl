@@ -42,7 +42,7 @@ def test_bytes_decl_is_byte_size_not_element(ip):
     assert decl.matches(ip, empty, read("<BYTES 8>"))
     # GDECL/SETG agree (the ZAP ZCODE case)
     evaluate(ip, read("<GDECL (ZCODE) <BYTES 8>>"))
-    assert unparse(evaluate(ip, read("<SETG ZCODE <IBYTES 8 4>>"))).startswith("#BYTES")
+    assert unparse(evaluate(ip, read("<SETG ZCODE <IBYTES 8 4>>"))).startswith("#8 {")
 
 
 def test_bytes_byte_size_survives_chtype_and_primtype_head(ip):

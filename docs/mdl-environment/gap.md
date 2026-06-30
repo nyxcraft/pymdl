@@ -242,9 +242,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - A `PRIMTYPE` `WORD` object other than `FIX` (`LOSE`, a `NEWTYPE` like `GARGLE`, a
     `TYPE-C`) prints its word in decimal (`#LOSE 0`), not the octal `#LOSE *000000000000*`
     form (§6.2 / appendix-1).
-  - `GROW` adds exactly the requested count, not rounded up to a multiple of 32 (`VECTOR`)
-    / 64 (`UVECTOR`), and doesn't force a garbage collection (§7.6.3.1).
-  - A `BYTES` prints and reads as `#BYTES n [...]`, not the manual's `#n {...}` (§7.2.5,
-    §7.6.7); chosen for unambiguous round-trip (see the resolved GC-DUMP report).
-  - `PRINT`/`LENGTH` of a self-referencing structure terminate (cycle-guarded) rather than
-    recursing forever as real MDL does (§7.8) — benign.
+  - Deliberate deviation: `PRINT`/`LENGTH` of a self-referencing structure terminate
+    (the printer caps at depth 200 with `…`) rather than recursing forever as real MDL does
+    (§7.8). Faithfulness here means an infinite loop; pymdl fails safe instead (the corpus
+    round-trip and rooms↔exits cycles rely on this).

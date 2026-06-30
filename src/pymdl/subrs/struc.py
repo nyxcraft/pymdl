@@ -334,11 +334,21 @@ def s_grow(interp, args):
     beg = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 0
     if not isinstance(vu, T._Seq) or isinstance(vu, (T.String,)):
         raise MDLError("GROW needs a VECTOR or UVECTOR", vu)
+    # 7.6.3.1: a count to ADD is rounded UP to a multiple of 32 (PRIMTYPE VECTOR)
+    # or 64 (PRIMTYPE UVECTOR) -- 1 produces 32/64, -1 (removal) produces 0 added.
+    x = 64 if vu.primtype == T.UVECTOR_PT else 32
+    roundup = lambda n: ((n + x - 1) // x) * x
     elems = list(vu.items)
     if beg < 0:                              # remove from the beginning
         elems = elems[-beg:]; beg = 0
+    else:
+        beg = roundup(beg)
     if end < 0:                              # remove from the end
         elems = elems[:len(elems) + end]; end = 0
+    else:
+        end = roundup(end)
+    # (7.6.3.1 says GROW always forces a GC; pymdl has no relocating collector,
+    # so there is nothing to force -- the rounding above is the observable part.)
     fill = lambda k: [T.Fix(0) for _ in range(k)]
     vu.store = fill(beg) + elems + fill(end)
     vu.offset = beg                          # vu still spans its original elements

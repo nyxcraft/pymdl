@@ -157,8 +157,9 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if isinstance(obj, T.Bytes):
         elts = " ".join(_emit(x, princ, depth + 1) for x in obj.items)
         sz = getattr(obj, "byte_size", 8)
-        # encode a non-default byte-size so GC-DUMP/READ round-trips it: #BYTES n [...]
-        return f"#BYTES [{elts}]" if sz == 8 else f"#BYTES {sz} [{elts}]"
+        # 7.2.5/7.6.7: a BYTES of byte-size n prints as #n {elts}; the size always
+        # shows, so READ round-trips it (the reader parses #n {...} back to BYTES).
+        return f"#{sz} {{{elts}}}"
     if isinstance(obj, T.List):
         return "(" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
     if isinstance(obj, T.Vector):

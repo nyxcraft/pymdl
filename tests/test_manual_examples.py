@@ -1305,12 +1305,13 @@ def test_ch7_iform_and_grow():
         return unparse(r)
     assert run('<IFORM 3 0>') == '<0 0 0>'
     assert run("<SET N 0> <IFORM 3 '<SET N <+ .N 1>>>") == '<1 2 3>'  # eval per elt
-    # GROW: returns the whole TOPped object; vu keeps its original elements
-    assert run('<SET A ![1!]> <GROW .A 0 1>') == '![0 1!]'
-    assert run('.A') == '![1!]'
-    assert run('<SET D [9]> <GROW .D 1 2>') == '[0 0 9 0]'
+    # GROW: a count to ADD rounds UP to a multiple of 32 (VECTOR) / 64 (UVECTOR);
+    # returns the whole TOPped object; vu keeps its original elements (7.6.3.1).
+    assert run('<SET A ![1!]> <LENGTH <GROW .A 0 1>>') == '65'   # 1 + 64 (UVECTOR)
+    assert run('.A') == '![1!]'                                  # the view is unchanged
+    assert run('<SET D [9]> <LENGTH <GROW .D 1 2>>') == '65'     # 32 + 1 + 32 (VECTOR)
     assert run('.D') == '[9]' and run('<LENGTH .D>') == '1'
-    assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![2 3!]'   # remove both ends
+    assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![2 3!]'   # removal isn't rounded
 
 
 def test_ch9_ituple_and_closure():
