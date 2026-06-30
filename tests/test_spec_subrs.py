@@ -225,6 +225,23 @@ def test_local_set_decl_enforcement():
     assert s('<G>', ip) == '"bad"'
 
 
+def test_decl_does_not_leak_across_call_frames():
+    """A caller's #DECL must not constrain a callee's own same-named local: the
+    SET decl check consults only the CURRENT function's #DECL, not ancestors."""
+    ip = new_interpreter()
+    s('<DECL-CHECK T>', ip)
+    # G has its own AUX L (no #DECL) -- may hold anything
+    s('<DEFINE G ("AUX" (L ())) <SET L (<FORM GVAL FOO> !.L)>>', ip)
+    # H declares a local L as <LIST [REST FIX]>, then calls G with H's frame active
+    s('<DEFINE H () #DECL ((L) <LIST [REST FIX]>) <SET L (1 2 3)> <G>>', ip)
+    assert s('<G>', ip) == "(,FOO)"
+    assert s('<H>', ip) == "(,FOO)"            # no spurious DECL violation in G
+    # H's OWN declared L is still enforced
+    s('<DEFINE HBAD () #DECL ((L) FIX) <SET L "x">>', ip)
+    with pytest.raises(Exception):
+        s('<HBAD>', ip)
+
+
 def test_expand_macro():
     """EXPAND performs only a MACRO's first EVAL (the expansion) — ch17.2.1."""
     ip = new_interpreter()

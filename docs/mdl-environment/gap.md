@@ -259,3 +259,20 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     Function (§9.2.1, §9.8): pymdl keeps stack objects alive (Python GC), so they never go
     "illegal". Architectural. (`LEGAL?` of a dead `TAG` does work — see ch10.)
 - **Chapter 10 (looping).** No gaps.
+- **Chapter 11 (input/output).** All ch11 SUBRs exist and conversion I/O is faithful
+  (`READ`/`READCHR`/`NEXTCHR`, `PRINT`/`PRIN1`/`PRINC`, `CRLF`, `FLATSIZE` with radix,
+  `READSTRING`/`PRINTSTRING`/`READB`/`PRINTB`/`IMAGE`, internal `"INT"` channels, the EOF
+  routine). Differences:
+  - `TERPRI` returns the channel / `T`, not `#FALSE ()` (§11.1.2.4) — so the §10.4.1
+    "watch out for TERPRI in an `AND`" caveat doesn't reproduce.
+  - The internal device is recognized only as the bare string `"INT"`, not the documented
+    single-string `"INT:"` form (§11.9): `<OPEN "PRINT" "INT:" ,FCN>` yields an ordinary
+    (non-internal) CHANNEL, so the gobbler is never called.
+  - Environment-class differences (not behavioral bugs, given pymdl has no PDP-10/ITS host):
+    `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
+    address-space image, and `RESTORE` returns `T` inline instead of never-returning and
+    causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6); the
+    `"NET"` device is a modern TCP substitute, not ARPAnet NCP — addressing uses the Tenex
+    `"NET:host:port"` form and `NETSTATE`/`NETACC` codes aren't the original values (§11.10);
+    real-terminal features (`ECHOPAIR`/`TTYECHO`, display modes, the ITS pseudo-terminal
+    `READCHR`→`-1` convention) presuppose a controlling tty pymdl doesn't have (§11.8).

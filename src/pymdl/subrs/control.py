@@ -216,12 +216,16 @@ def s_set(interp, args):
     val = args[1]
     if interp.enforce_decl:                       # DECL-CHECK on: honor the active
         from ..decl import matches                # FUNCTION's #DECL for this local
-        for frame in reversed(getattr(interp, "_decl_stack", [])):
-            if a.name in frame:
-                if not matches(interp, val, frame[a.name]):
-                    raise MDLError(f"DECL violation: SET {a.name} is a "
-                                   f"{val.type_name}", val)
-                break
+        # A local's #DECL is the one declared by the function whose body is running
+        # now -- the TOP decl frame only.  Do NOT fall through to ancestor frames:
+        # a callee that binds its own same-named local must not inherit a caller's
+        # decl for it (ch9/14; the decl named the caller's binding, not this one).
+        stack = getattr(interp, "_decl_stack", None)
+        if stack:
+            frame = stack[-1]
+            if a.name in frame and not matches(interp, val, frame[a.name]):
+                raise MDLError(f"DECL violation: SET {a.name} is a "
+                               f"{val.type_name}", val)
     return interp.set_lval(a.name, val)
 
 
