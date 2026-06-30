@@ -102,6 +102,8 @@ def s_insert(interp, args):
                 if (name, old_tag) in table:
                     table[(name, new_tag)] = table.pop((name, old_tag))
             arg.oblist = new_tag
+        if getattr(arg, "_homeless", False):      # re-homed: no longer oblist-less
+            arg._homeless = False
         ob.table[name] = arg
         return arg
     # <INSERT pname oblist>: a fresh atom of that name; a PNAME already in the
@@ -152,7 +154,13 @@ def s_remove(interp, args):
     if not isinstance(ob, Oblist):
         raise MDLError("REMOVE needs an OBLIST", ob)
     atom = ob.table.pop(name, None)
-    return atom if atom is not None else T.False_()
+    if atom is None:
+        return T.False_()
+    # the removed ATOM is now on no OBLIST: <OBLIST? it> -> #FALSE and a second
+    # <REMOVE it> -> #FALSE (ch15.7.5).  Keep its .oblist tag (so its value cell
+    # stays reachable) but flag it homeless until it is re-INSERTed.
+    atom._homeless = True
+    return atom
 
 
 @subr("MOBLIST")
@@ -209,7 +217,8 @@ def s_oblistp(interp, args):
     a = args[0]
     if isinstance(a, Oblist):
         return a
-    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False):
+    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False) \
+            or getattr(a, "_homeless", False):
         return T.False_()
     ob = interp.oblists.get(a.oblist if a.oblist is not None else "INITIAL")
     return ob if ob is not None else T.False_()
