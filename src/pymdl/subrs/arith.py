@@ -18,9 +18,12 @@ def wrap_fix(x: int) -> int:
 
 
 def _num(o):
-    if isinstance(o, T.Fix):
+    # only TYPE FIX / FLOAT are numbers: a WORD/BITS (or any other PRIMTYPE WORD
+    # object) cannot be an argument to +,-,*,/ etc. -- it must be CHTYPEd to FIX
+    # first (ch18.1).  WORD/BITS are T.Fix instances retyped, so check type_name.
+    if isinstance(o, T.Fix) and o.type_name == "FIX":
         return o.value, False
-    if isinstance(o, T.Float):
+    if isinstance(o, T.Float) and o.type_name == "FLOAT":
         return o.value, True
     raise MDLError("arithmetic on non-number", o)
 

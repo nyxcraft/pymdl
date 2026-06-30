@@ -304,7 +304,24 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 17 (macro-operations).** No gaps.
 
-- **Chapter 18 (machine words / bits).** Differences:
-  - A `WORD` is accepted (silently coerced) as an argument to the arithmetic `SUBR`s
-    (`<+ #WORD *10* 1>` → `9`, likewise `-`/`*`); §18.1 says a `WORD` cannot be an argument to
-    any `SUBR` but `CHTYPE`/`GETBITS`/`PUTBITS`/the bit ops, so real MDL errors.
+- **Chapter 18 (machine words / bits).** No gaps.
+
+- **Chapter 19 (compiled programs).** Differences (most trace to "no compiler / RSUBRs /
+  object files" at the top of this file):
+  - No machine-code execution. An `RSUBR`/`RSUBR-ENTRY` built from a `#CODE`/`#PCODE` vector
+    constructs and `CHTYPE`s, but applying it errors ("not applicable"). Where the game needs
+    a compiled routine it is supplied as a Python substitute (version-co-located `py/`),
+    i.e. implemented differently, not run as PDP-10 code (§19.1-19.4).
+  - No code generation: `CODE`/`PCODE` are valid TYPE names and read as data, but aren't
+    callable `SUBR`s that build code vectors (§19.4).
+  - No RSUBR linking: `RSUBR-LINK` toggles/returns the flag faithfully, but no call is ever
+    actually linked (no UUO handler / reference-vector indexing) (§19.3).
+  - No pure code: `PCODE` mapping/unmapping and `FREEZE` are no-ops (nothing moves or is
+    page-mapped), and `RGLOC` returns a `LOCD`, not the `LOCR` §19.4 specifies (§19.4).
+  - No fixups: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't implemented;
+    RSUBR object files aren't loaded as machine code (§19.8-19.9).
+  - `<TYPE-C type primtype>` ignores the optional primtype check arg — a mismatch
+    (`<TYPE-C FIX LIST>`) doesn't error (§19.5).
+  - `TYPE-C`/`TYPE-W` on an unknown type assign a code but don't auto-`NEWTYPE` it
+    (`VALID-TYPE?` stays `#FALSE`, `CHTYPE` to it errors); §19.5 says an invalid type
+    triggers an automatic `NEWTYPE`.
