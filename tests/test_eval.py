@@ -151,6 +151,15 @@ def test_memq_member():
     assert s("<MEMBER (1) ((0) (1) (2))>") == "((1) (2))"
 
 
+def test_member_bytes_substring():
+    # 8.2.2: MEMBER/MEMQ of two PRIMTYPE BYTES does a sub-BYTES search (like the
+    # STRING substring case), returning the REST at the first match.
+    assert s("<MEMBER <BYTES 8 2 3> <BYTES 8 1 2 3 4>>") == "#8 {2 3 4}"
+    assert s("<MEMQ <BYTES 8 2 3> <BYTES 8 1 2 3 4>>") == "#8 {2 3 4}"
+    assert T.is_false(ev("<MEMBER <BYTES 8 9> <BYTES 8 1 2 3>>"))
+    assert s("<MEMBER 3 <BYTES 8 1 2 3 4>>") == "#8 {3 4}"   # FIX element search
+
+
 def test_constructors():
     assert s("<LIST 1 2 3>") == "(1 2 3)"
     assert s("<VECTOR 1 2>") == "[1 2]"

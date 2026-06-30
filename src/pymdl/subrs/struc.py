@@ -171,6 +171,20 @@ def _string_member(x, o):
     return o.view(pos) if pos >= 0 else T.False_()
 
 
+def _bytes_member(x, o):
+    """MEMBER/MEMQ sub-BYTES search when both args are PRIMTYPE BYTES (ch8.2.2):
+    the REST of ``o`` at the first contiguous occurrence of ``x``, else #FALSE.
+    Bytes elements are FIX, so ==? and =? compare identically (by value)."""
+    xs = [e.value for e in x.items]
+    ys = [e.value for e in o.items]
+    if not xs:
+        return o.view(0)
+    for pos in range(len(ys) - len(xs) + 1):
+        if ys[pos:pos + len(xs)] == xs:
+            return o.view(pos)
+    return T.False_()
+
+
 @subr("MEMQ")
 def s_memq(interp, args):
     x, o = args[0], args[1]
@@ -178,6 +192,8 @@ def s_memq(interp, args):
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
     if isinstance(x, T.String) and isinstance(o, T.String):
         return _string_member(x, o)
+    if isinstance(x, T.Bytes) and isinstance(o, T.Bytes):
+        return _bytes_member(x, o)
     for idx in range(o.length()):
         if eq_exact(x, o.nth(idx + 1)):
             return o.view(idx)
@@ -189,10 +205,12 @@ def s_member(interp, args):
     x, o = args[0], args[1]
     if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
-    # PRIMTYPE STRING args do a SUBSTRING search (ch8.2.2), e.g.
+    # PRIMTYPE STRING (or BYTES) args do a SUBSTRING search (ch8.2.2), e.g.
     # <MEMBER "PART" "SUM OF PARTS"> => "PARTS" -- the REST at the match.
     if isinstance(x, T.String) and isinstance(o, T.String):
         return _string_member(x, o)
+    if isinstance(x, T.Bytes) and isinstance(o, T.Bytes):
+        return _bytes_member(x, o)
     for idx in range(o.length()):
         if x == o.nth(idx + 1):
             return o.view(idx)
