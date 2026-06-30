@@ -285,8 +285,9 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     deep, per §14.8.)
   - An `OFFSET` applied to a structure doesn't check the structure against the OFFSET's
     Pattern (§14.8): `<<OFFSET 1 '<VECTOR FIX>> '[A B]>` returns `A` instead of erroring.
-  - `GET-DECL` of a local/global doesn't return its declared Pattern (returns `#FALSE`),
-    and correspondingly `PUT-DECL` isn't honored (§14.7.3).
+  - `GET-DECL` of a *local* doesn't return its declared Pattern (returns `#FALSE`); it works
+    for a global and for an `OFFSET`. `PUT-DECL` isn't honored — it returns the atom but leaves
+    the Pattern and the DECL check unchanged (§14.7.3).
   - A `NEWTYPE`'s optional DECL isn't enforced on `CHTYPE` (§14.6): `<CHTYPE [1.0 2] CNUM>`
     succeeds though `CNUM`'s decl requires two `FLOAT`s. Closing it needs a recursion/cycle
     guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement
@@ -340,6 +341,15 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `SEND-WAIT` is capped (~5 s, then `#FALSE`) instead of hanging until the message is
     accepted (§23.4.1) — a deliberate deviation so a session can't hang forever.
   - `DEMSIG` always returns `#FALSE` — there is no ITS daemon-signalling mechanism (§23.4.5).
-  - The `"IPC"` interrupt always fires its handler with 4 arguments (body, type, sender-n1,
-    sender-n2); §23.4.2 adds the recipient name pair (6 args) when a message is addressed to
-    names other than this process's `<UNAME>`/`<JNAME>`.
+
+- **Chapter 24 (efficiency and tastefulness).** No gaps. (Advisory/style chapter — no new
+  primitives.)
+
+- **Appendix 1 (a look inside).** Differences:
+  - `BACK`/`TOP` work on a `LIST` (`<BACK <REST .L> 2>` walks back), but the PDP-10
+    one-way-linked-list model forbids it — a `LIST` "cannot be `BACK`ed or `TOP`ped". pymdl
+    is more permissive (it can reach the earlier elements).
+  - The whole internal storage model documented here is implemented differently: pymdl uses
+    Python objects, not 36-bit TYPE/value pairs, vector dope words, byte pointers, control-stack
+    frames/binding blocks, the global stack, accumulators, or UUO call mediation. Internal
+    only — observable consequences are covered by the chapter entries above.

@@ -134,7 +134,10 @@ def _do_send(interp, args):
     typ = args[3].value if len(args) > 3 and isinstance(args[3], T.Fix) else 0
     mn1 = args[4].value if len(args) > 4 and isinstance(args[4], T.String) else _uname(interp)
     mn2 = args[5].value if len(args) > 5 and isinstance(args[5], T.String) else _jname(interp)
-    frame = json.dumps({"n1": mn1, "n2": mn2, "type": typ, "body": _body_text(body)})
+    # carry the addressee (on1,on2) too: the receiver passes it to the handler as a
+    # second name pair when it differs from its own UNAME/JNAME (ch23.4.2, 6-arg form)
+    frame = json.dumps({"n1": mn1, "n2": mn2, "type": typ, "body": _body_text(body),
+                        "on1": on1, "on2": on2})
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
         s.sendto(frame.encode("utf-8"), _ipc_path(on1, on2))
@@ -212,4 +215,9 @@ def drain_ipc(interp):
             body = T.String(str(m.get("body", "")))
         hargs = [body, T.Fix(int(m.get("type", 0))),
                  T.String(m.get("n1", "")), T.String(m.get("n2", ""))]
+        # 6-arg form: append the addressee pair when the message was sent to a name
+        # other than this process's UNAME/JNAME (ch23.4.2)
+        on1, on2 = m.get("on1", ""), m.get("on2", "")
+        if (on1, on2) != (_uname(interp), _jname(interp)):
+            hargs += [T.String(on1), T.String(on2)]
         _fire(interp, ih, hargs)
