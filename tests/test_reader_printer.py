@@ -137,6 +137,25 @@ def test_read_inserts_after_default_marker():
     assert unparse(ev("<==? <OBLIST? ,X> ,OBA>")) == "#FALSE ()"
 
 
+def test_read_root_less_path_interns_fresh():
+    # manual 15.5: atom look-up follows only .OBLIST.  ROOT (the SUBR oblist) is
+    # reachable only because it is normally ON the path; a program that rebinds
+    # .OBLIST without ROOT (ZAP) must intern a bare name fresh, NOT find the builtin.
+    import pymdl
+    from pymdl.reader import Reader
+    i = pymdl.new_interpreter()
+    pymdl.evaluate_str("<SETG MYOB <MOBLIST MYOB 1>>", i)
+    pymdl.evaluate_str("<SET OBLIST (,MYOB)>", i)       # path with NO ROOT
+    r = Reader("GO ", i).read()                          # GO is a builtin SUBR (in ROOT)
+    assert r is not i.gval("GO")                         # not the SUBR's atom
+    assert not i.gassigned(r.name, r.oblist)             # a fresh, unassigned atom
+    assert r.oblist == "MYOB"                            # interned into MYOB
+    # but with ROOT on the path the same bare name resolves to the builtin
+    j = pymdl.new_interpreter()                          # default path is (INITIAL ROOT)
+    rj = Reader("GO ", j).read()
+    assert j.gassigned(rj.name, rj.oblist)               # the builtin GO
+
+
 def test_read_without_default_uses_first_oblist():
     # no DEFAULT in the path -> the old rule: insert into <1 .OBLIST>.
     import pymdl

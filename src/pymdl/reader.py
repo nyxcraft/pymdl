@@ -186,12 +186,15 @@ class Reader:
         ``.OBLIST`` mechanism (manual ch.15).
 
         Search the path oblists in order and reuse the first interned atom found;
-        a builtin/global resolves in the default namespace; otherwise intern the
-        PNAME into the path's FIRST oblist.  ``<BLOCK>`` rebinds the path (e.g.
-        ``(FLAG INITIAL ROOT)`` in rooms.99), so a never-before-seen flag name is
-        interned into FLAG -- the same atom dung.56 reaches via
-        ``KITCHEN-WINDOW!-FLAG`` -- while known atoms (UVECTOR, the GDECL'd
-        FLAG-NAMES var) stay in the default namespace."""
+        a builtin/global resolves in the default namespace -- but ONLY when ROOT is
+        on the path (manual ch.15.5): the SUBRs/default globals live in (or via)
+        ROOT, so a program that rebinds ``.OBLIST`` without ROOT (e.g. ZAP's
+        ``(.LOCALS ,GLOBALS DEFAULT <GET UNDEFINED OBLIST>)``) deliberately hides
+        them and a bare name must intern fresh.  Otherwise intern the PNAME into the
+        path's FIRST oblist (or the one after a DEFAULT marker, 15.3).  ``<BLOCK>``
+        rebinds the path (e.g. ``(FLAG INITIAL ROOT)`` in rooms.99), so a
+        never-before-seen flag name is interned into FLAG -- the same atom dung.56
+        reaches via ``KITCHEN-WINDOW!-FLAG`` -- while known atoms stay in default."""
         interp = self.interp
         path = _oblist_path(interp)
         if not path:
@@ -200,7 +203,10 @@ class Reader:
             a = ob.table.get(name)
             if a is not None:
                 return a
-        if interp.gassigned(name, None):          # builtin/global -> default end
+        # default-namespace builtins/globals are reachable only through ROOT; if the
+        # active path includes ROOT, a bare known name resolves to the default atom.
+        if any(getattr(ob, "name", None) == "ROOT" for ob in path) \
+                and interp.gassigned(name, None):
             return T.Atom(name, None)
         # new atom: first oblist of the path, or the one after a DEFAULT marker (15.3)
         return _intern(_default_insert_oblist(interp, path), name)
