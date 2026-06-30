@@ -371,6 +371,31 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `ARG-WRONG-TYPE`; `<SUICIDE <ME>>` raises `"SUICIDE: MAIN cannot die"`, not
     `ATTEMPT-TO-SUICIDE-TO-SELF`). So an `"ERROR"`-interrupt handler can't reliably dispatch
     on the documented error name.
-  - A few documented error conditions aren't detected at all: `<ASCII 999>` (should be
-    `BAD-ASCII-CHARACTER`/out-of-range) returns a character, and `<CLOSE ,INCHAN>` (should be
-    `ATTEMPT-TO-CLOSE-TTY-CHANNEL`) is allowed.
+  - `<CLOSE ,INCHAN>` is allowed (should be `ATTEMPT-TO-CLOSE-TTY-CHANNEL`). Left as-is:
+    pymdl's TTY is host stdio (line-buffered), `_is_terminal_chan` is too coarse to single out
+    the real INCHAN safely, and erroring risks a clean-shutdown path.
+
+- **Appendix 5 (initial settings).** Differences (most initial settings match: `DECL-CHECK`
+  T, `OVERFLOW` T, `RSUBR-LINK` T, `GC-MON`/`SPECIAL-CHECK` off, `SPECIAL-MODE` UNSPECIAL,
+  `.OBLIST` = `(INITIAL ROOT)`, INCHAN/OUTCHAN bound, DEV/KEEP-FIXUPS/NM1/NM2/REDEFINE
+  unassigned):
+  - `SNM` isn't globally assigned; the initial MDL `SETG`s it to a working-directory `STRING`.
+    (pymdl serves files via `interp._file_root` instead.)
+  - `.THIS-PROCESS` (the *local*) is unbound — the initial MDL `SET`s it (as well as the
+    global) to `<MAIN>` (§20.7.3). The global is bound and `ME` works regardless.
+  - No initial `"CHAR"` handler (`<ON "CHAR" ,QUITTER 8 0 ,INCHAN>`) and `ACTIVATE-CHARS` is
+    empty rather than `^G ^S ^O` — pymdl's batch/line-buffered TTY doesn't pre-arm the
+    ^G/^S quit interrupt.
+  - The `"IPC"` handler isn't pre-installed (`<ON "IPC" ,IPC-HANDLER 1>`); pymdl installs it
+    on `<IPC-ON>` instead (ITS-only feature).
+
+- **Appendix 6 (references).** No gaps. (Bibliography — nothing to implement.)
+
+- **Appendix 7 (topic index).** No gaps. (Non-normative cross-reference; the name cross-check
+  surfaced no missing primitive — the non-`GASSIGNED?` names are TYPE names, by-design
+  unassigned variables, and concept words.)
+
+- **Appendix 8 (name index).** No gaps. (Non-normative; the 353-name cross-check surfaced no
+  new missing name — the unresolved entries are DECL keywords, by-design variables,
+  PROCESS-state/marker/dummy-FRAME atoms, and file/OS concept words. The only real missing
+  names, `REP` and `L-INS`/`L-OUTS`/`LAST-OUT`, are already tracked under Chapter 16.)

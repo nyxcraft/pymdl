@@ -41,6 +41,10 @@ def s_ascii(interp, args):
     """<ASCII fix> -> CHARACTER for that code; <ASCII char> -> its FIX code."""
     a = args[0]
     if isinstance(a, T.Fix):
+        # an ASCII code is 7-bit: a FIX outside 0..177 octal (0..127) is
+        # BAD-ASCII-CHARACTER (appendix 4; cf. <ASCII 999>)
+        if not (0 <= a.value <= 127):
+            raise MDLError("BAD-ASCII-CHARACTER", a)
         return T.Character(chr(a.value))
     if isinstance(a, T.Character):
         return T.Fix(ord(a.ch))
