@@ -184,4 +184,11 @@ interpreter features), so none have an in-interpreter analog. All deferred:
 
 ## The MDL Programming Language (the first manual)
 
-_(none recorded yet — add deferrals here as later chapters are revisited.)_
+This manual describes **the interpreter itself** (which pymdl is), so chapters are mostly
+already implemented; the audit is verify-and-find-residual-gaps. Only gaps are listed.
+
+- **Chapter 0 (front matter).** No gaps — documentary only.
+- **Chapter 1 (basic introduction).** FLOAD / ERRET / ARGS / FRAME / error format /
+  LISTENING-AT-LEVEL all present; terminal line-editing (rubout, `^@`/`^D`/`^L`, `!$`
+  bracket auto-pair, `^G`/`^S`/`^O`) is host-terminal/driver territory (N/A). Only gap:
+  no startup auto-FLOAD of `MUDDLE INIT` (startup convenience, unused by the game).

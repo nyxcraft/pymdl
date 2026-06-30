@@ -1,0 +1,164 @@
+# Printed Index
+
+This is the manual's printed index, reconstructed from a badly-corrupted OCR of the
+scanned two-column page. Term names have been corrected against the actual MDL /
+environment identifiers (see the chapters); the page numbers reference the **original
+PDF** (not these markdown files) and are best-effort. A handful of single-character and
+control-character entries (`!`, `&`, `*`, `?`, the `^`-prefixed editor commands, etc.) and
+a few entries whose OCR was unrecoverable have been omitted. Treat this as a term list, not
+an authoritative page concordance.
+
+## Quoted names (packages, files)
+
+- `"%COMBT TAILOR"` 9
+- `"<MDL>SAV FILE"` 74
+- `"<MDL>FIXUP FILE"` 73
+- `"ADDED FILES"` 74
+- `"CLEAN"` 109
+- `"CRITIC"` 55
+- `"DEBUGR"` 41
+- `"DELETE FIXUPS"` 73
+- `"DELETE SAVS"` 73
+- `"EDIT"` 19
+- `"FINDATOM"` 40
+- `"FRMSP"` 19
+- `"GLUE"` 103
+- `"GRLOAD"` 39
+- `"L"` 69
+- `"LUP"` 71
+- `"MONITOR"` 30, 46
+- `"MUDMAN"` 3
+- `"MUDSAV;FIXUP FILE"` 73
+- `"MUDSAV;SAV FILE"` 73
+- `"MUDTMP"` 73, 106
+- `"PDUMP"` 106
+- `"PKG"` 10
+- `"PP"` 16
+- `"PRELOD"` 107
+- `"PURITY"` 108
+- `"RDB"` 116, 121
+- `"RECORD"` 80
+- `"SUBRFY"` 107
+- `"TEMHAK"` 113
+- `"TEMHLP"` 113
+- `"TEMPLATE"` 110
+- `"TRACE"` 44
+- `"UNASSM"` 123
+- `"UNLINK"` 54
+
+## Symbols
+
+- `*INSERT` 120
+
+## A–Z
+
+- ASSIGNED? 49
+- BLOCK 9, 40
+- BOOLEAN 111
+- BOUND? 49
+- BREAKR 29
+- BUILD-TEMPLATE 113
+- BYTE 120
+- CAN-NOT-BE-DUMPED 15
+- CAREFUL 82, 87
+- CHANNEL 40
+- CLEAN-MONITORS 49
+- CLEANUP 109
+- CLISTF 74
+- COMBAT 79, 83, 85, 90
+- COMMENT 15, 16
+- COMPILE 79, 92, 93
+- COMPILE-FUNCTION 93
+- CRITIC 55
+- CRITIC-NOTES 55
+- DBMAIN 74, 76
+- DEBUG 41
+- DEBUG-COMPILE 81, 85
+- DEBUGR 15
+- DECLARE 118
+- DEFER-FIND 70
+- DEFINE 41
+- DELETE 75
+- DMOVE 120
+- DMOVEM 120
+- DPOP 120
+- DPUSH 120
+- DROP 10, 13
+- DUMP-RSUBRS 114
+- DUMP-TEMPLATES 114
+- E-VERBOSE 25
+- EDIT 15, 19, 41
+- ENDBLOCK 9
+- ENDPACKAGE 10, 13
+- EVAL-WHEN 61
+- EXPFLOAD 41, 82, 87
+- EXPSPLICE 41, 82, 87
+- EXTERNAL 13
+- FEATURE? 61
+- FEATURES 61
+- FILE-ASSEMBLE 115
+- FR& 18, 37
+- FRAMES 18, 37
+- FRM 18, 20
+- HAIRY-ANALYSIS 83
+- IN-BREAK 44
+- INDENT-MOD 43
+- INTERNAL-ENTRY 118, 121
+- KILL-PURITY 108
+- L-COUNTP 69
+- L-FILE 69
+- L-FIND 69
+- L-SEARCH-PATH 64, 68, 69
+- L-UNUSE 10, 13
+- LUP-ACT 71
+- MACRO-COMPILE 82, 87
+- MACRO-FLUSH 82, 87
+- MAGIC-RSUBR 40
+- MANIFEST 86
+- MAT 126
+- MAX-SPACE 82, 87
+- MONSPEC 49
+- MUDCHK 126
+- MUDDLE 117
+- MUDINQ 131
+- OBLIST 9, 99
+- OUT-FAST 44
+- OUTCHAN 59
+- PACKAGE 10, 11, 12, 14, 63
+- PACKAGE-FIND 70
+- PACKAGE-MODE 81, 86
+- PNAME 14
+- PPRINT 16
+- PRECOMPILED 81, 86
+- PRIN1 17
+- PRINT-CLEANUP 110
+- PSEUDO 119
+- PURE? 54
+- READ!-INTERRUPTS 44
+- REASONABLE 82, 87
+- REDO 81, 86
+- REPAIR 42
+- ROOT 12
+- RUNBREAK 122
+- RVECTOR 107
+- SAV 72, 106
+- SAVE 108
+- SELF-FAST 44
+- SPECIAL 81, 87
+- SQUOZE 120, 122
+- STATUS 75, 80
+- SURV 104
+- TEMPLATE-DUMP 113
+- TEMPNAME 81, 86
+- TITLE 118
+- TYPE-WORD 119
+- UNASSEMBLE 122
+- UNDEF? 120
+- UNLINK 54
+- UNTRACE 45
+- USE 10, 12, 13, 14, 63
+- USE-DATUM 10, 13, 14
+- USE-TOTAL 66
+- VALUE 40
+- VERTICAL 16
+- WRITE!-INTERRUPTS 46
