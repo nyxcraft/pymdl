@@ -37,12 +37,11 @@ are listed.
     "CHAR" interrupt) on function-calling code, which a line-buffered host TTY can't feed
     mid-eval, so it can't be driven to completion headlessly. See [[project-debugr-resume]].
   - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
-- **Chapter 4 (the library system).** Differences (the runtime surface — `USE` family,
-  `TRANSLATE` family, `L-OBL`, `L-PATH` — is implemented; the file-/binary-library machinery
-  is deferred, needing an on-disk LIBMUD library / datfiles):
-  - Library search by path (§4.1.1): `L-SEARCH-PATH` / `L-SECOND-NAMES` directory search.
+- **Chapter 4 (the library system).** Differences (the file-/binary-library machinery,
+  deferred — needs an on-disk LIBMUD library / datfiles):
   - Dynamic implicit loading (§4.1.2): the ERROR-handler that auto-loads a PACKAGE on an
-    unbound INITIAL-oblist atom (`L-NO-MAGIC` / `L-ALWAYS-INQUIRE`).
+    unbound INITIAL-oblist atom needs the library's ENTRY→PACKAGE map (`L-NO-MAGIC` /
+    `L-ALWAYS-INQUIRE`); `USE-DEFER` (§4.1.3) rides on it.
   - `USE-DATFILE` (§4.1.6): loading only the compiler-relevant parts (MANIFEST/NEWTYPE/DECL/
     MACRO) of a PACKAGE from a datfile.
   - DB-backed library utilities (§4.1.8): `L-FIND`/`L-FILE`/`L-WHERE`/`L-LISTE`/`L-LISTP`/
@@ -52,8 +51,6 @@ are listed.
     `LUP-ADD-DATUM`/`LUP-DEL`/`LUP-MOVE`/`LIB-GC`.
   - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR code and `DBMAIN` — N/A
     without a compiler.
-  - `USE-DATUM` on a not-found datum falls to a no-input read → `SystemExit` instead of
-    returning FALSE.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
   files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
   is enforced at runtime instead, and FLOAD is present):

@@ -74,30 +74,63 @@ def _pkg_atom(interp, name):
 _PKG_EXTS = ("mud", "mud1", "mud56", "muddle", "mudl")
 
 
-def _pkg_dirs(interp):
-    """Directories to search for a package's source: explicit ``_package_dirs``,
-    the file root and its immediate subdirectories (the sname layout OPEN uses),
-    and the vendored MUDBUG tree."""
-    dirs = list(getattr(interp, "_package_dirs", None) or [])
+def _second_names(interp):
+    """L-SECOND-NAMES (a VECTOR of STRING second-names, §4.1.1) lowercased into
+    file extensions; falls back to pymdl's source extensions."""
+    try:
+        v = interp.gval("L-SECOND-NAMES")
+        names = [s.value.lower() for s in getattr(v, "items", []) if isinstance(s, T.String)]
+    except Exception:
+        names = []
+    return names or list(_PKG_EXTS)
+
+
+def _search_dirs(interp):
+    """(directory, [second-names]) pairs from L-SEARCH-PATH (§4.1.1), mapping the
+    ITS/Tenex dir specs onto the filesystem under the file root:
+      ``[]``            -> the <SNAME> directory (the file root);
+      ``[dir ...]``     -> <root>/<dir> (FALSE = <SNAME>), the rest overriding
+                           L-SECOND-NAMES.
+    A bare ``"file"`` element names a binary library file -- there is no on-disk
+    LIBMUD here, so it is skipped (the ch4.1.8 deferral)."""
     fr = getattr(interp, "_file_root", None)
-    if fr:
-        dirs.append(fr)
-        try:
-            for sub in sorted(os.listdir(fr)):
-                p = os.path.join(fr, sub)
-                if os.path.isdir(p):
-                    dirs.append(p)
-        except OSError:
-            pass
-    from .mudbug import _MUDBUG
-    dirs.append(_MUDBUG)
-    return dirs
+    if not fr:
+        return
+    default_secs = _second_names(interp)
+    try:
+        elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
+    except Exception:
+        elems = []
+    for el in elems:
+        if isinstance(el, T.String):
+            continue                              # library file: binary LIBMUD, deferred
+        if isinstance(el, T._Seq):                # a VECTOR directory spec
+            items = list(getattr(el, "items", []))
+            if not items:                         # [] -> <SNAME> = the file root
+                yield fr, default_secs
+                continue
+            d0 = items[0]
+            d = os.path.join(fr, d0.value.lower()) if isinstance(d0, T.String) else fr
+            secs = [s.value.lower() for s in items[1:] if isinstance(s, T.String)]
+            yield d, (secs or default_secs)
+
+
+def _try_load(interp, name, path):
+    """Load ``path`` if it exists; return True iff ``name`` is then defined."""
+    if not os.path.isfile(path):
+        return False
+    try:
+        _load_resilient(interp, path)
+    except Exception:
+        pass
+    return _pkg_atom(interp, name) is not None
 
 
 def _autoload(interp, name):
-    """Find and load package ``name``'s source the proper way (ch2.3.2/4.1): the
-    vendored MUDBUG tools via their dedicated loader, otherwise a <name>.<ext>
-    file under the search path, READ/EVALed so its <PACKAGE ...> defines it."""
+    """Find and load package ``name``'s source the proper way (ch2.3.2 / 4.1.1):
+    the vendored MUDBUG tools via their dedicated loader; else a <name>.<ext> file
+    located by L-SEARCH-PATH / L-SECOND-NAMES (or an explicit ``_package_dirs`` /
+    the vendored tree), READ/EVALed so its <PACKAGE ...> defines it."""
     from . import mudbug
     if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
         try:
@@ -105,17 +138,17 @@ def _autoload(interp, name):
         except Exception:
             pass
         return
-    for d in _pkg_dirs(interp):
-        for base in (name.lower(), name, name.upper()):
+    bases = (name.lower(), name, name.upper())
+    for d, secs in _search_dirs(interp):          # §4.1.1 library search path
+        for base in bases:
+            for ext in secs:
+                if _try_load(interp, name, os.path.join(d, base + "." + ext)):
+                    return
+    for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG]:
+        for base in bases:
             for ext in _PKG_EXTS:
-                path = os.path.join(d, base + "." + ext)
-                if os.path.isfile(path):
-                    try:
-                        _load_resilient(interp, path)
-                    except Exception:
-                        pass
-                    if _pkg_atom(interp, name) is not None:
-                        return
+                if _try_load(interp, name, os.path.join(d, base + "." + ext)):
+                    return
 
 
 def _find_load(interp, args):
