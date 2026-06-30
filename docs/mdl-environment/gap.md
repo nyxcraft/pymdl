@@ -165,6 +165,21 @@ their PDP-10 code bodies are never executed.
   compiler debugging).
 *Revisit:* all effectively N/A — they exist only to emit/inspect PDP-10 code.
 
+### ch08 — Informational Aids
+
+Three **standalone PDP-10/ITS programs** (mostly assembly, run as separate jobs — not MDL
+interpreter features), so none have an in-interpreter analog. All deferred:
+- **MUDCOM (§8.1):** an assembly program that diffs two MDL source files / checks syntax
+  (aliases `MUDCHK`, `MUDLST`, `MUDFND`); used by COMBAT to build compiler plans.
+  *Revisit:* a separate tool; a Python source-diff could approximate it if ever wanted.
+- **MAT (§8.2):** the MDL listing program — XGP/lineprinter listings with symbol tables,
+  cross-reference, subtitles, and `/D` MAT-definitions. *Revisit:* an external listing tool.
+- **MUDINQ (§8.3):** the ITS-IPC client program that PARSEs/EVALs a message in a target MDL
+  job (aliases `STATUS`, `WHOM`). The **IPC *device* it rides is present** in pymdl
+  (`subrs/ipc.py`: `IPC-ON`/`IPC-OFF`/`SEND` + the "IPC" interrupt, first-manual ch23.4,
+  emulated over a filesystem rendezvous) — only the standalone MUDINQ *program* is out of
+  scope. *Revisit:* a thin client over the existing IPC device if ever needed.
+
 ---
 
 ## The MDL Programming Language (the first manual)
