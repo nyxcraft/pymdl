@@ -220,3 +220,25 @@ def test_use_defer_pymac(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'                # first call -> load
     assert ev(ip, '<GASSIGNED? GREET-LOADED>') == 'T'           # now loaded
     assert ev(ip, '<HELLO "sue">') == '"hi sue"'                # real entry, cached
+
+
+def test_datfile_library():
+    # ch4.1.6: a real LIBMUD `.dat` datfile (vendored libmud.dat.281, plain MDL
+    # text) backs the catalog + USE-DATFILE.  USE-DATFILE applies a package's
+    # compile-time side effects (NEWTYPE/data OFFSETs) and defers function bodies.
+    import os, pytest
+    datfile = os.path.join(os.path.dirname(pymdl.__file__), "libmud", "libmud.dat.281")
+    ip = pymdl.new_interpreter()
+    ip._datfiles = [datfile]
+    ev(ip, '<USE "L">')
+    assert ev(ip, '<L-COUNTP>') == '59'                          # the datfile's packages
+    assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
+    # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
+    assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
+    ev(ip, '<USE-DATFILE "V-DEFS">')
+    assert ev(ip, '<VALID-TYPE? VIEW>') != '#FALSE ()'          # NEWTYPE now defined
+    assert ev(ip, ',VWIDTHS') == '#19 VIEW!-V-DEFS'             # data entry (OFFSET) set
+    # a function entry is deferred; with no pymac body, calling it errors
+    ev(ip, '<USE-DATFILE "R-TAIL">')
+    with pytest.raises(Exception):
+        ev(ip, '<SHOW-TAILOR>')

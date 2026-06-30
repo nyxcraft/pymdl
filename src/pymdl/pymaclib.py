@@ -81,12 +81,61 @@ def catalog(interp, refresh=False):
 
 
 def entry_index(interp):
-    """{entry-pname: {package, ...}} derived from the pymac catalog."""
+    """{entry-pname: {package, ...}} derived from the pymac catalog (the index the
+    dynamic loader uses -- pymac packages have runnable bodies)."""
     idx = {}
     for pkg, info in catalog(interp).items():
         for e in info["entries"] + info["rentries"]:
             idx.setdefault(e, set()).add(pkg)
     return idx
+
+
+# --- datfile library (ch4.1.6): the on-disk LIBMUD `.dat` interface file -----
+# A real `libmud.dat.NNN` is plain MDL text: per PACKAGE, its <ENTRY>/<USE> and
+# its compile-time side effects (NEWTYPE/MANIFEST/GDECL) + each entry's
+# RSUBR-ENTRY #DECL.  We parse it for the catalog and apply it for USE-DATFILE.
+
+import re as _re
+
+_DAT_BLOCK = _re.compile(r'<PACKAGE\s+"([^"]+)"\s*>(.*?)<ENDPACKAGE>', _re.S)
+_DAT_ENTRY = _re.compile(r'<(R?ENTRY)\s+([^>]*)>')
+
+
+def datfile_packages(interp):
+    """{package: {entries, rentries, inner}} parsed from interp._datfiles (plain
+    MDL text); ``inner`` is the block body for USE-DATFILE to apply.  Cached."""
+    dfs = list(getattr(interp, "_datfiles", None) or [])
+    cached = interp.__dict__.get("_datfile_pkgs")
+    if cached is not None and cached[0] == dfs:
+        return cached[1]
+    pkgs = {}
+    for path in dfs:
+        try:
+            text = open(path, encoding="latin-1").read()
+        except OSError:
+            continue
+        for m in _DAT_BLOCK.finditer(text):
+            name, inner = m.group(1), m.group(2)
+            ent, rent = [], []
+            for em in _DAT_ENTRY.finditer(inner):
+                (rent if em.group(1) == "RENTRY" else ent).extend(em.group(2).split())
+            pkgs.setdefault(name, {"entries": ent, "rentries": rent, "inner": inner})
+    interp._datfile_pkgs = (dfs, pkgs)
+    return pkgs
+
+
+def all_packages(interp):
+    """Merged library view for the L-* utilities: pymac packages (kind 'pymac',
+    runnable) plus datfile packages (kind 'datfile', interface-only).  A pymac
+    wins over a same-named datfile entry."""
+    out = {}
+    for name, info in datfile_packages(interp).items():
+        out[name] = {"entries": info["entries"], "rentries": info["rentries"],
+                     "kind": "datfile", "path": None,
+                     "library": "LIBMUD"}
+    for name, info in catalog(interp).items():            # pymac overrides
+        out[name] = dict(info, kind="pymac")
+    return out
 
 
 def define_entry(interp, name, value):
@@ -204,6 +253,91 @@ def use_defer(interp, args):
     return T.Atom("T")
 
 
+# --- USE-DATFILE (ch4.1.6): load a package's interface/side-effects only ----
+
+def _form_head(f):
+    return f.items[0].name if (isinstance(f, T.Form) and f.items
+                               and isinstance(f.items[0], T.Atom)) else None
+
+
+def _setg_target(f):
+    return (f.items[1].name if (len(getattr(f, "items", ())) > 1
+                                and isinstance(f.items[1], T.Atom)) else None)
+
+
+def _is_deferred_body(f):
+    """True if a <SETG entry %<RSUBR-ENTRY ...>> form sets a *function* body (the
+    deferred, machine-code part).  Data entries (OFFSET/constant SETGs) are not."""
+    val = f.items[2] if len(getattr(f, "items", ())) > 2 else None
+    return (isinstance(val, T.ReadEval) and isinstance(val.obj, T.Form)
+            and val.obj.items and isinstance(val.obj.items[0], T.Atom)
+            and val.obj.items[0].name in ("RSUBR-ENTRY", "RSUBR"))
+
+
+def _make_datfile_thunk(pkgname, entry):
+    """A deferred datfile entry: its compiled body isn't runnable, so on call it
+    loads a pymac implementation of the package if one exists, else errors."""
+    def _thunk(interp, args):
+        if catalog(interp).get(pkgname):               # a pymac body exists
+            load(interp, pkgname)
+            real = _resolve(interp, entry)
+            if real is not None and getattr(real, "fn", None) is not _thunk:
+                from . import eval as _ev
+                return _ev.apply_evaluated(interp, real, list(args))
+        from .env import MDLError
+        raise MDLError("datfile entry has no pymac implementation",
+                       T.String(entry))
+    return _thunk
+
+
+def use_datfile(interp, args):
+    """<USE-DATFILE name ...> (ch4.1.6): bring in a PACKAGE's interface from the
+    library datfile -- apply its compile-time side effects (NEWTYPE/MANIFEST/
+    GDECL/...) and declare its ENTRYs deferred (the body is loaded from a pymac
+    on first call).  A pymac package is just USE-DEFERed; an unknown name falls
+    back to USE."""
+    from . import eval as _ev
+    from .reader import Reader
+    from .env import redefine_allowed
+    for arg in args:
+        if not isinstance(arg, T.String):
+            continue
+        name = arg.value
+        if name in catalog(interp):                    # has a pymac body -> defer it
+            use_defer(interp, [arg])
+            continue
+        dat = datfile_packages(interp).get(name)
+        if dat is None:                                # not in a datfile -> plain USE
+            _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
+            continue
+        entries = set(dat["entries"]) | set(dat["rentries"])
+        with redefine_allowed(interp):
+            _ev.evaluate(interp, Reader('<PACKAGE "%s">' % name, interp).read())
+            try:
+                # eval_pct=False: keep %<RSUBR-ENTRY ...> as a deferred ReadEval so
+                # we can spot (and thunk) function entries; data %<OFFSET ...> still
+                # resolves when its SETG is evaluated (eval.py handles ReadEval).
+                for f in Reader(dat["inner"], interp, eval_pct=False).read_all():
+                    head = _form_head(f)
+                    if head in ("ENTRY", "RENTRY"):
+                        _ev.evaluate(interp, f)        # declare the entries
+                    elif head == "USE":
+                        pass                           # deps: not auto-pulled (v1)
+                    elif head == "SETG" and _setg_target(f) in entries \
+                            and _is_deferred_body(f):
+                        define_entry(interp, _setg_target(f),     # function -> defer
+                                     _make_datfile_thunk(name, _setg_target(f)))
+                    else:
+                        try:
+                            _ev.evaluate(interp, f)    # NEWTYPE/MANIFEST/GDECL/const
+                        except Exception:
+                            pass
+            finally:
+                _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())
+        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())   # splice
+    return T.Atom("T")
+
+
 # --- the read-only library API (ch4.1.8) over the catalog ------------------
 # These override the PACKAGE "L" / "PKG" versions, which need the binary library.
 
@@ -219,36 +353,39 @@ def _w(interp, s):
 
 
 def _l_file(interp, args):
-    info = catalog(interp).get(args[0].value) if args else None
-    return T.String(info["path"]) if info else T.False_([T.String("not in library")])
+    info = all_packages(interp).get(args[0].value) if args else None
+    if not info:
+        return T.False_([T.String("not in library")])
+    return T.String(info["path"] or info["library"])
 
 
 def _l_where(interp, args):
-    info = catalog(interp).get(args[0].value) if args else None
+    info = all_packages(interp).get(args[0].value) if args else None
     if not info:
         return T.False_([T.String("not in library")])
-    d, f = os.path.split(info["path"])
+    d, f = os.path.split(info["path"] or info["library"])
     return T.Vector([T.String(f), T.String(d)])
 
 
 def _l_find(interp, args):
     name = args[0].value if args else ""
     lib = _libname(interp)
-    rows = [T.Vector([T.String(p), T.String(lib)])
-            for p in sorted(entry_index(interp).get(name, ()))]
+    pkgs = {p for p, i in all_packages(interp).items()
+            if name in i["entries"] or name in i["rentries"]}
+    rows = [T.Vector([T.String(p), T.String(lib)]) for p in sorted(pkgs)]
     return T.Uvector(rows)
 
 
 def _l_listp(interp, args):
-    cat = catalog(interp)
-    for pkg in sorted(cat):
+    pkgs = all_packages(interp)
+    for pkg in sorted(pkgs):
         _w(interp, pkg + "\n")
-    return T.Fix(len(cat))
+    return T.Fix(len(pkgs))
 
 
 def _l_liste(interp, args):
     n = 0
-    for pkg, info in sorted(catalog(interp).items()):
+    for pkg, info in sorted(all_packages(interp).items()):
         for e in info["entries"]:
             _w(interp, e + "\n")
             n += 1
@@ -256,7 +393,7 @@ def _l_liste(interp, args):
 
 
 def _l_listpe(interp, args):
-    info = catalog(interp).get(args[0].value) if args else None
+    info = all_packages(interp).get(args[0].value) if args else None
     if not info:
         return T.False_()
     for e in info["entries"]:
@@ -265,11 +402,11 @@ def _l_listpe(interp, args):
 
 
 def _l_countp(interp, args):
-    return T.Fix(len(catalog(interp)))
+    return T.Fix(len(all_packages(interp)))
 
 
 def _l_counte(interp, args):
-    return T.Fix(sum(len(i["entries"]) for i in catalog(interp).values()))
+    return T.Fix(sum(len(i["entries"]) for i in all_packages(interp).values()))
 
 
 _LIBRARY_API = {
@@ -277,6 +414,7 @@ _LIBRARY_API = {
     "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
     "L-COUNTP": _l_countp, "L-COUNTE": _l_counte,
     "USE-DEFER": use_defer,                       # ch4.1.3 (catalog-backed, thunked)
+    "USE-DATFILE": use_datfile,                   # ch4.1.6 (datfile interface + defer)
 }
 
 

@@ -37,19 +37,19 @@ are listed.
     "CHAR" interrupt) on function-calling code, which a line-buffered host TTY can't feed
     mid-eval, so it can't be driven to completion headlessly. See [[project-debugr-resume]].
   - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
-- **Chapter 4 (the library system).** Differences (the file-/binary-library machinery,
-  deferred — needs an on-disk LIBMUD library / datfiles):
+- **Chapter 4 (the library system).** Differences:
   - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
     first rather than prompting the user to choose (no interactive console).
-  - `USE-DATFILE` (§4.1.6): loading only the compiler-relevant parts (MANIFEST/NEWTYPE/DECL/
-    MACRO) of a PACKAGE from a datfile.
   - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` are still the
-    binary-library versions (unused — `USE`, dynamic loading, and `USE-DEFER` go through the
-    pymac catalog instead).
-  - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ACT`/`LUP-DCT`/`LUP-ADD-PACK`/
-    `LUP-ADD-DATUM`/`LUP-DEL`/`LUP-MOVE`/`LIB-GC`.
-  - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR code and `DBMAIN` — N/A
-    without a compiler.
+    binary-library versions (unused — `USE`, dynamic loading, `USE-DEFER`, and `USE-DATFILE`
+    go through the catalog/datfile instead).
+  - The binary `.nlib` hash index (§4.1.6) isn't read — the text `.dat` datfile is used for the
+    catalog instead; a function entry loaded from the datfile defers to a pymac for its body
+    (the original compiled RSUBR can't run).
+  - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ADD-PACK`/`LUP-DEL`/`LIB-GC` — the
+    binary-library writer (no analog for a source/datfile directory).
+  - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR *machine code* and
+    `DBMAIN` — PDP-10 code with relocation, no pymac analog.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
   files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
   is enforced at runtime instead, and FLOAD is present):
