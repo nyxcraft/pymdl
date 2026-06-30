@@ -112,6 +112,18 @@ def matches(interp, obj, pattern) -> bool:
             return True
         if head in ("SPECIAL", "UNSPECIAL"):      # specialty wrapper: match inner
             return matches(interp, obj, rest[0]) if rest else True
+        # <BYTES n>: a leading FIX is the byte-SIZE (bit width), not an element
+        # pattern (ch18 / IBYTES size length).  Check it against the BYTES'
+        # byte_size; any further patterns are real element patterns.
+        if head == "BYTES":
+            if not matches(interp, obj, pattern.items[0]):
+                return False                      # not a BYTES at all
+            elts = rest
+            if elts and isinstance(elts[0], T.Fix):
+                if getattr(obj, "byte_size", 8) != elts[0].value:
+                    return False
+                elts = elts[1:]
+            return _match_elements(interp, obj, elts)
         # opaque "system" types whose internal layout we don't model element-wise
         # (CHANNEL/ACTIVATION/FRAME/...): a <TYPE elt...> decl matches on type alone
         if head in _OPAQUE and obj.type_name == head:

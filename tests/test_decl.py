@@ -31,6 +31,20 @@ def test_any_and_category(ip):
     assert m(ip, "FOO", "ATOM")
 
 
+def test_bytes_decl_is_byte_size_not_element(ip):
+    # ch18: <BYTES n> constrains the byte-SIZE (bit width), not a positional
+    # element -- a leading FIX in the decl is the size, matched against byte_size.
+    b = evaluate(ip, read("<IBYTES 8 5 7>"))          # 5 bytes, size 8, value 7
+    assert decl.matches(ip, b, read("<BYTES 8>"))     # size is 8
+    assert not decl.matches(ip, b, read("<BYTES 7>")) # size is not 7 (not the data 7)
+    assert decl.matches(ip, b, read("BYTES"))         # bare type
+    empty = evaluate(ip, read("<IBYTES 8 0>"))        # empty 8-bit byte-string
+    assert decl.matches(ip, empty, read("<BYTES 8>"))
+    # GDECL/SETG agree (the ZAP ZCODE case)
+    evaluate(ip, read("<GDECL (ZCODE) <BYTES 8>>"))
+    assert unparse(evaluate(ip, read("<SETG ZCODE <IBYTES 8 4>>"))).startswith("#BYTES")
+
+
 def test_special_unspecial_decl_qualifier(ip):
     # docs/mdl-environment ch5 (compiler): SPECIAL/UNSPECIAL is a compiler storage
     # hint, not a type.  An interpreter binds every variable on the control stack

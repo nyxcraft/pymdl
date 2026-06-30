@@ -188,8 +188,26 @@ This manual describes **the interpreter itself** (which pymdl is), so chapters a
 already implemented; the audit is verify-and-find-residual-gaps. Only gaps are listed.
 
 - **Chapter 0 (front matter).** No gaps — documentary only.
-- **Chapter 1 (basic introduction).** No gaps in substance. FLOAD / ERRET / ARGS / FRAME /
-  error format / LISTENING-AT-LEVEL present; `MUDDLE INIT` autoload + §1.2 interactive
-  input editing (ESC, `!$`, rubout, `^@`/`^D`/`^L`) implemented in `repl`. Residual
-  (terminal-only): `^G`/`^S` abort of a *running* eval is partial — `^C` works, the `^S`
-  char is eaten by terminal flow-control.
+- **Chapter 1 (basic introduction).** Interrupting/aborting a *running* eval differs from
+  real MDL (the typing-phase editing — ESC, `!$`, rubout, `^@`/`^D`/`^L` — is faithful):
+  - `^S`/`^O` (abort): the `^S` byte never reaches pymdl. The listener runs the tty in
+    **cbreak**, which leaves terminal flow-control (`IXON`) on, so the OS intercepts `^S`
+    as XOFF (pause output). Real MDL put the tty in raw mode with flow-control off and
+    read `^S` itself. pymdl substitutes `^C`/SIGINT as the abort key.
+  - `^G` (recoverable interrupt — stop, inspect, `<ERRET T>` to resume): pymdl evaluates
+    **synchronously** in Python, so it isn't reading the keyboard mid-eval; there's no
+    async hook to raise into the evaluator at a safe point and resume. `^C` can abort a
+    run but not the *reversible* interrupt-and-continue that `^G` provides.
+  - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
+    plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
+    game or tests exercise (they feed complete expressions).
+- **Chapter 2 (read/eval/print).** Numeric representation differs (Python vs PDP-10 36-bit;
+  mostly deliberate, doesn't affect Zork):
+  - FIX is an unbounded Python int — an integer literal past 2³⁵−1 stays a FIX, where MDL's
+    READ would make it a FLOAT (§2.6.1). (Arithmetic overflow at 2³⁵ *is* checked.)
+  - FLOAT is a Python double, not a 36-bit float: wider range/precision, and PRINTs via
+    Python repr (`1.2345`) instead of MDL's 7-significant-figure form (`1.2345000`).
+  - `10E1` reads as FLOAT `100.0`, not FIX `100` — the integer-mantissa/positive-exponent
+    → FIX rule (§2.6.2) isn't applied.
+  - No user-settable READ/PRINT radix (`RADIX`/`INRADIX`/`OUTRADIX` absent); the per-literal
+    `10.` (decimal) and `*10*` (octal) overrides work.
