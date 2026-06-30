@@ -106,6 +106,36 @@ re-litigate them), and the rest is recorded as deferred.
 structure, but their PDP-10 code bodies are not executed by the interpreter; ZAP-style
 machine code is handled by an external pymac. See the zsystem work.)
 
+### ch06 — Making It Run Faster
+
+This chapter is about *compiled-code* performance and garbage-collector pressure. pymdl
+interprets and uses Python's own memory management, so the speed machinery has no analog.
+
+**Implemented (NOT a gap):**
+- **TEMPLATE (§6.6).** The `PRIMTYPE TEMPLATE` — compact typed records with
+  required/`"OPTIONAL"`/`"REST"` field sections. `<TEMPLATE>` constructor, generator,
+  `#name {...}` printing, and type-checked NTH/PUT (TEMPLATE-TYPE-VIOLATION) are
+  implemented (`subrs/template.py`, `types.Template`). The manual's bit-packing widths
+  (18-/36-bit) are PDP-10 storage detail with no interpreter meaning, so a `(FIX 18)`
+  field is not overflow-checked (length `count`s of sized fields are). Unused by Zork /
+  the zsystem toolchain; done for language completeness.
+- **PURIFY (§6.5).** A no-op returning its last argument (`subrs/system.py`) — pymdl has
+  no pure storage and doesn't run MDL's collector, which is the correct interpreter analog.
+
+**Deferred (compiled-code / GC machinery):**
+- **GLUE / GLUE bits (§6.1–6.2):** `GROUP-GLUE` and the per-instruction glue-bit structure
+  that splices RSUBRs so MCALLs become PUSHJs. *Revisit:* needs RSUBRs + a code model.
+- **PDUMP / FBIN (§6.3):** dump compiled code to a shared, demand-mapped FBIN (the §4.2
+  pure-mapping library). *Revisit:* needs compiled code + the binary library.
+- **SUBRFY (§6.4):** purify RSUBRs so they're PUSHJ-callable like SUBRs, emitting a
+  compiler 'preload' file. *Revisit:* compiler-only.
+- **Purification machinery (§6.5):** `GROUP-PURIFY` (RSUBR/RSUBR-ENTRY purification) and
+  the `"CLEAN"` package (`CLEANUP`/`PRINT-CLEANUP`/`FLUSH-CLEANUP`, dedup DECLs, collect
+  purifiable structures). *Revisit:* tied to MDL's collector + pure area; no analog.
+- **TEMHAK (§6.6.2):** `TEMPLATE-DUMP`/`FILE-TEMPLATE` — pre-assemble TEMPLATE generators
+  into NBIN. *Revisit:* an NBIN/compiler tool; the runtime TEMPLATE feature above is what
+  matters for an interpreter.
+
 ---
 
 ## The MDL Programming Language (the first manual)
