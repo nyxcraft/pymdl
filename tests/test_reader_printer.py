@@ -174,3 +174,23 @@ def test_princ():
     assert princ(read('"hello"')) == "hello"
     assert unparse(read('"hello"')) == '"hello"'
     assert princ(read("!\\A")) == "A"
+
+
+def test_princ_atom_suppresses_trailer():
+    # manual 11.1.2.3: PRINC of an ATOM suppresses \-quoting and the OBLIST trailer,
+    # printing the bare PNAME; PRIN1 (unparse) keeps the trailer.
+    import io
+    import pymdl
+    i = pymdl.new_interpreter()
+    ev = lambda s: pymdl.evaluate_str(s, i)
+    ev("<SETG OB <MOBLIST FOO 1>>")
+    ev('<SETG A <INSERT "BAR" ,OB>>')          # BAR in oblist FOO (off the path)
+    def run(s):
+        out = io.StringIO(); i.out = out
+        ev(s); i.out = None
+        return out.getvalue()
+    assert run("<PRINC ,A>") == "BAR"           # trailer suppressed
+    assert run("<PRIN1 ,A>") == "BAR!-FOO"      # trailer kept
+    assert run("<PRINC (,A 1)>") == "(BAR 1)"   # nested atoms too
+    ev('<SETG B <INSERT "X Y" ,OB>>')           # a special-char name
+    assert run("<PRINC ,B>") == "X Y"           # no \-quoting under PRINC

@@ -12,7 +12,11 @@ _PREFIX = {"LVAL": ".", "GVAL": ",", "QUOTE": "'"}
 _SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
 
 
-def _atom_name(a: T.Atom) -> str:
+def _atom_name(a: T.Atom, princ: bool = False) -> str:
+    # PRINC of an ATOM suppresses the \-quoting of special characters and any
+    # OBLIST trailer -- it prints the bare PNAME (manual 11.1.2.3).
+    if princ:
+        return a.name
     out = []
     for ch in a.name:
         if ch in _SPECIAL:
@@ -112,7 +116,7 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
         esc = obj.value.replace("\\", "\\\\").replace('"', '\\"')
         return '"' + esc + '"'
     if isinstance(obj, T.Atom):
-        return _atom_name(obj)
+        return _atom_name(obj, princ)
     if isinstance(obj, T.Offset):
         return f"#{obj.index} OFFSET" if obj.decl is None else f"#{obj.index} {_emit(obj.decl, princ, depth + 1)}"
     if isinstance(obj, (T.Subr, T.Fsubr)):
