@@ -99,6 +99,12 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) in ("WORD", "BITS") and hasattr(obj, "value"):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
+    # an ASOC prints as #ASOC (item indicator value) (ch13.4)
+    if isinstance(obj, T.Asoc):
+        return ("#ASOC (" + _emit(obj.item, princ, depth + 1) + " "
+                + _emit(obj.indicator, princ, depth + 1) + " "
+                + _emit(obj.value, princ, depth + 1) + ")")
+
     # a PROCESS prints as #PROCESS p, where p is its unique PROCESS number (ch20.1)
     if getattr(obj, "type_name", None) == "PROCESS" and hasattr(obj, "id"):
         return f"#PROCESS {obj.id}"

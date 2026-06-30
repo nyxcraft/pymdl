@@ -77,6 +77,30 @@ def test_ch13_associations():
     ])
 
 
+def test_ch13_associations_match_by_eqeq():
+    # 13.2.1: item/indicator match by ==?, not Python identity -- so an association
+    # keyed on a structure VIEW (a REST) is found via any ==?-equal view, and the
+    # cascaded-association idiom (a LOCAS indicator) works.
+    from pymdl import read_all
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in read_all(s):
+            r = evaluate(ip, o)
+        return unparse(r)
+    run("<SET L '(1 2 3 4)>")
+    run("<PUT <REST .L 2> PERCENT 0.3>")
+    assert run("<GET <REST .L 2> PERCENT>") != "#FALSE ()"   # fresh ==? view hits
+    assert run("<GET <REST .L 1> PERCENT>") == "#FALSE ()"   # different offset misses
+    # cascaded association via a LOCAS indicator (two GETPLs are ==?)
+    run("<PUTPROP IND1 IND2 T>")
+    run("<PUTPROP ITM <GETPL IND1 IND2> 42>")
+    assert run("<GET ITM <GETPL IND1 IND2>>") == "42"
+    # an ASOC prints as #ASOC (item indicator value) (13.4)
+    run("<PUTPROP APPLE COLOR GREEN>")
+    assert run("<ASSOCIATIONS>") == "#ASOC (APPLE COLOR GREEN)"
+
+
 def test_ch5_function_application_and_scope():
     # docs/mdl/05-simple-functions.md -- applying a #FUNCTION literal; arg ATOMs
     # are rebound (restored after), non-arg SETs persist.

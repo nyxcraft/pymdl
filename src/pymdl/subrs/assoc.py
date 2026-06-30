@@ -10,6 +10,9 @@ from .registry import subr
 
 
 def assoc_key(o):
+    """A hashable key with the SAME identity ==? gives (13.2.1) -- so an item or
+    indicator matches whenever it is ==? to the one PUT, not only when it is the
+    same Python object."""
     if isinstance(o, T.Atom):
         return ("ATOM", o.name, o.oblist)
     if isinstance(o, T.Fix):
@@ -18,7 +21,16 @@ def assoc_key(o):
         return ("FLOAT", o.value)
     if isinstance(o, T.Character):
         return ("CHAR", o.ch)
-    return ("ID", id(o))                 # strings & structures: identity (==?)
+    if isinstance(o, T.Locative):
+        # two LOCATIVEs are ==? when they point at the same cell (ch12)
+        return ("LOC", o.kind, id(o.container), o.key)
+    if isinstance(o, (T._Seq, T.String)):
+        # structures are ==? by shared backing store + offset + TYPE; an empty
+        # PRIMTYPE LIST is ==? to any same-TYPE empty list (ch8), so key by type
+        if o.length() == 0 and getattr(o, "primtype", None) == T.LIST_PT:
+            return ("EMPTYLIST", o.type_name)
+        return ("STRUC", id(o.store), o.offset, o.type_name)
+    return ("ID", id(o))                 # everything else: identity
 
 
 def putprop(interp, item, indicator, value=None):

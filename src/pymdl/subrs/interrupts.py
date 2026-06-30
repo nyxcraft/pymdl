@@ -30,7 +30,18 @@ def _is(o, tn):
     return getattr(o, "type_name", None) == tn
 
 
-def _ind():
+def _ind(natom=None):
+    """The indicator an IHEADER hangs off its item under.  READ/WRITE/CHAR monitors
+    all hang off the same locative/CHANNEL item, so qualify the indicator by the
+    interrupt name (an ATOM is ==? only to a same-named one) -- otherwise a READ and
+    a WRITE monitor on the same cell would collide in association space (their
+    locative items are now ==?, ch13)."""
+    nm = natom.name if isinstance(natom, T.Atom) else natom
+    # READ and WRITE monitors can share one locative item, so qualify those two.
+    # CHAR (on a CHANNEL item) and the rest stay under plain INTERRUPT -- code like
+    # DEBUGR reads its CHAR IHEADER via <GET ,INCHAN INTERRUPT>.
+    if nm in ("READ", "WRITE"):
+        return T.Atom("INTERRUPT-" + nm)
     return T.Atom("INTERRUPT")
 
 
@@ -112,7 +123,7 @@ def s_event(interp, args):
     if args and _is(args[0], "IHEADER"):
         ih = args[0]
         ih.set(2, T.Fix(0))
-        putprop(interp, ih.nth(1), _ind(), ih)
+        putprop(interp, ih.nth(1), getattr(ih, "_aind", None) or _ind(), ih)
         return ih
     if not args:
         raise MDLError("EVENT needs a name")
@@ -120,11 +131,13 @@ def s_event(interp, args):
     which = args[2] if len(args) > 2 else None
     natom = _name_atom(interp, args[0])
     item = _assoc_item(interp, natom, which)
-    existing = getprop(interp, item, _ind())
+    ind = _ind(natom)
+    existing = getprop(interp, item, ind)
     if _is(existing, "IHEADER"):
         return existing
     ih = make_iheader(item, pri)
-    putprop(interp, item, _ind(), ih)
+    ih._aind = ind                       # remember the indicator (for <EVENT iheader>)
+    putprop(interp, item, ind, ih)
     if isinstance(natom, T.Atom) and natom.name == "CLOCK":
         _add_timer(interp, "CLOCK", 0.5, repeat=True)   # ITS slow-clock (ch21.8.6)
     if isinstance(natom, T.Atom) and natom.name == "GC":
@@ -183,15 +196,16 @@ def s_off(interp, args):
     if _is(a, "HANDLER"):
         return _remove_handler(a)
     if _is(a, "IHEADER"):
-        putprop(interp, a.nth(1), _ind())        # remove association
+        putprop(interp, a.nth(1), getattr(a, "_aind", None) or _ind())  # remove assoc
         a.set(2, T.Fix(-1))
         return a
     natom = _name_atom(interp, a)
     which = args[1] if len(args) > 1 else None
     item = _assoc_item(interp, natom, which)
-    ih = getprop(interp, item, _ind())
+    ind = _ind(natom)
+    ih = getprop(interp, item, ind)
     if _is(ih, "IHEADER"):
-        putprop(interp, item, _ind())
+        putprop(interp, item, ind)
         ih.set(2, T.Fix(-1))
         if isinstance(natom, T.Atom) and natom.name in ("CLOCK", "REALT", "RUNT"):
             _add_timer(interp, natom.name, None, repeat=False)   # disarm its timer
@@ -276,7 +290,7 @@ def _find_ih(interp, name, which=None):
     if _is(name, "IHEADER"):
         return name
     natom = _name_atom(interp, name)
-    return getprop(interp, _assoc_item(interp, natom, which), _ind())
+    return getprop(interp, _assoc_item(interp, natom, which), _ind(natom))
 
 
 def _fire(interp, ih, hargs):
