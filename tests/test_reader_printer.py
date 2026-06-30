@@ -65,6 +65,18 @@ def test_atom_trailer():
     assert a.oblist == "FLAG"
     assert unparse(a) == "KITCHEN-WINDOW!-FLAG"
 
+
+def test_empty_oblist_trailer_is_root():
+    # ch15: ROOT's PNAME is "", so NAME!- (empty trailer) means NAME!-ROOT -- the
+    # SUBR oblist (oblist tag None), pinning a builtin past any local rebinding.
+    import pymdl
+    i = pymdl.new_interpreter()
+    from pymdl.reader import Reader
+    assert Reader("RETURN!- ", i).read().oblist is None        # == !-ROOT
+    assert Reader("RETURN!-ROOT ", i).read().oblist is None
+    assert Reader("RETURN!- ", i).read() is Reader("RETURN ", i).read()
+    assert pymdl.unparse(pymdl.evaluate_str("<REPEAT () <RETURN!- 5>>", i)) == "5"
+
 def test_form_and_list_types():
     assert isinstance(read("<A B>"), T.Form)
     assert isinstance(read("(A B)"), T.List)

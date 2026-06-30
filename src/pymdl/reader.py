@@ -218,6 +218,11 @@ class Reader:
         """Intern ``PNAME!-OBL`` into the named OBLIST, sharing one atom per
         (pname, oblist) so trailered references and block-interned atoms unify."""
         interp = self.interp
+        # ROOT's PNAME is the empty string, so an empty trailer ``NAME!-`` means
+        # ``NAME!-ROOT`` (ch15) -- the SUBR oblist, oblist tag None.  Programs pin a
+        # builtin past local rebinding this way, e.g. <RETURN!- ...> in ZILCH macros.
+        if oblist_name == "":
+            oblist_name = "ROOT"
         obls = getattr(interp, "oblists", None)
         if obls is None:
             return T.Atom(name, oblist_name)
