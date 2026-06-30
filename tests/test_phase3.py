@@ -3,6 +3,7 @@ import os
 import pytest
 
 from pymdl import new_interpreter, read_all, evaluate, unparse, types as T
+from pymdl.env import MDLError
 
 
 def ev(src, interp):
@@ -31,11 +32,23 @@ def test_rest_shares_storage(ip):
 
 
 def test_top_back(ip):
-    s("<SET V (1 2 3 4)>", ip)
+    # VECTOR/UVECTOR/STRING are blocks, so a REST keeps the earlier elements reachable
+    s("<SET V [1 2 3 4]>", ip)
     s("<SET R <REST .V 3>>", ip)
-    assert s(".R", ip) == "(4)"
-    assert s("<TOP .R>", ip) == "(1 2 3 4)"
-    assert s("<BACK .R 1>", ip) == "(3 4)"      # offset 3 -> 2
+    assert s(".R", ip) == "[4]"
+    assert s("<TOP .R>", ip) == "[1 2 3 4]"
+    assert s("<BACK .R 1>", ip) == "[3 4]"      # offset 3 -> 2
+
+
+def test_top_back_list_errors(ip):
+    # a LIST is singly-linked, so RESTed-off elements are unreachable: BACK/TOP error
+    # (appendix 1, "a list cannot be BACKed or TOPped")
+    s("<SET L (1 2 3 4)>", ip)
+    s("<SET R <REST .L 3>>", ip)
+    with pytest.raises(MDLError):
+        s("<TOP .R>", ip)
+    with pytest.raises(MDLError):
+        s("<BACK .R 1>", ip)
 
 
 def test_putrest(ip):

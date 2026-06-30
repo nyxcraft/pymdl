@@ -82,10 +82,17 @@ def s_rest(interp, args):
     raise MDLError(_E_NONSTRUC, o)
 
 
+# a PRIMTYPE LIST is singly-linked, so its RESTed-off elements are unreachable:
+# BACK and TOP error on one (appendix 1, "a list cannot be BACKed or TOPped").
+_E_LIST_BACK = "a LIST cannot be BACKed or TOPped"
+
+
 @subr("TOP")
 def s_top(interp, args):
     o = args[0]
     if isinstance(o, _STRUCT):
+        if getattr(o, "primtype", None) == T.LIST_PT:
+            raise MDLError(_E_LIST_BACK, o)
         return o.top()
     raise MDLError(_E_NONSTRUC, o)
 
@@ -95,6 +102,8 @@ def s_back(interp, args):
     o = args[0]
     n = args[1].value if len(args) > 1 else 1
     if isinstance(o, _STRUCT):
+        if getattr(o, "primtype", None) == T.LIST_PT:
+            raise MDLError(_E_LIST_BACK, o)
         try:
             return o.back(n)
         except IndexError as e:

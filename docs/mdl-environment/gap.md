@@ -346,10 +346,21 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   primitives.)
 
 - **Appendix 1 (a look inside).** Differences:
-  - `BACK`/`TOP` work on a `LIST` (`<BACK <REST .L> 2>` walks back), but the PDP-10
-    one-way-linked-list model forbids it — a `LIST` "cannot be `BACK`ed or `TOP`ped". pymdl
-    is more permissive (it can reach the earlier elements).
   - The whole internal storage model documented here is implemented differently: pymdl uses
     Python objects, not 36-bit TYPE/value pairs, vector dope words, byte pointers, control-stack
     frames/binding blocks, the global stack, accumulators, or UUO call mediation. Internal
     only — observable consequences are covered by the chapter entries above.
+
+- **Appendix 2 (predefined subroutines).** No new gaps. Coverage cross-check: of the 275
+  catalogued F/SUBRs, pymdl implements 273; the two missing — `PCODE` (the pure-code-vector
+  builder) and `REP` (the `LISTEN`-loop function) — are already tracked under Chapter 19 and
+  Chapter 16 respectively. (`CODE` is a TYPE, not a catalogued SUBR.)
+
+- **Appendix 3 (predefined types).** Differences (cross-check: all 62 catalogued TYPEs are
+  `VALID-TYPE?`, and the S/E/A flags are faithful; `EVALTYPE`/`PRINTTYPE` no-ops are tracked
+  under Chapter 6):
+  - `TYPEPRIM` collapses three primtypes the table keeps distinct: `TUPLE` → `VECTOR`
+    (table: `TUPLE`), `OFFSET` → `WORD` (table: `OFFSET`), and every locative
+    (`LOCD`/`LOCV`/`LOCL`/`LOCU`/`LOCS`/`LOCB`/`LOCA`/`LOCAS`/`LOCT`/`LOCR`) → `WORD`
+    (table: each is its own `PRIMTYPE`). So `<TYPEPRIM TUPLE>`/`<PRIMTYPE <tuple>>` etc.
+    report the collapsed primtype.
