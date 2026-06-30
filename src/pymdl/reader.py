@@ -460,6 +460,16 @@ class Reader:
         if self._peek() == "{":
             args = self._read_braced()
             return T.Form([name] + args)
+        if name.name == "BYTES":
+            # #BYTES [elts] (byte-size 8) or #BYTES n [elts] (explicit byte-size)
+            first = self.read()
+            size = 8
+            if isinstance(first, T.Fix):
+                size = first.value
+                self._skip_ws()
+                first = self.read()
+            elts = list(first.items) if isinstance(first, T._Seq) else [first]
+            return T.Bytes(elts, size)
         obj = self.read()
         if name.name == "FALSE":
             return T.False_(obj.items if isinstance(obj, T._Seq) else [obj])

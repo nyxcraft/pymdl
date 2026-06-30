@@ -140,6 +140,21 @@ def test_oversized_fix_literal_reads_as_float():
     assert read("99999999999999999999").type_name == "FLOAT"
 
 
+def test_bytes_byte_size_print_read_roundtrip():
+    # the #BYTES printed form must encode a non-default byte-size so GC-DUMP/READ
+    # round-trips it (#BYTES n [...]); bare #BYTES [...] stays byte-size 8.
+    import pymdl
+    i = pymdl.new_interpreter()
+    ev = lambda s: pymdl.evaluate_str(s, i)
+    assert unparse(ev("<IBYTES 18 3 5>")) == "#BYTES 18 [5 5 5]"
+    assert unparse(ev("<IBYTES 8 3 5>")) == "#BYTES [5 5 5]"
+    for sz in (8, 18, 5):
+        back = read(unparse(ev("<IBYTES %d 3 7>" % sz)))
+        assert back.type_name == "BYTES" and getattr(back, "byte_size", 8) == sz
+    # bare #BYTES [...] defaults to 8
+    assert getattr(read("#BYTES [1 2 3]"), "byte_size", 8) == 8
+
+
 def test_radix_parse_and_unparse():
     # manual 2.6.1: PARSE/UNPARSE/FLATSIZE take a radix for FIX read/print.
     import pymdl

@@ -216,3 +216,11 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   range, deterministic by default with `seed_random`/`repl --random`; not bit-compatible
   with real MDL's RANDOM, so its sequence isn't authoritative.)
 - **Chapter 4 (values of atoms).** No gaps.
+- **Chapter 5 (simple functions).** Three differences:
+  - DEFINE doesn't enforce redefine-protection or the `REDEFINE` switch (§5.4) — deliberate:
+    pymdl's flatter namespace would raise false-positive "already defined" (see the comment
+    in `f_define`).
+  - A malformed FUNCTION with no body (`#FUNCTION ()`, `#FUNCTION ((A))`) returns `#FALSE`
+    when applied instead of erroring (§5.2); a non-ATOM in the arg-list does error.
+  - READ discards comments (`;obj`) rather than remembering/associating them with their
+    position (§5.5 / ch13 associations).
