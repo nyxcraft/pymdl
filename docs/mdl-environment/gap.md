@@ -205,8 +205,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     reimplemented package system (`pkgsys.py`), which relies on those forms being skipped. So
     it's entangled with the package-system reimplementation, not a standalone reader fix; no
     game/user code uses recursive trailers.
-  - An `OBLIST` prints as bare `#OBLIST` (no bucket contents) (§15.4) — abbreviated to avoid
-    the huge/self-referential dump.
 
 - **Chapter 16 (errors / frames / control).** Differences:
   - Standard `LISTEN`-loop niceties absent (pymdl runs batch): no `REP` SUBR/binding to

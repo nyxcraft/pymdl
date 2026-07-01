@@ -1280,6 +1280,13 @@ def test_ch15_oblists_and_atoms():
     # 15.4 the reader path is the LVAL of OBLIST (default (INITIAL ROOT))
     assert ev('<TYPE <1 .OBLIST>>') == 'OBLIST'
     assert ev('<LENGTH .OBLIST>') == '2'
+    # 15.2 an OBLIST is PRIMTYPE UVECTOR of buckets (LISTs of ATOMs); it PRINTs as
+    # such, not as a bare #OBLIST -- the atoms appear, with their !-OBLIST trailers
+    ev('<SETG OB <MOBLIST PRTOB 13>>')
+    ev('<INSERT "AA" ,OB>'); ev('<INSERT "BB" ,OB>')
+    out = ev(',OB')
+    assert out.startswith('#OBLIST ![') and out.endswith('!]')
+    assert 'AA!-PRTOB' in out and 'BB!-PRTOB' in out
 
 
 def test_ch15_block_reader_interning():

@@ -174,7 +174,16 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
         return "![" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!]"
     if isinstance(obj, T.ReadEval):
         return ("%%" if obj.discard else "%") + _emit(obj.obj, princ, depth + 1)
-    # higher-level objects (OBLIST, channels, ...) without dedicated syntax
+    # an OBLIST is PRIMTYPE UVECTOR of hash buckets (each a LIST of ATOMs, ch15.2);
+    # print it as such -- #OBLIST ![ (atom ...) !] -- not a bare #OBLIST.  An ATOM
+    # prints its OBLIST as a flat "!-name" string, so this can't recurse into the
+    # oblist itself (no self-referential dump).  Big built-in oblists do print
+    # large, exactly as real MDL.
+    if getattr(obj, "type_name", None) == "OBLIST" and hasattr(obj, "table"):
+        buckets = getattr(obj, "items", None) or []
+        return "#OBLIST ![" + " ".join(
+            _emit(b, princ, depth + 1) for b in buckets) + "!]"
+    # higher-level objects (channels, ...) without dedicated syntax
     if isinstance(obj, T.Object):
         return f"#{obj.type_name}"
     raise TypeError(f"cannot print {obj!r}")
