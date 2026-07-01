@@ -174,9 +174,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `TYPE`→`PRIMTYPE` change) is a no-op. Making it faithful strips the game's `NEWTYPE`/
     `TUPLE` structures to their primtype and trips the game's DECLs (`SET FS is a VECTOR`,
     `SET PAIRS is a VECTOR`) — incompatible with pymdl's hybrid load, like the DEFINE guard.
-  - `CHUTYPE` of a `LOSE` `UVECTOR` doesn't replace the elements with "empty" objects of the
-    new type (§7.6.5.2 exception): `<CHUTYPE <IUVECTOR 2> FORM>` keeps the `#LOSE`s instead
-    of giving `![<> <>!]`.
   - Deliberate deviation: `PRINT`/`LENGTH` of a self-referencing structure terminate
     (the printer caps at depth 200 with `…`) rather than recursing forever as real MDL does
     (§7.8). Faithfulness here means an infinite loop; pymdl fails safe instead (the corpus

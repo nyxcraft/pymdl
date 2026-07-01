@@ -571,6 +571,20 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_ch7_chutype_lose_uvector():
+    # docs/mdl/07-structured-objects.md §7.6.5.2: a UTYPE LOSE UVECTOR CHUTYPEs to
+    # ANY type, its LOSE place-holders becoming "empty" objects of that type (as
+    # for GROW), and CHUTYPE mutates in place ("all references reflect the change").
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<CHUTYPE <IUVECTOR 2> FORM>') == '![<> <>!]'
+    assert ev('<CHUTYPE <IUVECTOR 2> LIST>') == '![() ()!]'
+    ev('<SET LOST <IUVECTOR 2>>')
+    assert ev('<CHUTYPE .LOST FORM>') == '![<> <>!]'
+    assert ev('.LOST') == '![<> <>!]'          # mutated in place
+    assert ev('<UTYPE .LOST>') == 'FORM'
+
+
 def test_ch6_primtype_word_octal_print():
     # docs/mdl/06-data-types.md §6.2: a PRIMTYPE WORD object other than FIX PRINTs
     # its 36-bit word in octal between asterisks -- "#GARGLE *000000000144*" (144

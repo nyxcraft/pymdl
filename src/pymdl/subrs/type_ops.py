@@ -58,9 +58,45 @@ def s_chtype(interp, args):
 def s_chutype(interp, args):
     # change a UVECTOR's uniform element type; permissive in Phase 2
     obj, ty = args[0], args[1]
+    new_ty = ty.name if isinstance(ty, T.Atom) else None
+    # current UTYPE: an explicit _utype, else the elements' shared TYPE (LOSE for a
+    # fresh <IUVECTOR n>)
+    cur = getattr(obj, "_utype", None)
+    if cur is None and getattr(obj, "items", None):
+        cur = getattr(obj.items[0], "type_name", None)
+    if new_ty is not None and cur == "LOSE" and new_ty != "LOSE":
+        # §7.6.5.2 exception: a UTYPE LOSE UVECTOR CHUTYPEs to *any* type, its LOSE
+        # place-holders becoming "empty" objects of that type (as for GROW):
+        # <CHUTYPE <IUVECTOR 2> FORM> => ![<> <>!], ... LIST => ![() ()!].  CHUTYPE
+        # mutates in place ("all references reflect the change"), so replace the
+        # backing slice and return the same object.
+        end = getattr(obj, "_end", None)
+        obj.store[obj.offset:end] = [_empty_element(interp, new_ty) for _ in obj.items]
+        obj._utype = new_ty
+        return obj
     new = _shallow_copy(obj)
-    new._utype = ty.name if isinstance(ty, T.Atom) else None
+    new._utype = new_ty
     return new
+
+
+def _empty_element(interp, type_name):
+    """An "empty" object of TYPE *type_name* (§7.6.4): a zero WORD, or an empty
+    structure of the right PRIMTYPE, CHTYPEd to *type_name*."""
+    from .spec_subrs import _primtype_of
+    pt = _primtype_of(interp, type_name)
+    if pt == "LIST":
+        base = T.Form([]) if type_name == "FORM" else T.List([])
+    elif pt == "VECTOR":
+        base = T.Vector([])
+    elif pt == "UVECTOR":
+        base = T.Uvector([])
+    elif pt == "STRING":
+        base = T.String("")
+    elif pt == "BYTES":
+        base = T.Bytes([], 8)
+    else:                                   # WORD (and any fallback): a zero word
+        base = T.Fix(0)
+    return base if base.type_name == type_name else base.chtype(type_name)
 
 
 @subr("NEWTYPE")
