@@ -43,7 +43,7 @@ def s(src, interp=None):
     ('<STRCOMP ABC ABD>', "-1"),
     # TYPEPRIM
     ('<TYPEPRIM FORM>', "LIST"),
-    ('<TYPEPRIM TUPLE>', "VECTOR"),
+    ('<TYPEPRIM TUPLE>', "TUPLE"),
     ('<TYPEPRIM CHARACTER>', "WORD"),
     ('<TYPEPRIM STRING>', "STRING"),
     ('<TYPEPRIM FALSE>', "LIST"),

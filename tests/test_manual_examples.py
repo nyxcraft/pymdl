@@ -974,10 +974,12 @@ def test_appendix3_typeprim_table():
         'CODE': 'UVECTOR', 'DECL': 'LIST', 'DISMISS': 'ATOM', 'FALSE': 'LIST',
         'FORM': 'LIST', 'HANDLER': 'VECTOR', 'IHEADER': 'VECTOR', 'LINK': 'ATOM',
         'MACRO': 'LIST', 'OBLIST': 'UVECTOR', 'RSUBR': 'VECTOR', 'SPLICE': 'LIST',
-        'TAG': 'VECTOR', 'TUPLE': 'VECTOR',
+        'TAG': 'VECTOR',
     }
     for ty, prim in expect.items():
         assert ev('<TYPEPRIM %s>' % ty) == prim, ty
+    # appendix-3: TUPLE is its own PRIMTYPE ("vector on the control stack")
+    assert ev('<TYPEPRIM TUPLE>') == 'TUPLE'
     # the invariant: TYPEPRIM(T) == <PRIMTYPE obj-of-T>
     pairs = [('<EVENT "Q" 1>', 'IHEADER'), ('<CLOSURE <FUNCTION () 1>>', 'CLOSURE'),
              ('<ROOT>', 'OBLIST'), ('<BITS 3>', 'BITS'), ('<ITUPLE 2>', 'TUPLE')]

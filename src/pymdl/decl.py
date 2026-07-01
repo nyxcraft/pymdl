@@ -60,6 +60,14 @@ def _named_decl(interp, atom):
     return None
 
 
+def _obj_pt(obj):
+    """The observable PRIMTYPE of an object.  appendix-3: TUPLE is its own
+    PRIMTYPE (pymdl shares VECTOR storage for it, so key off the TYPE name)."""
+    if getattr(obj, "type_name", None) == "TUPLE":
+        return "TUPLE"
+    return getattr(obj, "primtype", None)
+
+
 def matches(interp, obj, pattern, exact=False) -> bool:
     # a SEGMENT-prefixed decl, !<struc ...>, means EXACTLY that many elements (no
     # extra), where the plain FORM <struc ...> is "at least" (14.1).  Match the
@@ -87,7 +95,7 @@ def matches(interp, obj, pattern, exact=False) -> bool:
         # PRIMTYPE matches the named NEWTYPE's primtype (a bare ATOM satisfies the
         # NEWTYPE ACTION, primtype ATOM).  This is the structural tolerance the
         # spec's "checked on creation" NEWTYPE model implies.
-        op = getattr(obj, "primtype", None)
+        op = _obj_pt(obj)
         if obj.type_name == name or op == name:
             return True
         nt = getattr(interp, "newtypes", {})
@@ -106,7 +114,7 @@ def matches(interp, obj, pattern, exact=False) -> bool:
             return bool(rest) and eq_exact(obj, rest[0])
         if head == "PRIMTYPE":
             want = _atom_name(rest[0]) if rest else None
-            return obj.primtype == want
+            return _obj_pt(obj) == want
         if head == "ANY":
             return True
         if head in ("SPECIAL", "UNSPECIAL"):      # specialty wrapper: match inner

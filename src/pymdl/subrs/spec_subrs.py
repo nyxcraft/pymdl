@@ -319,11 +319,11 @@ def s_strcomp(interp, args):
 
 # --- type / offset helpers -------------------------------------------------
 
-# TYPE -> PRIMTYPE for every predefined TYPE (appendix-3).  Chosen to match the
-# PRIMTYPE of an actual pymdl object of that TYPE, so TYPEPRIM(T) == <PRIMTYPE obj>.
-# NOTE: appendix-3 makes OFFSET, TUPLE and the locatives their own PRIMTYPEs; pymdl
-# represents OFFSET/locatives on PRIMTYPE WORD and TUPLE on VECTOR, and these
-# entries follow pymdl's representation so the invariant above holds.
+# TYPE -> PRIMTYPE for every predefined TYPE (appendix-3), matching the PRIMTYPE
+# of an actual pymdl object of that TYPE, so TYPEPRIM(T) == <PRIMTYPE obj>.  OFFSET,
+# TUPLE and the locatives are their own PRIMTYPEs per appendix-3; TUPLE shares
+# VECTOR storage internally, so PRIMTYPE/TYPEPRIM/DECL key off its TYPE name
+# (see s_primtype and decl._obj_pt) to report TUPLE.
 _BUILTIN_PRIMTYPE = {
     "FIX": "WORD", "FLOAT": "WORD", "CHARACTER": "WORD", "OFFSET": "OFFSET",
     "SUBR": "WORD", "FSUBR": "WORD", "WORD": "WORD",
@@ -333,7 +333,7 @@ _BUILTIN_PRIMTYPE = {
     "LIST": "LIST", "FORM": "LIST", "FUNCTION": "LIST", "MACRO": "LIST",
     "SEGMENT": "LIST", "FALSE": "LIST", "CLOSURE": "LIST", "DECL": "LIST",
     "SPLICE": "LIST",
-    "VECTOR": "VECTOR", "TUPLE": "VECTOR", "CHANNEL": "VECTOR", "IHEADER": "VECTOR",
+    "VECTOR": "VECTOR", "TUPLE": "TUPLE", "CHANNEL": "VECTOR", "IHEADER": "VECTOR",
     "HANDLER": "VECTOR", "RSUBR": "VECTOR", "RSUBR-ENTRY": "VECTOR", "TAG": "VECTOR",
     "QUICK-RSUBR": "VECTOR", "QUICK-ENTRY": "VECTOR",
     "UVECTOR": "UVECTOR", "OBLIST": "UVECTOR", "CODE": "UVECTOR",

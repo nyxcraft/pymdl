@@ -260,12 +260,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Appendix 2 (predefined subroutines).** No gaps.
 
-- **Appendix 3 (predefined types).** Differences (cross-check: all 62 catalogued TYPEs are
-  `VALID-TYPE?`, and the S/E/A flags are faithful; `EVALTYPE`/`PRINTTYPE` no-ops are tracked
-  under Chapter 6):
-  - `TYPEPRIM TUPLE` is `VECTOR`, but the table makes `TUPLE` its own `PRIMTYPE`. Deliberate:
-    a `TUPLE` shares `VECTOR` storage throughout pymdl (structure dispatch, `FREEZE`), so
-    giving it a distinct primtype is invasive.
+- **Appendix 3 (predefined types).** No gaps.
 
 - **Appendix 4 (error messages).** Differences (all 152 catalogued error-naming ATOMs are
   interned in the `ERRORS` OBLIST — a 163-entry superset — so `NAME!-ERRORS` references

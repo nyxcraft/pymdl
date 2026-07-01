@@ -13,6 +13,10 @@ def s_type(interp, args):
 
 @subr("PRIMTYPE")
 def s_primtype(interp, args):
+    # appendix-3: TUPLE is its own PRIMTYPE ("vector on the control stack"),
+    # though pymdl shares VECTOR storage for it internally.
+    if getattr(args[0], "type_name", None) == "TUPLE":
+        return T.Atom("TUPLE")
     return T.Atom(args[0].primtype)
 
 
