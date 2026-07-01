@@ -605,7 +605,12 @@ def s_quitter(interp, args):
     if c in ("\x13", "\x0f"):                     # ^S (abort), ^O (flush + abort)
         interp._aborting = True
         raise KeyboardInterrupt
-    return T.False_()                             # ^G etc.: no-op for now
+    if c == "\x07":                               # ^G: recoverable interrupt (ch1.2)
+        # enter a nested LISTEN level; when <ERRET value> (or end of input) exits it,
+        # this handler returns and the interrupted evaluation RESUMES from here.
+        from .builtins2 import _error_level
+        _error_level(interp, [], is_error=False)
+    return T.False_()
 
 
 def on_input_chars(interp, line):

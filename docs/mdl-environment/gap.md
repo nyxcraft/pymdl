@@ -127,13 +127,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 0 (front matter) / `index.md` (title, transcriber's notes, copyright).** No gaps.
   (No technical content.)
-- **Chapter 1 (basic introduction).** One difference (the typing-phase editing — ESC,
-  `!$`, rubout, `^@`/`^D`/`^L` — and `^S`/`^O` abort of a *running* eval are faithful):
-  - `^G` (recoverable interrupt — stop, inspect, `<ERRET T>` to **resume** the interrupted
-    computation): not implemented. `^S`/`^O` now abort a running eval (the interactive
-    listener runs the tty with `IXON` off, and the EVAL poll reads the live tty and
-    delivers active chars to QUITTER, which aborts to the listener), but `^G`'s *reversible*
-    interrupt-and-continue is the harder half and is still a plain no-op.
+- **Chapter 1 (basic introduction).** No gaps.
 - **Chapter 2 (read/eval/print).** No gaps.
 - **Chapter 3 (built-in functions / arithmetic).** No gaps.
 - **Chapter 4 (values of atoms).** No gaps.

@@ -154,6 +154,25 @@ def test_keyboard_interrupt_during_running_eval():
     os.close(r2); os.close(w2)
 
 
+def test_ctrl_g_recoverable_interrupt_resumes():
+    # ch1.2: ^G is a *recoverable* interrupt -- it stops a running eval into a nested
+    # LISTEN level; <ERRET value> exits that level and the interrupted computation
+    # RESUMES (unlike ^S/^O, which abort).
+    import io
+    from pymdl.subrs.interrupts import _arm
+    i = pymdl.new_interpreter()
+    r, w = os.pipe(); i._tty_fd = r; _arm(i)
+    i.out = io.StringIO()                                   # capture the banner
+    i.input_lines = ["<SETG SAW <+ 40 2>>", "<ERRET T>"]   # done in the ^G listener
+    os.write(w, b"\x07")                                    # ^G pending
+    res = pymdl.evaluate_str(
+        "<REPEAT ((N 0)) <COND (<G? .N 100000> <RETURN .N>)> <SET N <+ .N 1>>>", i)
+    assert unparse(res) == "100001"                         # loop resumed and finished
+    assert unparse(pymdl.evaluate_str(",SAW", i)) == "42"   # nested listener ran
+    assert "LISTENING-AT-LEVEL 2" in i.out.getvalue()
+    os.close(r); os.close(w)
+
+
 def test_ttyecho_toggles_terminal_echo_in_interactive_mode():
     import pty, termios
     i = pymdl.new_interpreter()
