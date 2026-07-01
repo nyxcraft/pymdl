@@ -172,7 +172,8 @@ def test_hash_type_primtype_check():
     assert Reader("#WORD 5", ip).read().type_name == "WORD"      # WORD<-FIX: both WORD
     evaluate(ip, read("<NEWTYPE GR LIST>"))
     assert Reader("#GR (A B)", ip).read().type_name == "GR"      # matching PRIMTYPE: ok
-    assert Reader("#UNDEF (A)", ip).read().type_name == "UNDEF"  # unknown TYPE: tolerated
+    with pytest.raises(ReadError):
+        Reader("#UNDEF (A)", ip).read()       # not a TYPE -> §6.3.4 error
 
 
 def test_oversized_fix_literal_reads_as_float():

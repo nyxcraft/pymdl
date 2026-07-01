@@ -552,12 +552,13 @@ class Reader:
             return fn
         # §6.3.4: a #TYPE literal must name a real TYPE whose TYPEPRIM equals the
         # object's PRIMTYPE -- the same check <CHTYPE> makes.  (Only when interp-aware;
-        # a bare Reader stays lenient.  Unknown TYPEs are tolerated: they may be
-        # NEWTYPE'd later, or be a builtin the primtype table doesn't list.)
+        # a bare Reader with no type registry stays lenient.)
         if self.interp is not None:
             from .subrs.type_ops import _typeprim_of
             tp = _typeprim_of(self.interp, name.name)
-            if tp is not None and getattr(obj, "primtype", None) != tp:
+            if tp is None:
+                raise ReadError(f"#{name.name}: not a TYPE (6.3.4)")
+            if getattr(obj, "primtype", None) != tp:
                 raise ReadError(
                     f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)")
         return obj.chtype(name.name)
