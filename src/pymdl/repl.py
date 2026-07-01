@@ -161,9 +161,18 @@ def interactive(interp, out=sys.stdout) -> None:
     old = termios.tcgetattr(fd)
     try:
         tty.setcbreak(fd)
+        # clear IXON so ^S/^O reach us as bytes instead of being eaten by the OS as
+        # XOFF/XON flow control -- MDL runs the tty with flow control off so it can
+        # read the interrupt characters itself (ch1.2).
+        attrs = termios.tcgetattr(fd)
+        attrs[0] &= ~termios.IXON
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
         # the tty is now a live single-key stream: let program-level <TYI>/<TTYECHO>
-        # read/control it directly (ch11.8) while we are blocked in _eval_print.
+        # read/control it directly (ch11.8) while we are blocked in _eval_print, and
+        # arm the EVAL poll so a typed ^S/^O aborts a running evaluation (ch1.2).
         interp._tty_fd = fd
+        from .subrs.interrupts import _arm
+        _arm(interp)
         while True:
             try:
                 ch = sys.stdin.read(1)

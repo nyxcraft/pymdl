@@ -334,7 +334,11 @@ def _arm(interp):
     interp._int_armed = (len(getattr(interp, "_int_timers", ()))
                          + (1 if getattr(interp, "_ipc", None) else 0)
                          + (1 if getattr(interp, "_gc_cb", None) else 0)
-                         + (1 if getattr(interp, "_block_armed", False) else 0))
+                         + (1 if getattr(interp, "_block_armed", False) else 0)
+                         # a live terminal: the poll checks it for typed interrupt
+                         # characters (^S/^O/^G) during a running eval (ch1.2).  Only
+                         # interactive sessions set _tty_fd, so batch/tests pay nothing.
+                         + (1 if getattr(interp, "_tty_fd", None) is not None else 0))
 
 
 def _add_timer(interp, name, interval, repeat):
@@ -369,7 +373,39 @@ def _poll(interp):
                 _fire(interp, ih, [])
         if due:
             _arm(interp)
+    _drain_tty(interp)
     _drain_queue(interp)
+
+
+def _drain_tty(interp):
+    """During a running EVAL, check the live terminal (``interp._tty_fd``) for typed
+    interrupt characters (ch1.2 / ch21.8.1): deliver each *active* one (^S/^O/^G) as
+    a "CHAR" interrupt -- so QUITTER aborts -- and buffer the rest in ``_tty_pushback``
+    for a subsequent <TYI>, so the poll never steals the program's own input."""
+    fd = getattr(interp, "_tty_fd", None)
+    if fd is None:
+        return
+    import select
+    import os
+    try:
+        if not select.select([fd], [], [], 0)[0]:
+            return
+        data = os.read(fd, 256)
+    except (OSError, ValueError):
+        return
+    if not data:
+        return
+    active = getattr(interp, "_active_chars", None)
+    if active is None:
+        active = set(_DEFAULT_ACTIVE)
+    ch = interp.gval("INCHAN") if interp.gassigned("INCHAN", None) else T.False_()
+    ih = _find_ih(interp, T.String("CHAR"), which=ch)
+    pushback = interp.__dict__.setdefault("_tty_pushback", [])
+    for c in data.decode("latin-1"):
+        if c in active and _is(ih, "IHEADER") and ih.nth(2).value == 0:
+            _fire(interp, ih, [T.Character(c), ch])     # may abort (QUITTER)
+        else:
+            pushback.append(c)
 
 
 # called from eval at a throttled cadence when sources are armed (see eval.py)
@@ -560,9 +596,16 @@ def s_activate_chars(interp, args):
 
 @subr("QUITTER")
 def s_quitter(interp, args):
-    """The built-in "CHAR" handler for ^G/^S on ,INCHAN (ch21.8.1).  pymdl has no
-    real terminal control characters, so this is a benign no-op handler."""
-    return T.False_()
+    """The built-in "CHAR" handler for ^S/^O/^G on ,INCHAN (ch21.8.1 / ch1.2).
+    ^S and ^O abort the running evaluation back to the listener (surfaced as a
+    KeyboardInterrupt, which the interactive listener catches as ;ABORTED, just
+    like ^C).  ^G is the *recoverable* interrupt -- not yet implemented (Tier B) --
+    so it is left a no-op here."""
+    c = args[0].ch if args and isinstance(args[0], T.Character) else ""
+    if c in ("\x13", "\x0f"):                     # ^S (abort), ^O (flush + abort)
+        interp._aborting = True
+        raise KeyboardInterrupt
+    return T.False_()                             # ^G etc.: no-op for now
 
 
 def on_input_chars(interp, line):

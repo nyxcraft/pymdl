@@ -125,6 +125,35 @@ def test_tyi_reads_live_key_in_interactive_mode():
     os.close(r)
 
 
+def test_keyboard_interrupt_during_running_eval():
+    # ch1.2: a typed ^S/^O aborts a *running* evaluation; the eval poll reads the
+    # live tty (interp._tty_fd), delivers active chars as the "CHAR" interrupt (the
+    # appendix-5 QUITTER handler), and buffers the rest for <TYI>.
+    import pytest
+    from pymdl.subrs.interrupts import _poll, _arm
+    i = pymdl.new_interpreter()
+    r, w = os.pipe()
+    i._tty_fd = r
+    _arm(i)                                       # a live tty arms the eval poll
+    # a non-active char typed during eval is buffered, not lost, and read by TYI
+    os.write(w, b"X")
+    _poll(i)
+    assert unparse(pymdl.evaluate_str("<TYI>", i)) == "!\\X"
+    # ^S is active -> QUITTER aborts (surfaced as KeyboardInterrupt, like ^C)
+    os.write(w, b"\x13")
+    with pytest.raises(KeyboardInterrupt):
+        _poll(i)
+    os.close(r); os.close(w)
+    # end to end: a ^S pending on the tty aborts a running loop
+    j = pymdl.new_interpreter()
+    r2, w2 = os.pipe(); j._tty_fd = r2; _arm(j)
+    os.write(w2, b"\x13")
+    with pytest.raises(KeyboardInterrupt):
+        pymdl.evaluate_str(
+            "<REPEAT ((N 0)) <COND (<G? .N 5000000> <RETURN>)> <SET N <+ .N 1>>>", j)
+    os.close(r2); os.close(w2)
+
+
 def test_ttyecho_toggles_terminal_echo_in_interactive_mode():
     import pty, termios
     i = pymdl.new_interpreter()

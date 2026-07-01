@@ -406,6 +406,9 @@ def s_tyi(interp, args):
     ch = args[0] if args else None
     if (fd is not None and _is_terminal_chan(ch)
             and getattr(interp, "_active_reader", None) is None):
+        pb = interp.__dict__.get("_tty_pushback")
+        if pb:                                   # a char the eval-poll read ahead
+            return T.Character(chr(ord(pb.pop(0)) & 0x7f))
         import os
         try:
             b = os.read(fd, 1)
