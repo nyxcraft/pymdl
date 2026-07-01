@@ -164,7 +164,7 @@ def test_float_print_format():
 def test_hash_type_primtype_check():
     # §6.3.4: a #TYPE literal must name a TYPE whose TYPEPRIM equals the object's
     # PRIMTYPE -- the reader now enforces this (interp-aware), like <CHTYPE>.
-    from pymdl import new_interpreter
+    from pymdl import new_interpreter, evaluate
     from pymdl.reader import Reader, ReadError
     ip = new_interpreter()
     with pytest.raises(ReadError):
