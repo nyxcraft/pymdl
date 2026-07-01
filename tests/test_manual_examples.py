@@ -581,7 +581,8 @@ def test_ch7_circular_length_errors():
     assert ev('<LENGTH (1 2 3 4 5)>') == '5'
     assert ev('<LENGTH <ILIST 100000>>') == '100000'   # no false 2^20 cap
     ev('<SET A (1 2 3)>')
-    ev('<PUTREST <REST .A 2> .A>')                      # make A circular
+    # make A circular; don't PRINT the result (it's now circular -> would raise)
+    evaluate(ip, read('<PUTREST <REST .A 2> .A>'))
     for expr in ('<LENGTH .A>', '<NTH .A 7>', '.A'):    # LENGTH / NTH / PRINT-spine
         with pytest.raises(MDLError):
             unparse(evaluate(ip, read(expr)))

@@ -174,8 +174,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `TYPE`→`PRIMTYPE` change) is a no-op. Making it faithful strips the game's `NEWTYPE`/
     `TUPLE` structures to their primtype and trips the game's DECLs (`SET FS is a VECTOR`,
     `SET PAIRS is a VECTOR`) — incompatible with pymdl's hybrid load, like the DEFINE guard.
-  - `LENGTH`/`NTH`/`PRINT` of a circular structure raise a "circular structure" error
-    (Floyd's cycle detection) instead of looping forever as real MDL does (§7.8).
+  - Circular structures raise an error rather than looping forever as real MDL does (§7.8).
 - **Chapter 8 (truth).** No gaps.
 - **Chapter 9 (functions / argument lists).** Differences:
   - An `ACTIVATION` is represented as a magic `ATOM` (PNAME `ACTIVATION` with a hidden
