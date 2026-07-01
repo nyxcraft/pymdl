@@ -475,9 +475,14 @@ def test_ch21_ipc_domain_sockets():
         evB('<ON "IPC" ,IPCH 1>')
         assert evA('<SEND "worker" "1" "hello" 0 "boss" "1">') == 'T'
         assert evA('<SEND "ghost" "x" "hi">') == '#FALSE ()'   # no listener
+        # SEND-WAIT blocks until accepted (23.4.1); a listener is present -> T
+        assert evA('<SEND-WAIT "worker" "1" "hi2" 0 "boss" "1">') == 'T'
         time.sleep(0.15)
-        evB('<SLEEP 0>')                              # poll delivers the message
-        assert evB(',GOT') == '("hello")'
+        evB('<SLEEP 0>')                              # poll delivers the messages
+        assert evB(',GOT') == '("hi2" "hello")'
+        # no timeout by default (would hang); the host safety knob bounds it
+        A.send_wait_timeout = 0.2
+        assert evA('<SEND-WAIT "ghost" "x" "hi">') == '#FALSE ()'
     finally:
         evB('<IPC-OFF>')
 

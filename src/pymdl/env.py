@@ -158,6 +158,9 @@ class Interpreter:
         self._int_tick = 0                   # eval-poll throttle counter
         self._rmon = {}                      # ch21.8.9 READ monitors (slot-key -> IHEADER)
         self._wmon = {}                      # ch21.8.9 WRITE monitors
+        # host safety knob: max seconds <SEND-WAIT> blocks before giving up
+        # (#FALSE).  None = faithful (ch23.4.1 "hangs until someone wants it").
+        self.send_wait_timeout = None
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

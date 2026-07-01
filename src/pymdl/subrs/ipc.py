@@ -159,16 +159,30 @@ def s_send(interp, args):
 
 @subr("SEND-WAIT")
 def s_send_wait(interp, args):
-    """<SEND-WAIT ...> -- like SEND, but retry until accepted (ch23.4.1).  Capped
-    so it cannot hang a session indefinitely."""
+    """<SEND-WAIT othern1 othern2 body type myn1 myn2> -- like SEND, but block
+    until the message is accepted, returning T (ch23.4.1: "hangs until someone
+    wants it" -- the manual specifies no timeout).
+
+    It retries the send indefinitely (another process may start listening at any
+    moment), polling interrupts each slice so emulated timers, ^G, and IPC/GC
+    handlers still fire during the wait (ch21.7.1 -- interrupts occur at
+    well-defined points, including blocking waits) and can break it via a
+    non-local exit.
+
+    Host safety knob: if ``interp.send_wait_timeout`` is set (seconds), give up
+    after that long and return #FALSE.  Default None keeps the faithful block."""
     if len(args) < 2:
         raise MDLError("SEND-WAIT needs: othern1 othern2 [body type myn1 myn2]", *args)
-    deadline = time.monotonic() + 5.0
-    while time.monotonic() < deadline:
+    from .interrupts import _poll
+    timeout = getattr(interp, "send_wait_timeout", None)
+    deadline = None if timeout is None else time.monotonic() + float(timeout)
+    while True:
         if _do_send(interp, args):
             return T.Atom("T")
-        time.sleep(0.05)
-    return T.False_()
+        if deadline is not None and time.monotonic() >= deadline:
+            return T.False_()            # host-configured give-up (not faithful default)
+        _poll(interp)                    # let armed interrupts fire during the wait
+        time.sleep(0.02)
 
 
 @subr("IPC-HANDLER")
