@@ -13,8 +13,24 @@ from .subrs.system import seed_random
 from .loader import load_source, LoadReport
 
 
-def new_interpreter() -> Interpreter:
-    """A fresh interpreter with all built-in SUBR/FSUBRs installed."""
+def new_interpreter(send_wait_timeout=None, daemons=None,
+                    demsig_strict=False) -> Interpreter:
+    """A fresh interpreter with all built-in SUBR/FSUBRs installed.
+
+    ``send_wait_timeout`` (seconds) is the host safety knob for <SEND-WAIT>:
+    None (default) is faithful -- it blocks until the message is accepted
+    (ch23.4.1) -- while a number bounds the wait, after which SEND-WAIT gives up
+    and returns #FALSE.  Also settable later via ``interp.send_wait_timeout``.
+
+    ``daemons`` is a name -> callback mapping for <DEMSIG name> (ch23.4.5): each
+    callback is a Python callable(interp, name) or an MDL applicable, invoked when
+    that daemon is signalled (DEMSIG then returns T).  Also mutable later via
+    ``interp.daemons``.
+
+    ``demsig_strict`` (dev aid): when True, <DEMSIG name> for an unregistered
+    daemon raises a loud diagnostic instead of the faithful #FALSE, so missing
+    host wiring is caught.  Also settable via ``interp.demsig_strict``.
+    """
     import sys as _sys
     # our evaluator uses ~7 Python frames per MDL call; give the eval depth
     # guard (eval._MAX_DEPTH) headroom to fire as a clean MDLError before
@@ -22,6 +38,10 @@ def new_interpreter() -> Interpreter:
     if _sys.getrecursionlimit() < 12000:
         _sys.setrecursionlimit(12000)
     interp = Interpreter()
+    interp.send_wait_timeout = send_wait_timeout
+    interp.demsig_strict = demsig_strict
+    if daemons:
+        interp.daemons.update(daemons)
     register_all(interp)
     # version stamp: an MDL program's `<L? ,MUDDLE 100>` gate must be false (we target 104+)
     interp.setg("MUDDLE", types.Fix(105))

@@ -198,9 +198,24 @@ def s_valret(interp, args):
 
 @subr("DEMSIG")
 def s_demsig(interp, args):
-    """<DEMSIG daemon> -- signal an ITS daemon to run; none exist here, so it
-    returns #FALSE () (ch23.4.5)."""
-    return T.False_()
+    """<DEMSIG daemon:string> -- signal a system daemon to run; T if it exists,
+    else #FALSE () (ch23.4.5).  pymdl has no ITS daemons, but a host may register
+    one in ``interp.daemons`` (name -> a Python callable(interp, name), or an MDL
+    applicable): DEMSIG then invokes it and returns T.  Unregistered names, and
+    the default empty registry, give #FALSE -- the manual's "no such daemon"."""
+    name = args[0].value if args and isinstance(args[0], T.String) else None
+    cb = (getattr(interp, "daemons", None) or {}).get(name)
+    if cb is None:
+        if getattr(interp, "demsig_strict", False):    # dev: catch un-wired daemons
+            raise MDLError("DEMSIG: no daemon registered (interp.daemons)", args[0]
+                           if args else T.False_())
+        return T.False_()
+    if T.is_applicable(cb):                     # an MDL applicable registered as a daemon
+        from .. import eval as _ev
+        _ev.apply_evaluated(interp, cb, [])
+    elif callable(cb):                          # a Python callback
+        cb(interp, name)
+    return T.Atom("T")
 
 
 @subr("GET-NAME")

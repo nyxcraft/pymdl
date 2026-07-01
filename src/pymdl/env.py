@@ -161,6 +161,15 @@ class Interpreter:
         # host safety knob: max seconds <SEND-WAIT> blocks before giving up
         # (#FALSE).  None = faithful (ch23.4.1 "hangs until someone wants it").
         self.send_wait_timeout = None
+        # host-registered system daemons for <DEMSIG name> (ch23.4.5): name(str)
+        # -> a Python callable(interp, name) or an MDL applicable.  Empty by
+        # default (no daemons -> DEMSIG returns #FALSE, as on a bare system).
+        self.daemons = {}
+        # dev knob: when True, <DEMSIG name> for an UNregistered daemon raises a
+        # loud diagnostic (so missing host wiring is caught) instead of the
+        # faithful #FALSE -- the documented contract real code relies on
+        # (RJS's <OR <DEMSIG> fallback>).  Off by default.
+        self.demsig_strict = False
 
     # -- SAVE/RESTORE: snapshot the mutable game state ----------------------
     # The whole MDL heap would be saved by the real interpreter; we snapshot the

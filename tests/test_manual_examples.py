@@ -459,6 +459,46 @@ def test_ch21_char_interrupt():
     assert ev(',LOG') == '()'                          # nothing fired
 
 
+def test_demsig_daemon_registry():
+    # docs/mdl/23.4.5 -- DEMSIG signals a named system daemon: T if it exists,
+    # else #FALSE.  pymdl has none by default (-> #FALSE, the RJS/COMBAT "not
+    # available" path); a host registers one via interp.daemons (Python callback
+    # or MDL applicable), which DEMSIG then fires, returning T.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<DEMSIG "GUNNER">') == '#FALSE ()'         # unregistered
+    log = []
+    ip.daemons["GUNNER"] = lambda interp, name: log.append(name)
+    assert ev('<DEMSIG "GUNNER">') == 'T' and log == ["GUNNER"]
+    # the real RJS idiom <OR <DEMSIG name> fallback> degrades gracefully
+    assert ev('<OR <DEMSIG "NOPE"> "sorry">') == '"sorry"'
+    # registered at construction, and an MDL applicable works as a daemon
+    jp = new_interpreter(daemons={"COMSYS": None})
+    jp.daemons["COMSYS"] = evaluate(jp, read('<FUNCTION () <SETG RAN T>>'))
+    assert unparse(evaluate(jp, read('<DEMSIG "COMSYS">'))) == 'T'
+    assert unparse(evaluate(jp, read(',RAN'))) == 'T'
+    # dev knob: strict mode makes an unregistered daemon a loud error (not silent
+    # #FALSE), so missing host wiring is caught; a registered one is unaffected
+    sp = new_interpreter(demsig_strict=True)
+    with pytest.raises(MDLError):
+        evaluate(sp, read('<DEMSIG "GUNNER">'))
+    sp.daemons["GUNNER"] = lambda interp, name: None
+    assert unparse(evaluate(sp, read('<DEMSIG "GUNNER">'))) == 'T'
+
+
+def test_send_wait_timeout_knob():
+    # ch23.4.1 -- SEND-WAIT is faithfully unbounded (blocks until accepted); the
+    # host safety knob (constructor arg or interp.send_wait_timeout) bounds it.
+    import os, tempfile, time
+    os.environ["PYMDL_IPC_DIR"] = tempfile.mkdtemp()
+    ip = new_interpreter(send_wait_timeout=0.2)          # set at construction
+    assert ip.send_wait_timeout == 0.2
+    t0 = time.monotonic()
+    assert unparse(evaluate(ip, read('<SEND-WAIT "ghost" "x" "hi">'))) == '#FALSE ()'
+    assert 0.15 < time.monotonic() - t0 < 2.0            # gave up ~0.2s, didn't hang
+    assert new_interpreter().send_wait_timeout is None   # default faithful
+
+
 def test_ch21_ipc_domain_sockets():
     # docs/mdl/23.4 / 21.8.12 -- IPC over a Unix domain socket between two
     # interpreters; an incoming message fires the "IPC" interrupt.
