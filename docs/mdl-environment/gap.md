@@ -244,19 +244,15 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     and changes no references — §22.9.1 says it returns *old* after redirecting all references
     from *old* to *new*.
 
-- **Chapter 23 (MDL as a system process).** Differences:
-  - `DEMSIG` always returns `#FALSE` — there is no ITS daemon-signalling mechanism (§23.4.5).
-  - Not initially *listening* on IPC: the built-in `IPC-HANDLER` is pre-installed (§23.4.4),
-    but the datagram socket is opened only by an explicit `<IPC-ON>` (auto-binding a per-name
-    socket at every interpreter init would collide across interpreters).
+- **Chapter 23 (MDL as a system process).** One difference:
+  - No built-in ITS daemons: `<DEMSIG name>` returns `#FALSE` for the daemons ITS ships
+    (`COMSYS`/etc.); a host supplies its own via `interp.daemons` (§23.4.5).
 
 - **Chapter 24 (efficiency and tastefulness).** No gaps. (Advisory/style chapter — no new
   primitives.)
 
-- **Appendix 1 (a look inside).** Internal storage model only (36-bit TYPE/value pairs, dope
-  words, byte pointers, binding blocks/SPECBIND, the global stack, `bindid` shallow binding,
-  UUO call mediation); pymdl uses Python objects. No observable SUBR or behavior beyond the
-  chapter entries above.
+- **Appendix 1 (a look inside).** PDP-10 internal storage model only; pymdl uses Python
+  objects. No observable difference beyond the chapter entries above.
 
 - **Appendix 2 (predefined subroutines).** No gaps.
 

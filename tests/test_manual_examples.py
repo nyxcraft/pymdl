@@ -436,6 +436,21 @@ def test_ch23_ipc_remote_eval():
         evB('<IPC-OFF>')
 
 
+def test_ch23_ipc_handler_prints_from_type_and_to():
+    # docs/mdl/23.4.2 -- the built-in IPC-HANDLER prints body, whom-from, the type
+    # (if not 0), and whom-TO (the 6-arg form, when the addressee differs from
+    # this process's UNAME/JNAME).
+    import io
+    ip = new_interpreter(); ip.out = io.StringIO()
+    def fire(s):
+        ip.out = io.StringIO(); evaluate(ip, read(s)); return ip.out.getvalue().strip()
+    assert fire('<IPC-HANDLER "hi" 0 "boss" "1">') == '[IPC from boss 1] hi'
+    assert fire('<IPC-HANDLER "hi" 5 "boss" "1">') == '[IPC from boss 1 type 5] hi'
+    # 6-arg: the addressee is included (was dropped before)
+    assert fire('<IPC-HANDLER "hi" 0 "boss" "1" "other" "job">') \
+        == '[IPC from boss 1 to other job] hi'
+
+
 def test_ch21_char_interrupt():
     # docs/mdl/21-interrupts.md 21.8.1 -- "CHAR": an "interesting" input character
     # fires the handler (char, channel) and is omitted from the input stream.

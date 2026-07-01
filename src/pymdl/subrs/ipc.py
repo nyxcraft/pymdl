@@ -193,9 +193,16 @@ def s_ipc_handler(interp, args):
     typ = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
     f1 = args[2].value if len(args) > 2 and isinstance(args[2], T.String) else ""
     f2 = args[3].value if len(args) > 3 and isinstance(args[3], T.String) else ""
+    # 6-arg form (ch23.4.2): the addressee (whom it is TO) is supplied only when
+    # it differs from this process's <UNAME>/<JNAME>; print it too.
+    to = ""
+    if len(args) > 5:
+        t1 = args[4].value if isinstance(args[4], T.String) else ""
+        t2 = args[5].value if isinstance(args[5], T.String) else ""
+        to = " to %s %s" % (t1, t2)
     from ..printer import princ
-    msg = "\n[IPC from %s %s%s] %s\n" % (
-        f1, f2, ("" if typ == 0 else " type %d" % typ), princ(body))
+    msg = "\n[IPC from %s %s%s%s] %s\n" % (
+        f1, f2, ("" if typ == 0 else " type %d" % typ), to, princ(body))
     interp.out.write(msg)
     if typ == 1 and isinstance(body, T.String):
         from ..reader import Reader
