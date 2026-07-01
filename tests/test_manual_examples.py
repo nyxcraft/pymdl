@@ -129,6 +129,21 @@ def test_ch5_read_remembers_comments():
     assert run('<GET <2 .M> COMMENT>') == '"inner"'            # on the inner list (REST 0)
 
 
+def test_ch5_top_level_comment_on_channel(tmp_path):
+    # docs/mdl 13 -- a top-level comment (no structure position) that FOLLOWS the
+    # object is PUT on the CHANNEL; if none follows, READ removes it.  So a reader
+    # looks for it via <GET channel COMMENT> after each READ.
+    (tmp_path / "f.mud").write_text('<+ 1 2> ;"trailing" <+ 3 4>\n')
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<SET C <OPEN "READ" "f.mud">>')
+    assert ev('<READ .C>') == '<+ 1 2>'
+    assert ev('<GET .C COMMENT>') == '"trailing"'              # the following comment
+    assert ev('<READ .C>') == '<+ 3 4>'
+    assert ev('<GET .C COMMENT>') == '#FALSE ()'               # none follows -> removed
+
+
 def test_ch5_function_application_and_scope():
     # docs/mdl/05-simple-functions.md -- applying a #FUNCTION literal; arg ATOMs
     # are rebound (restored after), non-arg SETs persist.

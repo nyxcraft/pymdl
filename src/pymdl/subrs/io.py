@@ -275,7 +275,23 @@ def s_read(interp, args):
                     if not obj.items:
                         continue                  # empty splice: read the next object
                     obj = obj.items[0]            # non-empty: the first spliced object
+                # ch13: a top-level comment FOLLOWING the object is PUT on the
+                # CHANNEL (removed if none), so a reader can look for it after each
+                # READ.  Look ahead past trailing whitespace -- which consumes and
+                # captures a following top-level comment -- but only keep the
+                # advanced position when a comment was actually there, so a plain
+                # <READ> doesn't otherwise swallow inter-object whitespace.
+                after_obj = r.i
+                r.top_comment = None
+                try:
+                    r._skip_ws()
+                except Exception:
+                    pass
+                if r.top_comment is None:
+                    r.i = after_obj
                 ch._filepos = r.i
+                from .assoc import putprop
+                putprop(interp, ch, r._intern_bare("COMMENT"), r.top_comment)
                 return obj
         line = interp._read_line()
         return _read1(line) if line else T.False_()

@@ -127,10 +127,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `RANDOM` is not bit-compatible with real MDL's generator, so its sequence isn't
     authoritative (deterministic by default; `seed_random` / `repl --random` vary it).
 - **Chapter 4 (values of atoms).** No gaps.
-- **Chapter 5 (simple functions).** One difference:
-  - A top-level comment (`;obj` outside any structure) isn't attached to the CHANNEL (§13):
-    `READ` associates comments with their structure position (`<REST struct P-1>`), but a
-    comment with no structure position — which the manual `PUT`s on the channel — is dropped.
+- **Chapter 5 (simple functions).** No gaps.
 - **Chapter 6 (data types).** Differences:
   - `EVALTYPE` is a no-op (§6.4.4): a custom evaluation rule isn't honored
     (`<EVALTYPE GRITCH LIST>` then `#GRITCH (A <+ 1 2>)` stays unevaluated), and the 1-arg
@@ -185,10 +182,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `LEGAL?` of a `LOCD` to an `LVAL` whose binding has been popped returns `T` (and `IN`
     still works) rather than going illegal (§12.1.1) — same architectural cause as the ch9
     `TUPLE`/`ACTIVATION` note: pymdl keeps stack bindings alive (Python GC).
-- **Chapter 13 (association / properties).** One difference:
-  - READ doesn't remember comments: a `;comment` isn't attached to the following object's
-    position as a `COMMENT` association (`<GET <REST .N 2> COMMENT>`), and a top-level
-    comment isn't `PUT` on the CHANNEL (§13.3; the ch5-deferred feature).
+- **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:
   - The runtime SET/arg DECL enforcement checks `[REST …]`/`[OPT …]` tails *shallowly*
     (only the first repetition), so a wrong-typed later element passes during a `SET` or
