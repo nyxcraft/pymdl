@@ -264,7 +264,8 @@ class _Seq(Object):
         return hash((self.type_name, tuple(self.items)))
 
 
-_CYCLE_CAP = 1 << 20         # walk guard for a self-referential LIST (fail-safe)
+_CYCLE_CAP = 1 << 20         # backstop guard for a self-referential LIST (Floyd's
+                            # tortoise/hare in _nodes is the primary detector)
 _CONS_GEN = [0]              # bumped only by a *relink* PUTREST (head/middle splice);
                             # a tail append uses a per-node ._tailgen instead, so
                             # appending one list doesn't invalidate every other's cache
@@ -297,14 +298,25 @@ class _ConsList(_Seq):
         return m
 
     def _nodes(self):
-        node = self
+        # Walk the spine, yielding each cons node.  A self-referencing LIST would
+        # make this loop forever -- real MDL does exactly that (ch7.8: "recursion
+        # begins and never terminates"), but pymdl detects the cycle with Floyd's
+        # tortoise/hare and raises rather than hanging.  So LENGTH/NTH/PRINT of a
+        # circular structure raise a "circular structure" error (MDL instead hangs).
+        slow = hare = self
         steps = 0
-        while not node._empty():
-            yield node
-            node = node._rest()
+        while not slow._empty():
+            yield slow
+            slow = slow._rest()
+            if not hare._empty():
+                hare = hare._rest()
+            if not hare._empty():
+                hare = hare._rest()
             steps += 1
-            if steps > _CYCLE_CAP:           # cyclic LIST: stop (fail-safe, like PRINT)
-                return
+            if (hare is slow and not slow._empty()) or steps > _CYCLE_CAP:
+                from .env import MDLError
+                raise MDLError(
+                    "circular structure: traversal would not terminate (ch7.8)")
 
     def _flat(self) -> _PyList["_ConsList"]:
         """The cons nodes from here to the end, cached until this spine changes.

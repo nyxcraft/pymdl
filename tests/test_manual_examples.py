@@ -571,6 +571,22 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_ch7_circular_length_errors():
+    # docs/mdl/07-structured-objects.md §7.8: real MDL LENGTH/NTH of a circular LIST
+    # loops forever.  pymdl detects the cycle (Floyd's) and raises instead of hanging
+    # or returning a bogus finite count; finite lists (even long ones) are unaffected.
+    from pymdl import MDLError
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<LENGTH (1 2 3 4 5)>') == '5'
+    assert ev('<LENGTH <ILIST 100000>>') == '100000'   # no false 2^20 cap
+    ev('<SET A (1 2 3)>')
+    ev('<PUTREST <REST .A 2> .A>')                      # make A circular
+    for expr in ('<LENGTH .A>', '<NTH .A 7>', '.A'):    # LENGTH / NTH / PRINT-spine
+        with pytest.raises(MDLError):
+            unparse(evaluate(ip, read(expr)))
+
+
 def test_ch7_self_reference_print_limit():
     # docs/mdl/07-structured-objects.md §7.8: real MDL PRINT of a self-referencing
     # structure recurses until PDL overflow.  pymdl matches that by DEFAULT (raise);
