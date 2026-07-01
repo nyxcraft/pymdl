@@ -549,6 +549,23 @@ class Locative(Object):
         self.container = container
         self.key = key
         self.type_name = type_name
+        # for a LOCD to an LVAL binding (from LLOC): the FUNCTION/PROG frame that
+        # owns that binding.  When the frame returns (dead), the locative is
+        # illegal even if the ATOM is later re-bound at the same stack slot
+        # (ch12.1.1) -- index alone can't tell the old binding from a new one.
+        self._frame = None
+
+    def illegal(self) -> bool:
+        """A LOCD/LOCx is illegal (LEGAL? -> #FALSE) once the binding it points at
+        is gone: its owning frame died, or its LVAL/GVAL slot no longer exists."""
+        fr = self._frame
+        if fr is not None and getattr(fr, "dead", False):
+            return True
+        if self.kind == "list":
+            return not (0 <= self.key < len(self.container))
+        if self.kind == "dict":
+            return self.key not in self.container
+        return False
 
     @property
     def primtype(self):                  # each locative TYPE is its own PRIMTYPE (appendix 3)
@@ -558,6 +575,8 @@ class Locative(Object):
         from .env import MDLError
         if self.kind == "asoc":                    # locative to an ASOC's value
             return self.container.value
+        if self._frame is not None and getattr(self._frame, "dead", False):
+            raise MDLError("locative points to an unbound LVAL")   # frame returned
         if self.kind == "dict":
             if self.key not in self.container:
                 raise MDLError("locative points to a vanished GVAL")
@@ -573,6 +592,8 @@ class Locative(Object):
         if self.kind == "asoc":                    # locative to an ASOC's value
             self.container.value = val
             return val
+        if self._frame is not None and getattr(self._frame, "dead", False):
+            raise MDLError("locative points to an unbound LVAL")   # frame returned
         if self.kind == "dict":
             self.container[self.key] = val
         elif self.kind == "list":

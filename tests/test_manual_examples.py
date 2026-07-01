@@ -1208,6 +1208,29 @@ def test_ch12_locatives():
     ])
 
 
+def test_ch12_locd_goes_illegal_after_frame_returns():
+    # docs/mdl/12-locatives.md 12.1.1 -- a LOCD to an LVAL "breaks just like a
+    # TUPLE": once its binding is unbound (the frame returned), LEGAL? is #FALSE
+    # and IN/SETLOC error.  It stays illegal even if the ATOM is re-bound (the
+    # locative is to *that* binding, not the stack slot).
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<DEFINE F (A) <LLOC A>>')
+    ev('<SET L <F 5>>')
+    assert ev('<LEGAL? .L>') == '#FALSE ()'            # binding popped -> illegal
+    with pytest.raises(MDLError):
+        ev('<IN .L>')
+    ev('<F 6>')                                        # re-bind A at the same slot
+    assert ev('<LEGAL? .L>') == '#FALSE ()'            # still the dead binding
+    # while the binding is live, the locative is independent of re-binding (12.1.1)
+    ev('<DEFINE K (X) <PROG ((LX <LLOC X>)) <PROG ((X 100)) <IN .LX>>>>')
+    assert ev('<K 7>') == '7'                          # the captured binding, not 100
+    # a GLOC (global slot) does not go illegal
+    ev('<SETG GG 1>')
+    assert ev('<LEGAL? <GLOC GG>>') == 'T'
+
+
 def test_ch10_mapret_mapstop():
     # docs/mdl/10-looping.md 10.3 -- MAPRET contributes 0+ values per iteration
     # and continues; MAPSTOP adds its args then forces the finalizer.

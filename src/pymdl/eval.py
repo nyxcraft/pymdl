@@ -439,6 +439,9 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     finally:
         if pushed_frame:
             interp._frames.pop()
+            act.dead = True            # the call has returned: ACTIVATIONs / TAGs /
+            # LOCDs into this frame's bindings are now illegal (ch10.4 / ch12.1.1),
+            # exactly as a PROG/REPEAT marks itself dead on exit.
         for name in reversed(bound):
             interp.unbind(name)
 

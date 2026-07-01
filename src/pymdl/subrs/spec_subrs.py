@@ -93,6 +93,8 @@ def s_legalp(interp, args):
     # into a PROG/REPEAT/FUNCTION that has returned (ch10.4).  Other pymdl values
     # never do (Python keeps them alive), so they are always legal.
     o = args[0] if args else None
+    if isinstance(o, T.Locative):                   # LOCD/LOCx: dead frame or gone slot
+        return T.False_() if o.illegal() else TRUE
     act = getattr(o, "activation", None) or getattr(o, "_activation", None)
     if act is not None and getattr(act, "dead", False):
         return T.False_()
@@ -630,8 +632,15 @@ def s_lloc(interp, args):
         idx = _binding_index_at(interp, a.name, _frame_act(args[1]))
         if idx is None:
             raise MDLError("LLOC of an unbound ATOM", a)
-        return T.Locative("list", stk, idx, "LOCD")
-    return T.Locative("list", stk, len(stk) - 1, "LOCD")
+    else:
+        idx = len(stk) - 1
+    loc = T.Locative("list", stk, idx, "LOCD")
+    # capture the frame that owns this binding, so the locative goes illegal when
+    # that frame returns -- even if the ATOM is later re-bound (ch12.1.1)
+    frames = interp.lval_frames.get(a.name)
+    if frames and 0 <= idx < len(frames):
+        loc._frame = frames[idx]
+    return loc
 
 
 @subr("GLOC")

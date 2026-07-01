@@ -165,9 +165,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `ENVIRONMENT`, and `EVAL`/`SET`/`LVAL`/`VALUE`/`BOUND?`/`ASSIGNED?`/`UNASSIGN` ignore a
     final `ENVIRONMENT` argument (§9.7, §9.7.1) — so `<EVAL obj env>` evaluates in the
     current environment (the WRONG/RIGHT and "correct INC" idioms don't distinguish envs).
-  - `LEGAL?` always returns `T` for a `TUPLE`/`ACTIVATION` returned from its generating
-    Function (§9.2.1, §9.8): pymdl keeps stack objects alive (Python GC), so they never go
-    "illegal". Architectural.
+  - `LEGAL?` always returns `T` for a `TUPLE` returned from its generating Function
+    (§9.2.1): pymdl keeps the TUPLE alive (Python GC), so it never goes "illegal". (An
+    `ACTIVATION` and a `LOCD` to an LVAL *do* go illegal — their owning frame is marked dead
+    on return.)
 - **Chapter 10 (looping).** No gaps.
 - **Chapter 11 (input/output).** Differences, all environment-class (pymdl has no
   PDP-10/ITS host):
@@ -178,10 +179,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     Tenex `"NET:host:port"` form and `NETSTATE`/`NETACC` codes aren't the original (§11.10).
   - `ECHOPAIR` (tying an input/output channel pair for rubout echo), display modes, and
     the ITS pseudo-terminal `READCHR`→`-1` convention have no analogue (§11.8).
-- **Chapter 12 (locatives).** One difference:
-  - `LEGAL?` of a `LOCD` to an `LVAL` whose binding has been popped returns `T` (and `IN`
-    still works) rather than going illegal (§12.1.1) — same architectural cause as the ch9
-    `TUPLE`/`ACTIVATION` note: pymdl keeps stack bindings alive (Python GC).
+- **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:
   - The runtime SET/arg DECL enforcement checks `[REST …]`/`[OPT …]` tails *shallowly*
@@ -199,8 +197,14 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement
     RecursionErrors during load.
 - **Chapter 15 (lexical blocking / OBLISTs).** Differences:
-  - Recursive trailers `B!-A!-OB` aren't parsed — the reader errors ("SEGMENT did not
-    evaluate to a structure") instead of reading B in (A in OB) (§15.3).
+  - Recursive trailers `B!-A!-OB` (B in the OBLIST named by the ATOM A in OB, §15.3) aren't
+    read. The reader change is small, but the only occurrences are library-internal
+    (`npck.mud`'s `<BLOCK (<MOBLIST IPKG!-PKG!-PACKAGE 23> …)>`, `nlupcr`'s
+    `OPCODE!-OP!-PACKAGE`); parsing them activates that BLOCK, which rebinds `.OBLIST` and
+    relocates npck's definitions into its real package OBLISTs — conflicting with pymdl's
+    reimplemented package system (`pkgsys.py`), which relies on those forms being skipped. So
+    it's entangled with the package-system reimplementation, not a standalone reader fix; no
+    game/user code uses recursive trailers.
   - An `OBLIST` prints as bare `#OBLIST` (no bucket contents) (§15.4) — abbreviated to avoid
     the huge/self-referential dump.
 
