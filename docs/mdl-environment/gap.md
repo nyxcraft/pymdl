@@ -169,11 +169,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `ALLTYPES` returns a fresh VECTOR, not the interpreter's own TYPE vector (§6.4.1 "look,
     but don't touch"), so the game's `<PUT <ALLTYPES> 6 …>` is a no-op.
 - **Chapter 7 (structured objects).** Differences:
-  - Deliberate deviation: `REST` does **not** CHTYPE its result to the `PRIMTYPE` (§7.1.3) —
-    `<REST '<A B C>>` stays a `FORM`, and `<REST x 0>` (whose only documented effect is that
-    `TYPE`→`PRIMTYPE` change) is a no-op. Making it faithful strips the game's `NEWTYPE`/
-    `TUPLE` structures to their primtype and trips the game's DECLs (`SET FS is a VECTOR`,
-    `SET PAIRS is a VECTOR`) — incompatible with pymdl's hybrid load, like the DEFINE guard.
   - Circular structures raise an error rather than looping forever as real MDL does (§7.8).
 - **Chapter 8 (truth).** No gaps.
 - **Chapter 9 (functions / argument lists).** Differences:

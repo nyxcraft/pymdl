@@ -75,12 +75,41 @@ def s_lengthp(interp, args):
 _STRUCT = (T._Seq, T.String)
 
 
+# the canonical Python class for each PRIMTYPE (used by REST's CHTYPE-to-PRIMTYPE)
+_PRIM_CLASS = {"LIST": T.List, "VECTOR": T.Vector, "UVECTOR": T.Uvector,
+               "STRING": T.String, "BYTES": T.Bytes}
+
+
+def _to_primtype(v, prim):
+    """§7.1.3: the REST view CHTYPEd to its PRIMTYPE.  Usually just a TYPE relabel,
+    but FORM's view is a `Form` whose PRIMTYPE `LIST` must actually behave/PRINT as a
+    LIST, so reclass to the canonical class (sharing storage) when they differ."""
+    cls = _PRIM_CLASS.get(prim)
+    if cls is not None and type(v) is not cls:
+        r = object.__new__(cls)
+        r.store, r.offset, r.type_name = v.store, v.offset, prim
+        end = getattr(v, "_end", None)
+        if end is not None:
+            r._end = end
+        cdr = getattr(v, "__dict__", {}).get("_cdr")
+        if cdr is not None:
+            r._cdr = cdr
+        return r
+    v.type_name = prim
+    return v
+
+
 @subr("REST")
 def s_rest(interp, args):
     o = args[0]
     n = args[1].value if len(args) > 1 else 1
     if isinstance(o, _STRUCT):
-        return o.view(n)                 # shares storage with the original
+        # §7.1.3: REST returns the structure (minus n elements) CHTYPEd to its
+        # PRIMTYPE -- e.g. REST of a FORM is a LIST; <REST x 0> does only that.
+        # Use the MDL-level PRIMTYPE (TYPEPRIM), not the Python storage class: a
+        # TUPLE's PRIMTYPE is TUPLE (appendix-3), so REST of a TUPLE stays a TUPLE.
+        from .spec_subrs import _primtype_of
+        return _to_primtype(o.view(n), _primtype_of(interp, o.type_name))
     raise MDLError(_E_NONSTRUC, o)
 
 

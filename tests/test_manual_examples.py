@@ -571,6 +571,21 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_ch7_rest_chtypes_to_primtype():
+    # docs/mdl/07-structured-objects.md §7.1.3: REST returns the structure CHTYPEd
+    # to its PRIMTYPE -- REST of a FORM is a LIST; <REST x 0> does only that change.
+    # Uses the MDL PRIMTYPE, so a TUPLE (PRIMTYPE TUPLE, appendix-3) stays a TUPLE.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev("<REST '<A B C>>") == '(B C)'             # FORM -> LIST
+    assert ev("<TYPE <REST '<A B C>>>") == 'LIST'
+    assert ev("<TYPE <REST '<A B C> 0>>") == 'LIST'     # <REST x 0>: type change only
+    assert ev("<TYPE <REST '(A B C)>>") == 'LIST'
+    assert ev("<TYPE <REST '[A B C]>>") == 'VECTOR'
+    assert ev('<TYPE <REST <TUPLE 1 2 3>>>') == 'TUPLE'  # TUPLE's PRIMTYPE is TUPLE
+    assert ev('<REST "abcd" 2>') == '"cd"'
+
+
 def test_ch7_circular_length_errors():
     # docs/mdl/07-structured-objects.md §7.8: real MDL LENGTH/NTH of a circular LIST
     # loops forever.  pymdl detects the cycle (Floyd's) and raises instead of hanging
