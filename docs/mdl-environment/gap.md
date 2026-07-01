@@ -33,17 +33,14 @@ are listed.
 - **Chapter 2 (the package system).** No gaps. (Full on-disk LIBMUD library file format /
   datfiles remain the ch4 deferral.)
 - **Chapter 3 (program writing / debugging aids).** Differences:
-  - `<DEBUG>`'s one-step debugger (§3.5) now runs its target to the correct result on
-    function-calling code (`<DEBUG <SQ 3>>` → 9), and the single-step machinery engages: the
-    `^B` BEGIN-CHAR handler arms `1STEP`, and each EVAL of the target RESUMEs the debugger
-    PROCESS with an EVLIN/EVLOUT TUPLE (thousands of step-hook fires). What does *not* surface
-    is the interactive step *display*: MAIN-LOOP's per-step level accounting (FRAME-COUNT /
-    CURLEV vs the DISMISS floor, tracked across the greenlet PROCESSes) keeps DSTATE off the
-    IPRINTER branch, so no `=> object` trace is printed and there are no per-step stops to
-    drive. So the debugger evaluates correctly but doesn't show its one-step trace headlessly.
-    (Was previously a hard hang — a HANDLER re-add self-cycle, fixed 2026-07-01.) See
-    [[project-debugr-resume]].
-  - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
+  - `<DEBUG>`'s one-step debugger (§3.5) evaluates its target but does not surface the
+    interactive step *display* (no `=> object` trace, no per-step stops): MAIN-LOOP's per-step
+    level accounting (FRAME-COUNT/CURLEV vs the DISMISS floor across the greenlet PROCESSes)
+    keeps DSTATE off the IPRINTER branch. See [[project-debugr-resume]].
+  - §3.10, RSUBR / PDP-10 machine-level: `RDFL` (§3.10.2, reloads compiled RSUBRs from
+    `<SETG`), `UN-DFL` (§3.10.3, writes DFLed functions back — 18-bit packed file pointers via
+    `GETBITS`/`BITS`), and the `UNLINK` package (§3.10.4: `UNLINK`/`PURE?`/`UNPURIFY` —
+    reference-VECTOR relinking, pure-page unmapping).
 - **Chapter 4 (the library system).** Differences:
   - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
     first rather than prompting the user to choose (no interactive console).
@@ -87,23 +84,11 @@ are listed.
   - Unassembler "UNASSM" (§7.3): `UNASSEMBLE`.
 - **Chapter 8 (informational aids).** Differences:
   - MUDCOM (§8.1): source diff / syntax checker (`MUDCHK`/`MUDLST`/`MUDFND`) — a PDP-10
-    assembly program with no high-level MDL source (the `mudcom.utt045` in the archive is an
-    unrelated list-utility library, not this program), so out of scope.
-  - MAT (§8.2): the authentic MDL listing program runs on pymdl — vendored verbatim
-    (`src/pymdl/mdl/mat.mud`) and driven end-to-end (`tests/test_mat.py`): title banner,
-    numbered source with per-line cross-references, symbol table (`/U` per-type), and the
-    `/C` cross-reference listing. Residual difference: XGP output (`/X`, `/F` fonts) targets
-    the physical Xerox Graphics Printer we don't have, so listings are lineprinter-form only.
-  - MUDINQ (§8.3): the IPC client (INQUIRE) runs **end-to-end** on pymdl's IPC device —
-    vendored verbatim (`src/pymdl/mdl/inquire.mud`) and driven through the full round-trip
-    (`tests/test_mudinq.py`): the client INQUIREs an expression at a target MDL, the target
-    `PARSE`+`EVAL`s it and mails the result to a file, and the client `OPEN`s that file and
-    `FILECOPY`s it to output. Closing it needed `OPEN` to parse ITS/TOPS-20 filespecs
-    (`DEV:SNAME;FN1 FN2`, `DEV:<DIR>FN1.FN2`) reversibly into the CHANNEL name slots, so the
-    reply filespec the target builds from `<10 ch>;<7 ch> <8 ch>` reopens the same file; the
-    message's `<FRAME <FRAME <FRAME>>>` shield is satisfied by inquiring a *busy* target (the
-    real use — MDL interrupts poll during a running `EVAL`, so the handler fires with frames
-    beneath it). Not implemented: the standalone `STATUS`/`WHOM` command aliases.
+    assembly program with no high-level MDL source (the archive's `mudcom.utt045` is an
+    unrelated list-utility library), so out of scope.
+  - MAT (§8.2): XGP output (`/X`, `/F` fonts) targets the physical Xerox Graphics Printer, so
+    listings are lineprinter-form only.
+  - MUDINQ (§8.3): the standalone `STATUS`/`WHOM` command aliases.
 
 ---
 

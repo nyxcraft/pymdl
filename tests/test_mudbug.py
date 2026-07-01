@@ -216,6 +216,37 @@ def test_debugr_loads_and_debug_is_applicable():
     assert ev("<APPLICABLE? ,DEBUG>") == "T"
 
 
+def test_dfl_loads_named_functions_from_source(tmp_path):
+    # docs/mdl-environment 3.10.1: DFL ("Debugging Fload") loads the interpreted
+    # source of specific named FUNCTIONs from a larger file into the running
+    # environment -- for debugging an already-running system.  DFL scans the file
+    # for "<DEFINE name ..." (via ACCESS/READSTRING) and EVALs just those.  READST,
+    # a compiled RSUBR absent from the text source, is supplied by load_tool's
+    # _POST_SETUP.
+    (tmp_path / "prog.mud").write_text(
+        '<DEFINE FOO () 111>\n<DEFINE BAR (X) <* .X 2>>\n<DEFINE BAZ () "hi">\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    rep = load_tool(ip, "DFL")
+    # loads except the <USE "UNLINK"> (RSUBR/pure-page machinery, out of scope)
+    assert rep["ok"] >= rep["total"] - 1
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "DFL">')
+    assert ev("<APPLICABLE? ,DFL>") == "T"
+    # a single function is loaded from the file and callable
+    assert ev("<GASSIGNED? FOO>") == "#FALSE ()"
+    assert ev('<DFL FOO "prog.mud">') == "(FOO)"
+    assert ev("<FOO>") == "111"
+    # several at once (a structure of names); the default file is remembered
+    assert ev('<DFL (BAR BAZ) "prog.mud">') == "(BAZ BAR)"
+    assert ev("<BAR 21>") == "42" and ev("<BAZ>") == '"hi"'
+    # reload after editing the source -- the debugging use case (needs .REDEFINE)
+    (tmp_path / "prog.mud").write_text('<DEFINE FOO () 999>\n')
+    ev("<SET REDEFINE T>")
+    assert ev("<DFL FOO>") == "(FOO)"                 # default file = last DFLed
+    assert ev("<FOO>") == "999"
+
+
 def test_findatom_exact_and_wildcard_search():
     # docs/mdl-environment 3.8: FINDATOM searches atoms by name (exact or with the
     # = / * wildcards), reporting GASSIGNED/type info.

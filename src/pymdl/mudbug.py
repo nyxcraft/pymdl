@@ -45,6 +45,15 @@ _PRE_CLEAR = {"FR&": ("&", "&1")}
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',)}
 
+# MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
+# the interpreted part of the package; the file comment "Contains READST" refers to
+# a compiled RSUBR that lived in dfl.fbin and is absent from the text.  READST is
+# just a buffered read (fill the buffer from the channel, return the count) --
+# supply it on DFL's own OBLIST (the !-IDFL trailer; <ENDPACKAGE> has run) so
+# DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
+# compiled RSUBRs.
+_POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',)}
+
 
 def load_tool(interp, name: str) -> dict:
     """Load the vendored MUDBUG tool ``name`` (a PACKAGE) into ``interp``.
@@ -99,4 +108,9 @@ def load_tool(interp, name: str) -> dict:
         except Exception as e:
             if first is None:
                 first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+    for form in _POST_SETUP.get(name.upper(), ()):    # supply compiled-only helpers
+        try:
+            _ev.evaluate(interp, Reader(form, interp).read())
+        except Exception:
+            pass
     return {"ok": ok, "total": total, "first_err": first}
