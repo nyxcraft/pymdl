@@ -1504,6 +1504,33 @@ def test_ch11_filesystem_and_dump(tmp_path):
     assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
 
 
+def test_ch11_binary_gc_dump(tmp_path):
+    # docs/mdl/11-io.md 11.2 -- OPEN "PRINTB" is a BINARY output channel; GC-DUMP
+    # (or PRINTB) of a byte-size-8 BYTES writes its raw bytes, not the printed
+    # "#8 {..}" text -- what ZAP relies on to emit a real Z-machine .ZIP (report
+    # 2026-06-30 gc-dump-textual-not-binary).
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    # the authentic v1 Zork I story-file header, as a BYTES image
+    ev('<SET Z <BYTES 8 1 0 0 2 93 236 71 179>>')
+    ev('<SET C <OPEN "PRINTB" "zork1.zip">>'); ev('<GC-DUMP .Z .C>'); ev('<CLOSE .C>')
+    raw = (tmp_path / "zork1.zip").read_bytes()
+    assert raw == bytes([1, 0, 0, 2, 93, 236, 71, 179])          # real binary, 8 bytes
+    # reads back byte-for-byte with READB
+    ev('<SET R <OPEN "READB" "zork1.zip">>')
+    ev('<SET UV <IUVECTOR 8 0>>')
+    assert ev('<READB .R .UV>') == '8'
+    assert ev('.UV') == '![1 0 0 2 93 236 71 179!]'
+    # a STRUCTURE dumped to a PRINTB channel still serializes textually (so
+    # save-game GC-DUMP/GC-READ state round-trips unchanged)
+    ev('<SET S <OPEN "PRINTB" "save.dat">>'); ev('<GC-DUMP (1 2 3) .S>'); ev('<CLOSE .S>')
+    assert (tmp_path / "save.dat").read_bytes() == b'(1 2 3) '
+    # GC-DUMP of a BYTES to a TEXT channel is unchanged (textual)
+    ev('<SET T <OPEN "PRINT" "b" "gc">>'); ev('<GC-DUMP <BYTES 8 9> .T>'); ev('<CLOSE .T>')
+    assert (tmp_path / "b.gc").read_bytes() == b'#8 {9} '
+
+
 def test_ch11_channel_name_slots(tmp_path):
     # docs/mdl/11-io.md 11.2.8.1 -- OPEN records the file names in the CHANNEL's
     # slots, all of TYPE STRING on a successful open: 3/4/5/6 = the name/dev/dir

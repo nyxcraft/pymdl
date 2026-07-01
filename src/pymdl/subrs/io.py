@@ -449,12 +449,23 @@ def s_filecopy(interp, args):
 @subr("GC-DUMP")
 def s_gc_dump(interp, args):
     """<GC-DUMP object channel> — dump an object to a channel for later GC-READ.
-    pymdl-native textual serialization (UNPARSE), not the PDP-10 binary format;
-    round-trips any legible object (ch11.5.1)."""
+
+    On a BINARY channel (OPEN "PRINTB") a PRIMTYPE BYTES is written as its raw
+    element bytes -- the PDP-10 binary GC-DUMP for the one case the toolchain
+    relies on: ZAP dumping the assembled byte-size-8 image to a ``.ZIP``, which
+    yields a real Z-machine file (not the printed ``#8 {..}`` text).  Otherwise --
+    a text channel, or a structured object we can't lay out in the historical
+    binary format -- it uses pymdl-native textual serialization (UNPARSE), which
+    round-trips any legible object via GC-READ (ch11.5.1), e.g. save-game state
+    dumped to a PRINTB channel and RESTOREd with GC-READ."""
     obj = args[0] if args else T.False_()
     ch = args[1] if len(args) > 1 else None
     target = ch if getattr(ch, "_wbuf", None) is not None else None
-    _emit(interp, unparse(obj) + " ", target)
+    if getattr(ch, "_binary", False) and isinstance(obj, T.Bytes):
+        raw = "".join(chr(x.value & 0xff) for x in obj.items if isinstance(x, T.Fix))
+        _emit(interp, raw, target)
+    else:
+        _emit(interp, unparse(obj) + " ", target)
     return obj
 
 

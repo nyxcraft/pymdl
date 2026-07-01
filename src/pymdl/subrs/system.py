@@ -556,12 +556,18 @@ def s_open(interp, args):
             return T.False_()
         path = cands[0]                                # write to the sname subdir
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        seed = (mode != "PRINT" and os.path.isfile(path))   # PRINTO/B/I keep content
+        # "PRINTB" is a BINARY output channel (ch11.2): GC-DUMP/PRINTB write raw
+        # bytes to it.  "PRINTO"/"PRINTI" update a file in place (seed with its
+        # current text); plain "PRINT" and "PRINTB" start empty.
+        binary = mode == "PRINTB"
+        seed = mode in ("PRINTO", "PRINTI") and os.path.isfile(path)
         ch = _channel()
         ch.set(1, T.Fix(1))
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
+        if binary:
+            ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
