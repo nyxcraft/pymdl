@@ -206,10 +206,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     it's entangled with the package-system reimplementation, not a standalone reader fix; no
     game/user code uses recursive trailers.
 
-- **Chapter 16 (errors / frames / control).** Differences:
-  - Standard `LISTEN`-loop niceties absent (pymdl runs batch): no `REP` SUBR/binding to
-    `APPLY`, the `L-INS`/`L-OUTS` history `LIST`s aren't maintained, and `LAST-OUT` is never
-    `SET` to the last value `EVAL`ed (§16.1).
+- **Chapter 16 (errors / frames / control).** No gaps.
 
 - **Chapter 17 (macro-operations).** No gaps.
 
@@ -253,16 +250,15 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 24 (efficiency and tastefulness).** No gaps. (Advisory/style chapter — no new
   primitives.)
 
-- **Appendix 1 (a look inside).** Differences:
-  - The whole internal storage model documented here is implemented differently: pymdl uses
-    Python objects, not 36-bit TYPE/value pairs, vector dope words, byte pointers, control-stack
-    frames/binding blocks, the global stack, accumulators, or UUO call mediation. Internal
-    only — observable consequences are covered by the chapter entries above.
+- **Appendix 1 (a look inside).** Internal storage model only (36-bit TYPE/value pairs, dope
+  words, byte pointers, binding blocks/SPECBIND, the global stack, `bindid` shallow binding,
+  UUO call mediation); pymdl uses Python objects. No observable SUBR or behavior beyond the
+  chapter entries above.
 
 - **Appendix 2 (predefined subroutines).** No new gaps. Coverage cross-check: of the 275
-  catalogued F/SUBRs, pymdl implements 273; the two missing — `PCODE` (the pure-code-vector
-  builder) and `REP` (the `LISTEN`-loop function) — are already tracked under Chapter 19 and
-  Chapter 16 respectively. (`CODE` is a TYPE, not a catalogued SUBR.)
+  catalogued F/SUBRs, pymdl implements 274; the one missing — `PCODE` (the pure-code-vector
+  builder) — is already tracked under Chapter 19. (`REP` is now implemented; `CODE` is a TYPE,
+  not a catalogued SUBR.)
 
 - **Appendix 3 (predefined types).** Differences (cross-check: all 62 catalogued TYPEs are
   `VALID-TYPE?`, and the S/E/A flags are faithful; `EVALTYPE`/`PRINTTYPE` no-ops are tracked

@@ -90,10 +90,27 @@ def _resolve_frame(interp, obj):
     return getattr(obj, "_frame", None) or getattr(obj, "_activation", None)
 
 
+def _push_history(interp, name, item):
+    """16.1: keep *item* most-recent-first in the LIST that is .name's LVAL, if it
+    has one -- an in-place, fixed-length ring (its length, set by the user, is how
+    much to keep).  Done before PRINT so ^S cannot defeat it."""
+    if not interp.assigned(name):
+        return
+    lst = interp.lval(name)
+    if getattr(lst, "type_name", None) != "LIST" or lst.length() == 0:
+        return
+    for k in range(lst.length(), 1, -1):           # shift down; oldest falls off
+        lst.set(k, lst.nth(k - 1))
+    lst.set(1, item)
+
+
 def _listen_loop(interp, frame):
     """The READ-EVAL-PRINT body of one LISTEN/ERROR level: read forms from the
     current input, EVAL and PRINT each, until input is exhausted (return the last
-    value) -- ERRET/RETRY unwind out via their transfer exceptions."""
+    value) -- ERRET/RETRY unwind out via their transfer exceptions.
+
+    16.1 niceties: keep recent inputs/outputs in .L-INS/.L-OUTS (when bound to
+    LISTs) and always SET LAST-OUT to the last value EVAL returned."""
     from ..reader import Reader
     result = T.False_()
     while True:
@@ -104,8 +121,19 @@ def _listen_loop(interp, frame):
         r = Reader(line, interp)
         while not r.at_end():
             val = r.read()
+            _push_history(interp, "L-INS", val)    # inputs (what READ returned)
             result = _ev.evaluate(interp, val)
+            interp.set_lval("LAST-OUT", result)    # 16.1: always SET
+            _push_history(interp, "L-OUTS", result)  # outputs (what EVAL returned)
             interp.out.write(unparse(result) + "\n")
+
+
+@subr("REP")
+def s_rep(interp, args):
+    """<REP> -- the READ-EVAL-PRINT loop of the current LISTEN level (16.1).
+    LISTEN runs the loop via <APPLY <VALUE REP>>, so binding REP replaces it."""
+    errs = _error_frames(interp)
+    return _listen_loop(interp, errs[-1] if errs else None)
 
 
 def _error_level(interp, args, is_error):
@@ -138,6 +166,19 @@ def _error_level(interp, args, is_error):
     try:
         while True:
             try:
+                # 16.1: <APPLY <VALUE REP>> when a REP binding is applicable
+                # (a user override); otherwise run the built-in REP loop.
+                rep = None
+                if interp.assigned("REP"):
+                    rep = interp.lval("REP")
+                else:
+                    try:
+                        rep = interp.gval("REP")
+                    except Exception:
+                        rep = None
+                if rep is not None and T.is_applicable(rep) \
+                        and not (isinstance(rep, T.Subr) and rep.fn is s_rep):
+                    return _ev.apply_evaluated(interp, rep, [])
                 return _listen_loop(interp, act)
             except RetryTransfer as rt:
                 if rt.target is act:

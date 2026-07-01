@@ -1337,6 +1337,31 @@ def test_ch16_error_and_listen_levels():
     assert got == '14'                             # ERRET v -> innermost level
 
 
+def test_ch16_listen_history_and_last_out():
+    # docs/mdl/16-errors-frames-etc.md 16.1 -- the LISTEN loop keeps recent inputs
+    # in .L-INS and outputs in .L-OUTS (most recent first, fixed length), and
+    # always SETs LAST-OUT to the last value EVAL returned.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev('<SET L-INS (A B C)>')                       # user picks how much to keep
+    ev('<SET L-OUTS (X Y Z)>')
+    ip.input_lines = ['<SET FOO 69>', '<+ 1 2>', '<ERRET DONE>']
+    assert ev('<LISTEN>') == 'DONE'
+    assert ev('.LAST-OUT') == '3'                   # last EVAL before ERRET
+    # most-recent-first, length preserved (oldest fell off)
+    assert ev('.L-INS') == '(<ERRET DONE> <+ 1 2> <SET FOO 69>)'
+    assert ev('.L-OUTS') == '(3 69 X)'
+
+
+def test_ch16_listen_applies_rep_override():
+    # 16.1 -- LISTEN runs its loop via <APPLY <VALUE REP>>, so binding REP to an
+    # applicable value replaces the loop.
+    import io
+    ip = new_interpreter(); ip.out = io.StringIO(); ip.input_lines = []
+    evaluate(ip, read('<SETG REP <FUNCTION () REPLACED>>'))
+    assert unparse(evaluate(ip, read('<LISTEN>'))) == 'REPLACED'
+
+
 def test_ch16_retry_reruns_the_level():
     # docs/mdl/16-errors-frames-etc.md 16.5 -- RETRY re-runs the level
     import io
