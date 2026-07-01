@@ -140,11 +140,9 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
-- **Chapter 2 (read/eval/print).** One difference:
-  - FLOAT is a Python double (53-bit), not a 36-bit PDP-10 float, so range/precision are
-    wider. Normal-range PRINT matches the manual's worked examples (§3: `5.0`, `1.0`, `0.5`,
-    via Python's shortest-round-trip repr), but out-of-range magnitudes print in Python's
-    scientific form (`1e-05`, `1e+20`) rather than MDL's `E`-notation (§2.6.2).
+- **Chapter 2 (read/eval/print).** No gaps. (FLOAT is a Python double rather than a 36-bit
+  PDP-10 float — an inherent representation choice, wider precision; READ/PRINT format is
+  faithful, incl. MDL `E`-notation, §2.6.2/§3.)
 - **Chapter 3 (built-in functions / arithmetic).** Two differences:
   - Deliberate deviation: `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**,
     though §3.5 (PDF-confirmed) says the greatest/least FLOAT. The game does

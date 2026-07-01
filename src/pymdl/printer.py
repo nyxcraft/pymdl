@@ -90,6 +90,22 @@ def _fix_str(v: int) -> str:
     return ("-" + s) if neg else s
 
 
+def _float_str(v: float) -> str:
+    """PRINT a FLOAT (manual 2.6.2).  The shortest round-tripping decimal, matching
+    the manual's worked examples (§3: `5.0`, `1.0`, `0.5`), but scientific-range
+    magnitudes use MDL's `E`-notation (`1.7014118E+38`, `1.0E-5`) rather than
+    Python's `1e+38`/`1e-05`.  (pymdl FLOATs are Python doubles, so precision is
+    wider than the PDP-10's one-part-in-2^27.)"""
+    r = repr(v)
+    if "e" not in r:                         # decimal range (or inf/nan): as-is
+        return r
+    mant, exp = r.split("e")
+    if "." not in mant:                      # decimal-point notation needs a fraction
+        mant += ".0"
+    e = int(exp)                             # drops Python's leading-zero exponent pad
+    return mant + "E" + ("+" if e >= 0 else "-") + str(abs(e))
+
+
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
     # real MDL would loop / PDL-overflow, but we fail safe by default.  A host can
@@ -186,7 +202,7 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if isinstance(obj, T.Fix):
         return _fix_str(obj.value)
     if isinstance(obj, T.Float):
-        return repr(obj.value)
+        return _float_str(obj.value)
     if isinstance(obj, T.Character):
         return obj.ch if princ else "!\\" + obj.ch
     if isinstance(obj, T.String):

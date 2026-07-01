@@ -145,6 +145,21 @@ def test_scientific_notation_fix_rule():
     assert read("9E40").type_name == "FLOAT"         # out of FIX range -> FLOAT
 
 
+def test_float_print_format():
+    # manual 2.6.2 / 3: FLOAT PRINTs as the shortest round-tripping decimal for the
+    # normal range (the ch3 worked examples), and MDL E-notation for the extremes.
+    assert unparse(read("5.0")) == "5.0"                 # ch3: <SQRT 25.0>
+    assert unparse(read("1.0")) == "1.0"                 # ch3: <MIN 1 2.0>
+    assert unparse(read("0.5")) == "0.5"                 # ch3: </ 11 7 2.0>
+    assert unparse(read("1.2345")) == "1.2345"
+    assert unparse(read("1.7014118E38")) == "1.7014118E+38"   # manual's max FLOAT
+    assert unparse(read("1.0E-5")) == "1.0E-5"           # E-notation, not Python 1e-05
+    assert unparse(read("1.0E20")) == "1.0E+20"
+    # every printed FLOAT READs back to an equal FLOAT
+    for s in ("5.0", "0.5", "1.2345", "1.7014118E+38", "1.0E-5", "-2.5E-12"):
+        assert read(unparse(read(s))) == read(s)
+
+
 def test_oversized_fix_literal_reads_as_float():
     # manual 2.6.1: a FIX literal outside the 36-bit range READs as a FLOAT
     assert read("34359738367").type_name == "FIX"    # 2^35-1, the max FIX
