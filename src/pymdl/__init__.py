@@ -83,6 +83,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
                            for _ in range(30)]).view(3).chtype("CHANNEL")
     interp.setg("OUTCHAN", outchan)
     interp.setg("INCHAN", inchan)
+    inchan._echopair = outchan          # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)
     # MDL's listener also binds OUTCHAN/INCHAN as LVALs (the current channels):
     # `.OUTCHAN` is read by tools (PPRINT/FINDATOM/...) and COLUMN's `<14 .OUTCHAN>`.
     from .subrs.system import _channel

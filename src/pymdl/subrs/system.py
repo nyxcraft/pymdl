@@ -150,9 +150,16 @@ def s_ttyecho(interp, args):
 
 @subr("ECHOPAIR")
 def s_echopair(interp, args):
-    """<ECHOPAIR in out> -- tie an input and output terminal CHANNEL for echoing
-    (ITS); no-op returning the input CHANNEL (appendix-2)."""
-    return args[0] if args else T.False_()
+    """<ECHOPAIR in out> -- tie an input CHANNEL to the output CHANNEL its editing
+    echo goes to (ch11.8.1), and return the input CHANNEL.  The interactive listener
+    routes its line-editing echo (rubout/^@/^D/^L, and typed characters) through
+    this pairing, so a program can redirect or capture what an input channel echoes
+    (e.g. to a file or capture CHANNEL); by default INCHAN is paired to OUTCHAN."""
+    if not args:
+        return T.False_()
+    if len(args) > 1 and args[1] is not None:
+        args[0]._echopair = args[1]
+    return args[0]
 
 
 @subr("SQUOTA")

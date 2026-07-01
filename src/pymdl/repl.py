@@ -149,6 +149,25 @@ def _eval_print(interp, src, out) -> None:
     out.flush()
 
 
+def _echo(interp, out, data):
+    """Write line-editing echo to the channel INCHAN is ECHOPAIRed to (ch11.8.1).
+    The default pairing is OUTCHAN (the terminal) -> stdout, unchanged; a program
+    that ECHOPAIRs INCHAN to a file/capture CHANNEL redirects the echo there."""
+    pair = None
+    for get in (lambda: interp.lval("INCHAN"), lambda: interp.gval("INCHAN")):
+        try:
+            pair = getattr(get(), "_echopair", None)
+        except Exception:
+            pair = None
+        if pair is not None:
+            break
+    if pair is not None and getattr(pair, "_wbuf", None) is not None:
+        from .subrs.io import _emit
+        _emit(interp, data, pair)                # redirected to a file/capture channel
+    else:
+        out.write(data); out.flush()
+
+
 def interactive(interp, out=sys.stdout) -> None:
     """A char-level listener implementing MDL's input editing (manual 1.2).  Reads
     the terminal a character at a time in cbreak mode; the LineEditor handles the
@@ -182,7 +201,7 @@ def interactive(interp, out=sys.stdout) -> None:
                 break
             for kind, data in ed.feed(ch):
                 if kind == "echo":
-                    out.write(data); out.flush()
+                    _echo(interp, out, data)
                 elif kind == "eval":
                     try:
                         _eval_print(interp, data, out)

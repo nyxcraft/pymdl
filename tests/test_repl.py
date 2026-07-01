@@ -125,6 +125,23 @@ def test_tyi_reads_live_key_in_interactive_mode():
     os.close(r)
 
 
+def test_echopair_routes_line_editing_echo():
+    # ch11.8.1: ECHOPAIR ties INCHAN to the output CHANNEL its line-editing echo
+    # goes to.  Default is OUTCHAN (-> stdout); a program can redirect the echo to a
+    # capture/file CHANNEL.  The listener routes its LineEditor echo through this.
+    import io as _io
+    from pymdl.repl import _echo
+    from pymdl.subrs.system import _channel
+    i = pymdl.new_interpreter()
+    assert unparse(pymdl.evaluate_str("<==? <ECHOPAIR ,INCHAN ,OUTCHAN> ,INCHAN>", i)) == "T"
+    out = _io.StringIO(); _echo(i, out, "hi")
+    assert out.getvalue() == "hi"                          # default pairing -> stdout
+    cap = _channel(); cap._wbuf = []; cap._wpos = 0        # a capture/file channel
+    i.lval("INCHAN")._echopair = cap
+    out2 = _io.StringIO(); _echo(i, out2, "xy")
+    assert "".join(cap._wbuf) == "xy" and out2.getvalue() == ""   # redirected there
+
+
 def test_ctrl_c_batch_exits_cleanly(monkeypatch, tmp_path):
     # ^C (KeyboardInterrupt) outside the interactive listener exits neatly -- the
     # conventional SIGINT status 130, no Python traceback -- rather than propagating.
