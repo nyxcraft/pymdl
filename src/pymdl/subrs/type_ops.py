@@ -117,23 +117,31 @@ def s_newtype(interp, args):
 
 @subr("ALLTYPES")
 def s_alltypes(interp, args):
-    # 6.4.1: every ATOM that TYPE or PRIMTYPE can return -- the full predefined set
-    # (appendix-3), then any NEWTYPEs.  The leading order is kept stable because the
-    # game indexes fixed slots (<PUT <ALLTYPES> 6 <7 <ALLTYPES>>>); pymdl returns a
-    # fresh VECTOR (not the interpreter's own TYPE vector), so that PUT is a no-op.
+    # 6.4.1: "the very TYPE vector the interpreter uses: look, but don't touch."
+    # Return ONE persistent VECTOR -- stable identity (<==? <ALLTYPES> <ALLTYPES>>
+    # is T) and PUTs into it persist -- and append any TYPEs defined since the last
+    # call, so it always reflects the current set (the predefined ATOMs, appendix-3,
+    # then NEWTYPEs).  The lead order is fixed because the game indexes slots
+    # (<PUT <ALLTYPES> 6 <7 <ALLTYPES>>>).  (pymdl resolves TYPEs by name, so PUTting
+    # this VECTOR does not reconfigure the type system -- but the manual forbids it.)
     from .spec_subrs import _BUILTIN_PRIMTYPE      # lazy: avoid import cycle
-    lead = ["FIX", "FLOAT", "ATOM", "LIST", "FORM", "VECTOR", "UVECTOR",
-            "STRING", "CHARACTER", "FUNCTION", "SUBR", "FSUBR", "FALSE",
-            "SEGMENT", "TUPLE"]
-    seen = set(lead)
-    names = list(lead)
-    for n in _BUILTIN_PRIMTYPE:                    # the rest of the predefined TYPEs
-        if n not in seen:
-            seen.add(n); names.append(n)
-    for n in interp.newtypes:
-        if n not in seen:
-            seen.add(n); names.append(n)
-    return T.Vector([T.Atom(n) for n in names])
+    st = interp.__dict__.get("_alltypes")
+    if st is None:
+        lead = ["FIX", "FLOAT", "ATOM", "LIST", "FORM", "VECTOR", "UVECTOR",
+                "STRING", "CHARACTER", "FUNCTION", "SUBR", "FSUBR", "FALSE",
+                "SEGMENT", "TUPLE"]
+        seen, names = set(lead), list(lead)
+        for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
+            if n not in seen:
+                seen.add(n); names.append(n)
+        vec = T.Vector([T.Atom(n) for n in names])
+        interp._alltypes = (vec, seen)
+        return vec
+    vec, seen = st
+    for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
+        if n not in seen:                          # a TYPE NEWTYPE'd since last call
+            seen.add(n); vec.store.append(T.Atom(n))
+    return vec
 
 
 def _shallow_copy(obj):

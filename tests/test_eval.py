@@ -242,6 +242,11 @@ def test_alltypes_is_full_set_plus_newtypes():
     assert s("<MEMQ TEMPLATE <ALLTYPES>>", ip) != "#FALSE ()"
     s("<NEWTYPE GARGLE FIX>", ip)
     assert s("<MEMQ GARGLE <ALLTYPES>>", ip) != "#FALSE ()"   # NEWTYPEs included
+    # 6.4.1 "the very TYPE vector": one persistent VECTOR -- stable identity, and a
+    # PUT into it persists across calls (look, but don't touch).
+    assert s("<==? <ALLTYPES> <ALLTYPES>>", ip) == "T"
+    s("<PUT <ALLTYPES> 1 GARGLE>", ip)
+    assert s("<1 <ALLTYPES>>", ip) == "GARGLE"
 
 
 def test_valid_type_returns_type_c():

@@ -144,9 +144,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 3 (built-in functions / arithmetic).** No gaps.
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** No gaps.
-- **Chapter 6 (data types).** One difference:
-  - `ALLTYPES` returns a fresh VECTOR, not the interpreter's own TYPE vector (§6.4.1 "look,
-    but don't touch"), so the game's `<PUT <ALLTYPES> 6 …>` is a no-op.
+- **Chapter 6 (data types).** No gaps.
 - **Chapter 7 (structured objects).** Differences:
   - Circular structures raise an error rather than looping forever as real MDL does (§7.8).
 - **Chapter 8 (truth).** No gaps.
