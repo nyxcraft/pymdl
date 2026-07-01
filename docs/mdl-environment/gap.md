@@ -33,9 +33,16 @@ are listed.
 - **Chapter 2 (the package system).** No gaps. (Full on-disk LIBMUD library file format /
   datfiles remain the ch4 deferral.)
 - **Chapter 3 (program writing / debugging aids).** Differences:
-  - `<DEBUG>`'s single-stepper (§3.5) pauses in `READER` for a `^B`/`^N` command char (a
-    "CHAR" interrupt) on function-calling code, which a line-buffered host TTY can't feed
-    mid-eval, so it can't be driven to completion headlessly. See [[project-debugr-resume]].
+  - `<DEBUG>`'s one-step debugger (§3.5) now runs its target to the correct result on
+    function-calling code (`<DEBUG <SQ 3>>` → 9), and the single-step machinery engages: the
+    `^B` BEGIN-CHAR handler arms `1STEP`, and each EVAL of the target RESUMEs the debugger
+    PROCESS with an EVLIN/EVLOUT TUPLE (thousands of step-hook fires). What does *not* surface
+    is the interactive step *display*: MAIN-LOOP's per-step level accounting (FRAME-COUNT /
+    CURLEV vs the DISMISS floor, tracked across the greenlet PROCESSes) keeps DSTATE off the
+    IPRINTER branch, so no `=> object` trace is printed and there are no per-step stops to
+    drive. So the debugger evaluates correctly but doesn't show its one-step trace headlessly.
+    (Was previously a hard hang — a HANDLER re-add self-cycle, fixed 2026-07-01.) See
+    [[project-debugr-resume]].
   - `DFL` source-file reload (§3.10) is staged, gated on a reload-from-source model feature.
 - **Chapter 4 (the library system).** Differences:
   - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the

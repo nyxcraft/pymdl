@@ -1530,6 +1530,10 @@ def test_ch11_binary_gc_dump(tmp_path):
     ev('<SET UV <IUVECTOR 8 0>>')
     assert ev('<READB .R .UV>') == '8'
     assert ev('.UV') == '![1 0 0 2 93 236 71 179!]'
+    # GC-READ is the symmetric inverse of binary GC-DUMP: on a READB channel it
+    # reconstructs the byte-size-8 BYTES (what ZIP does to load the .ZIP image)
+    assert ev('<GC-READ <OPEN "READB" "zork1.zip">>') == '#8 {1 0 0 2 93 236 71 179}'
+    assert ev('<BYTE-SIZE <GC-READ <OPEN "READB" "zork1.zip">>>') == '8'
     # a STRUCTURE dumped to a PRINTB channel still serializes textually (so
     # save-game GC-DUMP/GC-READ state round-trips unchanged)
     ev('<SET S <OPEN "PRINTB" "save.dat">>'); ev('<GC-DUMP (1 2 3) .S>'); ev('<CLOSE .S>')

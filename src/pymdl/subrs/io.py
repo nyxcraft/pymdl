@@ -471,7 +471,21 @@ def s_gc_dump(interp, args):
 
 @subr("GC-READ")
 def s_gc_read(interp, args):
-    """<GC-READ channel eof> — read one object dumped by GC-DUMP (ch11.5.2)."""
+    """<GC-READ channel eof> — read one object dumped by GC-DUMP (ch11.5.2).
+
+    The inverse of GC-DUMP: on a BINARY channel (OPEN "READB") it reads the raw
+    bytes back into a byte-size-8 BYTES -- what ZIP does to load the .ZIP image
+    ZAP wrote with binary GC-DUMP.  On a text channel it reads one object with
+    textual READ, round-tripping GC-DUMP's UNPARSE (e.g. save-game state)."""
+    ch = args[0] if args else None
+    data = getattr(ch, "_filedata", None)
+    if getattr(ch, "_binary", False) and data is not None:
+        raw = data[ch._filepos:]
+        ch._filepos = len(data)
+        if not raw and len(args) > 1:              # nothing left: apply the eof arg
+            from .. import eval as _ev
+            return _ev.evaluate(interp, args[1])
+        return T.Bytes([T.Fix(ord(c) & 0xff) for c in raw], byte_size=8)
     return s_read(interp, args)
 
 

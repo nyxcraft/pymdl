@@ -548,6 +548,8 @@ def s_open(interp, args):
         # the CRLF-terminated .ZAP source would loop forever.
         ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
+        if mode == "READB":                            # binary input (READB/GC-READ)
+            ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
