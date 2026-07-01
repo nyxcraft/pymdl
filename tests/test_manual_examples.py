@@ -1641,6 +1641,20 @@ def test_ch11_filesystem_and_dump(tmp_path):
     assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
 
 
+def test_ch11_close_tty_channel_errors(tmp_path):
+    # docs/mdl/11.7.4 / appendix-4: <CLOSE ,INCHAN> (or ,OUTCHAN) is
+    # ATTEMPT-TO-CLOSE-TTY-CHANNEL; ordinary file channels CLOSE fine.
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    for tty in ('<CLOSE ,INCHAN>', '<CLOSE ,OUTCHAN>'):
+        with pytest.raises(MDLError):
+            ev(tty)
+    # a file channel still closes
+    (tmp_path / "f.mud").write_text("hi")
+    assert ev('<TYPE <CLOSE <OPEN "READ" "f.mud">>>') == 'CHANNEL'
+
+
 def test_ch11_binary_gc_dump(tmp_path):
     # docs/mdl/11-io.md 11.2 -- OPEN "PRINTB" is a BINARY output channel; GC-DUMP
     # (or PRINTB) of a byte-size-8 BYTES writes its raw bytes, not the printed

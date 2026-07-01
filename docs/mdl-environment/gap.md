@@ -262,17 +262,15 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Appendix 3 (predefined types).** No gaps.
 
-- **Appendix 4 (error messages).** Differences (all 152 catalogued error-naming ATOMs are
-  interned in the `ERRORS` OBLIST — a 163-entry superset — so `NAME!-ERRORS` references
-  resolve):
-  - Most errors are signalled with an ad-hoc English message `STRING` rather than the
-    canonical error-naming `ATOM` (e.g. `<+ "a" 1>` raises `"arithmetic on non-number"`, not
-    `ARG-WRONG-TYPE`; `<SUICIDE <ME>>` raises `"SUICIDE: MAIN cannot die"`, not
-    `ATTEMPT-TO-SUICIDE-TO-SELF`). So an `"ERROR"`-interrupt handler can't reliably dispatch
-    on the documented error name.
-  - `<CLOSE ,INCHAN>` is allowed (should be `ATTEMPT-TO-CLOSE-TTY-CHANNEL`). Left as-is:
-    pymdl's TTY is host stdio (line-buffered), `_is_terminal_chan` is too coarse to single out
-    the real INCHAN safely, and erroring risks a clean-shutdown path.
+- **Appendix 4 (error messages).** One difference:
+  - Internal (interpreter-raised) errors are Python exceptions carrying an ad-hoc English
+    message `STRING`, not the canonical error-naming `ATOM`, and they don't fire the `"ERROR"`
+    interrupt — so an `<ON "ERROR">` handler can neither catch them nor dispatch on the
+    documented name (e.g. `<+ "a" 1>` → `"arithmetic on non-number"`, not `ARG-WRONG-TYPE`).
+    Routing them faithfully is invasive: ~108 raise sites use English messages, and the active
+    library handler `L-HANDLER` (dynamic loading) would then intercept them, conflicting with
+    pymdl's Python `_dyn_load`. Explicit `<ERROR canonical-atom …>` dispatches correctly, and
+    the 152 canonical names are interned in `ERRORS`.
 
 - **Appendix 5 (initial settings).** No gaps.
 

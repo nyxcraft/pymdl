@@ -7,6 +7,7 @@ faithful interrupt semantics and a real search-path are later work.
 from __future__ import annotations
 
 from .. import types as T
+from ..env import MDLError
 from .registry import subr
 from .oblist import get_oblist, Oblist
 
@@ -586,6 +587,14 @@ def s_open_nr(interp, args):
 @subr("CLOSE")
 def s_close(interp, args):
     ch = args[0] if args else None
+    # ch11.7.4 / appendix-4: closing a TTY CHANNEL is an error.  Identify the TTY
+    # by IDENTITY with the process's ,INCHAN/,OUTCHAN GVALs (precise, unlike a
+    # device-class test).  Not the LVALs: a program may rebind .OUTCHAN to a file
+    # channel (MAT, MUDINQ) and must be able to CLOSE that.
+    tty = {id(interp.gval(nm)) for nm in ("INCHAN", "OUTCHAN")
+           if interp.gassigned(nm, None)}
+    if ch is not None and id(ch) in tty:
+        raise MDLError("ATTEMPT-TO-CLOSE-TTY-CHANNEL", ch)
     wbuf = getattr(ch, "_wbuf", None)
     if wbuf is not None:                               # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
