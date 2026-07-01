@@ -1906,9 +1906,13 @@ def test_ch11_filesystem_and_dump(tmp_path):
     ev('<SET D <OPEN "PRINT" "D" "GC">>'); ev('<GC-DUMP (1 2 3) .D>'); ev('<GC-DUMP "hi" .D>'); ev('<CLOSE .D>')
     ev('<SET R <OPEN "READ" "D" "GC">>')
     assert ev('<GC-READ .R>') == '(1 2 3)' and ev('<GC-READ .R>') == '"hi"'
-    # file-backed SAVE / RESTORE
-    ev('<SETG SC 100>'); ev('<SAVE "G">'); ev('<SETG SC 0>')
+    # file-backed SAVE / RESTORE -- RESTORE replaces the entire state (11.6),
+    # including the RANDOM generator position (3.5), so the sequence resumes.
+    ev('<SETG SC 100>'); ev('<SAVE "G">')
+    after_save = [ev('<RANDOM>') for _ in range(3)]
+    ev('<SETG SC 0>'); ev('<RANDOM>'); ev('<RANDOM>')       # mutate + advance RANDOM
     assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
+    assert [ev('<RANDOM>') for _ in range(3)] == after_save  # RANDOM resumed
 
 
 def test_ch11_close_tty_channel_errors(tmp_path):

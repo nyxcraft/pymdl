@@ -212,13 +212,15 @@ class Interpreter:
         gv = {k: v for k, v in self.gvals.items()
               if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
+        # capture the RANDOM generator state (RHI,RLOW) so a restored world resumes
+        # the same sequence -- ch11.6: RESTORE replaces the *entire* state (§3.5).
         state = (gv, self.lvals, dict(self.assocs), oblists,
-                 getattr(self, "_rng", None), dict(self.gdecls))
+                 getattr(self, "_rand", None), dict(self.gdecls))
         return copy.deepcopy(state)
 
     def restore(self, snap):
         import copy
-        gv, lvals, assocs, oblists, rng, gdecls = copy.deepcopy(snap)
+        gv, lvals, assocs, oblists, rand, gdecls = copy.deepcopy(snap)
         self.gdecls = gdecls
         # keep builtins, replace the game GVALs
         from . import types as T
@@ -230,8 +232,8 @@ class Interpreter:
         self.assocs = assocs
         for nm, table in oblists.items():
             self.oblists[nm].table = table
-        if rng is not None:
-            self._rng = rng
+        if rand is not None:
+            self._rand = list(rand)          # RANDOM generator state (RHI, RLOW)
 
     def _read_line(self) -> str:
         if self.input_lines:
