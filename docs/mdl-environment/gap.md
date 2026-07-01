@@ -37,27 +37,37 @@ are listed.
     interactive step *display* (no `=> object` trace, no per-step stops): MAIN-LOOP's per-step
     level accounting (FRAME-COUNT/CURLEV vs the DISMISS floor across the greenlet PROCESSes)
     keeps DSTATE off the IPRINTER branch. See [[project-debugr-resume]].
-  - §3.10, RSUBR / PDP-10 machine-level: `RDFL` (§3.10.2, reloads compiled RSUBRs from
-    `<SETG`), `UN-DFL` (§3.10.3, writes DFLed functions back — 18-bit packed file pointers via
-    `GETBITS`/`BITS`), and the `UNLINK` package (§3.10.4: `UNLINK`/`PURE?`/`UNPURIFY` —
-    reference-VECTOR relinking, pure-page unmapping).
+  - `RDFL` (§3.10.2): reloads compiled RSUBRs from `<SETG` — RSUBR / PDP-10 machine-level.
+  - `UN-DFL` (§3.10.3): writes DFLed functions back — 18-bit packed file pointers via
+    `GETBITS`/`BITS`.
+  - `UNLINK` (§3.10.4, the `UNLINK` package): reference-VECTOR relinking.
+  - `PURE?` (§3.10.4, the `UNLINK` package): purity predicate.
+  - `UNPURIFY` (§3.10.4, the `UNLINK` package): pure-page unmapping.
 - **Chapter 4 (the library system).** Differences:
   - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
     first rather than prompting the user to choose (no interactive console).
-  - Internal library functions (§4.1.9): `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` are still the
-    binary-library versions (unused — `USE`, dynamic loading, `USE-DEFER`, and `USE-DATFILE`
-    go through the catalog/datfile instead).
+  - `PACKAGE-FIND` (§4.1.9): still the binary-library version, unused (`USE`, dynamic loading,
+    `USE-DEFER`, and `USE-DATFILE` go through the catalog/datfile instead).
+  - `ENTRY-FIND` (§4.1.9): binary-library version, unused (as `PACKAGE-FIND`).
+  - `DEFER-FIND` (§4.1.9): binary-library version, unused (as `PACKAGE-FIND`).
   - The binary `.nlib` hash index (§4.1.6) isn't read — the text `.dat` datfile is used for the
     catalog instead; a function entry loaded from the datfile defers to a pymac for its body
     (the original compiled RSUBR can't run).
-  - Library maintenance — PACKAGE "LUP" (§4.1.10): `LUP-ADD-PACK`/`LUP-DEL`/`LIB-GC` — the
-    binary-library writer (no analog for a source/datfile directory).
+  - `LUP-ADD-PACK` (§4.1.10, PACKAGE "LUP"): binary-library writer — no analog for a
+    source/datfile directory.
+  - `LUP-DEL` (§4.1.10, PACKAGE "LUP"): binary-library writer, no analog.
+  - `LIB-GC` (§4.1.10, PACKAGE "LUP"): binary-library writer, no analog.
   - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR *machine code* and
     `DBMAIN` — PDP-10 code with relocation, no pymac analog.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
   files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
   is enforced at runtime instead, and FLOAD is present):
-  - Compiler drivers (§5.1.1): `COMPILE`/`FILE-COMPILE`/`FCOMP`/`STATUS`/`PCOMP`/`NPCOMP`.
+  - `COMPILE` (§5.1.1, compiler driver).
+  - `FILE-COMPILE` (§5.1.1, compiler driver).
+  - `FCOMP` (§5.1.1, compiler driver).
+  - `STATUS` (§5.1.1, compiler driver).
+  - `PCOMP` (§5.1.1, compiler driver).
+  - `NPCOMP` (§5.1.1, compiler driver).
   - Compiler switches (§5.1.2): `DEBUG-COMPILE`/`PRECOMPILED`/`REDO`/`PACKAGE-MODE`/…/
     `HAIRY-ANALYSIS`, and `GROUP-LOAD` (`EXPFLOAD`/`EXPSPLICE`).
   - COMBAT (§5.2): the plan-file compiler front-end.
@@ -69,23 +79,34 @@ are listed.
   and `PURIFY` is a correct no-op):
   - A `TEMPLATE`'s bit-packing widths (§6.6) carry no interpreter meaning, so a sized field
     like `(FIX 18)` isn't overflow-checked.
-  - GLUE / GLUE bits (§6.1–6.2): `GROUP-GLUE`.
-  - PDUMP / FBIN (§6.3); SUBRFY (§6.4).
-  - Purification machinery (§6.5): `GROUP-PURIFY`, the `"CLEAN"` package.
-  - TEMHAK (§6.6.2): `TEMPLATE-DUMP`/`FILE-TEMPLATE`.
+  - `GROUP-GLUE` (§6.1–6.2, GLUE / GLUE bits).
+  - `PDUMP` (§6.3).
+  - `FBIN` (§6.3).
+  - `SUBRFY` (§6.4).
+  - `GROUP-PURIFY` (§6.5, purification machinery).
+  - the `"CLEAN"` package (§6.5, purification machinery).
+  - `TEMPLATE-DUMP` (§6.6.2, TEMHAK).
+  - `FILE-TEMPLATE` (§6.6.2, TEMHAK).
 - **Chapter 7 (the assembler).** Differences (the PDP-10 MDL assembler turns MDL assembly
   FORMs into RSUBRs; pymdl never assembles to machine code, so the whole chapter is deferred —
   `RSUBR`/`RSUBR-ENTRY` exist only as readable TYPEs, their code bodies never executed):
-  - Assembler drivers (§7.1): `FILE-ASSEMBLE`/`ASSEMBLE`/`ASSEM`.
+  - `FILE-ASSEMBLE` (§7.1, assembler driver).
+  - `ASSEMBLE` (§7.1, assembler driver).
+  - `ASSEM` (§7.1, assembler driver).
   - Source model + pseudo-ops (§7.1.3–7.1.9): FORMs→instructions, `OPCODE`/`ADDRESS`, the
     assembly OBLIST path, `TITLE`/`END`/`BYTE`/`SQUOZE`/`MQUOTE`/… and the GLUEable-RSUBR
     code layout.
-  - DDT "RDB" (§7.2): `RFREEZE`/`RBREAK`/`ADR`/`RUNBREAK`.
-  - Unassembler "UNASSM" (§7.3): `UNASSEMBLE`.
+  - `RFREEZE` (§7.2, DDT "RDB").
+  - `RBREAK` (§7.2, DDT "RDB").
+  - `ADR` (§7.2, DDT "RDB").
+  - `RUNBREAK` (§7.2, DDT "RDB").
+  - `UNASSEMBLE` (§7.3, unassembler "UNASSM").
 - **Chapter 8 (informational aids).** Differences:
-  - MUDCOM (§8.1): source diff / syntax checker (`MUDCHK`/`MUDLST`/`MUDFND`) — a PDP-10
-    assembly program with no high-level MDL source (the archive's `mudcom.utt045` is an
-    unrelated list-utility library), so out of scope.
+  - `MUDCHK` (§8.1, MUDCOM): source diff / syntax checker — a PDP-10 assembly program with no
+    high-level MDL source (the archive's `mudcom.utt045` is an unrelated list-utility library),
+    so out of scope.
+  - `MUDLST` (§8.1, MUDCOM): as `MUDCHK`.
+  - `MUDFND` (§8.1, MUDCOM): as `MUDCHK`.
   - MAT (§8.2): XGP output (`/X`, `/F` fonts) targets the physical Xerox Graphics Printer, so
     listings are lineprinter-form only.
   - MUDINQ (§8.3): the standalone `STATUS`/`WHOM` command aliases.
@@ -234,15 +255,21 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 21 (interrupts).** No gaps.
 
-- **Chapter 22 (storage management).** Differences:
-  - No real garbage collector (pymdl relies on Python's): `GC` always returns `0` words
-    reclaimed and ignores its `min` parameter; `BLOAT` returns the requested amount without
-    expanding/collecting anything; `BLOAT-STAT` fills the 27-element `UVECTOR` with mostly
-    stub values; `PURIFY` returns its last argument but nothing actually becomes pure/shared
-    (§22.5-22.7, §22.9.2).
-  - `SUBSTITUTE` is non-functional: it returns its *new* (first) argument instead of *old*,
-    and changes no references — §22.9.1 says it returns *old* after redirecting all references
-    from *old* to *new*.
+- **Chapter 22 (storage management).** No real garbage collector (pymdl relies on
+  Python's), so the storage SUBRs are stubs. One bullet per SUBR:
+  - `GC` always returns `0` words reclaimed and ignores its `min`/type arguments -- no
+    collection happens (§22.5).
+  - `BLOAT` returns the requested amount without expanding or collecting anything (§22.6).
+  - `BLOAT-STAT` fills the 27-element `UVECTOR` with mostly stub values (§22.6).
+  - `PURIFY` returns its last argument but nothing actually becomes pure/shared (§22.7).
+  - `SUBSTITUTE` returns *old* faithfully but the documented side effect is **not
+    implemented** (§22.9.1): real MDL runs a miniature GC that repoints *every* pointer
+    referencing *old* to *new*, leaving *old* garbage; pymdl does no such redirect. This
+    is a genuine deviation for pointer types (the atom-fixup and RSUBR-unlink uses). It
+    happens not to bite the corpus: the two uses (npck atom-relocation, Zork's
+    `<SUBSTITUTE 2 1>`) both discard the result and don't rely on the redirect, and Zork's
+    case is over FIXes (PRIMTYPE WORD immediates), which have no pointers to repoint, so
+    the redirect is a no-op there on real MDL too.
 
 - **Chapter 23 (MDL as a system process).** One difference:
   - No built-in ITS daemons: `<DEMSIG name>` returns `#FALSE` for the daemons ITS ships

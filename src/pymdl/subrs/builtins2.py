@@ -485,7 +485,18 @@ def s_applytype(interp, args):
 
 @subr("SUBSTITUTE")
 def s_substitute(interp, args):
-    return args[0] if args else T.False_()
+    """<SUBSTITUTE new old> -> old (ch22.9.1) -- returns the SECOND argument.
+
+    The return value is faithful.  The documented SIDE EFFECT is not implemented,
+    and that is a genuine deviation from the manual: real MDL runs a miniature GC
+    that repoints every *pointer* referencing *old* so it points at *new* (leaving
+    *old* garbage) -- the mechanism behind the atom-fixup and RSUBR-unlink uses.
+    pymdl does no such redirect.  It doesn't bite the corpus: the two uses (npck
+    atom-relocation, which also SETs the result explicitly, and Zork's
+    <SUBSTITUTE 2 1>) both discard the result and don't rely on it; Zork's case is
+    over FIXes (PRIMTYPE WORD immediates), which have no pointers to repoint, so
+    the redirect is a no-op there on real MDL too."""
+    return args[1] if len(args) > 1 else (args[0] if args else T.False_())
 
 
 @subr("SPECIAL")

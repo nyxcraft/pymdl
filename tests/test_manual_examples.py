@@ -559,6 +559,18 @@ def test_ch21_sleep_and_hang():
         ev('<HANG ,NEVER>')                           # nothing to wake from
 
 
+def test_ch22_storage_management():
+    # docs/mdl/22-storage-management.md -- Python manages memory, so the GC family
+    # are faithful no-ops; SUBSTITUTE returns its SECOND arg (old), 22.9.1.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<SUBSTITUTE 2 1>') == '1'              # returns old, not new
+    assert ev('<SUBSTITUTE FOO BAR>') == 'BAR'
+    assert ev('<GC>') == '0'                          # nothing reclaimed (Python GC)
+    assert ev('<PURIFY [1 2] "x">') == '"x"'          # returns its last argument
+    assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
+
+
 def test_ch20_process_introspection():
     # docs/mdl/20-coroutines.md -- the side-effect-free parts work with pure
     # stdlib (no greenlet): the PROCESS type, <PROCESS>, STATE, ME, MAIN, RESUMER.
