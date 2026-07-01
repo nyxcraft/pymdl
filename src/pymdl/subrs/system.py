@@ -299,20 +299,50 @@ def _channel(status=196691):
 
 
 def _set_channel_names(ch, args, path=None):
-    """Record an OPENed file's names in the CHANNEL's name slots (ch11.2.8.1):
+    r"""Record an OPENed file's names in the CHANNEL's name slots (ch11.2.8.1):
     3/4/5/6 = name1/name2/device/dir args, 7/8/9/10 = the resolved names.  Slot 8
     (the real file name) holds the resolved leaf incl. extension, e.g. "TEST.ZIL",
-    which programs read back via <8 .CHANNEL> (e.g. ZILCH's ID-GEN)."""
+    which programs read back via <8 .CHANNEL> (e.g. ZILCH's ID-GEN).
+
+    Per the manual these name slots are all of TYPE STRING on a successfully
+    OPENed file CHANNEL -- so we fill every one with a STRING (empty when the
+    argument was omitted) rather than leaving the vector's initial FIX-0.  A
+    program that rebuilds a filespec from the channel -- e.g. MAT's
+    MAKE-FILENAME, <STRING <9 ch> !\: !\< <10 ch> !\> <3 ch> !\. <4 ch>> -- then
+    sees STRINGs throughout.  The real device defaults to the ITS "DSK"; the real
+    directory to the resolved path's parent (this is how the repo mirrors
+    ``LCF;`` -> ``lcf/``)."""
     import os
 
     def arg(i):
         return args[i] if len(args) > i and isinstance(args[i], T.String) else None
 
+    empty = T.String("")
     name1, name2, dev, dirn = arg(1), arg(2), arg(3), arg(4)
-    for slot, val in ((3, name1), (4, name2), (5, dev), (6, dirn),
-                      (7, name1), (9, dev), (10, dirn)):
-        if val is not None:
-            ch.set(slot, val)
+    # A single filespec ("TEST.ZIL") parses, ITS-style, into a first file name
+    # FN1="TEST" and a second FN2="ZIL": OPEN records the parsed halves in the
+    # first/second file-name slots.  Programs that read them back rely on this --
+    # e.g. MAT's GET-FN1/GET-FN2-FROM-CHAN (<3 ch>/<4 ch>) and MAKE-FILENAME,
+    # <STRING <9 ch> !\: !\< <10 ch> !\> <3 ch> !\. <4 ch>>, which rebuilds
+    # "DEV:<DIR>NAME.EXT" and would splice an empty extension otherwise.
+    if name2 is None and name1 is not None and "." in name1.value:
+        base, _, ext = name1.value.rpartition(".")
+        name1, name2 = T.String(base), T.String(ext)
+    # 3-6: the name/device/directory ARGUMENTS as given.
+    for slot, val in ((3, name1), (4, name2), (5, dev), (6, dirn)):
+        ch.set(slot, val if val is not None else empty)
+    # 7-10: the RESOLVED names.  Derive the real device/directory from the path.
+    real_name1, real_dev, real_dir = name1, dev, dirn
+    if path:
+        parent = os.path.basename(os.path.dirname(path))
+        if real_name1 is None:
+            real_name1 = T.String(os.path.basename(path))
+        if real_dir is None and parent:
+            real_dir = T.String(parent.upper())
+    if real_dev is None:
+        real_dev = T.String("DSK")
+    for slot, val in ((7, real_name1), (9, real_dev), (10, real_dir)):
+        ch.set(slot, val if val is not None else empty)
     # slot 8: the real file name, ITS-style NAME.EXT;VERSION -- prefer the
     # resolved path's leaf (has the ext); append ;1 so programs that split on the
     # version delimiter (e.g. ZILCH's ID-GEN) find it.

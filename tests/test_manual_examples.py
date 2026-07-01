@@ -1514,7 +1514,12 @@ def test_ch11_channel_name_slots(tmp_path):
         return unparse(evaluate(ip, read(s)))
     ev('<SETG CH <OPEN "READ" "TEST.ZIL">>')
     assert ev('<TYPE ,CH>') == 'CHANNEL'
-    assert ev('<3 ,CH>') == '"TEST.ZIL"'             # first file-name arg
+    # a single filespec parses ITS-style into FN1/FN2 across slots 3/4 (as MAT's
+    # GET-FN1/GET-FN2-FROM-CHAN and MAKE-FILENAME expect); the name slots are all
+    # STRINGs on a successful OPEN, never the vector's initial FIX-0.
+    assert ev('<3 ,CH>') == '"TEST"'                 # first file name (FN1)
+    assert ev('<4 ,CH>') == '"ZIL"'                  # second file name (FN2)
+    assert ev('<9 ,CH>') == '"DSK"'                  # real device name
     assert ev('<8 ,CH>') == '"test.zil;1"'           # real name, ITS NAME.EXT;VERSION
     # ID-GEN-style parse: find ".", then ";version" within it
     assert ev('<MEMQ !\\. <8 ,CH>>') == '".zil;1"'

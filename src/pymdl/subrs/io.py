@@ -194,23 +194,27 @@ def s_readstring(interp, args):
     """<READSTRING buffer channel breakchars [eof-routine]> — read into the STRING
     buffer; return the number of characters read.
 
-    From an OPENed file channel (INFO/HELP, LOG-CONS) we read the file's bytes,
-    applying the optional eof-routine (e.g. ``'<RETURN>``) when EOF is hit before
-    a break char; otherwise input comes from interp.input_lines or a stdin reader.
+    The value is always the CHARACTER COUNT (a FIX), as with ``READB`` (ch11.4.1).
+    The optional eof-routine is a side-effect hook -- like READB's, "a call to
+    ERROR by default" -- fired only on an *attempt to read when already at EOF*
+    (nothing left to read), not on the partial read that first reaches EOF.  If
+    it returns normally, READSTRING still returns the count; a non-local exit
+    (e.g. ``'<RETURN>``) leaves through it.  Returning the eof-routine's *value*
+    would wrongly store a non-FIX where callers expect the count (e.g. MAT's
+    FILL-BUFFER, whose eof-routine ``'<PUT .BUF 6 T>`` yields the buffer).
     """
     buf = args[0]
     ch = args[1] if len(args) > 1 else None
     data = getattr(ch, "_filedata", None)
     if data is not None:
         eof_routine = args[3] if len(args) > 3 else None
-        if eof_routine is not None and ch._filepos >= len(data):
-            from .. import eval as _ev
-            return _ev.evaluate(interp, eof_routine)
-        res = _readstring_file(buf, ch, data, args[2] if len(args) > 2 else None)
-        if eof_routine is not None and getattr(ch, "_eof", False):
-            from .. import eval as _ev          # hit EOF before the break char
-            return _ev.evaluate(interp, eof_routine)
-        return res
+        if ch._filepos >= len(data):            # already at EOF: nothing to read
+            ch._eof = True
+            if eof_routine is not None:         # side effect / possible non-local exit
+                from .. import eval as _ev
+                _ev.evaluate(interp, eof_routine)
+            return T.Fix(0)
+        return _readstring_file(buf, ch, data, args[2] if len(args) > 2 else None)
     line = interp._read_line()
     _fill_buf(buf, line)
     return T.Fix(len(line))
