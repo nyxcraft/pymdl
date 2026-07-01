@@ -266,7 +266,14 @@ def _scalar_or_match(interp, elem, pat):
 
 def parse_decl(declobj):
     """A #DECL body -> {param-name: pattern}.  Body is
-    ((P1 P2) PAT (P3) PAT ...); also tolerates "VALUE"/"OPTIONAL" string markers."""
+    ((P1 P2) PAT (P3) PAT ...); also tolerates "VALUE"/"OPTIONAL" string markers.
+
+    Memoized on the #DECL object: it's a stable part of a FUNCTION's body, re-parsed
+    on every call (twice -- check_args + the fn_decls loop).  All callers treat the
+    result read-only, so the cache is shared safely."""
+    cached = getattr(declobj, "_parsed_decl", None)
+    if cached is not None:
+        return cached
     out = {}
     items = declobj.items if isinstance(declobj, T._Seq) else []
     i = 0
@@ -283,6 +290,10 @@ def parse_decl(declobj):
         for nm in names.items:
             if isinstance(nm, T.Atom) and pat is not None:
                 out[nm.name] = pat
+    try:
+        declobj._parsed_decl = out
+    except (AttributeError, TypeError):
+        pass
     return out
 
 

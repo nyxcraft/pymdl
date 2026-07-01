@@ -141,10 +141,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
 - **Chapter 2 (read/eval/print).** One difference:
-  - FLOAT is a Python double, not a 36-bit PDP-10 float: wider range/precision, and it
-    PRINTs via Python repr (`1.2345`) rather than MDL's fixed significant-figure form
-    (`1.2345000`). *Revisit:* an MDL float-formatter (needs the exact algorithm — e.g.
-    `1.2345`→`1.2345000` but `1.0`→`1.0`).
+  - FLOAT is a Python double (53-bit), not a 36-bit PDP-10 float, so range/precision are
+    wider. Normal-range PRINT matches the manual's worked examples (§3: `5.0`, `1.0`, `0.5`,
+    via Python's shortest-round-trip repr), but out-of-range magnitudes print in Python's
+    scientific form (`1e-05`, `1e+20`) rather than MDL's `E`-notation (§2.6.2).
 - **Chapter 3 (built-in functions / arithmetic).** Two differences:
   - Deliberate deviation: `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**,
     though §3.5 (PDF-confirmed) says the greatest/least FLOAT. The game does

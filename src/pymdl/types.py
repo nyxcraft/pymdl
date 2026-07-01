@@ -330,19 +330,28 @@ class _ConsList(_Seq):
         gen = _CONS_GEN[0]
         c = self.__dict__.get("_flatcache")
         if c is not None:
-            f, fgen, ftail, ftgen = c
+            f, fgen, ftail, ftgen, _ = c
             if fgen == gen and (ftail is None
                                 or ftail.__dict__.get("_tailgen", 0) == ftgen):
                 return f
         f = list(self._nodes())
         tail = f[-1] if f else None
         ftgen = tail.__dict__.get("_tailgen", 0) if tail is not None else 0
-        self._flatcache = (f, gen, tail, ftgen)
+        # Contiguous spine (no PUTREST relink): every node is a consecutive slot in
+        # this same store.  Then `items` can be a live store slice instead of a
+        # per-node rebuild -- still PUT-safe, since the slice reads current values.
+        store, off = self.store, self.offset
+        contig = all(n.store is store and n.offset == off + k
+                     for k, n in enumerate(f))
+        self._flatcache = (f, gen, tail, ftgen, contig)
         return f
 
     @property
     def items(self) -> _PyList[Object]:
-        return [n.store[n.offset] for n in self._flat()]
+        f = self._flat()
+        if self.__dict__["_flatcache"][4]:          # contiguous: fast live slice
+            return self.store[self.offset:self.offset + len(f)]
+        return [n.store[n.offset] for n in f]
 
     def length(self) -> int:
         return len(self._flat())
