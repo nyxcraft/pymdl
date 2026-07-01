@@ -586,6 +586,20 @@ def test_ch7_rest_chtypes_to_primtype():
     assert ev('<REST "abcd" 2>') == '"cd"'
 
 
+def test_ch3_min_max_zero_arg_and_float_fix_chtype():
+    # manual 3.5 / arith.mbd092: <MIN>/<MAX> (0 args) return the greatest/least
+    # FLOAT (words 0377777777777 / 0400000000001).  CHTYPE FLOAT<->FIX reinterprets
+    # the 36-bit PDP-10 word, so Zork's BIGFIX idiom works: <CHTYPE <MIN> FIX> = 2^35-1.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev("<TYPE <MIN>>") == "FLOAT" and ev("<MIN>") == "1.7014118E+38"
+    assert ev("<TYPE <MAX>>") == "FLOAT" and ev("<MAX>") == "-1.7014118E+38"
+    assert ev("<CHTYPE <MIN> FIX>") == "34359738367"          # 2^35-1
+    assert ev("</ <CHTYPE <MIN> FIX> 2>") == "17179869183"    # BIGFIX = (2^35-1)/2
+    assert ev("<CHTYPE 65 CHARACTER>") == "!\\A"              # WORD reinterpret (unchanged)
+    assert ev("<TYPE <CHTYPE 5 FLOAT>>") == "FLOAT"           # FIX->FLOAT decodes the word
+
+
 def test_ch7_circular_length_errors():
     # docs/mdl/07-structured-objects.md §7.8: real MDL LENGTH/NTH of a circular LIST
     # loops forever.  pymdl detects the cycle (Floyd's) and raises instead of hanging

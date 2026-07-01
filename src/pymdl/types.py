@@ -45,6 +45,46 @@ class Object:
         return self
 
 
+# --- PDP-10 36-bit floating point <-> Python double ------------------------
+# MDL FLOATs are Python doubles here, but CHTYPE between FLOAT and FIX (both
+# PRIMTYPE WORD) must reinterpret the 36-bit machine word, not just relabel.  A
+# PDP-10 float word is: sign (bit 0), excess-128 exponent (bits 1-8), 27-bit
+# normalized fraction in [0.5,1) (bits 9-35); negatives are the two's complement
+# of the whole word.  (Zork's BIGFIX = </ <CHTYPE <MIN> FIX> 2>, where <MIN>'s
+# greatest FLOAT is the word 0377777777777, reinterprets to the FIX 2^35-1.)
+_W36 = (1 << 36) - 1
+
+
+def float_to_word(v: float) -> int:
+    """Encode a Python double as a PDP-10 36-bit float word (unsigned int)."""
+    import math
+    if v == 0.0:
+        return 0
+    neg = v < 0.0
+    m, e = math.frexp(abs(v))            # abs(v) = m * 2^e, m in [0.5, 1)
+    frac = int(round(m * (1 << 27)))
+    if frac == (1 << 27):                # rounding carried into the exponent
+        frac >>= 1
+        e += 1
+    w = (((e + 128) & 0xFF) << 27) | (frac & ((1 << 27) - 1))
+    return (-w) & _W36 if neg else w
+
+
+def word_to_float(w: int) -> float:
+    """Decode a PDP-10 36-bit float word (unsigned int) to a Python double."""
+    import math
+    w &= _W36
+    if w == 0:
+        return 0.0
+    neg = bool(w & (1 << 35))            # sign bit (bit 0 == the 2^35 place)
+    if neg:
+        w = (-w) & _W36                  # two's complement to the magnitude word
+    exp = (w >> 27) & 0xFF
+    frac = w & ((1 << 27) - 1)
+    val = math.ldexp(frac / (1 << 27), exp - 128)
+    return -val if neg else val
+
+
 # --- PRIMTYPE WORD scalars -------------------------------------------------
 
 class Fix(Object):

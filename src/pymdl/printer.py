@@ -91,11 +91,14 @@ def _fix_str(v: int) -> str:
 
 
 def _float_str(v: float) -> str:
-    """PRINT a FLOAT (manual 2.6.2).  The shortest round-tripping decimal, matching
-    the manual's worked examples (§3: `5.0`, `1.0`, `0.5`), but scientific-range
-    magnitudes use MDL's `E`-notation (`1.7014118E+38`, `1.0E-5`) rather than
-    Python's `1e+38`/`1e-05`.  (pymdl FLOATs are Python doubles, so precision is
-    wider than the PDP-10's one-part-in-2^27.)"""
+    """PRINT a FLOAT (manual 2.6.2 / §3).  MDL shows ~8 significant figures (the
+    PDP-10's one-part-in-2^27 precision) with trailing zeros stripped -- so `5.0`,
+    `1.0`, `0.5`, `1.2345`, and the greatest FLOAT as `1.7014118E+38` -- using MDL
+    `E`-notation for scientific-range magnitudes rather than Python's `1e+38`.  We
+    round the (wider) Python double to 8 figures first, then take its shortest repr
+    (which does the trailing-zero stripping)."""
+    if v == v and v not in (float("inf"), float("-inf")):
+        v = float("%.7e" % v)                # 8 significant figures (1 + 7)
     r = repr(v)
     if "e" not in r:                         # decimal range (or inf/nan): as-is
         return r

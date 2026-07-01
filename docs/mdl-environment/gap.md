@@ -141,11 +141,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
 - **Chapter 2 (read/eval/print).** No gaps.
-- **Chapter 3 (built-in functions / arithmetic).** One difference:
-  - `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**, not the greatest/least
-    FLOAT (§3.5): the corpus only uses `<CHTYPE <MIN> FIX>` (→ `2³⁵−1`, for `BIGFIX`), and
-    pymdl's Python-double FLOATs can't do the PDP-10 36-bit reinterpretation, so returning
-    the FIX extreme directly is observably equivalent.
+- **Chapter 3 (built-in functions / arithmetic).** No gaps.
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** No gaps.
 - **Chapter 6 (data types).** Differences:

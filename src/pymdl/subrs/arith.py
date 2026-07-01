@@ -102,16 +102,17 @@ def s_mod(interp, args):
     return T.Fix(wrap_fix(a % b))
 
 
+# 0-arg identities are FLOATs (arith.mbd092 DEFVAL/DEFTYP): MIN -> the greatest
+# FLOAT (word 0377777777777), MAX -> the least FLOAT (word 0400000000001).  Decode
+# the exact words so <CHTYPE <MIN> FIX> reinterprets back to 2^35-1 (Zork's BIGFIX).
+_MIN_FLOAT = T.word_to_float(0o377777777777)
+_MAX_FLOAT = T.word_to_float(0o400000000001)
+
+
 @subr("MIN")
 def s_min(interp, args):
-    # 0-arg identity: manual 3.5 says "the greatest FLOAT", whose 36-bit pattern
-    # (0377777777777) the game reinterprets via <CHTYPE <MIN> FIX> -> 2^35-1
-    # (defs.mud: <SETG BIGFIX </ <CHTYPE <MIN> FIX> 2>>).  pymdl FLOATs are Python
-    # doubles, so that bit-reinterpretation can't be reproduced; returning the FIX
-    # extreme directly yields the identical CHTYPE result -- a deliberate,
-    # observably-equivalent deviation (see gap.md).
-    if not args:
-        return T.Fix(_HALF - 1)
+    if not args:                       # manual 3.5 / arith.mbd092: the greatest FLOAT
+        return T.Float(_MIN_FLOAT)
     vals = [_num(a) for a in args]
     best = min(v for v, _ in vals)
     return _result(best, any(f for _, f in vals))
@@ -119,8 +120,8 @@ def s_min(interp, args):
 
 @subr("MAX")
 def s_max(interp, args):
-    if not args:                       # 0-arg identity: the most-negative FIX (cf. MIN)
-        return T.Fix(-_HALF)
+    if not args:                       # manual 3.5 / arith.mbd092: the least FLOAT
+        return T.Float(_MAX_FLOAT)
     vals = [_num(a) for a in args]
     best = max(v for v, _ in vals)
     return _result(best, any(f for _, f in vals))

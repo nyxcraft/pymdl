@@ -155,6 +155,7 @@ def test_float_print_format():
     assert unparse(read("1.7014118E38")) == "1.7014118E+38"   # manual's max FLOAT
     assert unparse(read("1.0E-5")) == "1.0E-5"           # E-notation, not Python 1e-05
     assert unparse(read("1.0E20")) == "1.0E+20"
+    assert unparse(read("3.14159265")) == "3.1415927"    # 8 sig figs (2^27 precision)
     # every printed FLOAT READs back to an equal FLOAT
     for s in ("5.0", "0.5", "1.2345", "1.7014118E+38", "1.0E-5", "-2.5E-12"):
         assert read(unparse(read(s))) == read(s)
