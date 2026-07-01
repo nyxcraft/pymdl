@@ -573,21 +573,25 @@ def test_ch22_storage_management():
 
 def test_ch7_self_reference_print_limit():
     # docs/mdl/07-structured-objects.md §7.8: real MDL PRINT of a self-referencing
-    # structure recurses until PDL overflow.  pymdl caps + truncates by default (so
-    # the corpus's rooms<->exits cycles print at all); set_print_limit() lets a host
-    # make it faithful (raise) or tune the cap.  Process-wide, so reset in finally.
+    # structure recurses until PDL overflow.  pymdl matches that by DEFAULT (raise);
+    # set_print_limit(errors=False) is the safe alternative (truncate with "...").
+    # Process-wide, so reset in finally.
     from pymdl import set_print_limit, MDLError
     ip = new_interpreter()
     def ev(s): return evaluate(ip, read(s))
     ev('<SET V [0 0]>')
     ev('<PUT .V 1 .V>')                    # V[1] = V -- self-referencing
     try:
-        assert '...' in unparse(ev('.V'))                  # default: truncate
-        set_print_limit(errors=True)                       # faithful: PDL overflow
+        with pytest.raises(MDLError):                      # default: PDL overflow
+            unparse(ev('.V'))
+        set_print_limit(errors=False)                      # safe: truncate
+        assert '...' in unparse(ev('.V'))
+        set_print_limit(max_depth=None)                    # no cap: Python-limit backstop
         with pytest.raises(MDLError):
             unparse(ev('.V'))
-        set_print_limit(max_depth=3)                       # tunable cap, still safe
-        assert '...' in unparse(ev('.V'))
+        # a legitimate finite structure still prints in full under the default
+        set_print_limit()
+        assert unparse(ev('[1 [2 [3 4]]]')) == '[1 [2 [3 4]]]'
     finally:
         set_print_limit()                                  # restore the default
 
@@ -790,7 +794,9 @@ def test_custom_type_structure_self_evaluates():
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<NEWTYPE FOO VECTOR>')                # FOO has TYPEPRIM VECTOR
     ev('<SET V <CHTYPE [0] FOO>>')
-    ev('<PUT .V 1 .V>')                       # make it self-referential (cyclic)
+    # make it self-referential (cyclic); don't PRINT the result -- PRINTing a cycle
+    # raises "PDL overflow" by default (ch7.8), which is not what this test is about
+    evaluate(ip, Reader('<PUT .V 1 .V>', ip).read())
     assert ev('<==? <EVAL .V> .V>') == 'T'    # EVAL returns it unchanged, no recursion
     # a real VECTOR still evaluates element-wise (its elements are EVALed)
     assert ev('[1 <+ 2 3> 4]') == '[1 5 4]'

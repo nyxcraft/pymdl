@@ -174,14 +174,8 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `TYPE`→`PRIMTYPE` change) is a no-op. Making it faithful strips the game's `NEWTYPE`/
     `TUPLE` structures to their primtype and trips the game's DECLs (`SET FS is a VECTOR`,
     `SET PAIRS is a VECTOR`) — incompatible with pymdl's hybrid load, like the DEFINE guard.
-  - `PRINT`/`LENGTH` of a self-referencing structure terminate rather than recursing
-    forever as real MDL does (§7.8) — faithfulness here means an infinite loop / PDL
-    overflow. **PRINT** fails safe by default (the printer caps at depth 200 and truncates
-    with `...`), which the corpus's rooms↔exits cycles rely on, but a host can make it
-    faithful with `set_print_limit(errors=True)` (hitting the cap raises an MDLError, the
-    "PDL overflow" analog, with the cap as the stop) or tune/remove the cap via
-    `set_print_limit(max_depth=…)`. **LENGTH** still can't loop: it reads an O(1) cached
-    length, and the cons machinery caps a circular list at ~2²⁰ elements.
+  - `LENGTH` of a circular structure returns a finite count (O(1) cached length; cons
+    machinery caps a circular list at ~2²⁰) instead of looping as real MDL does (§7.8).
 - **Chapter 8 (truth).** No gaps.
 - **Chapter 9 (functions / argument lists).** Differences:
   - An `ACTIVATION` is represented as a magic `ATOM` (PNAME `ACTIVATION` with a hidden

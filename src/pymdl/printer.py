@@ -12,23 +12,26 @@ _PREFIX = {"LVAL": ".", "GVAL": ",", "QUOTE": "'"}
 _SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
 
 # Cyclic-structure guard (ch7.8).  Real MDL PRINT of a self-referencing structure
-# recurses until PDL (control-stack) overflow, or -- for a circular LIST -- prints
-# forever; pymdl fails safe instead.  By default it caps recursion at _MAX_DEPTH
-# and emits "..." past it, which is what lets the corpus (rooms <-> exits cycles)
-# print at all.  A host can make it faithful via set_print_limit(): see below.
+# recurses until PDL (control-stack) overflow.  pymdl matches that by DEFAULT: past
+# _MAX_DEPTH levels it raises an MDLError -- the "PDL overflow" analog -- rather than
+# looping forever.  The cap (200) is far deeper than any legitimate structure, so
+# only runaway/cyclic prints hit it; the corpus never does (gameplay prints text,
+# not raw cyclic room structures, and the tools -- MUDBUG/MAT/MUDINQ -- stay well
+# under it).  A host/tool that wants to inspect cyclic structures without crashing
+# can switch to safe truncation ("...") via set_print_limit(errors=False).
 _MAX_DEPTH = 200
-_DEPTH_ERRORS = False
+_DEPTH_ERRORS = True
 
 
-def set_print_limit(max_depth: int | None = 200, errors: bool = False) -> None:
+def set_print_limit(max_depth: int | None = 200, errors: bool = True) -> None:
     """Configure the §7.8 cyclic-structure guard (process-wide, like the radix).
 
-    Defaults reproduce the safe behavior: cap the print recursion at 200 and
-    truncate with ``"..."``.  ``max_depth`` tunes the cap (``None`` removes it, so
-    a self-referencing structure recurses to Python's recursion limit and a
-    ``RecursionError`` surfaces).  ``errors=True`` is the faithful option: hitting
-    the cap raises an ``MDLError`` -- real MDL's "PDL overflow" analog -- instead
-    of truncating, with the cap acting as the stop so nothing hangs."""
+    Defaults reproduce MDL: recurse up to ``max_depth`` and, past it, raise an
+    ``MDLError`` ("PDL overflow") instead of looping forever.  Pass
+    ``errors=False`` for the safe alternative -- truncate with ``"..."`` at the cap
+    (handy for tools that must print possibly-cyclic structures without crashing).
+    ``max_depth=None`` removes the explicit cap, deferring to Python's recursion
+    limit (a ``RecursionError`` is caught and re-raised as the same PDL overflow)."""
     global _MAX_DEPTH, _DEPTH_ERRORS
     _MAX_DEPTH, _DEPTH_ERRORS = max_depth, errors
 
@@ -246,12 +249,26 @@ def _with_radix(obj, princ_, radix):
         _RADIX = old
 
 
+def _guard(fn):
+    # A self-referencing structure recurses without bound; if the explicit cap did
+    # not stop it first (e.g. it was removed with max_depth=None), Python's own
+    # recursion limit does -- surface that as the same MDL "PDL overflow" (ch7.8).
+    try:
+        return fn()
+    except RecursionError:
+        from .env import MDLError
+        raise MDLError(
+            "PDL overflow: structure too deep or self-referencing (ch7.8)")
+
+
 def unparse(obj: T.Object, radix: int = 10) -> str:
     """Readable, round-trippable text (PRINT / PRIN1).  FIXes print in ``radix``
     (UNPARSE/FLATSIZE radix arg, manual 2.6.1); FLOATs are always decimal."""
-    return _emit(obj, princ=False) if radix == 10 else _with_radix(obj, False, radix)
+    return _guard(lambda: _emit(obj, princ=False) if radix == 10
+                  else _with_radix(obj, False, radix))
 
 
 def princ(obj: T.Object, radix: int = 10) -> str:
     """Human text — strings/characters without quoting (PRINC)."""
-    return _emit(obj, princ=True) if radix == 10 else _with_radix(obj, True, radix)
+    return _guard(lambda: _emit(obj, princ=True) if radix == 10
+                  else _with_radix(obj, True, radix))
