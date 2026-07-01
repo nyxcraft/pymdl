@@ -128,8 +128,9 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     authoritative (deterministic by default; `seed_random` / `repl --random` vary it).
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** One difference:
-  - READ discards comments (`;obj`) rather than remembering/associating them with their
-    position (§5.5 / ch13 associations). Deferred to the ch13 audit (associations).
+  - A top-level comment (`;obj` outside any structure) isn't attached to the CHANNEL (§13):
+    `READ` associates comments with their structure position (`<REST struct P-1>`), but a
+    comment with no structure position — which the manual `PUT`s on the channel — is dropped.
 - **Chapter 6 (data types).** Differences:
   - `EVALTYPE` is a no-op (§6.4.4): a custom evaluation rule isn't honored
     (`<EVALTYPE GRITCH LIST>` then `#GRITCH (A <+ 1 2>)` stays unevaluated), and the 1-arg

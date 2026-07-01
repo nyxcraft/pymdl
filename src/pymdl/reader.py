@@ -120,6 +120,13 @@ class Reader:
         # for READ, PARSE-TABLE for PARSE/LPARSE) if assigned, else none.
         self.table_atom = table_atom
         self._read_table = read_table
+        # comment capture (manual 5.5 / 13): a ;comment is "remembered and
+        # associated by READ with the place ... where it appeared".  While reading
+        # a structure, _seq_stack's top is the (items, comments) being built, so a
+        # comment is recorded at position len(items); a top-level comment (outside
+        # any structure) lands in top_comment for the CHANNEL (13, GC-READ note).
+        self._seq_stack = []
+        self.top_comment = None
 
     def _macro_table(self):
         """The active read-macro VECTOR, or None (the common case -> no overhead)."""
@@ -273,7 +280,15 @@ class Reader:
                 if table is not None and self._macro_entry(";") is not None:
                     break
                 self.i += 1
-                self.read()          # discard the commented object
+                cobj = self.read()   # the single object that is the comment (5.5)
+                # remember it: on the structure being read (at the current
+                # position -- it follows the len(items)-th element) or, at top
+                # level, as the channel comment (13).
+                if self._seq_stack:
+                    items, comments = self._seq_stack[-1]
+                    comments.append((len(items), cobj))
+                else:
+                    self.top_comment = cobj
             else:
                 break
 
@@ -355,14 +370,35 @@ class Reader:
         assert self.s[self.i] == open_c
         self.i += 1
         items = []
-        while True:
-            self._skip_ws()
-            if self.i >= self.n:
-                raise ReadError(f"missing '{close_c}'")
-            if self.s[self.i] == close_c:
-                self.i += 1
-                return cls(items)
-            self._read_element(items)
+        comments = []
+        self._seq_stack.append((items, comments))
+        try:
+            while True:
+                self._skip_ws()
+                if self.i >= self.n:
+                    raise ReadError(f"missing '{close_c}'")
+                if self.s[self.i] == close_c:
+                    self.i += 1
+                    struct = cls(items)
+                    if comments:
+                        self._attach_comments(struct, comments)
+                    return struct
+                self._read_element(items)
+        finally:
+            self._seq_stack.pop()
+
+    def _attach_comments(self, struct, comments):
+        """Associate each captured ``(position, comment)`` with the structure, per
+        manual 13: a comment following the P-th element is ``<PUT <REST struct P-1>
+        COMMENT comment>`` -- keyed on the REST-view, so ``<GET <REST struct P-1>
+        COMMENT>`` finds it (see the ``![A B C ;"..." D E]`` example)."""
+        if self.interp is None:
+            return
+        from .subrs.assoc import putprop
+        ind = self._intern_bare("COMMENT")
+        for p, cobj in comments:
+            view = struct.view(p - 1) if p >= 1 else struct.view(0)
+            putprop(self.interp, view, ind, cobj)
 
     def _read_element(self, items):
         """Read one element into ``items``.  A SPLICE *returned by a read-macro*
@@ -407,33 +443,45 @@ class Reader:
         assert self.s[self.i] == "["
         self.i += 1
         items = []
-        while True:
-            self._skip_ws()
-            if self.i >= self.n:
-                raise ReadError("missing '!]'")
-            if self.s[self.i] == "!" and self._peek(1) == "]":
-                self.i += 2
-                return T.Uvector(items)
-            if self.s[self.i] == "]":             # tolerate plain ']' close
-                self.i += 1
-                return T.Uvector(items)
-            self._read_element(items)
+        comments = []
+        self._seq_stack.append((items, comments))     # capture ;comments by position
+        try:
+            while True:
+                self._skip_ws()
+                if self.i >= self.n:
+                    raise ReadError("missing '!]'")
+                closed = (self.s[self.i] == "!" and self._peek(1) == "]")
+                if closed or self.s[self.i] == "]":   # tolerate a plain ']' close
+                    self.i += 2 if closed else 1
+                    struct = T.Uvector(items)
+                    if comments:
+                        self._attach_comments(struct, comments)
+                    return struct
+                self._read_element(items)
+        finally:
+            self._seq_stack.pop()
 
     def _read_segment_form(self):
         assert self.s[self.i] == "<"
         self.i += 1
         items = []
-        while True:
-            self._skip_ws()
-            if self.i >= self.n:
-                raise ReadError("missing '!>'")
-            if self.s[self.i] == "!" and self._peek(1) == ">":
-                self.i += 2
-                return T.Segment(items)
-            if self.s[self.i] == ">":             # tolerate plain '>' close
-                self.i += 1
-                return T.Segment(items)
-            items.append(self.read())
+        comments = []
+        self._seq_stack.append((items, comments))     # capture ;comments by position
+        try:
+            while True:
+                self._skip_ws()
+                if self.i >= self.n:
+                    raise ReadError("missing '!>'")
+                closed = (self.s[self.i] == "!" and self._peek(1) == ">")
+                if closed or self.s[self.i] == ">":   # tolerate a plain '>' close
+                    self.i += 2 if closed else 1
+                    struct = T.Segment(items)
+                    if comments:
+                        self._attach_comments(struct, comments)
+                    return struct
+                items.append(self.read())
+        finally:
+            self._seq_stack.pop()
 
     def _read_string(self):
         assert self.s[self.i] == '"'

@@ -101,6 +101,34 @@ def test_ch13_associations_match_by_eqeq():
     assert run("<ASSOCIATIONS>") == "#ASOC (APPLE COLOR GREEN)"
 
 
+def test_ch5_read_remembers_comments():
+    # docs/mdl 5.5 / 13 -- a ;comment is ignored by EVAL but "remembered and
+    # associated by READ with the place ... where it appeared": a comment
+    # following the P-th element is <PUT <REST struct P-1> COMMENT comment>.
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def run(s):
+        r = None
+        for o in Reader(s, ip).read_all():        # read WITH interp: comments assoc at READ
+            r = evaluate(ip, o)
+        return unparse(r)
+    # the manual's UVECTOR example, verbatim
+    assert run('<SET N \'![A B C ;"third element" D E]>') == '![A B C D E!]'
+    assert run('<GET <REST .N 2> COMMENT>') == '"third element"'
+    assert run('<GET <REST .N 3> COMMENT>') == '#FALSE ()'      # no comment there
+    # a LIST: comment after the 1st element -> the whole (REST 0) structure
+    assert run('<SET L \'(A ;"after A" B C)>') == '(A B C)'
+    assert run('<GET .L COMMENT>') == '"after A"'
+    # a comment after the last element attaches to that position's REST-view
+    run('<SET E \'(A B ;"trailing")>')
+    assert run('<GET <REST .E 1> COMMENT>') == '"trailing"'
+    # a comment inside a nested structure stays there -- it does not leak outward
+    run('<SET M \'(X (P ;"inner" Q) Z)>')
+    assert run('<GET .M COMMENT>') == '#FALSE ()'
+    assert run('<GET <REST .M 1> COMMENT>') == '#FALSE ()'
+    assert run('<GET <2 .M> COMMENT>') == '"inner"'            # on the inner list (REST 0)
+
+
 def test_ch5_function_application_and_scope():
     # docs/mdl/05-simple-functions.md -- applying a #FUNCTION literal; arg ATOMs
     # are rebound (restored after), non-arg SETs persist.
