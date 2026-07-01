@@ -450,6 +450,21 @@ def s_rgloc(interp, args):
     return s_gloc(interp, args)
 
 
+@subr("PCODE")
+def s_pcode(interp, args):
+    """<PCODE name:string offset:fix> -> a pure-code pointer (TYPE PCODE, PRIMTYPE
+    WORD), the first slot of a purified RSUBR (ch19.4).  Data-level analog: pymdl
+    has no pure-RSUBR table or page map, so it just records the name and offset --
+    the object constructs and round-trips (PRINTs %<PCODE "name" offset>) but,
+    like every RSUBR code vector here, is not executable machine code."""
+    name = args[0].value if args and isinstance(args[0], T.String) else ""
+    off = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
+    w = T.Fix(off & ((1 << 18) - 1)).chtype("PCODE")
+    w._pcode_name = name
+    w._pcode_offset = off
+    return w
+
+
 @subr("GC-MON")
 def s_gc_mon(interp, args):
     # garbage-collection monitor on/off (ch22.8); no-op -- Python manages storage,

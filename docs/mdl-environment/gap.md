@@ -212,20 +212,23 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 18 (machine words / bits).** No gaps.
 
-- **Chapter 19 (compiled programs).** Differences (most trace to "no compiler / RSUBRs /
-  object files" at the top of this file):
-  - No machine-code execution. An `RSUBR`/`RSUBR-ENTRY` built from a `#CODE`/`#PCODE` vector
-    constructs and `CHTYPE`s, but applying it errors ("not applicable"). Where the game needs
-    a compiled routine it is supplied as a Python substitute (version-co-located `py/`),
-    i.e. implemented differently, not run as PDP-10 code (§19.1-19.4).
-  - No code generation: `CODE`/`PCODE` are valid TYPE names and read as data, but aren't
-    callable `SUBR`s that build code vectors (§19.4).
-  - No RSUBR linking: `RSUBR-LINK` toggles/returns the flag faithfully, but no call is ever
-    actually linked (no UUO handler / reference-vector indexing) (§19.3).
-  - No pure code: `PCODE` mapping/unmapping and `FREEZE` are no-ops (nothing moves or is
+- **Chapter 19 (compiled programs).** The RSUBR TYPE family and its constructors are present
+  as data-level analogs — `RSUBR`/`RSUBR-ENTRY`/`ENTRY-LOC`, the `CODE`/`PCODE` types + the
+  `PCODE` builder, `TYPE-C`/`TYPE-W`/`PRIMTYPE-C`, `RGLOC`, `RSUBR-LINK`,
+  `QUICK-RSUBR`/`QUICK-ENTRY` — so structures construct, `CHTYPE`, and round-trip. The genuine
+  gaps all trace to "no PDP-10 machine code":
+  - No machine-code execution: applying an RSUBR whose code slot is a `#CODE`/`#PCODE`
+    *machine-code* vector errors. The game's compiled routines are instead supplied as
+    applicable host substitutes in the code slot (version-co-located `py/`), which *do* apply —
+    implemented differently, not run as PDP-10 code (§19.1-19.4).
+  - No RSUBR linking: `RSUBR-LINK` toggles/returns the flag, but no call is actually linked (no
+    UUO handler / reference-vector indexing) (§19.3).
+  - No pure code: `FREEZE` and `PCODE` mapping/unmapping are no-ops (nothing moves or is
     page-mapped), and `RGLOC` returns a `LOCD`, not the `LOCR` §19.4 specifies (§19.4).
-  - No fixups: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't implemented;
-    RSUBR object files aren't loaded as machine code (§19.8-19.9).
+  - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
+    implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
+  - `TYPE-C`/`TYPE-W` print in the generic `#TYPE value` form, not the round-trippable
+    `%<TYPE-C type primtype>` (§19.5). (`PCODE` does print its `%<PCODE …>` form.)
 
 - **Chapter 20 (coroutines).** No gaps.
 
@@ -255,10 +258,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   UUO call mediation); pymdl uses Python objects. No observable SUBR or behavior beyond the
   chapter entries above.
 
-- **Appendix 2 (predefined subroutines).** No new gaps. Coverage cross-check: of the 275
-  catalogued F/SUBRs, pymdl implements 274; the one missing — `PCODE` (the pure-code-vector
-  builder) — is already tracked under Chapter 19. (`REP` is now implemented; `CODE` is a TYPE,
-  not a catalogued SUBR.)
+- **Appendix 2 (predefined subroutines).** No gaps.
 
 - **Appendix 3 (predefined types).** Differences (cross-check: all 62 catalogued TYPEs are
   `VALID-TYPE?`, and the S/E/A flags are faithful; `EVALTYPE`/`PRINTTYPE` no-ops are tracked

@@ -99,6 +99,11 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) in ("WORD", "BITS") and hasattr(obj, "value"):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
+    # a PCODE (pure-code pointer, ch19.4) PRINTs as a round-trippable read-eval
+    # form %<PCODE name:string offset:fix> -- its name/offset, not its raw WORD.
+    if getattr(obj, "type_name", None) == "PCODE" and hasattr(obj, "_pcode_name"):
+        return '%<PCODE "' + obj._pcode_name + '" ' + str(obj._pcode_offset) + '>'
+
     # an ASOC prints as #ASOC (item indicator value) (ch13.4)
     if isinstance(obj, T.Asoc):
         return ("#ASOC (" + _emit(obj.item, princ, depth + 1) + " "

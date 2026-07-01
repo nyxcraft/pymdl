@@ -1130,6 +1130,21 @@ def test_ch19_rsubr_analogs():
     assert ev('<RSUBR-LINK <>>') == 'T'
 
 
+def test_ch19_pcode_pure_code_analog():
+    # docs/mdl/19-compiled-programs.md 19.4 -- PCODE builds a pure-code pointer
+    # (TYPE PCODE, PRIMTYPE WORD).  Data-level analog: it records name+offset,
+    # PRINTs the round-trippable %<PCODE "name" offset> form, and can sit in an
+    # RSUBR's first slot (the §19.8 BINARY-file shape).  Not executable.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<TYPE <PCODE "PARSER" 40>>') == 'PCODE'
+    assert ev('<PRIMTYPE <PCODE "PARSER" 40>>') == 'WORD'
+    assert ev('<PCODE "PARSER" 40>') == '%<PCODE "PARSER" 40>'
+    assert ev('%<PCODE "PARSER" 40>') == '%<PCODE "PARSER" 40>'      # round-trips
+    assert ev('<RSUBR [<PCODE "PARSER" 40> FOO <QUOTE #DECL ()>]>') \
+        == '#RSUBR [%<PCODE "PARSER" 40> FOO #DECL ()]'
+
+
 def test_ch19_embed_python():
     # pymdl extension (ch19 analog): new MDL source can embed Python, yielding a
     # genuine RSUBR.  Additive -- no authentic game file uses PYCODE/PYDEFINE.
