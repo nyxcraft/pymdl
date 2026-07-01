@@ -291,7 +291,8 @@ def s_read(interp, args):
                     r.i = after_obj
                 ch._filepos = r.i
                 from .assoc import putprop
-                putprop(interp, ch, r._intern_bare("COMMENT"), r.top_comment)
+                from ..reader import _COMMENT_ATOM   # canonical, un-interned indicator
+                putprop(interp, ch, _COMMENT_ATOM, r.top_comment)
                 return obj
         line = interp._read_line()
         return _read1(line) if line else T.False_()

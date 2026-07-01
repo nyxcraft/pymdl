@@ -38,6 +38,14 @@ class ReadError(Exception):
 # contribute nothing to the structure being built); callers skip it.
 _SKIP = object()
 
+# The COMMENT association indicator (manual 5.5/13).  A canonical ROOT-namespace
+# atom (oblist tag None) used *without interning* -- associations key on
+# (name, oblist), so this matches a user's `<GET x COMMENT>` (COMMENT resolves to
+# the ROOT/default namespace) while never mutating the active read OBLIST path.
+# (Interning a bare COMMENT into the path leaked it into ZAP's UNDEFINED oblist,
+# aborting its undefined-symbol scan -- regression fixed here.)
+_COMMENT_ATOM = T.Atom("COMMENT", None)
+
 
 _WS = " \t\n\r\f"
 # characters that always delimit / are syntactically special
@@ -395,7 +403,7 @@ class Reader:
         if self.interp is None:
             return
         from .subrs.assoc import putprop
-        ind = self._intern_bare("COMMENT")
+        ind = _COMMENT_ATOM              # canonical, un-interned (see below)
         for p, cobj in comments:
             view = struct.view(p - 1) if p >= 1 else struct.view(0)
             putprop(self.interp, view, ind, cobj)

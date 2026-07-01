@@ -278,14 +278,9 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Appendix 6 (references).** No gaps. (Bibliography — nothing to implement.)
 
-- **Appendix 7 (topic index).** No gaps. (Non-normative cross-reference; the name cross-check
-  surfaced no missing primitive — the non-`GASSIGNED?` names are TYPE names, by-design
-  unassigned variables, and concept words.)
+- **Appendix 7 (topic index).** No gaps.
 
-- **Appendix 8 (name index).** No gaps. (Non-normative; the 353-name cross-check surfaced no
-  new missing name — the unresolved entries are DECL keywords, by-design variables,
-  PROCESS-state/marker/dummy-FRAME atoms, and file/OS concept words. The only real missing
-  names, `REP` and `L-INS`/`L-OUTS`/`LAST-OUT`, are already tracked under Chapter 16.)
+- **Appendix 8 (name index).** No gaps.
 
 - **Appendix 9 (official distribution list).** No gaps. (1979 ONR mailing list — no technical
   content.)
