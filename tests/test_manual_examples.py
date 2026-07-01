@@ -571,6 +571,27 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_ch7_self_reference_print_limit():
+    # docs/mdl/07-structured-objects.md §7.8: real MDL PRINT of a self-referencing
+    # structure recurses until PDL overflow.  pymdl caps + truncates by default (so
+    # the corpus's rooms<->exits cycles print at all); set_print_limit() lets a host
+    # make it faithful (raise) or tune the cap.  Process-wide, so reset in finally.
+    from pymdl import set_print_limit, MDLError
+    ip = new_interpreter()
+    def ev(s): return evaluate(ip, read(s))
+    ev('<SET V [0 0]>')
+    ev('<PUT .V 1 .V>')                    # V[1] = V -- self-referencing
+    try:
+        assert '...' in unparse(ev('.V'))                  # default: truncate
+        set_print_limit(errors=True)                       # faithful: PDL overflow
+        with pytest.raises(MDLError):
+            unparse(ev('.V'))
+        set_print_limit(max_depth=3)                       # tunable cap, still safe
+        assert '...' in unparse(ev('.V'))
+    finally:
+        set_print_limit()                                  # restore the default
+
+
 def test_ch7_chutype_lose_uvector():
     # docs/mdl/07-structured-objects.md §7.6.5.2: a UTYPE LOSE UVECTOR CHUTYPEs to
     # ANY type, its LOSE place-holders becoming "empty" objects of that type (as

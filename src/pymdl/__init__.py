@@ -5,7 +5,7 @@ core SUBR/FSUBR set.  Builtin breadth, DECL, and game loading come later.
 """
 from . import types
 from .reader import read, read_all, Reader, ReadError
-from .printer import unparse, princ
+from .printer import unparse, princ, set_print_limit
 from .env import Interpreter, MDLError
 from .eval import evaluate, apply_evaluated
 from .subrs import register_all
@@ -142,7 +142,7 @@ def evaluate_str(text: str, interp: Interpreter | None = None):
 __all__ = [
     "types",
     "read", "read_all", "Reader", "ReadError",
-    "unparse", "princ",
+    "unparse", "princ", "set_print_limit",
     "Interpreter", "MDLError", "evaluate", "apply_evaluated",
     "register_all", "new_interpreter", "evaluate_str", "seed_random",
     "load_source", "LoadReport",

@@ -11,6 +11,27 @@ from . import types as T
 _PREFIX = {"LVAL": ".", "GVAL": ",", "QUOTE": "'"}
 _SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
 
+# Cyclic-structure guard (ch7.8).  Real MDL PRINT of a self-referencing structure
+# recurses until PDL (control-stack) overflow, or -- for a circular LIST -- prints
+# forever; pymdl fails safe instead.  By default it caps recursion at _MAX_DEPTH
+# and emits "..." past it, which is what lets the corpus (rooms <-> exits cycles)
+# print at all.  A host can make it faithful via set_print_limit(): see below.
+_MAX_DEPTH = 200
+_DEPTH_ERRORS = False
+
+
+def set_print_limit(max_depth: int | None = 200, errors: bool = False) -> None:
+    """Configure the §7.8 cyclic-structure guard (process-wide, like the radix).
+
+    Defaults reproduce the safe behavior: cap the print recursion at 200 and
+    truncate with ``"..."``.  ``max_depth`` tunes the cap (``None`` removes it, so
+    a self-referencing structure recurses to Python's recursion limit and a
+    ``RecursionError`` surfaces).  ``errors=True`` is the faithful option: hitting
+    the cap raises an ``MDLError`` -- real MDL's "PDL overflow" analog -- instead
+    of truncating, with the cap acting as the stop so nothing hangs."""
+    global _MAX_DEPTH, _DEPTH_ERRORS
+    _MAX_DEPTH, _DEPTH_ERRORS = max_depth, errors
+
 
 def _atom_name(a: T.Atom, princ: bool = False) -> str:
     # PRINC of an ATOM suppresses the \-quoting of special characters and any
@@ -68,8 +89,13 @@ def _fix_str(v: int) -> str:
 
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
-    # real MDL would loop too, but we fail safe instead of crashing.
-    if depth > 200:
+    # real MDL would loop / PDL-overflow, but we fail safe by default.  A host can
+    # opt into the faithful "PDL overflow" error via set_print_limit(errors=True).
+    if _MAX_DEPTH is not None and depth > _MAX_DEPTH:
+        if _DEPTH_ERRORS:
+            from .env import MDLError
+            raise MDLError(
+                "PDL overflow: structure too deep or self-referencing (ch7.8)")
         return "..."
     # FALSE prints as #FALSE ( ... )
     if isinstance(obj, T.False_):
