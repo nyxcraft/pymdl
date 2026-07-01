@@ -67,11 +67,10 @@ def test_treasure_scoring():
 
 @pytest.mark.xfail(reason="combat mechanics are correct (STAGGERED?/TRO/TRZ "
                    "round-trip and all melee messages verified), but the WIN/LOSE "
-                   "outcome is RNG-determined: the game seeds RANDOM from <DSKDATE> "
-                   "and our PRNG is not bit-compatible with MDL's RANDOM, so the "
-                   "seeded troll fight need not match. This version isn't RNG-seed "
-                   "compatible with real MDL and may legitimately play out "
-                   "differently; validating a specific outcome needs the oracle.",
+                   "outcome is RNG-determined: RANDOM now uses MDL's own generator, "
+                   "but the game seeds it from <DSKDATE>, which pymdl doesn't "
+                   "reproduce, so the seeded troll fight need not match a specific "
+                   "real playthrough; validating a specific outcome needs the oracle.",
                    strict=False)
 def test_kill_troll_and_descend():
     # full combat: descend to the troll room and fight the troll.  The mechanics

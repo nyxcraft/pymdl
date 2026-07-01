@@ -272,35 +272,54 @@ def s_quit(interp, args):
     raise SystemExit(0)
 
 
+# RANDOM is MDL's actual generator (mdl-1971-1987 mudsys/arith.mbd092, MFUNCTION
+# RANDOM): a two-word (RHI,RLOW) shift-XOR recurrence.  Each call --
+#   RLOW := old RHI
+#   out  := ((RHI,RLOW) shifted right 1, low word) XOR old RHI ;  RHI := out
+# -- and returns *out* sign-extended to a FIX.  The default seeds are the exact
+# values that module ships, so a fresh interpreter reproduces MDL's debugging
+# sequence bit-for-bit; <RANDOM s1 s2> resets the seeds (s1->RHI, s2->RLOW), and
+# <RANDOM s1> resets RHI only, both matching the arg dispatch in the SUBR.
+_RAND_MASK = (1 << 36) - 1
+_RAND_DEFAULT = (0o267762113337, 0o155256071112)      # RHI, RLOW (arith.mbd092:848-849)
+
+
+def _rand_state(interp):
+    st = interp.__dict__.get("_rand")
+    if st is None:
+        st = list(_RAND_DEFAULT)
+        interp._rand = st
+    return st
+
+
 def seed_random(interp, seed=None):
     """Re-seed RANDOM at the Python level.  By default RANDOM is deterministic
-    (manual 3.5: a fresh MDL always returns the same sequence); call this -- e.g.
-    from an embedder or `repl --random` -- to vary play across runs.  ``seed``
-    None draws real entropy; an int gives a chosen, reproducible stream."""
+    (manual 3.5: a fresh MDL always returns the same sequence -- now MDL's *own*
+    default sequence); call this -- e.g. from an embedder or `repl --random` -- to
+    vary play across runs.  ``seed`` None draws real entropy; an int gives a
+    chosen, reproducible stream."""
     import os
-    s = seed if seed is not None else int.from_bytes(os.urandom(8), "big")
-    interp._rng = (int(s) & ((1 << 64) - 1)) or 0x1234567
+    s = int(seed) if seed is not None else int.from_bytes(os.urandom(9), "big")
+    hi, lo = s & _RAND_MASK, (s >> 36) & _RAND_MASK
+    interp._rand = [hi or 0o1234567, lo]
 
 
 @subr("RANDOM")
 def s_random(interp, args):
-    """A deterministic, well-distributed PRNG returning a FIX uniformly over the
-    whole (signed) FIX range (manual 3.5).  <RANDOM seed1 seed2> reseeds.  Uses a
-    full-period xorshift so the low bits the game relies on are unbiased.  The
-    default seed is fixed, so a fresh interpreter reproduces the same sequence;
-    seed_random() switches to varied play."""
-    if args and isinstance(args[0], T.Fix):
-        s = args[0].value & ((1 << 64) - 1)
-        if len(args) > 1 and isinstance(args[1], T.Fix):   # two seeds (manual 3.5)
-            s = ((s << 35) ^ (args[1].value & ((1 << 64) - 1))) & ((1 << 64) - 1)
-        interp._rng = s or 0x1234567
-    x = getattr(interp, "_rng", 0x9E3779B9)
-    x ^= (x << 13) & ((1 << 64) - 1)
-    x ^= x >> 7
-    x ^= (x << 17) & ((1 << 64) - 1)
-    interp._rng = x & ((1 << 64) - 1)
-    v = (interp._rng >> 20) & ((1 << 36) - 1)          # 36-bit word ...
-    return T.Fix(((v + (1 << 35)) % (1 << 36)) - (1 << 35))   # ... sign-extended to a FIX
+    """<RANDOM [seed1 [seed2]]> -> a FIX uniformly over the whole (signed) FIX range
+    (manual 3.5).  MDL's exact two-word shift-XOR generator (arith.mbd092); a fresh
+    interpreter reproduces MDL's default sequence, and seed_random() varies it."""
+    st = _rand_state(interp)
+    if args and isinstance(args[0], T.Fix):               # seed1 -> RHI
+        st[0] = args[0].value & _RAND_MASK
+        if len(args) > 1 and isinstance(args[1], T.Fix):  # seed2 -> RLOW
+            st[1] = args[1].value & _RAND_MASK
+    a, b = st[0], st[1]
+    st[1] = a                                             # RLOW := old RHI
+    b_shifted = ((b >> 1) | ((a & 1) << 35)) & _RAND_MASK  # LSHC (RHI,RLOW) >> 1, low word
+    out = (b_shifted ^ a) & _RAND_MASK                    # XOR old RHI -> output = new RHI
+    st[0] = out
+    return T.Fix(out - (1 << 36) if out & (1 << 35) else out)   # sign-extend to a FIX
 
 
 def _channel(status=196691):

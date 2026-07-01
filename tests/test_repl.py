@@ -94,6 +94,21 @@ def test_random_signed_deterministic_and_seedable():
     assert [pymdl.evaluate_str("<RANDOM>", c).value for _ in range(5)] != seqa[:5]
 
 
+def test_random_matches_mdl_generator():
+    # RANDOM is MDL's exact generator (mdl-1971-1987 mudsys/arith.mbd092): a two-word
+    # shift-XOR recurrence seeded with that module's default RHI/RLOW (267762113337,
+    # 155256071112 octal).  A fresh interpreter reproduces MDL's default sequence
+    # bit-for-bit; these values are computed directly from the assembly.
+    ip = pymdl.new_interpreter()
+    seq = [pymdl.evaluate_str("<RANDOM>", ip).value for _ in range(6)]
+    assert seq == [-17002352646, -5008989035, 3493507944,
+                   33193902370, 33598445718, 17446139911]
+    # <RANDOM s1 s2> resets both seeds (s1->RHI, s2->RLOW) then returns the first draw
+    d = pymdl.new_interpreter()
+    assert pymdl.evaluate_str("<RANDOM 1 2>", d).value == \
+        pymdl.evaluate_str("<RANDOM 1 2>", pymdl.new_interpreter()).value
+
+
 def test_tyi_reads_live_key_in_interactive_mode():
     # ch11.8.3: with the tty in cbreak (the interactive listener sets interp._tty_fd),
     # <TYI> reads one raw key directly instead of waiting for ESC; outside interactive

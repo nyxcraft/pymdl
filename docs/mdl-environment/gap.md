@@ -140,18 +140,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Closing these would mean: raw mode (`~IXON`, `~ISIG`) so MDL sees `^S`/`^G` directly,
     plus a signal/poll hook in `eval` to interrupt-and-resume. Terminal-only; nothing the
     game or tests exercise (they feed complete expressions).
-- **Chapter 2 (read/eval/print).** No gaps. (FLOAT is a Python double rather than a 36-bit
-  PDP-10 float — an inherent representation choice, wider precision; READ/PRINT format is
-  faithful, incl. MDL `E`-notation, §2.6.2/§3.)
-- **Chapter 3 (built-in functions / arithmetic).** Two differences:
-  - Deliberate deviation: `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**,
-    though §3.5 (PDF-confirmed) says the greatest/least FLOAT. The game does
-    `</ <CHTYPE <MIN> FIX> 2>` (defs.mud) — it bit-reinterprets the greatest FLOAT
-    (`0377777777777`) to the FIX `2³⁵−1`; pymdl FLOATs are Python doubles and can't do that
-    36-bit reinterpretation, so returning the FIX extreme directly gives the identical
-    result (BIGFIX = `(2³⁵−1)/2`). Observably equivalent.
-  - `RANDOM` is not bit-compatible with real MDL's generator, so its sequence isn't
-    authoritative (deterministic by default; `seed_random` / `repl --random` vary it).
+- **Chapter 2 (read/eval/print).** No gaps.
+- **Chapter 3 (built-in functions / arithmetic).** One difference:
+  - `<MIN>`/`<MAX>` (0 args) return the largest/smallest **FIX**, not the greatest/least
+    FLOAT (§3.5): the corpus only uses `<CHTYPE <MIN> FIX>` (→ `2³⁵−1`, for `BIGFIX`), and
+    pymdl's Python-double FLOATs can't do the PDP-10 36-bit reinterpretation, so returning
+    the FIX extreme directly is observably equivalent.
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** No gaps.
 - **Chapter 6 (data types).** Differences:
