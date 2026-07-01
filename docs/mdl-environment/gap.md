@@ -143,8 +143,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
     address-space image, and `RESTORE` returns `T` inline instead of never-returning and
     causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6).
-  - The `"NET"` device is a modern TCP substitute, not ARPAnet NCP — addressing uses the
-    Tenex `"NET:host:port"` form and `NETSTATE`/`NETACC` codes aren't the original (§11.10).
+  - `OPEN`ing a `"NET"` channel addresses by TCP `host:port` (the Tenex `"NET:host:port"`
+    form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
+    "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone
+    (§11.10).
   - `ECHOPAIR` (tying an input/output channel pair for rubout echo), display modes, and
     the ITS pseudo-terminal `READCHR`→`-1` convention have no analogue (§11.8).
 - **Chapter 12 (locatives).** No gaps.

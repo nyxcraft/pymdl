@@ -232,8 +232,12 @@ class Interpreter:
         self.assocs = assocs
         for nm, table in oblists.items():
             self.oblists[nm].table = table
+        # RANDOM generator state (RHI, RLOW); a saved None means "not yet used at
+        # SAVE time" -> reset so the next <RANDOM> restarts from the default seed.
         if rand is not None:
-            self._rand = list(rand)          # RANDOM generator state (RHI, RLOW)
+            self._rand = list(rand)
+        else:
+            self.__dict__.pop("_rand", None)
 
     def _read_line(self) -> str:
         if self.input_lines:
