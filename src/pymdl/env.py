@@ -41,6 +41,30 @@ class Unbound(MDLError):
     pass
 
 
+# Top-level compiler / assembler directives (MDL-environment manual ch5 / ch7).
+# pymdl interprets MDL source directly -- there is no PDP-10 code generator -- so
+# these have no analog and error when applied.  They are deliberately NOT interned
+# on any oblist: the game corpus uses the *absence* of the COMPILE atom in <ROOT>
+# (and GROUP-GLUE in INITIAL) as its compile-vs-interpret flag, e.g.
+# `<COND (<NOT <LOOKUP "COMPILE" <ROOT>>> ...interpret-path...)>`.  Interning a
+# COMPILE SUBR would flip that LOOKUP to true and drive the corpus down its
+# compile-only branches.  So the recognition lives here, at the "unbound head"
+# site, giving a clear diagnostic without ever putting the name where LOOKUP
+# would find it.  Everything *under* a compile (switches, passes, GLUE, ...) is
+# unreachable once the top directive errors, so it needs no stub.
+_COMPILER_DIRECTIVES = frozenset((
+    "COMPILE", "FILE-COMPILE", "FCOMP", "PCOMP", "NPCOMP", "COMBAT",   # ch5 drivers
+    "FILE-ASSEMBLE", "ASSEMBLE", "ASSEM",                              # ch7 drivers
+))
+# The machinery *under* a compile -- the switches of §5.1.2 (DEBUG-COMPILE,
+# HAIRY-ANALYSIS, GLUE, ...) and the internal passes -- are the compiler's own
+# SPECIAL variables and functions, read as LVALs inside the compiler source
+# itself (comfil.mud): they exist only when the compiler is loaded.  pymdl has no
+# compiler, so they simply never exist; anything that referenced them would be
+# reached only through a top-level driver, which errors first.  So there is no
+# separate stub for them -- they are covered by the drivers above.
+
+
 # Sentinel for an LVAL binding that exists but has no value yet -- an "AUX" or
 # "OPTIONAL" parameter (or a PROG/REPEAT AUX) given no default.  In MDL such an
 # atom is BOUND but UNASSIGNED: <ASSIGNED? X> is false and .X errors until SET.
@@ -291,4 +315,11 @@ class Interpreter:
         stk = self.lvals.get(name)
         if stk:
             return stk[-1]
+        if name in _COMPILER_DIRECTIVES:
+            raise Unbound(
+                f"{name}: pymdl has no compiler/assembler -- it interprets MDL "
+                f"source directly, with no PDP-10 code generation, so this "
+                f"directive has no analog (MDL-environment manual ch5/ch7). "
+                f"Note: this does not affect the corpus's `<LOOKUP \"COMPILE\" "
+                f"<ROOT>>` compile-mode gate, which correctly stays #FALSE.")
         raise Unbound(f"undefined function / unassigned atom: {name}")

@@ -571,6 +571,28 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_env_ch5_compiler_directives():
+    # MDL-environment manual ch5/ch7: pymdl has no compiler/assembler.  The corpus
+    # uses the *absence* of the COMPILE atom in <ROOT> as its compile-mode flag, so
+    # the directives must NOT be interned (the gate must stay #FALSE); applying a
+    # top-level driver raises a clear diagnostic instead of the generic unbound error.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    # the compile-mode gates the corpus reads stay false
+    assert ev('<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'
+    assert ev('<LOOKUP "GROUP-GLUE" <GET INITIAL OBLIST>>') == '#FALSE ()'
+    # top-level drivers give the clear "no compiler" diagnostic
+    for drv in ('COMPILE', 'FILE-COMPILE', 'FCOMP', 'PCOMP', 'NPCOMP', 'COMBAT',
+                'FILE-ASSEMBLE', 'ASSEMBLE', 'ASSEM'):
+        with pytest.raises(MDLError) as exc:
+            evaluate(ip, read('<%s FOO>' % drv))
+        assert 'no compiler' in str(exc.value)
+    # things "under" a compile are unreachable, so they keep the generic error
+    with pytest.raises(MDLError) as exc:
+        evaluate(ip, read('<GROUP-GLUE>'))
+    assert 'undefined function' in str(exc.value)
+
+
 def test_ch20_process_introspection():
     # docs/mdl/20-coroutines.md -- the side-effect-free parts work with pure
     # stdlib (no greenlet): the PROCESS type, <PROCESS>, STATE, ME, MAIN, RESUMER.

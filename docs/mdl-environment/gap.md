@@ -61,19 +61,25 @@ are listed.
     `DBMAIN` — PDP-10 code with relocation, no pymac analog.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
   files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
-  is enforced at runtime instead, and FLOAD is present):
-  - `COMPILE` (§5.1.1, compiler driver).
-  - `FILE-COMPILE` (§5.1.1, compiler driver).
-  - `FCOMP` (§5.1.1, compiler driver).
-  - `STATUS` (§5.1.1, compiler driver).
-  - `PCOMP` (§5.1.1, compiler driver).
-  - `NPCOMP` (§5.1.1, compiler driver).
-  - Compiler switches (§5.1.2): `DEBUG-COMPILE`/`PRECOMPILED`/`REDO`/`PACKAGE-MODE`/…/
-    `HAIRY-ANALYSIS`, and `GROUP-LOAD` (`EXPFLOAD`/`EXPSPLICE`).
-  - COMBAT (§5.2): the plan-file compiler front-end.
-  - Compiler internals (§5.3): the passes and internal TYPEs (`NODE`/`DATUM`/`AC`/`ADDRESS`/
-    `OFFPTR`), AC allocation, peephole, GLUE. (`RSUBR`/`RSUBR-ENTRY` exist as TYPEs for reading
-    compiled-file structure; their PDP-10 code bodies aren't executed.)
+  is enforced at runtime instead, and FLOAD is present).  These are deliberately **not
+  interned on any oblist**: the game corpus uses the *absence* of the `COMPILE` atom in
+  `<ROOT>` as its compile-vs-interpret flag (`<COND (<NOT <LOOKUP "COMPILE" <ROOT>>>
+  …interpret-path…)>`, also `GROUP-GLUE` in INITIAL, §6), so interning a `COMPILE` SUBR
+  would flip that gate and drive the corpus down its compile-only branches.  Instead the
+  top-level drivers are recognized at eval's "unbound head" site (`env._COMPILER_DIRECTIVES`)
+  and raise a clear "pymdl has no compiler" diagnostic when *applied*, without ever going
+  where `LOOKUP` finds them.
+  - `COMPILE` (§5.1.1, driver) — applying it raises the clear diagnostic.
+  - `FILE-COMPILE` (§5.1.1, driver) — clear diagnostic.
+  - `FCOMP` (§5.1.1, driver) — clear diagnostic.
+  - `PCOMP` (§5.1.1, driver) — clear diagnostic.
+  - `NPCOMP` (§5.1.1, driver) — clear diagnostic.
+  - `COMBAT` (§5.2, plan-file front-end) — clear diagnostic.
+  - `STATUS` (§5.1.1, driver): left to the generic unbound error, not the compiler
+    diagnostic — the name is too generic to claim unambiguously.
+
+  (`RSUBR`/`RSUBR-ENTRY` do exist as TYPEs for reading compiled-file structure; their
+  PDP-10 code bodies aren't executed.)
 - **Chapter 6 (making it run faster).** Differences (compiled-code performance / GC pressure;
   no analog — pymdl uses Python's memory management; the runtime `TEMPLATE` type is implemented
   and `PURIFY` is a correct no-op):
@@ -90,9 +96,10 @@ are listed.
 - **Chapter 7 (the assembler).** Differences (the PDP-10 MDL assembler turns MDL assembly
   FORMs into RSUBRs; pymdl never assembles to machine code, so the whole chapter is deferred —
   `RSUBR`/`RSUBR-ENTRY` exist only as readable TYPEs, their code bodies never executed):
-  - `FILE-ASSEMBLE` (§7.1, assembler driver).
-  - `ASSEMBLE` (§7.1, assembler driver).
-  - `ASSEM` (§7.1, assembler driver).
+  - `FILE-ASSEMBLE` (§7.1, driver) — like the ch5 drivers, applying it raises the clear
+    "pymdl has no compiler/assembler" diagnostic (`env._COMPILER_DIRECTIVES`).
+  - `ASSEMBLE` (§7.1, driver) — clear diagnostic.
+  - `ASSEM` (§7.1, driver) — clear diagnostic.
   - Source model + pseudo-ops (§7.1.3–7.1.9): FORMs→instructions, `OPCODE`/`ADDRESS`, the
     assembly OBLIST path, `TITLE`/`END`/`BYTE`/`SQUOZE`/`MQUOTE`/… and the GLUEable-RSUBR
     code layout.
