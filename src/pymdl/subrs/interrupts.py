@@ -161,6 +161,11 @@ def s_handler(interp, args):
     if len(args) >= 2 and _is(args[1], "HANDLER"):
         h = args[1]
         first = ih.nth(3)
+        if first is h:
+            return h                 # already at the front: re-adding is a no-op
+        # a handler must never become its own successor -- a self-cycle in the
+        # linked list hangs _handlers.  DEBUG re-adds its (still-installed) front
+        # CHAR-HANDLER on every <DEBUG>; the guard above makes that idempotent.
         h.set(1, first)
         h.set(2, ih)
         if first.length() > 0:

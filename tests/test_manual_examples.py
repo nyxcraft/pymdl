@@ -190,6 +190,14 @@ def test_ch21_user_defined_interrupts():
     # OFF removes a single handler
     ev('<SETG HH <HANDLER ,IH ,H>>')
     assert ev('<TYPE <OFF ,HH>>') == 'HANDLER'
+    # re-adding the still-installed FRONT handler (<HANDLER ih handler>, as DEBUGR
+    # does on every <DEBUG>) must be idempotent -- it must not make the handler its
+    # own successor, which would turn the handler list circular and hang firing.
+    ev('<SETG F1 <HANDLER ,IH ,H>>')                  # F1 is now the front
+    assert ev('<==? ,F1 <HANDLER ,IH ,F1>>') == 'T'   # re-add returns F1, no cycle
+    ev('<SETG LOG ()>')
+    assert ev('<INTERRUPT "FOO" 55>') == 'T'          # firing terminates (no self-loop)
+    assert ev('<MEMBER 55 ,LOG>') != '#FALSE ()'
 
 
 def test_ch21_emulated_timers():
