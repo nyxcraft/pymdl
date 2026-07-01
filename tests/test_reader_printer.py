@@ -161,6 +161,20 @@ def test_float_print_format():
         assert read(unparse(read(s))) == read(s)
 
 
+def test_hash_type_primtype_check():
+    # §6.3.4: a #TYPE literal must name a TYPE whose TYPEPRIM equals the object's
+    # PRIMTYPE -- the reader now enforces this (interp-aware), like <CHTYPE>.
+    from pymdl import new_interpreter
+    from pymdl.reader import Reader, ReadError
+    ip = new_interpreter()
+    with pytest.raises(ReadError):
+        Reader("#LIST 5", ip).read()          # 5 is PRIMTYPE WORD, LIST wants LIST
+    assert Reader("#WORD 5", ip).read().type_name == "WORD"      # WORD<-FIX: both WORD
+    evaluate(ip, read("<NEWTYPE GR LIST>"))
+    assert Reader("#GR (A B)", ip).read().type_name == "GR"      # matching PRIMTYPE: ok
+    assert Reader("#UNDEF (A)", ip).read().type_name == "UNDEF"  # unknown TYPE: tolerated
+
+
 def test_oversized_fix_literal_reads_as_float():
     # manual 2.6.1: a FIX literal outside the 36-bit range READs as a FLOAT
     assert read("34359738367").type_name == "FIX"    # 2^35-1, the max FIX

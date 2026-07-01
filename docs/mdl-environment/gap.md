@@ -145,9 +145,8 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** No gaps.
 - **Chapter 6 (data types).** Differences:
-  - The reader's `#type` notation CHTYPEs via a direct, un-checked `.chtype()`, so a `#type`
-    literal whose primtype doesn't match (or names an undefined TYPE) is read without the
-    §6.3.4 error that `<CHTYPE>` now raises.
+  - The reader tolerates a `#type` literal naming an *undefined* TYPE (no §6.3.4 error) so
+    forward references load; a primtype mismatch for a *known* TYPE now errors like `<CHTYPE>`.
   - `ALLTYPES` returns a fresh VECTOR, not the interpreter's own TYPE vector (§6.4.1 "look,
     but don't touch"), so the game's `<PUT <ALLTYPES> 6 …>` is a no-op.
 - **Chapter 7 (structured objects).** Differences:
