@@ -244,11 +244,13 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     and changes no references — §22.9.1 says it returns *old* after redirecting all references
     from *old* to *new*.
 
-- **Chapter 23 (MDL as a system process).** Differences (IPC is emulated over Unix-domain
-  datagram sockets, so most of §23.4 works cross-process):
+- **Chapter 23 (MDL as a system process).** Differences:
   - `SEND-WAIT` is capped (~5 s, then `#FALSE`) instead of hanging until the message is
-    accepted (§23.4.1) — a deliberate deviation so a session can't hang forever.
+    accepted (§23.4.1) — so a session can't hang forever.
   - `DEMSIG` always returns `#FALSE` — there is no ITS daemon-signalling mechanism (§23.4.5).
+  - Not initially *listening* on IPC: the built-in `IPC-HANDLER` is pre-installed (§23.4.4),
+    but the datagram socket is opened only by an explicit `<IPC-ON>` (auto-binding a per-name
+    socket at every interpreter init would collide across interpreters).
 
 - **Chapter 24 (efficiency and tastefulness).** No gaps. (Advisory/style chapter — no new
   primitives.)

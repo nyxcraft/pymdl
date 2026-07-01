@@ -407,6 +407,7 @@ def test_ch23_names_and_exits():
     _seq([
         ('<TYPE <TIME>>', 'FLOAT'),                   # CPU seconds
         ('<UNAME>', '"player"'),
+        ('<XUNAME>', '"player"'),                     # == UNAME on Tenex/TOPS-20
         ('<JNAME>', '"mdl"'),
         ('<XJNAME>', '"mdl"'),
         ('<LOGOUT>', '#FALSE ()'),                    # not top-level
