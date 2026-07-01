@@ -349,8 +349,14 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                             cf = T.Form([head] + list(args))
                         push(params[i].name, cf); i += 1
                     mode = "required"
-                elif m in ("BIND", "NAME"):
-                    # next param names the activation
+                elif m == "BIND":
+                    # 9.7: bind the ENVIRONMENT that existed at call time (before any
+                    # of this FUNCTION's own binding), for <EVAL form E> / <LVAL a E>
+                    if i < len(params) and isinstance(params[i], T.Atom):
+                        push(params[i].name, _env_obj(interp)); i += 1
+                    mode = "required"
+                elif m == "NAME":
+                    # next param names the activation (9.8)
                     if i < len(params) and isinstance(params[i], T.Atom):
                         push(params[i].name, _act_obj(act)); i += 1
                     mode = "required"
@@ -385,11 +391,14 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         vals.extend(_as_items(_segment_value(interp, it[1])))
                     else:
                         vals.append(as_val(it))
-                push(name, T.Vector(vals).chtype("TUPLE")); argvals.extend(vals)
+                tup = T.Vector(vals).chtype("TUPLE")
+                tup._activation = act        # a "TUPLE" lives on this frame's stack:
+                push(name, tup); argvals.extend(vals)   # LEGAL? -> #FALSE once it dies
                 ai = len(items)
 
         act.funct = getattr(fn, "_defname", None)        # FRAME info (ch16)
         act.args = T.Vector(argvals).chtype("TUPLE")
+        act.args._activation = act                       # frame's arg TUPLE (§9.2.1)
         _frames = interp.__dict__.setdefault("_frames", [])
         # link to the caller's Activation so <FRAME f> can walk down the control
         # stack even after f's own call has returned (FRM/FRAMES, ch16.3.3) -- the
@@ -520,4 +529,33 @@ def _param_parts(p):
 def _act_obj(act):
     a = T.Atom("ACTIVATION")
     a._activation = act
+    a.type_name = "ACTIVATION"     # its own TYPE (ch9.8), though stored as an ATOM
     return a
+
+
+def _env_obj(interp):
+    """The ENVIRONMENT at call time (ch9.7): a threshold on Activation._seq equal to
+    the caller's frame, so this FUNCTION's own (later) bindings are excluded from it.
+    Stored as a magic ATOM of TYPE ENVIRONMENT (PRIMTYPE FRAME)."""
+    frames = interp.__dict__.get("_frames")
+    caller = frames[-1] if frames else None      # this frame isn't pushed yet
+    a = T.Atom("ENVIRONMENT")
+    a._env_threshold = caller._seq if caller is not None else 0
+    a._env_frame = caller
+    a.type_name = "ENVIRONMENT"
+    return a
+
+
+def _env_threshold(env):
+    """The Activation._seq threshold for an ENVIRONMENT (ch9.7) or an ACTIVATION /
+    FRAME used as one (9.7/20.8); None if the object isn't a usable environment."""
+    t = getattr(env, "_env_threshold", None)
+    if t is not None:
+        return t
+    act = getattr(env, "_activation", None)
+    if act is not None:
+        return act._seq
+    fr = getattr(env, "activation", None)        # a FRAME object wraps an activation
+    if fr is not None and hasattr(fr, "_seq"):
+        return fr._seq
+    return None

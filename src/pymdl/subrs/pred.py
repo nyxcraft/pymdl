@@ -177,6 +177,11 @@ def s_assignedp(interp, args):
     if getattr(interp, "_rmon_lval", False):     # ch21.8.9: ASSIGNED? is a read reference
         from .interrupts import monitor_lval
         monitor_lval(interp, a.name, "ASSIGNED?")
+    if len(args) > 1:                            # 9.7.1: <ASSIGNED? atom env>
+        from .. import eval as _ev
+        t = _ev._env_threshold(args[1])
+        if t is not None:
+            return mdl_bool(interp.assigned_in_env(a.name, t))
     return mdl_bool(interp.assigned(a.name))
 
 

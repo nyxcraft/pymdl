@@ -13,11 +13,12 @@ def s_type(interp, args):
 
 @subr("PRIMTYPE")
 def s_primtype(interp, args):
-    # appendix-3: TUPLE is its own PRIMTYPE ("vector on the control stack"),
-    # though pymdl shares VECTOR storage for it internally.
-    if getattr(args[0], "type_name", None) == "TUPLE":
-        return T.Atom("TUPLE")
-    return T.Atom(args[0].primtype)
+    # The PRIMTYPE of the object's TYPE (TYPEPRIM), which is what MDL reports -- so a
+    # value CHTYPEd across storage classes answers by its TYPE, not its Python class.
+    # (appendix-3: TUPLE is its own PRIMTYPE; ACTIVATION's is FRAME though it is
+    # stored as an ATOM.)  Fall back to the Python primtype for an untracked TYPE.
+    pt = _typeprim_of(interp, getattr(args[0], "type_name", None))
+    return T.Atom(pt if pt is not None else args[0].primtype)
 
 
 def _typeprim_of(interp, name):

@@ -69,6 +69,9 @@ def _binding_index_at(interp, name, frame_act):
 @subr("BOUND?")
 def s_boundp(interp, args):
     a = _atom(args, "BOUND?")
+    # 9.7.1: <BOUND? atom env> -- bound as of that ENVIRONMENT
+    if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
+        return _bool(interp.bound_in_env(a.name, args[1]._env_threshold))
     # <BOUND? atom frame>: is the atom bound as seen from that FRAME (ch16/FRLVAL)
     if len(args) > 1 and _frame_act(args[1]) is not None:
         return _bool(_binding_index_at(interp, a.name, _frame_act(args[1])) is not None)
@@ -106,6 +109,9 @@ def s_legalp(interp, args):
 @subr("UNASSIGN")
 def s_unassign(interp, args):
     a = _atom(args, "UNASSIGN")
+    if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
+        interp.unbind_in_env(a.name, args[1]._env_threshold)   # 9.7.1: in that env
+        return a
     stk = interp.lvals.get(a.name)
     if stk:
         stk.pop() if len(stk) > 1 else interp.lvals.pop(a.name, None)

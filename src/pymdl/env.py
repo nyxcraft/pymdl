@@ -137,7 +137,7 @@ class Activation:
     (the applied ATOM) and ``args`` (the argument TUPLE).  PROG/REPEAT entries
     set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
     a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
-    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below")
+    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below", "_seq")
     _counter = 0
 
     def __init__(self, name=None):
@@ -148,6 +148,11 @@ class Activation:
         self.body = None
         self.dead = False
         self._below = None      # caller's Activation (FRAME control-stack chain)
+        # monotonic creation order: a callee's frame is created after its caller's,
+        # so caller._seq < callee._seq.  ENVIRONMENT resolution (ch9.7) uses this to
+        # tell "which binding was visible at a given call-time environment".
+        Activation._counter += 1
+        self._seq = Activation._counter
 
 
 class Interpreter:
@@ -159,6 +164,7 @@ class Interpreter:
         # visible at a given FRAME (ch16 / FRLVAL).  Best-effort (debug only).
         self.lval_frames: dict[str, list] = {}
         self.activations: list = []          # PROG/REPEAT/FUNCTION targets
+        self._env_ctx: list = []             # active <EVAL form env> contexts (ch9.7)
         self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
         self._templates: dict = {}           # TEMPLATE TYPE name -> parsed field specs (ch6.6)
         self.assocs: dict = {}               # (item-key, indicator-key) -> value
@@ -272,8 +278,39 @@ class Interpreter:
     def gassigned(self, name: str, oblist=None) -> bool:
         return (name, oblist) in self.gvals
 
+    # -- ENVIRONMENT resolution (ch9.7) -------------------------------------
+    # An ENVIRONMENT is a threshold on Activation._seq: a binding "belongs to" env
+    # E if the frame that made it has _seq <= E's threshold.  For a direct env-arg
+    # op (<LVAL a E>) that is the whole rule.  While <EVAL form E> is running, an
+    # entry is on _env_ctx = (threshold, eval_start); a binding is then visible if
+    # it is in E's world (_seq <= threshold) OR was made during the eval
+    # (_seq > eval_start) -- so nested calls' own params still shadow correctly.
+    @staticmethod
+    def _fseq(fr):
+        return fr._seq if fr is not None else 0
+
+    def _env_index(self, name, threshold, eval_start=None):
+        stk = self.lvals.get(name)
+        if not stk:
+            return -1
+        frames = self.lval_frames.get(name)
+        for i in range(len(stk) - 1, -1, -1):
+            fs = self._fseq(frames[i] if frames and i < len(frames) else None)
+            if fs <= threshold or (eval_start is not None and fs > eval_start):
+                return i
+        return -1
+
+    def _now_seq(self):
+        return Activation._counter
+
     # -- locals (dynamic) ---------------------------------------------------
     def lval(self, name: str) -> T.Object:
+        if self._env_ctx:                        # inside <EVAL form env>
+            t, es = self._env_ctx[-1]
+            i = self._env_index(name, t, es)
+            if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
+                return self.lvals[name][i]
+            raise Unbound(f"LVAL of unbound atom: {name}")
         stk = self.lvals.get(name)
         if not stk or stk[-1] is UNASSIGNED:
             raise Unbound(f"LVAL of unbound atom: {name}")
@@ -282,8 +319,38 @@ class Interpreter:
     def assigned(self, name: str) -> bool:
         # bound AND has a value: an "AUX"/"OPTIONAL" var with no default is bound
         # but UNASSIGNED, so <ASSIGNED? X> is false until it is SET (ch.5/9).
+        if self._env_ctx:
+            t, es = self._env_ctx[-1]
+            i = self._env_index(name, t, es)
+            return i >= 0 and self.lvals[name][i] is not UNASSIGNED
         stk = self.lvals.get(name)
         return bool(stk) and stk[-1] is not UNASSIGNED
+
+    # env-arg variants (<LVAL a E>, <SET a v E>, ...): threshold-only resolution.
+    def lval_in_env(self, name, threshold):
+        i = self._env_index(name, threshold)
+        if i < 0 or self.lvals[name][i] is UNASSIGNED:
+            raise Unbound(f"LVAL of unbound atom: {name}")
+        return self.lvals[name][i]
+
+    def set_in_env(self, name, value, threshold):
+        i = self._env_index(name, threshold)
+        if i < 0:
+            return self.set_lval(name, value)    # not bound in E: lenient top-level SET
+        self.lvals[name][i] = value
+        return value
+
+    def assigned_in_env(self, name, threshold):
+        i = self._env_index(name, threshold)
+        return i >= 0 and self.lvals[name][i] is not UNASSIGNED
+
+    def bound_in_env(self, name, threshold):
+        return self._env_index(name, threshold) >= 0
+
+    def unbind_in_env(self, name, threshold):
+        i = self._env_index(name, threshold)
+        if i >= 0:
+            self.lvals[name][i] = UNASSIGNED
 
     def set_lval(self, name: str, value: T.Object) -> T.Object:
         stk = self.lvals.get(name)
@@ -314,7 +381,13 @@ class Interpreter:
             return self.gvals[key]
         stk = self.lvals.get(name)
         if stk:
-            return stk[-1]
+            if self._env_ctx:                    # form evaluated in an ENVIRONMENT
+                t, es = self._env_ctx[-1]
+                i = self._env_index(name, t, es)
+                if i >= 0:
+                    return self.lvals[name][i]
+            else:
+                return stk[-1]
         if name in _COMPILER_DIRECTIVES:
             raise Unbound(
                 f"{name}: pymdl has no compiler/assembler -- it interprets MDL "

@@ -229,6 +229,10 @@ def s_set(interp, args):
     if getattr(interp, "_wmon_lval", False):     # ch21.8.9 WRITE monitor on an LVAL
         from .interrupts import monitor_setlval
         monitor_setlval(interp, a.name, val)
+    if len(args) > 2:                             # 9.7.1: <SET atom val env>
+        t = _ev._env_threshold(args[2])
+        if t is not None:
+            return interp.set_in_env(a.name, val, t)
     return interp.set_lval(a.name, val)
 
 
@@ -286,6 +290,10 @@ def s_lval(interp, args):
     if getattr(interp, "_rmon_lval", False):     # ch21.8.9 READ monitor on an LVAL
         from .interrupts import monitor_lval
         monitor_lval(interp, a.name)
+    if len(args) > 1:                            # 9.7.1: <LVAL atom env>
+        t = _ev._env_threshold(args[1])
+        if t is not None:
+            return interp.lval_in_env(a.name, t)
     return interp.lval(a.name)
 
 
@@ -312,6 +320,12 @@ def s_gval(interp, args):
 @subr("VALUE")
 def s_value(interp, args):
     a = _atom_arg(args[0], "VALUE")
+    if len(args) > 1:                            # 9.7.1: <VALUE atom env>
+        t = _ev._env_threshold(args[1])
+        if t is not None:
+            if interp.assigned_in_env(a.name, t):
+                return interp.lval_in_env(a.name, t)
+            return interp.gval(a.name, a.oblist)
     if interp.assigned(a.name):
         return interp.lval(a.name)
     return interp.gval(a.name, a.oblist)
@@ -357,6 +371,16 @@ def s_mapret(interp, args):
 
 @subr("EVAL")
 def s_eval(interp, args):
+    # 9.7: <EVAL obj env> evaluates obj in the given ENVIRONMENT -- LVALs resolve
+    # as of env, while bindings made during the eval still shadow.
+    if len(args) > 1:
+        t = _ev._env_threshold(args[1])
+        if t is not None:
+            interp._env_ctx.append((t, interp._now_seq()))
+            try:
+                return _ev.evaluate(interp, args[0])
+            finally:
+                interp._env_ctx.pop()
     return _ev.evaluate(interp, args[0])
 
 
@@ -496,6 +520,7 @@ def s_mapr(interp, args):
 def _act_atom(act):
     a = T.Atom("ACTIVATION")
     a._activation = act
+    a.type_name = "ACTIVATION"     # its own TYPE (ch9.8), though stored as an ATOM
     return a
 
 

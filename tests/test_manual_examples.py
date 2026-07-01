@@ -586,6 +586,49 @@ def test_ch7_rest_chtypes_to_primtype():
     assert ev('<REST "abcd" 2>') == '"cd"'
 
 
+def test_ch9_environment():
+    # §9.7/§9.7.1: "BIND" captures the call-time ENVIRONMENT; <EVAL form env> and the
+    # env-arg on LVAL/SET/VALUE/BOUND?/ASSIGNED?/UNASSIGN resolve in it.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev("<SET A 0>")
+    ev("<DEFINE WRONG ('B \"AUX\" (A 1)) <EVAL .B>>")
+    assert ev("<WRONG .A>") == "1"                 # current env: sees AUX A
+    ev("<DEFINE RIGHT (\"BIND\" E 'B \"AUX\" (A 1)) <EVAL .B .E>>")
+    assert ev("<RIGHT .A>") == "0"                 # call-time env: sees outer A
+    # the correct INC (§9.7.1)
+    ev("<SET CTR 5>")
+    ev("<DEFINE INC (\"BIND\" O ATM) <SET .ATM <+ 1 <LVAL .ATM .O>> .O>>")
+    assert ev("<INC CTR>") == "6" and ev(".CTR") == "6"
+    # ENVIRONMENT is its own TYPE (PRIMTYPE FRAME)
+    ev("<DEFINE TE (\"BIND\" E) <VECTOR <TYPE .E> <PRIMTYPE .E>>>")
+    assert ev("<TE>") == "[ENVIRONMENT FRAME]"
+    # nested call inside EVAL-in-env still sees its own bindings; E's world otherwise
+    ev("<SET V 100>")
+    ev("<DEFINE DBL (V) <* .V 2>>")
+    ev("<DEFINE O2 (\"BIND\" E 'F \"AUX\" (V 7)) <EVAL .F .E>>")
+    assert ev("<O2 <+ .V <DBL 3>>>") == "106"      # E-world V=100 + DBL(3)=6
+    # env-arg on the other accessors
+    ev("<DEFINE Q (\"BIND\" E) <VECTOR <BOUND? A .E> <ASSIGNED? A .E> <VALUE A .E>>>")
+    assert ev("<Q>") == "[T T 0]"
+
+
+def test_ch9_activation_type_and_tuple_legality():
+    # §9.8: an ACTIVATION is its own TYPE (PRIMTYPE FRAME), not an ATOM.
+    # §9.2.1: a TUPLE returned from its generating FUNCTION goes "illegal" (LEGAL? #FALSE).
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev("<DEFINE F A () <VECTOR <TYPE .A> <PRIMTYPE .A> <TYPE? .A ACTIVATION>>>")
+    assert ev("<F>") == "[ACTIVATION FRAME ACTIVATION]"
+    ev("<DEFINE P A () .A>")
+    assert ev("<P>") == "#ACTIVATION P"          # prints the function it activates
+    ev('<DEFINE MT ("TUPLE" T) .T>')
+    ev("<SET SV <MT 1 2 3>>")
+    assert ev("<LEGAL? .SV>") == "#FALSE ()"      # its frame has returned
+    ev('<DEFINE LT ("TUPLE" T) <LEGAL? .T>>')
+    assert ev("<LT 1 2>") == "T"                  # still legal inside the frame
+
+
 def test_ch6_evaltype_printtype_honored():
     # docs/mdl/06-data-types.md §6.4.4: EVALTYPE/PRINTTYPE register a custom `how`
     # for a TYPE; the 1-arg form queries it (the how, or #FALSE for none).

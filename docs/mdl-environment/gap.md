@@ -148,18 +148,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 7 (structured objects).** Differences:
   - Circular structures raise an error rather than looping forever as real MDL does (§7.8).
 - **Chapter 8 (truth).** No gaps.
-- **Chapter 9 (functions / argument lists).** Differences:
-  - An `ACTIVATION` is represented as a magic `ATOM` (PNAME `ACTIVATION` with a hidden
-    attr), not its own TYPE: `"NAME"`/`"ACT"`/the `ACT`-before-arglist atom has `<TYPE>`
-    `ATOM`, not `ACTIVATION` (§9.8). `AGAIN`/`RETURN` still work (they read the attr).
-  - `ENVIRONMENT` is unsupported: `"BIND"` binds the activation rather than the call-time
-    `ENVIRONMENT`, and `EVAL`/`SET`/`LVAL`/`VALUE`/`BOUND?`/`ASSIGNED?`/`UNASSIGN` ignore a
-    final `ENVIRONMENT` argument (§9.7, §9.7.1) — so `<EVAL obj env>` evaluates in the
-    current environment (the WRONG/RIGHT and "correct INC" idioms don't distinguish envs).
-  - `LEGAL?` always returns `T` for a `TUPLE` returned from its generating Function
-    (§9.2.1): pymdl keeps the TUPLE alive (Python GC), so it never goes "illegal". (An
-    `ACTIVATION` and a `LOCD` to an LVAL *do* go illegal — their owning frame is marked dead
-    on return.)
+- **Chapter 9 (functions / argument lists).** No gaps.
 - **Chapter 10 (looping).** No gaps.
 - **Chapter 11 (input/output).** Differences, all environment-class (pymdl has no
   PDP-10/ITS host):
@@ -219,7 +208,11 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
     implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
 
-- **Chapter 20 (coroutines).** No gaps.
+- **Chapter 20 (coroutines).** One difference:
+  - A `PROCESS` cannot be used as the environment argument to `EVAL`/`SET`/`LVAL`/… (§20.8):
+    those accept an `ENVIRONMENT`/`ACTIVATION`/`FRAME` (ch9.7) but not another PROCESS's
+    binding state, since pymdl's PROCESSes (greenlets) don't expose a per-process binding
+    threshold. Unused by the corpus.
 
 - **Chapter 21 (interrupts).** No gaps.
 

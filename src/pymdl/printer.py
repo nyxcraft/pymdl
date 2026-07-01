@@ -210,6 +210,18 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) == "PROCESS" and hasattr(obj, "id"):
         return f"#PROCESS {obj.id}"
 
+    # an ACTIVATION (ch9.8) prints as #ACTIVATION <function it activates>, not the
+    # bare ATOM it is stored as (which would read back as "ACTIVATION")
+    if getattr(obj, "type_name", None) == "ACTIVATION" and hasattr(obj, "_activation"):
+        fn = getattr(obj._activation, "funct", None)
+        return "#ACTIVATION " + (fn.name if isinstance(fn, T.Atom) else "?")
+
+    # an ENVIRONMENT (ch9.7): print the function whose call-time world it captured
+    if getattr(obj, "type_name", None) == "ENVIRONMENT" and hasattr(obj, "_env_threshold"):
+        fr = getattr(obj, "_env_frame", None)
+        fn = getattr(fr, "funct", None) if fr is not None else None
+        return "#ENVIRONMENT " + (fn.name if isinstance(fn, T.Atom) else "?")
+
     # IHEADER/HANDLER are self-referencing (ch21.5): print only the most
     # interesting component to avoid infinite recursion on the doubly-linked list
     if getattr(obj, "type_name", None) == "IHEADER" and getattr(obj, "items", None):
