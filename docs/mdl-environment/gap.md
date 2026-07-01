@@ -274,19 +274,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     pymdl's TTY is host stdio (line-buffered), `_is_terminal_chan` is too coarse to single out
     the real INCHAN safely, and erroring risks a clean-shutdown path.
 
-- **Appendix 5 (initial settings).** Differences (most initial settings match: `DECL-CHECK`
-  T, `OVERFLOW` T, `RSUBR-LINK` T, `GC-MON`/`SPECIAL-CHECK` off, `SPECIAL-MODE` UNSPECIAL,
-  `.OBLIST` = `(INITIAL ROOT)`, INCHAN/OUTCHAN bound, DEV/KEEP-FIXUPS/NM1/NM2/REDEFINE
-  unassigned):
-  - `SNM` isn't globally assigned; the initial MDL `SETG`s it to a working-directory `STRING`.
-    (pymdl serves files via `interp._file_root` instead.)
-  - `.THIS-PROCESS` (the *local*) is unbound — the initial MDL `SET`s it (as well as the
-    global) to `<MAIN>` (§20.7.3). The global is bound and `ME` works regardless.
-  - No initial `"CHAR"` handler (`<ON "CHAR" ,QUITTER 8 0 ,INCHAN>`) and `ACTIVATE-CHARS` is
-    empty rather than `^G ^S ^O` — pymdl's batch/line-buffered TTY doesn't pre-arm the
-    ^G/^S quit interrupt.
-  - The `"IPC"` handler isn't pre-installed (`<ON "IPC" ,IPC-HANDLER 1>`); pymdl installs it
-    on `<IPC-ON>` instead (ITS-only feature).
+- **Appendix 5 (initial settings).** No gaps.
 
 - **Appendix 6 (references).** No gaps. (Bibliography — nothing to implement.)
 

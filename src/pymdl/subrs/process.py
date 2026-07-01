@@ -45,6 +45,7 @@ def _init(interp):
     interp._current_process = main
     interp._proc_counter = 1
     interp.setg("THIS-PROCESS", main)
+    interp.set_lval("THIS-PROCESS", main)    # appendix-5: <SET THIS-PROCESS <SETG ...>>
 
 
 def _current(interp):

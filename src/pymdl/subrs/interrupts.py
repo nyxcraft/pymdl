@@ -326,11 +326,15 @@ def s_interrupt(interp, args):
 # A timer is {name, interval, next, repeat}; when due it enqueues an occurrence.
 
 def _arm(interp):
+    # _int_armed gates the throttled EVAL poll, which delivers only the
+    # poll-driven sources (timers, IPC, GC, input BLOCK).  "CHAR" is NOT
+    # poll-delivered -- it is handled in env._after_input off _char_armed -- so it
+    # must not arm the poll (else the appendix-5 init CHAR handler would leave the
+    # poll on for every program, for a source the poll never services).
     interp._int_armed = (len(getattr(interp, "_int_timers", ()))
                          + (1 if getattr(interp, "_ipc", None) else 0)
                          + (1 if getattr(interp, "_gc_cb", None) else 0)
-                         + (1 if getattr(interp, "_block_armed", False) else 0)
-                         + (1 if getattr(interp, "_char_armed", False) else 0))
+                         + (1 if getattr(interp, "_block_armed", False) else 0))
 
 
 def _add_timer(interp, name, interval, repeat):

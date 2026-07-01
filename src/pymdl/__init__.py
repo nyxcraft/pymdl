@@ -79,6 +79,22 @@ def new_interpreter() -> Interpreter:
     populate_errors(interp)              # appendix-4 names in the ERRORS oblist
     from .subrs.process import _init as _proc_init
     _proc_init(interp)                   # THIS-PROCESS = <MAIN> (appendix-5)
+    # appendix-5 initial settings.  pymdl models a superset of the v55 (ITS) and
+    # v105 (Tenex/TOPS-20) initial states, so we install the version-specific ones
+    # from BOTH: SNM (the working sub-name; pymdl serves files under
+    # interp._file_root, so an empty sname means the root itself), the all-version
+    # ^G/^S/^O "CHAR" quit handler <ON "CHAR" ,QUITTER 8 0 ,INCHAN> (QUITTER is a
+    # benign no-op here), and the ITS-only "IPC" handler <ON "IPC" ,IPC-HANDLER 1>
+    # (armed for real delivery by <IPC-ON>).  ACTIVATE-CHARS (Tenex/TOPS-20-only)
+    # is already ^G^O^S from register_all.
+    interp.setg("SNM", types.String(""))
+    try:
+        from .reader import Reader as _Rdr
+        from . import eval as _ev0
+        for _form in ('<ON "CHAR" ,QUITTER 8 0 ,INCHAN>', '<ON "IPC" ,IPC-HANDLER 1>'):
+            _ev0.evaluate(interp, _Rdr(_form, interp).read())
+    except Exception:
+        pass
     # load the authentic MDL package system (PACKAGE/ENTRY/USE/...) over the
     # bootstrap Python builtins; falls back to the builtins if it can't load
     from .pkgsys import install_package_system

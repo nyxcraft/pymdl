@@ -866,12 +866,26 @@ def test_appendix5_initial_settings():
     assert ev('<SPECIAL-MODE>') == 'UNSPECIAL'
     assert ev('<RSUBR-LINK>') == 'T'
     assert ev('<==? ,THIS-PROCESS <MAIN>>') == 'T'              # #PROCESS 1
+    assert ev('<==? .THIS-PROCESS <MAIN>>') == 'T'              # SET as well as SETG
     assert ev('<TYPE ,INCHAN>') == 'CHANNEL' and ev('<TYPE ,OUTCHAN>') == 'CHANNEL'
     # .OBLIST and ,OBLIST are both the (INITIAL ROOT) path
     assert ev('<TYPE .OBLIST>') == 'LIST' and ev('<TYPE ,OBLIST>') == 'LIST'
+    # SNM is globally assigned to a STRING (pymdl's working sub-name = the root)
+    assert ev('<GASSIGNED? SNM>') == 'T' and ev('<TYPE ,SNM>') == 'STRING'
     # DEV / NM1 / NM2 / KEEP-FIXUPS / REDEFINE start unassigned
     for nm in ('DEV', 'NM1', 'NM2', 'KEEP-FIXUPS', 'REDEFINE'):
         assert ev('<GASSIGNED? %s>' % nm) == '#FALSE ()', nm
+    # superset of ITS + Tenex/TOPS-20 init: the "CHAR" quit handler is pre-installed
+    # on ,INCHAN, and the ITS "IPC" handler is pre-installed
+    from pymdl.subrs.interrupts import _find_ih, _handlers
+    from pymdl import types as _T
+    ch = _find_ih(ip, _T.String("CHAR"), which=ip.gval("INCHAN"))
+    assert ch.length() >= 3 and len(_handlers(ch)) == 1
+    ipc = _find_ih(ip, _T.String("IPC"))
+    assert ipc.length() >= 3 and len(_handlers(ipc)) == 1
+    # ^G/^S/^O in input are handled (stripped) by that CHAR handler
+    ip.input_lines = ['ab\x07cd']
+    assert ip._read_line() == 'abcd'
 
 
 def test_appendix8_name_index_aliases():
