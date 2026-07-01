@@ -177,9 +177,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `CHUTYPE` of a `LOSE` `UVECTOR` doesn't replace the elements with "empty" objects of the
     new type (§7.6.5.2 exception): `<CHUTYPE <IUVECTOR 2> FORM>` keeps the `#LOSE`s instead
     of giving `![<> <>!]`.
-  - A `PRIMTYPE` `WORD` object other than `FIX` (`LOSE`, a `NEWTYPE` like `GARGLE`, a
-    `TYPE-C`) prints its word in decimal (`#LOSE 0`), not the octal `#LOSE *000000000000*`
-    form (§6.2 / appendix-1).
   - Deliberate deviation: `PRINT`/`LENGTH` of a self-referencing structure terminate
     (the printer caps at depth 200 with `…`) rather than recursing forever as real MDL does
     (§7.8). Faithfulness here means an infinite loop; pymdl fails safe instead (the corpus
@@ -255,8 +252,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     page-mapped), and `RGLOC` returns a `LOCD`, not the `LOCR` §19.4 specifies (§19.4).
   - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
     implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
-  - `TYPE-C`/`TYPE-W` print in the generic `#TYPE value` form, not the round-trippable
-    `%<TYPE-C type primtype>` (§19.5). (`PCODE` does print its `%<PCODE …>` form.)
 
 - **Chapter 20 (coroutines).** No gaps.
 

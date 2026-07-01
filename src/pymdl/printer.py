@@ -104,6 +104,12 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) == "PCODE" and hasattr(obj, "_pcode_name"):
         return '%<PCODE "' + obj._pcode_name + '" ' + str(obj._pcode_offset) + '>'
 
+    # a TYPE-C / TYPE-W (ch19.5) PRINTs as the round-trippable read-eval form
+    # %<TYPE-C type primtype> -- codes differ per run, so it carries the type name
+    # and PRIMTYPE rather than its raw WORD.
+    if getattr(obj, "type_name", None) in ("TYPE-C", "TYPE-W") and hasattr(obj, "_type_c_name"):
+        return f"%<{obj.type_name} {obj._type_c_name} {obj._type_c_prim}>"
+
     # an ASOC prints as #ASOC (item indicator value) (ch13.4)
     if isinstance(obj, T.Asoc):
         return ("#ASOC (" + _emit(obj.item, princ, depth + 1) + " "
@@ -128,6 +134,16 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # its characters, with no #TYPE prefix -- matching MDL's PRINC.
     if princ and isinstance(obj, T.String):
         return obj.value
+
+    # any *other* PRIMTYPE WORD object -- a FIX CHTYPEd to a NEWTYPE on WORD/FIX
+    # (GARGLE, the game's NOFFSET) or a LOSE -- PRINTs its 36-bit word in octal:
+    # #TYPE *oooooooooooo* (ch6.2, "#GARGLE *000000000144*").  FIX itself prints
+    # decimal and CHARACTER prints !\c (excluded: their natural TYPE isn't FIX with
+    # a different name).  TYPE-C/TYPE-W keep their own form; PCODE and WORD/BITS are
+    # already handled above, so this runs only for the remaining CHTYPEd-FIX cases.
+    if (_natural_type(obj) == "FIX" and obj.type_name not in ("FIX", "TYPE-C", "TYPE-W")
+            and hasattr(obj, "value")):
+        return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
     # a CHTYPEd object: #TYPE <primtype representation>
     if obj.type_name != _natural_type(obj):

@@ -293,6 +293,12 @@ def test_type_codes():
     # an unknown type is auto-NEWTYPE'd from the optional primtype
     s('<TYPE-C MYTYPE VECTOR>', ip)
     assert s('<TYPEPRIM MYTYPE>', ip) == "VECTOR"
+    # §19.5: TYPE-C/TYPE-W PRINT the round-trippable %<TYPE-C type primtype> form
+    assert s('<TYPE-C LIST LIST>', ip) == "%<TYPE-C LIST LIST>"
+    assert s('<TYPE-C FIX>', ip) == "%<TYPE-C FIX WORD>"
+    assert s('<TYPE-W FIX>', ip) == "%<TYPE-W FIX WORD>"
+    assert s('%<TYPE-C LIST LIST>', ip) == "%<TYPE-C LIST LIST>"     # round-trips
+    assert s('<==? <TYPE-C FIX> %<TYPE-C FIX WORD>>', ip) == "T"
     # TYPE-W packs an optional right-half into the low 18 bits (ANDB -> WORD)
     assert s('<CHTYPE <ANDB <TYPE-W FIX <> 5> *777777*> FIX>', ip) == "5"
 

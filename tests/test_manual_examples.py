@@ -571,6 +571,21 @@ def test_ch22_storage_management():
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
 
 
+def test_ch6_primtype_word_octal_print():
+    # docs/mdl/06-data-types.md §6.2: a PRIMTYPE WORD object other than FIX PRINTs
+    # its 36-bit word in octal between asterisks -- "#GARGLE *000000000144*" (144
+    # octal == 100 decimal).  FIX stays decimal; CHARACTER stays !\c.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<CHTYPE 0 LOSE>') == '#LOSE *000000000000*'
+    ev('<NEWTYPE GARGLE FIX>')
+    assert ev('#GARGLE 100') == '#GARGLE *000000000144*'
+    assert ev('#GARGLE 1') == '#GARGLE *000000000001*'
+    assert ev('<TYPE #GARGLE *000000000144*>') == 'GARGLE'    # reader round-trips
+    assert ev('42') == '42'                                   # FIX still decimal
+    assert ev('!\\A') == '!\\A'                               # CHARACTER unaffected
+
+
 def test_env_ch5_compiler_directives():
     # MDL-environment manual ch5/ch7: pymdl has no compiler/assembler.  The corpus
     # uses the *absence* of the COMPILE atom in <ROOT> as its compile-mode flag, so

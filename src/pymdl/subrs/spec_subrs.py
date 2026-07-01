@@ -548,7 +548,8 @@ def s_valid_typep(interp, args):
         or a.name in ("SEGMENT", "TUPLE", "ASOC", "CHANNEL", "OBLIST",
                       "ACTIVATION", "ENVIRONMENT", "FRAME", "PROCESS")
     # 6.4.2: #FALSE if not a type, else the same object <TYPE-C atom> returns.
-    return T.Fix(_type_code(interp, a.name)).chtype("TYPE-C") if known else T.False_()
+    return _make_type_c(interp, a.name, "TYPE-C", _type_code(interp, a.name)) \
+        if known else T.False_()
 
 
 # --- TYPE-C / TYPE-W / PRIMTYPE-C (ch6.4.2 / ch19.5) -----------------------
@@ -577,6 +578,15 @@ def _type_code(interp, key):
     return reg[key]
 
 
+def _make_type_c(interp, name, type_name, value):
+    """Build a TYPE-C/TYPE-W WORD carrying the *type* name and its PRIMTYPE, so the
+    printer can emit the round-trippable %<TYPE-C type primtype> form (ch19.5)."""
+    w = T.Fix(value).chtype(type_name)
+    w._type_c_name = name
+    w._type_c_prim = _primtype_of(interp, name)
+    return w
+
+
 def _maybe_newtype(interp, name, args):
     """ch19.5: the optional primtype arg auto-NEWTYPE's an unknown TYPE, and for a
     known TYPE is a check against its PRIMTYPE (a mismatch is an error)."""
@@ -597,7 +607,7 @@ def s_type_c(interp, args):
     WORD).  The optional primtype is a check / auto-NEWTYPEs an unknown type."""
     name = _type_name_of(args[0])
     _maybe_newtype(interp, name, args)
-    return T.Fix(_type_code(interp, name)).chtype("TYPE-C")
+    return _make_type_c(interp, name, "TYPE-C", _type_code(interp, name))
 
 
 @subr("TYPE-W")
@@ -608,7 +618,8 @@ def s_type_w(interp, args):
     name = _type_name_of(args[0])
     _maybe_newtype(interp, name, args)
     rh = args[2].value if len(args) > 2 and hasattr(args[2], "value") else 0
-    return T.Fix((_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1))).chtype("TYPE-W")
+    return _make_type_c(interp, name, "TYPE-W",
+                        (_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1)))
 
 
 @subr("PRIMTYPE-C")
