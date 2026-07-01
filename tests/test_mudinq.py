@@ -7,12 +7,13 @@ and prints the target's response.  The classic use is asking a busy compiler
 device (subrs/ipc.py) and confirm the client formulates and transmits a complete,
 well-formed inquiry that a target process receives.
 
-The *full* round-trip (the target evaluates the shielded PROG and mails back a
-result file) additionally needs a **busy** target -- the message's protective
-shield walks `<FRAME <FRAME <FRAME>>>`, which faults ("no frame before TOPLEVEL")
-against an idle interpreter -- and ITS `DSK:sname;fn1 fn2` filespec resolution in
-OPEN so the result file can be reopened by name on the client.  Both are
-ITS-environment specifics, not interpreter features; see docs/mdl-environment/gap.md.
+The full round-trip (test_inquire_full_round_trip) works: the target evaluates
+the shielded PROG and mails back a result file which the client OPENs and
+FILECOPYs.  It needs a **busy** target -- the message's protective shield walks
+`<FRAME <FRAME <FRAME>>>`, which faults ("no frame before TOPLEVEL") against an
+idle interpreter, so the inquiry must land while the target has frames (the real
+use: inquiring a running compiler; MDL interrupts poll during a running EVAL) --
+and ITS/TOPS-20 filespec resolution in OPEN so the result file reopens by name.
 """
 import io
 import os
@@ -72,5 +73,53 @@ def test_inquire_sends_wellformed_inquiry_over_ipc(tmp_path, monkeypatch):
     assert 'PARSE' in txt and '+ 2 3' in txt            # the query is carried
     assert 'ON "ERROR"' in txt                           # the protective shield
     assert 'SEND' in txt                                 # the reply-back arm
+
+    evA('<IPC-OFF>'); evB('<IPC-OFF>')
+
+
+def test_inquire_full_round_trip(tmp_path, monkeypatch):
+    # The complete MUDINQ transaction (ch8.3): the client INQUIREs an expression
+    # at a target MDL; the target PARSEs+EVALs it and mails the result to a file,
+    # which the client OPENs and FILECOPYs to its output.
+    monkeypatch.setenv("PYMDL_IPC_DIR", str(tmp_path / "ipc"))
+    root = tmp_path / "root"; root.mkdir()
+
+    A = pymdl.new_interpreter()          # the inquiring client (MUDINQ)
+    A._file_root = str(root); A._uname = "player"; A._jname = "mdl"
+    B = pymdl.new_interpreter()          # the target MDL (has some state of its own)
+    B._file_root = str(root); B._uname = "target"; B._jname = "job"
+    A.out = io.StringIO(); B.out = io.StringIO()
+
+    def evA(s): return pymdl.unparse(pymdl.evaluate_str(s, A))
+    def evB(s): return pymdl.unparse(pymdl.evaluate_str(s, B))
+
+    load_source(A, path=INQUIRE)
+    evA('<IPC-ON "player" "mdl">'); evA('<USE "INQUIRE">')
+
+    # the target serves inquiries: it EVALs whatever body arrives (the message's
+    # own ERROR shield keeps a bad inquiry from disturbing it -- ch8.3)
+    evB('<DEFINE SERVE (BODY TYP F1 F2 "TUPLE" R) <COND (<TYPE? .BODY STRING> <EVAL <PARSE .BODY>>)>>')
+    evB('<IPC-ON "target" "job">'); evB('<ON "IPC" ,SERVE 1>')
+    evB('<SETG ANSWER 40>')                               # target-local state to read back
+    # a deep, busy computation: the message's shield walks <FRAME <FRAME <FRAME>>>,
+    # so the inquiry must land while the target has frames (a running MDL, as in
+    # real use -- inquiring a busy compiler).  MDL interrupts are polled during a
+    # running EVAL, so the handler fires mid-loop with those frames beneath it.
+    evB('<DEFINE BUSY (N) <REPEAT ((I 0)(S 0)) <COND (<G? .I .N> <RETURN .S>)> <SET S <+ .S .I>> <SET I <+ .I 1>>>>')
+
+    # client inquires an expression that reads the *target's* global
+    assert evA('<INQUIRE "target" "job" <+ ,ANSWER 2>>') == 'T'
+    time.sleep(0.3)
+    evB('<BUSY 20000>')                                   # inquiry evaluated mid-computation
+    # let the reply arrive and be polled on the client (retry to avoid timing flake)
+    for _ in range(50):
+        evA('<SLEEP 0>')
+        if 'ACKNOWLEDGEMENT' in A.out.getvalue():
+            break
+        time.sleep(0.05)
+
+    out = A.out.getvalue()
+    assert 'ACKNOWLEDGEMENT FROM target job' in out       # IPC-MHND saw the reply
+    assert '42' in out                                     # the evaluated result, mailed back
 
     evA('<IPC-OFF>'); evB('<IPC-OFF>')

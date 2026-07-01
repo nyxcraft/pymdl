@@ -298,64 +298,6 @@ def _channel(status=196691):
     return v.chtype("CHANNEL")
 
 
-def _set_channel_names(ch, args, path=None):
-    r"""Record an OPENed file's names in the CHANNEL's name slots (ch11.2.8.1):
-    3/4/5/6 = name1/name2/device/dir args, 7/8/9/10 = the resolved names.  Slot 8
-    (the real file name) holds the resolved leaf incl. extension, e.g. "TEST.ZIL",
-    which programs read back via <8 .CHANNEL> (e.g. ZILCH's ID-GEN).
-
-    Per the manual these name slots are all of TYPE STRING on a successfully
-    OPENed file CHANNEL -- so we fill every one with a STRING (empty when the
-    argument was omitted) rather than leaving the vector's initial FIX-0.  A
-    program that rebuilds a filespec from the channel -- e.g. MAT's
-    MAKE-FILENAME, <STRING <9 ch> !\: !\< <10 ch> !\> <3 ch> !\. <4 ch>> -- then
-    sees STRINGs throughout.  The real device defaults to the ITS "DSK"; the real
-    directory to the resolved path's parent (this is how the repo mirrors
-    ``LCF;`` -> ``lcf/``)."""
-    import os
-
-    def arg(i):
-        return args[i] if len(args) > i and isinstance(args[i], T.String) else None
-
-    empty = T.String("")
-    name1, name2, dev, dirn = arg(1), arg(2), arg(3), arg(4)
-    # A single filespec ("TEST.ZIL") parses, ITS-style, into a first file name
-    # FN1="TEST" and a second FN2="ZIL": OPEN records the parsed halves in the
-    # first/second file-name slots.  Programs that read them back rely on this --
-    # e.g. MAT's GET-FN1/GET-FN2-FROM-CHAN (<3 ch>/<4 ch>) and MAKE-FILENAME,
-    # <STRING <9 ch> !\: !\< <10 ch> !\> <3 ch> !\. <4 ch>>, which rebuilds
-    # "DEV:<DIR>NAME.EXT" and would splice an empty extension otherwise.
-    if name2 is None and name1 is not None and "." in name1.value:
-        base, _, ext = name1.value.rpartition(".")
-        name1, name2 = T.String(base), T.String(ext)
-    # 3-6: the name/device/directory ARGUMENTS as given.
-    for slot, val in ((3, name1), (4, name2), (5, dev), (6, dirn)):
-        ch.set(slot, val if val is not None else empty)
-    # 7-10: the RESOLVED names.  Derive the real device/directory from the path.
-    real_name1, real_dev, real_dir = name1, dev, dirn
-    if path:
-        parent = os.path.basename(os.path.dirname(path))
-        if real_name1 is None:
-            real_name1 = T.String(os.path.basename(path))
-        if real_dir is None and parent:
-            real_dir = T.String(parent.upper())
-    if real_dev is None:
-        real_dev = T.String("DSK")
-    for slot, val in ((7, real_name1), (9, real_dev), (10, real_dir)):
-        ch.set(slot, val if val is not None else empty)
-    # slot 8: the real file name, ITS-style NAME.EXT;VERSION -- prefer the
-    # resolved path's leaf (has the ext); append ;1 so programs that split on the
-    # version delimiter (e.g. ZILCH's ID-GEN) find it.
-    if path:
-        leaf = os.path.basename(path)
-    elif name1 is not None:
-        leaf = name1.value + ("." + name2.value if name2 else "")
-    else:
-        leaf = None
-    if leaf is not None:
-        ch.set(8, T.String(leaf + ";1"))
-
-
 def _gval_str(interp, name):
     try:
         v = interp.gval(name)
@@ -364,27 +306,104 @@ def _gval_str(interp, name):
         return ""
 
 
+def _parse_filespec(parts):
+    """Parse OPEN's file arguments (everything after the mode) into
+    (dev, sname, fn1, fn2) -- four STRINGs, "" when absent.
+
+    Two forms are accepted (ch11.2.1):
+      * the multi-argument form  <OPEN mode name1 name2 device sname>; and
+      * a single filespec STRING in ITS or Tenex/TOPS-20 syntax --
+          DEV:SNAME;FN1 FN2   DEV:FN1 FN2   SNAME;FN1 FN2   FN1 FN2   (ITS)
+          DEV:<DIR>FN1.FN2     FN1.FN2       FN1                      (TOPS-20)
+    A second name of ">" or "<" is the ITS 'next/highest version' marker, not a
+    real extension.  Everything here is reversible: a filespec rebuilt from the
+    resolved name slots -- <STRING <10 ch> ";" <7 ch> " " <8 ch>>, as MUDINQ and
+    NPCK do -- re-parses to the same (sname, fn1, fn2), hence the same file."""
+    strs = [p.value for p in parts if isinstance(p, T.String)]
+    if not strs:
+        return None
+    if len(strs) >= 2:                                   # name1 name2 [dev] [snm]
+        dev = strs[2] if len(strs) > 2 else ""
+        sname = strs[3] if len(strs) > 3 else ""
+        return dev, sname, strs[0], strs[1]
+    s = strs[0].strip()
+    dev = sname = ""
+    if ":" in s:                                         # device prefix
+        dev, _, s = s.partition(":")
+    if s.startswith("<") and ">" in s:                   # TOPS-20 <DIR>
+        sname, _, s = s[1:].partition(">")
+    elif ";" in s:                                       # ITS SNAME;
+        sname, _, s = s.partition(";")
+    s = s.strip()
+    if " " in s:                                         # ITS FN1 FN2
+        fn1, _, fn2 = s.partition(" ")
+        fn2 = fn2.strip()
+    elif "." in s:                                       # TOPS-20 FN1.FN2
+        fn1, _, fn2 = s.rpartition(".")
+    else:
+        fn1, fn2 = s, ""
+    return dev, sname, fn1, fn2
+
+
+def _fname(fn1, fn2):
+    """The filesystem leaf for a parsed (fn1, fn2), lowercased.  A ">"/"<" version
+    marker (or an empty second name) means 'no explicit extension'."""
+    if fn2 and fn2 not in (">", "<"):
+        return (fn1 + "." + fn2).lower()
+    return fn1.lower()
+
+
 def _candidate_paths(interp, parts):
-    """An ITS open spec (name1 [name2] [dev] [snm]) -> candidate filesystem paths
-    under the file root.  The sname (explicit, else the ,SNM global) maps to a
-    subdir, exactly how the repo mirrors ``LCF;`` -> ``lcf/`` (so ``DSK:MDL;MADADV
-    INFO`` -> ``<root>/mdl/madadv.info``); the bare root is a fallback."""
+    """An OPEN filespec -> candidate filesystem paths under the file root.  The
+    sname (explicit, else the ,SNM global) maps to a subdir, exactly how the repo
+    mirrors ``LCF;`` -> ``lcf/`` (so ``DSK:MDL;MADADV INFO`` ->
+    ``<root>/mdl/madadv.info``); the bare root is a fallback."""
     import os
     root = getattr(interp, "_file_root", None)
     if not root:
         return []
-    strs = [p.value for p in parts if isinstance(p, T.String)]
-    if not strs:
+    p = _parse_filespec(parts)
+    if p is None or not p[2]:
         return []
-    name1 = strs[0]
-    name2 = strs[1] if len(strs) > 1 else ""
-    snm = strs[3] if len(strs) > 3 else _gval_str(interp, "SNM")   # name1 name2 DEV SNM
-    fname = (name1 + ("." + name2 if name2 else "")).lower()
+    dev, sname, fn1, fn2 = p
+    snm = sname or _gval_str(interp, "SNM")
+    fname = _fname(fn1, fn2)
     out = []
     if snm:
         out.append(os.path.join(root, snm.lower(), fname))
     out.append(os.path.join(root, fname))
     return out
+
+
+def _set_channel_names(interp, ch, parts, path=None):
+    r"""Record an OPENed file's names in the CHANNEL's name slots (ch11.2.8.1):
+    3/4/5/6 = name1/name2/device/sname *arguments*, 7/8/9/10 = the *resolved*
+    names.  Per the manual these are all of TYPE STRING on a successful open, so
+    every one is a STRING (empty when absent), never the vector's initial FIX-0.
+
+    The layout is what the authentic programs expect: slot 7 = first file name,
+    slot 8 = second file name (bare, e.g. "ZIL"), slot 9 = device, slot 10 =
+    directory -- so MAT's MAKE-FILENAME <STRING <9> !\: !\< <10> !\> <7> !\. <8>>,
+    NPCK's <STRING <9> !\: <10> !\; <7> !\  <8>>, and MUDINQ's reply
+    <STRING <10> ";" <7> " " <8>> all rebuild a valid, re-openable filespec.  The
+    real directory is the subdir actually used under the file root (so the rebuilt
+    filespec reopens the *same* file); the real device defaults to the ITS "DSK"."""
+    import os
+    p = _parse_filespec(parts)
+    if p is None:
+        return
+    dev, sname, fn1, fn2 = p
+    real_dir = sname
+    root = getattr(interp, "_file_root", None)
+    if path and root:
+        d = os.path.dirname(os.path.abspath(path))
+        real_dir = "" if d == os.path.abspath(root) else os.path.basename(d).upper()
+        if not fn1:
+            fn1 = os.path.splitext(os.path.basename(path))[0]
+    S = T.String
+    for slot, val in ((3, fn1), (4, fn2), (5, dev), (6, sname),
+                      (7, fn1), (8, fn2), (9, dev or "DSK"), (10, real_dir)):
+        ch.set(slot, S(val))
 
 
 def _net_spec(args):
@@ -529,7 +548,7 @@ def s_open(interp, args):
         # the CRLF-terminated .ZAP source would loop forever.
         ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
-        _set_channel_names(ch, args, path)
+        _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     if mode.startswith("PRINT"):
@@ -543,7 +562,7 @@ def s_open(interp, args):
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
-        _set_channel_names(ch, args, path)
+        _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     return _channel()                                  # other modes: idle channel

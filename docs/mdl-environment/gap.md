@@ -87,13 +87,16 @@ are listed.
     numbered source with per-line cross-references, symbol table (`/U` per-type), and the
     `/C` cross-reference listing. Residual difference: XGP output (`/X`, `/F` fonts) targets
     the physical Xerox Graphics Printer we don't have, so listings are lineprinter-form only.
-  - MUDINQ (§8.3): the IPC client (INQUIRE) runs on pymdl's IPC device — vendored verbatim
-    (`src/pymdl/mdl/inquire.mud`) and driven (`tests/test_mudinq.py`): it formulates and
-    transmits a complete, well-formed inquiry (output channel, ERROR shield, `PARSE`+`EVAL`
-    of the query, reply-back arm) that a target process receives. The full round-trip needs
-    two ITS-environment specifics the reply path assumes: a *busy* target (the shield walks
-    `<FRAME <FRAME <FRAME>>>`, which faults against an idle interpreter) and ITS
-    `DSK:sname;fn1 fn2` filespec resolution in `OPEN` so the result file mails back by name.
+  - MUDINQ (§8.3): the IPC client (INQUIRE) runs **end-to-end** on pymdl's IPC device —
+    vendored verbatim (`src/pymdl/mdl/inquire.mud`) and driven through the full round-trip
+    (`tests/test_mudinq.py`): the client INQUIREs an expression at a target MDL, the target
+    `PARSE`+`EVAL`s it and mails the result to a file, and the client `OPEN`s that file and
+    `FILECOPY`s it to output. Closing it needed `OPEN` to parse ITS/TOPS-20 filespecs
+    (`DEV:SNAME;FN1 FN2`, `DEV:<DIR>FN1.FN2`) reversibly into the CHANNEL name slots, so the
+    reply filespec the target builds from `<10 ch>;<7 ch> <8 ch>` reopens the same file; the
+    message's `<FRAME <FRAME <FRAME>>>` shield is satisfied by inquiring a *busy* target (the
+    real use — MDL interrupts poll during a running `EVAL`, so the handler fires with frames
+    beneath it). Not implemented: the standalone `STATUS`/`WHOM` command aliases.
 
 ---
 

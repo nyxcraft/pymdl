@@ -1506,24 +1506,24 @@ def test_ch11_filesystem_and_dump(tmp_path):
 
 def test_ch11_channel_name_slots(tmp_path):
     # docs/mdl/11-io.md 11.2.8.1 -- OPEN records the file names in the CHANNEL's
-    # slots; <8 .CHANNEL> is the real file name (regression: docs/reports
-    # 2026-06-29 channel-file-name-slots, which ZILCH's ID-GEN reads).
+    # slots, all of TYPE STRING on a successful open: 3/4/5/6 = the name/dev/dir
+    # arguments, 7/8/9/10 = the resolved names.  The layout the authentic programs
+    # expect: 7 = FN1, 8 = FN2 (bare), 9 = device, 10 = directory (NPCK, DFL, MAT).
     (tmp_path / "test.zil").write_text('<+ 1 2>')
     ip = new_interpreter(); ip._file_root = str(tmp_path)
     def ev(s):
         return unparse(evaluate(ip, read(s)))
     ev('<SETG CH <OPEN "READ" "TEST.ZIL">>')
     assert ev('<TYPE ,CH>') == 'CHANNEL'
-    # a single filespec parses ITS-style into FN1/FN2 across slots 3/4 (as MAT's
-    # GET-FN1/GET-FN2-FROM-CHAN and MAKE-FILENAME expect); the name slots are all
-    # STRINGs on a successful OPEN, never the vector's initial FIX-0.
-    assert ev('<3 ,CH>') == '"TEST"'                 # first file name (FN1)
-    assert ev('<4 ,CH>') == '"ZIL"'                  # second file name (FN2)
+    # a single filespec parses into FN1/FN2 across slots 3/4 and 7/8
+    assert ev('<3 ,CH>') == '"TEST"'                 # first file name arg (FN1)
+    assert ev('<4 ,CH>') == '"ZIL"'                  # second file name arg (FN2)
+    assert ev('<7 ,CH>') == '"TEST"'                 # real first file name
+    assert ev('<8 ,CH>') == '"ZIL"'                  # real second file name (bare)
     assert ev('<9 ,CH>') == '"DSK"'                  # real device name
-    assert ev('<8 ,CH>') == '"test.zil;1"'           # real name, ITS NAME.EXT;VERSION
-    # ID-GEN-style parse: find ".", then ";version" within it
-    assert ev('<MEMQ !\\. <8 ,CH>>') == '".zil;1"'
-    assert ev('<MEMQ !\\; <MEMQ !\\. <8 ,CH>>>') == '";1"'
+    assert ev('<10 ,CH>') == '""'                    # real directory (file is in the root)
+    # a filespec rebuilt from the resolved slots (as NPCK/MAT/MUDINQ do) is valid
+    assert ev('<STRING <9 ,CH> ":<" <10 ,CH> ">" <7 ,CH> "." <8 ,CH>>') == '"DSK:<>TEST.ZIL"'
 
 
 def test_ch11_int_channels():
