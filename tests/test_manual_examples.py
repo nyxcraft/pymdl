@@ -586,6 +586,36 @@ def test_ch7_rest_chtypes_to_primtype():
     assert ev('<REST "abcd" 2>') == '"cd"'
 
 
+def test_ch6_evaltype_printtype_honored():
+    # docs/mdl/06-data-types.md §6.4.4: EVALTYPE/PRINTTYPE register a custom `how`
+    # for a TYPE; the 1-arg form queries it (the how, or #FALSE for none).
+    import io as _io
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    def out(s):
+        buf = _io.StringIO(); ip.out = buf
+        evaluate(ip, read(s)); return buf.getvalue()
+    # queries default to #FALSE, not the type itself
+    assert ev("<EVALTYPE FIX>") == "#FALSE ()"
+    assert ev("<PRINTTYPE FIX>") == "#FALSE ()"
+    # EVALTYPE: a custom `how` is applied when an object of that TYPE is EVALed
+    ev("<NEWTYPE GRITCH LIST>")
+    ev("<DEFINE GE (X) 42>")
+    ev("<EVALTYPE GRITCH ,GE>")
+    assert ev("<EVAL #GRITCH (A B)>") == "42"
+    assert ev("<==? <EVALTYPE GRITCH> ,GE>") == "T"     # query returns the how
+    # PRINTTYPE: a custom `how` PRINCs the object; PRINT honors it (also nested)
+    ev("<NEWTYPE GT VECTOR>")
+    ev('<DEFINE GP (X) <PRINC "#GT!">>')
+    ev("<PRINTTYPE GT ,GP>")
+    ev("<SET V <CHTYPE [1 2] GT>>")
+    assert out("<PRINC .V>") == "#GT!"
+    assert out("<PRINC [.V .V]>") == "[#GT! #GT!]"      # honored when nested too
+    ev("<PRINTTYPE GT ,PRINT>")                          # ,PRINT resets to no-op
+    assert ev("<PRINTTYPE GT>") == "#FALSE ()"
+    assert out("<PRINC .V>") == "#GT [1 2]"              # structural again
+
+
 def test_ch3_min_max_zero_arg_and_float_fix_chtype():
     # manual 3.5 / arith.mbd092: <MIN>/<MAX> (0 args) return the greatest/least
     # FLOAT (words 0377777777777 / 0400000000001).  CHTYPE FLOAT<->FIX reinterprets

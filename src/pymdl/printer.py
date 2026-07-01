@@ -109,7 +109,49 @@ def _float_str(v: float) -> str:
     return mant + "E" + ("+" if e >= 0 else "-") + str(abs(e))
 
 
+# PRINTTYPE dispatch (ch6.4.4): set to the interpreter by the PRINT/PRINC/PRIN1
+# SUBRs so a TYPE's custom print ``how`` can run.  It is *not* set during internal
+# unparse (round-trip, error formatting), so those stay structural and readable.
+_PRINT_INTERP = None
+
+
+def _custom_print(obj: T.Object):
+    """If obj's TYPE has a user PRINTTYPE ``how`` (ch6.4.4), run it -- capturing its
+    PRIN1-style output -- and return the text; else None.  A per-type guard and the
+    fall-back-on-error keep a mis-written ``how`` from looping or crashing PRINT."""
+    ip = _PRINT_INTERP
+    if ip is None:
+        return None
+    tbl = ip.__dict__.get("_printtypes")
+    if not tbl:
+        return None
+    tn = getattr(obj, "type_name", None)
+    how = tbl.get(tn)
+    if how is None or isinstance(how, T.Atom):    # unset, or a TYPE how (not applied)
+        return None
+    guard = ip.__dict__.setdefault("_printing", set())
+    if tn in guard:                               # how PRIN1s its own TYPE: avoid loop
+        return None
+    import io as _io
+    from . import eval as _ev
+    guard.add(tn)
+    saved_out = ip.out
+    ip.out = _io.StringIO()
+    try:
+        _ev.apply_evaluated(ip, how, [obj])
+        return ip.out.getvalue()
+    except Exception:
+        return None                               # broken how -> default structural print
+    finally:
+        ip.out = saved_out
+        guard.discard(tn)
+
+
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
+    if _PRINT_INTERP is not None:
+        custom = _custom_print(obj)
+        if custom is not None:
+            return custom
     # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
     # real MDL would loop / PDL-overflow, but we fail safe by default.  A host can
     # opt into the faithful "PDL overflow" error via set_print_limit(errors=True).

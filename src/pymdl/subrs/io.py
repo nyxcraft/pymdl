@@ -99,21 +99,33 @@ def _chan_arg(args, i):
         and getattr(args[i], "type_name", "") == "CHANNEL" else None
 
 
+def _render(interp, fn, obj):
+    """Render obj to text via fn (princ/unparse) with PRINTTYPE dispatch enabled --
+    so a TYPE's custom print ``how`` runs (ch6.4.4).  Reentrant (saves/restores)."""
+    from .. import printer as _P
+    prev = _P._PRINT_INTERP
+    _P._PRINT_INTERP = interp
+    try:
+        return fn(obj)
+    finally:
+        _P._PRINT_INTERP = prev
+
+
 @subr("PRINC")
 def s_princ(interp, args):
-    _emit(interp, princ(args[0]), _chan_arg(args, 1))
+    _emit(interp, _render(interp, princ, args[0]), _chan_arg(args, 1))
     return args[0]
 
 
 @subr("PRIN1")
 def s_prin1(interp, args):
-    _emit(interp, unparse(args[0]), _chan_arg(args, 1))
+    _emit(interp, _render(interp, unparse, args[0]), _chan_arg(args, 1))
     return args[0]
 
 
 @subr("PRINT")
 def s_print(interp, args):
-    _emit(interp, "\n" + unparse(args[0]) + " ", _chan_arg(args, 1))
+    _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ", _chan_arg(args, 1))
     return args[0]
 
 

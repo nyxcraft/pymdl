@@ -460,7 +460,21 @@ def s_image(interp, args):
 
 @subr("EVALTYPE")
 def s_evaltype(interp, args):
-    return args[0]              # declaring how a TYPE evaluates: no-op for us
+    """<EVALTYPE type [how]> (ch6.4.4): declare how a TYPE is EVALuated.  With
+    ``how`` (an applicable; the SUBR EVAL means "no special treatment"), EVAL of an
+    object of that TYPE returns ``how`` applied to it.  With only ``type``, returns
+    the current ``how`` or #FALSE."""
+    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
+    table = interp.__dict__.setdefault("_evaltypes", {})
+    if len(args) < 2:
+        return table.get(tn, T.False_())
+    how = args[1]
+    # EVAL (the SUBR) means "no special treatment": clear any registration
+    if isinstance(how, T.Subr) and how.name == "EVAL":
+        table.pop(tn, None)
+    else:
+        table[tn] = how
+    return args[0]
 
 
 @subr("APPLYTYPE")

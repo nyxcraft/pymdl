@@ -94,12 +94,15 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
 
     # A CHTYPEd structure (a custom TYPE whose TYPEPRIM is LIST/VECTOR/UVECTOR)
     # is NOT evaluated element-wise.  Per the manual (7.5): EVAL of such a TYPE
-    # returns the object itself unless the TYPE has an EVALTYPE -- the built-in
-    # EVALTYPEs (FORM, SEGMENT) are handled above, and user EVALTYPEs are a no-op
-    # here.  Evaluating element-wise would recurse forever on cyclic data (e.g.
-    # the maze's CEXIT exits, which point back to their rooms).
-    if isinstance(obj, T._Seq):
-        return obj
+    # returns the object itself unless the TYPE has a user EVALTYPE (ch6.4.4) --
+    # then EVAL is that ``how`` applied to the object.  (The built-in EVALTYPEs,
+    # FORM and SEGMENT, are handled above; evaluating element-wise would recurse
+    # forever on cyclic data such as the maze's CEXIT exits.)
+    et = interp.__dict__.get("_evaltypes")
+    if et:
+        how = et.get(obj.type_name)
+        if how is not None and not isinstance(how, T.Atom):
+            return apply_evaluated(interp, how, [obj])
 
     return obj
 

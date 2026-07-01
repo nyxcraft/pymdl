@@ -535,8 +535,23 @@ def s_fload(interp, args):
 
 @subr("PRINTTYPE")
 def s_printtype(interp, args):
-    # declare a TYPE's PRINT method; no-op for us (we print by primtype).
-    return args[0] if args else T.False_()
+    """<PRINTTYPE type [how]> (ch6.4.4): declare how a TYPE PRINTs.  With ``how`` (an
+    applicable that PRINCs the object; the SUBR PRINT/PRIN1 means "no special
+    treatment"), PRINT/PRIN1/PRINC of an object of that TYPE run ``how`` and use its
+    output.  With only ``type``, returns the current ``how`` or #FALSE."""
+    if not args:
+        return T.False_()
+    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
+    table = interp.__dict__.setdefault("_printtypes", {})
+    if len(args) < 2:
+        return table.get(tn, T.False_())
+    how = args[1]
+    # PRINT/PRIN1 (the SUBRs) mean "no special treatment": clear any registration
+    if isinstance(how, T.Subr) and how.name in ("PRINT", "PRIN1"):
+        table.pop(tn, None)
+    else:
+        table[tn] = how
+    return args[0]
 
 
 @subr("VALID-TYPE?")

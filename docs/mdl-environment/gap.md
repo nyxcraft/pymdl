@@ -145,12 +145,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 4 (values of atoms).** No gaps.
 - **Chapter 5 (simple functions).** No gaps.
 - **Chapter 6 (data types).** Differences:
-  - `EVALTYPE` is a no-op (§6.4.4): a custom evaluation rule isn't honored
-    (`<EVALTYPE GRITCH LIST>` then `#GRITCH (A <+ 1 2>)` stays unevaluated), and the 1-arg
-    query returns the type itself instead of `#FALSE ()` / the current *how*.
-  - `PRINTTYPE` is a no-op (§6.4.4): a custom PRINT rule isn't honored (the ROMAN-PRINT
-    example doesn't take effect), and the 1-arg query returns the type instead of
-    `#FALSE ()` / the current *how*.
   - The reader's `#type` notation CHTYPEs via a direct, un-checked `.chtype()`, so a `#type`
     literal whose primtype doesn't match (or names an undefined TYPE) is read without the
     §6.3.4 error that `<CHTYPE>` now raises.
