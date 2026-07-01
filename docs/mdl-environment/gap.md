@@ -78,12 +78,22 @@ are listed.
     code layout.
   - DDT "RDB" (§7.2): `RFREEZE`/`RBREAK`/`ADR`/`RUNBREAK`.
   - Unassembler "UNASSM" (§7.3): `UNASSEMBLE`.
-- **Chapter 8 (informational aids).** Differences (standalone PDP-10/ITS programs, not
-  interpreter features — all deferred):
-  - MUDCOM (§8.1): source diff / syntax checker (`MUDCHK`/`MUDLST`/`MUDFND`).
-  - MAT (§8.2): the MDL listing program (XGP listings, symbol/cross-reference tables).
-  - MUDINQ (§8.3): the IPC client program (`STATUS`/`WHOM`) — the IPC *device* it rides is
-    present (`subrs/ipc.py`), only the standalone program is out of scope.
+- **Chapter 8 (informational aids).** Differences:
+  - MUDCOM (§8.1): source diff / syntax checker (`MUDCHK`/`MUDLST`/`MUDFND`) — a PDP-10
+    assembly program with no high-level MDL source (the `mudcom.utt045` in the archive is an
+    unrelated list-utility library, not this program), so out of scope.
+  - MAT (§8.2): the authentic MDL listing program runs on pymdl — vendored verbatim
+    (`src/pymdl/mdl/mat.mud`) and driven end-to-end (`tests/test_mat.py`): title banner,
+    numbered source with per-line cross-references, symbol table (`/U` per-type), and the
+    `/C` cross-reference listing. Residual difference: XGP output (`/X`, `/F` fonts) targets
+    the physical Xerox Graphics Printer we don't have, so listings are lineprinter-form only.
+  - MUDINQ (§8.3): the IPC client (INQUIRE) runs on pymdl's IPC device — vendored verbatim
+    (`src/pymdl/mdl/inquire.mud`) and driven (`tests/test_mudinq.py`): it formulates and
+    transmits a complete, well-formed inquiry (output channel, ERROR shield, `PARSE`+`EVAL`
+    of the query, reply-back arm) that a target process receives. The full round-trip needs
+    two ITS-environment specifics the reply path assumes: a *busy* target (the shield walks
+    `<FRAME <FRAME <FRAME>>>`, which faults against an idle interpreter) and ITS
+    `DSK:sname;fn1 fn2` filespec resolution in `OPEN` so the result file mails back by name.
 
 ---
 
