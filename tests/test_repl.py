@@ -125,6 +125,18 @@ def test_tyi_reads_live_key_in_interactive_mode():
     os.close(r)
 
 
+def test_ctrl_c_batch_exits_cleanly(monkeypatch, tmp_path):
+    # ^C (KeyboardInterrupt) outside the interactive listener exits neatly -- the
+    # conventional SIGINT status 130, no Python traceback -- rather than propagating.
+    import pymdl.repl as R
+
+    def _boom(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(R, "run", _boom)
+    f = tmp_path / "p.mud"; f.write_text("<+ 1 2>")
+    assert R.main([str(f)]) == 130            # caught; no KeyboardInterrupt escapes
+
+
 def test_keyboard_interrupt_during_running_eval():
     # ch1.2: a typed ^S/^O aborts a *running* evaluation; the eval poll reads the
     # live tty (interp._tty_fd), delivers active chars as the "CHAR" interrupt (the

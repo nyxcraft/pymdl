@@ -211,28 +211,34 @@ def main(argv=None) -> int:
     # (FLOAD is a no-op without a file root), then FLOAD the user's init file.
     if getattr(interp, "_file_root", None) is None:
         interp._file_root = os.getcwd()
-    _fload_init(interp)
-    if argv:
-        for path in argv:
-            with open(path, encoding="latin-1") as f:
-                run(f.read(), interp=interp)
-        return 0
-    # an interactive terminal gets the char-level listener (manual 1.2); piped or
-    # redirected input falls back to the batch reader.
+    # ^C anywhere outside the interactive listener (which recovers it itself) exits
+    # neatly -- no Python traceback -- with the conventional SIGINT status (130).
     try:
-        istty = sys.stdin.isatty()
-    except (ValueError, OSError):
-        istty = False
-    if istty:
+        _fload_init(interp)
+        if argv:
+            for path in argv:
+                with open(path, encoding="latin-1") as f:
+                    run(f.read(), interp=interp)
+            return 0
+        # an interactive terminal gets the char-level listener (manual 1.2); piped or
+        # redirected input falls back to the batch reader.
         try:
-            import termios  # noqa: F401  (POSIX only)
-        except ImportError:
+            istty = sys.stdin.isatty()
+        except (ValueError, OSError):
             istty = False
-    if istty:
-        interactive(interp)
-    else:
-        run(interp=interp)
-    return 0
+        if istty:
+            try:
+                import termios  # noqa: F401  (POSIX only)
+            except ImportError:
+                istty = False
+        if istty:
+            interactive(interp)
+        else:
+            run(interp=interp)
+        return 0
+    except KeyboardInterrupt:
+        sys.stderr.write("\n")
+        return 130
 
 
 if __name__ == "__main__":
