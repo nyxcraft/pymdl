@@ -23,6 +23,8 @@ def _same(struct, items):
     """A new structure of struct's class+type holding items."""
     new = type(struct)(items)
     new.type_name = struct.type_name
+    if isinstance(struct, T.Bytes):        # byte-size is part of a BYTES's nature;
+        new.byte_size = struct.byte_size   # carry it over, exactly as REST/view do
     return new
 
 

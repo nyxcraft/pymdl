@@ -59,6 +59,21 @@ def test_bytes_byte_size_survives_chtype_and_primtype_head(ip):
     assert unparse(evaluate(ip, read("<BYTE-SIZE <REST <CHTYPE <BYTES 5 7 7 7> ZSTR>>>"))) == "5"
 
 
+def test_substruc_carries_bytes_byte_size(ip):
+    # ch7.6.3.3: SUBSTRUC returns a fresh copy of the SAME TYPE as the source; for
+    # a BYTES the byte-size is part of that nature and must carry over, exactly as
+    # REST does (report 2026-06-30 substruc-drops-bytes-byte-size: bare SUBSTRUC
+    # defaulted to 8, breaking ZAP pass #2's >=6-char Z-word dump).
+    evaluate(ip, read("<NEWTYPE ZSTR BYTES '<BYTES 5>>"))
+    assert unparse(evaluate(ip, read("<BYTE-SIZE <SUBSTRUC <BYTES 5 1 2 3 4 5 6> 0 3>>"))) == "5"
+    assert unparse(evaluate(ip, read("<BYTE-SIZE <SUBSTRUC <BYTES 10 1 2 3> 1 2>>"))) == "10"
+    # the ZAP P*ZWORD bare-SUBSTRUC branch: a >=6-char ZSTR truncated to 6 stays
+    # byte-size 5, so it satisfies OUTSTR's #DECL <<PRIMTYPE BYTES> 5>
+    z = evaluate(ip, read("<CHTYPE <SUBSTRUC <CHTYPE <BYTES 5 1 2 3 4 5 6 7 8> ZSTR> 0 6> ZSTR>"))
+    assert decl.matches(ip, z, read("<<PRIMTYPE BYTES> 5>"))
+    assert not decl.matches(ip, z, read("<<PRIMTYPE BYTES> 8>"))
+
+
 def test_special_unspecial_decl_qualifier(ip):
     # docs/mdl-environment ch5 (compiler): SPECIAL/UNSPECIAL is a compiler storage
     # hint, not a type.  An interpreter binds every variable on the control stack
