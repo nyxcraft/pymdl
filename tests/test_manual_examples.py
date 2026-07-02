@@ -1361,7 +1361,10 @@ def test_ch24_plotvdsk_versions_agree():
 
     bad = cap('<PLOTBAD (1 2) (3 4)>')
     good = cap('<PLOTGOOD (1 2) (3 4)>')
-    assert bad == good == '\x1dACBD'                 # 29, then TRANS chars per point
+    # both agree (the efficiency example's point).  <PRINC <ASCII 29>> is PRINC of a
+    # control CHARACTER -> non-display -> caret-noted on the terminal (^], ch11.8);
+    # a real plotter would use <IMAGE 29> for the raw graphics code.
+    assert bad == good == '^]ACBD'                    # ^] (GS=29), then TRANS chars
 
 
 def test_ch18_machine_words_octal():
@@ -1913,6 +1916,27 @@ def test_ch11_filesystem_and_dump(tmp_path):
     ev('<SETG SC 0>'); ev('<RANDOM>'); ev('<RANDOM>')       # mutate + advance RANDOM
     assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
     assert [ev('<RANDOM>') for _ in range(3)] == after_save  # RANDOM resumed
+
+
+def test_ch11_display_mode_caret_notation():
+    # ch11.8 / 11.4.2.3: terminal output in non-display mode shows ASCII control
+    # chars as ^X (PRINC of a CHARACTER, PRIN1/PRINT); display mode (PRINC of a
+    # STRING), PRINTSTRING and IMAGE stay raw.  unparse/serialization stay raw too,
+    # so PRIN1-to-file and round-trip are unchanged.
+    import io
+    from pymdl import unparse
+    ip = new_interpreter()
+    def out(s):
+        b = io.StringIO(); ip.out = b; evaluate(ip, read(s)); return b.getvalue()
+    assert out("<PRINC <ASCII 1>>") == "^A"                      # ctrl CHARACTER -> caret
+    assert out("<PRIN1 <ASCII 1>>") == "!\\^A"
+    assert out("<PRINC <ASCII 27>>") == "^["                     # ESC -> ^[
+    assert out("<PRINC <ASCII 9>>") == "\t"                      # TAB excepted -> raw
+    assert out('<PRINC <STRING <ASCII 1> "x">>') == "\x01x"      # PRINC STRING: display/raw
+    assert out('<PRINTSTRING <STRING <ASCII 1> "x">>') == "\x01x"
+    assert out("<IMAGE 1>") == "\x01"                            # IMAGE: raw
+    # serialization stays raw -> round-trips (unlike caret, which can't be re-read)
+    assert unparse(read("!\\" + chr(27))) == "!\\" + chr(27)
 
 
 def test_ch11_close_tty_channel_errors(tmp_path):

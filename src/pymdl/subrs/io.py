@@ -62,7 +62,28 @@ def _track_column(ch, text):
         pass
 
 
-def _emit(interp, text, explicit=None):
+_CARET_KEEP = "\t\n\f\r"                    # format effectors pass through raw (11.4.2.3)
+
+
+def _caretize(text):
+    """Render ASCII control characters as caret notation ``^X`` for terminal output
+    in non-display mode (ch11.8 / 11.4.2.3): C0 controls (except TAB/LF/FF/CR) and
+    DEL become ``^`` + the control-shifted letter.  Fast-paths plain text."""
+    if not any(c < " " or c == "\x7f" for c in text):
+        return text
+    out = []
+    for c in text:
+        o = ord(c)
+        if o == 0x7f:
+            out.append("^?")
+        elif o < 0x20 and c not in _CARET_KEEP:
+            out.append("^" + chr(o + 0x40))
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def _emit(interp, text, explicit=None, display=False):
     # keep the output column current for PPRINT/COLUMN (the channel actually
     # written to; an explicit CHANNEL arg wins, else the active OUTCHAN)
     _track_column(explicit if (explicit is not None
@@ -82,7 +103,11 @@ def _emit(interp, text, explicit=None):
         return
     ch = _write_chan(interp, explicit)
     if ch is None:
-        interp.out.write(text)
+        # the terminal (OUTCHAN -> interp.out): non-display conversion output shows
+        # control chars as ^X (ch11.8); display mode (PRINC of a STRING) and file
+        # output stay raw.  unparse/princ themselves stay raw, so serialization and
+        # PRIN1-to-file round-trip unchanged.
+        interp.out.write(text if display else _caretize(text))
         return
     buf, pos = ch._wbuf, ch._wpos          # write at the channel's position
     for c in text:
@@ -113,7 +138,10 @@ def _render(interp, fn, obj):
 
 @subr("PRINC")
 def s_princ(interp, args):
-    _emit(interp, _render(interp, princ, args[0]), _chan_arg(args, 1))
+    # PRINC of a STRING is "display mode" (raw control chars, ch11.8); PRINC of a
+    # CHARACTER or other object is non-display -> its control chars caret-note.
+    display = getattr(args[0], "primtype", None) == T.STRING_PT
+    _emit(interp, _render(interp, princ, args[0]), _chan_arg(args, 1), display=display)
     return args[0]
 
 
@@ -153,7 +181,7 @@ def s_printstring(interp, args):
     if not isinstance(s, T.String):
         s = T.String(princ(s))
     n = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else len(s.value)
-    _emit(interp, s.value[:n], _chan_arg(args, 1))
+    _emit(interp, s.value[:n], _chan_arg(args, 1), display=True)   # a STRING: display/raw
     return s
 
 
@@ -472,7 +500,9 @@ def s_filecopy(interp, args):
         return T.Fix(0)
     chunk = data[inp._filepos:]
     inp._filepos = len(data)
-    _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None)
+    # FILECOPY reproduces file bytes verbatim -> raw, even to the terminal
+    _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None,
+          display=True)
     from .system import s_close
     s_close(interp, [inp])
     return T.Fix(len(chunk))
