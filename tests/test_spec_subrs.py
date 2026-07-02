@@ -177,6 +177,24 @@ def test_gdecl_get_put_decl():
     assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"
 
 
+def test_get_put_decl_of_a_local():
+    """GET-DECL/PUT-DECL reach a LOCAL value slot via an LLOC locative, using the
+    in-scope #DECL of the FUNCTION or PROG that bound it (ch14.7.3)."""
+    ip = new_interpreter()
+    # the manual's own 14.7.3 example: a PROG local
+    assert s("<PROG (X) #DECL ((X) <OR FIX FLOAT>) <GET-DECL <LLOC X>>>", ip) \
+        == "<OR FIX FLOAT>"
+    # a FUNCTION argument's #DECL
+    s("<DEFINE FOO (A) #DECL ((A) LIST) <GET-DECL <LLOC A>>>", ip)
+    assert s("<FOO (1 2)>", ip) == "LIST"
+    # an undeclared local -> #FALSE
+    assert s("<PROG (Y) <GET-DECL <LLOC Y>>>", ip) == "#FALSE ()"
+    # PUT-DECL changes a local's DECL (the value must satisfy it) and GET-DECL sees it
+    assert s("<PROG (Z) #DECL ((Z) FIX) <SET Z 5> "
+             "<PUT-DECL <LLOC Z> '<OR FIX FLOAT>> <GET-DECL <LLOC Z>>>", ip) \
+        == "<OR FIX FLOAT>"
+
+
 def test_decl_check_enforcement():
     """DECL-CHECK toggles enforcement of GDECL (on SETG) and #DECL (on args)."""
     ip = new_interpreter()

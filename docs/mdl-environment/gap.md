@@ -155,9 +155,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     function call (§14.2/14.8). Deliberate: deep checking is slower and the game's own DECLs
     aren't all deeply satisfied, so the sources only load clean shallow. (`DECL?` itself is
     deep, per §14.8.)
-  - `GET-DECL` of a *local* doesn't return its declared Pattern (returns `#FALSE`); it works
-    for a global and for an `OFFSET`. `PUT-DECL` isn't honored — it returns the atom but leaves
-    the Pattern and the DECL check unchanged (§14.7.3).
   - A `NEWTYPE`'s optional DECL isn't enforced on `CHTYPE` (§14.6): `<CHTYPE [1.0 2] CNUM>`
     succeeds though `CNUM`'s decl requires two `FLOAT`s. Closing it needs a recursion/cycle
     guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement

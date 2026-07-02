@@ -135,6 +135,7 @@ def _run_prog(interp, forms, loop):
 
     act = Activation(actname)
     bound = []
+    pushed_decl = False
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
@@ -147,6 +148,14 @@ def _run_prog(interp, forms, loop):
                 raise MDLError("bad PROG binding", b)
         if actname:
             interp.bind(actname, _act_atom(act)); bound.append(actname)
+
+        if interp.enforce_decl:     # track this PROG's #DECL, like a FUNCTION's, so
+            from ..decl import parse_decl   # mid-body <SET>s are checked and
+            for b in body:                 # <GET-DECL <LLOC local>> finds it (14.7.3)
+                if getattr(b, "type_name", None) == "DECL":
+                    interp.__dict__.setdefault("_decl_stack", []).append(parse_decl(b))
+                    pushed_decl = True
+                    break
 
         act.is_prog = True          # for GO/TAG (ch10.4): the body is searchable
         act.body = body
@@ -183,6 +192,8 @@ def _run_prog(interp, forms, loop):
             act.dead = True                             # TAGs into here now illegal
             interp.activations.pop()
     finally:
+        if pushed_decl:
+            interp._decl_stack.pop()
         for name in reversed(bound):
             interp.unbind(name)
 

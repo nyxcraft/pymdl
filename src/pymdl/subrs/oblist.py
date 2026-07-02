@@ -254,13 +254,29 @@ def s_gdecl(interp, forms):
     return T.Atom("T")
 
 
+def _local_decl_name(interp, o):
+    """The ATOM name behind an LLOC LOCD (its container is that ATOM's LVAL
+    stack), or None if ``o`` isn't a locative to a local value slot."""
+    if isinstance(o, T.Locative) and o.kind == "list":
+        return next((nm for nm, stk in interp.lvals.items()
+                     if stk is o.container), None)
+    return None
+
+
 @subr("GET-DECL")
 def s_get_decl(interp, args):
-    """<GET-DECL loc-or-offset> — the DECL of an OFFSET, or of an ATOM's global
-    value (via the ATOM or a GLOC locative); #FALSE if none (ch14)."""
+    """<GET-DECL loc-or-offset> — the DECL Pattern of an OFFSET, of an ATOM's
+    global value (via the ATOM or a GLOC locative), or of a local value (via an
+    LLOC locative, from the in-scope #DECL); #FALSE if none (ch14.7.3)."""
     o = args[0]
     if isinstance(o, T.Offset):
         return o.decl if o.decl is not None else T.False_()
+    name = _local_decl_name(interp, o)
+    if name is not None:
+        for frame in reversed(getattr(interp, "_decl_stack", [])):
+            if name in frame:
+                return frame[name]
+        return T.False_()
     key = _decl_key(o)
     if key is not None:
         return interp.gdecls.get(key, T.False_())
@@ -269,11 +285,26 @@ def s_get_decl(interp, args):
 
 @subr("PUT-DECL")
 def s_put_decl(interp, args):
-    """<PUT-DECL loc-or-offset pattern> — set the DECL of an OFFSET or an ATOM's
-    global value; returns the identifier (ch14)."""
+    """<PUT-DECL loc-or-offset pattern> — set the DECL of an OFFSET, an ATOM's
+    global value, or a local value (LLOC); returns the identifier.  With
+    <DECL-CHECK> on, the current value must satisfy the new Pattern (ch14.7.3)."""
     o, pat = args[0], args[1]
     if isinstance(o, T.Offset):
         o.decl = pat
+        return o
+    name = _local_decl_name(interp, o)
+    if name is not None:
+        if interp.enforce_decl:                   # value must satisfy the new pattern
+            from ..decl import matches
+            val = o.container[o.key]
+            if not matches(interp, val, pat):
+                raise MDLError("DECL violation: PUT-DECL", val)
+        stack = getattr(interp, "_decl_stack", None) or []
+        target = next((f for f in reversed(stack) if name in f), None)
+        if target is None and stack:
+            target = stack[-1]
+        if target is not None:
+            target[name] = pat
         return o
     key = _decl_key(o)
     if key is not None:
