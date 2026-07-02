@@ -555,6 +555,21 @@ def s_open(interp, args):
             ch._int_write = fn
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
+    # STY device (ch11.8): an ITS/Tenex pseudo-terminal, used to drive an inferior
+    # job.  Its defining behavior is non-blocking input: a READ STY channel returns
+    # FIX -1 (not the eof-routine, not a block) when no input is queued -- the poll
+    # STYI-DRY <REPEAT () <AND <==? -1 <READCHR .C>> <RETURN>>> relies on, and where
+    # READSTRING stops.  There is no inferior on the other side here, so the input
+    # queue (ch._sty) is fed externally; PRINT STY captures output like a file.
+    if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "STY"
+           for a in args):
+        ch = _channel(); ch.set(1, T.Fix(1))
+        if mode.startswith("READ"):
+            ch._sty = []                               # queued input CHARACTERs
+        else:
+            ch._wbuf = []; ch._wpos = 0                # PRINT STY: output captured
+        interp.__dict__.setdefault("_channels", []).append(ch)
+        return ch
     # NET device (ch11.10): the 1970s ARPAnet/NCP is gone, so this is a modern
     # TCP substitute, OFF by default (interp.allow_net) -> #FALSE = device
     # unavailable.  Addressing uses the Tenex string form "NET:host:port"

@@ -229,6 +229,26 @@ def _readstring_file(buf, ch, data, arg):
     return T.Fix(len(chunk))
 
 
+def _readstring_sty(buf, sty, arg):
+    """<READSTRING buf sty-channel COUNT|BREAKCHARS> from an STY pseudo-terminal:
+    like the file case, but reading also stops when the queue empties -- i.e. when
+    <READCHR> would return -1 (ch11.8) -- rather than at a file EOF."""
+    buflen = len(buf.value) if isinstance(buf, T.String) else 200
+    if isinstance(arg, T.Fix):
+        take = min(arg.value, buflen, len(sty))
+    elif isinstance(arg, T.String):
+        breaks = set(arg.value)
+        take = 0
+        while take < buflen and take < len(sty) and sty[take] not in breaks:
+            take += 1                        # stop AT the break char (left in input)
+    else:
+        take = min(buflen, len(sty))
+    chunk = "".join(sty[:take])
+    del sty[:take]
+    _fill_buf(buf, chunk)
+    return T.Fix(len(chunk))
+
+
 @subr("READSTRING")
 def s_readstring(interp, args):
     """<READSTRING buffer channel breakchars [eof-routine]> — read into the STRING
@@ -245,6 +265,9 @@ def s_readstring(interp, args):
     """
     buf = args[0]
     ch = args[1] if len(args) > 1 else None
+    sty = getattr(ch, "_sty", None)
+    if sty is not None:
+        return _readstring_sty(buf, sty, args[2] if len(args) > 2 else None)
     data = getattr(ch, "_filedata", None)
     if data is not None:
         eof_routine = args[3] if len(args) > 3 else None
@@ -390,6 +413,11 @@ def _read_char(interp, args, peek):
         if getattr(ch, "_int_peek", None) is not None:
             c = ch._int_peek; ch._int_peek = None; return c
         return _ev.apply_evaluated(interp, fn, [])
+    sty = getattr(ch, "_sty", None)
+    if sty is not None:                      # STY pseudo-terminal (ch11.8)
+        if not sty:                          # no input queued -> FIX -1, not eof/block
+            return T.Fix(-1)
+        return T.Character(sty[0] if peek else sty.pop(0))
     data = getattr(ch, "_filedata", None)
     if data is not None:
         pos = ch._filepos

@@ -1939,6 +1939,38 @@ def test_ch11_display_mode_caret_notation():
     assert unparse(read("!\\" + chr(27))) == "!\\" + chr(27)
 
 
+def test_ch11_sty_pseudo_terminal_readchr_minus1():
+    # ch11.8: a "STY:" pseudo-terminal channel opened for READ returns FIX -1 (not
+    # the eof-routine, not a block) when no input is queued -- the convention the
+    # smms mail program's STYI-DRY poll relies on.  READSTRING stops there too.
+    ip = new_interpreter()
+    ev = lambda s: unparse(evaluate(ip, read(s)))
+    ch = evaluate(ip, read('<SETG IC <OPEN "READ" "STY:">>'))
+    ch._sty = list("ab")
+    assert ev("<READCHR ,IC>") == "!\\a"
+    assert ev("<NEXTCHR ,IC>") == "!\\b"               # peek, not consumed
+    assert ev("<READCHR ,IC>") == "!\\b"
+    assert ev("<READCHR ,IC>") == "-1"                 # queue empty -> FIX -1
+    assert ev("<NEXTCHR ,IC>") == "-1"                 # peek at empty -> -1 too
+    # the canonical STYI-DRY drain loop terminates on -1
+    ch._sty = list("hello")
+    evaluate(ip, read(
+        '<DEFINE STYI-DRY (C) <REPEAT () <AND <==? -1 <READCHR .C>> <RETURN>>>>'))
+    assert ev("<STYI-DRY ,IC>") == "T" and ch._sty == []
+    # READSTRING stops when the queue empties (where READCHR would return -1)
+    ch._sty = list("abc")
+    evaluate(ip, read("<SETG S <ISTRING 10>>"))
+    assert ev("<READSTRING ,S ,IC 10>") == "3"         # asked 10, only 3 available
+    # ...and at a break char, leaving it (and the rest) queued
+    ch._sty = list("foo,bar")
+    evaluate(ip, read("<SETG S <ISTRING 10>>"))
+    assert ev('<READSTRING ,S ,IC ",">') == "3" and ch._sty == list(",bar")
+    # a PRINT "STY:" channel accepts output (captured; there is no inferior here)
+    oc = evaluate(ip, read('<SETG OC <OPEN "PRINT" "STY:">>'))
+    ev('<PRINC "hi" ,OC>')
+    assert "".join(oc._wbuf) == "hi"
+
+
 def test_ch11_close_tty_channel_errors(tmp_path):
     # docs/mdl/11.7.4 / appendix-4: <CLOSE ,INCHAN> (or ,OUTCHAN) is
     # ATTEMPT-TO-CLOSE-TTY-CHANNEL; ordinary file channels CLOSE fine.

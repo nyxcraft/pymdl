@@ -147,8 +147,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
     "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone
     (§11.10).
-  - The ITS pseudo-terminal `READCHR`→`-1` convention (return `-1` when no character is
-    available) has no analogue (§11.8).
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:
