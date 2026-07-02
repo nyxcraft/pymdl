@@ -201,7 +201,7 @@ def apply(interp, app, arg_forms, call_form=None):
             for name in reversed(bound):
                 interp.unbind(name)
     if type(app) is T.Offset:
-        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms))
+        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
     if type(app) is T.Fix:
         # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
         return _apply_index(interp, app.value, _eval_seq(interp, arg_forms))
@@ -214,8 +214,12 @@ def apply(interp, app, arg_forms, call_form=None):
     raise MDLError("not applicable", app)
 
 
-def _apply_index(interp, idx, args):
+def _apply_index(interp, idx, args, decl=None):
     struct = args[0]
+    if decl is not None:                          # OFFSET: the structure must match
+        from .decl import matches                 # the OFFSET's Pattern (ch14.8)
+        if not matches(interp, struct, decl):
+            raise MDLError("ARG-WRONG-TYPE", struct)
     if isinstance(struct, (T._Seq, T.String)):
         n = struct.length()
         if not (1 <= idx <= n):
@@ -264,7 +268,7 @@ def apply_evaluated(interp, app, args):
             for name in reversed(bound):
                 interp.unbind(name)
     if type(app) is T.Offset:
-        return _apply_index(interp, app.index, list(args))
+        return _apply_index(interp, app.index, list(args), app.decl)
     if type(app) is T.Fix:
         return _apply_index(interp, app.value, list(args))
     if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \

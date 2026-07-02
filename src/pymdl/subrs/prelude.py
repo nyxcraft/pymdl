@@ -35,12 +35,13 @@ def f_newstruc(interp, forms):
         if isinstance(field, T.String):
             i += 1
             continue
-        decl = rest[i + 1] if i + 1 < len(rest) else None
-        i += 2
+        i += 2                                  # skip the field's element DECL
         if not isinstance(field, T.Atom):
             continue
         slot += 1
-        interp.setg(field.name, T.Offset(slot, decl), field.oblist)
+        # The OFFSET's Pattern (ch14.8) is the STRUCTURE it applies to, i.e. this
+        # NEWTYPE -- so <FIELD wrong-structure> errors -- not the field's own type.
+        interp.setg(field.name, T.Offset(slot, name), field.oblist)
     return name
 
 

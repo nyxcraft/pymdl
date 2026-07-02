@@ -1854,6 +1854,28 @@ def test_ch14_special_declarations():
     assert run('<UNSPECIAL FOO>') == 'FOO'
 
 
+def test_ch14_offset_checks_structure_pattern():
+    # docs/mdl/14-data-type-declarations.md 14.8 -- applying an OFFSET requires the
+    # STRUCTURED argument to match the OFFSET's Pattern, else ARG-WRONG-TYPE.
+    import pytest
+    ip = new_interpreter()
+    ev = lambda s: unparse(evaluate(ip, read(s)))
+    def err(s):
+        with pytest.raises(MDLError) as e:
+            evaluate(ip, read(s))
+        return e.value.message
+    evaluate(ip, read("<SETG F <OFFSET 1 '<VECTOR FIX>>>"))
+    assert ev("<F [3 4]>") == "3"                       # matches <VECTOR FIX>
+    assert err("<F (A B)>") == "ARG-WRONG-TYPE"         # a LIST, not a VECTOR
+    assert err("<F [A B]>") == "ARG-WRONG-TYPE"         # VECTOR, but of ATOMs not FIX
+    # a NEWSTRUC field OFFSET carries its NEWTYPE as the Pattern: it applies to that
+    # structure but errors on a foreign primtype.
+    evaluate(ip, read("<NEWSTRUC PT VECTOR PX FIX PY FIX>"))
+    evaluate(ip, read("<SETG P <CHTYPE [3 4] PT>>"))
+    assert ev("<PX ,P>") == "3"
+    assert err("<PX (1 2)>") == "ARG-WRONG-TYPE"        # LIST is not a PT
+
+
 def test_ch16_overflow_toggle():
     # docs/mdl/16-errors-frames-etc.md 16.9 -- OVERFLOW toggles over/underflow
     # errors (initially enabled) and returns the previous (or current) state.

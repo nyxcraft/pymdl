@@ -155,8 +155,6 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     function call (§14.2/14.8). Deliberate: deep checking is slower and the game's own DECLs
     aren't all deeply satisfied, so the sources only load clean shallow. (`DECL?` itself is
     deep, per §14.8.)
-  - An `OFFSET` applied to a structure doesn't check the structure against the OFFSET's
-    Pattern (§14.8): `<<OFFSET 1 '<VECTOR FIX>> '[A B]>` returns `A` instead of erroring.
   - `GET-DECL` of a *local* doesn't return its declared Pattern (returns `#FALSE`); it works
     for a global and for an `OFFSET`. `PUT-DECL` isn't honored — it returns the atom but leaves
     the Pattern and the DECL check unchanged (§14.7.3).
