@@ -216,6 +216,34 @@ def test_debugr_loads_and_debug_is_applicable():
     assert ev("<APPLICABLE? ,DEBUG>") == "T"
 
 
+def test_debugr_one_step_display():
+    # docs/mdl-environment 3.5: the one-step debugger's interactive display.  With
+    # the Debugger ON, each recursive EVAL entry shows "n=> object" (or the fast
+    # "n:  short-form = val" for self-evaluating/short forms), each exit "n<= result",
+    # stopping at non-fast steps.  Headless drive: each stop's BREAKR REPL reads a
+    # scripted ^N (<INTERRUPT ,CHAR-INT ,NEXT-CHAR ,INCHAN> -- the handler runs on
+    # the debugger PROCESS's own stack and DISMISSes into READER's DEBUG-RDR).
+    ip = pymdl.new_interpreter()
+    load_tool(ip, "PP")
+    rep = load_tool(ip, "DEBUGR")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "DEBUGR">')
+    ev('<DEFINE SQ (X) <* .X .X>>')
+    ip.input_lines = ["<INTERRUPT ,CHAR-INT!-IDEBUGR ,NEXT-CHAR!-IDEBUGR ,INCHAN>"] * 30
+    buf = io.StringIO(); ip.out = buf
+    r = ev("<DEBUG <SQ 3>>")
+    ip.out = None
+    assert r == "9"                                   # the stepped target's value
+    out = buf.getvalue()
+    assert "1=> <SET OBJ!-IDEBUGR <EVAL .OBJ!-IDEBUGR>>" in out   # level entry
+    assert "3=> <SQ 3>" in out                        # nested entries at real depths
+    assert "4=> <* .X .X>" in out
+    assert "5:  .X" in out                            # FORM-FAST short-form display
+    assert "4<= 9" in out                             # level exit with the result
+
+
 def test_dfl_loads_named_functions_from_source(tmp_path):
     # docs/mdl-environment 3.10.1: DFL ("Debugging Fload") loads the interpreted
     # source of specific named FUNCTIONs from a larger file into the running

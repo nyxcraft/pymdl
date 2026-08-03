@@ -55,9 +55,10 @@ def intern_builtins(interp) -> None:
         if ob is None and isinstance(val, (T.Subr, T.Fsubr)) and name not in root.table:
             root.table[name] = T.Atom(name, _tag(root))
     # canonical marker ATOMs that live in ROOT, so a bare reference anywhere
-    # (e.g. PP's FRAMES/FRM comparing <FUNCT frame> to TOPLEVEL) resolves to the
-    # same atom the interpreter uses, not a fresh per-package one.
-    for marker in ("TOPLEVEL",):
+    # (e.g. PP's FRAMES/FRM comparing <FUNCT frame> to TOPLEVEL, or DEBUGR's
+    # MAIN-LOOP comparing a 1STEP TUPLE's tag to EVLIN/EVLOUT, ch20.7.6) resolves
+    # to the same atom the interpreter uses, not a fresh per-package one.
+    for marker in ("TOPLEVEL", "EVLIN", "EVLOUT"):
         if marker not in root.table:
             root.table[marker] = T.Atom(marker, _tag(root))
 

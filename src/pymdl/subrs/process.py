@@ -53,10 +53,45 @@ def _current(interp):
     return interp._current_process
 
 
+class _HandlerCall:
+    """Switched into a suspended PROCESS to run an interrupt handler on top of
+    its stack (ch21.5.2); the result is switched back to the requester."""
+    __slots__ = ("requester", "fn", "args")
+
+    def __init__(self, requester, fn, args):
+        self.requester, self.fn, self.args = requester, fn, args
+
+
+class _AbandonBreakseq(Exception):
+    """A handler running in another PROCESS did a nonlocal exit there (DISMISS
+    with an activation, ch21.7.3): the computation interrupted in THIS process is
+    abandoned -- unwind it back to the BREAK-SEQ / resume boundary."""
+
+
+def run_handler_in(interp, target, fn, hargs):
+    """Apply *fn* (an interrupt handler) to *hargs* ON *target*'s own stack
+    (ch21.5.2, a HANDLER's PROCESS slot): switch to the suspended process handing
+    it a _HandlerCall; its _switch wake-loop runs the application there and
+    switches the result back.  If the handler instead exits nonlocally (DISMISS
+    with an ACTIVATION, as DEBUGR's ^N/^O/^R continuation does into READER's
+    DEBUG-RDR PROG), the unwind happens in *target*'s stack and the computation
+    interrupted HERE is abandoned (ch21.7.3)."""
+    cur = interp._current_process
+    r = _switch(interp, target, _HandlerCall(cur, fn, hargs))
+    if getattr(cur, "abandon_handler", False):
+        cur.abandon_handler = False
+        raise _AbandonBreakseq(r)
+    return r
+
+
 def _run_breakseq(interp, proc):
     """EVAL any BREAK-SEQ thunks queued on *proc*, LIFO, in this PROCESS (ch20.7.1)."""
     while proc.breakseq:
-        _ev.evaluate(interp, proc.breakseq.pop())
+        floor = getattr(proc, "dismiss_floor", None)
+        try:
+            _ev.evaluate(interp, proc.breakseq.pop())
+        except _AbandonBreakseq:
+            proc.dismiss_floor = floor    # the abandoned eval's DISMISS floor dies with it
 
 
 def _proc_body(interp, proc, first_value):
@@ -100,6 +135,25 @@ def _switch(interp, target, value):
         e = cur.error
         cur.error = None
         raise e
+    # a _HandlerCall wake: another PROCESS asks us to run an interrupt handler on
+    # top of our suspended stack (ch21.5.2).  Apply it here, hand the result
+    # back, and wait again for our real resumption.  A nonlocal exit from the
+    # handler (DISMISS with an activation, ch21.7.3) propagates DOWN OUR stack --
+    # the requester's interrupted computation is flagged abandoned.
+    while type(back) is _HandlerCall:
+        hc = back
+        from ..env import DismissTransfer
+        interp._in_handler = getattr(interp, "_in_handler", 0) + 1
+        try:
+            res = _ev.apply_evaluated(interp, hc.fn, hc.args)
+        except DismissTransfer as dt:
+            res = dt.value                   # <DISMISS val> ended the handler
+        except BaseException:
+            hc.requester.abandon_handler = True
+            raise
+        finally:
+            interp._in_handler -= 1
+        back = _switch(interp, hc.requester, res)
     _run_breakseq(interp, cur)
     return back
 
@@ -200,6 +254,16 @@ def _stepped_evaluate(interp, obj):
         return _ev._evaluate(interp, obj)        # not actually being stepped
     proc.eval_depth += 1
     d = proc.eval_depth
+    # push a real EVAL frame (ch16): real MDL pushes one per EVAL recursion, and
+    # steppers count them -- DEBUGR's FRAME-COUNT walks <FRAME <RESUMER>> tallying
+    # frames whose FUNCT is EVAL to derive the display depth.  Only while stepped.
+    from ..env import Activation
+    act = Activation(None)
+    act.funct = T.Atom("EVAL")
+    frames = interp.__dict__.setdefault("_frames", [])
+    act._below = frames[-1] if frames else None
+    act._process = proc
+    frames.append(act)
     try:
         suppressed = proc.dismiss_floor is not None and d > proc.dismiss_floor
         if not suppressed:
@@ -216,6 +280,14 @@ def _stepped_evaluate(interp, obj):
                 proc.dismiss_floor = None
         return result
     finally:
+        if frames and frames[-1] is act:
+            frames.pop()
+        else:
+            try:
+                frames.remove(act)
+            except ValueError:
+                pass
+        act.dead = True
         proc.eval_depth -= 1
 
 

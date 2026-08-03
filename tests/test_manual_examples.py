@@ -198,6 +198,38 @@ def test_ch10_mapf_with_function_literals():
     ])
 
 
+def test_ch21_dismiss_exits_the_handler():
+    # docs/mdl/21-interrupts.md 21.7.3 -- <DISMISS val> inside a handler ends the
+    # handler application right there: code after it must NOT run.  (DEBUGR's
+    # CHAR-INTERRUPT relies on this -- its COND arms end in <DISMISS T> and the
+    # function body continues with a <SETG> that must not clobber the result.)
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SETG AFTER 0>')
+    ev('<DEFINE H (X) <COND (<==? .X 1> <DISMISS T>)> <SETG AFTER <+ ,AFTER 1>>>')
+    ev('<ON "ZAP" ,H 5>')
+    ev('<INTERRUPT "ZAP" 1>')
+    assert ev(',AFTER') == '0'                        # DISMISS skipped the SETG
+    ev('<INTERRUPT "ZAP" 2>')
+    assert ev(',AFTER') == '1'                        # no DISMISS: body completes
+
+
+def test_reader_hash_type_literal_does_not_mutate_the_atom():
+    # ch6/appendix: #TYPE obj has CHTYPE semantics -- a NEW object; reading
+    # #DISMISS T (as DEBUGR's source does) must not retype the interned atom T
+    # for every later reference.
+    ip = new_interpreter()
+    d = evaluate(ip, read("'#DISMISS T"))
+    assert d.type_name == "DISMISS"
+    t = evaluate(ip, read("T"))
+    assert t.type_name == "ATOM" and unparse(t) == "T"
+    # and <DISMISS atom> (the SUBR path) must not retype its argument either
+    assert evaluate(ip, read("<DISMISS OK>")).type_name == "DISMISS"
+    assert evaluate(ip, read("<TYPE OK>")).name == "ATOM"
+
+
 def test_ch21_user_defined_interrupts():
     # docs/mdl/21-interrupts.md 21.9 -- program-defined interrupts work fully:
     # ON/EVENT/HANDLER register, INTERRUPT fires the enabled handlers, a DISMISS

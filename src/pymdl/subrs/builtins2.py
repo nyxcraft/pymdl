@@ -293,6 +293,15 @@ def s_erret(interp, args):
     if len(args) > 1:                               # explicit target frame
         act = _resolve_frame(interp, args[1])
         if act is not None:
+            # ch20.8: ERRET to a FRAME of ANOTHER (suspended) PROCESS transfers
+            # control into that process, delivering value at its wake-up point --
+            # how DEBUGR's MAIN-LOOP resumes the stepped process via its TLF.
+            owner = getattr(act, "_process", None)
+            cur = interp.__dict__.get("_current_process")
+            if (owner is not None and cur is not None and owner is not cur
+                    and owner.state == "RESUMABLE"):
+                from .process import _switch
+                return _switch(interp, owner, value)
             # an ERROR/LISTEN level returns value; any other frame returns from
             # its application (a non-local RETURN to that activation).
             raise (ErretTransfer if act in errs else ReturnTransfer)(act, value)

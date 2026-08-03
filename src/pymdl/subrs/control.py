@@ -585,7 +585,13 @@ def _frame_arg(interp, args, idx):
 def s_frame(interp, args):
     """<FRAME [frame]> — given a FRAME, the one stacked BEFORE it (a level deeper,
     bottoming out at the TOPLEVEL frame); with no argument, the topmost ERROR/
-    LISTEN frame (LERR), else the topmost application frame (ch16.3.3)."""
+    LISTEN frame (LERR), else the topmost application frame (ch16.3.3).  Given a
+    PROCESS, the topmost frame of THAT process's stack (ch20.8)."""
+    if args and isinstance(args[0], T.Process):
+        for act in reversed(getattr(interp, "_frames", [])):
+            if getattr(act, "_process", None) is args[0] and not act.dead:
+                return _frame_obj(act)
+        return _frame_obj(_toplevel_frame(interp))
     if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
         act = _frame_arg(interp, args, 0)
         if act is getattr(interp, "_toplevel_act", None):

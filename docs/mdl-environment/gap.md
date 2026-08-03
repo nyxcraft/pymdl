@@ -33,10 +33,6 @@ are listed.
 - **Chapter 2 (the package system).** No gaps. (Full on-disk LIBMUD library file format /
   datfiles remain the ch4 deferral.)
 - **Chapter 3 (program writing / debugging aids).** Differences:
-  - `<DEBUG>`'s one-step debugger (§3.5) evaluates its target but does not surface the
-    interactive step *display* (no `=> object` trace, no per-step stops): MAIN-LOOP's per-step
-    level accounting (FRAME-COUNT/CURLEV vs the DISMISS floor across the greenlet PROCESSes)
-    keeps DSTATE off the IPRINTER branch. See [[project-debugr-resume]].
   - `RDFL` (§3.10.2): reloads compiled RSUBRs from `<SETG` — RSUBR / PDP-10 machine-level.
   - `UN-DFL` (§3.10.3): writes DFLed functions back — 18-bit packed file pointers via
     `GETBITS`/`BITS`.
@@ -192,10 +188,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
 
 - **Chapter 20 (coroutines).** One difference:
-  - A `PROCESS` cannot be used as the environment argument to `EVAL`/`SET`/`LVAL`/… (§20.8):
-    those accept an `ENVIRONMENT`/`ACTIVATION`/`FRAME` (ch9.7) but not another PROCESS's
-    binding state, since pymdl's PROCESSes (greenlets) don't expose a per-process binding
-    threshold. Unused by the corpus.
+  - With a `PROCESS` as the environment argument (§20.8), `LVAL`/`SET`/`ASSIGNED?`/`EVAL`
+    resolve in the *shared* binding stack rather than strictly that process's own: when the
+    calling process has its own binding of the same ATOM stacked above the target process's,
+    the caller's is seen. (`FRAME`/`ERRET` with a `PROCESS`/other-process frame are per-process.)
 
 - **Chapter 21 (interrupts).** No gaps.
 

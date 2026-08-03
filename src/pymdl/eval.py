@@ -408,6 +408,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # stack even after f's own call has returned (FRM/FRAMES, ch16.3.3) -- the
         # live list is popped on return, but the chain persists.
         act._below = _frames[-1] if _frames else None
+        act._process = interp.__dict__.get("_current_process")   # its stack (ch20.8)
         _frames.append(act)
         pushed_frame = True
         # the parameters were bound before this frame was pushed, so bind() tagged
@@ -454,7 +455,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 interp._decl_stack.pop()
     finally:
         if pushed_frame:
-            interp._frames.pop()
+            # remove by identity: with coroutines (ch20) another PROCESS may have
+            # pushed frames onto the shared list and be suspended above us, so a
+            # blind pop() could remove ITS frame instead of ours.
+            _fl = interp._frames
+            if _fl and _fl[-1] is act:
+                _fl.pop()
+            else:
+                try:
+                    _fl.remove(act)
+                except ValueError:
+                    pass
             act.dead = True            # the call has returned: ACTIVATIONs / TAGs /
             # LOCDs into this frame's bindings are now illegal (ch10.4 / ch12.1.1),
             # exactly as a PROG/REPEAT marks itself dead on exit.
