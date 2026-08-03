@@ -198,8 +198,8 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '3'   # the two pymacs + the built-in "LUP"
-    assert ev(ip, '<L-COUNTE>') == '9'   # their entries + LUP's seven
+    assert ev(ip, '<L-COUNTP>') == '4'   # two pymacs + built-in "LUP" and "DBMAIN"
+    assert ev(ip, '<L-COUNTE>') == '17'  # their entries + LUP's 7 + DBMAIN's 8
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
     assert 'greet.py' in ev(ip, '<L-FILE "GREET">')
 
@@ -231,7 +231,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '60'          # the datfile's packages + built-in "LUP"
+    assert ev(ip, '<L-COUNTP>') == '61'  # datfile packages + built-ins "LUP","DBMAIN"
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
@@ -322,3 +322,107 @@ def test_dynamic_load_asks_on_ambiguity(tmp_path):
     assert "0\tnone -- generate error" in out
     assert "1\tAPKG  from" in out and "2\tBPKG  from" in out
     assert "# to load?" in out
+
+
+def test_l_noisy_announces_loads(tmp_path):
+    # ch4.1.7: with ,L-NOISY (initially T), the name of a PACKAGE is printed
+    # whenever it is loaded -- npck's /NAME format, with =translation when a
+    # TRANSLATE is in effect (ch4.1.5).
+    import io
+    (tmp_path / "grn.mud").write_text(
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
+    buf = io.StringIO(); ip.out = buf
+    assert ev(ip, '<USE "GRN">') == 'USE'
+    assert buf.getvalue() == '/GRN '
+    # a second USE does not reload -- and does not announce
+    buf2 = io.StringIO(); ip.out = buf2
+    ev(ip, '<USE "GRN">')
+    assert buf2.getvalue() == ''
+    # quiet with L-NOISY off
+    ip2 = pymdl.new_interpreter(); ip2._package_dirs = [str(tmp_path)]
+    ev(ip2, '<SETG L-NOISY <>>')
+    buf3 = io.StringIO(); ip2.out = buf3
+    ev(ip2, '<USE "GRN">')
+    assert buf3.getvalue() == ''
+
+
+def test_translate_loads_under_new_name(tmp_path):
+    # ch4.1.5: <TRANSLATE old new> -- USE of old searches for old's file but the
+    # package registers (OBLISTs and all) as new; the noisy note shows old=new.
+    import io
+    (tmp_path / "grn.mud").write_text(
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
+    assert ev(ip, '<TRANSLATE "GRN" "GRN2">') == '"GRN2"'
+    buf = io.StringIO(); ip.out = buf
+    assert ev(ip, '<USE "GRN">') == 'USE'
+    assert buf.getvalue() == '/GRN=GRN2 '
+    ip.out = None
+    assert ev(ip, '<GRNF>') == '7'
+    assert ev(ip, '<UNTRANSLATE "GRN">') == '"GRN"'
+
+
+def test_l_no_defer_makes_use_defer_load(tmp_path):
+    # ch4.1.7: with ,L-NO-DEFER true, USE-DEFER works exactly like USE -- the
+    # package loads immediately instead of thunking.
+    (tmp_path / "greet.py").write_text(
+        'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
+        'def register(interp):\n'
+        '    from pymdl.pymaclib import define_entry\n'
+        '    from pymdl import types as T\n'
+        '    interp.setg("GREET-LOADED", T.Atom("T"), None)\n'
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi"))\n')
+    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
+    ev(ip, '<SETG L-NO-DEFER T>')
+    assert ev(ip, '<USE-DEFER "GREET">') == 'USE'      # behaved exactly like USE
+    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == 'T'  # loaded NOW, not deferred
+
+
+def test_l_load_loads_package_body(tmp_path):
+    # ch4.1.8: <L-LOAD name> loads the named PACKAGE from the libraries.
+    (tmp_path / "grn.mud").write_text(
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
+    import io
+    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
+    ip.out = io.StringIO()
+    assert ev(ip, '<L-LOAD "GRN">') == '"DONE"'
+    assert ev(ip, '<L-LOAD "NOSUCH">') == '#FALSE ()'
+
+
+def test_dbmain_over_the_pymac_library(tmp_path):
+    # ch4.2.2: DBMAIN's user functions answer over the pymac library (the
+    # compiled-code base): CLISTF/LISTF list the 'files', FIND-FILE/SPEC-FIND
+    # locate them, GET-FILE copies one out, STATUS counts; the FIXUP base is
+    # truthfully empty and free storage truthfully zero (no database file).
+    import io, os
+    (tmp_path / "mathx.py").write_text(
+        'PACKAGE = "MATHX"\nENTRIES = ["SQUARE"]\n'
+        'def register(interp):\n'
+        '    from pymdl.pymaclib import define_entry\n'
+        '    from pymdl import types as T\n'
+        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value ** 2))\n')
+    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
+    ip.out = io.StringIO()
+    assert ev(ip, '<USE "DBMAIN">') == 'USE'
+    ip.out = buf = io.StringIO()
+    ev(ip, '<CLISTF>')
+    assert "MATHX PYMAC" in buf.getvalue()             # fn1 fn2 size location
+    ip.out = buf = io.StringIO()
+    assert ev(ip, '<FIND-FILE "SAV MATHX">') == 'T'
+    assert "mathx.py" in buf.getvalue()
+    assert ev(ip, '<FIND-FILE "SAV NOSUCH">') == '#FALSE ()'
+    ip.out = buf = io.StringIO()
+    assert ev(ip, '<SPEC-FIND "MATHX">') == '1'
+    ip.out = buf = io.StringIO()
+    ev(ip, '<STATUS>')
+    assert "FIXUP: 0 files, 0 free" in buf.getvalue()  # truthfully empty
+    ip.out = buf = io.StringIO()
+    assert ev(ip, '<FLIST>') == '0'
+    assert "Total free storage: 0" in buf.getvalue()
+    out = tmp_path / "copy.py"
+    assert ev(ip, '<GET-FILE "SAV MATHX" "%s">' % out) == 'T'
+    assert out.read_text().startswith('PACKAGE = "MATHX"')
+    ip.out = io.StringIO()
+    assert ev(ip, '<DELETE "SAV MATHX">') == 'T'       # immediate: no demon
+    assert not (tmp_path / "mathx.py").exists()

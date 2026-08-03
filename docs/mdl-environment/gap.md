@@ -42,8 +42,11 @@ are listed.
     the `.nlib` format is neither read nor written (§4.1.6, §4.1.10), and a function entry
     loaded from the datfile defers to a pymac for its body (the original compiled RSUBR
     can't run).
-  - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR *machine code* and
-    `DBMAIN` — PDP-10 code with relocation, no pymac analog.
+  - Pure-mapping library (§4.2): the FBIN/SAV/FIXUP machine-code formats and their page
+    mapping aren't read (PDP-10 code with relocation) — the compiled-code base `DBMAIN`
+    serves is the pymac library, so its `FIXUP` base is empty and free-storage figures are
+    zero (a directory-backed base has no database file to fragment), and 'file' locations
+    are paths rather than block numbers.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
   files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
   is enforced at runtime instead, and FLOAD is present).  These are deliberately **not

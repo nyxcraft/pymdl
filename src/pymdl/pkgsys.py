@@ -116,18 +116,19 @@ def _search_dirs(interp):
             yield d, (secs or default_secs)
 
 
-def _try_load(interp, name, path):
-    """Load ``path`` if it exists; return True iff ``name`` is then defined."""
+def _try_load(interp, name, path, check=None):
+    """Load ``path`` if it exists; return True iff ``check`` (default ``name``;
+    the TRANSLATEd name when a translation is active) is then defined."""
     if not os.path.isfile(path):
         return False
     try:
         _load_resilient(interp, path)
     except Exception:
         pass
-    return _pkg_atom(interp, name) is not None
+    return _pkg_atom(interp, check or name) is not None
 
 
-def _autoload(interp, name):
+def _autoload(interp, name, check=None):
     """Find and load package ``name``'s source the proper way (ch2.3.2 / 4.1.1):
     the vendored MUDBUG tools via their dedicated loader; else a <name>.<ext> file
     located by L-SEARCH-PATH / L-SECOND-NAMES (or an explicit ``_package_dirs`` /
@@ -154,12 +155,12 @@ def _autoload(interp, name):
     for d, secs in _search_dirs(interp):          # §4.1.1 library search path
         for base in bases:
             for ext in secs:
-                if _try_load(interp, name, os.path.join(d, base + "." + ext)):
+                if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
                     return
     for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG]:
         for base in bases:
             for ext in _PKG_EXTS:
-                if _try_load(interp, name, os.path.join(d, base + "." + ext)):
+                if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
                     return
 
 
@@ -340,17 +341,42 @@ def _find_load(interp, args):
     name is honored so <USE old> finds the package loaded as new."""
     if not args or not isinstance(args[0], T.String):
         return T.Atom("T")
-    name = _translate_name(interp, args[0].value)
+    requested = args[0].value
+    name = _translate_name(interp, requested)
     if name is None:                              # translated to FALSE: non-package
         return T.Atom("T")
     a = _pkg_atom(interp, name)
     if a is not None:
         return a
-    _autoload(interp, name)                       # not loaded: load it the proper way
+    # a TRANSLATE (§4.1.5) "does not change the searching and loading procedure,
+    # only the names" -- search under the REQUESTED name; the loaded file's own
+    # <PACKAGE ...> applies the translation and registers the translated name.
+    _autoload(interp, requested, check=name)
     a = _pkg_atom(interp, name)
+    if a is not None:
+        _noisy(interp, requested, name)           # §4.1.7 L-NOISY: announce the load
     # faithful: a package that can't be found is FALSE, so USE signals
     # PACKAGE name NOT-FOUND (npck USE) rather than silently doing nothing.
     return a if a is not None else T.False_()
+
+
+def _noisy(interp, requested, loaded):
+    """§4.1.7: with ,L-NOISY true (the initial state), print the name of a
+    PACKAGE whenever it is loaded -- npck's format: /NAME (with =translation
+    when a TRANSLATE is in effect)."""
+    try:
+        noisy = not _T_false(interp.gval("L-NOISY"))
+    except Exception:
+        noisy = True
+    if not noisy:
+        return
+    out = getattr(interp, "out", None)
+    if out is None:
+        return
+    out.write("/" + requested)
+    if loaded != requested:
+        out.write("=" + (loaded if loaded else "<>"))
+    out.write(" ")
 
 
 def _load_resilient(interp, path):

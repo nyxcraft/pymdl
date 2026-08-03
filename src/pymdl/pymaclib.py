@@ -285,16 +285,22 @@ def _resolve(interp, pname):
 def use_defer(interp, args):
     """<USE-DEFER name ...> (ch4.1.3): make a PACKAGE's ENTRYs available without
     loading its body -- each entry is a thunk that loads the PACKAGE on first
-    call.  A name not in a pymac library (or already loaded) falls back to USE."""
+    call.  A name not in a pymac library (or already loaded) falls back to USE.
+    With ,L-NO-DEFER true, works exactly like USE (§4.1.7)."""
     from . import eval as _ev
     from .reader import Reader
     from .env import redefine_allowed
+    try:
+        no_defer = not isinstance(interp.gval("L-NO-DEFER"), T.False_)
+    except Exception:
+        no_defer = False
+    result = T.Atom("T")
     for arg in args:
         if not isinstance(arg, T.String):
             continue
         name = arg.value
-        if name not in catalog(interp) or _pkg_defined(interp, name):
-            _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
+        if no_defer or name not in catalog(interp) or _pkg_defined(interp, name):
+            result = _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
         info = catalog(interp)[name]
         with redefine_allowed(interp):
@@ -308,7 +314,7 @@ def use_defer(interp, args):
             finally:
                 _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())
         _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())   # splice
-    return T.Atom("T")
+    return result if no_defer else T.Atom("T")
 
 
 # --- USE-DATFILE (ch4.1.6): load a package's interface/side-effects only ----
@@ -469,6 +475,28 @@ def _l_counte(interp, args):
     return T.Fix(sum(len(i["entries"]) for i in all_packages(interp).values()))
 
 
+def _l_load(interp, args):
+    """<L-LOAD name library> (ch4.1.8) -- load the named PACKAGE or DATUM body
+    from the libraries (as per L-SEARCH-PATH / the catalogs); "DONE" on success
+    (LOAD's value), #FALSE if it can't be found."""
+    if not args or not isinstance(args[0], T.String):
+        return T.False_()
+    name = args[0].value
+    from . import pkgsys
+    if pkgsys._pkg_atom(interp, name) is not None:
+        return T.String("DONE")                   # already loaded
+    info = library_catalog(interp).get(name)
+    if info and info.get("datum") and info.get("file"):
+        try:
+            pkgsys._load_resilient(interp, info["file"])   # a DATUM: load the body
+            return T.String("DONE")
+        except Exception:
+            return T.False_()
+    pkgsys._autoload(interp, name)
+    return (T.String("DONE") if pkgsys._pkg_atom(interp, name) is not None
+            else T.False_())
+
+
 # --- the internal library search functions (ch4.1.9), catalog-backed --------
 
 def _find_view(interp, library):
@@ -550,6 +578,7 @@ _LIBRARY_API = {
     "PACKAGE-FIND": _package_find,                # ch4.1.9 (catalog-backed)
     "ENTRY-FIND": _entry_find,                    # ch4.1.9
     "DEFER-FIND": _defer_find,                    # ch4.1.9
+    "L-LOAD": _l_load,                            # ch4.1.8 (catalog-backed)
 }
 
 
