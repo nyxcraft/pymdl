@@ -4,7 +4,10 @@ import pytest
 
 from pymdl import read_all, evaluate, unparse, types as T
 
-ZORK = "/home/su-nkisseberth/zork-1/zork"
+ZORK = next((p for p in (
+    "/home/su-nkisseberth/zork-1-mdl/zork",      # MIT zork MDL clone (renamed 2026-07:
+    "/home/su-nkisseberth/zork-1/zork",          #  ~/zork-1 now holds Infocom Zork I)
+) if __import__("os").path.isdir(p)), "/home/su-nkisseberth/zork-1-mdl/zork")
 pytestmark = pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
 
 

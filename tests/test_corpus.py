@@ -10,7 +10,10 @@ import pytest
 
 from pymdl import read_all, unparse
 
-ZORK = "/home/su-nkisseberth/zork-1/zork"
+ZORK = next((p for p in (
+    "/home/su-nkisseberth/zork-1-mdl/zork",      # MIT zork MDL clone (renamed 2026-07:
+    "/home/su-nkisseberth/zork-1/zork",          #  ~/zork-1 now holds Infocom Zork I)
+) if __import__("os").path.isdir(p)), "/home/su-nkisseberth/zork-1-mdl/zork")
 
 # files that use only standard MDL surface syntax (decrypted/plain only —
 # the *z.* variants like act2z.27/dungz.56 are encrypted)

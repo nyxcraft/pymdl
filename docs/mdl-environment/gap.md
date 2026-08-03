@@ -211,9 +211,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     case is over FIXes (PRIMTYPE WORD immediates), which have no pointers to repoint, so
     the redirect is a no-op there on real MDL too.
 
-- **Chapter 23 (MDL as a system process).** One difference:
-  - No built-in ITS daemons: `<DEMSIG name>` returns `#FALSE` for the daemons ITS ships
-    (`COMSYS`/etc.); a host supplies its own via `interp.daemons` (§23.4.5).
+- **Chapter 23 (MDL as a system process).** No gaps.
 
 - **Chapter 24 (efficiency and tastefulness).** No gaps. (Advisory/style chapter — no new
   primitives.)
