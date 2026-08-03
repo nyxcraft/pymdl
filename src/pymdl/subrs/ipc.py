@@ -71,6 +71,13 @@ def s_ipc_on(interp, args):
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     sock.bind(path)
     sock.settimeout(0.2)
+    # advertise the listener: WHOM (env-manual ch8.3) lists "those MDL jobs
+    # listening on the IPC device" by these sidecar name files
+    try:
+        with open(path + ".who", "w") as f:
+            f.write("%s %s\n" % (n1, n2))
+    except OSError:
+        pass
     inbox, lock, stop = [], threading.Lock(), threading.Event()
 
     def _reader():
@@ -111,10 +118,11 @@ def _ipc_off(interp):
         st["sock"].close()
     except OSError:
         pass
-    try:
-        os.unlink(st["path"])
-    except OSError:
-        pass
+    for suffix in ("", ".who"):
+        try:
+            os.unlink(st["path"] + suffix)
+        except OSError:
+            pass
     interp._ipc = None
     from .interrupts import _arm
     _arm(interp)
@@ -204,14 +212,71 @@ def s_ipc_handler(interp, args):
     msg = "\n[IPC from %s %s%s%s] %s\n" % (
         f1, f2, ("" if typ == 0 else " type %d" % typ), to, princ(body))
     interp.out.write(msg)
-    if typ == 1 and isinstance(body, T.String):
+    # ch23.4.2: a type-1 STRING body is PARSEd and EVALed.  The MDL-to-MDL
+    # protocol bit (*400000000000*, bit 35 -- what MUDINQ's INQUIRE sends its
+    # shielded inquiry with, env-manual ch8.3) marks the same request.
+    if (typ == 1 or typ & (1 << 35)) and isinstance(body, T.String):
         from ..reader import Reader
         from .. import eval as _ev
+        from ..env import Activation
+        # the real IPC-HANDLER is an applied RSUBR, so its application has a
+        # FRAME -- MUDINQ's protective shield counts on it (<FRAME <FRAME
+        # <FRAME>>> from inside the message, env-manual ch8.3)
+        act = Activation(None)
+        act.funct = T.Atom("IPC-HANDLER")
+        frames = interp.__dict__.setdefault("_frames", [])
+        act._below = frames[-1] if frames else None
+        act._process = interp.__dict__.get("_current_process")
+        frames.append(act)
         try:
             _ev.evaluate(interp, Reader(body.value, interp).read())
         except Exception:
             pass
+        finally:
+            if frames and frames[-1] is act:
+                frames.pop()
+            else:
+                try:
+                    frames.remove(act)
+                except ValueError:
+                    pass
+            act.dead = True
     return T.False_()
+
+
+def whom_listing():
+    """[(n1, n2)...] of the MDL jobs currently listening on the IPC device
+    (env-manual ch8.3, the WHOM alias): the advertised listeners in the
+    rendezvous directory whose sockets still accept datagrams."""
+    jobs = []
+    d = _ipc_dir()
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return jobs
+    for fn in names:
+        if not fn.endswith(".who"):
+            continue
+        sockpath = os.path.join(d, fn[:-4])
+        try:
+            pair = open(os.path.join(d, fn)).read().split()
+        except OSError:
+            continue
+        if len(pair) != 2:
+            continue
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            s.sendto(b"", sockpath)             # liveness probe: refused => stale
+            jobs.append((pair[0], pair[1]))
+        except OSError:
+            for p in (sockpath, os.path.join(d, fn)):
+                try:
+                    os.unlink(p)                # tidy a dead listener's leavings
+                except OSError:
+                    pass
+        finally:
+            s.close()
+    return sorted(jobs)
 
 
 def drain_ipc(interp):

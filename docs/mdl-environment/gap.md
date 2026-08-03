@@ -94,14 +94,8 @@ are listed.
   - `RUNBREAK` (§7.2, DDT "RDB").
   - `UNASSEMBLE` (§7.3, unassembler "UNASSM").
 - **Chapter 8 (informational aids).** Differences:
-  - `MUDCHK` (§8.1, MUDCOM): source diff / syntax checker — a PDP-10 assembly program with no
-    high-level MDL source (the archive's `mudcom.utt045` is an unrelated list-utility library),
-    so out of scope.
-  - `MUDLST` (§8.1, MUDCOM): as `MUDCHK`.
-  - `MUDFND` (§8.1, MUDCOM): as `MUDCHK`.
   - MAT (§8.2): XGP output (`/X`, `/F` fonts) targets the physical Xerox Graphics Printer, so
     listings are lineprinter-form only.
-  - MUDINQ (§8.3): the standalone `STATUS`/`WHOM` command aliases.
 
 ---
 
