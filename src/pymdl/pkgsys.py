@@ -35,6 +35,7 @@ _NL = os.path.join(os.path.dirname(__file__), "libmud", "nl.2")
 _SCAFFOLD = """
 <SETG L-TRANSLATIONS ()>  <SETG L-SEARCH-PATH ()>  <SETG L-USE-DATFILE <>>
 <SETG L-ALWAYS-DATFILE <>>  <SETG L-NOISY <>>  <SETG L-NO-DEFER <>>
+<SETG L-ALWAYS-INQUIRE <>>
 <SETG PKG-OB <MOBLIST PACKAGES 1>>  <SETG COL-OB <MOBLIST COLLECTIONS 1>>
 <SETG NULL-OBLIST <MOBLIST NULLOB 1>>
 """
@@ -145,6 +146,10 @@ def _autoload(interp, name):
             pass
         if _pkg_atom(interp, name) is not None:
             return
+    from . import pymaclib as _pl                 # library catalogs (LUP, §4.1.10):
+    cat = _pl.library_catalog(interp).get(name)   # the library points at the file
+    if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
+        return
     bases = (name.lower(), name, name.upper())
     for d, secs in _search_dirs(interp):          # §4.1.1 library search path
         for base in bases:
@@ -167,18 +172,21 @@ def _autoload(interp, name):
 
 import re as _re
 
-_PKG_RE = _re.compile(r'<R?PACKAGE\s+"([^"]+)"')
-_ENTRY_RE = _re.compile(r'<R?ENTRY\s+([^>]*)>')
+_PKG_RE = _re.compile(r'<(R?)PACKAGE\s+"([^"]+)"')
+_ENTRY_RE = _re.compile(r'<(R?)ENTRY\s+([^>]*)>')
 
 
 def _entry_index(interp):
     """{entry-pname: {package-name, ...}} from scanning package sources on the
     search path (cached on the interp).  Approximate (regex over <ENTRY ...>),
-    which is enough to resolve a console reference to its PACKAGE (ch4.1.2)."""
+    which is enough to resolve a console reference to its PACKAGE (ch4.1.2).
+    Also builds ``interp._pkg_sources`` = {package: {file, rpackage, entries,
+    rentries}} for the §4.1.9 finds and the ask-which display."""
     idx = interp.__dict__.get("_entry_index")
     if idx is not None:
         return idx
     idx = {}
+    sources = {}
     from .mudbug import _MUDBUG, TOOLS
     files = set()
     for d, secs in _search_dirs(interp):
@@ -205,18 +213,30 @@ def _entry_index(interp):
         m = _PKG_RE.search(text)
         if not m:
             continue
-        pkg = m.group(1)
+        pkg = m.group(2)
+        ent, rent = [], []
         for em in _ENTRY_RE.finditer(text):
-            for atom in em.group(1).split():
+            names = em.group(2).split()
+            (rent if em.group(1) == "R" else ent).extend(names)
+            for atom in names:
                 idx.setdefault(atom, set()).add(pkg)
+        sources[pkg] = {"file": path, "rpackage": m.group(1) == "R",
+                        "entries": ent, "rentries": rent}
     # the vendored MUDBUG tools advertise their PACKAGE name as an entry too,
     # so a bare <TRACE ...> etc. dynamically loads the tool
-    for tool in TOOLS:
+    for tool, fname in TOOLS.items():
         idx.setdefault(tool, set()).add(tool)
-    # pymac (compiled) packages contribute their ENTRYs to the dynamic loader too
+        sources.setdefault(tool, {"file": os.path.join(_MUDBUG, fname),
+                                  "rpackage": False, "entries": [tool],
+                                  "rentries": []})
+    # pymac (compiled) packages and LUP library catalogs contribute theirs too
     from . import pymaclib
     for entry, pkgs in pymaclib.entry_index(interp).items():
         idx.setdefault(entry, set()).update(pkgs)
+    for name, info in pymaclib.library_catalog(interp).items():
+        for e in info["entries"] + info["rentries"]:
+            idx.setdefault(e, set()).add(name)
+    interp._pkg_sources = sources
     interp._entry_index = idx
     return idx
 
@@ -235,19 +255,70 @@ def _resolve_on_path(interp, pname):
     return None
 
 
+def _pkg_file_of(interp, pkg):
+    """The file the library points at for *pkg* (for the ask-which display and
+    the §4.1.9 finds), or the library name when only a datfile advertises it."""
+    src = interp.__dict__.get("_pkg_sources", {}).get(pkg)
+    if src:
+        return src["file"]
+    from . import pymaclib
+    info = pymaclib.all_packages(interp).get(pkg)
+    if info:
+        return info.get("path") or info.get("library") or "LIBMUD"
+    return "LIBMUD"
+
+
+def _disp_choice(interp, pname, pkgs):
+    """The ch4.1.2 ask-which dialog (npck's DISP-CHOICE, format preserved):
+    display the candidate PACKAGEs and read a number; 0 (or end of input) means
+    "none -- generate error".  Returns the chosen package name or None."""
+    out = getattr(interp, "out", None)
+    w = out.write if out is not None else (lambda s: None)
+    w("\nTo get %s dynamically load\n0\tnone -- generate error\n" % pname)
+    for n, pkg in enumerate(pkgs, 1):
+        w("%d\t%s  from    %s\n" % (n, pkg, _pkg_file_of(interp, pkg)))
+    while True:
+        w("# to load?  ")
+        try:
+            line = interp._read_line().strip()
+        except SystemExit:
+            return None                       # input exhausted: none
+        try:
+            n = int(line)
+        except ValueError:
+            w("\n")
+            continue                          # a non-FIX answer re-asks, as npck does
+        if n == 0:
+            return None
+        if 1 <= n <= len(pkgs):
+            return pkgs[n - 1]
+        w("\n")
+
+
 def _dynamic_load(interp, pname):
     """ch4.1.2: an undefined INITIAL-OBLIST reference to *pname* -- find the
     PACKAGE that ENTRYs it, USE it, and return the entry's value (or None if no
-    such package, or dynamic loading is disabled by L-NO-MAGIC)."""
+    such package, or dynamic loading is disabled by L-NO-MAGIC).  More than one
+    candidate PACKAGE (or L-ALWAYS-INQUIRE, §4.1.7) asks the user which."""
     try:
         if not _T_false(interp.gval("L-NO-MAGIC")):
             return None
     except Exception:
         pass                                          # unset => magic on (default)
-    pkgs = _entry_index(interp).get(pname)
+    pkgs = sorted(_entry_index(interp).get(pname) or ())
     if not pkgs:
         return None
-    pkg = sorted(pkgs)[0]                              # one; many => first (real MDL asks)
+    inquire = False
+    try:
+        inquire = not _T_false(interp.gval("L-ALWAYS-INQUIRE"))
+    except Exception:
+        pass
+    if len(pkgs) > 1 or inquire:
+        pkg = _disp_choice(interp, pname, pkgs)
+        if pkg is None:
+            return None                                # "0  none -- generate error"
+    else:
+        pkg = pkgs[0]
     from . import eval as _ev
     from .reader import Reader
     try:

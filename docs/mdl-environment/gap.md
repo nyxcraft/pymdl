@@ -37,19 +37,11 @@ are listed.
   - `UN-DFL` (§3.10.3): writes DFLed functions back — 18-bit packed file pointers via
     `GETBITS`/`BITS`.
 - **Chapter 4 (the library system).** Differences:
-  - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
-    first rather than prompting the user to choose (no interactive console).
-  - `PACKAGE-FIND` (§4.1.9): still the binary-library version, unused (`USE`, dynamic loading,
-    `USE-DEFER`, and `USE-DATFILE` go through the catalog/datfile instead).
-  - `ENTRY-FIND` (§4.1.9): binary-library version, unused (as `PACKAGE-FIND`).
-  - `DEFER-FIND` (§4.1.9): binary-library version, unused (as `PACKAGE-FIND`).
-  - The binary `.nlib` hash index (§4.1.6) isn't read — the text `.dat` datfile is used for the
-    catalog instead; a function entry loaded from the datfile defers to a pymac for its body
-    (the original compiled RSUBR can't run).
-  - `LUP-ADD-PACK` (§4.1.10, PACKAGE "LUP"): binary-library writer — no analog for a
-    source/datfile directory.
-  - `LUP-DEL` (§4.1.10, PACKAGE "LUP"): binary-library writer, no analog.
-  - `LIB-GC` (§4.1.10, PACKAGE "LUP"): binary-library writer, no analog.
+  - A library is a plain-text catalog of package→source-file pointers (what "LUP" writes and
+    `USE`/dynamic loading/the §4.1.9 finds read), not LIBMUD's binary hash-bucketed database:
+    the `.nlib` format is neither read nor written (§4.1.6, §4.1.10), and a function entry
+    loaded from the datfile defers to a pymac for its body (the original compiled RSUBR
+    can't run).
   - Pure-mapping library (§4.2): FBIN/SAV/FIXUP memory-mapped RSUBR *machine code* and
     `DBMAIN` — PDP-10 code with relocation, no pymac analog.
 - **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object

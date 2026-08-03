@@ -198,8 +198,8 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '2'
-    assert ev(ip, '<L-COUNTE>') == '2'
+    assert ev(ip, '<L-COUNTP>') == '3'   # the two pymacs + the built-in "LUP"
+    assert ev(ip, '<L-COUNTE>') == '9'   # their entries + LUP's seven
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
     assert 'greet.py' in ev(ip, '<L-FILE "GREET">')
 
@@ -231,7 +231,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '59'                          # the datfile's packages
+    assert ev(ip, '<L-COUNTP>') == '60'          # the datfile's packages + built-in "LUP"
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
@@ -242,3 +242,83 @@ def test_datfile_library():
     ev(ip, '<USE-DATFILE "R-TAIL">')
     with pytest.raises(Exception):
         ev(ip, '<SHOW-TAILOR>')
+
+
+def test_lup_library_maintenance(tmp_path):
+    # ch4.1.10: the "LUP" package maintains a library -- a catalog of package ->
+    # source-file pointers (like LIBMUD, it points at files, never contains
+    # bodies).  Activation copies-and-locks; changes publish only at LUP-DCT.
+    (tmp_path / "mypkg.mud").write_text(
+        '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN>\n'
+        '<DEFINE HELLO-FN () 123>\n<ENDPACKAGE>\n')
+    lib = str(tmp_path / "testlib.cat")
+    ip = pymdl.new_interpreter()
+    assert ev(ip, '<USE "LUP">') == 'USE'            # a built-in library package
+    assert ev(ip, '<LUP-ACT "%s">' % lib) == 'T'     # created + activated
+    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")) == 'T'
+    # re-adding without update? is refused ("not otherwise allowed")
+    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")).startswith('#FALSE')
+    assert ev(ip, '<LUP-ADD-PACK "%s" T>' % (tmp_path / "mypkg.mud")) == 'T'
+    # "PACKAGEs added to a library aren't available ... until it is deactivated"
+    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == '#FALSE ()'
+    assert ev(ip, '<LUP-DCT>') == 'T'                # publish (rename back)
+    assert 'mypkg.mud' in ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">')
+    # USE resolves through the library: the catalog points at the source file
+    assert ev(ip, '<USE "MYPKG">') == 'USE'
+    assert ev(ip, '<HELLO-FN>') == '123'
+    # LUP-DEL removes the pointer (the body file is untouched)
+    ev(ip, '<LUP-ACT "%s">' % lib)
+    assert ev(ip, '<LUP-DEL "MYPKG">') == 'T'
+    ev(ip, '<LUP-DCT>')
+    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == '#FALSE ()'
+    assert (tmp_path / "mypkg.mud").exists()
+    # LIB-GC compacts the catalog file in place
+    assert ev(ip, '<LIB-GC "%s">' % lib) == 'T'
+
+
+def test_internal_library_finds(tmp_path):
+    # ch4.1.9: PACKAGE-FIND / ENTRY-FIND / DEFER-FIND answer from the library
+    # catalog with the documented result shapes.
+    (tmp_path / "mypkg.mud").write_text(
+        '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN SHARED-FN>\n'
+        '<DEFINE HELLO-FN () 123>\n<DEFINE SHARED-FN () "a">\n<ENDPACKAGE>\n')
+    lib = str(tmp_path / "lib.cat")
+    ip = pymdl.new_interpreter()
+    ev(ip, '<USE "LUP">')
+    ev(ip, '<LUP-ACT "%s">' % lib)
+    ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud"))
+    ev(ip, '<LUP-DCT>')
+    # PACKAGE-FIND -> the file containing the package, or #FALSE
+    assert 'mypkg.mud' in ev(ip, '<PACKAGE-FIND "MYPKG" "lib.cat">')
+    assert ev(ip, '<PACKAGE-FIND "NOPE" "lib.cat">') == '#FALSE ()'
+    # ENTRY-FIND -> a LIST of [package file rpackage? rentry?] per provider
+    r = ev(ip, '<ENTRY-FIND "HELLO-FN" "lib.cat">')
+    assert r.startswith('("MYPKG"') and 'mypkg.mud' in r and '#FALSE ()' in r
+    assert ev(ip, '<ENTRY-FIND "NOPE" "lib.cat">') == '#FALSE ()'
+    # DEFER-FIND -> [rpackage? name file entries rentries]
+    r = ev(ip, '<DEFER-FIND "MYPKG" "lib.cat">')
+    assert r.startswith('[#FALSE () "MYPKG"')
+    assert '("HELLO-FN" "SHARED-FN")' in r
+
+
+def test_dynamic_load_asks_on_ambiguity(tmp_path):
+    # ch4.1.2: a console reference to an entry advertised by MORE than one
+    # PACKAGE displays the choices and asks which to load (npck's DISP-CHOICE
+    # dialog); the answer number picks the package, 0 means none/error.
+    import io
+    (tmp_path / "apkg.mud").write_text(
+        '<PACKAGE "APKG">\n<ENTRY SHARED-FN>\n'
+        '<DEFINE SHARED-FN () "from-a">\n<ENDPACKAGE>\n')
+    (tmp_path / "bpkg.mud").write_text(
+        '<PACKAGE "BPKG">\n<ENTRY SHARED-FN>\n'
+        '<DEFINE SHARED-FN () "from-b">\n<ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter()
+    ip._package_dirs = [str(tmp_path)]
+    ip.input_lines = ["2"]                            # answer: the second package
+    buf = io.StringIO(); ip.out = buf
+    assert ev(ip, '<SHARED-FN>') == '"from-b"'
+    out = buf.getvalue()
+    assert "To get SHARED-FN dynamically load" in out
+    assert "0\tnone -- generate error" in out
+    assert "1\tAPKG  from" in out and "2\tBPKG  from" in out
+    assert "# to load?" in out

@@ -47,8 +47,16 @@ def _read_meta(path):
     return meta if "PACKAGE" in meta else None
 
 
+# the built-in system library directory (the LIBMUD analog): pymac packages
+# shipped with pymdl itself (e.g. "LUP", ch4.1.10) live here.
+_SYS_PYMAC = os.path.join(os.path.dirname(__file__), "pymac")
+
+
 def _libraries(interp):
-    return list(getattr(interp, "_pymac_dirs", None) or [])
+    dirs = list(getattr(interp, "_pymac_dirs", None) or [])
+    if os.path.isdir(_SYS_PYMAC) and _SYS_PYMAC not in dirs:
+        dirs.append(_SYS_PYMAC)
+    return dirs
 
 
 def catalog(interp, refresh=False):
@@ -124,15 +132,65 @@ def datfile_packages(interp):
     return pkgs
 
 
+# --- LUP library catalogs (ch4.1.10): package -> source-file pointers --------
+# A *library* built by the "LUP" package is a plain-text catalog file of blocks
+#   <PACKAGE "NAME"> <FILE "/path/to/source"> <ENTRY a b> <RENTRY c> <ENDPACKAGE>
+#   <DATUM "NAME" "/path/to/file">
+# -- like LIBMUD, it does not contain package bodies, it points at the files
+# that do.  Active catalogs are the paths on ``interp._lib_cats``.
+
+_CAT_BLOCK = _re.compile(
+    r'<(R?)PACKAGE\s+"([^"]+)"\s*>(.*?)<ENDPACKAGE>', _re.S)
+_CAT_FILE = _re.compile(r'<FILE\s+"([^"]+)"\s*>')
+_CAT_DATUM = _re.compile(r'<DATUM\s+"([^"]+)"\s+"([^"]+)"\s*>')
+
+
+def library_catalog(interp):
+    """{name: {file, entries, rentries, rpackage, datum, library}} parsed from
+    the catalog files on ``interp._lib_cats``.  Cached per path list + an
+    explicit generation counter (bumped by the LUP writers when they publish);
+    mtimes are not trusted -- some filesystems keep them across a rename."""
+    cats = list(getattr(interp, "_lib_cats", None) or [])
+    key = (tuple(cats), interp.__dict__.get("_lib_cat_gen", 0))
+    cached = interp.__dict__.get("_lib_cat_cache")
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    out = {}
+    for path in cats:
+        try:
+            text = open(path, encoding="latin-1").read()
+        except OSError:
+            continue
+        for m in _CAT_BLOCK.finditer(text):
+            fm = _CAT_FILE.search(m.group(3))
+            ent, rent = [], []
+            for em in _DAT_ENTRY.finditer(m.group(3)):
+                (rent if em.group(1) == "RENTRY" else ent).extend(em.group(2).split())
+            out[m.group(2)] = {"file": fm.group(1) if fm else None,
+                               "entries": ent, "rentries": rent,
+                               "rpackage": m.group(1) == "R",
+                               "datum": False, "library": path}
+        for m in _CAT_DATUM.finditer(text):
+            out[m.group(1)] = {"file": m.group(2), "entries": [], "rentries": [],
+                               "rpackage": False, "datum": True, "library": path}
+    interp._lib_cat_cache = (key, out)
+    return out
+
+
 def all_packages(interp):
     """Merged library view for the L-* utilities: pymac packages (kind 'pymac',
-    runnable) plus datfile packages (kind 'datfile', interface-only).  A pymac
-    wins over a same-named datfile entry."""
+    runnable) plus datfile packages (kind 'datfile', interface-only) plus LUP
+    library-catalog packages (kind 'library', source pointers).  A pymac wins
+    over a same-named datfile entry."""
     out = {}
     for name, info in datfile_packages(interp).items():
         out[name] = {"entries": info["entries"], "rentries": info["rentries"],
                      "kind": "datfile", "path": None,
                      "library": "LIBMUD"}
+    for name, info in library_catalog(interp).items():    # LUP catalogs
+        out[name] = {"entries": info["entries"], "rentries": info["rentries"],
+                     "kind": "library", "path": info["file"],
+                     "library": info["library"]}
     for name, info in catalog(interp).items():            # pymac overrides
         out[name] = dict(info, kind="pymac")
     return out
@@ -342,7 +400,9 @@ def use_datfile(interp, args):
 # These override the PACKAGE "L" / "PKG" versions, which need the binary library.
 
 def _libname(interp):
-    dirs = _libraries(interp)
+    # the host-configured library's name; the built-in system dir (always
+    # present) keeps the public-library name, LIBMUD
+    dirs = list(getattr(interp, "_pymac_dirs", None) or [])
     return os.path.basename(dirs[0].rstrip(os.sep)) if dirs else "LIBMUD"
 
 
@@ -409,12 +469,87 @@ def _l_counte(interp, args):
     return T.Fix(sum(len(i["entries"]) for i in all_packages(interp).values()))
 
 
+# --- the internal library search functions (ch4.1.9), catalog-backed --------
+
+def _find_view(interp, library):
+    """The packages the *library* argument selects: a specific LUP catalog when
+    the STRING names one (by path or basename), else the whole merged view (the
+    single conceptual LIBMUD).  Adds the source-scan packages (with files)."""
+    if library:
+        for path in list(getattr(interp, "_lib_cats", None) or []):
+            if library in (path, os.path.basename(path)):
+                return {n: {"entries": i["entries"], "rentries": i["rentries"],
+                            "kind": "library", "path": i["file"],
+                            "library": path, "rpackage": i["rpackage"]}
+                        for n, i in library_catalog(interp).items()
+                        if i["library"] == path}
+    out = {}
+    for n, i in all_packages(interp).items():
+        out[n] = dict(i, rpackage=i.get("rpackage", False))
+    from . import pkgsys
+    pkgsys._entry_index(interp)                   # ensure _pkg_sources is built
+    for n, s in interp.__dict__.get("_pkg_sources", {}).items():
+        out.setdefault(n, {"entries": s["entries"], "rentries": s["rentries"],
+                           "kind": "source", "path": s["file"],
+                           "library": "LIBMUD", "rpackage": s["rpackage"]})
+    return out
+
+
+def _file_of(info):
+    return info.get("path") or info.get("library") or "LIBMUD"
+
+
+def _package_find(interp, args):
+    """<PACKAGE-FIND package library> -> the name of the file containing the
+    PACKAGE (or DATUM), else #FALSE (ch4.1.9)."""
+    name = args[0].value if args and isinstance(args[0], T.String) else ""
+    lib = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else ""
+    info = _find_view(interp, lib).get(name)
+    return T.String(_file_of(info)) if info else T.False_()
+
+
+def _entry_find(interp, args):
+    """<ENTRY-FIND entry library> -> #FALSE, or a LIST of 4-element groups
+    [package file-name rpackage? rentry?] per PACKAGE containing the entry
+    (ch4.1.9)."""
+    e = args[0] if args else T.String("")
+    name = e.value if isinstance(e, T.String) else getattr(e, "name", "")
+    lib = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else ""
+    rows = []
+    for pkg, info in sorted(_find_view(interp, lib).items()):
+        rent = name in info["rentries"]
+        if name in info["entries"] or rent:
+            rows += [T.String(pkg), T.String(_file_of(info)),
+                     T.Atom("T") if info.get("rpackage") else T.False_(),
+                     T.Atom("T") if rent else T.False_()]
+    return T.List(rows) if rows else T.False_()
+
+
+def _defer_find(interp, args):
+    """<DEFER-FIND package library> -> #FALSE, or the VECTOR
+    [rpackage? name file-name entries rentries] describing the PACKAGE --
+    everything the library knows about it (ch4.1.9)."""
+    name = args[0].value if args and isinstance(args[0], T.String) else ""
+    lib = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else ""
+    info = _find_view(interp, lib).get(name)
+    if not info:
+        return T.False_()
+    return T.Vector([
+        T.Atom("T") if info.get("rpackage") else T.False_(),
+        T.String(name), T.String(_file_of(info)),
+        T.List([T.String(e) for e in info["entries"]]),
+        T.List([T.String(e) for e in info["rentries"]])])
+
+
 _LIBRARY_API = {
     "L-FILE": _l_file, "L-WHERE": _l_where, "L-FIND": _l_find,
     "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
     "L-COUNTP": _l_countp, "L-COUNTE": _l_counte,
     "USE-DEFER": use_defer,                       # ch4.1.3 (catalog-backed, thunked)
     "USE-DATFILE": use_datfile,                   # ch4.1.6 (datfile interface + defer)
+    "PACKAGE-FIND": _package_find,                # ch4.1.9 (catalog-backed)
+    "ENTRY-FIND": _entry_find,                    # ch4.1.9
+    "DEFER-FIND": _defer_find,                    # ch4.1.9
 }
 
 
