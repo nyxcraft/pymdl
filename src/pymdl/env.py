@@ -112,6 +112,14 @@ class RetryTransfer(Exception):
         self.target = target
 
 
+class DismissTransfer(Exception):
+    """<DISMISS value> (no activation) inside an interrupt handler: terminate the
+    handler application NOW, yielding ``value`` (DISMISS-typed) as its result
+    (ch21.7.3) -- it does not fall through to the rest of the handler body."""
+    def __init__(self, value):
+        self.value = value
+
+
 class MapLeave(Exception):
     def __init__(self, value):
         self.value = value
@@ -137,7 +145,8 @@ class Activation:
     (the applied ATOM) and ``args`` (the argument TUPLE).  PROG/REPEAT entries
     set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
     a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
-    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below", "_seq")
+    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below",
+                 "_seq", "_process")
     _counter = 0
 
     def __init__(self, name=None):
@@ -148,6 +157,7 @@ class Activation:
         self.body = None
         self.dead = False
         self._below = None      # caller's Activation (FRAME control-stack chain)
+        self._process = None    # the PROCESS whose stack this frame is on (ch20.8)
         # monotonic creation order: a callee's frame is created after its caller's,
         # so caller._seq < callee._seq.  ENVIRONMENT resolution (ch9.7) uses this to
         # tell "which binding was visible at a given call-time environment".

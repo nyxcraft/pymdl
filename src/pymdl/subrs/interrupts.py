@@ -270,19 +270,31 @@ def _run_handlers(interp, ih, hargs):
     interp._int_level = ih.nth(4).value
     try:
         for h in _handlers(ih):
-            # ch21.5.2: a HANDLER may name a PROCESS to run in; honor it for <ME>/
-            # <RESUMER> (our coroutines share LVALs, so this is the observable part)
+            # ch21.5.2: a HANDLER may name a PROCESS to run in.  If that PROCESS
+            # is suspended (started, RESUMABLE), the handler genuinely runs on top
+            # of ITS stack via a greenlet switch -- so <RESUMER> is right and a
+            # DISMISS-with-activation unwinds THAT process (DEBUGR's ^N).  A
+            # never-started PROCESS falls back to a context flip for <ME>.
             proc = h.nth(4)
             run_in = (proc if isinstance(proc, T.Process) and proc.id != 0
                       and proc.state == "RESUMABLE" else None)
-            saved = getattr(interp, "_current_process", None)
-            if run_in is not None:
-                interp._current_process = run_in
-            try:
-                r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
-            finally:
+            if run_in is not None and getattr(run_in, "_greenlet", None) is not None:
+                from .process import run_handler_in
+                r = run_handler_in(interp, run_in, h.nth(3), list(hargs))
+            else:
+                from ..env import DismissTransfer
+                saved = getattr(interp, "_current_process", None)
                 if run_in is not None:
-                    interp._current_process = saved
+                    interp._current_process = run_in
+                interp._in_handler = getattr(interp, "_in_handler", 0) + 1
+                try:
+                    r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
+                except DismissTransfer as dt:
+                    r = dt.value                 # <DISMISS val> ended the handler
+                finally:
+                    interp._in_handler -= 1
+                    if run_in is not None:
+                        interp._current_process = saved
             if _is(r, "DISMISS"):                # a handler dismissed the rest
                 break
     finally:
@@ -699,7 +711,13 @@ def s_dismiss(interp, args):
                 interp._int_level = args[2].value
             errs = _error_frames(interp)
             raise (ErretTransfer if act in errs else ReturnTransfer)(act, val)
-    return val.chtype("DISMISS") if hasattr(val, "chtype") else T.Atom("DISMISS").chtype("DISMISS")
+    from ..env import DismissTransfer
+    from .type_ops import _shallow_copy
+    dval = _shallow_copy(val).chtype("DISMISS") if hasattr(val, "chtype") \
+        else T.Atom("DISMISS").chtype("DISMISS")
+    if getattr(interp, "_in_handler", 0):
+        raise DismissTransfer(dval)     # exits the handler application (ch21.7.3)
+    return dval
 
 
 # --- waiting (ch21.10) -----------------------------------------------------

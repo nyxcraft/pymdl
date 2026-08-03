@@ -561,6 +561,12 @@ class Reader:
             if getattr(obj, "primtype", None) != tp:
                 raise ReadError(
                     f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)")
+        # CHTYPE semantics: a NEW object of the new TYPE -- never mutate what was
+        # read, which may be a shared/interned object.  (#DISMISS T in DEBUGR's
+        # source must not retype the interned atom T for everyone.)
+        if isinstance(obj, T.Atom):
+            from .subrs.type_ops import _shallow_copy
+            obj = _shallow_copy(obj)
         return obj.chtype(name.name)
 
     def _read_braced(self):
