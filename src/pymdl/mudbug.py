@@ -30,6 +30,7 @@ TOOLS = {
     "DFL": "dfl.mud",
     "FRMSP": "frmsp.mud",
     "FR&": "frand.mud",
+    "UNLINK": "unlink.mud",
 }
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:

@@ -506,20 +506,123 @@ def s_applytype(interp, args):
     return args[0]
 
 
+def _is_ref_to(v, old):
+    """Is *v* a pointer to *old*'s datum (the miniature-GC's match, ch22.9.1)?
+    Structures: same backing store at the same offset, same TYPE (the ==?
+    pointer test).  ATOMs are interned-unique per name+oblist, so any atom
+    object of the same name/oblist/TYPE is the same MDL atom (pymdl compares
+    structurally, as ==? does).  WORD immediates (FIX/FLOAT/CHARACTER) are
+    values, not pointers -- never a match, so substituting FIXes repoints
+    nothing, exactly as on real MDL."""
+    if isinstance(old, (T.Fix, T.Float, T.Character)):
+        return False
+    if v is old:
+        return True
+    if isinstance(old, T.Atom):
+        return (isinstance(v, T.Atom)
+                and not getattr(v, "uninterned", False)
+                and not getattr(old, "uninterned", False)
+                and v.type_name == old.type_name
+                and v.name == old.name and v.oblist == old.oblist)
+    if (isinstance(old, (T._Seq, T.String)) and type(v) is type(old)):
+        return (v.store is old.store and v.offset == old.offset
+                and v.type_name == old.type_name)
+    return False
+
+
+def _substitute_sweep(interp, new, old):
+    """The ch22.9.1 miniature garbage collection: repoint every reference to
+    *old* in the MDL-visible heap at *new*.  Roots per ch22.4's accessible set:
+    GVALs, LVAL binding stacks, OBLIST tables, associations, global DECLs, and
+    the FRAMEs' argument TUPLEs; then everything reachable through structure
+    stores.  References inside PURIFYed storage are left alone (pure space is
+    read-only).  References held only in the interpreter's internal Python
+    frames (the in-flight control stack) are not visible to the sweep."""
+    seen_stores, seen = set(), set()
+    work = []
+
+    def note(v):
+        if v is not None and id(v) not in seen:
+            seen.add(id(v))
+            work.append(v)
+
+    def scan_list(cells):
+        if id(cells) in seen_stores:
+            return
+        seen_stores.add(id(cells))
+        writable = id(cells) not in T._PURE_STORES
+        for k, v in enumerate(cells):
+            if writable and _is_ref_to(v, old):
+                cells[k] = new
+            else:
+                note(v)
+
+    for key, v in list(interp.gvals.items()):
+        if _is_ref_to(v, old):
+            interp.gvals[key] = new
+        else:
+            note(v)
+    for stk in interp.lvals.values():
+        scan_list(stk)
+    for ob in getattr(interp, "oblists", {}).values():
+        for k, v in list(ob.table.items()):
+            if _is_ref_to(v, old):
+                ob.table[k] = new
+            else:
+                note(v)
+    for a in list(getattr(interp, "assocs", {}).values()):
+        for attr in ("item", "indicator", "value"):
+            v = getattr(a, attr, None)
+            if _is_ref_to(v, old):
+                setattr(a, attr, new)
+            else:
+                note(v)
+    for pat in getattr(interp, "gdecls", {}).values():
+        note(pat)
+    for act in list(interp.activations) + list(interp.__dict__.get("_frames", [])):
+        note(getattr(act, "args", None))
+
+    while work:
+        v = work.pop()
+        if not isinstance(v, (T._Seq, T.String)):
+            continue
+        if isinstance(v, T._ConsList):           # walk the spine incl. PUTREST links
+            node, hops = v, 0
+            while isinstance(node, T._ConsList) and not node._empty():
+                scan_list(node.store)             # deduped by store identity
+                node = node._rest()
+                hops += 1
+                if hops > T._CYCLE_CAP:
+                    break
+        elif not isinstance(v, T.String):        # STRING stores hold chars only
+            scan_list(v.store)
+
+
 @subr("SUBSTITUTE")
 def s_substitute(interp, args):
-    """<SUBSTITUTE new old> -> old (ch22.9.1) -- returns the SECOND argument.
-
-    The return value is faithful.  The documented SIDE EFFECT is not implemented,
-    and that is a genuine deviation from the manual: real MDL runs a miniature GC
-    that repoints every *pointer* referencing *old* so it points at *new* (leaving
-    *old* garbage) -- the mechanism behind the atom-fixup and RSUBR-unlink uses.
-    pymdl does no such redirect.  It doesn't bite the corpus: the two uses (npck
-    atom-relocation, which also SETs the result explicitly, and Zork's
-    <SUBSTITUTE 2 1>) both discard the result and don't rely on it; Zork's case is
-    over FIXes (PRIMTYPE WORD immediates), which have no pointers to repoint, so
-    the redirect is a no-op there on real MDL too."""
-    return args[1] if len(args) > 1 else (args[0] if args else T.False_())
+    """<SUBSTITUTE new old> -> old (ch22.9.1), after a miniature garbage
+    collection that repoints every reference to *old* in the MDL-visible heap
+    at *new* (the atom-fixup / RSUBR-unlink mechanism; *old* is left garbage
+    unless the caller holds the returned value).  Restrictions: neither argument
+    may be of PRIMTYPE STRING/BYTES/LOCD or live on the control stack unless
+    both share a PRIMTYPE, and one TYPE name cannot be substituted for another."""
+    if len(args) < 2:
+        return args[0] if args else T.False_()
+    new, old = args[0], args[1]
+    if new is not old:
+        pn, po = getattr(new, "primtype", None), getattr(old, "primtype", None)
+        if pn != po:
+            restricted = ("STRING", "BYTES", "LOCD")
+            on_stack = (getattr(new, "_activation", None) is not None
+                        or getattr(old, "_activation", None) is not None)
+            if pn in restricted or po in restricted or on_stack:
+                raise MDLError("SUBSTITUTE: STRING/BYTES/LOCD/stack argument "
+                               "needs matching PRIMTYPEs", new, old)
+        if (isinstance(new, T.Atom) and isinstance(old, T.Atom)
+                and new.name in interp.newtypes and old.name in interp.newtypes):
+            raise MDLError("SUBSTITUTE: one TYPE name for another", new, old)
+        _substitute_sweep(interp, new, old)
+    return old
 
 
 @subr("SPECIAL")

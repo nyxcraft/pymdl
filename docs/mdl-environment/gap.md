@@ -36,9 +36,6 @@ are listed.
   - `RDFL` (§3.10.2): reloads compiled RSUBRs from `<SETG` — RSUBR / PDP-10 machine-level.
   - `UN-DFL` (§3.10.3): writes DFLed functions back — 18-bit packed file pointers via
     `GETBITS`/`BITS`.
-  - `UNLINK` (§3.10.4, the `UNLINK` package): reference-VECTOR relinking.
-  - `PURE?` (§3.10.4, the `UNLINK` package): purity predicate.
-  - `UNPURIFY` (§3.10.4, the `UNLINK` package): pure-page unmapping.
 - **Chapter 4 (the library system).** Differences:
   - Dynamic loading (§4.1.2) of an entry advertised by *more than one* PACKAGE picks the
     first rather than prompting the user to choose (no interactive console).
@@ -195,21 +192,18 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Chapter 21 (interrupts).** No gaps.
 
-- **Chapter 22 (storage management).** No real garbage collector (pymdl relies on
-  Python's), so the storage SUBRs are stubs. One bullet per SUBR:
-  - `GC` always returns `0` words reclaimed and ignores its `min`/type arguments -- no
-    collection happens (§22.5).
-  - `BLOAT` returns the requested amount without expanding or collecting anything (§22.6).
-  - `BLOAT-STAT` fills the 27-element `UVECTOR` with mostly stub values (§22.6).
-  - `PURIFY` returns its last argument but nothing actually becomes pure/shared (§22.7).
-  - `SUBSTITUTE` returns *old* faithfully but the documented side effect is **not
-    implemented** (§22.9.1): real MDL runs a miniature GC that repoints *every* pointer
-    referencing *old* to *new*, leaving *old* garbage; pymdl does no such redirect. This
-    is a genuine deviation for pointer types (the atom-fixup and RSUBR-unlink uses). It
-    happens not to bite the corpus: the two uses (npck atom-relocation, Zork's
-    `<SUBSTITUTE 2 1>`) both discard the result and don't rely on the redirect, and Zork's
-    case is over FIXes (PRIMTYPE WORD immediates), which have no pointers to repoint, so
-    the redirect is a no-op there on real MDL too.
+- **Chapter 22 (storage management).** Differences (the storage SUBRs act on the live
+  Python storage manager):
+  - Storage quantities (`GC`'s reclaimed count, `BLOAT`/`BLOAT-STAT` figures) are in Python
+    heap objects/blocks, not PDP-10 words; `BLOAT-STAT` slots for spaces that don't exist
+    here (immovable storage, internal stack) read 0, and "used since start" is a high-water
+    mark, not a cumulative allocation count.  Every collection is exhaustive — there is no
+    separate mark-sweep algorithm, so `GC-MON` prints `GIN`/`GOUT` but never `MSGIN`/`MSGOUT`
+    (§22.5–22.8).
+  - `SUBSTITUTE`'s miniature GC sweeps the MDL-visible heap (GVALs, LVAL stacks, OBLISTs,
+    associations, DECLs, frame argument TUPLEs, and structures reachable from them) but not
+    references held only in the interpreter's in-flight internal frames, which real MDL's
+    collector also scanned (§22.9.1).
 
 - **Chapter 23 (MDL as a system process).** No gaps.
 

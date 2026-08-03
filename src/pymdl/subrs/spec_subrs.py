@@ -473,11 +473,35 @@ def s_pcode(interp, args):
 
 @subr("GC-MON")
 def s_gc_mon(interp, args):
-    # garbage-collection monitor on/off (ch22.8); no-op -- Python manages storage,
-    # so there is no MDL GC start/finish to print.  Tracks/returns the state.
+    """<GC-MON pred> (ch22.8) -- toggle printing GIN/GOUT lines when a garbage
+    collection starts/finishes; returns the previous state.  Hooked into the
+    real collector's callbacks, so the lines report actual collections."""
+    import gc as _pygc
+    import time as _time
     prev = getattr(interp, "_gc_mon", T.False_())
-    if args:
-        interp._gc_mon = args[0]
+    if not args:
+        return prev
+    interp._gc_mon = args[0]
+    cb = getattr(interp, "_gc_mon_cb", None)
+    if not T.is_false(args[0]) and cb is None:
+        def _cb(phase, info):
+            out = getattr(interp, "out", None)
+            if out is None:
+                return
+            if phase == "start":
+                interp._gc_t0 = _time.monotonic()
+                out.write("GIN STORAGE GC\n")
+            else:
+                dt = _time.monotonic() - getattr(interp, "_gc_t0", _time.monotonic())
+                out.write("GOUT %.3f\n" % dt)
+        interp._gc_mon_cb = _cb
+        _pygc.callbacks.append(_cb)
+    elif T.is_false(args[0]) and cb is not None:
+        try:
+            _pygc.callbacks.remove(cb)
+        except ValueError:
+            pass
+        interp._gc_mon_cb = None
     return prev
 
 
@@ -487,18 +511,18 @@ _REG["GC-MOND"] = _REG["GC-MON"]
 
 @subr("FREEZE")
 def s_freeze(interp, args):
-    # pin a structure so the GC won't move it; pymdl doesn't relocate, so the
-    # "copy into non-moving space" is a no-op.  Still honor the documented retyping
-    # (ch22.2.1): the argument must be PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE,
-    # and the result is CHTYPEd to its PRIMTYPE -- which turns a TUPLE (PRIMTYPE
-    # VECTOR here) into a VECTOR.
+    """<FREEZE vu> (ch22.2.1) -- COPY the argument (PRIMTYPE VECTOR/UVECTOR/
+    STRING/BYTES/TUPLE) into non-moving space and return the copy, CHTYPEd to
+    its PRIMTYPE (a TUPLE becomes a VECTOR).  Nothing relocates here, so the
+    observable part is the fresh copy (not ==? to the argument) and the retype."""
     if not args:
         return T.False_()
     obj = args[0]
     pt = getattr(obj, "primtype", None)
     if pt not in ("VECTOR", "UVECTOR", "STRING", "BYTES"):
         raise MDLError("FREEZE needs a PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE", obj)
-    return obj.chtype(pt)
+    from .type_ops import _shallow_copy
+    return _shallow_copy(obj).chtype(pt)
 
 
 @subr("FLOAD")

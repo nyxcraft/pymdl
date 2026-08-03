@@ -235,36 +235,144 @@ def s_getsys(interp, args):
     return T.False_()
 
 
+# --- ch22 storage management ------------------------------------------------
+# pymdl's storage manager IS Python's collector, so these SUBRs act on it for
+# real.  The storage unit is a Python heap object/block, not a PDP-10 word.
+
 @subr("GC")
 def s_gc(interp, args):
-    return T.Fix(0)             # Python manages storage; report "0 reclaimed"
+    """<GC min exh? ms-freq> (ch22.5) -- run the garbage collector now; returns
+    the amount of storage reclaimed (unreachable objects found by the real
+    collection).  An explicit *min* permanently changes the min-free parameter
+    (also settable via BLOAT); *exh?* and *ms-freq* select/tune the mark-sweep
+    algorithm in real MDL -- here every collection is already exhaustive."""
+    import gc as _pygc
+    if args and isinstance(args[0], T.Fix):
+        interp._gc_min = args[0].value
+    if len(args) > 2 and isinstance(args[2], T.Fix):
+        interp._gc_msfreq = args[2].value
+    return T.Fix(_pygc.collect())
 
 
 @subr("BLOAT")
 def s_bloat(interp, args):
-    # pre-expand storage to avoid GCs while loading (ch22.6); Python grows on
-    # demand, so report the requested free-word count as satisfied.
-    return args[0] if args and isinstance(args[0], T.Fix) else T.Fix(0)
+    """<BLOAT fre stk lcl glb typ sto pstk min plcl pglb ptyp imp pur dpstk dstk>
+    (ch22.6) -- ensure at least *fre* words of free movable storage (storage here
+    grows on demand, so the guarantee holds without a collection); the
+    second-line arguments permanently set the GC parameters.  Returns the free
+    movable storage now guaranteed available."""
+    vals = [a.value if isinstance(a, T.Fix) else 0 for a in args]
+    params = ("_gc_min", "_gc_plcl", "_gc_pglb", "_gc_ptyp",
+              "_gc_imp", "_gc_pur", "_gc_dpstk", "_gc_dstk")
+    for name, v in zip(params, vals[7:]):
+        setattr(interp, name, v)
+    fre = vals[0] if vals else 0
+    return T.Fix(max(fre, getattr(interp, "_gc_min", 8192)))
+
+
+def _purify_mark(interp, obj):
+    """Transitively mark *obj*'s storage pure (ch22.9.2): every backing store
+    reachable from it becomes read-only and permanently referenced (never
+    collected)."""
+    seen = set()
+    work = [obj]
+    while work:
+        v = work.pop()
+        if id(v) in seen or v is None:
+            continue
+        seen.add(id(v))
+        if isinstance(v, (T._Seq, T.String)):
+            T._PURE_STORES[id(v.store)] = v.store
+            if isinstance(v, T._ConsList):        # follow PUTREST-linked spines
+                node, hops = v, 0
+                while isinstance(node, T._ConsList) and not node._empty():
+                    T._PURE_STORES[id(node.store)] = node.store
+                    work.append(node.store[node.offset])
+                    node = node._rest()
+                    hops += 1
+                    if hops > T._CYCLE_CAP:
+                        break
+            elif not isinstance(v, T.String):
+                work.extend(v.store)
 
 
 @subr("PURIFY")
 def s_purify(interp, args):
-    """<PURIFY any...> (ch22.9.2) -- make the arguments pure/sharable and return
-    the last.  pymdl has no pure storage, so this is a no-op returning its last
-    argument."""
+    """<PURIFY any-1 ... any-N> (ch22.9.2) -- make the arguments (and their
+    components) pure: read-only and permanently retained, returning the last.
+    Writes into purified structure fault with ATTEMPT-TO-MUNG-PURE-STRUCTURE
+    (appendix 4).  No argument may be of PRIMTYPE PROCESS/LOCD/ASOC or live on
+    the control stack.  (A SET/SETG of a purified ATOM still works -- value
+    cells live outside the purified storage, ch22.3.)"""
+    for a in args:
+        if isinstance(a, (T.Process, T.Locative, T.Asoc)):
+            raise MDLError("PURIFY: argument of PRIMTYPE PROCESS/LOCD/ASOC", a)
+        if getattr(a, "_activation", None) is not None:   # a stack TUPLE
+            raise MDLError("PURIFY: argument lives on the control stack", a)
+    for a in args:
+        _purify_mark(interp, a)
     return args[-1] if args else T.False_()
+
+
+@subr("PURE?")
+def s_pure_p(interp, args):
+    """<PURE? any> (env-manual 3.10.4, the UNLINK package's compiled UNPURE
+    routine) -- is the object in pure storage?  T for a structure whose backing
+    store was PURIFYed; #FALSE otherwise.  "Only meaningful for structures"."""
+    o = args[0] if args else T.False_()
+    if isinstance(o, (T._Seq, T.String)) and id(o.store) in T._PURE_STORES:
+        return T.Atom("T")
+    return T.False_()
+
+
+@subr("UNPURIFY")
+def s_unpurify(interp, args):
+    """<UNPURIFY pure-object> (env-manual 3.10.4) -- make the storage of a
+    PRIMTYPE VECTOR/UVECTOR object writable again ("defeat the safety
+    interlock").  A non-pure argument is left alone (step 1 of the ITS
+    algorithm).  As on ITS, the unpurified storage is still never reclaimed --
+    "the MDL garbage collector does not examine unpurified objects"."""
+    o = args[0] if args else T.False_()
+    if getattr(o, "primtype", None) not in ("VECTOR", "UVECTOR"):
+        raise MDLError("UNPURIFY needs a PRIMTYPE VECTOR or UVECTOR", o)
+    store = T._PURE_STORES.pop(id(o.store), None)
+    if store is not None:
+        interp.__dict__.setdefault("_unpurified_keep", []).append(store)
+    return T.Atom("T")
 
 
 @subr("BLOAT-STAT")
 def s_bloat_stat(interp, args):
     """<BLOAT-STAT uvector> (ch22.7) -- fill a length-27 UTYPE-FIX UVECTOR with
-    storage statistics.  pymdl doesn't run MDL's collector, so the 8 GC-cause
-    counters are 0; the storage figures are best-effort from the live tables."""
+    storage statistics, measured from the live storage manager.  Units are
+    Python heap blocks/objects.  Storage classes that cannot fill up here
+    (stacks and vectors grow on demand; there is no immovable or internal-stack
+    space) truthfully report 0 for their GC-cause and size slots."""
+    import gc as _pygc
+    import sys as _sys
+    blocks = _sys.getallocatedblocks()
+    prev_blocks = getattr(interp, "_stat_blocks", blocks)
+    interp._stat_blocks = blocks
+    hi = max(getattr(interp, "_stat_hiwater", 0), blocks)
+    interp._stat_hiwater = hi
+    frames_now = len(interp.__dict__.get("_frames", []))
+    fhi = max(getattr(interp, "_stat_frames_hi", 0), frames_now)
+    interp._stat_frames_hi = fhi
+    from .spec_subrs import _BUILTIN_PRIMTYPE
+    ntypes = len(_BUILTIN_PRIMTYPE) + len(getattr(interp, "newtypes", {}))
+    nlcl = sum(1 for s in interp.lvals.values() if s)
     stat = [0] * 27
-    stat[17] = stat[18] = len(interp.gvals)          # GVAL slots / GVALs existing
-    nt = len(getattr(interp, "newtypes", {}))
-    stat[19] = stat[20] = nt + 64                     # TYPE slots / TYPEs existing
-    stat[15] = stat[16] = len(interp.lvals)           # top-level LVAL slots / count
+    stat[0] = sum(s["collections"] for s in _pygc.get_stats())   # GCs: storage need
+    stat[8] = blocks                                  # movable storage extent
+    stat[9] = max(0, blocks - prev_blocks)            # used since last BLOAT-STAT
+    stat[10] = hi                                     # high-water mark seen
+    stat[11] = hi                                     # used since start (>= this)
+    stat[12] = _sys.getrecursionlimit()               # control-stack bound
+    stat[13] = frames_now                             # control stack in use
+    stat[14] = fhi                                    # its high-water seen
+    stat[15] = stat[16] = nlcl                        # top-level LVAL slots/count
+    stat[17] = stat[18] = len(interp.gvals)           # GVAL slots / GVALs existing
+    stat[19] = stat[20] = ntypes                      # TYPE slots / TYPEs existing
     vec = args[0] if args and isinstance(args[0], T._Seq) else None
     cells = [T.Fix(v) for v in stat]
     if vec is not None and vec.length() >= 27:

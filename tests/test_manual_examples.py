@@ -592,15 +592,46 @@ def test_ch21_sleep_and_hang():
 
 
 def test_ch22_storage_management():
-    # docs/mdl/22-storage-management.md -- Python manages memory, so the GC family
-    # are faithful no-ops; SUBSTITUTE returns its SECOND arg (old), 22.9.1.
+    # docs/mdl/22-storage-management.md -- the storage SUBRs act on the live
+    # storage manager (units are heap objects/blocks, not PDP-10 words).
+    import pytest
+    from pymdl.env import MDLError
     ip = new_interpreter()
     def ev(s): return unparse(evaluate(ip, read(s)))
-    assert ev('<SUBSTITUTE 2 1>') == '1'              # returns old, not new
-    assert ev('<SUBSTITUTE FOO BAR>') == 'BAR'
-    assert ev('<GC>') == '0'                          # nothing reclaimed (Python GC)
-    assert ev('<PURIFY [1 2] "x">') == '"x"'          # returns its last argument
+    # 22.5 GC: a real collection runs; returns the amount reclaimed (a FIX >= 0)
+    assert evaluate(ip, read('<GC>')).value >= 0
+    # 22.6 BLOAT: returns the free storage now guaranteed available
+    assert ev('<BLOAT 100000>') == '100000'
+    assert ev('<BLOAT>') == '8192'                    # the default min parameter
+    # 22.7 BLOAT-STAT: a 27-slot UVECTOR of live measurements
     assert ev('<TYPE <BLOAT-STAT>>') == 'UVECTOR'
+    assert ev('<LENGTH <BLOAT-STAT>>') == '27'
+    assert evaluate(ip, read('<9 <BLOAT-STAT>>')).value > 0    # movable storage
+    assert evaluate(ip, read('<18 <BLOAT-STAT>>')).value > 0   # GVALs existing
+    # 22.9.1 SUBSTITUTE: returns old, after repointing every reference to it
+    ev('<SET V [FOO FOO BAR]>'); ev('<SET L (FOO (FOO))>'); ev('<SETG G FOO>')
+    assert ev('<SUBSTITUTE BAZ FOO>') == 'FOO'
+    assert ev('.V') == '[BAZ BAZ BAR]'                # vector elements repointed
+    assert ev('.L') == '(BAZ (BAZ))'                  # nested list too
+    assert ev(',G') == 'BAZ'                          # and the GVAL
+    # FIXes are WORD immediates, not pointers: nothing to repoint (as on real MDL)
+    ev('<SET W [1 2 1]>')
+    assert ev('<SUBSTITUTE 2 1>') == '1'
+    assert ev('.W') == '[1 2 1]'
+    # 22.9.2 PURIFY: arguments become pure -- writes fault, reads still work
+    ev('<SET P [10 20]>')
+    assert ev('<PURIFY .P "x">') == '"x"'             # returns its last argument
+    with pytest.raises(MDLError) as e:
+        ev('<PUT .P 1 99>')
+    assert e.value.message == 'ATTEMPT-TO-MUNG-PURE-STRUCTURE'
+    assert ev('<1 .P>') == '10'
+    # 22.2.1 FREEZE: a fresh copy CHTYPEd to its PRIMTYPE (not ==? the argument)
+    ev('<SET F [1 2]>')
+    assert ev('<==? <FREEZE .F> .F>') == '#FALSE ()'
+    assert ev('<=? <FREEZE .F> .F>') == 'T'
+    # 22.8 GC-MON: returns the previous state; hooked to real collections
+    assert ev('<GC-MON T>') == '#FALSE ()'            # initial state is false
+    assert ev('<GC-MON <>>') == 'T'
 
 
 def test_ch7_rest_chtypes_to_primtype():

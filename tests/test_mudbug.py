@@ -216,6 +216,37 @@ def test_debugr_loads_and_debug_is_applicable():
     assert ev("<APPLICABLE? ,DEBUG>") == "T"
 
 
+def test_unlink_package_pure_unpurify():
+    # docs/mdl-environment 3.10.4: the "UNLINK" PACKAGE (authentic source,
+    # mudbug/unlink.utaa08).  UNLINK is the package's own MDL; PURE?/UNPURIFY were
+    # its compiled UNPURE NBIN, supplied as builtins over ch22's purity marking.
+    ip = pymdl.new_interpreter()
+    rep = load_tool(ip, "UNLINK")
+    # the <ENTRY> form conflicts with the PURE?/UNPURIFY builtins (benign; they
+    # ARE the entries the NBIN would have provided) -- everything else loads.
+    assert rep["ok"] >= rep["total"] - 1
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "UNLINK">')
+    # PURE? / UNPURIFY against PURIFY's marking (ch22.9.2), through views too
+    ev("<SET V [1 2 3]>")
+    assert ev("<PURE? .V>") == "#FALSE ()"
+    ev("<PURIFY .V>")
+    assert ev("<PURE? .V>") == "T"
+    assert ev("<PURE? <REST .V>>") == "T"            # same storage, any view
+    assert ev("<UNPURIFY .V>") == "T"
+    assert ev("<PURE? .V>") == "#FALSE ()"
+    ev("<PUT .V 1 9>")
+    assert ev("<1 .V>") == "9"                       # writable again
+    # UNLINK: repoint a linked reference-VECTOR slot back to the naming ATOM
+    ev("<SETG TARGET <RSUBR [<FUNCTION () 42> TARGET <>]>>")
+    ev("<SETG CALLER <RSUBR [<FUNCTION () 1> CALLER <> ,TARGET]>>")
+    assert ev("<TYPE <4 ,CALLER>>") == "RSUBR"       # linked: the RSUBR itself
+    assert ev("<UNLINK <>>") == "T"
+    assert ev("<TYPE <4 ,CALLER>>") == "ATOM"        # unlinked: the ATOM again
+    assert ev("<4 ,CALLER>") == "TARGET"
+
+
 def test_debugr_one_step_display():
     # docs/mdl-environment 3.5: the one-step debugger's interactive display.  With
     # the Debugger ON, each recursive EVAL entry shows "n=> object" (or the fast

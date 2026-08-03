@@ -79,6 +79,7 @@ def s_chutype(interp, args):
         # mutates in place ("all references reflect the change"), so replace the
         # backing slice and return the same object.
         end = getattr(obj, "_end", None)
+        T.check_not_pure(obj.store)
         obj.store[obj.offset:end] = [_empty_element(interp, new_ty) for _ in obj.items]
         obj._utype = new_ty
         return obj

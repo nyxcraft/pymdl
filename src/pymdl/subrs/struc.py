@@ -402,6 +402,7 @@ def s_grow(interp, args):
     beg = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 0
     if not isinstance(vu, T._Seq) or isinstance(vu, (T.String,)):
         raise MDLError("GROW needs a VECTOR or UVECTOR", vu)
+    T.check_not_pure(vu.store)               # a PURIFYed structure is read-only
     # 7.6.3.1: a count to ADD is rounded UP to a multiple of 32 (PRIMTYPE VECTOR)
     # or 64 (PRIMTYPE UVECTOR) -- 1 produces 32/64, -1 (removal) produces 0 added.
     x = 64 if vu.primtype == T.UVECTOR_PT else 32

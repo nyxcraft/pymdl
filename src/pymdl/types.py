@@ -163,6 +163,7 @@ class String(Object):
         return Character(self.store[self.offset + i - 1])
 
     def set(self, i: int, ch) -> None:
+        check_not_pure(self.store)
         if isinstance(ch, Character):
             v = ch.ch
         elif isinstance(ch, Fix):
@@ -228,6 +229,20 @@ class Atom(Object):
 
 # --- PRIMTYPE LIST family --------------------------------------------------
 
+# --- pure storage (ch22.9.2 PURIFY) -----------------------------------------
+# PURIFY marks an object's backing store pure: any write through it faults with
+# the appendix-4 error, and the registry keeps a strong reference so pure objects
+# are "ignored by the garbage collector" (never reclaimed).  Keyed by store
+# identity so every view (REST/TOP/CHTYPE) of the same storage is guarded.
+_PURE_STORES: dict = {}
+
+
+def check_not_pure(store):
+    if id(store) in _PURE_STORES:
+        from .env import MDLError
+        raise MDLError("ATTEMPT-TO-MUNG-PURE-STRUCTURE")
+
+
 class _Seq(Object):
     """Common storage for the sequence types.
 
@@ -257,6 +272,7 @@ class _Seq(Object):
         return self.store[self.offset + i - 1]
 
     def set(self, i: int, val: Object) -> None:
+        check_not_pure(self.store)
         self.store[self.offset + i - 1] = val
 
     def view(self, n: int) -> "_Seq":
@@ -289,6 +305,7 @@ class _Seq(Object):
         store at the new position.  That way a spine built incrementally with
         ``<PUTREST .L <SET L (x)>>`` actually links up -- a later PUTREST through
         the shared tail is visible from the head (e.g. NEWSTRUC building a DECL)."""
+        check_not_pure(self.store)
         items = list(rest.items)
         self.store[self.offset + 1:] = items
         if isinstance(rest, _Seq):
@@ -404,6 +421,7 @@ class _ConsList(_Seq):
         node = self
         for _ in range(i - 1):
             node = node._rest()
+        check_not_pure(node.store)
         node.store[node.offset] = val
 
     def view(self, n: int) -> "_ConsList":
@@ -414,6 +432,7 @@ class _ConsList(_Seq):
 
     def putrest(self, rest: "_Seq") -> None:
         # <PUTREST head tail>: head's cdr becomes tail (CHTYPEd to LIST), O(1).
+        check_not_pure(self.store)
         if isinstance(rest, _Seq) and not isinstance(rest, _ConsList):
             c = object.__new__(List)
             c.store, c.offset, c.type_name = rest.store, rest.offset, "LIST"
