@@ -93,9 +93,8 @@ are listed.
   - `ADR` (§7.2, DDT "RDB").
   - `RUNBREAK` (§7.2, DDT "RDB").
   - `UNASSEMBLE` (§7.3, unassembler "UNASSM").
-- **Chapter 8 (informational aids).** Differences:
-  - MAT (§8.2): XGP output (`/X`, `/F` fonts) targets the physical Xerox Graphics Printer, so
-    listings are lineprinter-form only.
+- **Chapter 8 (informational aids).** No gaps. (MAT's `/X`/`/F` accept and notice — there is
+  no XGP device — and produce the lineprinter-form listing.)
 
 ---
 

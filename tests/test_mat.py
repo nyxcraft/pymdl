@@ -74,3 +74,25 @@ def test_mat_symbol_table_only(tmp_path):
     out = (tmp_path / "foo.mat").read_text()
     assert "Symbol Table" in out
     assert "Cross Reference Listing" not in out
+
+
+def test_mat_xgp_switches_fall_back_to_lineprinter(tmp_path):
+    # ch8.2.1: /X (XGP output) and /F[fonts] (XGP fonts, implies /X) target the
+    # physical Xerox Graphics Printer.  No such device exists here: MAT accepts
+    # the switches, prints a notice on the terminal, and produces the normal
+    # lineprinter-form listing.
+    import io
+    for jcl, tag in (('<MAT "test.mud/X/C">', "/X"),
+                     ('<MAT "test.mud/F[20FG,25FG,20FG]/C">', "/F"),
+                     ('<MAT "test.mud/F">', "/F")):
+        (tmp_path / "test.mud").write_text(SAMPLE)
+        ip = pymdl.new_interpreter()
+        ip._file_root = str(tmp_path)
+        load_source(ip, path=MAT)
+        pymdl.evaluate_str('<USE "MAT">', ip)
+        ip.out = io.StringIO()
+        assert pymdl.unparse(pymdl.evaluate_str(jcl, ip)) == '"DONE"'
+        assert "no XGP here; %s" % tag in ip.out.getvalue()
+        out = (tmp_path / "foo.mat").read_text()
+        assert "Muddle Atsign Listing for" in out       # the lineprinter listing
+        (tmp_path / "foo.mat").unlink()
