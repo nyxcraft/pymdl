@@ -171,6 +171,43 @@ def _match_bytes(obj, fixes, exact) -> bool:
     return True
 
 
+class _Elems:
+    """Lazy element access for pattern matching.  Real MDL's DECL check inspects
+    only as many elements as the pattern needs, so it terminates on structures
+    that are momentarily circular (e.g. DEBUGR's DTRACE ring mid-rotation, whose
+    GDECL <LIST <VECTOR [6 ANY]>> constrains just the first element).  Cons-list
+    spines are walked node by node on demand; array-backed structures are cheap
+    to take whole.  A cap backstops a deep walk of a truly circular LIST."""
+
+    def __init__(self, obj):
+        if isinstance(obj, T.String):
+            self._elems, self._node = list(obj.value), None
+        elif isinstance(obj, T._ConsList):
+            self._elems, self._node = [], obj
+        else:
+            self._elems, self._node = list(obj.items), None
+
+    def _fill(self, n):
+        while self._node is not None and len(self._elems) < n:
+            if self._node._empty():
+                self._node = None
+                return
+            if len(self._elems) > T._CYCLE_CAP:
+                from .env import MDLError
+                raise MDLError(
+                    "circular structure: traversal would not terminate (ch7.8)")
+            self._elems.append(self._node.store[self._node.offset])
+            self._node = self._node._rest()
+
+    def has(self, i):
+        self._fill(i + 1)
+        return i < len(self._elems)
+
+    def get(self, i):
+        self._fill(i + 1)
+        return self._elems[i]
+
+
 def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
     """Match a structure's elements against a list of patterns.
 
@@ -185,7 +222,7 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
     if not isinstance(obj, (T._Seq, T.String)):
         return not elt_patterns
     deep = getattr(interp, "decl_deep", False)
-    elems = (list(obj.value) if isinstance(obj, T.String) else list(obj.items))
+    cur = _Elems(obj)
     i = 0
     for pi, pat in enumerate(elt_patterns):
         if isinstance(pat, T.Vector) and pat.items:
@@ -199,27 +236,29 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
             if _atom_name(head0) in ("OPT", "OPTIONAL"):
                 reps = pat.items[1:]
                 for rp in reps:
-                    if i >= len(elems):
+                    if not cur.has(i):
                         break                     # remaining optionals absent -- OK
-                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
                         return False              # a present optional must match
                     i += 1
                 if pi == len(elt_patterns) - 1:
-                    return i >= len(elems)        # last group: no extra allowed
+                    return not cur.has(i)         # last group: no extra allowed
                 continue
             # [REST p...] : remaining elements match p... (cyclically).  Shallow
             # by default -- one full period suffices for a uniform tail.
             if _atom_name(head0) == "REST":
                 reps = pat.items[1:]
                 k = 0
-                while i < len(elems):
+                while cur.has(i):
                     rp = reps[k % len(reps)] if reps else None
-                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
                         return False
                     i += 1
                     k += 1
                     if not deep and reps and k >= len(reps):
                         return True   # shallow: first period checked, accept tail
+                    if not deep and not reps:
+                        return True   # [REST] with no pattern constrains nothing
                 return True
             # [N p...] : exactly N elements match p... (cyclically); a trailing
             # REST after the count means "N or more" (e.g. [3 ANY], [1 REST FIX])
@@ -229,31 +268,31 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
                 rest = bool(tail) and _atom_name(tail[0]) == "REST"
                 reps = tail[1:] if rest else tail
                 for k in range(count):
-                    if i >= len(elems):
+                    if not cur.has(i):
                         return False
                     rp = reps[k % len(reps)] if reps else None
-                    if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
                         return False
                     i += 1
                 if rest:
                     k = 0
-                    while i < len(elems):
+                    while cur.has(i):
                         rp = reps[k % len(reps)] if reps else None
-                        if rp is not None and not _scalar_or_match(interp, elems[i], rp):
+                        if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
                             return False
                         i += 1; k += 1
                         if not deep and reps and k >= len(reps):
                             return True   # shallow: first period checked
                     return True
                 continue
-        if i >= len(elems):
+        if not cur.has(i):
             return False
-        if not _scalar_or_match(interp, elems[i], pat):
+        if not _scalar_or_match(interp, cur.get(i), pat):
             return False
         i += 1
     # positional patterns are minimum-length; a SEGMENT pattern (!<...>) is exact,
     # so it additionally forbids trailing elements (14.1).
-    return i >= len(elems) if exact else True
+    return not cur.has(i) if exact else True
 
 
 def _scalar_or_match(interp, elem, pat):
