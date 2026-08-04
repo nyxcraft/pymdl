@@ -2342,3 +2342,54 @@ def test_ch14_newtype_decl_value_check_and_depth():
     # -- the era interpreter-internals oblist: CLEAN's IGNOBL needs the
     # association to yield a real OBLIST
     assert ev("<TYPE <GET MUDDLE OBLIST>>") == 'OBLIST'
+
+
+def test_ch15_oblist_surgery_and_trailers():
+    # docs/mdl/15-lexical-blocking.md -- 15.7 ATOM/INSERT/REMOVE/LOOKUP surgery,
+    # 15.2.3 OBLIST?, 15.4 minimal-trailer PRINT.
+    import io as _io
+    import pytest
+    from pymdl.reader import Reader
+    ip = new_interpreter(); ip.out = _io.StringIO()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    # <ATOM string>: on NO oblist; prints with a !-#FALSE () trailer (15.7.4)
+    ev('<SET NEW <ATOM "GRITCH-X">>')
+    assert ev('.NEW') == 'GRITCH-X!-#FALSE ()'
+    assert ev('<OBLIST? .NEW>') == '#FALSE ()'
+    # INSERT homes it: OBLIST? answers, and a trailer READ finds THE atom
+    ev('<INSERT .NEW <MOBLIST FOO>>')
+    assert ev('<==? <OBLIST? .NEW> <MOBLIST FOO>>') == 'T'
+    assert ev('<==? GRITCH-X!-FOO .NEW>') == 'T'
+    # an atom already on an OBLIST cannot be INSERTed (15.7.6)
+    with pytest.raises(Exception):
+        ev('<INSERT .NEW <ROOT>>')
+    # a PNAME already present errors; the documented find-or-create idiom
+    with pytest.raises(Exception):
+        ev('<INSERT "GRITCH-X" <MOBLIST FOO>>')
+    assert ev('<==? <OR <LOOKUP "GRITCH-X" <MOBLIST FOO>>'
+              ' <INSERT "GRITCH-X" <MOBLIST FOO>>> .NEW>') == 'T'
+    # one-arg REMOVE (15.7.5): off its own oblist; second REMOVE is FALSE;
+    # a removed atom prints homeless
+    assert ev('<==? <REMOVE .NEW> .NEW>') == 'T'
+    assert ev('<OBLIST? .NEW>') == '#FALSE ()'
+    assert ev('<REMOVE .NEW>') == '#FALSE ()'
+    assert ev('.NEW') == 'GRITCH-X!-#FALSE ()'
+    # the move idiom <INSERT <REMOVE a> ob> keeps identity
+    ev('<INSERT .NEW <MOBLIST BAZ2>>')
+    assert ev('<==? GRITCH-X!-BAZ2 .NEW>') == 'T'
+    # a default-oblist (ROOT) atom resolves its home by table identity, not a
+    # guessed INITIAL -- its tag is the shared None
+    ev('<SET RT <LOOKUP "TERPRI" <ROOT>>>')
+    assert ev('<==? <REMOVE .RT> .RT>') == 'T'
+    ev('<INSERT .RT <ROOT>>')
+    # 15.4: PRINT emits as little trailer as necessary -- none when the atom is
+    # the first of its PNAME on the current .OBLIST path
+    ip.out = buf = _io.StringIO()
+    ev('<PRIN1 GRITCH-X!-BAZ2>')
+    assert buf.getvalue() == 'GRITCH-X!-BAZ2'      # not on the toplevel path
+    ev('<BLOCK (<MOBLIST BAZ2> <ROOT>)>')
+    ip.out = buf = _io.StringIO()
+    ev('<PRIN1 GRITCH-X!-BAZ2>')
+    assert buf.getvalue() == 'GRITCH-X'            # BAZ2 first on path: bare
+    ev('<ENDBLOCK>')

@@ -129,13 +129,19 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     run time.
 - **Chapter 15 (lexical blocking / OBLISTs).** Differences:
   - Recursive trailers `B!-A!-OB` (B in the OBLIST named by the ATOM A in OB, §15.3) aren't
-    read. The reader change is small, but the only occurrences are library-internal
-    (`npck.mud`'s `<BLOCK (<MOBLIST IPKG!-PKG!-PACKAGE 23> …)>`, `nlupcr`'s
-    `OPCODE!-OP!-PACKAGE`); parsing them activates that BLOCK, which rebinds `.OBLIST` and
-    relocates npck's definitions into its real package OBLISTs — conflicting with pymdl's
-    reimplemented package system (`pkgsys.py`), which relies on those forms being skipped. So
-    it's entangled with the package-system reimplementation, not a standalone reader fix; no
-    game/user code uses recursive trailers.
+    read. Not a standalone reader fix: atom oblist-tags are flat strings, and the only
+    parse-position occurrences are library-internal (`npck.mud`'s `<BLOCK (<MOBLIST
+    IPKG!-PKG!-PACKAGE 23> …)>`, `nlupcr`'s `OPCODE!-OP!-PACKAGE`) — parsing them would
+    activate that BLOCK, rebinding `.OBLIST` and relocating npck's definitions into its real
+    package OBLISTs, conflicting with pymdl's reimplemented package system (`pkgsys.py`),
+    which relies on those forms being skipped. The one game occurrence
+    (`act1.mud`'s `"<FLUSH-ME!-INITIAL!- >"` in ILO, the anti-tamper hook) is inside a
+    STRING — reader-inert.
+  - An OBLIST is one insertion-ordered bucket, not the §15.2 UVECTOR of n hash buckets:
+    `MOBLIST`'s bucket-count argument is accepted and ignored, and `MAPF` over an OBLIST
+    yields a single LIST of every atom. Consequence: atom enumeration order is insertion
+    order, not MDL-hash order (the r119 OBJECTS-ordering investigation,
+    `docs/reports/2026-07-04-oblist-*`, rests on this).
 
 - **Chapter 16 (errors / frames / control).** No gaps.
 

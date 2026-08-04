@@ -106,13 +106,15 @@ def s_insert(interp, args):
         raise MDLError("INSERT needs an OBLIST", ob)
     name = _name_of(arg)
     existing = ob.table.get(name)
-    # <INSERT atom oblist>: re-home THIS atom (preserve its identity and value),
-    # so the move idiom <INSERT <REMOVE a> ob> keeps a's value cell (manual ch15).
+    # <INSERT atom oblist>: the atom must be on NO oblist -- "it must have been
+    # REMOVEd, or just created by ATOM -- else an error occurs" (15.7.6).  It is
+    # re-homed preserving identity and value cells, so the move idiom
+    # <INSERT <REMOVE a> ob> keeps a's value.
     if isinstance(arg, (T.Atom, T.Link)):
         if existing is not None:
-            if existing is arg:
-                return arg
             raise MDLError("INSERT: PNAME already in OBLIST", arg)
+        if isinstance(arg, T.Atom) and _home_oblist(interp, arg) is not None:
+            raise MDLError("INSERT: ATOM is already on an OBLIST", arg)
         old_tag, new_tag = getattr(arg, "oblist", None), _tag(ob)
         if old_tag != new_tag:                    # migrate value- and decl-cells
             for table in (interp.gvals, getattr(interp, "gdecls", {})):
@@ -121,6 +123,8 @@ def s_insert(interp, args):
             arg.oblist = new_tag
         if getattr(arg, "_homeless", False):      # re-homed: no longer oblist-less
             arg._homeless = False
+        if getattr(arg, "uninterned", False):     # an <ATOM ...> atom, now interned
+            arg.uninterned = False
         ob.table[name] = arg
         return arg
     # <INSERT pname oblist>: a fresh atom of that name; a PNAME already in the
@@ -160,14 +164,16 @@ def s_link(interp, args):
 
 @subr("REMOVE")
 def s_remove(interp, args):
-    """<REMOVE pname [oblist]> — remove an ATOM from an OBLIST (ch15).  Returns
-    the removed ATOM, or #FALSE if it wasn't there.  With no OBLIST, an ATOM
-    argument is removed from its own home OBLIST."""
+    """<REMOVE pname [oblist]> — remove an ATOM from an OBLIST (ch15.7.5).
+    Returns the removed ATOM, or #FALSE if it wasn't there.  <REMOVE atom>
+    removes the atom from whichever OBLIST actually holds it."""
     pn = args[0]
     name = _name_of(pn)
     ob = args[1] if len(args) > 1 else None
     if ob is None and isinstance(pn, T.Atom):
-        ob = get_oblist(interp, pn.oblist or "INITIAL")
+        ob = _home_oblist(interp, pn)
+        if ob is None:
+            return T.False_()               # not on any OBLIST
     if not isinstance(ob, Oblist):
         raise MDLError("REMOVE needs an OBLIST", ob)
     atom = ob.table.pop(name, None)
@@ -227,6 +233,22 @@ def populate_errors(interp):
         ob.table.setdefault(nm, T.Atom(nm, "ERRORS"))
 
 
+def _home_oblist(interp, a):
+    """The OBLIST whose table holds THIS atom, or None.  A default-oblist atom
+    carries a None tag (no trailer printed), so INITIAL and ROOT are both
+    candidates for it -- resolve by table identity, not by guessing INITIAL."""
+    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False) \
+            or getattr(a, "_homeless", False):
+        return None
+    for nm in ([a.oblist] if a.oblist is not None else ["INITIAL", "ROOT"]):
+        ob = interp.oblists.get(nm)
+        if ob is not None:
+            cur = ob.table.get(a.name)
+            if cur is a or (cur is not None and cur == a):
+                return ob
+    return None
+
+
 @subr("OBLIST?")
 def s_oblistp(interp, args):
     """<OBLIST? atom> -- the OBLIST containing ATOM, or #FALSE if it is on none
@@ -234,10 +256,7 @@ def s_oblistp(interp, args):
     a = args[0]
     if isinstance(a, Oblist):
         return a
-    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False) \
-            or getattr(a, "_homeless", False):
-        return T.False_()
-    ob = interp.oblists.get(a.oblist if a.oblist is not None else "INITIAL")
+    ob = _home_oblist(interp, a)
     return ob if ob is not None else T.False_()
 
 

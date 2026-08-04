@@ -47,11 +47,30 @@ def _atom_name(a: T.Atom, princ: bool = False) -> str:
             out.append("\\")
         out.append(ch)
     name = "".join(out)
-    if getattr(a, "uninterned", False):
-        name += "!-#FALSE ()"            # an ATOM on no OBLIST (ch15.7.4)
+    if getattr(a, "uninterned", False) or getattr(a, "_homeless", False):
+        name += "!-#FALSE ()"            # an ATOM on no OBLIST (ch15.7.4/.5)
     elif a.oblist is not None:
-        name += "!-" + a.oblist
+        # 15.4: PRINT emits "as little of the trailer as is necessary" -- none
+        # at all if this atom is the first of its PNAME on the current .OBLIST
+        # path (so a bare re-READ finds it).  Only PRINT proper knows the
+        # path (_PRINT_INTERP); internal unparse always shows the trailer.
+        if not (_PRINT_INTERP is not None and _first_on_path(_PRINT_INTERP, a)):
+            name += "!-" + a.oblist
     return name
+
+
+def _first_on_path(ip, a):
+    """True if a bare READ of a's PNAME along the current OBLIST path would
+    find this very atom (15.4's no-trailer condition)."""
+    try:
+        from .reader import _oblist_path
+        for ob in _oblist_path(ip):
+            hit = ob.table.get(a.name)
+            if hit is not None:
+                return hit is a
+    except Exception:
+        pass
+    return False
 
 
 def _shorthand(form: T.Form):
