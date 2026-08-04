@@ -1964,7 +1964,9 @@ def test_ch11_channels_and_chars(tmp_path):
     assert ev('<FILE-EXISTS? "DATA" "TXT">') == 'T'
     assert ev('<FILE-EXISTS? "NOPE" "X">') == '#FALSE ("FILE NOT FOUND" 0)'
     ev('<SET C <OPEN "READ" "DATA" "TXT">>')
-    assert ev('<LENGTH <CHANLIST>>') == '1'
+    # CHANLIST leads with .INCHAN/.OUTCHAN (11.2.6), then the file channel
+    assert ev('<LENGTH <CHANLIST>>') == '3'
+    assert ev('<==? <3 <CHANLIST>> .C>') == 'T'
     assert ev('<NEXTCHR .C>') == '!\\<'                 # peek, no consume
     assert ev('<READCHR .C>') == '!\\<'                 # consume the <
     assert ev('<NEXTCHR .C>') == '!\\S'                 # next char now
@@ -1972,7 +1974,7 @@ def test_ch11_channels_and_chars(tmp_path):
     assert ev('<NEXTCHR .C>') == '!\\<'                 # rewound
     assert ev('<LOAD .C>') == '"DONE"' and ev(',GX') == '42'
     ev('<CLOSE .C>')
-    assert ev('<LENGTH <CHANLIST>>') == '0'
+    assert ev('<LENGTH <CHANLIST>>') == '2'
     # READB fills a uvector with byte codes ('<' == 60)
     ev('<SET C2 <OPEN-NR "READ" "DATA" "TXT">>')
     ev('<SET U <IUVECTOR 4 0>>')

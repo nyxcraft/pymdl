@@ -116,6 +116,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `"READ"`-mode lengths aren't rounded up to the ITS 5-chars-per-word multiple, and
     `"READB"`-mode "words" are bytes (§11.4, §11.7.5).  Host files are byte streams; `DFL`'s
     `COPY-TO-CHR` copies `<FILE-LENGTH>` chars and relies on the exact count.
+  - The terminal is the host's line-buffered stdin, not the ITS character-mode TTY: `TYI`
+    can't deliver a character before the line terminator arrives (§11.8.3), and `ECHOPAIR`'s
+    rubout/`^@`/`^D`/`^L` re-echo protocol is the host line editor's, not MDL's (§11.8.1).
+    (`TTYECHO` does toggle the real terminal ECHO bit when a controlling tty exists.)
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:

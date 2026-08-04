@@ -105,8 +105,19 @@ def s_file_exists(interp, args):
 
 @subr("CHANLIST")
 def s_chanlist(interp, args):
-    """<CHANLIST> — a LIST of the currently-open CHANNELs (ch11.2.6)."""
-    return T.List(list(getattr(interp, "_channels", [])))
+    """<CHANLIST> — a LIST of the currently-open CHANNELs; "the first two
+    elements are usually .INCHAN and .OUTCHAN" (ch11.2.6)."""
+    tty = []
+    for nm in ("INCHAN", "OUTCHAN"):
+        try:
+            c = interp.gval(nm)
+        except Exception:
+            continue
+        if getattr(c, "type_name", "") == "CHANNEL" and not any(x is c for x in tty):
+            tty.append(c)
+    rest = [c for c in getattr(interp, "_channels", [])
+            if not any(x is c for x in tty)]
+    return T.List(tty + rest)
 
 
 @subr("RENAME")
