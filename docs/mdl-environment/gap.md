@@ -158,10 +158,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     *machine-code* vector errors. The game's compiled routines are instead supplied as
     applicable host substitutes in the code slot (version-co-located `py/`), which *do* apply —
     implemented differently, not run as PDP-10 code (§19.1-19.4).
-  - No RSUBR linking: `RSUBR-LINK` toggles/returns the flag, but no call is actually linked (no
-    UUO handler / reference-vector indexing) (§19.3).
-  - No pure code: `FREEZE` and `PCODE` mapping/unmapping are no-ops (nothing moves or is
-    page-mapped), and `RGLOC` returns a `LOCD`, not the `LOCR` §19.4 specifies (§19.4).
+  - No RSUBR linking: `RSUBR-LINK` toggles/returns the flag, but calls stay permanently
+    late-bound (unlinked mode) — no UUO handler / reference-vector indexing, so linked-mode's
+    "redefinitions not seen" behavior can't occur (§19.3).
+  - No pure code: nothing is ever page-mapped or relocated, so `PCODE` mapping/unmapping has
+    no referent (`FREEZE` does its observable part: a fresh non-`==?` copy, retyped to the
+    PRIMTYPE) (§19.4).
   - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
     implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
 

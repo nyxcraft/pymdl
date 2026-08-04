@@ -210,7 +210,13 @@ def apply(interp, app, arg_forms, call_form=None):
     # applicable host/interpreted routine).  Apply by delegating to that slot.
     if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
             and app.items:
-        return apply(interp, app.items[0], arg_forms)
+        target = app.items[0]
+        # 19.7: an RSUBR-ENTRY's first slot may be the ATOM naming its RSUBR
+        # (a forward reference) -- resolve through the GVAL at apply time.
+        if isinstance(target, T.Atom):
+            target = interp.gvals.get((target.name, target.oblist)) or \
+                interp.gval(target.name)
+        return apply(interp, target, arg_forms)
     raise MDLError("not applicable", app)
 
 

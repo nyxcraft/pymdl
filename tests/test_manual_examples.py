@@ -2393,3 +2393,23 @@ def test_ch15_oblist_surgery_and_trailers():
     ev('<PRIN1 GRITCH-X!-BAZ2>')
     assert buf.getvalue() == 'GRITCH-X'            # BAZ2 first on path: bare
     ev('<ENDBLOCK>')
+
+
+def test_ch19_rsubr_entry_atom_form_and_rgloc():
+    # docs/mdl/19-compiled-programs.md -- 19.7: an RSUBR-ENTRY's first slot may
+    # be the ATOM naming its RSUBR (forward reference), resolved through the
+    # GVAL at apply time; 19.4: RGLOC returns TYPE LOCR (behaving as GLOC's
+    # locative -- nothing is pure here); 19.5: TYPE-W includes a third
+    # argument's right half in the type word.
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<SET RE <RSUBR-ENTRY [ADDTEN ATE <>] 1>>')       # rsubr not defined yet
+    ev('<SETG ADDTEN <RSUBR [<FUNCTION (X) <+ .X 10>> ADDTEN <>]>>')
+    assert ev('<.RE 7>') == '17'                         # applies like the RSUBR
+    assert ev('<ENTRY-LOC .RE>') == '1'
+    assert ev('<TYPE <RGLOC ADDTEN>>') == 'LOCR'
+    assert ev('<TYPE <IN <RGLOC ADDTEN>>>') == 'RSUBR'   # same slot as GLOC
+    d = int(ev('<CHTYPE <TYPE-W LIST> FIX>'))
+    w = int(ev('<CHTYPE <TYPE-W LIST LIST *777*> FIX>'))
+    assert w - d == 0o777                                # right half included

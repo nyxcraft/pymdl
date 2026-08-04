@@ -452,8 +452,12 @@ def s_entry_loc(interp, args):
 @subr("RGLOC")
 def s_rgloc(interp, args):
     """<RGLOC atom [make?]> -- "relative GLOC", used by purified RSUBRs (ch19.4).
-    pymdl has no pure code, so it is identical to GLOC."""
-    return s_gloc(interp, args)
+    Returns TYPE LOCR as the manual specifies; with no pure code the locative
+    behaves exactly like GLOC's LOCD (same slot, IN/SETLOC work)."""
+    loc = s_gloc(interp, args)
+    if isinstance(loc, T.Locative):
+        loc.type_name = "LOCR"
+    return loc
 
 
 @subr("PCODE")
