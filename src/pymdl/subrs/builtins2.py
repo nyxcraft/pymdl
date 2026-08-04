@@ -713,7 +713,23 @@ def s_access(interp, args):
 
 @subr("CHANNEL")
 def s_channel(interp, args):
-    return T.Vector([T.Fix(0) for _ in range(30)]).chtype("CHANNEL")
+    """<CHANNEL mode spec...> -- a CHANNEL created WITHOUT opening (ch11.2.1):
+    the mode and file names are parsed into the mode/name slots exactly as OPEN
+    records them -- so <7 ch>/<9 ch>/<10 ch> answer (GROUP-DUMP derives its
+    group name and output spec this way) -- but no file is touched."""
+    import os
+    from .system import _channel, _set_channel_names, _candidate_paths
+    ch = _channel(0)
+    ch.store.extend(T.Fix(0) for _ in range(30 - len(ch.store)))
+    if args and isinstance(args[0], T.String):
+        ch.set(2, args[0])                      # slot 2: the mode STRING
+    strs = [a for a in args[1:] if isinstance(a, T.String)]
+    if strs:
+        cands = _candidate_paths(interp, strs)
+        path = next((c for c in cands if os.path.isfile(c)),
+                    cands[0] if cands else None)
+        _set_channel_names(interp, ch, strs, path)
+    return ch
 
 
 def _save_path(interp, args):

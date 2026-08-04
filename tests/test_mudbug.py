@@ -469,3 +469,62 @@ def test_group_load_builds_a_group(tmp_path):
     assert ev('<GET MYGRP CHANNEL>').startswith('("myprog" "mud"')
     offs = ev('<GET <GLOC TOPFN> DEFINE>')
     assert offs.startswith('(0 ')                      # (start end group)
+
+
+def test_group_dump_round_trip(tmp_path):
+    # docs/mdl-environment 3.4: GROUP-DUMP writes a group back out -- functions
+    # unchanged since GROUP-LOAD are copied from the original input file; a
+    # changed function (its <GLOC name>/DEFINE association removed, as EDIT
+    # does) is printed from core.
+    _crlf(tmp_path / "myprog.mud",
+          '<DEFINE TOPFN (X) <HELPER .X 1>>\n<DEFINE HELPER (A B) <+ .A .B>>\n'
+          '<SETG GVX 7>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+    load_tool(ip, "PP"); load_tool(ip, "EDIT"); load_tool(ip, "GRLOAD")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "GRLOAD">')
+    ev('<GROUP-LOAD "myprog.mud" MYGRP>')
+    ip.out = io.StringIO()
+    assert ev('<GROUP-DUMP "dumped.mud" MYGRP>') == 'MYGRP'
+    out = (tmp_path / "dumped.mud").read_text().replace("\r", "")
+    assert '<DEFINE TOPFN (X) <HELPER .X 1>>' in out   # copied from the source
+    assert '<SETG GVX 7>' in out
+    # now change HELPER in core and mark it changed; the dump prints it fresh
+    ev("<PUT <2 .MYGRP> 4 '<* .A .B 5>>")              # new body in the group
+    ev('<PUT <GLOC HELPER> DEFINE>')                   # assoc removed = changed
+    ip.out = io.StringIO()
+    assert ev('<GROUP-DUMP "dumped2.mud" MYGRP>') == 'MYGRP'
+    out2 = (tmp_path / "dumped2.mud").read_text().replace("\r", "")
+    assert '<* .A .B 5>' in out2                       # the edited body, from core
+    assert '<DEFINE TOPFN (X) <HELPER .X 1>>' in out2  # others still copied
+
+
+def test_critic_analyzes_a_group(tmp_path):
+    # docs/mdl-environment 3.11: CRITIC's full group analysis -- unused
+    # functions/globals, the call graph, DECL and undefined-function complaints.
+    # Run with <DECL-CHECK <>>: the authentic source's own FATHER-LIST #DECL
+    # predates its FATHER NEWTYPE, so it never ran under checking on real MDL
+    # either.
+    _crlf(tmp_path / "myprog.mud",
+          '<DEFINE TOPFN (X) <HELPER .X 1>>\n<DEFINE HELPER (A B) <+ .A .B>>\n'
+          '<DEFINE DEADFN () <NOSUCH-FN>>\n<SETG GVX 7>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+    for t in ("PP", "EDIT", "GRLOAD", "CRITIC"):
+        load_tool(ip, t)
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "GRLOAD">'); ev('<USE "CRITIC">')
+    ev('<GROUP-LOAD "myprog.mud" MYGRP>')
+    ev('<DECL-CHECK <>>')
+    ip.out = buf = io.StringIO()
+    ev('<CRITIC MYGRP ,OUTCHAN>')
+    out = buf.getvalue()
+    assert "CRITIC's Review of Group" in out
+    assert "Internal Functions never called" in out and "DEADFN" in out
+    assert "Internal Globals never used" in out and "GVX" in out
+    assert "Calls undefined function NOSUCH-FN" in out
+    assert "Called-by" in out and "HELPER" in out      # the call graph
+    assert "FUNCTION has no DECL" in out

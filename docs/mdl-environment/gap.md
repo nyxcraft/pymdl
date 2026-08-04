@@ -32,12 +32,9 @@ are listed.
 - **Chapter 1 (overview).** No gaps. (A roadmap of the later chapters.)
 - **Chapter 2 (the package system).** No gaps. (Full on-disk LIBMUD library file format /
   datfiles remain the ch4 deferral.)
-- **Chapter 3 (program writing / debugging aids).** Differences:
-  - `GROUP-DUMP` (§3.4): not yet running end-to-end — its output-filename `<STRING ...>`
-    built from CHANNEL name slots faults. (`GROUP-LOAD` works: group LVAL, CHANNEL/BLOCK/
-    VALUE/DEFINE-offset associations.)
-  - CRITIC (§3.11): the authentic package loads clean (76/76) but a full group analysis
-    doesn't run end-to-end yet — BUILD-FAMILY internals trip DECL checks mid-analysis.
+- **Chapter 3 (program writing / debugging aids).** No gaps. (CRITIC runs under
+  `<DECL-CHECK <>>` — its authentic source's `FATHER-LIST` `#DECL` predates its own `FATHER`
+  `NEWTYPE`, so it never ran under checking on real MDL either.)
 - **Chapter 4 (the library system).** Differences:
   - A library is a plain-text catalog of package→source-file pointers (what "LUP" writes and
     `USE`/dynamic loading/the §4.1.9 finds read), not LIBMUD's binary hash-bucketed database:
