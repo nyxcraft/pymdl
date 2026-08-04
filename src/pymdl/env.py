@@ -150,7 +150,7 @@ class Activation:
     set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
     a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
     __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below",
-                 "_seq", "_process")
+                 "_seq", "_process", "_decls")
     _counter = 0
 
     def __init__(self, name=None):
@@ -161,6 +161,7 @@ class Activation:
         self.body = None
         self.dead = False
         self._below = None      # caller's Activation (FRAME control-stack chain)
+        self._decls = None      # the call's parsed #DECL (SPECIAL-CHECK, 14.7.2)
         self._process = None    # the PROCESS whose stack this frame is on (ch20.8)
         # monotonic creation order: a callee's frame is created after its caller's,
         # so caller._seq < callee._seq.  ENVIRONMENT resolution (ch9.7) uses this to
@@ -368,6 +369,32 @@ class Interpreter:
             owners.append(None)
         owners.append(proc)
 
+    def _specialty_ok(self, name, i):
+        """14.7.2 SPECIAL checking: a compiled FUNCTION could only see its own
+        bindings (stack slots) and SPECIAL ones (value cells), so under
+        SPECIAL-CHECK a dynamic reference -- one that resolves to a binding made
+        by a DIFFERENT function invocation (or at top level) -- requires the
+        binding to be SPECIAL: declared so in its binder's #DECL, or by the
+        SPECIAL-MODE default."""
+        frames = self.lval_frames.get(name)
+        F = frames[i] if frames and i < len(frames) else None
+        cur_frames = self.__dict__.get("_frames")
+        cur = cur_frames[-1] if cur_frames else None
+        if F is cur:
+            return True             # same invocation (or both top level): lexical
+        pat = None
+        decls = getattr(F, "_decls", None) if F is not None else None
+        if decls:
+            pat = decls.get(name)
+        if isinstance(pat, T.Form) and pat.items and isinstance(pat.items[0], T.Atom):
+            h = pat.items[0].name
+            if h == "SPECIAL":
+                return True
+            if h == "UNSPECIAL":
+                return False
+        sm = self.__dict__.get("_special_mode")
+        return sm is not None and getattr(sm, "name", "") == "SPECIAL"
+
     # -- locals (dynamic) ---------------------------------------------------
     def lval(self, name: str) -> T.Object:
         if self._env_ctx:                        # inside <EVAL form env>
@@ -381,9 +408,16 @@ class Interpreter:
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
                 raise Unbound(f"LVAL of unbound atom: {name}")
+            if self.__dict__.get("_special_check") and not self._specialty_ok(name, i):
+                raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
+                               f"UNSPECIAL {name} (14.7.2)")
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
             raise Unbound(f"LVAL of unbound atom: {name}")
+        if self.__dict__.get("_special_check") \
+                and not self._specialty_ok(name, len(stk) - 1):
+            raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
+                           f"UNSPECIAL {name} (14.7.2)")
         return stk[-1]
 
     def assigned(self, name: str) -> bool:

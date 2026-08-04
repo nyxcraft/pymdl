@@ -440,6 +440,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     fn_decls = _decl.parse_decl(b)
                     break
             interp.__dict__.setdefault("_decl_stack", []).append(fn_decls)
+            act._decls = fn_decls            # binder's #DECL (SPECIAL-CHECK, 14.7.2)
             pushed_decl = True
         interp.activations.append(act)
         try:

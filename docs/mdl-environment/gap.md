@@ -122,11 +122,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     (`TTYECHO` does toggle the real terminal ECHO bit when a controlling tty exists.)
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
-- **Chapter 14 (data-type declarations).** Differences:
-  - `SPECIAL-CHECK` stores its on/off state but specialty is never actually enforced
-    (§14.7.2): pymdl (like an interpreter with no compiler) binds everything dynamically, so
-    an `UNSPECIAL` misdeclaration that would break compiled code cannot be made to fail at
-    run time.
+- **Chapter 14 (data-type declarations).** No gaps.
 - **Chapter 15 (lexical blocking / OBLISTs).** Differences:
   - Recursive trailers `B!-A!-OB` (B in the OBLIST named by the ATOM A in OB, §15.3) aren't
     read. Not a standalone reader fix: atom oblist-tags are flat strings, and the only

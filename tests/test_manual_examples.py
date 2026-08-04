@@ -2459,3 +2459,35 @@ def test_ch22_storage_primtype():
     assert ev('<PUT .ST 2 9>') == '#STORAGE ![7 9 7!]'
     assert ev('<2 .ST>') == '9' and ev('<LENGTH .ST>') == '3'
     assert ip._storages and ip._storages[0] is evaluate(ip, read('.ST'))
+
+
+def test_ch14_special_check_enforcement():
+    # docs/mdl/14-data-type-declarations.md 14.7.2 -- SPECIAL-CHECK simulates
+    # compiled-code binding access: a dynamic reference (resolving to a binding
+    # made by a different function invocation) requires the binding be SPECIAL,
+    # by its binder's #DECL or the SPECIAL-MODE default (initially UNSPECIAL).
+    import pytest
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<DEFINE INNER1 () .X>')
+    ev('<DEFINE OUTER (X) #DECL ((X) <UNSPECIAL FIX>) <INNER1>>')
+    ev('<DEFINE INNER2 () .Y>')
+    ev('<DEFINE OUTER2 (Y) #DECL ((Y) <SPECIAL FIX>) <INNER2>>')
+    ev('<DEFINE INNER3 () .Z>')
+    ev('<DEFINE OUTER3 (Z) <INNER3>>')
+    assert ev('<OUTER 5>') == '5'                     # checking off: all fine
+    ev('<SPECIAL-CHECK T>')
+    try:
+        with pytest.raises(Exception):
+            ev('<OUTER 5>')                           # UNSPECIAL crossed a call
+        assert ev('<OUTER2 5>') == '5'                # SPECIAL: visible below
+        with pytest.raises(Exception):
+            ev('<OUTER3 5>')                          # undeclared: default UNSPECIAL
+        assert ev('<+ <OUTER2 1> 1>') == '2'
+        ev('<SPECIAL-MODE SPECIAL>')
+        assert ev('<OUTER3 5>') == '5'                # default flipped
+        ev('<SPECIAL-MODE UNSPECIAL>')
+    finally:
+        ev('<SPECIAL-CHECK <>>')
+    assert ev('<OUTER 5>') == '5'
