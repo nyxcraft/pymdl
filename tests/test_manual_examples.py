@@ -1962,7 +1962,7 @@ def test_ch11_channels_and_chars(tmp_path):
     def ev(s):
         return unparse(evaluate(ip, read(s)))
     assert ev('<FILE-EXISTS? "DATA" "TXT">') == 'T'
-    assert ev('<FILE-EXISTS? "NOPE" "X">') == '#FALSE ()'
+    assert ev('<FILE-EXISTS? "NOPE" "X">') == '#FALSE ("FILE NOT FOUND" 0)'
     ev('<SET C <OPEN "READ" "DATA" "TXT">>')
     assert ev('<LENGTH <CHANLIST>>') == '1'
     assert ev('<NEXTCHR .C>') == '!\\<'                 # peek, no consume
@@ -1989,7 +1989,7 @@ def test_ch11_filesystem_and_dump(tmp_path):
     # RENAME: rename then delete
     assert ev('<RENAME "SRC" "TXT" TO "DST" "TXT">') == 'T'
     assert ev('<FILE-EXISTS? "DST" "TXT">') == 'T'
-    assert ev('<RENAME "DST" "TXT">') == 'T' and ev('<FILE-EXISTS? "DST" "TXT">') == '#FALSE ()'
+    assert ev('<RENAME "DST" "TXT">') == 'T' and ev('<FILE-EXISTS? "DST" "TXT">') == '#FALSE ("FILE NOT FOUND" 0)'
     # GC-DUMP / GC-READ round-trip
     ev('<SET D <OPEN "PRINT" "D" "GC">>'); ev('<GC-DUMP (1 2 3) .D>'); ev('<GC-DUMP "hi" .D>'); ev('<CLOSE .D>')
     ev('<SET R <OPEN "READ" "D" "GC">>')
@@ -2092,10 +2092,16 @@ def test_ch11_binary_gc_dump(tmp_path):
     # reconstructs the byte-size-8 BYTES (what ZIP does to load the .ZIP image)
     assert ev('<GC-READ <OPEN "READB" "zork1.zip">>') == '#8 {1 0 0 2 93 236 71 179}'
     assert ev('<BYTE-SIZE <GC-READ <OPEN "READB" "zork1.zip">>>') == '8'
-    # a STRUCTURE dumped to a PRINTB channel still serializes textually (so
-    # save-game GC-DUMP/GC-READ state round-trips unchanged)
-    ev('<SET S <OPEN "PRINTB" "save.dat">>'); ev('<GC-DUMP (1 2 3) .S>'); ev('<CLOSE .S>')
-    assert (tmp_path / "save.dat").read_bytes() == b'(1 2 3) '
+    # a STRUCTURE dumped to a PRINTB channel uses the graph format (11.5.1):
+    # GC-READ reproduces it "exactly, including sharing"
+    ev('<SET SH (1 2)>')
+    ev('<SET S <OPEN "PRINTB" "save.dat">>'); ev('<GC-DUMP (.SH .SH) .S>'); ev('<CLOSE .S>')
+    ev('<SET RB <OPEN "READB" "save.dat">>'); ev('<SET RD <GC-READ .RB>>'); ev('<CLOSE .RB>')
+    assert ev('.RD') == '((1 2) (1 2))'
+    assert ev('<==? <1 .RD> <2 .RD>>') == 'T'          # sharing survives
+    # and GC-DUMP with a FALSE returns the dump as a UVECTOR (of byte words)
+    ev('<SET UV <GC-DUMP (1 2) <>>>')
+    assert ev('<TYPE .UV>') == 'UVECTOR' and ev('<UTYPE .UV>') == 'FIX'
     # GC-DUMP of a BYTES to a TEXT channel is unchanged (textual)
     ev('<SET T <OPEN "PRINT" "b" "gc">>'); ev('<GC-DUMP <BYTES 8 9> .T>'); ev('<CLOSE .T>')
     assert (tmp_path / "b.gc").read_bytes() == b'#8 {9} '
@@ -2215,3 +2221,67 @@ def test_ch18_octal_sign_extension_and_overflow():
     import pytest as _pt
     with _pt.raises(Exception):
         ev('<* 1000000 1000000>')                    # 10^12 > 2^35-1
+
+
+def test_ch11_int_channels_binary_order_reset(tmp_path):
+    # docs/mdl/11-io.md -- 11.9 INT channels (char-source/sink functions and the
+    # -1||^C EOF signal), 11.4 buffer-first READB/PRINTB (Zork's sr.mud does
+    # <PRINTB <TOP .V> .CH> / <READB .V .CH>), 11.7.7 RESET semantics, 11.2.1
+    # OPEN failure shape, 11.5 dump of a cyclic structure.
+    ip = new_interpreter(); ip._file_root = str(tmp_path)
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    # INT read channel: chars come from a function; -1||^C ends the file
+    ev('<SET SRC-CHARS (!\\4 !\\2 !\\  !\\X)>')
+    ev('''<DEFINE SRC ()
+            <COND (<EMPTY? .SRC-CHARS> <CHTYPE *777777000003* CHARACTER>)
+                  (T <1 <PROG ((C .SRC-CHARS))
+                         <SET SRC-CHARS <REST .SRC-CHARS>> .C>>)>>''')
+    ev('<SET IC <OPEN "READ" "INT" ,SRC>>')
+    assert ev('<9 .IC>') == '"INT"'                     # real device slot
+    assert ev('<READ .IC>') == '42'                     # assembled from chars
+    assert ev('<READ .IC>') == 'X'                      # runs to the EOF signal
+    assert ev("<READ .IC '\"ATEOF\">") == '"ATEOF"'     # eof routine fires
+    assert ev('<READCHR .IC>') == '#FALSE ()'           # default eof value
+    # INT print channel: each CHARACTER handed to the sink function
+    ev('<SET GOT "">')
+    ev('<DEFINE SNK (C) <SET GOT <STRING .GOT <STRING .C>>>>')
+    ev('<SET OC <OPEN "PRINT" "INT:" ,SNK>>')
+    ev('<PRINC "ab" .OC>')
+    assert ev('.GOT') == '"ab"'
+    # READB/PRINTB, buffer first; READB at EOF evaluates its eof routine
+    ev('<SET V ![*101* *102*!]>')
+    ev('<SET O <OPEN "PRINTB" "B" "BIN">>'); ev('<PRINTB <TOP .V> .O>'); ev('<CLOSE .O>')
+    ev('<SET B <OPEN "READB" "B" "BIN">>'); ev('<SET U <IUVECTOR 2 0>>')
+    assert ev('<READB .U .B>') == '2' and ev('.U') == '![65 66!]'
+    assert ev("<READB .U .B '\"BEOF\">") == '"BEOF"'
+    ev('<CLOSE .B>')
+    # RESET an output channel: "destroying any output done to it so far"
+    ev('<SET O <OPEN "PRINT" "R" "OUT">>'); ev('<PRINC "XY" .O>'); ev('<RESET .O>')
+    ev('<PRINC "Z" .O>'); ev('<CLOSE .O>')
+    assert (tmp_path / "r.out").read_text() == "Z"
+    # RESET opens a CHANNEL-SUBR channel "just as if it had once been open"
+    (tmp_path / "c.in").write_text("ok")
+    ev('<SET NC <CHANNEL "READ" "C" "IN">>')
+    assert ev('<1 .NC>') == '0'                         # unopened
+    ev('<RESET .NC>')
+    assert ev('<READCHR .NC>') == '!\\o'                # now open at the start
+    ev('<CLOSE .NC>')
+    # failed open: #FALSE (reason:string file-spec:string status:fix)
+    assert ev('<OPEN "READ" "NO" "SUCH">') == \
+        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 0)'
+    assert ev('<RESET <CHANNEL "READ" "NO" "SUCH">>') == \
+        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 0)'
+    # GC-DUMP handles a self-referencing (cyclic) structure
+    # (PRINT of a cyclic structure PDL-overflows, ch7.8 -- evaluate without unparse)
+    ev('<SET CY [1 2]>'); evaluate(ip, read('<PUT .CY 2 .CY>'))
+    ev('<SET O <OPEN "PRINTB" "CY" "GC">>'); evaluate(ip, read('<GC-DUMP .CY .O>')); ev('<CLOSE .O>')
+    ev('<SET B <OPEN "READB" "CY" "GC">>'); evaluate(ip, read('<SET RD <GC-READ .B>>')); ev('<CLOSE .B>')
+    assert ev('<1 .RD>') == '1' and ev('<==? <2 .RD> .RD>') == 'T'
+    # PRINTSTRING returns the number of characters output (11.4.2.2)
+    ev('<SET O <OPEN "PRINT" "P" "S">>')
+    assert ev('<PRINTSTRING "abcdef" .O 3>') == '3'
+    ev('<CLOSE .O>')
+    # CHTYPE keeps the full word across WORD-primtype reinterpretation (ch6)
+    assert ev('<CHTYPE <CHTYPE *777777000003* CHARACTER> FIX>') == \
+        unparse(evaluate(ip, read('*777777000003*')))

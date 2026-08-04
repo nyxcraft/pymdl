@@ -190,13 +190,15 @@ def s_amp(interp, args):
 
 @subr("PRINTSTRING")
 def s_printstring(interp, args):
-    """<PRINTSTRING str [channel] [count]> — write (up to count chars of) str."""
+    """<PRINTSTRING str [channel] [count]> — write (up to count chars of) str;
+    return the number of characters output (ch11.4.2.2)."""
     s = args[0]
     if not isinstance(s, T.String):
         s = T.String(princ(s))
     n = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else len(s.value)
-    _emit(interp, s.value[:n], _chan_arg(args, 1), display=True)   # a STRING: display/raw
-    return s
+    out = s.value[:n]
+    _emit(interp, out, _chan_arg(args, 1), display=True)   # a STRING: display/raw
+    return T.Fix(len(out))
 
 
 def _fill_buf(buf, chunk):
@@ -293,6 +295,23 @@ def s_readstring(interp, args):
                 _ev.evaluate(interp, eof_routine)
             return T.Fix(0)
         return _readstring_file(buf, ch, data, args[2] if len(args) > 2 else None)
+    if getattr(ch, "_int_read", None) is not None:
+        # INT channel (ch11.9): pull characters from the source function until
+        # the buffer fills, a break character arrives, or the EOF signal.
+        from .. import eval as _ev
+        arg = args[2] if len(args) > 2 else None
+        buflen = min(len(buf.value) if isinstance(buf, T.String) else 200,
+                     arg.value if isinstance(arg, T.Fix) else 10 ** 9)
+        breaks = set(arg.value) if isinstance(arg, T.String) else set()
+        got = []
+        while len(got) < buflen:
+            c = _read_char(interp, [ch], peek=True)
+            if not isinstance(c, T.Character) or _int_char_str(c) in breaks:
+                break
+            _read_char(interp, [ch], peek=False)
+            got.append(_int_char_str(c))
+        _fill_buf(buf, "".join(got))
+        return T.Fix(len(got))
     line = interp._read_line()
     _fill_buf(buf, line)
     return T.Fix(len(line))
@@ -374,11 +393,58 @@ def s_read(interp, args):
                 from ..reader import _COMMENT_ATOM   # canonical, un-interned indicator
                 putprop(interp, ch, _COMMENT_ATOM, r.top_comment)
                 return obj
+        fn = getattr(ch, "_int_read", None)
+        if fn is not None:
+            # ch11.9: READ from an INT channel applies the char-source function
+            # "several times per call", assembling text until one object parses
+            # (attempted at whitespace boundaries) or the EOF signal arrives.
+            from .. import eval as _ev
+            acc = []
+            if getattr(ch, "_int_peek", None) is not None:
+                acc.append(_int_char_str(ch._int_peek)); ch._int_peek = None
+            while True:
+                c = _ev.apply_evaluated(interp, fn, [])
+                at_eof = _int_eof_char(c)
+                if not at_eof:
+                    acc.append(_int_char_str(c))
+                text = "".join(acc)
+                if (at_eof or (acc and acc[-1] in " \t\n\r>)]}")) and text.strip():
+                    try:
+                        return Reader(text, interp, read_table=rt).read()
+                    except Exception:
+                        if not at_eof:
+                            continue        # object still incomplete: keep pulling
+                if at_eof:
+                    if len(args) > 1:
+                        return _ev.evaluate(interp, args[1])
+                    return T.False_()
         line = interp._read_line()
         return _read1(line) if line else T.False_()
     finally:
         if bound:
             interp.unbind("OBLIST")
+
+
+def _int_eof_char(c):
+    """True for the INT-channel end-of-file signal (ch11.9): a CHARACTER word
+    with -1 in the left half and control-C (ITS) or control-Z (Tenex/Tops-20)
+    in the right."""
+    v = getattr(c, "word", None)
+    if v is None:
+        v = getattr(c, "value", None)
+    if not isinstance(v, int):
+        return False
+    v &= (1 << 36) - 1
+    return (v >> 18) == 0o777777 and (v & 0o777777) in (3, 0o32)
+
+
+def _int_char_str(c):
+    """The python character an INT function's CHARACTER return denotes."""
+    v = getattr(c, "ch", None)
+    if isinstance(v, str):
+        return v
+    v = getattr(c, "value", "")
+    return v if isinstance(v, str) else chr(v & 0o177)
 
 
 def _read_char(interp, args, peek):
@@ -423,13 +489,18 @@ def _read_char(interp, args, peek):
     fn = getattr(ch, "_int_read", None)
     if fn is not None:                       # INT channel: a function yields chars
         from .. import eval as _ev
-        if peek:
-            if getattr(ch, "_int_peek", None) is None:
-                ch._int_peek = _ev.apply_evaluated(interp, fn, [])
+        if peek and getattr(ch, "_int_peek", None) is not None:
             return ch._int_peek
-        if getattr(ch, "_int_peek", None) is not None:
+        if not peek and getattr(ch, "_int_peek", None) is not None:
             c = ch._int_peek; ch._int_peek = None; return c
-        return _ev.apply_evaluated(interp, fn, [])
+        c = _ev.apply_evaluated(interp, fn, [])
+        if _int_eof_char(c):                 # ch11.9: -1||^C (ITS) or -1||^Z (Tenex)
+            if len(args) > 1:                # end-of-file: the eof routine, if any
+                return _ev.evaluate(interp, args[1])
+            return T.False_()
+        if peek:
+            ch._int_peek = c
+        return c
     sty = getattr(ch, "_sty", None)
     if sty is not None:                      # STY pseudo-terminal (ch11.8)
         if not sty:                          # no input queued -> FIX -1, not eof/block
@@ -558,22 +629,31 @@ def s_filecopy(interp, args):
 
 @subr("GC-DUMP")
 def s_gc_dump(interp, args):
-    """<GC-DUMP object channel> — dump an object to a channel for later GC-READ.
+    """<GC-DUMP object printb:channel-or-false> — dump an object for GC-READ
+    (ch11.5.1), reproducing it "exactly, including sharing".
 
-    On a BINARY channel (OPEN "PRINTB") a PRIMTYPE BYTES is written as its raw
-    element bytes -- the PDP-10 binary GC-DUMP for the one case the toolchain
-    relies on: ZAP dumping the assembled byte-size-8 image to a ``.ZIP``, which
-    yields a real Z-machine file (not the printed ``#8 {..}`` text).  Otherwise --
-    a text channel, or a structured object we can't lay out in the historical
-    binary format -- it uses pymdl-native textual serialization (UNPARSE), which
-    round-trips any legible object via GC-READ (ch11.5.1), e.g. save-game state
-    dumped to a PRINTB channel and RESTOREd with GC-READ."""
+    On a BINARY channel (OPEN "PRINTB"/"PRINTO") a byte-size-8 BYTES is written
+    as its raw element bytes -- the one case where the dump IS the object's
+    content, which ZAP relies on to emit a real Z-machine ``.ZIP``.  Any other
+    object goes out in pymdl's graph format (gcdump.py: magic + shared-store
+    encoding, so REST-sharing and cycles survive).  With a FALSE instead of a
+    channel, the dump is returned as a UVECTOR of byte-valued words that can be
+    PRINTBed anywhere.  On a text channel the dump is textual UNPARSE (legible,
+    but sharing collapses on re-read).  PROCESS/LOCD/ASOC can't be dumped."""
+    from .. import gcdump
     obj = args[0] if args else T.False_()
     ch = args[1] if len(args) > 1 else None
+    if ch is None or isinstance(ch, T.False_):     # FALSE: dump into a UVECTOR
+        payload = gcdump.MAGIC + gcdump.encode(obj)
+        return T.Uvector([T.Fix(ord(c)) for c in payload])
     target = ch if getattr(ch, "_wbuf", None) is not None else None
-    if getattr(ch, "_binary", False) and isinstance(obj, T.Bytes):
-        raw = "".join(chr(x.value & 0xff) for x in obj.items if isinstance(x, T.Fix))
-        _emit(interp, raw, target)
+    if getattr(ch, "_binary", False):
+        if isinstance(obj, T.Bytes) and obj.byte_size == 8:
+            raw = "".join(chr(x.value & 0xff) for x in obj.items
+                          if isinstance(x, T.Fix))
+            _emit(interp, raw, target)
+        else:
+            _emit(interp, gcdump.MAGIC + gcdump.encode(obj), target)
     else:
         _emit(interp, unparse(obj) + " ", target)
     return obj
@@ -583,12 +663,19 @@ def s_gc_dump(interp, args):
 def s_gc_read(interp, args):
     """<GC-READ channel eof> — read one object dumped by GC-DUMP (ch11.5.2).
 
-    The inverse of GC-DUMP: on a BINARY channel (OPEN "READB") it reads the raw
-    bytes back into a byte-size-8 BYTES -- what ZIP does to load the .ZIP image
-    ZAP wrote with binary GC-DUMP.  On a text channel it reads one object with
-    textual READ, round-tripping GC-DUMP's UNPARSE (e.g. save-game state)."""
+    On a BINARY channel (OPEN "READB"): a graph-format dump (recognized by its
+    magic) reconstructs the object exactly, sharing included; anything else is
+    raw image bytes, read back into a byte-size-8 BYTES (what ZIP does to load
+    the .ZIP image ZAP wrote).  On a text channel it reads one object with
+    textual READ, round-tripping GC-DUMP's UNPARSE."""
+    from .. import gcdump
     ch = args[0] if args else None
     data = getattr(ch, "_filedata", None)
+    if data is not None and data.startswith(gcdump.MAGIC, ch._filepos):
+        obj, ch._filepos = gcdump.decode(interp, data,
+                                         ch._filepos + len(gcdump.MAGIC))
+        _sync_access(ch)
+        return obj
     if getattr(ch, "_binary", False) and data is not None:
         raw = data[ch._filepos:]
         ch._filepos = len(data)
@@ -600,15 +687,28 @@ def s_gc_read(interp, args):
     return s_read(interp, args)
 
 
+def _buf_chan(args):
+    """(buffer, channel) from READB/PRINTB args — manual order is buffer first
+    (ch11.4, and Zork's sr.mud <PRINTB <TOP .V> .CH>); tolerate the reverse."""
+    a = args[0] if args else None
+    b = args[1] if len(args) > 1 else None
+    if getattr(a, "type_name", "") == "CHANNEL":
+        return b, a
+    return a, b
+
+
 @subr("READB")
 def s_readb(interp, args):
-    """<READB channel uvector ...> — binary read: fill UVECTOR with successive
-    byte codes from the channel; return the count actually read (ch11.4.1.1)."""
-    ch = args[0] if args else None
-    uv = args[1] if len(args) > 1 else None
+    """<READB buffer channel [eof]> — binary read: fill the UVECTOR with
+    successive byte codes; return the count actually read (ch11.4.1.1).  An
+    attempt to read at EOF evaluates the eof routine if given."""
+    uv, ch = _buf_chan(args)
     data = getattr(ch, "_filedata", None)
     if data is None or not isinstance(uv, T._Seq):
         return T.Fix(0)
+    if ch._filepos >= len(data) and len(args) > 2:   # at EOF already
+        from .. import eval as _ev
+        return _ev.evaluate(interp, args[2])
     pos, got = ch._filepos, 0
     for i in range(1, uv.length() + 1):
         if pos >= len(data):
@@ -621,10 +721,9 @@ def s_readb(interp, args):
 
 @subr("PRINTB")
 def s_printb(interp, args):
-    """<PRINTB channel uvector> — binary write: emit each FIX of UVECTOR as a byte
-    to the channel; return the UVECTOR (ch11.4.2.1)."""
-    ch = args[0] if args else None
-    uv = args[1] if len(args) > 1 else (args[0] if args else None)
+    """<PRINTB buffer channel> — binary write: emit each FIX of the UVECTOR as a
+    byte to the channel; return the buffer (ch11.4.2.1)."""
+    uv, ch = _buf_chan(args)
     target = ch if getattr(ch, "_wbuf", None) is not None else None
     if isinstance(uv, T._Seq):
         s = "".join(chr(x.value & 0xff) for x in uv.items if isinstance(x, T.Fix))

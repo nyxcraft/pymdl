@@ -720,7 +720,6 @@ def s_channel(interp, args):
     import os
     from .system import _channel, _set_channel_names, _candidate_paths
     ch = _channel(0)
-    ch.store.extend(T.Fix(0) for _ in range(30 - len(ch.store)))
     if args and isinstance(args[0], T.String):
         ch.set(2, args[0])                      # slot 2: the mode STRING
     strs = [a for a in args[1:] if isinstance(a, T.String)]

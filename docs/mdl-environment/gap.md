@@ -111,6 +111,11 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
     "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone
     (§11.10).
+  - Binary channels are byte-granular, not 36-bit-word-granular: a `PRINTB`/`READB` element
+    is one host byte (values masked to 8 bits), and `FILE-LENGTH` reports exact host sizes —
+    `"READ"`-mode lengths aren't rounded up to the ITS 5-chars-per-word multiple, and
+    `"READB"`-mode "words" are bytes (§11.4, §11.7.5).  Host files are byte streams; `DFL`'s
+    `COPY-TO-CHR` copies `<FILE-LENGTH>` chars and relies on the exact count.
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:

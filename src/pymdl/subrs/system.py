@@ -49,26 +49,58 @@ def s_endblock(interp, args):
 
 @subr("RESET")
 def s_reset(interp, args):
-    """<RESET channel> — rewind the channel to its beginning (ch11.7.7).  A file
-    read channel goes back to byte 0; a write channel back to the buffer start;
-    the TTY has nothing to rewind."""
+    """<RESET channel> — "like OPENing it afresh, with only the file-name slots
+    preserved" (ch11.7.7).  A named file channel re-opens from its mode/name
+    slots: input back to the start; output starts the file over -- destroying
+    prior output unless the mode is "PRINTO" (which re-seeds from the file); an
+    unopened CHANNEL (from the CHANNEL SUBR) opens for the first time.  A
+    failed opening returns OPEN's #FALSE (reason file-spec status).  The TTY
+    and INT/STY/NET channels have nothing to re-open and just rewind."""
     ch = args[0] if args else None
+    if getattr(ch, "type_name", "") != "CHANNEL":
+        return ch if ch is not None else T.False_()
+    special = any(getattr(ch, a, None) is not None
+                  for a in ("_int_read", "_int_write", "_sty", "_net_sock"))
+    mode = ch.nth(2)
+    fn1 = ch.nth(3)
+    names = [s if isinstance(s, T.String) else T.String("")
+             for s in (ch.nth(i) for i in (3, 4, 5, 6))]   # positional: keep ""s
+    if (not special and isinstance(mode, T.String)
+            and isinstance(fn1, T.String) and fn1.value):
+        res = s_open(interp, [mode] + names)
+        if isinstance(res, T.False_):
+            return res
+        for a in ("_filedata", "_filepos", "_wbuf", "_wpos", "_wpath",
+                  "_binary", "_eof"):
+            if a in ch.__dict__:
+                del ch.__dict__[a]
+            if a in res.__dict__:
+                ch.__dict__[a] = res.__dict__[a]
+        for i in list(range(1, 3)) + list(range(7, 20)):   # all but the name slots
+            if i <= res.length():
+                ch.set(i, res.nth(i))
+        chans = interp.__dict__.setdefault("_channels", [])
+        chans[:] = [c for c in chans if c is not res]
+        if not any(c is ch for c in chans):
+            chans.append(ch)
+        return ch
     if getattr(ch, "_filedata", None) is not None:
         ch._filepos = 0
-    elif getattr(ch, "_wbuf", None) is not None:
+    elif not special and getattr(ch, "_wbuf", None) is not None:
+        ch._wbuf[:] = []                    # nameless output: start over (11.7.7)
         ch._wpos = 0
-    return ch if ch is not None else T.False_()
+    return ch
 
 
 @subr("FILE-EXISTS?")
 def s_file_exists(interp, args):
     """<FILE-EXISTS? name1 name2 dev snm> — T if the named file exists under the
-    file root, else #FALSE (ch11.2.4)."""
+    file root, else #FALSE (reason status) (ch11.2.4)."""
     import os
     for c in _candidate_paths(interp, args):
         if os.path.isfile(c):
             return T.Atom("T")
-    return T.False_()
+    return T.False_([T.String("FILE NOT FOUND"), T.Fix(0)])
 
 
 @subr("CHANLIST")
@@ -758,6 +790,17 @@ def s_nets(interp, args):
     return args[0] if args else T.False_()
 
 
+def _open_fail(parts, reason="FILE NOT FOUND"):
+    """OPEN's failure value, ch11.2.1: #FALSE (reason:string file-spec:string
+    status:fix).  The status stays a FIX -- RECOPEN probes <3 .CH> for the
+    ITS-specific error codes and must fall through on this generic one."""
+    parsed = _parse_filespec(parts) or ("", "", "", "")
+    dev, snm, fn1, fn2 = parsed
+    spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "",
+                          fn1, " " + fn2 if fn2 else "")
+    return T.False_([T.String(reason), T.String(spec), T.Fix(0)])
+
+
 @subr("OPEN")
 def s_open(interp, args):
     """<OPEN mode name1 name2 dev snm>.  Serves real files under the version's
@@ -775,6 +818,8 @@ def s_open(interp, args):
            for a in args):
         fn = next((a for a in args if T.is_applicable(a)), None)
         ch = _channel(); ch.set(1, T.Fix(1))
+        ch.set(2, T.String(mode or "READ"))
+        ch.set(5, T.String("INT")); ch.set(9, T.String("INT"))
         if mode.startswith("READ"):
             ch._int_read = fn
         else:
@@ -790,6 +835,8 @@ def s_open(interp, args):
     if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "STY"
            for a in args):
         ch = _channel(); ch.set(1, T.Fix(1))
+        ch.set(2, T.String(mode or "READ"))
+        ch.set(5, T.String("STY")); ch.set(9, T.String("STY"))
         if mode.startswith("READ"):
             ch._sty = []                               # queued input CHARACTERs
         else:
@@ -812,19 +859,16 @@ def s_open(interp, args):
         # real file and then <READ> it -- which falls through to TTY input and exits).
         # Other modes (PRINT/...) keep the idle-channel behavior (write to nowhere).
         if mode.startswith("READ"):
-            return T.False_([T.Fix(0), T.Fix(0), T.Fix(0)])
+            return _open_fail(args[1:])
         return _channel()
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
         if path is None:
-            # A failed OPEN is a FALSE carrying items, so callers that probe the
-            # error code -- RECOPEN does <3 .CH> -- don't fault; item 3 is a
-            # generic "not found" (not ITS file-busy/no-access), so RECOPEN falls
-            # through to creating the log with OPEN "PRINT".
-            return T.False_([T.Fix(0), T.Fix(0), T.Fix(0)])
+            return _open_fail(args[1:])
         ch = _channel()
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
+        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
         # newline="" disables universal-newline translation: an MDL program reads
         # the file as a raw character stream and CR (ASCII 13) is significant -- e.g.
         # ZAP's FLUSH-COMMENT scans <READCHR> until <ASCII 13>, so stripping CR from
@@ -838,7 +882,7 @@ def s_open(interp, args):
         return ch
     if mode.startswith("PRINT"):
         if not cands:
-            return T.False_()
+            return _open_fail(args[1:], "NO FILE NAME")
         path = cands[0]                                # write to the sname subdir
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # "PRINTB" is a BINARY output channel (ch11.2): GC-DUMP/PRINTB write raw
@@ -848,6 +892,7 @@ def s_open(interp, args):
         seed = mode in ("PRINTO", "PRINTI") and os.path.isfile(path)
         ch = _channel()
         ch.set(1, T.Fix(1))
+        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path

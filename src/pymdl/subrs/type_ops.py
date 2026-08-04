@@ -43,9 +43,14 @@ def s_chtype(interp, args):
     # the word (ch6): a CHARACTER's word is its ASCII code (<CHTYPE !\Q FIX> => 81)
     # and back (<CHTYPE 65 CHARACTER> => !\A).  EDIT/ZAP compare chars this way.
     if name == "FIX" and isinstance(obj, T.Character):
-        return T.Fix(ord(obj.ch))
+        return T.Fix(getattr(obj, "word", ord(obj.ch)))
     if name == "CHARACTER" and isinstance(obj, T.Fix):
-        return T.Character(chr(obj.value & 0x7F))
+        c = T.Character(chr(obj.value & 0x7F))
+        if obj.value & ~0x7F:
+            # the full 36-bit word survives the reinterpretation (ch6) -- e.g.
+            # the INT-channel EOF signal *777777000003* (-1 || ^C, ch11.9)
+            c.word = obj.value
+        return c
     # FLOAT and FIX are both PRIMTYPE WORD; CHTYPE reinterprets the 36-bit PDP-10
     # word (ch6), so <CHTYPE <MIN> FIX> (greatest FLOAT) => 2^35-1, not a relabel.
     if name == "FIX" and isinstance(obj, T.Float):
