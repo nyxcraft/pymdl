@@ -1341,7 +1341,7 @@ def test_appendix2_added_primitives():
         ('<TYPE <INTERRUPTS>>', 'OBLIST'),           # ch21.1
         ('<TYPE <ERRORS>>', 'OBLIST'),               # ch16 / appendix-4
         ('<RUNINT <FUNCTION (X) <* .X 3>> 4>', '12'),  # ch21.5.2 apply a handler
-        ('<SQUOTA 0>', '#FALSE ()'),                 # ITS quota: n/a
+        ('<SQUOTA 0>', '#FALSE ()'),                 # squoze 0 = no such symbol
         ('<ISTORAGE 3 7>', '![7 7 7!]'),             # immovable block -> IUVECTOR
     ])
 

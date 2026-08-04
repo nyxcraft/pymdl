@@ -213,15 +213,19 @@ def s_squota(interp, args):
     image here, so the address is a stable per-symbol stand-in FIX --
     self-consistent within a session, which is what the era code needs."""
     key = args[0] if args else T.False_()
-    if isinstance(key, T.Fix):
-        name = str(key.value)
-    elif isinstance(key, T.Atom):
+    if isinstance(key, T.Atom):
         name = key.name
     elif isinstance(key, T.String):
         name = key.value
-    elif getattr(key, "primtype", None) == "WORD":
-        name = str(getattr(key, "value", 0))
+    elif isinstance(key, T.Fix) or getattr(key, "primtype", None) == "WORD":
+        v, name = getattr(key, "value", 0), ""
+        for _ in range(6):                      # decode the radix-50 symbol name
+            v, d = divmod(v, 40)
+            name = _SQUOZE_CHARS[d] + name
+        name = name.strip()
     else:
+        return T.False_()
+    if not name:                                # no such interpreter symbol
         return T.False_()
     tab = interp.__dict__.setdefault("_squota_tab", {})
     if name not in tab:
