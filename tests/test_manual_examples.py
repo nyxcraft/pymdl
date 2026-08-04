@@ -822,7 +822,7 @@ def test_env_ch5_compiler_directives():
                 'FILE-ASSEMBLE', 'ASSEMBLE', 'ASSEM'):
         with pytest.raises(MDLError) as exc:
             evaluate(ip, read('<%s FOO>' % drv))
-        assert 'no compiler' in str(exc.value)
+        assert 'no code-generating compiler' in str(exc.value)
     # things "under" a compile are unreachable, so they keep the generic error
     with pytest.raises(MDLError) as exc:
         evaluate(ip, read('<GROUP-GLUE>'))

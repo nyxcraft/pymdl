@@ -406,9 +406,10 @@ class Interpreter:
                 return stk[-1]
         if name in _COMPILER_DIRECTIVES:
             raise Unbound(
-                f"{name}: pymdl has no compiler/assembler -- it interprets MDL "
-                f"source directly, with no PDP-10 code generation, so this "
-                f"directive has no analog (MDL-environment manual ch5/ch7). "
-                f"Note: this does not affect the corpus's `<LOOKUP \"COMPILE\" "
-                f"<ROOT>>` compile-mode gate, which correctly stays #FALSE.")
+                f"{name}: pymdl has no code-generating compiler/assembler -- it "
+                f"interprets MDL source directly (MDL-environment manual ch5/ch7). "
+                f"<USE \"COMPILE\"> loads the ch5.1.1 interface (COMPILE / "
+                f"FILE-COMPILE / FCOMP / STATUS) producing RSUBRs whose code is "
+                f"the interpreted FUNCTION.  Either way the corpus's `<LOOKUP "
+                f"\"COMPILE\" <ROOT>>` compile-mode gate correctly stays #FALSE.")
         raise Unbound(f"undefined function / unassigned atom: {name}")

@@ -46,27 +46,21 @@ are listed.
     serves is the pymac library, so its `FIXUP` base is empty and free-storage figures are
     zero (a directory-backed base has no database file to fragment), and 'file' locations
     are paths rather than block numbers.
-- **Chapter 5 (the compiler).** Differences (no compiler / RSUBR code generation / object
-  files — out of scope as machinery; the type info it optimizes with, DECL/NEWTYPE/SPECIAL,
-  is enforced at runtime instead, and FLOAD is present).  These are deliberately **not
-  interned on any oblist**: the game corpus uses the *absence* of the `COMPILE` atom in
-  `<ROOT>` as its compile-vs-interpret flag (`<COND (<NOT <LOOKUP "COMPILE" <ROOT>>>
-  …interpret-path…)>`, also `GROUP-GLUE` in INITIAL, §6), so interning a `COMPILE` SUBR
-  would flip that gate and drive the corpus down its compile-only branches.  Instead the
-  top-level drivers are recognized at eval's "unbound head" site (`env._COMPILER_DIRECTIVES`)
-  and raise a clear "pymdl has no compiler" diagnostic when *applied*, without ever going
-  where `LOOKUP` finds them.
-  - `COMPILE` (§5.1.1, driver) — applying it raises the clear diagnostic.
-  - `FILE-COMPILE` (§5.1.1, driver) — clear diagnostic.
-  - `FCOMP` (§5.1.1, driver) — clear diagnostic.
-  - `PCOMP` (§5.1.1, driver) — clear diagnostic.
-  - `NPCOMP` (§5.1.1, driver) — clear diagnostic.
-  - `COMBAT` (§5.2, plan-file front-end) — clear diagnostic.
-  - `STATUS` (§5.1.1, driver): left to the generic unbound error, not the compiler
-    diagnostic — the name is too generic to claim unambiguously.
-
-  (`RSUBR`/`RSUBR-ENTRY` do exist as TYPEs for reading compiled-file structure; their
-  PDP-10 code bodies aren't executed.)
+- **Chapter 5 (the compiler).** Differences (the type information it optimizes with —
+  DECL/NEWTYPE/SPECIAL — is enforced at runtime instead):
+  - No code generation: `<USE "COMPILE">` loads the §5.1.1 interface — `COMPILE`/
+    `COMPILE-GROUP` wrap FUNCTIONs into RSUBRs whose code slots hold the applicable
+    (interpreted) substitutes, ch19's compiled form; `FILE-COMPILE` writes the
+    call-graph-ordered output file (failures left unchanged) with a RECORD file; `FCOMP`
+    drives it; `STATUS` reports progress — but the result runs at interpreted speed and
+    the §5.3 compiler passes don't exist.  Until USEd the drivers stay un-interned
+    (applying one raises the no-compiler diagnostic), and the corpus's
+    `<LOOKUP "COMPILE" <ROOT>>` interpret-vs-compile gate stays `#FALSE` either way —
+    the package's ENTRYs live on its own OBLIST, as with a separately-loaded compiler MDL.
+  - `PCOMP`/`NPCOMP` (the installed-vs-newer compiler *programs*): a single compiler here,
+    both collapse into `FILE-COMPILE`/`FCOMP`.
+  - `COMBAT` (§5.2, the interactive plan-file front-end and batch queue): not implemented;
+    plan specifications go to `FCOMP` directly.
 - **Chapter 6 (making it run faster).** Differences (compiled-code performance / GC pressure;
   no analog — pymdl uses Python's memory management; the runtime `TEMPLATE` type is implemented
   and `PURIFY` is a correct no-op):

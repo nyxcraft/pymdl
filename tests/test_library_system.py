@@ -198,8 +198,8 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '4'   # two pymacs + built-in "LUP" and "DBMAIN"
-    assert ev(ip, '<L-COUNTE>') == '17'  # their entries + LUP's 7 + DBMAIN's 8
+    assert ev(ip, '<L-COUNTP>') == '5'   # two pymacs + built-in LUP/DBMAIN/COMPILE
+    assert ev(ip, '<L-COUNTE>') == '22'  # their entries + LUP 7 + DBMAIN 8 + COMPILE 5
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
     assert 'greet.py' in ev(ip, '<L-FILE "GREET">')
 
@@ -231,7 +231,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '61'  # datfile packages + built-ins "LUP","DBMAIN"
+    assert ev(ip, '<L-COUNTP>') == '62'  # datfile packages + the built-in pymacs
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
@@ -426,3 +426,46 @@ def test_dbmain_over_the_pymac_library(tmp_path):
     ip.out = io.StringIO()
     assert ev(ip, '<DELETE "SAV MATHX">') == 'T'       # immediate: no demon
     assert not (tmp_path / "mathx.py").exists()
+
+
+def test_compile_package(tmp_path):
+    # env-manual ch5.1.1 via the loadable "COMPILE" package: pymdl's compiled
+    # form is ch19's -- an RSUBR whose code slot is the applicable (interpreted)
+    # FUNCTION.  FILE-COMPILE orders by call graph, replaces DEFINEs with
+    # <SETG name rsubr> in the output, leaves failures unchanged, and keeps a
+    # RECORD file; the output loads in a fresh interpreter and runs; STATUS
+    # reports the compilation.  The corpus's <LOOKUP "COMPILE" <ROOT>> gate
+    # stays #FALSE even after <USE "COMPILE"> (ENTRYs live on the package
+    # OBLIST, as with a separately-loaded compiler MDL).
+    import io
+    (tmp_path / "prog.mud").write_text(
+        '<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n'
+        '<SETG K 9>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'
+    ip.out = io.StringIO()
+    assert ev(ip, '<USE "COMPILE">') == 'USE'
+    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'   # the gate holds
+    ip.out = io.StringIO()
+    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.nbin"'
+    rec = (tmp_path / "prog.record").read_text()
+    assert "compiled LEAF" in rec and "compiled MID" in rec
+    assert rec.index("compiled LEAF") < rec.index("compiled MID")   # leaves first
+    out = (tmp_path / "prog.nbin").read_text()
+    assert out.startswith("<SETG LEAF #RSUBR [#FUNCTION")
+    assert "<SETG K 9>" in out                        # non-DEFINE forms unchanged
+    # the compiled file loads into a FRESH interpreter and runs
+    from pymdl.loader import load_source
+    j = pymdl.new_interpreter(); j._file_root = str(tmp_path)
+    rep = load_source(j, path=str(tmp_path / "prog.nbin"))
+    assert rep.ok == rep.total
+    assert ev(j, '<TYPE ,MID>') == 'RSUBR'
+    assert ev(j, '<MID 5>') == '7'
+    # STATUS reports the finished compilation
+    ip.out = buf = io.StringIO()
+    assert ev(ip, '<STATUS>') == 'T'
+    assert "Group: PROG" in buf.getvalue() and "Compiled 2 of 2" in buf.getvalue()
+    # COMPILE of one FUNCTION prints its RSUBR counterpart
+    ip.out = buf = io.StringIO()
+    ev(ip, '<COMPILE MID>')
+    assert buf.getvalue().startswith("#RSUBR [#FUNCTION ((X)")

@@ -26,7 +26,7 @@ import os
 
 from . import types as T
 
-_META_NAMES = ("PACKAGE", "ENTRIES", "RENTRIES", "USES", "DATUM")
+_META_NAMES = ("PACKAGE", "ENTRIES", "RENTRIES", "USES", "DATUM", "AUTOLOAD")
 
 
 def _read_meta(path):
@@ -83,6 +83,7 @@ def catalog(interp, refresh=False):
                 "rentries": [str(e) for e in meta.get("RENTRIES", [])],
                 "path": os.path.join(d, fn),
                 "library": os.path.basename(d.rstrip(os.sep)) or d,
+                "autoload": bool(meta.get("AUTOLOAD", True)),
             })
     interp._pymac_catalog = (list(dirs), cat)
     return cat
@@ -93,7 +94,9 @@ def entry_index(interp):
     dynamic loader uses -- pymac packages have runnable bodies)."""
     idx = {}
     for pkg, info in catalog(interp).items():
-        for e in info["entries"] + info["rentries"]:
+        if not info.get("autoload", True):
+            continue          # explicit <USE> only (e.g. "COMPILE", like the
+        for e in info["entries"] + info["rentries"]:      # real compiler MDL)
             idx.setdefault(e, set()).add(pkg)
     return idx
 
