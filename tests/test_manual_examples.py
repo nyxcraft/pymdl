@@ -2287,3 +2287,58 @@ def test_ch11_int_channels_binary_order_reset(tmp_path):
     # CHTYPE keeps the full word across WORD-primtype reinterpretation (ch6)
     assert ev('<CHTYPE <CHTYPE *777777000003* CHARACTER> FIX>') == \
         unparse(evaluate(ip, read('*777777000003*')))
+
+
+def test_ch14_newtype_decl_value_check_and_depth():
+    # docs/mdl/14-data-type-declarations.md -- 14.6 NEWTYPE DECL enforcement on
+    # CHTYPE and #TYPE literals (the COMPLEX-NUMBER / BAR / OOPS examples),
+    # 14.7.1 (VALUE) result checking, and era-deep [REST] checking.
+    import pytest
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    # -- COMPLEX-NUMBER (14.6): the pattern rides the (type DECL) association
+    ev("<NEWTYPE COMPLEX-NUMBER VECTOR '<<PRIMTYPE VECTOR> FLOAT FLOAT>>")
+    assert ev("<GET COMPLEX-NUMBER DECL>") == '<<PRIMTYPE VECTOR> FLOAT FLOAT>'
+    assert ev("<CHTYPE [1.0 2.0] COMPLEX-NUMBER>") == '#COMPLEX-NUMBER [1.0 2.0]'
+    with pytest.raises(Exception):
+        ev("<CHTYPE [1.0 2] COMPLEX-NUMBER>")            # manual: an error
+    with pytest.raises(Exception):
+        ev("#COMPLEX-NUMBER [1.0 2]")                    # reader literal checked too
+    # replacing the Pattern via the association takes effect
+    ev("<PUT COMPLEX-NUMBER DECL '<<PRIMTYPE VECTOR> [REST FIX]>>")
+    assert ev("<CHTYPE [1 2 3] COMPLEX-NUMBER>") == '#COMPLEX-NUMBER [1 2 3]'
+    # -- the recursive BAR example (14.6)
+    ev("<NEWTYPE BAR LIST>")
+    ev("<SET A #BAR (#BAR () 1 1.2 GRITCH)>")            # pre-DECL: unchecked
+    ev("<NEWTYPE BAR LIST '<<PRIMTYPE LIST> BAR [REST FIX FLOAT ATOM]>>")
+    with pytest.raises(Exception):
+        ev("<CHTYPE <1 .A> <TYPE <1 .A>>>")              # "even this" errors: empty
+    # -- the OOPS example (14.6): a TYPE atom is an EXACT type test
+    ev("<NEWTYPE OOPS LIST '<LIST ATOM FLOAT>>")
+    ev("<SET A <CHTYPE (E 2.71828) OOPS>>")
+    with pytest.raises(Exception):
+        ev("<CHTYPE .A OOPS>")                           # head LIST != TYPE OOPS
+    assert ev("<CHTYPE <CHTYPE .A LIST> OOPS>") == '#OOPS (E 2.71828)'   # workaround
+    # -- DECL-CHECK <> disables all of it (14.7.1)
+    ev("<DECL-CHECK <>>")
+    assert ev("<CHTYPE (X) OOPS>") == '#OOPS (X)'
+    ev("<DECL-CHECK T>")
+    # -- (VALUE) result checking (14.7.1), FUNCTION and PROG
+    ev("<DEFINE BADV (N) #DECL ((N) FIX (VALUE) FLOAT) .N>")
+    with pytest.raises(Exception):
+        ev("<BADV 5>")
+    ev("<DEFINE GOODV (N) #DECL ((N) FIX (VALUE) FLOAT) 1.5>")
+    assert ev("<GOODV 5>") == '1.5'
+    with pytest.raises(Exception):
+        ev("<PROG () #DECL ((VALUE) FIX) <RETURN GRR>>")
+    # -- [REST ...] tails are checked in FULL, as the era interpreter's were
+    # (14.2's advice to prefer [1 FIX] in a MAPR exists because of that cost)
+    ev("<DEFINE TAKESL (L) #DECL ((L) <LIST [REST FIX]>) <LENGTH .L>>")
+    assert ev("<TAKESL (1 2 3)>") == '3'
+    with pytest.raises(Exception):
+        ev("<TAKESL (1 X 3)>")                           # deep: tail atom caught
+    # -- the era interpreter-internals oblist: CLEAN's IGNOBL needs the
+    # association to yield a real OBLIST
+    assert ev("<TYPE <GET MUDDLE OBLIST>>") == 'OBLIST'

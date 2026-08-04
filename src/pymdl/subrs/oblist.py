@@ -66,7 +66,11 @@ def intern_builtins(interp) -> None:
     # OBLIST association (ch15.2.2) -- npck itself does <GET <LOOKUP "INITIAL"
     # <ROOT>> OBLIST>, and CRITIC's bare INITIAL must resolve to this atom.
     from .assoc import putprop
-    for obname in ("INITIAL", "ROOT"):
+    # MUDDLE is the interpreter-internals oblist of the era builds: not in the
+    # manual, but era tools know it (CLEAN's IGNOBL is (<ROOT> <GET MUDDLE
+    # OBLIST>), DECLed <LIST [REST OBLIST]>, so the association must yield a
+    # real OBLIST).
+    for obname in ("INITIAL", "ROOT", "MUDDLE"):
         atom = root.table.get(obname)
         if atom is None:
             atom = root.table[obname] = T.Atom(obname, _tag(root))

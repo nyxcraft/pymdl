@@ -444,6 +444,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         if getattr(b, "type_name", None) == "DECL":
                             continue
                         result = evaluate(interp, b)
+                    if pushed_decl:                      # (VALUE) decl, 14.7.1
+                        _decl.check_value(interp, fn_decls, result, "FUNCTION")
                     return result
                 except AgainTransfer as ag:
                     if ag.activation is act:
@@ -451,6 +453,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     raise
                 except ReturnTransfer as rt:
                     if rt.activation is act:
+                        if pushed_decl:                  # (VALUE) decl, 14.7.1
+                            _decl.check_value(interp, fn_decls, rt.value, "FUNCTION")
                         return rt.value
                     raise
         finally:

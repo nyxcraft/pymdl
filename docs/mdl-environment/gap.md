@@ -123,15 +123,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** Differences:
-  - The runtime SET/arg DECL enforcement checks `[REST …]`/`[OPT …]` tails *shallowly*
-    (only the first repetition), so a wrong-typed later element passes during a `SET` or
-    function call (§14.2/14.8). Deliberate: deep checking is slower and the game's own DECLs
-    aren't all deeply satisfied, so the sources only load clean shallow. (`DECL?` itself is
-    deep, per §14.8.)
-  - A `NEWTYPE`'s optional DECL isn't enforced on `CHTYPE` (§14.6): `<CHTYPE [1.0 2] CNUM>`
-    succeeds though `CNUM`'s decl requires two `FLOAT`s. Closing it needs a recursion/cycle
-    guard in the matcher — the game's NEWTYPEs are recursively DECLed, so naive enforcement
-    RecursionErrors during load.
+  - `SPECIAL-CHECK` stores its on/off state but specialty is never actually enforced
+    (§14.7.2): pymdl (like an interpreter with no compiler) binds everything dynamically, so
+    an `UNSPECIAL` misdeclaration that would break compiled code cannot be made to fail at
+    run time.
 - **Chapter 15 (lexical blocking / OBLISTs).** Differences:
   - Recursive trailers `B!-A!-OB` (B in the OBLIST named by the ATOM A in OB, §15.3) aren't
     read. The reader change is small, but the only occurrences are library-internal

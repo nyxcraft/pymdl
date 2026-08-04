@@ -188,11 +188,12 @@ class Interpreter:
         # DECL checking is ON by default, matching MDL's documented initial state
         # ("In an initial MDL DECL checking is on" -- ch14.7.1).  The checker now
         # implements faithful MDL semantics -- minimum-length positional patterns
-        # (ch14.2) and shallow [REST] checking (ch14) -- so all three Zork sources
-        # (12-15 / 01-28 / 04-02) load clean.  <DECL-CHECK <>> turns it off;
-        # interp.decl_deep switches REST checking to exhaustive (audit) mode.
+        # (ch14.2) and full [REST] checking, as the era interpreter did -- and all
+        # three Zork sources (12-15 / 01-28 / 04-02) load clean under it.
+        # <DECL-CHECK <>> turns enforcement off; clearing interp.decl_deep opts
+        # into first-period-only (shallow) REST checking.
         self.enforce_decl = True
-        self.decl_deep = False
+        self.decl_deep = True
         self._any_stepping = 0               # >0 when a PROCESS is 1STEP'd (ch20.7.6)
         self._int_armed = 0                  # >0 when interrupt timers are armed (ch21.8)
         self._int_tick = 0                   # eval-poll throttle counter

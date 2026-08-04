@@ -64,7 +64,26 @@ def s_chtype(interp, args):
         raise MDLError("CHTYPE: not a type", ty)
     if getattr(obj, "primtype", None) != target_prim:
         raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
+    check_newtype_decl(interp, obj, ty)
     return _shallow_copy(obj).chtype(name)
+
+
+def check_newtype_decl(interp, obj, ty):
+    """14.6: an object about to be CHTYPEd (or read as a #TYPE literal) to a
+    NEWTYPE that carries the optional DECL Pattern must satisfy it -- when DECL
+    checking is on (14.7.1).  The Pattern lives in the (type-atom, DECL)
+    association, so a PUT there replaces the check."""
+    name = ty.name if isinstance(ty, T.Atom) else ty
+    if not getattr(interp, "enforce_decl", False):
+        return
+    if name not in getattr(interp, "newtypes", {}):
+        return
+    from ..decl import _named_decl, matches
+    pat = _named_decl(interp, ty if isinstance(ty, T.Atom) else T.Atom(name))
+    if pat is not None and not matches(interp, obj, pat):
+        raise MDLError(
+            "DECL violation: CHTYPE to %s does not satisfy its NEWTYPE DECL"
+            % name, obj)
 
 
 @subr("CHUTYPE")
@@ -119,6 +138,12 @@ def s_newtype(interp, args):
     if not (isinstance(name, T.Atom) and isinstance(primtype, T.Atom)):
         raise MDLError("NEWTYPE needs (ATOM ATOM ...)", name)
     interp.newtypes[name.name] = primtype.name
+    if len(args) > 2:
+        # 14.6: the optional QUOTEd Pattern is saved as an association (item =
+        # the TYPE's ATOM, indicator = DECL) and checked on every CHTYPE to the
+        # NEWTYPE; a later NEWTYPE or a PUT into the association replaces it.
+        from .assoc import putprop
+        putprop(interp, name, T.Atom("DECL"), args[2])
     return name
 
 

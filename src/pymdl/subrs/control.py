@@ -149,11 +149,13 @@ def _run_prog(interp, forms, loop):
         if actname:
             interp.bind(actname, _act_atom(act)); bound.append(actname)
 
+        prog_decls = {}
         if interp.enforce_decl:     # track this PROG's #DECL, like a FUNCTION's, so
             from ..decl import parse_decl   # mid-body <SET>s are checked and
             for b in body:                 # <GET-DECL <LLOC local>> finds it (14.7.3)
                 if getattr(b, "type_name", None) == "DECL":
-                    interp.__dict__.setdefault("_decl_stack", []).append(parse_decl(b))
+                    prog_decls = parse_decl(b)
+                    interp.__dict__.setdefault("_decl_stack", []).append(prog_decls)
                     pushed_decl = True
                     break
 
@@ -174,6 +176,10 @@ def _run_prog(interp, forms, loop):
                         result = _ev.evaluate(interp, f)
                     if loop:
                         continue
+                    if pushed_decl:                      # (VALUE) decl, 14.7.1
+                        from ..decl import check_value
+                        check_value(interp, prog_decls, result,
+                                    "REPEAT" if loop else "PROG")
                     return result
                 except GoTransfer as g:
                     if g.activation is act:
@@ -186,6 +192,10 @@ def _run_prog(interp, forms, loop):
                     raise
                 except ReturnTransfer as rt:
                     if rt.activation is act:
+                        if pushed_decl:                  # (VALUE) decl, 14.7.1
+                            from ..decl import check_value
+                            check_value(interp, prog_decls, rt.value,
+                                        "REPEAT" if loop else "PROG")
                         return rt.value
                     raise
         finally:

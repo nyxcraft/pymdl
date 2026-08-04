@@ -561,6 +561,10 @@ class Reader:
             if getattr(obj, "primtype", None) != tp:
                 raise ReadError(
                     f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)")
+            # 14.6: a #TYPE literal for a DECLed NEWTYPE is checked like CHTYPE
+            # ("#COMPLEX-NUMBER [1.0 2]" is an error when checking is on)
+            from .subrs.type_ops import check_newtype_decl
+            check_newtype_decl(self.interp, obj, name)
         # CHTYPE semantics: a NEW object of the new TYPE -- never mutate what was
         # read, which may be a shared/interned object.  (#DISMISS T in DEBUGR's
         # source must not retype the interned atom T for everyone.)

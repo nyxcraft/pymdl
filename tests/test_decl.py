@@ -68,8 +68,11 @@ def test_substruc_carries_bytes_byte_size(ip):
     assert unparse(evaluate(ip, read("<BYTE-SIZE <SUBSTRUC <BYTES 5 1 2 3 4 5 6> 0 3>>"))) == "5"
     assert unparse(evaluate(ip, read("<BYTE-SIZE <SUBSTRUC <BYTES 10 1 2 3> 1 2>>"))) == "10"
     # the ZAP P*ZWORD bare-SUBSTRUC branch: a >=6-char ZSTR truncated to 6 stays
-    # byte-size 5, so it satisfies OUTSTR's #DECL <<PRIMTYPE BYTES> 5>
-    z = evaluate(ip, read("<CHTYPE <SUBSTRUC <CHTYPE <BYTES 5 1 2 3 4 5 6 7 8> ZSTR> 0 6> ZSTR>"))
+    # byte-size 5, so it satisfies OUTSTR's #DECL <<PRIMTYPE BYTES> 5>.
+    # (SUBSTRUC already returns the source TYPE, so no re-CHTYPE -- which would
+    # error per 14.6: ZSTR's DECL <BYTES 5> demands TYPE BYTES, the documented
+    # "OOPS" trap; a decl meaning "any BYTES-primtype" is <<PRIMTYPE BYTES> 5>.)
+    z = evaluate(ip, read("<SUBSTRUC <CHTYPE <BYTES 5 1 2 3 4 5 6 7 8> ZSTR> 0 6>"))
     assert decl.matches(ip, z, read("<<PRIMTYPE BYTES> 5>"))
     assert not decl.matches(ip, z, read("<<PRIMTYPE BYTES> 8>"))
 
@@ -106,16 +109,17 @@ def test_rest_pattern(ip):
     assert m(ip, "(1 2 3)", "<LIST [REST FIX]>")
     assert m(ip, "[1 2]", "<VECTOR [REST FIX]>")
     assert m(ip, "()", "<LIST [REST FIX]>")          # empty matches
-    # default REST checking is SHALLOW (MDL ch14): only the first element of
-    # the REST is examined, so a bad tail element slips through...
-    assert m(ip, "(1 X 3)", "<LIST [REST FIX]>")
-    assert not m(ip, "(X 2 3)", "<LIST [REST FIX]>")  # ...but the first is checked
-    # ...deep (audit) mode checks every element exhaustively
-    ip.decl_deep = True
+    # REST checking is DEEP by default, as the era interpreter's was (ch14.2's
+    # advice to prefer [1 FIX] in a MAPR exists precisely because [REST FIX]
+    # "would take excessive checking time" -- i.e. it checked every element)
+    assert not m(ip, "(1 X 3)", "<LIST [REST FIX]>")
+    assert not m(ip, "(X 2 3)", "<LIST [REST FIX]>")
+    # shallow (first-period-only) checking remains available as an opt-out
+    ip.decl_deep = False
     try:
-        assert not m(ip, "(1 X 3)", "<LIST [REST FIX]>")
+        assert m(ip, "(1 X 3)", "<LIST [REST FIX]>")
     finally:
-        ip.decl_deep = False
+        ip.decl_deep = True
 
 
 def test_opt_pattern(ip):

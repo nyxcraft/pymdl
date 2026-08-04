@@ -1,9 +1,9 @@
 """#DECL type-checking engine.
 
-MDL's DECL system declares the types of variables/values.  We implement a
-pattern matcher over the documented forms and an optional enforcement pass for
-FUNCTION arguments (off by default -- the game ran with checking, but we don't
-need it for play and over-strict checking would break loading).
+MDL's DECL system declares the types of variables/values: a pattern matcher
+over the documented forms, plus the 14.7.1 enforcement pass (on by default,
+like an initial MDL): SET/SETG, FUNCTION arguments and (VALUE) results,
+PROG/REPEAT values, and CHTYPE to a DECLed NEWTYPE.
 
 Patterns (an MDL object):
   ANY                       -> matches anything
@@ -68,12 +68,22 @@ def _obj_pt(obj):
     return getattr(obj, "primtype", None)
 
 
-def matches(interp, obj, pattern, exact=False) -> bool:
+def matches(interp, obj, pattern, exact=False, seen=None) -> bool:
+    # Cycle guard: matching a cyclic structure (or a structure against a
+    # recursively-defined pattern) revisits (object, pattern) pairs; treat a
+    # revisit as satisfied (the coinductive reading) instead of recursing forever.
+    if isinstance(obj, (T._Seq, T.String)) and isinstance(pattern, (T.Form, T.Vector, T.Segment)):
+        key = (id(obj), id(pattern))
+        if seen is None:
+            seen = set()
+        elif key in seen:
+            return True
+        seen.add(key)
     # a SEGMENT-prefixed decl, !<struc ...>, means EXACTLY that many elements (no
     # extra), where the plain FORM <struc ...> is "at least" (14.1).  Match the
     # rebuilt FORM but require no trailing elements.
     if isinstance(pattern, T.Segment):
-        return matches(interp, obj, T.Form(list(pattern.items)), exact=True)
+        return matches(interp, obj, T.Form(list(pattern.items)), exact=True, seen=seen)
     # a bare atom: a type name or a category
     name = _atom_name(pattern)
     if name is not None:
@@ -86,27 +96,30 @@ def matches(interp, obj, pattern, exact=False) -> bool:
             return obj.type_name == "ACTIVATION" or hasattr(obj, "_activation")
         if name == "FRAME":
             return obj.type_name == "FRAME" or hasattr(obj, "_frame")
-        # a named DECL (RAPPLIC, ...): match against its associated Pattern
-        named = _named_decl(interp, pattern)
-        if named is not None and _atom_name(named) != name:
-            return matches(interp, obj, named)
-        # exact TYPE, or PRIMTYPE-compatible: a chtype whose PRIMTYPE is the named
-        # base type (PSTRING satisfies STRING, ROOM satisfies VECTOR), or whose
-        # PRIMTYPE matches the named NEWTYPE's primtype (a bare ATOM satisfies the
-        # NEWTYPE ACTION, primtype ATOM).  This is the structural tolerance the
-        # spec's "checked on creation" NEWTYPE model implies.
-        op = _obj_pt(obj)
-        if obj.type_name == name or op == name:
+        # a TYPE name is an exact TYPE test (14.1) -- a chtyped object does NOT
+        # satisfy its base type's atom (the documented 14.6 "OOPS" behavior:
+        # <LIST ...> rejects an OOPS; write <<PRIMTYPE LIST> ...> to accept any
+        # LIST-primtype).  A NEWTYPE atom is likewise a TYPE test, never an
+        # expansion into the NEWTYPE's own DECL -- expanding would recurse
+        # forever on recursively-DECLed TYPEs (the 14.6 BAR example).
+        if obj.type_name == name:
             return True
         nt = getattr(interp, "newtypes", {})
-        return name in nt and op == nt[name]
+        if name in nt:
+            return False
+        # a named DECL (RAPPLIC, ...): an ATOM that is not a TYPE name, given a
+        # Pattern via <PUT atom DECL pattern>; match against that Pattern
+        named = _named_decl(interp, pattern)
+        if named is not None and _atom_name(named) != name:
+            return matches(interp, obj, named, seen=seen)
+        return False
 
     # a FORM pattern: <OR ...> / <PRIMTYPE ...> / <type elt-patterns...>
     if isinstance(pattern, T.Form) and pattern.items:
         head = _atom_name(pattern.items[0])
         rest = pattern.items[1:]
         if head == "OR":
-            return any(matches(interp, obj, p) for p in rest)
+            return any(matches(interp, obj, p, seen=seen) for p in rest)
         if head == "QUOTE":
             # a 'value pattern: the object must be ==? that specific value
             # (e.g. <OR 'T FALSE> -- the atom T, or a FALSE)
@@ -118,7 +131,7 @@ def matches(interp, obj, pattern, exact=False) -> bool:
         if head == "ANY":
             return True
         if head in ("SPECIAL", "UNSPECIAL"):      # specialty wrapper: match inner
-            return matches(interp, obj, rest[0]) if rest else True
+            return matches(interp, obj, rest[0], seen=seen) if rest else True
         # <BYTES n>: a leading FIX is the byte-SIZE (bit width), not an element
         # pattern (ch18 / IBYTES size length).  Check it against the BYTES'
         # byte_size; any further patterns are real element patterns.
@@ -133,25 +146,25 @@ def matches(interp, obj, pattern, exact=False) -> bool:
         # <type ...elt-patterns...> : obj must be that type/category, and its
         # elements must match the element patterns (supporting a [REST p] tail)
         if head is not None:
-            if not (matches(interp, obj, pattern.items[0])):
+            if not (matches(interp, obj, pattern.items[0], seen=seen)):
                 # head may be a category (STRUCTURED) or a type name
                 if head not in _CATEGORY and obj.type_name != head:
                     return False
-            return _match_elements(interp, obj, rest, exact)
+            return _match_elements(interp, obj, rest, exact, seen=seen)
         # the head is itself a pattern, e.g. <<PRIMTYPE VECTOR> [REST ...]> : the
         # object must satisfy that head-pattern, then its elements match the rest
         if isinstance(pattern.items[0], (T.Form, T.Vector)):
-            if not matches(interp, obj, pattern.items[0]):
+            if not matches(interp, obj, pattern.items[0], seen=seen):
                 return False
             # <<PRIMTYPE BYTES> n m>: FIXes are byte-size / element count (as <BYTES>),
             # for any BYTES-primtype object incl. a CHTYPE'd one (e.g. ZSTR).
             if getattr(obj, "primtype", None) == "BYTES" and rest and isinstance(rest[0], T.Fix):
                 return _match_bytes(obj, rest, exact)
-            return _match_elements(interp, obj, rest, exact)
+            return _match_elements(interp, obj, rest, exact, seen=seen)
 
     # a VECTOR pattern (e.g. the [REST p] form, or a structure template)
     if isinstance(pattern, T.Vector):
-        return _match_elements(interp, obj, pattern.items, exact)
+        return _match_elements(interp, obj, pattern.items, exact, seen=seen)
 
     return False
 
@@ -208,17 +221,16 @@ class _Elems:
         return self._elems[i]
 
 
-def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
+def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
     """Match a structure's elements against a list of patterns.
 
     Positional patterns are *minimum-length* (MDL ch14.2): ``<VECTOR ATOM FIX>``
     means "a VECTOR at least two long whose 1st/2nd elements are ATOM/FIX";
     extra trailing elements are allowed.  A ``[REST p...]`` vector constrains the
-    remaining tail.  By default REST checking is *shallow* (ch14, the [REST FIX]
-    note): the interpreter checks only the first repetition group, since for a
-    uniform tail that is as good as checking all of them and "would [otherwise]
-    take excessive checking time".  Set ``interp.decl_deep`` to check every
-    element exhaustively (audit mode, like DECL?)."""
+    remaining tail, checked in full -- as the era interpreter did: ch14.2 advises
+    [1 FIX] over [REST FIX] in a MAPR precisely because [REST FIX] "would take
+    excessive checking time", i.e. every element was checked.  Clearing
+    ``interp.decl_deep`` opts into first-period-only (shallow) REST checking."""
     if not isinstance(obj, (T._Seq, T.String)):
         return not elt_patterns
     deep = getattr(interp, "decl_deep", False)
@@ -238,7 +250,7 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
                 for rp in reps:
                     if not cur.has(i):
                         break                     # remaining optionals absent -- OK
-                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                         return False              # a present optional must match
                     i += 1
                 if pi == len(elt_patterns) - 1:
@@ -251,7 +263,7 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
                 k = 0
                 while cur.has(i):
                     rp = reps[k % len(reps)] if reps else None
-                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                         return False
                     i += 1
                     k += 1
@@ -271,14 +283,14 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
                     if not cur.has(i):
                         return False
                     rp = reps[k % len(reps)] if reps else None
-                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
+                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                         return False
                     i += 1
                 if rest:
                     k = 0
                     while cur.has(i):
                         rp = reps[k % len(reps)] if reps else None
-                        if rp is not None and not _scalar_or_match(interp, cur.get(i), rp):
+                        if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                             return False
                         i += 1; k += 1
                         if not deep and reps and k >= len(reps):
@@ -287,7 +299,7 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
                 continue
         if not cur.has(i):
             return False
-        if not _scalar_or_match(interp, cur.get(i), pat):
+        if not _scalar_or_match(interp, cur.get(i), pat, seen):
             return False
         i += 1
     # positional patterns are minimum-length; a SEGMENT pattern (!<...>) is exact,
@@ -295,12 +307,12 @@ def _match_elements(interp, obj, elt_patterns, exact=False) -> bool:
     return not cur.has(i) if exact else True
 
 
-def _scalar_or_match(interp, elem, pat):
+def _scalar_or_match(interp, elem, pat, seen=None):
     # string elements are characters; just accept against CHARACTER/ANY
     if isinstance(elem, str):
         n = _atom_name(pat)
         return n in (None, "ANY", "CHARACTER")
-    return matches(interp, elem, pat)
+    return matches(interp, elem, pat, seen=seen)
 
 
 def parse_decl(declobj):
@@ -334,6 +346,17 @@ def parse_decl(declobj):
     except (AttributeError, TypeError):
         pass
     return out
+
+
+def check_value(interp, decls, val, where):
+    """14.7.1: when DECL checking is on, the value returned by a FUNCTION (and
+    by PROG and REPEAT) is checked against the body's (VALUE) DECL."""
+    vd = decls.get("VALUE") if decls else None
+    if vd is not None and not matches(interp, val, vd):
+        from .env import MDLError
+        raise MDLError(f"DECL violation: {where} returns a "
+                       f"{getattr(val, 'type_name', '?')}, not its declared VALUE")
+    return val
 
 
 def check_args(interp, body, bound_names):
