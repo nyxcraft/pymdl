@@ -617,6 +617,12 @@ class Reader:
                     if not me[2]:
                         buf.append(c); self.i += 1; continue
                     break                         # a break macro terminates the token
+            if c == ".":
+                # '.' is the LVAL prefix only at token START (handled in read());
+                # mid-token it is part of the PNAME -- UNIQ.SIZE is one ATOM (the
+                # era sources depend on it, e.g. CLEAN's hash machinery).
+                buf.append(c); self.i += 1
+                continue
             if not _is_constituent(c):
                 break
             buf.append(c); self.i += 1

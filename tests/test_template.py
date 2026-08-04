@@ -32,8 +32,10 @@ def test_nth_and_put(ip):
     ev(ip, "<SET A <BAR 1 <> 1 1.0>>")
     assert ev(ip, "<1 .A>") == "1"
     assert ev(ip, "<PUT .A 1 6>") == "#BAR {6 #FALSE () 1 1.0}"
-    assert ev(ip, "<PUT .A 4 1.999>") == "#BAR {6 #FALSE () 1 1.999}"
-    assert ev(ip, "<NTH .A 4>") == "1.999"
+    # (FLOAT 18) keeps only the top halfword of the float word -- "somewhat
+    # restricts the precision" (ch6.6): 1.999 stores as its 18-bit form.
+    assert ev(ip, "<PUT .A 4 1.999>") == "#BAR {6 #FALSE () 1 1.9960938}"
+    assert ev(ip, "<NTH .A 4>") == "1.9960938"
 
 
 def test_already_a_template(ip):
@@ -61,3 +63,20 @@ def test_construction_arity_violations(ip):
         pymdl.evaluate_str("<PR 1 2 3>", ip)  # too many (no rest section)
     with pytest.raises(MDLError):
         pymdl.evaluate_str("<PR 1 FOO>", ip)  # 2nd not a FIX
+
+
+def test_field_widths_store_semantics(ip):
+    # ch6.6: (FIX 18) is a signed halfword CHECKED for overflow; (FIX n<18) is
+    # a positive n-bit field, masked, NOT checked; (FLOAT 18) keeps halfword
+    # precision; BOOLEAN keeps one bit of truth.
+    import pytest
+    from pymdl.env import MDLError
+    ev(ip, '<TEMPLATE TW (FIX 18) (FIX 9) (FLOAT 18) BOOLEAN>')
+    ev(ip, '<SET X <TW 5 3 1.5 7>>')
+    assert ev(ip, '<4 .X>') == 'T'                    # truthy -> the T bit
+    assert ev(ip, '<4 <TW 5 3 1.5 <>>>') == '#FALSE ()'
+    with pytest.raises(MDLError):                     # halfword overflow checked
+        ev(ip, '<PUT .X 1 200000>')
+    assert ev(ip, '<1 <PUT .X 1 -131072>>') == '-131072'   # in range
+    assert ev(ip, '<2 <PUT .X 2 1000>>') == '488'     # 9-bit mask, unchecked
+    assert ev(ip, '<3 <PUT .X 3 1.2345678>>') == '1.234375'

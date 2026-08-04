@@ -9,7 +9,7 @@ type-checked against the field specs; a bad PUT signals TEMPLATE-TYPE-VIOLATION.
 
 pymdl models a TEMPLATE at the value level: it stores the elements like a VECTOR
 and enforces the per-field TYPE and length, but ignores the manual's bit-packing
-sizes (the 18-/36-bit widths) -- those are PDP-10 storage details with no meaning
+sizes; the 18-/36-bit widths carry their documented store semantics
 for an interpreter (so e.g. a `(FIX 18)` field is not overflow-checked; the length
 `count` of a `(STRING 36 n)` / `(UVECTOR 18 n)` field *is* enforced).
 """
@@ -27,12 +27,13 @@ def _parse_field(s, section):
     (type length) / (type length count) LIST; ``count`` (the 3rd element) is the
     element/char length to enforce for sized structured/string fields."""
     if isinstance(s, T.Atom):
-        return {"type": s.name, "count": None, "section": section}
+        return {"type": s.name, "width": None, "count": None, "section": section}
     if isinstance(s, T._Seq) and s.items:
         items = s.items
         t = items[0].name if isinstance(items[0], T.Atom) else "ANY"
+        width = items[1].value if len(items) > 1 and isinstance(items[1], T.Fix) else None
         count = items[2].value if len(items) > 2 and isinstance(items[2], T.Fix) else None
-        return {"type": t, "count": count, "section": section}
+        return {"type": t, "width": width, "count": count, "section": section}
     return {"type": "ANY", "count": None, "section": section}
 
 
@@ -105,12 +106,14 @@ def _build(interp, name, args):
     for f in req:
         if not _field_ok(interp, elems[i], f):
             raise _violation(name, elems[i])
+        elems[i] = _field_store(interp, elems[i], f, name)
         i += 1
     for f in opt:                                    # optionals: present ones must match
         if i >= len(elems):
             break
         if not _field_ok(interp, elems[i], f):
             raise _violation(name, elems[i])
+        elems[i] = _field_store(interp, elems[i], f, name)
         i += 1
     if i < len(elems):                               # remainder -> the rest pattern
         if not rest:
@@ -119,6 +122,7 @@ def _build(interp, name, args):
         while i < len(elems):
             if not _field_ok(interp, elems[i], rest[k % len(rest)]):
                 raise _violation(name, elems[i])
+            elems[i] = _field_store(interp, elems[i], rest[k % len(rest)], name)
             i += 1; k += 1
     t = T.Template(elems)
     t.type_name = name
@@ -131,15 +135,45 @@ def _make_generator(name):
     return T.Subr(name, gen)
 
 
-def template_put_check(interp, tmpl, idx, val):
-    """Validate a PUT of ``val`` into element ``idx`` of TEMPLATE ``tmpl`` against
-    its field spec; raise TEMPLATE-TYPE-VIOLATION on a mismatch.  Called from PUT."""
+def _field_store(interp, val, f, name):
+    """The value as the field actually stores it (ch6.6 bit-packing):
+    (FIX 18) is a signed halfword CHECKED for overflow; (FIX n<18) is a
+    positive n-bit field, masked, NOT checked; (FLOAT 18) keeps only the top
+    halfword of the PDP-10 float word (restricted precision); BOOLEAN keeps
+    one bit of truth."""
+    t, w = f["type"], f.get("width")
+    if t == "BOOLEAN":
+        return T.False_() if T.is_false(val) else T.Atom("T")
+    if t == "FIX" and isinstance(val, T.Fix) and w is not None and w < 36:
+        if w == 18:
+            if not (-(1 << 17) <= val.value <= (1 << 17) - 1):
+                raise _violation(name, val)       # halfword: checked for overflow
+            return val
+        return T.Fix(val.value & ((1 << w) - 1))  # n<18: positive field, unchecked
+    if t == "FLOAT" and isinstance(val, T.Float) and w == 18:
+        word = T.float_to_word(val.value) & ~((1 << 18) - 1)
+        return T.Float(T.word_to_float(word))
+    return val
+
+
+def template_store_value(interp, tmpl, idx, val):
+    """Validate a PUT of ``val`` into element ``idx`` of TEMPLATE ``tmpl`` and
+    return the value the field stores (possibly masked/rounded, ch6.6); raise
+    TEMPLATE-TYPE-VIOLATION on a mismatch or a checked overflow."""
     fields = interp._templates.get(tmpl.type_name)
     if not fields:
-        return
+        return val
     f = _field_for_index(fields, idx)
-    if f is not None and not _field_ok(interp, val, f):
+    if f is None:
+        return val
+    if not _field_ok(interp, val, f):
         raise _violation(tmpl.type_name, val)
+    return _field_store(interp, val, f, tmpl.type_name)
+
+
+def template_put_check(interp, tmpl, idx, val):
+    """Compatibility wrapper: validate only."""
+    template_store_value(interp, tmpl, idx, val)
 
 
 # -- the TEMPLATE SUBR ------------------------------------------------------

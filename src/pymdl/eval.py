@@ -232,11 +232,15 @@ def _apply_index(interp, idx, args, decl=None):
             struct.set(idx, args[1]); return args[1]
         return T.Character(struct.value[idx - 1])
     if len(args) >= 2:
+        val = args[1]
+        if isinstance(struct, T.Template):        # ch6.6: element type/width check
+            from .subrs.template import template_store_value
+            val = template_store_value(interp, struct, idx, val)
         if interp._wmon:                          # ch21.8.9 WRITE monitor
             from .subrs.interrupts import monitor_write
-            monitor_write(interp, struct, idx, args[1])
-        struct.set(idx, args[1])
-        return args[1]
+            monitor_write(interp, struct, idx, val)
+        struct.set(idx, val)
+        return val
     if interp._rmon:                              # ch21.8.9 READ monitor
         from .subrs.interrupts import monitor_read
         monitor_read(interp, struct, idx)

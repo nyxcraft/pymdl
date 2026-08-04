@@ -190,11 +190,73 @@ def s_echopair(interp, args):
     return args[0]
 
 
+# DEC radix-50 ("squoze") character codes: space A-Z $ . % 0-9
+_SQUOZE_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789"
+
+
+@subr("SQUOZE")
+def s_squoze(interp, args):
+    """<SQUOZE string> -- the DDT "squoze" (radix-50) encoding of up to six
+    symbol characters, as a FIX (env-manual ch7.2's symbol format)."""
+    s = args[0].value if args and isinstance(args[0], T.String) else ""
+    v = 0
+    for c in s.upper()[:6].ljust(6):
+        v = v * 40 + max(0, _SQUOZE_CHARS.find(c))
+    return T.Fix(v)
+
+
 @subr("SQUOTA")
 def s_squota(interp, args):
-    """<SQUOTA symbol> -- an ITS disk-quota query; not available here, so #FALSE
-    () (appendix-2)."""
-    return T.False_()
+    """<SQUOTA symbol> -- the address of the interpreter-internal symbol with
+    that squoze name (ch7.1.5's hook into interpreter internals; the assembler
+    and UNASSM build instruction words against these).  There is no PDP-10 core
+    image here, so the address is a stable per-symbol stand-in FIX --
+    self-consistent within a session, which is what the era code needs."""
+    key = args[0] if args else T.False_()
+    if isinstance(key, T.Fix):
+        name = str(key.value)
+    elif isinstance(key, T.Atom):
+        name = key.name
+    elif isinstance(key, T.String):
+        name = key.value
+    elif getattr(key, "primtype", None) == "WORD":
+        name = str(getattr(key, "value", 0))
+    else:
+        return T.False_()
+    tab = interp.__dict__.setdefault("_squota_tab", {})
+    if name not in tab:
+        tab[name] = 0o400000 + 8 * len(tab)     # stable stand-in 'addresses'
+    return T.Fix(tab[name])
+
+
+@subr("MUDREF-PRINTER")
+def s_mudref_printer(interp, args):
+    """The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD):
+    print a MUDREF word as its interpreter-symbol name when it matches a
+    SQUOTA stand-in address, else as the octal word."""
+    from .io import _emit
+    w = args[0] if args else T.Fix(0)
+    v = getattr(w, "value", 0)
+    for name, addr in interp.__dict__.get("_squota_tab", {}).items():
+        if addr == v:
+            _emit(interp, name)
+            return w
+    _emit(interp, "*%o*" % (v & ((1 << 36) - 1)))
+    return w
+
+
+@subr("BEGIN-MHACK")
+def s_begin_mhack(interp, args):
+    """MUDHAK's macro-compilation bracket ("MUDDLE;MUDHAK", FLOADed by UNASSM
+    and the compiler sources): marks a region whose MACROs get compiled.  With
+    no macro compilation here, the brackets are true no-ops."""
+    return T.Atom("T")
+
+
+@subr("END-MHACK")
+def s_end_mhack(interp, args):
+    """The closing MUDHAK bracket; see BEGIN-MHACK."""
+    return T.Atom("T")
 
 
 @subr("UNAME")
@@ -351,6 +413,30 @@ def s_pure_p(interp, args):
     if isinstance(o, (T._Seq, T.String)) and id(o.store) in T._PURE_STORES:
         return T.Atom("T")
     return T.False_()
+
+
+@subr("HASHER")
+def s_hasher(interp, args):
+    """The compiled structural-hash primitive (ITS "MUDDLE;HASHER NBIN",
+    FLOADed by CLEAN): a deterministic HASH (PRIMTYPE WORD) of an object's
+    printed structure, used to bucket DECLs for sharing.  Any deterministic
+    hash serves -- equality within a bucket is decided by comparison."""
+    from ..printer import unparse as _u
+    import hashlib
+    text = _u(args[0]) if args else ""
+    h = int.from_bytes(hashlib.sha1(text.encode("utf-8", "replace")).digest()[:4],
+                       "big") & ((1 << 35) - 1)
+    w = T.Fix(h)
+    w.type_name = "HASH"
+    return w
+
+
+@subr("PUREQ")
+def s_pureq(interp, args):
+    """The compiled purity predicate (ITS "MUDDLE;PUREQ NBIN", FLOADed by the
+    PURITY/CLEAN packages): is the object in pure storage?  Same answer as
+    PURE? over ch22's purity marking."""
+    return s_pure_p(interp, args)
 
 
 @subr("UNPURIFY")

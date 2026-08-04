@@ -35,6 +35,9 @@ TOOLS = {
     "PINFO": "pinfo.mud",
     "CRITIC": "critic.mud",
     "GRLOAD": "grload.mud",
+    "PURITY": "purity.mud",
+    "CLEAN": "clean.mud",
+    "UNASSM": "unassm.mud",
 }
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
@@ -50,6 +53,10 @@ _PRE_CLEAR = {"FR&": ("&", "&1")}
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',)}
 
+# files a tool FLOADs from era directories, vendored: loaded (resiliently)
+# before the tool so its tables exist ('BTB;NEW VECS' -> UNASSM's opcode vectors)
+_PRE_FILES = {"UNASSM": ("newvecs.mud",)}
+
 # MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
 # the interpreted part of the package; the file comment "Contains READST" refers to
 # a compiled RSUBR that lived in dfl.fbin and is absent from the text.  READST is
@@ -57,7 +64,10 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',)}
 # supply it on DFL's own OBLIST (the !-IDFL trailer; <ENDPACKAGE> has run) so
 # DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
 # compiled RSUBRs.
-_POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',)}
+_POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',),
+               # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
+               # MUDREF-PRINTER supplies the PRINTTYPE it installs.
+               "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',)}
 
 
 def load_tool(interp, name: str) -> dict:
@@ -75,6 +85,12 @@ def load_tool(interp, name: str) -> dict:
         root = getattr(interp, "oblists", {}).get("ROOT")
         if root is not None:
             root.table.pop(atom, None)
+    for pf in _PRE_FILES.get(name.upper(), ()):       # vendored era FLOADs
+        from .pkgsys import _load_resilient
+        try:
+            _load_resilient(interp, os.path.join(_MUDBUG, pf))
+        except Exception:
+            pass
     for form in _PRE_SETUP.get(name.upper(), ()):     # environment state the tool expects
         try:
             _ev.evaluate(interp, Reader(form, interp).read())

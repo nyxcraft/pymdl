@@ -61,34 +61,24 @@ are listed.
     both collapse into `FILE-COMPILE`/`FCOMP`.
   - `COMBAT` (§5.2, the interactive plan-file front-end and batch queue): not implemented;
     plan specifications go to `FCOMP` directly.
-- **Chapter 6 (making it run faster).** Differences (compiled-code performance / GC pressure;
-  no analog — pymdl uses Python's memory management; the runtime `TEMPLATE` type is implemented
-  and `PURIFY` is a correct no-op):
-  - A `TEMPLATE`'s bit-packing widths (§6.6) carry no interpreter meaning, so a sized field
-    like `(FIX 18)` isn't overflow-checked.
-  - `GROUP-GLUE` (§6.1–6.2, GLUE / GLUE bits).
-  - `PDUMP` (§6.3).
-  - `FBIN` (§6.3).
-  - `SUBRFY` (§6.4).
-  - `GROUP-PURIFY` (§6.5, purification machinery).
-  - the `"CLEAN"` package (§6.5, purification machinery).
-  - `TEMPLATE-DUMP` (§6.6.2, TEMHAK).
-  - `FILE-TEMPLATE` (§6.6.2, TEMHAK).
-- **Chapter 7 (the assembler).** Differences (the PDP-10 MDL assembler turns MDL assembly
-  FORMs into RSUBRs; pymdl never assembles to machine code, so the whole chapter is deferred —
-  `RSUBR`/`RSUBR-ENTRY` exist only as readable TYPEs, their code bodies never executed):
-  - `FILE-ASSEMBLE` (§7.1, driver) — like the ch5 drivers, applying it raises the clear
-    "pymdl has no compiler/assembler" diagnostic (`env._COMPILER_DIRECTIVES`).
-  - `ASSEMBLE` (§7.1, driver) — clear diagnostic.
-  - `ASSEM` (§7.1, driver) — clear diagnostic.
-  - Source model + pseudo-ops (§7.1.3–7.1.9): FORMs→instructions, `OPCODE`/`ADDRESS`, the
-    assembly OBLIST path, `TITLE`/`END`/`BYTE`/`SQUOZE`/`MQUOTE`/… and the GLUEable-RSUBR
-    code layout.
-  - `RFREEZE` (§7.2, DDT "RDB").
-  - `RBREAK` (§7.2, DDT "RDB").
-  - `ADR` (§7.2, DDT "RDB").
-  - `RUNBREAK` (§7.2, DDT "RDB").
-  - `UNASSEMBLE` (§7.3, unassembler "UNASSM").
+- **Chapter 6 (making it run faster).** Differences (compiled-code performance; pymdl's
+  compiled form runs at interpreted speed — ch5 — and Python manages memory):
+  - `GROUP-GLUE` (§6.1–6.2): the MCALL→PUSHJ code-vector concatenation and GLUE bits are
+    PDP-10 machine linkage.
+  - `PDUMP` / FBIN (§6.3): the binary SAV/FIXUP pure-code formats aren't written.
+  - `SUBRFY` (§6.4): PUSHJ entries into machine code.
+  - `TEMPLATE-DUMP` / `FILE-TEMPLATE` (§6.6.2, TEMHAK): assembler tables for compiled
+    TEMPLATE access.
+- **Chapter 7 (the assembler).** Differences (pymdl never assembles to or executes PDP-10
+  machine code; an RSUBR's data-level `#CODE` words are readable structure — and now
+  disassemblable, §7.3):
+  - The assembler proper (§7.1): `FILE-ASSEMBLE`/`ASSEMBLE`/`ASSEM` and the source model +
+    pseudo-ops (FORMs→instructions, `OPCODE`/`ADDRESS`, `TITLE`/`END`/`BYTE`/… and the
+    GLUEable-RSUBR layout) generate machine code; applying a driver raises the clear
+    no-assembler diagnostic.
+  - RDB (§7.2): `RFREEZE`/`RBREAK`/`ADR`/`RUNBREAK` pass symbols and breakpoints to ITS DDT
+    over a live core image — no DDT or core addresses exist (EDIT's interpreted-level
+    breakpoints, ch3.2.2.8, cover the debugging role).
 - **Chapter 8 (informational aids).** No gaps. (MAT's `/X`/`/F` accept and notice — there is
   no XGP device — and produce the lineprinter-form listing.)
 

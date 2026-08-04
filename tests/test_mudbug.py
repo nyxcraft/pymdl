@@ -528,3 +528,57 @@ def test_critic_analyzes_a_group(tmp_path):
     assert "Calls undefined function NOSUCH-FN" in out
     assert "Called-by" in out and "HELPER" in out      # the call graph
     assert "FUNCTION has no DECL" in out
+
+
+def test_purity_and_clean_packages(tmp_path):
+    # env-manual 6.5: the authentic PURITY and CLEAN packages run the 6.5.3
+    # purification recipe over ch22's real purity: CLEANUP censuses the oblists
+    # (DECL sharing, purifiable-structure list -> ,PURELST), GROUP-PURIFY
+    # purifies a group's compiled objects, and both tear down cleanly.  The
+    # compiled-only primitives they FLOAD from NBINs (PUREQ, HASHER) are
+    # supplied as builtins.
+    _crlf(tmp_path / "myprog.mud",
+          '<DEFINE TOPFN (X) <HELPER .X 1>>\n<DEFINE HELPER (A B) <+ .A .B>>\n'
+          '<SETG GVX 7>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+    for t in ("PP", "EDIT", "GRLOAD", "PURITY", "CLEAN"):
+        rep = load_tool(ip, t)
+        assert rep["ok"] >= rep["total"] - 1, (t, rep)
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "GRLOAD">'); ev('<USE "PURITY" "CLEAN">')
+    ev('<GROUP-LOAD "myprog.mud" MYGRP>')
+    ip.out = io.StringIO()
+    assert ev('<TYPE <CLEANUP>>') == 'VECTOR'          # the census summary
+    assert ev('<TYPE ,PURELST>') == 'LIST'             # the purifiable list
+    ip.out = buf = io.StringIO()
+    assert ev('<GROUP-PURIFY MYGRP ,OUTCHAN>') == '"DONE"'
+    assert "BEGINNING PURIFICATION" in buf.getvalue()
+    assert ev('<KILL:PURITY>') == '"KILLED"'
+    assert ev('<FLUSH-CLEANUP>') == '"PACKAGE REMOVED"'
+
+
+def test_unassm_disassembles_machine_code():
+    # env-manual 7.3: the authentic UNASSM package (pure MDL, with its
+    # "BTB;NEW VECS" opcode tables vendored alongside) converts binary code
+    # back to MDL-assembler source.  pymdl never executes PDP-10 code, but the
+    # data-level #CODE words of an RSUBR disassemble for real -- corpus
+    # NBIN/FBIN archaeology.
+    ip = pymdl.new_interpreter(); ip.out = io.StringIO()
+    load_tool(ip, "PP")
+    rep = load_tool(ip, "UNASSM")
+    assert rep["ok"] >= rep["total"] - 1          # the era-FLOAD PRINTTYPE form
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "UNASSM">')
+    assert ev('<LENGTH ,INSTRUCTION-VEC>') == '512'    # the full opcode table
+    # MOVE 1,1 / ADDI 1,5 / POPJ 17, -- a tiny machine-code RSUBR
+    ev('<SETG MC <RSUBR [<CHTYPE ![*200040000001* *271040000005*'
+       ' *263740000000*!] CODE> MC <>]>>')
+    ip.out = buf = io.StringIO()
+    assert ev('<UNASSEMBLE ,MC ,OUTCHAN <>>') == 'T'
+    out = buf.getvalue()
+    assert "<TITLE MC>" in out
+    assert "<MOVE" in out and "<ADDI" in out and "<POPJ" in out
+    assert "A" in out and "P*" in out             # the MDL register names
