@@ -935,17 +935,35 @@ def _maybe_nbin(ch, path):
     ACCPTRs count era characters, and a packed CRLF is two of them) and, for
     NBIN, the control-C handler can reach the raw words."""
     low = path.lower()
-    if not low.endswith((".nbin", ".dat", ".nlib")):
+    # ".file" is the pure-mapping library pair (MUDSAV;SAV FILE / FIXUP FILE,
+    # ch4.2); ".sav55"/".fix55"-style names are the demon's between-dumps
+    # recovery copies of individual database 'files' (MUDRST, MUDTMP)
+    import re
+    if not (low.endswith((".nbin", ".dat", ".nlib", ".file"))
+            or re.search(r"\.(sav|fix)\d+$", low)):
         return
     from .. import its36
     try:
-        words = its36.decode(open(path, "rb").read())
+        import os
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+        hit = _era_cache.get(key)
+        if hit is None:
+            words = its36.decode(open(path, "rb").read())
+            hit = (words, "".join(its36.ascii_word(w) for w in words))
+            if len(_era_cache) >= 4:            # the databases are megawords;
+                _era_cache.pop(next(iter(_era_cache)))   # keep a small LRU
+            _era_cache[key] = hit
     except Exception:
         return
+    words, rendering = hit
     if low.endswith(".nbin"):
         ch._nbin_words = words
     ch._era_words = words
-    ch._filedata = "".join(its36.ascii_word(w) for w in words)
+    ch._filedata = rendering
+
+
+_era_cache = {}
 
 
 def _open_fail(parts, reason="FILE NOT FOUND"):
@@ -1058,11 +1076,15 @@ def s_open(interp, args):
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
-        if path.lower().endswith((".nlib", ".nbin")):
+        import re as _re
+        if (path.lower().endswith((".nlib", ".nbin", ".file"))
+                or _re.search(r"\.(sav|fix)\d+$", path.lower())):
             # an era-binary write channel: a 36-bit WORD store is the live
             # content (PRINTB/MYIOT/DB-ACCESS operate on words; CLOSE/BUFOUT
             # encode it back to the evacuated format).  PRINTO seeds from the
-            # existing file; PRINT/PRINTB start it afresh.
+            # existing file; PRINT/PRINTB start it afresh.  ".file" and
+            # SAVnn/FIXnn names are the pure-mapping databases and their
+            # per-'file' recovery copies (ch4.2 -- newlf's GET-FILE output).
             from .. import its36
             words = its36.decode(open(path, "rb").read()) \
                 if seed and os.path.isfile(path) else []

@@ -277,12 +277,13 @@ def s_sav_block(interp, args):
     """<SAV-BLOCK name sav-spec> -- a pure-code block from an era SAV file
     (ch19.8/ch4.2: "a special large file that contains all currently-used
     pure code", the page-mapped backing of every FBIN's %<PCODE name offset>
-    pointers).  Layout reverse-engineered from mudsav/sav.file: header word 0
-    is the directory page; the directory is sorted (sixbit-name, info) pairs
-    where info = length-units(12 bits) || release(6 bits) ,, block-page; a
-    block is the GROUP-GLUEd concatenation of the package's code (ch6).
-    Returns the block as a #CODE UVECTOR for UNASSM, or #FALSE if the name
-    is not in the directory."""
+    pointers).  Layout per DBMAIN's own newlf.mud (LOAD-DIRECTORY/SRCH-DIR):
+    header word 0 is the 'directory' count, words 1..n their page numbers;
+    a directory page is a count word then sorted (sixbit-fn1, info) pairs
+    with info = length(7 bits at 28) | version(10 at 18) | start-block(18),
+    lengths and starts in 1024-word blocks; the block is the GROUP-GLUEd
+    concatenation of the package's code (ch6).  Returns the block as a
+    #CODE UVECTOR for UNASSM, or #FALSE if the name is not there."""
     import os
     from .system import _candidate_paths
     from .. import its36
@@ -296,18 +297,18 @@ def s_sav_block(interp, args):
     target = 0
     for c in name.upper().ljust(6)[:6]:
         target = (target << 6) | ((ord(c) - 0o40) & 0o77)
-    dirpage = ws[0] & 0o777777
-    lo = dirpage * 1024
-    hi = min(len(ws) - 1, lo + 2 * 1024)     # the directory fits a page or two
     entry = None
-    for i in range(lo, hi):
-        if ws[i] == target:
-            entry = ws[i + 1]                # last entry wins (the file accretes)
+    for d in range(1, (ws[0] & 0o777777) + 1):
+        base = (ws[d] & 0o777777) * 1024
+        cnt = ws[base] & 0o777777            # words of (name, info) entries
+        for i in range(base + 1, min(base + 1 + cnt, len(ws) - 1), 2):
+            if ws[i] == target:
+                entry = ws[i + 1]            # last entry wins: highest release
     if entry is None:
         return T.False_()
     page = entry & 0o777777
-    units = (entry >> 24) & 0o7777              # left half >> 6: 32-word units
-    length = min(units * 32, len(ws) - page * 1024)
+    blocks = (entry >> 28) & 0x7F
+    length = min(blocks * 1024, len(ws) - page * 1024)
     base = page * 1024
     code = T.Uvector([T.Fix(w - (1 << 36) if w & (1 << 35) else w)
                       for w in ws[base: base + length]])

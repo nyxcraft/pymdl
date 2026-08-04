@@ -56,12 +56,17 @@ are listed.
     report reads back through `DB-HASH-MAP`/`HASH-HACK`).  Remaining: datfile RSUBR-ENTRY stubs are written only for
     compiled entries (era behavior), and plain `USE` still consults the text catalog — the
     era database is the archaeology path, not the default loader.
-  - Pure-mapping library (§4.2): FBIN files FLOAD as data and SAV pure-code blocks are
-    readable (`SAV-BLOCK`, ch19), but the FIXUP format isn't parsed and nothing is
-    page-mapped or relocated — the compiled-code base `DBMAIN` serves is the pymac library,
-    so its `FIXUP` base is empty and free-storage figures are zero (a directory-backed base
-    has no database file to fragment), and 'file' locations are paths rather than block
-    numbers.
+  - Pure-mapping library (§4.2): FBIN files FLOAD as data, SAV pure-code blocks are
+    readable (`SAV-BLOCK`, ch19), and DBMAIN's own function library (mdllib/newlf.mud,
+    pure MDL, `load_tool("NEWLF")`) runs the §4.2.2 user functions — STATUS, CLISTF,
+    LISTF, FLIST, FIND-FILE, SPEC-FIND, GET-FILE, DELETE — against real
+    `MUDSAV;SAV FILE`/`FIXUP FILE` databases over plain era binary channels (both
+    database and FIXUP-record formats validated against the era's own recovery copies
+    and squoze.tab55 symbol table).  Remaining: nothing is page-mapped or relocated
+    (fixups are read, never applied — ch19), `<USE "DBMAIN">` stays the pymac front
+    over the pymac library (its FIXUP base empty, free-storage zero, 'file' locations
+    paths), and the §4.2.1 maintainer demon (delete/planning/update/salvage passes)
+    isn't run.
 - **Chapter 5 (the compiler).** Differences (the type information it optimizes with —
   DECL/NEWTYPE/SPECIAL — is enforced at runtime instead):
   - No code generation: `<USE "COMPILE">` loads the §5.1.1 interface — `COMPILE`/
@@ -181,10 +186,11 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     the §19.9 fixup block into a real `RSUBR`, fixups kept under `KEEP-FIXUPS` via the
     (rsubr `RSUBR`) association), and the FBIN triad READS too: `.fbin` is ASCII and simply
     FLOADs (RSUBRs with `%<PCODE name offset>` code slots), while `SAV-BLOCK` pulls the
-    named pure-code block from an era SAV file (directory layout reverse-engineered from
-    `mudsav/sav.file`; the block is the GROUP-GLUEd package code) for the §19.6
+    named pure-code block from an era SAV file (directory layout per DBMAIN's own
+    newlf.mud; the block is the GROUP-GLUEd package code) for the §19.6
     CHTYPE/PUT/RSUBR grafting idiom and UNASSM.  Fixups are never *applied* (no interpreter
-    core to relocate against; the SAV fixup companion isn't parsed), and applying any loaded
+    core to relocate against — a fixup record is [squoze-symbol, release-address,,offset,
+    offsets…, 0] naming interpreter internals like GLOTOP/CIVEC), and applying any loaded
     RSUBR still needs a PDP-10.
 
 - **Chapter 20 (coroutines).** No gaps.

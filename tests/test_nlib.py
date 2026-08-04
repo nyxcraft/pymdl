@@ -210,7 +210,8 @@ def test_sav_pure_code_disassembles():
     ev('<USE "UNASSM">')
     ev('<FLOAD "MUDBUG;DFL FBIN">')
     assert ev('<TYPE <SET C <SAV-BLOCK "1DFL" "MUDSAV;SAV FILE">>>') == 'CODE'
-    assert ev('<LENGTH .C>') == '1024'
+    # 2 blocks of 1024: the length(7 bits at 28) field newlf's SRCH-DIR reads
+    assert ev('<LENGTH .C>') == '2048'
     ev('<SET V <CHTYPE ,READST!-IDFL VECTOR>>')
     ev('<PUT .V 1 .C>')
     ev('<SETG PUREDFL <RSUBR .V>>')
@@ -491,3 +492,103 @@ def test_lup_add_del_on_1976_libmud(tmp_path):
         == '"TPACK"'
     dat = (tmp_path / "dsk" / "libmud.dat").read_text()
     assert '<PACKAGE "TPACK">' in dat and '<PACKAGE "CRITIC">' in dat
+
+
+_CORPUS_9006231 = os.path.expanduser("~/mdl-1971-1987/mdl/9006231")
+
+
+@pytest.mark.skipif(not (os.path.isdir(_CORPUS_7005458)
+                         and os.path.isdir(_CORPUS_9006231)),
+                    reason="era corpus not present")
+def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
+    # ch4.2.2: DBMAIN's own function library (mdllib/newlf.mud, pure MDL,
+    # load_tool("NEWLF")) runs against the REAL pure-mapping-library pair --
+    # MUDSAV;SAV FILE and MUDSAV;FIXUP FILE -- through plain era binary
+    # channels (ACCESS/READB in words).  STATUS, FIND-FILE, SPEC-FIND,
+    # CLISTF, FLIST and GET-FILE all answer from the 1981 databases.
+    (tmp_path / "mudsav").mkdir()
+    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
+               tmp_path / "mudsav" / "sav.file")
+    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "fixup.file"),
+               tmp_path / "mudsav" / "fixup.file")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NEWLF")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip)), ip.out.getvalue()
+
+    r, out = ev("<STATUS>")
+    assert "TOTAL NUMBER OF FILES= 307" in out       # the SAV database
+    assert "TOTAL NUMBER OF FILES= 313" in out       # the FIXUP database
+    r, out = ev('<FIND-FILE "SAV;NPCK SAV55">')
+    assert "NPCK\tSAV55\t4\t82" in out
+    r, out = ev('<FIND-FILE "SAV;NOSUCH SAV55">')
+    assert r == "#FALSE ()"
+    # SPEC-FIND sees every leading-digit re-addition of EDIT; the NEXT one
+    # (4EDIT) is still sitting in the demon's MUDTMP working directory,
+    # copied there between tape dumps and never added -- the 1981 freeze
+    r, out = ev('<SPEC-FIND "EDIT">')
+    for line in ("EDIT\tSAV55", "1EDIT\tSAV55", "2EDIT\tSAV55", "3EDIT\tSAV55"):
+        assert line in out
+    assert "4EDIT" not in out
+    assert os.path.isfile(os.path.join(_CORPUS_7005458, "mudtmp", "4edit.sav55"))
+    r, out = ev('<CLISTF "FIXUP">')
+    lines = [l for l in out.splitlines() if "\t" in l]
+    assert len(lines) == 313 and lines == sorted(lines)
+    r, out = ev('<FLIST "FIXUP">')
+    assert "FREE STORAGE" in out and "846 BLOCKS" in out    # matches <STATUS>
+
+    # GET-FILE extracts a 'file' content-exact: DRAGIT FIX55 from the 1976
+    # dump's FIXUP database equals the demon's between-dumps recovery copy
+    # (MUDRST;DRAGIT FIX55), per the ch4.2.1 procedure
+    root2 = tmp_path / "b"
+    (root2 / "mudsav").mkdir(parents=True)
+    os.symlink(os.path.join(_CORPUS_9006231, "mudsav", "fixup.file"),
+               root2 / "mudsav" / "fixup.file")
+    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
+               root2 / "mudsav" / "sav.file")
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(root2)
+    load_tool(jp, "NEWLF")
+    r = unparse(pymdl.evaluate_str(
+        '<GET-FILE "FIXUP;DRAGIT FIX55" "dragit.fix55">', jp))
+    assert r == "T"
+    got = its36.decode((root2 / "dragit.fix55").read_bytes())
+    want = its36.decode(open(os.path.join(
+        _CORPUS_9006231, "mudrst", "dragit.fix55"), "rb").read())
+    n = want[0] + 2                                  # header: [words release]
+    assert want[1] == 55 and got[:n] == want[:n]
+
+    # the FIXUP record format, validated against the release's own symbol
+    # table (mudsav/squoze.tab55, (squoze, value) pairs): each record is
+    # [squoze-name+flags, value,,offset, offset,,offset ..., 0] and the
+    # value half-word is the symbol's release-55 address
+    CH = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%"
+
+    def unsquoze(w):
+        v = w & ((1 << 32) - 1)
+        s = ""
+        for _ in range(6):
+            v, r = divmod(v, 40)
+            s = CH[r] + s
+        return s.strip()
+
+    tab = its36.decode(open(os.path.join(
+        _CORPUS_7005458, "mudsav", "squoze.tab55"), "rb").read())
+    sym = {unsquoze(tab[k]): tab[k + 1] for k in range(0, len(tab) - 1, 2)}
+    k, seen = 2, 0
+    while seen < 5 and k < n:
+        name = unsquoze(want[k])
+        value = want[k + 1] >> 18
+        if name in sym:
+            assert sym[name] == value, name
+            seen += 1
+        k += 2
+        while k < n and want[k] != 0:                # the offset words
+            k += 1
+        k += 1                                       # past the terminator
+    assert seen == 5

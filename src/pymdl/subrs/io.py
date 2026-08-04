@@ -708,6 +708,25 @@ def s_readb(interp, args):
     data = getattr(ch, "_filedata", None)
     if data is None or not isinstance(uv, T._Seq):
         return T.Fix(0)
+    words = getattr(ch, "_era_words", None)
+    if words is not None:
+        # era-binary channel: whole 36-bit words (signed FIXes), at the word
+        # position (_filepos stays in rendering characters, 5 per word --
+        # newlf's <ACCESS ch dir> <READB ,DIRBUF ch> directory paging)
+        wp = ch._filepos // 5
+        if wp >= len(words) and len(args) > 2:       # at EOF already
+            from .. import eval as _ev
+            return _ev.evaluate(interp, args[2])
+        got = 0
+        for i in range(1, uv.length() + 1):
+            if wp >= len(words):
+                break
+            w = words[wp] & ((1 << 36) - 1)
+            uv.set(i, T.Fix(w - (1 << 36) if w & (1 << 35) else w))
+            wp += 1; got += 1
+        ch._filepos = wp * 5
+        _sync_access(ch)
+        return T.Fix(got)
     if ch._filepos >= len(data) and len(args) > 2:   # at EOF already
         from .. import eval as _ev
         return _ev.evaluate(interp, args[2])

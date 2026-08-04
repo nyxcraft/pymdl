@@ -44,6 +44,14 @@ TOOLS = {
     # tool -- it declares <PACKAGE "LUP">, so after loading it, USE "LUP" IS
     # the authentic one in that interpreter
     "NLUP": "nlup.lup70",
+    # DBMAIN's function library (mdllib/newlf.mud.2, pure MDL): the §4.2.2
+    # user functions over the REAL pure-mapping-library databases
+    # (MUDSAV;SAV FILE / MUDSAV;FIXUP FILE); loading requires both under the
+    # file root.  <USE "DBMAIN"> stays the pymac front.
+    "NEWLF": "newlf.mud",
+    # era JCL package survives compiled-only (mbprog/jcl.nbin); the stand-in
+    # answers as an interactive job with no DDT command line
+    "JCL": "jcl.mud",
 }
 
 # tools that need another tool loaded first (LUP runs on the LIB package)
@@ -71,6 +79,8 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # MUDDLE is the Tenex 105, so force the ITS personality here
               "NLUP": ('<SETG MUDDLE 55>',
                        '<OR <GASSIGNED? L-DATFILE-NAME> <SETG L-DATFILE-NAME "DAT">>'),
+              # ITS personality: 1024-word directory pages, MUDSAV/MUDTMP dirs
+              "NEWLF": ('<SETG MUDDLE 55>',),
               # same ITS personality as LUP: the library sources build and
               # parse ITS "SNM;FN1 FN2" specs
               "NLIB": ('<SETG MUDDLE 55>',

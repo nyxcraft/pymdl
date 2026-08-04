@@ -717,7 +717,12 @@ def s_access(interp, args):
     elif getattr(ch, "_wbuf", None) is not None:
         ch._wpos = n
     elif getattr(ch, "_filedata", None) is not None:
-        ch._filepos = n
+        mode = ch.nth(2)
+        if (getattr(ch, "_era_words", None) is not None
+                and isinstance(mode, T.String) and mode.value.endswith("B")):
+            ch._filepos = n * 5               # era binary: ACCESS counts words
+        else:
+            ch._filepos = n
     from .io import _sync_access
     if ch is not None:
         _sync_access(ch)                     # slot 17: the access pointer (ch11)
