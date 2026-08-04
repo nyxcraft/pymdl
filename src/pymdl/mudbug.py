@@ -39,7 +39,15 @@ TOOLS = {
     "CLEAN": "clean.mud",
     "UNASSM": "unassm.mud",
     "NLIB": "nlib.mud",
+    # keyed NLUP (the era file's own name) so plain <USE "LUP"> still resolves
+    # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
+    # tool -- it declares <PACKAGE "LUP">, so after loading it, USE "LUP" IS
+    # the authentic one in that interpreter
+    "NLUP": "nlup.lup70",
 }
+
+# tools that need another tool loaded first (LUP runs on the LIB package)
+_PRE_TOOLS = {"NLUP": ("NLIB",)}
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
 # clear them (from ROOT and the GVAL table) before loading so the package's
@@ -58,7 +66,14 @@ _PRE_CLEAR = {"FR&": ("&", "&1"),
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't
               # clobber values a host already set
-              "NLIB": ('<OR <GASSIGNED? MUDDLE> <SETG MUDDLE 55>>',
+              # the library-maintenance code is ITS-shaped (lock-file names,
+              # rename-while-open, the 0o4000000 not-found status); boot's
+              # MUDDLE is the Tenex 105, so force the ITS personality here
+              "NLUP": ('<SETG MUDDLE 55>',
+                       '<OR <GASSIGNED? L-DATFILE-NAME> <SETG L-DATFILE-NAME "DAT">>'),
+              # same ITS personality as LUP: the library sources build and
+              # parse ITS "SNM;FN1 FN2" specs
+              "NLIB": ('<SETG MUDDLE 55>',
                        '<OR <GASSIGNED? L-LIBRARY-NAME> <SETG L-LIBRARY-NAME "NLIB">>',
                        # the DECL indicator must be the canonical ROOT atom, so
                        # <PUT DEFINF DECL pattern> inside the package lands where
@@ -103,6 +118,10 @@ def load_tool(interp, name: str) -> dict:
     fname = TOOLS.get(name.upper())
     if fname is None:
         raise ValueError(f"unknown MUDBUG tool: {name}")
+    for pre in _PRE_TOOLS.get(name.upper(), ()):      # prerequisite packages
+        if not interp.__dict__.setdefault("_tools_loaded", set()) >= {pre}:
+            load_tool(interp, pre)
+    interp.__dict__.setdefault("_tools_loaded", set()).add(name.upper())
     for atom in _PRE_CLEAR.get(name.upper(), ()):     # let the package re-home its own
         interp.gvals.pop((atom, None), None)
         root = getattr(interp, "oblists", {}).get("ROOT")

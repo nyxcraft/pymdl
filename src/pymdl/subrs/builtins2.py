@@ -688,6 +688,17 @@ def s_gxuname(interp, args):
 @subr("FILE-LENGTH")
 def s_file_length(interp, args):
     ch = args[0] if args else None
+    store = getattr(ch, "_era_store", None)
+    if store is not None:
+        return T.Fix(len(store))              # era write channel: words
+    words = getattr(ch, "_era_words", None)
+    if words is not None:
+        # era file words only count on a BINARY channel; the same file opened
+        # in a text mode (nlup's OPEN-DAT-FILE "READ") measures in characters
+        # (LIB-STAT: "The data file is <FILE-LENGTH>/5 words long")
+        mode = ch.nth(2)
+        if not (isinstance(mode, T.String) and not mode.value.endswith("B")):
+            return T.Fix(len(words))          # era read channel: words
     data = getattr(ch, "_filedata", None)
     if data is not None:
         return T.Fix(len(data))
@@ -701,7 +712,9 @@ def s_access(interp, args):
     log for append)."""
     ch = args[0] if args else None
     n = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
-    if getattr(ch, "_wbuf", None) is not None:
+    if getattr(ch, "_era_store", None) is not None:
+        ch._wordpos = n                       # era write channel: word position
+    elif getattr(ch, "_wbuf", None) is not None:
         ch._wpos = n
     elif getattr(ch, "_filedata", None) is not None:
         ch._filepos = n

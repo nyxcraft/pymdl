@@ -59,6 +59,9 @@ def s_reset(interp, args):
     ch = args[0] if args else None
     if getattr(ch, "type_name", "") != "CHANNEL":
         return ch if ch is not None else T.False_()
+    if getattr(ch, "_era_store", None) is not None:
+        ch._wordpos = 0                     # the word store stays live (nlup's
+        return ch                           # GROW-ALLOC RESETs around a PRINTB)
     special = any(getattr(ch, a, None) is not None
                   for a in ("_int_read", "_int_write", "_sty", "_net_sock"))
     mode = ch.nth(2)
@@ -71,7 +74,8 @@ def s_reset(interp, args):
         if isinstance(res, T.False_):
             return res
         for a in ("_filedata", "_filepos", "_wbuf", "_wpos", "_wpath",
-                  "_binary", "_eof"):
+                  "_binary", "_eof", "_era_store", "_era_words", "_wordpos",
+                  "_rpath", "_nbin_words", "_nlib_store"):
             if a in ch.__dict__:
                 del ch.__dict__[a]
             if a in res.__dict__:
@@ -182,6 +186,12 @@ def s_bufout(interp, args):
     """<BUFOUT channel> — flush a write channel's buffered output to disk without
     closing it; returns the channel (ch11.7.8)."""
     ch = args[0] if args else None
+    store = getattr(ch, "_era_store", None)
+    if store is not None and getattr(ch, "_wpath", None):
+        from .. import its36
+        with open(ch._wpath, "wb") as f:
+            f.write(its36.encode([x.value for x in store if isinstance(x, T.Fix)]))
+        return ch
     wbuf = getattr(ch, "_wbuf", None)
     if wbuf is not None and getattr(ch, "_wpath", None):
         with open(ch._wpath, "w", encoding="latin-1") as f:
@@ -712,6 +722,18 @@ def _gval_str(interp, name):
         return ""
 
 
+def _value_str(interp, name):
+    """<VALUE name> as a string: the LVAL if assigned, else the GVAL, else ""
+    (the ch11.2.1 name-defaulting rule)."""
+    try:
+        if interp.assigned(name):
+            v = interp.lval(name)
+            return v.value if isinstance(v, T.String) else ""
+    except Exception:
+        pass
+    return _gval_str(interp, name)
+
+
 def _parse_filespec(parts):
     """Parse OPEN's file arguments (everything after the mode) into
     (dev, sname, fn1, fn2) -- four STRINGs, "" when absent.
@@ -769,10 +791,19 @@ def _candidate_paths(interp, parts):
     if not root:
         return []
     p = _parse_filespec(parts)
-    if p is None or not p[2]:
-        return []
+    if p is None:
+        p = ("", "", "", "")
     dev, sname, fn1, fn2 = p
-    snm = sname or _gval_str(interp, "SNM")
+    # ch11.2.1: absent name parts default to the VALUEs of NM1/NM2/SNM (the
+    # lexical bindings first) -- nlup binds NM2 so "SNM;_LIBMUD" resolves to
+    # _libmud.nlib, and its OPEN-DAT-FILE gets " DAT" the same way
+    if not fn1:
+        fn1 = _value_str(interp, "NM1")
+    if not fn2:
+        fn2 = _value_str(interp, "NM2")
+    if not fn1:
+        return []
+    snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
     fname = _fname(fn1, fn2)
     out = []
     if snm:
@@ -904,7 +935,7 @@ def _maybe_nbin(ch, path):
     ACCPTRs count era characters, and a packed CRLF is two of them) and, for
     NBIN, the control-C handler can reach the raw words."""
     low = path.lower()
-    if not low.endswith((".nbin", ".dat")):
+    if not low.endswith((".nbin", ".dat", ".nlib")):
         return
     from .. import its36
     try:
@@ -913,6 +944,7 @@ def _maybe_nbin(ch, path):
         return
     if low.endswith(".nbin"):
         ch._nbin_words = words
+    ch._era_words = words
     ch._filedata = "".join(its36.ascii_word(w) for w in words)
 
 
@@ -924,7 +956,9 @@ def _open_fail(parts, reason="FILE NOT FOUND"):
     dev, snm, fn1, fn2 = parsed
     spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "",
                           fn1, " " + fn2 if fn2 else "")
-    return T.False_([T.String(reason), T.String(spec), T.Fix(0)])
+    # status 0o4000000 is the ITS "file not found" code -- era code tests it
+    # (nlup's HARD-LOCK creates the lock file when it sees exactly this)
+    return T.False_([T.String(reason), T.String(spec), T.Fix(0o4000000)])
 
 
 @subr("OPEN")
@@ -1001,6 +1035,7 @@ def s_open(interp, args):
         # the CRLF-terminated .ZAP source would loop forever.
         ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
+        ch._rpath = path                               # CRDATE reads its mtime
         _maybe_nbin(ch, path)
         if mode == "READB":                            # binary input (READB/GC-READ)
             ch._binary = True
@@ -1023,6 +1058,18 @@ def s_open(interp, args):
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
+        if path.lower().endswith((".nlib", ".nbin")):
+            # an era-binary write channel: a 36-bit WORD store is the live
+            # content (PRINTB/MYIOT/DB-ACCESS operate on words; CLOSE/BUFOUT
+            # encode it back to the evacuated format).  PRINTO seeds from the
+            # existing file; PRINT/PRINTB start it afresh.
+            from .. import its36
+            words = its36.decode(open(path, "rb").read()) \
+                if seed and os.path.isfile(path) else []
+            ch._era_store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w)
+                             for w in words]
+            ch._wordpos = 0
+            ch._wbuf = []
         if binary:
             ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
@@ -1049,10 +1096,14 @@ def s_close(interp, args):
            if interp.gassigned(nm, None)}
     if ch is not None and id(ch) in tty:
         raise MDLError("ATTEMPT-TO-CLOSE-TTY-CHANNEL", ch)
-    wbuf = getattr(ch, "_wbuf", None)
-    if wbuf is not None:                               # flush a write channel to disk
+    store = getattr(ch, "_era_store", None)
+    if store is not None and getattr(ch, "_wpath", None):
+        from .. import its36                           # era-binary write channel:
+        with open(ch._wpath, "wb") as f:               # encode the word store
+            f.write(its36.encode([x.value for x in store if isinstance(x, T.Fix)]))
+    elif getattr(ch, "_wbuf", None) is not None:       # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
-            f.write("".join(wbuf))
+            f.write("".join(ch._wbuf))
     for attr in ("_net_sock", "_net_listen"):          # close any NET sockets
         s = getattr(ch, attr, None)
         if s is not None:

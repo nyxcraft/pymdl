@@ -726,6 +726,19 @@ def s_printb(interp, args):
     """<PRINTB buffer channel> — binary write: emit each FIX of the UVECTOR as a
     byte to the channel; return the buffer (ch11.4.2.1)."""
     uv, ch = _buf_chan(args)
+    store = getattr(ch, "_era_store", None)
+    if store is not None and isinstance(uv, T._Seq):
+        # era-binary channel: write WORDS at the word position (nlup's
+        # GROW-ALLOC PRINTBs a page at <ACCESS ch file-length>)
+        pos = getattr(ch, "_wordpos", 0)
+        for x in uv.items:
+            w = x.value if isinstance(x, T.Fix) else 0
+            while len(store) <= pos:
+                store.append(T.Fix(0))
+            store[pos] = T.Fix(w)
+            pos += 1
+        ch._wordpos = pos
+        return uv
     target = ch if getattr(ch, "_wbuf", None) is not None else None
     if isinstance(uv, T._Seq):
         s = "".join(chr(x.value & 0xff) for x in uv.items if isinstance(x, T.Fix))

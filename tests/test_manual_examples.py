@@ -2271,9 +2271,9 @@ def test_ch11_int_channels_binary_order_reset(tmp_path):
     ev('<CLOSE .NC>')
     # failed open: #FALSE (reason:string file-spec:string status:fix)
     assert ev('<OPEN "READ" "NO" "SUCH">') == \
-        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 0)'
+        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 1048576)'   # the ITS status code
     assert ev('<RESET <CHANNEL "READ" "NO" "SUCH">>') == \
-        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 0)'
+        '#FALSE ("FILE NOT FOUND" "DSK:NO SUCH" 1048576)'
     # GC-DUMP handles a self-referencing (cyclic) structure
     # (PRINT of a cyclic structure PDL-overflows, ch7.8 -- evaluate without unparse)
     ev('<SET CY [1 2]>'); evaluate(ip, read('<PUT .CY 2 .CY>'))

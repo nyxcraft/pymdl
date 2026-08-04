@@ -46,18 +46,29 @@ def _db_channel(db):
     return ch
 
 
+def _sfix(w):
+    w &= _W36
+    return T.Fix(w - (1 << 36) if w & (1 << 35) else w)
+
+
 def _db_words(ch):
-    """The channel's file as a store of FIX words (decoded once, cached)."""
+    """The channel's live word store: for an era WRITE channel the mutable
+    _era_store itself; for a read channel a cached store built from the
+    decoded words (FIX semantics are signed 36-bit -- the *5...* octal
+    literals the era code compares against read that way)."""
+    store = getattr(ch, "_era_store", None)
+    if store is not None:
+        return store
     store = getattr(ch, "_nlib_store", None)
     if store is None:
-        data = getattr(ch, "_filedata", None)
-        if data is None:
-            raise MDLError("DB-ACCESS: channel not open")
-        from .. import its36
-        words = its36.decode(data.encode("latin-1"))
-        # FIX semantics are signed 36-bit (a word with bit 35 set is negative;
-        # the *5...* octal literals the era code compares against read that way)
-        store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w) for w in words]
+        words = getattr(ch, "_era_words", None)
+        if words is None:
+            data = getattr(ch, "_filedata", None)
+            if data is None:
+                raise MDLError("DB-ACCESS: channel not open")
+            from .. import its36
+            words = its36.decode(data.encode("latin-1"))
+        store = [_sfix(w) for w in words]
         ch._nlib_store = store
     return store
 
@@ -114,10 +125,12 @@ def s_make_string(interp, args):
     uv, n = args[0], args[1].value
     from .. import its36
     out = []
+    got = 0
     i = 1
-    while len(out) < n:
+    while got < n:
         w = uv.nth(i)
         out.append(its36.ascii_word((w.value if isinstance(w, T.Fix) else 0) & _W36))
+        got += 5
         i += 1
     return T.String("".join(out)[:n])
 
@@ -169,10 +182,29 @@ def s_hash_name(interp, args):
     return T.Fix(idx)
 
 
+def _era_date(t):
+    """Epoch seconds -> the ITS disk-date word PDSKDATE decodes: year-1900 in
+    <BITS 7 27>, month <BITS 4 23>, day <BITS 5 18>, 2*seconds-since-midnight
+    in <BITS 18 0>.  Field order makes it chronologically monotonic, so the
+    datfile freshness gate (DEF-CRDATE vs CRDATE) still just compares FIXes."""
+    import time
+    tm = time.localtime(t)
+    secs = tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec
+    return (((tm.tm_year - 1900) & 0o177) << 27) | (tm.tm_mon << 23) \
+        | (tm.tm_mday << 18) | (2 * secs & 0o777777)
+
+
 @subr("ICR")
 def s_crdate(interp, args):
-    """<CRDATE channel> — the open file's creation date (ITS RFDATE).  No ITS
-    filesystem: 0."""
+    """<CRDATE channel> — the open file's creation date (ITS RFDATE).  The
+    host analog is the file's mtime, rendered as an ITS disk-date word -- the
+    same unit as TDSKDATE, so nlup's datfile freshness gate (DEF-CRDATE vs
+    CRDATE of the reopened source) works on pymdl-written libraries."""
+    import os
+    ch = args[0] if args else None
+    path = getattr(ch, "_rpath", None) or getattr(ch, "_wpath", None)
+    if path and os.path.isfile(path):
+        return T.Fix(_era_date(os.stat(path).st_mtime))
     return T.Fix(0)
 
 
@@ -281,3 +313,117 @@ def s_sav_block(interp, args):
                       for w in ws[base: base + length]])
     code.type_name = "CODE"
     return code
+
+
+@subr("ZERO")
+def s_zero(interp, args):
+    """<ZERO data-base addr len> -- zero *len* words of the database at word
+    address *addr* (NLUPCRF; a SETZM/BLT loop over the CORBLK-mapped page in
+    the era).  Returns the DATA-BASE."""
+    db, addr, ln = args[0], args[1].value, args[2].value
+    store = _db_words(_db_channel(db))
+    while len(store) < addr + ln:
+        store.append(T.Fix(0))
+    for k in range(ln):
+        store[addr + k] = T.Fix(0)
+    return db
+
+
+@subr("STR-BLT")
+def s_str_blt(interp, args):
+    """<STR-BLT uv string word-offset lenfield-offset> -- pack the STRING's
+    characters five-per-word into the entry starting at *word-offset*, and
+    deposit the character count into the LENGET field (<BITS 10 25>) of the
+    word at *lenfield-offset* (NLUPCRF: the ILDB/IDPB blit loop plus the
+    closing DPB).  Returns the UVECTOR."""
+    from .. import its36
+    uv, s = args[0], args[1]
+    off = args[2].value
+    lenoff = args[3].value
+    text = s.value if isinstance(s, T.String) else str(s)
+    nwords = (len(text) + 4) // 5
+    for k in range(nwords):
+        chunk = text[k * 5: k * 5 + 5]
+        w = 0
+        for j, c in enumerate(chunk):
+            w |= (ord(c) & 0x7F) << (29 - 7 * j)
+        uv.set(off + 1 + k, _sfix(w))
+    old = uv.nth(lenoff + 1)
+    w = (old.value if isinstance(old, T.Fix) else 0) & _W36
+    w = (w & ~(0x3FF << 25)) | ((len(text) & 0x3FF) << 25)
+    uv.set(lenoff + 1, _sfix(w))
+    return uv
+
+
+@subr("MYIOT")
+def s_myiot(interp, args):
+    """<MYIOT buf channel [count]> -- raw block word I/O (NLUPCRF's IOT):
+    on a read channel, fill *buf* with up to *count* (default: its length)
+    words from the channel position and return the number read; on a write
+    channel, write *count* words from *buf*.  Word positions ride the char
+    position at five characters per word (the evacuated-text rendering)."""
+    from .. import its36
+    buf, ch = args[0], args[1]
+    count = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) \
+        else buf.length()
+    count = min(count, buf.length())
+    store = getattr(ch, "_era_store", None)
+    if store is not None:                     # era write channel: words in place
+        pos = getattr(ch, "_wordpos", 0)
+        for k in range(count):
+            x = buf.nth(k + 1)
+            while len(store) <= pos:
+                store.append(T.Fix(0))
+            store[pos] = _sfix(x.value if isinstance(x, T.Fix) else 0)
+            pos += 1
+        ch._wordpos = pos
+        return T.Fix(count)
+    if getattr(ch, "_wbuf", None) is not None:  # text write channel: render
+        out = []
+        for k in range(count):
+            x = buf.nth(k + 1)
+            out.append(its36.ascii_word((x.value if isinstance(x, T.Fix) else 0)
+                                        & _W36))
+        from .io import _emit
+        _emit(interp, "".join(out), ch, display=True)
+        return T.Fix(count)
+    words = getattr(ch, "_era_words", None)   # era read channel: the REAL words
+    if words is not None:                     # (the 5-char rendering drops bit 0)
+        pos = getattr(ch, "_filepos", 0)
+        wp = pos // 5
+        got = 0
+        while got < count and wp < len(words):
+            buf.set(got + 1, _sfix(words[wp]))
+            got += 1
+            wp += 1
+        ch._filepos = wp * 5
+        from .io import _sync_access
+        _sync_access(ch)
+        return T.Fix(got)
+    data = getattr(ch, "_filedata", None)     # text channel: pack the rendering
+    if data is None:
+        return T.Fix(0)
+    pos = getattr(ch, "_filepos", 0)
+    got = 0
+    while got < count and pos < len(data):
+        chunk = data[pos:pos + 5]
+        w = 0
+        for j, c in enumerate(chunk):
+            w |= (ord(c) & 0x7F) << (29 - 7 * j)
+        buf.set(got + 1, _sfix(w))
+        got += 1
+        pos += 5
+    ch._filepos = pos
+    from .io import _sync_access
+    _sync_access(ch)
+    return T.Fix(got)
+
+
+@subr("IDSKDATE")
+@subr("TDSKDATE")
+def s_dskdate(interp, args):
+    """<TDSKDATE>/<IDSKDATE> -- the current date-time as a FIX (NLUPCRF /
+    the ITS compiled twin; nlup's DSKDATE dispatches on the version), in the
+    ITS disk-date layout so LIB-STAT's PDSKDATE prints LASTUP/LASTGC right."""
+    import time
+    return T.Fix(_era_date(time.time()))

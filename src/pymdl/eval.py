@@ -343,8 +343,15 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     argvals = []                             # the call's arguments (for the FRAME)
     pushed_frame = False
     try:
+        # 9.2: ALL supplied arguments EVAL in the caller's environment before
+        # ANY parameter is bound (they're the frame's TUPLE first) -- era code
+        # passes a local both restructured and raw under the parameter's own
+        # name, e.g. nlup's <HASH-HACK <REST .HUV ,HDRLEN> <NTH .HUV ..> ..>.
+        # So: compute values with no pushes, then bind in order; OPTIONAL/AUX
+        # defaults evaluate at bind time and see the earlier parameters.
+        binds = []                           # (name, "val" value | "default" form)
         if act.name:                         # <DEFINE F ACT (..) ..> activation
-            push(act.name, _act_obj(act))
+            binds.append((act.name, "val", _act_obj(act)))
         mode = "required"
         ai = 0
         i = 0
@@ -361,18 +368,18 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         if cf is None:
                             head = getattr(fn, "_defname", None) or T.Atom("APPLY")
                             cf = T.Form([head] + list(args))
-                        push(params[i].name, cf); i += 1
+                        binds.append((params[i].name, "val", cf)); i += 1
                     mode = "required"
                 elif m == "BIND":
                     # 9.7: bind the ENVIRONMENT that existed at call time (before any
                     # of this FUNCTION's own binding), for <EVAL form E> / <LVAL a E>
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        push(params[i].name, _env_obj(interp)); i += 1
+                        binds.append((params[i].name, "val", _env_obj(interp))); i += 1
                     mode = "required"
                 elif m == "NAME":
                     # next param names the activation (9.8)
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        push(params[i].name, _act_obj(act)); i += 1
+                        binds.append((params[i].name, "val", _act_obj(act))); i += 1
                     mode = "required"
                 else:
                     mode = m
@@ -386,18 +393,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 if ai < len(items):
                     it = items[ai]; ai += 1
                     v = as_raw(it) if quoted else as_val(it)
-                    push(name, v); argvals.append(v)
+                    binds.append((name, "val", v)); argvals.append(v)
                 elif mode == "OPTIONAL":
-                    push(name, evaluate(interp, default) if default is not None
-                         else UNASSIGNED)
+                    binds.append((name, "default", default))
                 else:
                     raise MDLError(f"too few arguments to FUNCTION (need {name})")
             elif mode in ("AUX", "EXTRA"):
-                push(name, evaluate(interp, default) if default is not None
-                     else UNASSIGNED)
+                binds.append((name, "default", default))
             elif mode == "ARGS":
                 forms = [as_raw(it) for it in items[ai:]]
-                push(name, T.List(forms)); argvals.extend(forms); ai = len(items)
+                binds.append((name, "val", T.List(forms)))
+                argvals.extend(forms); ai = len(items)
             elif mode == "TUPLE":
                 vals = []                    # evaluated rest; SEGMENTs splice in
                 for it in items[ai:]:
@@ -407,8 +413,15 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         vals.append(as_val(it))
                 tup = T.Vector(vals).chtype("TUPLE")
                 tup._activation = act        # a "TUPLE" lives on this frame's stack:
-                push(name, tup); argvals.extend(vals)   # LEGAL? -> #FALSE once it dies
+                binds.append((name, "val", tup))
+                argvals.extend(vals)         # LEGAL? -> #FALSE once it dies
                 ai = len(items)
+
+        for name, kind, pay in binds:
+            if kind == "default":
+                push(name, evaluate(interp, pay) if pay is not None else UNASSIGNED)
+            else:
+                push(name, pay)
 
         act.funct = getattr(fn, "_defname", None)        # FRAME info (ch16)
         act.args = T.Vector(argvals).chtype("TUPLE")

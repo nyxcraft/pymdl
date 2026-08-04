@@ -278,6 +278,11 @@ class Reader:
                 if table is not None and self._macro_entry(c) is not None:
                     break            # the read-table makes this whitespace significant
                 self.i += 1
+            elif (c == "\x03" and getattr(self, "_nbin_words", None) is not None
+                  and all(ch in "\x03\x00" for ch in self.s[self.i:])):
+                # ITS pads a text file's last word with ^C: pad at the tail is
+                # end-of-file, not the start of an NBIN binary portion (19.8)
+                self.i = self.n
             elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
                 # a lone '\' used as a page/section separator in the sources
                 self.i += 1

@@ -224,3 +224,186 @@ def test_sav_pure_code_disassembles():
     assert "<CAIL\tA* *144* >" in out          # dfl.hand's <CAIL A* 100>
     assert "<MOVNI\tE* 1 >" in out
     assert len(out.splitlines()) > 900
+
+
+def test_lup_writes_a_real_library(tmp_path):
+    # ch4.1.10: the authentic LUP package (libmud/nlup.70, all interpreted
+    # MDL) runs on builtin stand-ins for its NLUPCRF crufties (ZERO, STR-BLT,
+    # MYIOT, TDSKDATE/IDSKDATE) and WRITES era-format libraries: LUP-ACT
+    # creates the 1024-word database (hash tables, free chain, sixbit LIBMUD
+    # magic) and activates it through the full lock/version-copy dance;
+    # LUP-ADD-PACK loads a package source and adds its entries (ALLOC /
+    # BUCKET-ADD / STR-BLT surgery, GROW-ALLOC paging); LUP-DCT commits by
+    # renaming the new version over the old.  A FRESH interpreter's authentic
+    # LIB reader then answers from the written file.
+    (tmp_path / "tpack.mud").write_text(
+        '<PACKAGE "TPACK">\n<ENTRY TFOO TBAR>\n<RENTRY TQUUX>\n'
+        '<DEFINE TFOO (X) #DECL ((VALUE X) FIX) <+ .X 1>>\n'
+        '<DEFINE TBAR (S) #DECL ((VALUE S) STRING) .S>\n'
+        '<DEFINE TQUUX () T>\n<ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NLUP")
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "LUP">')
+    assert ev('<LUP-ACT "TLIB">') == 'T'
+    d = ev('<LUP-ADD-PACK "tpack.mud">')
+    assert '"TPACK"' in d and '"TQUUX"' in d          # the DEFINF comes back
+    assert ev('<LUP-DCT>') == '"DONE"'
+    lib = tmp_path / "dsk" / "tlib.nlib"
+    assert lib.is_file() and lib.stat().st_size % 5120 == 0
+    assert its36.decode(lib.read_bytes())[0] == 0o545142556544   # the magic
+    # the datfile record: era behavior for an interpreted package is the
+    # ENTRY/RENTRY lists (RSUBR-ENTRY stubs are written only for compiled
+    # entries with RSUBR DECLs)
+    dat = (tmp_path / "dsk" / "tlib.dat").read_text()
+    assert '<PACKAGE "TPACK">' in dat and '<RENTRY TQUUX>' in dat
+    # a fresh interpreter's authentic reader answers from the written library
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    load_tool(jp, "NLIB")
+    def ej(s):
+        return unparse(pymdl.evaluate_str(s, jp))
+    assert ej('<PACKAGE-FIND!-LIB "TPACK" "DSK;TLIB NLIB">') == '":;tpack mud"'
+    assert ej('<ENTRY-FIND!-LIB "TFOO" "DSK;TLIB NLIB">') == \
+        '("TPACK" ":;tpack mud" #FALSE () #FALSE ())'
+    assert ej('<ENTRY-FIND!-LIB "TQUUX" "DSK;TLIB NLIB">') == \
+        '("TPACK" ":;tpack mud" #FALSE () T)'          # the RENTRY flag
+    d = ej('<DEFER-FIND!-LIB "TPACK" "DSK;TLIB NLIB">')
+    assert '("TBAR" "TFOO")' in d and '("TQUUX")' in d
+    assert ej('<DATFILE-LOAD "TPACK" "DSK;TLIB NLIB" "DSK;TLIB DAT">') == '"TPACK"'
+    # and the authentic LUP can DELETE from its own library
+    ev('<LUP-ACT "TLIB">')
+    assert ev('<LUP-DEL "TPACK">') != '#FALSE ()'
+    assert ev('<LUP-DCT>') == '"DONE"'
+    kp = pymdl.new_interpreter()
+    kp.out = io.StringIO()
+    kp._file_root = str(tmp_path)
+    load_tool(kp, "NLIB")
+    assert unparse(pymdl.evaluate_str(
+        '<PACKAGE-FIND!-LIB "TPACK" "DSK;TLIB NLIB">', kp)) == '#FALSE ()'
+
+
+def test_lib_gc_and_lib_stat_on_1976_libmud(tmp_path):
+    # ch4.1.10: the authentic LIB-GC compacts the REAL 1976 LIBMUD -- every
+    # package whose source file exists and is no newer than its CRDATE takes
+    # the copy path (COPY-PACKAGE + datfile copy), so the whole 302-package /
+    # 2491-entry database survives verbatim -- and LIB-STAT reports on the
+    # result through the same DB-ACCESS/HASH-HACK machinery the era ran.
+    W36 = (1 << 36) - 1
+    PTR = (1 << 25) - 1
+
+    def walk(path):
+        """(packages, entries, mis-bucketed fn names) by structural walk."""
+        ws = its36.decode(open(path, "rb").read())
+        h1, h2 = ws[4], ws[5]
+
+        def bucket_of(name):                 # the validated era HASH-NAME
+            acc = 0
+            for k in range(0, len(name), 5):
+                w = 0
+                for j, c in enumerate(name[k:k + 5]):
+                    w |= (ord(c) & 0x7F) << (29 - 7 * j)
+                acc ^= w
+            if acc & (1 << 35):
+                acc -= 1 << 36
+            return acc % h2 + 6 + h1
+
+        pkgs = []
+        for b in range(6, 6 + h1):
+            p = ws[b] & PTR
+            while p:
+                ln = (ws[p] >> 25) & 0x3FF
+                fl = (ws[p + 1] >> 25) & 0x3FF
+                nm = "".join(its36.ascii_word(ws[p + 5 + j])
+                             for j in range((ln + 4) // 5))[:ln]
+                fb = p + 5 + (ln + 4) // 5
+                fname = "".join(its36.ascii_word(ws[fb + j])
+                                for j in range((fl + 4) // 5))[:fl]
+                pkgs.append((nm, fname))
+                p = ws[p] & PTR
+        ents, mis = 0, []
+        for b in range(6 + h1, 6 + h1 + h2):
+            p = ws[b] & PTR
+            while p:
+                ln = (ws[p] >> 25) & 0x3FF
+                nm = "".join(its36.ascii_word(ws[p + 2 + j])
+                             for j in range((ln + 4) // 5))[:ln]
+                ents += 1
+                if bucket_of(nm) != b:
+                    mis.append(nm)
+                p = ws[p] & PTR
+        return pkgs, ents, mis
+
+    import re
+    import shutil
+    src = os.path.join(DATA, "libmud-1976.nlib")
+    shutil.copy(src, tmp_path / "libmud.nlib")
+    shutil.copy(os.path.join(DATA, "libmud-1976.dat"), tmp_path / "libmud.dat")
+    pkgs, ents, mis = walk(src)
+    assert (len(pkgs), ents) == (302, 2491)
+    # stub source files: the copy path only checks existence + CRDATE (mtime),
+    # so a minimal PACKAGE suffices; 1970 predates every stored CRDATE
+    old = 13046400                           # 1970-06-01, before any era CRDATE
+    for nm, spec in pkgs:
+        m = re.match(r"(?:([A-Z0-9]+):)?(?:([A-Z0-9.]+);)?([^ ]+)(?: (.*))?$",
+                     spec)
+        assert m, spec
+        _, snm, fn1, fn2 = m.groups()
+        d = tmp_path / snm.lower() if snm else tmp_path
+        d.mkdir(exist_ok=True)
+        f = d / (fn1.lower() + ("." + fn2.lower()
+                                if fn2 and fn2 != ">" else ""))
+        f.write_text('<PACKAGE "%s">\n<ENDPACKAGE>\n' % nm)
+        os.utime(f, (old, old))
+    os.utime(tmp_path / "libmud.nlib", (old, old))
+    os.utime(tmp_path / "libmud.dat", (old, old))
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    ip.decl_deep = False                     # shallow DECLs: the GC sweep is big
+    load_tool(ip, "NLUP")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        r = unparse(pymdl.evaluate_str(s, ip))
+        return r, ip.out.getvalue()
+
+    ev('<USE "LUP">')
+    r, out = ev('<LIB-GC "DSK;LIBMUD" "DSK;LIBMUD">')
+    assert r == '"DONE"'
+    assert not re.search(r"FLUSH|NOT FOUND", out, re.I), out
+    # the compacted library: everything survives, in era format
+    new = tmp_path / "dsk" / "libmud.nlib"
+    ws = its36.decode(new.read_bytes())
+    assert ws[0] == 0o545142556544 and (ws[4], ws[5]) == (251, 751)
+    npkgs, nents, nmis = walk(str(new))
+    assert (len(npkgs), nents) == (302, 2491)
+    assert sorted(p[0] for p in npkgs) == sorted(p[0] for p in pkgs)
+    # era bit-rot rides through: the same 9 fn entries sit one bucket below
+    # their hash in the 1976 file, and the copy path preserves chains verbatim
+    assert sorted(nmis) == sorted(mis) and len(mis) == 9
+    assert "SDATA" in mis
+    # the copied datfile is intact (43782 words of text records)
+    assert (tmp_path / "dsk" / "libmud.dat").stat().st_size > 200000
+    # LIB-STAT reads the result back through DB-HASH-MAP/HASH-HACK
+    r, out = ev('<LIB-STAT "DSK;LIBMUD">')
+    assert "302 packages" in out and "2491 entries" in out
+    assert "Free chain is" in out and "words lost." in out
+    assert "263 packages with data file entries" in out
+    # and the authentic LIB reader answers from the GC'd library
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    load_tool(jp, "NLIB")
+    f = unparse(pymdl.evaluate_str(
+        '<ENTRY-FIND!-LIB "TTY-GET" "DSK;LIBMUD NLIB">', jp))
+    assert f.startswith("(")                 # found: (pkg file ...) not #FALSE
+    f = unparse(pymdl.evaluate_str(
+        '<ENTRY-FIND!-LIB "SDATA" "DSK;LIBMUD NLIB">', jp))
+    assert f == "#FALSE ()"                  # era bit-rot: hash-unreachable

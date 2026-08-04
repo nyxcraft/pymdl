@@ -172,8 +172,10 @@ def _run_prog(interp, forms, loop):
                     start = 0
                     while i < len(body):
                         f = body[i]; i += 1
-                        if isinstance(f, T.Atom):       # a GO label: no-op in flow
-                            continue
+                        if isinstance(f, T.Atom):       # a GO label -- but it
+                            result = f                  # still EVALUATES (to
+                            continue                    # itself): <PROG () .. T>
+                                                        # returns T (ch10)
                         result = _ev.evaluate(interp, f)
                     if loop:
                         continue

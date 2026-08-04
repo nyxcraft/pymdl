@@ -37,18 +37,23 @@ are listed.
   `<DECL-CHECK <>>` — its authentic source's `FATHER-LIST` `#DECL` predates its own `FATHER`
   `NEWTYPE`, so it never ran under checking on real MDL either.)
 - **Chapter 4 (the library system).** Differences:
-  - The working library is a plain-text catalog of package→source-file pointers (what "LUP"
-    writes and `USE`/dynamic loading/the §4.1.9 finds read), and a function entry loaded from
-    the datfile defers to a pymac for its body (the original compiled RSUBR can't run).  The
-    era formats *are* now read: the authentic LIB package (`libmud/nlib.17`, run via
-    `load_tool("NLIB")` with builtin stand-ins for its assembly crufties) answers
-    `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` against real `.nlib` databases in itstar's
-    evacuated 36-bit format (`its36.py`; fixture: the 1976 MIT-DM LIBMUD, 302 packages), and
-    `DATFILE-LOAD` runs npck's `LOAD-DATFILE` mechanics — `.nlib` `ACCPTR`/`ENTLEN` → seek →
-    READ-EVAL the record — loading a package's era datfile stubs (RSUBR-ENTRYs with the 1976
-    DECLs) from the matching `.dat` (§4.1.6).  But `.nlib`/`.dat` files are not *written*
-    (LUP-ADD/LUP-DEL/LIB-GC need the NLUPCRF compiled helpers), the era CRDATE freshness gate
-    has no referent on host files, and the text catalog remains what `USE` consults.
+  - The working library is a plain-text catalog of package→source-file pointers (what the
+    pymac "LUP" writes and `USE`/dynamic loading/the §4.1.9 finds read by default), and a
+    function entry loaded from the datfile defers to a pymac for its body (the original
+    compiled RSUBR can't run).  The era formats are fully read AND written: the authentic
+    LIB package (`libmud/nlib.17`, `load_tool("NLIB")`) answers the finds against real
+    `.nlib` databases in itstar's evacuated format (`its36.py`; fixture: the 1976 MIT-DM
+    LIBMUD, 302 packages); `DATFILE-LOAD` runs npck's `LOAD-DATFILE` mechanics against the
+    matching `.dat`; and the authentic LUP (`libmud/nlup.70`, all interpreted MDL, as
+    `load_tool("NLUP")` with builtin NLUPCRF stand-ins — ZERO/STR-BLT/MYIOT/TDSKDATE)
+    creates, adds to, deletes from, and commits era libraries through the full
+    lock/version-copy dance, with `CRDATE`/`TDSKDATE` speaking ITS disk-date words (host
+    mtime/clock underneath) so the datfile freshness gate and `PDSKDATE` printing work, and
+    `LIB-GC`/`LIB-STAT` run against the real 1976 LIBMUD (full copy-path GC preserves all
+    302 packages / 2491 entries and the datfile; the STAT report reads back through
+    `DB-HASH-MAP`/`HASH-HACK`).  Remaining: datfile RSUBR-ENTRY stubs are written only for
+    compiled entries (era behavior), and plain `USE` still consults the text catalog — the
+    era database is the archaeology path, not the default loader.
   - Pure-mapping library (§4.2): FBIN files FLOAD as data and SAV pure-code blocks are
     readable (`SAV-BLOCK`, ch19), but the FIXUP format isn't parsed and nothing is
     page-mapped or relocated — the compiled-code base `DBMAIN` serves is the pymac library,

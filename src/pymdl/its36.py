@@ -94,3 +94,31 @@ def ascii_word(w):
 def sixbit_word(w):
     """The six SIXBIT characters packed in word w."""
     return "".join(chr(((w >> s) & 0o77) + 0o40) for s in (30, 24, 18, 12, 6, 0))
+
+
+# safe 7-bit values that encode as themselves (one byte, decodes back to the
+# same single char): everything except the translated 0o12/0o15/0o177 rows
+_SAFE7 = set(range(0, 0o177)) - {0o12, 0o15}
+
+
+def encode(words):
+    """Encode 36-bit words into evacuated-format bytes (the pack.c inverse).
+
+    A word whose five 7-bit fields are all "safe" (identity rows of the
+    translation table) and whose bit 0 is zero is written as five ASCII
+    bytes -- so text stays readable, as Bawden's note asks of a good encoder;
+    anything else is written as the five-byte 0o36x escape."""
+    out = bytearray()
+    for w in words:
+        w &= W36
+        if not w & 1:
+            chars = [(w >> s) & 0x7F for s in (29, 22, 15, 8, 1)]
+            if all(c in _SAFE7 for c in chars):
+                out.extend(chars)
+                continue
+        out.append(0o360 | ((w >> 32) & 0xF))
+        out.append((w >> 24) & 0xFF)
+        out.append((w >> 16) & 0xFF)
+        out.append((w >> 8) & 0xFF)
+        out.append(w & 0xFF)
+    return bytes(out)
