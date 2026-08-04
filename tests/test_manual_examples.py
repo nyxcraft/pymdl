@@ -1342,7 +1342,7 @@ def test_appendix2_added_primitives():
         ('<TYPE <ERRORS>>', 'OBLIST'),               # ch16 / appendix-4
         ('<RUNINT <FUNCTION (X) <* .X 3>> 4>', '12'),  # ch21.5.2 apply a handler
         ('<SQUOTA 0>', '#FALSE ()'),                 # squoze 0 = no such symbol
-        ('<ISTORAGE 3 7>', '![7 7 7!]'),             # immovable block -> IUVECTOR
+        ('<ISTORAGE 3 7>', '#STORAGE ![7 7 7!]'),    # (VALUE) STORAGE, own PRIMTYPE
     ])
 
 
@@ -2443,3 +2443,19 @@ def test_ch20_process_local_bindings():
     assert ev('<RESUME DONE .P>') == 'DONE'
     assert ev('<STATE .P>') == 'DEAD'
     assert ev('.INNER') == '33'                          # main's world intact
+
+
+def test_ch22_storage_primtype():
+    # docs/mdl/22-storage-management.md 22.2.2 -- a STORAGE is "really a frozen
+    # UVECTOR" but of its own PRIMTYPE, and is never garbage-collectible (the
+    # interpreter holds it).
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<SET ST <ISTORAGE 3 7>>')
+    assert ev('<TYPE .ST>') == 'STORAGE'
+    assert ev('<PRIMTYPE .ST>') == 'STORAGE'
+    assert ev('<TYPEPRIM STORAGE>') == 'STORAGE'
+    assert ev('<PUT .ST 2 9>') == '#STORAGE ![7 9 7!]'
+    assert ev('<2 .ST>') == '9' and ev('<LENGTH .ST>') == '3'
+    assert ip._storages and ip._storages[0] is evaluate(ip, read('.ST'))

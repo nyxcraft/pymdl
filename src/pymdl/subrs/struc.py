@@ -363,10 +363,15 @@ def s_iuvector(interp, args):
 
 @subr("ISTORAGE")
 def s_istorage(interp, args):
-    """<ISTORAGE n [init]> -- an implicit immovable garbage-collected block
-    (ch22.2.2 / appendix-2).  pymdl has no immovable/movable distinction, so it
-    is an IUVECTOR."""
-    return T.Uvector(_ielems(interp, args))
+    """<ISTORAGE n [init]> -- a STORAGE: "really a frozen UVECTOR" of its own
+    PRIMTYPE, "always pointed to by something internal to MDL and thus never
+    garbage-collectible" (ch22.2.2).  The interpreter keeps a strong reference
+    so it truly cannot be collected."""
+    st = T.Uvector(_ielems(interp, args))
+    st.type_name = "STORAGE"
+    st.primtype = "STORAGE"
+    interp.__dict__.setdefault("_storages", []).append(st)
+    return st
 
 
 @subr("ITUPLE")
