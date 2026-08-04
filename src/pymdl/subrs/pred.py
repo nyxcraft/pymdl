@@ -179,9 +179,9 @@ def s_assignedp(interp, args):
         monitor_lval(interp, a.name, "ASSIGNED?")
     if len(args) > 1:                            # 9.7.1: <ASSIGNED? atom env>
         from .. import eval as _ev
-        t = _ev._env_threshold(args[1])
+        t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            return mdl_bool(interp.assigned_in_env(a.name, t))
+            return mdl_bool(interp.assigned_in_env(a.name, t, owner=ow))
     return mdl_bool(interp.assigned(a.name))
 
 

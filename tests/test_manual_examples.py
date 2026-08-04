@@ -2413,3 +2413,33 @@ def test_ch19_rsubr_entry_atom_form_and_rgloc():
     d = int(ev('<CHTYPE <TYPE-W LIST> FIX>'))
     w = int(ev('<CHTYPE <TYPE-W LIST LIST *777*> FIX>'))
     assert w - d == 0o777                                # right half included
+
+
+def test_ch20_process_local_bindings():
+    # docs/mdl/20-coroutines.md 20.8/20.9 -- one PROCESS's LVALs are invisible
+    # to another except via the env-arg SUBRs, and "a RESUMABLE PROCESS can be
+    # used in place of an ENVIRONMENT": SET/LVAL/ASSIGNED?/EVAL with a PROCESS
+    # argument use the environment current at its topmost frame.
+    import pytest
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<DEFINE EF (V) <SET INNER .V> <RESUME OK>>')
+    ev('<SET P <PROCESS ,EF>>')
+    assert ev('<RESUME 11 .P>') == 'OK'                  # EF suspended at RESUME
+    assert ev('<LVAL INNER .P>') == '11'
+    assert ev('<SET INNER 22 .P>') == '22'
+    # main SETting its own INNER must NOT touch P's binding, and vice versa
+    ev('<SET INNER 33>')
+    assert ev('<LVAL INNER .P>') == '22'
+    assert ev('.INNER') == '33'
+    # an atom bound only in main is unbound over in P
+    ev('<SET ONLYMAIN 5>')
+    assert ev('<ASSIGNED? ONLYMAIN .P>') == '#FALSE ()'
+    with pytest.raises(Exception):
+        ev('<LVAL ONLYMAIN .P>')
+    # EVAL in main with P's environment (20.8: evaluated HERE, P's LVALs)
+    assert ev('<EVAL <FORM + <FORM LVAL INNER> 1> .P>') == '23'
+    assert ev('<RESUME DONE .P>') == 'DONE'
+    assert ev('<STATE .P>') == 'DEAD'
+    assert ev('.INNER') == '33'                          # main's world intact

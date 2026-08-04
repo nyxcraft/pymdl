@@ -570,6 +570,7 @@ def _env_obj(interp):
     caller = frames[-1] if frames else None      # this frame isn't pushed yet
     a = T.Atom("ENVIRONMENT")
     a._env_threshold = caller._seq if caller is not None else 0
+    a._env_process = getattr(caller, "_process", None) if caller is not None else None
     a._env_frame = caller
     a.type_name = "ENVIRONMENT"
     return a
@@ -588,3 +589,26 @@ def _env_threshold(env):
     if fr is not None and hasattr(fr, "_seq"):
         return fr._seq
     return None
+
+
+def _env_ref(interp, env):
+    """(threshold, owner-process) for an environment-ish argument.  Handles
+    everything _env_threshold does, plus a PROCESS (20.9: "a RESUMABLE PROCESS
+    can be used in place of an ENVIRONMENT in any application" -- the
+    environment current at its topmost frame).  (None, None) if unusable."""
+    if isinstance(env, T.Process):
+        for fr in reversed(interp.__dict__.get("_frames", ())):
+            if getattr(fr, "_process", None) is env and not fr.dead:
+                return fr._seq, env
+        return 0, env                            # no frames yet: only its own cells
+    t = getattr(env, "_env_threshold", None)
+    if t is not None:
+        return t, getattr(env, "_env_process", None)
+    act = getattr(env, "_activation", None)
+    if act is None:
+        fr = getattr(env, "activation", None)
+        if fr is not None and hasattr(fr, "_seq"):
+            act = fr
+    if act is not None:
+        return act._seq, getattr(act, "_process", None)
+    return None, None

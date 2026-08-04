@@ -170,6 +170,9 @@ def s_process(interp, args):
     interp._proc_counter += 1
     p = T.Process(interp._proc_counter, args[0])
     p._greenlet = None
+    # ch20: from now on binding visibility is per-PROCESS (one process's LVALs
+    # are invisible to another except via the 20.8 env-arg SUBRs)
+    interp._multiproc = True
     return p
 
 

@@ -167,11 +167,7 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
     implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
 
-- **Chapter 20 (coroutines).** One difference:
-  - With a `PROCESS` as the environment argument (§20.8), `LVAL`/`SET`/`ASSIGNED?`/`EVAL`
-    resolve in the *shared* binding stack rather than strictly that process's own: when the
-    calling process has its own binding of the same ATOM stacked above the target process's,
-    the caller's is seen. (`FRAME`/`ERRET` with a `PROCESS`/other-process frame are per-process.)
+- **Chapter 20 (coroutines).** No gaps.
 
 - **Chapter 21 (interrupts).** No gaps.
 

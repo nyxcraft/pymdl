@@ -134,6 +134,7 @@ def _run_prog(interp, forms, loop):
     bindspec = forms[idx]; body = forms[idx + 1:]
 
     act = Activation(actname)
+    act._process = interp.__dict__.get("_current_process")
     bound = []
     pushed_decl = False
     try:
@@ -251,9 +252,9 @@ def s_set(interp, args):
         from .interrupts import monitor_setlval
         monitor_setlval(interp, a.name, val)
     if len(args) > 2:                             # 9.7.1: <SET atom val env>
-        t = _ev._env_threshold(args[2])
+        t, ow = _ev._env_ref(interp, args[2])
         if t is not None:
-            return interp.set_in_env(a.name, val, t)
+            return interp.set_in_env(a.name, val, t, owner=ow)
     return interp.set_lval(a.name, val)
 
 
@@ -312,9 +313,9 @@ def s_lval(interp, args):
         from .interrupts import monitor_lval
         monitor_lval(interp, a.name)
     if len(args) > 1:                            # 9.7.1: <LVAL atom env>
-        t = _ev._env_threshold(args[1])
+        t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            return interp.lval_in_env(a.name, t)
+            return interp.lval_in_env(a.name, t, owner=ow)
     return interp.lval(a.name)
 
 
@@ -342,10 +343,10 @@ def s_gval(interp, args):
 def s_value(interp, args):
     a = _atom_arg(args[0], "VALUE")
     if len(args) > 1:                            # 9.7.1: <VALUE atom env>
-        t = _ev._env_threshold(args[1])
+        t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            if interp.assigned_in_env(a.name, t):
-                return interp.lval_in_env(a.name, t)
+            if interp.assigned_in_env(a.name, t, owner=ow):
+                return interp.lval_in_env(a.name, t, owner=ow)
             return interp.gval(a.name, a.oblist)
     if interp.assigned(a.name):
         return interp.lval(a.name)
@@ -395,9 +396,9 @@ def s_eval(interp, args):
     # 9.7: <EVAL obj env> evaluates obj in the given ENVIRONMENT -- LVALs resolve
     # as of env, while bindings made during the eval still shadow.
     if len(args) > 1:
-        t = _ev._env_threshold(args[1])
+        t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            interp._env_ctx.append((t, interp._now_seq()))
+            interp._env_ctx.append((t, interp._now_seq(), ow))
             try:
                 return _ev.evaluate(interp, args[0])
             finally:
@@ -564,6 +565,7 @@ def _toplevel_frame(interp):
     act = getattr(interp, "_toplevel_act", None)
     if act is None:
         act = Activation()
+        act._process = interp.__dict__.get("_current_process")
         act.funct = T.Atom("TOPLEVEL")
         act.args = T.Vector([]).chtype("TUPLE")
         interp._toplevel_act = act

@@ -138,6 +138,10 @@ class MapRet(Exception):
         self.values = values
 
 
+#: "no owner constraint" sentinel for the env-arg binding resolvers (ch20.8)
+ANY_OWNER = object()
+
+
 class Activation:
     """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry.
 
@@ -173,6 +177,11 @@ class Interpreter:
         # so <BOUND? atom frame> / <LLOC atom frame> can ask which binding is
         # visible at a given FRAME (ch16 / FRLVAL).  Best-effort (debug only).
         self.lval_frames: dict[str, list] = {}
+        # parallel to lvals: the PROCESS that made each binding (ch20).  Consulted
+        # only once a second PROCESS exists (_multiproc) -- one process's bindings
+        # are invisible to another except via the 20.8 env-arg SUBRs.
+        self.lval_procs: dict[str, list] = {}
+        self._multiproc = False              # True once a non-MAIN PROCESS exists
         self.activations: list = []          # PROG/REPEAT/FUNCTION targets
         self._env_ctx: list = []             # active <EVAL form env> contexts (ch9.7)
         self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
@@ -240,6 +249,7 @@ class Interpreter:
             del self.gvals[k]
         self.gvals.update(gv)
         self.lvals = lvals
+        self.lval_procs = {}                 # re-tagged lazily; missing = MAIN
         self.assocs = assocs
         for nm, table in oblists.items():
             self.oblists[nm].table = table
@@ -306,29 +316,72 @@ class Interpreter:
     def _fseq(fr):
         return fr._seq if fr is not None else 0
 
-    def _env_index(self, name, threshold, eval_start=None):
+    def _env_index(self, name, threshold, eval_start=None, owner=ANY_OWNER):
         stk = self.lvals.get(name)
         if not stk:
             return -1
         frames = self.lval_frames.get(name)
         for i in range(len(stk) - 1, -1, -1):
             fs = self._fseq(frames[i] if frames and i < len(frames) else None)
-            if fs <= threshold or (eval_start is not None and fs > eval_start):
+            in_env = fs <= threshold and (
+                owner is ANY_OWNER or not self._multiproc
+                or self._owner_ok(self._binding_owner(name, i), owner))
+            if in_env or (eval_start is not None and fs > eval_start):
                 return i
         return -1
 
     def _now_seq(self):
         return Activation._counter
 
+    # -- per-PROCESS binding visibility (ch20) ------------------------------
+    def _cur_proc(self):
+        return self.__dict__.get("_current_process")
+
+    def _owner_ok(self, owner, proc):
+        """Is a binding made by `owner` visible to `proc`?  None stands for
+        MAIN on either side (made before the process machinery existed)."""
+        if owner is proc:
+            return True
+        main = self.__dict__.get("_main_process")
+        if owner is None:
+            return proc is None or proc is main
+        return owner is main and proc is None
+
+    def _binding_owner(self, name, i):
+        owners = self.lval_procs.get(name)
+        return owners[i] if owners and i < len(owners) else None
+
+    def _proc_index(self, name, proc):
+        """Topmost binding of `name` visible to `proc`, or -1."""
+        stk = self.lvals.get(name)
+        if not stk:
+            return -1
+        for i in range(len(stk) - 1, -1, -1):
+            if self._owner_ok(self._binding_owner(name, i), proc):
+                return i
+        return -1
+
+    def _push_owner(self, name, proc):
+        owners = self.lval_procs.setdefault(name, [])
+        stk = self.lvals.get(name) or []
+        while len(owners) < len(stk) - 1:    # pad legacy entries: None = MAIN
+            owners.append(None)
+        owners.append(proc)
+
     # -- locals (dynamic) ---------------------------------------------------
     def lval(self, name: str) -> T.Object:
         if self._env_ctx:                        # inside <EVAL form env>
-            t, es = self._env_ctx[-1]
-            i = self._env_index(name, t, es)
+            t, es, ow = self._env_ctx[-1]
+            i = self._env_index(name, t, es, owner=ow)
             if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
                 return self.lvals[name][i]
             raise Unbound(f"LVAL of unbound atom: {name}")
         stk = self.lvals.get(name)
+        if self._multiproc:                  # ch20: only our own bindings visible
+            i = self._proc_index(name, self._cur_proc())
+            if i < 0 or stk[i] is UNASSIGNED:
+                raise Unbound(f"LVAL of unbound atom: {name}")
+            return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
             raise Unbound(f"LVAL of unbound atom: {name}")
         return stk[-1]
@@ -337,57 +390,82 @@ class Interpreter:
         # bound AND has a value: an "AUX"/"OPTIONAL" var with no default is bound
         # but UNASSIGNED, so <ASSIGNED? X> is false until it is SET (ch.5/9).
         if self._env_ctx:
-            t, es = self._env_ctx[-1]
-            i = self._env_index(name, t, es)
+            t, es, ow = self._env_ctx[-1]
+            i = self._env_index(name, t, es, owner=ow)
             return i >= 0 and self.lvals[name][i] is not UNASSIGNED
         stk = self.lvals.get(name)
+        if self._multiproc:
+            i = self._proc_index(name, self._cur_proc())
+            return i >= 0 and stk[i] is not UNASSIGNED
         return bool(stk) and stk[-1] is not UNASSIGNED
 
     # env-arg variants (<LVAL a E>, <SET a v E>, ...): threshold-only resolution.
-    def lval_in_env(self, name, threshold):
-        i = self._env_index(name, threshold)
+    def lval_in_env(self, name, threshold, owner=ANY_OWNER):
+        i = self._env_index(name, threshold, owner=owner)
         if i < 0 or self.lvals[name][i] is UNASSIGNED:
             raise Unbound(f"LVAL of unbound atom: {name}")
         return self.lvals[name][i]
 
-    def set_in_env(self, name, value, threshold):
-        i = self._env_index(name, threshold)
+    def set_in_env(self, name, value, threshold, owner=ANY_OWNER):
+        i = self._env_index(name, threshold, owner=owner)
         if i < 0:
+            if self._multiproc and owner is not ANY_OWNER:
+                # unbound in that world: a cell local to the TARGET process
+                stk = self.lvals.setdefault(name, [])
+                stk.append(value)
+                self.lval_frames.setdefault(name, []).append(None)
+                self._push_owner(name, owner)
+                return value
             return self.set_lval(name, value)    # not bound in E: lenient top-level SET
         self.lvals[name][i] = value
         return value
 
-    def assigned_in_env(self, name, threshold):
-        i = self._env_index(name, threshold)
+    def assigned_in_env(self, name, threshold, owner=ANY_OWNER):
+        i = self._env_index(name, threshold, owner=owner)
         return i >= 0 and self.lvals[name][i] is not UNASSIGNED
 
-    def bound_in_env(self, name, threshold):
-        return self._env_index(name, threshold) >= 0
+    def bound_in_env(self, name, threshold, owner=ANY_OWNER):
+        return self._env_index(name, threshold, owner=owner) >= 0
 
-    def unbind_in_env(self, name, threshold):
-        i = self._env_index(name, threshold)
+    def unbind_in_env(self, name, threshold, owner=ANY_OWNER):
+        i = self._env_index(name, threshold, owner=owner)
         if i >= 0:
             self.lvals[name][i] = UNASSIGNED
 
     def set_lval(self, name: str, value: T.Object) -> T.Object:
         stk = self.lvals.get(name)
         if stk:
+            if self._multiproc:
+                proc = self._cur_proc()
+                i = self._proc_index(name, proc)
+                if i >= 0:
+                    stk[i] = value           # our own binding
+                else:                        # none of ours: a process-local cell
+                    stk.append(value)
+                    self.lval_frames.setdefault(name, []).append(None)
+                    self._push_owner(name, proc)
+                return value
             stk[-1] = value                  # replace in place; binding frame unchanged
         else:
             self.lvals[name] = [value]       # lenient top-level SET (no frame)
             self.lval_frames[name] = [None]
+            self.lval_procs[name] = [self._cur_proc()]
         return value
 
     def bind(self, name: str, value: T.Object) -> None:
         self.lvals.setdefault(name, []).append(value)
         frames = self.__dict__.get("_frames")
         self.lval_frames.setdefault(name, []).append(frames[-1] if frames else None)
+        self._push_owner(name, self._cur_proc())
 
     def unbind(self, name: str) -> None:
         fr = self.lval_frames.get(name)
         if fr:
             fr.pop()
+        ow = self.lval_procs.get(name)
         stk = self.lvals.get(name)
+        if ow and stk and len(ow) >= len(stk):
+            ow.pop()
         if stk:
             stk.pop()
 
@@ -399,10 +477,14 @@ class Interpreter:
         stk = self.lvals.get(name)
         if stk:
             if self._env_ctx:                    # form evaluated in an ENVIRONMENT
-                t, es = self._env_ctx[-1]
-                i = self._env_index(name, t, es)
+                t, es, ow = self._env_ctx[-1]
+                i = self._env_index(name, t, es, owner=ow)
                 if i >= 0:
                     return self.lvals[name][i]
+            elif self._multiproc:
+                i = self._proc_index(name, self._cur_proc())
+                if i >= 0:
+                    return stk[i]
             else:
                 return stk[-1]
         if name in _COMPILER_DIRECTIVES:
