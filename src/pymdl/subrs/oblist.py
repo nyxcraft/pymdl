@@ -62,6 +62,17 @@ def intern_builtins(interp) -> None:
     for marker in ("TOPLEVEL", "EVLIN", "EVLOUT", "T"):
         if marker not in root.table:
             root.table[marker] = T.Atom(marker, _tag(root))
+    # the OBLIST-name atoms of the initial oblists are ROOT atoms carrying the
+    # OBLIST association (ch15.2.2) -- npck itself does <GET <LOOKUP "INITIAL"
+    # <ROOT>> OBLIST>, and CRITIC's bare INITIAL must resolve to this atom.
+    from .assoc import putprop
+    for obname in ("INITIAL", "ROOT"):
+        atom = root.table.get(obname)
+        if atom is None:
+            atom = root.table[obname] = T.Atom(obname, _tag(root))
+        ob = get_oblist(interp, obname)
+        putprop(interp, atom, T.Atom("OBLIST"), ob)
+        putprop(interp, ob, T.Atom("OBLIST"), atom)
 
 
 def _name_of(o):

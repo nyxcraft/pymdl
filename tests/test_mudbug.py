@@ -361,3 +361,111 @@ def test_trace_function_end_to_end():
     ev("<UNTRACE FACT>")
     assert ev("<TYPE ,FACT>") == "FUNCTION"
     assert ev("<FACT 4>") == "24"
+
+
+def _crlf(p, text):
+    p.write_text(text.replace("\n", "\r\n"))
+
+
+def test_rdfl_reloads_setged_objects(tmp_path):
+    # docs/mdl-environment 3.10.2: RDFL is DFL for <SETG -- "will work to reload
+    # any SETGed object, not just RSUBRs".  (The authentic scan math assumes
+    # ITS-format CRLF files, as the vendored sources are.)
+    _crlf(tmp_path / "prog.mud",
+          '<DEFINE AA (X) <+ .X 1>>\n<SETG CC 42>\n<SETG DD "hello">\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    load_tool(ip, "PP"); load_tool(ip, "DFL")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ip.out = io.StringIO()
+    ev('<USE "DFL">')
+    assert ev('<RDFL CC "prog.mud">') == '(CC)'
+    assert ev(',CC') == '42'
+    assert ev('<RDFL DD>') == '(DD)'          # file defaults to the last RDFLed
+    assert ev(',DD') == '"hello"'
+
+
+def test_un_dfl_writes_edited_function_back(tmp_path):
+    # docs/mdl-environment 3.10.3: UN-DFL writes a DFLed FUNCTION back into its
+    # source file after editing, splicing prefix and tail around the new text.
+    _crlf(tmp_path / "prog.mud",
+          '<DEFINE AA (X) <+ .X 1>>\n<DEFINE BB (X) <* .X 2>>\n<SETG CC 42>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    load_tool(ip, "PP"); load_tool(ip, "DFL")
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ip.out = io.StringIO()
+    ev('<USE "DFL">')
+    assert ev('<DFL BB "prog.mud">') == '(BB)'
+    ev('<SET REDEFINE T>')
+    _ev.evaluate(ip, Reader('<DEFINE BB (X) <* .X 9>>', ip).read())
+    assert ev('<UN-DFL BB>') == 'BB'
+    text = (tmp_path / "prog.mud").read_text().replace("\r", "")
+    assert '<DEFINE BB (X) <* .X 9>>' in text          # the edit, written back
+    assert '<DEFINE AA (X) <+ .X 1>>' in text          # prefix intact
+    assert '<SETG CC 42>' in text                      # tail intact
+    assert '<* .X 2>' not in text                      # the old body is gone
+
+
+def test_env_features_and_eval_when():
+    # docs/mdl-environment 3.12: the ENV package (authentic source) -- FEATURES
+    # add/remove, FEATURE?, and EVAL-WHEN's presence/absence conditionals.
+    ip = pymdl.new_interpreter(); ip.out = io.StringIO()
+    rep = load_tool(ip, "ENV")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "ENV">')
+    assert ev('<FEATURES "COMPILER" GLUE>') == '("GLUE" "COMPILER")'
+    assert ev('<FEATURE? "COMPILER">') == 'T'
+    assert ev('<FEATURE? "NOPE">') == '#FALSE ()'
+    ev('<EVAL-WHEN COMPILER <SETG EW1 1>>')
+    ev('<EVAL-WHEN NOPE <SETG EW2 2>>')
+    ev('<EVAL-WHEN (<> NOPE) <SETG EW3 3>>')           # absence form
+    assert ev('<GASSIGNED? EW1>') == 'T'
+    assert ev('<GASSIGNED? EW2>') == '#FALSE ()'
+    assert ev('<GASSIGNED? EW3>') == 'T'
+    ev('<FEATURES <> "COMPILER">')                     # FALSE first arg removes
+    assert ev('<FEATURE? "COMPILER">') == '#FALSE ()'
+
+
+def test_pinfo_lists_package_entries():
+    # docs/mdl-environment 3.9: PCK-INFO lists a loaded PACKAGE's entries (with
+    # value information and a count); needs PP for its INDENT-TO.
+    ip = pymdl.new_interpreter(); ip.out = io.StringIO()
+    load_tool(ip, "PP"); load_tool(ip, "TRACE")
+    rep = load_tool(ip, "PINFO")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "PINFO">')
+    ip.out = buf = io.StringIO()
+    ev('<PCK-INFO "TRACE">')
+    out = buf.getvalue()
+    assert "UNTRACE" in out and "Gassigned FUNCTION" in out
+    assert "TRACE" in out
+
+
+def test_group_load_builds_a_group(tmp_path):
+    # docs/mdl-environment 3.4: GROUP-LOAD (authentic GRLOAD source) loads a file
+    # as a *group*: the file's objects as the LVAL of group-name, definitions
+    # evaluated, the source file recorded on the CHANNEL association, and each
+    # FUNCTION's (start end) character offsets under <GLOC name>/DEFINE.
+    _crlf(tmp_path / "myprog.mud",
+          '<DEFINE TOPFN (X) <HELPER .X 1>>\n<DEFINE HELPER (A B) <+ .A .B>>\n'
+          '<SETG GVX 7>\n')
+    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+    load_tool(ip, "PP"); load_tool(ip, "EDIT")
+    rep = load_tool(ip, "GRLOAD")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "GRLOAD">')
+    assert ev('<GROUP-LOAD "myprog.mud" MYGRP>') == 'MYGRP'
+    grp = ev('.MYGRP')
+    assert grp.startswith('(<DEFINE TOPFN') and '<SETG GVX 7>' in grp
+    assert ev('<TOPFN 4>') == '5'                      # the group was evaluated
+    assert ev('<GET MYGRP CHANNEL>').startswith('("myprog" "mud"')
+    offs = ev('<GET <GLOC TOPFN> DEFINE>')
+    assert offs.startswith('(0 ')                      # (start end group)

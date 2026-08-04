@@ -68,7 +68,17 @@ def s_putbits(interp, args):
     new = word_val(args[2]) if len(args) > 2 else 0
     mask = (1 << width) - 1
     val = (val & ~(mask << pos)) | ((new & mask) << pos)
-    return make_word(val)
+    # 18.1: the result of the manipulation is of the same TYPE as the original
+    # (DFL stores <PUTBITS fix ...> where its DECLs require a FIX).
+    tn = getattr(args[0], "type_name", "WORD")
+    if tn == "FIX":
+        return T.Fix(val - (1 << 36) if val & (1 << 35) else val)
+    if tn == "CHARACTER":
+        return T.Character(chr(val & 0x7f))
+    w = make_word(val)
+    if tn != "WORD":
+        w.type_name = tn                       # fresh object: in-place retype is fine
+    return w
 
 
 # --- TUPLE -----------------------------------------------------------------
@@ -695,6 +705,9 @@ def s_access(interp, args):
         ch._wpos = n
     elif getattr(ch, "_filedata", None) is not None:
         ch._filepos = n
+    from .io import _sync_access
+    if ch is not None:
+        _sync_access(ch)                     # slot 17: the access pointer (ch11)
     return ch if ch is not None else T.Fix(0)
 
 

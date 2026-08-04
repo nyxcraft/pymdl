@@ -79,10 +79,38 @@ def s_chanlist(interp, args):
 
 @subr("RENAME")
 def s_rename(interp, args):
-    """<RENAME old TO new> renames; <RENAME name> deletes; returns T or
-    #FALSE (reason status) (ch11.7.9)."""
+    """<RENAME old TO new> renames; <RENAME name> deletes; <RENAME channel
+    new...> renames the CHANNEL's open file, which continues under the new name
+    (UN-DFL renames its scratch over the edited source); returns T or #FALSE
+    (reason status) (ch11.7.9)."""
     import os
     parts = list(args)
+    if parts and getattr(parts[0], "type_name", "") == "CHANNEL":
+        ch = parts[0]
+        strs = [p for p in parts[1:] if isinstance(p, T.String)]
+        cands = _candidate_paths(interp, strs)
+        if getattr(ch, "_wpath", None) is None or not cands:
+            return T.False_([T.String("rename: not a named write channel"), T.Fix(0)])
+        old, new = ch._wpath, cands[0]
+        # the ITS "fn1 >" spec means the newest version of fn1; with extension
+        # naming, replace the existing fn1.* file (UN-DFL's default filename)
+        if any(s.value == ">" for s in strs) and not os.path.isfile(new):
+            import glob
+            base = strs[0].value if strs else ""
+            hits = sorted(glob.glob(os.path.join(os.path.dirname(new) or ".",
+                                                 base + ".*")))
+            if len(hits) == 1:
+                new = hits[0]
+        os.makedirs(os.path.dirname(new) or ".", exist_ok=True)
+        try:
+            if os.path.isfile(old) and old != new:
+                os.replace(old, new)          # already-flushed content moves too
+        except OSError as e:
+            return T.False_([T.String(str(e)), T.Fix(0)])
+        ch._wpath = new                       # CLOSE/BUFOUT now flush to the new name
+        _set_channel_names(interp, ch, [p for p in parts[1:]
+                                        if isinstance(p, T.String)], new)
+        return T.Atom("T")
     to_i = next((i for i, a in enumerate(parts)
                  if isinstance(a, T.Atom) and a.name == "TO"), None)
     def resolve(specs):

@@ -31,6 +31,10 @@ TOOLS = {
     "FRMSP": "frmsp.mud",
     "FR&": "frand.mud",
     "UNLINK": "unlink.mud",
+    "ENV": "env.mud",
+    "PINFO": "pinfo.mud",
+    "CRITIC": "critic.mud",
+    "GRLOAD": "grload.mud",
 }
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:

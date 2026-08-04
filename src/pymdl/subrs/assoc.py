@@ -51,7 +51,13 @@ def getprop(interp, item, indicator, default=None):
     a = interp.assocs.get(key)
     if a is not None:
         return a.value
-    return default if default is not None else T.False_()
+    if default is not None:
+        # ch13.2.1: with no association, GETPROP returns EVAL of *exp* -- it is
+        # evaluated both at call time and again here (the '<...> idiom: CRITIC's
+        # <GET <2 .X> VALUE '<2 .X>> yields the ATOM on a miss).
+        from .. import eval as _ev
+        return _ev.evaluate(interp, default)
+    return T.False_()
 
 
 @subr("PUTPROP")
@@ -66,13 +72,7 @@ def s_getprop(interp, args):
     item, ind = args[0], args[1]
     default = args[2] if len(args) > 2 else None
     # MDL applies a 3rd-arg APPLICABLE when the prop is absent
-    a = interp.assocs.get((assoc_key(item), assoc_key(ind)))
-    if a is not None:
-        return a.value
-    if default is not None and T.is_applicable(default):
-        from .. import eval as _ev
-        return _ev.apply_evaluated(interp, default, [])
-    return default if default is not None else T.False_()
+    return getprop(interp, item, ind, default)
 
 
 @subr("GETPL")

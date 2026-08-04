@@ -117,6 +117,20 @@ def _emit(interp, text, explicit=None, display=False):
             buf.append(c)
         pos += 1
     ch._wpos = pos
+    _sync_access(ch)
+
+
+def _sync_access(ch):
+    """Keep CHANNEL slot 17 -- "access pointer for file-oriented devices"
+    (ch11's channel table) -- current with the read/write position.  DFL/UN-DFL
+    record <17 chn> to remember where a function's text begins and ends."""
+    try:
+        pos = ch._wpos if getattr(ch, "_wbuf", None) is not None \
+            else getattr(ch, "_filepos", 0)
+        if ch.length() >= 17:
+            ch.set(17, T.Fix(pos))
+    except Exception:
+        pass
 
 
 def _chan_arg(args, i):
@@ -225,6 +239,7 @@ def _readstring_file(buf, ch, data, arg):
         chunk = data[pos:pos + min(buflen, n - pos)]
         ch._eof = pos + len(chunk) >= n
     ch._filepos = pos + len(chunk)
+    _sync_access(ch)
     _fill_buf(buf, chunk)
     return T.Fix(len(chunk))
 
@@ -322,6 +337,7 @@ def s_read(interp, args):
                     pass
                 if r.i >= len(data):
                     ch._filepos = r.i
+                    _sync_access(ch)
                     if len(args) > 1:
                         from .. import eval as _ev
                         return _ev.evaluate(interp, args[1])
@@ -353,6 +369,7 @@ def s_read(interp, args):
                 if r.top_comment is None:
                     r.i = after_obj
                 ch._filepos = r.i
+                _sync_access(ch)
                 from .assoc import putprop
                 from ..reader import _COMMENT_ATOM   # canonical, un-interned indicator
                 putprop(interp, ch, _COMMENT_ATOM, r.top_comment)
@@ -428,6 +445,7 @@ def _read_char(interp, args, peek):
             return T.False_()
         if not peek:
             ch._filepos = pos + 1
+            _sync_access(ch)
         return T.Character(data[pos])
     return T.Character("\n")
 
@@ -502,8 +520,10 @@ def s_load(interp, args):
         except Exception:
             break
         ch._filepos = r.i
+        _sync_access(ch)
         _ev.evaluate(interp, obj)
     ch._filepos = len(data)
+    _sync_access(ch)
     return T.String("DONE")
 
 
@@ -572,6 +592,7 @@ def s_gc_read(interp, args):
     if getattr(ch, "_binary", False) and data is not None:
         raw = data[ch._filepos:]
         ch._filepos = len(data)
+        _sync_access(ch)
         if not raw and len(args) > 1:              # nothing left: apply the eof arg
             from .. import eval as _ev
             return _ev.evaluate(interp, args[1])
@@ -594,6 +615,7 @@ def s_readb(interp, args):
             break
         uv.set(i, T.Fix(ord(data[pos]))); pos += 1; got += 1
     ch._filepos = pos
+    _sync_access(ch)
     return T.Fix(got)
 
 
