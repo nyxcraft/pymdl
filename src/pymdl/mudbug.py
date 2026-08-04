@@ -38,6 +38,7 @@ TOOLS = {
     "PURITY": "purity.mud",
     "CLEAN": "clean.mud",
     "UNASSM": "unassm.mud",
+    "NLIB": "nlib.mud",
 }
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
@@ -45,17 +46,29 @@ TOOLS = {
 # ENTRY can re-home its own definition cleanly instead of hitting
 # ALREADY-USED-ELSEWHERE.  FR& supplies the real abbreviating &/&1 (ch3.1.3),
 # superseding the minimal builtins; <USE "PP"> means PP must be loaded first.
-_PRE_CLEAR = {"FR&": ("&", "&1")}
+_PRE_CLEAR = {"FR&": ("&", "&1"),
+              # the LIB package defines its own GET-NAME (a db-entry accessor);
+              # the ROOT host builtin of that name must not poison its ENTRY
+              "NLIB": ("GET-NAME",)}
 
 # MDL forms to evaluate before loading a tool, to provide environment state the
 # package expects to already exist.  DEBUGR reads <GET ,INCHAN INTERRUPT> -- the
 # input channel's interrupt IHEADER, which in MDL exists from when the channel
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
-_PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',)}
+_PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
+              # nlib expects the version FIX and the library second-name; don't
+              # clobber values a host already set
+              "NLIB": ('<OR <GASSIGNED? MUDDLE> <SETG MUDDLE 55>>',
+                       '<OR <GASSIGNED? L-LIBRARY-NAME> <SETG L-LIBRARY-NAME "NLIB">>',
+                       # the DECL indicator must be the canonical ROOT atom, so
+                       # <PUT DEFINF DECL pattern> inside the package lands where
+                       # the named-DECL lookup (ch14) reads it
+                       '<OR <LOOKUP "DECL" <ROOT>> <INSERT "DECL" <ROOT>>>')}
 
 # files a tool FLOADs from era directories, vendored: loaded (resiliently)
 # before the tool so its tables exist ('BTB;NEW VECS' -> UNASSM's opcode vectors)
-_PRE_FILES = {"UNASSM": ("newvecs.mud",)}
+_PRE_FILES = {"UNASSM": ("newvecs.mud",),
+              "NLIB": ("nlibma.mud",)}      # the LIB package's DEFMACs load first
 
 # MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
 # the interpreted part of the package; the file comment "Contains READST" refers to
@@ -67,7 +80,17 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",)}
 _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',),
                # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
                # MUDREF-PRINTER supplies the PRINTTYPE it installs.
-               "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',)}
+               "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),
+               # the LIB assembly crufties (CORBLK paging, byte-pointer string
+               # ops, the hash) are builtins under their INTERNAL-ENTRY names;
+               # wire the package's entry atoms to them
+               "NLIB": ('<SETG DB-BUF-INIT!-ILIB ,IDBINIT>',
+                        '<SETG DB-ACCESS!-LIB ,IACCESS>',
+                        '<SETG DB-BUF-FLUSH!-ILIB ,IFLUSH>',
+                        '<SETG MAKE-STRING!-LIB ,IMAKST>',
+                        '<SETG ATOM=?!-LIB ,IATM>',
+                        '<SETG HASH-NAME!-LIB ,IHASH>',
+                        '<SETG CRDATE!-LIB ,ICR>')}
 
 
 def load_tool(interp, name: str) -> dict:

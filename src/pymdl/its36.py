@@ -1,0 +1,96 @@
+"""Alan Bawden's "evacuated file format": 36-bit ITS words in 8-bit bytes.
+
+The corpus's binary ITS files (LIBMUD .nlib databases, NBIN/FBIN object
+files) were extracted from DUMP tapes by itstar, which stores each 36-bit
+word either as five 7-bit ASCII bytes (bits 35-1, bit 0 = 0 — so PDP-10
+ASCII text is directly readable) or, for words that can't be written that
+way, as a five-byte escape: a lead byte 0o360-0o377 carrying bits 35-32,
+then four 8-bit bytes.  A translation table maps a handful of 8-bit values
+to 7-bit pairs (CR/LF and Lisp-machine 0o177 sequences).
+
+Decoder transcribed from the format note in itstar's pack.c (Bawden, 1992).
+"""
+
+W36 = (1 << 36) - 1
+
+
+def _seven_bit(b):
+    """The one or two 7-bit bytes an input byte 0-0o357 decodes to."""
+    if b <= 0o11 or 0o13 <= b <= 0o14 or 0o16 <= b <= 0o176:
+        return (b,)
+    if b == 0o12:
+        return (0o15, 0o12)
+    if b == 0o15:
+        return (0o12,)
+    if b == 0o177:
+        return (0o177, 0o7)
+    if 0o200 <= b <= 0o206:
+        return (0o177, b - 0o200)
+    if b == 0o207:
+        return (0o177, 0o177)
+    if 0o210 <= b <= 0o211:
+        return (0o177, b - 0o200)
+    if b == 0o212:
+        return (0o177, 0o15)
+    if 0o213 <= b <= 0o214:
+        return (0o177, b - 0o200)
+    if b == 0o215:
+        return (0o177, 0o12)
+    if 0o216 <= b <= 0o355:
+        return (0o177, b - 0o200)
+    if b == 0o356:
+        return (0o15,)
+    if b == 0o357:
+        return (0o177,)
+    raise ValueError("escape byte in 7-bit context: %o" % b)
+
+
+def decode(data):
+    """Decode evacuated-format bytes to a list of 36-bit words (ints)."""
+    words = []
+    acc = []                       # pending 7-bit bytes of the current word
+    i, n = 0, len(data)
+    while i < n:
+        b = data[i]
+        if b >= 0o360:             # escaped full word: 4+8+8+8+8 bits
+            if acc:
+                # a partial 7-bit word is not legal here; era encoders pad
+                # with ^C -- tolerate by padding the same way
+                while len(acc) < 5:
+                    acc.append(3)
+                words.append(_asm(acc))
+                acc = []
+            if i + 4 >= n:
+                break              # truncated trailing escape
+            words.append(((b & 0xF) << 32) | (data[i+1] << 24)
+                         | (data[i+2] << 16) | (data[i+3] << 8) | data[i+4])
+            i += 5
+            continue
+        for c in _seven_bit(b):
+            acc.append(c)
+            if len(acc) == 5:
+                words.append(_asm(acc))
+                acc = []
+        i += 1
+    if acc:                        # trailing partial word: pad with ^C
+        while len(acc) < 5:
+            acc.append(3)
+        words.append(_asm(acc))
+    return words
+
+
+def _asm(chars):
+    w = 0
+    for c in chars:
+        w = (w << 7) | (c & 0x7F)
+    return (w << 1) & W36
+
+
+def ascii_word(w):
+    """The five 7-bit ASCII characters packed in word w (bits 35-1)."""
+    return "".join(chr((w >> s) & 0x7F) for s in (29, 22, 15, 8, 1))
+
+
+def sixbit_word(w):
+    """The six SIXBIT characters packed in word w."""
+    return "".join(chr(((w >> s) & 0o77) + 0o40) for s in (30, 24, 18, 12, 6, 0))

@@ -36,11 +36,15 @@ are listed.
   `<DECL-CHECK <>>` — its authentic source's `FATHER-LIST` `#DECL` predates its own `FATHER`
   `NEWTYPE`, so it never ran under checking on real MDL either.)
 - **Chapter 4 (the library system).** Differences:
-  - A library is a plain-text catalog of package→source-file pointers (what "LUP" writes and
-    `USE`/dynamic loading/the §4.1.9 finds read), not LIBMUD's binary hash-bucketed database:
-    the `.nlib` format is neither read nor written (§4.1.6, §4.1.10), and a function entry
-    loaded from the datfile defers to a pymac for its body (the original compiled RSUBR
-    can't run).
+  - The working library is a plain-text catalog of package→source-file pointers (what "LUP"
+    writes and `USE`/dynamic loading/the §4.1.9 finds read), and a function entry loaded from
+    the datfile defers to a pymac for its body (the original compiled RSUBR can't run).  The
+    binary `.nlib` database format *is* now read — the authentic LIB package
+    (`libmud/nlib.17`, run via `load_tool("NLIB")` with builtin stand-ins for its assembly
+    crufties) answers `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` against real era databases in
+    itstar's evacuated 36-bit format (`its36.py`; fixture: the 1976 MIT-DM LIBMUD, 302
+    packages) — but `.nlib` files are not *written* (LUP-ADD/LUP-DEL/LIB-GC need the NLUPCRF
+    compiled helpers), and the text catalog remains what `USE` consults.
   - Pure-mapping library (§4.2): the FBIN/SAV/FIXUP machine-code formats and their page
     mapping aren't read (PDP-10 code with relocation) — the compiled-code base `DBMAIN`
     serves is the pymac library, so its `FIXUP` base is empty and free-storage figures are

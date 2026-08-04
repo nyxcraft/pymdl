@@ -1,0 +1,176 @@
+"""LIBMUD data-base crufties (env-manual ch4.1.6 / libmud/nlib).
+
+Registered under the assembly blocks' INTERNAL-ENTRY names (IACCESS, IHASH,
+...) so the vendored LIB package's <ENTRY ...> declarations stay free to
+intern the real names; after the package loads, mudbug's post-setup SETGs
+each LIB entry atom to its builtin (DB-ACCESS!-LIB <- ,IACCESS etc.).
+
+The authentic LIB package (vendored as ``mdl/nlib.mud`` + ``mdl/nlibma.mud``)
+implements the library-database search — DB-OPEN/DB-RESET, PACKAGE-FIND,
+ENTRY-FIND, DEFER-FIND — in pure MDL, on top of a handful of hand-assembled
+primitives (``<TITLE ...>`` blocks in the same file) that did ITS CORBLK page
+mapping and byte-pointer string work.  Those are supplied here as builtins:
+
+- DB-ACCESS: "return a UVECTOR pointing at the file at word address N".  The
+  channel's file is an itstar-evacuated 36-bit image (its36.py); it is decoded
+  once per channel and served as a shared store of FIXes, so the era code's
+  GETBITS/NTH arithmetic works on the real words.
+- DB-BUF-INIT / DB-BUF-FLUSH: page-buffer management -- nothing to map here.
+- MAKE-STRING: string from ASCII packed five-chars-per-word.
+- ATOM=?: compare a function entry's packed name field to a PNAME.
+- HASH-NAME: the library hash -- XOR of the name's packed words, IDIV by the
+  table length (signed remainder), plus the header offset.  Verified against
+  every entry of the 1976 LIBMUD: 302/302 packages, 2380/2389 functions (the
+  9 misses are mis-bucketed in the real file -- era bit-rot, unreachable by
+  the era's own lookup too).
+- CRDATE: file creation date; no ITS RFDATE here, so 0.
+
+Field/slot layout follows nlib.17: header FILNAM/LASTUP/LASTGC/FREEPT/HLEN1/
+HLEN2 (words 0-5), package hash table, function hash table, then chained
+entries; pointers are <BITS 25 0>, lengths <BITS 10 25>, type <BITS 1 35>.
+"""
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+from .registry import subr
+
+_HDRLEN = 6
+_W36 = (1 << 36) - 1
+
+
+def _db_channel(db):
+    ch = db.nth(1) if isinstance(db, T._Seq) and db.length() >= 1 else None
+    if getattr(ch, "type_name", "") != "CHANNEL":
+        raise MDLError("DB-ACCESS: DATA-BASE has no CHANNEL", db)
+    return ch
+
+
+def _db_words(ch):
+    """The channel's file as a store of FIX words (decoded once, cached)."""
+    store = getattr(ch, "_nlib_store", None)
+    if store is None:
+        data = getattr(ch, "_filedata", None)
+        if data is None:
+            raise MDLError("DB-ACCESS: channel not open")
+        from .. import its36
+        words = its36.decode(data.encode("latin-1"))
+        # FIX semantics are signed 36-bit (a word with bit 35 set is negative;
+        # the *5...* octal literals the era code compares against read that way)
+        store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w) for w in words]
+        ch._nlib_store = store
+    return store
+
+
+def _view(store, offset):
+    v = object.__new__(T.Uvector)
+    v.store = store
+    v.offset = offset
+    v.type_name = "UVECTOR"
+    return v
+
+
+@subr("IDBINIT")
+def s_db_buf_init(interp, args):
+    """<DB-BUF-INIT data-base> — get buffer pages (nlib).  Nothing to map:
+    mark the buffer slot non-zero and return the DATA-BASE."""
+    db = args[0]
+    db.set(2, T.Fix(1))                     # DB-BUF: "a buffer exists"
+    return db
+
+
+@subr("IACCESS")
+def s_db_access(interp, args):
+    """<DB-ACCESS data-base addr> — a UVECTOR pointing at word *addr* of the
+    database file (nlib; the ITS version CORBLK-mapped the containing page)."""
+    db, addr = args[0], args[1]
+    ch = _db_channel(db)
+    store = _db_words(ch)
+    off = addr.value if isinstance(addr, T.Fix) else 0
+    if not 0 <= off < len(store):
+        raise MDLError("DB-ACCESS: address past end of data base", addr)
+    v = _view(store, off)
+    db.set(5, T.Fix(off >> 10))             # DB-CPAGE: something is mapped
+    db.set(6, v)                            # DB-DATA
+    return v
+
+
+@subr("IFLUSH")
+def s_db_buf_flush(interp, args):
+    """<DB-BUF-FLUSH data-base> — unmap and give back the buffer (nlib)."""
+    db = args[0]
+    db.set(2, T.Fix(0))                     # no buffer
+    db.set(3, T.Fix(-1))
+    db.set(4, T.Fix(-1))
+    db.set(5, T.Fix(-1))                    # nothing mapped
+    db.set(6, T.Uvector([]))
+    return db
+
+
+@subr("IMAKST")
+def s_make_string(interp, args):
+    """<MAKE-STRING uv len> — a STRING of *len* characters ASCII-packed five
+    per word starting at the front of *uv* (nlib)."""
+    uv, n = args[0], args[1].value
+    from .. import its36
+    out = []
+    i = 1
+    while len(out) < n:
+        w = uv.nth(i)
+        out.append(its36.ascii_word((w.value if isinstance(w, T.Fix) else 0) & _W36))
+        i += 1
+    return T.String("".join(out)[:n])
+
+
+@subr("IATM")
+def s_atom_eq(interp, args):
+    """<ATOM=? uv pname> — does this function entry's name field equal the
+    PNAME string? (nlib; called only on function entries)."""
+    uv, s = args[0], args[1]
+    name = s.value if isinstance(s, T.String) else str(s)
+    w0 = uv.nth(1)
+    namelen = (((w0.value if isinstance(w0, T.Fix) else 0) & _W36) >> 25) & 0x3FF
+    if namelen != len(name):
+        return T.False_()
+    got = s_make_string(interp, [_rest_of(uv, 2), T.Fix(namelen)])
+    return T.Atom("T") if got.value == name else T.False_()
+
+
+def _rest_of(uv, k):
+    v = object.__new__(T.Uvector)
+    v.store = uv.store
+    v.offset = uv.offset + k
+    v.type_name = "UVECTOR"
+    return v
+
+
+@subr("IHASH")
+def s_hash_name(interp, args):
+    """<HASH-NAME string uv hlen-offset> — the library hash (nlib): XOR the
+    name's ASCII-packed words, IDIV by the table length at *hlen-offset* in
+    the header (signed remainder made positive), and offset past the header
+    (plus the package table when hashing into the function table).  Returns a
+    1-based NTH index into the database."""
+    s, uv, offs = args[0], args[1], args[2]
+    name = s.value if isinstance(s, T.String) else str(s)
+    o = offs.value
+    tablelen = uv.nth(o + 1).value
+    acc = 0
+    for k in range(0, len(name), 5):
+        w = 0
+        for j, c in enumerate(name[k:k + 5]):
+            w |= (ord(c) & 0x7F) << (29 - 7 * j)
+        acc ^= w
+    if acc & (1 << 35):                     # signed 36-bit dividend
+        acc -= 1 << 36
+    idx = acc % tablelen + _HDRLEN + 1
+    if o != 4:                              # function table: skip package table
+        idx += uv.nth(o).value
+    return T.Fix(idx)
+
+
+@subr("ICR")
+def s_crdate(interp, args):
+    """<CRDATE channel> — the open file's creation date (ITS RFDATE).  No ITS
+    filesystem: 0."""
+    return T.Fix(0)
