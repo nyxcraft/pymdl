@@ -407,3 +407,87 @@ def test_lib_gc_and_lib_stat_on_1976_libmud(tmp_path):
     f = unparse(pymdl.evaluate_str(
         '<ENTRY-FIND!-LIB "SDATA" "DSK;LIBMUD NLIB">', jp))
     assert f == "#FALSE ()"                  # era bit-rot: hash-unreachable
+
+
+def test_lup_add_del_on_1976_libmud(tmp_path):
+    # ch4.1.10: the authentic LUP mutates the REAL 1976 LIBMUD -- LUP-ADD-PACK
+    # splices a 303rd package into fifty-year-old hash chains (GC-ALLOC into
+    # the era free chain, BUCKET-ADD, datfile append at the exact end of the
+    # 1976 records), LUP-DEL unlinks a real package, and each LUP-DCT commits
+    # a version the authentic LIB reader then answers from.
+    import filecmp
+    import shutil
+    PTR = (1 << 25) - 1
+
+    def census(path):
+        ws = its36.decode(open(path, "rb").read())
+        h1, h2 = ws[4], ws[5]
+        names, ents = set(), 0
+        for b in range(6, 6 + h1):
+            p = ws[b] & PTR
+            while p:
+                ln = (ws[p] >> 25) & 0x3FF
+                names.add("".join(its36.ascii_word(ws[p + 5 + j])
+                                  for j in range((ln + 4) // 5))[:ln])
+                p = ws[p] & PTR
+        for b in range(6 + h1, 6 + h1 + h2):
+            p = ws[b] & PTR
+            while p:
+                ents += 1
+                p = ws[p] & PTR
+        return names, ents
+
+    src = os.path.join(DATA, "libmud-1976.nlib")
+    shutil.copy(src, tmp_path / "libmud.nlib")
+    shutil.copy(os.path.join(DATA, "libmud-1976.dat"), tmp_path / "libmud.dat")
+    (tmp_path / "tpack.mud").write_text(
+        '<PACKAGE "TPACK">\n<ENTRY TFOO TBAR>\n'
+        '<DEFINE TFOO (X) #DECL ((VALUE X) FIX) <+ .X 1>>\n'
+        '<DEFINE TBAR () T>\n<ENDPACKAGE>\n')
+    orig, oents = census(src)
+    assert (len(orig), oents) == (302, 2491)
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    ip.decl_deep = False
+    load_tool(ip, "NLUP")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+
+    ev('<USE "LUP">')
+    assert ev('<LUP-ACT "DSK;LIBMUD">') == 'T'
+    d = ev('<LUP-ADD-PACK "tpack.mud">')
+    assert '"TPACK"' in d
+    assert " 218910 " in d          # datfile access: the 1976 records' exact end
+    assert ev('<LUP-DCT>') == '"DONE"'
+    new = tmp_path / "dsk" / "libmud.nlib"
+    names, ents = census(str(new))
+    assert (names, ents) == (orig | {"TPACK"}, 2493)
+    # the source library is never touched: versions commit to a new file
+    assert filecmp.cmp(tmp_path / "libmud.nlib", src, shallow=False)
+
+    # a second activation deletes a real 1976 package (CRITIC: 2 entries)
+    assert ev('<LUP-ACT "DSK;LIBMUD">') == 'T'
+    assert ev('<LUP-DEL "CRITIC">') != '#FALSE ()'
+    assert ev('<LUP-DCT>') == '"DONE"'
+    names, ents = census(str(new))
+    assert (names, ents) == ((orig | {"TPACK"}) - {"CRITIC"}, 2491)
+
+    # the authentic reader answers from the mutated library
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    load_tool(jp, "NLIB")
+    ej = lambda s: unparse(pymdl.evaluate_str(s, jp))
+    assert ej('<ENTRY-FIND!-LIB "CRITIC" "DSK;LIBMUD NLIB">') == '#FALSE ()'
+    assert ej('<ENTRY-FIND!-LIB "TFOO" "DSK;LIBMUD NLIB">').startswith('("TPACK"')
+    assert ej('<ENTRY-FIND!-LIB "TTY-GET" "DSK;LIBMUD NLIB">').startswith('("TTY"')
+    # the appended datfile record loads; CRITIC's is orphaned in place (era
+    # behavior: LUP-DEL leaves datfile text for LIB-GC to reclaim)
+    assert ej('<DATFILE-LOAD "TPACK" "DSK;LIBMUD NLIB" "DSK;LIBMUD DAT">') \
+        == '"TPACK"'
+    dat = (tmp_path / "dsk" / "libmud.dat").read_text()
+    assert '<PACKAGE "TPACK">' in dat and '<PACKAGE "CRITIC">' in dat

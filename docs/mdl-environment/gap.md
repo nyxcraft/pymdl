@@ -47,11 +47,13 @@ are listed.
     matching `.dat`; and the authentic LUP (`libmud/nlup.70`, all interpreted MDL, as
     `load_tool("NLUP")` with builtin NLUPCRF stand-ins — ZERO/STR-BLT/MYIOT/TDSKDATE)
     creates, adds to, deletes from, and commits era libraries through the full
-    lock/version-copy dance, with `CRDATE`/`TDSKDATE` speaking ITS disk-date words (host
-    mtime/clock underneath) so the datfile freshness gate and `PDSKDATE` printing work, and
-    `LIB-GC`/`LIB-STAT` run against the real 1976 LIBMUD (full copy-path GC preserves all
-    302 packages / 2491 entries and the datfile; the STAT report reads back through
-    `DB-HASH-MAP`/`HASH-HACK`).  Remaining: datfile RSUBR-ENTRY stubs are written only for
+    lock/version-copy dance — including against the real 1976 LIBMUD itself (a 303rd
+    package spliced into the era hash chains and datfile, a real package deleted, its
+    datfile record left orphaned for GC, era behavior) — with `CRDATE`/`TDSKDATE` speaking
+    ITS disk-date words (host mtime/clock underneath) so the datfile freshness gate and
+    `PDSKDATE` printing work, and `LIB-GC`/`LIB-STAT` run against the real 1976 LIBMUD
+    (full copy-path GC preserves all 302 packages / 2491 entries and the datfile; the STAT
+    report reads back through `DB-HASH-MAP`/`HASH-HACK`).  Remaining: datfile RSUBR-ENTRY stubs are written only for
     compiled entries (era behavior), and plain `USE` still consults the text catalog — the
     era database is the archaeology path, not the default loader.
   - Pure-mapping library (§4.2): FBIN files FLOAD as data and SAV pure-code blocks are
