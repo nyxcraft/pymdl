@@ -7,10 +7,11 @@ needed to run 1977 Zork and not cheaply faithful in pymdl's model" — not "neve
 
 Most deferrals trace to a few structural facts about pymdl:
 
-- **No compiler / RSUBRs / object files.** pymdl interprets MDL source directly; there are
-  no compiled RSUBRs, FBIN/NBIN/SAV files, or a code generator.
-- **No on-disk binary library.** Packages load from vendored source, not from a LIBMUD
-  binary library file with its hash-bucket directory format.
+- **No compiler / runnable RSUBRs.** pymdl interprets MDL source directly; there is no code
+  generator and machine-code RSUBRs never execute.  (NBIN object files and `.nlib` library
+  databases now *read* as data — see ch19/ch4 — but nothing loaded that way runs.)
+- **No on-disk binary library for loading.** Packages load from vendored source via the text
+  catalog; the LIBMUD binary database serves queries (ch4) but not `USE`.
 - **No datfiles.** The compiler's data-file optimization (MANIFEST/NEWTYPE/DECL extraction)
   has nothing to optimize.
 - **Line-buffered TTY, no raw single-key / true interactive stepping.** Host stdio; scripted
@@ -39,12 +40,15 @@ are listed.
   - The working library is a plain-text catalog of package→source-file pointers (what "LUP"
     writes and `USE`/dynamic loading/the §4.1.9 finds read), and a function entry loaded from
     the datfile defers to a pymac for its body (the original compiled RSUBR can't run).  The
-    binary `.nlib` database format *is* now read — the authentic LIB package
-    (`libmud/nlib.17`, run via `load_tool("NLIB")` with builtin stand-ins for its assembly
-    crufties) answers `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` against real era databases in
-    itstar's evacuated 36-bit format (`its36.py`; fixture: the 1976 MIT-DM LIBMUD, 302
-    packages) — but `.nlib` files are not *written* (LUP-ADD/LUP-DEL/LIB-GC need the NLUPCRF
-    compiled helpers), and the text catalog remains what `USE` consults.
+    era formats *are* now read: the authentic LIB package (`libmud/nlib.17`, run via
+    `load_tool("NLIB")` with builtin stand-ins for its assembly crufties) answers
+    `PACKAGE-FIND`/`ENTRY-FIND`/`DEFER-FIND` against real `.nlib` databases in itstar's
+    evacuated 36-bit format (`its36.py`; fixture: the 1976 MIT-DM LIBMUD, 302 packages), and
+    `DATFILE-LOAD` runs npck's `LOAD-DATFILE` mechanics — `.nlib` `ACCPTR`/`ENTLEN` → seek →
+    READ-EVAL the record — loading a package's era datfile stubs (RSUBR-ENTRYs with the 1976
+    DECLs) from the matching `.dat` (§4.1.6).  But `.nlib`/`.dat` files are not *written*
+    (LUP-ADD/LUP-DEL/LIB-GC need the NLUPCRF compiled helpers), the era CRDATE freshness gate
+    has no referent on host files, and the text catalog remains what `USE` consults.
   - Pure-mapping library (§4.2): the FBIN/SAV/FIXUP machine-code formats and their page
     mapping aren't read (PDP-10 code with relocation) — the compiled-code base `DBMAIN`
     serves is the pymac library, so its `FIXUP` base is empty and free-storage figures are
@@ -164,8 +168,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - No pure code: nothing is ever page-mapped or relocated, so `PCODE` mapping/unmapping has
     no referent (`FREEZE` does its observable part: a fresh non-`==?` copy, retyped to the
     PRIMTYPE) (§19.4).
-  - No fixups / object files: `KEEP-FIXUPS` and the BINARY/NBIN/FBIN fixup formats aren't
-    implemented, so RSUBR object files aren't loaded as machine code (§19.8-19.9).
+  - Object files load as *data*, not runnable code: NBIN files now READ (§19.8 — the
+    control-C binary portion assembles the `#CODE` words, the textual `[0 name decl refs…]`
+    tail, and the §19.9 fixup block into a real `RSUBR`, fixups kept under `KEEP-FIXUPS` via
+    the (rsubr `RSUBR`) association — so era compiled packages open for UNASSM archaeology),
+    but fixups are never *applied* (no interpreter core to relocate against), applying the
+    loaded RSUBRs still needs a PDP-10, and the BINARY/FBIN+SAV formats aren't read.
 
 - **Chapter 20 (coroutines).** No gaps.
 

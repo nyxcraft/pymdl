@@ -239,12 +239,17 @@ _SQUOZE_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789"
 
 @subr("SQUOZE")
 def s_squoze(interp, args):
-    """<SQUOZE string> -- the DDT "squoze" (radix-50) encoding of up to six
-    symbol characters, as a FIX (env-manual ch7.2's symbol format)."""
+    """<SQUOZE string [flags]> -- the DDT "squoze" (radix-50) encoding of up
+    to six symbol characters (env-manual ch7.2's symbol format).  The era
+    package's DECL (mdllib/squoze.nbin: ("VALUE" ANY STRING "OPTIONAL"
+    <PRIMTYPE WORD>)) takes an optional flag word whose low four bits are
+    the DDT symbol-flag bits, carried in the top four bits of the result."""
     s = args[0].value if args and isinstance(args[0], T.String) else ""
     v = 0
     for c in s.upper()[:6].ljust(6):
         v = v * 40 + max(0, _SQUOZE_CHARS.find(c))
+    if len(args) > 1 and isinstance(args[1], T.Fix):
+        v |= (args[1].value & 0xF) << 32       # DDT flag bits
     return T.Fix(v)
 
 
@@ -276,6 +281,45 @@ def s_squota(interp, args):
     return T.Fix(tab[name])
 
 
+@subr("LINPOS")
+def s_linpos(interp, args):
+    """<LINPOS channel> -- the current character position on the output line
+    (CHANNEL slot 14); a compiled-only helper era tools use for layout."""
+    ch = args[0] if args else None
+    try:
+        v = ch.nth(14)
+        return v if isinstance(v, T.Fix) else T.Fix(0)
+    except Exception:
+        return T.Fix(0)
+
+
+@subr("RGLOC-CHTYPE")
+def s_rgloc_chtype(interp, args):
+    """<RGLOC-CHTYPE locr> -- the LOCR reinterpreted as its machine WORD
+    (compiled "MUDDLE;RGLOCS NBIN", FLOADed by CLEAN; its era DECL, read
+    from the NBIN, is ("VALUE" <PRIMTYPE WORD> LOCR)).  No core addresses
+    exist, so this returns a stable per-slot stand-in word -- deterministic
+    within a session, which is all CLEAN's structural HASH needs."""
+    loc = args[0] if args else None
+    key = getattr(loc, "key", None)
+    k = key if isinstance(key, tuple) else id(loc)
+    tab = interp.__dict__.setdefault("_rgloc_words", {})
+    if k not in tab:
+        tab[k] = 0o200000000000 + len(tab)
+    w = T.Fix(tab[k])
+    w.type_name = "WORD"
+    return w
+
+
+@subr("MUDOBJ")
+def s_mudobj(interp, args):
+    """<MUDOBJ address> -- the MDL object at that interpreter-core address, or
+    #FALSE (UNASSM uses it to render operands that point at interpreter
+    objects).  pymdl has no PDP-10 core, so no address holds an object; UNASSM
+    then falls back to printing the operand numerically."""
+    return T.False_()
+
+
 @subr("MUDREF-PRINTER")
 def s_mudref_printer(interp, args):
     """The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD):
@@ -292,17 +336,51 @@ def s_mudref_printer(interp, args):
     return w
 
 
+@subr("MUDREFIN")
+def s_mudrefin(interp, args):
+    """MUDHAK's '|' read-macro (muddle/mudhak.2): a SQUOZE symbol literal.
+    ``|SYMBOL `` (up to six characters, delimiter-terminated -- the form
+    UNASSM's own source uses: <SQUOTA |INTFLG >, '(|CIVEC |CIUVEC ...))
+    reads as the symbol's radix-50 SQUOZE word."""
+    ar = getattr(interp, "_active_reader", None)
+    name = []
+    if ar is not None:
+        while ar.i < ar.n and len(name) < 6:
+            c = ar.s[ar.i]
+            if c in " \t\n\r\f" or c in "<>()[]\"'|;":
+                break
+            ar.i += 1
+            name.append(c)
+    return s_squoze(interp, [T.String("".join(name))])
+
+
 @subr("BEGIN-MHACK")
 def s_begin_mhack(interp, args):
-    """MUDHAK's macro-compilation bracket ("MUDDLE;MUDHAK", FLOADed by UNASSM
-    and the compiler sources): marks a region whose MACROs get compiled.  With
-    no macro compilation here, the brackets are true no-ops."""
+    """MUDHAK's bracket -- the real behavior, from its surviving interpreted
+    source (muddle/mudhak.2), not a no-op: install the '|' read-macro
+    (MUDREFIN) in the READ-TABLE and give MUDREF its symbolic PRINTTYPE, so
+    |SYMBOL| interpreter references read and print during assembler/UNASSM
+    work."""
+    rt = interp.gval("READ-TABLE") if interp.gassigned("READ-TABLE", None) else None
+    if not isinstance(rt, T._Seq) or rt.length() < 128:
+        rt = T.Vector([T.Fix(0) for _ in range(128)])
+    interp.setg("READ-TABLE", rt)
+    interp.set_lval("READ-TABLE", rt)
+    rt.set(ord("|") + 1, interp.gval("MUDREFIN"))
+    from .spec_subrs import s_printtype
+    s_printtype(interp, [T.Atom("MUDREF"), interp.gval("MUDREF-PRINTER")])
     return T.Atom("T")
 
 
 @subr("END-MHACK")
 def s_end_mhack(interp, args):
-    """The closing MUDHAK bracket; see BEGIN-MHACK."""
+    """The closing MUDHAK bracket (muddle/mudhak.2): remove the '|' read-macro
+    and restore MUDREF to ordinary printing."""
+    if interp.gassigned("READ-TABLE", None):
+        rt = interp.gval("READ-TABLE")
+        if isinstance(rt, T._Seq) and rt.length() > ord("|"):
+            rt.set(ord("|") + 1, T.Fix(0))
+    interp.__dict__.setdefault("_printtypes", {}).pop("MUDREF", None)
     return T.Atom("T")
 
 
@@ -464,17 +542,34 @@ def s_pure_p(interp, args):
 
 @subr("HASHER")
 def s_hasher(interp, args):
-    """The compiled structural-hash primitive (ITS "MUDDLE;HASHER NBIN",
-    FLOADed by CLEAN): a deterministic HASH (PRIMTYPE WORD) of an object's
-    printed structure, used to bucket DECLs for sharing.  Any deterministic
-    hash serves -- equality within a bucket is decided by comparison."""
-    from ..printer import unparse as _u
-    import hashlib
-    text = _u(args[0]) if args else ""
-    h = int.from_bytes(hashlib.sha1(text.encode("utf-8", "replace")).digest()[:4],
-                       "big") & ((1 << 35) - 1)
-    w = T.Fix(h)
-    w.type_name = "HASH"
+    """The compiled hash primitive (ITS "MUDDLE;HASHER NBIN", FLOADed by
+    CLEAN) -- the REAL algorithm, from its surviving assembler source
+    (muddle/hasher.ujil05): seed C with the 36-bit word of the FLOAT 3.1457,
+    then per 7-bit character <TSC C D> / <ROT C (D)>: XOR the character into
+    the LEFT half (the swapped mask) and rotate left by the character code.
+    A STRING hashes its characters.  The era ATOM path hashed the atom's
+    in-core value words -- address-dependent machine state with no analog
+    here -- so an ATOM hashes its PNAME by the same character algorithm
+    (deterministic, which is all CLEAN's bucketing needs).  Returns TYPE
+    WORD (the source's TWORD); the DECL restricts arguments to
+    <OR <PRIMTYPE ATOM> <PRIMTYPE STRING>>."""
+    obj = args[0] if args else T.False_()
+    if isinstance(obj, T.Atom):
+        text = obj.name
+    elif getattr(obj, "primtype", None) == T.STRING_PT:
+        text = obj.value
+    else:
+        raise MDLError("HASHER: argument must be PRIMTYPE ATOM or STRING", obj)
+    w36 = (1 << 36) - 1
+    c = T.float_to_word(3.1457)
+    for ch in text:
+        d = ord(ch) & 0x7F
+        c ^= d << 18                       # TSC: complement under the swapped char
+        r = (d & 0xFF) % 36                # ROT count from E, mod the word size
+        if r:
+            c = ((c << r) | (c >> (36 - r))) & w36
+    w = T.Fix(c - (1 << 36) if c & (1 << 35) else c)
+    w.type_name = "WORD"
     return w
 
 
@@ -801,6 +896,26 @@ def s_nets(interp, args):
     return args[0] if args else T.False_()
 
 
+def _maybe_nbin(ch, path):
+    """Era binary files are itstar-evacuated 36-bit images: an .nbin object
+    file (ch19.8) or a LIBMUD .dat datfile (ch4.1.6).  Decode and serve the
+    words' 5-chars-per-word ASCII rendering as the channel text, so the
+    reader's char position maps to the era character position (the .nlib
+    ACCPTRs count era characters, and a packed CRLF is two of them) and, for
+    NBIN, the control-C handler can reach the raw words."""
+    low = path.lower()
+    if not low.endswith((".nbin", ".dat")):
+        return
+    from .. import its36
+    try:
+        words = its36.decode(open(path, "rb").read())
+    except Exception:
+        return
+    if low.endswith(".nbin"):
+        ch._nbin_words = words
+    ch._filedata = "".join(its36.ascii_word(w) for w in words)
+
+
 def _open_fail(parts, reason="FILE NOT FOUND"):
     """OPEN's failure value, ch11.2.1: #FALSE (reason:string file-spec:string
     status:fix).  The status stays a FIX -- RECOPEN probes <3 .CH> for the
@@ -886,6 +1001,7 @@ def s_open(interp, args):
         # the CRLF-terminated .ZAP source would loop forever.
         ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
+        _maybe_nbin(ch, path)
         if mode == "READB":                            # binary input (READB/GC-READ)
             ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)

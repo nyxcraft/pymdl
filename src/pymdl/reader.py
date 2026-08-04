@@ -326,6 +326,8 @@ class Reader:
                 return self._run_read_macro(me[1], c)
             c = me[1]                            # translate / alias: dispatch on it
 
+        if c == "\x03" and getattr(self, "_nbin_words", None) is not None:
+            return self._read_nbin_rsubr()   # NBIN binary portion (ch19.8)
         if c == "<":
             return self._read_seq("<", ">", T.Form)
         if c == "(":
@@ -572,6 +574,56 @@ class Reader:
             from .subrs.type_ops import _shallow_copy
             obj = _shallow_copy(obj)
         return obj.chtype(name.name)
+
+    def _read_nbin_rsubr(self):
+        """The NBIN binary portion (ch19.8): "the start of a binary portion is
+        signalled to READ by the character control-C".  Reverse-engineered from
+        the era object files (the channel serves 5-chars-per-word text over
+        ``_nbin_words``, so char position i is word i//5):
+
+            ^C  (pad to word boundary)
+            N                          ; code length in words
+            N words of PDP-10 code
+            [0 name decl refs...]      ; the RSUBR VECTOR tail, as TEXT --
+                                       ;   element 1 is a placeholder for the code
+            (pad) L                    ; fixup block length, counting the release
+            release                    ; e.g. 55
+            L-1 fixup words            ; the ch19.9 "fast internal format"
+
+        Returns the assembled RSUBR: the vector with a #CODE UVECTOR in slot 1,
+        CHTYPEd to RSUBR.  When .KEEP-FIXUPS is bound and true, the fixups are
+        kept via an association between the RSUBR and the ATOM RSUBR (19.9)."""
+        words = self._nbin_words
+        W36 = (1 << 36) - 1
+
+        def sfix(w):
+            w &= W36
+            return T.Fix(w - (1 << 36) if w & (1 << 35) else w)
+
+        self.i += 1                          # past the ^C
+        wp = (self.i + 4) // 5               # next word boundary
+        n = words[wp] & W36
+        code = T.Uvector([sfix(w) for w in words[wp + 1: wp + 1 + n]])
+        code.type_name = "CODE"
+        self.i = (wp + 1 + n) * 5
+        vec = self.read()                    # the textual [0 name decl refs...]
+        if isinstance(vec, T.Vector) and vec.length() >= 1:
+            vec.set(1, code)                 # the 0 placeholder -> the code
+        wq = (self.i + 4) // 5               # fixup block, word-aligned
+        L = words[wq] & W36
+        fixups = T.Uvector([sfix(w) for w in words[wq + 1: wq + 1 + L]])
+        self.i = (wq + 1 + L) * 5
+        rsubr = vec.chtype("RSUBR") if isinstance(vec, T.Vector) else vec
+        ip = self.interp
+        if ip is not None:
+            try:
+                keep = ip.assigned("KEEP-FIXUPS") and                     not T.is_false(ip.lval("KEEP-FIXUPS"))
+            except Exception:
+                keep = False
+            if keep:                         # 19.9: (rsubr RSUBR) association
+                from .subrs.assoc import putprop
+                putprop(ip, rsubr, T.Atom("RSUBR"), fixups)
+        return rsubr
 
     def _read_braced(self):
         """Read a { ... } group, returning the element list."""

@@ -174,3 +174,57 @@ def s_crdate(interp, args):
     """<CRDATE channel> — the open file's creation date (ITS RFDATE).  No ITS
     filesystem: 0."""
     return T.Fix(0)
+
+
+@subr("DATFILE-LOAD")
+def s_datfile_load(interp, args):
+    """<DATFILE-LOAD package library-spec [datfile-spec]> -- the core of
+    npck's LOAD-DATFILE (libmud/npck.22) against era databases: the authentic
+    DEFER-FIND (verbose) supplies the DEFINF -- entry lists plus the datfile
+    ACCPTR and ENTLEN -- then the record's ENTLEN forms are READ-EVALed from
+    the datfile at character ACCPTR, with .NO-LOAD bound as the era loader
+    binds it.  The record defines the PACKAGE's entry stubs: RSUBR-ENTRYs
+    carrying the era RSUBR DECLs, MANIFEST GVALs, NEWTYPEs, MACROs (4.1.6).
+    The era CRDATE freshness gate has no referent on host files and is
+    skipped.  Returns the package name, or #FALSE if the library doesn't
+    know the package."""
+    from .. import eval as _ev
+    from .io import s_read
+    from .system import s_open
+    from .builtins2 import s_access
+    pkg = args[0]
+    lib = args[1] if len(args) > 1 else T.String("LIBMUD NLIB")
+    dat = args[2] if len(args) > 2 else None
+    if dat is None:
+        # the era default: the library's first name with second name "DAT"
+        base = lib.value.split(" ")[0] if isinstance(lib, T.String) else "LIBMUD"
+        dat = T.String(base + " DAT")
+    deffind = interp.gvals.get(("DEFER-FIND", "LIB"))
+    if deffind is None:
+        raise MDLError("DATFILE-LOAD: the LIB package is not loaded (NLIB tool)")
+    definf = _ev.apply_evaluated(interp, deffind, [pkg, lib, T.Atom("T")])
+    if T.is_false(definf):
+        return definf
+    accptr = definf.nth(7)
+    entlen = T.Fix(definf.nth(8).value & 0o777777)
+    ch = s_open(interp, [T.String("READ"), dat])
+    if T.is_false(ch):
+        return ch
+    s_access(interp, [ch, accptr])
+    interp.bind("NO-LOAD", T.Atom("T"))
+    try:
+        for _ in range(entlen.value):
+            obj = s_read(interp, [ch])
+            if T.is_false(obj) and getattr(obj, "items", None) == []:
+                break
+            try:
+                _ev.evaluate(interp, obj)
+            except Exception:
+                # per-form resilience, like the tool loader: a benign ENTRY
+                # conflict (PP's NULL) must not abort the rest of the record
+                pass
+    finally:
+        interp.unbind("NO-LOAD")
+        from .system import s_close
+        s_close(interp, [ch])
+    return pkg

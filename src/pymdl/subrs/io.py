@@ -349,6 +349,7 @@ def s_read(interp, args):
         if data is not None:
             r = Reader(data, interp, read_table=rt)
             r.i = ch._filepos
+            r._nbin_words = getattr(ch, "_nbin_words", None)
             while True:
                 try:
                     r._skip_ws()
@@ -579,6 +580,7 @@ def s_load(interp, args):
     from ..reader import Reader
     from .. import eval as _ev
     r = Reader(data, interp); r.i = ch._filepos
+    r._nbin_words = getattr(ch, "_nbin_words", None)
     while True:
         try:
             r._skip_ws()

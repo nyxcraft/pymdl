@@ -57,3 +57,110 @@ def test_authentic_lib_package_against_1976_libmud():
     d = ev('<DEFER-FIND!-LIB "PP" "LIBMUD-1976 NLIB">')
     for entry in ('"PPRINT"', '"COLPP"', '"EPRINT"', '"FRLVAL"', '"DENSE"'):
         assert entry in d
+
+
+def test_nbin_object_file_reads_as_rsubr_data():
+    # ch19.8: an NBIN file's binary portion (signalled to READ by control-C)
+    # now reads as DATA -- the code block, the textual [0 name decl refs...]
+    # RSUBR tail, and the ch19.9 fixup block (kept under .KEEP-FIXUPS via the
+    # (rsubr RSUBR) association).  Fixture: nlupcr.nbin, the 1976 compiled
+    # NLUPCRF helpers (pristine from mdl/9006231/libmud/).
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = DATA
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SET KEEP-FIXUPS T>')
+    assert ev('<FLOAD "NLUPCR NBIN">') == '"DONE"'
+    assert ev('<TYPE ,ZERO>') == 'RSUBR'
+    assert ev('<TYPE <1 ,ZERO>>') == 'CODE'
+    assert ev('<LENGTH <1 ,ZERO>>') == '170'          # the code words
+    assert ev('<2 ,ZERO>') == 'ZERO'                  # name slot
+    assert ev('<TYPE <3 ,ZERO>>') == 'DECL'
+    assert ev('<TYPE ,TDSKDATE>') == 'RSUBR-ENTRY'    # %<RSUBR-ENTRY '[ZERO ..] 50>
+    assert ev('<TYPE ,STR-BLT>') == 'RSUBR-ENTRY'
+    # fixups: release word (55) first, kept on the (rsubr RSUBR) association
+    assert ev('<TYPE <GET ,ZERO RSUBR>>') == 'UVECTOR'
+    assert ev('<1 <GET ,ZERO RSUBR>>') == '55'
+
+
+def test_unassm_disassembles_1976_compiled_code():
+    # the archaeology pipeline end to end: evacuated NBIN -> RSUBR data ->
+    # the authentic UNASSM renders 1976 compiled MDL back to assembler source,
+    # including MCALLs through the reference vector by name.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = DATA
+    load_tool(ip, "PP")
+    load_tool(ip, "UNASSM")
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "UNASSM">')
+    ev('<FLOAD "NLUPCR NBIN">')
+    ip.out = buf = io.StringIO()
+    assert ev('<UNASSEMBLE ,ZERO ,OUTCHAN <>>') == 'T'
+    out = buf.getvalue()
+    assert "<TITLE ZERO>" in out
+    assert "<MCALL\t2 DB-ACCESS>" in out              # era calling convention
+    assert "TAG1" in out and "<PUSHJ\tP* TAG1>" in out
+    assert len(out.splitlines()) > 150
+
+
+def test_standins_verified_against_era_binaries():
+    # The archaeology tooling (its36 + NBIN reading) let the compiled-only
+    # stand-ins be checked against the real 1970s artifacts:
+    # - HASHER now runs the REAL algorithm from its surviving assembler source
+    #   (muddle/hasher.ujil05): seed = the 36-bit word of FLOAT 3.1457, then
+    #   per 7-bit char XOR into the left half + ROT by the char code.  TYPE
+    #   WORD, and only PRIMTYPE ATOM/STRING per its DECLARE.
+    # - SQUOZE takes the optional flag word of the era package's DECL
+    #   (mdllib/squoze.nbin): low four bits ride in the result's top four.
+    # - RGLOC-CHTYPE (muddle/rglocs.nbin DECL: ("VALUE" <PRIMTYPE WORD> LOCR))
+    #   reinterprets a LOCR as a stable stand-in WORD, for CLEAN's HASH.
+    # - PUREQ's era DECL (muddle/pureq.nbin: ANY -> <OR ATOM FALSE>) matches
+    #   the existing predicate stand-in.
+    import pytest
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    # the empty string leaves the seed untouched: HASHER "" IS the word of
+    # the FLOAT 3.1457 (checkable via the ch18 WORD reinterpretation)
+    assert ev('<==? <CHTYPE <HASHER ""> FIX> <CHTYPE 3.1457 FIX>>') == 'T'
+    assert ev('<TYPE <HASHER "CLEAN">>') == 'WORD'
+    assert ev('<==? <HASHER "ABC"> <HASHER "ABC">>') == 'T'      # deterministic
+    assert ev('<HASHER FOO>') == ev('<HASHER "FOO">')            # ATOM = its PNAME
+    with pytest.raises(Exception):
+        ev('<HASHER (1 2)>')                                     # the DECLARE
+    # SQUOZE flag bits (optional <PRIMTYPE WORD> second argument)
+    plain = int(ev('<SQUOZE "FOO">'))
+    flagged = int(ev('<SQUOZE "FOO" *17*>'))
+    assert flagged - plain == 0o17 << 32
+    # RGLOC-CHTYPE: WORD, stable per slot
+    ev('<SETG XG 1>')
+    assert ev('<TYPE <RGLOC-CHTYPE <RGLOC XG>>>') == 'WORD'
+    assert ev('<==? <RGLOC-CHTYPE <RGLOC XG>> <RGLOC-CHTYPE <RGLOC XG>>>') == 'T'
+    # PUREQ: predicate shape per the era DECL (TYPE? returns the matched type)
+    assert ev('<TYPE? <PUREQ "s"> ATOM FALSE>') in ('ATOM', 'FALSE')
+
+
+def test_datfile_load_from_1976_pair():
+    # ch4.1.6 era mechanics, end to end: DATFILE-LOAD is the core of npck's
+    # LOAD-DATFILE -- the authentic DEFER-FIND supplies the DEFINF from
+    # libmud-1976.nlib (datfile ACCPTR + ENTLEN), then the record's forms
+    # READ-EVAL from libmud-1976.dat (evacuated-format text; ACCPTR counts
+    # era characters).  The record defines the package's entry stubs carrying
+    # the 1976 RSUBR DECLs.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = DATA
+    load_tool(ip, "NLIB")
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<DATFILE-LOAD "DMX" "LIBMUD-1976 NLIB">') == '"DMX"'
+    assert ev('<TYPE ,DMX.MAKE!-DMX>') == 'RSUBR-ENTRY'
+    assert '"VALUE" DMX!-DMX FIX FIX "OPTIONAL" FIX' in ev('<3 ,DMX.MAKE!-DMX>')
+    assert ev('<DATFILE-LOAD "INV" "LIBMUD-1976 NLIB">') == '"INV"'
+    assert ev('<TYPE ,INV-INSERT!-INV>') == 'RSUBR-ENTRY'
+    assert 'INVERSION' in ev('<3 ,INV-INSERT!-INV>')       # the era DECL
+    assert ev('<DATFILE-LOAD "NO-SUCH" "LIBMUD-1976 NLIB">') == '#FALSE ()'

@@ -552,7 +552,16 @@ def s_fload(interp, args):
     if path is None:
         return T.String("DONE")
     data = open(path, encoding="latin-1").read()
+    nbin_words = None
+    if path.lower().endswith(".nbin"):
+        from .. import its36
+        try:
+            nbin_words = its36.decode(open(path, "rb").read())
+            data = "".join(its36.ascii_word(w) for w in nbin_words)
+        except Exception:
+            nbin_words = None
     r = Reader(data, interp)
+    r._nbin_words = nbin_words
     while True:
         try:
             r._skip_ws()
