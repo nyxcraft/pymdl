@@ -9,6 +9,8 @@ evacuated 36-bit format (its36.py)."""
 import io
 import os
 
+import pytest
+
 import pymdl
 from pymdl import its36
 from pymdl.mudbug import load_tool
@@ -164,3 +166,61 @@ def test_datfile_load_from_1976_pair():
     assert ev('<TYPE ,INV-INSERT!-INV>') == 'RSUBR-ENTRY'
     assert 'INVERSION' in ev('<3 ,INV-INSERT!-INV>')       # the era DECL
     assert ev('<DATFILE-LOAD "NO-SUCH" "LIBMUD-1976 NLIB">') == '#FALSE ()'
+
+
+def test_fbin_loads_as_data():
+    # ch19.8: an FBIN file is ASCII -- the impure half of the purified triad.
+    # The vendored dfl.fbin (1976) FLOADs as data: READST (package-internal)
+    # is an RSUBR whose code slot is the %<PCODE "1DFL" 0> pure pointer, the
+    # visible entries are RSUBR-ENTRYs into it, and the GLUE bits ride as text.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = DATA
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<FLOAD "DFL FBIN">') == '"DONE"'
+    assert ev('<TYPE ,READST!-IDFL>') == 'RSUBR'
+    assert ev('<TYPE <1 ,READST!-IDFL>>') == 'PCODE'
+    assert ev('<1 ,READST!-IDFL>') == '%<PCODE "1DFL" 0>'
+    assert ev('<3 ,READST!-IDFL>') == '#DECL ("VALUE" FIX STRING CHANNEL)'
+    assert ev('<TYPE ,DFL!-DFL>') == 'RSUBR-ENTRY'
+    assert ev('<TYPE ,UN-DFL!-DFL>') == 'RSUBR-ENTRY'
+
+
+_CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
+                    reason="era corpus not present")
+def test_sav_pure_code_disassembles():
+    # the FBIN triad end to end against the real 1976 archive: FLOAD the FBIN,
+    # pull its pure-code block from mudsav/sav.file via SAV-BLOCK, graft it
+    # into the real reference vector with the manual's own 19.6 idiom
+    # (<CHTYPE ,name VECTOR> / PUT / <RSUBR .V>), and UNASSM renders the
+    # purified 1976 code -- line-for-line the surviving hand source of READST
+    # (dfl.hand: <CAIL A* 100> is *144* octal, the MQUOTE <RGLOC MUDDLE>
+    # prologue, the SIN-vs-buffer branches).
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _CORPUS_7005458
+    load_tool(ip, "PP")
+    load_tool(ip, "UNASSM")
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "UNASSM">')
+    ev('<FLOAD "MUDBUG;DFL FBIN">')
+    assert ev('<TYPE <SET C <SAV-BLOCK "1DFL" "MUDSAV;SAV FILE">>>') == 'CODE'
+    assert ev('<LENGTH .C>') == '1024'
+    ev('<SET V <CHTYPE ,READST!-IDFL VECTOR>>')
+    ev('<PUT .V 1 .C>')
+    ev('<SETG PUREDFL <RSUBR .V>>')
+    ip.out = buf = io.StringIO()
+    try:
+        ev('<UNASSEMBLE ,PUREDFL ,OUTCHAN <>>')
+    except Exception:
+        pass                        # UNASSM runs off the block's glue padding
+    out = buf.getvalue()
+    assert "<TITLE READST>" in out
+    assert "<CAIL\tA* *144* >" in out          # dfl.hand's <CAIL A* 100>
+    assert "<MOVNI\tE* 1 >" in out
+    assert len(out.splitlines()) > 900

@@ -49,11 +49,12 @@ are listed.
     DECLs) from the matching `.dat` (§4.1.6).  But `.nlib`/`.dat` files are not *written*
     (LUP-ADD/LUP-DEL/LIB-GC need the NLUPCRF compiled helpers), the era CRDATE freshness gate
     has no referent on host files, and the text catalog remains what `USE` consults.
-  - Pure-mapping library (§4.2): the FBIN/SAV/FIXUP machine-code formats and their page
-    mapping aren't read (PDP-10 code with relocation) — the compiled-code base `DBMAIN`
-    serves is the pymac library, so its `FIXUP` base is empty and free-storage figures are
-    zero (a directory-backed base has no database file to fragment), and 'file' locations
-    are paths rather than block numbers.
+  - Pure-mapping library (§4.2): FBIN files FLOAD as data and SAV pure-code blocks are
+    readable (`SAV-BLOCK`, ch19), but the FIXUP format isn't parsed and nothing is
+    page-mapped or relocated — the compiled-code base `DBMAIN` serves is the pymac library,
+    so its `FIXUP` base is empty and free-storage figures are zero (a directory-backed base
+    has no database file to fragment), and 'file' locations are paths rather than block
+    numbers.
 - **Chapter 5 (the compiler).** Differences (the type information it optimizes with —
   DECL/NEWTYPE/SPECIAL — is enforced at runtime instead):
   - No code generation: `<USE "COMPILE">` loads the §5.1.1 interface — `COMPILE`/
@@ -168,12 +169,16 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - No pure code: nothing is ever page-mapped or relocated, so `PCODE` mapping/unmapping has
     no referent (`FREEZE` does its observable part: a fresh non-`==?` copy, retyped to the
     PRIMTYPE) (§19.4).
-  - Object files load as *data*, not runnable code: NBIN files now READ (§19.8 — the
-    control-C binary portion assembles the `#CODE` words, the textual `[0 name decl refs…]`
-    tail, and the §19.9 fixup block into a real `RSUBR`, fixups kept under `KEEP-FIXUPS` via
-    the (rsubr `RSUBR`) association — so era compiled packages open for UNASSM archaeology),
-    but fixups are never *applied* (no interpreter core to relocate against), applying the
-    loaded RSUBRs still needs a PDP-10, and the BINARY/FBIN+SAV formats aren't read.
+  - Object files load as *data*, not runnable code: NBIN files READ (§19.8 — the control-C
+    binary portion assembles the `#CODE` words, the textual `[0 name decl refs…]` tail, and
+    the §19.9 fixup block into a real `RSUBR`, fixups kept under `KEEP-FIXUPS` via the
+    (rsubr `RSUBR`) association), and the FBIN triad READS too: `.fbin` is ASCII and simply
+    FLOADs (RSUBRs with `%<PCODE name offset>` code slots), while `SAV-BLOCK` pulls the
+    named pure-code block from an era SAV file (directory layout reverse-engineered from
+    `mudsav/sav.file`; the block is the GROUP-GLUEd package code) for the §19.6
+    CHTYPE/PUT/RSUBR grafting idiom and UNASSM.  Fixups are never *applied* (no interpreter
+    core to relocate against; the SAV fixup companion isn't parsed), and applying any loaded
+    RSUBR still needs a PDP-10.
 
 - **Chapter 20 (coroutines).** No gaps.
 
