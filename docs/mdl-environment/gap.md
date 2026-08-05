@@ -128,6 +128,10 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
     address-space image, and `RESTORE` returns `T` inline instead of never-returning and
     causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6).
+    Era SAVE *images* are readable, though (`pymdl/mdlsave.py`, format from
+    mudsys/save.mcr159): the object world of a real image walks out -- oblists, atoms,
+    the live TYPVEC with its NEWTYPEs, value slots, and full structure rendering --
+    but pymdl cannot RESTORE one (the interpreter high segment isn't in the file).
   - `OPEN`ing a `"NET"` channel addresses by TCP `host:port` (the Tenex `"NET:host:port"`
     form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
     "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone
