@@ -130,13 +130,22 @@ def evaluate_str(text: str, interp: Interpreter | None = None):
     the next), so read-time ``%``/``%%`` see the globals an earlier form defined
     -- MDL's load order (ch17.1.1)."""
     from .reader import _SKIP
+    from .env import RestoreTransfer
+    from . import types as T
     interp = interp or new_interpreter()
     r = Reader(text, interp)
     result = None
     while not r.at_end():
         obj = r.read()
         if obj is not _SKIP:                 # a top-level %%form contributes nothing
-            result = evaluate(interp, obj)
+            try:
+                result = evaluate(interp, obj)
+            except RestoreTransfer:
+                # <RESTORE> completed: the transfer's value is "RESTORED" --
+                # the restored world's <SAVE> returning again (11.6.2); the
+                # rest of THIS text belongs to the discarded world's input
+                # stream, so keep reading it against the new state
+                result = T.String("RESTORED")
     return result
 
 

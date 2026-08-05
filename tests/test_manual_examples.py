@@ -1998,11 +1998,27 @@ def test_ch11_filesystem_and_dump(tmp_path):
     assert ev('<GC-READ .R>') == '(1 2 3)' and ev('<GC-READ .R>') == '"hi"'
     # file-backed SAVE / RESTORE -- RESTORE replaces the entire state (11.6),
     # including the RANDOM generator position (3.5), so the sequence resumes.
-    ev('<SETG SC 100>'); ev('<SAVE "G">')
+    assert ev('<SETG SC 100>') == '100' and ev('<SAVE "G">') == '"SAVED"'
     after_save = [ev('<RANDOM>') for _ in range(3)]
     ev('<SETG SC 0>'); ev('<RANDOM>'); ev('<RANDOM>')       # mutate + advance RANDOM
-    assert ev('<RESTORE "G">') == 'T' and ev(',SC') == '100'
+    # RESTORE never returns (11.6.2): the running program is the discarded
+    # world's, so nothing after it runs; the transfer unwinds to the driver,
+    # which completes with "RESTORED" -- the saved <SAVE> returning again
+    from pymdl.env import RestoreTransfer
+    import pytest
+    with pytest.raises(RestoreTransfer):
+        ev('<PROG () <RESTORE "G"> <SETG NEVER T>>')
+    assert ev('<GASSIGNED? NEVER>') == '#FALSE ()'
+    assert ev(',SC') == '100'                                # the restored world
     assert [ev('<RANDOM>') for _ in range(3)] == after_save  # RANDOM resumed
+    # through a top-level driver the transfer's value is "RESTORED"
+    import pymdl as _pymdl
+    ev('<SETG SC 0>')
+    assert unparse(_pymdl.evaluate_str('<RESTORE "G">', ip)) == '"RESTORED"'
+    assert ev(',SC') == '100'
+    # a missing SAVE file is the one way RESTORE returns: an error (11.6.2)
+    with pytest.raises(Exception):
+        ev('<RESTORE "NOSUCH">')
 
 
 def test_ch11_display_mode_caret_notation():

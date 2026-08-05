@@ -784,33 +784,36 @@ def s_save(interp, args):
 
 @subr("RESTORE")
 def s_restore(interp, args):
-    """<RESTORE [filespec]> -> reload the snapshot (memory first, then the SAVE
-    file); #FALSE if none.  The release number (,MUDDLE) is checked against the
-    file's, per ch11.6.
+    """<RESTORE [filespec]> -- replace the entire current state with the SAVEd
+    one (memory snapshot first, then the SAVE file) and NEVER return (11.6.2):
+    the running program belongs to the discarded world, so evaluation unwinds
+    entirely, and the top-level driver yields "RESTORED" -- the saved <SAVE>
+    returning again.  The release number (,MUDDLE) is checked against the
+    file's, per ch11.6.  An error (no such snapshot, wrong release) is the one
+    way RESTORE returns.
 
-    (Real MDL RESTORE resumes the saved continuation; here the state is overlaid
-    and play continues with the restored world, which is equivalent for play.)"""
+    (The manual's mid-program resumption -- continuing the saved program from
+    inside its SAVE call -- needs the saved control stack, which the host
+    snapshot doesn't carry; a mid-program save restores to the world's top
+    level instead.)"""
+    from ..env import RestoreTransfer
     name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
     saves = getattr(interp, "_saves", {})
     if name in saves:
         interp.restore(saves[name])
-        return T.Atom("T")
+        raise RestoreTransfer()
     path = _save_path(interp, args)
     if path is not None:
-        try:
-            import pickle, os
-            if os.path.isfile(path):
-                with open(path, "rb") as f:
-                    rel, snap = pickle.load(f)
-                if rel != interp.gval("MUDDLE").value:
-                    raise MDLError("RESTORE: SAVE file is from a different release")
-                interp.restore(snap)
-                return T.Atom("T")
-        except MDLError:
-            raise
-        except Exception:
-            pass
-    return T.False_()
+        import os
+        if os.path.isfile(path):
+            import pickle
+            with open(path, "rb") as f:
+                rel, snap = pickle.load(f)
+            if rel != interp.gval("MUDDLE").value:
+                raise MDLError("RESTORE: SAVE file is from a different release")
+            interp.restore(snap)
+            raise RestoreTransfer()
+    raise MDLError("FILE-NOT-FOUND", *args)
 
 
 # --- byte-strings (ch18) ---------------------------------------------------

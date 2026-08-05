@@ -105,6 +105,13 @@ class ErretTransfer(Exception):
         self.value = value
 
 
+class RestoreTransfer(Exception):
+    """<RESTORE> never returns (11.6.2): the current program is the discarded
+    world's, so it unwinds entirely; the top-level driver completes the
+    transfer, yielding "RESTORED" -- the value the saved world's <SAVE> is
+    defined to return again."""
+
+
 class RetryTransfer(Exception):
     """<RETRY [frame]> -- strip the stack to ``target`` and re-run that level
     (ch16.5)."""

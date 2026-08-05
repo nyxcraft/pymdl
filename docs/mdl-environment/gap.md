@@ -125,13 +125,20 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 - **Chapter 10 (looping).** No gaps.
 - **Chapter 11 (input/output).** Differences, all environment-class (pymdl has no
   PDP-10/ITS host):
-  - `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism rather than a 36-bit
-    address-space image, and `RESTORE` returns `T` inline instead of never-returning and
-    causing the original `SAVE` to return `"RESTORED"` and resume mid-program (§11.6).
-    Era SAVE *images* are readable, though (`pymdl/mdlsave.py`, format from
-    mudsys/save.mcr159): the object world of a real image walks out -- oblists, atoms,
-    the live TYPVEC with its NEWTYPEs, value slots, and full structure rendering --
-    but pymdl cannot RESTORE one (the interpreter high segment isn't in the file).
+  - `SAVE`/`RESTORE` round-trip interpreter state via a host mechanism (a pymdl-native
+    snapshot) rather than a 36-bit address-space image.  The §11.6 control flow is now
+    era-shaped: `SAVE` returns `"SAVED"` (release number stamped and checked), `RESTORE`
+    **never returns** — the discarded world's program unwinds entirely and the top-level
+    driver completes the transfer with `"RESTORED"`, the saved `SAVE` returning again;
+    a missing SAVE file is the one way `RESTORE` comes back (an error).  Residual: a save
+    made *mid-program* restores to the world's top level rather than resuming inside its
+    `SAVE` call — the manual's mid-program resumption needs the saved control stack, which
+    the snapshot doesn't carry.  (1977 Zork is unaffected either way: it rolls its own
+    game-save format, `SAVE-GAME`/`RESTORE-GAME` over `PRINTB`.)  Era SAVE *images* are
+    readable, though (`pymdl/mdlsave.py`, format from mudsys/save.mcr159): the object
+    world of a real image walks out -- oblists, atoms, the live TYPVEC with its NEWTYPEs,
+    value slots, and full structure rendering -- but pymdl cannot RESTORE one (the
+    interpreter high segment isn't in the file).
   - `OPEN`ing a `"NET"` channel addresses by TCP `host:port` (the Tenex `"NET:host:port"`
     form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
     "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone

@@ -16,7 +16,7 @@ import sys
 
 from .reader import Reader, ReadError, _SKIP
 from .printer import unparse
-from .env import MDLError
+from .env import MDLError, RestoreTransfer as _RestoreTransfer
 from . import new_interpreter, evaluate
 
 
@@ -121,6 +121,10 @@ def run(source=None, out=sys.stdout, interp=None) -> None:
         except MDLError as e:
             irr = " ".join(unparse(i) for i in e.irritants)
             print(f";ERROR: {e.message}{(' ' + irr) if irr else ''}", file=out)
+        except _RestoreTransfer:
+            # a completed <RESTORE> (11.6.2): the restored world's <SAVE>
+            # returns again with "RESTORED"; later forms run in the new state
+            print('"RESTORED"', file=out)
 
 
 def _fload_init(interp, out=sys.stdout) -> None:
@@ -138,13 +142,19 @@ def _fload_init(interp, out=sys.stdout) -> None:
 def _eval_print(interp, src, out) -> None:
     """Interpret the objects in ``src`` and print each result (PRIN1), MDL-style;
     errors are reported and the rest of the buffer is abandoned."""
+    from .env import RestoreTransfer
     r = Reader(src, interp)
     try:
         while not r.at_end():
             obj = r.read()
             if obj is _SKIP:
                 continue
-            out.write(unparse(evaluate(interp, obj)) + "\n")
+            try:
+                out.write(unparse(evaluate(interp, obj)) + "\n")
+            except RestoreTransfer:
+                # a completed <RESTORE>: the restored world's <SAVE> returns
+                # again at this listener, with the value "RESTORED" (11.6.2)
+                out.write('"RESTORED"\n')
     except ReadError as e:
         out.write(f";READ-ERROR: {e}\n")
     except MDLError as e:
