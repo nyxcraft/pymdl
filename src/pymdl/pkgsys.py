@@ -536,8 +536,14 @@ def install_package_system(interp) -> bool:
                 _ev.evaluate(interp, form)
         # load the real package definitions
         _load_resilient(interp, _NPCK)
-        # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined
-        interp.gvals[("FIND/LOAD", None)] = T.Subr("FIND/LOAD", _find_load)
+        # a lenient FIND/LOAD (no on-disk library) and ensure USE got defined.
+        # npck's own FIND/LOAD is an IPKG internal (now that its <BLOCK
+        # (<MOBLIST IPKG!-PKG!-PACKAGE 23> ...)> parses) -- override it at
+        # every atom it landed on, so USE calls the shim
+        shim = T.Subr("FIND/LOAD", _find_load)
+        for key in [k for k in interp.gvals if k[0] == "FIND/LOAD"]:
+            interp.gvals[key] = shim
+        interp.gvals[("FIND/LOAD", None)] = shim
         # ch4.1.2 dynamic loader: eval/GVAL call this on an undefined INITIAL atom
         interp._dyn_load = lambda pname: _dynamic_load(interp, pname)
         ok = isinstance(interp.gvals.get(("USE", None)), T.Function)

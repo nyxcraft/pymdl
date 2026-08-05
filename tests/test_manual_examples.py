@@ -2543,3 +2543,58 @@ def test_ch12_at_takes_offset():
     ev('<SETLOC <AT [7 8 9] .O> 42>')                    # writes through
     with pytest.raises(MDLError):
         ev('<AT (1 2 3) .O>')                            # LIST vs VECTOR Pattern
+
+
+def test_ch15_recursive_trailers():
+    # docs/mdl/15-lexical-blocking.md 15.3 -- "Trailers can be used
+    # recursively: B!-A!-OB specifies the unique ATOM of PNAME B which is in
+    # the OBLIST whose name is the unique ATOM of PNAME A which is in the
+    # OBLIST whose name is OB."  A trailer-named OBLIST that doesn't exist is
+    # created by READ, of length 13 buckets.
+    import io as _io
+    from pymdl.reader import Reader
+    ip = new_interpreter(); ip.out = _io.StringIO()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev("'B!-A!-OB") == "B!-A!-OB"                # round trip
+    assert ev("<==? 'B!-A!-OB 'B!-A!-OB>") == "T"       # one atom
+    assert ev("<==? 'B!-A!-OB 'B!-A>") == "#FALSE ()"   # different oblists
+    # the middle atom A!-OB names (via its OBLIST association) B's home
+    assert ev("<==? <GET A!-OB OBLIST> <OBLIST? B!-A!-OB>>") == "T"
+    assert ev("<GET <OBLIST? B!-A!-OB> OBLIST>") == "A!-OB"
+    # READ-created trailer oblists are 13 buckets under the ITS personality;
+    # the Tops-20 lineage ignores the count -- one bucket (atomhk.mid.150)
+    ev("<SETG MUDDLE 55>")
+    assert ev("<LENGTH <GET A!-OB OBLIST>>") == "13"
+    ev("<SETG MUDDLE 105>")
+    assert ev("<LENGTH <GET A!-OB OBLIST>>") == "1"
+    # <MOBLIST atom fix> with a trailered name finds THE SAME oblist by its
+    # association, keeping the standard find-or-create idiom safe
+    ev("<SETG MUDDLE 55>")
+    assert ev("<==? <MOBLIST A!-OB 13> <GET A!-OB OBLIST>>") == "T"
+
+
+def test_ch15_boot_oblist_buckets():
+    # The interpreter's own OBLISTs carry their era bucket counts (mudsys
+    # boot; live in release 55's newmud.save): ROOT 151, INITIAL 19 -- shown
+    # under the ITS personality; the Tops-20 lineage presents every oblist as
+    # ONE bucket.  <BLOCK <ROOT>> -- .OBLIST as a single OBLIST (15.5) -- is
+    # how npck.mud pre-interns its entry names.
+    import io as _io
+    from pymdl.reader import Reader
+    ip = new_interpreter(); ip.out = _io.StringIO()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev("<LENGTH <ROOT>>") == "1"                 # boot default: 105
+    ev("<SETG MUDDLE 55>")
+    assert ev("<LENGTH <ROOT>>") == "151"
+    assert ev("<LENGTH <1 .OBLIST>>") == "19"           # INITIAL
+    ev("<SETG MUDDLE 105>")
+    assert ev("<LENGTH <ROOT>>") == "1"
+    # a single-OBLIST BLOCK path: bare reads intern into that oblist -- ALL
+    # of them, so ENDBLOCK itself needs the !-separator ROOT escape (15.5)
+    ev("<BLOCK <MOBLIST TB55 7>>")
+    ev("'FRESH-TB55-ATOM")
+    ev("<ENDBLOCK!- >")
+    assert ev("<==? FRESH-TB55-ATOM!-TB55"
+              " <LOOKUP \"FRESH-TB55-ATOM\" <MOBLIST TB55>>>") == "T"

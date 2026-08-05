@@ -43,10 +43,30 @@ class Oblist(T.Object):
     def __init__(self, name: str, nbuckets: "int | None" = None):
         self.name = name
         self.table: dict[str, T.Atom] = {}
-        self.nbuckets = nbuckets      # None: the single-bucket (105) shape
+        self.nbuckets = nbuckets      # the declared count (MOBLIST/READ/boot)
+        self._interp = None           # for the personality check in `items`
 
     def __repr__(self):
         return f"<OBLIST {self.name} ({len(self.table)})>"
+
+    def __getstate__(self):
+        # the interpreter back-reference must not ride along in SAVE's
+        # deepcopy (it reaches live channels); get_oblist re-stamps it
+        d = self.__dict__.copy()
+        d["_interp"] = None
+        return d
+
+    def _bucket_count(self):
+        # The declared count takes effect only under the ITS personality
+        # (,MUDDLE < 100); the Tops-20 lineage IGNORES it -- every oblist is
+        # ONE bucket (atomhk.mid.150).  The count is kept either way, so a
+        # session that switches personality sees the matching shape.
+        if not self.nbuckets or self._interp is None:
+            return None
+        muddle = self._interp.gvals.get(("MUDDLE", None))
+        if isinstance(muddle, T.Fix) and muddle.value < 100:
+            return self.nbuckets
+        return None
 
     @property
     def items(self):
@@ -62,19 +82,57 @@ class Oblist(T.Object):
         #   which is why 1984 ZILCH's object numbering came out in reversed
         #   interning order.
         atoms = list(self.table.values())
-        if self.nbuckets:
-            buckets = [[] for _ in range(self.nbuckets)]
+        n = self._bucket_count()
+        if n:
+            buckets = [[] for _ in range(n)]
             for a in atoms:
-                buckets[oblist_hash(a.name) % self.nbuckets].append(a)
+                buckets[oblist_hash(a.name) % n].append(a)
             return [T.List(list(reversed(b))) for b in buckets]
         return [T.List(list(reversed(atoms)))]
+
+
+# the interpreter's own oblists carry their era bucket counts (mudsys boot
+# code; the counts appear live in release 55's newmud.save) -- shown under
+# the ITS personality, single-bucket under Tops-20 like everything else
+_BOOT_BUCKETS = {"ROOT": 151, "INITIAL": 19}
 
 
 def get_oblist(interp, name: str) -> Oblist:
     ob = interp.oblists.get(name)
     if ob is None:
-        ob = Oblist(name)
+        ob = Oblist(name, _BOOT_BUCKETS.get(name))
+        ob._interp = interp
         interp.oblists[name] = ob
+    elif ob._interp is None:
+        ob._interp = interp
+    return ob
+
+
+def qualified_name(atom) -> str:
+    """The flat registry key for the OBLIST named by ``atom``: the PNAME alone
+    for a default-oblist name atom (today's single-level behavior), the full
+    trailered form otherwise -- unique per (pname, oblist) since atoms are."""
+    tag = getattr(atom, "oblist", None)
+    return atom.name if tag is None else f"{atom.name}!-{tag}"
+
+
+def oblist_named_by(interp, atom) -> Oblist:
+    """The OBLIST whose name is ``atom`` (ch15.2.2): its OBLIST association.
+    Absent one, find-or-create by qualified name -- READ creates trailer-named
+    oblists of 13 buckets (ch15.3) -- and associate both ways."""
+    from .assoc import getprop, putprop
+    obl = T.Atom("OBLIST")
+    ob = getprop(interp, atom, obl)
+    if isinstance(ob, Oblist):
+        return ob
+    key = qualified_name(atom)
+    ob = interp.oblists.get(key)
+    if ob is None:
+        ob = Oblist(key, 13)
+        ob._interp = interp
+        interp.oblists[key] = ob
+    putprop(interp, atom, obl, ob)
+    putprop(interp, ob, obl, atom)
     return ob
 
 
@@ -223,26 +281,42 @@ def s_moblist(interp, args):
     it with ATOM, so <GET atom OBLIST> retrieves it (ch15.2.2).  Returns the
     EXISTING OBLIST of that name unchanged if one exists (so the standard
     <OR <GET x OBLIST> <MOBLIST x>> idiom never clears a live oblist).  ``fix``
-    is the bucket count: under the ITS personality (,MUDDLE < 100) the oblist
-    hash-buckets era-style (default 13, ch15.2.2); the Tops-20 lineage ignores
-    the count entirely (atomhk.mid.150 builds every oblist as ONE bucket), so
-    under the 105 personality this stays the single-bucket shape."""
+    is the bucket count (default 13, ch15.2.2), effective under the ITS
+    personality (,MUDDLE < 100); the Tops-20 lineage IGNORES it -- every
+    oblist presents as ONE bucket (atomhk.mid.150)."""
     nm = args[0]
-    name = nm.name if isinstance(nm, T.Atom) else _name_of(nm)
+    from .assoc import putprop, getprop
+    obl = T.Atom("OBLIST")
+    if isinstance(nm, T.Atom):
+        # the association IS the era name->oblist map; a trailered name atom
+        # (IPKG!-PKG!-PACKAGE) finds its own oblist here regardless of what
+        # the flat registry holds under its bare PNAME
+        ob = getprop(interp, nm, obl)
+        if isinstance(ob, Oblist):
+            putprop(interp, ob, obl, nm)
+            return ob
+        name = nm.name
+        existing = interp.oblists.get(name)
+        if existing is not None:
+            # reuse a bare-keyed oblist UNLESS a DIFFERENT name atom already
+            # claims it -- then this atom's oblist keys by its trailered form
+            claimant = getprop(interp, existing, obl)
+            if isinstance(claimant, T.Atom) and not (
+                    claimant is nm or (claimant.name == nm.name and
+                                       claimant.oblist == nm.oblist)):
+                name = qualified_name(nm)
+    else:
+        name = _name_of(nm)
     ob = interp.oblists.get(name)
     if ob is None:
-        muddle = interp.gvals.get(("MUDDLE", None))
-        its = isinstance(muddle, T.Fix) and muddle.value < 100
-        n = None
-        if its:
-            n = args[1].value if (len(args) > 1 and isinstance(args[1], T.Fix)
-                                  and args[1].value > 0) else 13
+        n = args[1].value if (len(args) > 1 and isinstance(args[1], T.Fix)
+                              and args[1].value > 0) else 13
         ob = Oblist(name, n)
+        ob._interp = interp
         interp.oblists[name] = ob
     if isinstance(nm, T.Atom):
-        from .assoc import putprop
-        putprop(interp, nm, T.Atom("OBLIST"), ob)   # name -> oblist (<GET atom OBLIST>)
-        putprop(interp, ob, T.Atom("OBLIST"), nm)   # oblist -> name (<GET oblist OBLIST>, L-OBL)
+        putprop(interp, nm, obl, ob)   # name -> oblist (<GET atom OBLIST>)
+        putprop(interp, ob, obl, nm)   # oblist -> name (<GET oblist OBLIST>, L-OBL)
     return ob
 
 

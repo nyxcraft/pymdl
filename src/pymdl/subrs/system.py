@@ -27,9 +27,14 @@ def s_block(interp, args):
     interleave, so a <BLOCK> form governs the forms read after it, until the
     matching <ENDBLOCK>)."""
     path = args[0] if args else None
-    obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
-    val = path if obs else T.List([get_oblist(interp, "INITIAL"),
-                                   get_oblist(interp, "ROOT")])
+    if isinstance(path, Oblist):
+        # <BLOCK <ROOT>> -- .OBLIST may be a single OBLIST (15.5, "reasonable
+        # but not standard"); npck.mud pre-interns its entry names this way
+        val = path
+    else:
+        obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
+        val = path if obs else T.List([get_oblist(interp, "INITIAL"),
+                                       get_oblist(interp, "ROOT")])
     interp.bind("OBLIST", val)            # rebind .OBLIST (pushed; ENDBLOCK pops)
     return val
 

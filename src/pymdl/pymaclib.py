@@ -591,11 +591,11 @@ def install_library_api(interp):
     name (so a reference on any path resolves to ours), else the default OBLIST."""
     for name, fn in _LIBRARY_API.items():
         subr = T.Subr(name, fn)
-        bound = False
         for ob in interp.oblists.values():
             a = getattr(ob, "table", {}).get(name)
             if a is not None:
                 interp.setg(a.name, subr, a.oblist)
-                bound = True
-        if not bound:
-            interp.setg(name, subr, None)
+        # and the default namespace: npck's finds live on LIB!-PACKAGE (its
+        # <BLOCK (<MOBLIST LIB!-PACKAGE 17> <ROOT>)> now parses), but hosts
+        # and the pymac front call them bare
+        interp.setg(name, subr, None)

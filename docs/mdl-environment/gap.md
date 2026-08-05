@@ -61,10 +61,9 @@ Structural limits behind most entries:
     character mode); rubout re-echo is display-style only, never the
     printing-terminal deleted-character echo (§11.8).
 - **Chapter 15 (lexical blocking / OBLISTs).**
-  - Recursive trailers `B!-A!-OB` (§15.3) aren't read.
-  - Boot-created ROOT/INITIAL stay single hash buckets even under the ITS
-    personality (era: 151 and 19); LOOKUP is dict-based, not a chain walk
-    (same answers).
+  - OBLIST buckets are a computed view: LOOKUP is dict-backed, and structural
+    surgery on the bucket LISTs themselves (PUT/PUTREST into `<n oblist>`)
+    doesn't stick (§15.1).
 - **Chapter 19 (compiled programs).**
   - Applying an RSUBR whose code slot is real machine code errors; loaded
     object files are data, not runnable code.

@@ -231,22 +231,31 @@ class Reader:
         # new atom: first oblist of the path, or the one after a DEFAULT marker (15.3)
         return _intern(_default_insert_oblist(interp, path), name)
 
-    def _intern_trailer(self, name: str, oblist_name: str) -> "T.Atom":
-        """Intern ``PNAME!-OBL`` into the named OBLIST, sharing one atom per
-        (pname, oblist) so trailered references and block-interned atoms unify."""
+    def _intern_trailer(self, name: str, parts: "list[str]") -> "T.Atom":
+        """Intern a trailered ``PNAME!-A!-B...`` (ch15.3), sharing one atom per
+        (pname, oblist) so trailered references and block-interned atoms unify.
+
+        ``parts`` is the trailer chain left-to-right.  The RIGHTMOST component
+        resolves as a plain oblist name; each component leftward is an ATOM
+        looked up (created and inserted if absent) in the oblist resolved so
+        far, and the OBLIST *named by* that atom -- its OBLIST association,
+        created 13-bucket if absent -- carries the resolution one step left."""
         interp = self.interp
         # ROOT's PNAME is the empty string, so an empty trailer ``NAME!-`` means
         # ``NAME!-ROOT`` (ch15) -- the SUBR oblist, oblist tag None.  Programs pin a
         # builtin past local rebinding this way, e.g. <RETURN!- ...> in ZILCH macros.
-        if oblist_name == "":
-            oblist_name = "ROOT"
+        oblist_name = parts[-1] or "ROOT"
         obls = getattr(interp, "oblists", None)
         if obls is None:
-            return T.Atom(name, oblist_name)
+            tag = "!-".join(parts[:-1] + [oblist_name])
+            return T.Atom(name, tag)
         ob = obls.get(oblist_name)
         if ob is None:
             from .subrs.oblist import get_oblist
             ob = get_oblist(interp, oblist_name)
+        from .subrs.oblist import oblist_named_by
+        for comp in reversed(parts[:-1]):
+            ob = oblist_named_by(interp, _intern(ob, comp))
         return _intern(ob, name)
 
     # -- low-level ----------------------------------------------------------
@@ -688,14 +697,16 @@ class Reader:
                 break
             buf.append(c); self.i += 1
         tok = "".join(buf)
-        # optional OBLIST trailer  FOO!-OBL
+        # optional OBLIST trailer  FOO!-OBL, recursively FOO!-A!-OBL (ch15.3)
         trailer = None
         if self._peek() == "!" and self._peek(1) == "-":
-            self.i += 2
-            tbuf = []
-            while self.i < self.n and _is_constituent(self.s[self.i]):
-                tbuf.append(self.s[self.i]); self.i += 1
-            trailer = "".join(tbuf)
+            trailer = []
+            while self._peek() == "!" and self._peek(1) == "-":
+                self.i += 2
+                tbuf = []
+                while self.i < self.n and _is_constituent(self.s[self.i]):
+                    tbuf.append(self.s[self.i]); self.i += 1
+                trailer.append("".join(tbuf))
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
         # a non-decimal input radix makes letter-leading digit groups (e.g. hex
@@ -710,7 +721,7 @@ class Reader:
             if isinstance(a, T.Link):             # a LINK substitutes its value
                 return a.value
             return a
-        return T.Atom(tok, trailer)
+        return T.Atom(tok, "!-".join(trailer) if trailer is not None else None)
 
     def _try_number(self):
         """Match a number at the cursor; consume + return it, or return None.
