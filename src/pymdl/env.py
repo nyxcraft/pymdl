@@ -326,7 +326,9 @@ class Interpreter:
     def gval(self, name: str, oblist=None) -> T.Object:
         key = (name, oblist)
         if key not in self.gvals:
-            raise Unbound(f"GVAL of unassigned atom: {name}")
+            e = Unbound(f"GVAL of unassigned atom: {name}")
+            e.era = ("UNASSIGNED-VARIABLE", name, oblist, "GVAL")
+            raise e
         return self.gvals[key]
 
     def gassigned(self, name: str, oblist=None) -> bool:
@@ -428,18 +430,24 @@ class Interpreter:
             i = self._env_index(name, t, es, owner=ow)
             if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
                 return self.lvals[name][i]
-            raise Unbound(f"LVAL of unbound atom: {name}")
+            e = Unbound(f"LVAL of unbound atom: {name}")
+            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
+            raise e
         stk = self.lvals.get(name)
         if self._multiproc:                  # ch20: only our own bindings visible
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
-                raise Unbound(f"LVAL of unbound atom: {name}")
+                e = Unbound(f"LVAL of unbound atom: {name}")
+                e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
+                raise e
             if self.__dict__.get("_special_check") and not self._specialty_ok(name, i):
                 raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
                                f"UNSPECIAL {name} (14.7.2)")
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
-            raise Unbound(f"LVAL of unbound atom: {name}")
+            e = Unbound(f"LVAL of unbound atom: {name}")
+            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
+            raise e
         if self.__dict__.get("_special_check") \
                 and not self._specialty_ok(name, len(stk) - 1):
             raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
@@ -463,7 +471,9 @@ class Interpreter:
     def lval_in_env(self, name, threshold, owner=ANY_OWNER):
         i = self._env_index(name, threshold, owner=owner)
         if i < 0 or self.lvals[name][i] is UNASSIGNED:
-            raise Unbound(f"LVAL of unbound atom: {name}")
+            e = Unbound(f"LVAL of unbound atom: {name}")
+            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
+            raise e
         return self.lvals[name][i]
 
     def set_in_env(self, name, value, threshold, owner=ANY_OWNER):

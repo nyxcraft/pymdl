@@ -321,7 +321,7 @@ def test_ch21_error_interrupt():
     # but it still observed the ERROR's argument TUPLE
     ev('<OFF "ERROR">')
     ev('<SETG SAW <>>')
-    ev('<DEFINE EH3 (FRM TUP) <SETG SAW .TUP>>')
+    ev('<DEFINE EH3 (FRM "TUPLE" TUP) <SETG SAW .TUP>>')  # args SPREAD (21.8.11)
     ev('<ON "ERROR" ,EH3 8>')
     with pytest.raises(MDLError):
         ev('<ERROR "oops">')

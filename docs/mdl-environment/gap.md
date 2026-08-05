@@ -252,15 +252,19 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
 
 - **Appendix 3 (predefined types).** No gaps.
 
-- **Appendix 4 (error messages).** One difference:
-  - Internal (interpreter-raised) errors are Python exceptions carrying an ad-hoc English
-    message `STRING`, not the canonical error-naming `ATOM`, and they don't fire the `"ERROR"`
-    interrupt — so an `<ON "ERROR">` handler can neither catch them nor dispatch on the
-    documented name (e.g. `<+ "a" 1>` → `"arithmetic on non-number"`, not `ARG-WRONG-TYPE`).
-    Routing them faithfully is invasive: ~108 raise sites use English messages, and the active
-    library handler `L-HANDLER` (dynamic loading) would then intercept them, conflicting with
-    pymdl's Python `_dyn_load`. Explicit `<ERROR canonical-atom …>` dispatches correctly, and
-    the 152 canonical names are interned in `ERRORS`.
+- **Appendix 4 (error messages).** Differences:
+  - Internal (interpreter-raised) errors now OFFER themselves to the `"ERROR"` interrupt
+    at the failing subexpression, exactly as an explicit `<ERROR …>` does: the canonical
+    error-naming `ATOM` (interned in `ERRORS`) leads the spread arguments (a handler's
+    `("TUPLE" JUNK)` collects them, ch21.8.11), unbound-variable errors carry the era
+    irritant shapes (`UNASSIGNED-VARIABLE atom GVAL`, `UNBOUND-VARIABLE atom LVAL|CALLER`
+    — what npck's `L-HANDLER` dynamic loading dispatches on), a handler's `<INT-LEVEL 0>`
+    + `<ERRET value frame>` supplies the failing subexpression's value, and handlers run
+    at the interrupt's level so their own errors can't re-fire it.  Remaining: only the
+    common internal messages map to canonical names (unmapped ones offer their English
+    message `STRING` first, which era handlers decline safely), and an unhandled internal
+    error still surfaces as a Python-side `MDLError` with the English message rather than
+    the appendix-4 print format.
 
 - **Appendix 5 (initial settings).** No gaps.
 

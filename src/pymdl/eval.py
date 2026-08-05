@@ -50,7 +50,21 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             if interp._int_tick >= 64:
                 interp._int_tick = 0
                 _int_poll(interp)
-        return _evaluate(interp, obj)
+        try:
+            return _evaluate(interp, obj)
+        except MDLError as e:
+            # appendix 4: an internal error offers itself ONCE to the "ERROR"
+            # interrupt (canonical name atom first), exactly as an explicit
+            # <ERROR ...> does; a handler that takes care of it supplies the
+            # failing subexpression's value via <ERRET value frame>
+            if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
+                raise
+            e._offered = True
+            from .subrs.builtins2 import offer_internal_error, _NO_HANDLE
+            v = offer_internal_error(interp, e)
+            if v is not _NO_HANDLE:
+                return v
+            raise
     finally:
         interp._depth = d - 1
 
@@ -153,7 +167,7 @@ def _apply_form(interp, items, call_form=None):
     if type(head) is T.Atom:
         try:
             app = interp.head_value(head.name, head.oblist)
-        except Unbound:
+        except Unbound as ue:
             # ch4.1.2 dynamic loading: an undefined ATOM on the INITIAL OBLIST may
             # be the ENTRY of a not-yet-loaded PACKAGE -- load it and continue.
             app = None
@@ -162,6 +176,10 @@ def _apply_form(interp, items, call_form=None):
                 if dl is not None:
                     app = dl(head.name)
             if app is None:
+                # applying an unbound atom: the era irritants are
+                # (UNBOUND-VARIABLE atom CALLER) -- what npck's L-HANDLER
+                # dynamic loading dispatches on (appendix 4)
+                ue.era = ("UNBOUND-VARIABLE", head.name, head.oblist, "CALLER")
                 raise
     else:
         app = evaluate(interp, head)

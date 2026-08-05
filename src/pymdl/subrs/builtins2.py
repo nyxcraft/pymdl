@@ -241,10 +241,16 @@ def _fire_error_interrupt(interp, args):
     stack.append(act)
     errs.append(act)
     frame = _frame_obj(act)
-    tup = T.Vector(list(args)).chtype("TUPLE")
+    # a handler runs AT the interrupt's level (ch21.6): its own errors can't
+    # re-fire the "ERROR" interrupt (the priority check above blocks them)
+    prior_level = getattr(interp, "_int_level", 0)
+    interp._int_level = ih.nth(4).value
     try:
-        for h in handlers:                          # ch21.8.11: TUPLE of args
-            r = _ev.apply_evaluated(interp, h.nth(3), [frame, tup])
+        for h in handlers:
+            # ch21.8.11: applied to the error's FRAME and the ERROR's own
+            # arguments SPREAD -- a handler's ("TUPLE" JUNK) collects them,
+            # so <1 .JUNK> is the error-naming atom
+            r = _ev.apply_evaluated(interp, h.nth(3), [frame] + list(args))
             if getattr(r, "type_name", None) == "DISMISS":
                 break
         return _NO_HANDLE                           # no handler took care of it
@@ -253,10 +259,53 @@ def _fire_error_interrupt(interp, args):
             return e.value                          # handled: ERRET from the error
         raise
     finally:
+        interp._int_level = prior_level
         if errs and errs[-1] is act:
             errs.pop()
         if stack and stack[-1] is act:
             stack.pop()
+
+
+# canonical appendix-4 names for the interpreter's internal (English-message)
+# errors -- matched by prefix; messages that already ARE canonical names pass
+# through directly (checked against errnames.ERROR_NAMES)
+_CANON_PREFIX = (
+    ("arithmetic on non-number", "ARG-WRONG-TYPE"),
+    ("comparison on non-number", "ARG-WRONG-TYPE"),
+    ("division by zero", "OVERFLOW"),
+    ("not applicable", "NON-APPLICABLE-TYPE"),
+    ("too few arguments", "TOO-FEW-ARGUMENTS-SUPPLIED"),
+    ("too many arguments", "TOO-MANY-ARGUMENTS-SUPPLIED"),
+    ("index must be a FIX", "ARG-WRONG-TYPE"),
+    ("SEGMENT did not evaluate to a structure", "ARG-WRONG-TYPE"),
+    ("expected a PRIMTYPE WORD", "ARG-WRONG-TYPE"),
+    ("bit operation needs a PRIMTYPE WORD", "ARG-WRONG-TYPE"),
+)
+
+
+def offer_internal_error(interp, e):
+    """Appendix 4: offer an interpreter-raised error to the "ERROR" interrupt
+    the way an explicit <ERROR ...> is offered, with the canonical error-naming
+    ATOM (interned in ERRORS) first.  Unbound-variable errors carry the era
+    irritant shape -- (UNASSIGNED-VARIABLE atom GVAL), (UNBOUND-VARIABLE atom
+    LVAL|CALLER) -- which is what npck's L-HANDLER dynamic loading and library
+    tools like LUP-ERROR-HANDLER dispatch on.  Returns the handled value or
+    _NO_HANDLE."""
+    from ..reader import _intern
+    from .oblist import get_oblist
+    errs_ob = get_oblist(interp, "ERRORS")
+    era = getattr(e, "era", None)
+    if era is not None:
+        nm, var, obl, mode = era
+        args = [_intern(errs_ob, nm), T.Atom(var, obl), T.Atom(mode)]
+    else:
+        msg = getattr(e, "message", "") or ""
+        from ..errnames import ERROR_NAMES
+        name = msg if msg in ERROR_NAMES else next(
+            (cn for pfx, cn in _CANON_PREFIX if msg.startswith(pfx)), None)
+        first = _intern(errs_ob, name) if name else T.String(msg)
+        args = [first] + list(getattr(e, "irritants", ()))
+    return _fire_error_interrupt(interp, args)
 
 
 @subr("ERROR")
@@ -272,7 +321,9 @@ def s_error(interp, args):
     if getattr(interp, "interactive_errors", False):
         return _error_level(interp, args, is_error=True)
     msg = " ".join(princ(a) if isinstance(a, T.String) else unparse(a) for a in args)
-    raise MDLError(msg or "ERROR", *args)
+    e = MDLError(msg or "ERROR", *args)
+    e._offered = True                # the interrupt already saw this error
+    raise e
 
 
 @subr("OVERFLOW")
