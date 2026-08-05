@@ -1,9 +1,12 @@
 """MDL <SAVE> images read back as live object worlds (mdlsave.py).
 
 Format from mudsys/save.mcr159; object layouts from muddle.mcr324 and
-atomhk.  Fixture: tests/data/madadv-1977.save -- MADMAN;MADADV SAVE, the
-running MDL Zork of early 1977 ("This version created December 12."),
-recovered via github.com/MITDDC/zork (zork/madman/madadv.save)."""
+atomhk.  Fixture: tests/data/madadv-1977.save -- MADMAN;MADADV SAVE from
+the last MITDDC dump ("This version created December 12." = December
+1977: the four surviving save images order as 9006255/9005183 (~960
+atoms, ADV-type era) -> 9005143 July 1977 (1,220) -> this one (1,608,
+the ROOM-type rework, volcano, balloon)), recovered via
+github.com/MITDDC/zork (zork/madman/madadv.save)."""
 import os
 
 import pytest
