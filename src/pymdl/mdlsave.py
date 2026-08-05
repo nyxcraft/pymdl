@@ -63,10 +63,34 @@ def _sgn(w):
     return w - (1 << 36) if w & (1 << 35) else w
 
 
-class Image:
-    """A decoded <SAVE> file: sparse memory plus object-walking helpers."""
+def load_pdump(path):
+    """An ITS PDUMP-format executable (e.g. MUDSAV;TS MUD55, the release-55
+    interpreter) as a sparse {page-number: [1024 words]} map.  Format per
+    dasm's pdump-file.c: a zero word, a 256-entry page map (a page is in the
+    file iff its descriptor has the READ 0o200000 or WRITE 0o400000 bit and
+    neither ABS nor SHARE), then the present pages in order."""
+    ws = its36.decode(open(path, "rb").read())
+    pages = {}
+    at = 257
+    for i in range(256):
+        info = ws[1 + i]
+        if info == 0 or info & 0o500000000000:      # absent / ABS / SHARE
+            continue
+        if info & 0o600000:                          # READ or WRITE
+            pages[i] = ws[at:at + 1024]
+            at += 1024
+    return pages
 
-    def __init__(self, path):
+
+class Image:
+    """A decoded <SAVE> file: sparse memory plus object-walking helpers.
+
+    ``interp`` optionally names the matching interpreter executable (PDUMP
+    format); its pages fill the addresses a SAVE file never contains -- the
+    shared high segment above HIBOT, where the built-in atoms live -- so
+    pnames and the full TYPVEC resolve instead of rendering as ?hiseg."""
+
+    def __init__(self, path, interp=None):
         ws = its36.decode(open(path, "rb").read())
         self.ws = ws
         self.version = its36.ascii_word(ws[0]).strip()
@@ -80,6 +104,7 @@ class Image:
                 break
         self.puretop = self.purtop + max(0, len(ws) - self.gcw)
         self._typvec = None
+        self._hiseg = load_pdump(interp) if interp else None
 
     # -- memory ---------------------------------------------------------
     def rd(self, a):
@@ -88,6 +113,10 @@ class Image:
         if self.purtop and self.purtop <= a < self.puretop:
             k = self.gcw + (a - self.purtop)
             return self.ws[k] if k < len(self.ws) else None
+        if self._hiseg is not None and a >= self.puretop:
+            page = self._hiseg.get(a >> 10)
+            if page is not None:
+                return page[a & 0o1777]
         return None
 
     # -- atoms and oblists ------------------------------------------------
@@ -97,9 +126,10 @@ class Image:
             w = self.rd(a)
             if w is None:
                 return None
-            if w == 0o440015000000:
+            if (w >> 18) == 0o440015:
                 # a pname of exactly 5n characters has no NUL: the next word
-                # is the atom block's dope (a constant byte-pointer template)
+                # is the atom block's dope (byte-pointer template left half;
+                # the right half carries GC info and varies)
                 return out
             for sh in _SH:
                 c = (w >> sh) & 0x7F

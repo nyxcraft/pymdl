@@ -223,3 +223,19 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
         got = its36.decode((tmp_path / out_f).read_bytes())
         want = its36.decode(open(os.path.join(D, "mudtmp", orig), "rb").read())
         assert got[:len(want)] == want
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
+def test_interp_pdump_names_the_high_segment():
+    # MUDSAV;TS MUD55 -- the release-55 interpreter executable (ITS PDUMP
+    # format) -- supplies the shared high segment a SAVE file never
+    # contains, so atoms living there read by name instead of ?hiseg.
+    # BAD-PNAME is a hiseg atom (0o772104 in the release-55 image):
+    # unreadable without the overlay, standard atom layout with it.
+    D = os.path.join(_CORPUS, "7005458", "mudsav")
+    bare = Image(os.path.join(D, "newmud.save"))
+    assert bare.rd(0o772104) is None
+    img = Image(os.path.join(D, "newmud.save"),
+                interp=os.path.join(D, "ts.mud55"))
+    assert img.pname(0o772104) == "BAD-PNAME"
+    assert img.typevec()[1][0] == "FIX"   # save-resident names still right
