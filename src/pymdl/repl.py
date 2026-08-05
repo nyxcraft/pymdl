@@ -96,6 +96,11 @@ class LineEditor:
             return [("echo", "\n" + "".join(buf))]
         if ch == self.CTRL_L:
             return [("echo", "\x1b[2J\x1b[H" + "".join(buf))]
+        if ch in ("\r", "\n"):
+            # the Teco rule (ch11.8): a typed carriage-return enters CR+LF, so
+            # a lone CR is typed as carriage-return followed by rubout
+            buf.extend(("\r", "\n"))
+            return [("echo", "\r\n")]
         buf.append(ch)
         return [("echo", ch)]
 
@@ -168,30 +173,95 @@ def _echo(interp, out, data):
         out.write(data); out.flush()
 
 
+import contextlib
+
+
+@contextlib.contextmanager
+def tty_session(interp):
+    """Put the controlling terminal in MDL's character mode for the duration:
+    cbreak with flow control off, ``interp._tty_fd`` set so <TYI>/<TTYECHO> and
+    the era line editor read and manage it directly (ch11.8), and the EVAL poll
+    armed so typed interrupt characters reach a running program (ch1.2)."""
+    import termios, tty
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        # clear IXON so ^S/^O reach us as bytes instead of being eaten by the OS
+        # as XOFF/XON flow control -- MDL runs the tty with flow control off so
+        # it can read the interrupt characters itself (ch1.2).
+        attrs = termios.tcgetattr(fd)
+        attrs[0] &= ~termios.IXON
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        interp._tty_fd = fd
+        interp._tty_session = True       # the session owns the terminal modes
+        from .subrs.interrupts import _arm
+        _arm(interp)
+        yield fd
+    finally:
+        interp.__dict__.pop("_tty_fd", None)
+        interp.__dict__.pop("_tty_session", None)
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def tty_readline(interp, out=None) -> str:
+    """One line of console input through MDL's own editing (manual 1.2), for a
+    program reading the terminal (Zork's command line) while a tty_session is
+    active: rubout deletes (display-style erase; CRLF when the buffer is empty),
+    ^@ kills the line, ^D retypes it, ^L clears the screen and retypes.  The
+    line is activated by CR, returned without its terminator; echo goes through
+    the INCHAN ECHOPAIRing and honors <TTYECHO> (the terminal ECHO bit)."""
+    import os
+    fd = interp._tty_fd
+    out = out or sys.stdout
+    buf: list[str] = []
+    while True:
+        b = os.read(fd, 1)
+        if not b:
+            raise EOFError
+        c = chr(b[0] & 0x7f)
+        # in character mode the session owns the terminal's ECHO bit (off);
+        # <TTYECHO channel pred> state lives on the input CHANNEL (ch11.8.2)
+        echo_on = True
+        for get in (lambda: interp.lval("INCHAN"), lambda: interp.gval("INCHAN")):
+            try:
+                echo_on = getattr(get(), "_ttyecho", True)
+                break
+            except Exception:
+                continue
+        if c in ("\r", "\n"):
+            _echo(interp, out, "\r\n")
+            return "".join(buf)
+        if c in LineEditor.DEL:
+            if buf:
+                buf.pop()
+                _echo(interp, out, "\b \b")
+            else:
+                _echo(interp, out, "\r\n")
+            continue
+        if c == LineEditor.NUL:                     # ^@: kill the line
+            buf = []
+            _echo(interp, out, "\r\n")
+            continue
+        if c == LineEditor.CTRL_D:                  # retype
+            _echo(interp, out, "\r\n" + "".join(buf))
+            continue
+        if c == LineEditor.CTRL_L:                  # clear screen + retype
+            _echo(interp, out, "\x1b[2J\x1b[H" + "".join(buf))
+            continue
+        buf.append(c)
+        if echo_on:
+            _echo(interp, out, c)
+
+
 def interactive(interp, out=sys.stdout) -> None:
     """A char-level listener implementing MDL's input editing (manual 1.2).  Reads
     the terminal a character at a time in cbreak mode; the LineEditor handles the
     buffer and signals when to evaluate.  ^C (SIGINT) aborts a running evaluation
     and returns to listening."""
-    import termios, tty
-    fd = sys.stdin.fileno()
     ed = LineEditor()
     out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n"); out.flush()
-    old = termios.tcgetattr(fd)
-    try:
-        tty.setcbreak(fd)
-        # clear IXON so ^S/^O reach us as bytes instead of being eaten by the OS as
-        # XOFF/XON flow control -- MDL runs the tty with flow control off so it can
-        # read the interrupt characters itself (ch1.2).
-        attrs = termios.tcgetattr(fd)
-        attrs[0] &= ~termios.IXON
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
-        # the tty is now a live single-key stream: let program-level <TYI>/<TTYECHO>
-        # read/control it directly (ch11.8) while we are blocked in _eval_print, and
-        # arm the EVAL poll so a typed ^S/^O aborts a running evaluation (ch1.2).
-        interp._tty_fd = fd
-        from .subrs.interrupts import _arm
-        _arm(interp)
+    with tty_session(interp):
         while True:
             try:
                 ch = sys.stdin.read(1)
@@ -208,10 +278,7 @@ def interactive(interp, out=sys.stdout) -> None:
                     except KeyboardInterrupt:               # ^C during evaluation
                         out.write("\r\n;ABORTED\r\nLISTENING-AT-LEVEL 1 PROCESS 1\r\n")
                         out.flush()
-    finally:
-        interp.__dict__.pop("_tty_fd", None)
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
-        out.write("\n")
+    out.write("\n")
 
 
 def main(argv=None) -> int:
@@ -234,13 +301,10 @@ def main(argv=None) -> int:
     # neatly -- no Python traceback -- with the conventional SIGINT status (130).
     try:
         _fload_init(interp)
-        if argv:
-            for path in argv:
-                with open(path, encoding="latin-1") as f:
-                    run(f.read(), interp=interp)
-            return 0
-        # an interactive terminal gets the char-level listener (manual 1.2); piped or
-        # redirected input falls back to the batch reader.
+        # an interactive terminal gets MDL's character mode (manual 1.2) -- for
+        # the listener AND for a program run from files whose console reads
+        # then go through the era line editor; piped or redirected input falls
+        # back to the batch reader.
         try:
             istty = sys.stdin.isatty()
         except (ValueError, OSError):
@@ -250,6 +314,17 @@ def main(argv=None) -> int:
                 import termios  # noqa: F401  (POSIX only)
             except ImportError:
                 istty = False
+        if argv:
+            def _run_files():
+                for path in argv:
+                    with open(path, encoding="latin-1") as f:
+                        run(f.read(), interp=interp)
+            if istty:
+                with tty_session(interp):
+                    _run_files()
+            else:
+                _run_files()
+            return 0
         if istty:
             interactive(interp)
         else:

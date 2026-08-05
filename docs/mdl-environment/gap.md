@@ -141,10 +141,17 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     `"READ"`-mode lengths aren't rounded up to the ITS 5-chars-per-word multiple, and
     `"READB"`-mode "words" are bytes (§11.4, §11.7.5).  Host files are byte streams; `DFL`'s
     `COPY-TO-CHR` copies `<FILE-LENGTH>` chars and relies on the exact count.
-  - The terminal is the host's line-buffered stdin, not the ITS character-mode TTY: `TYI`
-    can't deliver a character before the line terminator arrives (§11.8.3), and `ECHOPAIR`'s
-    rubout/`^@`/`^D`/`^L` re-echo protocol is the host line editor's, not MDL's (§11.8.1).
-    (`TTYECHO` does toggle the real terminal ECHO bit when a controlling tty exists.)
+  - At a real terminal, MDL's character mode is genuine: the whole session (the
+    listener AND programs run from files) holds the tty in cbreak, so `TYI` delivers each
+    character as typed (§11.8.3), console line reads go through MDL's own editing
+    (manual 1.2 — rubout deletes with display-style erase and echoes CRLF on an empty
+    buffer, `^@` kills, `^D` retypes, `^L` clears and retypes, a typed CR enters CR+LF per
+    the Teco rule, ESC echoes `$` and activates the listener), echo routes through the
+    `ECHOPAIR`ing, and `TTYECHO` state lives on the CHANNEL (outside a session it toggles
+    the real terminal ECHO bit).  Remaining: piped/redirected stdin stays line-buffered
+    (no terminal to put in character mode), rubout re-echoes era *display*-style only
+    (never the printing-terminal deleted-character echo), and `^G` isn't yet an
+    interrupt-to-error at the prompt.
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** No gaps.

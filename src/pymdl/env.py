@@ -264,6 +264,25 @@ class Interpreter:
     def _read_line(self) -> str:
         if self.input_lines:
             return self._after_input(self.input_lines.pop(0))
+        if getattr(self, "_tty_fd", None) is not None:
+            # a live character-mode terminal (repl.tty_session): read the line
+            # through MDL's own editing -- rubout/^@/^D/^L, TTYECHO-honoring
+            # echo via the ECHOPAIRing (manual 1.2, ch11.8)
+            from .repl import tty_readline
+            if self._int_armed:
+                from .subrs.interrupts import on_input_block, on_input_unblock
+                on_input_block(self)
+                try:
+                    line = tty_readline(self)
+                except EOFError:
+                    raise SystemExit(0)
+                finally:
+                    on_input_unblock(self)
+                return self._after_input(line)
+            try:
+                return self._after_input(tty_readline(self))
+            except EOFError:
+                raise SystemExit(0)
         if self.input_reader is not None:
             # a real blocking terminal read -> "BLOCKED"/"UNBLOCKED" (ch21.8.7-8)
             if self._int_armed:

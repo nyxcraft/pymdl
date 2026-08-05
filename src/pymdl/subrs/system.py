@@ -211,11 +211,27 @@ def s_xuname(interp, args):
 @subr("TTYECHO")
 def s_ttyecho(interp, args):
     """<TTYECHO channel pred> -- turn typed-character echo off/on (ch11.8.2),
-    according to whether pred is FALSE.  In an interactive session, toggle the
-    real terminal's ECHO bit; otherwise (no controlling tty) a no-op.  Returns
-    the CHANNEL."""
+    according to whether pred is FALSE.  The state lives on the CHANNEL (the
+    era line editor and <TYI> consult it -- in character mode the session owns
+    the terminal's real ECHO bit); outside a tty session, also toggle the real
+    terminal ECHO bit.  Returns the CHANNEL."""
+    if args and len(args) > 1:
+        try:
+            args[0]._ttyecho = not T.is_false(args[1])
+        except Exception:
+            pass
     fd = getattr(interp, "_tty_fd", None)
-    if fd is not None and len(args) > 1:
+    if fd is None and len(args) > 1:
+        try:
+            import sys
+            if sys.stdin.isatty():
+                fd = sys.stdin.fileno()
+        except Exception:
+            fd = None
+    # inside a character-mode session (repl.tty_session) the ECHO bit stays
+    # off and the line editor consults the channel flag; otherwise toggle the
+    # real terminal bit
+    if fd is not None and len(args) > 1 and not getattr(interp, "_tty_session", False):
         try:
             import termios
             attrs = termios.tcgetattr(fd)
