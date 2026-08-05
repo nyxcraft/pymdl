@@ -71,8 +71,12 @@ are listed.
     and squoze.tab55 symbol table).  Remaining: nothing is page-mapped or relocated
     (fixups are read, never applied — ch19), `<USE "DBMAIN">` stays the pymac front
     over the pymac library (its FIXUP base empty, free-storage zero, 'file' locations
-    paths), and the §4.2.1 maintainer demon (delete/planning/update/salvage passes)
-    isn't run.
+    paths), and of the §4.2.1 maintainer demon (which survives only as MIDAS assembly,
+    mudsys/ndem.46) only the ADD cycle runs — `pymdl/ndem.py`, reimplemented from that
+    source: planning (first-fit from the free map, else extend), update (content blocks +
+    sorted hashed-directory insert), ADDED FILES, the MUDRST recovery copy, and the
+    era-format SCRIPT log; it completed the 1981 freeze's pending `4EDIT` add.  The
+    delete and salvage passes and directory-overflow rehashing aren't implemented.
 - **Chapter 5 (the compiler).** Differences (the type information it optimizes with —
   DECL/NEWTYPE/SPECIAL — is enforced at runtime instead):
   - No code generation: `<USE "COMPILE">` loads the §5.1.1 interface — `COMPILE`/

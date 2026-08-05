@@ -166,3 +166,57 @@ def test_oblist_personalities():
     order = sorted(["BOARD", "TEETH", "FOREST"], key=lambda n: oblist_hash(n) % 17)
     assert got == "(%s)" % " ".join("%s!-ITS55" % n for n in order)
     ev("<SETG MUDDLE 105>")
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
+def test_ndem_completes_the_1981_pending_add(tmp_path):
+    # §4.2.1: the maintainer demon's add cycle (reimplemented from mudsys/
+    # ndem.46 -- the era demon survives only as MIDAS assembly) runs against
+    # a copy of the 1981 freeze: MUDTMP still holds the 4EDIT pair the demon
+    # never added.  Afterward the authentic DBMAIN sees both databases grown
+    # by one 'file', SPEC-FIND lists 4EDIT beside EDIT..3EDIT, GET-FILE
+    # round-trips the content exactly, the sources are copied to MUDRST and
+    # removed from MUDTMP, and the era-format script log is written.
+    import io
+    import shutil
+    import pymdl
+    from pymdl import its36, ndem
+    from pymdl.mudbug import load_tool
+    D = os.path.join(_CORPUS, "7005458")
+    (tmp_path / "mudsav").mkdir()
+    (tmp_path / "mudtmp").mkdir()
+    for f in ("sav.file", "fixup.file"):
+        shutil.copy(os.path.join(D, "mudsav", f), tmp_path / "mudsav" / f)
+    for f in ("4edit.sav55", "4edit.fix55"):
+        shutil.copy(os.path.join(D, "mudtmp", f), tmp_path / "mudtmp" / f)
+
+    log = ndem.run(str(tmp_path))
+    assert "MUDDLE SAV-FIXUP MAINTAINER IN OPERATION" in log
+    assert "ADDING FILE\t4EDIT\tSAV55" in log
+    assert "ADDING FILE\t4EDIT\tFIX55" in log
+    assert "DEMON FINISHED" in log
+    assert not (tmp_path / "mudtmp" / "4edit.sav55").exists()
+    assert (tmp_path / "mudrst" / "4edit.sav55").is_file()
+    assert (tmp_path / "mudtmp" / "added.files").is_file()
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NEWLF")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        pymdl.evaluate_str(s, ip)
+        return ip.out.getvalue()
+
+    out = ev("<STATUS>")
+    assert "TOTAL NUMBER OF FILES= 308" in out       # SAV: was 307
+    assert "TOTAL NUMBER OF FILES= 314" in out       # FIXUP: was 313
+    assert "4EDIT\tSAV55" in ev('<SPEC-FIND "EDIT">')
+    assert "4EDIT\tFIX55" in ev('<SPEC-FIND "EDIT" "FIXUP">')
+    for spec, out_f, orig in (("FIXUP;4EDIT FIX55", "c.fix55", "4edit.fix55"),
+                              ("SAV;4EDIT SAV55", "c.sav55", "4edit.sav55")):
+        ev('<GET-FILE "%s" "%s">' % (spec, out_f))
+        got = its36.decode((tmp_path / out_f).read_bytes())
+        want = its36.decode(open(os.path.join(D, "mudtmp", orig), "rb").read())
+        assert got[:len(want)] == want
