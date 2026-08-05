@@ -199,6 +199,9 @@ def s_eqvb(interp, args):
 
 @subr("LSH")
 def s_lsh(interp, args):
-    val = _ubits(args[0]); n = args[1].value
+    """<LSH from amount> (ch18.6) -- the hardware takes the shift count from
+    the low 8 bits of the effective address, signed ("mod 256")."""
+    val = _ubits(args[0])
+    n = ((args[1].value & 0o377) ^ 0o200) - 0o200
     res = (val << n) if n >= 0 else (val >> -n)
     return _word(res & _MASK36)

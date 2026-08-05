@@ -302,10 +302,12 @@ _WMASK = (1 << _W) - 1
 @subr("ROT")
 def s_rot(interp, args):
     """<ROT from amount> (ch18.6): rotate the 36 bits of FROM left by AMOUNT
-    (negative = right); returns a new WORD.  FROM is any PRIMTYPE WORD."""
+    (negative = right); returns a new WORD.  FROM is any PRIMTYPE WORD.  The
+    rotation count is the low 8 bits of the amount, signed -- "(mod 256, says
+    the hardware)"."""
     from .builtins2 import word_val, make_word
     word = word_val(args[0])
-    amt = args[1].value % _W
+    amt = (((args[1].value & 0o377) ^ 0o200) - 0o200) % _W
     rotated = ((word << amt) | (word >> (_W - amt))) & _WMASK if amt else word
     return make_word(rotated)
 
@@ -746,10 +748,19 @@ def s_gloc(interp, args):
 
 @subr("AT")
 def s_at(interp, args):
-    """Locative to the Nth element of a structure (LOCL/LOCV/LOCU/LOCS/LOCA)."""
+    """Locative to the Nth element of a structure (LOCL/LOCV/LOCU/LOCS/LOCA).
+    N may be a FIX or an OFFSET (ch12.1); an OFFSET whose Pattern doesn't
+    match the structure is an error."""
     struc = args[0]
-    n = args[1].value if len(args) > 1 and isinstance(args[1], (T.Fix, T.Offset)) \
-        else (args[1].index if len(args) > 1 else 1)
+    n = 1
+    if len(args) > 1:
+        if isinstance(args[1], T.Offset):
+            from ..decl import matches
+            if args[1].decl is not None and not matches(interp, struc, args[1].decl):
+                raise MDLError("ARG-WRONG-TYPE", struc)
+            n = args[1].index
+        else:
+            n = args[1].value
     if not isinstance(struc, (T._Seq, T.String)):
         raise MDLError("AT needs a structure", struc)
     if not (1 <= n <= struc.length()):

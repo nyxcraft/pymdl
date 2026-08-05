@@ -2507,3 +2507,30 @@ def test_ch14_special_check_enforcement():
     finally:
         ev('<SPECIAL-CHECK <>>')
     assert ev('<OUTER 5>') == '5'
+
+
+def test_ch18_shift_counts_are_hardware_mod_256():
+    # ch18.6 (a 1979-edition change-bar item): the shift/rotate count is the
+    # low 8 bits of the amount, signed -- "(mod 256, says the hardware)"
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    assert ev('<==? <ROT 1 257> <ROT 1 1>>') == 'T'
+    assert ev('<==? <ROT 1 -255> <ROT 1 1>>') == 'T'
+    assert ev('<LSH 1 300>') == '#WORD *000000000000*'   # count 44: all out
+    assert ev('<LSH 8 -2>') == '#WORD *000000000002*'
+
+
+def test_ch12_at_takes_offset():
+    # ch12.1 (1979 change bars): <AT structured N> where N is a FIX *or an
+    # OFFSET*; an OFFSET whose Pattern doesn't match the structure errors
+    import pytest
+    from pymdl.env import MDLError
+    ip = new_interpreter()
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+    ev('<SET O <OFFSET 2 VECTOR>>')
+    assert ev('<IN <AT [7 8 9] .O>>') == '8'
+    ev('<SETLOC <AT [7 8 9] .O> 42>')                    # writes through
+    with pytest.raises(MDLError):
+        ev('<AT (1 2 3) .O>')                            # LIST vs VECTOR Pattern
