@@ -58,10 +58,10 @@ are listed.
     packages then resolve via the authentic LIB reader — the recorded source file when it
     exists under the file root, the datfile record otherwise (preferred under
     `<SETG L-USE-DATFILE T>`, npck's USE-DATFILE), with the session personality untouched.
-    The default (empty `L-SEARCH-PATH`) remains the text catalog.  Remaining: datfile
-    RSUBR-ENTRY stubs are written only for compiled entries (era behavior), and the
+    The default (empty `L-SEARCH-PATH`) remains the text catalog.  Remaining: the
     ch4.1.2 dynamic-loading entry→package map still comes from source scanning, not
-    library `DEFER-FIND`s.
+    library `DEFER-FIND`s (though npck's own `L-HANDLER` now fires on the era
+    unbound-variable shapes — appendix 4 — and consults `ENTRY-FIND` over the path).
   - Pure-mapping library (§4.2): FBIN files FLOAD as data, SAV pure-code blocks are
     readable (`SAV-BLOCK`, ch19), and DBMAIN's own function library (mdllib/newlf.mud,
     pure MDL, `load_tool("NEWLF")`) runs the §4.2.2 user functions — STATUS, CLISTF,
@@ -153,22 +153,25 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     form), not ARPAnet NCP host/socket numbers; the classic all-`FIX` `<OPEN mode local
     "NET" foreign>` can only express "listen" (foreign `-1`), as NCP host numbering is gone
     (§11.10).
-  - Binary channels are byte-granular, not 36-bit-word-granular: a `PRINTB`/`READB` element
-    is one host byte (values masked to 8 bits), and `FILE-LENGTH` reports exact host sizes —
-    `"READ"`-mode lengths aren't rounded up to the ITS 5-chars-per-word multiple, and
-    `"READB"`-mode "words" are bytes (§11.4, §11.7.5).  Host files are byte streams; `DFL`'s
-    `COPY-TO-CHR` copies `<FILE-LENGTH>` chars and relies on the exact count.
+  - Binary channels on era-format files are 36-bit-word-true (§11.4, §11.7.5): a file whose
+    name marks it as itstar-evacuated (`.nbin`/`.nlib`/`.dat`/`.file`/`SAVnn`/`FIXnn`)
+    reads and writes whole words — `READB`/`PRINTB` elements are signed FIXes of the real
+    words, `ACCESS` counts words on a binary mode (characters on a text mode), and
+    `FILE-LENGTH` answers in words (binary) or era characters (text).  Plain host files
+    remain byte streams: their `PRINTB`/`READB` elements are single bytes (masked to 8
+    bits) and lengths are exact host sizes, not rounded to the ITS 5-chars-per-word
+    multiple — `DFL`'s `COPY-TO-CHR` relies on the exact count.
   - At a real terminal, MDL's character mode is genuine: the whole session (the
     listener AND programs run from files) holds the tty in cbreak, so `TYI` delivers each
     character as typed (§11.8.3), console line reads go through MDL's own editing
     (manual 1.2 — rubout deletes with display-style erase and echoes CRLF on an empty
     buffer, `^@` kills, `^D` retypes, `^L` clears and retypes, a typed CR enters CR+LF per
     the Teco rule, ESC echoes `$` and activates the listener), echo routes through the
-    `ECHOPAIR`ing, and `TTYECHO` state lives on the CHANNEL (outside a session it toggles
-    the real terminal ECHO bit).  Remaining: piped/redirected stdin stays line-buffered
-    (no terminal to put in character mode), rubout re-echoes era *display*-style only
-    (never the printing-terminal deleted-character echo), and `^G` isn't yet an
-    interrupt-to-error at the prompt.
+    `ECHOPAIR`ing, `TTYECHO` state lives on the CHANNEL (outside a session it toggles
+    the real terminal ECHO bit), and `^G` at the prompt acts as an error (the CONTROL-G
+    banner, manual 1.2).  Remaining: piped/redirected stdin stays line-buffered (no
+    terminal to put in character mode), and rubout re-echoes era *display*-style only
+    (never the printing-terminal deleted-character echo).
 - **Chapter 12 (locatives).** No gaps.
 - **Chapter 13 (association / properties).** No gaps.
 - **Chapter 14 (data-type declarations).** No gaps.
@@ -176,12 +179,12 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
   - Recursive trailers `B!-A!-OB` (B in the OBLIST named by the ATOM A in OB, §15.3) aren't
     read. Not a standalone reader fix: atom oblist-tags are flat strings, and the only
     parse-position occurrences are library-internal (`npck.mud`'s `<BLOCK (<MOBLIST
-    IPKG!-PKG!-PACKAGE 23> …)>`, `nlupcr`'s `OPCODE!-OP!-PACKAGE`) — parsing them would
-    activate that BLOCK, rebinding `.OBLIST` and relocating npck's definitions into its real
-    package OBLISTs, conflicting with pymdl's reimplemented package system (`pkgsys.py`),
-    which relies on those forms being skipped. The one game occurrence
-    (`act1.mud`'s `"<FLUSH-ME!-INITIAL!- >"` in ILO, the anti-tamper hook) is inside a
-    STRING — reader-inert.
+    IPKG!-PKG!-PACKAGE 23> …)>`, `nlupcr`'s `OPCODE!-OP!-PACKAGE`) — the authentic npck
+    source is loaded with those forms skipped by the resilient loader, its internals
+    landing on the default oblists; parsing the trailers would activate that BLOCK and
+    relocate npck's definitions, which everything downstream would have to follow. The
+    one game occurrence (`act1.mud`'s `"<FLUSH-ME!-INITIAL!- >"` in ILO, the anti-tamper
+    hook) is inside a STRING — reader-inert.
   - OBLIST bucket shape follows the version personality, era-faithfully both ways
     (mudsys/atomhk, both lineages; `docs/reports/2026-08-04-oblist-hash-*`): under
     `,MUDDLE < 100`, `MOBLIST` builds the §15.2 UVECTOR of n hash buckets (default 13,
@@ -191,8 +194,9 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     bucket, per atomhk.mid.150 itself.  Both cons new atoms onto the bucket head, so
     chains enumerate in reverse interning order (`MAPF` yields the bucket LISTs;
     `LENGTH`/`NTH` of an OBLIST see the bucket vector).  Residual: the boot-created
-    ROOT/INITIAL are host dict-backed single buckets regardless of personality, and
-    LOOKUP is dict-based rather than walking chains (same answers, different micro-cost).
+    ROOT/INITIAL stay single buckets even under the ITS personality (era ROOT was 151,
+    INITIAL 19 — single-bucket is only Tops-20-correct, the boot default), and LOOKUP is
+    dict-based rather than walking chains (same answers, different micro-cost).
 
 - **Chapter 16 (errors / frames / control).** No gaps.
 
@@ -264,11 +268,13 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     irritant shapes (`UNASSIGNED-VARIABLE atom GVAL`, `UNBOUND-VARIABLE atom LVAL|CALLER`
     — what npck's `L-HANDLER` dynamic loading dispatches on), a handler's `<INT-LEVEL 0>`
     + `<ERRET value frame>` supplies the failing subexpression's value, and handlers run
-    at the interrupt's level so their own errors can't re-fire it.  Remaining: only the
-    common internal messages map to canonical names (unmapped ones offer their English
-    message `STRING` first, which era handlers decline safely), and an unhandled internal
-    error still surfaces as a Python-side `MDLError` with the English message rather than
-    the appendix-4 print format.
+    at the interrupt's level so their own errors can't re-fire it.  The listener's report
+    is era-shaped too: `*ERROR*` / the canonical atom with irritants (e.g.
+    `UNASSIGNED-VARIABLE!-ERRORS NOSUCH GVAL`) / the listening banner.  Remaining: only
+    the common internal messages map to canonical names (unmapped ones offer their
+    English message `STRING` first, which era handlers decline safely), and outside the
+    listener an unhandled internal error surfaces as a Python-side `MDLError` with the
+    English message.
 
 - **Appendix 5 (initial settings).** No gaps.
 

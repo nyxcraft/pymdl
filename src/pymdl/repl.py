@@ -59,6 +59,7 @@ class LineEditor:
     DEL = ("\x7f", "\x08")        # rubout / Backspace
     NUL = "\x00"                  # ^@  delete line
     CTRL_D = "\x04"               # retype line
+    CTRL_G = "\x07"               # act as if an error occurred (manual 1.2)
     CTRL_L = "\x0c"               # clear screen + retype
     ESC = "\x1b"                  # evaluate (shown as $)
     ABORT = ("\x13", "\x0f")      # ^S / ^O  abort current input
@@ -92,6 +93,11 @@ class LineEditor:
         if ch in self.ABORT:                                # ^S / ^O (at the prompt)
             self.buf = []
             return [("echo", "\n")]
+        if ch == self.CTRL_G:
+            # ^G acts as if an error had occurred (manual 1.2): the CONTROL-G
+            # error banner, then a fresh listen prompt
+            self.buf = []
+            return [("echo", "^G\n"), ("control-g", "")]
         if ch == self.CTRL_D:
             return [("echo", "\n" + "".join(buf))]
         if ch == self.CTRL_L:
@@ -158,8 +164,15 @@ def _eval_print(interp, src, out) -> None:
     except ReadError as e:
         out.write(f";READ-ERROR: {e}\n")
     except MDLError as e:
-        irr = " ".join(unparse(i) for i in e.irritants)
-        out.write(f"*ERROR*\r\n{e.message}{(' ' + irr) if irr else ''}\r\n"
+        # the era report leads with the canonical error-naming ATOM when the
+        # message maps to one (appendix 4), e.g. *ERROR* ARG-WRONG-TYPE!-ERRORS
+        from .subrs.builtins2 import canonical_args
+        try:
+            parts = " ".join(unparse(a) for a in canonical_args(interp, e))
+        except Exception:
+            irr = " ".join(unparse(i) for i in e.irritants)
+            parts = f"{e.message}{(' ' + irr) if irr else ''}"
+        out.write(f"*ERROR*\r\n{parts}\r\n"
                   "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
     out.flush()
 
@@ -282,6 +295,10 @@ def interactive(interp, out=sys.stdout) -> None:
             for kind, data in ed.feed(ch):
                 if kind == "echo":
                     _echo(interp, out, data)
+                elif kind == "control-g":
+                    out.write("*ERROR*\r\nCONTROL-G!-ERRORS\r\n"
+                              "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+                    out.flush()
                 elif kind == "eval":
                     try:
                         _eval_print(interp, data, out)

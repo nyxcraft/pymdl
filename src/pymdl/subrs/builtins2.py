@@ -283,29 +283,33 @@ _CANON_PREFIX = (
 )
 
 
-def offer_internal_error(interp, e):
-    """Appendix 4: offer an interpreter-raised error to the "ERROR" interrupt
-    the way an explicit <ERROR ...> is offered, with the canonical error-naming
-    ATOM (interned in ERRORS) first.  Unbound-variable errors carry the era
-    irritant shape -- (UNASSIGNED-VARIABLE atom GVAL), (UNBOUND-VARIABLE atom
-    LVAL|CALLER) -- which is what npck's L-HANDLER dynamic loading and library
-    tools like LUP-ERROR-HANDLER dispatch on.  Returns the handled value or
-    _NO_HANDLE."""
+def canonical_args(interp, e):
+    """An internal MDLError as era ERROR arguments: the canonical error-naming
+    ATOM (interned in ERRORS) first when the message maps to one, then the
+    irritants.  Unbound-variable errors carry the era irritant shape --
+    (UNASSIGNED-VARIABLE atom GVAL), (UNBOUND-VARIABLE atom LVAL|CALLER)."""
     from ..reader import _intern
     from .oblist import get_oblist
     errs_ob = get_oblist(interp, "ERRORS")
     era = getattr(e, "era", None)
     if era is not None:
         nm, var, obl, mode = era
-        args = [_intern(errs_ob, nm), T.Atom(var, obl), T.Atom(mode)]
-    else:
-        msg = getattr(e, "message", "") or ""
-        from ..errnames import ERROR_NAMES
-        name = msg if msg in ERROR_NAMES else next(
-            (cn for pfx, cn in _CANON_PREFIX if msg.startswith(pfx)), None)
-        first = _intern(errs_ob, name) if name else T.String(msg)
-        args = [first] + list(getattr(e, "irritants", ()))
-    return _fire_error_interrupt(interp, args)
+        return [_intern(errs_ob, nm), T.Atom(var, obl), T.Atom(mode)]
+    msg = getattr(e, "message", "") or ""
+    from ..errnames import ERROR_NAMES
+    name = msg if msg in ERROR_NAMES else next(
+        (cn for pfx, cn in _CANON_PREFIX if msg.startswith(pfx)), None)
+    first = _intern(errs_ob, name) if name else T.String(msg)
+    return [first] + list(getattr(e, "irritants", ()))
+
+
+def offer_internal_error(interp, e):
+    """Appendix 4: offer an interpreter-raised error to the "ERROR" interrupt
+    the way an explicit <ERROR ...> is offered -- canonical name first, era
+    irritant shapes for variables (what npck's L-HANDLER dynamic loading and
+    library tools like LUP-ERROR-HANDLER dispatch on).  Returns the handled
+    value or _NO_HANDLE."""
+    return _fire_error_interrupt(interp, canonical_args(interp, e))
 
 
 @subr("ERROR")

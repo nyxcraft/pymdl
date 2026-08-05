@@ -86,6 +86,12 @@ def test_listener_editing_and_tyi():
         _read_until(fd, b"\n<- 9")
         os.write(fd, b" 4>\x1b")
         _read_until(fd, b"5")
+        # ^G at the prompt acts as an error (manual 1.2)
+        os.write(fd, b"<+ 5\x07")
+        got = _read_until(fd, b"LISTENING-AT-LEVEL 1")
+        assert b"CONTROL-G!-ERRORS" in got, got
+        os.write(fd, b"<+ 2 2>\x1b")           # the listener continues clean
+        _read_until(fd, b"4")
         # <TYI> returns a character as soon as it is typed -- no ESC needed
         os.write(fd, b"<ASCII <TYI .INCHAN>>\x1b")
         _read_until(fd, b"$")
