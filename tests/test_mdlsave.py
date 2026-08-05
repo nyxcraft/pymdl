@@ -111,3 +111,58 @@ def test_second_madadv_specimen_is_an_earlier_world():
     assert "LIVING-ROOM" in names and "GLACIER-FLAG" in names
     assert "BLOC" not in names and "BALLO" not in names
     assert img.typevec()[89][0] == "ADV"
+
+
+def test_era_oblist_hash_against_real_1977_buckets():
+    # ch15.2: the per-oblist atom hash (mudsys/atomhk ILOOK: XOR of pname
+    # words, sign cleared) -- validated bucket-for-bucket against the REAL
+    # oblists inside the 1977 game image
+    from pymdl.subrs.oblist import oblist_hash
+    img = Image(os.path.join(DATA, "madadv-1977.save"))
+    checked = 0
+    for base, cnt in img.oblists():
+        for i in range(cnt):
+            node = img.rd(base + i)
+            if node is None:
+                continue
+            node &= 0o777777
+            hops = 0
+            while node and hops < 1000:
+                w0, w1 = img.rd(node), img.rd(node + 1)
+                if w0 is None or (w0 >> 18) & 0o177 != 39:
+                    break
+                nm = img.pname(w1 & 0o777777)
+                if nm:
+                    assert oblist_hash(nm) % cnt == i, (nm, cnt, i)
+                    checked += 1
+                node = w0 & 0o777777
+                hops += 1
+    assert checked >= 1800
+
+
+def test_oblist_personalities():
+    # ch15.2 era shapes: ITS (,MUDDLE < 100) hash-buckets with MOBLIST's
+    # count (default 13); the Tops-20 lineage (105, the boot default)
+    # IGNORES the count -- one bucket, atoms consed on (atomhk INSRT8), so
+    # enumeration runs in reverse interning order (1984 ZILCH's "reversed"
+    # object numbering)
+    import io
+    import pymdl
+    from pymdl.printer import unparse
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    ev('<PROG ((OB <MOBLIST T20 17>)) <INSERT "BOARD" .OB>'
+       ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>')
+    assert ev("<LENGTH <GET T20 OBLIST>>") == "1"
+    assert ev("<1 <GET T20 OBLIST>>") == "(FOREST!-T20 TEETH!-T20 BOARD!-T20)"
+    ev("<SETG MUDDLE 55>")
+    ev('<PROG ((OB <MOBLIST ITS55 17>)) <INSERT "BOARD" .OB>'
+       ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>')
+    assert ev("<LENGTH <GET ITS55 OBLIST>>") == "17"
+    from pymdl.subrs.oblist import oblist_hash
+    got = ev("<MAPF ,LIST <FUNCTION (B) <COND (<NOT <EMPTY? .B>>"
+             " <MAPRET !.B>) (<MAPRET>)>> <GET ITS55 OBLIST>>")
+    order = sorted(["BOARD", "TEETH", "FOREST"], key=lambda n: oblist_hash(n) % 17)
+    assert got == "(%s)" % " ".join("%s!-ITS55" % n for n in order)
+    ev("<SETG MUDDLE 105>")

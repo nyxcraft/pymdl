@@ -42,6 +42,8 @@ def _len(o):
         return len(o.value)
     if isinstance(o, T._Seq):
         return o.length()          # O(1) via the flat cache; .items would rebuild O(n)
+    if getattr(o, "type_name", None) == "OBLIST":
+        return len(o.items)        # PRIMTYPE UVECTOR of buckets: the bucket count
     raise MDLError("ARG-WRONG-TYPE", o)
 
 

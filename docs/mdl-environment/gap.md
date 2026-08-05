@@ -158,11 +158,17 @@ already implemented; the audit is verify-and-find-residual-gaps. Only gaps are l
     which relies on those forms being skipped. The one game occurrence
     (`act1.mud`'s `"<FLUSH-ME!-INITIAL!- >"` in ILO, the anti-tamper hook) is inside a
     STRING — reader-inert.
-  - An OBLIST is one insertion-ordered bucket, not the §15.2 UVECTOR of n hash buckets:
-    `MOBLIST`'s bucket-count argument is accepted and ignored, and `MAPF` over an OBLIST
-    yields a single LIST of every atom. Consequence: atom enumeration order is insertion
-    order, not MDL-hash order (the r119 OBJECTS-ordering investigation,
-    `docs/reports/2026-07-04-oblist-*`, rests on this).
+  - OBLIST bucket shape follows the version personality, era-faithfully both ways
+    (mudsys/atomhk, both lineages; `docs/reports/2026-08-04-oblist-hash-*`): under
+    `,MUDDLE < 100`, `MOBLIST` builds the §15.2 UVECTOR of n hash buckets (default 13,
+    bucket = the atomhk XOR hash of the pname — validated bucket-for-bucket against the
+    real oblists in the 1977 MADADV save images and release 55's newmud.save); under the
+    Tops-20 lineage (the boot default, 105) the count is IGNORED — every oblist is ONE
+    bucket, per atomhk.mid.150 itself.  Both cons new atoms onto the bucket head, so
+    chains enumerate in reverse interning order (`MAPF` yields the bucket LISTs;
+    `LENGTH`/`NTH` of an OBLIST see the bucket vector).  Residual: the boot-created
+    ROOT/INITIAL are host dict-backed single buckets regardless of personality, and
+    LOOKUP is dict-based rather than walking chains (same answers, different micro-cost).
 
 - **Chapter 16 (errors / frames / control).** No gaps.
 

@@ -226,6 +226,11 @@ def _apply_index(interp, idx, args, decl=None):
         from .decl import matches                 # the OFFSET's Pattern (ch14.8)
         if not matches(interp, struct, decl):
             raise MDLError("ARG-WRONG-TYPE", struct)
+    if getattr(struct, "type_name", None) == "OBLIST" and len(args) < 2:
+        buckets = struct.items                    # PRIMTYPE UVECTOR of buckets
+        if not (1 <= idx <= len(buckets)):
+            raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)
+        return buckets[idx - 1]
     if isinstance(struct, (T._Seq, T.String)):
         n = struct.length()
         if not (1 <= idx <= n):

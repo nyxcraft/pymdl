@@ -20,13 +20,30 @@ def _tag(ob) -> "str | None":
     return None if ob.name in _DEFAULT_OBLISTS else ob.name
 
 
+def oblist_hash(pname: str) -> int:
+    """The era per-oblist atom hash (mudsys/atomhk ILOOK): XOR of the pname's
+    5-chars-per-word packings, sign bit cleared.  Validated bucket-for-bucket
+    against the REAL oblists inside 1977 MADADV save images (2861/2861 atoms)
+    and the MDL team's release-55 newmud.save (414/414)."""
+    h, w = 0, 0
+    for k, c in enumerate(pname):
+        w |= (ord(c) & 0x7F) << (29 - 7 * (k % 5))
+        if k % 5 == 4:
+            h ^= w
+            w = 0
+    if len(pname) % 5:
+        h ^= w
+    return h & ~(1 << 35)
+
+
 class Oblist(T.Object):
     type_name = "OBLIST"
     primtype = "UVECTOR"
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, nbuckets: "int | None" = None):
         self.name = name
         self.table: dict[str, T.Atom] = {}
+        self.nbuckets = nbuckets      # None: the single-bucket (105) shape
 
     def __repr__(self):
         return f"<OBLIST {self.name} ({len(self.table)})>"
@@ -34,9 +51,23 @@ class Oblist(T.Object):
     @property
     def items(self):
         # An OBLIST is PRIMTYPE UVECTOR of hash buckets (each a LIST of atoms);
-        # MAPF over it yields buckets.  We keep one bucket holding every atom,
-        # which is all the runtime tools (ORDER, GET-WORDS) need: <MAPRET !.X>.
-        return [T.List(list(self.table.values()))]
+        # MAPF over it yields buckets.  Both era lineages INSERT by consing
+        # onto the bucket head (atomhk INSRT8), so a chain runs in REVERSE
+        # interning order:
+        # - ITS 54/55 (atomhk.mcr131): a UVECTOR of n buckets, bucket =
+        #   oblist_hash(pname) % n -- exactly the layout in the 1977 MADADV
+        #   save images;
+        # - Tops-20 105 (atomhk.mid.150): MOBLIST's count is IGNORED, the
+        #   oblist is ONE bucket (lookup goes through the global HASHTB) --
+        #   which is why 1984 ZILCH's object numbering came out in reversed
+        #   interning order.
+        atoms = list(self.table.values())
+        if self.nbuckets:
+            buckets = [[] for _ in range(self.nbuckets)]
+            for a in atoms:
+                buckets[oblist_hash(a.name) % self.nbuckets].append(a)
+            return [T.List(list(reversed(b))) for b in buckets]
+        return [T.List(list(reversed(atoms)))]
 
 
 def get_oblist(interp, name: str) -> Oblist:
@@ -191,13 +222,22 @@ def s_moblist(interp, args):
     """<MOBLIST atom [fix]> -- find-or-create the OBLIST named ATOM and associate
     it with ATOM, so <GET atom OBLIST> retrieves it (ch15.2.2).  Returns the
     EXISTING OBLIST of that name unchanged if one exists (so the standard
-    <OR <GET x OBLIST> <MOBLIST x>> idiom never clears a live oblist); ``fix``,
-    the bucket count, is advisory and ignored here."""
+    <OR <GET x OBLIST> <MOBLIST x>> idiom never clears a live oblist).  ``fix``
+    is the bucket count: under the ITS personality (,MUDDLE < 100) the oblist
+    hash-buckets era-style (default 13, ch15.2.2); the Tops-20 lineage ignores
+    the count entirely (atomhk.mid.150 builds every oblist as ONE bucket), so
+    under the 105 personality this stays the single-bucket shape."""
     nm = args[0]
     name = nm.name if isinstance(nm, T.Atom) else _name_of(nm)
     ob = interp.oblists.get(name)
     if ob is None:
-        ob = Oblist(name)
+        muddle = interp.gvals.get(("MUDDLE", None))
+        its = isinstance(muddle, T.Fix) and muddle.value < 100
+        n = None
+        if its:
+            n = args[1].value if (len(args) > 1 and isinstance(args[1], T.Fix)
+                                  and args[1].value > 0) else 13
+        ob = Oblist(name, n)
         interp.oblists[name] = ob
     if isinstance(nm, T.Atom):
         from .assoc import putprop
