@@ -51,7 +51,17 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
                 interp._int_tick = 0
                 _int_poll(interp)
         try:
-            return _evaluate(interp, obj)
+            result = _evaluate(interp, obj)
+            # ch20.7.6: single-step events fire at EVAL boundaries dynamically --
+            # "if an application of EVAL just finished", whether or not the mode
+            # was on when it BEGAN.  An EVAL entered before 1STEP (this plain
+            # path) whose exit finds the process stepped still hands its stepper
+            # the EVLOUT; MEND counts on it (its discarded <RESUME "MENDING">
+            # return is the EVLOUT of the <MEND> form's own EVAL).
+            if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
+                from .subrs.process import _late_evlout
+                _late_evlout(interp, result)
+            return result
         except MDLError as e:
             # appendix 4: an internal error offers itself ONCE to the "ERROR"
             # interrupt (canonical name atom first), exactly as an explicit

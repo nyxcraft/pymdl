@@ -591,3 +591,32 @@ def test_unassm_disassembles_machine_code():
     assert "<TITLE MC>" in out
     assert "<MOVE" in out and "<ADDI" in out and "<POPJ" in out
     assert "A" in out and "P*" in out             # the MDL register names
+
+
+def test_mend_steps_with_substitution_display():
+    # docs/mdl-environment 3.6: MEND, the earlier PROCESS-based stepper
+    # (mudbug/mend.ujmb22).  <MEND> spawns MEND-PROCESS, 1STEPs its resumer,
+    # and returns "MENDING"; thereafter each top-level form is stepped with
+    # the signature display: the object at each level, a | cursor at the
+    # argument being evaluated, and evaluated arguments substituted IN PLACE
+    # (<* | .X> -> <* 6 |> -> <* 6 6> -> 36).  Headless: MSLEEP 0, the
+    # separator/GOXY escapes paint into the captured output.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    rep = load_tool(ip, "MEND")
+    assert rep["first_err"] is None and rep["ok"] == rep["total"]
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "MEND">')
+    ev('<DEFINE SQ (X) <* .X .X>>')
+    assert ev('<MINIT 0>') == "T"
+    ip.out = io.StringIO()
+    assert ev('<MEND>') == '"MENDING"'
+    assert ev('<SQ 6>') == "36"                  # stepped value comes back right
+    assert ev('<SQ <+ 2 3>>') == "25"
+    out = ip.out.getvalue()
+    assert "next____print____auto__" in out      # the separator command line
+    for needle in ("\t<SQ 6>", "\t<* | .X>",     # cursor at the live argument
+                   "\t<* 6 |>", "\t<* 6 6>",     # in-place substitution
+                   "\t<SQ |>", "\t<SQ 5>"):      # outer args substitute too
+        assert needle in out, needle

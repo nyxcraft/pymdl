@@ -78,6 +78,11 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
     # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
     outchan = types.Vector([types.Fix(0) for _ in range(30)]).chtype("CHANNEL")
+    # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
+    # slot 13 chars-per-line, slot 15 lines-per-page (MEND sizes its display
+    # from ,OUTCHAN's; PP/DEBUGR wrap on 13).  Headless default: a glass tty.
+    outchan.set(13, types.Fix(79))
+    outchan.set(15, types.Fix(24))
     # INCHAN cells are sub-vectors: CONTIN does <PUT <1 <BACK ,INCHAN>> 6 ...>
     inchan = types.Vector([types.Vector([types.Fix(0) for _ in range(40)])
                            for _ in range(30)]).view(3).chtype("CHANNEL")

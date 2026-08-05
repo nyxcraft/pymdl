@@ -218,6 +218,18 @@ def tty_session(interp):
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
         interp._tty_fd = fd
         interp._tty_session = True       # the session owns the terminal modes
+        # ch11.2.8.1: the console CHANNEL's geometry slots reflect the real
+        # terminal -- 13 chars-per-line, 15 lines-per-page (MEND and PP size
+        # their displays from these)
+        try:
+            import os as _os
+            from . import types as _T
+            sz = _os.get_terminal_size(fd)
+            ch = interp.gval("OUTCHAN")
+            ch.set(13, _T.Fix(sz.columns - 1))
+            ch.set(15, _T.Fix(sz.lines))
+        except Exception:
+            pass
         from .subrs.interrupts import _arm
         _arm(interp)
         yield fd

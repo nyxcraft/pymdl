@@ -52,6 +52,13 @@ TOOLS = {
     # era JCL package survives compiled-only (mbprog/jcl.nbin); the stand-in
     # answers as an interactive job with no DDT command line
     "JCL": "jcl.mud",
+    # MEND, the earlier stepper-debugger (mudbug/mend.ujmb22, J. Berman;
+    # interpreted MDL): pristine except its machine-code REOPEN, see
+    # mend.mud.orig
+    "MEND": "mend.mud",
+    # the era TTY package survives as MDL assembler over ITS .CALLs
+    # (mprog/tty.udl027); the stand-in answers as a glass console
+    "TTY": "tty.mud",
 }
 
 # tools that need another tool loaded first (LUP runs on the LIB package)
@@ -72,6 +79,8 @@ _PRE_CLEAR = {"FR&": ("&", "&1"),
 # input channel's interrupt IHEADER, which in MDL exists from when the channel
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
+              # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way
+              "MEND": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't
               # clobber values a host already set
               # the library-maintenance code is ITS-shaped (lock-file names,

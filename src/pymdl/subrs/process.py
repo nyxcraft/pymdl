@@ -270,7 +270,13 @@ def _stepped_evaluate(interp, obj):
     try:
         suppressed = proc.dismiss_floor is not None and d > proc.dismiss_floor
         if not suppressed:
-            tup = T.Vector([T.Atom("EVLIN"), obj]).chtype("TUPLE")
+            # ch20.7.6: "the TUPLE contains the ATOM EVLIN and the arguments to
+            # EVAL" -- the payload is the argument TUPLE itself, not the bare
+            # object.  Both era steppers read it so: MEND takes <1 <2 tup>>
+            # unconditionally, and DEBUGR unwraps <1 .ARG> whenever the payload
+            # is a non-empty TUPLE (i.e. always).  EVLOUT hands the bare result.
+            tup = T.Vector([T.Atom("EVLIN"),
+                            T.Vector([obj]).chtype("TUPLE")]).chtype("TUPLE")
             r = _switch(interp, proc.stepping_by, tup)
             if proc.stepping_by is not None and getattr(r, "type_name", None) == "DISMISS":
                 proc.dismiss_floor = d
@@ -292,6 +298,20 @@ def _stepped_evaluate(interp, obj):
                 pass
         act.dead = True
         proc.eval_depth -= 1
+
+
+def _late_evlout(interp, result):
+    """EVLOUT for an EVAL that BEGAN before its process entered single-step mode
+    (ch20.7.6 fires at every EVAL exit, checked dynamically).  Called from the
+    plain evaluate() path when stepping turned on mid-eval; delivers the EVLOUT
+    and ignores the stepper's retval (the eval is already finished)."""
+    proc = getattr(interp, "_current_process", None)
+    if proc is None or proc.stepping_by is None:
+        return
+    if proc.dismiss_floor is not None:       # inside a DISMISSed subtree
+        return
+    tup = T.Vector([T.Atom("EVLOUT"), result]).chtype("TUPLE")
+    _switch(interp, proc.stepping_by, tup)
 
 
 @subr("1STEP")

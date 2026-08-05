@@ -901,13 +901,22 @@ def test_ch20_single_step():
     resume = lambda v: E.apply_evaluated(ip, ip.gval('RESUME'), [v, proc])
     zero = ev('0')
 
-    # full trace: each EVAL begins (EVLIN) and finishes (EVLOUT)
+    # full trace: each EVAL begins (EVLIN) and finishes (EVLOUT).  "the TUPLE
+    # contains the ATOM EVLIN and the arguments to EVAL" -- the EVLIN payload
+    # is EVAL's argument TUPLE (both era steppers unwrap it: DEBUGR takes
+    # <1 .ARG> of a non-empty TUPLE payload, MEND reads <1 <2 tup>>); the
+    # EVLOUT payload is the bare result.
+    def payload(r):
+        if r.items[0].name == "EVLIN":
+            assert r.items[1].type_name == "TUPLE"
+            return unparse(r.items[1].items[0])
+        return unparse(r.items[1])
     seen = []
     r = resume(zero)
     guard = 0
     while proc.state != "DEAD" and guard < 50:
         guard += 1
-        seen.append((r.items[0].name, unparse(r.items[1])))
+        seen.append((r.items[0].name, payload(r)))
         r = resume(zero)
     assert seen == [('EVLIN', '<+ 1 2>'), ('EVLIN', '1'), ('EVLOUT', '1'),
                     ('EVLIN', '2'), ('EVLOUT', '2'), ('EVLOUT', '3')]
@@ -922,7 +931,7 @@ def test_ch20_single_step():
     res2 = lambda v: E.apply_evaluated(ip2, ip2.gval('RESUME'), [v, p2])
     dismiss = ev2('<CHTYPE DISM DISMISS>')
     first = res2(ev2('0'))
-    assert (first.items[0].name, unparse(first.items[1])) == ('EVLIN', '<+ 1 2>')
+    assert (first.items[0].name, unparse(first.items[1].items[0])) == ('EVLIN', '<+ 1 2>')
     after = res2(dismiss)                         # skip nested 1/2 evals
     assert (after.items[0].name, unparse(after.items[1])) == ('EVLOUT', '3')
 
