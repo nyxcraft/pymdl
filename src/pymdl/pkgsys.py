@@ -116,6 +116,90 @@ def _search_dirs(interp):
             yield d, (secs or default_secs)
 
 
+def _library_load(interp, libname, pkg, check=None):
+    """A STRING element of L-SEARCH-PATH names a binary library (§4.1.1/4.1.8):
+    look ``pkg`` up in that era ``.nlib`` database through the authentic LIB
+    package and load it -- the recorded source file when it resolves under the
+    file root, else the package's datfile record (entry stubs carrying the era
+    DECLs).  With ``<SETG L-USE-DATFILE T>`` the datfile is preferred, per
+    npck's USE-DATFILE.  The library file is ``"<libname> <L-LIBRARY-NAME>"``
+    (default NLIB); a path element whose library file doesn't exist is skipped.
+
+    The LIB package and the databases are ITS-shaped, so ,MUDDLE is held at 55
+    around the tool load and the finds (the NLIB pre-setup personality),
+    without disturbing the session's own personality."""
+    if getattr(interp, "_in_library_load", False):
+        return False          # loading the LIB reader itself USEs packages:
+    interp._in_library_load = True    # those resolve the ordinary ways
+    try:
+        return _library_load_1(interp, libname, pkg, check)
+    finally:
+        interp._in_library_load = False
+
+
+def _library_load_1(interp, libname, pkg, check):
+    from .subrs.system import _candidate_paths
+    from . import eval as _ev
+    try:
+        second = interp.gval("L-LIBRARY-NAME")
+        second = second.value if isinstance(second, T.String) else "NLIB"
+    except Exception:
+        second = "NLIB"
+    spec = T.String(libname + " " + second)
+    if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
+        return False
+
+    def _with_its(fn):
+        prior = interp.gvals.get(("MUDDLE", None))
+        interp.setg("MUDDLE", T.Fix(55))
+        try:
+            return fn()
+        finally:
+            if prior is not None:
+                interp.gvals[("MUDDLE", None)] = prior
+
+    # the §4.1.9 finds exist as catalog-backed builtins from boot; the era
+    # database needs the AUTHENTIC LIB reader, whose load overrides them --
+    # DB-OPEN!-LIB exists only once nlib.mud has loaded
+    if interp.gvals.get(("DB-OPEN", "LIB")) is None:
+        from . import mudbug
+        try:
+            _with_its(lambda: mudbug.load_tool(interp, "NLIB"))
+        except Exception:
+            return False
+    pf = interp.gvals.get(("PACKAGE-FIND", "LIB"))
+    if pf is None:
+        return False
+    try:
+        fstr = _with_its(lambda: _ev.apply_evaluated(
+            interp, pf, [T.String(pkg), spec]))
+    except Exception:
+        return False
+    if not isinstance(fstr, T.String):
+        return False                              # not in this library
+
+    def from_file():
+        for p in _candidate_paths(interp, [fstr]):
+            if _try_load(interp, pkg, p, check):
+                return True
+        return False
+
+    def from_datfile():
+        from .subrs.nlibdb import s_datfile_load
+        try:
+            _with_its(lambda: s_datfile_load(interp, [T.String(pkg), spec]))
+        except Exception:
+            return False
+        return _pkg_atom(interp, check or pkg) is not None
+
+    try:
+        prefer_dat = not _T_false(interp.gval("L-USE-DATFILE"))
+    except Exception:
+        prefer_dat = False
+    order = (from_datfile, from_file) if prefer_dat else (from_file, from_datfile)
+    return order[0]() or order[1]()
+
+
 def _try_load(interp, name, path, check=None):
     """Load ``path`` if it exists; return True iff ``check`` (default ``name``;
     the TRANSLATEd name when a translation is active) is then defined."""
@@ -152,11 +236,35 @@ def _autoload(interp, name, check=None):
     if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
         return
     bases = (name.lower(), name, name.upper())
-    for d, secs in _search_dirs(interp):          # §4.1.1 library search path
-        for base in bases:
-            for ext in secs:
-                if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
-                    return
+    # §4.1.1: the library search path IN ORDER -- STRING elements are binary
+    # library databases (consulted via the authentic LIB reader), VECTOR
+    # elements are source directories
+    fr = getattr(interp, "_file_root", None)
+    default_secs = _second_names(interp)
+    try:
+        elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
+    except Exception:
+        elems = []
+    for el in elems:
+        if isinstance(el, T.String):
+            if _library_load(interp, el.value, name, check):
+                return
+            continue
+        if isinstance(el, T._Seq) and fr:         # a VECTOR directory spec
+            items = list(getattr(el, "items", []))
+            if not items:
+                d, secs = fr, default_secs        # [] -> <SNAME> = the file root
+            else:
+                d0 = items[0]
+                d = (os.path.join(fr, d0.value.lower())
+                     if isinstance(d0, T.String) else fr)
+                secs = [s.value.lower() for s in items[1:]
+                        if isinstance(s, T.String)] or default_secs
+            for base in bases:
+                for ext in secs:
+                    if _try_load(interp, name, os.path.join(d, base + "." + ext),
+                                 check):
+                        return
     for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG]:
         for base in bases:
             for ext in _PKG_EXTS:

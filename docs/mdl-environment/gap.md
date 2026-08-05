@@ -53,9 +53,15 @@ are listed.
     ITS disk-date words (host mtime/clock underneath) so the datfile freshness gate and
     `PDSKDATE` printing work, and `LIB-GC`/`LIB-STAT` run against the real 1976 LIBMUD
     (full copy-path GC preserves all 302 packages / 2491 entries and the datfile; the STAT
-    report reads back through `DB-HASH-MAP`/`HASH-HACK`).  Remaining: datfile RSUBR-ENTRY stubs are written only for
-    compiled entries (era behavior), and plain `USE` still consults the text catalog — the
-    era database is the archaeology path, not the default loader.
+    report reads back through `DB-HASH-MAP`/`HASH-HACK`).  And `USE` loads through era
+    databases: a STRING element of `L-SEARCH-PATH` names a binary library (§4.1.1), and
+    packages then resolve via the authentic LIB reader — the recorded source file when it
+    exists under the file root, the datfile record otherwise (preferred under
+    `<SETG L-USE-DATFILE T>`, npck's USE-DATFILE), with the session personality untouched.
+    The default (empty `L-SEARCH-PATH`) remains the text catalog.  Remaining: datfile
+    RSUBR-ENTRY stubs are written only for compiled entries (era behavior), and the
+    ch4.1.2 dynamic-loading entry→package map still comes from source scanning, not
+    library `DEFER-FIND`s.
   - Pure-mapping library (§4.2): FBIN files FLOAD as data, SAV pure-code blocks are
     readable (`SAV-BLOCK`, ch19), and DBMAIN's own function library (mdllib/newlf.mud,
     pure MDL, `load_tool("NEWLF")`) runs the §4.2.2 user functions — STATUS, CLISTF,

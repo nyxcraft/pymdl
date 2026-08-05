@@ -592,3 +592,62 @@ def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
             k += 1
         k += 1                                       # past the terminator
     assert seen == 5
+
+
+def test_use_loads_through_era_library(tmp_path):
+    # §4.1.1: a STRING element of L-SEARCH-PATH names a binary library.
+    # <USE> then resolves packages through the era .nlib database (via the
+    # authentic LIB reader, loaded on demand): the recorded source file when
+    # it exists, the datfile record otherwise, with the session personality
+    # untouched.  The text catalog stays the default (empty L-SEARCH-PATH).
+    import shutil
+    (tmp_path / "tpack.mud").write_text(
+        '<PACKAGE "TPACK">\n<ENTRY TFOO TBAR>\n'
+        '<DEFINE TFOO (X) <+ .X 1>>\n<DEFINE TBAR () T>\n<ENDPACKAGE>\n')
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NLUP")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+
+    ev('<LUP-ACT "TLIB">')
+    ev('<LUP-ADD-PACK "tpack.mud">')
+    assert ev("<LUP-DCT>") == '"DONE"'
+
+    # a fresh interpreter opts in via the era knob and USEs through the db
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    ej = lambda s: unparse(pymdl.evaluate_str(s, jp))
+    ej('<SETG L-SEARCH-PATH ("DSK;TLIB")>')
+    assert ej('<USE "TPACK">') == "USE"
+    assert ej("<TFOO 41>") == "42"
+    assert ej(",MUDDLE") == "105"            # session personality untouched
+
+    # with the source hidden, the same USE falls back to the datfile record
+    os.rename(tmp_path / "tpack.mud", tmp_path / "tpack.hid")
+    kp = pymdl.new_interpreter()
+    kp.out = io.StringIO()
+    kp._file_root = str(tmp_path)
+    ek = lambda s: unparse(pymdl.evaluate_str(s, kp))
+    ek('<SETG L-SEARCH-PATH ("DSK;TLIB")>')
+    assert ek('<USE "TPACK">') == "USE"
+    assert ek('<SPNAME <GET <OBLIST? TFOO> OBLIST>>') == '"TPACK"'
+
+    # and the REAL 1976 LIBMUD serves USE-DATFILE loads from the fixtures
+    root = tmp_path / "mit"
+    root.mkdir()
+    shutil.copy(os.path.join(DATA, "libmud-1976.nlib"), root / "libmud.nlib")
+    shutil.copy(os.path.join(DATA, "libmud-1976.dat"), root / "libmud.dat")
+    mp = pymdl.new_interpreter()
+    mp.out = io.StringIO()
+    mp._file_root = str(root)
+    em = lambda s: unparse(pymdl.evaluate_str(s, mp))
+    em('<SETG L-SEARCH-PATH ("LIBMUD")>')
+    em("<SETG L-USE-DATFILE T>")             # npck's USE-DATFILE preference
+    assert em('<USE "HISTORY">') == "USE"
+    assert em('<SPNAME <GET <OBLIST? MAKE-SAVE> OBLIST>>') == '"HISTORY"'
+    assert em(",MUDDLE") == "105"
