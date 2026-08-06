@@ -63,8 +63,10 @@ _DEFAULT_OBLISTS = ("INITIAL", "ROOT")
 
 
 def _intern(ob, name: str) -> "T.Atom":
-    """Find-or-create the atom NAME in OBLIST ``ob`` (one atom per pname/oblist)."""
-    a = ob.table.get(name)
+    """Find-or-create the atom NAME in OBLIST ``ob`` (one atom per pname/oblist).
+    The find is the lineage's ILOOK (Oblist.find): the ITS personality walks
+    the real bucket chain, so READ sees hand surgery there too (ch15.3)."""
+    a = ob.find(name)
     if a is None:
         a = T.Atom(name, None if ob.name in _DEFAULT_OBLISTS else ob.name)
         ob.table[name] = a
@@ -220,7 +222,7 @@ class Reader:
         if not path:
             return T.Atom(name, None)
         for ob in path:
-            a = ob.table.get(name)
+            a = ob.find(name)
             if a is not None:
                 return a
         # default-namespace builtins/globals are reachable only through ROOT; if the

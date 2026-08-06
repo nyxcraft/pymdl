@@ -2598,3 +2598,46 @@ def test_ch15_boot_oblist_buckets():
     ev("<ENDBLOCK!- >")
     assert ev("<==? FRESH-TB55-ATOM!-TB55"
               " <LOOKUP \"FRESH-TB55-ATOM\" <MOBLIST TB55>>>") == "T"
+
+
+def test_ch15_buckets_are_real_structure():
+    # docs/mdl/15-lexical-blocking.md 15.1 -- "OBLISTs are of PRIMTYPE UVECTOR
+    # ... containing LISTs of ATOMs".  The buckets are REAL, persistent LISTs:
+    # the same object every access, PUT replaces a bucket for real, LOOKUP
+    # walks the actual chain (atomhk ILOOK), interning conses onto the bucket
+    # head leaving the old LIST as the REST, and REMOVE splices the chain.
+    import io as _io
+    from pymdl.reader import Reader
+    ip = new_interpreter(); ip.out = _io.StringIO()
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev("<==? <1 <ROOT>> <1 <ROOT>>>") == "T"          # identity
+    # a 1-bucket oblist: bucket 1 is THE chain under either personality
+    ev("<SETG HB <MOBLIST HANDOB 1>>")
+    ev("'PRESEED!-HANDOB")
+    ev("<SET OLD <1 ,HB>>")
+    ev("'SECOND!-HANDOB")                                    # cons onto the head:
+    assert ev("<==? <1 <1 ,HB>> SECOND!-HANDOB>") == "T"     # new atom at front,
+    assert ev("<==? <REST <1 ,HB>> .OLD>") == "T"            # old LIST is the REST
+    # hand surgery sticks, and lookup follows the LINEAGE (ch15.2.1): the ITS
+    # ILOOK walks the real chain -- LOOKUP and even a READ reference see the
+    # spliced atom -- while Tops-20's goes through its global-index HASHTB
+    # (the pname index here), blind to surgery both ways
+    ev("<SETG MUDDLE 55>")
+    ev('<SET FAKE <ATOM "HAND-SPLICED">>')
+    ev("<PUT ,HB 1 (.FAKE !<1 ,HB>)>")
+    assert ev("<==? <1 <1 ,HB>> .FAKE>") == "T"
+    assert ev('<==? <LOOKUP "HAND-SPLICED" ,HB> .FAKE>') == "T"
+    assert ev("<==? HAND-SPLICED!-HANDOB .FAKE>") == "T"     # READ walks too
+    ev("<PUT ,HB 1 '()>")                                    # empty the bucket:
+    assert ev('<LOOKUP "PRESEED" ,HB>') == "#FALSE ()"       # the chain is gone
+    ev("<SETG MUDDLE 105>")                                  # HASHTB lineage:
+    assert ev('<==? <LOOKUP "PRESEED" ,HB> PRESEED!-HANDOB>') == "T"  # index survives
+    assert ev('<LOOKUP "HAND-SPLICED" ,HB>') == "#FALSE ()"  # surgery invisible
+    # REMOVE splices the shared chain for real (era RPLACD)
+    ev("<SETG OB2 <MOBLIST SPLOB 3>>")
+    ev("'AA!-SPLOB"); ev("'BB!-SPLOB"); ev("'CC!-SPLOB")
+    ev("<SET CHAIN <1 ,OB2>>")                               # (CC BB AA)
+    ev('<REMOVE "BB" ,OB2>')
+    assert ev("<1 .CHAIN>") == "CC!-SPLOB"                   # holder's chain
+    assert ev("<2 .CHAIN>") == "AA!-SPLOB"                   # shows the splice

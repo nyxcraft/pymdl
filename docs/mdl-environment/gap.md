@@ -42,7 +42,7 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–6, 8–10, 12–14, 16–18, 20, 21, 23, 24; appendixes 1–3, 5–9.**
+- **Chapters 0–6, 8–10, 12–18, 20, 21, 23, 24; appendixes 1–3, 5–9.**
   No gaps.
 - **Chapter 7 (structured objects).**
   - Circular structures raise an error rather than looping forever (§7.8).
@@ -60,10 +60,6 @@ Structural limits behind most entries:
   - Piped/redirected stdin stays line-buffered (no terminal to put in
     character mode); rubout re-echo is display-style only, never the
     printing-terminal deleted-character echo (§11.8).
-- **Chapter 15 (lexical blocking / OBLISTs).**
-  - OBLIST buckets are a computed view: LOOKUP is dict-backed, and structural
-    surgery on the bucket LISTs themselves (PUT/PUTREST into `<n oblist>`)
-    doesn't stick (§15.1).
 - **Chapter 19 (compiled programs).**
   - Applying an RSUBR whose code slot is real machine code errors; loaded
     object files are data, not runnable code.

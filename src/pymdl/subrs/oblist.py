@@ -36,18 +36,81 @@ def oblist_hash(pname: str) -> int:
     return h & ~(1 << 35)
 
 
-class Oblist(T.Object):
+class _ObTable(dict):
+    """The pname index of an OBLIST.  Every interning path in the interpreter
+    assigns into this dict; each mutation is forwarded to the oblist so the
+    REAL bucket LISTs (the oblist's UVECTOR store, ch15.1) stay coherent."""
+    __slots__ = ("_ob",)
+
+    def __init__(self, ob=None):
+        super().__init__()
+        self._ob = ob
+
+    def __setitem__(self, k, v):
+        old = dict.get(self, k)
+        dict.__setitem__(self, k, v)
+        ob = getattr(self, "_ob", None)     # unset mid-unpickle: buckets ride in state
+        if ob is not None and v is not old:
+            ob._bucket_put(k, old, v)
+
+    def setdefault(self, k, default=None):
+        if k in self:
+            return dict.get(self, k)
+        self[k] = default
+        return default
+
+    def pop(self, k, *default):
+        if k in self:
+            v = dict.pop(self, k)
+            ob = getattr(self, "_ob", None)
+            if ob is not None:
+                ob._bucket_del(v)
+            return v
+        if default:
+            return default[0]
+        raise KeyError(k)
+
+    def __delitem__(self, k):
+        self.pop(k)
+
+
+class Oblist(T._Seq):
+    """An OBLIST: really PRIMTYPE UVECTOR of hash buckets, each a LIST of
+    atoms (ch15.1).  The buckets are REAL, persistent LISTs -- <1 <ROOT>> is
+    the same LIST every time, PUT replaces a bucket for real, and REMOVE
+    splices the chain -- with ``table`` as the pname index kept in sync.
+
+    Both era lineages INSERT by consing onto the bucket head (atomhk INSRT8),
+    so a chain runs in REVERSE interning order:
+    - ITS 54/55 (atomhk.mcr131): a UVECTOR of n buckets, bucket =
+      oblist_hash(pname) % n -- exactly the layout in the 1977 MADADV save
+      images;
+    - Tops-20 105 (atomhk.mid.150): the declared count is IGNORED, the
+      oblist is ONE bucket (lookup goes through the global HASHTB) -- which
+      is why 1984 ZILCH's object numbering came out in reversed interning
+      order.
+    The declared count is kept either way; the store presents the shape of
+    the session personality, reshaping if it changes."""
     type_name = "OBLIST"
     primtype = "UVECTOR"
+    # class-level defaults so a structural view made by _Seq.view() (which
+    # bypasses __init__) degrades gracefully
+    name = "?"
+    nbuckets = None
+    table = None
+    _interp = None
+    _shape = None
 
     def __init__(self, name: str, nbuckets: "int | None" = None):
+        super().__init__()
         self.name = name
-        self.table: dict[str, T.Atom] = {}
+        self.table = _ObTable(self)
         self.nbuckets = nbuckets      # the declared count (MOBLIST/READ/boot)
-        self._interp = None           # for the personality check in `items`
+        self._interp = None           # for the personality check
+        self._shape = None            # bucket count the store is built for
 
     def __repr__(self):
-        return f"<OBLIST {self.name} ({len(self.table)})>"
+        return f"<OBLIST {self.name} ({len(self.table or ())})>"
 
     def __getstate__(self):
         # the interpreter back-reference must not ride along in SAVE's
@@ -56,11 +119,28 @@ class Oblist(T.Object):
         d["_interp"] = None
         return d
 
+    def __deepcopy__(self, memo):
+        # controlled copy: rebuild the index WITHOUT notifications (the copied
+        # store already holds the copied atoms; notifying would double-add)
+        import copy as _copy
+        new = object.__new__(Oblist)
+        memo[id(self)] = new
+        new.name = self.name
+        new.nbuckets = self.nbuckets
+        new._interp = None
+        new._shape = self._shape
+        new.offset = self.offset
+        new.store = _copy.deepcopy(self.store, memo)
+        t = _ObTable(new)
+        if self.table is not None:
+            for k, v in dict.items(self.table):
+                dict.__setitem__(t, k, _copy.deepcopy(v, memo))
+        new.table = t
+        return new
+
     def _bucket_count(self):
-        # The declared count takes effect only under the ITS personality
-        # (,MUDDLE < 100); the Tops-20 lineage IGNORES it -- every oblist is
-        # ONE bucket (atomhk.mid.150).  The count is kept either way, so a
-        # session that switches personality sees the matching shape.
+        # the declared count takes effect only under the ITS personality
+        # (,MUDDLE < 100); the Tops-20 lineage IGNORES it
         if not self.nbuckets or self._interp is None:
             return None
         muddle = self._interp.gvals.get(("MUDDLE", None))
@@ -68,39 +148,99 @@ class Oblist(T.Object):
             return self.nbuckets
         return None
 
+    def _ensure(self):
+        """Build (or reshape, after a personality switch) the real bucket
+        store from the index, newest atoms at each bucket head."""
+        if self.table is None:                    # a structural view: as-is
+            return
+        n = self._bucket_count() or 1
+        if self._shape == n:
+            return
+        groups = [[] for _ in range(n)]
+        for a in dict.values(self.table):         # interning order
+            groups[oblist_hash(a.name) % n if n > 1 else 0].append(a)
+        self.store[:] = [T.List(list(reversed(g))) for g in groups]
+        self.offset = 0
+        self._shape = n
+
+    def _bucket_of(self, pname: str) -> int:
+        return oblist_hash(pname) % self._shape if self._shape > 1 else 0
+
+    def _bucket_put(self, pname, old, new):
+        if self._shape is None:                   # store not built yet
+            return
+        if old is not None:
+            self._bucket_del(old)
+        i = self._bucket_of(pname)
+        head = T.List([new])
+        head._cdr = self.store[i]                 # cons onto the bucket head
+        self.store[i] = head
+
+    def _bucket_del(self, atom):
+        if self._shape is None:
+            return
+        i = self._bucket_of(getattr(atom, "name", ""))
+        node, prev = self.store[i], None
+        while not node._empty():
+            if node.store[node.offset] is atom:
+                rest = node._rest()
+                if prev is None:
+                    self.store[i] = rest          # drop the head node
+                else:
+                    prev.putrest(rest)            # era RPLACD splice
+                return
+            prev, node = node, node._rest()
+
+    # structure ops see the real store (built on first touch)
     @property
     def items(self):
-        # An OBLIST is PRIMTYPE UVECTOR of hash buckets (each a LIST of atoms);
-        # MAPF over it yields buckets.  Both era lineages INSERT by consing
-        # onto the bucket head (atomhk INSRT8), so a chain runs in REVERSE
-        # interning order:
-        # - ITS 54/55 (atomhk.mcr131): a UVECTOR of n buckets, bucket =
-        #   oblist_hash(pname) % n -- exactly the layout in the 1977 MADADV
-        #   save images;
-        # - Tops-20 105 (atomhk.mid.150): MOBLIST's count is IGNORED, the
-        #   oblist is ONE bucket (lookup goes through the global HASHTB) --
-        #   which is why 1984 ZILCH's object numbering came out in reversed
-        #   interning order.
-        atoms = list(self.table.values())
-        n = self._bucket_count()
-        if n:
-            buckets = [[] for _ in range(n)]
-            for a in atoms:
-                buckets[oblist_hash(a.name) % n].append(a)
-            return [T.List(list(reversed(b))) for b in buckets]
-        return [T.List(list(reversed(atoms)))]
+        self._ensure()
+        return self.store[self.offset:]
+
+    def length(self):
+        self._ensure()
+        return T._Seq.length(self)
+
+    def nth(self, i):
+        self._ensure()
+        return T._Seq.nth(self, i)
+
+    def set(self, i, val):
+        # <PUT oblist n list> replaces a bucket for real
+        self._ensure()
+        T._Seq.set(self, i, val)
+
+    def find(self, name: str):
+        """Look up a pname the way the session's lineage does (ch15.2.1).
+        ITS ILOOK (atomhk.mcr131) hashes into THIS oblist's buckets and walks
+        the chain -- the real structure, hand surgery included.  Tops-20 ILOOK
+        (atomhk.mid.150) goes through the global HASHTB, an index OUTSIDE the
+        structure -- the pname index here plays exactly that role.  Returns
+        the ATOM (or LINK), or None."""
+        if self._bucket_count():                   # the ITS lineage: chain walk
+            self._ensure()
+            node = self.store[self._bucket_of(name)]
+            while not node._empty():
+                car = node.store[node.offset]
+                if getattr(car, "name", None) == name:
+                    return car
+                node = node._rest()
+            return None
+        return self.table.get(name) if self.table is not None else None
 
 
 # the interpreter's own oblists carry their era bucket counts (mudsys boot
 # code; the counts appear live in release 55's newmud.save) -- shown under
-# the ITS personality, single-bucket under Tops-20 like everything else
+# the ITS personality, single-bucket under Tops-20 like everything else.
+# Every other oblist gets the MOBLIST/READ default of 13 (ch15.2.2/15.3):
+# the ITS lineage has no bucketless oblist.
 _BOOT_BUCKETS = {"ROOT": 151, "INITIAL": 19}
 
 
 def get_oblist(interp, name: str) -> Oblist:
     ob = interp.oblists.get(name)
     if ob is None:
-        ob = Oblist(name, _BOOT_BUCKETS.get(name))
+        ob = Oblist(name, _BOOT_BUCKETS.get(name, 13))
         ob._interp = interp
         interp.oblists[name] = ob
     elif ob._interp is None:
@@ -178,13 +318,17 @@ def _name_of(o):
 
 @subr("LOOKUP")
 def s_lookup(interp, args):
+    """<LOOKUP string oblist> -- the lineage's ILOOK (ch15.2.1): the ITS
+    personality walks the pname's hash chain in the REAL bucket structure,
+    hand surgery included; Tops-20 goes through its index (the HASHTB role)."""
     name = _name_of(args[0])
     ob = args[1]
     if not isinstance(ob, Oblist):
         # lenient: env-setup code does <LOOKUP "X" <GET PACKAGE OBLIST>> where
         # the OBLIST may be absent in the interpreter -> treat as "not found"
         return T.False_()
-    return ob.table.get(name, T.False_())
+    a = ob.find(name)
+    return a if a is not None else T.False_()
 
 
 @subr("INSERT")
@@ -194,7 +338,7 @@ def s_insert(interp, args):
     if not isinstance(ob, Oblist):
         raise MDLError("INSERT needs an OBLIST", ob)
     name = _name_of(arg)
-    existing = ob.table.get(name)
+    existing = ob.find(name)
     # <INSERT atom oblist>: the atom must be on NO oblist -- "it must have been
     # REMOVEd, or just created by ATOM -- else an error occurs" (15.7.6).  It is
     # re-homed preserving identity and value cells, so the move idiom
@@ -244,7 +388,7 @@ def s_link(interp, args):
         if not path:
             raise MDLError("LINK: no current OBLIST")
         ob = path[0]
-    if name in ob.table:
+    if ob.find(name) is not None:
         raise MDLError("LINK: already INSERTed", args[1])
     link = T.Link(exp, name, _tag(ob))
     ob.table[name] = link
@@ -267,7 +411,12 @@ def s_remove(interp, args):
         raise MDLError("REMOVE needs an OBLIST", ob)
     atom = ob.table.pop(name, None)
     if atom is None:
-        return T.False_()
+        # the ITS lineage REMOVEs what the chain holds, index or not --
+        # a hand-spliced atom is spliced back out (ch15.7.5)
+        atom = ob.find(name)
+        if atom is None:
+            return T.False_()
+        ob._bucket_del(atom)
     # the removed ATOM is now on no OBLIST: <OBLIST? it> -> #FALSE and a second
     # <REMOVE it> -> #FALSE (ch15.7.5).  Keep its .oblist tag (so its value cell
     # stays reachable) but flag it homeless until it is re-INSERTed.
