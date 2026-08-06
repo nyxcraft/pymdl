@@ -608,10 +608,21 @@ def _squoze_table(interp):
         tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
                for k in range(0, len(ws) - 1, 2)
                if ws[k] & ((1 << 32) - 1)}
-        # type-code symbols the assembler sources use (hasher.ujil05's
-        # TSTRING/TWORD); values confirmed against the era-assembled
-        # hasher.nbin (CAIE A,46 / MOVSI A,70 octal) and the TYPMAK codes
-        for nm, code in (("TSTRING", 38), ("TWORD", 56)):
+        # the type-code symbol family: interpreter MIDAS symbols pruned from
+        # the export but present in the era in-core table.  Names and order
+        # from muddle.mcr324's TYPMAK list (position = code); cross-checked
+        # against mdlsave's validated codes (TUVEC 19, TOBLS 20, TVEC 21,
+        # TCHSTR 38, TATOM 39) and the era-assembled hasher.nbin (TSTRING 46,
+        # TWORD 70 octal).  TSTRING is the source alias for TCHSTR.
+        typmak = ("TLOSE TFIX TFLOAT TCHRS TENTRY TSUBR TFSUBR TUNBOU TBIND"
+                  " TILLEG TTIME TLIST TFORM TSEG TEXPR TFUNAR TLOCL TFALSE"
+                  " TDEFER TUVEC TOBLS TVEC TCHAN TLOCV TTVP TBVL TTAG TPVP"
+                  " TLOCI TTP TSP TLOCS TPP TPLD TARGS TAB TTB TFRAME TCHSTR"
+                  " TATOM TLOCD TBYTE TENV TACT TASOC TLOCU TLOCS TLOCA TENTS"
+                  " TBS TPLDS TPC TINFO TNBS TBVLS TCSUBR TWORD TRSUBR TCODE"
+                  " TCLIST TBITS TSTORA TPICTU TSKIP TLINK TINTH THAND TLOCN"
+                  " TDECL TDISMI TDCLI TMENT TENTER TSPLIC TPCODE").split()
+        for code, nm in list(enumerate(typmak)) + [(38, "TSTRING")]:
             v = 0
             for c in nm.ljust(6)[:6]:
                 v = v * 40 + " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%".find(c)

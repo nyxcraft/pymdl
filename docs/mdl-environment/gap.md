@@ -29,9 +29,6 @@ Structural limits behind most entries:
 - **Chapter 7 (assembler).**
   - The assembled code never *executes* (machine code) — same PDP-10 limit
     as glued code (§6).
-  - Symbols absent from the shipped `MUDSAV;SQUOZE TAB55` export (the site
-    symbol table) assemble as undefined; the era in-core DDT table was
-    larger.
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 
 ---
