@@ -270,21 +270,31 @@ def s_echopair(interp, args):
     return args[0]
 
 
-# DEC radix-50 ("squoze") character codes: space A-Z $ . % 0-9
-_SQUOZE_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789"
+# ITS radix-40 ("squoze") character codes: space 0-9 A-Z . $ %  -- the order
+# MUDSAV;SQUOZE TAB55 decodes with (its symbol words name FINIS/MPOPJ/$TLOSE/
+# NUMPRI with this charset and no other)
+_SQUOZE_CHARS = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%"
 
 
 @subr("SQUOZE")
 def s_squoze(interp, args):
-    """<SQUOZE string [flags]> -- the DDT "squoze" (radix-50) encoding of up
-    to six symbol characters (env-manual ch7.2's symbol format).  The era
-    package's DECL (mdllib/squoze.nbin: ("VALUE" ANY STRING "OPTIONAL"
-    <PRIMTYPE WORD>)) takes an optional flag word whose low four bits are
-    the DDT symbol-flag bits, carried in the top four bits of the result."""
+    """<SQUOZE string [flags [only-good?]]> -- the DDT "squoze" (radix-40)
+    encoding of up to six symbol characters (env-manual ch7.2's symbol
+    format).  The optional flag word's low four bits are the DDT symbol-flag
+    bits, carried in the top four bits of the result.  With only-good? true,
+    an unsquozable character (e.g. the * of an accumulator-field symbol)
+    yields FALSE -- the assembler's item dispatch relies on that to keep
+    starred register names off the interpreter-symbol path."""
     s = args[0].value if args and isinstance(args[0], T.String) else ""
+    only_good = len(args) > 2 and not isinstance(args[2], T.False_)
     v = 0
     for c in s.upper()[:6].ljust(6):
-        v = v * 40 + max(0, _SQUOZE_CHARS.find(c))
+        d = _SQUOZE_CHARS.find(c)
+        if d < 0:
+            if only_good:
+                return T.False_()
+            d = 0
+        v = v * 40 + d
     if len(args) > 1 and isinstance(args[1], T.Fix):
         v |= (args[1].value & 0xF) << 32       # DDT flag bits
     return T.Fix(v)
@@ -293,29 +303,34 @@ def s_squoze(interp, args):
 @subr("SQUOTA")
 def s_squota(interp, args):
     """<SQUOTA symbol> -- the address of the interpreter-internal symbol with
-    that squoze name (ch7.1.5's hook into interpreter internals; the assembler
-    and UNASSM build instruction words against these).  There is no PDP-10 core
-    image here, so the address is a stable per-symbol stand-in FIX --
-    self-consistent within a session, which is what the era code needs."""
+    that squoze name, or FALSE when there is no such symbol (ch7.1.5's hook
+    into interpreter internals).  Served from the release's own symbol export
+    (MUDSAV;SQUOZE TAB55) -- the same table that validates FIXUPs.  Answering
+    FALSE for unknown names is load-bearing: the assembler probes EVERY
+    non-special atom here first, and only a FALSE lets opcodes and registers
+    fall through to their OP-package GVALs."""
+    from .nlibdb import _squoze_table
     key = args[0] if args else T.False_()
     if isinstance(key, T.Atom):
         name = key.name
     elif isinstance(key, T.String):
         name = key.value
     elif isinstance(key, T.Fix) or getattr(key, "primtype", None) == "WORD":
-        v, name = getattr(key, "value", 0), ""
-        for _ in range(6):                      # decode the radix-50 symbol name
-            v, d = divmod(v, 40)
-            name = _SQUOZE_CHARS[d] + name
-        name = name.strip()
+        w = getattr(key, "value", 0) & ((1 << 32) - 1)
+        v = _squoze_table(interp).get(w) if w else None    # 0 = the empty name
+        return T.Fix(v) if v is not None else T.False_()
     else:
         return T.False_()
-    if not name:                                # no such interpreter symbol
+    if not name:
         return T.False_()
-    tab = interp.__dict__.setdefault("_squota_tab", {})
-    if name not in tab:
-        tab[name] = 0o400000 + 8 * len(tab)     # stable stand-in 'addresses'
-    return T.Fix(tab[name])
+    w = 0                                       # encode the name to its squoze
+    for c in name.upper().ljust(6)[:6]:
+        d = _SQUOZE_CHARS.find(c)
+        if d < 0:
+            return T.False_()
+        w = w * 40 + d
+    v = _squoze_table(interp).get(w)
+    return T.Fix(v) if v is not None else T.False_()
 
 
 @subr("LINPOS")

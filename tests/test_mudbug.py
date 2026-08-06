@@ -694,12 +694,15 @@ def test_glue_pdump_era_pipeline(tmp_path):
 def test_assembler_runs_both_passes(tmp_path):
     # env-manual ch7: the MDL assembler itself (CODING, mprog/assem.undr88)
     # assembles a real hand-written source (muddle/hasher.ujil05) with NO
-    # assembly errors and produces an RSUBR of the right length and shape.
-    # The backquote readability marker before opcodes reads as a separator
-    # (CODING's read-table translates it to space, ch17.1.3.1); the OP
-    # package supplies the opcodes; MUDSAV;SQUOZE TAB55 resolves the
-    # interpreter symbols.  (Word-for-word equality with MIT's hasher.nbin
-    # -- the opcode/address field combine -- is still open.)
+    # assembly errors, and the output matches MIT's own era-assembled
+    # hasher.nbin word for word except the two JRSTs to interpreter symbols
+    # (FINIS/MPOPJ), whose right halves are OUR symbol table's addresses --
+    # the documented FIXUP relocation (ch7.1.4: "if the symbol gets a
+    # different value in a new MDL, the code can be fixed up").  The
+    # backquote readability marker reads as a separator (ch17.1.3.1); the
+    # OP package supplies opcodes and both register fields; SQUOTA answers
+    # from MUDSAV;SQUOZE TAB55 or says FALSE -- the FALSE is load-bearing
+    # (it is what lets opcodes fall through to their OP GVALs).
     import shutil
     import pymdl
     from pymdl.printer import unparse as up
@@ -726,11 +729,27 @@ def test_assembler_runs_both_passes(tmp_path):
     assert "ASSEMBLY ERROR" not in out              # a clean two-pass assembly
     rsubr = ev("<1 ,HASHER>")                        # the code vector
     assert rsubr.type_name == "CODE"
-    ws = [w.value for w in rsubr.items]
-    assert len(ws) == 35                            # matches MIT's hasher.nbin
-    # the accumulator fields are placed correctly (era-identical): the first
-    # DPUSH-expanded PUSH targets AC 13 (TP)
-    assert (ws[0] >> 23) & 0o17 == 0o13
+    ours = [w.value & 0o777777777777 for w in rsubr.items]
+    # MIT's own assembly of the same source, from the corpus
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = _CORPUS_7005458
+    load_tool(jp, "GRLOAD")
+    def ej(s):
+        jp.out = io.StringIO()
+        return pymdl.evaluate_str(s, jp)
+    up(ej('<USE "GRLOAD">'))
+    up(ej('<GROUP-LOAD "MUDDLE;HASHER NBIN" E!- >'))
+    era = [w.value & 0o777777777777 for w in ej("<1 ,HASHER>").items]
+    assert len(ours) == len(era) == 35
+    diffs = [k for k, (a, b) in enumerate(zip(ours, era)) if a != b]
+    # the only differences are the two JRSTs at interpreter symbols, and
+    # our right halves are exactly the site symbol table's addresses
+    assert diffs == [3, 26]
+    assert ours[3] == 0o254000000000 | 0o703120     # JRST FINIS  (tab55)
+    assert ours[26] == 0o254000000000 | 0o763432    # JRST MPOPJ  (tab55)
+    for k in (3, 26):
+        assert era[k] >> 18 == ours[k] >> 18        # same opcode/fields
 
 
 def test_read_table_translates_char_to_whitespace():

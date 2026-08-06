@@ -585,12 +585,19 @@ _SQTAB_CACHE = {}
 
 def _squoze_table(interp):
     """The interpreter symbol table (squoze -> address), served from
-    MUDSAV;SQUOZE TAB55 under the file root -- the release's own export of
-    its DDT symbols (the same table that validated the FIXUP records)."""
+    MUDSAV;SQUOZE TAB55 -- the release's own export of its DDT symbols (the
+    same table that validated the FIXUP records).  A site file-root copy wins;
+    otherwise the copy shipped with the installation serves (a site's MDL
+    always had its SQUOZE TAB alongside -- SQUOTA answering from it is what
+    lets UNASSM and the assembler resolve interpreter symbols)."""
     import os
     from .system import _candidate_paths
     path = next((p for p in _candidate_paths(interp, [T.String("MUDSAV;SQUOZE TAB55")])
                  if os.path.isfile(p)), None)
+    if path is None:
+        shipped = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "mdl", "mudsav", "squoze.tab55")
+        path = shipped if os.path.isfile(shipped) else None
     if path is None:
         return {}
     key = (path, os.path.getmtime(path))
@@ -599,7 +606,8 @@ def _squoze_table(interp):
         from .. import its36
         ws = its36.decode(open(path, "rb").read())
         tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
-               for k in range(0, len(ws) - 1, 2)}
+               for k in range(0, len(ws) - 1, 2)
+               if ws[k] & ((1 << 32) - 1)}
         # type-code symbols the assembler sources use (hasher.ujil05's
         # TSTRING/TWORD); values confirmed against the era-assembled
         # hasher.nbin (CAIE A,46 / MOVSI A,70 octal) and the TYPMAK codes

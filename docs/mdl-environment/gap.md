@@ -27,8 +27,11 @@ Structural limits behind most entries:
     interpreter build.
   - `TEMPLATE-DUMP`/`FILE-TEMPLATE` (§6.6.2) not implemented.
 - **Chapter 7 (assembler).**
-  - The assembler proper (§7.1) doesn't assemble; applying a driver raises
-    the no-assembler diagnostic.
+  - The assembled code never *executes* (machine code) — same PDP-10 limit
+    as glued code (§6).
+  - Symbols absent from the shipped `MUDSAV;SQUOZE TAB55` export (the site
+    symbol table) assemble as undefined; the era in-core DDT table was
+    larger.
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 
 ---
