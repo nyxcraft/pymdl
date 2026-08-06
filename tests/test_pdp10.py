@@ -68,3 +68,37 @@ def test_assembled_hasher_executes_and_matches_builtin(tmp_path):
         assert got == want, "hash of %r: emulated %s != builtin %s" % (s, got, want)
     # the era return convention: TYPE WORD in A
     assert unparse(ev('<TYPE <HASHER "FOO">>')) == "WORD"
+
+
+_LIBRM4 = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+
+
+@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
+                    reason="librm4 corpus not present")
+def test_era_compiled_rsubr_executes():
+    # The MDL compiler's OWN output runs: librm4/s-to-6.nbin (compiled for
+    # MUDDLE 55 -- its fixup vector's version word -- so its FINIS/MPOPJ
+    # addresses are exactly our symbol table's).  GROUP-LOAD the NBIN and
+    # APPLY: the ASCII->sixbit conversion (ILDB/IDPB through byte pointers
+    # held in ACCUMULATORS, lowercase folding, the clamp to 6) executes on
+    # the in-process PDP-10 and matches the sixbit encoding bit for bit.
+    from pymdl.mudbug import load_tool
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    load_tool(ip, "GRLOAD")
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "GRLOAD">'))
+    unparse(ev('<SET KEEP-FIXUPS T>'))
+    unparse(ev('<GROUP-LOAD "LIBRM4;S-TO-6 NBIN" S6!- >'))
+    def sixbit(s):
+        w = 0
+        for k, c in enumerate(s.upper()[:6].ljust(6)):
+            w |= ((ord(c) - 0o40) & 0o77) << (30 - 6 * k)
+        return w - (1 << 36) if w & (1 << 35) else w
+    for s in ("ABC", "FOO", "MUDDLE", "A", "", "ZORK12", "hello"):
+        got = unparse(ev('<S-TO-6!-  "%s">' % s))
+        assert got == str(sixbit(s)), \
+            "S-TO-6 of %r: %s != %s" % (s, got, sixbit(s))
