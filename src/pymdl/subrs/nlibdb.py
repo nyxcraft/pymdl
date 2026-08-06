@@ -557,3 +557,25 @@ def s_fixmung(interp, args):
             uv.set(i, T.Fix(nw - (1 << 36) if nw & (1 << 35) else nw))
             i += 1
     return uv
+
+
+@subr("IMAKE-CODE")
+def s_make_code(interp, args):
+    """<MAKE-CODE size ocod syms qword> -- build the final glued #CODE
+    vector (the era helper GLUE FLOADs): the concatenation of the OCOD
+    chunks (a LIST of (length uvector) pairs -- the relocated per-RSUBR code,
+    ending with the QCALL arglist), then the symbol words, then the
+    QL,,POINT trailer word PDUMP reads lengths from."""
+    size = args[0].value
+    out = []
+    if len(args) >= 4:
+        for pair in getattr(args[1], "items", []):
+            it = getattr(pair, "items", [])
+            if len(it) >= 2:
+                ln = it[0].value
+                out.extend(list(it[1].items[:ln]))
+        out.extend(list(getattr(args[2], "items", [])))
+        out.append(args[3])
+    if len(out) < size:
+        out.extend(T.Fix(0) for _ in range(size - len(out)))
+    return T.Uvector(out[:size]).chtype("CODE")

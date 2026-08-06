@@ -20,9 +20,11 @@ Structural limits behind most entries:
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
 - **Chapter 6 (making it run faster).**
-  - `GROUP-GLUE` (§6.1–6.2) not implemented.
-  - `PDUMP`/FBIN pure-code formats are not *written* (§6.3).
-  - `SUBRFY` (§6.4) not implemented.
+  - The glued code never *executes* (machine code), and its purified pages
+    are never mapped (§6.3/6.5) -- glue/dump/library round-trips are exact,
+    but running the product needs a PDP-10.
+  - `SUBRFY` (§6.4) loads but is unexercised: its product is a new
+    interpreter build.
   - `TEMPLATE-DUMP`/`FILE-TEMPLATE` (§6.6.2) not implemented.
 - **Chapter 7 (assembler).**
   - The assembler proper (§7.1) doesn't assemble; applying a driver raises

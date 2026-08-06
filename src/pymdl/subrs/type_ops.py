@@ -107,6 +107,19 @@ def s_chutype(interp, args):
         obj.store[obj.offset:end] = [_empty_element(interp, new_ty) for _ in obj.items]
         obj._utype = new_ty
         return obj
+    # era CHUTYPE mutates IN PLACE ("all references reflect the change") and
+    # the uniform type code IS every element's TYPE -- retag the elements
+    # (fresh retyped words; the originals elsewhere are untouched), so a
+    # [REST WORD]-style DECL sees what era saw (PDUMP's FIXUP-MUNG relies
+    # on <CHUTYPE fixups WORD>)
+    if new_ty is not None:
+        T.check_not_pure(obj.store)
+        end = getattr(obj, "_end", None)
+        obj.store[obj.offset:end] = [
+            el.chtype(new_ty) if hasattr(el, "chtype") else el
+            for el in obj.items]
+        obj._utype = new_ty
+        return obj
     new = _shallow_copy(obj)
     new._utype = new_ty
     return new

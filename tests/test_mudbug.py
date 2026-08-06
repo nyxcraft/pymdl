@@ -622,3 +622,66 @@ def test_mend_steps_with_substitution_display():
                    "\t<* 6 |>", "\t<* 6 6>",     # in-place substitution
                    "\t<SQ |>", "\t<SQ 5>"):      # outer args substitute too
         assert needle in out, needle
+
+
+import os
+
+_CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
+                    reason="1981 MIT corpus not present")
+def test_glue_pdump_era_pipeline(tmp_path):
+    # env-manual ch6 via muddle/secret.34's own recipe ("Making an FBIN from
+    # an NBIN"), all authentic programs: GROUP-LOAD a real 1981 NBIN with
+    # .GLUE set (the compiler's glue bits attach, §6.2); GROUP-GLUE -- ELMER,
+    # muddle/elmer.ubt149 -- glues the group into one big RSUBR; PDUMP
+    # (muddle/pdump.22) writes the FBIN plus SAVnn/FIXnn on MUDTMP, uniquing
+    # the name against the site SAV database (FINDAT exists -> 1FINDA, the
+    # leading-digit convention); the maintainer demon adds them to the
+    # pure-mapping library; and SAV-BLOCK reads the glued code back exactly.
+    import shutil
+    import pymdl
+    from pymdl import ndem
+    from pymdl.printer import unparse as up
+    for d in ("mudbug", "mudsav", "mudtmp"):
+        (tmp_path / d).mkdir()
+    shutil.copy(os.path.join(_CORPUS_7005458, "mudbug", "findat.nbin"),
+                tmp_path / "mudbug" / "findat.nbin")
+    for f in ("sav.file", "fixup.file"):
+        shutil.copy(os.path.join(_CORPUS_7005458, "mudsav", f),
+                    tmp_path / "mudsav" / f)
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    for t in ("GRLOAD", "GLUE", "PDUMP"):
+        load_tool(ip, t)
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    def evs(s):
+        return up(ev(s))
+    evs('<USE "GRLOAD" "GLUE" "PDUMP">')
+    evs('<BLOCK (<ROOT>)> <SET GLUE T> <ENDBLOCK>')
+    evs('<GROUP-LOAD "MUDBUG;FINDAT NBIN" FINDAT!- >')
+    assert evs('<GROUP-GLUE FINDAT!- >') == '"DONE"'
+    glued = [w.value for w in ev('<1 ,FINDATOM!-FINDATOM>').items]
+    assert len(glued) > 1000                        # one big glued RSUBR
+    assert evs('<PDUMP FINDAT!- >') == '"DUMPED"'
+    # the FBIN leads with the real name form, as secret.34 II documents
+    fbin = (tmp_path / "findat.fbin").read_text(encoding="latin-1")
+    assert fbin.startswith("'<PCODE \"1FINDA\">")
+    assert '<PACKAGE "FINDATOM">' in fbin
+    assert (tmp_path / "mudtmp" / "1finda.sav55").is_file()
+    assert (tmp_path / "mudtmp" / "1finda.fix55").is_file()
+    # the demon migrates MUDTMP into the site databases (4.2.1)...
+    log = ndem.run(str(tmp_path))
+    assert "ADDING FILE\t1FINDA\tSAV55" in log
+    assert "ADDING FILE\t1FINDA\tFIX55" in log
+    # ...and the library serves our glued code back, word for word
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    back = pymdl.evaluate_str('<SAV-BLOCK "1FINDA" "MUDSAV;SAV FILE">', jp)
+    bws = [w.value for w in back.items]
+    assert bws[:len(glued)] == glued

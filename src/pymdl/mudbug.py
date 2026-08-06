@@ -94,6 +94,9 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
               # all resolve to ONE atom
               "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
+              # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
+              # the site SAV database -- the ITS-shaped pipeline (secret.34)
+              "PDUMP": ('<SETG MUDDLE 55>',),
               # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way
               "MEND": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't
@@ -134,6 +137,7 @@ _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',
                "GLUE": ('<SETG RAND!-IGLUE ,RANDOM>',
                         '<SETG HASHER ,IHASHER>',
                         '<SETG FIXMUNG!-IGLUE ,IFIXMUNG>',
+                        '<SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>',
                         '<SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>',
                         '<SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>'),
                "PDUMP": ('<SETG BYTER!-IPDUMP ,BYTER>',

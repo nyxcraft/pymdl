@@ -445,16 +445,28 @@ def _do_map(interp, args, by_rest):
                 except MapRet as mr:
                     results.extend(mr.values)
         else:
-            n = min(_slen(s) for s in structs)
-            for i in range(n):
+            # era MAPF/MAPR walk POINTERS: apply, then advance each structure
+            # by one REST from its CURRENT position (the interpreter RESTed
+            # its saved pointers each cycle).  So a function that splices the
+            # spine mid-map is honored -- ELMER's PASS-1 flushes glued forms
+            # from the group while MAPR walks it -- and a circular LIST maps
+            # forever (ch7.8), both exactly as real MDL.
+            for s in structs:
+                if not (isinstance(s, T.String) or hasattr(s, "view")):
+                    raise MDLError("ARG-WRONG-TYPE", s)   # appendix-4 canonical
+            views = [s.view(0) if hasattr(s, "view") else s for s in structs]
+            while True:
+                if any(_view_empty(v) for v in views):
+                    break
                 if by_rest:
-                    elems = [_rest_view(s, i) for s in structs]
+                    elems = list(views)
                 else:
-                    elems = [_elem(s, i) for s in structs]
+                    elems = [_view_first(v) for v in views]
                 try:
                     results.append(_ev.apply_evaluated(interp, fn, elems))
                 except MapRet as mr:             # contribute 0+ values, continue
                     results.extend(mr.values)
+                views = [v.view(1) for v in views]
     except MapLeave as ml:
         return ml.value
     except MapStop as ms:
@@ -468,6 +480,21 @@ def _do_map(interp, args, by_rest):
 
 def _rest_view(struct, i):
     return struct.view(i)               # shares storage (MAPR semantics)
+
+
+def _view_empty(v):
+    if isinstance(v, T.String):
+        return len(v.value) == 0
+    e = getattr(v, "_empty", None)      # cons LIST: O(1), mutation-aware
+    if e is not None:
+        return e()
+    return v.length() == 0
+
+
+def _view_first(v):
+    if isinstance(v, T.String):
+        return T.Character(v.value[0])
+    return v.nth(1)
 
 
 # --- GO / TAG (ch10.4) ------------------------------------------------------
