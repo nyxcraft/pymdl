@@ -283,6 +283,14 @@ def intern_builtins(interp) -> None:
     for (name, ob), val in list(interp.gvals.items()):
         if ob is None and isinstance(val, (T.Subr, T.Fsubr)) and name not in root.table:
             root.table[name] = T.Atom(name, _tag(root))
+    # the built-in TYPE-name atoms live in ROOT (era: the type system's own
+    # atoms), so a package's <==? <PRIMTYPE x> WORD> or <CHTYPE x FIX>
+    # resolves the SAME atom the interpreter answers with -- the assembler's
+    # item validator does exactly that comparison
+    from .spec_subrs import _BUILTIN_PRIMTYPE
+    for nm in _BUILTIN_PRIMTYPE:
+        if nm not in root.table:
+            root.table[nm] = T.Atom(nm, _tag(root))
     # canonical marker ATOMs that live in ROOT, so a bare reference anywhere
     # (e.g. PP's FRAMES/FRM comparing <FUNCT frame> to TOPLEVEL, or DEBUGR's
     # MAIN-LOOP comparing a 1STEP TUPLE's tag to EVLIN/EVLOUT, ch20.7.6) resolves

@@ -854,12 +854,13 @@ def test_env_ch5_compiler_directives():
     assert 'FOO' in str(exc.value)
     assert ev('<APPLICABLE? ,COMPILE>') == 'T'  # the ch5.1.1 interface arrived
     assert ev('<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'   # gate STILL false
-    # the assembler proper has no package anywhere: the drivers stay the
-    # clear no-assembler diagnostic
-    for drv in ('FILE-ASSEMBLE', 'ASSEMBLE', 'ASSEM'):
-        with pytest.raises(MDLError) as exc:
-            evaluate(ip, read('<%s FOO>' % drv))
-        assert 'no code-generating compiler' in str(exc.value)
+    # the ASSEMBLER is the real thing too (CODING, mprog/assem.undr88,
+    # dynamically loaded): a bare driver call loads the package and the era
+    # FUNCTION rejects the bad argument itself
+    with pytest.raises(MDLError) as exc:
+        evaluate(ip, read('<FILE-ASSEMBLE FOO>'))
+    assert 'INFIL' in str(exc.value)
+    assert ev('<APPLICABLE? ,ASSEMBLE>') == 'T' 
     # GROUP-GLUE is the REAL thing now (ELMER, dynamically loaded): a bare
     # call loads the package and the era FUNCTION demands its group argument
     with pytest.raises(MDLError) as exc:

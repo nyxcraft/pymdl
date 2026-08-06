@@ -749,7 +749,12 @@ def is_applicable_form(obj: Object) -> bool:
     a FIX -- ``<n struct>`` is NTH/PUT (ch7.1.6) -- so a FIX is APPLICABLE (8.2.4,
     14.1 "FIX (!)").  Distinct from ``is_applicable``, which a FIX must NOT satisfy
     or e.g. ``<IVECTOR 5 6>`` would try to apply its init 6 instead of reusing it."""
-    return is_applicable(obj) or isinstance(obj, Fix)
+    # only TYPE FIX itself: a WORD/BITS/OPCODE (same Python class, retyped)
+    # is NOT applicable -- the era assembler's item dispatch RELIES on
+    # <APPLICABLE? #OPCODE-word> being FALSE to tell instructions from
+    # computed sub-forms
+    return is_applicable(obj) or (isinstance(obj, Fix)
+                                  and obj.type_name == "FIX")
 
 
 # --- Read-time constructs we cannot evaluate yet ---------------------------

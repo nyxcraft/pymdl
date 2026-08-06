@@ -151,6 +151,12 @@ class Reader:
             return None
         return t if isinstance(t, T._Seq) else None
 
+    def _xlates_to_ws(self, c):
+        """True if the read-table translates/aliases ``c`` to a whitespace
+        character -- then it reads as a separator (consumed in _skip_ws)."""
+        me = self._macro_entry(c)
+        return me is not None and me[0] in ("xlate", "alias") and me[1] in _WS
+
     def _macro_entry(self, c):
         """The read-table action for character ``c`` (ch17.1.3.1), or None.
 
@@ -296,6 +302,14 @@ class Reader:
                 self.i = self.n
             elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
                 # a lone '\' used as a page/section separator in the sources
+                self.i += 1
+            elif (table is not None and c not in _WS and c not in "<([{\">"
+                  and self._xlates_to_ws(c)):
+                # a read-table entry that TRANSLATES a non-whitespace character
+                # to whitespace makes it a separator -- e.g. the assembler's
+                # backquote (CODING sets slot 96+1 to CHARACTER space), a
+                # readability marker before opcodes that must vanish so the
+                # opcode atom is read on its own (ch17.1.3.1)
                 self.i += 1
             elif c == ";":
                 # ';' is the built-in comment reader of the DEFAULT read-table; a

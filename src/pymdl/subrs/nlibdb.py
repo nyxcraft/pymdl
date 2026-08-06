@@ -579,3 +579,44 @@ def s_make_code(interp, args):
     if len(out) < size:
         out.extend(T.Fix(0) for _ in range(size - len(out)))
     return T.Uvector(out[:size]).chtype("CODE")
+
+_SQTAB_CACHE = {}
+
+
+def _squoze_table(interp):
+    """The interpreter symbol table (squoze -> address), served from
+    MUDSAV;SQUOZE TAB55 under the file root -- the release's own export of
+    its DDT symbols (the same table that validated the FIXUP records)."""
+    import os
+    from .system import _candidate_paths
+    path = next((p for p in _candidate_paths(interp, [T.String("MUDSAV;SQUOZE TAB55")])
+                 if os.path.isfile(p)), None)
+    if path is None:
+        return {}
+    key = (path, os.path.getmtime(path))
+    tab = _SQTAB_CACHE.get(key)
+    if tab is None:
+        from .. import its36
+        ws = its36.decode(open(path, "rb").read())
+        tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
+               for k in range(0, len(ws) - 1, 2)}
+        # type-code symbols the assembler sources use (hasher.ujil05's
+        # TSTRING/TWORD); values confirmed against the era-assembled
+        # hasher.nbin (CAIE A,46 / MOVSI A,70 octal) and the TYPMAK codes
+        for nm, code in (("TSTRING", 38), ("TWORD", 56)):
+            v = 0
+            for c in nm.ljust(6)[:6]:
+                v = v * 40 + " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%".find(c)
+            tab.setdefault(v, code)
+        _SQTAB_CACHE[key] = tab
+    return tab
+
+
+@subr("ISQUOTA")
+def s_squota(interp, args):
+    """<SQUOTA squoze-word> -> the symbol's address (FIX), or FALSE when the
+    symbol isn't in the interpreter symbol table -- the era SQUOTA SUBR the
+    assembler probes before falling back to GVALs."""
+    w = getattr(args[0], "value", 0) & ((1 << 32) - 1)
+    v = _squoze_table(interp).get(w)
+    return T.Fix(v) if v is not None else T.False_()

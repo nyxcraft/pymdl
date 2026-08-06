@@ -230,8 +230,9 @@ def apply(interp, app, arg_forms, call_form=None):
                 interp.unbind(name)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
-    if type(app) is T.Fix:
+    if type(app) is T.Fix and app.type_name == "FIX":
         # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
+        # (only TYPE FIX: a retyped WORD/OPCODE is not applicable)
         return _apply_index(interp, app.value, _eval_seq(interp, arg_forms))
     # ch19 compiled subroutines: an RSUBR/RSUBR-ENTRY is a VECTOR whose first
     # element is the code (the real machine code on the PDP-10; in pymdl, the

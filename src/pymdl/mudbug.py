@@ -60,6 +60,12 @@ TOOLS = {
     # ELMER the gluer (muddle/elmer.ubt149), PDUMP the group-purifier
     # (muddle/pdump.22), the GLUER driver (muddle/gluer.18), SUBRFY
     # (muddle/subrfy.ubtb75), and LIST-HACKS (mprog/lsthck.undr01)
+    # the MDL assembler itself (mprog/assem.undr88, <PACKAGE "CODING">):
+    # FILE-ASSEMBLE/ASSEMBLE and the ch7.1 source model, interpreted MDL
+    "CODING": "coding.mud",
+    # the OPCODE table CODING EXTERNALs (muddle/op.ubd047): every PDP-10
+    # mnemonic as an OPCODE word on the OP oblist
+    "OP": "op.mud",
     "GLUE": "glue.mud",
     "PDUMP": "pdump.mud",
     "GLUER": "gluer.mud",
@@ -94,6 +100,12 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
               # all resolve to ONE atom
               "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
+              # the assembler reads two interpreter internals off the MUDDLE
+              # oblist; the release-55 values from mudsav/squoze.tab55
+              # ($TLOSE = the type-table base 0o700000, NUMPRI = 82
+              # primitive types)
+              "CODING": ('<OR <GASSIGNED? $TLOSE!-MUDDLE> <SETG $TLOSE!-MUDDLE 229376>>',
+                         '<OR <GASSIGNED? NUMPRI!-MUDDLE> <SETG NUMPRI!-MUDDLE 82>>'),
               # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
               # the site SAV database -- the ITS-shaped pipeline (secret.34)
               "PDUMP": ('<SETG MUDDLE 55>',),
@@ -130,6 +142,9 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",),
 # DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
 # compiled RSUBRs.
 _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',),
+               # SQUOTA was an interpreter SUBR (squoze -> symbol address);
+               # ours serves MUDSAV;SQUOZE TAB55 when reachable
+               "CODING": ('<SETG SQUOTA!-IC ,ISQUOTA>',),
                # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
                # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): with the
                # corpus mounted those load as DATA (real machine code, not

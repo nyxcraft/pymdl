@@ -18,6 +18,8 @@ from pymdl.printer import unparse
 # instruction forms skip (their semantics are supplied as builtins), so far
 # more than one form "fails" by design.  Value = minimum MDL forms that load.
 _ASM_HEAVY = {"NLIB": 110,
+              # two OP table forms need bit ops on era literals we skip
+              "OP": 496,
               # SUBRFY references two atoms its era FLOADs would define
               "SUBRFY": 68}
 
@@ -685,3 +687,61 @@ def test_glue_pdump_era_pipeline(tmp_path):
     back = pymdl.evaluate_str('<SAV-BLOCK "1FINDA" "MUDSAV;SAV FILE">', jp)
     bws = [w.value for w in back.items]
     assert bws[:len(glued)] == glued
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
+                    reason="1981 MIT corpus not present")
+def test_assembler_runs_both_passes(tmp_path):
+    # env-manual ch7: the MDL assembler itself (CODING, mprog/assem.undr88)
+    # assembles a real hand-written source (muddle/hasher.ujil05) with NO
+    # assembly errors and produces an RSUBR of the right length and shape.
+    # The backquote readability marker before opcodes reads as a separator
+    # (CODING's read-table translates it to space, ch17.1.3.1); the OP
+    # package supplies the opcodes; MUDSAV;SQUOZE TAB55 resolves the
+    # interpreter symbols.  (Word-for-word equality with MIT's hasher.nbin
+    # -- the opcode/address field combine -- is still open.)
+    import shutil
+    import pymdl
+    from pymdl.printer import unparse as up
+    for d in ("muddle", "mudsav"):
+        (tmp_path / d).mkdir()
+    shutil.copy(os.path.join(_CORPUS_7005458, "muddle", "hasher.ujil05"),
+                tmp_path / "muddle" / "hasher.ujil05")
+    shutil.copy(os.path.join(_CORPUS_7005458, "mudsav", "squoze.tab55"),
+                tmp_path / "mudsav" / "squoze.tab55")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "CODING")
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    up(ev('<USE "CODING">'))
+    up(ev('<SET MESSAGE-CHANNEL ,OUTCHAN>'))
+    ip.out = io.StringIO()
+    r = pymdl.evaluate_str(
+        '<FILE-ASSEMBLE "MUDDLE;HASHER UJIL05" "MUDDLE;HASHER NBIN" T>', ip)
+    out = ip.out.getvalue()
+    assert up(r) == "(HASHER)"                      # the group it assembled
+    assert "ASSEMBLY ERROR" not in out              # a clean two-pass assembly
+    rsubr = ev("<1 ,HASHER>")                        # the code vector
+    assert rsubr.type_name == "CODE"
+    ws = [w.value for w in rsubr.items]
+    assert len(ws) == 35                            # matches MIT's hasher.nbin
+    # the accumulator fields are placed correctly (era-identical): the first
+    # DPUSH-expanded PUSH targets AC 13 (TP)
+    assert (ws[0] >> 23) & 0o17 == 0o13
+
+
+def test_read_table_translates_char_to_whitespace():
+    # ch17.1.3.1: a read-table entry that maps a character to a whitespace
+    # CHARACTER makes it a separator -- the mechanism the assembler's
+    # backquote-before-opcode marker relies on.
+    ip = pymdl.new_interpreter(); ip.out = io.StringIO()
+    def ev(s):
+        return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev("<SET READ-TABLE <IVECTOR 128 '0>>")
+    ev("<PUT .READ-TABLE <+ <ASCII !\\`> 1> !\\ >")   # backquote -> space
+    # `FOO now reads as a bare FOO (the backquote vanished), not `FOO
+    got = Reader("(`FOO BAR)", ip).read()
+    assert [a.name for a in got.items] == ["FOO", "BAR"]
