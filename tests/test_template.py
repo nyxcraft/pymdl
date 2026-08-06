@@ -80,3 +80,43 @@ def test_field_widths_store_semantics(ip):
     assert ev(ip, '<1 <PUT .X 1 -131072>>') == '-131072'   # in range
     assert ev(ip, '<2 <PUT .X 2 1000>>') == '488'     # 9-bit mask, unchecked
     assert ev(ip, '<3 <PUT .X 3 1.2345678>>') == '1.234375'
+
+
+def test_temhak_file_template_round_trip(tmp_path):
+    # ch6.6.2: FILE-TEMPLATE 'compiles' a TEMPLATE definition file --
+    # <USE "TEMPLATE"> becomes <USE "TEMHLP">, each top-level <TEMPLATE ...>
+    # becomes its BUILD-TEMPLATE description, and the result GROUP-DUMPs to
+    # the same name with second name NBIN.  A fresh interpreter loads the
+    # NBIN with only the TEMHLP runtime and gets working TYPEs.
+    import io
+    (tmp_path / "tpl").mkdir()
+    (tmp_path / "tpl" / "shapes.mud").write_text(
+        '<USE "TEMPLATE">\n'
+        '<TEMPLATE POINT FIX FIX>\n'
+        '<TEMPLATE BOX POINT POINT "OPTIONAL" ATOM>\n')
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def e1(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    assert e1('<USE "TEMHAK">') == "USE"
+    e1('<FILE-TEMPLATE "TPL;SHAPES MUD">')
+    dumped = (tmp_path / "tpl" / "shapes.nbin").read_text()
+    assert '<USE "TEMHLP">' in dumped
+    assert "BUILD-TEMPLATE" in dumped
+    assert "<TEMPLATE " not in dumped            # no call to TEMPLATE remains
+    # a fresh interpreter: the dumped file is self-sufficient
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    def e2(s):
+        jp.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, jp))
+    assert e2('<FLOAD "TPL;SHAPES NBIN">') == '"DONE"'
+    assert e2('<UNPARSE <POINT 3 4>>') == '"#POINT {3 4}"'
+    assert e2('<TYPE <BOX <POINT 1 2> <POINT 3 4> FOO>>') == "BOX"
+    with pytest.raises(MDLError):
+        e2('<POINT 3 4.0>')                      # field checking survives
+    assert e2('<TEMPLATE? POINT>') == "T"
+    assert e2('<UNPARSE <TEMPLATE-DATA BOX>>') == '"(POINT POINT \\"OPTIONAL\\" ATOM)"'

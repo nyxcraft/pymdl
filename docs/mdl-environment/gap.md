@@ -25,7 +25,6 @@ Structural limits behind most entries:
     but running the product needs a PDP-10.
   - `SUBRFY` (§6.4) loads but is unexercised: its product is a new
     interpreter build.
-  - `TEMPLATE-DUMP`/`FILE-TEMPLATE` (§6.6.2) not implemented.
 - **Chapter 7 (assembler).**
   - The assembled code never *executes* (machine code) — same PDP-10 limit
     as glued code (§6).
