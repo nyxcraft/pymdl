@@ -428,3 +428,132 @@ def s_dskdate(interp, args):
     ITS disk-date layout so LIB-STAT's PDSKDATE prints LASTUP/LASTGC right."""
     import time
     return T.Fix(_era_date(time.time()))
+
+
+class _WordBytes(T.Bytes):
+    """A BYTES view PACKED INTO a UVECTOR's words -- what the era BYTER
+    (CLR;NBYTER NBIN, a hand-crafted RSUBR) returned: <BYTER uvector> is a
+    <BYTES 2 0> whose 18 two-bit bytes per word ARE the uvector's words, so
+    writes through the view land in the vector (PDUMP builds new glue bits
+    in an IUVECTOR through it).  Byte 1 is the HIGH field (bits 35-34)."""
+
+    def __init__(self, uv, bits=2, byte_offset=0):
+        self.uv = uv
+        self.bits = bits
+        self.per = 36 // bits
+        self.offset = byte_offset          # in bytes, view()-advanced
+        self.store = []                    # _Seq protocol; unused
+        self.byte_size = bits
+
+    def length(self):
+        return self.uv.length() * self.per - self.offset
+
+    def nth(self, i):
+        k = self.offset + i - 1
+        w = self.uv.nth(k // self.per + 1).value & 0o777777777777
+        sh = 36 - self.bits * (k % self.per + 1)
+        return T.Fix((w >> sh) & ((1 << self.bits) - 1))
+
+    def set(self, i, val):
+        from .arith import wrap_fix
+        k = self.offset + i - 1
+        wi = k // self.per + 1
+        w = self.uv.nth(wi).value & 0o777777777777
+        sh = 36 - self.bits * (k % self.per + 1)
+        mask = ((1 << self.bits) - 1) << sh
+        v = (getattr(val, "value", 0) & ((1 << self.bits) - 1)) << sh
+        self.uv.set(wi, T.Fix(wrap_fix((w & ~mask) | v)))
+
+    def view(self, n):
+        return _WordBytes(self.uv, self.bits, self.offset + n)
+
+    @property
+    def items(self):
+        return [self.nth(i + 1) for i in range(max(0, self.length()))]
+
+
+@subr("BYTER")
+def s_byter(interp, args):
+    """<BYTER uvector> -- the 2-bit glue-bits BYTES view over a UVECTOR's
+    words, sharing its storage (the era CLR;NBYTER helper RSUBR)."""
+    uv = args[0]
+    if not isinstance(uv, T._Seq):
+        raise MDLError("BYTER needs a UVECTOR", uv)
+    return _WordBytes(uv)
+
+
+@subr("SUBUV")
+def s_subuv(interp, args):
+    """<SUBUV uvector len> -- a fresh UVECTOR of the first *len* elements
+    (the era CLR;NBYTER family's uvector-substring helper RSUBR)."""
+    uv, n = args[0], args[1].value
+    if not isinstance(uv, T._Seq):
+        raise MDLError("SUBUV needs a UVECTOR", uv)
+    return T.Uvector(list(uv.items[:n]))
+
+
+@subr("IHASHER")
+def s_hasher(interp, args):
+    """<HASHER atom-or-string> -> WORD: the era hashing RSUBR, reimplemented
+    from its own MDL-assembler source (muddle/hasher.ujil05): C starts as the
+    FLOAT 3.1457's word; a STRING folds each character in by swapped-XOR
+    (TSC) then rotates by the character's code; an ATOM folds each packed
+    PNAME word in by swapped-XOR then rotates by 1."""
+    o = args[0]
+    _W = (1 << 36) - 1
+    def swap(w):
+        return ((w & 0o777777) << 18) | ((w >> 18) & 0o777777)
+    def rot(w, n):
+        n = ((n & 0o377) ^ 0o200) - 0o200          # hardware count, mod 256
+        n %= 36
+        return ((w << n) | (w >> (36 - n))) & _W
+    c = T.float_to_word(3.1457)
+    if getattr(o, "primtype", None) == "STRING" or isinstance(o, T.String):
+        for ch in o.value:
+            c = rot(c ^ swap(ord(ch)), ord(ch))
+    elif isinstance(o, T.Atom):
+        pn = o.name
+        for k in range(0, len(pn) + 1, 5):         # ASCIZ: the NUL word counts
+            w = 0
+            for j, ch in enumerate(pn[k:k + 5]):
+                w |= (ord(ch) & 0x7F) << (29 - 7 * j)
+            c = rot(c ^ swap(w), 1)
+    else:
+        raise MDLError("HASHER needs an ATOM or STRING", o)
+    return T.Fix(c - (1 << 36) if c & (1 << 35) else c).chtype("WORD")
+
+
+@subr("IFIXMUNG")
+def s_fixmung(interp, args):
+    """<FIXMUNG rested-fixups delta> -- relocate a fixup UVECTOR's code
+    offsets by *delta*, in place (the era helper GLUE FLOADs).  The argument
+    starts at the RELEASE word; each record is [squoze+flags, addr,,offset,
+    offset,,offset..., 0] (the format validated against squoze.tab55): the
+    interpreter-address left half of the first word stays, every code-offset
+    half shifts."""
+    uv, delta = args[0], args[1].value
+    if not isinstance(uv, T._Seq):
+        raise MDLError("FIXMUNG needs a UVECTOR", uv)
+    _H = 0o777777
+    i = 2                                   # 1 = the release word
+    n = uv.length()
+    while i <= n:
+        i += 1                              # the squoze/flags word
+        if i > n:
+            break
+        w = uv.nth(i).value & 0o777777777777
+        uv.set(i, T.Fix(((w & ~_H) | ((w + delta) & _H)) - (1 << 36)
+                        if w & (1 << 35) else (w & ~_H) | ((w + delta) & _H)))
+        i += 1
+        while i <= n:
+            w = uv.nth(i).value & 0o777777777777
+            if w == 0:
+                i += 1
+                break
+            lh, rh = (w >> 18) & _H, w & _H
+            lh = (lh + delta) & _H if lh else 0
+            rh = (rh + delta) & _H if rh else 0
+            nw = (lh << 18) | rh
+            uv.set(i, T.Fix(nw - (1 << 36) if nw & (1 << 35) else nw))
+            i += 1
+    return uv

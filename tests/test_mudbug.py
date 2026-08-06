@@ -17,7 +17,9 @@ from pymdl.printer import unparse
 # tools whose sources embed hand-assembled <TITLE ...> blocks: the PDP-10
 # instruction forms skip (their semantics are supplied as builtins), so far
 # more than one form "fails" by design.  Value = minimum MDL forms that load.
-_ASM_HEAVY = {"NLIB": 110}
+_ASM_HEAVY = {"NLIB": 110,
+              # SUBRFY references two atoms its era FLOADs would define
+              "SUBRFY": 68}
 
 
 @pytest.mark.parametrize("name", sorted(TOOLS))

@@ -1,0 +1,191 @@
+"""Build pymdl's shipped system library (PS:<MDLLIB> / LIBMUD;) the era way.
+
+The vendored tool packages are administered into a REAL era library --
+libmud.nlib + libmud.dat -- by the AUTHENTIC LUP (libmud/nlup.70,
+load_tool("NLUP")), one activate->add->commit session per package, exactly
+the §4.1.10 maintenance workflow.  The artifacts (plus the package sources
+the library points at, and a `libmud.list` manifest used only as a fast
+miss-probe) install into src/pymdl/mdl/mdllib/, which _candidate_paths
+serves as the system library directory.
+
+A package LUP-ADD-PACK refuses to load-bless (FLOADs in the file, errors
+during loading, won't channel-READ) is administered via the AUTHENTIC
+DO-ADD instead -- the maintainer's direct add, an exported LUP entry.  So
+are the pymac packages, recorded as .pym 'binaries': Python is this
+machine's compiled code, the peer of era assembly.
+
+Run from the repo root:  PYTHONPATH=src python tools/build_mdllib.py
+"""
+import io
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+import pymdl
+from pymdl import types as T
+from pymdl.mudbug import load_tool, TOOLS, _MUDBUG, _PRE_CLEAR
+
+# the library system itself never goes in its own library: NLIB/NLUP load
+# through the careful tool loader (personality pre-setup), NEWLF declares no
+# PACKAGE
+EXCLUDE = {"NLIB", "NLUP", "NEWLF"}
+
+# pymdl-only boot scaffolding era MDL never had; cleared in the BUILD
+# interpreter so the authentic (strict) ENTRY machinery sees a clean world
+SCAFFOLDING = ("NULL", "TELL-FLAG", "PARSE-WON", "ALT-FLAG")
+
+
+def candidates():
+    out, ents = [], {}
+    for tool, fname in sorted(TOOLS.items()):
+        if tool in EXCLUDE:
+            continue
+        path = os.path.join(_MUDBUG, fname)
+        text = open(path, encoding="latin-1").read()
+        m = re.search(r'<R?PACKAGE\s+"([^"]+)"', text)
+        if not m:
+            continue
+        e = []
+        for em in re.finditer(r'<R?ENTRY\s+([^>]*)>', text):
+            e.extend(em.group(1).split())
+        out.append((tool, m.group(1), fname))
+        ents[m.group(1)] = e
+    return out, ents
+
+
+def build(staging):
+    lib = os.path.join(staging, "mdllib")
+    os.makedirs(lib)
+    chosen, ents = candidates()
+    clear = set(SCAFFOLDING)
+    for tool, pkg, fname in chosen:
+        clear.update(ents[pkg])
+        clear.update(_PRE_CLEAR.get(tool, ()))
+        shutil.copy(os.path.join(_MUDBUG, fname), os.path.join(lib, fname))
+    added, refused = [], []
+    for tool, pkg, fname in chosen:
+        ip = pymdl.new_interpreter()
+        ip.out = io.StringIO()
+        ip._file_root = staging
+        load_tool(ip, "NLUP")
+        root = ip.oblists["ROOT"]
+        for nm in clear:
+            if (nm, None) in ip.gvals:
+                ip.gvals.pop((nm, None), None)
+                root.table.pop(nm, None)
+
+        def ev(s):
+            ip.out = io.StringIO()
+            return pymdl.unparse(pymdl.evaluate_str(s, ip))
+
+        try:
+            ev("<SETG L-NOISY <>>")
+            assert ev('<LUP-ACT "MDLLIB;LIBMUD">') == "T"
+            fn1, fn2 = fname.split(".", 1)
+            r = ev('<LUP-ADD-PACK "MDLLIB;%s %s">' % (fn1.upper(), fn2.upper()))
+            if r.startswith("#FALSE"):
+                refused.append((pkg, fname, r))
+                continue
+            assert ev("<LUP-DCT>") == '"DONE"'
+            added.append((pkg, fname))
+        except Exception as e:
+            refused.append((pkg, fname, str(e)[:70]))
+    return lib, added, refused, ents
+
+
+def do_adds(staging, records):
+    """Administer packages via the AUTHENTIC DO-ADD (an exported LUP entry --
+    the maintainer's direct add), for package bodies LUP-ADD-PACK cannot
+    load-bless: the pymac packages (Python is this machine's compiled code,
+    the peer of era assembly) and the tool files LUP refuses to FLOAD.
+    ``records`` = [(pkg, entries, rentries, filespec)]."""
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = staging
+    load_tool(ip, "NLUP")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.unparse(pymdl.evaluate_str(s, ip))
+
+    ev("<SETG L-NOISY <>>")
+    ev('<USE "LUP">')                        # CUR-UPD is on the entry OBLIST
+    assert ev('<LUP-ACT "MDLLIB;LIBMUD">') == "T"
+    # session state DO-ADD reads, normally set by LOAD-PACKAGE's INIT-LUP-PS
+    ev("<SETG CUR-TYPE <>>")                 # a PACKAGE add, not a DATUM
+    for pkg, entries, rentries, filespec in records:
+        r = ev('<DO-ADD "%s" (%s) (%s) () () <CRDATE <OPEN "READ" "%s">> '
+               '"%s" ,CUR-UPD <>>'
+               % (pkg, " ".join(entries), " ".join(rentries),
+                  filespec, filespec))
+        if r.startswith(("RAISED", "#FALSE")):
+            raise SystemExit("DO-ADD %s failed: %s" % (pkg, r))
+    assert ev("<LUP-DCT>") == '"DONE"'
+
+
+def pymac_records(staging):
+    """(pkg, entries, rentries, filespec) for every pymac package, with its
+    Python source shipped beside the library as the ``.pym`` 'binary'."""
+    from pymdl import pymaclib
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    lib = os.path.join(staging, "mdllib")
+    out = []
+    for name, info in sorted(pymaclib.catalog(ip).items()):
+        base = os.path.splitext(os.path.basename(info["path"]))[0]
+        shutil.copy(info["path"], os.path.join(lib, base + ".pym"))
+        out.append((name, info["entries"], info["rentries"],
+                    "MDLLIB;%s PYM" % base.upper()))
+    return out
+
+
+def main():
+    staging = tempfile.mkdtemp()
+    # isolate the build from any INSTALLED library: while building, the
+    # system-library directory IS the staging one, so the resolver can't
+    # see (or touch) a previously shipped artifact
+    from pymdl.subrs import system as _system
+    _system._MDLLIB = os.path.join(staging, "mdllib")
+    lib, added, refused, ents = build(staging)
+    # the pymac packages: compiled-substrate peers, administered via DO-ADD
+    pyms = pymac_records(staging)
+    do_adds(staging, pyms)
+    # the tool files the authentic LUP refuses to load-bless: administered
+    # via DO-ADD too, their sources served from the system directory
+    do_adds(staging, [(pkg, [e for e in ents[pkg]
+                             if e.isprintable() and " " not in e], [],
+                       "MDLLIB;%s %s" % tuple(fname.upper().split(".", 1)))
+                      for pkg, fname, _ in refused])
+    dest = os.path.join(os.path.dirname(__file__), "..",
+                        "src", "pymdl", "mdl", "mdllib")
+    dest = os.path.abspath(dest)
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(dest)
+    for f in ("libmud.nlib", "libmud.dat"):
+        shutil.copy(os.path.join(lib, f), os.path.join(dest, f))
+    manifest = []
+    all_pkgs = ([(pkg, fname, ents[pkg]) for pkg, fname in added]
+                + [(pkg, fname, ents[pkg]) for pkg, fname, _ in refused]
+                + [(pkg, None, e) for pkg, e, _r, _f in pyms])
+    for base in sorted(os.listdir(lib)):
+        if base.endswith((".mud", ".pym")):
+            shutil.copy(os.path.join(lib, base), os.path.join(dest, base))
+    for pkg, fname, entries in all_pkgs:
+        manifest.append("P %s" % pkg)
+        for e in entries:
+            if e.isprintable() and " " not in e:
+                manifest.append("E %s %s" % (e, pkg))
+    open(os.path.join(dest, "libmud.list"), "w").write(
+        "\n".join(manifest) + "\n")
+    print("administered:", " ".join(sorted(p for p, _, _ in all_pkgs)))
+    for pkg, fname, why in refused:
+        print("via DO-ADD %-8s (%s): %s" % (pkg, fname, why))
+    print("installed:", dest)
+
+
+if __name__ == "__main__":
+    main()

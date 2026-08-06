@@ -2,21 +2,18 @@
 
 Structural limits behind most entries:
 
-- No compiler / no PDP-10 machine-code execution (RSUBR code never runs).
-- Nothing is page-mapped or relocated; fixups are read, never applied.
+- No PDP-10 machine-code execution: era-compiled RSUBR code never runs, and
+  nothing is page-mapped or relocated (fixups are read, never applied).
+  Python is THIS machine's compiled code -- pymac package bodies are peers
+  of era assembly, not deviations.
+- No code-generating compiler/assembler.
 - Host stdio underneath: piped/redirected input is line-buffered.
 
 ---
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-- **Chapters 0–3, 8.** No gaps.
-- **Chapter 4 (library system).**
-  - With no era library/database on the search path, vendored substitutes
-    answer where era MDL would fail: USE and dynamic loading fall back to a
-    text catalog / source scanning, and `<USE "DBMAIN">` to a pymac front.
-  - Function entries loaded from a datfile get pymac substitutes for their
-    bodies (the compiled RSUBR can't run).
+- **Chapters 0–4, 8.** No gaps.
 - **Chapter 5 (compiler).**
   - No code generation: `COMPILE`/`FILE-COMPILE` wrap FUNCTIONs into RSUBRs
     that run interpreted; the §5.3 compiler passes don't exist.

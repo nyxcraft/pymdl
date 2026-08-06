@@ -837,25 +837,34 @@ def test_ch6_primtype_word_octal_print():
 
 
 def test_env_ch5_compiler_directives():
-    # MDL-environment manual ch5/ch7: pymdl has no compiler/assembler.  The corpus
-    # uses the *absence* of the COMPILE atom in <ROOT> as its compile-mode flag, so
-    # the directives must NOT be interned (the gate must stay #FALSE); applying a
-    # top-level driver raises a clear diagnostic instead of the generic unbound error.
+    # MDL-environment manual ch5/ch7 + ch4.1.2: the corpus uses the *absence*
+    # of the COMPILE atom in <ROOT> as its compile-mode flag, so the gate must
+    # stay #FALSE.  A bare reference to a driver DYNAMICALLY LOADS the COMPILE
+    # package from the system library (the /COMPILE announcement, §4.1.2) --
+    # its entries live on the package OBLIST, never in ROOT -- and the loaded
+    # COMPILE then fails on the undefined FUNCTION argument, not with a
+    # missing-package error.
     ip = new_interpreter()
     def ev(s): return unparse(evaluate(ip, read(s)))
     # the compile-mode gates the corpus reads stay false
     assert ev('<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'
     assert ev('<LOOKUP "GROUP-GLUE" <GET INITIAL OBLIST>>') == '#FALSE ()'
-    # top-level drivers give the clear "no compiler" diagnostic
-    for drv in ('COMPILE', 'FILE-COMPILE', 'FCOMP', 'PCOMP', 'NPCOMP', 'COMBAT',
-                'FILE-ASSEMBLE', 'ASSEMBLE', 'ASSEM'):
+    with pytest.raises(MDLError) as exc:
+        evaluate(ip, read('<COMPILE FOO>'))     # dyn-loads, then FOO unbound
+    assert 'FOO' in str(exc.value)
+    assert ev('<APPLICABLE? ,COMPILE>') == 'T'  # the ch5.1.1 interface arrived
+    assert ev('<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'   # gate STILL false
+    # the assembler proper has no package anywhere: the drivers stay the
+    # clear no-assembler diagnostic
+    for drv in ('FILE-ASSEMBLE', 'ASSEMBLE', 'ASSEM'):
         with pytest.raises(MDLError) as exc:
             evaluate(ip, read('<%s FOO>' % drv))
         assert 'no code-generating compiler' in str(exc.value)
-    # things "under" a compile are unreachable, so they keep the generic error
+    # GROUP-GLUE is the REAL thing now (ELMER, dynamically loaded): a bare
+    # call loads the package and the era FUNCTION demands its group argument
     with pytest.raises(MDLError) as exc:
         evaluate(ip, read('<GROUP-GLUE>'))
-    assert 'undefined function' in str(exc.value)
+    assert 'NAM' in str(exc.value)
 
 
 def test_ch20_process_introspection():

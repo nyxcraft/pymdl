@@ -317,6 +317,10 @@ def use_defer(interp, args):
         if entries is None:
             result = _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
+        # a name that already has a default binding (a pymdl-registered
+        # builtin era MDL didn't have) needs no stub -- it is already
+        # applicable, and the strict authentic ENTRY would refuse it
+        entries = [e for e in entries if (e, None) not in interp.gvals]
         with redefine_allowed(interp):
             _ev.evaluate(interp, Reader('<PACKAGE "%s">' % name, interp).read())
             try:

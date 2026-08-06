@@ -11,6 +11,12 @@ from ..env import MDLError
 from .registry import subr
 from .oblist import get_oblist, Oblist
 
+# the shipped system library directory (PS:<MDLLIB> / LIBMUD;): a REAL era
+# .nlib+.dat pair built by the authentic LUP over the vendored packages
+import os as _os
+_MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                        "mdl", "mdllib")
+
 
 # --- interrupt system: see subrs/interrupts.py (ch21) ----------------------
 
@@ -806,11 +812,14 @@ def _candidate_paths(interp, parts):
     """An OPEN filespec -> candidate filesystem paths under the file root.  The
     sname (explicit, else the ,SNM global) maps to a subdir, exactly how the repo
     mirrors ``LCF;`` -> ``lcf/`` (so ``DSK:MDL;MADADV INFO`` ->
-    ``<root>/mdl/madadv.info``); the bare root is a fallback."""
+    ``<root>/mdl/madadv.info``); the bare root is a fallback.
+
+    The SYSTEM library directories -- Tenex ``PS:<MDLLIB>`` and ITS
+    ``LIBMUD;`` (npck's default L-SEARCH-PATH names both) -- additionally
+    resolve to pymdl's shipped ``mdl/mdllib/``, AFTER any file-root
+    candidate: the local site shadows the installation, era-style."""
     import os
     root = getattr(interp, "_file_root", None)
-    if not root:
-        return []
     p = _parse_filespec(parts)
     if p is None:
         p = ("", "", "", "")
@@ -827,9 +836,12 @@ def _candidate_paths(interp, parts):
     snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
     fname = _fname(fn1, fn2)
     out = []
-    if snm:
-        out.append(os.path.join(root, snm.lower(), fname))
-    out.append(os.path.join(root, fname))
+    if root:
+        if snm:
+            out.append(os.path.join(root, snm.lower(), fname))
+        out.append(os.path.join(root, fname))
+    if snm and snm.lower() in ("mdllib", "libmud"):
+        out.append(os.path.join(_MDLLIB, fname))
     return out
 
 
@@ -853,7 +865,13 @@ def _set_channel_names(interp, ch, parts, path=None):
     dev, sname, fn1, fn2 = p
     real_dir = sname
     root = getattr(interp, "_file_root", None)
-    if path and root:
+    if path and os.path.dirname(os.path.abspath(path)) == _MDLLIB:
+        # the shipped system library: its real directory is MDLLIB, so a
+        # rebuilt filespec re-resolves there even with no file root
+        real_dir = "MDLLIB"
+        if not fn1:
+            fn1 = os.path.splitext(os.path.basename(path))[0]
+    elif path and root:
         d = os.path.dirname(os.path.abspath(path))
         real_dir = "" if d == os.path.abspath(root) else os.path.basename(d).upper()
         if not fn1:
@@ -1057,9 +1075,14 @@ def s_open(interp, args):
         # FALSE (else callers like SEARCH/L-DATUM take a truthy idle channel for a
         # real file and then <READ> it -- which falls through to TTY input and exits).
         # Other modes (PRINT/...) keep the idle-channel behavior (write to nowhere).
+        # Exception: the shipped SYSTEM LIBRARY (PS:<MDLLIB>) resolves for READ
+        # even with no file serving -- as the era system directories did.
         if mode.startswith("READ"):
-            return _open_fail(args[1:])
-        return _channel()
+            cands = _candidate_paths(interp, args[1:])
+            if not any(os.path.isfile(c) for c in cands):
+                return _open_fail(args[1:])
+        else:
+            return _channel()
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)

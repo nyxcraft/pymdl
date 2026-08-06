@@ -87,7 +87,7 @@ def _to_primtype(v, prim):
     but FORM's view is a `Form` whose PRIMTYPE `LIST` must actually behave/PRINT as a
     LIST, so reclass to the canonical class (sharing storage) when they differ."""
     cls = _PRIM_CLASS.get(prim)
-    if cls is not None and type(v) is not cls:
+    if cls is not None and not isinstance(v, cls):
         r = object.__new__(cls)
         r.store, r.offset, r.type_name = v.store, v.offset, prim
         end = getattr(v, "_end", None)

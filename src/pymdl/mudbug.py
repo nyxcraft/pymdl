@@ -56,6 +56,15 @@ TOOLS = {
     # interpreted MDL): pristine except its machine-code REOPEN, see
     # mend.mud.orig
     "MEND": "mend.mud",
+    # the ch6 speed toolchain, all surviving as interpreted MDL:
+    # ELMER the gluer (muddle/elmer.ubt149), PDUMP the group-purifier
+    # (muddle/pdump.22), the GLUER driver (muddle/gluer.18), SUBRFY
+    # (muddle/subrfy.ubtb75), and LIST-HACKS (mprog/lsthck.undr01)
+    "GLUE": "glue.mud",
+    "PDUMP": "pdump.mud",
+    "GLUER": "gluer.mud",
+    "SUBRFY": "subrfy.mud",
+    "LIST-HACKS": "lsthck.mud",
     # the era TTY package survives as MDL assembler over ITS .CALLs
     # (mprog/tty.udl027); the stand-in answers as a glass console
     "TTY": "tty.mud",
@@ -79,6 +88,12 @@ _PRE_CLEAR = {"FR&": ("&", "&1"),
 # input channel's interrupt IHEADER, which in MDL exists from when the channel
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
+              # the glue-bits flag/indicator is the ROOT atom GLUE (subrfy's
+              # own <BLOCK (<ROOT>)> <SET GLUE T> is the witness): intern it
+              # there BEFORE elmer loads, so the package's reads, the NBIN
+              # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
+              # all resolve to ONE atom
+              "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
               # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way
               "MEND": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't
@@ -112,6 +127,18 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",),
 # DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
 # compiled RSUBRs.
 _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',),
+               # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
+               # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): with the
+               # corpus mounted those load as DATA (real machine code, not
+               # applicable) -- wire the atoms to the equivalent builtins
+               "GLUE": ('<SETG RAND!-IGLUE ,RANDOM>',
+                        '<SETG HASHER ,IHASHER>',
+                        '<SETG FIXMUNG!-IGLUE ,IFIXMUNG>',
+                        '<SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>',
+                        '<SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>'),
+               "PDUMP": ('<SETG BYTER!-IPDUMP ,BYTER>',
+                         '<SETG SUBUV!-IPDUMP ,SUBUV>'),
+               "SUBRFY": ('<SETG BYTER!-ISUBRFY ,BYTER>',),
                # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
                # MUDREF-PRINTER supplies the PRINTTYPE it installs.
                "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),

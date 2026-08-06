@@ -22,8 +22,12 @@ def s_spname(interp, args):
 def s_atom(interp, args):
     """<ATOM string> -- a brand-new ATOM of that PNAME, guaranteed on no OBLIST
     (ch15.7.4).  It PRINTs with a ``!-#FALSE ()`` trailer and is distinct from
-    every other ATOM (even same-PNAME ones)."""
+    every other ATOM (even same-PNAME ones).  A CHARACTER argument makes the
+    one-character PNAME -- era witness: PP's own
+    <SETG NULL <INSERT <ATOM <ASCII 127>> <ROOT>>> (pprint.mud)."""
     s = args[0]
+    if isinstance(s, T.Character):
+        s = T.String(s.ch)
     if not isinstance(s, T.String):
         raise MDLError("ATOM needs a STRING", s)
     a = T.Atom(s.value)

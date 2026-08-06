@@ -171,6 +171,14 @@ def _library_second_name(interp):
         return "NLIB"
 
 
+def _era_libname(name):
+    """The library element in the ITS spec shape the (ITS-personality) LIB
+    reader parses: the Tenex system element PS:<MDLLIB>LIBMUD reads as
+    MDLLIB;LIBMUD (the reader rebuilds specs with channel defaults prepended,
+    and a Tenex form loses its directory in that reparse)."""
+    return "MDLLIB;LIBMUD" if name.upper().startswith("PS:<MDLLIB>") else name
+
+
 def _path_library_specs(interp):
     """(libname, spec) for each STRING element of L-SEARCH-PATH whose era
     library file ("<libname> <L-LIBRARY-NAME>") exists under the file root."""
@@ -182,7 +190,7 @@ def _path_library_specs(interp):
         elems = []
     for el in elems:
         if isinstance(el, T.String):
-            spec = T.String(el.value + " " + second)
+            spec = T.String(_era_libname(el.value) + " " + second)
             if any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
                 yield el.value, spec
 
@@ -190,9 +198,11 @@ def _path_library_specs(interp):
 def _library_load_1(interp, libname, pkg, check):
     from .subrs.system import _candidate_paths
     from . import eval as _ev
-    spec = T.String(libname + " " + _library_second_name(interp))
+    spec = T.String(_era_libname(libname) + " " + _library_second_name(interp))
     if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
         return False
+    if _shipped_only(interp, spec) and pkg.upper() not in _shipped_manifest()[0]:
+        return False                    # manifest miss-probe: not in the shipped lib
     pf = _era_lib_find(interp, "PACKAGE-FIND")
     if pf is None:
         return False
@@ -226,11 +236,79 @@ def _library_load_1(interp, libname, pkg, check):
     return order[0]() or order[1]()
 
 
+_MANIFEST = None
+
+
+def _shipped_manifest():
+    """(package-names, entry-names) of the SHIPPED system library
+    (mdl/mdllib/libmud.list, written by tools/build_mdllib.py).  A fast
+    miss-probe only: hits go through the authentic LIB reader."""
+    global _MANIFEST
+    if _MANIFEST is None:
+        from .subrs.system import _MDLLIB
+        pkgs, entries = set(), set()
+        try:
+            for line in open(os.path.join(_MDLLIB, "libmud.list")):
+                parts = line.split()
+                if len(parts) > 1 and parts[0] == "P":
+                    pkgs.add(parts[1])
+                elif len(parts) > 1 and parts[0] == "E":
+                    entries.add(parts[1])
+        except OSError:
+            pass
+        _MANIFEST = (pkgs, entries)
+    return _MANIFEST
+
+
+def _shipped_only(interp, spec):
+    """True when *spec* resolves ONLY to the shipped system library -- the
+    case the manifest may answer for, sparing the era-reader load on misses.
+    A file-root library (a real site library) is never short-circuited."""
+    from .subrs.system import _candidate_paths, _MDLLIB
+    existing = [p for p in _candidate_paths(interp, [spec]) if os.path.isfile(p)]
+    return bool(existing) and all(
+        os.path.dirname(os.path.abspath(p)) == _MDLLIB for p in existing)
+
+
+def _tool_for_file(path):
+    """The MUDBUG tool key when *path* is a vendored tool source (under the
+    shipped library or the mudbug tree) -- such files load through
+    load_tool so their pre-setup/pre-clear runs, exactly as a direct USE of
+    the tool would."""
+    from . import mudbug
+    from .subrs.system import _MDLLIB
+    d = os.path.dirname(os.path.abspath(path))
+    if d not in (os.path.abspath(_MDLLIB), os.path.abspath(mudbug._MUDBUG)):
+        return None
+    base = os.path.basename(path).lower()
+    for tool, fname in mudbug.TOOLS.items():
+        if fname == base:
+            return tool
+    return None
+
+
 def _try_load(interp, name, path, check=None):
     """Load ``path`` if it exists; return True iff ``check`` (default ``name``;
     the TRANSLATEd name when a translation is active) is then defined."""
     if not os.path.isfile(path):
         return False
+    if path.endswith(".pym"):
+        # a pymac 'binary': Python is this machine's compiled code, the peer
+        # of an era FBIN -- the library records it, the pymac loader maps it in
+        from . import pymaclib
+        try:
+            pymaclib.load(interp, name)
+        except Exception:
+            pass
+        return _pkg_atom(interp, check or name) is not None
+    tool = _tool_for_file(path)
+    if tool is not None:
+        from . import mudbug
+        try:
+            mudbug.load_tool(interp, tool)
+        except Exception:
+            pass
+        return _pkg_atom(interp, check or name) is not None
     try:
         _load_resilient(interp, path)
     except Exception:
@@ -441,6 +519,9 @@ def _era_entry_find(interp, pname):
     try:
         from . import eval as _ev
         for libname, spec in _path_library_specs(interp):
+            if (_shipped_only(interp, spec)
+                    and pname.upper() not in _shipped_manifest()[1]):
+                continue                # manifest miss-probe
             ef = _era_lib_find(interp, "ENTRY-FIND")
             if ef is None:
                 return []
@@ -472,6 +553,9 @@ def _era_defer_find(interp, pkg):
     try:
         from . import eval as _ev
         for libname, spec in _path_library_specs(interp):
+            if (_shipped_only(interp, spec)
+                    and pkg.upper() not in _shipped_manifest()[0]):
+                continue                # manifest miss-probe
             df = _era_lib_find(interp, "DEFER-FIND")
             if df is None:
                 return None
@@ -481,12 +565,15 @@ def _era_defer_find(interp, pkg):
             except Exception:
                 continue
             items = list(getattr(r, "items", []))
-            if len(items) >= 5:     # [rpackage? name file entries rentries]
-                ents = [s.value for s in getattr(items[3], "items", [])
+            if len(items) >= 5:
+                # [rpackage? name file entries rentries] per §4.1.9 -- but the
+                # authentic nlib fills the two lists in the opposite order for
+                # plain-ENTRY packages, so take both as the deferable names
+                ents = [s.value for s in
+                        list(getattr(items[3], "items", []))
+                        + list(getattr(items[4], "items", []))
                         if isinstance(s, T.String)]
-                rents = [s.value for s in getattr(items[4], "items", [])
-                         if isinstance(s, T.String)]
-                return ents, rents
+                return ents, []
     finally:
         interp._in_library_load = False
     return None

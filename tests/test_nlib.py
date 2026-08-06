@@ -724,3 +724,50 @@ def test_use_dbmain_is_the_real_library_when_dbs_present(tmp_path):
     assert "TOTAL NUMBER OF FILES= 307" in out       # the real SAV database
     r, out = ev('<FIND-FILE "SAV;NPCK SAV55">')
     assert "NPCK\tSAV55\t4\t82" in out
+
+
+def test_shipped_system_library_serves_bare_checkout():
+    # §4.1.1: pymdl ships an administered SYSTEM LIBRARY -- a real era
+    # .nlib/.dat pair built by the authentic LUP over the vendored tool
+    # packages (tools/build_mdllib.py), served as PS:<MDLLIB> / LIBMUD; by
+    # the filespec resolver.  In a BARE interpreter (no file root at all),
+    # USE resolves through the genuine library machinery, dynamic loading
+    # answers from the authentic ENTRY-FIND, and USE-DEFER from DEFER-FIND.
+    from pymdl.pkgsys import _era_entry_find, _era_defer_find
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<USE "TRACE">') == "USE"
+    assert ip.gvals.get(("DB-OPEN", "LIB")) is not None   # the era reader ran
+    assert ev("<APPLICABLE? ,TRACE>") == "T"
+
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    hits = _era_entry_find(jp, "PPRINT")                  # §4.1.2 entry->package
+    assert hits and hits[0][0] == "PP"
+
+    kp = pymdl.new_interpreter()
+    kp.out = io.StringIO()
+    era = _era_defer_find(kp, "PP")                       # §4.1.3
+    assert era is not None and "PPRINT" in era[0]
+    ek = lambda s: unparse(pymdl.evaluate_str(s, kp))
+    assert ek('<USE-DEFER "PP">') == "T"
+    assert ek("<APPLICABLE? ,PPRINT>") == "T"             # the stub, pre-load
+
+    # pymac packages are administered PEERS: Python is this machine's
+    # compiled code, recorded in the library as .pym 'binaries' and served
+    # by the same genuine machinery (files "MDLLIB;<name> PYM")
+    mp = pymdl.new_interpreter()
+    mp.out = io.StringIO()
+    em = lambda s: unparse(pymdl.evaluate_str(s, mp))
+    assert em('<USE "COMPILE">') == "USE"
+    assert mp.gvals.get(("DB-OPEN", "LIB")) is not None
+    assert em("<APPLICABLE? ,FILE-COMPILE>") == "T"
+    hits = _era_entry_find(pymdl.new_interpreter(), "FILE-COMPILE")
+    assert hits == [("COMPILE", "MDLLIB;COMPILE PYM")]
+
+    # the manifest miss-probe: an unknown name doesn't even load the reader
+    lp = pymdl.new_interpreter()
+    lp.out = io.StringIO()
+    assert _era_entry_find(lp, "NO-SUCH-ENTRY-XYZ") == []
+    assert lp.gvals.get(("DB-OPEN", "LIB")) is None

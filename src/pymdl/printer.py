@@ -213,6 +213,16 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if getattr(obj, "type_name", None) == "PCODE" and hasattr(obj, "_pcode_name"):
         return '%<PCODE "' + obj._pcode_name + '" ' + str(obj._pcode_offset) + '>'
 
+    # a LOCR (an RGLOC into a purified RSUBR's globals, ch19.4) PRINTs as the
+    # round-trippable read-eval form %<RGLOC atom> -- the same shape NBIN
+    # textual tails carry, and what GLUE reparses to recover the ATOM
+    # (elmer: <2 <PARSE <REST <UNPARSE locr>>>>)
+    if (getattr(obj, "type_name", None) == "LOCR"
+            and getattr(obj, "kind", None) == "dict"
+            and isinstance(getattr(obj, "key", None), tuple)):
+        nm, tag = obj.key
+        return "%<RGLOC " + nm + ("!-" + tag if tag else "") + ">"
+
     # a TYPE-C / TYPE-W (ch19.5) PRINTs as the round-trippable read-eval form
     # %<TYPE-C type primtype> -- codes differ per run, so it carries the type name
     # and PRIMTYPE rather than its raw WORD.
