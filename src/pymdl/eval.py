@@ -245,6 +245,12 @@ def apply(interp, app, arg_forms, call_form=None):
         if isinstance(target, T.Atom):
             target = interp.gvals.get((target.name, target.oblist)) or \
                 interp.gval(target.name)
+        if getattr(target, "type_name", None) == "CODE":
+            # real machine code (e.g. the assembler's own output): execute it
+            # on the in-process PDP-10 under the MDL calling convention
+            from .pdp10 import execute_rsubr
+            return execute_rsubr(interp, app, _eval_seq(interp, arg_forms),
+                                 code=target)
         return apply(interp, target, arg_forms)
     raise MDLError("not applicable", app)
 

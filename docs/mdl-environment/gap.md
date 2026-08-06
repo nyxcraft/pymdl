@@ -2,10 +2,14 @@
 
 Structural limits behind most entries:
 
-- No PDP-10 machine-code execution: era-compiled RSUBR code never runs, and
-  nothing is page-mapped or relocated (fixups are read, never applied).
-  Python is THIS machine's compiled code -- pymac package bodies are peers
-  of era assembly, not deviations.
+- Machine-code execution is young: an in-process PDP-10 emulator runs
+  RSUBR code under the MDL calling convention, but only the implemented
+  interpreter services (FINIS, MPOPJ) and argument types (STRING, FIX,
+  FLOAT, WORD) exist so far -- general compiled RSUBRs (MCALL, allocators,
+  structured arguments) do not run yet.  Nothing is page-mapped or
+  relocated (fixups are read, never applied).  Python remains THIS
+  machine's compiled code -- pymac package bodies are peers of era
+  assembly, not deviations.
 - No code-generating compiler/assembler.
 - Host stdio underneath: piped/redirected input is line-buffered.
 
@@ -20,14 +24,15 @@ Structural limits behind most entries:
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
 - **Chapter 6 (making it run faster).**
-  - The glued code never *executes* (machine code), and its purified pages
-    are never mapped (§6.3/6.5) -- glue/dump/library round-trips are exact,
-    but running the product needs a PDP-10.
+  - Glued code doesn't run (needs the MCALL/allocator services the
+    emulator lacks), and its purified pages are never mapped (§6.3/6.5);
+    glue/dump/library round-trips are exact.
   - `SUBRFY` (§6.4) loads but is unexercised: its product is a new
     interpreter build.
 - **Chapter 7 (assembler).**
-  - The assembled code never *executes* (machine code) — same PDP-10 limit
-    as glued code (§6).
+  - Assembled code executes only within the emulator's service surface
+    (FINIS/MPOPJ; STRING/FIX-class arguments) -- leaf RSUBRs run, code
+    needing MCALL/allocators/ATOM arguments doesn't yet.
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 
 ---
@@ -50,8 +55,8 @@ Structural limits behind most entries:
     character mode); rubout re-echo is display-style only, never the
     printing-terminal deleted-character echo (§11.8).
 - **Chapter 19 (compiled programs).**
-  - Applying an RSUBR whose code slot is real machine code errors; loaded
-    object files are data, not runnable code.
+  - Machine-code RSUBRs execute only within the emulator's service surface
+    (see the preamble); era-compiled object files still load as data.
   - No RSUBR linking: calls stay permanently late-bound; linked-mode's
     "redefinitions not seen" behavior can't occur (§19.3).
   - `PCODE` mapping/unmapping has no referent — no pure code exists (§19.4).
