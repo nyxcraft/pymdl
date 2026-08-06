@@ -137,41 +137,67 @@ def _library_load(interp, libname, pkg, check=None):
         interp._in_library_load = False
 
 
-def _library_load_1(interp, libname, pkg, check):
-    from .subrs.system import _candidate_paths
-    from . import eval as _ev
+def _with_its(interp, fn):
+    """Run ``fn`` with ,MUDDLE held at 55: the LIB package and the era
+    databases are ITS-shaped; the session personality is restored after."""
+    prior = interp.gvals.get(("MUDDLE", None))
+    interp.setg("MUDDLE", T.Fix(55))
     try:
-        second = interp.gval("L-LIBRARY-NAME")
-        second = second.value if isinstance(second, T.String) else "NLIB"
-    except Exception:
-        second = "NLIB"
-    spec = T.String(libname + " " + second)
-    if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
-        return False
+        return fn()
+    finally:
+        if prior is not None:
+            interp.gvals[("MUDDLE", None)] = prior
 
-    def _with_its(fn):
-        prior = interp.gvals.get(("MUDDLE", None))
-        interp.setg("MUDDLE", T.Fix(55))
-        try:
-            return fn()
-        finally:
-            if prior is not None:
-                interp.gvals[("MUDDLE", None)] = prior
 
-    # the §4.1.9 finds exist as catalog-backed builtins from boot; the era
-    # database needs the AUTHENTIC LIB reader, whose load overrides them --
-    # DB-OPEN!-LIB exists only once nlib.mud has loaded
+def _era_lib_find(interp, which):
+    """The authentic §4.1.9 find (``which`` = "PACKAGE-FIND"/"ENTRY-FIND"/
+    "DEFER-FIND") from the era LIB reader, loading the NLIB tool on demand
+    (DB-OPEN!-LIB is the tell -- the catalog-backed boot builtins answer for
+    the pymac library, not the era databases).  None when unavailable."""
     if interp.gvals.get(("DB-OPEN", "LIB")) is None:
         from . import mudbug
         try:
-            _with_its(lambda: mudbug.load_tool(interp, "NLIB"))
+            _with_its(interp, lambda: mudbug.load_tool(interp, "NLIB"))
         except Exception:
-            return False
-    pf = interp.gvals.get(("PACKAGE-FIND", "LIB"))
+            return None
+    return interp.gvals.get((which, "LIB"))
+
+
+def _library_second_name(interp):
+    try:
+        second = interp.gval("L-LIBRARY-NAME")
+        return second.value if isinstance(second, T.String) else "NLIB"
+    except Exception:
+        return "NLIB"
+
+
+def _path_library_specs(interp):
+    """(libname, spec) for each STRING element of L-SEARCH-PATH whose era
+    library file ("<libname> <L-LIBRARY-NAME>") exists under the file root."""
+    from .subrs.system import _candidate_paths
+    second = _library_second_name(interp)
+    try:
+        elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
+    except Exception:
+        elems = []
+    for el in elems:
+        if isinstance(el, T.String):
+            spec = T.String(el.value + " " + second)
+            if any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
+                yield el.value, spec
+
+
+def _library_load_1(interp, libname, pkg, check):
+    from .subrs.system import _candidate_paths
+    from . import eval as _ev
+    spec = T.String(libname + " " + _library_second_name(interp))
+    if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
+        return False
+    pf = _era_lib_find(interp, "PACKAGE-FIND")
     if pf is None:
         return False
     try:
-        fstr = _with_its(lambda: _ev.apply_evaluated(
+        fstr = _with_its(interp, lambda: _ev.apply_evaluated(
             interp, pf, [T.String(pkg), spec]))
     except Exception:
         return False
@@ -187,7 +213,7 @@ def _library_load_1(interp, libname, pkg, check):
     def from_datfile():
         from .subrs.nlibdb import s_datfile_load
         try:
-            _with_its(lambda: s_datfile_load(interp, [T.String(pkg), spec]))
+            _with_its(interp, lambda: s_datfile_load(interp, [T.String(pkg), spec]))
         except Exception:
             return False
         return _pkg_atom(interp, check or pkg) is not None
@@ -214,31 +240,14 @@ def _try_load(interp, name, path, check=None):
 
 def _autoload(interp, name, check=None):
     """Find and load package ``name``'s source the proper way (ch2.3.2 / 4.1.1):
-    the vendored MUDBUG tools via their dedicated loader; else a <name>.<ext> file
-    located by L-SEARCH-PATH / L-SECOND-NAMES (or an explicit ``_package_dirs`` /
-    the vendored tree), READ/EVALed so its <PACKAGE ...> defines it."""
+    the L-SEARCH-PATH IN ORDER first, exactly as era USE does -- STRING
+    elements are binary library databases (consulted via the authentic LIB
+    reader), VECTOR elements are source directories.  Only when the path
+    yields nothing do the vendored substitutes serve: the MUDBUG tools (with
+    their deps/pre-setup), the pymac (compiled) catalog, the LUP text
+    catalog, and finally explicit ``_package_dirs`` / the vendored tree."""
     from . import mudbug, pymaclib
-    if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
-        try:
-            mudbug.load_tool(interp, name)
-        except Exception:
-            pass
-        return
-    if name in pymaclib.catalog(interp):          # a pymac (compiled) PACKAGE
-        try:
-            pymaclib.load(interp, name)
-        except Exception:
-            pass
-        if _pkg_atom(interp, name) is not None:
-            return
-    from . import pymaclib as _pl                 # library catalogs (LUP, §4.1.10):
-    cat = _pl.library_catalog(interp).get(name)   # the library points at the file
-    if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
-        return
     bases = (name.lower(), name, name.upper())
-    # §4.1.1: the library search path IN ORDER -- STRING elements are binary
-    # library databases (consulted via the authentic LIB reader), VECTOR
-    # elements are source directories
     fr = getattr(interp, "_file_root", None)
     default_secs = _second_names(interp)
     try:
@@ -265,6 +274,23 @@ def _autoload(interp, name, check=None):
                     if _try_load(interp, name, os.path.join(d, base + "." + ext),
                                  check):
                         return
+    if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
+        try:
+            mudbug.load_tool(interp, name)
+        except Exception:
+            pass
+        return
+    if name in pymaclib.catalog(interp):          # a pymac (compiled) PACKAGE
+        try:
+            pymaclib.load(interp, name)
+        except Exception:
+            pass
+        if _pkg_atom(interp, name) is not None:
+            return
+    from . import pymaclib as _pl                 # library catalogs (LUP, §4.1.10):
+    cat = _pl.library_catalog(interp).get(name)   # the library points at the file
+    if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
+        return
     for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG]:
         for base in bases:
             for ext in _PKG_EXTS:
@@ -404,17 +430,91 @@ def _disp_choice(interp, pname, pkgs):
         w("\n")
 
 
+def _era_entry_find(interp, pname):
+    """§4.1.2: ENTRY-FIND over the current libraries -- the PACKAGEs (with
+    their recorded files) containing an ENTRY named *pname*, in path order.
+    Empty when no era library on L-SEARCH-PATH answers."""
+    if getattr(interp, "_in_library_load", False):
+        return []
+    out, seen = [], set()
+    interp._in_library_load = True
+    try:
+        from . import eval as _ev
+        for libname, spec in _path_library_specs(interp):
+            ef = _era_lib_find(interp, "ENTRY-FIND")
+            if ef is None:
+                return []
+            try:
+                r = _with_its(interp, lambda: _ev.apply_evaluated(
+                    interp, ef, [T.String(pname), spec]))
+            except Exception:
+                continue
+            items = list(getattr(r, "items", []))     # groups of four (§4.1.9)
+            for k in range(0, len(items) - 3, 4):
+                pkg, fname = items[k], items[k + 1]
+                if isinstance(pkg, T.String) and pkg.value not in seen:
+                    seen.add(pkg.value)
+                    out.append((pkg.value,
+                                fname.value if isinstance(fname, T.String)
+                                else None))
+    finally:
+        interp._in_library_load = False
+    return out
+
+
+def _era_defer_find(interp, pkg):
+    """§4.1.3/§4.1.9: DEFER-FIND over the current libraries -- (entries,
+    rentries) pname lists for *pkg* from the first era library that knows it,
+    or None.  USE-DEFER requires the package to be IN a current library."""
+    if getattr(interp, "_in_library_load", False):
+        return None
+    interp._in_library_load = True
+    try:
+        from . import eval as _ev
+        for libname, spec in _path_library_specs(interp):
+            df = _era_lib_find(interp, "DEFER-FIND")
+            if df is None:
+                return None
+            try:
+                r = _with_its(interp, lambda: _ev.apply_evaluated(
+                    interp, df, [T.String(pkg), spec]))
+            except Exception:
+                continue
+            items = list(getattr(r, "items", []))
+            if len(items) >= 5:     # [rpackage? name file entries rentries]
+                ents = [s.value for s in getattr(items[3], "items", [])
+                        if isinstance(s, T.String)]
+                rents = [s.value for s in getattr(items[4], "items", [])
+                         if isinstance(s, T.String)]
+                return ents, rents
+    finally:
+        interp._in_library_load = False
+    return None
+
+
 def _dynamic_load(interp, pname):
     """ch4.1.2: an undefined INITIAL-OBLIST reference to *pname* -- find the
     PACKAGE that ENTRYs it, USE it, and return the entry's value (or None if no
     such package, or dynamic loading is disabled by L-NO-MAGIC).  More than one
-    candidate PACKAGE (or L-ALWAYS-INQUIRE, §4.1.7) asks the user which."""
+    candidate PACKAGE (or L-ALWAYS-INQUIRE, §4.1.7) asks the user which.
+
+    The entry->package question goes to the CURRENT LIBRARIES first, through
+    the authentic ENTRY-FIND (§4.1.2 "determines if there are any PACKAGEs in
+    the current libraries which contain an ENTRY with the same name"); the
+    scanned source/catalog index answers only when no library does."""
     try:
         if not _T_false(interp.gval("L-NO-MAGIC")):
             return None
     except Exception:
         pass                                          # unset => magic on (default)
-    pkgs = sorted(_entry_index(interp).get(pname) or ())
+    era = _era_entry_find(interp, pname)
+    if era:
+        pkgs = [p for p, _ in era]
+        interp.__dict__.setdefault("_pkg_sources", {}).update(
+            {p: {"file": f, "rpackage": False, "entries": [pname],
+                 "rentries": []} for p, f in era if f})
+    else:
+        pkgs = sorted(_entry_index(interp).get(pname) or ())
     if not pkgs:
         return None
     inquire = False
@@ -434,6 +534,30 @@ def _dynamic_load(interp, pname):
         _ev.evaluate(interp, Reader('<USE "%s">' % pkg, interp).read())
     except Exception:
         return None
+    # era L-HANDLER epilogue: <SUBSTITUTE <LOOKUP pn pkg-oblist> <REMOVE atm>>
+    # -- the erring INITIAL atom is REMOVEd and replaced heap-wide by the
+    # package's entry atom (ch22.9.1), so every existing reference -- the
+    # erring FORM included -- and every later READ resolve to the entry.
+    from .reader import _oblist_path
+    new_atom = None
+    for ob in _oblist_path(interp) or []:
+        if getattr(ob, "name", None) == "INITIAL":
+            continue
+        a = ob.find(pname) if hasattr(ob, "find") else None
+        if a is not None:
+            new_atom = a
+            break
+    if isinstance(new_atom, T.Atom):
+        ini = interp.oblists.get("INITIAL")
+        old = ini.table.get(pname) if ini is not None else None
+        if isinstance(old, T.Atom) and old is not new_atom:
+            ini.table.pop(pname, None)                # <REMOVE atm>
+            old._homeless = True
+            from .subrs.builtins2 import s_substitute
+            try:
+                s_substitute(interp, [new_atom, old])
+            except Exception:
+                pass
     return _resolve_on_path(interp, pname)
 
 

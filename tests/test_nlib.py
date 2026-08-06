@@ -651,3 +651,76 @@ def test_use_loads_through_era_library(tmp_path):
     assert em('<USE "HISTORY">') == "USE"
     assert em('<SPNAME <GET <OBLIST? MAKE-SAVE> OBLIST>>') == '"HISTORY"'
     assert em(",MUDDLE") == "105"
+
+
+def test_era_library_default_path_dynamic_and_defer(tmp_path):
+    # §4.1.1/2/3 over the REAL 1976 LIBMUD, with NO search-path setup: npck's
+    # own default L-SEARCH-PATH names "LIBMUD", so a library file of that name
+    # under the file root serves plain <USE>; an unbound console reference
+    # dynamically loads through the authentic ENTRY-FIND ("PACKAGEs in the
+    # current libraries", §4.1.2); and USE-DEFER builds its stubs from the
+    # library's DEFER-FIND entry list (§4.1.3).
+    import shutil
+    root = tmp_path / "mit"
+    root.mkdir()
+    shutil.copy(os.path.join(DATA, "libmud-1976.nlib"), root / "libmud.nlib")
+    shutil.copy(os.path.join(DATA, "libmud-1976.dat"), root / "libmud.dat")
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(root)
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    ev("<SETG L-USE-DATFILE T>")            # sources aren't on disk: datfile
+    # (a) plain USE, default path: found in the era library
+    assert ev('<USE "HISTORY">') == "USE"
+    assert ev('<SPNAME <GET <OBLIST? MAKE-SAVE> OBLIST>>') == '"HISTORY"'
+
+    # (b) dynamic loading: a bare reference to an ENTRY of an unloaded
+    # package resolves through the era ENTRY-FIND and auto-USEs it
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(root)
+    ej = lambda s: unparse(pymdl.evaluate_str(s, jp))
+    ej("<SETG L-USE-DATFILE T>")
+    from pymdl.pkgsys import _era_entry_find
+    hits = _era_entry_find(jp, "MAKE-SAVE")
+    assert hits and hits[0][0] == "HISTORY"          # the library answers
+    ej(",MAKE-SAVE")                                 # unbound GVAL -> dyn load
+    assert ej('<SPNAME <GET <OBLIST? MAKE-SAVE> OBLIST>>') == '"HISTORY"'
+
+    # (c) USE-DEFER: stubs from the library's DEFER-FIND, loaded on first call
+    kp = pymdl.new_interpreter()
+    kp.out = io.StringIO()
+    kp._file_root = str(root)
+    ek = lambda s: unparse(pymdl.evaluate_str(s, kp))
+    ek("<SETG L-USE-DATFILE T>")
+    from pymdl.pkgsys import _era_defer_find
+    era = _era_defer_find(kp, "HISTORY")
+    assert era is not None and "MAKE-SAVE" in era[0]
+    assert ek('<USE-DEFER "HISTORY">') == "T"
+    assert ek("<APPLICABLE? ,MAKE-SAVE>") == "T"     # the stub, without loading
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
+                    reason="1981 MIT corpus not present")
+def test_use_dbmain_is_the_real_library_when_dbs_present(tmp_path):
+    # ch4.2.2: <USE "DBMAIN"> with the REAL pure-mapping databases under the
+    # file root loads the real function library (newlf.mud) -- the answers
+    # come from MUDSAV;SAV FILE / FIXUP FILE, not the pymac front.
+    (tmp_path / "mudsav").mkdir()
+    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
+               tmp_path / "mudsav" / "sav.file")
+    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "fixup.file"),
+               tmp_path / "mudsav" / "fixup.file")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip)), ip.out.getvalue()
+    r, _ = ev('<USE "DBMAIN">')
+    assert r == "USE"
+    r, out = ev("<STATUS>")
+    assert "TOTAL NUMBER OF FILES= 307" in out       # the real SAV database
+    r, out = ev('<FIND-FILE "SAV;NPCK SAV55">')
+    assert "NPCK\tSAV55\t4\t82" in out

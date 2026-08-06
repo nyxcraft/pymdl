@@ -239,3 +239,113 @@ def test_interp_pdump_names_the_high_segment():
                 interp=os.path.join(D, "ts.mud55"))
     assert img.pname(0o772104) == "BAD-PNAME"
     assert img.typevec()[1][0] == "FIX"   # save-resident names still right
+
+
+@pytest.mark.skipif(not os.path.isdir(os.path.join(_CORPUS, "7005458")),
+                    reason="1981 MIT corpus not present")
+def test_ndem_delete_pass_and_salvage(tmp_path):
+    # §4.2.1: the delete pass -- a "DELETE SAVS" file on the working
+    # directory ("filename1 SPACE filename2" per line) removes each named
+    # 'file': the directory pair is compacted out and the blocks return to
+    # the free map (coalescing, ndem UPDFRE); requests for 'files' not in
+    # the data base are ignored.  The salvage pass recomputes the free map
+    # from directory truth and is idempotent on a consistent database.
+    import io
+    import shutil
+    import pymdl
+    from pymdl import ndem
+    from pymdl.ndem import _Db, SAV_BLOCK
+    from pymdl.mudbug import load_tool
+    D = os.path.join(_CORPUS, "7005458")
+    (tmp_path / "mudsav").mkdir()
+    (tmp_path / "mudtmp").mkdir()
+    for f in ("sav.file", "fixup.file"):
+        shutil.copy(os.path.join(D, "mudsav", f), tmp_path / "mudsav" / f)
+
+    def free_total(path):
+        db = _Db(str(path), SAV_BLOCK)
+        cnt = db.ws[1024]
+        return sum(db.ws[1024 + 1 + k] >> 18 for k in range(cnt))
+
+    before = free_total(tmp_path / "mudsav" / "sav.file")
+    # NPCK SAV55: 4 blocks at block 82 (the newlf FIND-FILE test's answer)
+    (tmp_path / "mudtmp" / "delete.savs").write_text(
+        "NPCK SAV55\nNOSUCH SAV99\n")
+    log = ndem.run(str(tmp_path))
+    assert "DELETING FILE\tNPCK\tSAV55" in log
+    assert "NOSUCH" not in log                       # ignored, per the manual
+    assert not (tmp_path / "mudtmp" / "delete.savs").exists()
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NEWLF")
+    def ev(s):
+        ip.out = io.StringIO()
+        pymdl.evaluate_str(s, ip)
+        return ip.out.getvalue()
+    assert "TOTAL NUMBER OF FILES= 306" in ev("<STATUS>")   # was 307
+    assert "NPCK" not in ev('<FIND-FILE "SAV;NPCK SAV55">')
+    after = free_total(tmp_path / "mudsav" / "sav.file")
+    assert after >= before + 4                       # the 4 blocks came back
+
+    # salvage is idempotent: a second pass changes nothing
+    db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
+    fm1 = db.ws[1024:2048]
+    db.salvage()
+    assert db.ws[1024:2048] == fm1
+
+
+def test_ndem_directory_overflow_rehash(tmp_path):
+    # §4.2.1: "If a 'directory' overflows, a new 'directory' is added during
+    # this pass, and all the 'directories' are recreated (all the 'files'
+    # have to be rehashed)" -- ndem ADDIR.  A synthetic one-directory SAV
+    # database overflows at the 512th 'file'; afterward the count is 2, the
+    # era reader (newlf/DBMAIN) still finds every 'file', and the salvager
+    # reclaims the orphaned old directory page.
+    import io
+    import pymdl
+    from pymdl import its36
+    from pymdl.ndem import _Db, SAV_BLOCK
+    from pymdl.mudbug import load_tool
+
+    def synth(path, unit_pages_free):
+        ws = [0] * (3 * 1024)
+        ws[0] = 1                                   # one directory,
+        ws[1] = 2                                   # at page 2
+        ws[1024] = 1                                # free map: one area
+        ws[1024 + 1] = (unit_pages_free << 18) | 3  # from block 3
+        open(path, "wb").write(its36.encode(ws))
+
+    (tmp_path / "mudsav").mkdir()
+    synth(tmp_path / "mudsav" / "sav.file", 600)
+    synth(tmp_path / "mudsav" / "fixup.file", 600)
+
+    db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
+    msgs = []
+    for i in range(512):
+        block = db.alloc(1)
+        db.write_blocks(block, [i + 1])
+        db.insert("F%04d" % i, 55, 1, block, log=msgs.append)
+    assert "ADDING DIRECTORY" in msgs
+    assert db.ndirs == 2
+    db.salvage()                                    # reclaim the old dir page
+    db.save()
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "NEWLF")
+    def ev(s):
+        ip.out = io.StringIO()
+        pymdl.evaluate_str(s, ip)
+        return ip.out.getvalue()
+    assert "TOTAL NUMBER OF FILES= 512" in ev("<STATUS>")
+    for nm in ("F0000", "F0007", "F0510", "F0511"):
+        assert nm in ev('<FIND-FILE "SAV;%s SAV55">' % nm)
+    # the orphaned old directory (page 2 = 1 block) is free again
+    db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
+    cnt = db.ws[1024]
+    frees = [(db.ws[1024 + 1 + k] >> 18, db.ws[1024 + 1 + k] & 0o777777)
+             for k in range(cnt)]
+    assert any(start <= 2 < start + ln for ln, start in frees)

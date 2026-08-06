@@ -302,17 +302,28 @@ def use_defer(interp, args):
         if not isinstance(arg, T.String):
             continue
         name = arg.value
-        if no_defer or name not in catalog(interp) or _pkg_defined(interp, name):
+        # §4.1.3: the PACKAGE "must be in one of the currently active
+        # libraries" -- DEFER-FIND over the era libraries on L-SEARCH-PATH is
+        # the authoritative entry list; the pymac catalog stands in when no
+        # library answers
+        entries = None
+        if not no_defer and not _pkg_defined(interp, name):
+            from .pkgsys import _era_defer_find
+            era = _era_defer_find(interp, name)
+            if era is not None:
+                entries = era[0]
+            elif name in catalog(interp):
+                entries = catalog(interp)[name]["entries"]
+        if entries is None:
             result = _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
-        info = catalog(interp)[name]
         with redefine_allowed(interp):
             _ev.evaluate(interp, Reader('<PACKAGE "%s">' % name, interp).read())
             try:
-                if info["entries"]:
+                if entries:
                     _ev.evaluate(interp, Reader(
-                        "<ENTRY %s>" % " ".join(info["entries"]), interp).read())
-                for e in info["entries"]:
+                        "<ENTRY %s>" % " ".join(entries), interp).read())
+                for e in entries:
                     define_entry(interp, e, _make_defer_thunk(name, e))
             finally:
                 _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())

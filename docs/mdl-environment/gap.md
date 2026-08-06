@@ -12,17 +12,11 @@ Structural limits behind most entries:
 
 - **Chapters 0–3, 8.** No gaps.
 - **Chapter 4 (library system).**
-  - Default `USE` resolves through a plain-text package→source catalog, not a
-    binary library (an era `.nlib` is consulted only when `L-SEARCH-PATH`
-    names one, §4.1.1).
+  - With no era library/database on the search path, vendored substitutes
+    answer where era MDL would fail: USE and dynamic loading fall back to a
+    text catalog / source scanning, and `<USE "DBMAIN">` to a pymac front.
   - Function entries loaded from a datfile get pymac substitutes for their
     bodies (the compiled RSUBR can't run).
-  - Dynamic loading's entry→package map comes from source scanning, not
-    library `DEFER-FIND`s (§4.1.2).
-  - `<USE "DBMAIN">` is a pymac front (FIXUP base empty, free storage zero,
-    'file' locations are paths), §4.2.
-  - Maintainer demon (§4.2.1): only the ADD cycle; the delete and salvage
-    passes and directory-overflow rehashing are not implemented.
 - **Chapter 5 (compiler).**
   - No code generation: `COMPILE`/`FILE-COMPILE` wrap FUNCTIONs into RSUBRs
     that run interpreted; the §5.3 compiler passes don't exist.

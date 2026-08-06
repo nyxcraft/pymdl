@@ -1,29 +1,47 @@
-"""The MUDDLE SAV-FIXUP maintainer's add path (env-manual §4.2.1).
+"""The MUDDLE SAV-FIXUP maintainer demon (env-manual §4.2.1).
 
 The era demon survives only as MIDAS assembly (mudsys/ndem.46, "MUDDLE
-SAV-FIXUP MAINTAINER"); this is its add cycle reimplemented from that source
+SAV-FIXUP MAINTAINER"); this is its cycle reimplemented from that source
 against the database formats validated elsewhere (newlf/DBMAIN, ch4.2):
 
-  planning   scan the working directory (MUDTMP) for ``name.savNN`` /
-             ``name.fixNN`` files; convert each length to blocks (1024-word
-             blocks for the SAV database, 256 for FIXUP) and place it
-             first-fit from the free map (page 1: a count word then
-             length,,block words; allocation takes from the front of a free
-             area) or, failing that, by extending the database
+  delete     if ``DELETE FIXUPS`` / ``DELETE SAVS`` exist on the working
+             directory (mudtmp/delete.fixups, mudtmp/delete.savs -- ASCII,
+             one "fn1 fn2" per line, e.g. "INCON SAV53"), remove each named
+             'file' from its database: compact the (sixbit-fn1, info) pair
+             out of its hashed 'directory' page and return the blocks to the
+             free map, coalescing with an adjacent free area when one ends
+             or begins exactly there (ndem UPDFRE); requests for 'files' not
+             in the data base are ignored.  FIXUPs first, then SAVs, as the
+             demon's DREOPN ran before FREOPN.
+  planning   scan the working directory for ``name.savNN`` / ``name.fixNN``
+             files; convert each length to blocks (1024-word blocks for the
+             SAV database, 256 for FIXUP) and place it first-fit from the
+             free map (page 1: a count word then length,,block words;
+             allocation takes from the front of a free area) or, failing
+             that, by extending the database
   update     write the content words at the allocated block and insert the
              (sixbit-fn1, info) pair -- info = blocks(7 bits at 28) |
              version(10 at 18) | block(18) -- into the 'directory' page the
              name hashes to (last non-blank sixbit character MOD the
              directory count, per newlf's LOAD-DIRECTORY), keeping the
-             page's entries sorted
+             page's entries sorted.  If the page overflows, a directory is
+             ADDED (ndem ADDIR): the count goes up by one, every 'file' is
+             rehashed into freshly-built directories, each sorted (the TECO
+             sort) and written to new pages extending the file; the old
+             directory pages are left for the salvager to reclaim.
+  salvage    recompute the free map from directory truth (ndem SALV): mark
+             the header page, the free-map page, every 'directory' page and
+             every block a directory entry covers in a bit vector; the
+             unmarked runs BECOME the free map.  Storage lost to crashes or
+             demon holes -- including pages orphaned by a directory rehash
+             -- is reclaimed.
   bookkeeping  append a [0, SIXBIT SAV|FIXUP, plan words...] record to
              ADDED FILES, copy the source to MUDRST (the §4.2.1
              between-tape-dumps recovery), delete it from MUDTMP, and write
-             the era-format SCRIPT log ("ADDING FILE ...", "DEMON FINISHED")
+             the era-format SCRIPT log ("ADDING FILE ...", "DELETING FILE
+             ...", "ADDING DIRECTORY", "DEMON FINISHED")
 
-SAVs are processed before FIXUPs, as the demon's SPLAN ran before FPLAN.
-Directory overflow (the manual's add-a-directory-and-rehash) is not
-implemented -- an add that would overflow a page raises instead.
+SAVs are added before FIXUPs, as the demon's SPLAN ran before FPLAN.
 """
 from __future__ import annotations
 
@@ -44,26 +62,53 @@ def _sixbit(name: str) -> int:
     return w
 
 
+def _version_of(fn2: str) -> int:
+    """The release number in a second name like SAV53 / FIX103."""
+    m = re.search(r"(\d+)$", fn2)
+    return int(m.group(1)) if m else -1
+
+
 class _Db:
     def __init__(self, path: str, unit: int):
         self.path = path
         self.unit = unit
         self.ws = list(its36.decode(open(path, "rb").read()))
 
-    def _dir_page(self, name: str) -> int:
-        """The 'directory' page word-offset the name hashes to (newlf
-        LOAD-DIRECTORY: the last non-blank sixbit character MOD the count)."""
-        ndirs = self.ws[0]
+    # -- structure ----------------------------------------------------------
+    @property
+    def ndirs(self) -> int:
+        return self.ws[0]
+
+    def dir_pages(self):
+        return [self.ws[1 + i] for i in range(self.ndirs)]
+
+    def _hash(self, name: str) -> int:
+        """newlf LOAD-DIRECTORY: the last non-blank sixbit character MOD the
+        directory count."""
         w = _sixbit(name)
         c = 0
         while w and not c:
             c = w & 0o77
             w >>= 6
-        return self.ws[1 + (c % ndirs)] * 1024
+        return c % self.ndirs
 
+    def _dir_page(self, name: str) -> int:
+        return self.ws[1 + self._hash(name)] * 1024
+
+    def _pairs(self, page: int):
+        cnt = self.ws[page]
+        e = self.ws[page + 1:page + 1 + cnt]
+        return [(e[i], e[i + 1]) for i in range(0, cnt, 2)]
+
+    def _write_dir(self, page: int, pairs) -> None:
+        flat = [w for pair in pairs for w in pair]
+        self.ws[page:page + 1024] = ([len(flat)] + flat
+                                     + [0] * (1023 - len(flat)))
+
+    # -- free map (page 1) --------------------------------------------------
     def alloc(self, blocks: int) -> int:
-        """First-fit from the free map (page 1), from the front of the free
-        area (ndem SNDIT3); else extend the database."""
+        """First-fit from the free map, from the front of the free area (ndem
+        SNDIT3); else extend the database."""
         base = 1024
         cnt = self.ws[base]
         for k in range(base + 1, base + 1 + cnt):
@@ -76,6 +121,28 @@ class _Db:
         self.ws.extend([0] * (need - len(self.ws)))
         return total
 
+    def free_insert(self, block: int, blocks: int) -> None:
+        """Return ``blocks`` at ``block`` to the free map, coalescing with an
+        adjacent free area (ndem UPDFRE): extend an entry backward when it
+        starts exactly where the freed range ends, forward when it ends
+        exactly where the freed range begins; else a fresh entry."""
+        base = 1024
+        cnt = self.ws[base]
+        end = block + blocks
+        for k in range(base + 1, base + 1 + cnt):
+            length, start = self.ws[k] >> 18, self.ws[k] & 0o777777
+            if start == end:                           # tack onto this block
+                self.ws[k] = ((length + blocks) << 18) | block
+                return
+            if start + length == block:                # continue this slot
+                self.ws[k] = ((length + blocks) << 18) | start
+                return
+        if cnt + 1 > 1023:
+            raise OverflowError("NO ROOM IN FREE STORAGE TABLE")
+        self.ws[base + 1 + cnt] = (blocks << 18) | block
+        self.ws[base] = cnt + 1
+
+    # -- add ----------------------------------------------------------------
     def write_blocks(self, block: int, words) -> None:
         base = block * self.unit
         end = base + len(words)
@@ -83,23 +150,105 @@ class _Db:
             self.ws.extend([0] * (end - len(self.ws)))
         self.ws[base:end] = list(words)
 
-    def insert(self, name: str, version: int, blocks: int, block: int) -> None:
-        page = self._dir_page(name)
-        cnt = self.ws[page]
-        if cnt + 2 > 1022:
-            raise OverflowError(
-                "directory page full: the demon would add a directory and "
-                "rehash (§4.2.1), which this add path does not implement")
+    def insert(self, name: str, version: int, blocks: int, block: int,
+               log=None) -> None:
+        while True:
+            page = self._dir_page(name)
+            cnt = self.ws[page]
+            if cnt + 2 <= 1022:
+                break
+            self.add_directory(log)                    # ndem DIRFIL -> ADDIR
         info = (blocks << 28) | (version << 18) | block
         nm = _sixbit(name)
-        window = self.ws[page:page + 1024]
-        entries = window[1:1 + cnt]
-        pairs = [(entries[i], entries[i + 1]) for i in range(0, cnt, 2)]
+        pairs = self._pairs(page)
         at = next((i for i, (n, _) in enumerate(pairs) if n > nm), len(pairs))
         pairs.insert(at, (nm, info))
-        flat = [w for pair in pairs for w in pair]
-        self.ws[page:page + 1024] = ([cnt + 2] + flat
-                                     + window[1 + cnt:1024 - 2])
+        self._write_dir(page, pairs)
+
+    # -- delete (ndem DELFIL/DELUPD) -----------------------------------------
+    def delete(self, name: str, version: int) -> bool:
+        """Remove 'file' name/version: compact its pair out of the hashed
+        directory page and return its blocks to the free map.  False when it
+        isn't in the data base (the demon ignores such requests)."""
+        page = self._dir_page(name)
+        nm = _sixbit(name)
+        pairs = self._pairs(page)
+        for i, (n, info) in enumerate(pairs):
+            if n == nm and (version < 0 or ((info >> 18) & 0o1777) == version):
+                del pairs[i]
+                self._write_dir(page, pairs)
+                self.free_insert(info & 0o777777, (info >> 28) & 0o177)
+                return True
+        return False
+
+    # -- directory rehash (ndem ADDIR) ---------------------------------------
+    def add_directory(self, log=None) -> None:
+        """A 'directory' overflowed: add one and recreate them ALL -- every
+        'file' rehashes against the new count, each new directory is sorted
+        (the TECO sort) and written to fresh pages extending the file; the
+        old pages are left for the salvager."""
+        if log is not None:
+            log("ADDING DIRECTORY")
+        old = self.dir_pages()
+        self.ws[0] += 1
+        n = self.ws[0]
+        buckets = [[] for _ in range(n)]
+        for p in old:
+            for nm, info in self._pairs(p * 1024):
+                w, c = nm, 0
+                while w and not c:
+                    c = w & 0o77
+                    w >>= 6
+                buckets[c % n].append((nm, info))
+        first = -(-len(self.ws) // 1024)               # extend at the file end
+        self.ws.extend([0] * ((first + n) * 1024 - len(self.ws)))
+        for i, b in enumerate(buckets):
+            if 2 * len(b) > 1022:
+                raise OverflowError("DIRECTORY REHASHING FAILED")
+            self.ws[1 + i] = first + i
+            self._write_dir((first + i) * 1024, sorted(b))
+        for i in range(n, 1023):                       # stale header slots
+            if 1 + i < 1024:
+                self.ws[1 + i] = 0
+
+    # -- salvage (ndem SALV) --------------------------------------------------
+    def salvage(self) -> None:
+        """Recompute the free map from directory truth: mark the header page,
+        the free-map page, every directory page and every block covered by a
+        directory entry; the unmarked runs become the free map."""
+        per_page = 1024 // self.unit                   # blocks per page
+        total = -(-len(self.ws) // self.unit)
+        used = bytearray(total)
+
+        def mark_page(p):
+            for b in range(p * per_page, min((p + 1) * per_page, total)):
+                used[b] = 1
+
+        mark_page(0)
+        mark_page(1)
+        for p in self.dir_pages():
+            mark_page(p)
+            for _, info in self._pairs(p * 1024):
+                block, ln = info & 0o777777, (info >> 28) & 0o177
+                for b in range(block, min(block + ln, total)):
+                    used[b] = 1
+        entries = []
+        run_start, run_len = 0, 0
+        for b in range(total):
+            if used[b]:
+                if run_len:
+                    entries.append((run_len << 18) | run_start)
+                run_start, run_len = b + 1, 0
+            else:
+                if not run_len:
+                    run_start = b
+                run_len += 1
+        if run_len:
+            entries.append((run_len << 18) | run_start)
+        if len(entries) > 1023:
+            raise OverflowError("FREE STORAGE BLOCK OVERFLOW")
+        self.ws[1024:2048] = ([len(entries)] + entries
+                              + [0] * (1023 - len(entries)))
 
     def save(self) -> None:
         open(self.path, "wb").write(its36.encode(self.ws))
@@ -118,10 +267,26 @@ def _append_added(workdir: str, kind: str, plan) -> None:
     open(path, "wb").write(its36.encode(ws))
 
 
+def _delete_requests(path: str):
+    """Parse an era delete file: ASCII, "filename1 SPACE filename2 CRLF" per
+    line (§4.2.1); blank lines skipped, short lines are bad format."""
+    out = []
+    for line in open(path, encoding="latin-1").read().splitlines():
+        names = line.split()
+        if not names:
+            continue
+        if len(names) != 2:
+            raise ValueError("DELETE FILE IN BAD FORMAT")
+        out.append((names[0].upper(), names[1].upper()))
+    return out
+
+
 def run(root: str, now=None) -> str:
     """One maintainer cycle over ``root`` (mudsav/ masters, mudtmp/ work
-    directory): add every pending ``*.savNN``/``*.fixNN``.  Returns the
-    script-log text (also written era-style to mudtmp/script.YYMMDD)."""
+    directory): the delete pass (mudtmp/delete.fixups, delete.savs), the
+    plan/update pass over every pending ``*.savNN``/``*.fixNN``, and the
+    salvage pass.  Returns the script-log text (also written era-style to
+    mudtmp/script.YYMMDD)."""
     t = time.localtime(now if now is not None else time.time())
     workdir = os.path.join(root, "mudtmp")
     rstdir = os.path.join(root, "mudrst")
@@ -134,11 +299,35 @@ def run(root: str, now=None) -> str:
                                         int(m.group(2))))
     lines = ["%02d%02d%02d\t" % (t.tm_year % 100, t.tm_mon, t.tm_mday), ""]
     stamp = lambda: "%02d%02d%02d" % (t.tm_hour, t.tm_min, t.tm_sec)
-    lines.append("%s\tMUDDLE SAV-FIXUP MAINTAINER IN OPERATION\t" % stamp())
-    for kind, dbname, unit in (("sav", "sav.file", SAV_BLOCK),
-                               ("fix", "fixup.file", FIX_BLOCK)):
+    log = lambda msg: lines.append("%s\t%s" % (stamp(), msg))
+    log("MUDDLE SAV-FIXUP MAINTAINER IN OPERATION\t")
+
+    dbs = {"sav": ("sav.file", SAV_BLOCK), "fix": ("fixup.file", FIX_BLOCK)}
+
+    # the delete pass: FIXUPs first, then SAVs (ndem DREOPN before FREOPN)
+    for kind, delname in (("fix", "delete.fixups"), ("sav", "delete.savs")):
+        dpath = os.path.join(workdir, delname)
+        if not os.path.isfile(dpath):
+            continue
+        dbname, unit = dbs[kind]
+        db = _Db(os.path.join(root, "mudsav", dbname), unit)
+        try:
+            requests = _delete_requests(dpath)
+        except ValueError:
+            log("DELETE FILE IN BAD FORMAT\t")
+            requests = []
+        for fn1, fn2 in requests:
+            if db.delete(fn1, _version_of(fn2)):
+                log("DELETING FILE\t%s\t%s\t" % (fn1, fn2))
+            # a request for a 'file' not in the data base is ignored (§4.2.1)
+        db.save()
+        os.remove(dpath)
+
+    # the plan/update pass: SAVs before FIXUPs (SPLAN before FPLAN)
+    for kind in ("sav", "fix"):
         if not pending[kind]:
             continue
+        dbname, unit = dbs[kind]
         db = _Db(os.path.join(root, "mudsav", dbname), unit)
         plan = []
         for fname, nm, version in pending[kind]:
@@ -147,16 +336,26 @@ def run(root: str, now=None) -> str:
             blocks = -(-len(words) // unit)
             block = db.alloc(blocks)
             db.write_blocks(block, words)
-            db.insert(nm, version, blocks, block)
+            db.insert(nm, version, blocks, block,
+                      log=lambda m: log(m + "\t"))
             plan.append((nm, block, version))
-            lines.append("%s\tADDING FILE\t%s\t%s%d\t"
-                         % (stamp(), nm, kind.upper()
-                            if kind == "sav" else "FIX", version))
+            log("ADDING FILE\t%s\t%s%d\t"
+                % (nm, "SAV" if kind == "sav" else "FIX", version))
             # §4.2.1: 'files' added between tape dumps are copied to MUDRST
             os.replace(src, os.path.join(rstdir, fname))
         db.save()
         _append_added(workdir, "SAV" if kind == "sav" else "FIXUP", plan)
-    lines.append("%s\tDEMON FINISHED\t" % stamp())
+
+    # the salvage pass: reclaim storage lost to crashes/holes (ndem SALV)
+    for kind in ("sav", "fix"):
+        dbname, unit = dbs[kind]
+        path = os.path.join(root, "mudsav", dbname)
+        if os.path.isfile(path):
+            db = _Db(path, unit)
+            db.salvage()
+            db.save()
+
+    log("DEMON FINISHED\t")
     text = "\r\n".join(lines) + "\r\n"
     script = os.path.join(
         workdir, "script.%02d%02d%02d" % (t.tm_year % 100, t.tm_mon, t.tm_mday))

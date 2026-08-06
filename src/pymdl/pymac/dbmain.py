@@ -31,6 +31,44 @@ ENTRIES = ["CLISTF", "LISTF", "FLIST", "FIND-FILE", "SPEC-FIND",
 RENTRIES = []
 
 
+def _era_dbs_present(interp):
+    """True when the REAL pure-mapping-library pair -- MUDSAV;SAV FILE and
+    MUDSAV;FIXUP FILE -- resolves under the file root (ch4.2)."""
+    import pymdl.types as T
+    from pymdl.subrs.system import _candidate_paths
+    def exists(spec):
+        return any(os.path.isfile(p)
+                   for p in _candidate_paths(interp, [T.String(spec)]))
+    return exists("MUDSAV;SAV FILE") and exists("MUDSAV;FIXUP FILE")
+
+
+def _era_register(interp):
+    """Era first (ch4.2.2): with the real databases reachable, the entries ARE
+    the real DBMAIN function library (mdllib/newlf.mud) -- loaded on the
+    DEFAULT oblist path so its functions land as plain globals, then bound as
+    this PACKAGE's entries.  The pymac front answers only without them."""
+    if not _era_dbs_present(interp):
+        return False
+    import pymdl.types as T
+    from pymdl.mudbug import load_tool
+    from pymdl.pymaclib import define_entry
+    from pymdl.subrs.oblist import get_oblist
+    interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"),
+                                  get_oblist(interp, "ROOT")]))
+    try:
+        load_tool(interp, "NEWLF")
+    except Exception:
+        return False
+    finally:
+        interp.unbind("OBLIST")
+    vals = {name: interp.gvals.get((name, None)) for name in ENTRIES}
+    if any(v is None for v in vals.values()):
+        return False
+    for name, v in vals.items():
+        define_entry(interp, name, v)
+    return True
+
+
 def _catalog(interp):
     from pymdl.pymaclib import catalog
     return catalog(interp)
@@ -70,6 +108,8 @@ def _files(interp, db):
 
 
 def register(interp):
+    if _era_register(interp):
+        return
     import pymdl.types as T
 
     def clistf(interp, args):
