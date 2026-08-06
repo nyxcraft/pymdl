@@ -742,14 +742,12 @@ def test_assembler_runs_both_passes(tmp_path):
     up(ej('<GROUP-LOAD "MUDDLE;HASHER NBIN" E!- >'))
     era = [w.value & 0o777777777777 for w in ej("<1 ,HASHER>").items]
     assert len(ours) == len(era) == 35
-    diffs = [k for k, (a, b) in enumerate(zip(ours, era)) if a != b]
-    # the only differences are the two JRSTs at interpreter symbols, and
-    # our right halves are exactly the site symbol table's addresses
-    assert diffs == [3, 26]
+    # with ch19.9 fixup application at load, MIT's own binary is rewritten
+    # to OUR symbol table's addresses -- and the two assemblies are now
+    # IDENTICAL, all 35 words
+    assert ours == era
     assert ours[3] == 0o254000000000 | 0o703120     # JRST FINIS  (tab55)
     assert ours[26] == 0o254000000000 | 0o763432    # JRST MPOPJ  (tab55)
-    for k in (3, 26):
-        assert era[k] >> 18 == ours[k] >> 18        # same opcode/fields
 
 
 def test_read_table_translates_char_to_whitespace():

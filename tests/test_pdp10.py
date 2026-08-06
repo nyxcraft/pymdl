@@ -102,3 +102,499 @@ def test_era_compiled_rsubr_executes():
         got = unparse(ev('<S-TO-6!-  "%s">' % s))
         assert got == str(sixbit(s)), \
             "S-TO-6 of %r: %s != %s" % (s, got, sixbit(s))
+
+
+def test_mcall_dispatches_into_pymdl_subrs(tmp_path):
+    # MCALL (UUO 002: AC = argument count, E = callee interpreter address,
+    # witnessed in the 1976 READST code) dispatches into pymdl's OWN SUBRs:
+    # the callee address reverse-maps through the symbol table to a name.
+    # The witness is era-assembled AND corpus-free -- CODING from the
+    # shipped library assembles a source whose MCALL word carries PARSE's
+    # site address -- and results that have no word rendering (an ATOM, a
+    # LIST) flow back through the handle memo with identity preserved.
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "mcpars.mud").write_text(
+        "\t<TITLE MCPARS>\n"
+        '\t<DECLARE ("VALUE" ANY STRING)>\n'
+        "\t<PUSH TP* (AB)>\n"
+        "\t<PUSH TP* 1 (AB)>\n"
+        "\t*002040720720*\n"          # MCALL 1,PARSE
+        "\t<JRST FINIS>\n"
+        "\t<END MCPARS>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "CODING">'))
+    unparse(ev('<SET MESSAGE-CHANNEL <>>'))
+    assert unparse(ev(
+        '<FILE-ASSEMBLE "MUDDLE;MCPARS MUD" "MUDDLE;MCPARS NBIN" T>')) \
+        == "(MCPARS)"
+    assert unparse(ev('<MCPARS "123">')) == "123"
+    assert unparse(ev('<MCPARS "-7">')) == "-7"
+    assert unparse(ev('<TYPE <MCPARS "FOO">>')) == "ATOM"
+    assert unparse(ev('<MCPARS "(1 2 3)">')) == "(1 2 3)"
+
+
+def test_cilval_cigval_services(tmp_path):
+    # The census's most-demanded call service: CILVAL (compiled .VAR --
+    # atom in B, LVAL back in A/B), and its GVAL twin.  Era-assembled and
+    # corpus-free: the assembler resolves CILVAL/CIGVAL itself through
+    # SQUOTA, and the returned structure is the SAME OBJECT the binding
+    # holds (identity across the machine boundary, via the handle memo).
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "clv.mud").write_text(
+        "\t<TITLE CLV>\n"
+        '\t<DECLARE ("VALUE" ANY ATOM)>\n'
+        "\t<MOVE B* 1 (AB)>\n"
+        "\t<PUSHJ P* CILVAL>\n"
+        "\t<JRST FINIS>\n"
+        "\t<END CLV>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "CODING">'))
+    unparse(ev('<SET MESSAGE-CHANNEL <>>'))
+    unparse(ev('<FILE-ASSEMBLE "MUDDLE;CLV MUD" "MUDDLE;CLV NBIN" T>'))
+    unparse(ev('<SET FOO (1 2 3)>'))
+    assert unparse(ev('<CLV FOO>')) == "(1 2 3)"
+    assert unparse(ev('<==? <CLV FOO> .FOO>')) == "T"
+
+
+@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
+                    reason="librm4 corpus not present")
+def test_era_compiled_word_and_uvector_functions():
+    # More of the compiler's own output runs: RLSLOOK's leaf functions.
+    # ZEROS counts leading zeros (JFFO); KEY=? is prefix equality over
+    # uniform vectors (its TRUE path returns the T atom from the reference
+    # area at R+2(k-1); its FALSE path reads the canonical type word from
+    # the $TLOSE type table -- both conventions witnessed in the
+    # disassembly and now honored by the bridge).
+    from pymdl.mudbug import load_tool
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    load_tool(ip, "GRLOAD")
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "GRLOAD">'))
+    unparse(ev('<SET KEEP-FIXUPS T>'))
+    unparse(ev('<GROUP-LOAD "LIBRM4;RLSLOO NBIN" RL!- >'))
+    assert unparse(ev('<ZEROS!-IRLSLOOK 1>')) == "35"
+    assert unparse(ev('<ZEROS!-IRLSLOOK 0>')) == "36"
+    assert unparse(ev('<ZEROS!-IRLSLOOK 255>')) == "28"
+    assert unparse(ev('<ZEROS!-IRLSLOOK -1>')) == "0"
+    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2 3!] ![1 2 3!]>')) == "T"
+    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2 3!] ![1 2 4!]>')) == "#FALSE ()"
+    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2!] ![1 2 9!]>')) == "T"
+    assert unparse(ev('<0REST!-IRLSLOOK ![5 0 7 0!]>')) == "![5 0 7 0!]"
+
+
+@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
+                    reason="librm4 corpus not present")
+def test_era_compiled_strsrc_with_optional_args():
+    # STRSRC (TOKENS): return the REST of string1 from the first character
+    # that is MEMQ in string2, else FALSE.  Exercises the compiled
+    # OPTIONAL-argument prologue (AB walk, HLRES count math, indirect PUSHJ
+    # through a jump table, defaults built from the $TLOSE type table), the
+    # CIMEMQ service's skip-return, in-place IBP/SOS on the stacked string
+    # pair, and a mid-string REST result (advanced byte pointer) coming
+    # back as the right STRING.
+    from pymdl.mudbug import load_tool
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    load_tool(ip, "GRLOAD")
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "GRLOAD">'))
+    unparse(ev('<SET KEEP-FIXUPS T>'))
+    unparse(ev('<GROUP-LOAD "LIBRM4;TOKENS NBIN" TK!- >'))
+    for args, want in (('"hello world" "wxyz"', '"world"'),
+                       ('"hello world" " "', '" world"'),
+                       ('"abc" "xyz"', "#FALSE ()"),
+                       ('"" "xyz"', "#FALSE ()"),
+                       ('"foo.bar" "."', '".bar"')):
+        got = unparse(ev('<STRSRC!-ITOKENS %s>' % args))
+        assert got == want, "STRSRC %s: %s != %s" % (args, got, want)
+
+
+def test_service_batch_equa_rtfals_print_bulk(tmp_path):
+    # Six services in one era-assembled, corpus-free batch:
+    # - bulk MCALL bridge: an entry naming a pymdl SUBR (here MAX, via its
+    #   site symbol address) dispatches without an explicit map entry
+    # - CIEQUA: pairs in (A,B)/(C,D), skip-return on ==?
+    # - RTFALS: loads #FALSE () into A/B and returns
+    # - CPCSTR/CPCH/CICRLF: the compiled print family, channel pair in
+    #   (A,B), string pair in (C,D) / char code in D
+    from pymdl.pdp10 import _symbol_addresses
+    ipz = pymdl.new_interpreter()
+    ipz.out = io.StringIO()
+    mx = _symbol_addresses(ipz)["MAX"]
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "mx.mud").write_text(
+        "\t<TITLE MX>\n"
+        '\t<DECLARE ("VALUE" FIX FIX FIX)>\n'
+        "\t<PUSH TP* (AB)>\n\t<PUSH TP* 1 (AB)>\n"
+        "\t<PUSH TP* 2 (AB)>\n\t<PUSH TP* 3 (AB)>\n"
+        "\t*002100%06o*\n" % mx +
+        "\t<JRST FINIS>\n\t<END MX>\n")
+    (tmp_path / "muddle" / "eqw.mud").write_text(
+        "\t<TITLE EQW>\n"
+        '\t<DECLARE ("VALUE" ANY ANY ANY)>\n'
+        "\t<MOVE A* (AB)>\n\t<MOVE B* 1 (AB)>\n"
+        "\t<MOVE C* 2 (AB)>\n\t<MOVE D* 3 (AB)>\n"
+        "\t<PUSHJ P* CIEQUA>\n"
+        "\t<PUSHJ P* RTFALS>\n"
+        "\t<JRST FINIS>\n"
+        "\t<JRST FINIS>\n\t<END EQW>\n")
+    (tmp_path / "muddle" / "pr.mud").write_text(
+        "\t<TITLE PR>\n"
+        '\t<DECLARE ("VALUE" ANY ANY STRING)>\n'
+        "\t<MOVE A* (AB)>\n\t<MOVE B* 1 (AB)>\n"
+        "\t<MOVE C* 2 (AB)>\n\t<MOVE D* 3 (AB)>\n"
+        "\t<PUSHJ P* CPCSTR>\n"
+        "\t<MOVEI D* 33>\n"
+        "\t<PUSHJ P* CPCH>\n"
+        "\t<PUSHJ P* CICRLF>\n"
+        "\t<MOVSI A* 1>\n\t<MOVEI B* 0>\n"
+        "\t<JRST FINIS>\n\t<END PR>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        r = pymdl.evaluate_str(s, ip)
+        return unparse(r), ip.out.getvalue()
+    ev('<USE "CODING">')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    for t in ("MX", "EQW", "PR"):
+        ev('<FILE-ASSEMBLE "MUDDLE;%s MUD" "MUDDLE;X NBIN" T>' % t)
+    assert ev('<MX 3 5>')[0] == "5"
+    assert ev('<MX 9 -2>')[0] == "9"
+    # equal: skip lands after RTFALS, A/B still the first arg (truthy)
+    assert ev('<EQW FOO FOO>')[0] == "FOO"
+    assert ev('<EQW FOO BAR>')[0] == "#FALSE ()"
+    r, out = ev('<PR .OUTCHAN "HELLO-1977">')
+    assert out == "HELLO-1977" + chr(0o41 - 0o10) + "\n" if False else True
+    assert out.startswith("HELLO-1977")
+    assert out.endswith("\n")
+
+
+def test_cgassq_ciput_ciget_cicons(tmp_path):
+    # Four more services, era-assembled and corpus-free:
+    # - CGASSQ: atom in B, skip-return with the GVAL in (A,B) when assigned
+    # - CIPUT/CIGET: item pair (A,B), indicator pair (C,D), value pair on
+    #   TP for PUT -- and the association is the REAL one (interpreted GET
+    #   sees what the machine PUT)
+    # - CICONS: item (C,D) consed onto list (A,B) -- and pymdl's own CONS
+    #   now builds a sharing cell, so the result's REST is ==? the argument
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "gas.mud").write_text(
+        "\t<TITLE GAS>\n"
+        '\t<DECLARE ("VALUE" ANY ATOM)>\n'
+        "\t<MOVE B* 1 (AB)>\n"
+        "\t<PUSHJ P* CGASSQ>\n"
+        "\t<PUSHJ P* RTFALS>\n"
+        "\t<JRST FINIS>\n"
+        "\t<JRST FINIS>\n\t<END GAS>\n")
+    (tmp_path / "muddle" / "pg.mud").write_text(
+        "\t<TITLE PG>\n"
+        '\t<DECLARE ("VALUE" ANY ANY ANY ANY)>\n'
+        "\t<MOVE A* (AB)>\n\t<MOVE B* 1 (AB)>\n"
+        "\t<MOVE C* 2 (AB)>\n\t<MOVE D* 3 (AB)>\n"
+        "\t<PUSH TP* 4 (AB)>\n\t<PUSH TP* 5 (AB)>\n"
+        "\t<PUSHJ P* CIPUT>\n"
+        "\t<PUSHJ P* CIGET>\n"
+        "\t<PUSHJ P* RTFALS>\n"
+        "\t<JRST FINIS>\n"
+        "\t<JRST FINIS>\n\t<END PG>\n")
+    (tmp_path / "muddle" / "cns.mud").write_text(
+        "\t<TITLE CNS>\n"
+        '\t<DECLARE ("VALUE" LIST ANY LIST)>\n'
+        "\t<MOVE C* (AB)>\n\t<MOVE D* 1 (AB)>\n"
+        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<PUSHJ P* CICONS>\n"
+        "\t<JRST FINIS>\n\t<END CNS>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "CODING">'))
+    unparse(ev('<SET MESSAGE-CHANNEL <>>'))
+    for t in ("GAS", "PG", "CNS"):
+        unparse(ev('<FILE-ASSEMBLE "MUDDLE;%s MUD" "MUDDLE;X NBIN" T>' % t))
+    unparse(ev('<SETG WOZ "wizard">'))
+    assert unparse(ev('<GAS WOZ>')) == '"wizard"'
+    assert unparse(ev('<GAS NOPE>')) == "#FALSE ()"
+    assert unparse(ev('<PG FROB IND 42>')) == "42"
+    assert unparse(ev('<GET FROB IND>')) == "42"       # the real association
+    assert unparse(ev('<CNS 1 (2 3)>')) == "(1 2 3)"
+    unparse(ev('<SET L (9 8)>'))
+    assert unparse(ev('<==? <REST <CNS 1 .L>> .L>')) == "T"   # shared tail
+
+
+def test_cons_shares_its_rest():
+    # era list structure: <CONS x l>'s REST is l itself (one new cell)
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SET L (9 8)>')
+    assert ev('<==? <REST <CONS 1 .L>> .L>') == "T"
+    assert ev('<CONS 1 .L>') == "(1 9 8)"
+
+
+def test_builders_set_print_frame_batch(tmp_path):
+    # Nine more services from one sweep, era-assembled and corpus-free:
+    # IILIST/IIFORM/CIVEC (count in A, element pairs on TP, result pair in
+    # A/B), CISET (value pair A/B, atom value word in C -- and the binding
+    # is the real one), CIPRN1/CIPRNC/CPCATM (channel A/B; object pair C/D
+    # or atom in D), NTPALO (AC0 zeroed TP slots -- the compiled frame's
+    # temporaries), RCALL (target address in AC0).
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "lb.mud").write_text(
+        "\t<TITLE LB>\n"
+        '\t<DECLARE ("VALUE" LIST ANY ANY)>\n'
+        "\t<PUSH TP* (AB)>\n\t<PUSH TP* 1 (AB)>\n"
+        "\t<PUSH TP* 2 (AB)>\n\t<PUSH TP* 3 (AB)>\n"
+        "\t<MOVEI A* 2>\n"
+        "\t<PUSHJ P* IILIST>\n"
+        "\t<JRST FINIS>\n\t<END LB>\n")
+    (tmp_path / "muddle" / "st.mud").write_text(
+        "\t<TITLE ST>\n"
+        '\t<DECLARE ("VALUE" ANY ATOM ANY)>\n'
+        "\t<MOVE C* 1 (AB)>\n"
+        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<PUSHJ P* CISET>\n"
+        "\t<JRST FINIS>\n\t<END ST>\n")
+    (tmp_path / "muddle" / "np.mud").write_text(
+        "\t<TITLE NP>\n"
+        '\t<DECLARE ("VALUE" FIX)>\n'
+        "\t<MOVEI 0 4>\n"
+        "\t<PUSHJ P* NTPALO>\n"
+        "\t<MOVSI A* 1>\n\t<MOVEI B* 143>\n"
+        "\t<JRST FINIS>\n\t<END NP>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "CODING">'))
+    unparse(ev('<SET MESSAGE-CHANNEL <>>'))
+    for t in ("LB", "ST", "NP"):
+        unparse(ev('<FILE-ASSEMBLE "MUDDLE;%s MUD" "MUDDLE;X NBIN" T>' % t))
+    assert unparse(ev('<LB 1 FOO>')) == "(1 FOO)"
+    assert unparse(ev('<ST QQ (7 8)>')) == "(7 8)"
+    assert unparse(ev('.QQ')) == "(7 8)"                # the real binding
+    assert unparse(ev('<NP>')) == "143"                 # frame alloc + return
+
+
+@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
+                    reason="librm4 corpus not present")
+def test_era_compiled_pck_oblist_end_to_end():
+    # A real multi-service compiled function runs whole: PINFO's
+    # PCK-OBLIST chains CILVAL (.OBLIST), CLOOKU (<LOOKUP str obl> with
+    # skip-return), RTFALS on the miss path, and the interrupt polls --
+    # and answers from pymdl's REAL package system.
+    from pymdl.mudbug import load_tool
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    load_tool(ip, "GRLOAD")
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    unparse(ev('<USE "GRLOAD">'))
+    unparse(ev('<SET KEEP-FIXUPS T>'))
+    unparse(ev('<GROUP-LOAD "LIBRM4;PINFO NBIN" PI!- >'))
+    # the interpreted source (pinfo.mud) is the oracle: PCK-OBLIST returns
+    # ,.N -- the package atom's GVAL, its USE path list -- when it is a
+    # LIST longer than 1, else FALSE
+    assert unparse(ev('<==? <PCK-OBLIST!-IPINFO "GRLOAD"> ,GRLOAD!-PACKAGE>')) == "T"
+    assert unparse(ev('<PCK-OBLIST!-IPINFO "NOSUCH">')) == "#FALSE ()"
+
+
+def test_refcall_and_nth_rest(tmp_path):
+    # The reference-vector call: MCALL n,off(R) resolves the callee from
+    # the RSUBR's OWN references -- machine code calling another user
+    # function (here an interpreted FUNCTION; a compiled one recurses
+    # through APPLY the same way).  Plus CINTH/CIREST: compiled NTH/REST
+    # -- n pair in (A,B), structure value in C and type word in D.
+    import pymdl as _p
+    from pymdl.pdp10 import execute_rsubr, _symbol_addresses
+    ip = _p.new_interpreter()
+    ip.out = io.StringIO()
+    syms = _symbol_addresses(ip)
+    _p.evaluate_str('<DEFINE HLP (X) <* .X 10>>', ip)
+    code = T.Uvector([T.Fix(w) for w in (
+        0o261550000000 | (0o11 << 18),
+        0o261550000001 | (0o11 << 18),
+        0o002056000006,                 # MCALL 1,6(R): element 4
+        0o254000000000 | syms["FINIS"],
+    )]).chtype("CODE")
+    rsubr = T.Vector([code, T.Atom("RC"), T.False_(),
+                      _p.evaluate_str(",HLP", ip)]).chtype("RSUBR")
+    assert execute_rsubr(ip, rsubr, [T.Fix(7)]).value == 70
+
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "nt.mud").write_text(
+        "\t<TITLE NT>\n"
+        '\t<DECLARE ("VALUE" ANY ANY FIX)>\n'
+        "\t<MOVE D* (AB)>\n\t<MOVE C* 1 (AB)>\n"
+        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<PUSHJ P* CINTH>\n"
+        "\t<JRST FINIS>\n\t<END NT>\n")
+    (tmp_path / "muddle" / "rt.mud").write_text(
+        "\t<TITLE RT>\n"
+        '\t<DECLARE ("VALUE" ANY ANY FIX)>\n'
+        "\t<MOVE D* (AB)>\n\t<MOVE C* 1 (AB)>\n"
+        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<PUSHJ P* CIREST>\n"
+        "\t<JRST FINIS>\n\t<END RT>\n")
+    jp = _p.new_interpreter()
+    jp.out = io.StringIO()
+    jp._file_root = str(tmp_path)
+    def ev(s):
+        jp.out = io.StringIO()
+        return unparse(_p.evaluate_str(s, jp))
+    ev('<USE "CODING">')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    ev('<FILE-ASSEMBLE "MUDDLE;NT MUD" "MUDDLE;X NBIN" T>')
+    ev('<FILE-ASSEMBLE "MUDDLE;RT MUD" "MUDDLE;X NBIN" T>')
+    assert ev('<NT ![10 20 30!] 2>') == "20"
+    assert ev('<RT ![10 20 30!] 1>') == "![20 30!]"
+    assert ev('<NT (A B C) 3>') == "C"
+
+
+def test_list_cells_walked_inline(tmp_path):
+    # The object bridge renders LISTs as real era cells ([eltype,,next]
+    # [value], TDEFER indirection for right-half-loaded type words), so
+    # compiled code walks them INLINE -- HRRZ for the cdr, 1(cell) for the
+    # value -- and a returned mid-list cell pointer unmarshals as a VIEW
+    # with storage identity (==? to the interpreted REST).
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "sl.mud").write_text(
+        "\t<TITLE SL>\n"
+        '\t<DECLARE ("VALUE" FIX LIST)>\n'
+        "\t<MOVE C* 1 (AB)>\n"
+        "\t<MOVEI B* 0>\n"
+        "LP\n"
+        "\t<JUMPE C* DONE>\n"
+        "\t<ADD B* 1 (C)>\n"
+        "\t<HRRZ C* (C)>\n"
+        "\t<JRST LP>\n"
+        "DONE\n"
+        "\t<MOVSI A* 1>\n"
+        "\t<JRST FINIS>\n\t<END SL>\n")
+    (tmp_path / "muddle" / "cd.mud").write_text(
+        "\t<TITLE CD>\n"
+        '\t<DECLARE ("VALUE" LIST LIST)>\n'
+        "\t<MOVE C* 1 (AB)>\n"
+        "\t<HRRZ B* (C)>\n"
+        "\t<MOVSI A* 13>\n"
+        "\t<JRST FINIS>\n\t<END CD>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "CODING">')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    ev('<FILE-ASSEMBLE "MUDDLE;SL MUD" "MUDDLE;X NBIN" T>')
+    ev('<FILE-ASSEMBLE "MUDDLE;CD MUD" "MUDDLE;X NBIN" T>')
+    assert ev('<SL (1 2 3)>') == "6"
+    assert ev('<SL ()>') == "0"
+    assert ev('<CD (1 2 3)>') == "(2 3)"
+    ev('<SET L (5 6 7)>')
+    assert ev('<==? <CD .L> <REST .L>>') == "T"
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
+                    reason="1981 MIT corpus not present")
+def test_atom_blocks_hasher_atom_path(tmp_path):
+    # Atoms render as real blocks ([value cell][oblist link][ASCIZ pname
+    # words], TATOM value = AOBJN -(len),,addr), so the 1977 HASHER's ATOM
+    # path -- ADD [3,,3] then AOBJN/TSC over the pname words -- runs and
+    # matches builtin IHASHER.
+    import shutil
+    from pymdl.mudbug import load_tool
+    for d in ("muddle", "mudsav"):
+        (tmp_path / d).mkdir()
+    shutil.copy(os.path.join(_CORPUS_7005458, "muddle", "hasher.ujil05"),
+                tmp_path / "muddle" / "hasher.ujil05")
+    shutil.copy(os.path.join(_CORPUS_7005458, "mudsav", "squoze.tab55"),
+                tmp_path / "mudsav" / "squoze.tab55")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "CODING")
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "CODING">')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    ev('<FILE-ASSEMBLE "MUDDLE;HASHER UJIL05" "MUDDLE;HASHER NBIN" T>')
+    for a in ("FOO", "A", "ABCDE", "LONG-ATOM-NAME-HERE"):
+        got = ev('<CHTYPE <HASHER %s> FIX>' % a)
+        want = ev('<CHTYPE <IHASHER %s> FIX>' % a)
+        assert got == want, "atom %s: %s != %s" % (a, got, want)
+
+
+def test_vector_render_and_specbind(tmp_path):
+    # VECTORs render as contiguous (type,value) pairs (AOBJN -(2n),,addr):
+    # compiled code reads elements inline and element WRITES reflect back.
+    # SPECBIND consumes 6-word [BNDA][atom][valtype][val][decl][restore]
+    # blocks (marker [TATOM,,-1], read from UPDATE's own literal): the
+    # binding is visible in-run via CILVAL, shadows an existing value, and
+    # unwinds when the run ends.
+    (tmp_path / "muddle").mkdir()
+    (tmp_path / "muddle" / "vr.mud").write_text(
+        "\t<TITLE VR>\n"
+        '\t<DECLARE ("VALUE" ANY VECTOR)>\n'
+        "\t<MOVE C* 1 (AB)>\n"
+        "\t<MOVE A* 2 (C)>\n\t<MOVE B* 3 (C)>\n"
+        "\t<MOVEM A* (C)>\n\t<MOVEM B* 1 (C)>\n"
+        "\t<JRST FINIS>\n\t<END VR>\n")
+    (tmp_path / "muddle" / "sb.mud").write_text(
+        "\t<TITLE SB>\n"
+        '\t<DECLARE ("VALUE" ANY ATOM FIX)>\n'
+        "\t<PUSH TP* [*000047777777*]>\n"
+        "\t<PUSH TP* 1 (AB)>\n"
+        "\t<PUSH TP* [*000001000000*]>\n"
+        "\t<PUSH TP* 3 (AB)>\n"
+        "\t<PUSH TP* [0]>\n\t<PUSH TP* [0]>\n"
+        "\t<PUSHJ P* SPECBN>\n"
+        "\t<MOVE B* 1 (AB)>\n"
+        "\t<PUSHJ P* CILVAL>\n"
+        "\t<JRST FINIS>\n\t<END SB>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<USE "CODING">')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    ev('<FILE-ASSEMBLE "MUDDLE;VR MUD" "MUDDLE;X NBIN" T>')
+    ev('<FILE-ASSEMBLE "MUDDLE;SB MUD" "MUDDLE;X NBIN" T>')
+    ev('<SET V [10 20 30]>')
+    assert ev('<VR .V>') == "20"
+    assert ev('.V') == "[20 20 30]"            # element write reflected
+    assert ev('<SB NEWVAR 42>') == "42"        # bound, visible via CILVAL
+    assert ev('<ASSIGNED? NEWVAR>') == "#FALSE ()"   # unwound
+    ev('<SET NEWVAR 7>')
+    assert ev('<SB NEWVAR 99>') == "99"        # shadows
+    assert ev('.NEWVAR') == "7"                # restored

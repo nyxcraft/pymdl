@@ -323,7 +323,14 @@ def apply_evaluated(interp, app, args):
         return _apply_index(interp, app.value, list(args))
     if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
             and app.items:
-        return apply_evaluated(interp, app.items[0], args)   # ch19: via code slot
+        target = app.items[0]
+        if isinstance(target, T.Atom):
+            target = interp.gvals.get((target.name, target.oblist)) or \
+                interp.gval(target.name)
+        if getattr(target, "type_name", None) == "CODE":
+            from .pdp10 import execute_rsubr
+            return execute_rsubr(interp, app, list(args), code=target)
+        return apply_evaluated(interp, target, args)         # ch19: via code slot
     raise MDLError("not applicable", app)
 
 

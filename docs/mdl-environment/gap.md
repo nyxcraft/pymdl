@@ -6,8 +6,8 @@ Structural limits behind most entries:
   RSUBR code under the MDL calling convention, but only the implemented
   interpreter services (FINIS, MPOPJ) and argument types (STRING, FIX,
   FLOAT, WORD) exist so far -- general compiled RSUBRs (MCALL, allocators,
-  structured arguments) do not run yet.  Nothing is page-mapped or
-  relocated (fixups are read, never applied).  Python remains THIS
+  structured arguments) do not run yet.  Nothing is page-mapped.
+  Python remains THIS
   machine's compiled code -- pymac package bodies are peers of era
   assembly, not deviations.
 - No code-generating compiler/assembler.
@@ -60,7 +60,6 @@ Structural limits behind most entries:
   - No RSUBR linking: calls stay permanently late-bound; linked-mode's
     "redefinitions not seen" behavior can't occur (§19.3).
   - `PCODE` mapping/unmapping has no referent — no pure code exists (§19.4).
-  - Fixups are never applied (§19.9).
 - **Chapter 22 (storage management).**
   - Storage quantities are Python heap objects, not PDP-10 words;
     `BLOAT-STAT` slots for spaces that don't exist here read 0; "used since

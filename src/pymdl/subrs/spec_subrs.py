@@ -154,7 +154,11 @@ def s_cons(interp, args):
     new, lst = args[0], args[1]
     if not (isinstance(lst, T._Seq) and lst.primtype == "LIST"):
         raise MDLError("CONS needs a LIST as its second argument", lst)
-    return T.List([new] + list(lst.items))
+    # a real cons: one new cell whose cdr IS the old list -- the result
+    # SHARES its rest with the argument (era list structure; O(1))
+    node = T.List([new])
+    node.putrest(lst)
+    return node
 
 
 # Canonical SORTX error names (muddle/sort.3), interned in the ERRORS oblist.

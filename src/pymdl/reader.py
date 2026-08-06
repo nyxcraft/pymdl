@@ -645,6 +645,15 @@ class Reader:
         self.i = (wq + 1 + L) * 5
         rsubr = vec.chtype("RSUBR") if isinstance(vec, T.Vector) else vec
         ip = self.interp
+        if ip is not None and fixups.length() > 1:
+            # the era loader APPLIED fixups on every load (ch19.9) -- the
+            # mechanism that let a binary compiled for one MUDDLE run on the
+            # next; KEEP-FIXUPS below only controls retention
+            from .pdp10 import apply_fixups
+            try:
+                apply_fixups(ip, code, fixups)
+            except Exception:
+                pass                         # unresolvable: keep dumped words
         if ip is not None:
             try:
                 keep = ip.assigned("KEEP-FIXUPS") and                     not T.is_false(ip.lval("KEEP-FIXUPS"))

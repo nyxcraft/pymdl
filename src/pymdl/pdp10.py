@@ -32,9 +32,9 @@ W36 = (1 << 36) - 1
 W18 = (1 << 18) - 1
 
 # MDL runtime accumulators (octal), from the OP package's definitions
-AC_A, AC_B, AC_C = 0o01, 0o02, 0o03
+AC_A, AC_B, AC_C, AC_D = 0o01, 0o02, 0o03, 0o04
 AC_AB, AC_TB, AC_TP = 0o11, 0o12, 0o13
-AC_M, AC_FRM, AC_P = 0o15, 0o16, 0o17
+AC_M, AC_R, AC_P = 0o15, 0o16, 0o17     # R: the RSUBR reference-vector base
 
 # 7-bit byte positions: P-field -> character index; shifts per index (mdlsave)
 _SH = (29, 22, 15, 8, 1)
@@ -72,6 +72,7 @@ class Machine:
         self.core = {}                 # addr -> 36-bit word
         self.pc = 0
         self.services = services or {}  # addr -> fn(machine)
+        self.uuo = None                # fn(machine, op, ac, e) for opcodes 1-77
         self.budget = budget
         self.steps = 0
 
@@ -328,6 +329,15 @@ class Machine:
                 self.wr(e, _word(q)); A[ac] = _word(q); A[(ac + 1) & 0o17] = _word(r)
             return
 
+        if op == 0o243:                        # JFFO
+            a = A[ac]
+            if a == 0:
+                A[(ac + 1) & 0o17] = 0
+            else:
+                A[(ac + 1) & 0o17] = 35 - a.bit_length() + 1
+                self.jump(e)
+            return
+
         # shifts / rotates (E is a signed 18-bit count, mod 256 like the KA)
         if op in (0o240, 0o241, 0o242):
             cnt = e - (1 << 18) if e & 0o400000 else e
@@ -458,6 +468,11 @@ class Machine:
                 src, dst = (src + 1) & W18, (dst + 1) & W18
             return
 
+        if 0o001 <= op <= 0o077 and self.uuo is not None:
+            # the MDL UUOs (MCALL and friends) -- dispatched by the bridge
+            self.uuo(self, op, ac, e)
+            return
+
         raise UnimplementedInstruction(op, (self.pc - 1) & W18)
 
     def _skip_if(self, cond, diff):
@@ -508,6 +523,12 @@ class _Marshal:
     def __init__(self, m):
         self.m = m
         self.free = _DATA_BASE
+        self.handles = {}              # id(obj) -> handle address
+        self.uvecs = []                # (addr, n, uvector) regions
+        self.vecs = []                 # (addr, n, vector) pair regions
+        m._objects = {}                # handle address -> pymdl object
+        m._list_cells = {}             # cell address -> (list obj, index)
+        m._marshal = self
 
     def alloc(self, n):
         a = self.free
@@ -515,7 +536,10 @@ class _Marshal:
         return a
 
     def pair(self, obj):
-        """The (type-word, value-word) pair for an MDL object."""
+        """The (type-word, value-word) pair for an MDL object.  Objects the
+        machine has no word rendering for become HANDLES: an allocated
+        address memoized both ways, so a value that merely flows through
+        registers/stack and back into interpreter services keeps identity."""
         if isinstance(obj, T.String):
             s = obj.value
             addr = self.alloc((len(s) + 4) // 5 or 1)
@@ -527,25 +551,227 @@ class _Marshal:
             # decode convention, run in reverse)
             bp = (0o44 << 30) | (0o07 << 24) | (addr & W18)
             return (TCHSTR << 18) | len(s), bp
+        if isinstance(obj, T.Atom):
+            # a real atom block: [value cell: 2][oblist link: 1][ASCIZ pname
+            # words] -- the TATOM value word is an AOBJN -(len),,addr, which
+            # is exactly what the era HASHER's <ADD A [3,,3]> then AOBJN
+            # over the pname counts on
+            key = id(obj)
+            addr = self.handles.get(key)
+            npn = len(obj.name) // 5 + 1
+            blocklen = 3 + npn
+            if addr is None:
+                addr = self.alloc(blocklen)
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+                for k in range(0, npn):
+                    w = 0
+                    for j, ch in enumerate(obj.name[5 * k:5 * k + 5]):
+                        w |= (ord(ch) & 0x7F) << _SH[j]
+                    self.m.wr(addr + 3 + k, w)
+            return (TATOM << 18), _word((-blocklen) << 18) | addr
+        if isinstance(obj, T.Vector) and obj.type_name == "VECTOR":
+            # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
+            # element writes reflect back after the run, and a returned
+            # mid-vector AOBJN unmarshals as a view of the original
+            key = id(obj)
+            addr = self.handles.get(key)
+            items = list(obj.items)
+            n = len(items)
+            if addr is None:
+                addr = self.alloc(max(1, 2 * n))
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+                for k, el in enumerate(items):
+                    tw, vw = self.pair(el)
+                    self.m.wr(addr + 2 * k, tw)
+                    self.m.wr(addr + 2 * k + 1, vw)
+                self.vecs.append((addr, n, obj))
+            return (21 << 18), _word((-2 * n) << 18) | addr    # TVEC
+        if isinstance(obj, T._Seq) and obj.primtype == "LIST":
+            # real list cells: [eltype,,next][value] per node, TDEFER
+            # indirection for elements whose type word carries data in its
+            # right half (strings) -- compiled code walks these inline
+            # (HRRZ next / MOVE 1(cell)).  Read-only rendering: identity is
+            # preserved on the way back through the cell map.
+            key = id(obj)
+            addr = self.handles.get(key)
+            code = _TYPE_CODES.get(obj.type_name) or 11        # TLIST
+            if isinstance(obj, T.False_):
+                code = TFALSE
+            elif obj.type_name == "FORM":
+                code = 12
+            if addr is not None:
+                return (code << 18), addr
+            items = list(obj.items)
+            n = len(items)
+            if n == 0:
+                return (code << 18), 0
+            cells = self.alloc(2 * n)
+            self.handles[key] = cells
+            self.m._objects[cells] = obj
+            for k, el in enumerate(items):
+                here = cells + 2 * k
+                nxt = (here + 2) if k + 1 < n else 0
+                tw, vw = self.pair(el)
+                if tw & W18:
+                    blk = self.alloc(2)
+                    self.m.wr(blk, tw)
+                    self.m.wr(blk + 1, vw)
+                    self.m.wr(here, (18 << 18) | nxt)          # TDEFER
+                    self.m.wr(here + 1, blk)
+                else:
+                    self.m.wr(here, (tw & ~W18 & W36) | nxt)
+                    self.m.wr(here + 1, vw)
+                self.m._list_cells[here] = (obj, k)
+            return (code << 18), cells
+        if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR" \
+                and all(isinstance(x, T.Fix) for x in obj.items):
+            # a uniform vector of words: AOBJN pointer -(n),,addr; the words
+            # are written back after the run (mutation reflects), and an
+            # AOBJN returned into this region unmarshals as a VIEW of the
+            # original (0REST-style results keep storage identity)
+            items = obj.items
+            n = len(items)
+            addr = self.alloc(max(1, n))
+            for k, x in enumerate(items):
+                self.m.wr(addr + k, x.value & W36)
+            self.uvecs.append((addr, n, obj))
+            return (19 << 18), _word((-n << 18)) | addr        # TUVEC
         if isinstance(obj, T.Fix) and obj.type_name in ("FIX", "WORD"):
             code = TFIX if obj.type_name == "FIX" else TWORD
             return code << 18, _word(obj.value)
         if isinstance(obj, T.Float):
             return TFLOAT << 18, T.float_to_word(obj.value)
-        raise MDLError("PDP-10 bridge: cannot marshal a %s yet"
-                       % getattr(obj, "type_name", type(obj).__name__), obj)
+        code = _TYPE_CODES.get(getattr(obj, "primtype", None)) or \
+            _TYPE_CODES.get(getattr(obj, "type_name", None), 0)
+        key = id(obj)
+        addr = self.handles.get(key)
+        if addr is None:
+            addr = self.alloc(1)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+        return code << 18, addr
+
+
+# MCALL entry-name -> the pymdl SUBR it is (witnessed in era code:
+# FOPEN/FCLOSE are the OPEN/CLOSE SUBR entries, EVECTO/EUVECT the
+# evaluated VECTOR/UVECTOR builders; unknown names error loudly)
+_MCALL_SUBRS = {"FOPEN": "OPEN", "FCLOSE": "CLOSE", "PARSE": "PARSE",
+                "EVAL": "EVAL", "LIST": "LIST", "EVECTO": "VECTOR",
+                "EUVECT": "UVECTOR", "FREAD": "READ", "FPRINT": "PRINT"}
+
+
+def _resolve_mcall(interp, nm):
+    """The pymdl SUBR an MCALL entry name means: the explicit map first,
+    then the symbol's own name (most SUBR entries are named after their
+    SUBR: LVAL, MAX, LOOKUP...), then the C-prefixed arithmetic entries
+    (CEXP -> EXP)."""
+    t = _MCALL_SUBRS.get(nm)
+    if t is not None:
+        return t
+    for cand in (nm, nm[1:] if nm.startswith("C") else None):
+        if not cand:
+            continue
+        v = interp.gvals.get((cand, None))
+        if v is not None and getattr(v, "type_name", None) in ("SUBR", "FSUBR"):
+            return cand
+    return None
+
+
+# TYPMAK codes for handle marshalling (primtype/type -> code)
+_TYPE_CODES = {"LIST": 11, "FORM": 12, "VECTOR": 21, "UVECTOR": 19,
+               "ATOM": TATOM, "CHANNEL": 22, "OBLIST": 20, "TEMPLATE": 21}
 
 
 def _unmarshal(m, typeword, value):
+    obj = getattr(m, "_objects", {}).get(value)
+    if obj is not None:
+        return obj
     code = (typeword >> 18) & 0o17777
+    if code in (11, 12, 13, 14, 17) and code != 17 or \
+            (code == 17 and value):             # list-family: walk the cells
+        cell = value & W18
+        hit = getattr(m, "_list_cells", {}).get(cell)
+        if hit is not None:
+            obj, k = hit
+            return obj.view(k) if k else obj
+        items = []
+        seen = 0
+        while cell and seen < 100000:
+            w0 = m.rd(cell)
+            w1 = m.rd(cell + 1)
+            ec = (w0 >> 18) & 0o17777
+            if ec == 18:                        # TDEFER: real pair elsewhere
+                items.append(_unmarshal(m, m.rd(w1 & W18), m.rd((w1 & W18) + 1)))
+            else:
+                items.append(_unmarshal(m, (ec << 18), w1))
+            cell = w0 & W18
+            seen += 1
+        if code == 12:
+            return T.Form(items)
+        if code == 17:
+            return T.False_(items)
+        out = T.List(items)
+        if code in (13, 14):
+            out.type_name = {13: "SEGMENT", 14: "FUNCTION"}[code]
+        return out
+    if code == 17:
+        return T.False_()
+    if code == TATOM:                           # value = AOBJN -(len),,addr
+        addr = value & W18
+        obj = getattr(m, "_objects", {}).get(addr)
+        if obj is not None:
+            return obj
+        out = []                                # rebuild from the ASCIZ pname
+        a = addr + 3
+        for _ in range(40):
+            w = m.rd(a)
+            done = False
+            for sh in _SH:
+                c = (w >> sh) & 0x7F
+                if c == 0:
+                    done = True
+                    break
+                out.append(chr(c))
+            if done or not w:
+                break
+            a += 1
+        return T.Atom("".join(out))
+    if code == 21:                              # TVEC: AOBJN -(2n),,addr
+        n2 = ((1 << 18) - (value >> 18)) & W18
+        addr = value & W18
+        mar = getattr(m, "_marshal", None)
+        if mar is not None:
+            for base, size, orig in mar.vecs:
+                if base <= addr <= base + 2 * size and \
+                        addr - base + n2 <= 2 * size:
+                    off = (addr - base) // 2
+                    return orig.view(off) if off else orig
+        return T.Vector([_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1))
+                         for k in range(n2 // 2)])
+    if code == 19:                              # TUVEC: AOBJN -(n),,addr
+        n = ((1 << 18) - (value >> 18)) & W18
+        addr = value & W18
+        mar = getattr(m, "_marshal", None)
+        if mar is not None:
+            for base, size, orig in mar.uvecs:
+                if base <= addr <= base + size and addr - base + n <= size:
+                    off = addr - base
+                    v = object.__new__(T.Uvector)
+                    v.store = orig.store
+                    v.offset = orig.offset + off
+                    v.type_name = "UVECTOR"
+                    return v
+        return T.Uvector([T.Fix(_sgn(m.rd(addr + k))) for k in range(n)])
     if code == TFIX:
         return T.Fix(_sgn(value))
     if code == TWORD:
         return T.Fix(_sgn(value)).chtype("WORD")
     if code == TFLOAT:
         return T.Float(T.word_to_float(value))
-    if code == TFALSE:
-        return T.False_()
+    if code == 3:                               # TCHRS: a CHARACTER word
+        return T.Character(chr(value & 0x7F))
     if code == TCHSTR:
         count = typeword & W18
         out = []
@@ -568,6 +794,8 @@ def execute_rsubr(interp, rsubr, args, code=None):
     words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
 
     m = Machine()
+    m._bindings = []
+    refbase = [None]
     for k, w in enumerate(words):
         m.wr(_CODE_BASE + k, w)
 
@@ -581,12 +809,405 @@ def execute_rsubr(interp, rsubr, args, code=None):
         top = mach._pop(AC_P)
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 
+    def _popj_return(mach, result):
+        """A PUSHJ-called service returning an MDL value in A/B."""
+        tw, vw = mar.pair(result)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cilval(mach):
+        """CILVAL: B holds the ATOM; return its local value in A/B
+        (the compiled .VAR -- the census's most-demanded call service)."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        if not isinstance(atom, T.Atom):
+            raise MDLError("CILVAL: B is not an ATOM handle")
+        _popj_return(mach, interp.lval(atom.name))
+
+    def cimemq(mach):
+        """CIMEMQ: item pair in (A,B), structure pair in (C,D); skip-return
+        (return address + 1) when the item is in the structure (compiled
+        MEMQ -- witnessed in STRSRC's character-set search)."""
+        ret = mach._pop(AC_P) & W18
+        tw_s, vw_s = mach.ac[AC_C], mach.ac[AC_D]
+        found = False
+        if ((tw_s >> 18) & 0o17777) == TCHSTR:
+            n = tw_s & W18
+            bp = vw_s
+            ch = mach.ac[AC_B] & 0x7F
+            for _ in range(n):
+                bp = mach._bp_incr(bp)
+                if mach._bp_load(bp) == ch:
+                    found = True
+                    break
+        else:
+            item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+            struct = _unmarshal(mach, tw_s, vw_s)
+            from .subrs.pred import eq_exact
+            for el in getattr(struct, "items", []):
+                if eq_exact(item, el):
+                    found = True
+                    break
+        mach.jump(ret + (1 if found else 0))
+
+    def rtfals(mach):
+        """RTFALS: load #FALSE () into A/B and return (PUSHJ'd right after
+        a skip-return service's not-found path)."""
+        mach.ac[AC_A] = TFALSE << 18
+        mach.ac[AC_B] = 0
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cerr2(mach):
+        """CERR2/CERR1/ERROR%: compiled error traps (reached by JUMPcc)."""
+        raise MDLError("ERROR in compiled code (CERR2)")
+
+    def ciequa(mach):
+        """CIEQUA: pairs in (A,B) and (C,D); skip-return when ==?."""
+        ret = mach._pop(AC_P) & W18
+        from .subrs.pred import eq_exact
+        x = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        y = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        mach.jump(ret + (1 if eq_exact(x, y) else 0))
+
+    def _channel_of(mach):
+        ch = None
+        try:
+            ch = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        except MDLError:
+            pass
+        if getattr(ch, "type_name", None) != "CHANNEL":
+            try:
+                ch = interp.gval("OUTCHAN")
+            except Exception:
+                ch = None
+        return ch
+
+    def _apply_subr(name, args):
+        from . import eval as _ev
+        return _ev.apply_evaluated(interp, interp.gval(name), args)
+
+    def cicrlf(mach):
+        """CICRLF: channel pair in (A,B); print a CRLF on it."""
+        ch = _channel_of(mach)
+        _apply_subr("CRLF", [ch] if ch is not None else [])
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cpch(mach):
+        """CPCH: channel pair in (A,B), character CODE in D; print it."""
+        ch = _channel_of(mach)
+        c = T.Character(chr(mach.ac[AC_D] & 0x7F))
+        _apply_subr("PRINC", [c] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cpcstr(mach):
+        """CPCSTR: channel pair in (A,B), string pair in (C,D); PRINC it."""
+        ch = _channel_of(mach)
+        st = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        _apply_subr("PRINC", [st] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cgassq(mach):
+        """CGASSQ: ATOM in B; skip-return with its GVAL in (A,B) when
+        globally assigned, plain return when not."""
+        ret = mach._pop(AC_P) & W18
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        v = interp.gvals.get((atom.name, atom.oblist)) if isinstance(atom, T.Atom) \
+            else None
+        if v is None and isinstance(atom, T.Atom):
+            v = interp.gvals.get((atom.name, None))
+        if v is None:
+            mach.jump(ret)
+            return
+        tw, vw = mar.pair(v)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(ret + 1)
+
+    def ciget(mach):
+        """CIGET: item pair (A,B), indicator pair (C,D) -> <GET item ind>
+        in (A,B); skip-return on found, FALSE without skip otherwise."""
+        ret = mach._pop(AC_P) & W18
+        item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        r = _apply_subr("GET", [item, ind])
+        if isinstance(r, T.False_):
+            mach.ac[AC_A] = TFALSE << 18
+            mach.ac[AC_B] = 0
+            mach.jump(ret)
+            return
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(ret + 1)
+
+    def ciput(mach):
+        """CIPUT: item pair (A,B), indicator pair (C,D), the VALUE pair on
+        top of TP (popped) -> <PUT item ind value>; item stays in (A,B)."""
+        vw = mach._pop(AC_TP)
+        tw = mach._pop(AC_TP)
+        item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        val = _unmarshal(mach, tw, vw)
+        _apply_subr("PUT", [item, ind, val])
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cicons(mach):
+        """CICONS/C1CONS: item pair in (C,D), list pair in (A,B) -> the list
+        with the item consed on, in (A,B)."""
+        item = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        old = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if not (isinstance(old, T._Seq) and old.primtype == "LIST"):
+            old = T.List([])
+        new = _apply_subr("CONS", [item, old])
+        tw, vw = mar.pair(new)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def ciprn1(mach):
+        """CIPRN1: channel pair (A,B), object pair (C,D); PRIN1 it."""
+        ch = _channel_of(mach)
+        obj = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        _apply_subr("PRIN1", [obj] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def ciprnc(mach):
+        """CIPRNC: channel pair (A,B), object pair (C,D); PRINC it."""
+        ch = _channel_of(mach)
+        obj = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        _apply_subr("PRINC", [obj] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cpcatm(mach):
+        """CPCATM: channel pair (A,B), ATOM value word in D; print its PNAME."""
+        ch = _channel_of(mach)
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_D] & W18)
+        pn = T.String(atom.name if isinstance(atom, T.Atom) else "?")
+        _apply_subr("PRINC", [pn] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def ciset(mach):
+        """CISET: value pair in (A,B), ATOM value word in C; <SET atom val>."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_C] & W18)
+        val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if isinstance(atom, T.Atom):
+            _apply_subr("SET", [atom, val])
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def _tp_pairs(mach, n):
+        """The top n (type,value) pairs on TP, first-pushed first, unpopped."""
+        sp = mach.ac[AC_TP] & W18
+        out = []
+        for j in range(n):
+            tw = mach.rd(sp - 2 * (n - j) + 1)
+            vw = mach.rd(sp - 2 * (n - j) + 2)
+            out.append(_unmarshal(mach, tw, vw))
+        return out
+
+    def _builder(ctor):
+        def fn(mach):
+            n = mach.ac[AC_A] & W18
+            elems = _tp_pairs(mach, n)
+            tw, vw = mar.pair(ctor(elems))
+            mach.ac[AC_A] = _word(tw)
+            mach.ac[AC_B] = _word(vw)
+            mach.jump(mach._pop(AC_P) & W18)
+        return fn
+
+    def ntpalo(mach):
+        """NTPALO: allocate AC0 zeroed slots on TP (the compiled frame's
+        temporaries; the frame base was saved in AC 14 by the caller)."""
+        n = mach.ac[0] & W18
+        for _ in range(n):
+            mach._push(AC_TP, 0)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def rcall(mach):
+        """RCALL: call the interpreter routine whose address is in AC0 (the
+        indirect form compiled code uses for SEGMNT and friends); the target
+        service POPJs to RCALL's own return address."""
+        tgt = mach.ac[0] & W18
+        svc = mach.services.get(tgt)
+        if svc is None:
+            nm = rev.get(tgt, "%o" % tgt)
+            raise MDLError("RCALL to unbridged routine %s" % nm)
+        svc(mach)
+
+    def cinth(mach):
+        """CINTH: n pair in (A,B), structure value word in C (typeword in
+        D) -> <NTH struct n> in (A,B)."""
+        st = _unmarshal(mach, mach.ac[AC_D], mach.ac[AC_C])
+        n = _sgn(mach.ac[AC_B])
+        r = _apply_subr("NTH", [st, T.Fix(n)])
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cirest(mach):
+        """CIREST: like CINTH but <REST struct n>."""
+        st = _unmarshal(mach, mach.ac[AC_D], mach.ac[AC_C])
+        n = _sgn(mach.ac[AC_B])
+        r = _apply_subr("REST", [st, T.Fix(n)])
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def citerp(mach):
+        """CITERP: channel pair in (A,B); TERPRI on it."""
+        ch = _channel_of(mach)
+        _apply_subr("TERPRI", [ch] if ch is not None else [])
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cimemb(mach):
+        """CIMEMB: like CIMEMQ but structural =? (MEMBER)."""
+        ret = mach._pop(AC_P) & W18
+        item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        struct = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        r = _apply_subr("MEMBER", [item, struct])
+        mach.jump(ret + (0 if isinstance(r, T.False_) else 1))
+
+    def specbn(mach):
+        """SPECBIND (eval.mcr111): consecutive 6-word binding blocks pushed
+        on TP -- [BNDA=[TATOM,,-1]][atom][valtype][val][decl][restore] --
+        become real interp bindings; the header is restamped TBIND so a
+        rescan stops.  SSPECS (or the run's end) unwinds them."""
+        ret = mach._pop(AC_P) & W18
+        sp = mach.ac[AC_TP] & W18
+        blocks = []
+        while True:
+            w0 = mach.rd(sp - 5)
+            if (w0 >> 18) & 0o17777 == TATOM and \
+                    (w0 & W18) in (0o777777, 0o777776):
+                blocks.append(sp - 5)
+                sp -= 6
+            else:
+                break
+        for b in reversed(blocks):              # bind in push order
+            atom = _unmarshal(mach, (TATOM << 18), mach.rd(b + 1) & W18)
+            val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
+            if isinstance(atom, T.Atom):
+                interp.bind(atom.name, val)
+                mach._bindings.append(atom.name)
+            mach.wr(b, 8 << 18)                 # TBIND: block consumed
+        mach.jump(ret)
+
+    def sspecs(mach):
+        """SPECSTORE: unwind the machine's SPECIAL bindings."""
+        while mach._bindings:
+            try:
+                interp.unbind(mach._bindings.pop())
+            except Exception:
+                pass
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def clooku(mach):
+        """CLOOKU: string pair in (A,B), OBLIST value word in C ->
+        <LOOKUP str oblist>; skip-return with the ATOM pair in (A,B)."""
+        ret = mach._pop(AC_P) & W18
+        st = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        ob = getattr(mach, "_objects", {}).get(mach.ac[AC_C] & W18)
+        r = T.False_()
+        if ob is not None:
+            try:
+                r = _apply_subr("LOOKUP", [st, ob])
+            except MDLError:
+                r = T.False_()
+        if isinstance(r, T.False_):
+            mach.jump(ret)
+            return
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(ret + 1)
+
+    def cigval(mach):
+        """CIGVAL: B holds the ATOM; return its global value in A/B."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        if not isinstance(atom, T.Atom):
+            raise MDLError("CIGVAL: B is not an ATOM handle")
+        _popj_return(mach, interp.gval(atom.name, atom.oblist))
+
     services = {}
-    if "FINIS" in syms:
-        services[syms["FINIS"]] = finis
-    if "MPOPJ" in syms:
-        services[syms["MPOPJ"]] = mpopj
+    for nm, fn in (("FINIS", finis), ("MPOPJ", mpopj),
+                   ("CILVAL", cilval), ("CIGVAL", cigval),
+                   ("CIMEMQ", cimemq), ("RTFALS", rtfals),
+                   ("CERR2", cerr2), ("CERR1", cerr2), ("ERROR%", cerr2),
+                   ("CIEQUA", ciequa), ("CICRLF", cicrlf),
+                   ("CPCH", cpch), ("CPCSTR", cpcstr),
+                   ("CGASSQ", cgassq), ("CIGET", ciget),
+                   ("CIPUT", ciput), ("CICONS", cicons),
+                   ("C1CONS", cicons), ("CIPRN1", ciprn1),
+                   ("CIPRNC", ciprnc), ("CPCATM", cpcatm),
+                   ("CISET", ciset), ("NTPALO", ntpalo),
+                   ("CLOOKU", clooku), ("CINTH", cinth),
+                   ("SPECBN", specbn), ("SSPECS", sspecs),
+                   ("CIREST", cirest), ("CITERP", citerp),
+                   ("CIMEMB", cimemb), ("COMPER", cerr2),
+                   ("RCALL", rcall),
+                   ("IILIST", _builder(T.List)),
+                   ("IIFORM", _builder(T.Form)),
+                   ("CIVEC", _builder(T.Vector))):
+        if nm in syms:
+            services[syms[nm]] = fn
     m.services = services
+
+    # MCALL (UUO 002): AC = argument count, E = the callee's interpreter
+    # address.  Reverse-map E through the symbol table to NAME the callee
+    # and apply pymdl's own SUBR to the (type,value) pairs on TP -- pymdl
+    # is the interpreter this code is calling into.
+    rev = {}
+    for nm, ad in syms.items():
+        rev.setdefault(ad, nm)
+
+    def uuo(mach, op, ac, e):
+        if op != 0o002:
+            raise UnimplementedInstruction(op, (mach.pc - 1) & W18)
+        if refbase[0] is not None and \
+                refbase[0] <= e < refbase[0] + 2 * rsubr.length():
+            # MCALL n,off(R): the callee is a REFERENCE-VECTOR element --
+            # compiled code calling another user function (possibly itself
+            # compiled: execution recurses through APPLY)
+            idx = (e - refbase[0]) // 2 + 1
+            target = rsubr.nth(idx)
+            if isinstance(target, T.Atom):
+                target = interp.gvals.get((target.name, target.oblist)) or \
+                    interp.gval(target.name)
+            vals = []
+            for _ in range(ac):
+                vw = mach._pop(AC_TP)
+                tw = mach._pop(AC_TP)
+                vals.append(_unmarshal(mach, tw, vw))
+            vals.reverse()
+            from . import eval as _ev
+            result = _ev.apply_evaluated(interp, target, vals)
+            tw, vw = mar.pair(result)
+            mach.ac[AC_A] = _word(tw)
+            mach.ac[AC_B] = _word(vw)
+            return
+        nm = rev.get(e)
+        if nm is None:
+            raise MDLError("MCALL to unknown interpreter address %o" % e)
+        target = _resolve_mcall(interp, nm)
+        if target is None:
+            raise MDLError("MCALL %s: no bridge for this entry yet" % nm)
+        vals = []
+        for _ in range(ac):
+            vw = mach._pop(AC_TP)
+            tw = mach._pop(AC_TP)
+            vals.append(_unmarshal(mach, tw, vw))
+        vals.reverse()
+        try:
+            subr = interp.gval(target)
+        except Exception:
+            raise MDLError("MCALL %s: no %s SUBR here" % (nm, target))
+        from . import eval as _ev
+        result = _ev.apply_evaluated(interp, subr, vals)
+        tw, vw = mar.pair(result)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+    m.uuo = uuo
 
     # marshal arguments: an argument block, AB an AOBJN pointer over it
     mar = _Marshal(m)
@@ -596,13 +1217,108 @@ def execute_rsubr(interp, rsubr, args, code=None):
         m.wr(ab + 2 * k, tw)
         m.wr(ab + 2 * k + 1, vw)
 
+    # the reference area: every RSUBR vector element as a (type,value)
+    # pair -- type(k) at R+2(k-1), value(k) at R+2(k-1)+1 over the 1-based
+    # vector elements (KEY=?'s T-atom return and PINFO's CILVAL .OUTCHAN
+    # site agree on this layout)
+    refbase[0] = mar.alloc(2 * rsubr.length())
+    for k in range(1, rsubr.length() + 1):
+        el = rsubr.nth(k)
+        if el is code:
+            tw, vw = (58 << 18), _CODE_BASE          # TCODE
+        else:
+            tw, vw = mar.pair(el)
+        m.wr(refbase[0] + 2 * (k - 1), tw)
+        m.wr(refbase[0] + 2 * (k - 1) + 1, vw)
+    m.ac[AC_R] = refbase[0]
+
+    # the canonical type table at $TLOSE: word per type code, the standard
+    # TYPE word compiled code returns for constants (KEY=?'s FALSE path
+    # reads C($TLOSE+TFALSE))
+    if "$TLOSE" in syms:
+        for c in range(0o200):
+            m.wr(syms["$TLOSE"] + c, c << 18)
+
     m.ac[AC_M] = _CODE_BASE
     m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
     m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE - 1)
     m.ac[AC_TP] = _word((-0o400 << 18)) | (_TP_BASE - 1)
 
     m.pc = _CODE_BASE
-    reason = m.run()
+    try:
+        reason = m.run()
+    finally:
+        while m._bindings:                      # never leak SPECIAL bindings
+            try:
+                interp.unbind(m._bindings.pop())
+            except Exception:
+                pass
     if reason != "FINIS":
         raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
+    for base, size, orig in mar.vecs:           # reflect vector element writes
+        for k in range(size):
+            tw = m.core.get(base + 2 * k)
+            vw = m.core.get(base + 2 * k + 1)
+            if tw is None and vw is None:
+                continue
+            cur_tw, cur_vw = mar.pair(orig.nth(k + 1))
+            if tw != cur_tw or vw != cur_vw:
+                try:
+                    orig.set(k + 1, _unmarshal(m, tw if tw is not None else cur_tw,
+                                               vw if vw is not None else cur_vw))
+                except MDLError:
+                    pass
+    for base, size, orig in mar.uvecs:          # reflect mutation back
+        st, off = orig.store, orig.offset
+        for k in range(min(size, len(st) - off)):
+            w = m.core.get(base + k)
+            if w is not None:
+                cur = st[off + k]
+                if not (isinstance(cur, T.Fix) and (cur.value & W36) == w):
+                    st[off + k] = T.Fix(_sgn(w))
     return _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
+
+
+def apply_fixups(interp, code, fixups):
+    """Apply a ch19.9 fixup block to a #CODE uvector: for each symbol whose
+    address the running interpreter knows (SQUOTA's table), add the delta
+    between our address and the dumped one to the right half of every listed
+    code word.  This is what the era loader did on every load -- it is how a
+    binary compiled for one MUDDLE ran on the next.  Locations are 1-based;
+    after [squoze][value,,loc1] further locations come packed two per word,
+    zero-terminated.  Unknown symbols are left untouched (their sites keep
+    the dumped addresses)."""
+    from .subrs.nlibdb import _squoze_table
+    tab = _squoze_table(interp)
+    ws = fixups.items
+    if not ws:
+        return
+    k = 1                                   # ws[0] is the dumped release
+    n = len(ws)
+    while k + 1 < n:
+        sq = ws[k].value & W36
+        vl = ws[k + 1].value & W36
+        old, loc1 = vl >> 18, vl & W18
+        k += 2
+        locs = [loc1]
+        while k < n:
+            w = ws[k].value & W36
+            k += 1
+            if w == 0:
+                break
+            if w >> 18:
+                locs.append(w >> 18)
+            if w & W18:
+                locs.append(w & W18)
+            else:
+                break
+        new = tab.get(sq & ((1 << 32) - 1))
+        if new is None or new == old:
+            continue
+        delta = new - old
+        for loc in locs:
+            if 1 <= loc <= code.length():
+                cw = code.nth(loc).value & W36
+                patched = (cw & ~W18 & W36) | ((cw + delta) & W18)
+                code.set(loc, T.Fix(patched - (1 << 36)
+                                    if patched & (1 << 35) else patched))
