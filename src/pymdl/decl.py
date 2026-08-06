@@ -184,6 +184,13 @@ def _match_bytes(obj, fixes, exact) -> bool:
     return True
 
 
+# backstop for _Elems' lazy walk of a truly circular LIST under an unbounded
+# [REST ...] pattern.  (ch7.8 traversals -- LENGTH/NTH/PRINT -- run forever as
+# real MDL does; the DECL checker is pymdl's substitute for compiler-time type
+# machinery and stays bounded so a bad DECL diagnoses instead of hanging.)
+_DECL_WALK_CAP = 1 << 20
+
+
 class _Elems:
     """Lazy element access for pattern matching.  Real MDL's DECL check inspects
     only as many elements as the pattern needs, so it terminates on structures
@@ -205,7 +212,7 @@ class _Elems:
             if self._node._empty():
                 self._node = None
                 return
-            if len(self._elems) > T._CYCLE_CAP:
+            if len(self._elems) > _DECL_WALK_CAP:
                 from .env import MDLError
                 raise MDLError(
                     "circular structure: traversal would not terminate (ch7.8)")

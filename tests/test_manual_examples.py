@@ -736,21 +736,50 @@ def test_ch3_min_max_zero_arg_and_float_fix_chtype():
     assert ev("<TYPE <CHTYPE 5 FLOAT>>") == "FLOAT"           # FIX->FLOAT decodes the word
 
 
-def test_ch7_circular_length_errors():
-    # docs/mdl/07-structured-objects.md §7.8: real MDL LENGTH/NTH of a circular LIST
-    # loops forever.  pymdl detects the cycle (Floyd's) and raises instead of hanging
-    # or returning a bogus finite count; finite lists (even long ones) are unaffected.
-    from pymdl import MDLError
+def test_ch7_circular_structures_loop():
+    # docs/mdl/07-structured-objects.md §7.8.1: <PUTREST <REST .WALTZ 2> .WALTZ>
+    # makes WALTZ circular -- "(3 1 2 3 1 2 3 1 2 3 ..." reads out forever.
+    # NTH/REST walk the cycle transparently, LENGTH? (the bounded form) answers
+    # FALSE, and an unbounded traversal (LENGTH, PRINT) "begins and never
+    # terminates" -- real MDL loops until ^S saves you; so does pymdl.
     ip = new_interpreter()
     def ev(s): return unparse(evaluate(ip, read(s)))
     assert ev('<LENGTH (1 2 3 4 5)>') == '5'
-    assert ev('<LENGTH <ILIST 100000>>') == '100000'   # no false 2^20 cap
-    ev('<SET A (1 2 3)>')
-    # make A circular; don't PRINT the result (it's now circular -> would raise)
-    evaluate(ip, read('<PUTREST <REST .A 2> .A>'))
-    for expr in ('<LENGTH .A>', '<NTH .A 7>', '.A'):    # LENGTH / NTH / PRINT-spine
-        with pytest.raises(MDLError):
-            unparse(evaluate(ip, read(expr)))
+    assert ev('<LENGTH <ILIST 100000>>') == '100000'   # no false cycle cap
+    ev('<SET WALTZ (1 2 3)>')
+    evaluate(ip, read('<PUTREST <REST .WALTZ 2> .WALTZ>'))
+    # the cycle reads out: 1 2 3 1 2 3 1 ...
+    assert ev('<NTH .WALTZ 7>') == '1'
+    assert ev('<NTH .WALTZ 8>') == '2'
+    assert ev('<1 <REST .WALTZ 5>>') == '3'
+    assert ev('<LENGTH? .WALTZ 100>') == '#FALSE ()'   # the bounded escape (8.2.4)
+    # MEMQ of a PRESENT element terminates even on a circular LIST (only an
+    # absent one searches forever)
+    assert ev('<1 <MEMQ 2 .WALTZ>>') == '2'
+    # LENGTH and PRINT never terminate (constant memory) -- checked in a
+    # killable subprocess so the eternal loop doesn't outlive the test
+    import os, subprocess, sys
+    import pymdl as _p
+    src = os.path.dirname(os.path.dirname(_p.__file__))
+    for expr in ('<LENGTH .WALTZ>', '.WALTZ'):
+        script = (
+            f"import sys; sys.path.insert(0, {src!r})\n"
+            "import io, pymdl\n"
+            "from pymdl.reader import Reader\n"
+            "ip = pymdl.new_interpreter(); ip.out = io.StringIO()\n"
+            "def ev(s):\n"
+            "    return pymdl.unparse(pymdl.evaluate(ip, Reader(s, ip).read()))\n"
+            "ev('<SET WALTZ (1 2 3)>')\n"
+            "pymdl.evaluate(ip, Reader('<PUTREST <REST .WALTZ 2> .WALTZ>', ip).read())\n"
+            f"ev({expr!r})\n"
+            "print('TERMINATED')\n")
+        try:
+            r = subprocess.run([sys.executable, "-c", script],
+                               capture_output=True, timeout=3)
+            raise AssertionError(
+                f"{expr} terminated ({r.stdout!r}); ch7.8 says it must not")
+        except subprocess.TimeoutExpired:
+            pass                                   # still looping: the spec's way
 
 
 def test_ch7_self_reference_print_limit():

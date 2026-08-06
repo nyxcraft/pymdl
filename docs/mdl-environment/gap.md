@@ -42,10 +42,7 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–6, 8–10, 12–18, 20, 21, 23, 24; appendixes 1–3, 5–9.**
-  No gaps.
-- **Chapter 7 (structured objects).**
-  - Circular structures raise an error rather than looping forever (§7.8).
+- **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–3, 5–9.** No gaps.
 - **Chapter 11 (input/output).**
   - `SAVE` writes a pymdl-native snapshot, not a 36-bit address-space image;
     a save made mid-program restores to top level instead of resuming inside

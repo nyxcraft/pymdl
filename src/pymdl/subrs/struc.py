@@ -153,13 +153,25 @@ def s_nth(interp, args):
             raise MDLError(_E_RANGE, o)
         return T.Character(o.value[i - 1])
     if isinstance(o, T._Seq):
-        if not (1 <= i <= o.length()):
+        if not _in_range(o, i):
             raise MDLError(_E_RANGE, o)
         if interp._rmon:                          # ch21.8.9 READ monitor
             from .interrupts import monitor_read
             monitor_read(interp, o, i)
         return o.nth(i)
     raise MDLError(_E_NONSTRUC, o)
+
+
+def _in_range(o, i):
+    """Bounded index check: does element ``i`` exist?  A circular LIST has
+    EVERY finite index (ch7.8.1 -- the manual's waltz reads out forever), so
+    the check must not precompute a length that doesn't exist."""
+    if i < 1:
+        return False
+    if hasattr(o, "_flat"):
+        f = o._flat()
+        return True if f is None else i <= len(f)   # None: circular spine
+    return i <= o.length()
 
 
 def _is_index(ind):
@@ -177,7 +189,7 @@ def s_get(interp, args):
     i = _index(ind)
     if isinstance(o, T.String):
         return T.Character(o.value[i - 1]) if 1 <= i <= len(o.value) else T.False_()
-    return o.nth(i) if 1 <= i <= o.length() else T.False_()
+    return o.nth(i) if _in_range(o, i) else T.False_()
 
 
 @subr("PUT")
@@ -195,7 +207,7 @@ def s_put(interp, args):
             raise MDLError("PUT into STRING needs a CHARACTER", val)
         o.set(i, val)                    # in place: preserves shared views
         return o
-    if not (1 <= i <= o.length()):
+    if not _in_range(o, i):
         raise MDLError(_E_RANGE, o)
     if isinstance(o, T.Template):                 # ch6.6: element type/width check
         from .template import template_store_value
@@ -246,6 +258,16 @@ def s_memq(interp, args):
         return _string_member(x, o)
     if isinstance(x, T.Bytes) and isinstance(o, T.Bytes):
         return _bytes_member(x, o)
+    # walk incrementally: on a circular LIST (ch7.8) a PRESENT element is
+    # still found and returned; only an absent one searches forever, as
+    # real MDL does
+    if hasattr(o, "_rest"):
+        node, idx = o, 0
+        while not node._empty():
+            if eq_exact(x, node.store[node.offset]):
+                return o.view(idx)
+            node, idx = node._rest(), idx + 1
+        return T.False_()
     for idx in range(o.length()):
         if eq_exact(x, o.nth(idx + 1)):
             return o.view(idx)
@@ -263,6 +285,13 @@ def s_member(interp, args):
         return _string_member(x, o)
     if isinstance(x, T.Bytes) and isinstance(o, T.Bytes):
         return _bytes_member(x, o)
+    if hasattr(o, "_rest"):                       # see MEMQ: circular-safe walk
+        node, idx = o, 0
+        while not node._empty():
+            if x == node.store[node.offset]:
+                return o.view(idx)
+            node, idx = node._rest(), idx + 1
+        return T.False_()
     for idx in range(o.length()):
         if x == o.nth(idx + 1):
             return o.view(idx)

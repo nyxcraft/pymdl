@@ -260,8 +260,8 @@ def _apply_index(interp, idx, args, decl=None):
             raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)
         return buckets[idx - 1]
     if isinstance(struct, (T._Seq, T.String)):
-        n = struct.length()
-        if not (1 <= idx <= n):
+        from .subrs.struc import _in_range        # circular-LIST-safe (ch7.8)
+        if not _in_range(struct, idx):
             raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)   # appendix-4
     elif not isinstance(struct, T._Seq):
         raise MDLError("NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK",

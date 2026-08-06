@@ -321,8 +321,10 @@ class _Seq(Object):
         return hash((self.type_name, tuple(self.items)))
 
 
-_CYCLE_CAP = 1 << 20         # backstop guard for a self-referential LIST (Floyd's
-                            # tortoise/hare in _nodes is the primary detector)
+_CYCLE_CAP = 1 << 20         # bound for INTERNAL spine sweeps (SUBSTITUTE's heap
+                            # scan, GC-DUMP): pymdl machinery that must terminate.
+                            # User-level ch7.8 traversals (LENGTH/NTH/PRINT) run
+                            # forever on circular structures, as real MDL does.
 _CONS_GEN = [0]              # bumped only by a *relink* PUTREST (head/middle splice);
                             # a tail append uses a per-node ._tailgen instead, so
                             # appending one list doesn't invalidate every other's cache
@@ -355,28 +357,26 @@ class _ConsList(_Seq):
         return m
 
     def _nodes(self):
-        # Walk the spine, yielding each cons node.  A self-referencing LIST would
-        # make this loop forever -- real MDL does exactly that (ch7.8: "recursion
-        # begins and never terminates"), but pymdl detects the cycle with Floyd's
-        # tortoise/hare and raises rather than hanging.  So LENGTH/NTH/PRINT of a
-        # circular structure raise a "circular structure" error (MDL instead hangs).
-        slow = hare = self
-        steps = 0
-        while not slow._empty():
-            yield slow
-            slow = slow._rest()
-            if not hare._empty():
-                hare = hare._rest()
-            if not hare._empty():
-                hare = hare._rest()
-            steps += 1
-            if (hare is slow and not slow._empty()) or steps > _CYCLE_CAP:
-                from .env import MDLError
-                raise MDLError(
-                    "circular structure: traversal would not terminate (ch7.8)")
+        # Walk the spine, yielding each cons node.  A self-referencing LIST
+        # makes this yield forever -- exactly real MDL (ch7.8); bounded
+        # consumers (LENGTH?, a finite NTH/REST) stop themselves.
+        node = self
+        while not node._empty():
+            yield node
+            node = node._rest()
 
-    def _flat(self) -> _PyList["_ConsList"]:
-        """The cons nodes from here to the end, cached until this spine changes.
+    def _spin(self):
+        """ch7.8: traversal of a self-referencing structure "begins and never
+        terminates".  Run as real MDL runs -- forever, at constant memory --
+        until the user aborts (era ^S; here the host's interrupt)."""
+        node = self
+        while True:
+            node = node._rest() if not node._empty() else self
+
+    def _flat(self) -> "_PyList[_ConsList] | None":
+        """The cons nodes from here to the end, cached until this spine changes
+        -- or None when the spine is circular (Floyd's tortoise/hare): a
+        self-referencing LIST has no finite flat form.
 
         Caching makes LENGTH/NTH/items O(1) amortized.  Validity is checked
         *locally* so an unrelated list's PUTREST can't dump this cache: the cache
@@ -391,7 +391,17 @@ class _ConsList(_Seq):
             if fgen == gen and (ftail is None
                                 or ftail.__dict__.get("_tailgen", 0) == ftgen):
                 return f
-        f = list(self._nodes())
+        f = []
+        slow = hare = self
+        while not slow._empty():
+            f.append(slow)
+            slow = slow._rest()
+            if not hare._empty():
+                hare = hare._rest()
+            if not hare._empty():
+                hare = hare._rest()
+            if hare is slow and not slow._empty():
+                return None                       # spine cycle
         tail = f[-1] if f else None
         ftgen = tail.__dict__.get("_tailgen", 0) if tail is not None else 0
         # Contiguous spine (no PUTREST relink): every node is a consecutive slot in
@@ -406,15 +416,28 @@ class _ConsList(_Seq):
     @property
     def items(self) -> _PyList[Object]:
         f = self._flat()
+        if f is None:
+            self._spin()                            # circular: never terminates
         if self.__dict__["_flatcache"][4]:          # contiguous: fast live slice
             return self.store[self.offset:self.offset + len(f)]
         return [n.store[n.offset] for n in f]
 
     def length(self) -> int:
-        return len(self._flat())
+        f = self._flat()
+        if f is None:
+            self._spin()                            # circular: never terminates
+        return len(f)
 
     def nth(self, i: int) -> Object:
-        node = self._flat()[i - 1]
+        f = self._flat()
+        if f is None:
+            # a circular LIST still has every finite index: walk to it (the
+            # manual's (3 1 2 3 1 2 3 ... reads out forever, ch7.8.1)
+            node = self
+            for _ in range(i - 1):
+                node = node._rest()
+            return node.store[node.offset]
+        node = f[i - 1]
         return node.store[node.offset]
 
     def set(self, i: int, val: Object) -> None:
