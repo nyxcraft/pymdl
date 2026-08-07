@@ -767,10 +767,11 @@ def test_read_table_translates_char_to_whitespace():
 @pytest.mark.skipif(not os.path.isdir(os.path.expanduser(
     "~/mdl-1971-1987/mdl/9006255")), reason="librm4 corpus not present")
 def test_subrfy_runs_end_to_end(tmp_path):
-    # ch6.4: SUBRFY exercised -- the group transforms (RSUBRs rewired to the
-    # SUBR calling tier), purifies, and the preload file GROUP-DUMPs; the
-    # run answers DONE.  The rewired product targets the NEXT interpreter's
-    # calling conventions and is no longer APPLYable here (gap.md).
+    # ch6.4: SUBRFY exercised end to end -- the group transforms (RSUBRs
+    # rewired to the SUBR calling tier, location-absolute, with an
+    # internal-entry table), purifies, and the preload file GROUP-DUMPs.
+    # The transform is behavior-preserving: the rewired code executes on the
+    # emulator and answers exactly what it answered before SUBRFY.
     import shutil
     src = os.path.expanduser("~/mdl-1971-1987/mdl/9006255/librm4/s-to-6.nbin")
     (tmp_path / "librm4").mkdir()
@@ -786,6 +787,18 @@ def test_subrfy_runs_end_to_end(tmp_path):
         return unparse(pymdl.evaluate_str(s, ip))
     for u in ("GRLOAD", "PURITY", "SUBRFY"):
         ev('<USE "%s">' % u)
+    cases = ("ABC", "MUDDLE", "hello", "", "ZORK12")
+
+    def sixbit(s):                                    # the era answer
+        w = 0
+        for k, c in enumerate(s.upper()[:6].ljust(6)):
+            w |= ((ord(c) - 0o40) & 0o77) << (30 - 6 * k)
+        return w - (1 << 36) if w & (1 << 35) else w
+
+    ev('<GROUP-LOAD "LIBRM4;S-TO-6 NBIN" S6G>')
+    before = [ev('<S-TO-6!-  "%s">' % a) for a in cases]
+    assert before == [str(sixbit(a)) for a in cases]  # RSUBR-tier baseline
+
     ev('<BLOCK (<ROOT>)> <SET GLUE T> <ENDBLOCK>')
     ev('<SET KEEP-FIXUPS T>')
     ev('<GROUP-LOAD "LIBRM4;S-TO-6 NBIN" S6G>')
@@ -793,3 +806,7 @@ def test_subrfy_runs_end_to_end(tmp_path):
     assert ev('<PURE? <1 ,S-TO-6!- >>') == "T"        # purified
     out = (tmp_path / "mudtmp" / "s6.preload").read_text()
     assert "S-TO-6" in out                            # the dumped group
+
+    # the finish line: the SUBRFYed code runs and agrees with itself
+    after = [ev('<S-TO-6!-  "%s">' % a) for a in cases]
+    assert after == before

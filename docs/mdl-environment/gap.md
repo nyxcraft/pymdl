@@ -17,19 +17,13 @@ Structural limits behind most entries:
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-- **Chapters 0–4, 8.** No gaps.
+- **Chapters 0–4.** No gaps.
 - **Chapter 5 (compiler).**
   - No code generation: `COMPILE`/`FILE-COMPILE` wrap FUNCTIONs into RSUBRs
     that run interpreted; the §5.3 compiler passes don't exist.
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
-- **Chapter 6 (making it run faster).**
-  - `SUBRFY` runs end-to-end (transform, purify, preload dump), but its
-    rewired product doesn't execute: the SUBR-tier entry/exit convention
-    is only partially implemented in the emulator (location-absolute
-    code and the RMCALL-family returns are in; the entry dispatch isn't)
-    -- so post-SUBRFY the RSUBRs are not APPLYable, where era ones were
-    (§6.4).
+- **Chapters 6, 8.** No gaps.
 - **Chapter 7 (assembler).**
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 
