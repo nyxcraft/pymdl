@@ -95,6 +95,13 @@ _PRE_CLEAR = {"FR&": ("&", "&1"),
 # package expects to already exist.  DEBUGR reads <GET ,INCHAN INTERRUPT> -- the
 # input channel's interrupt IHEADER, which in MDL exists from when the channel
 # was opened; create it (a "CHAR" interrupt on INCHAN) so the package finds it.
+# pymdl's OPHACK/MUDHAK brackets live at I- names (see subrs/system.py) so era
+# source that declares <ENTRY BEGIN-HACK BEGIN-MHACK> can own them; a tool that
+# has no era OPHACK/MUDHAK of its own gets them aliased here
+_HACK_ALIAS = tuple(
+    '<OR <GASSIGNED? %s> <SETG %s ,I%s>>' % (n, n, n)
+    for n in ("BEGIN-HACK", "END-HACK", "BEGIN-MHACK", "END-MHACK"))
+
 _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # the glue-bits flag/indicator is the ROOT atom GLUE (subrfy's
               # own <BLOCK (<ROOT>)> <SET GLUE T> is the witness): intern it
@@ -110,7 +117,11 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
                          '<OR <GASSIGNED? NUMPRI!-MUDDLE> <SETG NUMPRI!-MUDDLE 82>>'),
               # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
               # the site SAV database -- the ITS-shaped pipeline (secret.34)
-              "PDUMP": ('<SETG MUDDLE 55>',),
+              "PDUMP": ('<SETG MUDDLE 55>',) + _HACK_ALIAS,
+              "SUBRFY": _HACK_ALIAS,
+              "UNASSM": _HACK_ALIAS,
+              "PURITY": _HACK_ALIAS,
+              "GLUER": _HACK_ALIAS,
               # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way
               "MEND": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't

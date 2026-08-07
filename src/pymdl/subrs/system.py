@@ -333,15 +333,21 @@ def s_squota(interp, args):
     return T.Fix(v) if v is not None else T.False_()
 
 
-@subr("BEGIN-HACK")
+@subr("IBEGIN-HACK")
 def s_begin_hack(interp, args):
-    """OPHACK's bracket (BTB;OPHACK GBIN, a compiled helper we cannot load):
+    """OPHACK's bracket, under an I- name so era source can own BEGIN-HACK.
+
+    BTB;OPHACK's own BEGIN-HACK READBs the OPS.VEC/OPS.OVEC opcode tables and
+    installs the ` read macro; when a tool supplies that, its <ENTRY
+    BEGIN-HACK> must be free to claim the name, so pymdl's stand-in lives at
+    IBEGIN-HACK and mudbug aliases it for the tools that need it.
+    (BTB;OPHACK GBIN, a compiled helper we cannot load):
     on the era machine it prepared pure-space patching for the BTB opcode
     vectors; nothing to prepare here."""
     return T.Atom("T")
 
 
-@subr("END-HACK")
+@subr("IEND-HACK")
 def s_end_hack(interp, args):
     return T.Atom("T")
 
@@ -447,7 +453,7 @@ def s_mudrefin(interp, args):
     return w.chtype("MUDREF")
 
 
-@subr("BEGIN-MHACK")
+@subr("IBEGIN-MHACK")
 def s_begin_mhack(interp, args):
     """MUDHAK's bracket -- the real behavior, from its surviving interpreted
     source (muddle/mudhak.2), not a no-op: install the '|' read-macro
@@ -465,7 +471,7 @@ def s_begin_mhack(interp, args):
     return T.Atom("T")
 
 
-@subr("END-MHACK")
+@subr("IEND-MHACK")
 def s_end_mhack(interp, args):
     """The closing MUDHAK bracket (muddle/mudhak.2): remove the '|' read-macro
     and restore MUDREF to ordinary printing."""
