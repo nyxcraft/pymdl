@@ -811,10 +811,14 @@ def execute_rsubr(interp, rsubr, args, code=None):
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 
     def rmcall(mach):
-        """RMCALL/NSPOPJ-family: the SUBR-tier return.  SUBRFYed code's
-        prologue keeps a RAW return address on P (SUBM M,(P) was rewired to
-        JFCL), so the return is a plain POPJ."""
-        mach.jump(mach._pop(AC_P) & W18)
+        """RMCALL/NSPOPJ-family: the SUBR-tier return.  The SUBRFYed
+        prologue rewrote SUBM M,(P) to either JFCL (raw return address on
+        P) or MOVNS (P) (NEGATED return address, the SKIP-RET convention);
+        return to the magnitude either way."""
+        top = mach._pop(AC_P)
+        if top & (1 << 35):
+            top = (-top) & W36
+        mach.jump(top & W18)
 
     def _popj_return(mach, result):
         """A PUSHJ-called service returning an MDL value in A/B."""
