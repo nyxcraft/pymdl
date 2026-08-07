@@ -17,6 +17,7 @@ import os
 
 from .reader import Reader, _SKIP
 from . import eval as _ev
+from . import types as T
 
 _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 
@@ -77,7 +78,8 @@ TOOLS = {
 }
 
 # tools that need another tool loaded first (LUP runs on the LIB package)
-_PRE_TOOLS = {"NLUP": ("NLIB",)}
+_PRE_TOOLS = {"NLUP": ("NLIB",),
+              "SUBRFY": ("OP", "PURITY")}
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
 # clear them (from ROOT and the GVAL table) before loading so the package's
@@ -134,6 +136,30 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
 _PRE_FILES = {"UNASSM": ("newvecs.mud",),
               "NLIB": ("nlibma.mud",)}      # the LIB package's DEFMACs load first
 
+# a tool FLOADs a compiled helper we cannot execute as data: when THAT exact
+# FLOAD form fails, evaluate the substitute in the SAME reader context, so
+# the names intern on the package's own oblists (the atom-resolution the
+# rest of the file counts on -- e.g. subrfy's BYTER must be BYTER!-ISUBRFY,
+# shadowing the default builtin of the same name)
+_FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
+                           "BTB;LOC NBIN": '<SETG LOC ,ILOC>',
+                           "CLR;SUBRAD NBIN": '<SETG SUBRAD ,ISUBRAD>'},
+                "PDUMP": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'},
+                "GLUE": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>',
+                         "MUDDLE;RAND NBIN": '<SETG RAND ,RANDOM>',
+                         "MUDDLE;ROTATE NBIN":
+                             '<SETG ROTATE <FUNCTION (W) <ROT .W 1>>>',
+                         "MUDDLE;RGLOCS NBIN":
+                             '<SETG RGLOC-CHTYPE ,RGLOC-CHTYPE>',
+                         "MUDDLE;HASHER NBIN": '<SETG HASHER ,IHASHER>'},
+                "PURITY": {"MUDDLE;PUREQ NBIN": '<SETG PUREQ ,PUREQ>',
+                           "MUDDLE;REPUT NBIN": '<>',
+                           "CLR;BYTER NBIN": '<SETG BYTER ,IBYTER>'},
+                "CLEAN": {"MUDDLE;PUREQ NBIN": '<SETG PUREQ ,PUREQ>',
+                          "MUDDLE;RGLOCS NBIN":
+                              '<SETG RGLOC-CHTYPE ,RGLOC-CHTYPE>',
+                          "MUDDLE;HASHER NBIN": '<SETG HASHER ,IHASHER>'}}
+
 # MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
 # the interpreted part of the package; the file comment "Contains READST" refers to
 # a compiled RSUBR that lived in dfl.fbin and is absent from the text.  READST is
@@ -155,9 +181,9 @@ _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',
                         '<SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>',
                         '<SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>',
                         '<SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>'),
-               "PDUMP": ('<SETG BYTER!-IPDUMP ,BYTER>',
+               "PDUMP": ('<SETG BYTER!-IPDUMP ,IBYTER>',
                          '<SETG SUBUV!-IPDUMP ,SUBUV>'),
-               "SUBRFY": ('<SETG BYTER!-ISUBRFY ,BYTER>',),
+               "SUBRFY": ('<SETG BYTER!-ISUBRFY ,ISBYTER>',),
                # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
                # MUDREF-PRINTER supplies the PRINTTYPE it installs.
                "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),
@@ -234,6 +260,18 @@ def load_tool(interp, name: str) -> dict:
             _ev.evaluate(interp, obj)
             ok += 1
         except Exception as e:
+            shim = None
+            if (isinstance(obj, T.Form) and obj.items
+                    and getattr(obj.items[0], "name", "") == "FLOAD"
+                    and len(obj.items) > 1 and isinstance(obj.items[1], T.String)):
+                shim = _FLOAD_SHIMS.get(name.upper(), {}).get(obj.items[1].value)
+            if shim is not None:
+                try:
+                    _ev.evaluate(interp, Reader(shim, interp).read())
+                    ok += 1
+                    continue
+                except Exception:
+                    pass
             if first is None:
                 first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
     for form in _POST_SETUP.get(name.upper(), ()):    # supply compiled-only helpers

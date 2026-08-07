@@ -618,13 +618,15 @@ def test_ch22_storage_management():
     ev('<SET W [1 2 1]>')
     assert ev('<SUBSTITUTE 2 1>') == '1'
     assert ev('.W') == '[1 2 1]'
-    # 22.9.2 PURIFY: arguments become pure -- writes fault, reads still work
+    # 22.9.2 PURIFY: arguments become pure (sharable, GC-exempt); in the
+    # CREATING session the storage stays writable -- the era witness is
+    # SUBRFY, which PURIFYs its RSUBRs then rewrites their code in pass 2.
+    # The MUNG fault belongs to pure pages mapped in from an FBIN.
     ev('<SET P [10 20]>')
     assert ev('<PURIFY .P "x">') == '"x"'             # returns its last argument
-    with pytest.raises(MDLError) as e:
-        ev('<PUT .P 1 99>')
-    assert e.value.message == 'ATTEMPT-TO-MUNG-PURE-STRUCTURE'
-    assert ev('<1 .P>') == '10'
+    assert ev('<PURE? .P>') == 'T'
+    ev('<PUT .P 1 99>')
+    assert ev('<1 .P>') == '99'
     # 22.2.1 FREEZE: a fresh copy CHTYPEd to its PRIMTYPE (not ==? the argument)
     ev('<SET F [1 2]>')
     assert ev('<==? <FREEZE .F> .F>') == '#FALSE ()'

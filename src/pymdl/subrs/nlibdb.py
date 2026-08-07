@@ -472,7 +472,7 @@ class _WordBytes(T.Bytes):
         return [self.nth(i + 1) for i in range(max(0, self.length()))]
 
 
-@subr("BYTER")
+@subr("IBYTER")
 def s_byter(interp, args):
     """<BYTER uvector> -- the 2-bit glue-bits BYTES view over a UVECTOR's
     words, sharing its storage (the era CLR;NBYTER helper RSUBR)."""
@@ -480,6 +480,50 @@ def s_byter(interp, args):
     if not isinstance(uv, T._Seq):
         raise MDLError("BYTER needs a UVECTOR", uv)
     return _WordBytes(uv)
+
+
+@subr("ILOC")
+def s_iloc(interp, args):
+    """<LOC object> -- the object's core address as a FIX (the BTB;LOC
+    helper RSUBR).  Stable per-object stand-in addresses; SUBRFY plants
+    them in rewritten code and entry tables."""
+    tab = interp.__dict__.setdefault("_loc_tab", {})
+    key = id(args[0]) if args else 0
+    if key not in tab:
+        tab[key] = 0o400000 + 8 * len(tab)
+        interp.__dict__.setdefault("_loc_objs", {})[tab[key]] = args[0]
+    return T.Fix(tab[key])
+
+
+@subr("ISUBRAD")
+def s_subrad(interp, args):
+    """<SUBRAD subr> -- the interpreter address of a SUBR (CLR;SUBRAD):
+    answered from the release symbol table via the SUBR's name, else a
+    stable stand-in like LOC."""
+    o = args[0] if args else None
+    nm = getattr(o, "name", None)
+    if nm:
+        from .system import s_squota, s_squoze
+        v = s_squota(interp, [s_squoze(interp, [T.String(nm)])])
+        if isinstance(v, T.Fix):
+            return v
+    return s_iloc(interp, args)
+
+
+@subr("ISBYTER")
+def s_sbyter(interp, args):
+    """<BYTER uvector> as SUBRFY's flavor wants it: a STRING whose k-th
+    CHARACTER carries the 2-bit glue code (the walk <CHTYPE <1 str> FIX>
+    yields the code; DECL (GLUESTR) STRING in subrfy.mud is the witness)."""
+    uv = args[0]
+    if not isinstance(uv, T._Seq):
+        raise MDLError("BYTER needs a UVECTOR", uv)
+    out = []
+    for w in uv.items:
+        v = (w.value if isinstance(w, T.Fix) else 0) & ((1 << 36) - 1)
+        for k in range(18):
+            out.append(chr((v >> (34 - 2 * k)) & 3))
+    return T.String("".join(out))
 
 
 @subr("SUBUV")

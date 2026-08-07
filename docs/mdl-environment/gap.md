@@ -24,10 +24,9 @@ Structural limits behind most entries:
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
 - **Chapter 6 (making it run faster).**
-  - Purified pages are never mapped (§6.3/6.5); glue/dump/library
-    round-trips are exact and the glued code executes on the emulator.
-  - `SUBRFY` (§6.4) loads but is unexercised: its product is a new
-    interpreter build.
+  - After `SUBRFY` (which runs end-to-end: transform, purify, preload
+    dump) the rewired RSUBRs are no longer APPLYable -- their SUBR-tier
+    jump tables target the next interpreter build (§6.4).
 - **Chapter 7 (assembler).**
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 

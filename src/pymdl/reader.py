@@ -468,6 +468,14 @@ class Reader:
             if ch == "":
                 raise ReadError("EOF after !\\")
             return T.Character(ch)
+        if nxt == '"':
+            # the archaic CHARACTER notation !"c (pre-!\ syntax; era tool
+            # sources like subrfy.mud still carry it)
+            self.i += 2
+            ch = self._next()
+            if ch == "":
+                raise ReadError('EOF after !"')
+            return T.Character(ch)
         if nxt == "<":
             self.i += 1                      # consume '!', leaving '<'
             return self._read_segment_form()

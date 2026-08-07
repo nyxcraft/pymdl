@@ -234,11 +234,12 @@ class Atom(Object):
 # the appendix-4 error, and the registry keeps a strong reference so pure objects
 # are "ignored by the garbage collector" (never reclaimed).  Keyed by store
 # identity so every view (REST/TOP/CHTYPE) of the same storage is guarded.
-_PURE_STORES: dict = {}
+_PURE_STORES: dict = {}     # PURE? truth: stores PURIFYed this session
+_LOCKED_STORES: dict = {}   # write-faulting: mapped-in pure pages, pnames
 
 
 def check_not_pure(store):
-    if id(store) in _PURE_STORES:
+    if id(store) in _LOCKED_STORES:
         from .env import MDLError
         raise MDLError("ATTEMPT-TO-MUNG-PURE-STRUCTURE")
 

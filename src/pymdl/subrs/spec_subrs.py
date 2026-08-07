@@ -556,7 +556,9 @@ def s_fload(interp, args):
     paths = _candidate_paths(interp, args)
     path = next((p for p in paths if os.path.isfile(p)), None)
     if path is None:
-        return T.String("DONE")
+        # ch11.7.2: "If the OPEN fails, an error occurs" -- and tool loaders
+        # rely on the failure to supply their FLOAD shims
+        raise MDLError("FILE-NOT-FOUND", *args)
     data = open(path, encoding="latin-1").read()
     nbin_words = None
     if path.lower().endswith(".nbin"):

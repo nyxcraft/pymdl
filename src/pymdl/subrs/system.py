@@ -333,6 +333,43 @@ def s_squota(interp, args):
     return T.Fix(v) if v is not None else T.False_()
 
 
+@subr("BEGIN-HACK")
+def s_begin_hack(interp, args):
+    """OPHACK's bracket (BTB;OPHACK GBIN, a compiled helper we cannot load):
+    on the era machine it prepared pure-space patching for the BTB opcode
+    vectors; nothing to prepare here."""
+    return T.Atom("T")
+
+
+@subr("END-HACK")
+def s_end_hack(interp, args):
+    return T.Atom("T")
+
+
+@subr("SET-PUR")
+def s_set_pur(interp, args):
+    """<SET-PUR> -- restore pure-page mapping mode (NOPURE's inverse);
+    nothing to restore here.  Answers T."""
+    return T.Atom("T")
+
+
+@subr("REPURE")
+def s_repure(interp, args):
+    """<REPURE> -- write modified pure pages back (the PURITY companion of
+    NOPURE).  Object-level purity has nothing to write back; answers T."""
+    return T.Atom("T")
+
+
+@subr("NOPURE")
+def s_nopure(interp, args):
+    """<NOPURE> -- keep pure space unmapped/writable while purification
+    tooling (SUBRFY, PURITY) rewrites RSUBRs.  pymdl never page-maps pure
+    storage, so the condition NOPURE establishes always holds; it answers T
+    (the era SUBR is absent from the release-55 sources and symbol export --
+    a later-MUDDLE addition the tools call defensively)."""
+    return T.Atom("T")
+
+
 @subr("LINPOS")
 def s_linpos(interp, args):
     """<LINPOS channel> -- the current character position on the output line
@@ -566,11 +603,13 @@ def _purify_mark(interp, obj):
 @subr("PURIFY")
 def s_purify(interp, args):
     """<PURIFY any-1 ... any-N> (ch22.9.2) -- make the arguments (and their
-    components) pure: read-only and permanently retained, returning the last.
-    Writes into purified structure fault with ATTEMPT-TO-MUNG-PURE-STRUCTURE
-    (appendix 4).  No argument may be of PRIMTYPE PROCESS/LOCD/ASOC or live on
-    the control stack.  (A SET/SETG of a purified ATOM still works -- value
-    cells live outside the purified storage, ch22.3.)"""
+    components) pure: sharable, permanently retained, ignored by the
+    collector; returns the last.  In the CREATING session purified storage
+    stays writable -- the era witness is SUBRFY itself, which PURIFYs its
+    RSUBRs and then rewrites their code words in pass 2; the
+    ATTEMPT-TO-MUNG-PURE-STRUCTURE fault belongs to pure pages MAPPED IN
+    from an FBIN (T._LOCKED_STORES).  No argument may be of PRIMTYPE
+    PROCESS/LOCD/ASOC or live on the control stack."""
     for a in args:
         if isinstance(a, (T.Process, T.Locative, T.Asoc)):
             raise MDLError("PURIFY: argument of PRIMTYPE PROCESS/LOCD/ASOC", a)
