@@ -64,8 +64,16 @@ class LineEditor:
     ESC = "\x1b"                  # evaluate (shown as $)
     ABORT = ("\x13", "\x0f")      # ^S / ^O  abort current input
 
-    def __init__(self):
+    def __init__(self, printing=False):
         self.buf: list[str] = []
+        self.printing = printing      # hardcopy terminal: rubout echoes the
+        self._rub_open = False        # deleted chars between backslashes
+
+    def _close_rub(self):
+        if self._rub_open:
+            self._rub_open = False
+            return "\\"
+        return ""
 
     def feed(self, ch: str):
         buf = self.buf
@@ -84,7 +92,14 @@ class LineEditor:
             return [("echo", "$")]                          # unclosed: wait for more
         if ch in self.DEL:
             if buf:
-                buf.pop()
+                gone = buf.pop()
+                if self.printing:
+                    # a printing terminal cannot erase ink: echo the deleted
+                    # character, opening with a backslash (the ITS convention;
+                    # normal input closes the run with another backslash)
+                    pre = "" if self._rub_open else "\\"
+                    self._rub_open = True
+                    return [("echo", pre + gone)]
                 return [("echo", "\b \b")]                  # erase on a display terminal
             return [("echo", "\n")]
         if ch == self.NUL:                                  # ^@
@@ -106,9 +121,9 @@ class LineEditor:
             # the Teco rule (ch11.8): a typed carriage-return enters CR+LF, so
             # a lone CR is typed as carriage-return followed by rubout
             buf.extend(("\r", "\n"))
-            return [("echo", "\r\n")]
+            return [("echo", self._close_rub() + "\r\n")]
         buf.append(ch)
-        return [("echo", ch)]
+        return [("echo", self._close_rub() + ch)]
 
 
 def run(source=None, out=sys.stdout, interp=None) -> None:
@@ -239,6 +254,17 @@ def tty_session(interp):
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
+def is_printing_terminal(interp=None) -> bool:
+    """A hardcopy-class terminal: rubout must echo deleted characters (ink
+    cannot be erased).  Chosen by TERM, or forced via interp._printing_terminal."""
+    import os
+    if interp is not None and interp.__dict__.get("_printing_terminal") is not None:
+        return bool(interp._printing_terminal)
+    # NOTE: modern TERM=dumb means "no ANSI", not hardcopy -- only explicit
+    # printing-terminal types (or the interp flag) select deleted-char echo
+    return os.environ.get("TERM", "") in ("hardcopy", "tty33", "tty37", "lp")
+
+
 def tty_readline(interp, out=None) -> str:
     """One line of console input through MDL's own editing (manual 1.2), for a
     program reading the terminal (Zork's command line) while a tty_session is
@@ -250,6 +276,8 @@ def tty_readline(interp, out=None) -> str:
     fd = interp._tty_fd
     out = out or sys.stdout
     buf: list[str] = []
+    printing = is_printing_terminal(interp)
+    rub_open = False
     while True:
         b = os.read(fd, 1)
         if not b:
@@ -265,12 +293,16 @@ def tty_readline(interp, out=None) -> str:
             except Exception:
                 continue
         if c in ("\r", "\n"):
-            _echo(interp, out, "\r\n")
+            _echo(interp, out, ("\\" if rub_open else "") + "\r\n")
             return "".join(buf)
         if c in LineEditor.DEL:
             if buf:
-                buf.pop()
-                _echo(interp, out, "\b \b")
+                gone = buf.pop()
+                if printing:
+                    _echo(interp, out, ("" if rub_open else "\\") + gone)
+                    rub_open = True
+                else:
+                    _echo(interp, out, "\b \b")
             else:
                 _echo(interp, out, "\r\n")
             continue
@@ -286,7 +318,8 @@ def tty_readline(interp, out=None) -> str:
             continue
         buf.append(c)
         if echo_on:
-            _echo(interp, out, c)
+            _echo(interp, out, ("\\" if rub_open else "") + c)
+        rub_open = False
 
 
 def interactive(interp, out=sys.stdout) -> None:

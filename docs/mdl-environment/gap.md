@@ -12,7 +12,6 @@ Structural limits behind most entries:
   package bodies are peers of era assembly, not deviations.
 - No code-generating compiler (the assembler is real and its output
   executes; the §5.3 compiler passes don't exist).
-- Host stdio underneath: piped/redirected input is line-buffered.
 
 ---
 
@@ -42,12 +41,6 @@ Structural limits behind most entries:
     a save made mid-program restores to top level instead of resuming inside
     its `SAVE` call (no saved control stack).  An era SAVE image cannot be
     `RESTORE`d (the interpreter high segment isn't in the file).
-  - `"NET"` channels are TCP `host:port`, not ARPAnet NCP host/socket
-    numbers; the all-`FIX` `<OPEN mode local "NET" foreign>` can only
-    express "listen" (§11.10).
-  - Piped/redirected stdin stays line-buffered (no terminal to put in
-    character mode); rubout re-echo is display-style only, never the
-    printing-terminal deleted-character echo (§11.8).
 - **Chapter 19 (compiled programs).**
   - Era binaries needing the JSYS/.CALL OS layer or inline
     channel/oblist internals don't run (see the preamble).

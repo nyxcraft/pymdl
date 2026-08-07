@@ -566,6 +566,31 @@ def s_tyi(interp, args):
                 return _ev.evaluate(interp, args[1])
             return T.False_()
         return T.Character(chr(b[0] & 0x7f))
+    # piped/redirected stdin: TYI's "as soon as it is typed" means as soon
+    # as the writer sends it -- read the pipe unbuffered, byte by byte,
+    # without waiting for a newline
+    import sys as _sys
+    if (fd is None and _is_terminal_chan(ch)
+            and getattr(interp, "_active_reader", None) is None
+            and not getattr(interp, "input_lines", None)
+            and getattr(interp, "input_reader", None) is None):
+        try:
+            stdin_fd = _sys.stdin.fileno()
+            tty = _sys.stdin.isatty()
+        except Exception:
+            stdin_fd, tty = None, True
+        if stdin_fd is not None and not tty:
+            import os
+            try:
+                b = os.read(stdin_fd, 1)
+            except OSError:
+                b = b""
+            if not b:
+                if len(args) > 1:
+                    from .. import eval as _ev
+                    return _ev.evaluate(interp, args[1])
+                return T.False_()
+            return T.Character(chr(b[0] & 0x7f))
     return _read_char(interp, args, peek=False)
 
 

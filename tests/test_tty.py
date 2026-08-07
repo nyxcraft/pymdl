@@ -121,3 +121,45 @@ def test_program_console_read_uses_era_editor(tmp_path):
         assert b"FOO" in got                 # the READ saw the edited line
     finally:
         _cleanup(proc, fd)
+
+
+def test_printing_terminal_rubout_echo():
+    # ch11.8/manual 1.2 on a HARDCOPY terminal: ink cannot be erased, so
+    # rubout echoes the deleted characters between backslashes (the ITS
+    # convention): typing ABC<rub><rub>DE echoes ABC\CB\DE and the buffer
+    # holds ADE.
+    from pymdl.repl import LineEditor
+    ed = LineEditor(printing=True)
+    out = []
+    for c in "ABC" + "\x7f\x7f" + "DE":
+        for act, val in ed.feed(c):
+            if act == "echo":
+                out.append(val)
+    assert "".join(out) == "ABC\\CB\\DE"
+    assert "".join(ed.buf) == "ADE"
+    # display mode unchanged
+    ed2 = LineEditor()
+    acts = ed2.feed("A") + ed2.feed("\x7f")
+    assert ("echo", "\b \b") in acts
+
+
+def test_tyi_on_pipe_delivers_partial_writes():
+    # ch11.8.3: TYI returns the character "as soon as it is typed" -- on a
+    # pipe, as soon as the writer sends it, newline or not.
+    import os
+    import sys
+    import io as _io
+    import pymdl
+    r, w = os.pipe()
+    os.write(w, b"XY")                     # no newline
+    ip = pymdl.new_interpreter()
+    ip.out = _io.StringIO()
+    saved = sys.stdin
+    sys.stdin = os.fdopen(r, "r")
+    try:
+        assert pymdl.evaluate_str("<TYI>", ip).ch == "X"
+        assert pymdl.evaluate_str("<TYI>", ip).ch == "Y"
+    finally:
+        sys.stdin.close()
+        sys.stdin = saved
+        os.close(w)
