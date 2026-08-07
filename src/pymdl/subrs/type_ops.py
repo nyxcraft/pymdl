@@ -64,6 +64,10 @@ def s_chtype(interp, args):
         raise MDLError("CHTYPE: not a type", ty)
     if getattr(obj, "primtype", None) != target_prim:
         raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
+    # appendix 4's own example: <CHTYPE 1 SUBR> is CANT-CHTYPE-INTO -- a
+    # plain word cannot become interpreter code by relabeling
+    if name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr)):
+        raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
     check_newtype_decl(interp, obj, ty)
     return _shallow_copy(obj).chtype(name)
 

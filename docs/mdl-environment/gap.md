@@ -66,7 +66,8 @@ Structural limits behind most entries:
   - `SUBSTITUTE` doesn't sweep references held only in the interpreter's
     in-flight internal frames (§22.9.1).
 - **Appendix 4 (error messages).**
-  - Only the common internal messages map to canonical `ERRORS` atoms;
-    unmapped ones offer their English message `STRING` first.
+  - A minority of internal messages still offer their English `STRING`
+    instead of a canonical `ERRORS` atom (the type/range/binding/control
+    clusters and the pervasive needs-a-type shape all map).
   - Outside the listener, an unhandled internal error surfaces as a
     Python-side `MDLError` with the English message.

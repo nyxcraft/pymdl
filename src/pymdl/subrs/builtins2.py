@@ -273,6 +273,7 @@ _CANON_PREFIX = (
     ("arithmetic on non-number", "ARG-WRONG-TYPE"),
     ("comparison on non-number", "ARG-WRONG-TYPE"),
     ("division by zero", "OVERFLOW"),
+    ("MOD by zero", "OVERFLOW"),
     ("not applicable", "NON-APPLICABLE-TYPE"),
     ("too few arguments", "TOO-FEW-ARGUMENTS-SUPPLIED"),
     ("too many arguments", "TOO-MANY-ARGUMENTS-SUPPLIED"),
@@ -280,6 +281,32 @@ _CANON_PREFIX = (
     ("SEGMENT did not evaluate to a structure", "ARG-WRONG-TYPE"),
     ("expected a PRIMTYPE WORD", "ARG-WRONG-TYPE"),
     ("bit operation needs a PRIMTYPE WORD", "ARG-WRONG-TYPE"),
+    # appendix 4: the interpreter-shaped internals, by their era atoms
+    ("locative points to an unbound", "UNBOUND-VARIABLE"),
+    ("LLOC of an unbound", "UNBOUND-VARIABLE"),
+    ("locative points to a vanished", "UNASSIGNED-VARIABLE"),
+    ("evaluation too deep", "PDL-OVERFLOW-BUFFER-EXHAUSTED"),
+    ("evaluation aborted", "PDL-OVERFLOW-BUFFER-EXHAUSTED"),
+    ("GO/TAG: no such label", "NON-EXISTENT-TAG"),
+    ("GO to a TAG whose", "NON-EXISTENT-TAG"),
+    ("GO/TAG outside", "NOT-IN-PROG"),
+    ("no activation for RETURN/AGAIN", "NOT-IN-PROG"),
+    ("DECL violation", "DECL-VIOLATION"),
+    ("CHTYPE: PRIMTYPE", "CANT-CHTYPE-INTO"),
+    ("CHTYPE: not a type", "BAD-TYPE-NAME"),
+    ("TYPEPRIM: unknown type", "TYPE-UNDEFINED"),
+    ("INSERT: PNAME already", "ATOM-ALREADY-THERE"),
+    ("INSERT: ATOM is already", "ATOM-ON-DIFFERENT-OBLIST"),
+    ("COND clause", "BAD-CLAUSE"),
+    ("PROG/REPEAT needs a binding", "BAD-ARGUMENT-LIST"),
+    ("bad PROG binding", "BAD-ARGUMENT-LIST"),
+    ("apply: FUNCTION needs", "BAD-ARGUMENT-LIST"),
+    ("unsupported FUNCTION parameter", "MEANINGLESS-PARAMETER-DECLARATION"),
+    ("MOD needs 2", "WRONG-NUMBER-OF-ARGUMENTS"),
+    ("SUBSTITUTE: one TYPE", "SUBSTITUTE-TYPE-FOR-TYPE"),
+    ("RESTORE: SAVE file is from a different release", "MUDDLE-VERSIONS-DIFFER"),
+    ("PUT into STRING needs", "ARG-WRONG-TYPE"),
+    ("STRING needs STRINGs", "ARG-WRONG-TYPE"),
 )
 
 
@@ -299,6 +326,10 @@ def canonical_args(interp, e):
     from ..errnames import ERROR_NAMES
     name = msg if msg in ERROR_NAMES else next(
         (cn for pfx, cn in _CANON_PREFIX if msg.startswith(pfx)), None)
+    if name is None and (" needs " in msg or " need " in msg):
+        # the pervasive internal shape "<WHAT> need(s) <a TYPE...>": the
+        # era atom is ARG-WRONG-TYPE (appendix 4)
+        name = "ARG-WRONG-TYPE"
     first = _intern(errs_ob, name) if name else T.String(msg)
     return [first] + list(getattr(e, "irritants", ()))
 

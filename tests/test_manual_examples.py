@@ -2680,3 +2680,33 @@ def test_ch15_buckets_are_real_structure():
     ev('<REMOVE "BB" ,OB2>')
     assert ev("<1 .CHAIN>") == "CC!-SPLOB"                   # holder's chain
     assert ev("<2 .CHAIN>") == "AA!-SPLOB"                   # shows the splice
+
+
+def test_appendix4_canonical_error_atoms():
+    # appendix 4: internal errors offer the canonical error-naming ATOM
+    # (interned in the ERRORS oblist) first -- what an "ERROR" handler
+    # dispatches on.  The clusters: the CHTYPE example from the appendix
+    # itself, arithmetic/argument types (including the pervasive internal
+    # "<what> need(s) <type>" shape), range, zero-divide, GO outside PROG,
+    # COND clauses, PROG binding lists.
+    ip = new_interpreter()
+    def e(s):
+        return unparse(evaluate(ip, read(s)))
+    e('<SET CAUGHT NONE>')
+    e('''<ON "ERROR" <FUNCTION ("TUPLE" A)
+          <SET CAUGHT <COND (<G? <LENGTH .A> 1> <2 .A>) (T SHORT)>>
+          <INT-LEVEL 0>
+          <ERRET RECOVERED>> 8>''')
+    for src, want in (
+            ('<CHTYPE 1 SUBR>', "CANT-CHTYPE-INTO!-ERRORS"),
+            ('<+ 1 T>', "ARG-WRONG-TYPE!-ERRORS"),
+            ('<NTH (1 2) 99>', "NTH-REST-PUT-OUT-OF-RANGE!-ERRORS"),
+            ('<SPNAME 3>', "ARG-WRONG-TYPE!-ERRORS"),
+            ('</ 1 0>', "OVERFLOW!-ERRORS"),
+            ('<GO NOWHERE>', "NOT-IN-PROG!-ERRORS"),
+            ('<COND 5>', "BAD-CLAUSE!-ERRORS"),
+            ('<REMOVE 1 2>', "ARG-WRONG-TYPE!-ERRORS"),
+            ('<PROG 5 6>', "BAD-ARGUMENT-LIST!-ERRORS")):
+        assert e(src) == "RECOVERED", src
+        assert e('.CAUGHT') == want, "%s -> %s (want %s)" % (
+            src, e('.CAUGHT'), want)
