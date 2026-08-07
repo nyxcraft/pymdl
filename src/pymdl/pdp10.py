@@ -659,7 +659,8 @@ class _Marshal:
 # evaluated VECTOR/UVECTOR builders; unknown names error loudly)
 _MCALL_SUBRS = {"FOPEN": "OPEN", "FCLOSE": "CLOSE", "PARSE": "PARSE",
                 "EVAL": "EVAL", "LIST": "LIST", "EVECTO": "VECTOR",
-                "EUVECT": "UVECTOR", "FREAD": "READ", "FPRINT": "PRINT"}
+                "EUVECT": "UVECTOR", "FREAD": "READ", "FPRINT": "PRINT",
+                "ERROR%": "ERROR", "UVECTO": "UVECTOR"}
 
 
 def _resolve_mcall(interp, nm):

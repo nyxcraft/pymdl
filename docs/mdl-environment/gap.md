@@ -2,15 +2,16 @@
 
 Structural limits behind most entries:
 
-- Machine-code execution is young: an in-process PDP-10 emulator runs
-  RSUBR code under the MDL calling convention, but only the implemented
-  interpreter services (FINIS, MPOPJ) and argument types (STRING, FIX,
-  FLOAT, WORD) exist so far -- general compiled RSUBRs (MCALL, allocators,
-  structured arguments) do not run yet.  Nothing is page-mapped.
-  Python remains THIS
-  machine's compiled code -- pymac package bodies are peers of era
-  assembly, not deviations.
-- No code-generating compiler/assembler.
+- Machine-code RSUBRs execute on the in-process PDP-10: the census's
+  interpreter-service core (CILVAL through SPECBIND), MCALL into pymdl's
+  own SUBRs, reference-vector calls, and era-layout rendering of strings,
+  uvectors, lists, forms, vectors, and atoms.  Not yet: the JSYS/.CALL
+  OS layer (Tenex-lineage binaries), SEGMNT/CISTNG (no witnessed call
+  sites), and channel/oblist/template internals walked inline.  Nothing
+  is page-mapped.  Python remains THIS machine's compiled code -- pymac
+  package bodies are peers of era assembly, not deviations.
+- No code-generating compiler (the assembler is real and its output
+  executes; the §5.3 compiler passes don't exist).
 - Host stdio underneath: piped/redirected input is line-buffered.
 
 ---
@@ -24,15 +25,11 @@ Structural limits behind most entries:
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
 - **Chapter 6 (making it run faster).**
-  - Glued code doesn't run (needs the MCALL/allocator services the
-    emulator lacks), and its purified pages are never mapped (§6.3/6.5);
-    glue/dump/library round-trips are exact.
+  - Purified pages are never mapped (§6.3/6.5); glue/dump/library
+    round-trips are exact and the glued code executes on the emulator.
   - `SUBRFY` (§6.4) loads but is unexercised: its product is a new
     interpreter build.
 - **Chapter 7 (assembler).**
-  - Assembled code executes only within the emulator's service surface
-    (FINIS/MPOPJ; STRING/FIX-class arguments) -- leaf RSUBRs run, code
-    needing MCALL/allocators/ATOM arguments doesn't yet.
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
 
 ---
@@ -55,8 +52,8 @@ Structural limits behind most entries:
     character mode); rubout re-echo is display-style only, never the
     printing-terminal deleted-character echo (§11.8).
 - **Chapter 19 (compiled programs).**
-  - Machine-code RSUBRs execute only within the emulator's service surface
-    (see the preamble); era-compiled object files still load as data.
+  - Era binaries needing the JSYS/.CALL OS layer or inline
+    channel/oblist internals don't run (see the preamble).
   - No RSUBR linking: calls stay permanently late-bound; linked-mode's
     "redefinitions not seen" behavior can't occur (§19.3).
   - `PCODE` mapping/unmapping has no referent — no pure code exists (§19.4).
