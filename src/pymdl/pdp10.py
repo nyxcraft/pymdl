@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from . import types as T
 from .env import MDLError
+from .subrs.spec_subrs import _BUILTIN_PRIMTYPE
 
 W36 = (1 << 36) - 1
 W18 = (1 << 18) - 1
@@ -640,13 +641,29 @@ class _Marshal:
                 self.m.wr(addr + k, x.value & W36)
             self.uvecs.append((addr, n, obj))
             return (19 << 18), _word((-n << 18)) | addr        # TUVEC
-        if isinstance(obj, T.Fix) and obj.type_name in ("FIX", "WORD"):
-            code = TFIX if obj.type_name == "FIX" else TWORD
+        if isinstance(obj, T.Fix) and (
+                obj.type_name in ("FIX", "WORD")
+                or _BUILTIN_PRIMTYPE.get(obj.type_name) == "WORD"
+                or obj.type_name in _newtype_words(self.m)):
+            # ANY object of PRIMTYPE WORD marshals as its own word, never as a
+            # handle: compiled code reads such a constant for its VALUE.
+            # BOPHAC's OPCS ends MOVSI A,@13(R) -- indirect through its
+            # %<TYPE-C OPCODE WORD> reference item -- so that item's value word
+            # has to BE the type code, not the address of a handle.
+            if obj.type_name == "FIX":
+                code = TFIX
+            else:
+                code = (_TYPE_CODES.get(obj.type_name)
+                        or _newtype_words(self.m).get(obj.type_name) or TWORD)
             return code << 18, _word(obj.value)
         if isinstance(obj, T.Float):
             return TFLOAT << 18, T.float_to_word(obj.value)
-        code = _TYPE_CODES.get(getattr(obj, "primtype", None)) or \
-            _TYPE_CODES.get(getattr(obj, "type_name", None), 0)
+        # the object's OWN type first, its PRIMTYPE only as a fallback: a
+        # CHANNEL is TCHAN (22), not the TVEC (21) of its PRIMTYPE, and
+        # compiled code dispatches on the type word it is handed (BOPHAC's
+        # OPCS reads .INCHAN and calls CNXTC1 with that pair)
+        code = _TYPE_CODES.get(getattr(obj, "type_name", None)) or \
+            _TYPE_CODES.get(getattr(obj, "primtype", None), 0)
         key = id(obj)
         addr = self.handles.get(key)
         if addr is None:
@@ -685,6 +702,20 @@ def _resolve_mcall(interp, nm):
 # TYPMAK codes for handle marshalling (primtype/type -> code)
 _TYPE_CODES = {"LIST": 11, "FORM": 12, "VECTOR": 21, "UVECTOR": 19,
                "ATOM": TATOM, "CHANNEL": 22, "OBLIST": 20, "TEMPLATE": 21}
+
+
+def _newtype_words(m):
+    """NEWTYPEs of PRIMTYPE WORD -> the code pymdl allocated for each.  A
+    compiled constant like %<TYPE-C OPCODE WORD> is one of these, and it must
+    marshal as a word (see _Marshal.pair)."""
+    interp = getattr(m, "_interp", None)
+    if interp is None:
+        return {}
+    out = {}
+    for name, prim in getattr(interp, "newtypes", {}).items():
+        if prim == "WORD":
+            out[name] = interp.__dict__.get("_type_codes", {}).get(name, TWORD)
+    return out
 
 
 _ITS_CRET = 0o2000          # its/src/sysen2/name.559: CRET==2000,,0

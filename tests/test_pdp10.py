@@ -669,3 +669,44 @@ def test_compiled_mdllib_macros_expand():
     assert ev('<IF-NOT T 5>') == "#FALSE ()"
     assert ev('<PRIMTYPE? "ab" STRING>') == "T"
     assert ev('<PROG ((X 3)) <INC X> .X>') == "4"
+
+
+def test_marshalled_channel_is_tchan_not_tvec():
+    # A handle's type word carries the object's OWN type, not its PRIMTYPE's:
+    # muddle.mid.346's TYPMAK table puts CHAN at 22 while VEC is 21, and
+    # compiled code dispatches on what it is handed (BOPHAC's OPCS reads
+    # .INCHAN and calls CNXTC1 with that pair).
+    from pymdl.pdp10 import Machine, _Marshal
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ch = pymdl.evaluate_str(".OUTCHAN", ip)
+    m = Machine()
+    mar = _Marshal(m)
+    tw, vw = mar.pair(ch)
+    assert (tw >> 18) & 0o17777 == 22          # TCHAN, not TVEC (21)
+    # and it round-trips back to the same object
+    from pymdl.pdp10 import _unmarshal
+    assert _unmarshal(m, tw, vw) is ch
+
+
+def test_primtype_word_objects_marshal_as_words():
+    # Anything of PRIMTYPE WORD goes into the machine AS its word, never as a
+    # handle: compiled code reads such a constant for its VALUE.  BOPHAC's
+    # OPCS ends `MOVSI A,@13(R)`, indirecting through its
+    # %<TYPE-C OPCODE WORD> reference item, so that item's value word has to
+    # be the type code itself.
+    from pymdl.pdp10 import Machine, _Marshal, W18
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    def ev(s):
+        ip.out = io.StringIO()
+        return pymdl.evaluate_str(s, ip)
+    ev('<NEWTYPE OPC WORD>')
+    m = Machine()
+    m._interp = ip
+    mar = _Marshal(m)
+    for form in ('<TYPE-C FIX>', '<TYPE-W FIX>', '<CHTYPE 7 OPC>'):
+        obj = ev(form)
+        tw, vw = mar.pair(obj)
+        assert vw == obj.value, form          # the value, not a handle address
+        assert (tw >> 18) & 0o17777 != 0, form    # and a typed word
