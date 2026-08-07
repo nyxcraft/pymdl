@@ -687,6 +687,51 @@ _TYPE_CODES = {"LIST": 11, "FORM": 12, "VECTOR": 21, "UVECTOR": 19,
                "ATOM": TATOM, "CHANNEL": 22, "OBLIST": 20, "TEMPLATE": 21}
 
 
+_ITS_CRET = 0o2000          # its/src/sysen2/name.559: CRET==2000,,0
+_ITS_LAST = 0o400000        # last argument word
+
+
+def _sixbit(w):
+    return "".join(chr(((w >> (30 - 6 * k)) & 0o77) + 0o40) for k in range(6)).strip()
+
+
+def _its_call(mach, block):
+    """The ITS .CALL (the OP package's *CALL, opcode 043).
+
+    Block layout: word 0 the header, word 1 the SIXBIT function name, then
+    argument words whose LEFT half carries flags -- CRET (2000) delivers the
+    result into the AC named in the right half, 400000 marks the last
+    argument.  ITS skips the following instruction on success, which is why
+    every call site has its failure path immediately after (timrts.42's
+    SYSCAL RQDATE,[CRET A] / JSR SYSLOS).
+
+    Only RQDATE is bridged: the era compiler asks for the date when it opens
+    its RECORD file.  Its answer is the DSK-format date word (timrts.42's
+    field table): year-1900 at 177000,,0, month at 740,,0, day at 37,,0, and
+    seconds-since-midnight doubled in the right half at 777776, low bit the
+    Daylight Savings indicator."""
+    name = _sixbit(mach.rd(block + 1))
+    args = []
+    for k in range(2, 18):
+        w = mach.rd(block + k)
+        args.append(w)
+        if (w >> 18) & _ITS_LAST:
+            break
+    if name != "RQDATE":
+        raise MDLError("ITS .CALL %s: no OS bridge for this call yet" % name)
+    import time as _time
+    lt = _time.localtime()
+    lh = ((((lt.tm_year - 1900) & 0o177) << 9) | ((lt.tm_mon & 0o17) << 5)
+          | (lt.tm_mday & 0o37))
+    secs = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
+    word = ((lh & W18) << 18) | ((secs << 1) & 0o777776)
+    for w in args:
+        if (w >> 18) & _ITS_CRET:
+            mach.ac[(w & W18) & 0o17] = word
+    mach.pc = (mach.pc + 1) & W18            # ITS skips on success
+    return
+
+
 def _chain_intact(m, head):
     """True when a rendered LIST's cells still hold the [type,,next] words we
     wrote.  Compiled code splices lists in place -- MDLLIB's IF-NOT builds
@@ -1267,6 +1312,8 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         rev.setdefault(ad, nm)
 
     def uuo(mach, op, ac, e):
+        if op == 0o043:                       # ITS .CALL: the OS layer
+            return _its_call(mach, e)
         if op != 0o002:
             raise UnimplementedInstruction(op, (mach.pc - 1) & W18)
         if refbase[0] is not None and \

@@ -7,9 +7,10 @@ Structural limits behind most entries:
   own SUBRs, reference-vector calls, purified RSUBRs (a %<PCODE sav-file
   offset> slot is resolved out of the era SAV database and entered at its
   offset), and era-layout rendering of strings, uvectors, lists, forms,
-  vectors, and atoms.  Not yet: the JSYS/.CALL
-  OS layer (Tenex-lineage binaries), SEGMNT/CISTNG (no witnessed call
-  sites), and channel/oblist/template internals walked inline.  Nothing
+  vectors, and atoms.  Not yet: most of the JSYS/.CALL
+  OS layer (only ITS .CALL RQDATE is bridged, for the compiler's record
+  file), SEGMNT/CISTNG, and channel/oblist/template internals walked
+  inline.  Nothing
   is page-mapped.  Python remains THIS machine's compiled code -- pymac
   package bodies are peers of era assembly, not deviations.
 - No code-generating compiler (the assembler is real and its output
