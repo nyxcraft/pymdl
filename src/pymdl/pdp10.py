@@ -810,6 +810,12 @@ def execute_rsubr(interp, rsubr, args, code=None):
         top = mach._pop(AC_P)
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 
+    def rmcall(mach):
+        """RMCALL/NSPOPJ-family: the SUBR-tier return.  SUBRFYed code's
+        prologue keeps a RAW return address on P (SUBM M,(P) was rewired to
+        JFCL), so the return is a plain POPJ."""
+        mach.jump(mach._pop(AC_P) & W18)
+
     def _popj_return(mach, result):
         """A PUSHJ-called service returning an MDL value in A/B."""
         tw, vw = mar.pair(result)
@@ -1132,6 +1138,8 @@ def execute_rsubr(interp, rsubr, args, code=None):
 
     services = {}
     for nm, fn in (("FINIS", finis), ("MPOPJ", mpopj),
+                   ("RMCALL", rmcall), ("NSPOPJ", rmcall),
+                   ("FMPOPJ", rmcall), ("NFPOPJ", rmcall),
                    ("CILVAL", cilval), ("CIGVAL", cigval),
                    ("CIMEMQ", cimemq), ("RTFALS", rtfals),
                    ("CERR2", cerr2), ("CERR1", cerr2), ("ERROR%", cerr2),
@@ -1232,6 +1240,15 @@ def execute_rsubr(interp, rsubr, args, code=None):
         m.wr(refbase[0] + 2 * (k - 1), tw)
         m.wr(refbase[0] + 2 * (k - 1) + 1, vw)
     m.ac[AC_R] = refbase[0]
+
+    # SUBRFYed code is location-ABSOLUTE: UNRELATE resolved its M-relative
+    # references against LOC addresses, so every LOC-registered word object
+    # (code, entry tables, item vectors) must live AT that address
+    for addr, obj in getattr(interp, "_loc_objs", {}).items():
+        if isinstance(obj, T._Seq) and \
+                all(isinstance(x, T.Fix) for x in getattr(obj, "items", [])):
+            for k, x in enumerate(obj.items):
+                m.wr(addr + k, x.value & W36)
 
     # the canonical type table at $TLOSE: word per type code, the standard
     # TYPE word compiled code returns for constants (KEY=?'s FALSE path

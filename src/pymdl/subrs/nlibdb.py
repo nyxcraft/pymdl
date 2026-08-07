@@ -490,8 +490,14 @@ def s_iloc(interp, args):
     tab = interp.__dict__.setdefault("_loc_tab", {})
     key = id(args[0]) if args else 0
     if key not in tab:
-        tab[key] = 0o400000 + 8 * len(tab)
+        free = interp.__dict__.setdefault("_loc_free", [0o400000])
+        tab[key] = free[0]
         interp.__dict__.setdefault("_loc_objs", {})[tab[key]] = args[0]
+        try:
+            extent = max(1, args[0].length())
+        except Exception:
+            extent = 1
+        free[0] += extent + 8                 # real extents: objects never overlap
     return T.Fix(tab[key])
 
 
