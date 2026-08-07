@@ -2748,3 +2748,32 @@ def test_appendix4_sweep_mappings():
             ("PDP-10 division by zero (PC=5)", "OVERFLOW")):
         got = canonical_args(ip, MDLError(msg))[0]
         assert getattr(got, "name", None) == want, (msg, want)
+
+
+def test_ch22_substitute_reaches_inflight_state():
+    # ch22.9.1: SUBSTITUTE is a miniature garbage collection over the WHOLE
+    # address space -- on the PDP-10 that included the interpreter's own
+    # stacks, so even a suspended computation's held values were repointed.
+    # pymdl sweeps the MDL-visible heap, then the host collector's referrer
+    # enumeration (lists/dicts/cells/sets on any Python; live-frame locals
+    # write through on 3.13+), and finally morphs old into a content-clone
+    # of new for anything unreachable -- returning a preserved copy of old
+    # (the manual's 'returns old as a favor').
+    pytest.importorskip("greenlet")
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    def ev(s):
+        # interned reading: SUBSTITUTE repoints by object identity, so the
+        # WRONG the coroutine holds must BE the WRONG we substitute away
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    # a coroutine suspends AFTER evaluating .O into the in-flight argument
+    # list of an unfinished <LIST ...>
+    ev('<DEFINE HOLDER (O) <LIST .O <RESUME "HOLDING">>>')
+    ev('<SETG PR <PROCESS ,HOLDER>>')
+    assert ev('<RESUME WRONG ,PR>') == '"HOLDING"'
+    assert ev('<SUBSTITUTE RIGHT WRONG>') == "WRONG"    # the favor: old back
+    assert ev('<RESUME DONE ,PR>') == "(RIGHT DONE)"    # the stacks were swept
+    # and the visible-heap semantics are unchanged
+    ev('<SET X (P Q)>')
+    assert ev('<SUBSTITUTE Q <1 .X>>') == "P"
+    assert ev('.X') == "(Q Q)"

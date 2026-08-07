@@ -10,7 +10,10 @@ Python, then loads the Zork MDL source and runs it.
 ## Requirements
 
 Pure Python 3 standard library — loading and playing Zork needs **no third-party
-packages**. `pytest` is used for the test suite.
+packages**. `pytest` is used for the test suite.  **Python 3.13+ is
+recommended**: `SUBSTITUTE`'s miniature garbage collection (ch22.9.1) sweeps
+live call-frame locals through PEP 667's write-through `f_locals`; on older
+Pythons everything else sweeps and an identity morph covers the rest.
 
 Optional: **`greenlet`** (`pip install greenlet`) enables MDL coroutines
 (ch20: `RESUME`/`SUICIDE`/`BREAK-SEQ`/`1STEP`/`FREE-RUN`) via faithful cooperative

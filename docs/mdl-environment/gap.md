@@ -57,5 +57,3 @@ Structural limits behind most entries:
     start" is a high-water mark, not cumulative.
   - No mark-sweep collector: `GC-MON` never prints `MSGIN`/`MSGOUT`
     (§22.5–22.8).
-  - `SUBSTITUTE` doesn't sweep references held only in the interpreter's
-    in-flight internal frames (§22.9.1).

@@ -683,8 +683,8 @@ def _substitute_sweep(interp, new, old):
     GVALs, LVAL binding stacks, OBLIST tables, associations, global DECLs, and
     the FRAMEs' argument TUPLEs; then everything reachable through structure
     stores.  References inside PURIFYed storage are left alone (pure space is
-    read-only).  References held only in the interpreter's internal Python
-    frames (the in-flight control stack) are not visible to the sweep."""
+    read-only).  In-flight interpreter state is swept separately by
+    _substitute_python_sweep."""
     seen_stores, seen = set(), set()
     work = []
 
@@ -769,7 +769,72 @@ def s_substitute(interp, args):
                 and new.name in interp.newtypes and old.name in interp.newtypes):
             raise MDLError("SUBSTITUTE: one TYPE name for another", new, old)
         _substitute_sweep(interp, new, old)
+        _substitute_python_sweep(new, old, skip_codes={
+            s_substitute.fn.__code__ if hasattr(s_substitute, "fn")
+            else s_substitute.__code__,
+            _substitute_python_sweep.__code__})
+        keep = _substitute_morph(new, old)
+        return keep
     return old
+
+
+def _substitute_python_sweep(new, old, skip_codes):
+    """The in-flight half of the ch22.9.1 mini-GC: the era collector swept
+    the interpreter's own stacks, so a SUBSTITUTE reached values a suspended
+    computation was holding mid-expression.  Here that state lives in Python
+    containers and call frames; the host's collector enumerates them.  Lists,
+    dicts (values), closure cells, and sets sweep on any Python; live-frame
+    LOCALS need the PEP 667 write-through proxy -- Python 3.13+ -- and are
+    skipped quietly on older hosts (run pymdl on 3.13 for the full sweep).
+    Frames belonging to the SUBSTITUTE machinery itself are excluded so the
+    returned *old* survives."""
+    import gc
+    import types
+    for ref in gc.get_referrers(old):
+        if isinstance(ref, list):
+            for i, x in enumerate(ref):
+                if x is old:
+                    ref[i] = new
+        elif isinstance(ref, dict):
+            for k, v in list(ref.items()):
+                if v is old:
+                    ref[k] = new
+        elif isinstance(ref, types.FrameType):
+            if ref.f_code in skip_codes:
+                continue
+            try:
+                fl = ref.f_locals
+                for k, v in list(fl.items()):
+                    if v is old:
+                        fl[k] = new          # sticks on 3.13+ (PEP 667)
+            except Exception:
+                pass
+        elif isinstance(ref, types.CellType):
+            try:
+                if ref.cell_contents is old:
+                    ref.cell_contents = new
+            except ValueError:
+                pass
+        elif isinstance(ref, set):
+            if any(x is old for x in ref):
+                ref.discard(old)
+                ref.add(new)
+
+
+def _substitute_morph(new, old):
+    """The identity morph: any reference the sweeps could NOT reach (a tuple,
+    a pre-3.13 frame local) still holds *old* -- so *old* itself becomes a
+    content-clone of *new* (sharing new's attribute dict: future mutations
+    show through), and a preserved copy of the ORIGINAL old is returned,
+    honoring the manual's 'returns old as a favor' contract.  Same-class
+    pairs only (the atom-for-atom case SUBSTITUTE exists for); across
+    classes the sweeps have already done everything reachable."""
+    keep = old
+    if type(new) is type(old):
+        keep = object.__new__(type(old))
+        keep.__dict__ = dict(old.__dict__)
+        old.__dict__ = new.__dict__
+    return keep
 
 
 @subr("SPECIAL")
