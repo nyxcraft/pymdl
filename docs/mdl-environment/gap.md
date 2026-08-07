@@ -36,7 +36,7 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–3, 5–9.** No gaps.
+- **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
 - **Chapter 11 (input/output).**
   - `SAVE` writes a pymdl-native snapshot, not a 36-bit address-space image;
     a save made mid-program restores to top level instead of resuming inside
@@ -45,18 +45,12 @@ Structural limits behind most entries:
   - `"NET"` channels are TCP `host:port`, not ARPAnet NCP host/socket
     numbers; the all-`FIX` `<OPEN mode local "NET" foreign>` can only
     express "listen" (§11.10).
-  - Plain host files are byte streams: `READB`/`PRINTB` elements are bytes,
-    lengths exact host sizes (era 36-bit word behavior applies only to
-    era-format files, §11.4/§11.7.5).
   - Piped/redirected stdin stays line-buffered (no terminal to put in
     character mode); rubout re-echo is display-style only, never the
     printing-terminal deleted-character echo (§11.8).
 - **Chapter 19 (compiled programs).**
   - Era binaries needing the JSYS/.CALL OS layer or inline
     channel/oblist internals don't run (see the preamble).
-  - No RSUBR linking: calls stay permanently late-bound; linked-mode's
-    "redefinitions not seen" behavior can't occur (§19.3).
-  - `PCODE` mapping/unmapping has no referent — no pure code exists (§19.4).
 - **Chapter 22 (storage management).**
   - Storage quantities are Python heap objects, not PDP-10 words;
     `BLOAT-STAT` slots for spaces that don't exist here read 0; "used since
@@ -65,9 +59,3 @@ Structural limits behind most entries:
     (§22.5–22.8).
   - `SUBSTITUTE` doesn't sweep references held only in the interpreter's
     in-flight internal frames (§22.9.1).
-- **Appendix 4 (error messages).**
-  - A minority of internal messages still offer their English `STRING`
-    instead of a canonical `ERRORS` atom (the type/range/binding/control
-    clusters and the pervasive needs-a-type shape all map).
-  - Outside the listener, an unhandled internal error surfaces as a
-    Python-side `MDLError` with the English message.

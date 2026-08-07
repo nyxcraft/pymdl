@@ -168,3 +168,28 @@ ERROR_NAMES = (
     "UNIFORM-VECTORS-TYPE-DIFFERS",
     "VECTOR-LENGTHS-DIFFER",
 )
+
+
+# pymdl's own error-naming atoms -- the superset: conditions of THIS
+# machine (the in-process PDP-10 bridge, the Python substrate, the library
+# plumbing) signal with these, interned in ERRORS on first use exactly as
+# new era code added its own names (16.6).
+PYMDL_ERROR_NAMES = (
+    "ABNORMAL-MACHINE-EXIT",
+    "ATTEMPT-TO-SUICIDE-TO-MAIN",
+    "CANT-PURIFY",
+    "DEAD-PROCESS",
+    "ENTRY-NOT-FOUND",
+    "ERROR-IN-COMPILED-CODE",
+    "INSTRUCTION-BUDGET-EXCEEDED",
+    "INTERRUPT-NOT-QUEUEABLE",
+    "LIB-NOT-LOADED",
+    "NO-DAEMON",
+    "NO-GVAL-SLOT",
+    "NO-PYMAC-IMPLEMENTATION",
+    "PYCODE-DISABLED",
+    "UNBRIDGED-INTERPRETER-ENTRY",
+    "UNIMPLEMENTED-INSTRUCTION",
+    "UNRENDERABLE-TYPE-CODE",
+    "WOULD-HANG-FOREVER",
+)

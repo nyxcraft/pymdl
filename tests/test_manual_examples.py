@@ -2710,3 +2710,41 @@ def test_appendix4_canonical_error_atoms():
         assert e(src) == "RECOVERED", src
         assert e('.CAUGHT') == want, "%s -> %s (want %s)" % (
             src, e('.CAUGHT'), want)
+
+
+def test_appendix4_sweep_mappings():
+    # the appendix-4 sweep: every remaining era-shaped internal message maps
+    # to its canonical atom (unit-level, via canonical_args); what stays
+    # English is pymdl-native machinery (the PDP-10 bridge, PYCODE, library
+    # internals) with no era atom to claim.
+    from pymdl.env import MDLError
+    from pymdl.subrs.builtins2 import (canonical_args, _CANON_PREFIX,
+                                       _PYMDL_CANON)
+    from pymdl.errnames import ERROR_NAMES, PYMDL_ERROR_NAMES
+    # invariants: appendix mappings only target appendix atoms; pymdl-native
+    # mappings only target pymdl's own documented names
+    assert not [cn for _, cn in _CANON_PREFIX if cn not in ERROR_NAMES]
+    assert not [cn for _, cn in _PYMDL_CANON if cn not in PYMDL_ERROR_NAMES]
+    ip = new_interpreter()
+    for msg, want in (
+            ("ARITHMETIC-OVERFLOW", "OVERFLOW"),
+            ("RESUME: no resumer to default to", "NO-PROCESS-TO-RESUME"),
+            ("no frame before TOPLEVEL", "TOP-LEVEL-FRAME"),
+            ("LINK: already INSERTed", "ON-AN-OBLIST-ALREADY"),
+            ("ALREADY-MANIFEST", "ATTEMPT-TO-CHANGE-MANIFEST-VARIABLE"),
+            ("TYPE-C/TYPE-W: primtype does not match the type",
+             "BAD-PRIMTYPEC"),
+            ("SUBSTITUTE: STRING/BYTES/LOCD/stack argument ",
+             "CANT-SUBSTITUTE-WITH-STRING-OR-TUPLE-AND-OTHER"),
+            ("MAPF finalizer must be applicable or FALSE",
+             "NON-APPLICABLE-TYPE"),
+            ("ON needs: name applicable", "ARG-WRONG-TYPE"),
+            # pymdl-native conditions carry pymdl's own atoms (the superset:
+            # new code adds new ERRORS names, ch16.6)
+            ("RESUME of a DEAD process", "DEAD-PROCESS"),
+            ("PDP-10 opcode 123 not implemented (PC=17)",
+             "UNIMPLEMENTED-INSTRUCTION"),
+            ("DB-ACCESS: channel not open", "CHANNEL-CLOSED"),
+            ("PDP-10 division by zero (PC=5)", "OVERFLOW")):
+        got = canonical_args(ip, MDLError(msg))[0]
+        assert getattr(got, "name", None) == want, (msg, want)

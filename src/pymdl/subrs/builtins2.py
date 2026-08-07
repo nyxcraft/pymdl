@@ -296,7 +296,6 @@ _CANON_PREFIX = (
     ("CHTYPE: not a type", "BAD-TYPE-NAME"),
     ("TYPEPRIM: unknown type", "TYPE-UNDEFINED"),
     ("INSERT: PNAME already", "ATOM-ALREADY-THERE"),
-    ("INSERT: ATOM is already", "ATOM-ON-DIFFERENT-OBLIST"),
     ("COND clause", "BAD-CLAUSE"),
     ("PROG/REPEAT needs a binding", "BAD-ARGUMENT-LIST"),
     ("bad PROG binding", "BAD-ARGUMENT-LIST"),
@@ -307,6 +306,53 @@ _CANON_PREFIX = (
     ("RESTORE: SAVE file is from a different release", "MUDDLE-VERSIONS-DIFFER"),
     ("PUT into STRING needs", "ARG-WRONG-TYPE"),
     ("STRING needs STRINGs", "ARG-WRONG-TYPE"),
+    ("ARITHMETIC-OVERFLOW", "OVERFLOW"),
+    ("RESUME: no resumer", "NO-PROCESS-TO-RESUME"),
+    ("no frame before TOPLEVEL", "TOP-LEVEL-FRAME"),
+    ("LINK: already INSERTed", "ON-AN-OBLIST-ALREADY"),
+    ("INSERT: ATOM is already", "ON-AN-OBLIST-ALREADY"),
+    ("LINK: no current OBLIST", "BAD-OBLIST-OR-LIST-THEREOF"),
+    ("SUBSTITUTE: STRING/BYTES", "CANT-SUBSTITUTE-WITH-STRING-OR-TUPLE-AND-OTHER"),
+    ("TYPE-C/TYPE-W: primtype", "BAD-PRIMTYPEC"),
+    ("ALREADY-MANIFEST", "ATTEMPT-TO-CHANGE-MANIFEST-VARIABLE"),
+    ("expected a BITS object", "ARG-WRONG-TYPE"),
+    ("MAPF finalizer must be applicable", "NON-APPLICABLE-TYPE"),
+    ("HASHER: argument must be", "ARG-WRONG-TYPE"),
+    ("PDP-10 division by zero", "OVERFLOW"),
+    ("DB-ACCESS: DATA-BASE has no CHANNEL", "BAD-CHANNEL"),
+    ("DB-ACCESS: channel not open", "CHANNEL-CLOSED"),
+    ("DB-ACCESS: address past end", "ARGUMENT-OUT-OF-RANGE"),
+    ("CILVAL: B is not", "ARG-WRONG-TYPE"),
+    ("CIGVAL: B is not", "ARG-WRONG-TYPE"),
+    ("PYCODE expression must yield", "ARG-WRONG-TYPE"),
+)
+
+# pymdl's OWN error-naming atoms (the superset: this machine's conditions
+# get canonical atoms in ERRORS exactly as new era code added its own --
+# ch16.6's model.  Names in errnames.PYMDL_ERROR_NAMES).
+_PYMDL_CANON = (
+    ("1STEP of a DEAD", "DEAD-PROCESS"),
+    ("RESUME of a DEAD", "DEAD-PROCESS"),
+    ("SUICIDE into a DEAD", "DEAD-PROCESS"),
+    ("SUICIDE: MAIN cannot die", "ATTEMPT-TO-SUICIDE-TO-MAIN"),
+    ("GLOC: ATOM has no GVAL slot", "NO-GVAL-SLOT"),
+    ("HANG: no interrupt source", "WOULD-HANG-FOREVER"),
+    ("READ/WRITE interrupt cannot be queued", "INTERRUPT-NOT-QUEUEABLE"),
+    ("PURIFY: ", "CANT-PURIFY"),
+    ("ERROR in compiled code", "ERROR-IN-COMPILED-CODE"),
+    ("PDP-10 execution exceeded", "INSTRUCTION-BUDGET-EXCEEDED"),
+    ("PDP-10 execution ended abnormally", "ABNORMAL-MACHINE-EXIT"),
+    ("PDP-10 opcode", "UNIMPLEMENTED-INSTRUCTION"),
+    ("PDP-10 bridge: cannot unmarshal", "UNRENDERABLE-TYPE-CODE"),
+    ("PDP-10 bridge: cannot marshal", "UNRENDERABLE-TYPE-CODE"),
+    ("MCALL", "UNBRIDGED-INTERPRETER-ENTRY"),
+    ("RCALL to unbridged", "UNBRIDGED-INTERPRETER-ENTRY"),
+    ("PYCODE is disabled", "PYCODE-DISABLED"),
+    ("DATFILE-LOAD: the LIB package", "LIB-NOT-LOADED"),
+    ("GRLOAD entry not found", "ENTRY-NOT-FOUND"),
+    ("USE-DEFER: entry undefined", "ENTRY-NOT-FOUND"),
+    ("datfile entry has no pymac", "NO-PYMAC-IMPLEMENTATION"),
+    ("DEMSIG: no daemon", "NO-DAEMON"),
 )
 
 
@@ -326,10 +372,15 @@ def canonical_args(interp, e):
     from ..errnames import ERROR_NAMES
     name = msg if msg in ERROR_NAMES else next(
         (cn for pfx, cn in _CANON_PREFIX if msg.startswith(pfx)), None)
-    if name is None and (" needs " in msg or " need " in msg):
+    if name is None and (" needs" in msg or " need " in msg):
         # the pervasive internal shape "<WHAT> need(s) <a TYPE...>": the
         # era atom is ARG-WRONG-TYPE (appendix 4)
         name = "ARG-WRONG-TYPE"
+    if name is None:
+        # pymdl-native conditions carry pymdl's own error atoms (16.6:
+        # new code adds new names to ERRORS)
+        name = next((cn for pfx, cn in _PYMDL_CANON if msg.startswith(pfx)),
+                    None)
     first = _intern(errs_ob, name) if name else T.String(msg)
     return [first] + list(getattr(e, "irritants", ()))
 
