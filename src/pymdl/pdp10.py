@@ -786,10 +786,39 @@ def _unmarshal(m, typeword, value):
     raise MDLError("PDP-10 bridge: cannot unmarshal type code %d yet" % code)
 
 
-def execute_rsubr(interp, rsubr, args, code=None):
+def _pure_block(interp, name):
+    """The pure-code block a PCODE names, out of the era SAV database.  A
+    purified RSUBR keeps no code of its own (ch19.4): its first slot is
+    %<PCODE sav-file offset>, and every FBIN begins with a <<PCODE file>> form
+    naming the SAV 'file' its code lives in (ch4.2.4).  Cached per name."""
+    cache = interp.__dict__.setdefault("_pcode_blocks", {})
+    if name not in cache:
+        from .subrs.nlibdb import s_sav_block
+        try:
+            blk = s_sav_block(interp, [T.String(name), T.String("MUDSAV;SAV FILE")])
+        except Exception:
+            blk = None
+        cache[name] = None if blk is None or isinstance(blk, T.False_) else blk
+    return cache[name]
+
+
+def execute_pcode(interp, rsubr, args, pcode):
+    """APPLY a purified RSUBR: fetch its block from the SAV database and enter
+    it at the PCODE's offset."""
+    name = getattr(pcode, "_pcode_name", "")
+    block = _pure_block(interp, name)
+    if block is None:
+        raise MDLError("PURE-CODE-NOT-FOUND", T.String(name))
+    return execute_rsubr(interp, rsubr, args, code=block,
+                         entry=getattr(pcode, "_pcode_offset", 0))
+
+
+def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     """APPLY an RSUBR whose code slot is real machine code (#CODE): lay the
     code and arguments out in an emulated address space and run it under the
-    MDL calling convention.  The value comes back through FINIS in (A, B)."""
+    MDL calling convention.  The value comes back through FINIS in (A, B).
+    ``entry`` is the word offset to start at, non-zero for pure code shared by
+    a whole package."""
     if code is None:
         code = rsubr.items[0]
     words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
@@ -1133,6 +1162,16 @@ def execute_rsubr(interp, rsubr, args, code=None):
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
+    def _c1(subr_name):
+        """A one-argument compiled entry.  COMPIL;SUBRTY declares this shape as
+        ``(,NAME!- 1 ANY () ((,AC-A ,AC-B)) <> |Cxxx)`` -- the lone argument
+        arrives as a (type,value) pair in A/B -- and reader.mcr342 confirms it:
+        CNXTC1 pushes exactly A then B on TP before PUSHJing INXTRD."""
+        def svc(mach):
+            arg = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+            _popj_return(mach, _apply_subr(subr_name, [arg]))
+        return svc
+
     def cigval(mach):
         """CIGVAL: B holds the ATOM; return its global value in A/B."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
@@ -1159,6 +1198,9 @@ def execute_rsubr(interp, rsubr, args, code=None):
                    ("CIREST", cirest), ("CITERP", citerp),
                    ("CIMEMB", cimemb), ("COMPER", cerr2),
                    ("RCALL", rcall),
+                   # the character-input family (reader.mcr342): the compiler
+                   # emits these for <NEXTCHR ch> / <READCHR ch>
+                   ("CNXTC1", _c1("NEXTCHR")), ("CREDC1", _c1("READCHR")),
                    ("IILIST", _builder(T.List)),
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector))):
@@ -1261,12 +1303,15 @@ def execute_rsubr(interp, rsubr, args, code=None):
         for c in range(0o200):
             m.wr(syms["$TLOSE"] + c, c << 18)
 
-    m.ac[AC_M] = _CODE_BASE
+    # M is the RSUBR's OWN code base -- label references are M-relative within
+    # one RSUBR, so pure code shared by a package sets M to the entry, not to
+    # the start of the block
+    m.ac[AC_M] = _CODE_BASE + entry
     m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
     m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE - 1)
     m.ac[AC_TP] = _word((-0o400 << 18)) | (_TP_BASE - 1)
 
-    m.pc = _CODE_BASE
+    m.pc = _CODE_BASE + entry
     try:
         reason = m.run()
     finally:

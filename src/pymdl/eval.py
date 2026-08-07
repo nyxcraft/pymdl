@@ -330,6 +330,9 @@ def apply_evaluated(interp, app, args):
         if getattr(target, "type_name", None) == "CODE":
             from .pdp10 import execute_rsubr
             return execute_rsubr(interp, app, list(args), code=target)
+        if getattr(target, "type_name", None) == "PCODE":
+            from .pdp10 import execute_pcode          # purified: code in the SAV
+            return execute_pcode(interp, app, list(args), target)
         return apply_evaluated(interp, target, args)         # ch19: via code slot
     raise MDLError("not applicable", app)
 
@@ -548,10 +551,38 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             interp.unbind(name)
 
 
+def _macro_applicable(mac):
+    """A MACRO built around an already-applicable object rather than a FUNCTION
+    body (ch17): a MACRO is PRIMTYPE LIST holding one applicable, so a compiled
+    package's MACRO holds an RSUBR -- `<1 ,IF>` in the era MDLLIB MACROS is
+    `#RSUBR [... IF #DECL ("VALUE" FORM "ARGS" ANY) COND]`.  Stored that way,
+    what a FUNCTION would call its arglist IS the applicable.  Returns it, or
+    None for an ordinary FUNCTION-bodied macro."""
+    spec = getattr(mac, "arglist", None)
+    if getattr(spec, "type_name", None) in T._RSUBR_TYPES or type(spec) is T.Subr:
+        return spec
+    return None
+
+
+def _decl_wants_args(app):
+    """True when an applicable's DECL declares "ARGS" -- it takes the whole
+    unevaluated argument list as its single argument (ch9)."""
+    items = getattr(app, "items", ())
+    for it in items:
+        for d in getattr(it, "items", ()):
+            if isinstance(d, T.String) and d.value == "ARGS":
+                return True
+    return False
+
+
 def _expand_macro(interp, mac: T.Function, raw_args):
     """The FIRST EVAL of a MACRO (ch17): bind params to the UNevaluated args,
     evaluate the body, and return the expansion -- WITHOUT the second EVAL.
     EXPAND uses this; _apply_macro adds the second EVAL."""
+    app = _macro_applicable(mac)
+    if app is not None:                  # compiled macro: apply it, unevaluated
+        args = [T.List(list(raw_args))] if _decl_wants_args(app) else list(raw_args)
+        return apply_evaluated(interp, app, args)
     spec = mac.arglist
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []

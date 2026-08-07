@@ -4,8 +4,10 @@ Structural limits behind most entries:
 
 - Machine-code RSUBRs execute on the in-process PDP-10: the census's
   interpreter-service core (CILVAL through SPECBIND), MCALL into pymdl's
-  own SUBRs, reference-vector calls, and era-layout rendering of strings,
-  uvectors, lists, forms, vectors, and atoms.  Not yet: the JSYS/.CALL
+  own SUBRs, reference-vector calls, purified RSUBRs (a %<PCODE sav-file
+  offset> slot is resolved out of the era SAV database and entered at its
+  offset), and era-layout rendering of strings, uvectors, lists, forms,
+  vectors, and atoms.  Not yet: the JSYS/.CALL
   OS layer (Tenex-lineage binaries), SEGMNT/CISTNG (no witnessed call
   sites), and channel/oblist/template internals walked inline.  Nothing
   is page-mapped.  Python remains THIS machine's compiled code -- pymac

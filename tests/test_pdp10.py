@@ -598,3 +598,27 @@ def test_vector_render_and_specbind(tmp_path):
     ev('<SET NEWVAR 7>')
     assert ev('<SB NEWVAR 99>') == "99"        # shadows
     assert ev('.NEWVAR') == "7"                # restored
+
+
+def test_purified_rsubr_runs_from_the_sav_database():
+    # ch19.4/ch4.2.4: a purified RSUBR keeps no code of its own -- its first
+    # slot is %<PCODE sav-file offset> and the code lives in the SAV database.
+    # MDLLIB's compiled MACROS is exactly that shape, so APPLYing one of its
+    # MACROs has to fetch the block and enter it at the offset.
+    if not os.path.isdir(_LIBRM4):
+        pytest.skip("corpus not present")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SETG L-SEARCH-PATH (["LIBRM3"])>')
+    ev('<USE "MACROS">')
+    assert ev('<TYPE ,IF>') == "MACRO"
+    assert ev('<TYPE <1 ,IF>>') == "RSUBR"          # the applicable it wraps
+    assert ev('<TYPE <1 <1 ,IF>>>') == "PCODE"      # ... whose code is pure
+    # the MACRO expands by RUNNING that pure code on the emulator
+    assert ev('<EXPAND <QUOTE <IF T 5>>>') == "<COND (T 5)>"
+    assert ev('<IF T 1 2>') == "2"
+    assert ev('<IF <> 1 2>') == "#FALSE ()"
