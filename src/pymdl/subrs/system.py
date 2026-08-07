@@ -440,7 +440,11 @@ def s_mudrefin(interp, args):
                 break
             ar.i += 1
             name.append(c)
-    return s_squoze(interp, [T.String("".join(name))])
+    w = s_squoze(interp, [T.String("".join(name))])
+    # era MUDREFs are TYPE MUDREF (PRIMTYPE WORD): IEMIT's dispatch tests
+    # <TYPE? item MUDREF> to add SQUOTA(item) instead of ORBing the raw
+    # squoze word into the instruction
+    return w.chtype("MUDREF")
 
 
 @subr("BEGIN-MHACK")
