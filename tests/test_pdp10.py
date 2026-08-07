@@ -319,8 +319,12 @@ def test_cgassq_ciput_ciget_cicons(tmp_path):
     (tmp_path / "muddle" / "cns.mud").write_text(
         "\t<TITLE CNS>\n"
         '\t<DECLARE ("VALUE" LIST ANY LIST)>\n'
+        # CICONS's convention is stbuil.mcr003's ICONS: the value's type in C
+        # and value in D, the REST pointer in E (B is the allocator's output,
+        # not an input) -- <MOVE E* 3 (AB)> is the LIST argument's value word,
+        # i.e. its first cell
         "\t<MOVE C* (AB)>\n\t<MOVE D* 1 (AB)>\n"
-        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<MOVE E* 3 (AB)>\n"
         "\t<PUSHJ P* CICONS>\n"
         "\t<JRST FINIS>\n\t<END CNS>\n")
     ip = pymdl.new_interpreter()
@@ -640,3 +644,28 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ .A <ALLTYPES>>') != "#FALSE ()"
     assert ev('<NEWTYPE PLAINT WORD>') == "PLAINT"      # the bare case still works
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
+
+
+def test_compiled_mdllib_macros_expand():
+    # MDLLIB's MACROS ships compiled, so expanding <IF>/<IF-NOT> runs era
+    # machine code out of the SAV database.  Three conventions have to be
+    # right at once: the builders POP their pairs off TP (stbuil.mcr003's
+    # IILST is a POP TP,D / POP TP,C loop), CICONS takes its rest pointer in
+    # E, and a list the code splices IN CORE (IF-NOT HRRMs .BODY into the
+    # cell it just consed) must be re-read rather than served from the memo.
+    if not os.path.isdir(_LIBRM4):
+        pytest.skip("corpus not present")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SETG L-SEARCH-PATH (["LIBRM3"])>')
+    ev('<USE "MACROS">')
+    assert ev('<EXPAND <QUOTE <IF T 5>>>') == "<COND (T 5)>"
+    assert ev('<EXPAND <QUOTE <IF-NOT T 5>>>') == "<COND (<NOT T> 5)>"
+    assert ev('<IF-NOT <> 1 2>') == "2"          # the spliced BODY survives
+    assert ev('<IF-NOT T 5>') == "#FALSE ()"
+    assert ev('<PRIMTYPE? "ab" STRING>') == "T"
+    assert ev('<PROG ((X 3)) <INC X> .X>') == "4"

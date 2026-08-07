@@ -251,6 +251,9 @@ def apply(interp, app, arg_forms, call_form=None):
             from .pdp10 import execute_rsubr
             return execute_rsubr(interp, app, _eval_seq(interp, arg_forms),
                                  code=target)
+        if getattr(target, "type_name", None) == "PCODE":
+            from .pdp10 import execute_pcode      # purified: code in the SAV
+            return execute_pcode(interp, app, _eval_seq(interp, arg_forms), target)
         return apply(interp, target, arg_forms)
     raise MDLError("not applicable", app)
 
@@ -564,15 +567,32 @@ def _macro_applicable(mac):
     return None
 
 
-def _decl_wants_args(app):
-    """True when an applicable's DECL declares "ARGS" -- it takes the whole
-    unevaluated argument list as its single argument (ch9)."""
-    items = getattr(app, "items", ())
-    for it in items:
-        for d in getattr(it, "items", ()):
-            if isinstance(d, T.String) and d.value == "ARGS":
-                return True
-    return False
+def _decl_args_split(app):
+    """How many arguments an applicable takes BEFORE its "ARGS" parameter, or
+    None if it declares no "ARGS" (ch9).  A compiled DECL reads ("VALUE" type)
+    and then, per parameter, any marker STRINGs ("QUOTE", "OPTIONAL", "ARGS")
+    followed by that parameter's type.  MDLLIB's IF is ("VALUE" FORM "ARGS"
+    ANY) -- everything goes in the list -- but IF-NOT is ("VALUE" FORM "QUOTE"
+    ANY "ARGS" ANY): one quoted parameter first, THEN the rest, matching its
+    source <DEFMAC IF-NOT (\'PRED "ARGS" BODY) ...>."""
+    for it in getattr(app, "items", ()):
+        items = list(getattr(it, "items", ()))
+        if not any(isinstance(d, T.String) and d.value == "ARGS" for d in items):
+            continue
+        i = 2 if (items and isinstance(items[0], T.String)
+                  and items[0].value == "VALUE") else 0
+        n = 0
+        while i < len(items):
+            d = items[i]
+            if isinstance(d, T.String):
+                if d.value == "ARGS":
+                    return n
+                i += 1                      # QUOTE / OPTIONAL: marks the next
+                continue
+            n += 1
+            i += 1
+        return n
+    return None
 
 
 def _expand_macro(interp, mac: T.Function, raw_args):
@@ -581,7 +601,9 @@ def _expand_macro(interp, mac: T.Function, raw_args):
     EXPAND uses this; _apply_macro adds the second EVAL."""
     app = _macro_applicable(mac)
     if app is not None:                  # compiled macro: apply it, unevaluated
-        args = [T.List(list(raw_args))] if _decl_wants_args(app) else list(raw_args)
+        n = _decl_args_split(app)
+        args = (list(raw_args) if n is None
+                else list(raw_args[:n]) + [T.List(list(raw_args[n:]))])
         return apply_evaluated(interp, app, args)
     spec = mac.arglist
     params = spec.items if isinstance(spec, T._Seq) else []

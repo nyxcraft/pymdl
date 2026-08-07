@@ -528,6 +528,7 @@ class _Marshal:
         self.vecs = []                 # (addr, n, vector) pair regions
         m._objects = {}                # handle address -> pymdl object
         m._list_cells = {}             # cell address -> (list obj, index)
+        m._cell_w0 = {}                # cell address -> the [type,,next] we wrote
         m._marshal = self
 
     def alloc(self, n):
@@ -624,6 +625,7 @@ class _Marshal:
                     self.m.wr(here, (tw & ~W18 & W36) | nxt)
                     self.m.wr(here + 1, vw)
                 self.m._list_cells[here] = (obj, k)
+                self.m._cell_w0[here] = self.m.rd(here)   # to detect splices
             return (code << 18), cells
         if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR" \
                 and all(isinstance(x, T.Fix) for x in obj.items):
@@ -685,15 +687,37 @@ _TYPE_CODES = {"LIST": 11, "FORM": 12, "VECTOR": 21, "UVECTOR": 19,
                "ATOM": TATOM, "CHANNEL": 22, "OBLIST": 20, "TEMPLATE": 21}
 
 
+def _chain_intact(m, head):
+    """True when a rendered LIST's cells still hold the [type,,next] words we
+    wrote.  Compiled code splices lists in place -- MDLLIB's IF-NOT builds
+    (<NOT .PRED>) and then HRRMs .BODY into the cell's rest -- so a memoized
+    Python object is only still the truth if nothing rewrote the chain."""
+    rec = getattr(m, "_cell_w0", None)
+    if not rec:
+        return True
+    cell, seen = head & W18, 0
+    while cell and seen < 100000:
+        w0 = rec.get(cell)
+        if w0 is None or m.rd(cell) != w0:
+            return False
+        cell = w0 & W18
+        seen += 1
+    return True
+
+
 def _unmarshal(m, typeword, value):
     obj = getattr(m, "_objects", {}).get(value)
     if obj is not None:
-        return obj
+        if not (isinstance(obj, T._Seq) and obj.primtype == "LIST"
+                and not _chain_intact(m, value)):
+            return obj
     code = (typeword >> 18) & 0o17777
     if code in (11, 12, 13, 14, 17) and code != 17 or \
             (code == 17 and value):             # list-family: walk the cells
         cell = value & W18
         hit = getattr(m, "_list_cells", {}).get(cell)
+        if hit is not None and not _chain_intact(m, cell):
+            hit = None
         if hit is not None:
             obj, k = hit
             return obj.view(k) if k else obj
@@ -1006,10 +1030,17 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach.jump(mach._pop(AC_P) & W18)
 
     def cicons(mach):
-        """CICONS/C1CONS: item pair in (C,D), list pair in (A,B) -> the list
-        with the item consed on, in (A,B)."""
+        """CICONS/C1CONS: value pair in (C,D), REST-cell address in E -> a new
+        LIST cell, answered in (A,B).
+
+        stbuil.mcr003's ICONS is the authority: it reads the value's type from
+        C and the value from D, and takes the rest pointer in E -- ``HRRI C,(E)
+        / MOVEM C,(B) / MOVEM D,1(B)``, with INCONS entering at ``MOVEI E,0``
+        to cons onto nothing.  (A,B) at entry is whatever the caller last
+        computed, NOT the list."""
         item = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        old = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        e = mach.ac[0o05] & W18
+        old = _unmarshal(mach, (11 << 18), e) if e else T.List([])
         if not (isinstance(old, T._Seq) and old.primtype == "LIST"):
             old = T.List([])
         new = _apply_subr("CONS", [item, old])
@@ -1049,13 +1080,18 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach.jump(mach._pop(AC_P) & W18)
 
     def _tp_pairs(mach, n):
-        """The top n (type,value) pairs on TP, first-pushed first, unpopped."""
-        sp = mach.ac[AC_TP] & W18
+        """POP the top n (type,value) pairs off TP, first-pushed first.
+
+        The builders consume their arguments: stbuil.mcr003's IILST is a
+        POP TP,D / POP TP,C loop, so a caller that goes on doing TP-relative
+        arithmetic after the call (MDLLIB's IF-NOT does) counts on the stack
+        having shrunk by 2n words."""
         out = []
-        for j in range(n):
-            tw = mach.rd(sp - 2 * (n - j) + 1)
-            vw = mach.rd(sp - 2 * (n - j) + 2)
+        for _ in range(n):
+            vw = mach._pop(AC_TP)
+            tw = mach._pop(AC_TP)
             out.append(_unmarshal(mach, tw, vw))
+        out.reverse()
         return out
 
     def _builder(ctor):

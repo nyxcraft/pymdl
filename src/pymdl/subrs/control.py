@@ -66,11 +66,23 @@ def _check_redefine(interp, name):
             raise MDLError("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE", name)
 
 
+def _define_name(interp, name):
+    """DEFINE/DEFMAC's name argument.  Normally an ATOM, unevaluated -- but the
+    era library writes <DEFINE <ENTRY COMPILE> (...) ...> (14 files in the MIT
+    corpus, CDRIVE's COMPILE among them): ENTRY returns the ATOM it declared, so
+    a FORM here is EVALUATED and must yield the ATOM to define."""
+    if isinstance(name, T.Atom):
+        return name
+    from .. import eval as _ev
+    val = _ev.evaluate(interp, name)
+    if not isinstance(val, T.Atom):
+        raise MDLError("DEFINE needs an ATOM name", name)
+    return val
+
+
 @fsubr("DEFINE")
 def f_define(interp, forms):
-    name = forms[0]
-    if not isinstance(name, T.Atom):
-        raise MDLError("DEFINE needs an ATOM name", name)
+    name = _define_name(interp, forms[0])
     _check_redefine(interp, name)
     fn = _make_function(forms[1:])
     fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
@@ -80,7 +92,7 @@ def f_define(interp, forms):
 
 @fsubr("DEFMAC")
 def f_defmac(interp, forms):
-    name = forms[0]
+    name = _define_name(interp, forms[0])
     _check_redefine(interp, name)
     fn = _make_function(forms[1:])
     fn.type_name = "MACRO"

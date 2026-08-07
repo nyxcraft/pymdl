@@ -2779,3 +2779,24 @@ def test_ch22_substitute_reaches_inflight_state():
     ev('<SET X (P Q)>')
     assert ev('<SUBSTITUTE Q <1 .X>>') == "P"
     assert ev('.X') == "(Q Q)"
+
+
+def test_define_names_its_entry():
+    # The era library writes <DEFINE <ENTRY name> (args) body> -- ENTRY returns
+    # the ATOM it declared, so DEFINE's name argument is a FORM to evaluate.
+    # 14 files in the MIT corpus use it, CDRIVE's COMPILE among them.
+    import io as _io
+    import pymdl as _p
+    ip = new_interpreter()
+    ip.out = _io.StringIO()
+    _p.evaluate_str("""<PACKAGE "TSTPKG">
+        <DEFINE <ENTRY TWICE> (X) <* .X 2>>
+        <DEFMAC <ENTRY THRICE> ("ARGS" B) <FORM * 3 !.B>>
+        <ENDPACKAGE>
+        <USE "TSTPKG">""", ip)
+    from pymdl.reader import Reader
+    def ev(s):
+        ip.out = _io.StringIO()
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    assert ev('<TWICE 21>') == "42"          # the FORM named the ENTRY atom
+    assert ev('<THRICE 14>') == "42"
