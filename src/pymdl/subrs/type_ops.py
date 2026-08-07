@@ -155,6 +155,11 @@ def s_newtype(interp, args):
     if not (isinstance(name, T.Atom) and isinstance(primtype, T.Atom)):
         raise MDLError("NEWTYPE needs (ATOM ATOM ...)", name)
     interp.newtypes[name.name] = primtype.name
+    # keep the ATOM itself, not just its PNAME: a TYPE named on a package
+    # OBLIST (<NEWTYPE MUDREF!-OP WORD>) must come back out of <ALLTYPES> as
+    # THAT atom, or the assembler's <MEMQ .TYP <ALLTYPES>> misses it and
+    # TYPE-CODE reports BAD TYPE-CODE
+    interp.__dict__.setdefault("_newtype_atoms", {})[name.name] = name
     if len(args) > 2:
         # 14.6: the optional QUOTEd Pattern is saved as an association (item =
         # the TYPE's ATOM, indicator = DECL) and checked on every CHTYPE to the
@@ -183,13 +188,16 @@ def s_alltypes(interp, args):
         for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
             if n not in seen:
                 seen.add(n); names.append(n)
-        vec = T.Vector([T.Atom(n) for n in names])
+        na = interp.__dict__.get("_newtype_atoms", {})
+        vec = T.Vector([na.get(n) or T.Atom(n) for n in names])
         interp._alltypes = (vec, seen)
         return vec
     vec, seen = st
     for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
         if n not in seen:                          # a TYPE NEWTYPE'd since last call
-            seen.add(n); vec.store.append(T.Atom(n))
+            seen.add(n)
+            vec.store.append(interp.__dict__.get("_newtype_atoms", {}).get(n)
+                             or T.Atom(n))
     return vec
 
 

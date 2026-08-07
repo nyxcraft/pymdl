@@ -783,6 +783,19 @@ def _unmarshal(m, typeword, value):
             i = start + k
             out.append(chr((m.rd(addr + i // 5) >> _SH[i % 5]) & 0x7F))
         return T.String("".join(out))
+    # a NEWTYPE's code: assembled code carries it from <TYPE-CODE type>, which
+    # answers the very code pymdl allocated, so the type word maps straight back
+    interp = getattr(m, "_interp", None)
+    if interp is not None:
+        for key, c in interp.__dict__.get("_type_codes", {}).items():
+            if c == code and not key.startswith("PRIM:"):
+                from .subrs.spec_subrs import _primtype_of
+                prim = _primtype_of(interp, key)
+                if prim in ("WORD", "FIX"):
+                    return T.Fix(value & W36).chtype(key)
+                inner = _unmarshal(m, (_TYPE_CODES.get(prim, 0) << 18) |
+                                   (typeword & W18), value)
+                return inner.chtype(key)
     raise MDLError("PDP-10 bridge: cannot unmarshal type code %d yet" % code)
 
 
@@ -824,6 +837,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
 
     m = Machine()
+    m._interp = interp                  # the bridge resolves NEWTYPE codes here
     m._bindings = []
     refbase = [None]
     for k, w in enumerate(words):

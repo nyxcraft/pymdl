@@ -458,6 +458,14 @@ def _read_char(interp, args, peek):
     # so must READCHR/NEXTCHR/TYI with no channel -- a macro that scans the input
     # with <READCHR> reads from the same cursor (consuming, or peeking for NEXTCHR)
     # instead of getting an endless newline stub (ch17.1.3 read-macros).
+    #
+    # A macro that names the channel explicitly gets the same cursor: the era's
+    # reader IS the channel, so .INCHAN during a read macro is the object being
+    # read.  MUDHAK's `|` reader (CLR;MUDREF) does exactly this -- CILVAL of
+    # INCHAN, then CNXTC1/CREDC1 on that channel pair.
+    if ch is not None and getattr(interp, "_active_reader", None) is not None \
+            and ch is _bound_chan(interp, "INCHAN"):
+        ch = None
     if ch is None:
         ar = getattr(interp, "_active_reader", None)
         if ar is not None:

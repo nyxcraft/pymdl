@@ -622,3 +622,21 @@ def test_purified_rsubr_runs_from_the_sav_database():
     assert ev('<EXPAND <QUOTE <IF T 5>>>') == "<COND (T 5)>"
     assert ev('<IF T 1 2>') == "2"
     assert ev('<IF <> 1 2>') == "#FALSE ()"
+
+
+def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
+    # <NEWTYPE MUDREF!-OP WORD> names the TYPE with an atom on the OP OBLIST.
+    # <ALLTYPES> has to hand back THAT atom: the assembler's TYPE-CODE checks
+    # <MEMQ .TYP <ALLTYPES>> (identity), and CLR;MUDREF assembles to a bare
+    # "BAD TYPE-CODE" if a look-alike bare atom comes back instead.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SET OB <MOBLIST TSTOB>>')
+    ev('<SET A <INSERT "MUDREF" .OB>>')             # the ATOM on that OBLIST
+    assert ev('<NEWTYPE .A WORD>') == "MUDREF!-TSTOB"
+    assert ev('<MEMQ .A <ALLTYPES>>') != "#FALSE ()"
+    assert ev('<NEWTYPE PLAINT WORD>') == "PLAINT"      # the bare case still works
+    assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
