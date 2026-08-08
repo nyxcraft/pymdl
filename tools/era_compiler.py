@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Load the era MDL compiler into pymdl and compile a FUNCTION with it.
+
+The compiler is an MDL program (MDL Environment manual 5.3: GETORDER plus
+COMPILE's three major and three minor passes), so pymdl can run it -- but its
+sources are scattered across tape snapshots that disagree with each other, and
+a few of its helpers survive only as compiled binaries.  This stages a workable
+tree, loads it the way its own load file does, and hands it a function.
+
+    python tools/era_compiler.py                 # stage, load, compile samples
+    python tools/era_compiler.py --stage-only    # just build the tree
+    python tools/era_compiler.py --root DIR      # stage somewhere specific
+
+Everything it needs is outside the repo (see docs/reports/2026-08-07-era-
+compiler-recon.md); with those trees absent it exits 0 with a note.
+
+What the staging has to reconcile, each learned the hard way:
+
+* Prefer a source that declares <PACKAGE ...>: only a package answers <USE>,
+  and the snapshots disagree (~/muddle's confor.mud is a bare file of DEFINEs
+  where another tree's CONFOR is a package).
+* Stage a module under BOTH its declared name and the one the load file asks
+  for.  symana.mud USEs "ADVMESS" while the load file says "ADVMES", and a USE
+  that misses aborts the whole form, taking its siblings with it.
+* Stage a file under every path a snapshot FLOADs it by (CLR;MUDREF NBIN vs
+  PS:<COMPIL>MUDREF.NBIN), and at the root as well: CONNECT-DIR never runs
+  here, so bare-name FLOADs resolve at <SNAME>, which stays "DSK".
+* nt.nbin must be present -- BOPHAC FLOADs it as its first form and a failure
+  there aborts the file, taking BEGIN-HACK with it -- even though pymdl's own
+  IOPCS is then installed over its compiled OPCS.
+
+And the load order:
+
+* COMPDEC declares 320 ENTRYs; any module that interns one of those names
+  first takes it, and the ENTRY is then refused, so COMPDEC must precede every
+  compiler module.
+* SYMANA sets ANALYZERS only <COND (<GASSIGNED? ARITH-ANA> ...)>, and
+  ARITH-ANA is a CARANA entry, so the analyzers precede SYMANA.
+* SBRNAM is an assembler source the load file never names (the era shipped a
+  compiled SBRNAM.NBIN); it supplies HACK-NAME, and pymdl's assembler builds it.
+"""
+import argparse
+import glob
+import io
+import os
+import re
+import signal
+import shutil
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+import pymdl                                              # noqa: E402
+from pymdl.reader import Reader                           # noqa: E402
+from pymdl import eval as _ev                             # noqa: E402
+from pymdl.mudbug import load_tool                        # noqa: E402
+
+CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl")
+MUDDLE = os.path.expanduser("~/muddle/<mdl.comp>")
+LOADFILE = os.path.join(MUDDLE, "pcomp.load.13")
+
+# the build's own modules, plus the helpers its prologue FLOADs
+BUILD = """advmes allr backan bitana bitsgen bittst buildl cacs carana cargen
+case cback cdrive chkdcl codgen comcod compdec comsub comtem confor cprint cup
+infcmp istruc lnqgen mapana mapgen mapps1 mmqgen newrep notana notgen nprint
+pass1 peeph spcgen strana strgen symana varana
+newop bophac mudhak atosq prntyp ncomfi mudref subrty sbrnam""".split()
+ALIAS = {"bitsgen": ("bitsgen", "bitsge")}
+TREES = [MUDDLE] + [os.path.join(CORPUS, t) for t in
+                    ("7005458/xcompi", "2100099/mdl/comp", "100159/mdl/comp",
+                     "7005401/compil", "7445/compil")]
+# binaries the sources FLOAD, and the paths the snapshots ask for them by
+BINARIES = (("assem.fbin", "compil/assem.fbin"),
+            ("atosq.nbin", "compil/atosq.nbin"),
+            ("connect-dir.nbin", "compil/connect-dir.nbin"),
+            ("ops.vec", "compil/ops.vec"), ("ops.ovec", "compil/ops.ovec"),
+            ("nt.nbin", "compil/nt.nbin"),
+            ("mudref.nbin", "clr/mudref.nbin"),
+            ("mudref.nbin", "compil/mudref.nbin"),
+            ("wofch.fbin", "compil/wofch.fbin"),
+            ("popwr2.fbin", "compil/popwr2.fbin"),
+            ("primhk.nbin", "compil/primhk.nbin"),
+            ("pureq.nbin", "muddle/pureq.nbin"))
+LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "sortx")
+
+
+def _source_for(module):
+    """Newest source for a module, preferring one that declares PACKAGE."""
+    fallback = None
+    for tree in TREES:
+        hits = []
+        for nm in ALIAS.get(module, (module,)):
+            for pat in (nm + ".mud*", nm + ".ucr*", nm + ".[0-9]*"):
+                hits += glob.glob(os.path.join(tree, pat))
+        hits = [h for h in hits
+                if not re.search(r"\.(nbin|fbin|gbin|record|unassm|label)", h)]
+        if hits:
+            best = max(hits)
+            head = open(best, encoding="latin-1", errors="replace").read(400)
+            if "<PACKAGE" in head:
+                return best
+            fallback = fallback or best
+    return fallback
+
+
+def stage(root):
+    """Build the directory tree the compiler's own FLOADs and USEs expect."""
+    shutil.rmtree(root, ignore_errors=True)
+    for d in ("compil", "mdllib", "mudsav", "muddle", "clr", "mdl.comp"):
+        os.makedirs(os.path.join(root, d), exist_ok=True)
+    staged, missing = 0, []
+    for module in BUILD:
+        path = _source_for(module)
+        if path is None:
+            missing.append(module)
+            continue
+        body = open(path, encoding="latin-1", errors="replace").read()
+        decl = re.search(r'<PACKAGE\s+"([A-Z0-9-]+)"', body)
+        names = {module}
+        if decl:
+            names.add(decl.group(1).lower())
+        for nm in names:                       # under every name it is known by
+            text = (body.replace('<PACKAGE "%s"' % decl.group(1),
+                                 '<PACKAGE "%s"' % nm.upper(), 1)
+                    if decl else body)
+            for leaf in (nm + ".mud", nm):
+                open(os.path.join(root, "compil", leaf), "w",
+                     encoding="latin-1").write(text)
+        staged += 1
+    for leaf, dest in BINARIES:
+        hits = (sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf))) +
+                sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf + ".*"))))
+        if hits:
+            shutil.copy(hits[0], os.path.join(root, dest))
+    for lib in LIBRARY:
+        hits = (glob.glob(os.path.join(CORPUS, "9006255", "*", lib + ".fbin*")) +
+                glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".fbin.*")) +
+                glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".nbin.*")))
+        if hits:
+            ext = "fbin" if ".fbin" in hits[0] else "nbin"
+            shutil.copy(hits[0], os.path.join(root, "mdllib", lib + "." + ext))
+    for leaf in ("ncomfi.mud", "prntyp.mud", "prntyp"):    # bare-name FLOADs
+        src = os.path.join(root, "compil", leaf)
+        if os.path.exists(src):
+            shutil.copy(src, os.path.join(root, leaf))
+    sav = os.path.join(CORPUS, "9006255", "mudsav", "sav.file")
+    if os.path.exists(sav):                    # the PCODE blocks live here
+        dst = os.path.join(root, "mudsav", "sav.file")
+        if not os.path.exists(dst):
+            os.symlink(sav, dst)
+    return staged, missing
+
+
+class _Timeout(Exception):
+    pass
+
+
+def _alarm(sig, frame):
+    raise _Timeout("timed out")
+
+
+def load(root, verbose=True):
+    """Load the compiler; returns the interpreter."""
+    signal.signal(signal.SIGALRM, _alarm)
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = root
+    load_tool(ip, "OP")
+    load_tool(ip, "CODING")
+
+    def ev(text, secs=180):
+        ip.out = io.StringIO()
+        try:
+            signal.alarm(secs)
+            return pymdl.unparse(_ev.evaluate(ip, Reader(text, ip).read()))
+        except Exception as exc:
+            return "%s: %s" % (type(exc).__name__, str(exc)[:70])
+        finally:
+            signal.alarm(0)
+
+    ev('<SETG L-SEARCH-PATH (["COMPIL"] ["MDLLIB"])>')
+    ev('<SET MESSAGE-CHANNEL <>>')
+    for f in ("NEWOP", "BOPHAC", "MUDHAK"):
+        ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)
+    ev('<BEGIN-HACK "BTB">')
+    # pymdl's backquote macro is a peer of NT.NBIN's compiled OPCS
+    ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
+    if verbose:
+        print("backquote  : %s %s" % (ev("<TYPE <QUOTE `A>>"),
+                                      ev("<CHTYPE <QUOTE `A> FIX>")))
+    order = []
+    for m in re.finditer(r'<USE\s+((?:"[A-Z0-9-]+"\s*)+)>',
+                         open(LOADFILE, encoding="latin-1").read()):
+        for nm in re.findall(r'"([A-Z0-9-]+)"', m.group(1)):
+            if nm not in order:
+                order.append(nm)
+    if "PASS1" in order:                       # COMPDEC first, analyzers before SYMANA
+        at = order.index("PASS1")
+        for early in ("COMPDEC", "CHKDCL", "SUBRTY", "CARANA", "VARANA",
+                      "MAPANA", "NOTANA", "STRANA", "CACS"):
+            if early in order and order.index(early) > at:
+                order.remove(early)
+                order.insert(at, early)
+    bad = [(nm, ev('<USE "%s">' % nm)) for nm in order]
+    bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
+    if verbose:
+        print("packages   : %d/%d clean" % (len(order) - len(bad), len(order)))
+        for nm, err in bad[:5]:
+            print("   %-9s %s" % (nm, err[:60]))
+    ev('<FLOAD "NCOMFI.MUD">')
+    ev('<USE "CODING">')
+    ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
+    hack = next((v for (nm, _ob), v in list(ip.gvals.items())
+                 if nm == "HACK-NAME"), None)
+    if hack is not None:                       # the assembly named it on one OBLIST
+        for _onm, ob in list(getattr(ip, "oblists", {}).items()):
+            a = getattr(ob, "table", {}).get("HACK-NAME")
+            if a is not None and not ip.gassigned(a.name, a.oblist):
+                ip.setg(a.name, hack, a.oblist)
+    ev('<DECL-CHECK <>>')                      # the era ran its compiler this way
+    return ip, ev
+
+
+def compile_function(ip, ev, name, source, verbose=True):
+    """Define a FUNCTION and hand it to the era COMPILE; report what came back."""
+    atom = _ev.evaluate(ip, Reader(source, ip).read())
+    fn = _ev.evaluate(ip, Reader(',COMPILE', ip).read())
+    ip.out = io.StringIO()
+    try:
+        signal.alarm(300)
+        result = pymdl.unparse(_ev.apply_evaluated(ip, fn, [atom]))
+    except Exception as exc:
+        result = "%s: %s" % (type(exc).__name__, str(exc)[:80])
+    finally:
+        signal.alarm(0)
+    out = " ".join(ip.out.getvalue().split())
+    value = ip.gval(atom.name, atom.oblist)
+    if verbose:
+        print("  %-7s %-42s TYPE=%s" % (name, result[:42],
+                                        getattr(value, "type_name", "?")))
+        if out:
+            print("          %s" % out[:96])
+    return result, value
+
+
+SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>'),
+           ("IDFIX", '<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>'),
+           ("ADD1", '<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>'))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--root", default="/tmp/pymdl-era-compiler")
+    ap.add_argument("--stage-only", action="store_true")
+    args = ap.parse_args()
+    if not os.path.isdir(MUDDLE) or not os.path.isfile(LOADFILE):
+        print("era compiler sources not present (%s); nothing to do" % MUDDLE)
+        return 0
+    staged, missing = stage(args.root)
+    print("staged     : %d/%d modules into %s" % (staged, len(BUILD), args.root))
+    if missing:
+        print("   no source: %s" % " ".join(missing))
+    if args.stage_only:
+        return 0
+    ip, ev = load(args.root)
+    for q in ("ALLACS", "LVARTBL", "ANALYZERS"):
+        print("  %-10s %s" % (q, ev('<GASSIGNED? %s>' % q)))
+    for name, src in SAMPLES:
+        compile_function(ip, ev, name, src)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
