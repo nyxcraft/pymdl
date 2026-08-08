@@ -1668,6 +1668,63 @@ def test_ch8_segment_direct_representation():
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
 
 
+def test_ch7_segment_abbreviations_are_chtypes_not_wrappers():
+    # 7.7.1: "The pointed brackets can be implicit, as in the period and comma
+    # notation for LVAL and GVAL" -- !.FOO IS !<LVAL FOO>, so the SEGMENT has
+    # the FORM's two elements.  Wrapping the FORM instead gave length 1 and put
+    # a FORM where <1 .SEG> should be an ATOM, which is what made MDLLIB's CASE
+    # miss its <==? <1 .EXPR> QUOTE> branch on a quoted segment clause.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev("<TYPE <1 '(!.L)>>") == "SEGMENT"
+    assert ev("<PRIMTYPE <1 '(!.L)>>") == "LIST"
+    assert ev("<LENGTH <1 '(!.L)>>") == "2"
+    assert ev("<1 <1 '(!.L)>>") == "LVAL"
+    assert ev("<2 <1 '(!.L)>>") == "L"
+    assert ev("<LENGTH <1 '(!,G)>>") == "2"
+    assert ev("<1 <1 '(!,G)>>") == "GVAL"
+    assert ev("<1 <1 '(!'(1 2 3))>>") == "QUOTE"      # !'X is !<QUOTE X>
+    assert ev("<2 <1 '(!'(1 2 3))>>") == "(1 2 3)"
+    assert ev("<LENGTH <1 '(!<FOO 1 2>)>>") == "3"    # the explicit form, unchanged
+    # and PRINT gives the abbreviation back (7.7.1/15.4), not the long form
+    assert ev("'(!.A)") == "(!.A)"
+    assert ev("'(1 2 !.ARF)") == "(1 2 !.ARF)"
+    # 7.7.3's own examples still evaluate as printed there
+    ev("<SET ZOP '![2 3 4]>")
+    ev("<SET ARF (B 3 4)>")
+    assert ev("(.ARF !.ZOP)") == "((B 3 4) 2 3 4)"
+    assert ev("![!.ZOP !<REST .ARF>!]") == "![2 3 4 3 4!]"
+    ev("<SET A '(1 2)>")
+    assert ev("<+ !.A 5>") == "8"
+
+
+def test_ch15_default_is_a_root_atom():
+    # 15.3: "It is possible to force READ to use a different element of the LIST
+    # of OBLISTs for new insertions.  If the ATOM DEFAULT is in that LIST, the
+    # OBLIST following that ATOM will be used."  DEFAULT names itself in an
+    # OBLIST path, so it is a keyword of the reader and lives in ROOT -- one
+    # atom for every package that writes it bare (CODING's ASSEMBLE1 binds such
+    # a path; MDLLIB's CASE marks its default clause with it).
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<==? <OBLIST? DEFAULT> <ROOT>>') == 'T'
+    assert ev('DEFAULT') == 'DEFAULT'                 # no trailer: it is in ROOT
+    # and the marker still works: a new ATOM lands in the OBLIST *after* DEFAULT,
+    # not in the first one.  Build the path and inspect from outside, since
+    # rebinding .OBLIST also changes how a probe's own atoms would read.
+    from pymdl.subrs.oblist import get_oblist
+    import pymdl.types as _T
+    first, after = get_oblist(ip, "FIRST-OB"), get_oblist(ip, "AFTER-OB")
+    saved = ip.lvals["OBLIST"][-1]
+    ip.set_lval("OBLIST", _T.List([first, _T.Atom("DEFAULT"), after,
+                                   get_oblist(ip, "ROOT")]))
+    from pymdl.reader import Reader as _Rdr
+    _Rdr("BRAND-NEW-ATOM", ip).read()
+    ip.set_lval("OBLIST", saved)
+    assert "BRAND-NEW-ATOM" in after.table
+    assert "BRAND-NEW-ATOM" not in first.table
+
+
 def test_ch15_oblists_and_atoms():
     # docs/mdl/15-lexical-blocking.md -- MOBLIST/OBLIST?/ATOM/LOOKUP/INSERT/REMOVE/
     # PNAME and the .OBLIST reader path, checked against the chapter's semantics.

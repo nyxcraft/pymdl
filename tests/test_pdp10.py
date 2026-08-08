@@ -646,6 +646,45 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
+def test_compiled_case_splices_through_rmcall():
+    # SEGMNT's SEGLOP ends "AOS (P)-2 ;INCREMENT COMPILER'S COUNT", and that
+    # offset is written for the depth RMCALL leaves.  uuoh.mcr147's RMCALL is
+    #
+    #     MOVEM M,SAVM / SUBM M,(P) / MOVEI M,0 / PUSHJ P,@0 / ...
+    #
+    # so a routine reached through it sees its own return at (P), the caller's
+    # at (P)-1, and the caller's pushed argument count at (P)-2.  Dispatching
+    # the callee directly -- no PUSHJ word -- puts every such offset one short,
+    # and CASE's inner <FORM COND !clauses> is then built with the count still
+    # at its initial 1: COND is dropped, leaks into the outer FORM, and displaces
+    # BIND.  This is the compiled MDLLIB CASE, era machine code end to end.
+    if not os.path.isdir(_LIBRM4):
+        pytest.skip("corpus not present")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _LIBRM4
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SETG L-SEARCH-PATH (["LIBRM3"])>')
+    ev('<USE "MACROS">')
+    assert ev("<EXPAND <QUOTE <CASE ==? 2 (1 \"one\") (2 \"two\")>>>") == (
+        '<BIND ((OB!-MACROS 2)) '
+        '<COND (<==? .OB!-MACROS 1> "one") (<==? .OB!-MACROS 2> "two")>>')
+    assert ev('<CASE ==? 1 (1 "one") (2 "two")>') == '"one"'
+    assert ev('<CASE ==? 2 (1 "one") (2 "two")>') == '"two"'
+    assert ev('<CASE ==? 9 (1 "one") (2 "two")>') == '#FALSE ()'
+    # the DEFAULT clause marker is the ROOT ATOM of ch15.3, so this reads it
+    # even though MACROS never ENTRYs DEFAULT (its RENTRY list is DO CASE INC
+    # DEC CHOP IF IF-NOT PRIMTYPE?) -- which is how cup.mud and assem.mud,
+    # neither of which USEs MACROS, write their default clauses bare
+    assert ev('<CASE ==? 9 (1 "one") DEFAULT ("none")>') == '"none"'
+    assert ev('<CASE ==? 1 (1 "one") DEFAULT ("none")>') == '"one"'
+    # a quoted SEGMENT clause takes DO-SEG's <==? <1 .EXPR> QUOTE> branch, which
+    # needs !'X to BE <QUOTE X> chtyped (ch7.7.1) rather than a wrapper
+    assert ev('<CASE ,TYPE? \'() (ATOM "a") (!\'(LIST VECTOR) "struct")>') == '"struct"'
+
+
 def test_compiled_mdllib_macros_expand():
     # MDLLIB's MACROS ships compiled, so expanding <IF>/<IF-NOT> runs era
     # machine code out of the SAV database.  Three conventions have to be

@@ -519,10 +519,20 @@ def populate_errors(interp):
 _DECL_KEYWORDS = ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE")
 
 
+# ch15.3: READ's insertion marker.  "If the ATOM DEFAULT is in that LIST, the
+# OBLIST following that ATOM will be used" -- so DEFAULT is a keyword of the
+# reader itself, named bare in an OBLIST path, and therefore a ROOT ATOM.  That
+# is also what makes MDLLIB's CASE usable: its DEFAULT clause marker is written
+# bare by packages that never USE "MACROS" (assem.mud, the four cup.mud
+# snapshots, and the macro's own sample usage), and they all mean this ATOM.
+_READER_KEYWORDS = ("DEFAULT",)
+
+
 def populate_decl_keywords(interp):
-    """Intern the DECL keywords in ROOT so every OBLIST path shares one atom."""
+    """Intern the DECL and reader keywords in ROOT so every OBLIST path shares
+    one atom."""
     ob = get_oblist(interp, "ROOT")
-    for nm in _DECL_KEYWORDS:
+    for nm in _DECL_KEYWORDS + _READER_KEYWORDS:
         ob.table.setdefault(nm, T.Atom(nm, None))
 
 

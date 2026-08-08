@@ -508,6 +508,13 @@ _P_BASE = 0o005000
 _TP_BASE = 0o006000
 _DATA_BASE = 0o020000
 
+# RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
+# as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
+# address is synthetic: no release symbol names RMCALL's second half, and this
+# emulator dispatches a service by the PC it lands on.
+_SAVM = 0o004777
+_RMCALL_TAIL = 0o004776
+
 
 def _symbol_addresses(interp):
     """name -> address over the release symbol table (SQUOTA's own)."""
@@ -1201,15 +1208,44 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach.jump(mach._pop(AC_P) & W18)
 
     def rcall(mach):
-        """RCALL: call the interpreter routine whose address is in AC0 (the
-        indirect form compiled code uses for SEGMNT and friends); the target
-        service POPJs to RCALL's own return address."""
+        """RCALL, i.e. RMCALL (uuoh.mcr147:729) -- "ROUTINE TO DO AN RCALL FOR
+        SUBRIFIED GOODIES", the trampoline compiled code uses to reach an
+        interpreter routine indirectly through AC 0:
+
+            RMCALL: MOVEM   M,SAVM          ; save M
+                    SUBM    M,(P)           ; caller's return -> M-relative
+                    MOVEI   M,0             ; the callee runs with no RSUBR base
+                    PUSHJ   P,@0            ; a SECOND word on P
+                    MOVE    M,SAVM
+                    SETZM   SAVM
+                    SUBM    M,(P)           ; and back to absolute
+                    POPJ    P,
+
+        That second word is load-bearing.  A routine reached this way sees its
+        own return at (P), the caller's at (P)-1, and the caller's frame from
+        (P)-2 down -- which is the depth SEGMNT's ``AOS (P)-2`` on the argument
+        count is written for.  Dispatching the callee directly, without the
+        PUSHJ, leaves every such offset one word short."""
         tgt = mach.ac[0] & W18
         svc = mach.services.get(tgt)
         if svc is None:
             nm = rev.get(tgt, "%o" % tgt)
             raise MDLError("RCALL to unbridged routine %s" % nm)
+        mach.wr(_SAVM, mach.ac[AC_M])                     # MOVEM M,SAVM
+        p = mach.ac[AC_P] & W18
+        mach.wr(p, _word(mach.ac[AC_M] - _sgn(mach.rd(p))))   # SUBM M,(P)
+        mach.ac[AC_M] = 0                                 # MOVEI M,0
+        mach._push(AC_P, _RMCALL_TAIL)                    # PUSHJ P,@0
         svc(mach)
+
+    def rmcall_tail(mach):
+        """RMCALL's second half: restore M and undo the M-relative conversion.
+        The callee POPJs here off the word RCALL pushed."""
+        mach.ac[AC_M] = mach.rd(_SAVM)                    # MOVE M,SAVM
+        mach.wr(_SAVM, 0)                                 # SETZM SAVM
+        p = mach.ac[AC_P] & W18
+        mach.wr(p, _word(mach.ac[AC_M] - _sgn(mach.rd(p))))   # SUBM M,(P)
+        mach.jump(mach._pop(AC_P) & W18)                  # POPJ P,
 
     def cinth(mach):
         """CINTH: n pair in (A,B), structure value word in C (typeword in
@@ -1330,19 +1366,13 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             tw, vw = mar.pair(el)
             mach._push(AC_TP, _word(tw))
             mach._push(AC_TP, _word(vw))
-        # The era's "INCREMENT COMPILER'S COUNT" (AOS (P)-2) is NOT done here,
-        # and the reason is a genuine conflict this configuration cannot resolve:
-        #
-        #   * the count IS read -- skipping it leaves the builder one element
-        #     short, and MDLLIB's CASE then expands without the head of its FORM;
-        #   * but (P)-2 lands on the CALLEE's own saved return here, measured
-        #     directly: the entry SUBM stores -9, the increment makes it -8, and
-        #     FMPOPJ returns one instruction early onto the arity dispatch.
-        #
-        # Both offsets are relative, so deepening the synthetic caller frame
-        # shifts the return with them.  Satisfying both needs the real P-side
-        # frame a compiled CALLER builds -- see gap.md.  Corrupting a return is
-        # the worse failure, so the count is left alone.
+            # SEGLOP's "INCREMENT COMPILER'S COUNT" -- AOS (P)-2, once per
+            # element.  Reached through RMCALL, (P) is RMCALL's own return and
+            # (P)-1 the caller's, so (P)-2 is the count word the caller PUSHed
+            # before its MOVEI/PUSHJ pair.  MDLLIB's CASE pushes 1 for the head
+            # of its inner <FORM COND ...> and lets each spliced clause bump it.
+            cnt = (mach.ac[AC_P] - 2) & W18
+            mach.wr(cnt, _word(_sgn(mach.rd(cnt)) + 1))
         mach.ac[AC_A] = 0
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
@@ -1413,6 +1443,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("CIVEC", _builder(T.Vector))):
         if nm in syms:
             services[syms[nm]] = fn
+    services[_RMCALL_TAIL] = rmcall_tail
     m.services = services
 
     # MCALL (UUO 002): AC = argument count, E = the callee's interpreter

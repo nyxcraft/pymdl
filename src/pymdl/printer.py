@@ -308,9 +308,12 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             return pre + _emit(obj.items[1], princ, depth + 1)
         return "<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ">"
     if isinstance(obj, T.Segment):
-        if (len(obj.items) == 1 and isinstance(obj.items[0], T.Form)
-                and _shorthand(obj.items[0])):
-            return "!" + _emit(obj.items[0], princ, depth + 1)
+        # ch7.7.1: the pointed brackets are implicit in the period and comma
+        # notation, so a SEGMENT that IS an LVAL/GVAL/QUOTE pair -- which is
+        # what !.X reads as -- prints back as !.X, not !<LVAL X!>.
+        pre = _shorthand(obj)
+        if pre is not None:
+            return "!" + pre + _emit(obj.items[1], princ, depth + 1)
         return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
     if isinstance(obj, T.Bytes):
         elts = " ".join(_emit(x, princ, depth + 1) for x in obj.items)

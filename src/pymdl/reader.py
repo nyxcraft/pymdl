@@ -480,8 +480,16 @@ class Reader:
             self.i += 1                      # consume '!', leaving '<'
             return self._read_segment_form()
         if nxt in ".,'":
+            # ch7.7.1: "The pointed brackets can be implicit, as in the period
+            # and comma notation for LVAL and GVAL" -- so !.FOO IS !<LVAL FOO>,
+            # a two-element SEGMENT, not a SEGMENT wrapping one FORM.  The '!'
+            # CHTYPEs the object that follows; it does not enclose it.  MDLLIB's
+            # CASE depends on this: its segment clauses reach <1 .EXPR> for the
+            # QUOTE and <2 .EXPR> for the structure behind it.
             self.i += 1                      # consume '!', the macro reads next
             inner = self.read()
+            if isinstance(inner, T.Form):
+                return T.Segment(list(inner.items))
             return T.Segment([inner])
         # bare '!' before something else: treat as segment of the next object
         self.i += 1

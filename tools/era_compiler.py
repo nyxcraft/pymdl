@@ -205,9 +205,24 @@ def load(root, verbose=True):
 
     ev('<SETG L-SEARCH-PATH (["COMPIL"] ["MDLLIB"])>')
     ev('<SET MESSAGE-CHANNEL <>>')
+    # pcomp.load.13's prologue settings.  These are not decoration: the era ran
+    # its compiler in this configuration and its code reads them unguarded.
+    for _form in ('<OR <ASSIGNED? PURE!-> <SET PURE!- T>>',
+                  '<SETG EXPERIMENTAL T>',
+                  '<SET TEMPLATE-DATA T>',
+                  '<COND (<NOT <ASSIGNED? SILENT!->> <SET SILENT!- <>>)>',
+                  '<SETG L-NOISY <>>',
+                  '<SETG L-NO-DEFER T>'):
+        ev(_form)
     for f in ("NEWOP", "BOPHAC", "MUDHAK"):
         ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)
     ev('<BEGIN-HACK "BTB">')
+    # pcomp.load.13 line 16, and it is not optional: BEGIN-MHACK installs the
+    # '|' read macro (MUDREFIN), which is how |FINIS / |MPOPJ in an emitted
+    # instruction read as a MUDREF the assembler resolves by fixup.  Without it
+    # they read as ATOMs literally named "|FINIS", and every compiled function
+    # ends in ASSEMBLY ERROR -- UNDEFINED SYMBOL |FINIS.
+    ev('<BEGIN-MHACK>')
     # pymdl's backquote macro is a peer of NT.NBIN's compiled OPCS
     ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
     if verbose:
@@ -283,6 +298,21 @@ def load(root, verbose=True):
         for again in ("SYMANA", "CODGEN"):
             ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
     ev('<USE "CODING">')
+    # pcomp.load.13 SETGs this INSIDE <PACKAGE "CODING" "IC">, so it must be the
+    # atom CODING's own ,ONLY-FAST-OUTPUT reads -- set it after the USE, on
+    # whichever OBLIST holds it.  ADD-TO-B-FIXUPS opens with <OR
+    # ,ONLY-FAST-OUTPUT <CER "BINARY FIXUPS BEING MISUSED">>, and every |FINIS
+    # in compiled output arrives as a binary fixup, so an unset flag makes the
+    # assembler reject its own compiler's code.
+    ev('<SETG ONLY-FAST-OUTPUT T>')
+    # unconditionally: coding.mud opens with <OR <GASSIGNED? ONLY-FAST-OUTPUT>
+    # <SETG ONLY-FAST-OUTPUT <>>>, so by the time CODING is loaded the flag is
+    # already assigned FALSE.  The load file's SETG comes AFTER that load and
+    # overwrites it; a set-only-if-unassigned pass would leave the FALSE alone.
+    for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+        _a = getattr(_ob, "table", {}).get("ONLY-FAST-OUTPUT")
+        if _a is not None:
+            ip.setg(_a.name, pymdl.types.Atom("T"), _a.oblist)
     ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
     hack = next((v for (nm, _ob), v in list(ip.gvals.items())
                  if nm == "HACK-NAME"), None)
@@ -305,6 +335,17 @@ def load(root, verbose=True):
     # GENERATORS names SPEC-PUT-GEN from a different one.
     for again in ("SYMANA", "CODGEN"):
         ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
+    # pcomp.load.13 ends by ASKING the operator:
+    #
+    #     <PROG () <PRINC "Peep Hole optimizer enabled?">
+    #              <SET PEEP!-PEEPH!-PACKAGE <ERROR>> ...>
+    #
+    # a bare <ERROR> drops to a listener where the person types the answer, so
+    # there is no recorded default -- this is a choice, not a reconstruction.
+    # Answer no: comcod's ASSEM? reads .PEEP unguarded (unlike .CSOURCE beside
+    # it, which it guards with ASSIGNED?), so it must be bound either way, and
+    # a peephole pass can only rewrite correct code, never supply it.
+    ev('<SET PEEP!-PEEPH!-PACKAGE <>>')
     return ip, ev
 
 
@@ -343,9 +384,29 @@ def compile_function(ip, ev, name, source, verbose=True):
     return result, value
 
 
-SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>'),
-           ("IDFIX", '<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>'),
-           ("ADD1", '<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>'))
+SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>', '<ONE>', '1'),
+           ("IDFIX", '<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>',
+            '<IDFIX 5>', '5'),
+           ("ADD1", '<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>',
+            '<ADD1 5>', '6'))
+
+
+def run_compiled(ip, name, call, want, verbose=True):
+    """Call what the era compiler produced.  Compiling to an RSUBR is only half
+    the claim -- the other half is that pymdl's emulator runs the PDP-10 code it
+    emitted and gets the right answer."""
+    ip.out = io.StringIO()
+    try:
+        signal.alarm(120)
+        got = pymdl.unparse(_ev.evaluate(ip, Reader(call, ip).read()))
+    except Exception as exc:
+        got = "%s: %s" % (type(exc).__name__, str(exc)[:60])
+    finally:
+        signal.alarm(0)
+    if verbose:
+        print("  %-7s %-30s -> %-24s %s"
+              % ("", call, got, "OK" if got == want else "want " + want))
+    return got == want
 
 
 def main():
@@ -365,8 +426,10 @@ def main():
     ip, ev = load(args.root)
     for q in ("ALLACS", "LVARTBL", "ANALYZERS", "GENERATORS"):
         print("  %-11s %s" % (q, assigned(ip, q)))
-    for name, src in SAMPLES:
-        compile_function(ip, ev, name, src)
+    for name, src, call, want in SAMPLES:
+        _, value = compile_function(ip, ev, name, src)
+        if getattr(value, "type_name", None) == "RSUBR":
+            run_compiled(ip, name, call, want)
     return 0
 
 
