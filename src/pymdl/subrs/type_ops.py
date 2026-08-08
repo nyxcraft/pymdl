@@ -86,8 +86,38 @@ def check_newtype_decl(interp, obj, ty):
     pat = _named_decl(interp, ty if isinstance(ty, T.Atom) else T.Atom(name))
     if pat is not None and not matches(interp, obj, pat):
         raise MDLError(
-            "DECL violation: CHTYPE to %s does not satisfy its NEWTYPE DECL"
-            % name, obj)
+            "DECL violation: CHTYPE to %s does not satisfy its NEWTYPE DECL%s"
+            % (name, _decl_blame(interp, obj, pat)), obj)
+
+
+def _decl_blame(interp, obj, pat):
+    """Name the element that failed, for a structured Pattern.  A NEWTYPE DECL
+    like AC's runs to nine element patterns; saying which one rejected the
+    value (and what it holds) turns a wall into a lead."""
+    from ..decl import matches
+    from ..printer import unparse
+    items = getattr(pat, "items", None)
+    vals = getattr(obj, "items", None)
+    if not items or vals is None or len(items) < 2:
+        return ""
+    for k, el in enumerate(items[1:]):
+        if k >= len(vals):
+            return " (fewer elements than the pattern: %d vs %d)" % (
+                len(vals), len(items) - 1)
+        try:
+            if matches(interp, vals[k], el):
+                continue
+        except Exception:
+            continue
+        try:
+            return " -- element %d is %s, wanted %s" % (
+                k + 1, unparse(vals[k])[:40], unparse(el)[:50])
+        except Exception:
+            return " -- element %d" % (k + 1)
+    if len(vals) != len(items) - 1:
+        return " (element count %d, pattern wants %d)" % (
+            len(vals), len(items) - 1)
+    return ""
 
 
 @subr("CHUTYPE")

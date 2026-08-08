@@ -2800,3 +2800,24 @@ def test_define_names_its_entry():
         return unparse(evaluate(ip, Reader(s, ip).read()))
     assert ev('<TWICE 21>') == "42"          # the FORM named the ENTRY atom
     assert ev('<THRICE 14>') == "42"
+
+
+def test_newtype_decl_violation_names_the_element():
+    # 14.6: a CHTYPE to a NEWTYPE carrying a Pattern must satisfy it.  When it
+    # doesn't, say WHICH element and what it holds -- a NEWTYPE DECL like the
+    # compiler's AC runs to nine element patterns, and "does not satisfy"
+    # alone gives nothing to work from.
+    import io as _io
+    ip = new_interpreter()
+    ip.out = _io.StringIO()
+    from pymdl.reader import Reader
+    def ev(s):
+        ip.out = _io.StringIO()
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SET REDEFINE T>')
+    ev("<NEWTYPE PAIR VECTOR '<<PRIMTYPE VECTOR> <PRIMTYPE WORD> FIX>>")
+    assert ev('<TYPE <CHTYPE [1 2] PAIR>>') == "PAIR"       # satisfies it
+    with pytest.raises(MDLError) as e:
+        ev('<CHTYPE [FOO 2] PAIR>')                         # element 1 is an ATOM
+    assert "element 1" in str(e.value)
+    assert "PRIMTYPE WORD" in str(e.value)
