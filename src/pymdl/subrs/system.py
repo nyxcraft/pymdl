@@ -431,6 +431,70 @@ def s_mudref_printer(interp, args):
     return w
 
 
+def _opcs_table(interp):
+    """BTB;OPHACK's opcode table: 419 (SIXBIT name, word) pairs read from
+    PS:<COMPIL>OPS.VEC -- both the instruction mnemonics (MOVE ->
+    200000000000) and the register designators the compiler writes its
+    accumulator table with (A -> 1, A* -> 40000000, the AC field).  Cached.
+    Falls back to the OP package's own OPCODE GVALs when the file is absent."""
+    tab = interp.__dict__.get("_opcs_table")
+    if tab is not None:
+        return tab
+    import os
+    tab = {}
+    paths = _candidate_paths(interp, [T.String("PS:<COMPIL>OPS.VEC")])
+    path = next((p for p in paths if os.path.isfile(p)), None)
+    if path is not None:
+        from .. import its36
+        try:
+            ws = its36.decode(open(path, "rb").read())
+        except Exception:
+            ws = []
+        for i in range(0, len(ws) - 1, 2):
+            nm = "".join(chr(((ws[i] >> (30 - 6 * k)) & 0o77) + 0o40)
+                         for k in range(6)).strip()
+            if nm:
+                tab.setdefault(nm, ws[i + 1])
+    if not tab:                                  # no OPS.VEC: use the OP oblist
+        ob = getattr(interp, "oblists", {}).get("OP")
+        for nm, atom in list(getattr(ob, "table", {}).items()) if ob else ():
+            try:
+                v = interp.gval(atom.name, atom.oblist)
+            except Exception:
+                continue
+            if getattr(v, "type_name", None) == "OPCODE":
+                tab[nm] = v.value
+    interp.__dict__["_opcs_table"] = tab
+    return tab
+
+
+@subr("IOPCS")
+def s_iopcs(interp, args):
+    r"""BTB;OPHACK's backquote read-macro, a pymac peer of the compiled
+    NT.NBIN OPCS: read the mnemonic that follows and answer its OPCODE word.
+
+    `A is the accumulator number (1) and `A* its AC field (40000000);
+    `MOVE is 200000000000.  COMPDEC writes its accumulator table as
+    <CHTYPE [`A `A* ...] AC>, whose DECL wants <PRIMTYPE WORD> in those
+    slots, so the answer is an OPCODE (PRIMTYPE WORD)."""
+    ar = getattr(interp, "_active_reader", None)
+    name = []
+    if ar is not None:
+        while ar.i < ar.n:
+            c = ar.s[ar.i]
+            # "!" ends a name too: the compiler writes these inside ![ ... !]
+            # uvector literals (`A `B ... !]), and no table name contains one
+            if c in " \t\n\r\f" or c in "<>()[]\"';,`|!":
+                break
+            ar.i += 1
+            name.append(c)
+    key = "".join(name).upper()
+    tab = _opcs_table(interp)
+    if key not in tab:
+        raise MDLError("OPCODE NON-EXISTANT", T.String(key))
+    return T.Fix(tab[key] & ((1 << 36) - 1)).chtype("OPCODE")
+
+
 @subr("MUDREFIN")
 def s_mudrefin(interp, args):
     """MUDHAK's '|' read-macro (muddle/mudhak.2): a SQUOZE symbol literal.

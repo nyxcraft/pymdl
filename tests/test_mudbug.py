@@ -810,3 +810,23 @@ def test_subrfy_runs_end_to_end(tmp_path):
     # the finish line: the SUBRFYed code runs and agrees with itself
     after = [ev('<S-TO-6!-  "%s">' % a) for a in cases]
     assert after == before
+
+
+def test_iopcs_is_the_backquote_read_macro():
+    # BTB;OPHACK's ` macro, as a pymac peer of NT.NBIN's compiled OPCS: read a
+    # mnemonic and answer its OPCODE word.  With no OPS.VEC on the site it
+    # falls back to the OP package's own OPCODE GVALs.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    load_tool(ip, "OP")
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+    ev('<SET READ-TABLE <SETG READ-TABLE <IVECTOR 128 0>>>')
+    ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
+    assert ev('<TYPE <QUOTE `MOVE>>') == "OPCODE"
+    assert ev('<CHTYPE <QUOTE `MOVE> FIX>') == ev('<CHTYPE ,MOVE!-OP FIX>')
+    # a name that is not in the table is the era's own error
+    from pymdl.env import MDLError as _E
+    with pytest.raises(_E):
+        ev('<QUOTE `NOSUCHOP>')
