@@ -1306,6 +1306,32 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             _popj_return(mach, _apply_subr(subr_name, [arg]))
         return svc
 
+    def segmnt(mach):
+        """SEGMNT (eval.mcr111): splice a segment's elements onto TP for a
+        compiled call.
+
+        The structure arrives as a (type,value) pair in (A,B) -- TYPSGR's
+        ``MOVE E,A`` / ``MOVE D,B`` -- each element goes onto TP as its own
+        pair (NXTELM's ``PUSH TP,A`` / ``PUSH TP,B``), and the caller's
+        argument count, two words below the P top, is bumped once per element
+        ("INCREMENT COMPILER'S COUNT").  A and B come back zero, as SEGLP1's
+        ``SETZB A,B`` leaves them.  MDLLIB's compiled CASE is the witnessed
+        caller."""
+        obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if isinstance(obj, T.String):
+            items = [T.Character(c) for c in obj.value]
+        else:
+            items = list(getattr(obj, "items", []))
+        for el in items:
+            tw, vw = mar.pair(el)
+            mach._push(AC_TP, _word(tw))
+            mach._push(AC_TP, _word(vw))
+        addr = ((mach.ac[AC_P] & W18) - 2) & W18
+        mach.wr(addr, _word(mach.rd(addr) + len(items)))
+        mach.ac[AC_A] = 0
+        mach.ac[AC_B] = 0
+        mach.jump(mach._pop(AC_P) & W18)
+
     def cigval(mach):
         """CIGVAL: B holds the ATOM; return its global value in A/B."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
@@ -1316,7 +1342,13 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     services = {}
     for nm, fn in (("FINIS", finis), ("MPOPJ", mpopj),
                    ("RMCALL", rmcall), ("NSPOPJ", rmcall),
-                   ("FMPOPJ", rmcall), ("NFPOPJ", rmcall),
+                   # FMPOPJ/NFPOPJ (uuoh.mcr147) drop the current frame and then
+                   # return the MPOPJ way -- they END in SUBM M,(P) / POPJ P,
+                   # which is MPOPJ verbatim.  The frame unwinding walks the FRM
+                   # register, which this emulator does not model; the return
+                   # itself is M-relative, so use MPOPJ's convention rather than
+                   # the raw pop-and-jump of the RMCALL family.
+                   ("FMPOPJ", mpopj), ("NFPOPJ", mpopj),
                    ("CILVAL", cilval), ("CIGVAL", cigval),
                    ("CIMEMQ", cimemq), ("RTFALS", rtfals),
                    ("CERR2", cerr2), ("CERR1", cerr2), ("ERROR%", cerr2),
@@ -1335,6 +1367,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    # the character-input family (reader.mcr342): the compiler
                    # emits these for <NEXTCHR ch> / <READCHR ch>
                    ("CNXTC1", _c1("NEXTCHR")), ("CREDC1", _c1("READCHR")),
+                   ("SEGMNT", segmnt),
                    ("IILIST", _builder(T.List)),
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector))):

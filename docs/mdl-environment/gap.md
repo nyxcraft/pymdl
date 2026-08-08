@@ -9,8 +9,10 @@ Structural limits behind most entries:
   offset), and era-layout rendering of strings, uvectors, lists, forms,
   vectors, and atoms.  Not yet: most of the JSYS/.CALL
   OS layer (only ITS .CALL RQDATE is bridged, for the compiler's record
-  file), SEGMNT/CISTNG, and channel/oblist/template internals walked
-  inline.  Nothing
+  file), CISTNG, the ACALL UUO, the compiled frame register FRM (so
+  FMPOPJ/NFPOPJ return without unwinding the frame), and channel/oblist/
+  template internals walked inline.  SEGMNT is bridged (MDLLIB's compiled
+  CASE witnessed it).  Nothing
   is page-mapped.  Python remains THIS machine's compiled code -- pymac
   package bodies are peers of era assembly, not deviations.
 - No code-generating compiler (the assembler is real and its output
