@@ -2821,3 +2821,24 @@ def test_newtype_decl_violation_names_the_element():
         ev('<CHTYPE [FOO 2] PAIR>')                         # element 1 is an ATOM
     assert "element 1" in str(e.value)
     assert "PRIMTYPE WORD" in str(e.value)
+
+
+def test_decl_keywords_are_root_atoms():
+    # 14.1's DECL keywords that are not TYPE names must be ROOT atoms, as the
+    # TYPE names already are.  Era code compares them BY IDENTITY -- the
+    # compiler's CHKDCL validates a pattern with
+    # <MEMQ .X '![STRUCTURED LOCATIVE APPLICABLE ANY!]> -- so a package that
+    # interned its own ANY would make <TYPE-AND ANY FIX> answer FALSE.
+    import io as _io
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    ip.out = _io.StringIO()
+    def ev(s):
+        ip.out = _io.StringIO()
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    for kw in ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE", "NO-RETURN"):
+        assert ev('<LOOKUP "%s" <ROOT>>' % kw) == kw
+    # and a PACKAGE's reads resolve to that same atom, not a local one
+    ev('<PACKAGE "TSTKW">')
+    assert ev('<==? ANY <LOOKUP "ANY" <ROOT>>>') == "T"
+    ev('<ENDPACKAGE>')

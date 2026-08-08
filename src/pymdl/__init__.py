@@ -101,8 +101,9 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     interp.setg("TELL-FLAG", types.False_())
     interp.setg("PARSE-WON", types.False_())
     interp.setg("ALT-FLAG", types.False_())
-    from .subrs.oblist import populate_errors
+    from .subrs.oblist import populate_errors, populate_decl_keywords
     populate_errors(interp)              # appendix-4 names in the ERRORS oblist
+    populate_decl_keywords(interp)       # ANY/STRUCTURED/... shared from ROOT
     from .subrs.process import _init as _proc_init
     _proc_init(interp)                   # THIS-PROCESS = <MAIN> (appendix-5)
     # appendix-5 initial settings.  pymdl models a superset of the v55 (ITS) and

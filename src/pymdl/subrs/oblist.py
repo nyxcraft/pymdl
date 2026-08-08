@@ -504,6 +504,24 @@ def populate_errors(interp):
         ob.table.setdefault(nm, T.Atom(nm, "ERRORS"))
 
 
+# DECL keywords that are not TYPE names (14.1): the TYPE names themselves are
+# already ROOT atoms, but these are not, and era code compares them BY IDENTITY
+# -- CHKDCL's VTS validates a pattern with <MEMQ .X '![STRUCTURED LOCATIVE
+# APPLICABLE ANY!]>, so a package that interned its own ANY makes every
+# <TYPE-AND ANY x> answer FALSE and the compiler reject every function.
+_DECL_KEYWORDS = ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE", "NO-RETURN",
+                  "OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "REST",
+                  "VALUE", "SPECIAL", "UNSPECIAL", "CALL", "BIND", "NAME",
+                  "ACT", "QUOTE", "PRIMTYPE")
+
+
+def populate_decl_keywords(interp):
+    """Intern the DECL keywords in ROOT so every OBLIST path shares one atom."""
+    ob = get_oblist(interp, "ROOT")
+    for nm in _DECL_KEYWORDS:
+        ob.table.setdefault(nm, T.Atom(nm, None))
+
+
 def _home_oblist(interp, a):
     """The OBLIST whose table holds THIS atom, or None.  A default-oblist atom
     carries a None tag (no trailer printed), so INITIAL and ROOT are both
