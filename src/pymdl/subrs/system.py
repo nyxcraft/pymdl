@@ -482,9 +482,11 @@ def s_iopcs(interp, args):
     if ar is not None:
         while ar.i < ar.n:
             c = ar.s[ar.i]
-            # "!" ends a name too: the compiler writes these inside ![ ... !]
-            # uvector literals (`A `B ... !]), and no table name contains one
-            if c in " \t\n\r\f" or c in "<>()[]\"';,`|!":
+            # "!" ends a name (the compiler writes these inside ![ ... !]
+            # uvector literals), but parentheses do NOT: the table's register
+            # indirections are named "(A)" ... "(P)", and CODGEN emits
+            # <EMIT '<`SUBM `M* `(P) >>
+            if c in " \t\n\r\f" or c in "<>[]\"';,`|!":
                 break
             ar.i += 1
             name.append(c)

@@ -34,7 +34,15 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
+- **Chapters 0–6, 8–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
+- **Chapter 7 (structured objects).**
+  - Direct LIST representation copies where it should share.  §7.6: "if `.L` is
+    a `LIST`, `<LIST !.L>` makes a copy of `.L` whereas `(!.L)` doesn't."  In
+    pymdl `<==? <REST (0 !.L)> .L>` is FALSE where the manual requires T.  A
+    LIST is stored as (store, offset), so a tail cannot be shared without a
+    cons-cell representation.  The era compiler depends on it: CODGEN's
+    STACK:L walks its stack model by REST until `<==? .TO .FROM>`, and against
+    copies that walk runs off the end.
 - **Chapter 11 (input/output).**
   - `SAVE` writes a pymdl-native snapshot, not a 36-bit address-space image;
     a save made mid-program restores to top level instead of resuming inside
