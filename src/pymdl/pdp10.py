@@ -658,6 +658,14 @@ class _Marshal:
             return code << 18, _word(obj.value)
         if isinstance(obj, T.Float):
             return TFLOAT << 18, T.float_to_word(obj.value)
+        if isinstance(obj, T.Character):
+            # TCHRS: the character's own code in the value word.  Compiled code
+            # compares it against literals -- BOPHAC's OPCS classifies what
+            # CNXTC1 hands back with CAIN B,50 / CAIG B,132 and only consumes
+            # (CREDC1) when it is a name character.  A handle here makes every
+            # such test read an address.
+            return (3 << 18), _word(ord(obj.ch) if hasattr(obj, "ch")
+                                    else ord(str(obj)[-1]))
         # the object's OWN type first, its PRIMTYPE only as a fallback: a
         # CHANNEL is TCHAN (22), not the TVEC (21) of its PRIMTYPE, and
         # compiled code dispatches on the type word it is handed (BOPHAC's

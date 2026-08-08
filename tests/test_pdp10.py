@@ -710,3 +710,23 @@ def test_primtype_word_objects_marshal_as_words():
         tw, vw = mar.pair(obj)
         assert vw == obj.value, form          # the value, not a handle address
         assert (tw >> 18) & 0o17777 != 0, form    # and a typed word
+
+
+def test_character_marshals_as_its_code():
+    # TCHRS: a CHARACTER goes in as its own code, never as a handle.  Compiled
+    # code compares it against literals -- BOPHAC's OPCS classifies what CNXTC1
+    # returns with CAIN B,50 / CAIG B,132 and only consumes (CREDC1) when the
+    # character is a name character -- so a handle address makes every test
+    # read nonsense.
+    from pymdl.pdp10 import Machine, _Marshal, _unmarshal
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    m = Machine()
+    m._interp = ip
+    mar = _Marshal(m)
+    for ch, code in (("A", 0o101), ("(", 0o50), ("9", 0o71)):
+        obj = pymdl.evaluate_str('!\\%s' % ch, ip)
+        tw, vw = mar.pair(obj)
+        assert (tw >> 18) & 0o17777 == 3, ch      # TCHRS
+        assert vw == code, ch
+        assert unparse(_unmarshal(m, tw, vw)) == '!\\%s' % ch
