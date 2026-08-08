@@ -479,14 +479,22 @@ def s_iopcs(interp, args):
     slots, so the answer is an OPCODE (PRIMTYPE WORD)."""
     ar = getattr(interp, "_active_reader", None)
     name = []
+    depth = 0
     if ar is not None:
         while ar.i < ar.n:
             c = ar.s[ar.i]
-            # "!" ends a name (the compiler writes these inside ![ ... !]
-            # uvector literals), but parentheses do NOT: the table's register
-            # indirections are named "(A)" ... "(P)", and CODGEN emits
-            # <EMIT '<`SUBM `M* `(P) >>
-            if c in " \t\n\r\f" or c in "<>[]\"';,`|!":
+            # A name may CONTAIN a matched paren pair -- the table's register
+            # indirections are "(A)" ... "(P)", and CODGEN emits
+            # <EMIT '<`SUBM `M* `(P) >> -- but a ")" at depth zero closes the
+            # MDL form around the name, as in <ELSE `JUMPE)>.  "!" ends a name
+            # too: these appear inside ![ ... !] uvector literals.
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif c in " \t\n\r\f" or c in "<>[]\"';,`|!":
                 break
             ar.i += 1
             name.append(c)

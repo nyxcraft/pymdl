@@ -219,10 +219,25 @@ def load(root, verbose=True):
     # and CARGEN -- which USE the very modules that need the tables, so on the
     # first pass the conditional is false.  Re-run those two files now that
     # everything is assigned; the era's own eupdat/nnupda do the same job.
+    # The load file's own <DC> is <USE-TOTAL ...> over every module: USE-TOTAL
+    # links a package's INTERNAL oblist as well as its entries, which is what
+    # eupdat.mud needs -- the dispatch targets it names (SUBR-ANA on ISYMANA,
+    # DEFAULT-GEN on ICODGEN) are internal, not entries.
+    m = re.search(r'<USE-TOTAL((?:\s+"[A-Z0-9-]+")+)', 
+                  open(LOADFILE, encoding="latin-1").read())
+    if m:
+        ev("<USE-TOTAL%s>" % m.group(1), 300)
     # eupdat.mud exists for exactly this: it SETGs ANALYZERS and GENERATORS
     # (and friends) once every analyzer and generator is loaded and visible.
+    # CODGEN's own <COND (<GASSIGNED? ARITH-GEN> ...)> cannot fire on the first
+    # pass, because CARGEN (which defines ARITH-GEN) USEs CODGEN.
     ev('<SET REDEFINE T>')
-    ev('<USE "INFCMP" "CARGEN" "CARANA" "CODGEN" "SYMANA">')
+    # NOT loaded: MOBYG, which supplies SPEC-PUT-GEN and the other generators
+    # eupdat's GENERATORS dispatch names.  It is a developer's script, not a
+    # module -- it opens <BLOAT 150000 ...> <RSUBR-LINK <>> and turns GC
+    # monitoring on -- so the configuration eupdat was written for is not the
+    # one pcomp.load builds.  ANALYZERS comes out of eupdat; GENERATORS needs
+    # that other configuration.
     ev('<FLOAD "COMPIL;EUPDAT MUD">', 300)
     ev('<USE "CODING">')
     ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
