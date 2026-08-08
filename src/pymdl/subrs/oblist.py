@@ -509,10 +509,14 @@ def populate_errors(interp):
 # -- CHKDCL's VTS validates a pattern with <MEMQ .X '![STRUCTURED LOCATIVE
 # APPLICABLE ANY!]>, so a package that interned its own ANY makes every
 # <TYPE-AND ANY x> answer FALSE and the compiler reject every function.
-_DECL_KEYWORDS = ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE", "NO-RETURN",
-                  "OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "REST",
-                  "VALUE", "SPECIAL", "UNSPECIAL", "CALL", "BIND", "NAME",
-                  "ACT", "QUOTE", "PRIMTYPE")
+# ONLY the type-pattern keywords belong here.  The argument-list markers
+# ("OPTIONAL", "AUX", "ARGS", "VALUE", "NAME", ...) appear in DECLs as STRINGs,
+# not atoms, and packages legitimately claim those names as ENTRYs -- COMPDEC's
+# 320-name <ENTRY> list contains NAME, and interning it in ROOT made that entry
+# unclaimable, aborting the rest of the list.
+# exactly the four CHKDCL's VTS tests by identity; NO-RETURN is a COMPDEC
+# ENTRY, so pre-interning it would abort that <ENTRY> list too
+_DECL_KEYWORDS = ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE")
 
 
 def populate_decl_keywords(interp):

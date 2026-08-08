@@ -2836,8 +2836,18 @@ def test_decl_keywords_are_root_atoms():
     def ev(s):
         ip.out = _io.StringIO()
         return unparse(evaluate(ip, Reader(s, ip).read()))
-    for kw in ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE", "NO-RETURN"):
+    # exactly the four VTS tests -- and no more: a name pre-interned in ROOT
+    # cannot be claimed by <ENTRY>, and COMPDEC's 320-name list contains both
+    # NAME and NO-RETURN, so interning those aborted its ENTRY partway and left
+    # later entries (LVARTBL) unexported.
+    for kw in ("ANY", "STRUCTURED", "LOCATIVE", "APPLICABLE"):
         assert ev('<LOOKUP "%s" <ROOT>>' % kw) == kw
+    for kw in ("NAME", "NO-RETURN"):          # both are COMPDEC ENTRYs
+        assert ev('<LOOKUP "%s" <ROOT>>' % kw) == "#FALSE ()", kw
+    # a PACKAGE can still claim those as ENTRYs
+    ev('<PACKAGE "TSTENT">')
+    assert ev('<ENTRY NAME NO-RETURN>') != "#FALSE ()"
+    ev('<ENDPACKAGE>')
     # and a PACKAGE's reads resolve to that same atom, not a local one
     ev('<PACKAGE "TSTKW">')
     assert ev('<==? ANY <LOOKUP "ANY" <ROOT>>>') == "T"
