@@ -66,6 +66,21 @@ infcmp istruc lnqgen mapana mapgen mapps1 mmqgen newrep notana notgen nprint
 pass1 peeph spcgen strana strgen symana varana
 newop bophac mudhak atosq prntyp ncomfi mudref subrty sbrnam eupdat""".split()
 ALIAS = {"bitsgen": ("bitsgen", "bitsge")}
+# ~/muddle's spcgen.mud.2 is damaged tape data -- its first form reads
+# <SETG SPEC-GEN '    ,6H,6H,6H,6H,6H -- so SPEC-GEN and SPEC-PUT-GEN never get
+# defined and CODGEN cannot build GENERATORS.  The corpus revision is intact but
+# predates the package system, so take its body and give it the PACKAGE/ENTRY
+# header the muddle revision carries: a working SPCGEN reconstructed from the
+# two damaged halves.
+# header and trailer are the muddle revision's own (its <ENTRY> names only
+# SPEC-GEN; SPEC-PUT-GEN is added because CODGEN's dispatch needs it), and the
+# ENDPACKAGE matters: the corpus body predates the package system and has none,
+# so without it SPCGEN never closes and every module loaded afterwards defines
+# into ISPCGEN.
+REBUILD = {"spcgen": (os.path.join(CORPUS, "7445/compil/spcgen.mud.2"),
+                      '<PACKAGE "SPCGEN">\n<ENTRY SPEC-GEN SPEC-PUT-GEN>\n'
+                      '<USE "CODGEN" "CACS" "CHKDCL" "COMCOD" "COMPDEC" "STRGEN">\n',
+                      '\n<ENDPACKAGE>\n')}
 TREES = [MUDDLE] + [os.path.join(CORPUS, t) for t in
                     ("7005458/xcompi", "2100099/mdl/comp", "100159/mdl/comp",
                      "7005401/compil", "7445/compil")]
@@ -110,6 +125,16 @@ def stage(root):
         os.makedirs(os.path.join(root, d), exist_ok=True)
     staged, missing = 0, []
     for module in BUILD:
+        if module in REBUILD:
+            src, header, trailer = REBUILD[module]
+            if os.path.isfile(src):
+                body = header + open(src, encoding="latin-1",
+                                     errors="replace").read() + trailer
+                for leaf in (module + ".mud", module):
+                    open(os.path.join(root, "compil", leaf), "w",
+                         encoding="latin-1").write(body)
+                staged += 1
+                continue
         path = _source_for(module)
         if path is None:
             missing.append(module)
@@ -232,13 +257,31 @@ def load(root, verbose=True):
     # CODGEN's own <COND (<GASSIGNED? ARITH-GEN> ...)> cannot fire on the first
     # pass, because CARGEN (which defines ARITH-GEN) USEs CODGEN.
     ev('<SET REDEFINE T>')
-    # NOT loaded: MOBYG, which supplies SPEC-PUT-GEN and the other generators
-    # eupdat's GENERATORS dispatch names.  It is a developer's script, not a
-    # module -- it opens <BLOAT 150000 ...> <RSUBR-LINK <>> and turns GC
-    # monitoring on -- so the configuration eupdat was written for is not the
-    # one pcomp.load builds.  ANALYZERS comes out of eupdat; GENERATORS needs
-    # that other configuration.
-    ev('<FLOAD "COMPIL;EUPDAT MUD">', 300)
+    # Re-run the two files whose dispatch tables are conditional, now that
+    # every analyzer and generator is loaded and USE-TOTAL has made the
+    # internals visible.  Their OWN forms are the right ones for THIS
+    # configuration: eupdat.mud's GENERATORS names SPEC-PUT-GEN, which only the
+    # corpus revision of spcgen.mud defines (the packaged one here does not),
+    # and mobyg.mud -- where it also lives -- is a developer's script, not a
+    # module pcomp.load builds.
+    # eupdat.mud exists for exactly this: it SETGs ANALYZERS and GENERATORS
+    # (and friends) once every analyzer and generator is loaded and visible.
+    # CODGEN's own <COND (<GASSIGNED? ARITH-GEN> ...)> cannot fire on the first
+    # pass, because CARGEN (which defines ARITH-GEN) USEs CODGEN.
+    ev('<SET REDEFINE T>')
+    # Re-run the two files whose dispatch tables are conditional, now that
+    # every analyzer and generator is loaded and USE-TOTAL has made the
+    # internals visible.  Their OWN forms are the right ones for THIS
+    # configuration: eupdat.mud's GENERATORS names SPEC-PUT-GEN, which only the
+    # corpus revision of spcgen.mud defines (the packaged one here does not),
+    # and mobyg.mud -- where it also lives -- is a developer's script, not a
+    # module pcomp.load builds.
+    # Twice: the first pass assigns generators that the dispatch form itself
+    # names, so the SETG only succeeds on the second.  (The era's environment
+    # reached the same state by keeping the compiler loaded across edits.)
+    for _pass in (1, 2):
+        for again in ("SYMANA", "CODGEN"):
+            ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
     ev('<USE "CODING">')
     ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
     hack = next((v for (nm, _ob), v in list(ip.gvals.items())
@@ -249,7 +292,33 @@ def load(root, verbose=True):
             if a is not None and not ip.gassigned(a.name, a.oblist):
                 ip.setg(a.name, hack, a.oblist)
     ev('<DECL-CHECK <>>')                      # the era ran its compiler this way
+    # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
+    # do not replay verbatim; without it the driver stops on an unassigned DEATH
+    for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+        _a = getattr(_ob, "table", {}).get("DEATH")
+        if _a is not None and not ip.gassigned(_a.name, _a.oblist):
+            ip.setg(_a.name, pymdl.types.Atom("T"), _a.oblist)
+    # LAST: re-run the two files whose dispatch tables are conditional.  It has
+    # to be last -- the path CODING/SBRNAM leave behind is the one under which
+    # codgen's <SETG GENERATORS <DISPATCH ...>> resolves every generator it
+    # names.  Their own forms are right for THIS configuration; eupdat.mud's
+    # GENERATORS names SPEC-PUT-GEN from a different one.
+    for again in ("SYMANA", "CODGEN"):
+        ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
     return ip, ev
+
+
+def assigned(ip, name):
+    """Is NAME assigned, on whichever OBLIST holds it?
+
+    Reading the bare name after a long load answers about whichever atom the
+    current OBLIST path yields, not the one a package assigned -- that probe
+    lied repeatedly during this work.  Ask the atom on its own OBLIST."""
+    for onm, ob in list(getattr(ip, "oblists", {}).items()):
+        a = getattr(ob, "table", {}).get(name)
+        if a is not None and ip.gassigned(a.name, a.oblist):
+            return "T (on %s)" % onm
+    return "#FALSE ()"
 
 
 def compile_function(ip, ev, name, source, verbose=True):
@@ -294,8 +363,8 @@ def main():
     if args.stage_only:
         return 0
     ip, ev = load(args.root)
-    for q in ("ALLACS", "LVARTBL", "ANALYZERS"):
-        print("  %-10s %s" % (q, ev('<GASSIGNED? %s>' % q)))
+    for q in ("ALLACS", "LVARTBL", "ANALYZERS", "GENERATORS"):
+        print("  %-11s %s" % (q, assigned(ip, q)))
     for name, src in SAMPLES:
         compile_function(ip, ev, name, src)
     return 0
