@@ -1332,6 +1332,31 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
 
+    def fmpopj(mach):
+        """FMPOPJ/NFPOPJ (uuoh.mcr147): drop this frame, then return MPOPJ-style.
+
+            MOVE TP,FRM / MOVE FRM,(TP) / HRLS C,-1(TP) / SUB TP,C
+            SUBM M,(P) / POPJ P,
+
+        FRM is the frame register -- TB here, whose header the ABI census
+        documented as TB-relative (FSAV -7 through PCSAV -1, FRAMLN 7).  The
+        saved frame link sits at the frame top and the slot count in the LEFT
+        half of the word below it; HRLS duplicates that count into both halves
+        so the SUB adjusts TP's AOBJN counter and address together.  The last
+        two instructions are MPOPJ verbatim, so the return is M-relative."""
+        tb = mach.ac[AC_TB] & W18
+        if tb > _TP_BASE:            # a frame was actually established
+            mach.ac[AC_TP] = mach.ac[AC_TB]
+            mach.ac[AC_TB] = mach.rd(tb)
+            c = (mach.rd((tb - 1) & W18) >> 18) & W18
+            mach.ac[AC_C] = _word((c << 18) | c)
+            mach.ac[AC_TP] = _word(mach.ac[AC_TP] - mach.ac[AC_C])
+        # else: execute_rsubr does not build a compiled frame (TB stays 0), so
+        # there is nothing to unwind -- take just the return, and leave TP where
+        # the callee left it.  Modelling the frame is the open item in gap.md.
+        top = mach._pop(AC_P)
+        mach.jump(_word(mach.ac[AC_M] - top) & W18)
+
     def cigval(mach):
         """CIGVAL: B holds the ATOM; return its global value in A/B."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
@@ -1348,7 +1373,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    # register, which this emulator does not model; the return
                    # itself is M-relative, so use MPOPJ's convention rather than
                    # the raw pop-and-jump of the RMCALL family.
-                   ("FMPOPJ", mpopj), ("NFPOPJ", mpopj),
+                   ("FMPOPJ", fmpopj), ("NFPOPJ", fmpopj),
                    ("CILVAL", cilval), ("CIGVAL", cigval),
                    ("CIMEMQ", cimemq), ("RTFALS", rtfals),
                    ("CERR2", cerr2), ("CERR1", cerr2), ("ERROR%", cerr2),
