@@ -64,7 +64,7 @@ BUILD = """advmes allr backan bitana bitsgen bittst buildl cacs carana cargen
 case cback cdrive chkdcl codgen comcod compdec comsub comtem confor cprint cup
 infcmp istruc lnqgen mapana mapgen mapps1 mmqgen newrep notana notgen nprint
 pass1 peeph spcgen strana strgen symana varana
-newop bophac mudhak atosq prntyp ncomfi mudref subrty sbrnam""".split()
+newop bophac mudhak atosq prntyp ncomfi mudref subrty sbrnam eupdat""".split()
 ALIAS = {"bitsgen": ("bitsgen", "bitsge")}
 TREES = [MUDDLE] + [os.path.join(CORPUS, t) for t in
                     ("7005458/xcompi", "2100099/mdl/comp", "100159/mdl/comp",
@@ -196,8 +196,14 @@ def load(root, verbose=True):
                 order.append(nm)
     if "PASS1" in order:                       # COMPDEC first, analyzers before SYMANA
         at = order.index("PASS1")
+        # CODGEN builds GENERATORS <COND (<GASSIGNED? ARITH-GEN> ...)> exactly
+        # as SYMANA builds ANALYZERS from ARITH-ANA, so the generator modules
+        # have to precede CODGEN just as the analyzers precede SYMANA
         for early in ("COMPDEC", "CHKDCL", "SUBRTY", "CARANA", "VARANA",
-                      "MAPANA", "NOTANA", "STRANA", "CACS"):
+                      "MAPANA", "NOTANA", "STRANA", "CACS",
+                      "CARGEN", "STRGEN", "MAPGEN", "NOTGEN", "SPCGEN",
+                      "LNQGEN", "MMQGEN", "BITSGEN", "BUILDL", "COMCOD",
+                      "ISTRUC", "CASE", "COMSUB", "CBACK", "BACKAN"):
             if early in order and order.index(early) > at:
                 order.remove(early)
                 order.insert(at, early)
@@ -208,6 +214,16 @@ def load(root, verbose=True):
         for nm, err in bad[:5]:
             print("   %-9s %s" % (nm, err[:60]))
     ev('<FLOAD "NCOMFI.MUD">')
+    # SYMANA's ANALYZERS and CODGEN's GENERATORS are both built
+    # <COND (<GASSIGNED? ARITH-ANA/ARITH-GEN> ...)>, and those come from CARANA
+    # and CARGEN -- which USE the very modules that need the tables, so on the
+    # first pass the conditional is false.  Re-run those two files now that
+    # everything is assigned; the era's own eupdat/nnupda do the same job.
+    # eupdat.mud exists for exactly this: it SETGs ANALYZERS and GENERATORS
+    # (and friends) once every analyzer and generator is loaded and visible.
+    ev('<SET REDEFINE T>')
+    ev('<USE "INFCMP" "CARGEN" "CARANA" "CODGEN" "SYMANA">')
+    ev('<FLOAD "COMPIL;EUPDAT MUD">', 300)
     ev('<USE "CODING">')
     ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
     hack = next((v for (nm, _ob), v in list(ip.gvals.items())
