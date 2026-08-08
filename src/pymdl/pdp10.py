@@ -35,6 +35,10 @@ W18 = (1 << 18) - 1
 # MDL runtime accumulators (octal), from the OP package's definitions
 AC_A, AC_B, AC_C, AC_D = 0o01, 0o02, 0o03, 0o04
 AC_AB, AC_TB, AC_TP = 0o11, 0o12, 0o13
+AC_FRM = 0o14                           # the compiled FRAME register: BTB;OPHACK's
+                                        # own table names AC 14 octal FRM (and
+                                        # FRM* = 600000000, its AC field), which
+                                        # is what FMPOPJ/NFPOPJ unwind
 AC_M, AC_R, AC_P = 0o15, 0o16, 0o17     # R: the RSUBR reference-vector base
 
 # 7-bit byte positions: P-field -> character index; shifts per index (mdlsave)
@@ -1326,8 +1330,15 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             tw, vw = mar.pair(el)
             mach._push(AC_TP, _word(tw))
             mach._push(AC_TP, _word(vw))
+        # "INCREMENT COMPILER'S COUNT": the count lives two words below the
+        # caller's return address, inside the P-stack frame the era's compiled
+        # caller had already built.  execute_rsubr enters an RSUBR with a nearly
+        # empty P, so that word can land BELOW the stack base -- writing there
+        # would corrupt memory outside the stack and does not help the callee.
+        # Skip it until the compiled call frame is modelled (gap.md).
         addr = ((mach.ac[AC_P] & W18) - 2) & W18
-        mach.wr(addr, _word(mach.rd(addr) + len(items)))
+        if addr >= _P_BASE:
+            mach.wr(addr, _word(mach.rd(addr) + len(items)))
         mach.ac[AC_A] = 0
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
@@ -1338,16 +1349,16 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             MOVE TP,FRM / MOVE FRM,(TP) / HRLS C,-1(TP) / SUB TP,C
             SUBM M,(P) / POPJ P,
 
-        FRM is the frame register -- TB here, whose header the ABI census
-        documented as TB-relative (FSAV -7 through PCSAV -1, FRAMLN 7).  The
-        saved frame link sits at the frame top and the slot count in the LEFT
-        half of the word below it; HRLS duplicates that count into both halves
-        so the SUB adjusts TP's AOBJN counter and address together.  The last
-        two instructions are MPOPJ verbatim, so the return is M-relative."""
-        tb = mach.ac[AC_TB] & W18
+        FRM is AC 14 octal -- BTB;OPHACK's opcode table names it, alongside
+        FRM* = 600000000 for its AC field -- not TB.  The saved frame link sits
+        at the frame top and the slot count in the LEFT half of the word below
+        it; HRLS duplicates that count into both halves so the SUB adjusts TP's
+        AOBJN counter and address together.  The last two instructions are
+        MPOPJ verbatim, so the return is M-relative."""
+        tb = mach.ac[AC_FRM] & W18
         if tb > _TP_BASE:            # a frame was actually established
-            mach.ac[AC_TP] = mach.ac[AC_TB]
-            mach.ac[AC_TB] = mach.rd(tb)
+            mach.ac[AC_TP] = mach.ac[AC_FRM]
+            mach.ac[AC_FRM] = mach.rd(tb)
             c = (mach.rd((tb - 1) & W18) >> 18) & W18
             mach.ac[AC_C] = _word((c << 18) | c)
             mach.ac[AC_TP] = _word(mach.ac[AC_TP] - mach.ac[AC_C])
@@ -1490,9 +1501,13 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             for k, x in enumerate(obj.items):
                 m.wr(addr + k, x.value & W36)
 
-    # the canonical type table at $TLOSE: word per type code, the standard
-    # TYPE word compiled code returns for constants (KEY=?'s FALSE path
-    # reads C($TLOSE+TFALSE))
+    # The $T... type words: one per type code, the standard TYPE word compiled
+    # code returns for constants (KEY=?'s FALSE path reads C($TLOSE+TFALSE)).
+    # A zero right half is CORRECT -- muddle.mid.346's TYPMAK emits
+    # `$!T!B=[T!B,,0]`, a literal per type -- so these are not a dispatch table
+    # and nothing belongs in the right half.  (The interpreter's separate type
+    # VECTOR is what carries per-type data: ADDTYP lays down TATOM,,CH+SAT
+    # followed by the name atom, two words per type.)
     if "$TLOSE" in syms:
         for c in range(0o200):
             m.wr(syms["$TLOSE"] + c, c << 18)
@@ -1502,7 +1517,14 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     # the start of the block
     m.ac[AC_M] = _CODE_BASE + entry
     m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
-    m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE - 1)
+    # P starts two words up, with those words zeroed: a synthetic caller frame.
+    # In a live interpreter P is never nearly empty -- whoever called this RSUBR
+    # is still on it -- and compiled code reaches into that space: SEGMNT's
+    # "INCREMENT COMPILER'S COUNT" writes two words below its own return.
+    # Entering from Python there is no such caller, so reserve the room.
+    m.wr(_P_BASE, 0)
+    m.wr(_P_BASE + 1, 0)
+    m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE + 1)
     m.ac[AC_TP] = _word((-0o400 << 18)) | (_TP_BASE - 1)
 
     m.pc = _CODE_BASE + entry

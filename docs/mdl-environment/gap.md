@@ -9,9 +9,11 @@ Structural limits behind most entries:
   offset), and era-layout rendering of strings, uvectors, lists, forms,
   vectors, and atoms.  Not yet: most of the JSYS/.CALL
   OS layer (only ITS .CALL RQDATE is bridged, for the compiler's record
-  file), CISTNG, the ACALL UUO, the compiled frame register FRM (so
-  FMPOPJ/NFPOPJ return without unwinding the frame), and channel/oblist/
-  template internals walked inline.  SEGMNT is bridged (MDLLIB's compiled
+  file), CISTNG, the ACALL UUO, and channel/oblist/template internals
+  walked inline.  The compiled call frame is partly modelled: the callee
+  builds the TP-side frame itself (CASE does MOVE FRM,TP, FRM being AC 14
+  octal) and execute_rsubr reserves two P words as a synthetic caller
+  frame, which is where SEGMNT's argument count goes.  SEGMNT is bridged (MDLLIB's compiled
   CASE witnessed it).  Nothing
   is page-mapped.  Python remains THIS machine's compiled code -- pymac
   package bodies are peers of era assembly, not deviations.
