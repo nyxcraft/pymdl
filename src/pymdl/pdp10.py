@@ -1330,15 +1330,19 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             tw, vw = mar.pair(el)
             mach._push(AC_TP, _word(tw))
             mach._push(AC_TP, _word(vw))
-        # "INCREMENT COMPILER'S COUNT": the count lives two words below the
-        # caller's return address, inside the P-stack frame the era's compiled
-        # caller had already built.  execute_rsubr enters an RSUBR with a nearly
-        # empty P, so that word can land BELOW the stack base -- writing there
-        # would corrupt memory outside the stack and does not help the callee.
-        # Skip it until the compiled call frame is modelled (gap.md).
-        addr = ((mach.ac[AC_P] & W18) - 2) & W18
-        if addr >= _P_BASE:
-            mach.wr(addr, _word(mach.rd(addr) + len(items)))
+        # The era's "INCREMENT COMPILER'S COUNT" (AOS (P)-2) is NOT done here,
+        # and the reason is a genuine conflict this configuration cannot resolve:
+        #
+        #   * the count IS read -- skipping it leaves the builder one element
+        #     short, and MDLLIB's CASE then expands without the head of its FORM;
+        #   * but (P)-2 lands on the CALLEE's own saved return here, measured
+        #     directly: the entry SUBM stores -9, the increment makes it -8, and
+        #     FMPOPJ returns one instruction early onto the arity dispatch.
+        #
+        # Both offsets are relative, so deepening the synthetic caller frame
+        # shifts the return with them.  Satisfying both needs the real P-side
+        # frame a compiled CALLER builds -- see gap.md.  Corrupting a return is
+        # the worse failure, so the count is left alone.
         mach.ac[AC_A] = 0
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
@@ -1522,10 +1526,27 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     # is still on it -- and compiled code reaches into that space: SEGMNT's
     # "INCREMENT COMPILER'S COUNT" writes two words below its own return.
     # Entering from Python there is no such caller, so reserve the room.
-    m.wr(_P_BASE, 0)
-    m.wr(_P_BASE + 1, 0)
-    m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE + 1)
+    for _k in range(3):
+        m.wr(_P_BASE + _k, 0)
+    m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE + 2)
     m.ac[AC_TP] = _word((-0o400 << 18)) | (_TP_BASE - 1)
+    # The interpreter's own call frame, as uuoh.mcr147's DMCALL/COMCAL builds
+    # one: seven words on TP (FRAMLN) -- FSAV OTBSAV ABSAV SPSAV PSAV TPSAV
+    # PCSAV -- with TB pointing at the top, and the caller's P saved INTO the
+    # frame rather than pushed (COMCAL enters the RSUBR with JRST (M), never a
+    # PUSHJ).  Only the three words COMCAL fills for the NEW frame are written
+    # here; the rest belong to a caller's frame, which does not exist when the
+    # entry comes from Python.
+    _tp_pre = m.ac[AC_TP]
+    for _k in range(7):
+        m._push(AC_TP, 0)
+    _tb = m.ac[AC_TP] & W18
+    m.wr(_tb - 6, (4 << 18))                    # FSAV: TENTRY,,routine
+    m.wr(_tb - 5, 0)                            # OTBSAV: no caller frame
+    m.wr(_tb - 4, _word((-(2 * len(pairs)) << 18)) | ab)      # ABSAV
+    m.wr(_tb - 3, m.ac[AC_P])                   # PSAV
+    m.wr(_tb - 2, _tp_pre)                      # TPSAV
+    m.ac[AC_TB] = m.ac[AC_TP]
 
     m.pc = _CODE_BASE + entry
     try:
