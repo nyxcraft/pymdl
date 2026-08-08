@@ -1662,8 +1662,6 @@ def test_ch10_mapret_mapstop():
     ])
 
 
-@pytest.mark.xfail(reason="SEGMENT direct-representation non-copying not modeled "
-                          "(docs/mdl/08-truth.md): <==? .A (!.A)> should be T")
 def test_ch8_segment_direct_representation():
     ip = new_interpreter()
     evaluate(ip, read("<SET A '(1 2 3)>"))
@@ -2852,3 +2850,30 @@ def test_decl_keywords_are_root_atoms():
     ev('<PACKAGE "TSTKW">')
     assert ev('<==? ANY <LOOKUP "ANY" <ROOT>>>') == "T"
     ev('<ENDPACKAGE>')
+
+
+def test_direct_list_representation_shares_its_tail():
+    # 7.6: "if .L is a LIST, <LIST !.L> makes a copy of .L whereas (!.L)
+    # doesn't."  Direct representation conses onto the spliced LIST, so the
+    # old list IS the new one's tail; only the LIST SUBR copies.  CODGEN's
+    # ADD:STACK grows its stack model with <SET STK (0 !.STK)> and STACK:L
+    # then walks by REST until <==? .TO .FROM>, which only terminates on that.
+    import io as _io
+    from pymdl.reader import Reader
+    ip = new_interpreter()
+    ip.out = _io.StringIO()
+    def ev(s):
+        ip.out = _io.StringIO()
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+    ev('<SET L (1 2)>')
+    assert ev('(0 !.L)') == "(0 1 2)"                  # same elements
+    assert ev('<==? <REST (0 !.L)> .L>') == "T"        # ... sharing the tail
+    assert ev('<==? (!.L) .L>') == "T"                 # (!.L) does not copy
+    assert ev('<==? <LIST !.L> .L>') == "#FALSE ()"    # the SUBR does
+    assert ev('<==? <REST (9 8 !.L) 2> .L>') == "T"    # a longer prefix
+    ev('<SET M (0 !.L)>')                              # and the sharing is real
+    ev('<PUT .M 2 99>')
+    assert ev('.L') == "(99 2)"
+    # the walk the compiler does: REST down to the shared tail, by identity
+    assert ev('<PROG ((F (7 !.L)) (N 0)) <REPEAT () <AND <==? .F .L> <RETURN .N>>'
+              ' <SET F <REST .F>> <SET N <+ .N 1>>>>') == "1"

@@ -104,7 +104,7 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     # also avoids infinite recursion on cyclic custom structures such as the maze's
     # CEXIT exits (which point back to their rooms).
     if t is T.List and obj.type_name == "LIST":
-        return T.List(_eval_seq(interp, obj.items))
+        return _eval_list_literal(interp, obj.items)
     if t is T.Vector and obj.type_name == "VECTOR":
         return T.Vector(_eval_seq(interp, obj.items))
     if t is T.Uvector and obj.type_name == "UVECTOR":
@@ -150,6 +150,31 @@ def _eval_seq(interp, items):
         else:
             out.append(evaluate(interp, it))
     return out
+
+
+def _eval_list_literal(interp, items):
+    """A LIST written directly: ( ... ).
+
+    7.6: "if .L is a LIST, <LIST !.L> makes a copy of .L whereas (!.L)
+    doesn't."  So a trailing SEGMENT whose value is a LIST is SHARED as the new
+    list's tail -- the prefix is consed onto it, exactly as the era interpreter
+    conses (ICONS links a new node's cdr to the existing list).  Only the LIST
+    SUBR copies.
+
+    The compiler depends on this: CODGEN's ADD:STACK grows its stack model with
+    <SET STK (0 !.STK)> and STACK:L then walks by REST until <==? .TO .FROM>,
+    which only terminates if the old list IS the new one's tail."""
+    if items and getattr(items[-1], "type_name", None) == "SEGMENT":
+        head = _eval_seq(interp, items[:-1])          # left to right, as MDL
+        tail = _segment_value(interp, items[-1])
+        if type(tail) is T.List and tail.type_name == "LIST":
+            if not head:
+                return tail                           # (!.L) is .L, uncopied
+            new = T.List(head)
+            new.view(len(head) - 1).putrest(tail)     # last node's cdr := .L
+            return new
+        return T.List(head + _as_items(tail))
+    return T.List(_eval_seq(interp, items))
 
 
 def _as_items(obj):
