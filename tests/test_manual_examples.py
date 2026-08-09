@@ -1668,6 +1668,31 @@ def test_ch8_segment_direct_representation():
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
 
 
+def test_ch9_unbound_and_unassigned_are_different_errors():
+    # 9.1 keeps the two states apart -- BOUND? "returns T if its argument is
+    # currently bound via an argument LIST or has ever been SET", while
+    # ASSIGNED? "will return #FALSE () if its argument is EITHER unassigned OR
+    # unbound" -- and appendix 4 names UNASSIGNED-VARIABLE and UNBOUND-VARIABLE
+    # separately.  An "AUX"/"OPTIONAL" variable with no default is BOUND and
+    # UNASSIGNED, so reading it is the former, not the latter.  (MAPGEN's
+    # PUSH-STRUCS reaches exactly that state when compiling.)
+    ip = new_interpreter()
+    def err(s):
+        try:
+            evaluate(ip, read(s))
+        except Exception as e:
+            return getattr(e, "era", (None,))[0]
+        return None
+    evaluate(ip, read('<DEFINE H ("AUX" X) .X>'))
+    evaluate(ip, read('<DEFINE K ("OPTIONAL" Y) .Y>'))
+    assert err('<H>') == 'UNASSIGNED-VARIABLE'      # bound, no value
+    assert err('<K>') == 'UNASSIGNED-VARIABLE'
+    assert err('.NEVER-BOUND-AT-ALL') == 'UNBOUND-VARIABLE'
+    # and the predicates still answer as the chapter says
+    evaluate(ip, read('<DEFINE B2 ("AUX" X) (<BOUND? X> <ASSIGNED? X>)>'))
+    assert unparse(evaluate(ip, read('<B2>'))) == '(T #FALSE ())'
+
+
 def test_ch14_offset_pattern_check_honours_decl_check():
     # 14.8: an OFFSET's STRUCTURED argument "must match the Pattern contained
     # in the OFFSET, or an error will result" -- the chapter's own example.

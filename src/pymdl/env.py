@@ -424,30 +424,38 @@ class Interpreter:
         return sm is not None and getattr(sm, "name", "") == "SPECIAL"
 
     # -- locals (dynamic) ---------------------------------------------------
+    def _no_lval(self, name, bound):
+        """The error for an LVAL that cannot be read.  ch9.1 keeps the two
+        states apart -- BOUND? "returns T if its argument is currently bound via
+        an argument LIST or has ever been SET", while ASSIGNED? "will return
+        #FALSE () if its argument is EITHER unassigned OR unbound" -- and
+        appendix 4 names them separately.  An "AUX"/"OPTIONAL" variable with no
+        default is BOUND and UNASSIGNED, so reading it is UNASSIGNED-VARIABLE,
+        not UNBOUND-VARIABLE; MAPGEN's PUSH-STRUCS reaches exactly that state."""
+        kind = "unassigned" if bound else "unbound"
+        e = Unbound(f"LVAL of {kind} atom: {name}")
+        e.era = ("UNASSIGNED-VARIABLE" if bound else "UNBOUND-VARIABLE",
+                 name, None, "LVAL")
+        return e
+
     def lval(self, name: str) -> T.Object:
         if self._env_ctx:                        # inside <EVAL form env>
             t, es, ow = self._env_ctx[-1]
             i = self._env_index(name, t, es, owner=ow)
             if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
                 return self.lvals[name][i]
-            e = Unbound(f"LVAL of unbound atom: {name}")
-            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
-            raise e
+            raise self._no_lval(name, i >= 0)
         stk = self.lvals.get(name)
         if self._multiproc:                  # ch20: only our own bindings visible
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
-                e = Unbound(f"LVAL of unbound atom: {name}")
-                e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
-                raise e
+                raise self._no_lval(name, i >= 0)
             if self.__dict__.get("_special_check") and not self._specialty_ok(name, i):
                 raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
                                f"UNSPECIAL {name} (14.7.2)")
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
-            e = Unbound(f"LVAL of unbound atom: {name}")
-            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
-            raise e
+            raise self._no_lval(name, bool(stk))
         if self.__dict__.get("_special_check") \
                 and not self._specialty_ok(name, len(stk) - 1):
             raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
@@ -471,9 +479,7 @@ class Interpreter:
     def lval_in_env(self, name, threshold, owner=ANY_OWNER):
         i = self._env_index(name, threshold, owner=owner)
         if i < 0 or self.lvals[name][i] is UNASSIGNED:
-            e = Unbound(f"LVAL of unbound atom: {name}")
-            e.era = ("UNBOUND-VARIABLE", name, None, "LVAL")
-            raise e
+            raise self._no_lval(name, i >= 0)
         return self.lvals[name][i]
 
     def set_in_env(self, name, value, threshold, owner=ANY_OWNER):
