@@ -226,7 +226,18 @@ def load(root, verbose=True):
                   # subrty.mud stops mid-table and SUBRS/TEMPLATES never get
                   # set, which is what a compiled <STRING .A .B> then trips on.
                   '<COND (<NOT <GASSIGNED? MULTI-SECTION!->> '
-                  '<SETG MULTI-SECTION!- ,TIME>)>'):
+                  '<SETG MULTI-SECTION!- ,TIME>)>',
+                  # RECONSTRUCTION, not a replay: CODGEN, VARANA, COMCOD and
+                  # MAPGEN all compare against the marker ATOM FUNNY-STACK --
+                  # VARANA does <PUT .FCN ,ACS '(FUNNY-STACK)> and CODGEN then
+                  # tests <MEMBER .ACST '![(STACK) (FUNNY-STACK)!]> -- but no
+                  # <ENTRY> in any snapshot declares it and VARANA does not USE
+                  # CODGEN, so each package interns its own and the test can
+                  # never match.  ROOT is the only OBLIST on all four paths, so
+                  # the era's environment must have reached it there.  Its
+                  # sibling STACK *is* a COMPDEC entry, which is what the
+                  # comparison expects of both.
+                  '<INSERT "FUNNY-STACK" <ROOT>>'):
         ev(_form)
     for f in ("NEWOP", "BOPHAC", "MUDHAK"):
         ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)
