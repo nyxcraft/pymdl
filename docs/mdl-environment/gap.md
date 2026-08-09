@@ -40,7 +40,18 @@ Structural limits behind most entries:
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
   - `MUDSAV;SQUOZE TAB55` is the release's 559-symbol export, not the full DDT
     table the era had in core, so `SQUOTA`/`ATOSQ` cannot name a SUBR absent
-    from it (READSTRING is one) and a fixup through that symbol fails.
+    from it and a fixup through that symbol fails.  Of the 261 SUBR/FSUBRs whose
+    PNAME is squozable at all, 179 are in the export and 82 are not (BLOCK,
+    DEFINE, ERROR, READSTRING, ...); assembling a call to one of those 82 fails
+    where the era's in-core table would have answered.  No fuller table
+    survives in the corpus -- squoze.tab, .tab104, mdl105.squoze and
+    mdl106.squoze all decode to 475-493 entries, and tab55 answers more of
+    these lookups than the 105/106 ones.  A SAV image *does* carry SUBR
+    addresses (38 in newmud.save; 25 of the 28 overlapping ones agree with
+    the export, and 10 names it lacks, BLOCK among them), but VECTOR,
+    UVECTOR and REP disagree -- so the two cannot be assumed to describe one
+    build, and merging them would risk silently wrong addresses instead of
+    clean failures.  Explaining those three would unblock it.
 
 ---
 

@@ -16,12 +16,22 @@ from .arith import wrap_fix, _MASK36
 # --- bit fields ------------------------------------------------------------
 
 def word_val(o):
-    """The 36-bit pattern of any PRIMTYPE WORD object (FIX/WORD/BITS/CHARACTER)."""
+    """The 36-bit pattern of any PRIMTYPE WORD object (FIX/WORD/BITS/CHARACTER
+    -- and SUBR/FSUBR, whose data part is the ADDRESS of their routine).
+
+    CODING's item dispatch relies on the last of those: for an assigned ATOM it
+    takes <SET PART ,.TA>, checks <PRIMTYPE .PART> is WORD, and ORs the result
+    into the instruction -- so the era assembles <MCALL 3 APPLY> by ORing the
+    APPLY routine's address in.  pymdl's SUBRs are Python objects; they carry
+    their release-symbol address in ``word`` (see populate_subr_addresses)."""
     if isinstance(o, T.Character):
         return ord(o.ch) & _MASK36
     v = getattr(o, "value", None)
     if isinstance(v, int):
         return v & _MASK36
+    w = getattr(o, "word", None)
+    if isinstance(w, int):
+        return w & _MASK36
     raise MDLError("expected a PRIMTYPE WORD", o)
 
 

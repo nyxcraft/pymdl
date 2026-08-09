@@ -104,6 +104,8 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     from .subrs.oblist import populate_errors, populate_decl_keywords
     populate_errors(interp)              # appendix-4 names in the ERRORS oblist
     populate_decl_keywords(interp)       # ANY/STRUCTURED/... shared from ROOT
+    from .subrs.nlibdb import populate_subr_addresses
+    populate_subr_addresses(interp)      # a SUBR's data part is its address
     from .subrs.process import _init as _proc_init
     _proc_init(interp)                   # THIS-PROCESS = <MAIN> (appendix-5)
     # appendix-5 initial settings.  pymdl models a superset of the v55 (ITS) and

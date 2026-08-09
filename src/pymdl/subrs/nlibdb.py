@@ -681,6 +681,35 @@ def _squoze_table(interp):
     return tab
 
 
+def populate_subr_addresses(interp):
+    """Give each SUBR/FSUBR the address of its routine, from the release symbol
+    table.  Appendix 1: a SUBR's data part IS that address, which is why its
+    PRIMTYPE is WORD -- and CODING's assembler depends on it, taking <SET PART
+    ,.TA> for an assigned ATOM and ORing the word into the instruction, so
+    <MCALL 3 APPLY> carries APPLY's address.  A SUBR the exported table does not
+    name simply keeps no word, and the assembler reports it as it always would.
+    """
+    CH = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%"
+    addrs = {}
+    for sq, addr in _squoze_table(interp).items():
+        v, name = sq, ""
+        for _ in range(6):
+            v, d = divmod(v, 40)
+            name = CH[d] + name
+        addrs[name.strip()] = addr & ((1 << 18) - 1)
+    for (nm, _ob), val in list(interp.gvals.items()):
+        if getattr(val, "type_name", None) in ("SUBR", "FSUBR") \
+                and getattr(val, "word", None) is None:
+            # SQUOZE holds SIX characters, so the symbol for a longer SUBR name
+            # is its truncation -- MOBLIST is MOBLIS in the table -- and the era
+            # assembler looks it up the same way, <SQUOZE <SPNAME .ITM> 0 T>.
+            a = addrs.get(nm)
+            if a is None:
+                a = addrs.get(nm[:6])
+            if a is not None:
+                val.word = a
+
+
 @subr("ISQUOTA")
 def s_squota(interp, args):
     """<SQUOTA squoze-word> -> the symbol's address (FIX), or FALSE when the

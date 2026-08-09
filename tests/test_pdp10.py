@@ -646,6 +646,30 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
+def test_a_subr_carries_its_routine_address():
+    # Appendix 1: a SUBR's data part IS the address of its routine, which is why
+    # its PRIMTYPE is WORD.  CODING's item dispatch depends on it -- for an
+    # assigned ATOM it takes <SET PART ,.TA>, checks <PRIMTYPE .PART> is WORD,
+    # and ORs the word into the instruction -- so the era assembles
+    # <MCALL 3 APPLY> by ORing APPLY's address in.
+    #
+    # SQUOZE holds only six characters, so a longer SUBR's symbol is its
+    # truncation: MOBLIST is MOBLIS in the table, and the era assembler looks it
+    # up the same way, <SQUOZE <SPNAME .ITM> 0 T>.
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<PRIMTYPE ,APPLY>') == 'WORD'
+    apply_addr = getattr(ip.gval("APPLY"), "word", None)
+    assert apply_addr == 0o742535                       # APPLY, from the table
+    # a bit-field op sees that word, which is what the assembler ORs in
+    assert ev('<PUTBITS <CHTYPE 0 WORD> <BITS 18> ,APPLY>') == '#WORD *000000742535*'
+    # the six-character truncation is honoured
+    assert getattr(ip.gval("MOBLIST"), "word", None) is not None
+    # a SUBR the exported table does not name simply has no word (gap.md)
+    assert getattr(ip.gval("READSTRING"), "word", None) is None
+
+
 def test_tuple_marshals_as_an_argument_block():
     # A TUPLE *is* an argument block of (type,value) pairs, so it marshals with
     # a VECTOR's layout -- contiguous pairs under an AOBJN -(2n),,addr -- and
