@@ -646,6 +646,32 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
+def test_tuple_marshals_as_an_argument_block():
+    # A TUPLE *is* an argument block of (type,value) pairs, so it marshals with
+    # a VECTOR's layout -- contiguous pairs under an AOBJN -(2n),,addr -- and
+    # carries TARGS (34), not TVEC (21).  Given a one-word handle instead,
+    # compiled code walking it inline finds nothing: COMCOD's
+    #     <DEFINE ADDRESS:C ("TUPLE" T) <CHTYPE (!.T) ADDRESS:C>>
+    # spliced an empty LIST, and since the era assembler builds every
+    # instruction's address part through ADDRESS:C, the compiled assembler
+    # emitted instructions with their index field dropped -- <PUSH TP,0(AB)>
+    # assembling as <PUSH TP,0>.  That is why it only showed up once the
+    # compiler was compiling itself.
+    from pymdl import pdp10
+    ip = pymdl.new_interpreter()
+    m = pdp10.Machine()
+    m._interp = ip
+    mar = pdp10._Marshal(m)
+    tup = T.Vector([T.Fix(7), T.Fix(8)]).chtype("TUPLE")
+    tw, vw = mar.pair(tup)
+    assert (tw >> 18) == 34                       # TARGS, not TVEC
+    assert ((vw >> 18) & 0o777777) == (-4 & 0o777777)   # AOBJN over 2 pairs
+    addr = vw & 0o777777
+    assert (m.rd(addr + 1), m.rd(addr + 3)) == (7, 8)   # the values, in order
+    vec = T.Vector([T.Fix(7), T.Fix(8)])
+    assert (mar.pair(vec)[0] >> 18) == 21         # a VECTOR is still TVEC
+
+
 def test_type_c_codes_match_the_marshaller():
     # A compiled <TYPE? .X STRING> is a comparison between the type word the
     # value was marshalled with and the <TYPE-C STRING> the compiler assembled

@@ -285,8 +285,16 @@ def apply(interp, app, arg_forms, call_form=None):
 
 def _apply_index(interp, idx, args, decl=None):
     struct = args[0]
-    if decl is not None:                          # OFFSET: the structure must match
-        from .decl import matches                 # the OFFSET's Pattern (ch14.8)
+    # 14.8: an OFFSET's STRUCTURED argument "must match the Pattern contained in
+    # the OFFSET, or an error will result" -- and that is a DECL Pattern, so
+    # DECL-CHECK governs it: "this entire complex checking mechanism ... when
+    # DECL checking is off, none of these checks is performed" (14.7.1).  The
+    # chapter's own example still errors, because "in an initial MDL DECL
+    # checking is on"; the era ran its COMPILER with it off, and the compiler
+    # relies on that -- CODGEN's AC-ARGS applies DATTYP (<OFFSET 1 DATUM>) to
+    # SUBRTY's raw AC-assignment lists, and says so: #DECL ((W) <OR DATUM LIST>).
+    if decl is not None and getattr(interp, "enforce_decl", False):
+        from .decl import matches
         if not matches(interp, struct, decl):
             raise MDLError("ARG-WRONG-TYPE", struct)
     if getattr(struct, "type_name", None) == "OBLIST" and len(args) < 2:

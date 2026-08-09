@@ -87,6 +87,10 @@ TREES = [MUDDLE] + [os.path.join(CORPUS, t) for t in
 # binaries the sources FLOAD, and the paths the snapshots ask for them by
 BINARIES = (("assem.fbin", "compil/assem.fbin"),
             ("atosq.nbin", "compil/atosq.nbin"),
+            # mdllib's coding.mud FLOADs it by the CLR; path (its line 96), the
+            # load file by PS:<COMPIL>; stage it under both or ATOSQ is created
+            # on CODING's internal OBLIST and never assigned
+            ("atosq.nbin", "clr/atosq.nbin"),
             ("connect-dir.nbin", "compil/connect-dir.nbin"),
             ("ops.vec", "compil/ops.vec"), ("ops.ovec", "compil/ops.ovec"),
             ("nt.nbin", "compil/nt.nbin"),

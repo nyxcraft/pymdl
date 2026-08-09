@@ -583,10 +583,16 @@ class _Marshal:
                         w |= (ord(ch) & 0x7F) << _SH[j]
                     self.m.wr(addr + 3 + k, w)
             return (TATOM << 18), _word((-blocklen) << 18) | addr
-        if isinstance(obj, T.Vector) and obj.type_name == "VECTOR":
+        if isinstance(obj, T.Vector) and obj.type_name in ("VECTOR", "TUPLE"):
             # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
             # element writes reflect back after the run, and a returned
-            # mid-vector AOBJN unmarshals as a view of the original
+            # mid-vector AOBJN unmarshals as a view of the original.
+            #
+            # A TUPLE gets the same layout, and must: a TUPLE *is* an argument
+            # block of pairs, and compiled code walks it inline.  Rendered as a
+            # one-word handle instead, COMCOD's <DEFINE ADDRESS:C ("TUPLE" T)
+            # <CHTYPE (!.T) ADDRESS:C>> splices nothing and every instruction
+            # the assembler builds through it loses its address part.
             key = id(obj)
             addr = self.handles.get(key)
             items = list(obj.items)
@@ -600,7 +606,9 @@ class _Marshal:
                     self.m.wr(addr + 2 * k, tw)
                     self.m.wr(addr + 2 * k + 1, vw)
                 self.vecs.append((addr, n, obj))
-            return (21 << 18), _word((-2 * n) << 18) | addr    # TVEC
+            # TVEC (21) or TARGS (34) -- the census's own codes
+            return ((21 if obj.type_name == "VECTOR" else 34) << 18,
+                    _word((-2 * n) << 18) | addr)
         if isinstance(obj, T._Seq) and obj.primtype == "LIST":
             # real list cells: [eltype,,next][value] per node, TDEFER
             # indirection for elements whose type word carries data in its
@@ -1264,17 +1272,75 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach._push(AC_TP, _word(vw))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cistng(mach):
-        """CISTNG: the compiled <STRING ...>.  COMPIL;SUBRTY declares it in the
-        same shape as its neighbours -- (,STRING!- ANY STRING () STACK <>
-        |CISTNG) beside (,VECTOR!- ... STACK <> |CIVEC) -- so the arguments
-        arrive as pairs on TP with the count in A, exactly like CIVEC.  Only
-        the constructor differs: STRING CONCATENATES its arguments (STRINGs and
-        CHARACTERs) rather than collecting them, so hand them to pymdl's own
-        SUBR instead of building a structure over them."""
-        n = mach.ac[AC_A] & W18
-        elems = _tp_pairs(mach, n)
-        _popj_return(mach, _apply_subr("STRING", elems))
+    def _stack_subr(subr_name):
+        """A SUBR entry declared with COMPIL;SUBRTY's STACK convention: the
+        arguments arrive as (type,value) pairs on TP with the count in A, and
+        the result comes back in A/B.  SUBRTY names the whole family and says
+        which SUBR each one is --
+
+            (,*!- ... STACK <> |CTIMES)   (,+!- ... STACK <> |CPLUS)
+            (,/!- ... STACK <> |CDIVID)   (,-!- ... STACK <> |CMINUS)
+            (,MAX!- ... STACK <> |CMAX)   (,MIN!- ... STACK <> |CMIN)
+            (,STRING!- ... STACK <> |CISTNG)  (,SUBSTRUC!- ... STACK <> |CSBSTR)
+
+        -- so they are all this one bridge over pymdl's own SUBRs, which are
+        the interpreter these entries call into."""
+        def fn(mach):
+            n = mach.ac[AC_A] & W18
+            _popj_return(mach, _apply_subr(subr_name, _tp_pairs(mach, n)))
+        return fn
+
+    def _stack_pred(subr_name):
+        """The same convention with SUBRTY's predicate flag set -- its sixth
+        field T, as on (,MEMQ!- ... T |CIMEMQ) and (,TYPE?!- ANY '<OR ATOM
+        FALSE> () STACK T |CTYPEQ).  A predicate SKIP-returns when it is true
+        (and leaves the value in A/B); a false answer returns without skipping,
+        which is how the caller's JUMPcc reads it."""
+        def fn(mach):
+            n = mach.ac[AC_A] & W18
+            args = _tp_pairs(mach, n)
+            ret = mach._pop(AC_P) & W18
+            r = _apply_subr(subr_name, args)
+            if isinstance(r, T.False_):
+                mach.jump(ret)
+                return
+            tw, vw = mar.pair(r)
+            mach.ac[AC_A] = _word(tw)
+            mach.ac[AC_B] = _word(vw)
+            mach.jump(ret + 1)
+        return fn
+
+    def atosq(mach):
+        """ATOSQ (mudsqu.mcr025:70) -- "GIVEN LOCN OF SUBR RET SQUO NAME ARG
+        AND VAL IN E", the reverse of SQUOTA.  It walks the squoze table
+        comparing E against each entry's value half; on a hit it returns that
+        entry's SQUOZE name in E and SKIP-returns (ATOSQ1's AOS -2(P)), and a
+        miss returns without skipping."""
+        from .subrs.nlibdb import _squoze_table
+        want = mach.ac[0o05] & W18                 # E is AC 5
+        hit = next((sq for sq, ad in _squoze_table(interp).items()
+                    if (ad & W18) == want), None)
+        if hit is None:
+            # ATOSQ is really asking "which symbol is the SUBR at this
+            # location", and a pymdl SUBR is not AT a release symbol -- it is a
+            # marshalled block carrying its own name (see _Marshal.pair).
+            # Answer from the name, but only when that name is a symbol SQUOTA
+            # can resolve: ATOSQ saying "found" and SQUOTA then saying "not
+            # found" is worse than a clean miss, and CODING calls both.
+            obj = getattr(mach, "_objects", {}).get(want)
+            nm = getattr(obj, "name", None) if isinstance(obj, (T.Subr, T.Fsubr)) else None
+            if nm:
+                from .subrs.system import s_squoze
+                w = s_squoze(interp, [T.String(nm), T.Fix(0), T.Atom("T")])
+                v = getattr(w, "value", None)
+                if v is not None and v in _squoze_table(interp):
+                    hit = v
+        ret = mach._pop(AC_P) & W18
+        if hit is None:
+            mach.jump(ret)
+            return
+        mach.ac[0o05] = _word(hit)
+        mach.jump(ret + 1)
 
     def ntpalo(mach):
         """NTPALO: allocate AC0 zeroed slots on TP (the compiled frame's
@@ -1521,7 +1587,18 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("IILIST", _builder(T.List)),
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector)),
-                   ("CISTNG", cistng), ("MAKTU2", maktu2)):
+                   ("MAKTU2", maktu2), ("ATOSQ", atosq),
+                   # SUBRTY's STACK family, each named there with the
+                   # SUBR it is an entry to
+                   ("CISTNG", _stack_subr("STRING")),
+                   ("CPLUS", _stack_subr("+")),
+                   ("CMINUS", _stack_subr("-")),
+                   ("CTIMES", _stack_subr("*")),
+                   ("CDIVID", _stack_subr("/")),
+                   ("CMAX", _stack_subr("MAX")),
+                   ("CMIN", _stack_subr("MIN")),
+                   ("CSBSTR", _stack_subr("SUBSTRUC")),
+                   ("CTYPEQ", _stack_pred("TYPE?"))):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail

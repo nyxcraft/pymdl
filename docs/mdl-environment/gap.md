@@ -38,6 +38,9 @@ Structural limits behind most entries:
 - **Chapters 6, 8.** No gaps.
 - **Chapter 7 (assembler).**
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
+  - `MUDSAV;SQUOZE TAB55` is the release's 559-symbol export, not the full DDT
+    table the era had in core, so `SQUOTA`/`ATOSQ` cannot name a SUBR absent
+    from it (READSTRING is one) and a fixup through that symbol fails.
 
 ---
 

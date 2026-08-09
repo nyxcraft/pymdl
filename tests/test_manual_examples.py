@@ -1668,6 +1668,30 @@ def test_ch8_segment_direct_representation():
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
 
 
+def test_ch14_offset_pattern_check_honours_decl_check():
+    # 14.8: an OFFSET's STRUCTURED argument "must match the Pattern contained
+    # in the OFFSET, or an error will result" -- the chapter's own example.
+    # That Pattern is a DECL, so DECL-CHECK governs it: "this entire complex
+    # checking mechanism ... when DECL checking is off, none of these checks is
+    # performed" (14.7.1).  The example still errors because "in an initial MDL
+    # DECL checking is on".
+    #
+    # The era compiler needs the other half: it runs with checking OFF, and
+    # CODGEN's AC-ARGS applies DATTYP (<OFFSET 1 DATUM>) to SUBRTY's raw
+    # AC-assignment lists, saying so in its own #DECL ((W) <OR DATUM LIST>).
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev("<SETG FOO <OFFSET 1 '<CHANNEL FIX>>>")
+    assert ev('<TYPE <FOO ,INCHAN>>') == 'VECTOR'          # matches the Pattern
+    with pytest.raises(MDLError):                          # 14.8's own example
+        ev('<FOO <ROOT>>')
+    assert ev('<DECL-CHECK <>>') == 'T'                    # previous state
+    assert ev('<TYPE <FOO <ROOT>>>') == 'LIST'             # unchecked: a bucket
+    assert ev('<DECL-CHECK T>') == '#FALSE ()'
+    with pytest.raises(MDLError):
+        ev('<FOO <ROOT>>')
+
+
 def test_ch8_equal_exact_compares_the_type():
     # 8.2.2: <==? e1 e2> is T "only if e1 is the SAME OBJECT as e2", and "==?
     # and =? always return the same value for FIXes, FLOATs, ATOMs, etc." --
