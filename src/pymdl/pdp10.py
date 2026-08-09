@@ -677,6 +677,28 @@ class _Marshal:
             # such test read an address.
             return (3 << 18), _word(ord(obj.ch) if hasattr(obj, "ch")
                                     else ord(str(obj)[-1]))
+        if isinstance(obj, (T.Subr, T.Fsubr)):
+            # A SUBR carries its name below its block.  COMPIL;SBRNAM's
+            # IHACK-NAME is the whole protocol:
+            #
+            #     MOVSI A,<TYPE-CODE ATOM> / HRRZ B,(TP) / MOVE B,@-1(B)
+            #
+            # -- the word at (subr)-1 points at a cell holding the ATOM, and
+            # the pair returned is (TATOM, that word).  PASS1's SUBR-NAME asks
+            # every SUBR call node its name this way, so a bare handle leaves
+            # the compiler analysing a nameless ATOM: CARANA's <MEMQ .S '![MAX
+            # MIN * / - +!]> then misses and its GET-DF indexes with 0.
+            key = id(obj)
+            addr = self.handles.get(key)
+            if addr is None:
+                block = self.alloc(2)          # [name-link][the SUBR itself]
+                addr = block + 1
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+                cell = self.alloc(1)
+                self.m.wr(cell, self.pair(T.Atom(obj.name, None))[1])
+                self.m.wr(block, cell)
+            return (5 if isinstance(obj, T.Subr) else 6) << 18, addr
         # the object's OWN type first, its PRIMTYPE only as a fallback: a
         # CHANNEL is TCHAN (22), not the TVEC (21) of its PRIMTYPE, and
         # compiled code dispatches on the type word it is handed (BOPHAC's

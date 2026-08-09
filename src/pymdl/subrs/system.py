@@ -502,7 +502,13 @@ def s_iopcs(interp, args):
     tab = _opcs_table(interp)
     if key not in tab:
         raise MDLError("OPCODE NON-EXISTANT", T.String(key))
-    return T.Fix(tab[key] & ((1 << 36) - 1)).chtype("OPCODE")
+    # A FIX *is* the 36-bit word, read signed, so an opcode whose bit 0 is set
+    # -- everything from HLL (500) up, HRRZ (550) among them -- comes back
+    # NEGATIVE.  Left unsigned it exceeds the FIX range, and CODING's assembler
+    # builds each instruction with <PUTBITS .INST .FULL <+ .INST .PART>>: the
+    # very first HRRZ then overflows instead of ORing into the word.
+    w = tab[key] & ((1 << 36) - 1)
+    return T.Fix(w - (1 << 36) if w & (1 << 35) else w).chtype("OPCODE")
 
 
 @subr("MUDREFIN")

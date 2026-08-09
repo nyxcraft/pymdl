@@ -198,8 +198,8 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '10'  # two pymacs + built-in LUP/DBMAIN/COMPILE/SQUOZE/SORTX
-                                         # + TEMPLATE/TEMHLP/TEMHAK (ch6.6)
+    assert ev(ip, '<L-COUNTP>') == '11'  # two pymacs + built-in LUP/DBMAIN/COMPILE/SQUOZE/SORTX
+                                         # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK
     assert ev(ip, '<L-COUNTE>') == '31'  # their entries + LUP 7 + DBMAIN 8 + COMPILE 5
                                          # + TEMPLATE 1 + TEMHLP 6 + TEMHAK 2
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
@@ -233,7 +233,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '67'  # datfile packages + the built-in pymacs
+    assert ev(ip, '<L-COUNTP>') == '68'  # datfile packages + the built-in pymacs
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'

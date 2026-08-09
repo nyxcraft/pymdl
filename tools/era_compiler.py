@@ -321,6 +321,22 @@ def load(root, verbose=True):
             a = getattr(ob, "table", {}).get("HACK-NAME")
             if a is not None and not ip.gassigned(a.name, a.oblist):
                 ip.setg(a.name, hack, a.oblist)
+    # pcomp.load.13 line 140 FLOADs PS:<COMPIL>PRIMHK.NBIN, which supplies
+    # PRIM-CODE (and CONVERT-SAT) -- assembler source that indexes the
+    # interpreter's TYPVEC through TVP.  pymdl's peer of that file is the pymac
+    # PRIMHK; bind COMPDEC's ENTRY ATOMs to its entries, the way HACK-NAME is
+    # bound above.  The compiler reaches PRIM-CODE compiling LENGTH/REST over a
+    # structure.  These must NOT be ROOT SUBRs: PRIM-CODE is one of the 320
+    # names in COMPDEC's single <ENTRY> form, and an ENTRY for a name already
+    # interned elsewhere is refused -- taking every entry after it down with it
+    # (ADDRESS:C among them).
+    from pymdl.pymac import primhk as _primhk                # noqa: E402
+    for _nm, _impl in (("PRIM-CODE", _primhk.prim_code),
+                       ("CONVERT-SAT", _primhk.convert_sat)):
+        for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+            _a = getattr(_ob, "table", {}).get(_nm)
+            if _a is not None and not ip.gassigned(_a.name, _a.oblist):
+                ip.setg(_a.name, pymdl.types.Subr(_nm, _impl), _a.oblist)
     ev('<DECL-CHECK <>>')                      # the era ran its compiler this way
     # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
     # do not replay verbatim; without it the driver stops on an unassigned DEATH
@@ -388,7 +404,25 @@ SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>', '<ONE>', '1'),
            ("IDFIX", '<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>',
             '<IDFIX 5>', '5'),
            ("ADD1", '<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>',
-            '<ADD1 5>', '6'))
+            '<ADD1 5>', '6'),
+           ("SQ", '<DEFINE SQ (X) #DECL ((VALUE) FIX (X) FIX) <* .X .X>>',
+            '<SQ 7>', '49'),
+           ("MAX2", '<DEFINE MAX2 (X Y) #DECL ((VALUE) FIX (X Y) FIX) '
+            '<COND (<G? .X .Y> .X) (ELSE .Y)>>', '<MAX2 3 9>', '9'),
+           ("CNTDN", '<DEFINE CNTDN (N) #DECL ((VALUE) FIX (N) FIX) '
+            '<REPEAT ((I .N) (C 0)) <COND (<L? .I 1> <RETURN .C>)> '
+            '<SET C <+ .C .I>> <SET I <- .I 1>>>>', '<CNTDN 4>', '10'),
+           ("FACT", '<DEFINE FACT (N) #DECL ((VALUE) FIX (N) FIX) '
+            '<COND (<L? .N 2> 1) (ELSE <* .N <FACT <- .N 1>>>)>>',
+            '<FACT 5>', '120'),
+           ("STRLEN", '<DEFINE STRLEN (S) #DECL ((VALUE) FIX (S) STRING) '
+            '<LENGTH .S>>', '<STRLEN "hello">', '5'),
+           ("FIRST", '<DEFINE FIRST (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) '
+            '<1 .L>>', "<FIRST '(9 8)>", '9'),
+           ("LSTSUM", '<DEFINE LSTSUM (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) '
+            '<REPEAT ((P .L) (S 0)) <COND (<EMPTY? .P> <RETURN .S>)> '
+            '<SET S <+ .S <1 .P>>> <SET P <REST .P>>>>',
+            "<LSTSUM '(1 2 3 4)>", '10'))
 
 
 def run_compiled(ip, name, call, want, verbose=True):
