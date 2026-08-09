@@ -267,7 +267,15 @@ def load(root, verbose=True):
                   # the era's environment must have reached it there.  Its
                   # sibling STACK *is* a COMPDEC entry, which is what the
                   # comparison expects of both.
-                  '<INSERT "FUNNY-STACK" <ROOT>>'):
+                  '<INSERT "FUNNY-STACK" <ROOT>>',
+                  # Same pattern, same evidence: ASTATE (the arithmetic
+                  # analyzers' state table) is SETGd by CARANA and read by
+                  # MAPANA's analyzer at <NTH ,ASTATE .STATE>; neither USEs the
+                  # other, no <ENTRY> anywhere names it, and BOTH era fbins
+                  # (carana.fbin.3, mapana.fbin.2) reference it BARE -- so in
+                  # the era the two resolved to one atom, and ROOT is the only
+                  # OBLIST on both paths.
+                  '<INSERT "ASTATE" <ROOT>>'):
         ev(_form)
     for f in ("NEWOP", "BOPHAC", "MUDHAK"):
         ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)

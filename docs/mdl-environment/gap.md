@@ -28,6 +28,16 @@ Structural limits behind most entries:
 
 - **Chapters 0–4.** No gaps.
 - **Chapter 5 (compiler).**
+  - CACS's `RET-TMP-AC` reads its unsupplied OPTIONAL `D` unconditionally
+    (`<TYPE? .ADR AC> <RELREG .ADR .D>`), which errors under ch9.1 interpreter
+    semantics -- in the era too; every surviving revision has the read and every
+    caller passes one argument.  The era ran CACS **compiled** (cacs.fbin is
+    `'<PCODE "3CACS">`), where the unsupplied slot holds the UNBOUND marker, a
+    compiled `.D` is an unchecked MOVE, and RELREG uses `.D` only in `==?`
+    comparisons that harmlessly miss.  pymdl runs the compiler interpreted, so
+    compiling CACS's own MERGE-STATE trips it.  Closing it means running the
+    era's compiled CACS (needs its 3CACS pure-code database), not editing either
+    engine.
   - pymdl's native `COMPILE`/`FILE-COMPILE` generate no code: they wrap
     FUNCTIONs into RSUBRs that run interpreted.  (The era compiler itself
     loads and runs under pymdl, all three major passes, emitting PDP-10 code
