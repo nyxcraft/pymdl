@@ -103,8 +103,37 @@ BINARIES = (("assem.fbin", "compil/assem.fbin"),
 LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "sortx")
 
 
+# Some modules survive in revisions that differ in a way that decides whether
+# the compiler works at all, and newest-by-name does not pick the good one.
+# MAPGEN's PUSH-STRUCS reads .NEW after two CONDs that may or may not SET it.
+# ~/muddle's mapgen.mud.71 does that read UNGUARDED; the mapgen.mud.5 lineage
+# (1100482, 100332, mitdata7202) wraps it:
+#     <COND (<ASSIGNED? NEW>
+#            <COND (<TYPE? <DATTYP .NEW> AC> <PUT <DATTYP .NEW> ,ACPROT <>>)>
+#            <SET TEM <MOVE:ARG .TEM .NEW>>)>
+# (matching on "ASSIGNED? NEW" alone does NOT discriminate -- both revisions
+# have that string, in the INNER COND)
+# Compiling <MAPF <> <FUNCTION (X) .X> .L> (no collector, value used) reaches
+# that read with NEW unset, so the unguarded copy cannot compile a
+# value-returning MAPF at all.  The era's own peeph.record shows FIND-NOD --
+# exactly that shape -- compiling in 45 words, so the guard is what it ran.
+# The era's own compilation record (7005458/xcompi/mapgen.record) documents
+# MAPGEN **UCR069**, and that is the revision to use: it declares
+# <PACKAGE "MAPGEN"> with the full ENTRY/USE, defines every entry, and is the
+# source whose per-function instruction counts the record gives us to check
+# against.  ~/muddle's mapgen.mud.71 wins the default newest-first search and is
+# NOT the same source -- it lacks UCR069's <(NSLOTS 0)> initialiser.  The
+# mapgen.mud.5 lineage is a third variant: it guards the <MOVE:ARG .TEM .NEW>
+# read but also drops that initialiser, so it trades one unassigned-variable
+# failure for another.
+SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
+
+
 def _source_for(module):
     """Newest source for a module, preferring one that declares PACKAGE."""
+    pinned = SOURCE.get(module)
+    if pinned and os.path.isfile(pinned):
+        return pinned
     fallback = None
     for tree in TREES:
         hits = []
@@ -113,6 +142,7 @@ def _source_for(module):
                 hits += glob.glob(os.path.join(tree, pat))
         hits = [h for h in hits
                 if not re.search(r"\.(nbin|fbin|gbin|record|unassm|label)", h)]
+
         if hits:
             best = max(hits)
             head = open(best, encoding="latin-1", errors="replace").read(400)
