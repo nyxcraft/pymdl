@@ -710,9 +710,16 @@ class _Marshal:
         # the object's OWN type first, its PRIMTYPE only as a fallback: a
         # CHANNEL is TCHAN (22), not the TVEC (21) of its PRIMTYPE, and
         # compiled code dispatches on the type word it is handed (BOPHAC's
-        # OPCS reads .INCHAN and calls CNXTC1 with that pair)
-        code = _TYPE_CODES.get(getattr(obj, "type_name", None)) or \
+        # OPCS reads .INCHAN and calls CNXTC1 with that pair).  A NEWTYPE
+        # whose code the session KNOWS (seeded from era evidence, e.g.
+        # pcomp.55save's AC=103/DATUM=104) marshals with that code -- era
+        # pure code CAIEs against exactly it.
+        tn = getattr(obj, "type_name", None)
+        sess = getattr(getattr(self.m, "_interp", None), "_type_codes", None)
+        code = ((sess.get(tn) if sess else None)
+                or _TYPE_CODES.get(tn)) or \
             _TYPE_CODES.get(getattr(obj, "primtype", None), 0)
+        code &= 0o777          # session NEWTYPE codes stay 18-bit-safe
         key = id(obj)
         addr = self.handles.get(key)
         if addr is None:
@@ -960,22 +967,42 @@ def _pure_block(interp, name):
             blk = s_sav_block(interp, [T.String(name), T.String("MUDSAV;SAV FILE")])
         except Exception:
             blk = None
-        cache[name] = None if blk is None or isinstance(blk, T.False_) else blk
+        if blk is None or isinstance(blk, T.False_):
+            blk = None
+        else:
+            # ch19.9: apply the block's fixup record.  At the release the
+            # block was dumped for (the record's own head word) every delta is
+            # zero and this is a no-op -- "they can be completely ignored when
+            # an RSUBR is loaded into the same release" -- but a block carried
+            # forward from another release needs its interpreter references
+            # moved, exactly as the era loader did.
+            from .subrs.nlibdb import fixup_record
+            try:
+                fx = fixup_record(interp, name)
+            except Exception:
+                fx = None
+            if fx is not None:
+                apply_fixups(interp, blk, fx)
+        cache[name] = blk
     return cache[name]
 
 
-def execute_pcode(interp, rsubr, args, pcode):
+def execute_pcode(interp, rsubr, args, pcode, entry=None):
     """APPLY a purified RSUBR: fetch its block from the SAV database and enter
-    it at the PCODE's offset."""
+    it at the PCODE's offset -- or at ``entry`` when an RSUBR-ENTRY supplies
+    its own (ch19.7's ENTRY-LOC; the era fbins put a whole package in one
+    block, the parent at the PCODE offset and each entry at its own)."""
     name = getattr(pcode, "_pcode_name", "")
     block = _pure_block(interp, name)
     if block is None:
         raise MDLError("PURE-CODE-NOT-FOUND", T.String(name))
+    base = getattr(pcode, "_pcode_offset", 0)
     return execute_rsubr(interp, rsubr, args, code=block,
-                         entry=getattr(pcode, "_pcode_offset", 0))
+                         entry=(entry if entry is not None else base),
+                         m_base=base)
 
 
-def execute_rsubr(interp, rsubr, args, code=None, entry=0):
+def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     """APPLY an RSUBR whose code slot is real machine code (#CODE): lay the
     code and arguments out in an emulated address space and run it under the
     MDL calling convention.  The value comes back through FINIS in (A, B).
@@ -1708,7 +1735,13 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     # M is the RSUBR's OWN code base -- label references are M-relative within
     # one RSUBR, so pure code shared by a package sets M to the entry, not to
     # the start of the block
-    m.ac[AC_M] = _CODE_BASE + entry
+    # M is the RSUBR's OWN base -- where its M-relative service calls and
+    # returns resolve -- which for an RSUBR-ENTRY into a shared pure block is
+    # the PARENT RSUBR's offset, not the entry point.  cacs.fbin's REACS sits
+    # at PCODE offset 0 with 52 entries at their own offsets; entering
+    # RET-TMP-AC at 1765 with M also 1765 sends every PUSHJ P,n(M) into
+    # garbage.  ``entry`` stays the start PC.
+    m.ac[AC_M] = _CODE_BASE + (m_base if m_base is not None else entry)
     m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
     # P starts two words up, with those words zeroed: a synthetic caller frame.
     # In a live interpreter P is never nearly empty -- whoever called this RSUBR
@@ -1726,16 +1759,37 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
     # PUSHJ).  Only the three words COMCAL fills for the NEW frame are written
     # here; the rest belong to a caller's frame, which does not exist when the
     # entry comes from Python.
+    # The caller's TP as DMCALL leaves it (uuoh.mcr147): the arguments are
+    # pushed ON TP, AB is an AOBJN over them THERE, and the frame is built
+    # ABOVE them.  Below the first argument sits the caller's own stack, whose
+    # top is a binding-block marker (TBS, census 49) -- compiled prologues
+    # depend on that: an entry with "OPTIONAL" args scans the types at the
+    # would-be argument slots and tells a supplied pair from the caller's
+    # stack by exactly these marker codes (cacs.fbin's REACS entries test
+    # TBS/TNBS/TINTH/TLOCN).  A zero-typed word there miscounts the arguments.
+    m._push(AC_TP, (49 << 18))                  # the caller's TBS boundary
+    _tp_args = (m.ac[AC_TP] & W18) + 1          # first argument word on TP
+    for tw, vw in pairs:
+        m._push(AC_TP, tw)
+        m._push(AC_TP, vw)
+    ab_tp = _word((-(2 * len(pairs)) << 18)) | (_tp_args if pairs else ab)
     _tp_pre = m.ac[AC_TP]
     for _k in range(7):
         m._push(AC_TP, 0)
     _tb = m.ac[AC_TP] & W18
-    m.wr(_tb - 6, (4 << 18))                    # FSAV: TENTRY,,routine
-    m.wr(_tb - 5, 0)                            # OTBSAV: no caller frame
-    m.wr(_tb - 4, _word((-(2 * len(pairs)) << 18)) | ab)      # ABSAV
-    m.wr(_tb - 3, m.ac[AC_P])                   # PSAV
-    m.wr(_tb - 2, _tp_pre)                      # TPSAV
+    # FSAV OTBSAV ABSAV SPSAV PSAV TPSAV PCSAV, TB at the frame top -- each
+    # word as DMCALL writes it (FSAV typed TENTRY via MOVSI C,TENTRY; PCSAV
+    # flagged 400000 by TLO C,400000; the rest raw register saves)
+    m.wr(_tb - 6, (4 << 18) | (_CODE_BASE + entry))           # FSAV
+    m.wr(_tb - 5, 0)                                          # OTBSAV
+    m.wr(_tb - 4, ab_tp)                                      # ABSAV
+    m.wr(_tb - 3, 0)                                          # SPSAV
+    m.wr(_tb - 2, m.ac[AC_P])                                 # PSAV
+    m.wr(_tb - 1, _tp_pre)                                    # TPSAV
+    m.wr(_tb - 0, _word((0o400000 << 18)) |
+         (syms.get("FINIS", 0) & W18))                        # PCSAV
     m.ac[AC_TB] = m.ac[AC_TP]
+    m.ac[AC_AB] = ab_tp
 
     m.pc = _CODE_BASE + entry
     try:

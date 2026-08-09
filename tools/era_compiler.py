@@ -202,6 +202,11 @@ def stage(root):
         src = os.path.join(root, "compil", leaf)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(root, leaf))
+    fx = os.path.join(CORPUS, "9006255", "mudsav", "fixup.file")
+    if os.path.exists(fx):                     # the blocks' ch19.9 fixup records
+        dfx = os.path.join(root, "mudsav", "fixup.file")
+        if not os.path.exists(dfx):
+            os.symlink(fx, dfx)
     sav = os.path.join(CORPUS, "9006255", "mudsav", "sav.file")
     if os.path.exists(sav):                    # the PCODE blocks live here
         dst = os.path.join(root, "mudsav", "sav.file")

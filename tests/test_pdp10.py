@@ -646,6 +646,93 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
+_CORPUS_MDL = os.path.expanduser("~/mdl-1971-1987/mdl")
+
+
+def test_fixup_records_resolve_from_the_fixup_file():
+    # ch19.8's triad is code file + SAV block + fixup record, and 19.9 says the
+    # FBIN fixups are "in a fast internal format that looks like a UVECTOR of
+    # PRIMTYPE WORDs".  Measured layout (9006255/mudsav/fixup.file, 3CACS):
+    # the SAV directory scheme in 256-word blocks; each record is
+    # [total-length][release][squoze][old,,loc1][locs...0]...; locations are
+    # 1-based and absolute in the pure block.  The record's release is 55 --
+    # the same release as squoze.tab55, so every address delta is zero and
+    # applying it is the manual's "completely ignored" case.
+    fixup_file = os.path.join(_CORPUS_MDL, "9006255", "mudsav", "fixup.file")
+    if not os.path.isfile(fixup_file):
+        pytest.skip("corpus not present")
+    ip = pymdl.new_interpreter()
+    ip._file_root = os.path.join(_CORPUS_MDL, "9006255")
+    from pymdl.subrs.nlibdb import fixup_record
+    fx = fixup_record(ip, "3CACS")
+    assert fx is not None
+    ws = [w.value for w in fx.items]
+    assert ws[0] == 55                        # dumped release
+    from pymdl.pdp10 import _symbol_addresses
+    syms = _symbol_addresses(ip)
+    # first entry: MPOPJ, old address = the known release-55 MPOPJ, loc 0o45
+    assert (ws[2] >> 18) == syms["MPOPJ"] == 0o763432
+    assert (ws[2] & 0o777777) == 0o45
+    # and a FINIS entry points at the block's word 1 (1-based loc 2) --
+    # REACS's TITLE has JRST FINIS as its second instruction
+    k, finis_locs = 1, None
+    while k + 1 < len(ws):
+        sq, vl = ws[k], ws[k + 1]
+        if sq == 0:
+            break
+        loc1 = vl & 0o777777
+        k += 2
+        while k < len(ws):
+            w = ws[k]; k += 1
+            if w == 0 or not (w & 0o777777):
+                break
+        if (vl >> 18) == syms["FINIS"]:
+            finis_locs = loc1
+            break
+    assert finis_locs == 2
+
+
+def test_rsubr_entry_enters_at_its_own_offset():
+    # ch19.7: an RSUBR-ENTRY names its RSUBR and carries ENTRY-LOC, its offset
+    # into that RSUBR's code.  The era fbins put a whole package in ONE pure
+    # block -- cacs.fbin's REACS at %<PCODE "3CACS" 0> with 52 RSUBR-ENTRYs at
+    # their own offsets -- so applying an entry must start the machine at the
+    # ENTRY's offset while M stays the PARENT's base (every PUSHJ P,n(M) and
+    # the MPOPJ return are M-relative).  Entering at the parent runs the wrong
+    # function; setting M to the entry sends every service call into garbage.
+    ip = pymdl.new_interpreter()
+    from pymdl.pdp10 import _symbol_addresses
+    syms = _symbol_addresses(ip)
+    finis, mpopj = syms["FINIS"], syms["MPOPJ"]
+    BASE = 0o10000                                   # _CODE_BASE
+    def ret_fix(off, n):
+        # a real TITLE shape: PUSHJ to the internal entry with JRST FINIS as
+        # its return, then the MPOPJ protocol (SUBM M,(P) in, JRST MPOPJ out)
+        return [0o260740000000 + BASE + off + 2,     # PUSHJ P,internal
+                0o254000000000 + finis,              # JRST FINIS
+                0o276657000000,                      # SUBM M,(P)
+                0o205040000001,                      # MOVSI A,TFIX
+                0o201100000000 + n,                  # MOVEI B,n
+                0o254000000000 + mpopj]              # JRST MPOPJ
+    words = ret_fix(0, 1) + ret_fix(6, 2)            # parent at 0, entry at 6
+    code = T.Uvector([T.Fix(w) for w in words]).chtype("CODE")
+    ev = lambda s_: unparse(pymdl.evaluate_str(s_, ip))
+    ip.setg("TCODE-BLOCK", code)
+    # the type word constant the stub MOVEs from 700000
+    parent = T.Vector([code, T.Atom("PARENT"),
+                       T.Vector([]).chtype("DECL")]).chtype("RSUBR")
+    ip.setg("PARENT", parent)
+    entry = T.Vector([T.Atom("PARENT"), T.Atom("KID"),
+                      T.Vector([]).chtype("DECL")]).chtype("RSUBR-ENTRY")
+    entry._entry_offset = 6
+    ip.setg("KID", entry)
+    from pymdl import eval as _ev
+    r1 = _ev.apply_evaluated(ip, parent, [])
+    r2 = _ev.apply_evaluated(ip, entry, [])
+    assert getattr(r1, "value", None) == 1           # parent runs offset 0
+    assert getattr(r2, "value", None) == 2           # the ENTRY runs offset 6
+
+
 def test_a_subr_carries_its_routine_address():
     # Appendix 1: a SUBR's data part IS the address of its routine, which is why
     # its PRIMTYPE is WORD.  CODING's item dispatch depends on it -- for an

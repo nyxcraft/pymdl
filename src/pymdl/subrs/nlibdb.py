@@ -272,6 +272,42 @@ def _sav_words(interp, path):
     return ws
 
 
+def fixup_record(interp, name):
+    """The ch19.9 fixup record for a pure-code block, out of MUDSAV;FIXUP FILE.
+
+    The FBIN triad (ch19.8) is code file + SAV block + fixup record; the manual
+    says the FBIN fixups are "in a fast internal format that looks like a
+    UVECTOR of PRIMTYPE WORDs" -- the same format apply_fixups already takes
+    from NBINs.  Measured against 9006255's own fixup.file (3CACS, release 55):
+    the file carries the SAV directory layout but in 256-WORD blocks, and each
+    record is [total-length][release][squoze][old,,loc1][locs...0]... with
+    1-based locations absolute in the pure block (FINIS at loc 2 is the block's
+    word 1, its TITLE's JRST FINIS).  Every symbol in the record is an
+    interpreter symbol -- NO user-NEWTYPE entries -- so type-code agreement for
+    user types rests on deterministic NEWTYPE allocation, not on fixups.
+    Returns a UVECTOR starting at the release word, or None."""
+    import os
+    from .system import _candidate_paths
+    path = next((pp for pp in _candidate_paths(interp,
+                    [T.String("MUDSAV;FIXUP FILE")]) if os.path.isfile(pp)),
+                None)
+    if path is None:
+        return None
+    ws = _sav_words(interp, path)
+    target = 0
+    for c in name.upper().ljust(6)[:6]:
+        target = (target << 6) | ((ord(c) - 0o40) & 0o77)
+    for d in range(1, (ws[0] & 0o777777) + 1):
+        base = (ws[d] & 0o777777) * 1024
+        for k in range(ws[base] & 0o777777):
+            if ws[base + 1 + 2 * k] == target:
+                info = ws[base + 2 + 2 * k]
+                st = (info & 0o777777) * 256
+                ln = ws[st] & 0o777777
+                return T.Uvector([T.Fix(w) for w in ws[st + 1: st + ln]])
+    return None
+
+
 @subr("SAV-BLOCK")
 def s_sav_block(interp, args):
     """<SAV-BLOCK name sav-spec> -- a pure-code block from an era SAV file
