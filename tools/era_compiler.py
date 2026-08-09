@@ -447,7 +447,19 @@ SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>', '<ONE>', '1'),
            ("LSTSUM", '<DEFINE LSTSUM (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) '
             '<REPEAT ((P .L) (S 0)) <COND (<EMPTY? .P> <RETURN .S>)> '
             '<SET S <+ .S <1 .P>>> <SET P <REST .P>>>>',
-            "<LSTSUM '(1 2 3 4)>", '10'))
+            "<LSTSUM '(1 2 3 4)>", '10'),
+           ("VSUM", '<DEFINE VSUM (V) #DECL ((VALUE) FIX (V) <VECTOR [REST FIX]>) '
+            '<REPEAT ((I 1) (S 0) (N <LENGTH .V>)) '
+            '<COND (<G? .I .N> <RETURN .S>)> <SET S <+ .S <NTH .V .I>>> '
+            '<SET I <+ .I 1>>>>', '<VSUM [1 2 3]>', '6'),
+           ("KIND", '<DEFINE KIND (X) #DECL ((VALUE) STRING) '
+            '<COND (<TYPE? .X FIX> "fix") (<TYPE? .X STRING> "str") '
+            '(ELSE "other")>>', '<KIND "q">', '"str"'),
+           ("JOIN", '<DEFINE JOIN (A B) #DECL ((VALUE) STRING (A B) STRING) '
+            '<STRING .A .B>>', '<JOIN "ab" "cd">', '"abcd"'),
+           ("DBL", '<DEFINE DBL (L) #DECL ((VALUE) LIST (L) <LIST [REST FIX]>) '
+            '<MAPF ,LIST <FUNCTION (X) #DECL ((X) FIX) <* 2 .X>> .L>>',
+            "<DBL '(1 2 3)>", '(2 4 6)'))
 
 
 def run_compiled(ip, name, call, want, verbose=True):

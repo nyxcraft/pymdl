@@ -1668,6 +1668,35 @@ def test_ch8_segment_direct_representation():
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
 
 
+def test_ch8_equal_exact_compares_the_type():
+    # 8.2.2: <==? e1 e2> is T "only if e1 is the SAME OBJECT as e2", and "==?
+    # and =? always return the same value for FIXes, FLOATs, ATOMs, etc." --
+    # while =? wants "the same TYPE and structurally equal".  So a NEWTYPE of
+    # PRIMTYPE WORD is not ==? to a bare FIX of the same value.
+    #
+    # The era witness is CUP's ADDIT, which walks each compiled instruction
+    # replacing the frame's temporary markers:
+    #     <COND (<==? <1 .X> .SC> <PUT .X 1 .NUM>)>
+    # With a FIX matching an SCL of equal value, a literal 1 in an address
+    # expression was rewritten as if it were the slot marker #SCL *1*, and the
+    # instruction addressed a word one below its own -- the compiled <SET I <+
+    # .I 1>> incremented the caller's VECTOR instead of I.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev('<NEWTYPE SCL WORD>')
+    assert ev('<==? 1 <CHTYPE 1 SCL>>') == '#FALSE ()'
+    assert ev('<=? 1 <CHTYPE 1 SCL>>') == '#FALSE ()'        # agrees with ==?
+    assert ev('<==? <CHTYPE 1 SCL> <CHTYPE 1 SCL>>') == 'T'  # same TYPE and value
+    assert ev('<==? <CHTYPE 1 SCL> <CHTYPE 2 SCL>>') == '#FALSE ()'
+    assert ev('<==? 1 <CHTYPE 1 WORD>>') == '#FALSE ()'
+    # the chapter's own cases still hold
+    assert ev('<==? 1 1>') == 'T'
+    assert ev('<==? 1 1.0>') == '#FALSE ()'
+    assert ev('<==? !\\A 65>') == '#FALSE ()'
+    assert ev('<==? <SET X "RANDOM STRING"> <TOP <REST .X 6>>>') == 'T'
+    assert ev('<==? .X "RANDOM STRING">') == '#FALSE ()'
+
+
 def test_ch6_chtype_shares_the_data_part():
     # 6.3.4: CHTYPE "returns a new object that has TYPE type and the same 'data
     # part'".  Shared, not copied -- a PUT or PUTREST through the result is seen

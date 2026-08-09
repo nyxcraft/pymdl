@@ -31,7 +31,15 @@ def eq_exact(a, b):
     if a is b:
         return True
     if _scalar(a) and _scalar(b):
-        return type(a) is type(b) and _value(a) == _value(b)
+        # 8.2.2: "==? and =? always return the same value for FIXes, FLOATs,
+        # ATOMs, etc.", and =? wants "the same TYPE and structurally equal" --
+        # so the TYPE counts here exactly as it does for ATOMs below.  A
+        # NEWTYPE of PRIMTYPE WORD is not ==? to a bare FIX of the same value:
+        # CUP's ADDIT walks compiled instructions replacing every <==? <1 .X>
+        # .SC> with the slot's offset, and if a literal 1 matched the SCL *1*
+        # it was replacing, it rewrote the instruction's base expression.
+        return (type(a) is type(b) and a.type_name == b.type_name
+                and _value(a) == _value(b))
     if isinstance(a, T.Atom) and isinstance(b, T.Atom):
         # ==? compares the whole pair (TYPE + value), so an atom CHTYPEd to a
         # different TYPE is NOT ==? to the original or to a differently-typed copy
