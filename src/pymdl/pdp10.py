@@ -1232,6 +1232,38 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             mach.jump(mach._pop(AC_P) & W18)
         return fn
 
+    def maktu2(mach):
+        """MAKTU2 (eval.mcr111:2280) -- "ARRIVE HERE TO COMPLETE A COMPILER
+        GENERATED TUPLE".  The compiled code has already pushed the elements on
+        TP as (type,value) pairs and left the element count one word below the
+        P top:
+
+            MAKTU2: MOVE D,-1(P) / ASH D,1 / PUSHJ P,MAKTUP
+                    PUSH TP,A / PUSH TP,B / POPJ P,
+            MAKTUP: HRLI D,TINFO / PUSH TP,D            ; the fence post
+                    HRROI B,(TP) / SUBI B,(D) / TLC B,-1(D)   ; AOBJN the pairs
+                    PUSHJ P,TBTOTP / PUSH TP,D          ; TB-relative distance
+                    HLRZ A,OTBSAV(TB) / HRLI A,TARGS
+
+        The elements STAY where they are -- the TUPLE aliases them in place --
+        and four words go on top: the fence post, the TB-relative distance, and
+        the TUPLE's own pair.  That count is what the caller's later SUB TP is
+        compiled for, so all four are pushed here too."""
+        p = mach.ac[AC_P] & W18
+        n = _sgn(mach.rd((p - 1) & W18))
+        tp = mach.ac[AC_TP] & W18
+        elems = []
+        for k in range(n):
+            base = (tp - 2 * (n - k) + 1) & W18
+            elems.append(_unmarshal(mach, mach.rd(base), mach.rd((base + 1) & W18)))
+        tup = T.Vector(elems).chtype("TUPLE")
+        mach._push(AC_TP, _word((52 << 18) | (2 * n)))   # TINFO,,length
+        mach._push(AC_TP, 0)                             # TBTOTP's distance
+        tw, vw = mar.pair(tup)
+        mach._push(AC_TP, _word(tw))
+        mach._push(AC_TP, _word(vw))
+        mach.jump(mach._pop(AC_P) & W18)
+
     def cistng(mach):
         """CISTNG: the compiled <STRING ...>.  COMPIL;SUBRTY declares it in the
         same shape as its neighbours -- (,STRING!- ANY STRING () STACK <>
@@ -1489,7 +1521,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("IILIST", _builder(T.List)),
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector)),
-                   ("CISTNG", cistng)):
+                   ("CISTNG", cistng), ("MAKTU2", maktu2)):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail
