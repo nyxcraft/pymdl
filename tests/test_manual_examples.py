@@ -1668,6 +1668,41 @@ def test_ch8_segment_direct_representation():
     assert unparse(evaluate(ip, read('<==? .A (!.A)>'))) == 'T'
 
 
+def test_ch6_chtype_shares_the_data_part():
+    # 6.3.4: CHTYPE "returns a new object that has TYPE type and the same 'data
+    # part'".  Shared, not copied -- a PUT or PUTREST through the result is seen
+    # through the original and vice versa.  (7.6.6 contrasts CHUTYPE, which
+    # changes the object itself so ALL references see it; CHTYPE makes a new
+    # reference over the same storage.)  MDLLIB's EXP-MAC depends on this: it
+    # PUTRESTs through <CHTYPE <REST .ELE ...> LIST> to hang the remaining code
+    # off a SPLICE's last cell, then splices .ELE in.  Copy, and every
+    # instruction after that splice vanishes -- which is what silently truncated
+    # the era compiler's output for any function with an argument.
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    assert ev('<CHTYPE (+ 2 2) FORM>') == '<+ 2 2>'       # the chapter's example
+    ev('<SET L (1 2 3)>')
+    ev('<SET C <CHTYPE .L FORM>>')
+    assert ev('<TYPE .L>') == 'LIST'                      # the original keeps its TYPE
+    assert ev('<TYPE .C>') == 'FORM'
+    ev('<PUT .C 1 99>')                                   # PUT through the new header
+    assert ev('.L') == '(99 2 3)'
+    ev('<PUTREST <REST .C 2> (77)>')                      # ... and PUTREST, deep
+    assert ev('.L') == '(99 2 3 77)'
+    assert ev('<LENGTH .L>') == '4'
+    ev('<SET M (5 6)>')                                   # and the other direction
+    ev('<SET D <CHTYPE .M FORM>>')
+    ev('<PUTREST <REST .M> (7)>')
+    assert ev('.D') == '<5 6 7>'
+    # EXP-MAC's exact shape: PUTREST through a CHTYPEd SPLICE cell
+    ev('<SET S <CHTYPE (7) SPLICE>>')
+    ev('<PUTREST <CHTYPE .S LIST> (8 9)>')
+    assert ev('.S') == '#SPLICE (7 8 9)'
+    # 22.2.1 FREEZE still COPIES -- it is the operation that does not share
+    ev('<SET F [1 2]>')
+    assert ev('<==? <FREEZE .F> .F>') == '#FALSE ()'
+
+
 def test_ch7_segment_abbreviations_are_chtypes_not_wrappers():
     # 7.7.1: "The pointed brackets can be implicit, as in the period and comma
     # notation for LVAL and GVAL" -- !.FOO IS !<LVAL FOO>, so the SEGMENT has

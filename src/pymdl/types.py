@@ -350,10 +350,17 @@ class _ConsList(_Seq):
             return self._cdr
         m = self.__dict__.get("_cdrmemo")
         if m is None:
-            m = object.__new__(type(self))
-            m.store = self.store
-            m.offset = self.offset + 1
-            m.type_name = self.type_name
+            base = self.__dict__.get("_base")
+            if base is not None:
+                # a CHTYPEd header (see _share_as): its cdr IS the base cell's
+                # cdr, shared the same way, so a PUTREST further down the chain
+                # is seen through either header
+                m = base._rest()._share_as(self.type_name)
+            else:
+                m = object.__new__(type(self))
+                m.store = self.store
+                m.offset = self.offset + 1
+                m.type_name = self.type_name
             self._cdrmemo = m
         return m
 
@@ -469,10 +476,48 @@ class _ConsList(_Seq):
         append = (not self._empty()) and self._rest()._empty()
         self._cdr = rest
         self._cdrmemo = rest
+        # A CHTYPEd header is a second object for the SAME cons cell (see
+        # _share_as), and a node keeps its cdr on itself -- so the write has to
+        # reach every header of this cell or one of them keeps the stale tail.
+        twins = self.__dict__.get("_twins", ())
+        for twin in twins:
+            if twin is not self:
+                twin._cdr = rest
+                twin._cdrmemo = rest
+                twin.__dict__.pop("_flatcache", None)
         if append:
             self._tailgen = self.__dict__.get("_tailgen", 0) + 1
+            # the twins END here too, so every list whose flat cache ends on one
+            # of them has to see the append
+            for twin in twins:
+                if twin is not self:
+                    twin._tailgen = twin.__dict__.get("_tailgen", 0) + 1
         else:
             _CONS_GEN[0] += 1             # relink: invalidate all _flat caches
+
+    def _share_as(self, new_type: str) -> "_ConsList":
+        """CHTYPE (6.3.4): "a new object that has TYPE type and the same DATA
+        PART".  The data part is shared, not copied -- a PUTREST through the
+        result is visible through the original, which is what MDLLIB's EXP-MAC
+        relies on: it PUTRESTs through <CHTYPE <REST .ELE ...> LIST> to hang the
+        remaining code off a SPLICE's last cell, then splices .ELE itself into
+        the list.  Copy instead and every instruction after that splice is lost.
+
+        A cons node carries its cdr on the node object, so the two headers are
+        registered as twins and putrest keeps them in step."""
+        new = object.__new__(type(self))
+        new.store, new.offset, new.type_name = self.store, self.offset, new_type
+        new._base = self
+        if "_cdr" in self.__dict__:
+            new._cdr = self._cdr
+        if "_end" in self.__dict__:
+            new._end = self._end
+        twins = self.__dict__.get("_twins")
+        if twins is None:
+            twins = self._twins = [self]
+        twins.append(new)
+        new._twins = twins
+        return new
 
 
 class List(_ConsList):

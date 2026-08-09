@@ -69,7 +69,7 @@ def s_chtype(interp, args):
     if name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr)):
         raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
     check_newtype_decl(interp, obj, ty)
-    return _shallow_copy(obj).chtype(name)
+    return _share_data_part(obj).chtype(name)
 
 
 def check_newtype_decl(interp, obj, ty):
@@ -229,6 +229,20 @@ def s_alltypes(interp, args):
             vec.store.append(interp.__dict__.get("_newtype_atoms", {}).get(n)
                              or T.Atom(n))
     return vec
+
+
+def _share_data_part(obj):
+    """6.3.4: CHTYPE returns "a new object that has TYPE type and the same DATA
+    PART".  The storage is SHARED, so a PUT or PUTREST through the result is
+    visible through the original -- MDLLIB's EXP-MAC PUTRESTs through <CHTYPE
+    <REST .ELE ...> LIST> to hang the rest of the code off a SPLICE's last cell
+    and then splices .ELE itself, so a copy loses every instruction after it.
+    Contrast FREEZE (22.2.1), which really does copy."""
+    if isinstance(obj, T._ConsList):
+        return obj._share_as(obj.type_name)
+    if isinstance(obj, T._Seq):
+        return obj.view(0)
+    return _shallow_copy(obj)
 
 
 def _shallow_copy(obj):
