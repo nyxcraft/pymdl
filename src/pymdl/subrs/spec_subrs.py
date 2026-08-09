@@ -641,10 +641,34 @@ def _primtype_of(interp, name):
     return name
 
 
+# muddle.mcr324's TYPMAK census, position = code, mapped onto MDL TYPE names.
+# These are the SAME codes pdp10.py's marshaller writes into a value's type
+# word (TFIX 1, TCHSTR 38, TATOM 39, TWORD 56 ... ), and they have to be: a
+# compiled <TYPE? .X STRING> compares the type word it was handed against the
+# <TYPE-C STRING> the compiler assembled into the instruction.  With TYPE-C
+# handing out arbitrary codes instead, every type test in compiled code is
+# quietly false.  test_type_c_codes_match_the_marshaller pins the agreement.
+_TYPMAK_CODE = {
+    "LOSE": 0, "FIX": 1, "FLOAT": 2, "CHARACTER": 3, "SUBR": 5, "FSUBR": 6,
+    "TIME": 10, "LIST": 11, "FORM": 12, "SEGMENT": 13, "FUNCTION": 14,
+    "FALSE": 17, "DEFER": 18, "UVECTOR": 19, "OBLIST": 20, "VECTOR": 21,
+    "CHANNEL": 22, "TUPLE": 34, "FRAME": 37, "STRING": 38, "ATOM": 39,
+    "BYTES": 41, "ENVIRONMENT": 42, "ACTIVATION": 43, "ASOC": 44,
+    "WORD": 56, "RSUBR": 57, "CODE": 58, "BITS": 60, "DECL": 68,
+    "SPLICE": 73, "PCODE": 74,
+}
+
+
 def _type_code(interp, key):
+    """The internal code for a TYPE name (or a "PRIM:<primtype>" key).
+
+    A built-in TYPE gets its era code; anything else -- a NEWTYPE, or a PRIM:
+    key -- is allocated above NUMPRI (82), where it cannot collide with the
+    census."""
     reg = interp.__dict__.setdefault("_type_codes", {})
     if key not in reg:
-        reg[key] = 0o1000 + len(reg)          # stable within a run, arbitrary
+        code = _TYPMAK_CODE.get(key)
+        reg[key] = 0o1000 + len(reg) if code is None else code
     return reg[key]
 
 

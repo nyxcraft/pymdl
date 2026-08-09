@@ -1052,9 +1052,20 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cerr2(mach):
-        """CERR2/CERR1/ERROR%: compiled error traps (reached by JUMPcc)."""
-        raise MDLError("ERROR in compiled code (CERR2)")
+    def _cerr(name):
+        """The compiled error traps (mudits.mcr130), reached by JUMPcc from an
+        inline bounds or type check.  Each carries its OWN error ATOM:
+
+            CERR1:   MOVE A,EQUOTE NTH-BY-A-NEGATIVE-NUMBER
+            CERR2:   MOVE A,EQUOTE NTH-REST-PUT-OUT-OF-RANGE
+            CERR3:   MOVE A,EQUOTE UVECTOR-PUT-TYPE-VIOLATION
+            COMPERR: MOVE A,EQUOTE ERROR-IN-COMPILED-CODE
+
+        Reporting one message for all four says nothing about what the compiled
+        code actually objected to."""
+        def fn(mach):
+            raise MDLError(name)
+        return fn
 
     def ciequa(mach):
         """CIEQUA: pairs in (A,B) and (C,D); skip-return when ==?."""
@@ -1220,6 +1231,18 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
             mach.ac[AC_B] = _word(vw)
             mach.jump(mach._pop(AC_P) & W18)
         return fn
+
+    def cistng(mach):
+        """CISTNG: the compiled <STRING ...>.  COMPIL;SUBRTY declares it in the
+        same shape as its neighbours -- (,STRING!- ANY STRING () STACK <>
+        |CISTNG) beside (,VECTOR!- ... STACK <> |CIVEC) -- so the arguments
+        arrive as pairs on TP with the count in A, exactly like CIVEC.  Only
+        the constructor differs: STRING CONCATENATES its arguments (STRINGs and
+        CHARACTERs) rather than collecting them, so hand them to pymdl's own
+        SUBR instead of building a structure over them."""
+        n = mach.ac[AC_A] & W18
+        elems = _tp_pairs(mach, n)
+        _popj_return(mach, _apply_subr("STRING", elems))
 
     def ntpalo(mach):
         """NTPALO: allocate AC0 zeroed slots on TP (the compiled frame's
@@ -1443,7 +1466,10 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("FMPOPJ", fmpopj), ("NFPOPJ", fmpopj),
                    ("CILVAL", cilval), ("CIGVAL", cigval),
                    ("CIMEMQ", cimemq), ("RTFALS", rtfals),
-                   ("CERR2", cerr2), ("CERR1", cerr2), ("ERROR%", cerr2),
+                   ("CERR1", _cerr("NTH-BY-A-NEGATIVE-NUMBER")),
+                   ("CERR2", _cerr("NTH-REST-PUT-OUT-OF-RANGE")),
+                   ("CERR3", _cerr("UVECTOR-PUT-TYPE-VIOLATION")),
+                   ("ERROR%", _cerr("ERROR-IN-COMPILED-CODE")),
                    ("CIEQUA", ciequa), ("CICRLF", cicrlf),
                    ("CPCH", cpch), ("CPCSTR", cpcstr),
                    ("CGASSQ", cgassq), ("CIGET", ciget),
@@ -1454,7 +1480,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("CLOOKU", clooku), ("CINTH", cinth),
                    ("SPECBN", specbn), ("SSPECS", sspecs),
                    ("CIREST", cirest), ("CITERP", citerp),
-                   ("CIMEMB", cimemb), ("COMPER", cerr2),
+                   ("CIMEMB", cimemb), ("COMPER", _cerr("ERROR-IN-COMPILED-CODE")),
                    ("RCALL", rcall),
                    # the character-input family (reader.mcr342): the compiler
                    # emits these for <NEXTCHR ch> / <READCHR ch>
@@ -1462,7 +1488,8 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0):
                    ("SEGMNT", segmnt),
                    ("IILIST", _builder(T.List)),
                    ("IIFORM", _builder(T.Form)),
-                   ("CIVEC", _builder(T.Vector))):
+                   ("CIVEC", _builder(T.Vector)),
+                   ("CISTNG", cistng)):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail

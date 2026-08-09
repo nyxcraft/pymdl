@@ -9,16 +9,18 @@ Structural limits behind most entries:
   offset), and era-layout rendering of strings, uvectors, lists, forms,
   vectors, and atoms.  Not yet: most of the JSYS/.CALL
   OS layer (only ITS .CALL RQDATE is bridged, for the compiler's record
-  file), CISTNG, the ACALL UUO, and channel/oblist/template internals
-  walked inline.  The compiled call frame is partly modelled: the callee
-  builds the TP-side frame itself (CASE does MOVE FRM,TP, FRM being AC 14
-  octal) and execute_rsubr reserves two P words as a synthetic caller
-  frame, which is where SEGMNT's argument count goes.  SEGMNT is bridged (MDLLIB's compiled
-  CASE witnessed it).  Nothing
+  file), the ACALL UUO, and channel/oblist/template internals
+  walked inline.  The call frame is modelled on both stacks: the callee
+  builds the TP-side frame (CASE does MOVE FRM,TP, FRM being AC 14 octal),
+  execute_rsubr builds the interpreter's 7-word TP frame from uuoh.mcr147,
+  and RCALL is RMCALL verbatim -- its PUSHJ P,@0 is the second P word that
+  puts SEGMNT's AOS (P)-2 on the caller's argument count.  Nothing
   is page-mapped.  Python remains THIS machine's compiled code -- pymac
   package bodies are peers of era assembly, not deviations.
-- No code-generating compiler (the assembler is real and its output
-  executes; the §5.3 compiler passes don't exist).
+- pymdl's OWN `COMPILE` does not generate code (it wraps FUNCTIONs into
+  RSUBRs that run interpreted).  The era §5.3 compiler is a different
+  matter: it loads and runs here and its output executes -- see
+  `tools/era_compiler.py`.
 
 ---
 
@@ -26,8 +28,11 @@ Structural limits behind most entries:
 
 - **Chapters 0–4.** No gaps.
 - **Chapter 5 (compiler).**
-  - No code generation: `COMPILE`/`FILE-COMPILE` wrap FUNCTIONs into RSUBRs
-    that run interpreted; the §5.3 compiler passes don't exist.
+  - pymdl's native `COMPILE`/`FILE-COMPILE` generate no code: they wrap
+    FUNCTIONs into RSUBRs that run interpreted.  (The era compiler itself
+    loads and runs under pymdl, all three major passes, emitting PDP-10 code
+    that the emulator executes -- `tools/era_compiler.py`.  It is era MDL,
+    not a pymdl reimplementation, so it closes nothing here.)
   - `PCOMP`/`NPCOMP` collapse into the one compiler.
   - `COMBAT` (§5.2) not implemented.
 - **Chapters 6, 8.** No gaps.

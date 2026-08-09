@@ -646,6 +646,34 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
+def test_type_c_codes_match_the_marshaller():
+    # A compiled <TYPE? .X STRING> is a comparison between the type word the
+    # value was marshalled with and the <TYPE-C STRING> the compiler assembled
+    # into the instruction.  Those two must be the SAME census -- muddle
+    # .mcr324's TYPMAK, position = code -- or every type test in compiled code
+    # is quietly false (the era compiler's own output was, before this).
+    from pymdl.subrs.spec_subrs import _TYPMAK_CODE
+    from pymdl import pdp10
+    ip = pymdl.new_interpreter()
+    def ev(s):
+        return unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<CHTYPE <TYPE-C FIX> FIX>') == '1'
+    assert ev('<CHTYPE <TYPE-C STRING> FIX>') == '38'
+    assert ev('<CHTYPE <TYPE-C ATOM> FIX>') == '39'
+    assert ev('<CHTYPE <TYPE-C LIST> FIX>') == '11'
+    # the marshaller's own constants and tables agree with the census
+    assert (pdp10.TFIX, pdp10.TCHSTR, pdp10.TATOM, pdp10.TWORD,
+            pdp10.TFALSE, pdp10.TFLOAT) == (
+        _TYPMAK_CODE["FIX"], _TYPMAK_CODE["STRING"], _TYPMAK_CODE["ATOM"],
+        _TYPMAK_CODE["WORD"], _TYPMAK_CODE["FALSE"], _TYPMAK_CODE["FLOAT"])
+    for name, code in pdp10._TYPE_CODES.items():
+        if name in _TYPMAK_CODE and name != "TEMPLATE":   # TEMPLATE marshals as a VECTOR
+            assert code == _TYPMAK_CODE[name], name
+    # a NEWTYPE is allocated clear of the census (NUMPRI is 82)
+    ev('<NEWTYPE FOOTYPE LIST>')
+    assert int(ev('<CHTYPE <TYPE-C FOOTYPE> FIX>')) > 82
+
+
 def test_compiled_case_splices_through_rmcall():
     # SEGMNT's SEGLOP ends "AOS (P)-2 ;INCREMENT COMPILER'S COUNT", and that
     # offset is written for the depth RMCALL leaves.  uuoh.mcr147's RMCALL is

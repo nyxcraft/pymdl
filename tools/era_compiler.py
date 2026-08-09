@@ -212,7 +212,17 @@ def load(root, verbose=True):
                   '<SET TEMPLATE-DATA T>',
                   '<COND (<NOT <ASSIGNED? SILENT!->> <SET SILENT!- <>>)>',
                   '<SETG L-NOISY <>>',
-                  '<SETG L-NO-DEFER T>'):
+                  '<SETG L-NO-DEFER T>',
+                  # SUBRTY's table names all 189 SUBRs by GVAL, and one of them
+                  # is ,MULTI-SECTION!- -- TOPS-20 extended addressing, which
+                  # does not exist on ITS.  The era's own comp105.load.21 line
+                  # 60 handles exactly this: <COND (<NOT <GASSIGNED?
+                  # MULTI-SECTION>> <SETG MULTI-SECTION ,TIME>)>, binding the
+                  # ATOM to another SUBR so the reference resolves.  Without it
+                  # subrty.mud stops mid-table and SUBRS/TEMPLATES never get
+                  # set, which is what a compiled <STRING .A .B> then trips on.
+                  '<COND (<NOT <GASSIGNED? MULTI-SECTION!->> '
+                  '<SETG MULTI-SECTION!- ,TIME>)>'):
         ev(_form)
     for f in ("NEWOP", "BOPHAC", "MUDHAK"):
         ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)
@@ -321,6 +331,21 @@ def load(root, verbose=True):
             a = getattr(ob, "table", {}).get("HACK-NAME")
             if a is not None and not ip.gassigned(a.name, a.oblist):
                 ip.setg(a.name, hack, a.oblist)
+    # pcomp.load.13 lines 61-62, inside its <PACKAGE "COMPDEC"> block (which is
+    # also where its <SETG DEATH T> lives).  POPWR2 is a purified RSUBR --
+    # <SETG POPWR2 %<RSUBR '[%<PCODE "WOFCH" 39> POPWR2 #DECL ("VALUE" <OR FIX
+    # FALSE> FIX)]>> -- so its code comes out of WOFCH's SAV database and runs
+    # as era machine code.  CARGEN asks it whether a QUOTE-CODE multiplier is a
+    # power of two (and takes the answer as the shift count); BITSGEN asks the
+    # same of a mask + 1.  Bind onto COMPDEC's ENTRY ATOM, as above.
+    for _f in ("WOFCH", "POPWR2"):
+        ev('<FLOAD "COMPIL;%s FBIN">' % _f)
+    _pw = ip.gvals.get(("POPWR2", None))
+    if _pw is not None:
+        for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+            _a = getattr(_ob, "table", {}).get("POPWR2")
+            if _a is not None and not ip.gassigned(_a.name, _a.oblist):
+                ip.setg(_a.name, _pw, _a.oblist)
     # pcomp.load.13 line 140 FLOADs PS:<COMPIL>PRIMHK.NBIN, which supplies
     # PRIM-CODE (and CONVERT-SAT) -- assembler source that indexes the
     # interpreter's TYPVEC through TVP.  pymdl's peer of that file is the pymac
