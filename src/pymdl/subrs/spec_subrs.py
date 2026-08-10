@@ -668,7 +668,14 @@ def _type_code(interp, key):
     reg = interp.__dict__.setdefault("_type_codes", {})
     if key not in reg:
         code = _TYPMAK_CODE.get(key)
-        reg[key] = 0o1000 + len(reg) if code is None else code
+        if code is None:
+            # sequential, just past the census -- the era's own behavior
+            # (muddle.mcr324's TYPMAK ends at 79; pcomp.55save shows user
+            # NEWTYPEs at 88, 101, 103, 104...).  Codes stay inside GETYP's
+            # 13-bit field, and a compiled TYPE-W built from a vector item
+            # equals the type word the marshaller writes on objects.
+            code = max([82] + [c for c in reg.values()]) + 1
+        reg[key] = code
     return reg[key]
 
 

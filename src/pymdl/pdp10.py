@@ -540,6 +540,8 @@ class _Marshal:
         self.vecs = []                 # (addr, n, vector) pair regions
         m._objects = {}                # handle address -> pymdl object
         m._list_cells = {}             # cell address -> (list obj, index)
+        self.glotop = {}               # (name, oblist) -> slot offset
+        self.glotop_base = None        # the cell region, alloc'd on first RGLOC
         m._cell_w0 = {}                # cell address -> the [type,,next] we wrote
         m._marshal = self
 
@@ -647,18 +649,28 @@ class _Marshal:
                 self.m._list_cells[here] = (obj, k)
                 self.m._cell_w0[here] = self.m.rd(here)   # to detect splices
             return (code << 18), cells
-        if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR" \
-                and all(isinstance(x, T.Fix) for x in obj.items):
-            # a uniform vector of words: AOBJN pointer -(n),,addr; the words
-            # are written back after the run (mutation reflects), and an
-            # AOBJN returned into this region unmarshals as a VIEW of the
-            # original (0REST-style results keep storage identity)
+        if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR":
+            # a uniform vector: AOBJN pointer -(n),,addr, ONE WORD per element.
+            # For words the element word is the value itself (written back
+            # after the run; a returned AOBJN into the region unmarshals as a
+            # VIEW).  For structured elements the word is the element's VALUE
+            # WORD -- its pointer -- with the type carried by the UTYPE, which
+            # is how the era stores ![...!] of NEWTYPE vectors: COMPDEC's
+            # ALLACS is a UVECTOR of ACs, and CACS's REACS walks it doing
+            # MOVE 1,(2) / SETZM 17(1) on each AC's fields.  Writing zeros for
+            # such elements sent AC1=0 and the SETZM cleared address 17 -- the
+            # P register.
             items = obj.items
             n = len(items)
             addr = self.alloc(max(1, n))
+            allfix = all(isinstance(x, T.Fix) for x in items)
             for k, x in enumerate(items):
-                self.m.wr(addr + k, x.value & W36)
-            self.uvecs.append((addr, n, obj))
+                if isinstance(x, T.Fix):
+                    self.m.wr(addr + k, x.value & W36)
+                else:
+                    self.m.wr(addr + k, self.pair(x)[1] & W36)
+            if allfix:
+                self.uvecs.append((addr, n, obj))   # write-back only for words
             return (19 << 18), _word((-n << 18)) | addr        # TUVEC
         if isinstance(obj, T.Fix) and (
                 obj.type_name in ("FIX", "WORD")
@@ -685,6 +697,33 @@ class _Marshal:
             # such test read an address.
             return (3 << 18), _word(ord(obj.ch) if hasattr(obj, "ch")
                                     else ord(str(obj)[-1]))
+        if isinstance(obj, T.Locative) and obj.type_name == "LOCR" \
+                and obj.kind == "dict":
+            # %<RGLOC atom T> (ch19.4): in the era a global value lives in a
+            # two-word cell of the GLOTOP table, and the RGLOC vector item's
+            # VALUE IS the slot offset -- compiled code does
+            #     MOVE 1,55(R) / ADD 1,GLOTOP+1 / PUSH TP,1(1)
+            # (PASS1's (VARTBL ,LVARTBL) binding), and compiled SETG stores
+            # through the same cell.  Back it with a real region: allocate the
+            # table on first use, point C(GLOTOP)/C(GLOTOP+1) at it, give each
+            # atom a cell initialized from its GVAL, and let execute_rsubr
+            # reflect writes back after the run.
+            key = obj.key
+            off = self.glotop.get(key)
+            if off is None:
+                if self.glotop_base is None:
+                    self.glotop_base = self.alloc(1024)
+                    ga = getattr(self.m, "_glotop_addr", None)
+                    if ga:
+                        self.m.wr(ga, self.glotop_base)
+                        self.m.wr(ga + 1, self.glotop_base)
+                off = 2 * len(self.glotop) + 2
+                self.glotop[key] = off
+                cur = obj.container.get(key)
+                tw, vw = self.pair(cur) if cur is not None else (0, 0)
+                self.m.wr(self.glotop_base + off, tw)
+                self.m.wr(self.glotop_base + off + 1, vw)
+            return (40 << 18), off                     # TLOCD,,slot-offset
         if isinstance(obj, (T.Subr, T.Fsubr)):
             # A SUBR carries its name below its block.  COMPIL;SBRNAM's
             # IHACK-NAME is the whole protocol:
@@ -719,7 +758,6 @@ class _Marshal:
         code = ((sess.get(tn) if sess else None)
                 or _TYPE_CODES.get(tn)) or \
             _TYPE_CODES.get(getattr(obj, "primtype", None), 0)
-        code &= 0o777          # session NEWTYPE codes stay 18-bit-safe
         key = id(obj)
         addr = self.handles.get(key)
         if addr is None:
@@ -733,6 +771,7 @@ class _Marshal:
 # FOPEN/FCLOSE are the OPEN/CLOSE SUBR entries, EVECTO/EUVECT the
 # evaluated VECTOR/UVECTOR builders; unknown names error loudly)
 _MCALL_SUBRS = {"FOPEN": "OPEN", "FCLOSE": "CLOSE", "PARSE": "PARSE",
+                "EQUAL": "=?", "NEQUAL": "N=?",
                 "EVAL": "EVAL", "LIST": "LIST", "EVECTO": "VECTOR",
                 "EUVECT": "UVECTOR", "FREAD": "READ", "FPRINT": "PRINT",
                 "ERROR%": "ERROR", "UVECTO": "UVECTOR"}
@@ -844,8 +883,10 @@ def _unmarshal(m, typeword, value):
                 and not _chain_intact(m, value)):
             return obj
     code = (typeword >> 18) & 0o17777
-    if code in (11, 12, 13, 14, 17) and code != 17 or \
+    if code in (11, 12, 13, 14, 68) or \
             (code == 17 and value):             # list-family: walk the cells
+        # 68 is TDECL -- a DECL's PRIMTYPE is LIST (the census's own comment),
+        # and PASS1 hands the function's #DECL across the bridge
         cell = value & W18
         hit = getattr(m, "_list_cells", {}).get(cell)
         if hit is not None and not _chain_intact(m, cell):
@@ -870,8 +911,8 @@ def _unmarshal(m, typeword, value):
         if code == 17:
             return T.False_(items)
         out = T.List(items)
-        if code in (13, 14):
-            out.type_name = {13: "SEGMENT", 14: "FUNCTION"}[code]
+        if code in (13, 14, 68):
+            out.type_name = {13: "SEGMENT", 14: "FUNCTION", 68: "DECL"}[code]
         return out
     if code == 17:
         return T.False_()
@@ -921,6 +962,22 @@ def _unmarshal(m, typeword, value):
                     v.type_name = "UVECTOR"
                     return v
         return T.Uvector([T.Fix(_sgn(m.rd(addr + k))) for k in range(n)])
+    if code == 0:
+        # TLOSE with a payload: a #LOSE word, the census's type 0 -- what an
+        # <IUVECTOR n> element is before anything is stored in it (they print
+        # #LOSE *000000000000*), and what era-compiled frame temporaries carry
+        # before first assignment.  (A fully zero pair still falls through to
+        # no longer an error: fresh IBLOCK vectors are all zeros.)
+        return T.Fix(_sgn(value)).chtype("LOSE")
+    if code == 7:
+        # TUNBOU -- "TYPE GIVEN TO UNBOUND OR UNASSIGNED ATOM" (the census).
+        # Era-compiled code traffics in [TUNBOU,,0][-1] pairs for unsupplied
+        # OPTIONALs (RET-TMP-AC's prologue synthesizes one), and such a pair
+        # can cross back into pymdl as an MCALL argument or a returned value.
+        # It maps to the binding sentinel: a pymdl SUBR receiving it behaves
+        # as the era SUBR did receiving TUNBOU.
+        from .env import UNASSIGNED
+        return UNASSIGNED
     if code == TFIX:
         return T.Fix(_sgn(value))
     if code == TWORD:
@@ -1012,7 +1069,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         code = rsubr.items[0]
     words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
 
-    m = Machine()
+    m = Machine(budget=getattr(interp, "_pdp10_budget", 5_000_000))
     m._interp = interp                  # the bridge resolves NEWTYPE codes here
     m._bindings = []
     refbase = [None]
@@ -1267,6 +1324,46 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             mach.jump(mach._pop(AC_P) & W18)
         return fn
 
+    def ciuprs(mach):
+        """CIUPRS: the compiled UNPARSE entry -- SUBRTY: (,UNPARSE!- 2 STRING
+        () ((,AC-A ,AC-B) (FIX ,AC-C)) <> |CIUPRS): the object pair in (A,B),
+        an optional radix FIX in C, the STRING pair back in (A,B)."""
+        obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        args = [obj]
+        radix = _sgn(mach.ac[AC_C])
+        if radix:
+            args.append(T.Fix(radix))
+        _popj_return(mach, _apply_subr("UNPARSE", args))
+
+    def cipnam(mach):
+        """CIPNAM: the compiled PNAME entry -- SUBRTY declares it
+        (,PNAME!- 1 STRING () ((ATOM ,AC-A)) <> |CIPNAM): the ATOM pair
+        arrives in (A,B), the STRING pair returns in (A,B)."""
+        # ((ATOM ,AC-A)): the VALUE WORD alone arrives in A -- the type is
+        # static -- unlike the ((,AC-A ,AC-B)) pair convention elsewhere
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_A])
+        if not isinstance(atom, T.Atom):
+            raise MDLError("CIPNAM: not an ATOM")
+        _popj_return(mach, T.String(atom.name))
+
+    def iblock(mach, elements=False):
+        """IBLOCK / IBLOK1 (stbuil.mcr003:1483): the interpreter's vector
+        allocator, reached by RCALL from compiled structure-builders.  IBLOK1
+        takes an ELEMENT count in A (ASH A,1 then falls into IBLOCK); IBLOCK
+        takes words.  The block gets two dope words below; the return is
+        B = AOBJN -(words),,addr and A = the MOVSI type word (TVEC from this
+        entry -- the uniform allocator enters elsewhere).  Fresh contents are
+        zeros."""
+        n = mach.ac[AC_A] & W18
+        if elements:
+            n *= 2
+        base = mach._marshal.alloc(max(1, n + 2)) + 2   # two dope words below
+        for k in range(n):
+            mach.wr(base + k, 0)
+        mach.ac[AC_A] = (21 << 18)                # TVEC
+        mach.ac[AC_B] = _word((-n) << 18) | base
+        mach.jump(mach._pop(AC_P) & W18)
+
     def maktu2(mach):
         """MAKTU2 (eval.mcr111:2280) -- "ARRIVE HERE TO COMPLETE A COMPILER
         GENERATED TUPLE".  The compiled code has already pushed the elements on
@@ -1453,22 +1550,49 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         mach.jump(ret + (0 if isinstance(r, T.False_) else 1))
 
     def specbn(mach):
-        """SPECBIND (eval.mcr111): consecutive 6-word binding blocks pushed
-        on TP -- [BNDA=[TATOM,,-1]][atom][valtype][val][decl][restore] --
-        become real interp bindings; the header is restamped TBIND so a
-        rescan stops.  SSPECS (or the run's end) unwinds them."""
+        """SPECBIND (eval.mcr111:1872): "SPECBIND IS PROVIDED WITH A
+        CONTIGUOUS SET OF TRIPLETS ON TP" -- each ID triplet six words,
+
+            [BNDA=[TATOM,,-1]][atom][value type][value][zero][zero]
+
+        (BNDA1 = TATOM,,-2 for the UNSPECIAL-check variant; the trailing
+        zero pair is scratch SPECBIND itself clobbers with the decl/restore
+        cells).  Interleaved with them may be NONID blocks of FOUR words,
+
+            [BNDV=[TVEC,,-1]][vector ptr][type][value]
+
+        whose semantics are an EXCHANGE: the block's (type,value) swaps with
+        the vector's first two words (compiled "AUX" stack-vector bindings).
+        The scan runs top-down trying each kind exactly as BINDLP does; a
+        one-kind parser misaligns on a mix and reads the scratch zeros as a
+        value pair.  ID headers are restamped TBIND, as the era does, so a
+        rescan stops; SSPECS (or the run's end) unwinds the bindings."""
         ret = mach._pop(AC_P) & W18
         sp = mach.ac[AC_TP] & W18
-        blocks = []
+        BNDV = (21 << 18) | 0o777777
+        blocks = []                              # (kind, base)
         while True:
+            w4 = mach.rd(sp - 3)
+            if (w4 & W36) == BNDV:               # NONID: 4-word vector bind
+                blocks.append(("vec", sp - 3))
+                sp -= 4
+                continue
             w0 = mach.rd(sp - 5)
             if (w0 >> 18) & 0o17777 == TATOM and \
                     (w0 & W18) in (0o777777, 0o777776):
-                blocks.append(sp - 5)
+                blocks.append(("id", sp - 5))
                 sp -= 6
-            else:
-                break
-        for b in reversed(blocks):              # bind in push order
+                continue
+            break
+        for kind, b in reversed(blocks):         # bind in push order
+            if kind == "vec":
+                vp = mach.rd(b + 1) & W18
+                t0, v0 = mach.rd(vp), mach.rd(vp + 1)
+                mach.wr(vp, mach.rd(b + 2))
+                mach.wr(vp + 1, mach.rd(b + 3))
+                mach.wr(b + 2, t0)
+                mach.wr(b + 3, v0)
+                continue
             atom = _unmarshal(mach, (TATOM << 18), mach.rd(b + 1) & W18)
             val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
             if isinstance(atom, T.Atom):
@@ -1615,6 +1739,8 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector)),
                    ("MAKTU2", maktu2), ("ATOSQ", atosq),
+                   ("IBLOCK", iblock), ("CIPNAM", cipnam), ("CIUPRS", ciuprs),
+                   ("IBLOK1", lambda mach: iblock(mach, elements=True)),
                    # SUBRTY's STACK family, each named there with the
                    # SUBR it is an entry to
                    ("CISTNG", _stack_subr("STRING")),
@@ -1690,6 +1816,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     m.uuo = uuo
 
     # marshal arguments: an argument block, AB an AOBJN pointer over it
+    m._glotop_addr = syms.get("GLOTOP")
     mar = _Marshal(m)
     pairs = [mar.pair(a) for a in args]
     ab = mar.alloc(max(1, 2 * len(pairs)))
@@ -1802,6 +1929,19 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                 pass
     if reason != "FINIS":
         raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
+    if mar.glotop_base is not None:             # reflect compiled SETGs
+        for key, off in mar.glotop.items():
+            tw = m.core.get(mar.glotop_base + off)
+            vw = m.core.get(mar.glotop_base + off + 1)
+            if tw is None and vw is None:
+                continue
+            cur = interp.gvals.get(key)
+            try:
+                ctw, cvw = mar.pair(cur) if cur is not None else (0, 0)
+                if (tw, vw) != (ctw, cvw):
+                    interp.gvals[key] = _unmarshal(m, tw or 0, vw or 0)
+            except Exception:
+                pass
     for base, size, orig in mar.vecs:           # reflect vector element writes
         for k in range(size):
             tw = m.core.get(base + 2 * k)
