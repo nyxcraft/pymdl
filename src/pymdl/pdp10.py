@@ -667,7 +667,17 @@ class _Marshal:
             # preserved on the way back through the cell map.
             key = id(obj)
             addr = self.handles.get(key)
-            code = _TYPE_CODES.get(obj.type_name) or 11        # TLIST
+            # the SESSION code first: a LIST-primtype NEWTYPE (the
+            # compiler's DATUM, ADDRESS:C, OFFPTR...) must keep its own
+            # code or every compiled TYPE? dispatch on it falls through
+            # (round 86: comcod's ADDR:VALUE1 "BAD ADDRESS" on a
+            # round-tripped address object) -- same chain the
+            # uvector branch above uses
+            interp2 = getattr(self.m, "_interp", None)
+            sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC2
+            code = (sess2.get(obj.type_name) or _TMC2.get(obj.type_name)
+                    or _TYPE_CODES.get(obj.type_name) or 11)   # TLIST
             if isinstance(obj, T.False_):
                 code = TFALSE
             elif obj.type_name == "FORM":
@@ -1182,7 +1192,12 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             _tbm, depth = marks.pop()
             while len(mach._bindings) > depth:
                 try:
-                    interp.unbind(mach._bindings.pop())
+                    _e = mach._bindings.pop()
+                    if isinstance(_e, tuple):
+                        st = getattr(mach, "_spec_cells", {}).get(_e[1])
+                        if st and _e[0] in st:
+                            st.remove(_e[0])
+                    interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
                 except Exception:
                     pass
         mach.ac[AC_TB] = _word((mach.rd(tb + OTBSAV) & ~W18) | prev)
@@ -1223,10 +1238,23 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
 
     def cilval(mach):
         """CILVAL: B holds the ATOM; return its local value in A/B
-        (the compiled .VAR -- the census's most-demanded call service)."""
+        (the compiled .VAR -- the census's most-demanded call service).
+        A SPECBOUND atom's value lives in its binding CELL on TP: era
+        compiled code stores through the triplet's value pair directly
+        (round 86's GFRMID: <SET GFRMID 0> is a MOVEM, not a service
+        call), so a live cell outranks the interp-level binding.  A cell
+        still holding TUNBOU falls through to interp.lval, which raises
+        the unassigned error with the right name."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
         if not isinstance(atom, T.Atom):
             raise MDLError("CILVAL: B is not an ATOM handle")
+        cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+        if cells:
+            b = cells[-1]
+            tw = mach.rd(b + 2)
+            if ((tw >> 18) & 0o17777) != 7 and tw:
+                _popj_return(mach, _unmarshal(mach, tw, mach.rd(b + 3)))
+                return
         _popj_return(mach, interp.lval(atom.name))
 
     def cimemq(mach):
@@ -1427,8 +1455,10 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         """CISET: value pair in (A,B), ATOM value word in C; <SET atom val>."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_C] & W18)
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
-        if isinstance(atom, T.Atom):
-            _apply_subr("SET", [atom, val])
+        if not isinstance(atom, T.Atom):
+            raise MDLError("CISET: C is not an ATOM handle (%o)"
+                           % (mach.ac[AC_C] & W18))
+        _apply_subr("SET", [atom, val])
         mach.jump(mach._pop(AC_P) & W18)
 
     def _tp_pairs(mach, n):
@@ -1888,10 +1918,15 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         mach.jump(ret + 1)
 
     def ntpalo(mach):
-        """NTPALO: allocate AC0 zeroed slots on TP (the compiled frame's
-        temporaries; the frame base was saved in AC 14 by the caller)."""
+        """NTPALO (eval.mcr111:2317): allocate AC0 zeroed slots on TP (the
+        compiled frame's temporaries).  The era loop is a DO-while --
+        PUSH TP,[0] / SOJG 0,.-1 -- so the first push is UNCONDITIONAL and
+        a zero count still pushes ONE word.  Modeling it as a while pushed
+        nothing for n=0 and shifted every later stack offset by one word
+        (round 86's poisoned slot 6026: a TYPE word where compiled code
+        expected its pair's VALUE word)."""
         n = mach.ac[0] & W18
-        for _ in range(n):
+        for _ in range(max(1, n)):
             mach._push(AC_TP, 0)
         mach.jump(mach._pop(AC_P) & W18)
 
@@ -2018,18 +2053,49 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
             if isinstance(atom, T.Atom):
                 interp.bind(atom.name, val)
-                mach._bindings.append(atom.name)
+                mach._bindings.append((b, atom.name))
+                mach.__dict__.setdefault("_spec_cells", {}) \
+                    .setdefault(atom.name, []).append(b)
             mach.wr(b, 8 << 18)                 # TBIND: block consumed
         mach.jump(ret)
 
     def sspecs(mach):
-        """SPECSTORE: unwind the machine's SPECIAL bindings."""
-        while mach._bindings:
-            try:
-                interp.unbind(mach._bindings.pop())
-            except Exception:
-                pass
+        """SSPECS (eval.mcr111:2174, "FUNNY COMPILER UNBIND (1)"):
+        MOVEI E,(TP) then STLOOP -- restore every SP binding whose block
+        sits ABOVE the current TP top.  The compiled code pops its binding
+        blocks off TP FIRST and then calls this: the stack cut itself
+        decides what unbinds.  No frame mark is involved -- the earlier
+        mark-based reading was wrong, and unbinding everything (the
+        version before that) took the caller's own SPECIALs mid-run."""
+        _unbind_above(mach, (mach.ac[AC_TP] & W18) + 1)
         mach.jump(mach._pop(AC_P) & W18)
+
+    def sspec1(mach):
+        """SSPEC1 (eval.mcr111:2187, "FUNNY COMPILER UNBIND (2)"): the
+        same restore with an explicit boundary in E (SUBI E,1 -- E's own
+        block included), then SP resets to TP."""
+        _unbind_above(mach, mach.ac[0o05] & W18)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def _unbind_above(mach, boundary):
+        keep = []
+        for ent in mach._bindings:
+            addr = ent[0] if isinstance(ent, tuple) else None
+            if addr is not None and addr >= boundary:
+                _drop_cell(mach, ent)
+                try:
+                    interp.unbind(ent[1])
+                except Exception:
+                    pass
+            else:
+                keep.append(ent)
+        mach._bindings[:] = keep
+
+    def _drop_cell(mach, ent):
+        if isinstance(ent, tuple):
+            st = getattr(mach, "_spec_cells", {}).get(ent[1])
+            if st and ent[0] in st:
+                st.remove(ent[0])
 
     def clooku(mach):
         """CLOOKU: string pair in (A,B), OBLIST value word in C ->
@@ -2100,15 +2166,18 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
 
         FRM is AC 14 octal -- BTB;OPHACK's opcode table names it, alongside
         FRM* = 600000000 for its AC field -- not TB.  The saved frame link sits
-        at the frame top and the slot count in the LEFT half of the word below
-        it; HRLS duplicates that count into both halves so the SUB adjusts TP's
-        AOBJN counter and address together.  The last two instructions are
+        at the frame top and the slot count in the RIGHT half of the word
+        below it -- HRLS is Half-Right-to-Left-Same, duplicating C(E)'s RIGHT
+        half into both halves of C so the SUB adjusts TP's AOBJN counter and
+        address together.  Reading the LEFT half here cost round 86 a
+        one-word-misaligned stack whenever the halves differed (the audit
+        ledger's odd -31 TP move).  The last two instructions are
         MPOPJ verbatim, so the return is M-relative."""
         tb = mach.ac[AC_FRM] & W18
         if tb > _TP_BASE:            # a frame was actually established
             mach.ac[AC_TP] = mach.ac[AC_FRM]
             mach.ac[AC_FRM] = mach.rd(tb)
-            c = (mach.rd((tb - 1) & W18) >> 18) & W18
+            c = mach.rd((tb - 1) & W18) & W18
             mach.ac[AC_C] = _word((c << 18) | c)
             mach.ac[AC_TP] = _word(mach.ac[AC_TP] - mach.ac[AC_C])
         # else: execute_rsubr does not build a compiled frame (TB stays 0), so
@@ -2149,6 +2218,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                    ("CISET", ciset), ("NTPALO", ntpalo),
                    ("CLOOKU", clooku), ("CINTH", cinth),
                    ("SPECBN", specbn), ("SSPECS", sspecs),
+                   ("SSPEC1", sspec1),
                    ("CIREST", cirest), ("CITERP", citerp),
                    ("CIMEMB", cimemb), ("COMPER", _cerr("ERROR-IN-COMPILED-CODE")),
                    ("RCALL", rcall),
@@ -2219,8 +2289,21 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     def uuo(mach, op, ac, e):
         if op == 0o043:                       # ITS .CALL: the OS layer
             return _its_call(mach, e)
-        if op != 0o002:
+        if op not in (0o002, 0o003):
             raise UnimplementedInstruction(op, (mach.pc - 1) & W18)
+        # .MCALL n,X carries the argument count in the AC FIELD; .ACALL
+        # ac,X (uuoh's DACALL, opcode 003) takes it from the REGISTER --
+        # SEGMENT:FINAL emits POP P,A / ACALL A,SUBR after splicing, so
+        # the count is only known at run time
+        count = ac if op == 0o002 else (mach.ac[ac] & W18)
+        # COMCAL saves the PRE-ARGS TP into TPSAV(TB) on EVERY call
+        # (SUBM TP,C / MOVEM C,TPSAV(TB)) -- compiled code restores TP
+        # from that slot after the call, popping the args implicitly.
+        # Never writing it hands the next MOVE TP,TPSAV(TB) a stale or
+        # zeroed word, and TP dies (round 86: TP=7,,777775 after IIFORM).
+        _pre = (mach.ac[AC_TP] - 2 * count) & W18
+        mach.wr((mach.ac[AC_TB] & W18) + TPSAV,
+                (mach.ac[AC_TP] & ~W18) | _pre)
         if refbase[0] is not None and \
                 refbase[0] <= e < refbase[0] + 2 * rsubr.length():
             # MCALL n,off(R): the callee is a REFERENCE-VECTOR element --
@@ -2232,7 +2315,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                 target = interp.gvals.get((target.name, target.oblist)) or \
                     interp.gval(target.name)
             vals = []
-            for _ in range(ac):
+            for _ in range(count):
                 vw = mach._pop(AC_TP)
                 tw = mach._pop(AC_TP)
                 vals.append(_unmarshal(mach, tw, vw))
@@ -2250,7 +2333,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         if target is None:
             raise MDLError("MCALL %s: no bridge for this entry yet" % nm)
         vals = []
-        for _ in range(ac):
+        for _ in range(count):
             vw = mach._pop(AC_TP)
             tw = mach._pop(AC_TP)
             vals.append(_unmarshal(mach, tw, vw))
@@ -2271,6 +2354,17 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     # TESTR(C)/TYPG(C)/VALG(C)/INCR1(C).  Materialize the LIST/VECTOR/UVECTOR
     # rows as real words at their interpreter addresses; the STRING/BYTES rows
     # stay absent and name themselves if reached.
+    # The $T type-word constant cells: one per census type at $TLOSE+code,
+    # each holding [code,,0] -- proven self-indexing by the four exported
+    # symbols ($TLOSE=700000, $TTP=+29, $TAB=+35, $TTB=+36, each offset
+    # equal to its own census code).  Era compiled/assembler code reads
+    # type-word constants straight from them (PUSH TP,$TATOM); unmapped
+    # zeros here became round 86's #LOSE-wrapped bare type words inside
+    # the emitted-instruction lists.
+    _tbase = syms.get("$TLOSE", 0o700000)
+    for _code in range(80):
+        m.wr(_tbase + _code, _word(_code << 18))
+
     _tt = {k: syms.get(k) for k in ("TESTR", "TYPG", "VALG", "INCR1")}
     if all(_tt.values()):
         c22 = 0o5000 - 4                     # literal cells below the P base
@@ -2403,7 +2497,8 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     finally:
         while m._bindings:                      # never leak SPECIAL bindings
             try:
-                interp.unbind(m._bindings.pop())
+                _e = m._bindings.pop()
+                interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
             except Exception:
                 pass
     if reason != "FINIS":
