@@ -696,12 +696,20 @@ REGISTRY["USE-TOTAL"] = REGISTRY["USE"]
 
 @subr("PACKAGE")
 def s_package(interp, args):
-    """<PACKAGE name> -- begin a package: bind .OBLIST so new ATOMs land in an
-    internal OBLIST and ENTRYs go in the package's (external) OBLIST.  Pair with
-    ENDPACKAGE (the MDL package system)."""
+    """<PACKAGE name internal-name sizes...> -- begin a package: bind .OBLIST
+    so new ATOMs land in an internal OBLIST and ENTRYs go in the package's
+    (external) OBLIST.  Pair with ENDPACKAGE (the MDL package system).  An
+    explicit second STRING names the internal oblist -- the era's per-module
+    compiler loaders share ONE internal oblist across every module this way
+    (ncompi's 1comp.load/2comp.load: <PACKAGE "CC" "ICC" 13 157>), which is
+    what makes a cross-module internal reference the same atom.  Trailing
+    FIXes are hash-bucket size hints, meaningless here."""
     name = _name_of(args[0])
+    iname = "I" + name
+    if len(args) > 1 and isinstance(args[1], T.String):
+        iname = args[1].value
     pkg = get_oblist(interp, name)                       # external (entry) oblist
-    internal = get_oblist(interp, "I" + name)            # internal oblist
+    internal = get_oblist(interp, iname)                 # internal oblist
     interp.bind("OBLIST", T.List([internal, pkg,
                                   get_oblist(interp, "INITIAL"),
                                   get_oblist(interp, "ROOT")]))

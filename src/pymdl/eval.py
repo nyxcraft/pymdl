@@ -510,7 +510,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 elif mode == "OPTIONAL":
                     binds.append((name, "default", default))
                 else:
-                    raise MDLError(f"too few arguments to FUNCTION (need {name})")
+                    hint = ""
+                    if call_form is not None and getattr(call_form, "items", None):
+                        head = call_form.items[0]
+                        hint = " in <%s ...>" % getattr(head, "name", head)
+                    raise MDLError(
+                        f"too few arguments to FUNCTION (need {name}){hint}")
             elif mode in ("AUX", "EXTRA"):
                 binds.append((name, "default", default))
             elif mode == "ARGS":

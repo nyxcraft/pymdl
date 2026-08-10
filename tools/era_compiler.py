@@ -242,25 +242,71 @@ def stage_fbins(root):
     records carried around a binary body), then the fbin text, then
     <ENDPACKAGE>.  The existing load sequence then pulls BINARIES in
     pcomp.load.13's own order, which rounds 71-79 measured to be the only
-    order with a warrant.  Returns the count wrapped."""
+    order with a warrant.  Returns the count wrapped.
+
+    Round 86: EVERY module loads inside ONE <PACKAGE "CC" "ICC" 13 157> --
+    the era's own per-module protocol.  ncompi's 1comp.load/2comp.load
+    fload exactly these fbins RAW (fbins carry no package forms) inside
+    that single package, re-opened per fload, so every cross-module
+    internal reference -- varana's ACTIV? read by symana's compiled ANA,
+    subrty's TEMPLATES read by everyone -- is the same atom on ICC by
+    construction.  Per-module internal oblists made them silently
+    different atoms (round 85's GVAL-of-unassigned-ACTIV? frontier), and
+    per-module packages sharing an internal NAME cannot fix it either:
+    the package system interns the internal-name atom per-package (the
+    era's own PEEP!-ICC!-CC!-PACKAGE naming shows where it lands).
+    Source-staged modules -- our fallback where the era MAPF would have
+    found an fbin -- join the same package with their PACKAGE/ENTRY/USE/
+    ENDPACKAGE forms stripped: one namespace makes the visibility they
+    declared moot.  pcomp.load.13's USE-per-name flow still floads each
+    staged file; its package-existence checks become recorded no-ops."""
+    CC = '<PACKAGE "CC" "ICC" 13 157>\n'
     wrapped = 0
     for mod, leaf in sorted(FBINS.items()):
         fb = os.path.join(_NCOMPI, leaf)
         mud = os.path.join(root, "compil", mod + ".mud")
         if not (os.path.isfile(fb) and os.path.isfile(mud)):
             continue
-        src = open(mud, encoding="latin-1", errors="replace").read()
-        header = []
-        for pat in (r"<PACKAGE[^>]*>", r"<ENTRY[\s\S]*?>", r"<USE[^>]*>"):
-            mm = re.search(pat, src)
-            if mm:
-                header.append(mm.group(0))
         body = open(fb, encoding="latin-1", errors="replace").read()
-        text = "\n".join(header) + "\n" + body + "\n<ENDPACKAGE>\n"
+        text = CC + body + "\n<ENDPACKAGE>\n"
         for leaf2 in (mod + ".mud", mod):
             open(os.path.join(root, "compil", leaf2), "w",
                  encoding="latin-1").write(text)
         wrapped += 1
+    # source-staged modules join the same package, package forms stripped
+    cdir = os.path.join(root, "compil")
+    mods = {f2.split(".")[0].upper() for f2 in os.listdir(cdir)}
+    for f in sorted(os.listdir(cdir)):
+        p = os.path.join(cdir, f)
+        if not os.path.isfile(p) or f.split(".")[0] in FBINS:
+            continue
+        try:
+            src = open(p, encoding="latin-1", errors="replace").read()
+        except OSError:
+            continue
+        if not re.match(r'\s*<PACKAGE\s+"', src) or src.startswith(CC):
+            continue
+        src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
+        # header ENTRY forms only -- column 0, plain atom lists.  The
+        # <DEFINE <ENTRY COMPILE> ...> idiom nests an ENTRY form mid-line
+        # (cdrive.mud), and eating THAT leaves a nameless DEFINE.
+        src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
+
+        # USE lists carry two kinds of names: staged compiler modules,
+        # whose visibility one namespace makes moot, and LIBRARY packages
+        # (TIMFCN, DOW, and the autoload chain that reaches mdllib's
+        # macros.fbin, the only definer of IF-NOT).  The era kept library
+        # USEs at CC level (1comp.load's <USE "DOW"> <USE "DATIME">
+        # <USE "TIMFCN">); drop only the module names.
+        def _use_fix(mm):
+            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0))
+                    if q not in mods]
+            if keep:
+                return "<USE %s>" % " ".join('"%s"' % q for q in keep)
+            return ""
+        src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix, src, count=1)
+        src = re.sub(r"<ENDPACKAGE\s*>", "", src)
+        open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
     return wrapped
 
 
@@ -360,8 +406,14 @@ def load(root, verbose=True):
     bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
     if verbose:
         print("packages   : %d/%d clean" % (len(order) - len(bad), len(order)))
-        for nm, err in bad[:5]:
+        for nm, err in bad[:999 if os.environ.get("EC_VERBOSE") else 5]:
             print("   %-9s %s" % (nm, err[:60]))
+    # both era load shapes end module loading exactly this way (pcomp.load.13
+    # and ncompi's 1comp/2comp.load): COMPILE and COMPILE-GROUP move to ROOT,
+    # which is where NCOMFI's <BLOCK (<ROOT>)> reads them.  Idempotent -- an
+    # atom already there just errors into the ev() string.
+    for _nm in ("COMPILE", "COMPILE-GROUP"):
+        ev("<INSERT <REMOVE %s> <ROOT>>" % _nm)
     ev('<FLOAD "NCOMFI.MUD">')
     # SYMANA's ANALYZERS and CODGEN's GENERATORS are both built
     # <COND (<GASSIGNED? ARITH-ANA/ARITH-GEN> ...)>, and those come from CARANA
