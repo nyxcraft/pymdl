@@ -223,6 +223,47 @@ def _alarm(sig, frame):
     raise _Timeout("timed out")
 
 
+# module -> its ncompi fbin (9006255: the snapshot whose SAV/fixups/records
+# are already staged).  Modules absent here (backan, cdrive, bitsgen, advmes,
+# compdec) load from source in fbin mode too -- the era had COMPDE.FBIN and
+# BIGANA.FBIN, which no snapshot preserves.
+FBINS = {m: m + ".fbin" for m in
+         """pass1 codgen symana chkdcl mapps1 cup mapana mapgen varana carana
+            cback comsub cargen confor cprint comtem notana notgen strana
+            strgen allr lnqgen mmqgen istruc infcmp bittst buildl spcgen cacs
+            comcod nprint case peeph""".split()}
+FBINS["bitana"] = "bits.fbin"          # bits.fbin SETGs BIT-ANA/GETBITS-ANA...
+_NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
+
+
+def stage_fbins(root):
+    """FBIN mode: overwrite each staged module with a WRAPPED fbin -- the
+    source's own PACKAGE/ENTRY/USE header (the metadata the era's library
+    records carried around a binary body), then the fbin text, then
+    <ENDPACKAGE>.  The existing load sequence then pulls BINARIES in
+    pcomp.load.13's own order, which rounds 71-79 measured to be the only
+    order with a warrant.  Returns the count wrapped."""
+    wrapped = 0
+    for mod, leaf in sorted(FBINS.items()):
+        fb = os.path.join(_NCOMPI, leaf)
+        mud = os.path.join(root, "compil", mod + ".mud")
+        if not (os.path.isfile(fb) and os.path.isfile(mud)):
+            continue
+        src = open(mud, encoding="latin-1", errors="replace").read()
+        header = []
+        for pat in (r"<PACKAGE[^>]*>", r"<ENTRY[\s\S]*?>", r"<USE[^>]*>"):
+            mm = re.search(pat, src)
+            if mm:
+                header.append(mm.group(0))
+        body = open(fb, encoding="latin-1", errors="replace").read()
+        text = "\n".join(header) + "\n" + body + "\n<ENDPACKAGE>\n"
+        for leaf2 in (mod + ".mud", mod):
+            open(os.path.join(root, "compil", leaf2), "w",
+                 encoding="latin-1").write(text)
+        wrapped += 1
+    return wrapped
+
+
 def load(root, verbose=True):
     """Load the compiler; returns the interpreter."""
     signal.signal(signal.SIGALRM, _alarm)

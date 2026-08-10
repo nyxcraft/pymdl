@@ -41,6 +41,22 @@ AC_FRM = 0o14                           # the compiled FRAME register: BTB;OPHAC
                                         # is what FMPOPJ/NFPOPJ unwind
 AC_M, AC_R, AC_P = 0o15, 0o16, 0o17     # R: the RSUBR reference-vector base
 
+# Stack-frame offsets on TB -- muddle.mcr291 "SYMBLOS ASSOCIATED WITH STACK
+# FRAMES": "TB POINTS TO CURRENT FRAME, THE SYMBOLS BELOW ARE OFFSETS ON TB"
+# (TB sits one word ABOVE the frame's last word: DMCALL's HRRI TB,(TP) then
+# AOBJP TB,.+1).  OTBSAV == -6 is confirmed for THIS release by MUDSAV;SQUOZE
+# TAB55, whose export carries it (compiled code bakes it in: newrep.mud's
+# MOVE TB,OTBSAV(TB) resolves through SQUOTA).
+FRAMLN = 7
+FSAV, OTBSAV, ABSAV, SPSAV = -7, -6, -5, -4
+PSAV, TPSAV, PCSAV = -3, -2, -1
+# BFRAME marks its funny frame FSAV with MOVSI A,TCBLK.  TCBLK's numeric
+# value is not in any source or symbol export at hand, and nothing in a
+# compiled run ever reads it back (only interpreter frame-walkers -- gchack,
+# primit's FRAME SUBRs -- test it, and those never execute here); the value
+# below is a placeholder holding the frame SHAPE, marked unmeasured.
+TCBLK_UNMEASURED = 0o777
+
 # 7-bit byte positions: P-field -> character index; shifts per index (mdlsave)
 _SH = (29, 22, 15, 8, 1)
 _BP_POS = {0o44: 0, 0o35: 1, 0o26: 2, 0o17: 3, 0o10: 4, 0o01: 5}
@@ -506,7 +522,12 @@ TFIX, TCHSTR, TATOM, TWORD, TFALSE, TFLOAT = 1, 38, 39, 56, 17, 2
 _CODE_BASE = 0o010000
 _P_BASE = 0o005000
 _TP_BASE = 0o006000
-_DATA_BASE = 0o020000
+_DATA_BASE = 0o200000                   # above the largest SAV block: era code
+                                        # blocks run to 48*1024 words (sav.file
+                                        # directory), so 0o10000+0o140000 max;
+                                        # a heap below that gets OVERWRITTEN
+                                        # into any long block's code (SYMANA's
+                                        # 0o26000 words found it: round 85)
 
 # RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
 # as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
@@ -514,6 +535,8 @@ _DATA_BASE = 0o020000
 # emulator dispatches a service by the PC it lands on.
 _SAVM = 0o004777
 _RMCALL_TAIL = 0o004776
+_LISTYP_SVC = 0o004775
+_UTYPE_SVC = 0o004774
 
 
 def _symbol_addresses(interp):
@@ -585,7 +608,17 @@ class _Marshal:
                         w |= (ord(ch) & 0x7F) << _SH[j]
                     self.m.wr(addr + 3 + k, w)
             return (TATOM << 18), _word((-blocklen) << 18) | addr
-        if isinstance(obj, T.Vector) and obj.type_name in ("VECTOR", "TUPLE"):
+        if isinstance(obj, T.Vector) and (
+                obj.type_name in ("VECTOR", "TUPLE")
+                or (getattr(obj, "primtype", None) == "VECTOR"
+                    and getattr(getattr(self.m, "_interp", None),
+                                "_deep_newtypes", False))):
+            # NEWTYPE vectors get the real layout only under _deep_newtypes
+            # (the fbin configuration, where compiled code reads their slots
+            # directly -- round 82).  Rendering every node graph per call is
+            # prohibitive for configurations that never read the slots; the
+            # durable answer is a persistent machine with a shared heap, the
+            # era's own model, recorded as the next architectural step.
             # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
             # element writes reflect back after the run, and a returned
             # mid-vector AOBJN unmarshals as a view of the original.
@@ -608,9 +641,24 @@ class _Marshal:
                     self.m.wr(addr + 2 * k, tw)
                     self.m.wr(addr + 2 * k + 1, vw)
                 self.vecs.append((addr, n, obj))
-            # TVEC (21) or TARGS (34) -- the census's own codes
-            return ((21 if obj.type_name == "VECTOR" else 34) << 18,
-                    _word((-2 * n) << 18) | addr)
+            # the census's own codes: TVEC for a plain VECTOR, TARGS for a
+            # TUPLE, and the SESSION code for a vector-primtype NEWTYPE --
+            # era-compiled code reads such objects' slots DIRECTLY (PASS1's
+            # NODE-TYPE fetch is MOVE C,1(A) on the NODE's AOBJN), so an
+            # opaque handle puts garbage where a slot belongs.  Round 50's
+            # TUPLE lesson, generalized.
+            tn3 = obj.type_name
+            if tn3 == "VECTOR":
+                tcode = 21
+            elif tn3 == "TUPLE":
+                tcode = 34
+            else:
+                interp3 = getattr(self.m, "_interp", None)
+                sess3 = getattr(interp3, "_type_codes", {}) if interp3 else {}
+                from .subrs.spec_subrs import _TYPMAK_CODE as _TMC3
+                tcode = (sess3.get(tn3) or _TMC3.get(tn3)
+                         or _TYPE_CODES.get(tn3) or 21)
+            return (tcode << 18), _word((-2 * n) << 18) | addr
         if isinstance(obj, T._Seq) and obj.primtype == "LIST":
             # real list cells: [eltype,,next][value] per node, TDEFER
             # indirection for elements whose type word carries data in its
@@ -662,13 +710,25 @@ class _Marshal:
             # P register.
             items = obj.items
             n = len(items)
-            addr = self.alloc(max(1, n))
+            addr = self.alloc(max(1, n) + 1)       # +1: the UTYPE dope word
             allfix = all(isinstance(x, T.Fix) for x in items)
             for k, x in enumerate(items):
                 if isinstance(x, T.Fix):
                     self.m.wr(addr + k, x.value & W36)
                 else:
                     self.m.wr(addr + k, self.pair(x)[1] & W36)
+            # the dope word one past the elements: its GETYP field is the
+            # uniform type -- eval.mcr111:1833's UTYPE does HLRE A,D / SUBM
+            # D,A / GETYP A,(A), i.e. reads exactly this word.  The element
+            # type resolves through the same tables the marshaller uses.
+            ut = 1 if allfix else 0
+            if items and not allfix:
+                tn2 = getattr(items[0], "type_name", None)
+                interp2 = getattr(self.m, "_interp", None)
+                sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
+                from .subrs.spec_subrs import _TYPMAK_CODE as _TMC
+                ut = sess2.get(tn2) or _TMC.get(tn2) or _TYPE_CODES.get(tn2, 0)
+            self.m.wr(addr + n, _word((ut & 0o17777) << 18))
             if allfix:
                 self.uvecs.append((addr, n, obj))   # write-back only for words
             return (19 << 18), _word((-n << 18)) | addr        # TUVEC
@@ -771,10 +831,17 @@ class _Marshal:
 # FOPEN/FCLOSE are the OPEN/CLOSE SUBR entries, EVECTO/EUVECT the
 # evaluated VECTOR/UVECTOR builders; unknown names error loudly)
 _MCALL_SUBRS = {"FOPEN": "OPEN", "FCLOSE": "CLOSE", "PARSE": "PARSE",
-                "EQUAL": "=?", "NEQUAL": "N=?",
+                "EQUAL": "=?", "NEQUAL": "N=?", "GUNASS": "GUNASSIGN",
                 "EVAL": "EVAL", "LIST": "LIST", "EVECTO": "VECTOR",
                 "EUVECT": "UVECTOR", "FREAD": "READ", "FPRINT": "PRINT",
-                "ERROR%": "ERROR", "UVECTO": "UVECTOR"}
+                "ERROR%": "ERROR", "UVECTO": "UVECTOR",
+                # round 85: the six unresolved MCALL names from the round-84
+                # census.  Each is the six-char SQUOZE of its SUBR's atom --
+                # except MRETUR, which is the assembly LABEL: eval.mcr111:3105
+                # MFUNCTION MRETUR,SUBR,[RETURN]
+                "APPLIC": "APPLICABLE?", "PRIMTY": "PRIMTYPE",
+                "PRINTT": "PRINTTYPE", "GETDEC": "GET-DECL",
+                "MRETUR": "RETURN", "DISMIS": "DISMISS"}
 
 
 def _resolve_mcall(interp, nm):
@@ -999,16 +1066,31 @@ def _unmarshal(m, typeword, value):
     # a NEWTYPE's code: assembled code carries it from <TYPE-CODE type>, which
     # answers the very code pymdl allocated, so the type word maps straight back
     interp = getattr(m, "_interp", None)
-    if interp is not None:
-        for key, c in interp.__dict__.get("_type_codes", {}).items():
-            if c == code and not key.startswith("PRIM:"):
-                from .subrs.spec_subrs import _primtype_of
-                prim = _primtype_of(interp, key)
-                if prim in ("WORD", "FIX"):
-                    return T.Fix(value & W36).chtype(key)
-                inner = _unmarshal(m, (_TYPE_CODES.get(prim, 0) << 18) |
-                                   (typeword & W18), value)
-                return inner.chtype(key)
+    if True:
+        key = None
+        if interp is not None:
+            for k2, c in interp.__dict__.get("_type_codes", {}).items():
+                if c == code and not k2.startswith("PRIM:"):
+                    key = k2
+                    break
+        if key is None:
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC4
+            for k2, c in _TMC4.items():
+                if c == code:
+                    key = k2
+                    break
+        if key is not None:
+            from .subrs.spec_subrs import _primtype_of, _BUILTIN_PRIMTYPE
+            prim = (_BUILTIN_PRIMTYPE.get(key) if interp is None
+                    else _primtype_of(interp, key))
+            if prim in ("WORD", "FIX"):
+                return T.Fix(value & W36).chtype(key)
+            inner = _unmarshal(m, (_TYPE_CODES.get(prim, 0) << 18) |
+                               (typeword & W18), value)
+            if getattr(inner, "type_name", None) == key:
+                return inner          # identity preserved (e.g. an
+                                      # RSUBR-ENTRY's _entry_offset)
+            return inner.chtype(key)
     raise MDLError("PDP-10 bridge: cannot unmarshal type code %d yet" % code)
 
 
@@ -1080,7 +1162,43 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     syms = _symbol_addresses(interp)
 
     def finis(mach):
-        raise Halt("FINIS")
+        """FINIS (uuoh.mcr147 CNTIN1/CONTIN): pop the current frame and
+        resume at the popped-to frame's saved PC.  A funny frame built by
+        BFRAME ends its activated PROG/REPEAT here mid-run -- control
+        continues at the EXIT tag BFRAME planted in the outer frame's PCSAV
+        (flagged 400000+M, i.e. index-field M makes it M-relative).  Only
+        the synthetic bottom frame ends the run."""
+        tb = mach.ac[AC_TB] & W18
+        if tb == getattr(mach, "_tb_bottom", None):
+            raise Halt("FINIS")
+        # CNTIN1: HRRZS C,OTBSAV(TB) / HRRI TB,(C) -- pop one frame
+        prev = mach.rd(tb + OTBSAV) & W18
+        if not prev:
+            raise Halt("FINIS")
+        # SPECIAL bindings made inside the popped frame unbind with it
+        # (CONTIN's CAME SP,SPSAV(TB) / PUSHJ P,SPECSTO)
+        marks = getattr(mach, "_bind_marks", [])
+        if marks and marks[-1][0] == tb:
+            _tbm, depth = marks.pop()
+            while len(mach._bindings) > depth:
+                try:
+                    interp.unbind(mach._bindings.pop())
+                except Exception:
+                    pass
+        mach.ac[AC_TB] = _word((mach.rd(tb + OTBSAV) & ~W18) | prev)
+        tb = prev
+        # CONTIN: restore the world from the now-current frame
+        mach.ac[AC_TP] = mach.rd(tb + TPSAV)
+        mach.ac[AC_P] = mach.rd(tb + PSAV)
+        mach.ac[AC_AB] = mach.rd(tb + ABSAV)
+        pc = mach.rd(tb + PCSAV)
+        if (pc & W18) == syms.get("FINIS", -1):
+            raise Halt("FINIS")                 # the bottom frame's sentinel
+        tgt = pc & W18
+        idx = (pc >> 18) & 0o17                 # 400000+M: index through M
+        if idx:
+            tgt = (tgt + mach.ac[idx]) & W18
+        mach.jump(tgt)
 
     def mpopj(mach):
         top = mach._pop(AC_P)
@@ -1204,6 +1322,20 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         _apply_subr("PRINC", [st] + ([ch] if ch is not None else []))
         mach.jump(mach._pop(AC_P) & W18)
 
+    def cassq(mach):
+        """CASSQ: the compiled ASSIGNED? -- SUBRTY: (,ASSIGNED?!- '(1 2)
+        '<OR ATOM FALSE> () ((ATOM ,AC-B)) T |CASSQ): the ATOM's value word
+        in B, skip-return with the LVAL in (A,B) when assigned."""
+        ret = mach._pop(AC_P) & W18
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        if isinstance(atom, T.Atom) and interp.assigned(atom.name):
+            tw, vw = mar.pair(interp.lval(atom.name))
+            mach.ac[AC_A] = _word(tw)
+            mach.ac[AC_B] = _word(vw)
+            mach.jump(ret + 1)
+        else:
+            mach.jump(ret)
+
     def cgassq(mach):
         """CGASSQ: ATOM in B; skip-return with its GVAL in (A,B) when
         globally assigned, plain return when not."""
@@ -1324,6 +1456,108 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             mach.jump(mach._pop(AC_P) & W18)
         return fn
 
+    def chkab(mach):
+        """CHKAB: JSP E,CHKAB from compiled loops -- revalidates AB after a
+        possible GC.  No GC moves anything here; return through E."""
+        mach.jump(mach.ac[0o05] & W18)
+
+    def typseg(mach):
+        """TYPSEG (eval.mcr111:1672): classify the structure in (A,B) for the
+        compiled iteration protocol.  TYPSGR leaves C = the kind index (0
+        LIST, 1 VECTOR, 2 UVECTOR, 3 STRING...), D = the walking pointer, E =
+        the saved type word; the compiled loop then XCTs one instruction per
+        step from the TESTR/TYPG/VALG/INCR1 template tables, indexed by C --
+        which execute_rsubr materializes at their interpreter addresses."""
+        tw, vw = mach.ac[AC_A], mach.ac[AC_B]
+        code2 = (tw >> 18) & 0o17777
+        obj = _unmarshal(mach, tw, vw)
+        prim = getattr(obj, "primtype", None)
+        if code2 in (0, 11, 12, 13, 14, 68) or prim == "LIST":
+            # 0 = TLOSE: its SAT is the 2-word class, which TYPSGR maps to
+            # the LIST walk -- and a zero D ends it at the first TESTR
+            mach.ac[AC_C] = 0
+        elif prim == "VECTOR" or code2 == 21:
+            mach.ac[AC_C] = 1
+        elif prim == "UVECTOR" or code2 == 19:
+            mach.ac[AC_C] = 2
+        else:
+            raise MDLError("TYPSEG: unhandled segment kind %d" % code2)
+        mach.ac[AC_D] = vw & W36
+        mach.ac[0o05] = tw & W36                   # E: saved type word
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def listyp(mach):
+        """LISTYP: element type of the list cell D points at -- the cell's
+        type field, dereferencing a TDEFER indirection -- MOVSI-style in A."""
+        d = mach.ac[AC_D] & W18
+        w0 = mach.rd(d)
+        code2 = (w0 >> 18) & 0o17777
+        if code2 == 18:                            # TDEFER: real pair elsewhere
+            ptr = mach.rd(d + 1) & W18
+            code2 = (mach.rd(ptr) >> 18) & 0o17777
+        mach.ac[AC_A] = _word(code2 << 18)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def utype(mach):
+        """UTYPE (eval.mcr111:1833): HLRE A,D / SUBM D,A / GETYP A,(A) -- the
+        uniform type lives in the GETYP field of the dope word one past the
+        vector's elements, which the marshaller now writes."""
+        d = mach.ac[AC_D]
+        cnt = _sgn(_word(d) >> 18 << 18) >> 18     # sign-extended left half
+        dope = ((d & W18) - cnt) & W18
+        code2 = (mach.rd(dope) >> 18) & 0o17777
+        mach.ac[AC_A] = _word(code2 << 18)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def citype(mach):
+        """CITYPE: the compiled TYPE -- SUBRTY: (,TYPE!- 1 ATOM
+        ((,AC-A DONT-CARE))): the TYPE WORD alone arrives in A (B is
+        explicitly DONT-CARE), so answer from the code, not the value."""
+        code2 = (mach.ac[AC_A] >> 18) & 0o17777
+        name = None
+        for k, v in interp.__dict__.get("_type_codes", {}).items():
+            if v == code2 and not k.startswith("PRIM:"):
+                name = k
+                break
+        if name is None:
+            from .subrs.spec_subrs import _TYPMAK_CODE
+            for k, v in _TYPMAK_CODE.items():
+                if v == code2:
+                    name = k
+                    break
+        if name is None:
+            raise MDLError("CITYPE: unknown type code %d" % code2)
+        _popj_return(mach, T.Atom(name))
+
+    def seglst(mach):
+        """SEGLST (eval.mcr111:1851): the direct-LIST terminator.  TYPSEG
+        splices the segment in (A,B) onto TP, AOSing the caller's count at
+        (P)-2 per element (the SEGMNT frame); then SEGLS1 conses COUNT pairs
+        off TP into a LIST -- ICONS right-to-left -- and returns it in (A,B).
+        Compiled (a b !.c) pushes a, b and its count, then calls this once."""
+        obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if isinstance(obj, T.String):
+            items = [T.Character(c) for c in obj.value]
+        else:
+            items = list(getattr(obj, "items", []))
+        for el in items:
+            tw, vw = mar.pair(el)
+            mach._push(AC_TP, _word(tw))
+            mach._push(AC_TP, _word(vw))
+        cnt_addr = (mach.ac[AC_P] - 2) & W18
+        total = _sgn(mach.rd(cnt_addr)) + len(items)
+        elems = _tp_pairs(mach, max(0, total))
+        mach.wr(cnt_addr, _word(-1))
+        _popj_return(mach, T.List(elems))
+
+    def cinser(mach):
+        """CINSER: the compiled INSERT -- SUBRTY: (,INSERT!- 2 ATOM ()
+        ((,AC-A ,AC-B) (OBLIST ,AC-C)) <> |CINSER): the name pair in (A,B),
+        the OBLIST's value word alone in C (static type), the ATOM back."""
+        nm = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        obl = _unmarshal(mach, (20 << 18), mach.ac[AC_C])
+        _popj_return(mach, _apply_subr("INSERT", [nm, obl]))
+
     def ciuprs(mach):
         """CIUPRS: the compiled UNPARSE entry -- SUBRTY: (,UNPARSE!- 2 STRING
         () ((,AC-A ,AC-B) (FIX ,AC-C)) <> |CIUPRS): the object pair in (A,B),
@@ -1433,6 +1667,193 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             mach.ac[AC_B] = _word(vw)
             mach.jump(ret + 1)
         return fn
+
+    # -- round 85: the batchable named entries from the round-84 census.
+    # Every convention below is read straight off its COMPIL;SUBRTY line
+    # (quoted at each registration), except CSETG (eval.mcr111:2910) and
+    # CP1ATM (cprint.mud's IPRINTERS table).
+
+    def _skip_return(mach, r):
+        """The SUBRTY predicate protocol outside the STACK convention: a
+        true answer SKIP-returns with the value in (A,B); a FALSE answer
+        returns straight to the PUSHJ's return address."""
+        ret = mach._pop(AC_P) & W18
+        if isinstance(r, T.False_):
+            mach.jump(ret)
+            return
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(ret + 1)
+
+    def _pair_subr(subr_name, nargs=1, pred=False):
+        """SUBRTY's AC-pair convention: the first argument's (type,value)
+        pair in (A,B), a second one in (C,D); the result in (A,B).  T-flag
+        entries (pred) use the skip-return predicate protocol."""
+        def fn(mach):
+            args = [_unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])]
+            if nargs == 2:
+                args.append(_unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D]))
+            r = _apply_subr(subr_name, args)
+            if pred:
+                _skip_return(mach, r)
+            else:
+                _popj_return(mach, r)
+        return fn
+
+    def _typc_name(code2):
+        """Type NAME for a session or census code -- CITYPE's lookup,
+        shared by the typeword-alone entries below."""
+        for k, v in interp.__dict__.get("_type_codes", {}).items():
+            if v == code2 and not k.startswith("PRIM:"):
+                return k
+        from .subrs.spec_subrs import _TYPMAK_CODE
+        for k, v in _TYPMAK_CODE.items():
+            if v == code2:
+                return k
+        return None
+
+    def cistru(mach):
+        """CISTRU: (,STRUCTURED?!- 1 '<OR FALSE ATOM> ()
+        ((,AC-A DONT-CARE)) T |CISTRU): the TYPE WORD alone arrives in A --
+        structured-ness is a property of the type, answered through
+        TYPEPRIM of its name."""
+        code2 = (mach.ac[AC_A] >> 18) & 0o17777
+        name = _typc_name(code2)
+        if name is None:
+            raise MDLError("CISTRU: unknown type code %d" % code2)
+        prim = _apply_subr("TYPEPRIM", [T.Atom(name)])
+        ok = getattr(prim, "name", None) in (
+            "LIST", "VECTOR", "UVECTOR", "STRING", "BYTES", "TUPLE",
+            "TEMPLATE")
+        _skip_return(mach, T.Atom("T") if ok else T.False_())
+
+    def cptype(mach):
+        """CPTYPE: (,PRIMTYPE!- 1 ATOM () ((,AC-A DONT-CARE)) <> |CPTYPE):
+        the TYPE WORD alone in A; PRIMTYPE of an object is TYPEPRIM of its
+        type's name."""
+        code2 = (mach.ac[AC_A] >> 18) & 0o17777
+        name = _typc_name(code2)
+        if name is None:
+            raise MDLError("CPTYPE: unknown type code %d" % code2)
+        _popj_return(mach, _apply_subr("TYPEPRIM", [T.Atom(name)]))
+
+    def ctypep(mach):
+        """CTYPEP: (,TYPEPRIM!- 1 ATOM () ((ATOM ,AC-B)) <> |CTYPEP): the
+        ATOM's value word alone in B."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        _popj_return(mach, _apply_subr("TYPEPRIM", [atom]))
+
+    def cvtype(mach):
+        """CVTYPE: (,VALID-TYPE? 1 '<OR FALSE TYPE-C> () ((ATOM ,AC-B)) T
+        |CVTYPE): the ATOM's value word alone in B; skip-return."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
+        _skip_return(mach, _apply_subr("VALID-TYPE?", [atom]))
+
+    def ctypec(mach):
+        """CTYPEC: (,TYPE-C '(1 2) TYPE-C (ANY) ((ATOM ,AC-B)(ATOM ,AC-C))
+        <> |CTYPEC): atom value words alone in B and (optionally) C.  A
+        1-arg call leaves C outside the marshalled handles; treat that as
+        the argument being absent."""
+        args = [_unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)]
+        c = mach.ac[AC_C] & W18
+        if c:
+            try:
+                a2 = _unmarshal(mach, (TATOM << 18), c)
+                if isinstance(a2, T.Atom):
+                    args.append(a2)
+            except Exception:
+                pass
+        _popj_return(mach, _apply_subr("TYPE-C", args))
+
+    def ciback(mach):
+        """CIBACK: (,BACK!- '(1 2) ,PFIRST-ARG (1) ((,AC-A ,AC-B)
+        (FIX ,AC-C)) <> |CIBACK): the structure pair in (A,B), the FIX
+        value word alone in C (the compiled call loads the 1 default)."""
+        obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        _popj_return(mach, _apply_subr(
+            "BACK", [obj, T.Fix(_sgn(mach.ac[AC_C]))]))
+
+    def cp1atm(mach):
+        """CP1ATM: IPRINTERS[5] in cprint.mud -- the PRIN1-of-an-ATOM
+        printer.  Channel pair in (A,B), the ATOM's value word in D, like
+        its neighbours CPCATM/CPCSTR; returns the object printed."""
+        ch = _channel_of(mach)
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_D] & W18)
+        _apply_subr("PRIN1", [atom] + ([ch] if ch is not None else []))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def csetg(mach):
+        """CSETG (eval.mcr111:2910): the value pair in (A,B), the ATOM's
+        value word in C; stores through the atom's global cell and returns
+        with (A,B) untouched.  The bridge SETGs at the interpreter level
+        AND refreshes the atom's marshalled GLOTOP cell, so the post-run
+        reflection (which reads a cell differing from a fresh pair of the
+        current gval as a compiled write) doesn't see the stale cell and
+        undo this store."""
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_C] & W18)
+        val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if isinstance(atom, T.Atom):
+            _apply_subr("SETG", [atom, val])
+            if mar.glotop_base is not None:
+                key = (atom.name, getattr(atom, "oblist", None))
+                off = mar.glotop.get(key)
+                if off is None:
+                    off = next((o for (nm, _ob), o in mar.glotop.items()
+                                if nm == atom.name), None)
+                if off is not None:
+                    mach.wr(mar.glotop_base + off, _word(mach.ac[AC_A]))
+                    mach.wr(mar.glotop_base + off + 1,
+                            _word(mach.ac[AC_B]))
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def bframe(mach):
+        """BFRAME (uuoh.mcr147:317), "ENTRY TO BUILD A FRAME (USED BY SOME
+        COMPILED PROG/REPEAT)".  A arrives holding the EXIT tag, already
+        M-relative (BUILD:FRAME emits MOVEI A,tag / SUB A,M / PUSHJ
+        P,BFRAME).  The current frame gets the state save -- PCSAV = A
+        flagged 400000+M, TPSAV = TP, SPSAV = SP -- then FRAMLN words go on
+        TP and the funny frame is built above them: FSAV = TCBLK,,R,
+        OTBSAV = the old TB (time in its left half), ABSAV = AB.  The
+        PUSHJ's return address pops to A, the remaining P is saved in the
+        OLD frame's PSAV, and TB advances to one above the new frame
+        (HRRI TB,(TP) / AOBJN TB,.+1 also counts the left half up)."""
+        old_tb = mach.ac[AC_TB] & W18
+        a = mach.ac[AC_A]
+        if not mach.rd(_SAVM):                   # SKIPN SAVM / HRLI A,400000+M
+            a = _word(((0o400000 | AC_M) << 18) | (a & W18))
+        mach.wr(old_tb + PCSAV, a)
+        mach.wr(old_tb + TPSAV, mach.ac[AC_TP])
+        mach.wr(old_tb + SPSAV, 0)               # no live SP stack here
+        old_tb_word = mach.ac[AC_TB]
+        mach.ac[AC_TP] = _word(mach.ac[AC_TP] +
+                               ((FRAMLN << 18) | FRAMLN))
+        new_tb = ((mach.ac[AC_TP] & W18) + 1) & W18
+        mach.wr(new_tb + FSAV,
+                _word((TCBLK_UNMEASURED << 18) | (mach.ac[AC_R] & W18)))
+        mach.wr(new_tb + OTBSAV, old_tb_word)
+        mach.wr(new_tb + ABSAV, mach.ac[AC_AB])
+        for _o in (SPSAV, PSAV, TPSAV, PCSAV):   # era leaves stale words;
+            mach.wr(new_tb + _o, 0)              # zeros are deterministic
+        ret = mach._pop(AC_P) & W18              # POP P,A
+        mach.wr(old_tb + PSAV, mach.ac[AC_P])
+        mach.ac[AC_TB] = _word(((old_tb_word & ~W18) + (1 << 18)) | new_tb)
+        if not hasattr(mach, "_bind_marks"):
+            mach._bind_marks = []
+        mach._bind_marks.append((new_tb, len(mach._bindings)))
+        mach.jump(ret)
+
+    def makact(mach):
+        """MAKACT (eval.mcr111:1371): MOVEI B,(TB) / MOVSI A,TACT / MOVE
+        PVP,PVSTOR+1 / HRRI A,PVLNT*2+1(PVP) / HLL B,OTBSAV(B) -- an
+        ACTIVATION pair for the current frame: A = TACT,,process-vector,
+        B = time,,TB.  One process runs here, so the process half stays 0;
+        a consumer that tries to unmarshal the TACT pair will fail loudly
+        at that point, naming the real work."""
+        tb = mach.ac[AC_TB] & W18
+        mach.ac[AC_A] = _word(43 << 18)          # TACT (census code 43)
+        mach.ac[AC_B] = _word((mach.rd(tb + OTBSAV) & ~W18) | tb)
+        mach.jump(mach._pop(AC_P) & W18)
 
     def atosq(mach):
         """ATOSQ (mudsqu.mcr025:70) -- "GIVEN LOCN OF SUBR RET SQUO NAME ARG
@@ -1721,7 +2142,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                    ("ERROR%", _cerr("ERROR-IN-COMPILED-CODE")),
                    ("CIEQUA", ciequa), ("CICRLF", cicrlf),
                    ("CPCH", cpch), ("CPCSTR", cpcstr),
-                   ("CGASSQ", cgassq), ("CIGET", ciget),
+                   ("CGASSQ", cgassq), ("CASSQ", cassq), ("CIGET", ciget),
                    ("CIPUT", ciput), ("CICONS", cicons),
                    ("C1CONS", cicons), ("CIPRN1", ciprn1),
                    ("CIPRNC", ciprnc), ("CPCATM", cpcatm),
@@ -1739,7 +2160,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                    ("IIFORM", _builder(T.Form)),
                    ("CIVEC", _builder(T.Vector)),
                    ("MAKTU2", maktu2), ("ATOSQ", atosq),
-                   ("IBLOCK", iblock), ("CIPNAM", cipnam), ("CIUPRS", ciuprs),
+                   ("IBLOCK", iblock), ("CIPNAM", cipnam), ("CIUPRS", ciuprs), ("CINSER", cinser), ("SEGLST", seglst), ("CITYPE", citype), ("TYPSEG", typseg), ("CHKAB", chkab),
                    ("IBLOK1", lambda mach: iblock(mach, elements=True)),
                    # SUBRTY's STACK family, each named there with the
                    # SUBR it is an entry to
@@ -1751,10 +2172,40 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                    ("CMAX", _stack_subr("MAX")),
                    ("CMIN", _stack_subr("MIN")),
                    ("CSBSTR", _stack_subr("SUBSTRUC")),
-                   ("CTYPEQ", _stack_pred("TYPE?"))):
+                   ("CTYPEQ", _stack_pred("TYPE?")),
+                   # round 85: the AC-pair convention family, each named on
+                   # its SUBRTY line --
+                   # (,LENGTH!- 1 FIX () ((,AC-A ,AC-B)) <> |CILNT)
+                   ("CILNT", _pair_subr("LENGTH")),
+                   # (,EMPTY?!- 1 '<OR FALSE ATOM> () ((,AC-A ,AC-B)) T ...)
+                   ("CEMPTY", _pair_subr("EMPTY?", pred=True)),
+                   # (,LEGAL?!- 1 ... ((,AC-A ,AC-B)) T |CILEGQ)
+                   ("CILEGQ", _pair_subr("LEGAL?", pred=True)),
+                   # (,MONAD?!- 1 ... ((,AC-A ,AC-B)) T |CIMON)
+                   ("CIMON", _pair_subr("MONAD?", pred=True)),
+                   # (,G?/G=?/L?/L=?/N=?!- 2 ... ((,AC-A ,AC-B)(,AC-C ,AC-D)) T)
+                   ("CGQ", _pair_subr("G?", 2, True)),
+                   ("CGEQ", _pair_subr("G=?", 2, True)),
+                   ("CLQ", _pair_subr("L?", 2, True)),
+                   ("CLEQ", _pair_subr("L=?", 2, True)),
+                   ("CINEQU", _pair_subr("N=?", 2, True)),
+                   # (,STRCOMP!- 2 FIX () ((,AC-A ,AC-B)(,AC-C ,AC-D)) <>)
+                   ("ISTRCM", _pair_subr("STRCOMP", 2)),
+                   # strgen.mud's IREMAS-GEN, beside CIPUT/CIPUTP: the
+                   # 2-argument PUTPROP -- remove the association
+                   ("CIREMA", _pair_subr("PUTPROP", 2)),
+                   # (,UVECTOR!- ANY UVECTOR () STACK <> |CIUVEC)
+                   ("CIUVEC", _builder(T.Uvector)),
+                   ("CISTRU", cistru), ("CPTYPE", cptype),
+                   ("CTYPEP", ctypep), ("CVTYPE", cvtype),
+                   ("CTYPEC", ctypec), ("CIBACK", ciback),
+                   ("CP1ATM", cp1atm), ("CSETG", csetg),
+                   ("BFRAME", bframe), ("MAKACT", makact)):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail
+    services[_LISTYP_SVC] = listyp
+    services[_UTYPE_SVC] = utype
     m.services = services
 
     # MCALL (UUO 002): AC = argument count, E = the callee's interpreter
@@ -1814,6 +2265,30 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
     m.uuo = uuo
+
+    # The compiled-iteration template tables (eval.mcr111:1753): one
+    # instruction per structure kind, XCTed by compiled MAPF/segment loops as
+    # TESTR(C)/TYPG(C)/VALG(C)/INCR1(C).  Materialize the LIST/VECTOR/UVECTOR
+    # rows as real words at their interpreter addresses; the STRING/BYTES rows
+    # stay absent and name themselves if reached.
+    _tt = {k: syms.get(k) for k in ("TESTR", "TYPG", "VALG", "INCR1")}
+    if all(_tt.values()):
+        c22 = 0o5000 - 4                     # literal cells below the P base
+        m.wr(c22, 0o000002000002)
+        m.wr(c22 + 1, 0o000001000001)
+        pj = (0o260 << 27) | (0o17 << 23)
+        m.wr(_tt["TESTR"] + 0, (0o336 << 27) | AC_D)          # SKIPN D
+        m.wr(_tt["TESTR"] + 1, (0o331 << 27) | AC_D)          # SKIPL D
+        m.wr(_tt["TESTR"] + 2, (0o331 << 27) | AC_D)
+        m.wr(_tt["TYPG"] + 0, pj | _LISTYP_SVC)               # PUSHJ LISTYP
+        m.wr(_tt["TYPG"] + 1, (0o554 << 27) | (AC_A << 23) | (AC_D << 18))
+        m.wr(_tt["TYPG"] + 2, pj | _UTYPE_SVC)                # PUSHJ UTYPE
+        m.wr(_tt["VALG"] + 0, (0o200 << 27) | (AC_B << 23) | (AC_D << 18) | 1)
+        m.wr(_tt["VALG"] + 1, (0o200 << 27) | (AC_B << 23) | (AC_D << 18) | 1)
+        m.wr(_tt["VALG"] + 2, (0o200 << 27) | (AC_B << 23) | (AC_D << 18))
+        m.wr(_tt["INCR1"] + 0, (0o550 << 27) | (AC_D << 23) | (AC_D << 18))
+        m.wr(_tt["INCR1"] + 1, (0o270 << 27) | (AC_D << 23) | c22)
+        m.wr(_tt["INCR1"] + 2, (0o270 << 27) | (AC_D << 23) | (c22 + 1))
 
     # marshal arguments: an argument block, AB an AOBJN pointer over it
     m._glotop_addr = syms.get("GLOTOP")
@@ -1901,21 +2376,25 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         m._push(AC_TP, vw)
     ab_tp = _word((-(2 * len(pairs)) << 18)) | (_tp_args if pairs else ab)
     _tp_pre = m.ac[AC_TP]
-    for _k in range(7):
+    for _k in range(FRAMLN):
         m._push(AC_TP, 0)
-    _tb = m.ac[AC_TP] & W18
-    # FSAV OTBSAV ABSAV SPSAV PSAV TPSAV PCSAV, TB at the frame top -- each
-    # word as DMCALL writes it (FSAV typed TENTRY via MOVSI C,TENTRY; PCSAV
-    # flagged 400000 by TLO C,400000; the rest raw register saves)
-    m.wr(_tb - 6, (4 << 18) | (_CODE_BASE + entry))           # FSAV
-    m.wr(_tb - 5, 0)                                          # OTBSAV
-    m.wr(_tb - 4, ab_tp)                                      # ABSAV
-    m.wr(_tb - 3, 0)                                          # SPSAV
-    m.wr(_tb - 2, m.ac[AC_P])                                 # PSAV
-    m.wr(_tb - 1, _tp_pre)                                    # TPSAV
-    m.wr(_tb - 0, _word((0o400000 << 18)) |
-         (syms.get("FINIS", 0) & W18))                        # PCSAV
-    m.ac[AC_TB] = m.ac[AC_TP]
+    # FSAV OTBSAV ABSAV SPSAV PSAV TPSAV PCSAV at the era offsets -7..-1,
+    # TB one word ABOVE the frame's last word (muddle.mcr291's frame block,
+    # OTBSAV == -6 confirmed by this release's SQUOZE TAB55) -- era-compiled
+    # code reads these offsets directly (newrep's MOVE TB,OTBSAV(TB)), so
+    # the synthetic frame must sit exactly where DMCALL would put it.
+    _tb = ((m.ac[AC_TP] & W18) + 1) & W18
+    m.wr(_tb + FSAV, (4 << 18) | (_CODE_BASE + entry))   # FSAV (TENTRY)
+    m.wr(_tb + OTBSAV, 0)                                # OTBSAV: no caller
+    m.wr(_tb + ABSAV, ab_tp)                             # ABSAV
+    m.wr(_tb + SPSAV, 0)                                 # SPSAV
+    m.wr(_tb + PSAV, m.ac[AC_P])                         # PSAV
+    m.wr(_tb + TPSAV, _tp_pre)                           # TPSAV
+    m.wr(_tb + PCSAV, _word((0o400000 << 18)) |
+         (syms.get("FINIS", 0) & W18))                   # PCSAV
+    m.ac[AC_TB] = _word((m.ac[AC_TP] & ~W18) | _tb)
+    m._tb_bottom = _tb
+    m._bind_marks = []
     m.ac[AC_AB] = ab_tp
 
     m.pc = _CODE_BASE + entry

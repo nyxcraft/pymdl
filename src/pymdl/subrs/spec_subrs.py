@@ -655,7 +655,7 @@ _TYPMAK_CODE = {
     "CHANNEL": 22, "TUPLE": 34, "FRAME": 37, "STRING": 38, "ATOM": 39,
     "BYTES": 41, "ENVIRONMENT": 42, "ACTIVATION": 43, "ASOC": 44,
     "WORD": 56, "RSUBR": 57, "CODE": 58, "BITS": 60, "DECL": 68,
-    "SPLICE": 73, "PCODE": 74,
+    "SPLICE": 73, "PCODE": 74, "RSUBR-ENTRY": 72,      # TENTER
 }
 
 
