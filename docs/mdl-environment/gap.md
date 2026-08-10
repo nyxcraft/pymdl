@@ -28,16 +28,16 @@ Structural limits behind most entries:
 
 - **Chapters 0–4.** No gaps.
 - **Chapter 5 (compiler).**
-  - CACS's `RET-TMP-AC` reads its unsupplied OPTIONAL `D` unconditionally
-    (`<TYPE? .ADR AC> <RELREG .ADR .D>`), which errors under ch9.1 interpreter
-    semantics -- in the era too; every surviving revision has the read and every
-    caller passes one argument.  The era ran CACS **compiled** (cacs.fbin is
-    `'<PCODE "3CACS">`), where the unsupplied slot holds the UNBOUND marker, a
-    compiled `.D` is an unchecked MOVE, and RELREG uses `.D` only in `==?`
-    comparisons that harmlessly miss.  pymdl runs the compiler interpreted, so
-    compiling CACS's own MERGE-STATE trips it.  Closing it means running the
-    era's compiled CACS (needs its 3CACS pure-code database), not editing either
-    engine.
+  - CACS's `RET-TMP-AC` reads its unsupplied OPTIONAL `D` unconditionally,
+    which errors under ch9.1 interpreter semantics -- in the era too.  The era
+    ran CACS **compiled** (`'<PCODE "3CACS">`), where the prologue synthesizes
+    the UNBOUND marker for the missing slot.  pymdl now RUNS that compiled CACS:
+    the fbin loads against the staged 9006255 SAV, RSUBR-ENTRYs enter at their
+    ENTRY-LOC with M at the parent's base and R at the parent's vector, and the
+    one-argument RET-TMP-AC call returns its AC as era machine code.  What
+    remains is a mixed-mode wrinkle: an interpreted SYMANA analyzing calls to
+    fbin RSUBRs (compiling MERGE-STATE now declines at `BAD ARGUMENT TO
+    SINACS`), a configuration the era never ran -- its compiler was all-fbin.
   - pymdl's native `COMPILE`/`FILE-COMPILE` generate no code: they wrap
     FUNCTIONs into RSUBRs that run interpreted.  (The era compiler itself
     loads and runs under pymdl, all three major passes, emitting PDP-10 code

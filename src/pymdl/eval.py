@@ -273,22 +273,29 @@ def apply(interp, app, arg_forms, call_form=None):
         # its offset into the same block -- entering the parent instead runs
         # the wrong function.
         entry_off = getattr(app, "_entry_offset", 0)
+        holder = app          # whose vector the code's M/R-relative refs mean
         if isinstance(target, T.Atom):
             target = interp.gvals.get((target.name, target.oblist)) or \
                 interp.gval(target.name)
             if entry_off and getattr(target, "type_name", None) in T._RSUBR_TYPES \
                     and isinstance(target, T._Seq) and target.items:
+                # An RSUBR-ENTRY shares its PARENT's code block -- and its
+                # parent's REFERENCE VECTOR.  Compiled type tests are CAIE
+                # @n(R) through that vector's %<TYPE-C ...> items (cacs.fbin's
+                # REACS), so R built from the entry's own 3-item vector reads
+                # garbage past it.
+                holder = target
                 target = target.items[0]          # the parent's code slot
         if getattr(target, "type_name", None) == "CODE":
             # real machine code (e.g. the assembler's own output): execute it
             # on the in-process PDP-10 under the MDL calling convention
             from .pdp10 import execute_rsubr
-            return execute_rsubr(interp, app, _eval_seq(interp, arg_forms),
+            return execute_rsubr(interp, holder, _eval_seq(interp, arg_forms),
                                  code=target, entry=entry_off,
                                  m_base=0 if entry_off else None)
         if getattr(target, "type_name", None) == "PCODE":
             from .pdp10 import execute_pcode      # purified: code in the SAV
-            return execute_pcode(interp, app, _eval_seq(interp, arg_forms),
+            return execute_pcode(interp, holder, _eval_seq(interp, arg_forms),
                                  target, entry=entry_off or None)
         return apply(interp, target, arg_forms)
     raise MDLError("not applicable", app)
@@ -372,20 +379,22 @@ def apply_evaluated(interp, app, args):
             and app.items:
         target = app.items[0]
         entry_off = getattr(app, "_entry_offset", 0)      # ch19.7 ENTRY-LOC
+        holder = app          # whose vector the code's M/R-relative refs mean
         if isinstance(target, T.Atom):
             target = interp.gvals.get((target.name, target.oblist)) or \
                 interp.gval(target.name)
             if entry_off and getattr(target, "type_name", None) in T._RSUBR_TYPES \
                     and isinstance(target, T._Seq) and target.items:
-                target = target.items[0]          # the parent's code slot
+                holder = target       # the entry shares the PARENT's vector
+                target = target.items[0]          # ... and its code slot
         if getattr(target, "type_name", None) == "CODE":
             from .pdp10 import execute_rsubr
-            return execute_rsubr(interp, app, list(args), code=target,
+            return execute_rsubr(interp, holder, list(args), code=target,
                                  entry=entry_off,
                                  m_base=0 if entry_off else None)
         if getattr(target, "type_name", None) == "PCODE":
             from .pdp10 import execute_pcode          # purified: code in the SAV
-            return execute_pcode(interp, app, list(args), target,
+            return execute_pcode(interp, holder, list(args), target,
                                  entry=entry_off or None)
         return apply_evaluated(interp, target, args)         # ch19: via code slot
     raise MDLError("not applicable", app)
