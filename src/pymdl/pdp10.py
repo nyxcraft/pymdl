@@ -1038,7 +1038,28 @@ def _unmarshal(m, typeword, value):
                     v.offset = orig.offset + off
                     v.type_name = "UVECTOR"
                     return v
-        return T.Uvector([T.Fix(_sgn(m.rd(addr + k))) for k in range(n)])
+        # elements by the DOPE word's uniform type, not blindly as FIXes:
+        # a uvector of structured objects carries their VALUE WORDS (handle
+        # addresses), and rebuilding those as FIXes is how ALLACS -- a
+        # uvector of #AC vectors with an RGLOC cell -- came back from
+        # GLOTOP reflection as ![66782 66783 ...!] and the register
+        # allocator lost every AC (round 86's BAD ADDRESS root).
+        dope = ((m.rd(addr + n) >> 18) & 0o17777) if n else 0
+        objs = getattr(m, "_objects", {})
+        els = []
+        for k in range(n):
+            w = m.rd(addr + k) & W36
+            hit = objs.get(w) if (w >> 18) == 0 and w else None
+            if hit is not None:
+                els.append(hit)
+            elif 1 < dope < 0o200 and dope != 56:   # plausible structured
+                # uniform type code -- an in-machine AOBJN or stack word in
+                # the dope slot (left half -2 etc.) must NOT be treated as
+                # a type
+                els.append(_unmarshal(m, (dope << 18), w & W18))
+            else:
+                els.append(T.Fix(_sgn(w)))
+        return T.Uvector(els)
     if code == 0:
         # TLOSE with a payload: a #LOSE word, the census's type 0 -- what an
         # <IUVECTOR n> element is before anything is stored in it (they print
@@ -1971,10 +1992,12 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         mach.jump(mach._pop(AC_P) & W18)                  # POPJ P,
 
     def cinth(mach):
-        """CINTH: n pair in (A,B), structure value word in C (typeword in
-        D) -> <NTH struct n> in (A,B)."""
-        st = _unmarshal(mach, mach.ac[AC_D], mach.ac[AC_C])
-        n = _sgn(mach.ac[AC_B])
+        """CINTH (primit.mcr310:1981): structure pair in (A,B) -- CPTYEE
+        reads the TYPE from A and dispatches NTHTBL on it -- and the index
+        in C (HRRES C / SOJL C).  The old bridge read (D,C)+B, a layout no
+        era call site uses; round 86's session-coded stacks exposed it."""
+        st = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        n = _sgn(mach.ac[AC_C])
         r = _apply_subr("NTH", [st, T.Fix(n)])
         tw, vw = mar.pair(r)
         mach.ac[AC_A] = _word(tw)
@@ -1982,9 +2005,10 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         mach.jump(mach._pop(AC_P) & W18)
 
     def cirest(mach):
-        """CIREST: like CINTH but <REST struct n>."""
-        st = _unmarshal(mach, mach.ac[AC_D], mach.ac[AC_C])
-        n = _sgn(mach.ac[AC_B])
+        """CIREST (primit.mcr310): same CPTYEE layout as CINTH -- structure
+        pair (A,B), count in C."""
+        st = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        n = _sgn(mach.ac[AC_C])
         r = _apply_subr("REST", [st, T.Fix(n)])
         tw, vw = mar.pair(r)
         mach.ac[AC_A] = _word(tw)
