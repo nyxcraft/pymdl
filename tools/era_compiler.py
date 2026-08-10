@@ -260,7 +260,15 @@ def stage_fbins(root):
     ENDPACKAGE forms stripped: one namespace makes the visibility they
     declared moot.  pcomp.load.13's USE-per-name flow still floads each
     staged file; its package-existence checks become recorded no-ops."""
-    CC = '<PACKAGE "CC" "ICC" 13 157>\n'
+    # the library USE rides INSIDE the package, as 1comp.load's own
+    # <USE "DOW"> <USE "DATIME"> <USE "TIMFCN"> do: PACKAGE re-binds
+    # .OBLIST to [ICC CC INITIAL ROOT], so an ambient USE never reaches a
+    # wrapped file's read path -- IF-NOT read in cdrive must find MACROS'
+    # entry atom, not intern a fresh one on ICC
+    CC = ('<PACKAGE "CC" "ICC" 13 157>\n'
+          # bpcomp's list minus SORTX, which this mdllib does not carry --
+          # a USE of a missing library errors and aborts the whole file
+          '<USE "MACROS" "DOW" "DATIME" "TIMFCN">\n')
     wrapped = 0
     for mod, leaf in sorted(FBINS.items()):
         fb = os.path.join(_NCOMPI, leaf)
@@ -307,6 +315,34 @@ def stage_fbins(root):
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix, src, count=1)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
         open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
+    # the root drivers load LAST, and their <USE "COMPDEC"> under CC finds
+    # no such package -- npck then RE-floads compdec.mud, whose interpreted
+    # MESSAGE re-clobbers comcod.fbin's compiled one (the parent every
+    # comcod RSUBR-ENTRY names).  Give them the same treatment: package
+    # forms stripped, module USEs filtered, wrapped in CC.  The era's own
+    # encomf ran packageless at root, so this is a return to form.
+    for leaf in ("ncomfi.mud", "prntyp.mud", "prntyp"):
+        p = os.path.join(root, leaf)
+        if not os.path.isfile(p):
+            continue
+        src = open(p, encoding="latin-1", errors="replace").read()
+        if src.startswith(CC):
+            continue
+        src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
+        src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
+        def _use_fix2(mm):
+            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0))
+                    if q not in mods]
+            if keep:
+                return "<USE %s>" % " ".join('"%s"' % q for q in keep)
+            return ""
+        src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix2, src)
+        src = re.sub(r"<ENDPACKAGE\s*>", "", src)
+        open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
+    # the mode marker: load() switches to the era's own 1comp/2comp order,
+    # under which every compiled definition lands AFTER its interpreted
+    # source-fallback shadow
+    open(os.path.join(root, "ccmode"), "w").write("CC\n")
     return wrapped
 
 
@@ -389,11 +425,35 @@ def load(root, verbose=True):
         for nm in re.findall(r'"([A-Z0-9-]+)"', m.group(1)):
             if nm not in order:
                 order.append(nm)
-    if "PASS1" in order:                       # COMPDEC first, analyzers before SYMANA
+    if os.path.isfile(os.path.join(root, "ccmode")):
+        # FBIN/CC mode: the era's own per-module order, 1comp.load's MAPF
+        # list then 2comp.load's, in OUR module names (NCHKDCL->CHKDCL,
+        # BITS->BITANA, ECDRIV->CDRIVE, ENPRIN->NPRINT), remainder after.
+        # COMPDEC leads (the read-time macro base); every compiled
+        # definition then lands after any interpreted source shadow --
+        # comcod's compiled MESSAGE must own the shared atom, because every
+        # comcod RSUBR-ENTRY names it as parent.
+        era = ["COMPDEC", "PASS1", "CHKDCL", "MAPPS1", "MAPANA", "VARANA",
+               "CARANA", "SUBRTY", "CDRIVE", "CPRINT", "NOTANA", "STRANA",
+               "INFCMP", "BITANA", "SYMANA", "NPRINT",
+               "CUP", "MAPGEN", "CARGEN", "CONFOR", "COMTEM", "NOTGEN",
+               "STRGEN", "ALLR", "LNQGEN", "MMQGEN", "ISTRUC", "CODGEN",
+               "CACS", "COMCOD", "PEEPH"]
+        order = [nm for nm in era if nm in order] + \
+                [nm for nm in order if nm not in era]
+        # bpcomp.load's own top-level library USE -- macros.fbin is the only
+        # definer of IF-NOT/IF, and under CC nothing else pulls the chain in
+        ev('<USE "MACROS" "DOW" "DATIME" "TIMFCN">')
+    elif "PASS1" in order:                     # COMPDEC first, analyzers before SYMANA
         at = order.index("PASS1")
         # CODGEN builds GENERATORS <COND (<GASSIGNED? ARITH-GEN> ...)> exactly
         # as SYMANA builds ANALYZERS from ARITH-ANA, so the generator modules
         # have to precede CODGEN just as the analyzers precede SYMANA
+        # NOTE the successive insert(at, ...) makes the FINAL order the
+        # REVERSE of this tuple's -- BACKAN..CBACK first, COMPDEC last just
+        # before PASS1.  Round 86 tried "correcting" it with reversed() and
+        # source mode went 0/14: the inverted order is the one the source
+        # route actually needs.  Left exactly as measured.
         for early in ("COMPDEC", "CHKDCL", "SUBRTY", "CARANA", "VARANA",
                       "MAPANA", "NOTANA", "STRANA", "CACS",
                       "CARGEN", "STRGEN", "MAPGEN", "NOTGEN", "SPCGEN",
