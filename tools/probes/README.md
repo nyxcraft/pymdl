@@ -1,0 +1,55 @@
+# FBIN-recon probes
+
+Debugging probes from the era-compiler fbin arc (rounds 39+ of
+`docs/reports/2026-08-07-era-compiler-recon.md`).  Rescued from the session
+scratchpad; each is a standalone script, run as:
+
+    PYTHONPATH=src python3 tools/probes/<name>.py
+
+Most stage the fbin tree first (`EC.stage` + `EC.stage_fbins` on
+`/tmp/pymdl-era-fbin` -- `rm -rf` that directory first for a clean stage) and
+then load and poke.  A full stage+load takes ~4-6 minutes; budget runs
+accordingly (many use `signal.alarm` and `_pdp10_budget`).
+
+## The instrumentation patterns (reusable)
+
+Every hard frontier in rounds 85-86 fell to one of these shapes; compose
+them rather than re-deriving:
+
+- **probe_one.py / probe_fbinmode.py** -- the standard frontier probe: stage,
+  load, run sample(s), print the first error.  `probe_one` runs only ONE.
+- **probe_str.py** -- apply-stack trace: wraps `_apply_function`, prints the
+  interpreted call stack (arglists + received args) at a chosen error.
+- **probe_gfrmid.py / probe_gfrmid2.py / probe_gf3.py** -- bind/unbind event
+  log (wrap `ip.bind`/`ip.unbind`), optionally interleaved with
+  execute-entry/exit markers to place bindings against machine runs.
+- **probe_exstack.py / probe_who.py** -- open-execute stack: wraps
+  `execute_pcode`, names the (pcode block, offset, entry) still running at a
+  failure.
+- **probe_stack.py** -- Python traceback captured at a specific `ip.lval`
+  miss: names the exact bridge path (CILVAL vs form eval vs decl).
+- **probe_svctp.py** -- service-TP audit: wraps every registered machine
+  service, logs TP in/out per call.  Found FMPOPJ's odd -31 in one line.
+- **probe_tpwatch.py** -- register watchpoint: after every step, checks an
+  invariant (TP in range) and dumps a PC ring at the first violation.
+- **probe_wr6026.py** -- write-watch on one memory address under
+  deterministic replay: logs every writer's PC.
+- **probe_um.py / probe_lose.py** -- unmarshal-failure context: tw/vw/pc and
+  surrounding stack image whenever `_unmarshal` sees a chosen pattern.
+- **probe_mring.py** -- apply ring with GUARDED unparse (cyclic NODEs
+  overflow a naive unparse -- see the `safe()` wrapper) showing the last N
+  interp-level applies with args.
+- **probe_badaddr.py** -- state snapshot keyed on a named MCALL: registers +
+  TP window when a specific SUBR (here MESSAGE/INCONSISTANCY) is applied.
+- **probe_ccdiag*.py / probe_reacs.py / probe_fi.py** -- CC-mode load
+  diagnostics: which atoms are assigned, on which oblists, object identity.
+- **probe_census.py / probe_profile.py** -- round 84's static bridge census
+  (PUSHJ/RCALL/MCALL targets vs bridged set) and PC-sampling burn profile.
+
+Squoze lookups (address -> era symbol name and back) appear inline in many
+probes; the table is `MUDSAV;SQUOZE TAB55` via `pymdl.its36.decode`, and it
+answers "what interpreter routine is at this PC" in seconds.
+
+Older probes (probe_seg*, probe_sq*, probe_vec*, probe_node*, ...) date from
+rounds 39-83 and may reference staging states that have since changed; they
+are kept as the working record, not as maintained tools.
