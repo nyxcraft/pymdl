@@ -1,6 +1,12 @@
-"""Who allocates and who writes (or fails to write) heap 455150-455155 --
-the zeroed vector behind the persistent-machine RSUBR-ENTRY frontier.
-Deterministic replay keeps the address stable across runs."""
+"""Who allocates and who writes (or fails to write) the zeroed vector
+behind the persistent-machine RSUBR-ENTRY frontier.
+
+LESSON (recorded the hard way): replay is deterministic only PER PROBE
+VARIANT -- each probe's patches shift allocation order, so a fixed
+address watched from another probe's run is the wrong address here.
+Find it dynamically: journal all heap writes (addr -> last pc) and all
+alloc ranges; trigger on the sick unmarshal; report the covering alloc
+and the journal for its range."""
 import sys, os, io, signal
 sys.path.insert(0, os.path.expanduser("~/pymdl/src"))
 sys.path.insert(0, os.path.expanduser("~/pymdl/tools"))
@@ -13,25 +19,41 @@ EC.stage_fbins("/tmp/pymdl-era-fbin")
 ip, ev = EC.load("/tmp/pymdl-era-fbin")
 ip._deep_newtypes = True
 ip._pdp10_budget = 100_000_000
-LO, HI = 0o455150, 0o455156
 EV = []
+ALLOCS = []
+WRJ = {}
 _wr = P.Machine.wr
 def wr(self, a, v):
-    if LO <= (a & P.W18) < HI and len(EV) < 20:
-        EV.append(("wr", oct(a & P.W18), "%012o" % (v & P.W36),
-                   "pc=%o" % self.pc))
+    a2 = a & P.W18
+    if a2 >= 0o400000:
+        WRJ[a2] = (self.pc, v & P.W36)
     _wr(self, a, v)
 P.Machine.wr = wr
 _al = P._Marshal.alloc
 def alloc(self, n):
     r = _al(self, n)
-    if LO - 8 <= r < HI and len(EV) < 20:
-        import traceback
-        EV.append(("alloc", oct(r), n,
-                   [ln.strip().split("\n")[0][-60:]
-                    for ln in traceback.format_stack()[-4:-1]]))
+    ALLOCS.append((r, n))
     return r
 P._Marshal.alloc = alloc
+from pymdl import types as T
+_um = P._unmarshal
+def um(m, tw, vw):
+    r = _um(m, tw, vw)
+    if (getattr(r, "type_name", "") in T._RSUBR_TYPES
+            and getattr(r, "items", None)
+            and getattr(r.items[0], "type_name", "") == "LOSE"
+            and not getattr(um, "d", 0)):
+        um.d = 1
+        a = vw & P.W18
+        print("=== sick at %o (tw=%012o) ===" % (a, tw & P.W36))
+        cov = [(r0, n0) for r0, n0 in ALLOCS if r0 <= a < r0 + n0]
+        print("covering allocs:", [(oct(r0), n0) for r0, n0 in cov[-3:]])
+        for k in range(6):
+            j = WRJ.get(a + k)
+            print("  word %o: journal=%s" %
+                  (a + k, ("pc=%o val=%012o" % j) if j else "NEVER WRITTEN"))
+    return r
+P._unmarshal = um
 comp = None
 for onm, ob in list(ip.oblists.items()):
     x = ob.table.get("COMPILE")
