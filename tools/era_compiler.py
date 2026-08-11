@@ -330,6 +330,13 @@ def stage_fbins(root):
             continue
         src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
         src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
+        # the drivers' <BLOCK (<ROOT>)> ... <ENDBLOCK> prologue pins COMPILE/
+        # STATUS to ROOT at READ time -- under one CC namespace that is moot,
+        # and the ROOT intern it creates blocks cdrive's <DEFINE <ENTRY
+        # COMPILE>> whenever the driver is read early (the deep-always
+        # autoload exposed exactly that)
+        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src,
+                     count=1)
         def _use_fix2(mm):
             keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0))
                     if q not in mods]
