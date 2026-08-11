@@ -519,15 +519,16 @@ class Machine:
 # type codes (muddle.mcr324's TYPMAK census; see subrs/nlibdb.py)
 TFIX, TCHSTR, TATOM, TWORD, TFALSE, TFLOAT = 1, 38, 39, 56, 17, 2
 
-_CODE_BASE = 0o010000
-_P_BASE = 0o005000
+_CODE_BASE = 0o040000                   # code REGION base: blocks load once
+                                        # at stable bases growing upward from
+                                        # here (a PURVEC analogue); the region
+                                        # runs to _DATA_BASE
+_P_BASE = 0o002000
 _TP_BASE = 0o006000
-_DATA_BASE = 0o200000                   # above the largest SAV block: era code
-                                        # blocks run to 48*1024 words (sav.file
-                                        # directory), so 0o10000+0o140000 max;
-                                        # a heap below that gets OVERWRITTEN
-                                        # into any long block's code (SYMANA's
-                                        # 0o26000 words found it: round 85)
+_DATA_BASE = 0o400000                   # marshal heap: above the code region,
+                                        # below the interpreter's 7xxxxx
+                                        # service space.  Persistent-machine
+                                        # era: one heap for the session.
 
 # RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
 # as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
@@ -1172,25 +1173,33 @@ def execute_pcode(interp, rsubr, args, pcode, entry=None):
                          m_base=base)
 
 
-def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
-    """APPLY an RSUBR whose code slot is real machine code (#CODE): lay the
-    code and arguments out in an emulated address space and run it under the
-    MDL calling convention.  The value comes back through FINIS in (A, B).
-    ``entry`` is the word offset to start at, non-zero for pure code shared by
-    a whole package."""
-    if code is None:
-        code = rsubr.items[0]
-    words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
-
-    m = Machine(budget=getattr(interp, "_pdp10_budget", 5_000_000))
+def _machine_for(interp):
+    """The interpreter's ONE persistent Machine (docs/persistent-machine.md):
+    heap, marshalled identity, services, and loaded code blocks live for the
+    session; execute_rsubr re-enters it per call.  Built lazily, once."""
+    m = getattr(interp, "_pdp10_m", None)
+    if m is not None:
+        return m
+    m = Machine(budget=0)
     m._interp = interp                  # the bridge resolves NEWTYPE codes here
     m._bindings = []
-    refbase = [None]
-    for k, w in enumerate(words):
-        m.wr(_CODE_BASE + k, w)
+    m._bind_marks = []
+    m._depth = 0
+    m._blocks = {}                      # id(code uvector) -> stable base
+    m._block_objs = {}                  # keep those objects alive (id reuse)
+    m._code_next = _CODE_BASE
+    m._refareas = {}                    # id(rsubr) -> reference-area address
+    m._refobjs = {}
+    refbase = [None]                    # the RUNNING rsubr's reference area
+    m._refbase = refbase
+    m._cur_rsubr = None
 
     # interpreter space: every release symbol is a potential service address
     syms = _symbol_addresses(interp)
+    m._syms = syms
+    m._glotop_addr = syms.get("GLOTOP")
+    mar = _Marshal(m)
+    m._marshal = mar
 
     def finis(mach):
         """FINIS (uuoh.mcr147 CNTIN1/CONTIN): pop the current frame and
@@ -2328,13 +2337,13 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         _pre = (mach.ac[AC_TP] - 2 * count) & W18
         mach.wr((mach.ac[AC_TB] & W18) + TPSAV,
                 (mach.ac[AC_TP] & ~W18) | _pre)
-        if refbase[0] is not None and \
-                refbase[0] <= e < refbase[0] + 2 * rsubr.length():
+        if refbase[0] is not None and m._cur_rsubr is not None and \
+                refbase[0] <= e < refbase[0] + 2 * m._cur_rsubr.length():
             # MCALL n,off(R): the callee is a REFERENCE-VECTOR element --
             # compiled code calling another user function (possibly itself
             # compiled: execution recurses through APPLY)
             idx = (e - refbase[0]) // 2 + 1
-            target = rsubr.nth(idx)
+            target = m._cur_rsubr.nth(idx)
             if isinstance(target, T.Atom):
                 target = interp.gvals.get((target.name, target.oblist)) or \
                     interp.gval(target.name)
@@ -2408,126 +2417,201 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         m.wr(_tt["INCR1"] + 1, (0o270 << 27) | (AC_D << 23) | c22)
         m.wr(_tt["INCR1"] + 2, (0o270 << 27) | (AC_D << 23) | (c22 + 1))
 
-    # marshal arguments: an argument block, AB an AOBJN pointer over it
-    m._glotop_addr = syms.get("GLOTOP")
-    mar = _Marshal(m)
-    pairs = [mar.pair(a) for a in args]
-    ab = mar.alloc(max(1, 2 * len(pairs)))
-    for k, (tw, vw) in enumerate(pairs):
-        m.wr(ab + 2 * k, tw)
-        m.wr(ab + 2 * k + 1, vw)
-
-    # the reference area: every RSUBR vector element as a (type,value)
-    # pair -- type(k) at R+2(k-1), value(k) at R+2(k-1)+1 over the 1-based
-    # vector elements (KEY=?'s T-atom return and PINFO's CILVAL .OUTCHAN
-    # site agree on this layout)
-    refbase[0] = mar.alloc(2 * rsubr.length())
-    for k in range(1, rsubr.length() + 1):
-        el = rsubr.nth(k)
-        if el is code:
-            tw, vw = (58 << 18), _CODE_BASE          # TCODE
-        else:
-            tw, vw = mar.pair(el)
-        m.wr(refbase[0] + 2 * (k - 1), tw)
-        m.wr(refbase[0] + 2 * (k - 1) + 1, vw)
-    m.ac[AC_R] = refbase[0]
-
-    # SUBRFYed code is location-ABSOLUTE: UNRELATE resolved its M-relative
-    # references against LOC addresses, so every LOC-registered word object
-    # (code, entry tables, item vectors) must live AT that address
-    for addr, obj in getattr(interp, "_loc_objs", {}).items():
-        if isinstance(obj, T._Seq) and \
-                all(isinstance(x, T.Fix) for x in getattr(obj, "items", [])):
-            for k, x in enumerate(obj.items):
-                m.wr(addr + k, x.value & W36)
-
-    # The $T... type words: one per type code, the standard TYPE word compiled
-    # code returns for constants (KEY=?'s FALSE path reads C($TLOSE+TFALSE)).
-    # A zero right half is CORRECT -- muddle.mid.346's TYPMAK emits
-    # `$!T!B=[T!B,,0]`, a literal per type -- so these are not a dispatch table
-    # and nothing belongs in the right half.  (The interpreter's separate type
-    # VECTOR is what carries per-type data: ADDTYP lays down TATOM,,CH+SAT
-    # followed by the name atom, two words per type.)
+    # one-time constant regions ------------------------------------------
+    # The $T... type words: one per type code ($TLOSE+code, self-indexed;
+    # muddle.mid.346's TYPMAK emits `$!T!B=[T!B,,0]`).
     if "$TLOSE" in syms:
         for c in range(0o200):
             m.wr(syms["$TLOSE"] + c, c << 18)
 
-    # M is the RSUBR's OWN code base -- label references are M-relative within
-    # one RSUBR, so pure code shared by a package sets M to the entry, not to
-    # the start of the block
-    # M is the RSUBR's OWN base -- where its M-relative service calls and
-    # returns resolve -- which for an RSUBR-ENTRY into a shared pure block is
-    # the PARENT RSUBR's offset, not the entry point.  cacs.fbin's REACS sits
-    # at PCODE offset 0 with 52 entries at their own offsets; entering
-    # RET-TMP-AC at 1765 with M also 1765 sends every PUSHJ P,n(M) into
-    # garbage.  ``entry`` stays the start PC.
-    m.ac[AC_M] = _CODE_BASE + (m_base if m_base is not None else entry)
-    m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
-    # P starts two words up, with those words zeroed: a synthetic caller frame.
-    # In a live interpreter P is never nearly empty -- whoever called this RSUBR
-    # is still on it -- and compiled code reaches into that space: SEGMNT's
-    # "INCREMENT COMPILER'S COUNT" writes two words below its own return.
-    # Entering from Python there is no such caller, so reserve the room.
-    for _k in range(3):
-        m.wr(_P_BASE + _k, 0)
-    m.ac[AC_P] = _word((-0o200 << 18)) | (_P_BASE + 2)
-    m.ac[AC_TP] = _word((-0o400 << 18)) | (_TP_BASE - 1)
-    # The interpreter's own call frame, as uuoh.mcr147's DMCALL/COMCAL builds
-    # one: seven words on TP (FRAMLN) -- FSAV OTBSAV ABSAV SPSAV PSAV TPSAV
-    # PCSAV -- with TB pointing at the top, and the caller's P saved INTO the
-    # frame rather than pushed (COMCAL enters the RSUBR with JRST (M), never a
-    # PUSHJ).  Only the three words COMCAL fills for the NEW frame are written
-    # here; the rest belong to a caller's frame, which does not exist when the
-    # entry comes from Python.
-    # The caller's TP as DMCALL leaves it (uuoh.mcr147): the arguments are
-    # pushed ON TP, AB is an AOBJN over them THERE, and the frame is built
-    # ABOVE them.  Below the first argument sits the caller's own stack, whose
-    # top is a binding-block marker (TBS, census 49) -- compiled prologues
-    # depend on that: an entry with "OPTIONAL" args scans the types at the
-    # would-be argument slots and tells a supplied pair from the caller's
-    # stack by exactly these marker codes (cacs.fbin's REACS entries test
-    # TBS/TNBS/TINTH/TLOCN).  A zero-typed word there miscounts the arguments.
-    m._push(AC_TP, (49 << 18))                  # the caller's TBS boundary
-    _tp_args = (m.ac[AC_TP] & W18) + 1          # first argument word on TP
-    for tw, vw in pairs:
-        m._push(AC_TP, tw)
-        m._push(AC_TP, vw)
-    ab_tp = _word((-(2 * len(pairs)) << 18)) | (_tp_args if pairs else ab)
-    _tp_pre = m.ac[AC_TP]
-    for _k in range(FRAMLN):
-        m._push(AC_TP, 0)
-    # FSAV OTBSAV ABSAV SPSAV PSAV TPSAV PCSAV at the era offsets -7..-1,
-    # TB one word ABOVE the frame's last word (muddle.mcr291's frame block,
-    # OTBSAV == -6 confirmed by this release's SQUOZE TAB55) -- era-compiled
-    # code reads these offsets directly (newrep's MOVE TB,OTBSAV(TB)), so
-    # the synthetic frame must sit exactly where DMCALL would put it.
-    _tb = ((m.ac[AC_TP] & W18) + 1) & W18
-    m.wr(_tb + FSAV, (4 << 18) | (_CODE_BASE + entry))   # FSAV (TENTRY)
-    m.wr(_tb + OTBSAV, 0)                                # OTBSAV: no caller
-    m.wr(_tb + ABSAV, ab_tp)                             # ABSAV
-    m.wr(_tb + SPSAV, 0)                                 # SPSAV
-    m.wr(_tb + PSAV, m.ac[AC_P])                         # PSAV
-    m.wr(_tb + TPSAV, _tp_pre)                           # TPSAV
-    m.wr(_tb + PCSAV, _word((0o400000 << 18)) |
-         (syms.get("FINIS", 0) & W18))                   # PCSAV
-    m.ac[AC_TB] = _word((m.ac[AC_TP] & ~W18) | _tb)
-    m._tb_bottom = _tb
-    m._bind_marks = []
-    m.ac[AC_AB] = ab_tp
+    interp._pdp10_m = m
+    return m
 
-    m.pc = _CODE_BASE + entry
+
+def _load_block(m, code):
+    """The stable base for a #CODE uvector: loaded once, mapped forever."""
+    key = id(code)
+    base = m._blocks.get(key)
+    if base is None:
+        words = [(w.value if isinstance(w, T.Fix) else 0) & W36
+                 for w in code.items]
+        base = m._code_next
+        if base + len(words) >= 0o360000:   # the LOC region starts there
+            raise MDLError("PDP-10 code region exhausted")
+        for k, w in enumerate(words):
+            m.wr(base + k, w)
+        m._code_next = base + len(words) + 8
+        m._blocks[key] = base
+        m._block_objs[key] = code
+    return base
+
+
+def _boundary_refresh(interp, m, mar):
+    """Outermost-entry coherence, interp -> machine: re-render the element
+    words of registered vectors/uvectors and the GLOTOP cells from current
+    interp state.  (List cells are rendered read-only and not refreshed --
+    docs/persistent-machine.md records the gap.)"""
+    for base, size, orig in list(mar.vecs):
+        try:
+            for k in range(size):
+                tw, vw = mar.pair(orig.nth(k + 1))
+                m.wr(base + 2 * k, tw)
+                m.wr(base + 2 * k + 1, vw)
+        except Exception:
+            pass
+    for base, size, orig in list(mar.uvecs):
+        try:
+            st, off = orig.store, orig.offset
+            for k in range(min(size, len(st) - off)):
+                el = st[off + k]
+                if isinstance(el, T.Fix):
+                    m.wr(base + k, el.value & W36)
+                else:
+                    m.wr(base + k, mar.pair(el)[1] & W36)
+        except Exception:
+            pass
+    if mar.glotop_base is not None:
+        for key, off in list(mar.glotop.items()):
+            cur = interp.gvals.get(key)
+            try:
+                tw, vw = mar.pair(cur) if cur is not None else (0, 0)
+                m.wr(mar.glotop_base + off, tw)
+                m.wr(mar.glotop_base + off + 1, vw)
+            except Exception:
+                pass
+
+
+def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
+    """APPLY an RSUBR whose code slot is real machine code (#CODE) on the
+    interpreter's persistent Machine: re-entrant -- a nested call (compiled
+    -> MCALL -> interp -> compiled) pushes its frame on the SAME stacks,
+    exactly as era MCALL does -- with register file, running-rsubr identity,
+    and the bottom-frame marker saved and restored around each entry.
+    The value comes back through FINIS in (A, B).  ``entry`` is the word
+    offset to start at, non-zero for pure code shared by a whole package."""
+    if code is None:
+        code = rsubr.items[0]
+    m = _machine_for(interp)
+    mar = m._marshal
+    syms = m._syms
+    base = _load_block(m, code)
+
+    # per-entry saved state: everything a suspended outer run needs back
+    saved_ac = list(m.ac)
+    saved = (m.pc, m._cur_rsubr, m._refbase[0],
+             getattr(m, "_tb_bottom", None), m.budget)
+    bind_mark = len(m._bindings)
+    marks_mark = len(m._bind_marks)
+    m._depth += 1
     try:
+        if m._depth == 1:
+            _boundary_refresh(interp, m, mar)
+            # SUBRFYed code is location-ABSOLUTE: every LOC-registered word
+            # object must live AT its address (UNRELATE resolved against it)
+            for addr, obj in getattr(interp, "_loc_objs", {}).items():
+                if isinstance(obj, T._Seq) and \
+                        all(isinstance(x, T.Fix)
+                            for x in getattr(obj, "items", [])):
+                    for k, x in enumerate(obj.items):
+                        m.wr(addr + k, x.value & W36)
+        m.budget = m.steps + getattr(interp, "_pdp10_budget", 5_000_000)
+
+        pairs = [mar.pair(a) for a in args]
+        ab = mar.alloc(max(1, 2 * len(pairs)))
+        for k, (tw, vw) in enumerate(pairs):
+            m.wr(ab + 2 * k, tw)
+            m.wr(ab + 2 * k + 1, vw)
+
+        # the reference area: every RSUBR vector element as a (type,value)
+        # pair over the 1-based elements; built ONCE per rsubr, reused
+        rkey = id(rsubr)
+        ref = m._refareas.get(rkey)
+        if ref is None:
+            ref = mar.alloc(2 * rsubr.length())
+            for k in range(1, rsubr.length() + 1):
+                el = rsubr.nth(k)
+                if el is code:
+                    tw, vw = (58 << 18), base            # TCODE
+                else:
+                    tw, vw = mar.pair(el)
+                m.wr(ref + 2 * (k - 1), tw)
+                m.wr(ref + 2 * (k - 1) + 1, vw)
+            m._refareas[rkey] = ref
+            m._refobjs[rkey] = rsubr
+        m.ac[AC_R] = ref
+        m._refbase[0] = ref
+        m._cur_rsubr = rsubr
+
+        # M is the RSUBR's OWN base -- for an RSUBR-ENTRY into a shared pure
+        # block, the PARENT's offset, not the entry point
+        m.ac[AC_M] = base + (m_base if m_base is not None else entry)
+        m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
+        if m._depth == 1:
+            # fresh stacks with a synthetic caller frame; P gets two zeroed
+            # words of caller room (SEGMNT writes below its own return)
+            for _k in range(3):
+                m.wr(_P_BASE + _k, 0)
+            m.ac[AC_P] = _word((-0o1700 << 18)) | (_P_BASE + 2)
+            m.ac[AC_TP] = _word((-0o24000 << 18)) | (_TP_BASE - 1)
+        # else: NESTED entry -- continue on the CURRENT stacks, era MCALL
+        # semantics; the suspended caller's state is in saved_ac
+        # DMCALL's stack image: TBS boundary marker, the argument pairs ON
+        # TP, AB an AOBJN over them there, the FRAMLN-word frame above, TB
+        # one word past the frame top (era offsets FSAV..PCSAV = -7..-1)
+        m._push(AC_TP, (49 << 18))                  # the caller's TBS boundary
+        _tp_args = (m.ac[AC_TP] & W18) + 1          # first argument word on TP
+        for tw, vw in pairs:
+            m._push(AC_TP, tw)
+            m._push(AC_TP, vw)
+        ab_tp = _word((-(2 * len(pairs)) << 18)) | (_tp_args if pairs else ab)
+        _tp_pre = m.ac[AC_TP]
+        for _k in range(FRAMLN):
+            m._push(AC_TP, 0)
+        _tb = ((m.ac[AC_TP] & W18) + 1) & W18
+        m.wr(_tb + FSAV, (4 << 18) | (base + entry))         # FSAV (TENTRY)
+        m.wr(_tb + OTBSAV, 0)                                # OTBSAV: no caller
+        m.wr(_tb + ABSAV, ab_tp)                             # ABSAV
+        m.wr(_tb + SPSAV, 0)                                 # SPSAV
+        m.wr(_tb + PSAV, m.ac[AC_P])                         # PSAV
+        m.wr(_tb + TPSAV, _tp_pre)                           # TPSAV
+        m.wr(_tb + PCSAV, _word((0o400000 << 18)) |
+             (syms.get("FINIS", 0) & W18))                   # PCSAV
+        m.ac[AC_TB] = _word((m.ac[AC_TP] & ~W18) | _tb)
+        m._tb_bottom = _tb
+        m.ac[AC_AB] = ab_tp
+
+        m.pc = base + entry
         reason = m.run()
+        if reason != "FINIS":
+            raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
+        result = _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
+        if m._depth == 1:
+            _boundary_reflect(interp, m, mar)
+        return result
     finally:
-        while m._bindings:                      # never leak SPECIAL bindings
+        while len(m._bindings) > bind_mark:     # never leak SPECIAL bindings
             try:
                 _e = m._bindings.pop()
+                if isinstance(_e, tuple):
+                    st = getattr(m, "_spec_cells", {}).get(_e[1])
+                    if st and _e[0] in st:
+                        st.remove(_e[0])
                 interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
             except Exception:
                 pass
-    if reason != "FINIS":
-        raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
-    if mar.glotop_base is not None:             # reflect compiled SETGs
+        del m._bind_marks[marks_mark:]
+        m.ac[:] = saved_ac
+        (m.pc, m._cur_rsubr, m._refbase[0],
+         m._tb_bottom, m.budget) = saved
+        m._depth -= 1
+
+
+def _boundary_reflect(interp, m, mar):
+    """Outermost-exit coherence, machine -> interp: compiled SETGs through
+    GLOTOP cells, vector element writes, uvector element writes -- the
+    latter resolved through the handle map / element type, never blindly
+    as FIXes (round 86's ALLACS lesson)."""
+    if mar.glotop_base is not None:
         for key, off in mar.glotop.items():
             tw = m.core.get(mar.glotop_base + off)
             vw = m.core.get(mar.glotop_base + off + 1)
@@ -2540,28 +2624,44 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                     interp.gvals[key] = _unmarshal(m, tw or 0, vw or 0)
             except Exception:
                 pass
-    for base, size, orig in mar.vecs:           # reflect vector element writes
+    for base, size, orig in mar.vecs:
         for k in range(size):
             tw = m.core.get(base + 2 * k)
             vw = m.core.get(base + 2 * k + 1)
             if tw is None and vw is None:
                 continue
-            cur_tw, cur_vw = mar.pair(orig.nth(k + 1))
-            if tw != cur_tw or vw != cur_vw:
-                try:
+            try:
+                cur_tw, cur_vw = mar.pair(orig.nth(k + 1))
+                if tw != cur_tw or vw != cur_vw:
                     orig.set(k + 1, _unmarshal(m, tw if tw is not None else cur_tw,
                                                vw if vw is not None else cur_vw))
-                except MDLError:
-                    pass
-    for base, size, orig in mar.uvecs:          # reflect mutation back
+            except MDLError:
+                pass
+            except Exception:
+                pass
+    objs = getattr(m, "_objects", {})
+    for base, size, orig in mar.uvecs:
         st, off = orig.store, orig.offset
         for k in range(min(size, len(st) - off)):
             w = m.core.get(base + k)
-            if w is not None:
-                cur = st[off + k]
-                if not (isinstance(cur, T.Fix) and (cur.value & W36) == w):
-                    st[off + k] = T.Fix(_sgn(w))
-    return _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
+            if w is None:
+                continue
+            cur = st[off + k]
+            if isinstance(cur, T.Fix):
+                if (cur.value & W36) != w:
+                    hit = objs.get(w) if (w >> 18) == 0 and w else None
+                    st[off + k] = hit if hit is not None else T.Fix(_sgn(w))
+            else:
+                try:
+                    if (mar.pair(cur)[1] & W36) == w:
+                        continue                     # unchanged handle
+                except Exception:
+                    pass
+                hit = objs.get(w) if (w >> 18) == 0 and w else None
+                if hit is not None:
+                    st[off + k] = hit
+                # a changed word with no handle: leave the structured
+                # element -- a raw overwrite would be the old degradation
 
 
 def apply_fixups(interp, code, fixups):

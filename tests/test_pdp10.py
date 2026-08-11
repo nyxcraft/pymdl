@@ -705,7 +705,7 @@ def test_rsubr_entry_enters_at_its_own_offset():
     from pymdl.pdp10 import _symbol_addresses
     syms = _symbol_addresses(ip)
     finis, mpopj = syms["FINIS"], syms["MPOPJ"]
-    BASE = 0o10000                                   # _CODE_BASE
+    from pymdl.pdp10 import _CODE_BASE as BASE       # first block loads here
     def ret_fix(off, n):
         # a real TITLE shape: PUSHJ to the internal entry with JRST FINIS as
         # its return, then the MPOPJ protocol (SUBM M,(P) in, JRST MPOPJ out)

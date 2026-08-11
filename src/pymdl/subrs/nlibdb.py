@@ -526,7 +526,9 @@ def s_iloc(interp, args):
     tab = interp.__dict__.setdefault("_loc_tab", {})
     key = id(args[0]) if args else 0
     if key not in tab:
-        free = interp.__dict__.setdefault("_loc_free", [0o400000])
+        # the LOC region sits between the persistent machine's code region
+        # (which grows from 0o40000) and its marshal heap at 0o400000
+        free = interp.__dict__.setdefault("_loc_free", [0o360000])
         tab[key] = free[0]
         interp.__dict__.setdefault("_loc_objs", {})[tab[key]] = args[0]
         try:
