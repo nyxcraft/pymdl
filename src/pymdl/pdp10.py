@@ -529,6 +529,11 @@ _DATA_BASE = 0o400000                   # marshal heap: above the code region,
                                         # below the interpreter's 7xxxxx
                                         # service space.  Persistent-machine
                                         # era: one heap for the session.
+_GCTOP = 0o677000                       # the heap's FRETOP: the last address
+                                        # below the interpreter's own cells
+                                        # ($TLOSE at 0o700000, GCDUMP, the
+                                        # service space).  alloc() past this
+                                        # trampled the $T type-word cells.
 
 # RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
 # as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
@@ -572,6 +577,13 @@ class _Marshal:
     def alloc(self, n):
         a = self.free
         self.free += n
+        if self.free > _GCTOP:
+            # the marshal heap runs [_DATA_BASE, _GCTOP) -- FRETOP, exactly
+            # the boundary the era's GC defended.  Crossing it silently
+            # trampled the $T cells at 0o700000 (a compile run's boundary
+            # refreshes re-marshalled the big tables until the bump pointer
+            # walked into them); fail the way the era fails, loudly.
+            raise MDLError("PDP-10 bridge: marshal heap exhausted (FRETOP)")
         return a
 
     def pair(self, obj):
@@ -595,11 +607,23 @@ class _Marshal:
                 self.m.wr(addr, obj.value & W36)
             return (79 << 18), addr
         if isinstance(obj, T.String):
+            # cached by identity: an MDL STRING's length never changes (PUT
+            # replaces characters), so the words are rebuilt in place on a
+            # re-marshal.  Allocating fresh per pair() call let the boundary
+            # refresh burn the heap linearly across a compile run.
             s = obj.value
-            addr = self.alloc((len(s) + 4) // 5 or 1)
-            for k, ch in enumerate(s):
-                a = addr + k // 5
-                self.m.wr(a, self.m.rd(a) | ((ord(ch) & 0x7F) << _SH[k % 5]))
+            nw = (len(s) + 4) // 5 or 1
+            key = id(obj)
+            addr = self.handles.get(key)
+            if addr is None:
+                addr = self.alloc(nw)
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+            for k in range(nw):
+                w = 0
+                for j, ch in enumerate(s[5 * k:5 * k + 5]):
+                    w |= (ord(ch) & 0x7F) << _SH[j]
+                self.m.wr(addr + k, w)
             # 440700,,addr: "before the first byte of word addr" -- the first
             # ILDB steps P to 29 and reads char 0 from addr itself (mdlsave's
             # decode convention, run in reverse)
@@ -703,25 +727,53 @@ class _Marshal:
             n = len(items)
             if n == 0:
                 return (code << 18), 0
-            cells = self.alloc(2 * n)
-            self.handles[key] = cells
-            self.m._objects[cells] = obj
-            for k, el in enumerate(items):
-                here = cells + 2 * k
-                nxt = (here + 2) if k + 1 < n else 0
-                tw, vw = self.pair(el)
+            # per-NODE cells: every cons cell of the chain gets ONE machine
+            # image, keyed by node identity, so a REST tail marshals to the
+            # SAME address the parent chain's walk reaches -- compiled CAME
+            # on list tails is address equality, the era's own semantics
+            # (CODGEN's STACK:L walks .STK toward a tail stored in ADDR-SYM;
+            # a separately-rendered tail never compares equal and the walk
+            # RESTs off the end into CERR2).  Rendering node-by-node also
+            # unifies chains shared through PUTREST in either render order.
+            node = obj
+            head_addr = 0
+            prev = None
+            for k in range(n):
+                naddr = (self.handles.get(id(node))
+                         if (node is not None and node is not obj) else None)
+                if naddr is not None:       # tail already rendered: link it
+                    if prev is not None:
+                        self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | naddr)
+                        self.m._cell_w0[prev] = self.m.rd(prev)
+                    else:
+                        head_addr = naddr
+                    break
+                here = self.alloc(2)
+                if node is not None:
+                    self.handles[id(node)] = here
+                    self.m._objects[here] = node
+                if prev is None:
+                    head_addr = here
+                else:
+                    self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | here)
+                    self.m._cell_w0[prev] = self.m.rd(prev)
+                tw, vw = self.pair(items[k])
                 if tw & W18:
                     blk = self.alloc(2)
                     self.m.wr(blk, tw)
                     self.m.wr(blk + 1, vw)
-                    self.m.wr(here, (18 << 18) | nxt)          # TDEFER
+                    self.m.wr(here, (18 << 18))                # TDEFER
                     self.m.wr(here + 1, blk)
                 else:
-                    self.m.wr(here, (tw & ~W18 & W36) | nxt)
+                    self.m.wr(here, (tw & ~W18 & W36))
                     self.m.wr(here + 1, vw)
                 self.m._list_cells[here] = (obj, k)
                 self.m._cell_w0[here] = self.m.rd(here)   # to detect splices
-            return (code << 18), cells
+                prev = here
+                nxt_node = node._rest() if hasattr(node, "_rest") else None
+                node = nxt_node
+            self.handles[key] = head_addr
+            return (code << 18), head_addr
         if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR":
             # a uniform vector: AOBJN pointer -(n),,addr, ONE WORD per element.
             # For words the element word is the value itself (written back
@@ -735,7 +787,18 @@ class _Marshal:
             # P register.
             items = obj.items
             n = len(items)
-            addr = self.alloc(max(1, n) + 1)       # +1: the UTYPE dope word
+            # cached by identity (a UVECTOR's length is fixed); elements are
+            # rewritten in place on every marshal so the machine view stays
+            # current.  Fresh-per-call allocation burned the heap: a compile
+            # run's boundary refreshes re-marshalled ALLACS and the template
+            # tables until the bump pointer walked into the $T region.
+            key = id(obj)
+            addr = self.handles.get(key)
+            fresh = addr is None
+            if fresh:
+                addr = self.alloc(max(1, n) + 1)   # +1: the UTYPE dope word
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
             allfix = all(isinstance(x, T.Fix) for x in items)
             for k, x in enumerate(items):
                 if isinstance(x, T.Fix):
@@ -754,7 +817,7 @@ class _Marshal:
                 from .subrs.spec_subrs import _TYPMAK_CODE as _TMC
                 ut = sess2.get(tn2) or _TMC.get(tn2) or _TYPE_CODES.get(tn2, 0)
             self.m.wr(addr + n, _word((ut & 0o17777) << 18))
-            if allfix:
+            if allfix and fresh:
                 self.uvecs.append((addr, n, obj))   # write-back only for words
             return (19 << 18), _word((-n << 18)) | addr        # TUVEC
         if isinstance(obj, T.Fix) and (
@@ -987,11 +1050,13 @@ def _unmarshal(m, typeword, value):
             obj, k = hit
             return obj.view(k) if k else obj
         items = []
+        addrs = []
         seen = 0
         while cell and seen < 100000:
             w0 = m.rd(cell)
             w1 = m.rd(cell + 1)
             ec = (w0 >> 18) & 0o17777
+            addrs.append((cell, w0))
             if ec == 18:                        # TDEFER: real pair elsewhere
                 items.append(_unmarshal(m, m.rd(w1 & W18), m.rd((w1 & W18) + 1)))
             else:
@@ -999,12 +1064,37 @@ def _unmarshal(m, typeword, value):
             cell = w0 & W18
             seen += 1
         if code == 12:
-            return T.Form(items)
-        if code == 17:
-            return T.False_(items)
-        out = T.List(items)
-        if code in (13, 14, 68):
-            out.type_name = {13: "SEGMENT", 14: "FUNCTION", 68: "DECL"}[code]
+            out = T.Form(items)
+        elif code == 17:
+            out = T.False_(items)
+        else:
+            out = T.List(items)
+            if code in (13, 14, 68):
+                out.type_name = {13: "SEGMENT", 14: "FUNCTION",
+                                 68: "DECL"}[code]
+        # close the identity circle for a machine-born chain: remember these
+        # CELLS as this object's own render, per node, both directions --
+        # the next unmarshal of any tail returns the same object, and a
+        # re-marshal reuses the same addresses.  Without this, every
+        # boundary crossing re-rendered the chain and a stored tail address
+        # (CODGEN's ADDR-SYM keeps tails of the .STK stack model; STACK:L's
+        # walk compares addresses) never matched the fresh cells.
+        mar = getattr(m, "_marshal", None)
+        if mar is not None and items:
+            node = out
+            for k, (ca, w0) in enumerate(addrs):
+                m._list_cells.setdefault(ca, (out, k))
+                m._cell_w0.setdefault(ca, w0)
+                if node is not None:
+                    # register the id ONLY when _objects actually takes the
+                    # node (holding it alive): a transient node registered
+                    # by id but not held dies, its id gets reused by an
+                    # unrelated object, and that object then marshals to a
+                    # stale list cell -- nondeterministic corruption.
+                    if ca not in m._objects:
+                        m._objects[ca] = node
+                        mar.handles[id(node)] = ca
+                    node = node._rest() if hasattr(node, "_rest") else None
         return out
     if code == 17:
         return T.False_()
@@ -1634,24 +1724,40 @@ def _machine_for(interp):
 
     def seglst(mach):
         """SEGLST (eval.mcr111:1851): the direct-LIST terminator.  TYPSEG
-        splices the segment in (A,B) onto TP, AOSing the caller's count at
-        (P)-2 per element (the SEGMNT frame); then SEGLS1 conses COUNT pairs
-        off TP into a LIST -- ICONS right-to-left -- and returns it in (A,B).
-        Compiled (a b !.c) pushes a, b and its count, then calls this once."""
+        classifies the segment in (A,B); for a LIST (kind 0, JUMPN C not
+        taken) the era does NOT copy -- SEGLS1 conses the caller's COUNT
+        pairs off TP directly ONTO the segment, MOVEI E,(B): the trailing
+        LIST segment is SHARED, ch7's own rule.  CODGEN counts on it:
+        (0 !.STK) leaves .STK as the new model's literal tail, so the
+        tails ADDR-SYM stores stay ==? (address-equal) to what STACK:L's
+        walk reaches; a copied tail sent the walk off the end into CERR2.
+        A non-LIST segment (SEGLS2) walks NXTELM copying elements, then
+        conses onto ()."""
         obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
-        if isinstance(obj, T.String):
-            items = [T.Character(c) for c in obj.value]
+        share = (isinstance(obj, T._Seq) and obj.primtype == "LIST"
+                 and not isinstance(obj, T.String))
+        if share:
+            tail = obj
+            extra = 0
         else:
-            items = list(getattr(obj, "items", []))
-        for el in items:
-            tw, vw = mar.pair(el)
-            mach._push(AC_TP, _word(tw))
-            mach._push(AC_TP, _word(vw))
+            if isinstance(obj, T.String):
+                items = [T.Character(c) for c in obj.value]
+            else:
+                items = list(getattr(obj, "items", []))
+            for el in items:
+                tw, vw = mar.pair(el)
+                mach._push(AC_TP, _word(tw))
+                mach._push(AC_TP, _word(vw))
+            tail = T.List([])
+            extra = len(items)
         cnt_addr = (mach.ac[AC_P] - 2) & W18
-        total = _sgn(mach.rd(cnt_addr)) + len(items)
+        total = _sgn(mach.rd(cnt_addr)) + extra
         elems = _tp_pairs(mach, max(0, total))
         mach.wr(cnt_addr, _word(-1))
-        _popj_return(mach, T.List(elems))
+        out = tail
+        for el in reversed(elems):
+            out = _apply_subr("CONS", [el, out])
+        _popj_return(mach, out)
 
     def cinser(mach):
         """CINSER: the compiled INSERT -- SUBRTY: (,INSERT!- 2 ATOM ()
@@ -2197,9 +2303,20 @@ def _machine_for(interp):
         """A one-argument compiled entry.  COMPIL;SUBRTY declares this shape as
         ``(,NAME!- 1 ANY () ((,AC-A ,AC-B)) <> |Cxxx)`` -- the lone argument
         arrives as a (type,value) pair in A/B -- and reader.mcr342 confirms it:
-        CNXTC1 pushes exactly A then B on TP before PUSHJing INXTRD."""
+        CNXTC1 pushes exactly A then B on TP before PUSHJing INXTRD.
+
+        But INXTRD/IREADC then take the channel from the VALUE word ALONE
+        (``MOVE B,(TP)``); the type word is never looked at.  BOPHAC's OPCS
+        scan loop counts on that: it PUSHJs CREDC1 with A still holding the
+        TCHRS type word of the character CNXTC1 just returned, reloading
+        only B (SKIPA B,0(TP)).  Honoring the A word there built a CHARACTER
+        instead of the channel, READCHR never consumed, and the scan spun
+        until the budget killed the fload -- silently, mid-file (comcod's
+        MAKE:TAG and everything after its first ``|``-literal never loaded).
+        Resolve era-style: the value word IS the channel."""
         def svc(mach):
-            arg = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+            arg = _unmarshal(mach, (_TYPE_CODES["CHANNEL"] << 18),
+                             mach.ac[AC_B])
             _popj_return(mach, _apply_subr(subr_name, [arg]))
         return svc
 

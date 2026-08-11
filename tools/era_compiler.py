@@ -265,10 +265,16 @@ def stage_fbins(root):
     # .OBLIST to [ICC CC INITIAL ROOT], so an ambient USE never reaches a
     # wrapped file's read path -- IF-NOT read in cdrive must find MACROS'
     # entry atom, not intern a fresh one on ICC
-    CC = ('<PACKAGE "CC" "ICC" 13 157>\n'
-          # bpcomp's list minus SORTX, which this mdllib does not carry --
-          # a USE of a missing library errors and aborts the whole file
-          '<USE "MACROS" "DOW" "DATIME" "TIMFCN">\n')
+    # Each module opens a package NAMED AFTER ITSELF with the SHARED "ICC"
+    # internal oblist (the engine PACKAGE honors the explicit internal
+    # name): the name REGISTERS -- so npck USE stops wholesale-refloading
+    # modules every time any file USEs them, which re-clobbered ownership
+    # (fcompil's USE re-read all of pass1) -- while every internal still
+    # unifies on ICC, the round-86 CC lesson.
+    LIBUSE = '<USE "MACROS" "DOW" "DATIME" "TIMFCN">\n'
+    def CCHDR(nm):
+        return ('<PACKAGE "%s" "ICC" 13 157>\n' % nm) + LIBUSE
+    CC = CCHDR("CC")
     wrapped = 0
     for mod, leaf in sorted(FBINS.items()):
         fb = os.path.join(_NCOMPI, leaf)
@@ -292,13 +298,20 @@ def stage_fbins(root):
             src = open(p, encoding="latin-1", errors="replace").read()
         except OSError:
             continue
-        if not re.match(r'\s*<PACKAGE\s+"', src) or src.startswith(CC):
+        if not re.match(r'\s*<PACKAGE\s+"', src) or "\"ICC\"" in src[:80]:
             continue
+        mname = re.match(r'\s*<PACKAGE\s+"([A-Z0-9-]+)"', src).group(1)
         src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
         # header ENTRY forms only -- column 0, plain atom lists.  The
         # <DEFINE <ENTRY COMPILE> ...> idiom nests an ENTRY form mid-line
         # (cdrive.mud), and eating THAT leaves a nameless DEFINE.
         src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
+        # same BLOCK-ROOT rule as the root drivers: ncomfi/prntyp are ALSO
+        # staged into compil/ under both names, and the autoload chain reads
+        # those copies -- a surviving <BLOCK (<ROOT>)> prologue interns
+        # COMPILE on ROOT and blocks cdrive's ENTRY
+        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src,
+                     count=1)
 
         # USE lists carry two kinds of names: staged compiler modules,
         # whose visibility one namespace makes moot, and LIBRARY packages
@@ -346,6 +359,47 @@ def stage_fbins(root):
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix2, src)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
         open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
+    # nested floads inside era binaries: case.fbin floads COMPIL;PRCOD NBIN
+    # (a single compiled PRIM-CODE uvector, byte-identical across four
+    # sibling corpus snapshots -- 9006255's own copy is the one gap);
+    # fcompil.mud floads COMFIL.MUD, and ncompi carries comfil.fbin.  Both
+    # reads happen INSIDE the CC package, exactly where the era read them,
+    # so they stage raw -- no wrapper.
+    _corpus = os.path.dirname(_NCOMPI)
+    _prcod = os.path.join(os.path.dirname(_corpus), "9000679",
+                          "compil", "prcod.nbin.1")
+    if os.path.isfile(_prcod):
+        with open(_prcod, "rb") as fsrc, \
+             open(os.path.join(cdir, "prcod.nbin"), "wb") as fdst:
+            fdst.write(fsrc.read())
+    _comfil = os.path.join(_NCOMPI, "comfil.fbin")
+    if os.path.isfile(_comfil):
+        _cf = open(_comfil, "rb").read()
+        # fcompil's <FLOAD "COMFIL.MUD"> resolves in the CURRENT sname
+        # (COMPIL;), root kept too for the encomf-at-root shape
+        for _dst in (os.path.join(root, "comfil.mud"),
+                     os.path.join(cdir, "comfil.mud")):
+            with open(_dst, "wb") as fdst:
+                fdst.write(_cf)
+    # comfil.fbin in turn floads NCOMPI;GETORD FBIN and NCOMPI;SNMSET FBIN,
+    # both in ncompi itself
+    _ncdir = os.path.join(root, "ncompi")
+    if not os.path.isdir(_ncdir):
+        os.makedirs(_ncdir)
+    for _leaf in ("getord.fbin", "snmset.fbin"):
+        _src = os.path.join(_NCOMPI, _leaf)
+        if os.path.isfile(_src):
+            with open(_src, "rb") as fsrc, \
+                 open(os.path.join(_ncdir, _leaf), "wb") as fdst:
+                fdst.write(fsrc.read())
+    # pass1.fbin floads SBRNAM NBIN from COMPIL; -- same sibling snapshot,
+    # byte-identical across the corpus copies checked
+    _sbrnam = os.path.join(os.path.dirname(_corpus), "9000679",
+                           "compil", "sbrnam.nbin.1")
+    if os.path.isfile(_sbrnam):
+        with open(_sbrnam, "rb") as fsrc, \
+             open(os.path.join(cdir, "sbrnam.nbin"), "wb") as fdst:
+            fdst.write(fsrc.read())
     # the mode marker: load() switches to the era's own 1comp/2comp order,
     # under which every compiled definition lands AFTER its interpreted
     # source-fallback shadow
@@ -452,6 +506,36 @@ def load(root, verbose=True):
                "CACS", "COMCOD", "PEEPH"]
         order = [nm for nm in era if nm in order] + \
                 [nm for nm in order if nm not in era]
+        # every module name TRANSLATEs to CC: USE then finds the package
+        # registered and SPLICES instead of wholesale-refloading the module
+        # file (fcompil's USE re-read all of pass1, re-clobbering ownership);
+        # the loading itself is explicit FLOADs in era order -- 1comp.load's
+        # own MAPF shape
+        # the libraries FIRST, one by one (a multi-name USE dies whole if
+        # one member errors, and inside a resilient fload the failure is
+        # silent -- IF-NOT then never gets its macro)
+        for _lib in ("MACROS", "DOW", "DATIME", "TIMFCN"):
+            _r = ev('<USE "%s">' % _lib)
+            if verbose and _r.startswith(("MDLError", "Unbound")):
+                print("   lib %-8s %s" % (_lib, _r[:60]))
+        for _nm in order:
+            ev('<TRANSLATE "%s" "CC">' % _nm)
+        # REDEFINE T for the module floads: our order loads COMPDEC's
+        # interpreted MANIFESTs before the fbins (the source-staged modules
+        # need its read-time macros), so pass1.fbin's own SETGs of the same
+        # constants hit ALREADY-MANIFEST -- structures re-read are never ==?.
+        # The era's 1comp MAPF never pre-loaded COMPDEC, so it never faced
+        # the collision; REDEFINE is ch14.5.1's own escape, last-load wins
+        # exactly as the era's fbin values were the only ones.
+        ev('<SET REDEFINE T>')
+        for _nm in order:
+            _r = ev('<FLOAD "COMPIL;%s MUD">' % _nm, 600)
+            if verbose and _r.startswith(("MDLError", "Unbound", "TimeoutE")):
+                print("   fload %-8s %s" % (_nm, _r[:60]))
+            if os.environ.get("EC_CKPT"):
+                print("   ckpt  %-8s assigned=%s" % (_nm,
+                      ev("<GASSIGNED? %s>" % _nm)[:20]))
+        ev('<SET REDEFINE <>>')
         # bpcomp.load's own top-level library USE -- macros.fbin is the only
         # definer of IF-NOT/IF, and under CC nothing else pulls the chain in
         ev('<USE "MACROS" "DOW" "DATIME" "TIMFCN">')
