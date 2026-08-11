@@ -14,11 +14,6 @@ import era_compiler as EC, pymdl
 from pymdl import eval as _ev
 from pymdl import pdp10 as P
 from pymdl.reader import Reader
-EC.stage("/tmp/pymdl-era-fbin")
-EC.stage_fbins("/tmp/pymdl-era-fbin")
-ip, ev = EC.load("/tmp/pymdl-era-fbin")
-ip._deep_newtypes = True
-ip._pdp10_budget = 100_000_000
 EV = []
 ALLOCS = []
 WRJ = {}
@@ -35,7 +30,20 @@ def alloc(self, n):
     ALLOCS.append((r, n))
     return r
 P._Marshal.alloc = alloc
+
+EC.stage("/tmp/pymdl-era-fbin")
+EC.stage_fbins("/tmp/pymdl-era-fbin")
+ip, ev = EC.load("/tmp/pymdl-era-fbin")
+ip._deep_newtypes = True
+ip._pdp10_budget = 100_000_000
 from pymdl import types as T
+import collections
+RING = collections.deque(maxlen=50)
+_st = P.Machine.step
+def step(self):
+    RING.append((self.pc, self.rd(self.pc) & P.W36))
+    _st(self)
+P.Machine.step = step
 _um = P._unmarshal
 def um(m, tw, vw):
     r = _um(m, tw, vw)
@@ -47,11 +55,37 @@ def um(m, tw, vw):
         a = vw & P.W18
         print("=== sick at %o (tw=%012o) ===" % (a, tw & P.W36))
         cov = [(r0, n0) for r0, n0 in ALLOCS if r0 <= a < r0 + n0]
-        print("covering allocs:", [(oct(r0), n0) for r0, n0 in cov[-3:]])
+        print("covering allocs (post-load only):",
+              [(oct(r0), n0) for r0, n0 in cov[-3:]])
+        cr = m._cur_rsubr
+        if cr is not None:
+            print("running rsubr len=%d; items around 275(R)//2:" % cr.length())
+            for i in (94, 95, 96):
+                if 1 <= i <= cr.length():
+                    el = cr.nth(i)
+                    if getattr(el, "type_name", "") == "LOCR":
+                        print("  item %d LOCR key=%s" %
+                              (i, getattr(el, "key", "?")))
+                        try:
+                            gv = ip.gvals.get(el.key)
+                            print("    gval: type=%s items=%s" %
+                                  (getattr(gv, "type_name", "?"),
+                                   [getattr(x, "type_name", "?")
+                                    for x in getattr(gv, "items", [])[:4]]))
+                        except Exception as e2:
+                            print("    gval err:", e2)
+                    print("  item %d: type=%s %s" %
+                          (i, getattr(el, "type_name", "?"),
+                           [getattr(x, "type_name", "?") + ":" +
+                            str(getattr(x, "name", getattr(x, "value", "")))[:16]
+                            for x in getattr(el, "items", [])[:4]]))
         for k in range(6):
             j = WRJ.get(a + k)
             print("  word %o: journal=%s" %
                   (a + k, ("pc=%o val=%012o" % j) if j else "NEVER WRITTEN"))
+        print("last PCs before the sick unmarshal:")
+        for pc2, w in list(RING):
+            print("  %06o %012o" % (pc2, w))
     return r
 P._unmarshal = um
 comp = None

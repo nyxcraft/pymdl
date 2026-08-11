@@ -529,6 +529,12 @@ _DATA_BASE = 0o400000                   # marshal heap: above the code region,
                                         # below the interpreter's 7xxxxx
                                         # service space.  Persistent-machine
                                         # era: one heap for the session.
+_GCTOP = 0o677000                       # in-line GC-frontier region top:
+                                        # compiled code allocates DOWNWARD
+                                        # from the FRETOP cell (era GC-space
+                                        # semantics); the region runs down
+                                        # toward the marshal heap, whose
+                                        # growth it must never meet
 
 # RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
 # as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
@@ -626,12 +632,16 @@ class _Marshal:
             return (TATOM << 18), _word((-blocklen) << 18) | addr
         if isinstance(obj, T.Vector) and (
                 obj.type_name in ("VECTOR", "TUPLE")
-                or (getattr(obj, "primtype", None) == "VECTOR"
-                    and getattr(getattr(self.m, "_interp", None),
-                                "_deep_newtypes", False))):
-            # NEWTYPE vectors get the real layout only under _deep_newtypes
-            # (the fbin configuration, where compiled code reads their slots
-            # directly -- round 82).  Rendering every node graph per call is
+                or getattr(obj, "primtype", None) == "VECTOR"):
+            # NEWTYPE vectors ALWAYS get the real layout now: the
+            # _deep_newtypes flag is retired.  Its cost rationale died with
+            # the persistent machine (render-once), and the flag itself
+            # became a corruption source: a shallow ONE-WORD handle rendered
+            # while it was off, then reused by the deep render after it was
+            # flipped on, produced an AOBJN over a handle cell with no
+            # elements ever written (round 86's PDEFAULT pair).  One render
+            # discipline, one handles map.
+            # (Previous rationale, round 82: compiled code reads slots
             # prohibitive for configurations that never read the slots; the
             # durable answer is a persistent machine with a shared heap, the
             # era's own model, recorded as the next architectural step.
@@ -1060,9 +1070,11 @@ def _unmarshal(m, typeword, value):
         v = T.Vector([_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1))
                       for k in range(npairs)])
         born[addr] = v
-        if mar is not None:
-            mar.vecs.append((addr, npairs, v))
-            m._objects.setdefault(addr, v)
+        # NOT registered in mar.vecs: a born twin's items snapshot memory at
+        # first sight, and letting boundary refresh RENDER them wrote that
+        # snapshot (zeros, for a construct-then-fill object) back over the
+        # healthy original's words -- the twin READS memory on every hit,
+        # it must never write it (round 86, the PDEFAULT cell zeroing).
         return v
     if code == 19:                              # TUVEC: AOBJN -(n),,addr
         n = ((1 << 18) - (value >> 18)) & W18
@@ -2458,6 +2470,16 @@ def _machine_for(interp):
     # one-time constant regions ------------------------------------------
     # The $T... type words: one per type code ($TLOSE+code, self-indexed;
     # muddle.mid.346's TYPMAK emits `$!T!B=[T!B,,0]`).
+    # The in-line GC-frontier cells: era compiled code allocates its output
+    # structures by bumping FRETOP directly (specs.mcr094 initializes the
+    # cell to its GC-space top; allocation takes words DOWNWARD from it).
+    # An uninitialized cell hands compiled arithmetic zeros and every
+    # inline-allocated product is a fabricated pointer (the round-86
+    # persistent-machine frontier).  Give it a machine-owned region well
+    # clear of the marshal heap.
+    if "FRETOP" in syms:
+        m.wr(syms["FRETOP"], _GCTOP)
+
     if "$TLOSE" in syms:
         for c in range(0o200):
             m.wr(syms["$TLOSE"] + c, c << 18)
