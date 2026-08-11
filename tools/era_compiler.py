@@ -357,6 +357,10 @@ def load(root, verbose=True):
     """Load the compiler; returns the interpreter."""
     signal.signal(signal.SIGALRM, _alarm)
     ip = pymdl.new_interpreter()
+    if os.path.isfile(os.path.join(root, "ccmode")):
+        # FBIN mode renders NEWTYPE vectors deep, and the choice must be
+        # fixed BEFORE the persistent machine first builds
+        ip._deep_newtypes = True
     ip.out = io.StringIO()
     ip._file_root = root
     load_tool(ip, "OP")
