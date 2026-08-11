@@ -435,7 +435,8 @@ def test_refcall_and_nth_rest(tmp_path):
     # the RSUBR's OWN references -- machine code calling another user
     # function (here an interpreted FUNCTION; a compiled one recurses
     # through APPLY the same way).  Plus CINTH/CIREST: compiled NTH/REST
-    # -- n pair in (A,B), structure value in C and type word in D.
+    # -- primit.mcr310's CPTYEE layout: structure pair in (A,B), the
+    # index's VALUE word in C (HRRES C / SOJL C).
     import pymdl as _p
     from pymdl.pdp10 import execute_rsubr, _symbol_addresses
     ip = _p.new_interpreter()
@@ -456,15 +457,15 @@ def test_refcall_and_nth_rest(tmp_path):
     (tmp_path / "muddle" / "nt.mud").write_text(
         "\t<TITLE NT>\n"
         '\t<DECLARE ("VALUE" ANY ANY FIX)>\n'
-        "\t<MOVE D* (AB)>\n\t<MOVE C* 1 (AB)>\n"
-        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<MOVE A* (AB)>\n\t<MOVE B* 1 (AB)>\n"
+        "\t<MOVE C* 3 (AB)>\n"
         "\t<PUSHJ P* CINTH>\n"
         "\t<JRST FINIS>\n\t<END NT>\n")
     (tmp_path / "muddle" / "rt.mud").write_text(
         "\t<TITLE RT>\n"
         '\t<DECLARE ("VALUE" ANY ANY FIX)>\n'
-        "\t<MOVE D* (AB)>\n\t<MOVE C* 1 (AB)>\n"
-        "\t<MOVE A* 2 (AB)>\n\t<MOVE B* 3 (AB)>\n"
+        "\t<MOVE A* (AB)>\n\t<MOVE B* 1 (AB)>\n"
+        "\t<MOVE C* 3 (AB)>\n"
         "\t<PUSHJ P* CIREST>\n"
         "\t<JRST FINIS>\n\t<END RT>\n")
     jp = _p.new_interpreter()
