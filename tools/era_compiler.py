@@ -231,7 +231,7 @@ FBINS = {m: m + ".fbin" for m in
          """pass1 codgen symana chkdcl mapps1 cup mapana mapgen varana carana
             cback comsub cargen confor cprint comtem notana notgen strana
             strgen allr lnqgen mmqgen istruc infcmp bittst buildl spcgen cacs
-            comcod nprint case peeph""".split()}
+            comcod nprint case peeph newrep""".split()}
 FBINS["bitana"] = "bits.fbin"          # bits.fbin SETGs BIT-ANA/GETBITS-ANA...
 _NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
 
@@ -289,6 +289,16 @@ def stage_fbins(root):
         wrapped += 1
     # source-staged modules join the same package, package forms stripped
     cdir = os.path.join(root, "compil")
+    # the LIBRARY packages never lived in the era's COMPIL; -- staged
+    # copies there get CC-wrapped and USE then autoloads the wrapper,
+    # whose reads intern every atom on ICC (DAYS!-ICC shadowed
+    # DAYS!-TIMFCN and cdrive's compile died on the unassigned twin).
+    # Remove them so USE resolves to mdllib, the era's own path.
+    for f in list(os.listdir(cdir)):
+        if f.split(".")[0].lower() in LIBRARY:
+            fp = os.path.join(cdir, f)
+            if os.path.isfile(fp):
+                os.remove(fp)
     mods = {f2.split(".")[0].upper() for f2 in os.listdir(cdir)}
     for f in sorted(os.listdir(cdir)):
         p = os.path.join(cdir, f)
@@ -518,7 +528,16 @@ def load(root, verbose=True):
             _r = ev('<USE "%s">' % _lib)
             if verbose and _r.startswith(("MDLError", "Unbound")):
                 print("   lib %-8s %s" % (_lib, _r[:60]))
-        for _nm in order:
+        # translate ONLY the staged CC modules: translating a LIBRARY name
+        # (TIMFCN et al. ride the loadfile's USE lists into `order`) makes
+        # npck's TRANSLATE? answer "CC" for it, FIND/LOAD then skips the
+        # package's own oblist, and every later <USE "TIMFCN"> is a no-op
+        # splice -- cdrive carries timfcn source inline and its DAYS read
+        # interned on ICC, shadowing DAYS!-TIMFCN for the whole compile.
+        staged = [nm for nm in order
+                  if os.path.isfile(os.path.join(root, "compil",
+                                                 nm.lower() + ".mud"))]
+        for _nm in staged:
             ev('<TRANSLATE "%s" "CC">' % _nm)
         # REDEFINE T for the module floads: our order loads COMPDEC's
         # interpreted MANIFESTs before the fbins (the source-staged modules
@@ -528,7 +547,7 @@ def load(root, verbose=True):
         # the collision; REDEFINE is ch14.5.1's own escape, last-load wins
         # exactly as the era's fbin values were the only ones.
         ev('<SET REDEFINE T>')
-        for _nm in order:
+        for _nm in staged:
             _r = ev('<FLOAD "COMPIL;%s MUD">' % _nm, 600)
             if verbose and _r.startswith(("MDLError", "Unbound", "TimeoutE")):
                 print("   fload %-8s %s" % (_nm, _r[:60]))
@@ -680,8 +699,15 @@ def load(root, verbose=True):
     # codgen's <SETG GENERATORS <DISPATCH ...>> resolves every generator it
     # names.  Their own forms are right for THIS configuration; eupdat.mud's
     # GENERATORS names SPEC-PUT-GEN from a different one.
+    # REDEFINE T again for these: in fbin mode the files are the fbins,
+    # whose re-SETGs of MANIFEST constants abort the whole fload EARLY --
+    # before the <SETG GENERATORS <DISPATCH ...>> near the END of codgen,
+    # leaving the first load's FALSE in place (the trap: compiled CODE-GEN
+    # bounds-checks ,GENERATORS through its GLOTOP cell and reads 0).
+    ev('<SET REDEFINE T>')
     for again in ("SYMANA", "CODGEN"):
         ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
+    ev('<SET REDEFINE <>>')
     # pcomp.load.13 ends by ASKING the operator:
     #
     #     <PROG () <PRINC "Peep Hole optimizer enabled?">

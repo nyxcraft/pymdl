@@ -730,8 +730,18 @@ def _load_resilient(interp, path):
             continue
         try:
             _ev.evaluate(interp, obj)
-        except Exception:
-            pass                              # header / file-machinery forms
+        except Exception as exc:
+            # by design resilient (assembler headers, file machinery) --
+            # but silent skips have hidden real losses (timfcn's DAYS);
+            # PYMDL_LOAD_DEBUG=1 names every skipped form
+            if os.environ.get("PYMDL_LOAD_DEBUG"):
+                head = ""
+                items = getattr(obj, "items", None)
+                if items:
+                    head = getattr(items[0], "name", "")
+                print("  [load-skip] %s @%d <%s ...>: %s"
+                      % (os.path.basename(path), start, head,
+                         str(exc)[:80]))
 
 
 def install_package_system(interp) -> bool:

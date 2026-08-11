@@ -633,8 +633,12 @@ class _Marshal:
             # a real atom block: [value cell: 2][oblist link: 1][ASCIZ pname
             # words] -- the TATOM value word is an AOBJN -(len),,addr, which
             # is exactly what the era HASHER's <ADD A [3,,3]> then AOBJN
-            # over the pname counts on
-            key = id(obj)
+            # over the pname counts on.
+            # keyed by VALUE (name, oblist), not id: an ATOM is one identity
+            # per oblist, and services minting transient T.Atom results
+            # (_skip_return paths) burned a fresh block per call -- 85% of
+            # the compile's heap went to duplicate atom renders.
+            key = ("ATOM", obj.name, getattr(obj, "oblist", None))
             addr = self.handles.get(key)
             npn = len(obj.name) // 5 + 1
             blocklen = 3 + npn

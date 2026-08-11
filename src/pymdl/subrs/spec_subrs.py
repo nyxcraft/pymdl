@@ -580,7 +580,16 @@ def s_fload(interp, args):
             break
         try:
             obj = r.read()
-        except Exception:
+        except Exception as exc:
+            # a file may end in control junk (^C^L tails); real content
+            # after a read error means the load would silently TRUNCATE --
+            # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
+            # lost this way, each costing a debugging round.  Fail loudly.
+            rest = data[r.i:]
+            if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
+                raise MDLError(
+                    "READ-ERROR-IN-FLOAD %s at %d: %s"
+                    % (os.path.basename(path), r.i, str(exc)[:80]))
             break
         _ev.evaluate(interp, obj)
     from .embed import load_sidecar           # autodetect a <path>.py sidecar

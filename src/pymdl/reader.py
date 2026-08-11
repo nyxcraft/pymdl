@@ -507,6 +507,19 @@ class Reader:
                 if self.i >= self.n:
                     raise ReadError("missing '!]'")
                 closed = (self.s[self.i] == "!" and self._peek(1) == "]")
+                if not closed and self.s[self.i] == "!":
+                    # the '!' of '!]' is decoration and the era reader let
+                    # whitespace intervene: cargen.fbin's own 0SKPS table
+                    # ends "`SKIPE !\\n]" and the era loaded it
+                    j = self.i + 1
+                    while j < self.n and self.s[j] in " \t\n\r\x0c":
+                        j += 1
+                    if j < self.n and self.s[j] == "]":
+                        self.i = j + 1
+                        struct = T.Uvector(items)
+                        if comments:
+                            self._attach_comments(struct, comments)
+                        return struct
                 if closed or self.s[self.i] == "]":   # tolerate a plain ']' close
                     self.i += 2 if closed else 1
                     struct = T.Uvector(items)
