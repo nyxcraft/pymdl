@@ -579,6 +579,21 @@ class _Marshal:
         machine has no word rendering for become HANDLES: an allocated
         address memoized both ways, so a value that merely flows through
         registers/stack and back into interpreter services keeps identity."""
+        if getattr(obj, "type_name", None) == "PCODE":
+            # a PCODE is a CHTYPE'd word (its Python class is Fix): the Fix
+            # branch below would marshal it as a bare number, and an RSUBR
+            # vector's code slot round-trips back as Fix 0 -- eval's PCODE
+            # dispatch then cannot see it (round 86, the persistent-machine
+            # frontier).  A typed handle keeps identity: TPCODE (census 79)
+            # over a registered heap word.
+            key = id(obj)
+            addr = self.handles.get(key)
+            if addr is None:
+                addr = self.alloc(1)
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+                self.m.wr(addr, obj.value & W36)
+            return (79 << 18), addr
         if isinstance(obj, T.String):
             s = obj.value
             addr = self.alloc((len(s) + 4) // 5 or 1)
@@ -1024,8 +1039,31 @@ def _unmarshal(m, typeword, value):
                         addr - base + n2 <= 2 * size:
                     off = (addr - base) // 2
                     return orig.view(off) if off else orig
-        return T.Vector([_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1))
-                         for k in range(n2 // 2)])
+        # MACHINE-BORN vector: compiled code IBLOCKs it zeroed, constructs
+        # an object from it, and fills the slots by MOVEMs AFTERWARDS
+        # (construct-then-fill; codgen's RSUBR-ENTRY outputs work this
+        # way).  The interp-side copy must stay LIVE: register it once,
+        # and on every later unmarshal hit refresh its items in place
+        # from memory, so machine stores since the last read are visible.
+        # Registering in mar.vecs also gives it boundary refresh/reflect.
+        born = m.__dict__.setdefault("_machine_born", {})
+        npairs = n2 // 2
+        hit = born.get(addr)
+        if hit is not None and len(hit.items) == npairs:
+            for k in range(npairs):
+                try:
+                    hit.set(k + 1, _unmarshal(m, m.rd(addr + 2 * k),
+                                              m.rd(addr + 2 * k + 1)))
+                except MDLError:
+                    pass
+            return hit
+        v = T.Vector([_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1))
+                      for k in range(npairs)])
+        born[addr] = v
+        if mar is not None:
+            mar.vecs.append((addr, npairs, v))
+            m._objects.setdefault(addr, v)
+        return v
     if code == 19:                              # TUVEC: AOBJN -(n),,addr
         n = ((1 << 18) - (value >> 18)) & W18
         addr = value & W18
