@@ -646,6 +646,18 @@ class _Marshal:
                 addr = self.alloc(blocklen)
                 self.handles[key] = addr
                 self.m._objects[addr] = obj
+                # word 2 is the OBLIST link: compiled <OBLIST? atm> reads it
+                # directly (no service call) and a zero link answers FALSE --
+                # which made EXP-MAC's pseudo-op skip (<==? <GET <OBLIST?
+                # head> OBLIST> OP!-PACKAGE>) fail for every atom and EVAL
+                # the assembler's DECLARE outside DO-ASSEMB's scope.  The
+                # link's value half is the OBLIST's own render.
+                interp5 = getattr(self.m, "_interp", None)
+                obls = getattr(interp5, "oblists", None) if interp5 else None
+                obname = getattr(obj, "oblist", None) or "ROOT"
+                oblobj = obls.get(obname) if obls else None
+                if oblobj is not None:
+                    self.m.wr(addr + 2, self.pair(oblobj)[1] & W36)
                 for k in range(0, npn):
                     w = 0
                     for j, ch in enumerate(obj.name[5 * k:5 * k + 5]):
@@ -1567,13 +1579,51 @@ def _machine_for(interp):
 
     def ciput(mach):
         """CIPUT: item pair (A,B), indicator pair (C,D), the VALUE pair on
-        top of TP (popped) -> <PUT item ind value>; item stays in (A,B)."""
+        top of TP (popped) -> <PUT item ind value>; item stays in (A,B).
+
+        The interp PUT alone is not enough: compiled readers in the SAME
+        machine run read the item's RENDERED cells, not interp state, and
+        list cells are rendered once (the persistent-machine doc's recorded
+        gap).  CUP's compiled PASS:1 did <PUT .MODEL 1 frame> and its
+        compiled PASS:2 read <1 .MODEL> from the untouched cell -- a
+        pristine () where the frame belonged.  Write the element through
+        to the machine image, preserving the cell's next link."""
         vw = mach._pop(AC_TP)
         tw = mach._pop(AC_TP)
         item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         val = _unmarshal(mach, tw, vw)
         _apply_subr("PUT", [item, ind, val])
+        i = getattr(ind, "index", None) or getattr(ind, "value", None)
+        if isinstance(i, int) and i >= 1 and isinstance(item, T._Seq):
+            if getattr(item, "primtype", None) == "LIST" \
+                    and hasattr(item, "_rest"):
+                node = item
+                try:
+                    for _ in range(i - 1):
+                        node = node._rest()
+                except Exception:
+                    node = None
+                ca = mar.handles.get(id(node)) if node is not None else None
+                if ca:
+                    etw, evw = mar.pair(val)
+                    w0 = mach.rd(ca)
+                    if etw & W18:                       # TDEFER indirection
+                        blk = mar.alloc(2)
+                        mach.wr(blk, etw)
+                        mach.wr(blk + 1, evw)
+                        mach.wr(ca, (18 << 18) | (w0 & W18))
+                        mach.wr(ca + 1, blk)
+                    else:
+                        mach.wr(ca, (etw & ~W18 & W36) | (w0 & W18))
+                        mach.wr(ca + 1, evw)
+                    mach._cell_w0[ca] = mach.rd(ca)
+            else:
+                base = mar.handles.get(id(item))
+                if base:                               # vector pair region
+                    etw, evw = mar.pair(val)
+                    mach.wr(base + 2 * (i - 1), _word(etw))
+                    mach.wr(base + 2 * (i - 1) + 1, _word(evw))
         mach.jump(mach._pop(AC_P) & W18)
 
     def cicons(mach):
