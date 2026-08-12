@@ -106,6 +106,12 @@ def s_rest(interp, args):
     o = args[0]
     n = args[1].value if len(args) > 1 else 1
     if isinstance(o, _STRUCT):
+        # MDL 55 lets REST reach exactly the end and refuses to go past it
+        # (OUT-OF-BOUNDS); clamping instead let walkers run off quietly (the
+        # oracle's first run, docs/reports/2026-08-11-rest-past-the-end...).
+        # A circular LIST has every finite REST (ch7.8.1).
+        if n < 0 or not _rest_in_bounds(o, n):
+            raise MDLError(_E_RANGE, o)
         # §7.1.3: REST returns the structure (minus n elements) CHTYPEd to its
         # PRIMTYPE -- e.g. REST of a FORM is a LIST; <REST x 0> does only that.
         # Use the MDL-level PRIMTYPE (TYPEPRIM), not the Python storage class: a
@@ -113,6 +119,18 @@ def s_rest(interp, args):
         from .spec_subrs import _primtype_of
         return _to_primtype(o.view(n), _primtype_of(interp, o.type_name))
     raise MDLError(_E_NONSTRUC, o)
+
+
+def _rest_in_bounds(o, n):
+    """REST may reach exactly the end (n == length), never past it."""
+    if n == 0:
+        return True
+    if hasattr(o, "_flat"):
+        f = o._flat()
+        if f is None:                    # circular spine: every REST lands
+            return True
+        return n <= len(f)
+    return n <= o.length()
 
 
 # a PRIMTYPE LIST is singly-linked, so its RESTed-off elements are unreachable:
@@ -186,10 +204,17 @@ def s_get(interp, args):
     if not (isinstance(o, (T._Seq, T.String)) and _is_index(ind)):
         from .assoc import getprop
         return getprop(interp, o, ind, args[2] if len(args) > 2 else None)
+    # an out-of-range index into a REAL structure is OUT-OF-BOUNDS in MDL 55,
+    # not an association miss (docs/reports/2026-08-11-get-out-of-range...);
+    # only a NON-structured first argument reads the association (above).
     i = _index(ind)
     if isinstance(o, T.String):
-        return T.Character(o.value[i - 1]) if 1 <= i <= len(o.value) else T.False_()
-    return o.nth(i) if _in_range(o, i) else T.False_()
+        if 1 <= i <= len(o.value):
+            return T.Character(o.value[i - 1])
+        raise MDLError(_E_RANGE, o)
+    if _in_range(o, i):
+        return o.nth(i)
+    raise MDLError(_E_RANGE, o)
 
 
 @subr("PUT")
