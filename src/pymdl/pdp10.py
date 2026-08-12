@@ -1619,13 +1619,26 @@ def _machine_for(interp):
         mach.jump(mach._pop(AC_P) & W18)
 
     def ciset(mach):
-        """CISET: value pair in (A,B), ATOM value word in C; <SET atom val>."""
+        """CISET: value pair in (A,B), ATOM value word in C; <SET atom val>.
+
+        A SPECBOUND atom's live value is its binding CELL on TP -- CILVAL
+        reads the cell FIRST -- so the SET must land there too, exactly as
+        the era's SETLOC stores through the binding.  Writing only the
+        interp binding froze every compiled REPEAT whose loop variable
+        advances by <SET X ...>: the next CILVAL re-read the stale cell
+        and the loop never terminated (CUP's cleanup pass spun 2.2M
+        iterations over the same five structures)."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_C] & W18)
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         if not isinstance(atom, T.Atom):
             raise MDLError("CISET: C is not an ATOM handle (%o)"
                            % (mach.ac[AC_C] & W18))
         _apply_subr("SET", [atom, val])
+        cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+        if cells:
+            tw, vw = mach.ac[AC_A] & W36, mach.ac[AC_B] & W36
+            mach.wr(cells[-1] + 2, _word(tw))
+            mach.wr(cells[-1] + 3, _word(vw))
         mach.jump(mach._pop(AC_P) & W18)
 
     def _tp_pairs(mach, n):
