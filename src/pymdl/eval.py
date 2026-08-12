@@ -466,6 +466,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         if act.name:                         # <DEFINE F ACT (..) ..> activation
             binds.append((act.name, "val", _act_obj(act)))
         mode = "required"
+        saw_call = False
         ai = 0
         i = 0
         while i < len(params):
@@ -482,6 +483,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                             head = getattr(fn, "_defname", None) or T.Atom("APPLY")
                             cf = T.Form([head] + list(args))
                         binds.append((params[i].name, "val", cf)); i += 1
+                    saw_call = True
                     mode = "required"
                 elif m == "BIND":
                     # 9.7: bind the ENVIRONMENT that existed at call time (before any
@@ -535,6 +537,16 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 argvals.extend(vals)         # LEGAL? -> #FALSE once it dies
                 ai = len(items)
 
+        # primit.mcr310's TMA (:2779): arguments left over once the whole
+        # argument list -- OPTIONAL/TUPLE/ARGS absorption included -- has had
+        # its say are an error, not silently dropped.  A "CALL" parameter
+        # receives the invoking FORM whole, so any count is legal there.
+        if ai < len(items) and not saw_call:
+            hint = ""
+            if call_form is not None and getattr(call_form, "items", None):
+                head = call_form.items[0]
+                hint = " in <%s ...>" % getattr(head, "name", head)
+            raise MDLError("TOO-MANY-ARGUMENTS-SUPPLIED" + hint)
         for name, kind, pay in binds:
             if kind == "default":
                 push(name, evaluate(interp, pay) if pay is not None else UNASSIGNED)

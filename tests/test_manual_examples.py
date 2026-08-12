@@ -557,7 +557,11 @@ def test_ch21_ipc_domain_sockets():
     def evB(s): return unparse(evaluate(B, Reader(s, B).read()))
     try:
         evB('<SETG GOT ()>')
-        evB('<DEFINE IPCH (BODY TYP F1 F2) <SETG GOT (.BODY !,GOT)>>')
+        # ch23.4.2: a message addressed to the IPC-ON alias (not <UNAME>
+        # <JNAME>) arrives with SIX arguments; era arity is exact, so the
+        # handler absorbs the addressee pair with "OPTIONAL"
+        evB('<DEFINE IPCH (BODY TYP F1 F2 "OPTIONAL" T1 T2)'
+            ' <SETG GOT (.BODY !,GOT)>>')
         evB('<IPC-ON "worker" "1">')
         evB('<ON "IPC" ,IPCH 1>')
         assert evA('<SEND "worker" "1" "hello" 0 "boss" "1">') == 'T'

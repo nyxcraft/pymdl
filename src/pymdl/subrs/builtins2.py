@@ -555,12 +555,17 @@ def s_parse(interp, args):
         # eval_pct: % / %% evaluate at parse time, in the current dynamic
         # environment (ch17.1.1 / the ch17.2.1 PARSE+% macro idiom).  PARSE
         # consults PARSE-TABLE (or an explicit parse-table arg) for macro-chars.
+        # eof_closes: MDL 55's reader closes open structures at end of
+        # input (<PARSE "("> is (), oracle-verified); and NOTHING to parse
+        # is the era's CAN'T-PARSE error (reader.mcr342:299 NOPRS -- the
+        # entry NXTCHes and complains on EOF), not a soft FALSE.
         r = Reader(text, interp, eval_pct=True, table_atom="PARSE-TABLE",
-                   read_table=_parse_table_arg(args), radix=radix)
+                   read_table=_parse_table_arg(args), radix=radix,
+                   eof_closes=True)
         if r.at_end():                            # nothing left to parse
             if not string_form:
                 interp.set_lval("PARSE-STRING", T.String(""))
-            return T.False_()
+            raise MDLError("CAN'T-PARSE", args[0] if args else None)
         me = r._macro_entry(r.s[r.i]) if interp is not None else None
         from_macro = me is not None and me[0] == "apply"
         try:

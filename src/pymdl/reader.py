@@ -109,10 +109,16 @@ def _default_insert_oblist(interp, path):
 
 class Reader:
     def __init__(self, text: str, interp=None, eval_pct=True,
-                 table_atom="READ-TABLE", read_table=None, radix=10):
+                 table_atom="READ-TABLE", read_table=None, radix=10,
+                 eof_closes=False):
         self.s = text
         self.i = 0
         self.n = len(text)
+        # eof_closes: end-of-input closes any open structure instead of
+        # erroring -- MDL 55's reader behavior, oracle-verified for PARSE
+        # (<PARSE "("> is ()); file loads keep the strict default until the
+        # wider surface is oracle-checked.
+        self.eof_closes = eof_closes
         self.interp = interp        # when set, honor an active <BLOCK> read path
         # input radix for FIXes (manual 2.6.1 / PARSE radix arg); 10 by default.
         # FLOATs and *octal* are always their own radix.
@@ -416,6 +422,11 @@ class Reader:
             while True:
                 self._skip_ws()
                 if self.i >= self.n:
+                    if self.eof_closes:      # MDL 55: EOF closes what is open
+                        struct = cls(items)
+                        if comments:
+                            self._attach_comments(struct, comments)
+                        return struct
                     raise ReadError(f"missing '{close_c}'")
                 if self.s[self.i] == close_c:
                     self.i += 1
@@ -505,6 +516,11 @@ class Reader:
             while True:
                 self._skip_ws()
                 if self.i >= self.n:
+                    if self.eof_closes:      # MDL 55: EOF closes what is open
+                        struct = T.Uvector(items)
+                        if comments:
+                            self._attach_comments(struct, comments)
+                        return struct
                     raise ReadError("missing '!]'")
                 closed = (self.s[self.i] == "!" and self._peek(1) == "]")
                 if not closed and self.s[self.i] == "!":
