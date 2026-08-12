@@ -398,6 +398,9 @@ def _ielems(interp, args):
     element* (MDL idiom <IVECTOR 10 '<...>> -> 10 distinct objects); otherwise
     the single init value is reused."""
     n = args[0].value
+    if n < 0:
+        # stbuil.mcr003's BADNUM (:1657): a negative count is its own error
+        raise MDLError("NEGATIVE-ARGUMENT", args[0])
     if len(args) < 2:
         # 7.5.4: with no expression, fill with TYPE LOSE placeholders (PRIMTYPE
         # WORD) -- a value that can be passed around and TYPE-checked but is an
@@ -455,6 +458,8 @@ def s_iform(interp, args):
 @subr("ISTRING")
 def s_istring(interp, args):
     n = args[0].value
+    if n < 0:
+        raise MDLError("NEGATIVE-ARGUMENT", args[0])
     # 7.5.4: with no expression, a STRING of ^@ (NUL) characters, not spaces.
     ch = args[1].ch if len(args) > 1 and isinstance(args[1], T.Character) else "\x00"
     return T.String(ch * n)

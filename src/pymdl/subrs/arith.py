@@ -97,9 +97,19 @@ def s_mod(interp, args):
     a, _ = _num(args[0]); b, _ = _num(args[1])
     if b == 0:
         raise MDLError("MOD by zero")
-    # number-theoretic residue (appendix 2): non-negative for a positive modulus,
-    # so <MOD <RANDOM> n> is 0..n-1 even when RANDOM is negative (cf. "pick 1..10").
-    return T.Fix(wrap_fix(a % b))
+    # ARITH MBD092's own rule (verified at :213): IDIV's remainder takes the
+    # sign of the DIVIDEND, then "Only return positive remainders" ADDs the
+    # DIVISOR whenever it is negative.  For a positive divisor that is the
+    # number-theoretic residue (<MOD <RANDOM> n> is 0..n-1); for a negative
+    # divisor the correction runs the era's way (<MOD -7 -3> is -4), which
+    # Python's flooring % does not reproduce.
+    q = abs(a) // abs(b)
+    if (a < 0) != (b < 0):
+        q = -q
+    r = a - q * b
+    if r < 0:
+        r += b
+    return T.Fix(wrap_fix(r))
 
 
 # 0-arg identities are FLOATs (arith.mbd092 DEFVAL/DEFTYP): MIN -> the greatest
