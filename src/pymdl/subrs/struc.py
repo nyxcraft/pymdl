@@ -228,8 +228,12 @@ def s_put(interp, args):
         return putprop(interp, o, ind, args[2] if len(args) > 2 else None)
     i, val = _index(ind), args[2]
     if isinstance(o, T.String):
-        if not isinstance(val, (T.Character, T.Fix)):  # FIX = char code (MDL)
-            raise MDLError("PUT into STRING needs a CHARACTER", val)
+        # era PUT type-checks the store against the element type instead of
+        # converting: a STRING slot holds a CHARACTER, and a FIX refuses
+        # (primit.mcr310 SSTUF: GETYP/CAIE TCHRS -> WTYP3; MDL 55 oracle,
+        # 2026-08-12).  <ASCII fix> is the sanctioned spelling.
+        if not isinstance(val, T.Character):
+            raise MDLError("THIRD-ARG-WRONG-TYPE", val)
         o.set(i, val)                    # in place: preserves shared views
         return o
     if not _in_range(o, i):
@@ -492,7 +496,13 @@ def s_grow(interp, args):
         end = roundup(end)
     # (7.6.3.1 says GROW always forces a GC; pymdl has no relocating collector,
     # so there is nothing to force -- the rounding above is the observable part.)
-    fill = lambda k: [T.Fix(0) for _ in range(k)]
+    # 7.6.3.1: "The elements added will be LOSEs if vu is of PRIMTYPE
+    # VECTOR, and 'empty' whatever-they-are's if of PRIMTYPE UVECTOR" --
+    # an "empty" PRIMTYPE WORD contains zero, so uvector fill stays FIX 0.
+    if vu.primtype == T.UVECTOR_PT:
+        fill = lambda k: [T.Fix(0) for _ in range(k)]
+    else:
+        fill = lambda k: [T.Fix(0).chtype("LOSE") for _ in range(k)]
     vu.store = fill(beg) + elems + fill(end)
     vu.offset = beg                          # vu still spans its original elements
     vu._end = beg + len(elems)               # ...excluding any appended END fill

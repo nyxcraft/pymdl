@@ -120,6 +120,12 @@ def s_closure(interp, args):
             captures.append((a.name, interp.lval(a.name)))
         elif interp.gassigned(a.name, a.oblist):
             captures.append((a.name, interp.gval(a.name, a.oblist)))
+        else:
+            # the era builds the pair list with MCALL 1,VALUE per atom at
+            # CONSTRUCTION (eval.mcr111:4067 CLOLP) -- an unbound atom
+            # refuses right there, VALUE as the complainer (MDL 55 oracle,
+            # 2026-08-12); deferring the read silently masked it
+            raise MDLError("UNBOUND-VARIABLE " + a.name)
     return T.Closure(fn, captures)
 
 

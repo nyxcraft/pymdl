@@ -94,20 +94,27 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     if getattr(obj, "type_name", None) == "DECL":
         return obj
 
-    if t is T.Form:
-        return _eval_form(interp, obj)
+    # EVAL dispatches on the TYPE, not the Python class -- the era's EVAL is
+    # a GETYP over the type word, so a LIST CHTYPEd to FORM evaluates as a
+    # form (the manual's own CHTYPE example, 6.3.4: <CHTYPE (+ 2 2) FORM>)
+    # and a FORM CHTYPEd to LIST evaluates element-wise.  Confirmed against
+    # the MDL 55 oracle (2026-08-12 report).  CHTYPE guarantees the PRIMTYPE
+    # matches, so .items is always right for these.
+    tn = getattr(obj, "type_name", None)
+    if tn == "FORM" and isinstance(obj, T._Seq):
+        return _eval_form(interp, obj if t is T.Form else T.Form(list(obj.items)))
 
-    # Only a *true* LIST/VECTOR/UVECTOR evaluates element-wise (a new structure of
+    # Only TYPE LIST/VECTOR/UVECTOR evaluates element-wise (a new structure of
     # the EVALs of its elements).  A structure CHTYPEd to a custom TYPE keeps its
     # Python class but has a different type_name; per the manual (7.5) it is NOT
     # evaluated element-wise (it has no EVALTYPE) -- it evaluates to itself.  This
     # also avoids infinite recursion on cyclic custom structures such as the maze's
     # CEXIT exits (which point back to their rooms).
-    if t is T.List and obj.type_name == "LIST":
+    if tn == "LIST" and isinstance(obj, T._Seq):
         return _eval_list_literal(interp, obj.items)
-    if t is T.Vector and obj.type_name == "VECTOR":
+    if t is T.Vector and tn == "VECTOR":
         return T.Vector(_eval_seq(interp, obj.items))
-    if t is T.Uvector and obj.type_name == "UVECTOR":
+    if t is T.Uvector and tn == "UVECTOR":
         return T.Uvector(_eval_seq(interp, obj.items))
 
     if obj.type_name == "SEGMENT":          # reader Segment or CHTYPE'd-to-SEGMENT
@@ -533,8 +540,9 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         vals.append(as_val(it))
                 tup = T.Vector(vals).chtype("TUPLE")
                 tup._activation = act        # a "TUPLE" lives on this frame's stack:
-                binds.append((name, "val", tup))
-                argvals.extend(vals)         # LEGAL? -> #FALSE once it dies
+                tup._param_tuple = True      # LEGAL? -> #FALSE once it dies, and
+                binds.append((name, "val", tup))   # PRIN1 of a dead one refuses
+                argvals.extend(vals)               # ILLEGAL-ARGUMENT-BLOCK (9.2.1)
                 ai = len(items)
 
         # primit.mcr310's TMA (:2779): arguments left over once the whole

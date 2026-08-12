@@ -180,8 +180,10 @@ def test_segment_arg_quote_vs_splice():
         ("<DP FOO <LIST ZSTR>>", "(<LIST ZSTR> X)"),      # a plain FORM, likewise
         ("<DEFINE F3 (A B C) (.A .B .C)>", "F3"),
         ("<F3 !<LIST 1 2 3>>", "(1 2 3)"),                # spliced across value params
-        ('<DEFINE FT ("TUPLE" T) .T>', "FT"),
-        ("<FT 1 !<LIST 2 3> 4>", "#TUPLE [1 2 3 4]"),     # spliced into the TUPLE
+        # (a returned "TUPLE" is dead stack -- PRIN1 refuses, per the era;
+        # segment-copy it into a LIST to witness the splice, ch9.2.1)
+        ('<DEFINE FT ("TUPLE" T) (!.T)>', "FT"),
+        ("<FT 1 !<LIST 2 3> 4>", "(1 2 3 4)"),            # spliced into the TUPLE
     ])
 
 
@@ -321,11 +323,12 @@ def test_ch21_error_interrupt():
     # but it still observed the ERROR's argument TUPLE
     ev('<OFF "ERROR">')
     ev('<SETG SAW <>>')
-    ev('<DEFINE EH3 (FRM "TUPLE" TUP) <SETG SAW .TUP>>')  # args SPREAD (21.8.11)
+    # (copy the TUPLE in extent -- a stored dead one refuses PRIN1, ch9.2.1)
+    ev('<DEFINE EH3 (FRM "TUPLE" TUP) <SETG SAW (!.TUP)>>')  # args SPREAD (21.8.11)
     ev('<ON "ERROR" ,EH3 8>')
     with pytest.raises(MDLError):
         ev('<ERROR "oops">')
-    assert unparse(ip.gval('SAW')) == '#TUPLE ["oops"]'   # a TUPLE of the args
+    assert unparse(ip.gval('SAW')) == '("oops")'          # the args, copied
 
 
 def test_ch21_global_monitors():
@@ -692,8 +695,13 @@ def test_ch9_activation_type_and_tuple_legality():
     ev("<DEFINE P A () .A>")
     assert ev("<P>") == "#ACTIVATION P"          # prints the function it activates
     ev('<DEFINE MT ("TUPLE" T) .T>')
-    ev("<SET SV <MT 1 2 3>>")
+    ev("<PROG () <SET SV <MT 1 2 3>> T>")         # (don't print the dead TUPLE)
     assert ev("<LEGAL? .SV>") == "#FALSE ()"      # its frame has returned
+    # PRIN1 of the dead TUPLE refuses, exactly the era's row (MDL 55 oracle)
+    import pytest as _pytest
+    from pymdl.env import MDLError as _MErr
+    with _pytest.raises(_MErr, match="ILLEGAL-ARGUMENT-BLOCK"):
+        ev(".SV")
     ev('<DEFINE LT ("TUPLE" T) <LEGAL? .T>>')
     assert ev("<LT 1 2>") == "T"                  # still legal inside the frame
 

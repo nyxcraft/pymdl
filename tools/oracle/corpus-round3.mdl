@@ -1,0 +1,163 @@
+; Round three: binding, control, mapping, aliasing, and the type system.
+; Same rules as corpus.mdl: one self-contained expression per line, no
+; state carried between lines, because the era side restarts after any
+; error.
+
+; ---- functions: OPT, AUX, TUPLE, quoted args ------------------------------
+<<FUNCTION (X "OPT" (Y 10)) <+ .X .Y>> 1>
+<<FUNCTION (X "OPT" (Y 10)) <+ .X .Y>> 1 2>
+<<FUNCTION (X "OPT" Y) <ASSIGNED? Y>> 1>
+<<FUNCTION (X "OPT" Y) <ASSIGNED? Y>> 1 2>
+<<FUNCTION (X "AUX" (Y <* .X 2>)) <+ .X .Y>> 5>
+<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>
+<<FUNCTION ("TUPLE" T) .T> 1 2 3>
+<<FUNCTION ("TUPLE" T) <1 .T>> 9 8 7>
+<<FUNCTION ('X) .X> <+ 1 2>>
+<<FUNCTION (X) .X> <+ 1 2>>
+<<FUNCTION ("ARGS" A) .A> <+ 1 2> FOO>
+<<FUNCTION ("ARGS" A) <1 .A>> <+ 1 2> FOO>
+<<FUNCTION () 42>>
+<<FUNCTION (X) <SET X 9> .X> 1>
+
+; ---- dynamic binding ------------------------------------------------------
+<PROG ((X 1)) <<FUNCTION () .X>>>
+<PROG ((X 1)) <PROG ((X 2)) .X>>
+<PROG ((X 1)) <PROG ((X 2)) <SET X 9>> .X>
+<PROG ((X 1)) <PROG () <SET X 9>> .X>
+<PROG ((X 1) (Y .X)) .Y>
+<PROG ((X 1)) <+ <PROG ((X 5)) .X> .X>>
+<BIND ((X 1)) .X>
+<PROG ((X 1)) <BIND ((X 2)) <SET X 7> .X>>
+
+; ---- activations, RETURN, AGAIN, GO ---------------------------------------
+<PROG () 1 2 3>
+<PROG () <RETURN 5> 9>
+<PROG NAME () <RETURN 5 .NAME> 9>
+<REPEAT ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 3> <RETURN .N>)>>
+<PROG ((N 0)) <SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN>)> .N>
+<REPEAT NAME ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 2> <RETURN <* .N 10> .NAME>)>>
+<PROG (X) <SET X 1> <+ .X 1>>
+<PROG ((A 1)) <PROG ((B 2)) <RETURN <+ .A .B>>> 99>
+<PROG NAME ((A 1)) <PROG ((B 2)) <RETURN 42 .NAME>> 99>
+<GO FOO>
+<PROG () <GO END> 111 END 222>
+<RETURN 5>
+<AGAIN>
+
+; ---- COND, AND, OR value semantics ----------------------------------------
+<COND (<==? 1 2> A) (<==? 1 1> B) (T C)>
+<COND (<==? 1 2> A)>
+<COND (5)>
+<COND (<+ 2 3>)>
+<AND 1 2 3>
+<AND 1 <> 3>
+<AND>
+<OR <> <> 7>
+<OR>
+<OR <> <>>
+<NOT <>>
+<NOT 1>
+<AND 1 .UNBOUNDX>
+<OR 1 .UNBOUNDX>
+
+; ---- MAPF / MAPR ----------------------------------------------------------
+<MAPF ,VECTOR ,+ [1 2 3] [10 20 30]>
+<MAPF ,LIST 1 [9 9]>
+<MAPF <> ,+ [1 2] [3 4]>
+<MAPF ,VECTOR <FUNCTION (X) <* .X .X>> [1 2 3]>
+<MAPR ,VECTOR <FUNCTION (X) <1 .X>> [1 2 3]>
+<MAPF ,VECTOR <FUNCTION (X) <COND (<0? <MOD .X 2>> <MAPRET>) (T .X)>> [1 2 3 4 5]>
+<MAPF ,VECTOR <FUNCTION (X) <COND (<G? .X 2> <MAPSTOP 99>) (T .X)>> [1 2 3 4 5]>
+<MAPF ,VECTOR <FUNCTION (X) <COND (<G? .X 2> <MAPLEAVE 77>) (T .X)>> [1 2 3 4 5]>
+<MAPF ,+ <FUNCTION (X) .X> [1 2 3]>
+<MAPF ,VECTOR <FUNCTION (X Y) <+ .X .Y>> [1 2 3] [10 20]>
+<MAPF ,VECTOR <FUNCTION (X) <MAPRET .X .X>> [1 2]>
+<MAPR ,LIST <FUNCTION (L) <PUT .L 1 <* <1 .L> 2>> <1 .L>> (1 2 3)>
+
+; ---- structure sharing and mutation ---------------------------------------
+<PROG ((L (1 2 3))) <PUT .L 1 9> .L>
+<PROG ((L (1 2 3)) (M <REST .L 1>)) <PUT .M 1 9> .L>
+<PROG ((V [1 2 3]) (W <REST .V 1>)) <PUT .W 1 9> .V>
+<PROG ((L (1 2 3))) <PUTREST .L (8 9)> .L>
+<PROG ((L (1 2 3))) <PUTREST <REST .L 1> .L> <4 .L>>
+<PROG ((V [1 2 3])) <SUBSTRUC .V 1 2>>
+<PROG ((V [1 2 3]) (W <SUBSTRUC .V 1 2>)) <PUT .W 1 9> .V>
+<PROG ((S "ABC") (R <REST .S 1>)) <PUT .R 1 !\Z> .S>
+<PROG ((V [1 2 3])) <==? <REST <REST .V 1> 1> <REST .V 2>>>
+<PROG ((L (1 2 3))) <==? <REST .L 1> <REST .L 1>>>
+<PROG ((V [1 2 3])) <TOP <REST .V 2>>>
+<PROG ((V [1 2 3])) <BACK <REST .V 2> 1>>
+<PROG ((V [1 2 3])) <BACK <REST .V 2> 5>>
+<PROG ((V [1 2 3])) <LENGTH <BACK <REST .V 3> 2>>>
+<GROW [1 2] 2 0>
+<PROG ((U ![1 2])) <LENGTH <GROW .U 2 0>>>
+
+; ---- LENGTH? EMPTY? MEMQ MEMBER -------------------------------------------
+<LENGTH? [1 2 3] 5>
+<LENGTH? [1 2 3] 2>
+<LENGTH? [1 2 3] 3>
+<EMPTY? []>
+<EMPTY? [1]>
+<MEMQ 2 [1 2 3]>
+<MEMQ 9 [1 2 3]>
+<MEMBER "B" ["A" "B" "C"]>
+<MEMQ "B" ["A" "B" "C"]>
+<MEMBER (2) ((1) (2) (3))>
+<MEMQ B (A B C)>
+
+; ---- NEWTYPE, CHTYPE, PRIMTYPE deep ---------------------------------------
+<PROG () <NEWTYPE GNU LIST> <TYPE <CHTYPE (1 2) GNU>>>
+<PROG () <NEWTYPE GNU LIST> <PRIMTYPE <CHTYPE (1 2) GNU>>>
+<PROG () <NEWTYPE GNU LIST> <1 <CHTYPE (1 2) GNU>>>
+<PROG () <NEWTYPE GNU LIST> <CHTYPE <CHTYPE (1 2) GNU> VECTOR>>
+<CHTYPE 65 CHARACTER>
+<CHTYPE !\A FIX>
+<CHTYPE 1.0 FIX>
+<CHTYPE 1 FLOAT>
+<CHTYPE (1 2) FORM>
+<PROG ((F <CHTYPE (+ 1 2) FORM>)) <EVAL .F>>
+<CHTYPE [1 2] LIST>
+<CHTYPE "AB" UVECTOR>
+<TYPEPRIM FORM>
+<TYPEPRIM ATOM>
+<TYPEPRIM FLOAT>
+<APPLICABLE? ,+>
+<APPLICABLE? 1>
+<APPLICABLE? FIX>
+
+; ---- eval, segments, forms ------------------------------------------------
+<EVAL '<+ 1 2>>
+<EVAL '.X>
+'!<+ 1 2>
+<PROG ((V [1 2])) [!.V !.V]>
+<PROG ((L (1 2))) (!.L 3)>
+<PROG ((S "AB")) [!.S]>
+<PROG ((U ![1 2])) [!.U]>
+<PROG ((V [<+ 1 2>])) .V>
+%<+ 1 2>
+<+ %<+ 1 2> 1>
+<FORM + 1 2>
+<EVAL <FORM + 1 2>>
+<LENGTH '<A B C>>
+<1 '<A B C>>
+<PUT <FORM A B C> 1 X>
+
+; ---- FLATSIZE and printing-adjacent ---------------------------------------
+<FLATSIZE [1 2 3] 100>
+<FLATSIZE "AB" 100>
+<FLATSIZE ABC 100>
+<FLATSIZE [1 2 3] 2>
+<UNPARSE [1 2]>
+<UNPARSE 3.5>
+<PARSE <UNPARSE [1 2 3]>>
+
+; ---- values and assignment edges ------------------------------------------
+<PROG ((X 1)) <VALUE X>>
+<VALUE UNBOUNDY>
+<PROG ((X 1)) <UNASSIGN X> <ASSIGNED? X>>
+<PROG ((X 1)) <UNASSIGN X> <BOUND? X>>
+<BOUND? NEVERBOUNDZ>
+<GVAL NOGLOBALQ>
+<PROG () <SETG GTESTQ 7> ,GTESTQ>
+<PROG () <SETG GTESTQ 7> <GUNASSIGN GTESTQ> <GASSIGNED? GTESTQ>>
+<ASSIGNED? NEVERBOUNDZ>

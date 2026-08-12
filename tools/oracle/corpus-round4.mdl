@@ -1,0 +1,121 @@
+; Round four: the follow-ups round three flagged, plus closures, locatives,
+; environments, macros, properties, DECL, and processes.  Same rules: one
+; self-contained expression per line, nothing depends on an earlier line.
+; PROCESS probes sit at the end so a wedged process costs only the tail.
+
+; ---- follow-ups from round three ------------------------------------------
+<EVAL <CHTYPE '<+ 1 2> LIST>>
+<TYPE <CHTYPE '<+ 1 2> LIST>>
+<1 <CHTYPE '<+ 1 2> LIST>>
+<LENGTH <CHTYPE '<+ 1 2> LIST>>
+<+ <CHTYPE 1 FLOAT> 0.0>
+<G? <CHTYPE 1 FLOAT> 0.0>
+<FIX <CHTYPE 1 FLOAT>>
+<==? <CHTYPE 1 FLOAT> <CHTYPE 1 FLOAT>>
+
+; ---- closures --------------------------------------------------------------
+<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X> X>)) <PROG ((X 99)) <.F>>>>
+<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X> X>)) <SET X 5> <.F>>>
+<PROG ((X 1) (Y 2)) <PROG ((F <CLOSURE <FUNCTION () <+ .X .Y>> X Y>)) <PROG ((X 10) (Y 20)) <.F>>>>
+<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X>>)) <PROG ((X 99)) <.F>>>>
+<TYPE <CLOSURE <FUNCTION () 1> X>>
+<PROG ((X 1)) <APPLICABLE? <CLOSURE <FUNCTION () .X> X>>>
+
+; ---- locatives --------------------------------------------------------------
+<PROG ((X 5)) <IN <LLOC X>>>
+<PROG ((X 5)) <SETLOC <LLOC X> 9> .X>
+<PROG ((X 5)) <TYPE <LLOC X>>>
+<PROG () <SETG GQR4 5> <IN <GLOC GQR4>>>
+<PROG () <SETG GQR4B 5> <SETLOC <GLOC GQR4B> 9> ,GQR4B>
+<PROG ((V [1 2 3])) <IN <AT .V 2>>>
+<PROG ((V [1 2 3])) <SETLOC <AT .V 2> 9> .V>
+<PROG ((V [1 2 3])) <TYPE <AT .V 2>>>
+<PROG ((L (1 2 3))) <IN <AT .L 2>>>
+<PROG ((L (1 2 3))) <SETLOC <AT .L 2> 9> .L>
+<PROG ((S "ABC")) <IN <AT .S 2>>>
+<AT [1 2 3] 5>
+<AT [1 2 3] 0>
+<LEGAL? <PROG ((X 1)) <LLOC X>>>
+<PROG ((X 1)) <LEGAL? <LLOC X>>>
+<GLOC NEVERGLOBALR4>
+<PROG ((V [1 2 3])) <==? <AT .V 2> <AT .V 2>>>
+
+; ---- environments: "BIND" and the env-taking forms -------------------------
+<PROG ((X 1)) <<FUNCTION ("BIND" E) <LVAL X .E>>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <LVAL X .E>>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <SET X 9 .E> .X>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <SET X 9 .E>>> .X>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <BOUND? X .E>>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <ASSIGNED? X .E>>>>
+<<FUNCTION ("BIND" E) <BOUND? NEVERBOUNDR4 .E>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <UNASSIGN X .E> <ASSIGNED? X .E>>>>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <UNASSIGN X .E>>> .X>
+<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <EVAL '.X .E>>>>
+<PROG ((X 1)) <TYPE <<FUNCTION ("BIND" E) .E>>>>
+
+; ---- macros -----------------------------------------------------------------
+<PROG () <DEFMAC MR4 ('A) <FORM + .A 1>> <MR4 5>>
+<PROG () <DEFMAC MR4B ('A) <FORM SET .A <FORM + <FORM LVAL .A> 2>>> <PROG ((N 5)) <MR4B N> .N>>
+<PROG () <DEFMAC MR4C ('A) <FORM + .A 1>> <TYPE ,MR4C>>
+<PROG () <DEFMAC MR4D ('A) <FORM + .A 1>> <EXPAND '<MR4D 5>>>
+
+; ---- properties -------------------------------------------------------------
+<PROG () <PUTPROP AAR4 BBR4 42> <GETPROP AAR4 BBR4>>
+<PROG () <PUTPROP AAR4B BBR4 42> <GETPROP AAR4B CCR4>>
+<GETPROP NOPROPR4 NOINDR4>
+<PROG () <PUTPROP AAR4C BBR4 42> <PUTPROP AAR4C BBR4> <GETPROP AAR4C BBR4>>
+<PROG () <PUTPROP AAR4D BBR4 42> <PUTPROP AAR4D BBR4>>
+<GETPROP NOPROPR4 NOINDR4 '<+ 1 2>>
+<PROG ((L (1 2))) <PUTPROP .L COLOR RED> <GETPROP .L COLOR>>
+<PROG () <PUTPROP AAR4E BBR4 1> <PUTPROP AAR4E CCR4 2> <+ <GETPROP AAR4E BBR4> <GETPROP AAR4E CCR4>>>
+
+; ---- DECL -------------------------------------------------------------------
+<PROG (X) #DECL ((X) FIX) <SET X 1> .X>
+<PROG (X) #DECL ((X) FIX) <SET X 1.5> .X>
+<PROG ((X 1)) #DECL ((X) FIX) .X>
+<<FUNCTION (A) #DECL ((A) FIX) .A> 5>
+<<FUNCTION (A) #DECL ((A) FIX) .A> 5.0>
+<PROG (X) #DECL ((X) <LIST [REST FIX]>) <SET X (1 2)> .X>
+<PROG (X) #DECL ((X) <LIST [REST FIX]>) <SET X (1 A)> .X>
+
+; ---- oblists and atom identity ---------------------------------------------
+<PROG ((O <MOBLIST ZAPR4 7>)) <SPNAME <INSERT "XY" .O>>>
+<PROG ((O <MOBLIST ZAPR4B>)) <INSERT "K" .O> <REMOVE "K" .O> <LOOKUP "K" .O>>
+<PROG ((O <MOBLIST ZAPR4C>)) <==? <INSERT "K" .O> <LOOKUP "K" .O>>>
+<==? <PARSE "FOO"> FOO>
+<==? <PARSE "FOO"> <PARSE "FOO">>
+<SPNAME <PARSE "AB">>
+<TYPE <ROOT>>
+<==? <LOOKUP "T" <ROOT>> T>
+<PROG ((A QWERTYR4)) <==? .A <PARSE <SPNAME .A>>>>
+
+; ---- strings, characters, bytes --------------------------------------------
+<PUT "ABC" 1 66>
+<PROG ((S "ABC")) <PUT .S 1 !\Z> .S>
+<ASCII !\A>
+<ASCII 65>
+<CHTYPE <ASCII 65> FIX>
+<STRING !\A !\B>
+<STRING "AB" "CD">
+<FLATSIZE "AB" 100>
+<PROG ((S <ISTRING 3 !\Q>)) .S>
+<ILIST 3 '<+ 1 2>>
+<PROG ((L <ILIST 2 '<LENGTH "XY">>)) .L>
+<IVECTOR 3 9>
+<IUVECTOR 3 9>
+<TYPE <IUVECTOR 2 1>>
+
+; ---- APPLY ------------------------------------------------------------------
+<APPLY ,+ 1 2>
+<APPLY 2 [10 20 30]>
+<APPLY <FUNCTION (X) <* .X .X>> 6>
+<APPLY ,APPLY ,+ 1 2>
+
+; ---- processes (kept last on purpose) ---------------------------------------
+<TYPE <PROCESS <FUNCTION (V) <RESUME <* .V 2>>>>>
+<PROG ((P <PROCESS <FUNCTION (V) <RESUME <* .V 2>>>)) <RESUME 21 .P>>
+<PROG ((P <PROCESS <FUNCTION (V) <+ <RESUME <* .V 2>> 100>>>)) <RESUME 21 .P> <RESUME 1 .P>>
+<PROG ((P <PROCESS <FUNCTION (V) .V>>)) <STATE .P>>
+<PROG ((P <PROCESS <FUNCTION (V) <RESUME .V>>>)) <RESUME 5 .P> <STATE .P>>
+<ME>
+<TYPE <ME>>

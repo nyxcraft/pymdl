@@ -25,7 +25,10 @@ def s(src, interp=None):
     ('<BOUND? FOO>', "#FALSE ()"),
     ('<PROG ((X 3)) <BOUND? X>>', "T"),
     ('<SET LV 7> <BOUND? LV>', "T"),
-    ('<SET LV 7> <UNASSIGN LV> <BOUND? LV>', "#FALSE ()"),
+    # era UNASSIGN keeps the binding (bound-but-unassigned, eval.mcr111
+    # UNASIT) -- confirmed by the MDL 55 oracle, 2026-08-12 report
+    ('<SET LV 7> <UNASSIGN LV> <BOUND? LV>', "T"),
+    ('<SET LV2 7> <UNASSIGN LV2> <ASSIGNED? LV2>', "#FALSE ()"),
     ('<SETG GG 9> <GBOUND? GG>', "T"),
     ('<GBOUND? NOPE>', "#FALSE ()"),
     ('<LEGAL? 5>', "T"),

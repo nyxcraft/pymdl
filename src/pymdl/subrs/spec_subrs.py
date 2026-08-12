@@ -117,7 +117,13 @@ def s_unassign(interp, args):
         return a
     stk = interp.lvals.get(a.name)
     if stk:
-        stk.pop() if len(stk) > 1 else interp.lvals.pop(a.name, None)
+        # era UNASSIGN (eval.mcr111:2356 UNASIT: MOVSI A,TUNBOU / MOVEM
+        # A,(B)) writes the UNBOUND sentinel INTO the binding cell -- the
+        # binding survives, back in the bound-but-unassigned state a bare
+        # parameter starts in (BOUND? stays true; a later SET refills the
+        # same cell).  Popping the binding was pymdl-only behaviour.
+        from ..env import UNASSIGNED
+        stk[-1] = UNASSIGNED
     return a
 
 

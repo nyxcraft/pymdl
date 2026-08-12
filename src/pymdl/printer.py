@@ -180,6 +180,18 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             raise MDLError(
                 "PDL overflow: structure too deep or self-referencing (ch7.8)")
         return "..."
+    # A TUPLE is stack storage: once its frame has returned the words are
+    # gone, and the era's PRIN1 refuses ILLEGAL-ARGUMENT-BLOCK when handed
+    # one (ch9.2.1; MDL 55 oracle, 2026-08-12).  Scoped to "TUPLE"-parameter
+    # tuples (the witnessed class): frame-args tuples stay printable because
+    # pymdl's FRM/FRAMES emulation (era mdllib code running here) hands out
+    # returned machinery frames the era's live-stack walk never surfaces.
+    if getattr(obj, "_param_tuple", False):
+        act = getattr(obj, "_activation", None)
+        if act is not None and getattr(act, "dead", False):
+            from .env import MDLError
+            raise MDLError("ILLEGAL-ARGUMENT-BLOCK")
+
     # FALSE prints as #FALSE ( ... )
     if isinstance(obj, T.False_):
         return "#FALSE (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"

@@ -82,3 +82,13 @@ Structural limits behind most entries:
     start" is a high-water mark, not cumulative.
   - No mark-sweep collector: `GC-MON` never prints `MSGIN`/`MSGOUT`
     (§22.5–22.8).
+- **Chapter 9 (TUPLEs, §9.2.1).**
+  - A dead TUPLE (its frame returned) answers `LEGAL?` `#FALSE` and
+    refuses PRIN1 with `ILLEGAL-ARGUMENT-BLOCK`, matching the oracle's
+    witnessed rows -- but ELEMENT ACCESS through a dead TUPLE remains
+    permissive (Python keeps the storage alive; the era would read reused
+    stack words).  2026-08-12 oracle report.
+- **Floats (printing edge).**
+  - `<CHTYPE 1 FLOAT>` prints as a denormal double, not the era's
+    `#FLOAT *octal*` punt -- blocked on floats-are-doubles (the recorded
+    deliberate divergence, 2026-08-11 report); revisit together.
