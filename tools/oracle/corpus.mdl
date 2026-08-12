@@ -119,9 +119,29 @@
 <QUOTE <+ 1 2>>
 <LENGTH <QUOTE (1 2 3)>>
 
+; ---- boundaries, which is where the first three bugs were -----------------
+; Reaching exactly the end is legal; the step past it is the error.
+<FIX -3.7>
+<FIX -0.5>
+<FIX -1.0>
+<REST (1) 1>
+<REST "A" 1>
+<SUBSTRUC "AB" 0 2>
+<SUBSTRUC "AB" 2 0>
+<SUBSTRUC (1 2 3) 1 2>
+<GET '[1] 1>
+<GET 5 FOO>
+
 ; ---- things that ought to be refused ------------------------------------
 <NTH () 5>
+<NTH (1 2) 3>
 <REST () 1>
+<REST (1) 2>
+<GET '[] 1>
+<PUT (1 2) 3 9>
+<SUBSTRUC "AB" 0 3>
+<SUBSTRUC "AB" 3 0>
+<SUBSTRUC (1 2 3) 2 2>
 </ 1 0>
 <+ 1 "A">
 <1 ()>

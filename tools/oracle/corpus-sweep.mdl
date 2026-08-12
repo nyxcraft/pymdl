@@ -1,0 +1,221 @@
+; A wide sweep for divergences, run with -f.  `corpus.mdl' is the fast
+; regression set -- everything here that turns up a real difference should
+; graduate into it once fixed.
+;
+; Self-contained, like the regression corpus: the era side restarts after
+; every error, so nothing may lean on a previous line.
+
+; ---- integers at the edges ------------------------------------------------
+34359738367
+-34359738368
+<+ 34359738367 1>
+<- -34359738368 1>
+<* 262144 262144>
+<MIN>
+<MAX>
+<ABS -34359738368>
+<- 0 -34359738368>
+<MOD 7 -3>
+<MOD -7 -3>
+</ -7 2>
+</ 7 -2>
+<+ -0>
+<0? -0>
+
+; ---- bits and shifts ------------------------------------------------------
+<LSH 1 35>
+<LSH 1 36>
+<LSH -1 1>
+<LSH 1 -1>
+<LSH 1 -36>
+<ANDB 12 10>
+<ORB 12 10>
+<XORB 12 10>
+<EQVB 12 10>
+<ANDB -1 5>
+<ORB>
+<ANDB>
+<ROT 1 1>
+<ROT 1 -1>
+<ROT 1 35>
+<ROT 1 36>
+<BITS 6 0>
+
+; ---- floats ---------------------------------------------------------------
+1.0
+0.5
+-0.5
+1.0E10
+1.0E-10
+0.1
+<+ 0.1 0.2>
+</ 1.0 3.0>
+<* 1.0E20 1.0E20>
+<FLOAT 34359738367>
+<+ 1.0 1>
+<EXP 1.0>
+<LOG 1.0>
+<SQRT 4.0>
+<SIN 0.0>
+<COS 0.0>
+<ATAN 1.0>
+<FIX 1.0E10>
+<G? 1.0 1>
+<==? 1 1.0>
+<=? 1 1.0>
+
+; ---- strings and characters ----------------------------------------------
+""
+<LENGTH "">
+<ASCII 32>
+!\A
+!\
+<ASCII !\ >
+<STRING>
+<STRING !\A !\B>
+<STRING "A" !\B>
+<UNPARSE "A">
+<UNPARSE !\A>
+<UNPARSE 1.0>
+<UNPARSE ()>
+<UNPARSE '[]>
+<PARSE "1.0">
+<PARSE "FOO">
+<PARSE "(1 2)">
+<LPARSE "1 2 3">
+<PARSE "">
+<=? "A" "A">
+<==? "A" "A">
+<L? "A" "B">
+<G? "AB" "A">
+
+; ---- structures -----------------------------------------------------------
+<TOP <REST (1 2 3) 2>>
+<BACK <REST '[1 2 3] 2>>
+<BACK <REST '[1 2 3] 2> 2>
+<BACK '[1 2 3]>
+<TOP '[1 2 3]>
+<PUTREST (1 2 3) (9)>
+<LENGTH <PUTREST (1 2) (3 4)>>
+<GROW '[1] 1 0>
+<CONS 1 ()>
+<CONS () ()>
+<ILIST 0>
+<IVECTOR 0>
+<IUVECTOR 2 5>
+<ISTRING 3 !\A>
+<ISTRING 0>
+<LENGTH? (1 2 3) 3>
+<LENGTH? (1 2 3) 2>
+<MEMBER "A" ("A")>
+<MEMQ "A" ("A")>
+<REVERSE "ABC">
+<REVERSE '[1 2]>
+<NTH '[1 2 3] 1>
+<PUT '[1 2] 1 9>
+<SUBSTRUC (1 2 3)>
+<EMPTY? "">
+<STRUCTURED? (1)>
+<STRUCTURED? 1>
+<APPLICABLE? ,+>
+<APPLICABLE? 1>
+<MONAD? 1>
+<MONAD? (1)>
+
+; ---- types ----------------------------------------------------------------
+<TYPE '<>>
+<TYPE <>>
+<TYPE ,+>
+<TYPE <QUOTE FOO>>
+<TYPEPRIM LIST>
+<TYPEPRIM FORM>
+<TYPEPRIM STRING>
+<PRIMTYPE-C LIST>
+<CHTYPE (1) FORM>
+<CHTYPE '[1] LIST>
+<CHTYPE 1 LIST>
+<CHTYPE 1.0 FIX>
+<CHTYPE "A" ATOM>
+<UTYPE '![1 2]>
+<TYPE '![1 2]>
+<ALLTYPES>
+<VALID-TYPE? FIX>
+<VALID-TYPE? NOT-A-TYPE-AT-ALL>
+
+; ---- atoms, values, oblists ----------------------------------------------
+<SPNAME <PARSE "FOO">>
+<LENGTH <SPNAME FOO>>
+<==? <PARSE "FOO"> FOO>
+<OBLIST? FOO>
+<TYPE <ROOT>>
+<LOOKUP "FOO" <ROOT>>
+<LOOKUP "NEVER-EVER-HEARD-OF" <ROOT>>
+<PROG () <SET X 3> .X>
+<PROG () <SETG Y 4> ,Y>
+<PROG ((X 1)) <SET X 2> .X>
+<PROG () <SET X 1> <UNASSIGN X> <ASSIGNED? X>>
+<GVAL NEVER-HEARD-OF-THIS-EITHER>
+<LVAL NEVER-HEARD-OF-THIS-EITHER>
+<VALUE NEVER-HEARD-OF-THIS-EITHER>
+
+; ---- associations ---------------------------------------------------------
+<PROG () <PUTPROP FOO BAR 9> <GETPROP FOO BAR>>
+<PROG () <PUTPROP FOO BAR 9> <PUTPROP FOO BAR> <GETPROP FOO BAR>>
+<GETPROP NEVER-ASSOCIATED-ATOM ANY>
+<GETPROP NEVER-ASSOCIATED-ATOM ANY DEFAULT>
+<PROG () <PUT FOO BAR 9> <GET FOO BAR>>
+
+; ---- forms, quoting, segments --------------------------------------------
+'FOO
+''FOO
+<QUOTE FOO>
+'(1 2)
+<TYPE '(1 2)>
+<LENGTH '<+ 1 2>>
+<NTH '<+ 1 2> 1>
+<EVAL '<+ 1 2>>
+<PROG ((X (1 2))) (0 !.X 3)>
+<PROG ((X (1 2))) '[!.X]>
+<PROG ((X "AB")) <STRING !.X "C">>
+<FORM + 1 2>
+<EVAL <FORM + 1 2>>
+
+; ---- control --------------------------------------------------------------
+<PROG () 1 2 3>
+<PROG () <RETURN 7> 9>
+<PROG ((N 0)) <REPEAT () <SET N <+ .N 1>> <COND (<==? .N 3> <RETURN .N>)>>>
+<REPEAT ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 2> <RETURN .N>)>>
+<PROG () <MAPF <> <FUNCTION (X) <COND (<==? .X 2> <MAPSTOP>)>> (1 2 3)>>
+<MAPF ,LIST <FUNCTION (X Y) <+ .X .Y>> (1 2) (10 20)>
+<MAPF ,+ <FUNCTION (X) .X> ()>
+<MAPF ,LIST <FUNCTION (X) .X> ()>
+<MAPR ,LIST <FUNCTION (X) <1 .X>> (1 2)>
+<COND ()>
+<COND (1)>
+<COND (<> 1)>
+<COND (<> 1) (2)>
+<AND 1 <> 2>
+<OR <> <> 3>
+<NOT 1>
+<PROG () <COND (<AND> YES) (ELSE NO)>>
+<APPLY <FUNCTION (X) <* .X 2>> 5>
+<APPLY ,LENGTH (1 2 3)>
+<<FUNCTION ("ARGS" A) <LENGTH .A>> 1 2 3>
+<<FUNCTION (A "TUPLE" T) <LENGTH .T>> 1 2 3>
+<<FUNCTION ("OPTIONAL" (X 5)) .X>>
+<<FUNCTION (X) .X>>
+<<FUNCTION () 1> 2>
+
+; ---- errors and refusals --------------------------------------------------
+<+ () 1>
+<LENGTH 1>
+<NTH 1 1>
+<SPNAME 1>
+<CHTYPE 1 NOT-A-TYPE-AT-ALL>
+<1 2>
+<UNDEFINED-FUNCTION-NAME 1>
+<PARSE "(">
+<ASCII -1>
+<ASCII 128>
+<ISTRING -1>
+<ILIST -1>

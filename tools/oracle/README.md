@@ -32,16 +32,34 @@ Only values are compared, never the wording of an error. Error names
 drifted: 55 says `OUT-OF-BOUNDS` where pymdl says
 `NTH-REST-PUT-OUT-OF-RANGE`. What matters is that both refused.
 
+### What this channel cannot compare
+
+The answers come back through MDL's terminal, so a few things are the
+channel's shape rather than the interpreter's:
+
+- **`<ASCII 0>`** — apsim's `tty_out` drops NUL, so the character never
+  reaches us.
+- **`<ASCII 127>`** — MDL 55 itself refuses to type a rubout: `IMTYO` is
+  `CAIN 1,177 / POPJ`, which is why INITM pads its version string with
+  rubouts and comments "RUBOUT'S DON'T TYPE OUT".
+- **anything needing the library** — `SORT` is an RSUBR (`SORTX`), and
+  the bare interpreter answers `UNASSIGNED-VARIABLE SORTX`. See the
+  MDL 55 README on why the library era is not reachable from 55.
+
+Long values used to fold at the terminal's eighty columns; `ask.py` now
+widens the channel (slot 13) first, so they arrive whole.
+
 The corpus must be **self-contained** — no expression may depend on
 state an earlier one set up — because the era side starts a fresh
 interpreter after every error, and would silently lose it.
 
 ### What it found the first time it ran
 
-Reported, not fixed — see `docs/reports/2026-08-11-*`.
+All four are fixed and verified; the reports carry the reasoning
+and the RESOLVED notes (`docs/reports/2026-08-11-*`).
 
 105 expressions, 96 agreeing, 6 refused by both, and three real
-divergences:
+divergences — plus a fourth found by sweeping the neighbours afterwards:
 
 - `<FIX -3.7>` is `-4` in MDL 55 and `-3` in pymdl. Not a rounding
   preference: MDL 55 has no FIX instruction to call (it is built for a
@@ -56,3 +74,11 @@ divergences:
 - `<GET '[] 1>` is `OUT-OF-BOUNDS` in MDL 55 and `#FALSE ()` in pymdl —
   the same missing bounds check, arriving as an association lookup that
   finds nothing. In-range GETs agree.
+
+- `<SUBSTRUC "AB" 0 3>` is `OUT-OF-BOUNDS` in MDL 55 and `"AB"` in pymdl:
+  a Python slice coming back short where the era wants
+  `rest + amount <= <LENGTH src>`. Found by checking `REST`'s neighbours
+  once `REST` was fixed; `NTH`, `PUT`, `BACK` and `TOP` already agreed.
+
+The corpus now carries all of these, on both sides of each boundary, so
+a regression shows up on the next run.

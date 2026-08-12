@@ -335,6 +335,14 @@ def s_substruc(interp, args):
     rest = args[1].value if len(args) > 1 else 0
     amount = args[2].value if len(args) > 2 else _len(o) - rest
     dest = args[3] if len(args) > 3 else None
+    # The slice must lie within the source: MDL 55 wants rest + amount <=
+    # <LENGTH src> and signals OUT-OF-BOUNDS otherwise, where a Python slice
+    # would just come back short.  Reaching exactly the end is legal both
+    # ways round -- <SUBSTRUC "AB" 0 2> and <SUBSTRUC "AB" 2 0> are "AB" and
+    # "" -- and only going past it is the error.  Same missing check as REST
+    # and GET had (docs/reports/2026-08-11-rest-past-the-end...).
+    if rest < 0 or amount < 0 or rest + amount > _len(o):
+        raise MDLError(_E_RANGE, o)
     if isinstance(o, T.String):
         chunk = o.value[rest:rest + amount]
         if dest is not None and isinstance(dest, T.String):

@@ -67,6 +67,22 @@ def pymdl_answers(exprs):
     return out
 
 
+def show(s):
+    """Make a value safe to print and possible to tell apart.  MDL prints a
+    CHARACTER as a backslash and the character itself, so `<ASCII 0>' and
+    `<ASCII 127>' both arrive as invisible bytes that look identical on a
+    terminal and are not."""
+    if s is None:
+        return s
+    out = []
+    for ch in s:
+        if ch == "\n" or (" " <= ch <= "~"):
+            out.append(ch)
+        else:
+            out.append("\\x%02x" % ord(ch))
+    return "".join(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-f", "--file", default=os.path.join(HERE, "corpus.mdl"))
@@ -100,13 +116,13 @@ def main(argv=None):
         if not eerr and not merr and ev == mv:
             agree += 1
             if a.verbose:
-                print("  agree        %-40s %s" % (src, mv))
+                print("  agree        %-40s %s" % (src, show(mv)))
             continue
         differ += 1
         print("DISAGREE  %s" % src)
-        print("   MDL 55  %s" % (ev if not eerr
+        print("   MDL 55  %s" % (show(ev) if not eerr
                                  else "refused: " + eerr.replace("\n", " ")[:90]))
-        print("   pymdl   %s" % (mv if not merr else "refused: " + merr))
+        print("   pymdl   %s" % (show(mv) if not merr else "refused: " + merr))
 
     n = len(exprs)
     print("\n%d expressions: %d agree, %d both refuse, %d DISAGREE"
