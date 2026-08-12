@@ -646,23 +646,29 @@ class _Marshal:
                 addr = self.alloc(blocklen)
                 self.handles[key] = addr
                 self.m._objects[addr] = obj
-                # word 2 is the OBLIST link: compiled <OBLIST? atm> reads it
-                # directly (no service call) and a zero link answers FALSE --
-                # which made EXP-MAC's pseudo-op skip (<==? <GET <OBLIST?
-                # head> OBLIST> OP!-PACKAGE>) fail for every atom and EVAL
-                # the assembler's DECLARE outside DO-ASSEMB's scope.  The
-                # link's value half is the OBLIST's own render.
-                interp5 = getattr(self.m, "_interp", None)
-                obls = getattr(interp5, "oblists", None) if interp5 else None
-                obname = getattr(obj, "oblist", None) or "ROOT"
-                oblobj = obls.get(obname) if obls else None
-                if oblobj is not None:
-                    self.m.wr(addr + 2, self.pair(oblobj)[1] & W36)
                 for k in range(0, npn):
                     w = 0
                     for j, ch in enumerate(obj.name[5 * k:5 * k + 5]):
                         w |= (ord(ch) & 0x7F) << _SH[j]
                     self.m.wr(addr + 3 + k, w)
+            # word 2 is the OBLIST link: compiled <OBLIST? atm> reads it
+            # directly -- cup's compiled body is SKIPN B,2(atom) / JRST
+            # no-oblist / JUMPL B,direct / ADD B,C(7) / MOVE B,(B): a ZERO
+            # link answers FALSE, a NEGATIVE link is the oblist pointer
+            # ITSELF, and a POSITIVE link is an offset dereferenced through
+            # location 7.  Write a negative-left-half link over the OBLIST's
+            # handle so the JUMPL path takes it whole.  Repaired on every
+            # marshal: an atom is often rendered before its OBLIST object
+            # exists (DECLARE!-OP's first render precedes the CODING loads
+            # that create OP).
+            if self.m.rd(addr + 2) == 0:
+                interp5 = getattr(self.m, "_interp", None)
+                obls = getattr(interp5, "oblists", None) if interp5 else None
+                obname = getattr(obj, "oblist", None) or "ROOT"
+                oblobj = obls.get(obname) if obls else None
+                if oblobj is not None:
+                    vw5 = self.pair(oblobj)[1] & W18
+                    self.m.wr(addr + 2, ((-1 << 18) & W36) | vw5)
             return (TATOM << 18), _word((-blocklen) << 18) | addr
         if isinstance(obj, T.Vector) and (
                 obj.type_name in ("VECTOR", "TUPLE")
@@ -1054,6 +1060,13 @@ def _unmarshal(m, typeword, value):
                 and not _chain_intact(m, value)):
             return obj
     code = (typeword >> 18) & 0o17777
+    if code == 20:
+        # TOBLS: the value may be an atom's oblist LINK word -- a negative
+        # left half over the handle address (the JUMPL-direct shape compiled
+        # OBLIST? passes through whole).  Resolve by the address half.
+        obj = getattr(m, "_objects", {}).get(value & W18)
+        if obj is not None:
+            return obj
     if code in (11, 12, 13, 14, 68) or \
             (code == 17 and value):             # list-family: walk the cells
         # 68 is TDECL -- a DECL's PRIMTYPE is LIST (the census's own comment),
@@ -2706,6 +2719,23 @@ def _boundary_refresh(interp, m, mar):
                 m.wr(mar.glotop_base + off + 1, vw)
             except Exception:
                 pass
+    # atom OBLIST links: an atom is often rendered before its OBLIST
+    # object exists (DECLARE!-OP's first render precedes the CODING loads
+    # that create OP), and the RVECTOR caches the pair so the in-pair()
+    # repair never re-fires.  Sweep the zero links here -- the boundary is
+    # exactly where interp state changes get reflected.
+    obls = getattr(interp, "oblists", None)
+    if obls:
+        for key, addr in list(mar.handles.items()):
+            if isinstance(key, tuple) and key and key[0] == "ATOM" \
+                    and m.rd(addr + 2) == 0:
+                oblobj = obls.get(key[2] or "ROOT")
+                if oblobj is not None:
+                    try:
+                        m.wr(addr + 2, ((-1 << 18) & W36)
+                             | (mar.pair(oblobj)[1] & W18))
+                    except Exception:
+                        pass
 
 
 def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
