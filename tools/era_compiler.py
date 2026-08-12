@@ -744,6 +744,12 @@ def load(root, verbose=True):
     # it, which it guards with ASSIGNED?), so it must be bound either way, and
     # a peephole pass can only rewrite correct code, never supply it.
     ev('<SET PEEP!-PEEPH!-PACKAGE <>>')
+    # comcod's compiled ASSEM? reads bare .PEEP from its RVECTOR -- in raw
+    # mode that atom is INITIAL's (in wrapped mode ICC's), NOT the
+    # PEEPH-package one above; answer the operator's "no" on the atom the
+    # reader actually resolves, or the peephole pass runs unbidden (the
+    # 2PEEPH+3673 write in the circular-splice journal was exactly that)
+    ev('<SET PEEP <>>')
     return ip, ev
 
 
