@@ -1067,6 +1067,17 @@ def _unmarshal(m, typeword, value):
         obj = getattr(m, "_objects", {}).get(value & W18)
         if obj is not None:
             return obj
+    if code == 34 and (value >> 18) >= 0o400000:
+        # TARGS: a stack TUPLE block -- AOBJN -(2n),,addr over (type,value)
+        # pair words.  Without this branch the pair fell through to a stray
+        # object and comcod's <EMIT <INSTRUCTION ALLOCATE:SLOTS !.TSLOTS>>
+        # spliced NOTHING: the emitted form lost its required slot atom and
+        # the count-indexed dispatch indexed past its own pointer table.
+        cnt = (0o1000000 - (value >> 18)) & W18
+        addr2 = value & W18
+        els = [_unmarshal(m, m.rd(addr2 + 2 * k), m.rd(addr2 + 2 * k + 1))
+               for k in range(cnt // 2)]
+        return T.Vector(els).chtype("TUPLE")
     if code in (11, 12, 13, 14, 68) or \
             (code == 17 and value):             # list-family: walk the cells
         # 68 is TDECL -- a DECL's PRIMTYPE is LIST (the census's own comment),
@@ -1468,11 +1479,14 @@ def _machine_for(interp):
         else:
             item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
             struct = _unmarshal(mach, tw_s, vw_s)
-            from .subrs.pred import eq_exact
-            for el in getattr(struct, "items", []):
-                if eq_exact(item, el):
-                    found = True
-                    break
+            r = _apply_subr("MEMQ", [item, struct])
+            if not isinstance(r, T.False_):
+                found = True
+                # the VALUE -- the rest-tail from the match -- goes back
+                # in (A,B), exactly as CIMEMB's callers require
+                tw2, vw2 = mar.pair(r)
+                mach.ac[AC_A] = _word(tw2)
+                mach.ac[AC_B] = _word(vw2)
         mach.jump(ret + (1 if found else 0))
 
     def rtfals(mach):
@@ -2260,12 +2274,22 @@ def _machine_for(interp):
         mach.jump(mach._pop(AC_P) & W18)
 
     def cimemb(mach):
-        """CIMEMB: like CIMEMQ but structural =? (MEMBER)."""
+        """CIMEMB: like CIMEMQ but structural =? (MEMBER).  The found path
+        must ANSWER THE VALUE -- MEMBER's rest-tail from the match -- in
+        (A,B) before the skip-return: cup's ALLOCATE:SLOTS does
+        <2 <MEMQ .ATM ,TMPLST>> and NTHs whatever the service left there
+        (leaving the item pair sent FRM1!-TMP into the NTH)."""
         ret = mach._pop(AC_P) & W18
         item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         struct = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         r = _apply_subr("MEMBER", [item, struct])
-        mach.jump(ret + (0 if isinstance(r, T.False_) else 1))
+        if isinstance(r, T.False_):
+            mach.jump(ret)
+            return
+        tw, vw = mar.pair(r)
+        mach.ac[AC_A] = _word(tw)
+        mach.ac[AC_B] = _word(vw)
+        mach.jump(ret + 1)
 
     def specbn(mach):
         """SPECBIND (eval.mcr111:1872): "SPECBIND IS PROVIDED WITH A
