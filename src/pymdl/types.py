@@ -171,6 +171,9 @@ class String(Object):
         else:
             v = ch
         self.store[self.offset + i - 1] = v
+        h = _Seq._mut_hook
+        if h is not None:
+            h(self.store)
 
     def view(self, n: int) -> "String":
         v = object.__new__(String)
@@ -272,9 +275,18 @@ class _Seq(Object):
     def nth(self, i: int) -> Object:        # 1-based
         return self.store[self.offset + i - 1]
 
+    # In-place mutation hook (set by the PDP-10 bridge): the persistent
+    # machine's boundary refresh re-renders only structures whose backing
+    # store changed since it last looked, and .set/.putrest are the only
+    # slot-replacement funnels for the sequence types it sweeps.
+    _mut_hook = None
+
     def set(self, i: int, val: Object) -> None:
         check_not_pure(self.store)
         self.store[self.offset + i - 1] = val
+        h = _Seq._mut_hook
+        if h is not None:
+            h(self.store)
 
     def view(self, n: int) -> "_Seq":
         """A REST-by-n view sharing this structure's storage."""
@@ -312,6 +324,9 @@ class _Seq(Object):
         if isinstance(rest, _Seq):
             rest.store = self.store
             rest.offset = self.offset + 1
+        h = _Seq._mut_hook
+        if h is not None:
+            h(self.store)
 
     def __eq__(self, other):
         return (type(self) is type(other)

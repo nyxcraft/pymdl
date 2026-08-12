@@ -372,6 +372,15 @@ def s_value(interp, args):
 def _target(interp, args, idx):
     if len(args) > idx and isinstance(args[idx], T.Atom) and hasattr(args[idx], "_activation"):
         return args[idx]._activation
+    if len(args) > idx and isinstance(args[idx], T.Fix) and \
+            getattr(args[idx], "type_name", None) in ("ACTIVATION", "FRAME"):
+        # a MACHINE activation (MAKACT's time,,TB stand-in): the transfer
+        # targets a compiled frame, and the PDP-10 bridge's execute_rsubr
+        # claims it by TB range.  Falling through to activations[-1] here
+        # sent a compiled <AGAIN .APPLICATION> to the innermost INTERPRETED
+        # body instead -- pass1's ATOM-FCN restarted COMPILE-FUNCTION
+        # forever (74k identical PASS1 calls, the frozen-compile bug).
+        return args[idx]
     if not interp.activations:
         raise MDLError("no activation for RETURN/AGAIN")
     return interp.activations[-1]

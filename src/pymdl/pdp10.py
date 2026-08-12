@@ -25,6 +25,8 @@ MPOPJ service undoes the SUBM M,(P) return-address convention of GLUEable
 INTERNAL-ENTRYs."""
 from __future__ import annotations
 
+import os
+
 from . import types as T
 from .env import MDLError
 from .subrs.spec_subrs import _BUILTIN_PRIMTYPE
@@ -96,6 +98,9 @@ class Machine:
         self.uuo = None                # fn(machine, op, ac, e) for opcodes 1-77
         self.budget = budget
         self.steps = 0
+        self._wr_journal = None        # armed per outermost entry: addresses
+                                       # written while compiled code can run,
+                                       # so the exit reflect touches only them
 
     # -- memory (addresses 0-15 are the ACs, as on the machine) -------------
     def rd(self, a):
@@ -110,6 +115,9 @@ class Machine:
             self.ac[a] = w & W36
         else:
             self.core[a] = w & W36
+            j = self._wr_journal
+            if j is not None:
+                j.add(a)
 
     # -- effective address ---------------------------------------------------
     def ea(self, i, x, y):
@@ -535,6 +543,43 @@ _GCTOP = 0o677000                       # the heap's FRETOP: the last address
                                         # service space).  alloc() past this
                                         # trampled the $T type-word cells.
 
+# Boundary coherence bookkeeping.  The full per-entry sweeps (every
+# registered vector re-rendered, every atom handle probed, every rendered
+# cell read back) were 95% of a compile's wall-clock -- the era had no
+# boundary at all, one address space, so the sweeps are pure emulation tax
+# and cutting them changes no semantics.  Interp->machine staleness is
+# tracked by MUTATION GENERATIONS: types._Seq.set/putrest bump a global
+# counter per backing store, and the refresh re-renders a vector only when
+# its store's generation moved since that vector's last render.
+# Generations, never a clearable dirty set: an id-reuse or a second
+# machine can only cause an extra render, not a stale one.
+# PYMDL_FULL_BOUNDARY=1 restores the full sweeps for differential debugging.
+_FULL_BOUNDARY = bool(os.environ.get("PYMDL_FULL_BOUNDARY"))
+_STORE_GEN = {}                         # id(store) -> generation at last mutation
+_STORE_GEN_N = [0]
+_TRACK_STORES = [False]                 # armed at first machine build
+
+
+def _touch_store(store):
+    if _TRACK_STORES[0]:
+        _STORE_GEN_N[0] += 1
+        _STORE_GEN[id(store)] = _STORE_GEN_N[0]
+
+
+def _vec_reach(orig):
+    """The generation record a vector render depends on: its own store and
+    each DIRECT element's store -- exactly the one level the full sweep's
+    per-element re-pair used to guarantee (strings rebuilt in place, a
+    replaced element re-pointed).  Deeper list content was never refreshed
+    by the sweep either (the documented read-only-cells gap)."""
+    d = {id(orig.store): _STORE_GEN.get(id(orig.store), 0)}
+    for el in orig.items:
+        st = getattr(el, "store", None)
+        if type(st) is list:
+            d[id(st)] = _STORE_GEN.get(id(st), 0)
+    return d
+
+
 # RMCALL's SAVM cell and the address its PUSHJ returns to.  SAVM is one word,
 # as in uuoh.mcr147 -- the era's RMCALL is not reentrant either.  The tail
 # address is synthetic: no release symbol names RMCALL's second half, and this
@@ -573,6 +618,14 @@ class _Marshal:
         self.glotop_base = None        # the cell region, alloc'd on first RGLOC
         m._cell_w0 = {}                # cell address -> the [type,,next] we wrote
         m._marshal = self
+        self.owner = {}                # cell addr -> ("glo", key) | ("vec", i)
+                                       # | ("uvec", i): the reflect's reverse map
+        self.vec_gen = []              # parallel to vecs: store generation at
+                                       # last render (refresh skips unmoved)
+        self.pending_links = {}        # ATOM key -> handle addr whose oblist
+                                       # link is still zero (swept, not scanned)
+        T._Seq._mut_hook = _touch_store
+        _TRACK_STORES[0] = True
 
     def alloc(self, n):
         a = self.free
@@ -669,6 +722,11 @@ class _Marshal:
                 if oblobj is not None:
                     vw5 = self.pair(oblobj)[1] & W18
                     self.m.wr(addr + 2, ((-1 << 18) & W36) | vw5)
+                    self.pending_links.pop(key, None)
+                else:
+                    # still unresolvable: the boundary sweeps THIS list, not
+                    # every handle (10k+ probes per entry was measurable)
+                    self.pending_links[key] = addr
             return (TATOM << 18), _word((-blocklen) << 18) | addr
         if isinstance(obj, T.Vector) and (
                 obj.type_name in ("VECTOR", "TUPLE")
@@ -702,6 +760,10 @@ class _Marshal:
                     self.m.wr(addr + 2 * k, tw)
                     self.m.wr(addr + 2 * k + 1, vw)
                 self.vecs.append((addr, n, obj))
+                self.vec_gen.append(_vec_reach(obj))
+                vi = len(self.vecs) - 1
+                for a in range(addr, addr + 2 * n):
+                    self.owner[a] = ("vec", vi)
             # the census's own codes: TVEC for a plain VECTOR, TARGS for a
             # TUPLE, and the SESSION code for a vector-primtype NEWTYPE --
             # era-compiled code reads such objects' slots DIRECTLY (PASS1's
@@ -841,6 +903,9 @@ class _Marshal:
             self.m.wr(addr + n, _word((ut & 0o17777) << 18))
             if allfix and fresh:
                 self.uvecs.append((addr, n, obj))   # write-back only for words
+                ui = len(self.uvecs) - 1
+                for a in range(addr, addr + n):
+                    self.owner[a] = ("uvec", ui)
             return (19 << 18), _word((-n << 18)) | addr        # TUVEC
         if isinstance(obj, T.Fix) and (
                 obj.type_name in ("FIX", "WORD")
@@ -889,6 +954,8 @@ class _Marshal:
                         self.m.wr(ga + 1, self.glotop_base)
                 off = 2 * len(self.glotop) + 2
                 self.glotop[key] = off
+                self.owner[self.glotop_base + off] = ("glo", key)
+                self.owner[self.glotop_base + off + 1] = ("glo", key)
                 cur = obj.container.get(key)
                 tw, vw = self.pair(cur) if cur is not None else (0, 0)
                 self.m.wr(self.glotop_base + off, tw)
@@ -928,6 +995,17 @@ class _Marshal:
         code = ((sess.get(tn) if sess else None)
                 or _TYPE_CODES.get(tn)) or \
             _TYPE_CODES.get(getattr(obj, "primtype", None), 0)
+        if isinstance(obj, T.Fix) and tn in ("ACTIVATION", "FRAME"):
+            # era STACK types: one word of data, and the word IS the
+            # identity (MAKACT's time,,TB).  A handle per crossing pinned
+            # every SPECBIND round-trip's stand-in forever -- 71k dead
+            # ACTIVATIONs were 99% of a compile's FRETOP exhaustion.
+            # The code lives in _TYPMAK_CODE (43/37), NOT _TYPE_CODES --
+            # the sess/_TYPE_CODES lookup above answers 0 for these.
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC5
+            icode = code or _TMC5.get(tn, 0)
+            if icode:
+                return icode << 18, obj.value & W36
         key = id(obj)
         addr = self.handles.get(key)
         if addr is None:
@@ -1191,6 +1269,10 @@ def _unmarshal(m, typeword, value):
         born[addr] = v
         if mar is not None:
             mar.vecs.append((addr, npairs, v))
+            mar.vec_gen.append(_vec_reach(v))
+            vi = len(mar.vecs) - 1
+            for a in range(addr, addr + 2 * npairs):
+                mar.owner[a] = ("vec", vi)
             m._objects.setdefault(addr, v)
         return v
     if code == 19:                              # TUVEC: AOBJN -(n),,addr
@@ -2383,6 +2465,8 @@ def _machine_for(interp):
             if st and ent[0] in st:
                 st.remove(ent[0])
 
+    m._unbind_above = _unbind_above     # execute_rsubr's machine-AGAIN path
+
     def clooku(mach):
         """CLOOKU: string pair in (A,B), OBLIST value word in C ->
         <LOOKUP str oblist>; skip-return with the ATOM pair in (A,B)."""
@@ -2715,12 +2799,17 @@ def _boundary_refresh(interp, m, mar):
     words of registered vectors/uvectors and the GLOTOP cells from current
     interp state.  (List cells are rendered read-only and not refreshed --
     docs/persistent-machine.md records the gap.)"""
-    for base, size, orig in list(mar.vecs):
+    for i, (base, size, orig) in enumerate(list(mar.vecs)):
+        reach = mar.vec_gen[i]
+        if not _FULL_BOUNDARY and \
+                all(_STORE_GEN.get(s, 0) == g for s, g in reach.items()):
+            continue            # nothing this render depends on has mutated
         try:
             for k in range(size):
                 tw, vw = mar.pair(orig.nth(k + 1))
                 m.wr(base + 2 * k, tw)
                 m.wr(base + 2 * k + 1, vw)
+            mar.vec_gen[i] = _vec_reach(orig)
         except Exception:
             pass
     for base, size, orig in list(mar.uvecs):
@@ -2750,16 +2839,18 @@ def _boundary_refresh(interp, m, mar):
     # exactly where interp state changes get reflected.
     obls = getattr(interp, "oblists", None)
     if obls:
-        for key, addr in list(mar.handles.items()):
-            if isinstance(key, tuple) and key and key[0] == "ATOM" \
-                    and m.rd(addr + 2) == 0:
-                oblobj = obls.get(key[2] or "ROOT")
-                if oblobj is not None:
-                    try:
-                        m.wr(addr + 2, ((-1 << 18) & W36)
-                             | (mar.pair(oblobj)[1] & W18))
-                    except Exception:
-                        pass
+        for key, addr in list(mar.pending_links.items()):
+            if m.rd(addr + 2) != 0:
+                del mar.pending_links[key]
+                continue
+            oblobj = obls.get(key[2] or "ROOT")
+            if oblobj is not None:
+                try:
+                    m.wr(addr + 2, ((-1 << 18) & W36)
+                         | (mar.pair(oblobj)[1] & W18))
+                    del mar.pending_links[key]
+                except Exception:
+                    pass
 
 
 def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
@@ -2795,13 +2886,17 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                             for x in getattr(obj, "items", [])):
                     for k, x in enumerate(obj.items):
                         m.wr(addr + k, x.value & W36)
+            # from here to the exit reflect, every core write is machine-side
+            # effect (compiled stores, service conses, nested marshals) --
+            # journal them so the reflect touches only what actually changed
+            m._wr_journal = set()
         m.budget = m.steps + getattr(interp, "_pdp10_budget", 5_000_000)
 
+        # arguments live ON THE TP STACK (DMCALL's image, below) and die
+        # with the frame, exactly the era's discipline -- a heap-allocated
+        # copy here leaked 2N words per call and starved FRETOP on long
+        # compiles (65k of the 71k-word heap was dead argument blocks)
         pairs = [mar.pair(a) for a in args]
-        ab = mar.alloc(max(1, 2 * len(pairs)))
-        for k, (tw, vw) in enumerate(pairs):
-            m.wr(ab + 2 * k, tw)
-            m.wr(ab + 2 * k + 1, vw)
 
         # the reference area: every RSUBR vector element as a (type,value)
         # pair over the 1-based elements; built ONCE per rsubr, reused
@@ -2826,7 +2921,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         # M is the RSUBR's OWN base -- for an RSUBR-ENTRY into a shared pure
         # block, the PARENT's offset, not the entry point
         m.ac[AC_M] = base + (m_base if m_base is not None else entry)
-        m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18)) | ab
+        m.ac[AC_AB] = _word((-(2 * len(pairs)) << 18))
         if m._depth == 1:
             # fresh stacks with a synthetic caller frame; P gets two zeroed
             # words of caller room (SEGMNT writes below its own return)
@@ -2844,7 +2939,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         for tw, vw in pairs:
             m._push(AC_TP, tw)
             m._push(AC_TP, vw)
-        ab_tp = _word((-(2 * len(pairs)) << 18)) | (_tp_args if pairs else ab)
+        ab_tp = _word((-(2 * len(pairs)) << 18)) | _tp_args
         _tp_pre = m.ac[AC_TP]
         for _k in range(FRAMLN):
             m._push(AC_TP, 0)
@@ -2862,7 +2957,54 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         m.ac[AC_AB] = ab_tp
 
         m.pc = base + entry
-        reason = m.run()
+        from .env import AgainTransfer
+        while True:
+            try:
+                reason = m.run()
+                break
+            except AgainTransfer as ag:
+                # <AGAIN act> through a MACHINE activation (a compiled
+                # PROG's MAKACT stand-in, time,,TB).  The entry whose
+                # frames contain TB claims it; inner entries re-raise and
+                # unwind normally (era AGAIN, eval.mcr111:3141).
+                tgt = getattr(ag, "activation", None)
+                if not (isinstance(tgt, T.Fix) and
+                        getattr(tgt, "type_name", None) in
+                        ("ACTIVATION", "FRAME")):
+                    raise
+                atb = tgt.value & W18
+                if atb < (m._tb_bottom or 0):
+                    raise                   # an outer entry's frame
+                # The compiled activated-PROG frame shape (comcod.ucr044):
+                # BUILD:FRAME leaves TP=TB-1; ACT:INITIAL pushes the
+                # [TTP,,start-tag] word to TB+0 and a [0] placeholder to
+                # TB+1; after the bindings, ACT:FINAL's MOVEM TP,1(TB)
+                # overwrites the placeholder with the live TP.  Era AGAIN
+                # (eval.mcr111 AGAD) reads the RET POINT from frame word 0
+                # and the TP restore from word 1.
+                saved_tp = m.rd(atb + 1)
+                if not (saved_tp & W18):
+                    raise MDLError("machine AGAIN: frame has no saved TP")
+                pc2 = m.rd(atb) & W18
+                if pc2 < _CODE_BASE:
+                    # GLUE shape (ACT:INITIAL's MOVEI O,tag / SUB O,M):
+                    # the tag is M-relative, resolved through the M register
+                    # exactly as CONTIN's 400000+M flag resolves PCSAV --
+                    # the nested finally restored this entry's ACs, so M is
+                    # the target frame's own block M
+                    pc2 = (pc2 + m.ac[AC_M]) & W18
+                if pc2 < _CODE_BASE:
+                    raise MDLError("machine AGAIN: unresolvable TTP tag")
+                m._unbind_above(m, (saved_tp & W18) + 1)
+                m.ac[AC_TB] = _word(tgt.value)
+                m.ac[AC_TP] = _word(saved_tp)
+                m.wr(atb + TPSAV, saved_tp)
+                m.wr(atb + SPSAV, 0)
+                father = m.rd(atb + OTBSAV) & W18
+                pw = m.rd(father + PSAV) if father else m.ac[AC_P]
+                m.ac[AC_P] = _word(pw)
+                m.wr(atb + PSAV, pw)
+                m.jump(pc2)
         if reason != "FINIS":
             raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
         result = _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
@@ -2885,6 +3027,8 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         (m.pc, m._cur_rsubr, m._refbase[0],
          m._tb_bottom, m.budget) = saved
         m._depth -= 1
+        if m._depth == 0:
+            m._wr_journal = None
 
 
 def _boundary_reflect(interp, m, mar):
@@ -2892,8 +3036,30 @@ def _boundary_reflect(interp, m, mar):
     GLOTOP cells, vector element writes, uvector element writes -- the
     latter resolved through the handle map / element type, never blindly
     as FIXes (round 86's ALLACS lesson)."""
+    j = m._wr_journal if not _FULL_BOUNDARY else None
+    if j is not None:
+        # the run journalled every core write -- reflect only the owners
+        # actually touched instead of reading back every rendered cell
+        tglo, tvec, tuvec = set(), set(), set()
+        for a in j:
+            o = mar.owner.get(a)
+            if o is not None:
+                kind, val = o
+                if kind == "glo":
+                    tglo.add(val)
+                elif kind == "vec":
+                    tvec.add(val)
+                else:
+                    tuvec.add(val)
+        glo_iter = [(k, mar.glotop[k]) for k in tglo if k in mar.glotop]
+        vec_iter = [mar.vecs[i] for i in sorted(tvec)]
+        uvec_iter = [mar.uvecs[i] for i in sorted(tuvec)]
+    else:
+        glo_iter = list(mar.glotop.items())
+        vec_iter = list(mar.vecs)
+        uvec_iter = list(mar.uvecs)
     if mar.glotop_base is not None:
-        for key, off in mar.glotop.items():
+        for key, off in glo_iter:
             tw = m.core.get(mar.glotop_base + off)
             vw = m.core.get(mar.glotop_base + off + 1)
             if tw is None and vw is None:
@@ -2905,7 +3071,7 @@ def _boundary_reflect(interp, m, mar):
                     interp.gvals[key] = _unmarshal(m, tw or 0, vw or 0)
             except Exception:
                 pass
-    for base, size, orig in mar.vecs:
+    for base, size, orig in vec_iter:
         for k in range(size):
             tw = m.core.get(base + 2 * k)
             vw = m.core.get(base + 2 * k + 1)
@@ -2921,7 +3087,7 @@ def _boundary_reflect(interp, m, mar):
             except Exception:
                 pass
     objs = getattr(m, "_objects", {})
-    for base, size, orig in mar.uvecs:
+    for base, size, orig in uvec_iter:
         st, off = orig.store, orig.offset
         for k in range(min(size, len(st) - off)):
             w = m.core.get(base + k)
