@@ -274,7 +274,13 @@ def stage_fbins(root):
     LIBUSE = '<USE "MACROS" "DOW" "DATIME" "TIMFCN">\n'
     def CCHDR(nm):
         return ('<PACKAGE "%s" "ICC" 13 157>\n' % nm) + LIBUSE
-    CC = CCHDR("CC")
+    # rawmode (the 2026-08-12 experiment): the era's 1comp MAPF LOADed the
+    # fbins at TOP LEVEL -- npck PACKAGE paths are (IOBL OBL ROOT), never
+    # PKG-OB -- so module atoms interned on INITIAL, and the fbins' bare
+    # RVECTOR names (cup's "OP") resolved ambient.  Raw staging drops the
+    # CC wrapper everywhere and the tree loads the era's own way.
+    raw = bool(os.environ.get("EC_RAW"))
+    CC = "" if raw else CCHDR("CC")
     wrapped = 0
     for mod, leaf in sorted(FBINS.items()):
         fb = os.path.join(_NCOMPI, leaf)
@@ -282,7 +288,7 @@ def stage_fbins(root):
         if not (os.path.isfile(fb) and os.path.isfile(mud)):
             continue
         body = open(fb, encoding="latin-1", errors="replace").read()
-        text = CC + body + "\n<ENDPACKAGE>\n"
+        text = CC + body + ("" if raw else "\n<ENDPACKAGE>\n")
         for leaf2 in (mod + ".mud", mod):
             open(os.path.join(root, "compil", leaf2), "w",
                  encoding="latin-1").write(text)
@@ -316,6 +322,9 @@ def stage_fbins(root):
         # <DEFINE <ENTRY COMPILE> ...> idiom nests an ENTRY form mid-line
         # (cdrive.mud), and eating THAT leaves a nameless DEFINE.
         src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
+        if raw:
+            # at top level there is no package to receive the idiom's ENTRY
+            src = re.sub(r"<ENTRY\s+([A-Z0-9?:\-]+)>", r"\1", src)
         # same BLOCK-ROOT rule as the root drivers: ncomfi/prntyp are ALSO
         # staged into compil/ under both names, and the autoload chain reads
         # those copies -- a surviving <BLOCK (<ROOT>)> prologue interns
@@ -337,7 +346,8 @@ def stage_fbins(root):
             return ""
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix, src, count=1)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
-        open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
+        open(p, "w", encoding="latin-1").write(
+            CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
     # the root drivers load LAST, and their <USE "COMPDEC"> under CC finds
     # no such package -- npck then RE-floads compdec.mud, whose interpreted
     # MESSAGE re-clobbers comcod.fbin's compiled one (the parent every
@@ -349,7 +359,7 @@ def stage_fbins(root):
         if not os.path.isfile(p):
             continue
         src = open(p, encoding="latin-1", errors="replace").read()
-        if src.startswith(CC):
+        if CC and src.startswith(CC):
             continue
         src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
         src = re.sub(r"(?m)^<[R]?ENTRY\b[^<>]*>", "", src)
@@ -368,7 +378,8 @@ def stage_fbins(root):
             return ""
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix2, src)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
-        open(p, "w", encoding="latin-1").write(CC + src + "\n<ENDPACKAGE>\n")
+        open(p, "w", encoding="latin-1").write(
+            CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
     # nested floads inside era binaries: case.fbin floads COMPIL;PRCOD NBIN
     # (a single compiled PRIM-CODE uvector, byte-identical across four
     # sibling corpus snapshots -- 9006255's own copy is the one gap);
@@ -413,7 +424,8 @@ def stage_fbins(root):
     # the mode marker: load() switches to the era's own 1comp/2comp order,
     # under which every compiled definition lands AFTER its interpreted
     # source-fallback shadow
-    open(os.path.join(root, "ccmode"), "w").write("CC\n")
+    open(os.path.join(root, "ccmode"), "w").write(
+        "RAW\n" if raw else "CC\n")
     return wrapped
 
 
@@ -500,7 +512,17 @@ def load(root, verbose=True):
         for nm in re.findall(r'"([A-Z0-9-]+)"', m.group(1)):
             if nm not in order:
                 order.append(nm)
-    if os.path.isfile(os.path.join(root, "ccmode")):
+    _mk = os.path.join(root, "ccmode")
+    rawmode = os.path.isfile(_mk) and open(_mk).read().startswith("RAW")
+    if rawmode:
+        # the era's fbins spell bare package names (cup's RVECTOR "OP")
+        # and its own sources reach the same oblist as OP!-PACKAGE -- the
+        # write-time path had the PACKAGE oblist visible.  Appending it at
+        # the END of the ambient path resolves existing names without ever
+        # capturing fresh interns; raw mode has no per-file rebinds, so one
+        # append covers every load.
+        ev('<SET OBLIST (!.OBLIST <GET PACKAGE OBLIST>)>')
+    if os.path.isfile(_mk):
         # FBIN/CC mode: the era's own per-module order, 1comp.load's MAPF
         # list then 2comp.load's, in OUR module names (NCHKDCL->CHKDCL,
         # BITS->BITANA, ECDRIV->CDRIVE, ENPRIN->NPRINT), remainder after.
@@ -537,8 +559,9 @@ def load(root, verbose=True):
         staged = [nm for nm in order
                   if os.path.isfile(os.path.join(root, "compil",
                                                  nm.lower() + ".mud"))]
-        for _nm in staged:
-            ev('<TRANSLATE "%s" "CC">' % _nm)
+        if not rawmode:
+            for _nm in staged:
+                ev('<TRANSLATE "%s" "CC">' % _nm)
         # REDEFINE T for the module floads: our order loads COMPDEC's
         # interpreted MANIFESTs before the fbins (the source-staged modules
         # need its read-time macros), so pass1.fbin's own SETGs of the same
@@ -576,6 +599,8 @@ def load(root, verbose=True):
             if early in order and order.index(early) > at:
                 order.remove(early)
                 order.insert(at, early)
+    if rawmode:
+        order = []
     bad = [(nm, ev('<USE "%s">' % nm)) for nm in order]
     bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
     if verbose:
