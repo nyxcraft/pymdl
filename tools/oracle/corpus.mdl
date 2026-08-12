@@ -1,0 +1,127 @@
+; Expressions to ask both MDL 55 and pymdl.  One per line; `;' comments.
+;
+; Self-contained on purpose: the era side starts a fresh interpreter after
+; any expression that errors, so nothing here may depend on state an
+; earlier line set up.  Where a binding is wanted, bind it inside the
+; expression -- <PROG ((X 3)) ...> rather than <SET X 3> on its own line.
+
+; ---- arithmetic ----------------------------------------------------------
+<+ 30 12>
+<+>
+<+ 1>
+<* 4 5 6>
+<*>
+<- 10 3 2>
+<- 5>
+</ 17 5>
+</ -17 5>
+</ 2.0>
+<MOD 17 5>
+<MOD -17 5>
+<MIN 3 1 2>
+<MAX 3 1 2>
+<ABS -4>
+<+ 1.0 2>
+<* 2 3.0>
+</ 1 3.0>
+<FIX 3.7>
+<FIX -3.7>
+<FLOAT 3>
+<+ 1 2 3 4 5 6 7 8 9 10>
+
+; ---- comparison and truth ------------------------------------------------
+<==? 1 1>
+<==? 1 2>
+<=? "AB" "AB">
+<N==? 1 2>
+<G? 3 2>
+<L? 3 2>
+<0? 0>
+<1? 1>
+<NOT <>>
+<AND 1 2 3>
+<AND>
+<OR <> 5>
+<OR>
+<COND (<G? 2 1> YES) (ELSE NO)>
+<COND (<L? 2 1> YES) (ELSE NO)>
+
+; ---- types ---------------------------------------------------------------
+<TYPE 1>
+<TYPE 1.0>
+<TYPE "A">
+<TYPE ()>
+<TYPE '[]>
+<TYPE FOO>
+<TYPE <ASCII 65>>
+<TYPE?  1 FIX>
+<TYPE? 1 LIST>
+<CHTYPE 1 CHARACTER>
+<CHTYPE <ASCII 65> FIX>
+
+; ---- structures ----------------------------------------------------------
+(1 2 3)
+'[1 2 3]
+<LENGTH (1 2 3)>
+<LENGTH "ABCDE">
+<LENGTH '[1 2 3 4]>
+<LENGTH ()>
+<REST (1 2 3)>
+<REST (1 2 3) 2>
+<REST "ABCDE" 2>
+<REST '[1 2 3] 1>
+<NTH (1 2 3) 2>
+<NTH "ABCDE" 3>
+<1 (11 22 33)>
+<3 "ABCDE">
+<EMPTY? ()>
+<EMPTY? (1)>
+<CONS 1 (2 3)>
+<LIST 1 2 3>
+<VECTOR 1 2 3>
+<UVECTOR 1 2 3>
+<ILIST 3 0>
+<IVECTOR 3 7>
+<PUT (1 2 3) 2 9>
+<GET '[] 1>
+<MEMQ 2 (1 2 3)>
+<MEMQ 9 (1 2 3)>
+<LENGTH? (1 2 3) 5>
+<REVERSE (1 2 3)>
+
+; ---- strings and characters ----------------------------------------------
+"hello"
+<ASCII 65>
+<ASCII !\A>
+<STRING "AB" "CD">
+<SUBSTRUC "ABCDE" 1 3>
+<UNPARSE 42>
+<PARSE "42">
+<LENGTH <UNPARSE (1 2)>>
+
+; ---- atoms ---------------------------------------------------------------
+<SPNAME FOO>
+<==? FOO FOO>
+<GASSIGNED? NEVER-HEARD-OF-THIS>
+<ASSIGNED? NEVER-HEARD-OF-THIS>
+
+; ---- application ---------------------------------------------------------
+<<FUNCTION (X) <* .X .X>> 9>
+<<FUNCTION (X "OPTIONAL" (Y 10)) <+ .X .Y>> 5>
+<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>
+<APPLY ,+ 1 2 3>
+<PROG ((X 3) (Y 4)) <+ .X .Y>>
+<PROG ((X 0)) <REPEAT () <SET X <+ .X 1>> <COND (<==? .X 5> <RETURN .X>)>>>
+<MAPF ,+ ,1? (1 0 2)>
+<MAPF ,LIST <FUNCTION (X) <* .X 2>> (1 2 3)>
+<MAPR ,LIST <FUNCTION (X) <LENGTH .X>> (1 2 3)>
+<EVAL <+ 1 2>>
+<QUOTE <+ 1 2>>
+<LENGTH <QUOTE (1 2 3)>>
+
+; ---- things that ought to be refused ------------------------------------
+<NTH () 5>
+<REST () 1>
+</ 1 0>
+<+ 1 "A">
+<1 ()>

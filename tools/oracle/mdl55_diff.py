@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Diff pymdl against MDL 55 itself.
+
+pymdl reimplements MIT's MUDDLE 55.  The interpreter it reimplements
+still exists: the sources are on the Tapes of Tech Square, and
+`~/mdl55/build.sh' assembles all thirty-three modules, links them with
+MIT's own STINK, and boots the result under apsim until it says MUDDLE
+55 IN OPERATION.  So the question "what did MDL really do here?" has an
+answer that is not a reading of the manual, and this asks it.
+
+Each expression goes to both interpreters and the printed results are
+compared.  Only the value is compared, never the wording of an error:
+error NAMES drifted between vintages -- 55 says OUT-OF-BOUNDS where
+pymdl says NTH-REST-PUT-OUT-OF-RANGE -- so what matters is whether both
+refused, not what they called it.  Disagreements are what this is for;
+`-v' also shows the agreements.
+
+    mdl55_diff.py                       the default corpus
+    mdl55_diff.py -f other.mdl
+    mdl55_diff.py -e '<REST "ABC" 1>'
+
+Exit status is 1 if anything disagreed, so it can be a check.
+"""
+
+import argparse
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PYMDL = os.path.dirname(os.path.dirname(HERE))
+MDL55 = os.path.expanduser("~/mdl55")
+
+sys.path.insert(0, os.path.join(PYMDL, "src"))
+sys.path.insert(0, os.path.join(MDL55, "tools"))
+
+
+def era_answers(exprs, build=None):
+    try:
+        import ask
+    except ImportError:
+        raise SystemExit("%s: cannot find %s/tools/ask.py -- is the MDL 55\n"
+                         "  tree where this expects it?" % (sys.argv[0], MDL55))
+    return ask.Interpreter(build).ask(exprs)
+
+
+def pymdl_answers(exprs):
+    """Evaluate the same expressions in pymdl.  One interpreter for the
+    whole run, matching what the era side does within a pass -- which is
+    why a corpus should be self-contained."""
+    from pymdl import new_interpreter, read_all, evaluate, unparse
+    from pymdl.env import MDLError
+
+    interp = new_interpreter()
+    out = []
+    for src in exprs:
+        try:
+            r = None
+            for o in read_all(src):
+                r = evaluate(interp, o)
+            out.append((unparse(r), None))
+        except MDLError as e:
+            out.append((None, "%s" % e))
+        except RecursionError:
+            out.append((None, "recursion"))
+        except Exception as e:                  # a bug, not a refusal
+            out.append((None, "%s: %s" % (type(e).__name__, e)))
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("-f", "--file", default=os.path.join(HERE, "corpus.mdl"))
+    ap.add_argument("-e", "--expr", action="append", default=[],
+                    help="evaluate this instead of a corpus")
+    ap.add_argument("-b", "--build", help="the built MDL 55's disk")
+    ap.add_argument("-v", "--verbose", action="store_true",
+                    help="show the agreements too")
+    a = ap.parse_args(argv)
+
+    if a.expr:
+        exprs = a.expr
+    else:
+        with open(a.file) as f:
+            exprs = [l.strip() for l in f
+                     if l.strip() and not l.lstrip().startswith(";")]
+
+    era = era_answers(exprs, a.build)
+    mine = pymdl_answers(exprs)
+
+    agree = differ = both_refused = 0
+    for src, e, (mv, merr) in zip(exprs, era, mine):
+        ev, eerr = e.value, e.error
+        if eerr and merr:
+            both_refused += 1
+            if a.verbose:
+                print("  both refuse  %s" % src)
+                print("      MDL 55  %s" % eerr.replace("\n", " ")[:90])
+                print("      pymdl   %s" % merr)
+            continue
+        if not eerr and not merr and ev == mv:
+            agree += 1
+            if a.verbose:
+                print("  agree        %-40s %s" % (src, mv))
+            continue
+        differ += 1
+        print("DISAGREE  %s" % src)
+        print("   MDL 55  %s" % (ev if not eerr
+                                 else "refused: " + eerr.replace("\n", " ")[:90]))
+        print("   pymdl   %s" % (mv if not merr else "refused: " + merr))
+
+    n = len(exprs)
+    print("\n%d expressions: %d agree, %d both refuse, %d DISAGREE"
+          % (n, agree, both_refused, differ))
+    return 1 if differ else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
