@@ -351,13 +351,18 @@ def test_frames():
     ip = new_interpreter()
     s('<SET REDEFINE T>', ip)            # this test deliberately re-DEFINEs BAR (5.4 switch)
     s('<DEFINE FOO (A B) <BAR <+ .A .B>>>', ip)
-    # <FRAME> is the current FUNCTION's frame; FUNCT/ARGS read it
+    # era 16.3.3: the no-argument <FRAME> is the topmost ERROR/LISTEN level
+    # (LERR) -- the REP's LISTEN here -- NOT the current call (MDL 55 oracle,
+    # 2026-08-12): FUNCT is LISTEN and its ARGS TUPLE is empty even though
+    # BAR was called with an argument
     s('<DEFINE BAR (X) <LIST <FUNCT <FRAME>> <ARGS <FRAME>>>>', ip)
-    assert s('<FOO 2 3>', ip) == "(BAR #TUPLE [5])"
-    # <FRAME <FRAME>> walks one level deeper — to BAR's caller, FOO
-    s('<DEFINE BAR (X) <LIST <FUNCT <FRAME <FRAME>>> <ARGS <FRAME <FRAME>>>>>', ip)
-    assert s('<FOO 2 3>', ip) == "(FOO #TUPLE [2 3])"
+    assert s('<FOO 2 3>', ip) == "(LISTEN #TUPLE [])"
+    # <FRAME <FRAME>> walks one level deeper -- below LISTEN sits TOPLEVEL
+    s('<DEFINE BAR (X) <FUNCT <FRAME <FRAME>>>>', ip)
+    assert s('<FOO 2 3>', ip) == "TOPLEVEL"
+    # the CURRENT call is reachable through its own ACTIVATION (ch16/ch9.8)
+    s('<DEFINE BAR BACT (X) <LIST <FUNCT <CHTYPE <CHTYPE .BACT FRAME> FRAME>> <ARGS <CHTYPE .BACT FRAME>>>>', ip)
     # a FRAME has TYPE FRAME and PRINTs after its function's name
     s('<DEFINE Q (X) <FRAME>>', ip)
     assert s('<TYPE <Q 5>>', ip) == "FRAME"
-    assert s('<Q 5>', ip) == "#FRAME Q"
+    assert s('<Q 5>', ip) == "#FRAME LISTEN"

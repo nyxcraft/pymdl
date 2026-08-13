@@ -87,16 +87,22 @@ def test_frames_walks_the_control_stack():
     load_tool(ip, "PP")
     def ev(s):
         return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
-    ev("<DEFINE F2 (P Q) <FRAMES 5>>")
+    # era 16.3.3: the walk starts at the last ERROR/LISTEN frame (LERR), so
+    # FRAMES shows the live computation when called AT AN ERROR LEVEL -- its
+    # actual era use (a bare mid-computation <FRAMES> starts at the REP's
+    # LISTEN and sees only TOPLEVEL below; MDL 55 oracle, 2026-08-12).
+    ip.interactive_errors = True
+    ev("<DEFINE F2 (P Q) <ERROR BREAK!-INTERRUPTS>>")
     ev("<DEFINE F1 (A) <F2 .A 99>>")
     buf = io.StringIO(); ip.out = buf
+    ip.input_lines = ["<FRAMES 5>", "<ERRET TOPLEVEL>"]
     r = unparse(_ev.evaluate(ip, Reader("<F1 7>", ip).read()))
     ip.out = None
     out = buf.getvalue()
-    assert r == "TOPLEVEL"                       # walk bottomed out cleanly
-    assert "F2\t#TUPLE [7 99]" in out            # the caller frames with their args
+    assert r == "TOPLEVEL"                       # the ERRET's value
+    assert "F2\t#TUPLE [7 99]" in out            # the erring frames with their args
     assert "F1\t#TUPLE [7]" in out
-    assert "TOPLEVEL" not in out                 # stopped before listing TOPLEVEL
+    assert "ERROR" in out                        # the walk starts at the ERROR level
 
 
 def test_frand_ampersand_printer():
@@ -180,15 +186,24 @@ def test_frlval_shows_binding_per_frame():
     load_tool(ip, "PP")
     def ev(s):
         return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
-    ev("<DEFINE D3 (X) <FRLVAL X>>")
+    # era 16.3.3: FRLVAL's walk starts at LERR (the last ERROR/LISTEN), so
+    # the per-frame bindings show when it runs AT AN ERROR LEVEL, its actual
+    # era use (MDL 55 oracle, 2026-08-12: the mid-computation <FRAME> is the
+    # REP's LISTEN, where none of these X bindings are visible).
+    ip.interactive_errors = True
+    ev("<DEFINE D3 (X) <ERROR BREAK!-INTERRUPTS>>")
     ev("<DEFINE D2 (X) <D3 <* .X 10>>>")
     ev("<DEFINE D1 (X) <D2 <+ .X 1>>>")
     buf = io.StringIO(); ip.out = buf
+    ip.input_lines = ["<FRLVAL X>", "<ERRET T>"]
     _ev.evaluate(ip, Reader("<D1 5>", ip).read())   # X bound 5 -> 6 -> 60 down the stack
     ip.out = None
     out = buf.getvalue()
-    assert "60" in out and "6" in out               # the deeper bindings
-    assert "Toplevel binding: 5" in out             # the outermost (D1) binding
+    # the per-frame listing shows every binding down the erring stack --
+    # X = 60 (D3's caller value), 6 (D2's), 5 (D1's) -- which the old
+    # mid-computation walk could not even reach
+    assert "60" in out and "6" in out and "5" in out
+    assert "Frame----Value" in out
 
 
 def test_frmsp_framesp_lists_process_frames():

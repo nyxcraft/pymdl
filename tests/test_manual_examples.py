@@ -1983,12 +1983,15 @@ def test_frame_aware_lloc_and_locative_equality():
     # locatives to the same cell are ==? (used by FRLVAL to detect changes).
     import io
     ip = new_interpreter(); ip.out = io.StringIO()
-    # nested bindings of X; capture the frames and check LLOC/IN per frame
-    evaluate(ip, read("<DEFINE INNER (X) "
-                      "  <LIST <IN <LLOC X <FRAME>>>"            # X here (innermost)
-                      "        <IN <LLOC X <FRAME <FRAME>>>>"    # X one frame up
-                      "        <==? <LLOC X <FRAME>> <LLOC X <FRAME>>>>>"))
-    evaluate(ip, read("<DEFINE OUTER (X) <INNER <* .X 10>>>"))
+    # nested bindings of X, inspected AT each frame via explicit ACTIVATIONs.
+    # (The old form used <FRAME>/<FRAME <FRAME>> as "my frame"/"caller" -- but
+    # the era's no-argument <FRAME> is the REP's LISTEN level, not the current
+    # call (manual 16.3.3; MDL 55 oracle 2026-08-12), where X is unbound.)
+    evaluate(ip, read("<DEFINE OUTER OA (X) <INNER <* .X 10> .OA>>"))
+    evaluate(ip, read("<DEFINE INNER IA (X UP) "
+                      "  <LIST <IN <LLOC X .IA>>"                # X here (innermost)
+                      "        <IN <LLOC X .UP>>"                # X at the caller
+                      "        <==? <LLOC X .IA> <LLOC X .IA>>>>"))
     res = unparse(evaluate(ip, read("<OUTER 4>")))   # X: OUTER=4, INNER=40
     assert res == "(40 4 T)"   # innermost X=40, caller X=4, same-cell locatives ==?
 

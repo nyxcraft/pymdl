@@ -564,7 +564,13 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # link to the caller's Activation so <FRAME f> can walk down the control
         # stack even after f's own call has returned (FRM/FRAMES, ch16.3.3) -- the
         # live list is popped on return, but the chain persists.
-        act._below = _frames[-1] if _frames else None
+        if _frames:
+            act._below = _frames[-1]
+        else:
+            # a call made from the REP sits ABOVE the REP's LISTEN frame
+            # (16.3.3): the downward walk shows ... > F1 > LISTEN > TOPLEVEL
+            from .subrs.control import _listen_frame
+            act._below = _listen_frame(interp)
         act._process = interp.__dict__.get("_current_process")   # its stack (ch20.8)
         _frames.append(act)
         pushed_frame = True
@@ -800,6 +806,12 @@ def _env_ref(interp, env):
     if t is not None:
         return t, getattr(env, "_env_process", None)
     act = getattr(env, "_activation", None)
+    if act is None:
+        # a FRAME is usable wherever an ENVIRONMENT is (ch16.3.3's <LVAL atom
+        # frame>): _frame_obj hangs the Activation off ``_frame``, and without
+        # this the frame argument was silently IGNORED and LVAL answered from
+        # the current bindings instead (MDL 55 oracle, 2026-08-12).
+        act = getattr(env, "_frame", None)
     if act is None:
         fr = getattr(env, "activation", None)
         if fr is not None and hasattr(fr, "_seq"):

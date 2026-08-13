@@ -168,6 +168,18 @@ def _run_prog(interp, forms, loop):
 
     act = Activation(actname)
     act._process = interp.__dict__.get("_current_process")
+    # A PROG/REPEAT is an APPLICATION and owns a control-stack frame in the
+    # era, so it goes on the frame chain like a FUNCTION's activation does
+    # (eval._apply_function).  Two things depend on this: FRM/FRAMES walks
+    # list PROG frames (ch16), and env.bind() tags these bindings with THIS
+    # frame -- with no frame the tag was None, _fseq(None) == 0, and a
+    # top-level PROG's locals stayed visible at the LISTEN threshold, which
+    # is the oracle's <LVAL X <FRAME>> row (2026-08-12 FRAME report).
+    act.funct = T.Atom("REPEAT" if loop else "PROG")
+    _fl = interp.__dict__.setdefault("_frames", [])
+    act._below = _fl[-1] if _fl else _listen_frame(interp)
+    _fl.append(act)
+    pushed_frame = True
     bound = []
     pushed_decl = False
     try:
@@ -242,6 +254,16 @@ def _run_prog(interp, forms, loop):
             interp._decl_stack.pop()
         for name in reversed(bound):
             interp.unbind(name)
+        # pop this PROG's frame (mirrors eval._apply_function: a suspended
+        # PROCESS may have pushed frames above us, so remove, don't blind-pop)
+        if _fl and _fl[-1] is act:
+            _fl.pop()
+        else:
+            try:
+                _fl.remove(act)
+            except ValueError:
+                pass
+        act.dead = True
 
 
 @fsubr("PROG")
@@ -650,18 +672,58 @@ def _toplevel_frame(interp):
         act._process = interp.__dict__.get("_current_process")
         act.funct = T.Atom("TOPLEVEL")
         act.args = T.Vector([]).chtype("TUPLE")
+        # the stack BOTTOM: built lazily but it precedes every binding, so
+        # its ENVIRONMENT threshold must be 0 (ch9.7 resolves by _seq)
+        act._seq = 0
         interp._toplevel_act = act
     return act
 
 
+def _listen_frame(interp):
+    """The REP's own LISTEN frame, stacked just above TOPLEVEL.
+
+    The era has one because the REP *is* an application of LISTEN, and manual
+    16.3.3 defines the no-argument FRAME against it: "the topmost FRAME used
+    in an application of ERROR or LISTEN, which was bound by the interpreter
+    to the ATOM LERR" -- interr.mcr370's RETLIS is the mechanism, taking
+    LERR's LVAL and walking OTBSAV for a frame whose FSAV is
+    LISTEN/ERROR/ERROR%."""
+    act = getattr(interp, "_listen_act", None)
+    if act is None:
+        act = Activation()
+        act._process = interp.__dict__.get("_current_process")
+        act.funct = T.Atom("LISTEN")
+        act.args = T.Vector([]).chtype("TUPLE")
+        act._below = _toplevel_frame(interp)      # <FRAME <FRAME>> reaches it
+        act._seq = 0                              # see _toplevel_frame
+        interp._listen_act = act
+    return act
+
+
 def _top_frame(interp):
-    """The current topmost FRAME: an ERROR/LISTEN level (LERR) if one is active,
-    else the innermost application frame, else TOPLEVEL."""
+    """The FRAME the no-argument <FRAME> answers: the topmost ERROR/LISTEN
+    level (LERR) -- an active ERROR if there is one, else the REP's LISTEN.
+
+    NOT the innermost application frame: the era's <FRAME> is the REP/error
+    level, so <ARGS <FRAME>> is empty even inside a call with arguments and
+    <LVAL X <FRAME>> cannot see a local bound above it (MDL 55 oracle,
+    2026-08-12; manual 16.3.3 and its own 16.3.4 example, where
+    <FUNCT <FRAME>> answers ERROR and the caller of ERROR only appears at
+    <FUNCT <FRAME <FRAME>>>)."""
+    # era RETLIS (interr.mcr370) reads the LVAL of LERR\ -- era code retargets
+    # error handling by SETting it (INQUIRE does: <SET LERR\ !-INTERRUPTS
+    # <FRAME <FRAME <FRAME>>>> inside a PROG that rebinds it), so a live
+    # binding wins over everything.
+    for nm in ("LERR ", "LERR"):
+        if interp.assigned(nm):
+            v = interp.lval(nm)
+            fr = getattr(v, "_frame", None)
+            if fr is not None:
+                return fr
     errs = getattr(interp, "_error_frames", [])
     if errs:
         return errs[-1]
-    frames = getattr(interp, "_frames", [])
-    return frames[-1] if frames else _toplevel_frame(interp)
+    return _listen_frame(interp)
 
 
 def _frame_arg(interp, args, idx):
@@ -689,7 +751,11 @@ def s_frame(interp, args):
     if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
         act = _frame_arg(interp, args, 0)
         if act is getattr(interp, "_toplevel_act", None):
-            raise MDLError("no frame before TOPLEVEL")
+            # the walk "bottoms out at the TOPLEVEL frame" (16.3.3): a
+            # CLAMP, not an error -- era code over-walks it as routine
+            # setup (INQUIRE's <FRAME <FRAME <FRAME>>> from a fresh PROG),
+            # so going past the bottom answers the bottom
+            return _frame_obj(act)
         # follow the caller chain set at push (eval._apply_function); this works
         # even after act's own call returned and left the live _frames list.
         below = getattr(act, "_below", None)
