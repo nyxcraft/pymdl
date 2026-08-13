@@ -1144,6 +1144,72 @@ _LIST_FAMILY_NAMES = {11: "LIST", 12: "FORM", 13: "SEGMENT", 14: "FUNCTION",
                       17: "FALSE", 68: "DECL"}
 
 
+def _rebuild_list_in_place(m, obj, k, cell):
+    """A registered chain whose cells no longer hold the [type,,next] words we
+    wrote: compiled code PUTRESTed it in place (PASS1's PUT-DCL commute-inserts
+    each required argument's SYMTAB at BNDL:TOP's head cell).  Rebuild the
+    OWNING Python list's items from the machine chain IN PLACE -- same object,
+    same handle, so the next render reuses the same cells and every pointer
+    compiled code saved across the mutation stays live.  Building a fresh
+    object here instead migrated the header to a new address at every
+    boundary, and a chain saved before the migration stayed frozen at its
+    first generation: BINDING-STRUCTURE kept exactly one SYMTAB per compile
+    and BIND-CODE's per-variable walk ran off the end (CERR2 on any FUNCTION
+    with two required arguments).  Re-registering the walked cells to this
+    owner also migrates tail views (BNDL:BOT) onto the same store -- the
+    era's cell identity IS that share."""
+    busy = m.__dict__.setdefault("_list_rebuilding", set())
+    if cell in busy:
+        return None
+    busy.add(cell)
+    try:
+        try:
+            node0 = obj.view(k) if k else obj
+        except Exception:
+            return None
+        if not hasattr(node0, "_rest"):
+            return None
+        items, addrs, c, seen = [], [], cell, 0
+        while c and seen < 100000:
+            w0 = m.rd(c)
+            w1 = m.rd(c + 1)
+            ec = (w0 >> 18) & 0o17777
+            addrs.append((c, w0))
+            if ec == 18:                        # TDEFER: real pair elsewhere
+                items.append(_unmarshal(m, m.rd(w1 & W18), m.rd((w1 & W18) + 1)))
+            else:
+                items.append(_unmarshal(m, (ec << 18), w1))
+            c = w0 & W18
+            seen += 1
+        if c:                   # cycle or over-long chain: not ours to repair
+            return None
+        # node surgery, not store surgery: these are cons-lists, and the
+        # chain may already carry _cdr splices.  The registered node keeps
+        # its identity and element; its cdr becomes a fresh chain holding
+        # the rest of what the machine wrote.  Through putrest, not a raw
+        # _cdr poke: the relink must bump the cons generation and reach
+        # CHTYPEd twins, or every _flat cache built before the graft keeps
+        # serving the old spine (the truncated MACROS expansions).
+        node0.set(1, items[0])
+        node0.putrest(T.List(items[1:]))
+        mar = getattr(m, "_marshal", None)
+        node = node0
+        for i, (ca, w0) in enumerate(addrs):
+            m._list_cells[ca] = (obj, k + i)
+            m._cell_w0[ca] = w0
+            if node is not None:
+                # mirror the fresh-walk registration: the render finds these
+                # nodes by id and links the EXISTING cells instead of
+                # re-rendering the tail at new addresses
+                m._objects.setdefault(ca, node)
+                if mar is not None and m._objects.get(ca) is node:
+                    mar.handles[id(node)] = ca
+                node = node._rest() if hasattr(node, "_rest") else None
+        return node0
+    finally:
+        busy.discard(cell)
+
+
 def _code_type_name(m, code):
     """The TYPE name a type-word code denotes, if the session knows one."""
     nm = _LIST_FAMILY_NAMES.get(code)
@@ -1211,6 +1277,9 @@ def _unmarshal(m, typeword, value):
         cell = value & W18
         hit = getattr(m, "_list_cells", {}).get(cell)
         if hit is not None and not _chain_intact(m, cell):
+            rb = _rebuild_list_in_place(m, hit[0], hit[1], cell)
+            if rb is not None:
+                return rb
             hit = None
         if hit is not None:
             obj, k = hit
