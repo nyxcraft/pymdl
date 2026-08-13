@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from . import types as T
 from .env import (Interpreter, MDLError, Unbound, Activation,
-                  ReturnTransfer, AgainTransfer, UNASSIGNED)
+                  ReturnTransfer, AgainTransfer, ErretTransfer, UNASSIGNED)
 
 
 _MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
@@ -75,6 +75,28 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             if v is not _NO_HANDLE:
                 return v
             raise
+        except (ReturnTransfer, AgainTransfer) as tr:
+            # OUTERMOST eval only: a control transfer nothing above can catch
+            # must never escape as a Python exception (the oracle saw a raw
+            # ReturnTransfer traceback from <PROG () <ERRET 9 <FRAME>>>,
+            # 2026-08-13).  The era equivalent -- ERRET/RETURN stripping to
+            # the REP -- ends the computation, which for an API-driven eval
+            # is a refusal.
+            if d > 1:
+                raise
+            raise MDLError("TOP-LEVEL-CONTROL-TRANSFER",
+                           getattr(tr, "value", None) or T.False_())
+        except ErretTransfer as te:
+            # ERRET stripping past everything (16.4: unwind-then-return; the
+            # default frame is the REP's LISTEN).  An interactive error level
+            # catches its own ErretTransfer below this point, so one reaching
+            # the OUTERMOST eval is targeting the REP itself -- the
+            # computation is over, and for an API-driven eval that is a
+            # refusal carrying the value.
+            if d > 1:
+                raise
+            val = te.value if te.value is not None else T.False_()
+            raise MDLError("ERRET-TO-TOP-LEVEL", val)
     finally:
         interp._depth = d - 1
 

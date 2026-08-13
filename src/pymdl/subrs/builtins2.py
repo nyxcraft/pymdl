@@ -461,14 +461,27 @@ def s_erret(interp, args):
                 return _switch(interp, owner, value)
             # an ERROR/LISTEN level returns value; any other frame returns from
             # its application (a non-local RETURN to that activation).
+            # A synthetic LISTEN/TOPLEVEL target (what <FRAME> now answers
+            # outside any error) strips to the REP level, exactly like the
+            # no-frame default -- a raw ReturnTransfer at it had no catcher
+            # and leaked as a Python exception (oracle, 2026-08-13).
+            if act is getattr(interp, "_listen_act", None) \
+                    or act is getattr(interp, "_toplevel_act", None):
+                raise ErretTransfer(act, value)
             raise (ErretTransfer if act in errs else ReturnTransfer)(act, value)
     if not args:                                    # drop to the bottom level
         if errs:
             raise ErretTransfer(errs[0], value)
-        return value
-    if errs:                                        # default: innermost level
+    elif errs:                                      # default: innermost level
         raise ErretTransfer(errs[-1], value)
-    return value
+    # no error level: the default frame is the REP's LISTEN (16.3.3/16.4) and
+    # ERRET STRIPS THE STACK to it before returning -- it never returns in
+    # place (manual 16.4: "causes the control stack to be stripped down to
+    # the level of frame, and THEN returns any"; MDL 55 unwinds to
+    # LISTENING-AT-LEVEL 1).  The transfer is caught at the outermost EVAL
+    # and surfaced as an MDL refusal, never a Python traceback.
+    from .control import _listen_frame
+    raise ErretTransfer(_listen_frame(interp), value)
 
 
 @subr("RETRY")
