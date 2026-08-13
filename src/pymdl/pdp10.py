@@ -1322,7 +1322,15 @@ def _unmarshal(m, typeword, value):
         if hit is not None and not _chain_intact(m, cell):
             rb = _rebuild_list_in_place(m, hit[0], hit[1], cell)
             if rb is not None:
-                return rb
+                # the TYPE WORD of THIS read still governs -- FOSE's
+                # <CHTYPE (...) FORM> came back a LIST through this exact
+                # hole and chkdcl rejected the "LIST pattern" as
+                # BAD-SYNTAX.  Only the DELIBERATE-CHTYPE codes retype
+                # (FORM/FUNCTION/DECL): 11 is the neutral code compiled
+                # cell walks use over any owner, and 13/17 are already
+                # exempt in _family_view (the CDR encoding; FALSE truth
+                # tests).
+                return rb if code == 11 else _family_view(rb, code)
             hit = None
         if hit is not None:
             obj, k = hit
