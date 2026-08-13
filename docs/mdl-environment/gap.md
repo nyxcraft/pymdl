@@ -95,12 +95,6 @@ Structural limits behind most entries:
     report generalizes both: the era prints `*oooooooooooo*` whenever the
     natural form would not READ back (the most negative FIX too).  ONE rule
     to implement if the 36-bit substrate is ever built.
-- **PDP-10 boundary: FIX globals can come back as WORDs.**
-  - The GLOTOP reflect retypes a FIX global that compiled code touched into a
-    WORD (`,MUDDLE` becomes `#WORD *67*` during the GLUE/PDUMP pipeline).
-    Found by the era-correct UVECTOR construction check, which is implemented
-    but left disarmed because of it (`uniform_build_check`, struc.py).
-    Fix the reflect, then arm the check.  2026-08-12.
 - **Chapter 9 (TUPLE construction, §9.2.1).**
   - `<TUPLE 1 2 3>` outside an `"AUX"` initialiser builds a TUPLE where MDL
     55 refuses `NOT-IN-AUX-LIST` (eval.mcr111:1294).  Deliberate: pymdl has

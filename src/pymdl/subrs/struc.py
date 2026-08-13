@@ -419,16 +419,13 @@ def s_vector(interp, args):
 
 @subr("UVECTOR")
 def s_uvector(interp, args):
-    # The era DOES check here -- stbuil.mcr003's IMFUNCTION EUVECTOR takes the
-    # first argument's type in C and loops EUVLP: GETYP 0,(D) / CAIE 0,(C) /
-    # JRST WRNGUT -- and `uniform_build_check` below implements it.  It is NOT
-    # armed yet: switching it on made test_glue_pdump_era_pipeline refuse
-    # <UVECTOR .POS ,MUDDLE> as [('FIX', 0), ('WORD', 55)], and ,MUDDLE is set
-    # as a plain T.Fix(55) by pkgsys -- so the WORD is OURS, a retyping the
-    # PDP-10 boundary's GLOTOP reflect does to a FIX global that compiled code
-    # touched.  Arm this check once that artifact is fixed; the store-side arm
-    # (uniform_store_check, which the oracle witnessed directly on PUT) is
-    # live.  2026-08-12 oracle report + gap.md.
+    # stbuil.mcr003's IMFUNCTION EUVECTOR takes the first argument's type in
+    # C and loops EUVLP: GETYP 0,(D) / CAIE 0,(C) / JRST WRNGUT -- so a mixed
+    # UVECTOR refuses at CONSTRUCTION, not just on store.  (Armed once
+    # Object.chtype stopped retyping shared scalars IN PLACE, which had been
+    # turning the ,MUDDLE global into a WORD under the GLUE/PDUMP pipeline and
+    # made this check fire on era-correct code.)
+    uniform_build_check(list(args))
     return T.Uvector(list(args))
 
 

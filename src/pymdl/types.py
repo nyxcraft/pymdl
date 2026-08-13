@@ -36,13 +36,32 @@ class Object:
     primtype: str = WORD
 
     def chtype(self, new_type: str) -> "Object":
-        """Return self with its TYPE changed (storage unchanged).
+        """A new object with this TYPE changed (6.3.4: "returns a NEW object
+        that has TYPE type and the same data part").
 
-        Permissive in Phase 1 — PRIMTYPE compatibility is enforced later by the
-        DECL/type machinery (Phase 3).
+        For a STRUCTURE the data part is its storage, and sharing it is the
+        documented point -- those types override this to share (see
+        ``_Seq.view`` / ``_share_as``).  For an UNSTRUCTURED object the data
+        part is one word BY VALUE, so retyping in place is not sharing, it is
+        aliasing: it changed the TYPE of every other holder of the same
+        object.  That is a real defect -- it retyped the ``,MUDDLE`` global to
+        WORD under the GLUE/PDUMP pipeline, which is what blocked arming the
+        era's UVECTOR construction check.  Copy instead.
+
+        Permissive about PRIMTYPE compatibility, as before: the DECL/type
+        machinery enforces that.
         """
-        self.type_name = new_type
-        return self
+        if isinstance(self, (_Seq, String, Bytes, Atom)):
+            # structures (and ATOMs, whose identity IS the object) keep the
+            # in-place behaviour every caller here already relies on; callers
+            # that want a distinct structure make the view/share first
+            # (subrs.type_ops._share_data_part) and retype that.
+            self.type_name = new_type
+            return self
+        import copy as _copy
+        new = _copy.copy(self)
+        new.type_name = new_type
+        return new
 
 
 # --- PDP-10 36-bit floating point <-> Python double ------------------------
