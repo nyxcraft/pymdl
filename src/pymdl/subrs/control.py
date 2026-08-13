@@ -185,15 +185,15 @@ def _run_prog(interp, forms, loop):
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
-                interp.bind(b.name, T.False_()); bound.append(b.name)
+                bound.append((b.name, interp.bind(b.name, T.False_())))
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 init = (_ev.evaluate(interp, b.items[1])
                         if len(b.items) > 1 else T.False_())
-                interp.bind(b.items[0].name, init); bound.append(b.items[0].name)
+                bound.append((b.items[0].name, interp.bind(b.items[0].name, init)))
             else:
                 raise MDLError("bad PROG binding", b)
         if actname:
-            interp.bind(actname, _act_atom(act)); bound.append(actname)
+            bound.append((actname, interp.bind(actname, _act_atom(act))))
 
         prog_decls = {}
         if interp.enforce_decl:     # track this PROG's #DECL, like a FUNCTION's, so
@@ -252,8 +252,8 @@ def _run_prog(interp, forms, loop):
     finally:
         if pushed_decl:
             interp._decl_stack.pop()
-        for name in reversed(bound):
-            interp.unbind(name)
+        for name, bid in reversed(bound):
+            interp.unbind(name, bid)
         # pop this PROG's frame (mirrors eval._apply_function: a suspended
         # PROCESS may have pushed frames above us, so remove, don't blind-pop)
         if _fl and _fl[-1] is act:

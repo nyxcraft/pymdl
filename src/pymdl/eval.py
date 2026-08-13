@@ -277,11 +277,11 @@ def apply(interp, app, arg_forms, call_form=None):
         bound = []
         try:
             for name, val in app.captures:        # restore captured VALUEs (ch9.11)
-                interp.bind(name, val); bound.append(name)
+                bound.append((name, interp.bind(name, val)))
             return apply(interp, app.fn, arg_forms)
         finally:
-            for name in reversed(bound):
-                interp.unbind(name)
+            for name, bid in reversed(bound):
+                interp.unbind(name, bid)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
     if type(app) is T.Fix and app.type_name == "FIX":
@@ -391,11 +391,11 @@ def apply_evaluated(interp, app, args):
         bound = []
         try:
             for name, val in app.captures:
-                interp.bind(name, val); bound.append(name)
+                bound.append((name, interp.bind(name, val)))
             return apply_evaluated(interp, app.fn, args)
         finally:
-            for name in reversed(bound):
-                interp.unbind(name)
+            for name, bid in reversed(bound):
+                interp.unbind(name, bid)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, list(args), app.decl)
     if type(app) is T.Fix:
@@ -475,8 +475,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 break                        # items[ai] is now the first spliced value
 
     def push(name, value):
-        interp.bind(name, value)
-        bound.append(name)
+        bound.append((name, interp.bind(name, value)))
 
     argvals = []                             # the call's arguments (for the FRAME)
     pushed_frame = False
@@ -599,7 +598,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # the parameters were bound before this frame was pushed, so bind() tagged
         # them with the CALLER; re-tag them to this frame so <LLOC atom frame>
         # attributes a binding to the function that made it (ch16 / FRLVAL).
-        for nm in bound:
+        for nm, _bid in bound:
             fr = interp.lval_frames.get(nm)
             if fr:
                 fr[-1] = act
@@ -607,7 +606,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         pushed_decl = False
         if interp.enforce_decl:
             from . import decl as _decl
-            _decl.check_args(interp, fn.body, bound)
+            _decl.check_args(interp, fn.body, [nm for nm, _ in bound])
             # track this FUNCTION's #DECL so mid-body <SET>s can be checked too
             fn_decls = {}
             for b in fn.body:
@@ -659,8 +658,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             act.dead = True            # the call has returned: ACTIVATIONs / TAGs /
             # LOCDs into this frame's bindings are now illegal (ch10.4 / ch12.1.1),
             # exactly as a PROG/REPEAT marks itself dead on exit.
-        for name in reversed(bound):
-            interp.unbind(name)
+        for name, bid in reversed(bound):
+            interp.unbind(name, bid)
 
 
 def _macro_applicable(mac):
@@ -729,17 +728,17 @@ def _expand_macro(interp, mac: T.Function, raw_args):
             name, default, _q = _param_parts(p)
             if mode in ("required", "OPTIONAL"):
                 if ai < len(raw_args):
-                    interp.bind(name, raw_args[ai]); bound.append(name); ai += 1
+                    bound.append((name, interp.bind(name, raw_args[ai]))); ai += 1
                 elif mode == "OPTIONAL":
                     val = evaluate(interp, default) if default is not None else UNASSIGNED
-                    interp.bind(name, val); bound.append(name)
+                    bound.append((name, interp.bind(name, val)))
                 else:
                     raise MDLError(f"too few arguments to MACRO (need {name})")
             elif mode in ("AUX", "EXTRA"):
                 val = evaluate(interp, default) if default is not None else UNASSIGNED
-                interp.bind(name, val); bound.append(name)
+                bound.append((name, interp.bind(name, val)))
             elif mode in ("ARGS", "TUPLE"):
-                interp.bind(name, T.List(list(raw_args[ai:]))); bound.append(name)
+                bound.append((name, interp.bind(name, T.List(list(raw_args[ai:])))))
                 ai = len(raw_args)
         expansion = T.EMPTY_FALSE
         for b in mac.body:
@@ -747,8 +746,8 @@ def _expand_macro(interp, mac: T.Function, raw_args):
                 continue
             expansion = evaluate(interp, b)
     finally:
-        for name in reversed(bound):
-            interp.unbind(name)
+        for name, bid in reversed(bound):
+            interp.unbind(name, bid)
     return expansion
 
 

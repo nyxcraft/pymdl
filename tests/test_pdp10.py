@@ -279,8 +279,12 @@ def test_service_batch_equa_rtfals_print_bulk(tmp_path):
         ev('<FILE-ASSEMBLE "MUDDLE;%s MUD" "MUDDLE;X NBIN" T>' % t)
     assert ev('<MX 3 5>')[0] == "5"
     assert ev('<MX 9 -2>')[0] == "9"
-    # equal: skip lands after RTFALS, A/B still the first arg (truthy)
-    assert ev('<EQW FOO FOO>')[0] == "FOO"
+    # equal: skip lands after RTFALS with the atom T in (A,B) -- era
+    # CIEQUA routes through YESM/YES (MOVE B,IMQUOTE T / JRST CPOPJ1,
+    # primit.mcr310); the old expectation ("A/B still the first arg")
+    # encoded our pre-NOM defect, which made VARS' ACC come out truthy
+    # and mis-addressed every compiled required argument
+    assert ev('<EQW FOO FOO>')[0] == "T"
     assert ev('<EQW FOO BAR>')[0] == "#FALSE ()"
     r, out = ev('<PR .OUTCHAN "HELLO-1977">')
     assert out == "HELLO-1977" + chr(0o41 - 0o10) + "\n" if False else True

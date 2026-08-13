@@ -35,7 +35,7 @@ W36 = (1 << 36) - 1
 W18 = (1 << 18) - 1
 
 # MDL runtime accumulators (octal), from the OP package's definitions
-AC_A, AC_B, AC_C, AC_D = 0o01, 0o02, 0o03, 0o04
+AC_A, AC_B, AC_C, AC_D, AC_E = 0o01, 0o02, 0o03, 0o04, 0o05
 AC_AB, AC_TB, AC_TP = 0o11, 0o12, 0o13
 AC_FRM = 0o14                           # the compiled FRAME register: BTB;OPHACK's
                                         # own table names AC 14 octal FRM (and
@@ -588,6 +588,9 @@ _SAVM = 0o004777
 _RMCALL_TAIL = 0o004776
 _LISTYP_SVC = 0o004775
 _UTYPE_SVC = 0o004774
+_CHRDON_SVC = 0o004773                  # STRING-walk row (eval.mcr111:1810)
+_1CHGT_SVC = 0o004772
+_1CHINC_SVC = 0o004771
 
 
 def _symbol_addresses(interp):
@@ -1144,6 +1147,32 @@ _LIST_FAMILY_NAMES = {11: "LIST", 12: "FORM", 13: "SEGMENT", 14: "FUNCTION",
                       17: "FALSE", 68: "DECL"}
 
 
+def _family_view(obj, code):
+    """An identity hit must honor a LIST-FAMILY type word too: chkdcl's
+    PUT-IN builds LISTs sharing a FORM's tail cells, so whichever holder
+    unmarshals FIRST registers the cells under ITS type -- and SYMANA's
+    `<OR ATOM FALSE>` result-type then came back as the LIST (OR ATOM
+    FALSE).  DTMATCH's `<TYPE? .PAT FORM SEGMENT>` missed, TYPE-AND
+    answered #FALSE (BAD-SYNTAX), and COND-GEN called every non-last
+    clause NON REACHABLE.  The fix is era CHTYPE: a shared view
+    (_share_as -- same cells, twins kept in step).  Two exemptions:
+    SEGMENT halves stay as cached (compiled CDR hands back rest-tails
+    under a SEGMENT half -- round 89), and FALSE stays as cached (a
+    _share_as FALSE would not be a T.False_ instance, and truth tests
+    isinstance on it)."""
+    want = _LIST_FAMILY_NAMES.get(code)
+    if want is None or code in (13, 17):
+        return obj
+    if getattr(obj, "type_name", None) == want:
+        return obj
+    if isinstance(obj, T._ConsList) and not isinstance(obj, T.False_):
+        try:
+            return obj._share_as(want)
+        except Exception:
+            return obj
+    return obj
+
+
 def _rebuild_list_in_place(m, obj, k, cell):
     """A registered chain whose cells no longer hold the [type,,next] words we
     wrote: compiled code PUTRESTed it in place (PASS1's PUT-DCL commute-inserts
@@ -1184,27 +1213,39 @@ def _rebuild_list_in_place(m, obj, k, cell):
         if c:                   # cycle or over-long chain: not ours to repair
             return None
         # node surgery, not store surgery: these are cons-lists, and the
-        # chain may already carry _cdr splices.  The registered node keeps
-        # its identity and element; its cdr becomes a fresh chain holding
-        # the rest of what the machine wrote.  Through putrest, not a raw
-        # _cdr poke: the relink must bump the cons generation and reach
-        # CHTYPEd twins, or every _flat cache built before the graft keeps
-        # serving the old spine (the truncated MACROS expansions).
-        node0.set(1, items[0])
-        node0.putrest(T.List(items[1:]))
+        # chain may already carry _cdr splices.  Rebuild by REUSING the node
+        # object already registered at each cell -- the era's semantics is
+        # that the cell IS the node, so every Python object holding a tail
+        # (BSTB against codgen's STK model) keeps its identity AND its
+        # machine address.  Fresh tail nodes here carried no handles, the
+        # next render re-allocated the tail at new cells, and STACK:L's
+        # tail-identity walk ran past its stop, over-counting the argument
+        # segment: MOVE B,2(TP) where era pass1's own QUOTCH reads 0(TP).
+        # Links go through putrest, not a raw _cdr poke: the relink must
+        # bump the cons generation and reach CHTYPEd twins, or stale _flat
+        # caches serve the old spine (the truncated MACROS expansions).
         mar = getattr(m, "_marshal", None)
-        node = node0
+        chain = []
         for i, (ca, w0) in enumerate(addrs):
+            if i == 0:
+                nd = node0
+            else:
+                nd = m._objects.get(ca)
+                if not (isinstance(nd, T._ConsList) and not nd._empty()):
+                    nd = T.List([items[i]])
+            chain.append(nd)
+        empty_tail = T.List([])
+        for i, nd in enumerate(chain):
+            nd.set(1, items[i])
+            nxt = chain[i + 1] if i + 1 < len(chain) else empty_tail
+            if nd._rest() is not nxt:
+                nd.putrest(nxt)
+        for i, ((ca, w0), nd) in enumerate(zip(addrs, chain)):
             m._list_cells[ca] = (obj, k + i)
             m._cell_w0[ca] = w0
-            if node is not None:
-                # mirror the fresh-walk registration: the render finds these
-                # nodes by id and links the EXISTING cells instead of
-                # re-rendering the tail at new addresses
-                m._objects.setdefault(ca, node)
-                if mar is not None and m._objects.get(ca) is node:
-                    mar.handles[id(node)] = ca
-                node = node._rest() if hasattr(node, "_rest") else None
+            m._objects.setdefault(ca, nd)
+            if mar is not None:
+                mar.handles.setdefault(id(nd), ca)
         return node0
     finally:
         busy.discard(cell)
@@ -1250,6 +1291,8 @@ def _unmarshal(m, typeword, value):
                         and isinstance(obj, T._Seq):
                     from .subrs.type_ops import _share_data_part
                     return _share_data_part(obj).chtype(want)
+            if code0 in _LIST_FAMILY_NAMES:
+                return _family_view(obj, code0)
             return obj
     code = (typeword >> 18) & 0o17777
     if code == 20:
@@ -1283,7 +1326,7 @@ def _unmarshal(m, typeword, value):
             hit = None
         if hit is not None:
             obj, k = hit
-            return obj.view(k) if k else obj
+            return _family_view(obj.view(k) if k else obj, code)
         items = []
         addrs = []
         seen = 0
@@ -1657,7 +1700,7 @@ def _machine_for(interp):
             if ((tw >> 18) & 0o17777) != 7 and tw:
                 _popj_return(mach, _unmarshal(mach, tw, mach.rd(b + 3)))
                 return
-        _popj_return(mach, interp.lval(atom.name))
+        _popj_return(mach, interp.lval_dynamic(atom.name))
 
     def cimemq(mach):
         """CIMEMQ: item pair in (A,B), structure pair in (C,D); skip-return
@@ -1686,6 +1729,10 @@ def _machine_for(interp):
                 tw2, vw2 = mar.pair(r)
                 mach.ac[AC_A] = _word(tw2)
                 mach.ac[AC_B] = _word(vw2)
+        if not found:
+            # era CIMEMQ's not-found JUMPEs to NOM: #FALSE () in (A,B)
+            mach.ac[AC_A] = _word(TFALSE << 18)
+            mach.ac[AC_B] = 0
         mach.jump(ret + (1 if found else 0))
 
     def rtfals(mach):
@@ -1711,12 +1758,17 @@ def _machine_for(interp):
         return fn
 
     def ciequa(mach):
-        """CIEQUA: pairs in (A,B) and (C,D); skip-return when ==?."""
-        ret = mach._pop(AC_P) & W18
-        from .subrs.pred import eq_exact
+        """CIEQUA: pairs in (A,B) and (C,D); skip-return when =?.
+        primit.mcr310:1092 -- "COMPILER'S ENTRY TO =? AND N=?" -- PUSHJes
+        IEQUAL, the STRUCTURAL comparison (CINEQU shares the tail).  Identity
+        here was too strict: codgen's <=? .AC-HACK '(STACK)> compared a
+        machine-side copy against its reference-vector constant, got FALSE,
+        and every argument reference fell into SPEC:REFERENCE:STACK's
+        FRM-relative branch -- operands era CODGEN never emits for a
+        (STACK)-called function (zero x=14 words in all of 2PASS1/3CACS)."""
         x = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         y = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        mach.jump(ret + (1 if eq_exact(x, y) else 0))
+        _skip_return(mach, _apply_subr("=?", [x, y]))
 
     def _channel_of(mach):
         ch = None
@@ -1761,13 +1813,31 @@ def _machine_for(interp):
         in B, skip-return with the LVAL in (A,B) when assigned."""
         ret = mach._pop(AC_P) & W18
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
-        if isinstance(atom, T.Atom) and interp.assigned(atom.name):
-            tw, vw = mar.pair(interp.lval(atom.name))
-            mach.ac[AC_A] = _word(tw)
-            mach.ac[AC_B] = _word(vw)
-            mach.jump(ret + 1)
-        else:
-            mach.jump(ret)
+        if isinstance(atom, T.Atom):
+            # cell-first, like CILVAL: a SPECBOUND atom's live value is its
+            # binding cell on TP, and compiled code fills it with a MOVEM
+            # after the bind (era SPECBIND pushes TUNBOU first).  Reading
+            # only the interp binding answered NO for SYMANA's PNOD --
+            # bound, then initialized by a store the interp never saw --
+            # and every RETURN in a REPEAT analyzed as NOT IN PROG/REPEAT.
+            cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+            if cells:
+                b = cells[-1]
+                tw = mach.rd(b + 2)
+                if ((tw >> 18) & 0o17777) != 7 and tw:
+                    mach.ac[AC_A] = _word(tw)
+                    mach.ac[AC_B] = _word(mach.rd(b + 3))
+                    mach.jump(ret + 1)
+                    return
+                mach.jump(ret)          # bound but TUNBOU: not assigned
+                return
+            if interp.assigned_dynamic(atom.name):
+                tw, vw = mar.pair(interp.lval_dynamic(atom.name))
+                mach.ac[AC_A] = _word(tw)
+                mach.ac[AC_B] = _word(vw)
+                mach.jump(ret + 1)
+                return
+        mach.jump(ret)
 
     def cgassq(mach):
         """CGASSQ: ATOM in B; skip-return with its GVAL in (A,B) when
@@ -1966,6 +2036,15 @@ def _machine_for(interp):
             mach.ac[AC_C] = 1
         elif prim == "UVECTOR" or code2 == 19:
             mach.ac[AC_C] = 2
+        elif code2 == TCHSTR or prim == "STRING":
+            # kind 3: the STRING walk -- D is the byte pointer (a TCHSTR's
+            # value word IS one) and the REMAINING COUNT lives in the
+            # interpreter's DSTORE cell (era TYPSGR sets it; CHRDON tests
+            # it, 1CHINC counts it down -- eval.mcr111:1810/1824)
+            mach.ac[AC_C] = 3
+            dst = syms.get("DSTORE")
+            if dst:
+                mach.wr(dst, tw & W18)
         else:
             raise MDLError("TYPSEG: unhandled segment kind %d" % code2)
         mach.ac[AC_D] = vw & W36
@@ -1982,6 +2061,30 @@ def _machine_for(interp):
             ptr = mach.rd(d + 1) & W18
             code2 = (mach.rd(ptr) >> 18) & 0o17777
         mach.ac[AC_A] = _word(code2 << 18)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def chrdon(mach):
+        """CHRDON (eval.mcr111:1810): the STRING-walk TESTR -- skip-return
+        while DSTORE (the remaining count) is nonzero."""
+        ret = mach._pop(AC_P) & W18
+        dst = syms.get("DSTORE")
+        cnt = mach.rd(dst) & W18 if dst else 0
+        mach.jump(ret + (1 if cnt else 0))
+
+    def chgt1(mach):
+        """1CHGT: MOVE B,D / ILDB B,B -- load the NEXT character (through a
+        COPY of the byte pointer; D itself does not advance) as a 7-bit
+        code in B."""
+        bp = mach._bp_incr(mach.ac[AC_D])
+        mach.ac[AC_B] = _word(mach._bp_load(bp) & 0x7F)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def chinc1(mach):
+        """1CHINC: IBP D and count DSTORE down."""
+        mach.ac[AC_D] = _word(mach._bp_incr(mach.ac[AC_D]))
+        dst = syms.get("DSTORE")
+        if dst:
+            mach.wr(dst, (mach.rd(dst) - 1) & W36)
         mach.jump(mach._pop(AC_P) & W18)
 
     def utype(mach):
@@ -2178,9 +2281,19 @@ def _machine_for(interp):
     def _skip_return(mach, r):
         """The SUBRTY predicate protocol outside the STACK convention: a
         true answer SKIP-returns with the value in (A,B); a FALSE answer
-        returns straight to the PUSHJ's return address."""
+        returns straight to the PUSHJ's return address -- WITH #FALSE ()
+        loaded into (A,B).  primit.mcr310's NOM/NO does exactly that
+        (MOVSI A,TFALSE / MOVEI B,0 / POPJ), and compiled callers rely on
+        it: VARS' <SET ACC <AND ... <N=? .NOA '(STACK)>>> MOVEMs the
+        answer pair into ACC's slot, so leaving the ARGUMENT pair in
+        (A,B) stored (STACK) -- truthy -- where era stores FALSE.  ACC
+        came out TRUE, DOREG's COOL arm was rejected, ADDR-SYM took the
+        last-ELSE's IOFF=2, and every compiled required-arg read landed
+        two words high."""
         ret = mach._pop(AC_P) & W18
         if isinstance(r, T.False_):
+            mach.ac[AC_A] = _word(TFALSE << 18)
+            mach.ac[AC_B] = 0
             mach.jump(ret)
             return
         tw, vw = mar.pair(r)
@@ -2446,13 +2559,28 @@ def _machine_for(interp):
         """CINTH (primit.mcr310:1981): structure pair in (A,B) -- CPTYEE
         reads the TYPE from A and dispatches NTHTBL on it -- and the index
         in C (HRRES C / SOJL C).  The old bridge read (D,C)+B, a layout no
-        era call site uses; round 86's session-coded stacks exposed it."""
-        st = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        era call site uses; round 86's session-coded stacks exposed it.
+
+        VECTOR-primtype structures answer from the MACHINE IMAGE: era NTH
+        reads memory, and compiled PUTs into a node's slots land there
+        first -- the Python view refreshes only at the outermost exit.
+        Reading Python here handed PROG-REP-GEN a stale #FALSE for the
+        REPEAT node's TMPLS slot and <3 <TMPLS .PNOD>> died out of range."""
+        tw, vw = mach.ac[AC_A], mach.ac[AC_B]
         n = _sgn(mach.ac[AC_C])
+        cnt = (0o1000000 - ((vw >> 18) & W18)) & W18 if (vw >> 18) else 0
+        st = _unmarshal(mach, tw, vw)
+        if getattr(st, "primtype", None) == "VECTOR" and n >= 1 \
+                and cnt and 2 * n <= cnt:
+            a2 = (vw & W18) + 2 * (n - 1)
+            mach.ac[AC_A] = _word(mach.rd(a2))
+            mach.ac[AC_B] = _word(mach.rd(a2 + 1))
+            mach.jump(mach._pop(AC_P) & W18)
+            return
         r = _apply_subr("NTH", [st, T.Fix(n)])
-        tw, vw = mar.pair(r)
-        mach.ac[AC_A] = _word(tw)
-        mach.ac[AC_B] = _word(vw)
+        tw2, vw2 = mar.pair(r)
+        mach.ac[AC_A] = _word(tw2)
+        mach.ac[AC_B] = _word(vw2)
         mach.jump(mach._pop(AC_P) & W18)
 
     def cirest(mach):
@@ -2483,6 +2611,9 @@ def _machine_for(interp):
         struct = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         r = _apply_subr("MEMBER", [item, struct])
         if isinstance(r, T.False_):
+            # era CIMEMB's not-found JUMPEs to NOM: #FALSE () in (A,B)
+            mach.ac[AC_A] = _word(TFALSE << 18)
+            mach.ac[AC_B] = 0
             mach.jump(ret)
             return
         tw, vw = mar.pair(r)
@@ -2534,14 +2665,60 @@ def _machine_for(interp):
                 mach.wr(b + 2, t0)
                 mach.wr(b + 3, v0)
                 continue
-            atom = _unmarshal(mach, (TATOM << 18), mach.rd(b + 1) & W18)
+            aaddr = mach.rd(b + 1) & W18
+            atom = _unmarshal(mach, (TATOM << 18), aaddr)
             val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
             if isinstance(atom, T.Atom):
                 interp.bind(atom.name, val)
-                mach._bindings.append((b, atom.name))
+                # era SPECBIND is SHALLOW binding: the atom's VALUE CELL
+                # (block words 0/1) takes the new pair, restored on unbind.
+                # Compiled free-variable reads and ASSIGNED? tests go
+                # through the cell INLINE -- PROGCHK's <ASSIGNED? PNOD>
+                # answered false with the binding up because the cell
+                # still held zeros.
+                old0, old1w = mach.rd(aaddr), mach.rd(aaddr + 1)
+                mach.wr(aaddr, mach.rd(b + 2))
+                mach.wr(aaddr + 1, mach.rd(b + 3))
+                mach._bindings.append((b, atom.name, aaddr, old0, old1w))
                 mach.__dict__.setdefault("_spec_cells", {}) \
                     .setdefault(atom.name, []).append(b)
             mach.wr(b, 8 << 18)                 # TBIND: block consumed
+        mach.jump(ret)
+
+    def ibind(mach):
+        """IBIND (eval.mcr111:2001): "ENTRY FROM COMPILER TO SET UP A
+        BINDING" -- one binding, its triplet built IN THE FRAME'S spec
+        slots.  At entry A/B = the value pair, C = the atom's value word,
+        D = the decl's value word, E = the slot area's first word (the
+        era's SUBI/HRLI/ADD dance nets E+5 -- the triplet's LAST word --
+        and the MOVEMs land at E..E+5).  Era then falls into SPECB1;
+        here the bind and the TBIND restamp mirror specbn's one-block
+        path, so SSPECS and the exit unwind treat both alike.  Era also
+        reloads SP from SPSTOR+1 and leaves it there; our compiled
+        callers re-derive FRM themselves, so SP is left alone.  This was
+        the 745350 hole every COND/loop/recursion sample compile fell
+        into: CODGEN's own SPECIALs (tags, activation cells) bind
+        through STORE:BIND's PUSHJ |IBIND."""
+        ret = mach._pop(AC_P) & W18
+        e = mach.ac[AC_E] & W18
+        mach.wr(e, (TATOM << 18) | 0o777777)          # BNDA
+        mach.wr(e + 1, mach.ac[AC_C])
+        mach.wr(e + 2, mach.ac[AC_A])
+        mach.wr(e + 3, mach.ac[AC_B])
+        mach.wr(e + 4, 11 << 18)                      # TLIST decl header
+        mach.wr(e + 5, mach.ac[AC_D])
+        aaddr = mach.ac[AC_C] & W18
+        atom = _unmarshal(mach, (TATOM << 18), aaddr)
+        val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        if isinstance(atom, T.Atom):
+            interp.bind(atom.name, val)
+            old0, old1w = mach.rd(aaddr), mach.rd(aaddr + 1)
+            mach.wr(aaddr, mach.ac[AC_A] & W36)
+            mach.wr(aaddr + 1, mach.ac[AC_B] & W36)
+            mach._bindings.append((e, atom.name, aaddr, old0, old1w))
+            mach.__dict__.setdefault("_spec_cells", {}) \
+                .setdefault(atom.name, []).append(e)
+        mach.wr(e, 8 << 18)                           # TBIND: consumed
         mach.jump(ret)
 
     def sspecs(mach):
@@ -2581,6 +2758,9 @@ def _machine_for(interp):
             st = getattr(mach, "_spec_cells", {}).get(ent[1])
             if st and ent[0] in st:
                 st.remove(ent[0])
+            if len(ent) >= 5:               # shallow-bind: restore the cell
+                mach.wr(ent[2], ent[3])
+                mach.wr(ent[2] + 1, ent[4])
 
     m._unbind_above = _unbind_above     # execute_rsubr's machine-AGAIN path
 
@@ -2716,6 +2896,7 @@ def _machine_for(interp):
                    ("CISET", ciset), ("NTPALO", ntpalo),
                    ("CLOOKU", clooku), ("CINTH", cinth),
                    ("SPECBN", specbn), ("SSPECS", sspecs),
+                   ("IBIND", ibind),
                    ("SSPEC1", sspec1),
                    ("CIREST", cirest), ("CITERP", citerp),
                    ("CIMEMB", cimemb), ("COMPER", _cerr("ERROR-IN-COMPILED-CODE")),
@@ -2774,6 +2955,9 @@ def _machine_for(interp):
     services[_RMCALL_TAIL] = rmcall_tail
     services[_LISTYP_SVC] = listyp
     services[_UTYPE_SVC] = utype
+    services[_CHRDON_SVC] = chrdon
+    services[_1CHGT_SVC] = chgt1
+    services[_1CHINC_SVC] = chinc1
     m.services = services
 
     # MCALL (UUO 002): AC = argument count, E = the callee's interpreter
@@ -2881,6 +3065,12 @@ def _machine_for(interp):
         m.wr(_tt["INCR1"] + 0, (0o550 << 27) | (AC_D << 23) | (AC_D << 18))
         m.wr(_tt["INCR1"] + 1, (0o270 << 27) | (AC_D << 23) | c22)
         m.wr(_tt["INCR1"] + 2, (0o270 << 27) | (AC_D << 23) | (c22 + 1))
+        # row 3, the STRING walk (era: PUSHJ CHRDON / MOVSI A,TCHRS /
+        # PUSHJ 1CHGT / PUSHJ 1CHINC)
+        m.wr(_tt["TESTR"] + 3, pj | _CHRDON_SVC)
+        m.wr(_tt["TYPG"] + 3, (0o205 << 27) | (AC_A << 23) | 3)  # MOVSI A,TCHRS(=3)
+        m.wr(_tt["VALG"] + 3, pj | _1CHGT_SVC)
+        m.wr(_tt["INCR1"] + 3, pj | _1CHINC_SVC)
 
     # one-time constant regions ------------------------------------------
     # The $T... type words: one per type code ($TLOSE+code, self-indexed;
@@ -2901,7 +3091,16 @@ def _load_block(m, code):
         words = [(w.value if isinstance(w, T.Fix) else 0) & W36
                  for w in code.items]
         base = m._code_next
-        if base + len(words) >= 0o360000:   # the LOC region starts there
+        # the ceiling is the marshal heap -- except where a LOC-registered
+        # absolute word (SUBRFY flows) sits lower; the raw-compiler
+        # configuration has none, so the old fixed 0o360000 guard was
+        # giving away 8K words the deep compiles need
+        limit = _DATA_BASE
+        for a in getattr(m, "_interp", None) and \
+                getattr(m._interp, "_loc_objs", {}) or ():
+            if 0o40000 < a < limit:
+                limit = a
+        if base + len(words) >= limit:
             raise MDLError("PDP-10 code region exhausted")
         for k, w in enumerate(words):
             m.wr(base + k, w)
@@ -2949,6 +3148,25 @@ def _boundary_refresh(interp, m, mar):
                 m.wr(mar.glotop_base + off + 1, vw)
             except Exception:
                 pass
+    # interpreter globals compiled code reads DIRECTLY, not through MCALL:
+    # infcmp compiles <ALLTYPES> / <ROOT> / <ERRORS> / <INTERRUPTS> to
+    # INFO-CODE reads of the |TYPVEC / |ROOT / |ERROBL / |INTOBL cells
+    # (INFO-GET, infcmp.mud).  A zero TYPVEC made notana's
+    # <MEMQ <NODE-NAME .N> <ALLTYPES>> walk nothing and every QUOTEd type
+    # in a compiled TYPE? failed as "ARG TO TYPE? NOT A TYPE".
+    from .subrs.registry import REGISTRY as _REG
+    for cell, subr_name in (("TYPVEC", "ALLTYPES"), ("ROOT", "ROOT"),
+                            ("ERROBL", "ERRORS"), ("INTOBL", "INTERRUPTS")):
+        ad = m._syms.get(cell)
+        if not ad:
+            continue
+        try:
+            obj = _REG[subr_name].fn(interp, [])
+            tw, vw = mar.pair(obj)
+            m.wr(ad, tw)
+            m.wr(ad + 1, vw)
+        except Exception:
+            pass
     # atom OBLIST links: an atom is often rendered before its OBLIST
     # object exists (DECLARE!-OP's first render precedes the CODING loads
     # that create OP), and the RVECTOR caches the pair so the in-pair()
@@ -3140,16 +3358,28 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
             _boundary_reflect(interp, m, mar)
         return result
     finally:
-        while len(m._bindings) > bind_mark:     # never leak SPECIAL bindings
-            try:
-                _e = m._bindings.pop()
-                if isinstance(_e, tuple):
-                    st = getattr(m, "_spec_cells", {}).get(_e[1])
-                    if st and _e[0] in st:
-                        st.remove(_e[0])
-                interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
-            except Exception:
-                pass
+        # The leak net belongs ONLY at the OUTERMOST exit.  Era SPECBINDs
+        # live on the SP stack ACROSS MCALL boundaries: a nested entry's
+        # bindings are unbound by the compiled epilogue's own SSPECS, not
+        # by the call boundary -- and PRG-REP-ANA's ASSUM-OK? <AGAIN>
+        # re-analysis exits its nested entry with PNOD deliberately still
+        # bound.  Stripping at every nested exit took PNOD before the
+        # second SEQ-AN pass and every RETURN in a REPEAT analyzed as
+        # "NOT IN PROG/REPEAT".
+        if m._depth == 1:
+            while len(m._bindings) > bind_mark:  # never leak past the run
+                try:
+                    _e = m._bindings.pop()
+                    if isinstance(_e, tuple):
+                        st = getattr(m, "_spec_cells", {}).get(_e[1])
+                        if st and _e[0] in st:
+                            st.remove(_e[0])
+                        if len(_e) >= 5:
+                            m.wr(_e[2], _e[3])
+                            m.wr(_e[2] + 1, _e[4])
+                    interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
+                except Exception:
+                    pass
         del m._bind_marks[marks_mark:]
         m.ac[:] = saved_ac
         (m.pc, m._cur_rsubr, m._refbase[0],

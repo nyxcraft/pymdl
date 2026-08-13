@@ -185,6 +185,7 @@ class Interpreter:
         # so <BOUND? atom frame> / <LLOC atom frame> can ask which binding is
         # visible at a given FRAME (ch16 / FRLVAL).  Best-effort (debug only).
         self.lval_frames: dict[str, list] = {}
+        self.lval_ids: dict[str, list] = {}   # per-binding ids for precise unbind
         # parallel to lvals: the PROCESS that made each binding (ch20).  Consulted
         # only once a second PROCESS exists (_multiproc) -- one process's bindings
         # are invisible to another except via the 20.8 env-arg SUBRs.
@@ -258,6 +259,7 @@ class Interpreter:
         self.gvals.update(gv)
         self.lvals = lvals
         self.lval_procs = {}                 # re-tagged lazily; missing = MAIN
+        self.lval_ids = {}                   # snapshot ids are dead; top-pop
         self.assocs = assocs
         for nm, table in oblists.items():
             self.oblists[nm].table = table
@@ -462,6 +464,30 @@ class Interpreter:
                            f"UNSPECIAL {name} (14.7.2)")
         return stk[-1]
 
+    def assigned_dynamic(self, name: str) -> bool:
+        """The PDP-10 services' view: the CURRENT dynamic binding, ignoring
+        any suspended <EVAL form env> context on _env_ctx.  Era CASSQ/CILVAL
+        read the atom's live value cell -- compiled SYMANA's PROGCHK asked
+        <ASSIGNED? PNOD> with the binding up and got NO because a suspended
+        interp evaluation's env threshold filtered it out."""
+        stk = self.lvals.get(name)
+        if self._multiproc:
+            i = self._proc_index(name, self._cur_proc())
+            return i >= 0 and stk[i] is not UNASSIGNED
+        return bool(stk) and stk[-1] is not UNASSIGNED
+
+    def lval_dynamic(self, name: str) -> T.Object:
+        """CILVAL's read: the current dynamic binding, _env_ctx ignored."""
+        stk = self.lvals.get(name)
+        if self._multiproc:
+            i = self._proc_index(name, self._cur_proc())
+            if i < 0 or stk[i] is UNASSIGNED:
+                raise self._no_lval(name, i >= 0)
+            return stk[i]
+        if not stk or stk[-1] is UNASSIGNED:
+            raise self._no_lval(name, bool(stk))
+        return stk[-1]
+
     def assigned(self, name: str) -> bool:
         # bound AND has a value: an "AUX"/"OPTIONAL" var with no default is bound
         # but UNASSIGNED, so <ASSIGNED? X> is false until it is SET (ch.5/9).
@@ -491,6 +517,7 @@ class Interpreter:
                 stk.append(value)
                 self.lval_frames.setdefault(name, []).append(None)
                 self._push_owner(name, owner)
+                self._push_lval_id(name, len(stk), None)
                 return value
             return self.set_lval(name, value)    # not bound in E: lenient top-level SET
         self.lvals[name][i] = value
@@ -520,30 +547,61 @@ class Interpreter:
                     stk.append(value)
                     self.lval_frames.setdefault(name, []).append(None)
                     self._push_owner(name, proc)
+                    self._push_lval_id(name, len(stk), None)
                 return value
             stk[-1] = value                  # replace in place; binding frame unchanged
         else:
             self.lvals[name] = [value]       # lenient top-level SET (no frame)
             self.lval_frames[name] = [None]
             self.lval_procs[name] = [self._cur_proc()]
+            self.lval_ids[name] = [None]
         return value
 
-    def bind(self, name: str, value: T.Object) -> None:
-        self.lvals.setdefault(name, []).append(value)
+    def bind(self, name: str, value: T.Object):
+        """Push a binding; returns an id for PRECISE unbinding.  The era
+        keeps interpreter bindings and compiled SPECBINDs on separate
+        stacks, so a CLOSURE's capture-unbind can never take a SPECBIND
+        made after it.  Our single per-name stack conflates them: an
+        unbind by NAME pops whatever is newest -- which took the
+        machine's PNOD binding out from under SYMANA's PROGCHK.  Callers
+        that interleave with machine bindings unbind by id instead."""
+        stk = self.lvals.setdefault(name, [])
+        stk.append(value)
         frames = self.__dict__.get("_frames")
         self.lval_frames.setdefault(name, []).append(frames[-1] if frames else None)
         self._push_owner(name, self._cur_proc())
+        bid = self._bind_seq = self.__dict__.get("_bind_seq", 0) + 1
+        self._push_lval_id(name, len(stk), bid)
+        return bid
 
-    def unbind(self, name: str) -> None:
-        fr = self.lval_frames.get(name)
-        if fr:
-            fr.pop()
-        ow = self.lval_procs.get(name)
+    def _push_lval_id(self, name, depth, bid):
+        """Keep lval_ids POSITIONALLY aligned with the lvals stack: pad the
+        front with None for entries pushed before id-tracking (snapshot
+        restores, legacy pushes), then append this binding's id."""
+        ids = self.lval_ids.setdefault(name, [])
+        if len(ids) < depth - 1:
+            ids[0:0] = [None] * (depth - 1 - len(ids))
+        ids.append(bid)
+
+    def unbind(self, name: str, bid=None) -> None:
         stk = self.lvals.get(name)
-        if ow and stk and len(ow) >= len(stk):
-            ow.pop()
-        if stk:
-            stk.pop()
+        if not stk:
+            return
+        ids = self.lval_ids.setdefault(name, [])
+        if len(ids) < len(stk):
+            ids[0:0] = [None] * (len(stk) - len(ids))
+        i = len(stk) - 1
+        if bid is not None and bid in ids:
+            i = ids.index(bid)
+        fr = self.lval_frames.get(name)
+        if fr and len(fr) > i:
+            del fr[i]
+        ow = self.lval_procs.get(name)
+        if ow and len(ow) >= len(stk) and len(ow) > i:
+            del ow[i]
+        if len(ids) > i:
+            del ids[i]
+        del stk[i]
 
     # -- form-head value: GVAL then LVAL ------------------------------------
     def head_value(self, name: str, oblist=None) -> T.Object:
