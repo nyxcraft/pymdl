@@ -1,0 +1,102 @@
+; Round six: chapters the first five rounds never reached -- ch16 frames and
+; errors, ch6.4 user EVALTYPE/PRINTTYPE/APPLYTYPE, ch13 associations in
+; depth, ch7 BYTES/TEMPLATE, ch17 read macros, ch11 internal channels, ch22
+; storage -- plus the two items round five left open.
+;
+; Rules as ever: one self-contained expression per line; nothing may depend on
+; a previous line.  Nothing here may loop unboundedly (see the STACKFORM
+; report) and nothing may print an OBLIST or ALLTYPES (both dump pages).
+
+; ---- round five's leftovers ------------------------------------------------
+<UVECTOR 1 A>
+<IUVECTOR 2 A>
+<PROG ((U <IUVECTOR 2 1>)) <UTYPE .U>>
+<<OFFSET 3 FIX> [10 20 30] 99>
+<PROG ((V [10 20 30])) <<OFFSET 3 FIX> .V 99> .V>
+<<OFFSET 3 FIX> [10 20 30]>
+
+; ---- ch16: frames, ARGS, FUNCT, ERRET, RETRY, UNWIND -----------------------
+<PROG () <TYPE <FRAME>>>
+<<FUNCTION () <FUNCT <FRAME>>>>
+<<FUNCTION (X) <LENGTH <ARGS <FRAME>>>> 1>
+<<FUNCTION (X) <1 <ARGS <FRAME>>>> 7>
+<PROG () <TYPE <FRAME <FRAME>>>>
+<PROG ((X 1)) <<FUNCTION () <LVAL X <FRAME>>>>>
+<ERRET 5>
+<PROG () <ERRET 5>>
+<UNWIND <+ 1 2> <+ 3 4>>
+<PROG ((N 0)) <UNWIND <SET N 1> <SET N 2>> .N>
+<PROG ((N 0)) <PROG () <UNWIND <RETURN 9> <SET N 5>>> .N>
+<TYPE <ME>>
+<LEGAL? <FRAME>>
+
+; ---- ch6.4: user EVALTYPE / PRINTTYPE / APPLYTYPE --------------------------
+<PROG () <NEWTYPE EV6 LIST> <EVALTYPE EV6 LIST> <EVAL <CHTYPE ((+ 1 2)) EV6>>>
+<PROG () <NEWTYPE EV6B LIST> <TYPE <EVAL <CHTYPE (1) EV6B>>>>
+<PROG () <NEWTYPE EV6C LIST> <EVALTYPE EV6C <FUNCTION (X) 42>> <EVAL <CHTYPE (1) EV6C>>>
+<PROG () <NEWTYPE PR6 LIST> <PRINTTYPE PR6 <FUNCTION (X) <PRINC "ZAP">>> <UNPARSE <CHTYPE (1) PR6>>>
+<PROG () <NEWTYPE AP6 LIST> <APPLYTYPE AP6 <FUNCTION (X "TUPLE" T) 99>> <<CHTYPE (1) AP6> 5>>
+<PROG () <NEWTYPE NT6 VECTOR> <TYPEPRIM NT6>>
+<PROG () <NEWTYPE NT6B VECTOR> <VALID-TYPE? NT6B>>
+<VALID-TYPE? NEVERATYPE6>
+<PROG () <NEWTYPE NT6C LIST> <PRINTTYPE NT6C>>
+
+; ---- ch13: associations in depth ------------------------------------------
+<PROG () <PUTPROP A6 B6 1> <PUTPROP A6 B6 2> <GETPROP A6 B6>>
+<PROG () <PUTPROP A6B B6 1> <ASSOCIATED? A6B B6>>
+<ASSOCIATED? NEVER6 NEVER6B>
+<PROG () <PUT A6C B6 1> <GET A6C B6>>
+<PROG ((V [1 2])) <PUTPROP .V IND6 9> <GETPROP .V IND6>>
+<PROG ((V [1 2]) (W <REST .V 0>)) <PUTPROP .V IND6 9> <GETPROP .W IND6>>
+<PROG () <PUTPROP 5 IND6 9> <GETPROP 5 IND6>>
+<PROG () <PUTPROP "S6" IND6 9> <GETPROP "S6" IND6>>
+<TYPE <ASSOCIATIONS>>
+
+; ---- ch7: BYTES and byte structures ---------------------------------------
+<TYPE <IBYTES 8 3 0>>
+<LENGTH <IBYTES 8 3 0>>
+<BYTE-SIZE <IBYTES 8 3 0>>
+<PROG ((B <IBYTES 8 2 0>)) <PUT .B 1 65> <1 .B>>
+<PROG ((B <IBYTES 8 2 0>)) <PUT .B 1 300> <1 .B>>
+<BYTES 8 1 2>
+<TYPE <BYTES 8 1>>
+<PRIMTYPE <BYTES 8 1>>
+<BYTE-SIZE <BYTES 7 1>>
+
+; ---- ch17: read macros and % ----------------------------------------------
+%<+ 1 2>
+<+ 1 %<+ 1 1>>
+'%<+ 1 2>
+<LENGTH '(%<+ 1 2> 5)>
+<TYPE <READ-TABLE>>
+
+; ---- ch11: internal channels, PARSE/UNPARSE round trips --------------------
+<PROG ((C <OPEN "PRINT" "INTERNAL">)) <TYPE .C>>
+<UNPARSE <PARSE "(1 2 3)">>
+<PARSE "<+ 1 2>">
+<TYPE <PARSE "<+ 1 2>">>
+<EVAL <PARSE "<+ 1 2>">>
+<LPARSE "1 2 3">
+<PARSE "1 2 3">
+<UNPARSE !\A>
+<UNPARSE "AB">
+<PRINC "AB">
+<FLATSIZE <PARSE "ABC"> 100>
+
+; ---- ch22: storage ---------------------------------------------------------
+<TYPE <GC>>
+<TYPE <BLOAT>>
+<PURE? "AB">
+<TYPE <GC-MON>>
+<0? <LENGTH <BLOAT-STAT>>>
+
+; ---- SUBSTITUTE and remaining odds ----------------------------------------
+<SUBSTITUTE 1 2>
+<PROG ((A ATOM6A)) <SUBSTITUTE 5 .A>>
+<TYPE <CLOSURE <FUNCTION () 1>>>
+<APPLICABLE? <CLOSURE <FUNCTION () 1>>>
+<PROG ((V [1 2 3])) <==? .V <SUBSTRUC .V>>>
+<PROG ((V [1 2 3])) <LENGTH <SUBSTRUC .V 1>>>
+<SORT <> [3 1 2] 1 0>
+<SORT ,L? [3 1 2]>
+<PROG ((V [3 1 2])) <SORT <> .V> .V>

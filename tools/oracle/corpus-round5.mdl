@@ -66,7 +66,12 @@
 <==? T!- <LOOKUP "T" <ROOT>>>
 <GVAL NOSUCH!->
 <PROG ((A <PARSE "PLUGH">)) <==? .A PLUGH>>
-<OBLIST? FOO!->
+; NB: probe trailers with LOOKUP, never with OBLIST?.  Printing an OBLIST dumps
+; every atom in it on the pymdl side (known divergence), and comparing one is
+; worse: the era answers #FALSE to <==? <OBLIST? T!-> <ROOT>> even though T!-
+; provably IS ROOT's T by LOOKUP, so OBLIST? is not a trustworthy instrument
+; here.  See the bare-trailer report's "instrument caveat".
+<PROG ((A GRONK!-)) <==? <LOOKUP "GRONK" <ROOT>> .A>>
 <PROG ((O <MOBLIST WOMR5 3>)) <==? <INSERT "A" .O> <PARSE "A">>>
 
 ; ---- ch9: "CALL" and applicable FIX kin -------------------------------------

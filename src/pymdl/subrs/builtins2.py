@@ -614,7 +614,13 @@ def s_lparse(interp, args):
 @subr("UNPARSE")
 def s_unparse(interp, args):
     radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
-    return T.String(unparse(args[0], radix))
+    # UNPARSE is "the STRING PRINT would have produced", so a TYPE's custom
+    # PRINTTYPE ``how`` runs here too -- MDL 55 answers "ZAP" for an UNPARSE
+    # of a type whose PRINTTYPE PRINCs ZAP (oracle, 2026-08-12).  Arming it is
+    # what the PRINT family already does; the INTERNAL unparse path (error
+    # text, round-trip) stays structural by leaving _PRINT_INTERP unset.
+    from .io import _render
+    return T.String(_render(interp, lambda o: unparse(o, radix), args[0]))
 
 
 @subr("IMAGE")
