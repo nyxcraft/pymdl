@@ -55,7 +55,9 @@ def pymdl_answers(exprs):
     for src in exprs:
         try:
             r = None
-            for o in read_all(src):
+            # pass the interpreter: without it READ has no OBLIST path and
+            # every atom comes back uninterned (the 2026-08-12 trailer rows)
+            for o in read_all(src, interp):
                 r = evaluate(interp, o)
             out.append((unparse(r), None))
         except MDLError as e:

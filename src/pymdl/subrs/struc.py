@@ -238,6 +238,7 @@ def s_put(interp, args):
         return o
     if not _in_range(o, i):
         raise MDLError(_E_RANGE, o)
+    uniform_store_check(o, val)                   # USTUF's UTYPE compare
     if isinstance(o, T.Template):                 # ch6.6: element type/width check
         from .template import template_store_value
         val = template_store_value(interp, o, i, val)
@@ -253,8 +254,44 @@ def s_putrest(interp, args):
     o, rest = args[0], args[1]
     if not isinstance(o, T._Seq) or not isinstance(rest, T._Seq):
         raise MDLError(_E_NONSTRUC, o)
+    # primit.mcr310's PUTREST checks BOTH args: CAIE A,P2WORD / JRST WTYP1
+    # for the first, then the same for the second -- a LIST's cdr must be a
+    # LIST, and a VECTOR there is SECOND-ARG-WRONG-TYPE (MDL 55 oracle,
+    # 2026-08-12).  We accepted it and built a list whose rest was a vector,
+    # a structure the era cannot represent.
+    if getattr(o, "primtype", None) == "LIST" and \
+            getattr(rest, "primtype", None) != "LIST":
+        raise MDLError("SECOND-ARG-WRONG-TYPE", rest)
     o.putrest(rest)
     return o
+
+
+def uniform_store_check(uv, val):
+    """primit.mcr310 USTUF: a store into a uniform vector reads the UTYPE out
+    of the dope word and refuses TYPES-DIFFER-IN-UNIFORM-VECTOR unless the
+    stored value's type matches (GETYP/CAIE 0,(A) / JRST WRNGUT).  stbuil's
+    own WRNGUT makes the same check at CONSTRUCTION."""
+    if not isinstance(uv, T.Uvector):
+        return
+    cur = None
+    if uv.length() > 0:
+        cur = getattr(uv.nth(1), "type_name", None)
+    else:
+        cur = getattr(uv, "_utype", None)
+    if cur and getattr(val, "type_name", None) != cur:
+        raise MDLError("TYPES-DIFFER-IN-UNIFORM-VECTOR", val)
+
+
+def uniform_build_check(items, utype=None):
+    """The construction-side arm (stbuil.mcr003:1653): every element of a
+    UVECTOR must share one TYPE -- <UVECTOR 1 A> refuses in MDL 55."""
+    want = utype
+    for el in items:
+        tn = getattr(el, "type_name", None)
+        if want is None:
+            want = tn
+        elif tn != want:
+            raise MDLError("TYPES-DIFFER-IN-UNIFORM-VECTOR", el)
 
 
 def _string_member(x, o):
@@ -347,6 +384,12 @@ def s_substruc(interp, args):
     # and GET had (docs/reports/2026-08-11-rest-past-the-end...).
     if rest < 0 or amount < 0 or rest + amount > _len(o):
         raise MDLError(_E_RANGE, o)
+    # the destination must be the SAME PRIMTYPE as the source: MDL 55 refuses
+    # <SUBSTRUC "AB" 0 2 [1 2]> with ARG-WRONG-TYPE (oracle, 2026-08-12) --
+    # the copy is a word/byte BLT, so a string cannot land in a vector.
+    if dest is not None and \
+            getattr(dest, "primtype", None) != getattr(o, "primtype", None):
+        raise MDLError("ARG-WRONG-TYPE", dest)
     if isinstance(o, T.String):
         chunk = o.value[rest:rest + amount]
         if dest is not None and isinstance(dest, T.String):
@@ -376,6 +419,16 @@ def s_vector(interp, args):
 
 @subr("UVECTOR")
 def s_uvector(interp, args):
+    # The era DOES check here -- stbuil.mcr003's IMFUNCTION EUVECTOR takes the
+    # first argument's type in C and loops EUVLP: GETYP 0,(D) / CAIE 0,(C) /
+    # JRST WRNGUT -- and `uniform_build_check` below implements it.  It is NOT
+    # armed yet: switching it on made test_glue_pdump_era_pipeline refuse
+    # <UVECTOR .POS ,MUDDLE> as [('FIX', 0), ('WORD', 55)], and ,MUDDLE is set
+    # as a plain T.Fix(55) by pkgsys -- so the WORD is OURS, a retyping the
+    # PDP-10 boundary's GLOTOP reflect does to a FIX global that compiled code
+    # touched.  Arm this check once that artifact is fixed; the store-side arm
+    # (uniform_store_check, which the oracle witnessed directly on PUT) is
+    # live.  2026-08-12 oracle report + gap.md.
     return T.Uvector(list(args))
 
 

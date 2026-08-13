@@ -13,6 +13,21 @@ from .registry import subr, fsubr
 from .pred import mdl_bool
 from .. import eval as _ev
 
+# How many values a program-driven loop may accumulate before pymdl signals
+# the era's storage error instead of exhausting the HOST's memory.  The era's
+# ceiling was its core image; ours is a count, settable per interpreter
+# (``interp.accum_limit``) or by PYMDL_ACCUM_LIMIT.  The number matters far
+# less than having one: it turns a machine-killer into a recoverable error.
+_ACCUM_LIMIT_DEFAULT = 2_000_000
+
+
+def _accum_limit(interp):
+    lim = getattr(interp, "accum_limit", None)
+    if lim is None:
+        import os
+        lim = int(os.environ.get("PYMDL_ACCUM_LIMIT", _ACCUM_LIMIT_DEFAULT))
+    return lim
+
 
 # --- FSUBRs ----------------------------------------------------------------
 
@@ -471,6 +486,8 @@ def _do_map(interp, args, by_rest):
                     results.append(_ev.apply_evaluated(interp, fn, []))
                 except MapRet as mr:
                     results.extend(mr.values)
+                if len(results) > _accum_limit(interp):   # see f_stackform
+                    raise MDLError("PDL-OVERFLOW", T.Fix(len(results)))
         else:
             # era MAPF/MAPR walk POINTERS: apply, then advance each structure
             # by one REST from its CURRENT position (the interpreter RESTed
@@ -578,6 +595,15 @@ def f_stackform(interp, forms):
     try:
         while not T.is_false(_ev.evaluate(interp, pred_form)):
             collected.append(_ev.evaluate(interp, arg_form))
+            # A predicate that never goes FALSE is a bad INPUT, and the era
+            # answers a bad input with an ERROR: MDL 55 runs in a fixed core
+            # image, so an unbounded accumulation hits its storage ceiling
+            # and lands the user at LISTENING-AT-LEVEL 2.  Unbounded here
+            # cost 4.8 GB RSS and an OOM kill of the host (MDL 55 oracle,
+            # 2026-08-12) -- a looping program should cost an error message,
+            # not the session.
+            if len(collected) > _accum_limit(interp):
+                raise MDLError("PDL-OVERFLOW", T.Fix(len(collected)))
     except MapStop as ms:
         collected.extend(ms.values)
     except MapLeave as ml:

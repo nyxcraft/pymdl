@@ -1,0 +1,111 @@
+; Round five: the kin round four flagged (UTYPE stores, SETLOC through
+; strings), then reader radix, ch18 bits, ch15 trailers, ch20 coroutine
+; corners, and odds and ends the spec suggests.  One self-contained
+; expression per line, as ever.  No BLOCK/ENDBLOCK probes: a whole line is
+; read before any of it evaluates, so reader-state changes cannot be
+; observed line-locally, and an unbalanced one would poison the session.
+
+; ---- UVECTOR element-type rules (kin of the PUT-string finding) ------------
+<PUT ![1 2] 1 1.0>
+<PUT ![1 2] 1 3>
+<PROG ((U ![1 2])) <PUT .U 1 9> .U>
+<PROG ((U ![1.0 2.0])) <PUT .U 1 3.5> .U>
+<PROG ((U ![1.0 2.0])) <PUT .U 1 3> .U>
+<PUT ![A B] 1 C>
+<PROG ((U ![A B])) <PUT .U 1 5> .U>
+<UTYPE ![1 2]>
+<PROG ((U ![1 2])) <CHUTYPE .U FLOAT> .U>
+<PROG ((U ![1 2])) <CHUTYPE .U TIME> <UTYPE .U>>
+<UVECTOR 1 2 3>
+<UVECTOR 1 A>
+<TYPE <UVECTOR !\A !\B>>
+
+; ---- SETLOC / SUBSTRUC stores through strings and uvectors ------------------
+<PROG ((S "ABC")) <SETLOC <AT .S 1> !\Z> .S>
+<PROG ((S "ABC")) <SETLOC <AT .S 1> 66> .S>
+<PROG ((U ![1 2])) <SETLOC <AT .U 1> 1.5> .U>
+<PROG ((U ![1 2])) <SETLOC <AT .U 1> 7> .U>
+<PROG ((S "ABCD")) <SUBSTRUC "XY" 0 2 <REST .S 1>> .S>
+<PROG ((V [1 2 3 4])) <SUBSTRUC [8 9] 0 2 <REST .V 1>> .V>
+<SUBSTRUC "AB" 0 2 [1 2]>
+
+; ---- reader: radix and word literals ----------------------------------------
+#2 101
+#8 777
+#10 99
+#16 FF
+*777*
+<TYPE *777*>
+<CHTYPE *17* FIX>
+<+ #2 101 #8 10>
+#FALSE (1 2)
+<TYPE #FALSE (1)>
+<1 #FALSE (7)>
+
+; ---- ch18: BITS, GETBITS, PUTBITS -------------------------------------------
+<TYPE <BITS 7 0>>
+<GETBITS <CHTYPE 511 WORD> <BITS 3 0>>
+<GETBITS <CHTYPE 511 WORD> <BITS 3 3>>
+<GETBITS <CHTYPE 511 WORD> <BITS 3 9>>
+<CHTYPE <PUTBITS <CHTYPE 0 WORD> <BITS 3 3> 5> FIX>
+<CHTYPE <PUTBITS <CHTYPE 511 WORD> <BITS 6 0> 0> FIX>
+<GETBITS 511 <BITS 3 0>>
+<CHTYPE <ANDB 12 10> FIX>
+<CHTYPE <ORB 12 10> FIX>
+<CHTYPE <XORB 12 10> FIX>
+<CHTYPE <EQVB 0 0> FIX>
+<CHTYPE <LSH 1 3> FIX>
+<CHTYPE <LSH 8 -3> FIX>
+<CHTYPE <ROT 1 -1> FIX>
+
+; ---- ch15: trailers and oblist paths ----------------------------------------
+<==? FOO!- FOO!->
+<==? FOO!- FOO>
+<SPNAME QUX!->
+<TYPE <PARSE "ZAX!-">>
+<==? T!- <LOOKUP "T" <ROOT>>>
+<GVAL NOSUCH!->
+<PROG ((A <PARSE "PLUGH">)) <==? .A PLUGH>>
+<OBLIST? FOO!->
+<PROG ((O <MOBLIST WOMR5 3>)) <==? <INSERT "A" .O> <PARSE "A">>>
+
+; ---- ch9: "CALL" and applicable FIX kin -------------------------------------
+<<FUNCTION ("CALL" C) <TYPE .C>> 1 2>
+<<FUNCTION ("CALL" C) <LENGTH .C>> 1 2>
+<<FUNCTION ("CALL" C) <1 .C>>>
+<PROG ((V [10 20 30])) <3 .V>>
+<3 [10 20 30] 99>
+<APPLY ,1 [5 6]>
+
+; ---- ch20: coroutine corners --------------------------------------------------
+<PROG ((P <PROCESS <FUNCTION (V) <RESUME <RESUMER>>>>)) <==? <RESUME 1 .P> <ME>>>
+<STATE <ME>>
+<PROG ((P <PROCESS <FUNCTION (V) <RESUME 9>>>)) <RESUME 1 .P> <RESUME 2 .P>>
+<RESUME 1 <ME>>
+<PROG ((P <PROCESS <FUNCTION (V) V>>)) <TYPE .P>>
+
+; ---- odds and ends the spec suggests ------------------------------------------
+<SUBSTITUTE 3 4>
+<PROG ((V [1 2 1 2])) <LENGTH <MEMBER 2 .V>>>
+<PUTREST (1 2) [3]>
+<PUTREST (1 2) 3>
+<CONS 1 2>
+<CONS 1 (2)>
+<TYPE <TUPLE 1 2 3>>
+; NB: the pred must be able to go FALSE.  <STACKFORM ,+ 1 2> loops forever by
+; construction (pred `2' is always true) and cost one host OOM to learn.
+<PROG ((N 0)) <STACKFORM ,+ <SET N <+ .N 1>> <L? .N 4>>>
+<PROG ((L (1 2 3))) <SPLICE .L>>
+<PROG ((V [1 [2 [3]]])) <1 <2 <2 .V>>>>
+<PROG ((V <VECTOR 1 2 3>)) <==? <TOP <REST .V 3>> .V>>
+<VECTOR !"AB">
+<LIST ![1 2]>
+<STRING !\A "BC" !\D>
+<FLOAT 0>
+<FIX 0.5>
+<FIX -0.5>
+<0? -0.0>
+<MIN 1.0 2>
+<TYPE <MIN 1.0 2>>
+<MAX>
+<MIN>

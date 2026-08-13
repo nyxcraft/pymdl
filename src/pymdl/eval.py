@@ -334,20 +334,16 @@ def _apply_index(interp, idx, args, decl=None):
     elif not isinstance(struct, T._Seq):
         raise MDLError("NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK",
                        struct)
-    if isinstance(struct, T.String):
-        if len(args) >= 2 and isinstance(args[1], (T.Character, T.Fix)):
-            struct.set(idx, args[1]); return args[1]
-        return T.Character(struct.value[idx - 1])
     if len(args) >= 2:
-        val = args[1]
-        if isinstance(struct, T.Template):        # ch6.6: element type/width check
-            from .subrs.template import template_store_value
-            val = template_store_value(interp, struct, idx, val)
-        if interp._wmon:                          # ch21.8.9 WRITE monitor
-            from .subrs.interrupts import monitor_write
-            monitor_write(interp, struct, idx, val)
-        struct.set(idx, val)
-        return val
+        # eval.mcr111's APNUM3, comment and all: "HACK FOR TURNING <3 .FOO
+        # .BAR> INTO <PUT .FOO 3 .BAR>" -- it ends MCALL 3,PUT / POPJ P, so
+        # the value is PUT's (the STRUCTURE), and every check PUT makes
+        # (STRING wants a CHARACTER, uniform vectors want their UTYPE, the
+        # WRITE monitor) applies here too.  Delegating gets all of that.
+        from .subrs.struc import s_put
+        return s_put(interp, [struct, T.Fix(idx), args[1]])
+    if isinstance(struct, T.String):
+        return T.Character(struct.value[idx - 1])
     if interp._rmon:                              # ch21.8.9 READ monitor
         from .subrs.interrupts import monitor_read
         monitor_read(interp, struct, idx)

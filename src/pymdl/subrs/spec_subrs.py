@@ -841,7 +841,18 @@ def s_in(interp, args):
 def s_setloc(interp, args):
     if not isinstance(args[0], T.Locative):
         raise MDLError("SETLOC needs a locative", args[0])
-    return args[0].write(args[1])
+    loc, val = args[0], args[1]
+    # SETLOC and PUT share the era's store path, so SETLOC makes the same
+    # checks and the era names SETLOC as the complainer (MDL 55 oracle,
+    # 2026-08-12): a STRING slot wants a CHARACTER, a uniform vector its
+    # UTYPE.
+    if getattr(loc, "kind", None) not in ("asoc", "dict", "list"):
+        cont = getattr(loc, "container", None)
+        if isinstance(cont, T.String) and not isinstance(val, T.Character):
+            raise MDLError("THIRD-ARG-WRONG-TYPE", val)
+        from .struc import uniform_store_check
+        uniform_store_check(cont, val)
+    return loc.write(val)
 
 
 @subr("LOCATIVE?")

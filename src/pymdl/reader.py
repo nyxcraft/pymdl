@@ -909,6 +909,14 @@ def read(text: str) -> T.Object:
     return Reader(text).read()
 
 
-def read_all(text: str):
-    """Read every MDL object from text."""
-    return Reader(text).read_all()
+def read_all(text: str, interp=None):
+    """Read every MDL object from text.
+
+    Pass ``interp`` whenever the objects will be EVALuated: without it the
+    reader has no OBLIST path, so every ATOM comes back UNINTERNED -- a
+    trailered ``T!-`` builds a fresh atom instead of resolving into ROOT, and
+    the era-correct behaviour READ has (manual 15.5: the bare ``!-`` trailer
+    "will always cause references to that OBLIST") is silently lost.  That
+    gap is what the MDL 55 oracle's trailer rows were really seeing
+    (2026-08-12); the interp-attached path already matched the era."""
+    return Reader(text, interp).read_all()
