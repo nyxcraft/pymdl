@@ -1140,11 +1140,50 @@ def _chain_intact(m, head):
     return True
 
 
+_LIST_FAMILY_NAMES = {11: "LIST", 12: "FORM", 13: "SEGMENT", 14: "FUNCTION",
+                      17: "FALSE", 68: "DECL"}
+
+
+def _code_type_name(m, code):
+    """The TYPE name a type-word code denotes, if the session knows one."""
+    nm = _LIST_FAMILY_NAMES.get(code)
+    if nm is not None:
+        return nm
+    interp = getattr(m, "_interp", None)
+    for k, c in getattr(interp, "_type_codes", {}).items() if interp else ():
+        if c == code and not k.startswith("PRIM:"):
+            return k
+    from .subrs.spec_subrs import _TYPMAK_CODE as _TMC6
+    for k, c in _TMC6.items():
+        if c == code:
+            return k
+    return None
+
+
 def _unmarshal(m, typeword, value):
     obj = getattr(m, "_objects", {}).get(value)
     if obj is not None:
         if not (isinstance(obj, T._Seq) and obj.primtype == "LIST"
                 and not _chain_intact(m, value)):
+            # the identity hit must still honor a NEWTYPE type word:
+            # compiled DEALLOCATE conses its expansion (cells registered as
+            # LIST nodes) and returns it CHTYPEd -- (TSPLIC,,head-cell).
+            # Returning the cached LIST here dropped the SPLICE, and the
+            # assembler then swap-processed the instruction as a plain
+            # list: the half-transposed SUB TP,13(M), the last defect
+            # between a compiled RSUBR and a callable one.  Same data,
+            # retyped shared view, exactly what era CHTYPE means.
+            # ONLY NEWTYPE codes: the built-in list-family halves are
+            # overloaded by compiled cell encodings (a compiled CDR hands
+            # back its rest-tail under a SEGMENT half), so those keep the
+            # cached identity as before.
+            code0 = (typeword >> 18) & 0o17777
+            if code0 and code0 not in _LIST_FAMILY_NAMES:
+                want = _code_type_name(m, code0)
+                if want and want != getattr(obj, "type_name", None) \
+                        and isinstance(obj, T._Seq):
+                    from .subrs.type_ops import _share_data_part
+                    return _share_data_part(obj).chtype(want)
             return obj
     code = (typeword >> 18) & 0o17777
     if code == 20:
@@ -2964,6 +3003,17 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         m.ac[AC_TB] = _word((m.ac[AC_TP] & ~W18) | _tb)
         m._tb_bottom = _tb
         m.ac[AC_AB] = ab_tp
+        # AC 14 is SP (the OP package numbers AB=11 TB=12 TP=13 SP=14 M=15
+        # R=16 P=17 -- there is no FRM; BTB;OPHACK's "FRM" is this same AC).
+        # Era MCALL loads it at every call boundary (uuoh.mcr147:91, MOVE
+        # SP,SPSTOR+1) before building the frame, and compiled code uses it
+        # as its stack-frame base: codgen emits MOVE B,2(SP) for an AUX
+        # local with NO SP setup of its own, which is only self-consistent
+        # if SP == TP at entry.  execute_rsubr IS that call boundary, so set
+        # it here; with it unset, compiled ONE read absolute address 2 and
+        # returned 0 for <+ .A 0>.  (SPSAV in the frame still holds 0; the
+        # era saves SP there -- refine when a frontier reads it back.)
+        m.ac[AC_FRM] = m.ac[AC_TP]
 
         m.pc = base + entry
         from .env import AgainTransfer
