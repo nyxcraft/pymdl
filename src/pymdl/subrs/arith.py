@@ -22,7 +22,12 @@ def _num(o):
     # object) cannot be an argument to +,-,*,/ etc. -- it must be CHTYPEd to FIX
     # first (ch18.1).  WORD/BITS are T.Fix instances retyped, so check type_name.
     if isinstance(o, T.Fix) and o.type_name == "FIX":
-        return o.value, False
+        # read the WORD as the 36-bit machine does: a FIX made by CHTYPE
+        # from an OPCODE/WORD can carry the reader's UNSIGNED octal value
+        # (#OPCODE *550000000000* is negative on the PDP-10), and treating
+        # it as a large positive here made the assembler's opcode sums
+        # "overflow" where the era's ADD is comfortably in range
+        return wrap_fix(o.value), False
     if isinstance(o, T.Float) and o.type_name == "FLOAT":
         return o.value, True
     raise MDLError("arithmetic on non-number", o)
