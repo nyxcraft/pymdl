@@ -719,7 +719,11 @@ def _maybe_newtype(interp, name, args):
     pt = args[1].name
     if name in _BUILTIN_PRIMTYPE or name in interp.newtypes:
         actual = _primtype_of(interp, name)
-        if pt != actual:
+        # ANY is the compiled compiler's "primtype unknown" wildcard --
+        # codgen emits <TYPE-C LIST ANY> from computed structure types --
+        # and ch19.5 scopes the check to "the call to NEWTYPE", not to
+        # existing types
+        if pt != actual and pt != "ANY":
             raise MDLError("TYPE-C/TYPE-W: primtype does not match the type", args[1])
     else:
         interp.newtypes[name] = pt
