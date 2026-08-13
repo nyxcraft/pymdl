@@ -367,7 +367,7 @@ one-step debugging again.	---- (BKD)" ,OUTCHAN>
 				;"Clear line of activation char etc."
 	#DECL ((OUTCHAN CHAN) CHANNEL)
 	<RESET .CHAN>
-	<COND (,ITS <PRINC "HL">)>
+	<COND (,ITS <PRINC "H L">)>
 	<PUT .OUTCHAN 14 0>>
 
 \

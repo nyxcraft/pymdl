@@ -100,3 +100,22 @@ Structural limits behind most entries:
     55 refuses `NOT-IN-AUX-LIST` (eval.mcr111:1294).  Deliberate: pymdl has
     no "evaluating an AUX initialiser" state to test, and the check is more
     machinery than it is worth.  2026-08-12 oracle report.
+
+## PPRINT's `,FUNF` (era bug, deliberate 1-char deviation kept)
+
+Every surviving era PPRINT (mudbug pprint.36 = 7005458/9006255,
+5609/mdllib/pprint.mud.7, 9000697/mdllib/pprint.mud.2) has, at the FSUBR
+test:
+
+    <OR <AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>> ...
+
+`,FUNF` GVALs the literal atom FUNF -- unassigned -- where the guard just
+checked `<GASSIGNED? .FUNF>` (the atom IN the local).  Era MUDDLE would
+have errored the same way had the branch run; it evidently rarely did.
+Our frame-walking tests (FRAMES/FRMSP over SUBR frames) hit it every
+time, so pymdl's administered copies keep the one-character fix
+`,.FUNF`.  The 2026-08 library audit briefly restored the era text and
+test_mudbug failed exactly as era would have -- restoring the deviation
+is deliberate, and this note is its documentation (mdllib is ours to
+administer; see also mend.mud's REOPEN stand-in, whose pristine source
+is now kept as mend.mud.orig).
