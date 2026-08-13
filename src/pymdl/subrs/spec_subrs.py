@@ -670,7 +670,15 @@ _TYPMAK_CODE = {
     "CHANNEL": 22, "TUPLE": 34, "FRAME": 37, "STRING": 38, "ATOM": 39,
     "BYTES": 41, "ENVIRONMENT": 42, "ACTIVATION": 43, "ASOC": 44,
     "WORD": 56, "RSUBR": 57, "CODE": 58, "BITS": 60, "DECL": 68,
-    "SPLICE": 73, "PCODE": 74, "RSUBR-ENTRY": 72,      # TENTER
+    # TENTER/TSPLIC/TPCODE were one too high here: mdlsave's census -- the one
+    # that reads real era SAV images, and which agrees with every anchor above
+    # (DEFER 18, VEC 21, ARGS 34, CHSTR 38, ATOM 39, WORD 56, CODE 58, DECL 68)
+    # -- puts ENTER at 71.  The machine agrees: cup.fbin's compiled
+    # ALLOCATE:SLOTS ends <CHTYPE .SPL SPLICE> and returned the empty splice as
+    # (72,,0), which this table used to read back as an RSUBR-ENTRY *vector*.
+    # EXP-MAC's <TYPE? .ELE SPLICE> then missed, CUP PUTRESTed through the
+    # non-list, and the code list went circular.
+    "RSUBR-ENTRY": 71, "SPLICE": 72, "PCODE": 73,      # TENTER/TSPLIC/TPCODE
 }
 
 

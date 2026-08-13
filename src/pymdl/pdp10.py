@@ -752,13 +752,22 @@ class _Marshal:
             items = list(obj.items)
             n = len(items)
             if addr is None:
-                addr = self.alloc(max(1, 2 * n))
+                # era vector = elements + TWO DOPE WORDS (appendix 1):
+                # [400000(vector)|40000(bit),,grow][length-incl-dope,,gc].
+                # They are load-bearing: CUP threads its entry-relocation
+                # list through an EMPTY #RSUBR-ENTRY []'s dope words (writes
+                # a next link into word 0 and reads word pairs as cells) --
+                # without them the walk ran into the next heap object and
+                # the code list went circular.
+                addr = self.alloc(2 * n + 2)
                 self.handles[key] = addr
                 self.m._objects[addr] = obj
                 for k, el in enumerate(items):
                     tw, vw = self.pair(el)
                     self.m.wr(addr + 2 * k, tw)
                     self.m.wr(addr + 2 * k + 1, vw)
+                self.m.wr(addr + 2 * n, _word(0o440000 << 18))
+                self.m.wr(addr + 2 * n + 1, _word((2 * n + 2) << 18))
                 self.vecs.append((addr, n, obj))
                 self.vec_gen.append(_vec_reach(obj))
                 vi = len(self.vecs) - 1
