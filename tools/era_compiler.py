@@ -55,8 +55,19 @@ from pymdl.reader import Reader                           # noqa: E402
 from pymdl import eval as _ev                             # noqa: E402
 from pymdl.mudbug import load_tool                        # noqa: E402
 
-CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl")
-MUDDLE = os.path.expanduser("~/muddle/<mdl.comp>")
+# The compiler's input set is vendored in-repo (tools/vendor_compiler.py
+# captured exactly the files the staging resolves, laid out as a corpus
+# mirror -- src/pymdl/mdl/compiler/MANIFEST.tsv is the provenance record),
+# so the gates run self-contained.  The external trees remain the fallback
+# for anything the vendor does not carry.
+_VENDOR = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "src", "pymdl", "mdl", "compiler"))
+CORPUS = (_VENDOR if os.path.isdir(_VENDOR)
+          else os.path.expanduser("~/mdl-1971-1987/mdl"))
+MUDDLE = (os.path.join(_VENDOR, "muddle")
+          if os.path.isdir(os.path.join(_VENDOR, "muddle"))
+          else os.path.expanduser("~/muddle/<mdl.comp>"))
 LOADFILE = os.path.join(MUDDLE, "pcomp.load.13")
 
 # the build's own modules, plus the helpers its prologue FLOADs
