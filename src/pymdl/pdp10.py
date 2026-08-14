@@ -1550,6 +1550,17 @@ def _unmarshal(m, typeword, value):
                 return inner          # identity preserved (e.g. an
                                       # RSUBR-ENTRY's _entry_offset)
             return inner.chtype(key)
+    if code == 40:
+        # TLOCD: pair() renders a GVAL locative as (TLOCD,,GLOTOP-slot-offset)
+        # -- rebuild the locative to that atom's global slot.  The compiler
+        # itself makes these: a compile-time GLOC of a referenced global
+        # (codgen's CGLOC flow) hands the LOCD straight back through MCALL.
+        mar40 = getattr(m, "_marshal", None)
+        if mar40 is not None:
+            off40 = value & W18
+            for key40, o40 in mar40.glotop.items():
+                if o40 == off40:
+                    return T.Locative("dict", m._interp.gvals, key40, "LOCD")
     raise MDLError("PDP-10 bridge: cannot unmarshal type code %d yet" % code)
 
 

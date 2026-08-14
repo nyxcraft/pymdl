@@ -110,6 +110,8 @@ def _emit(interp, text, explicit=None, display=False):
         interp.out.write(text if display else _caretize(text))
         return
     buf, pos = ch._wbuf, ch._wpos          # write at the channel's position
+    if getattr(ch, "_binary", False) and "\n" in text:
+        text = text.replace("\n", "\r\n")   # era files are CRLF in-word
     for c in text:
         if pos < len(buf):
             buf[pos] = c
@@ -193,9 +195,14 @@ def _emit_nbin_obj(interp, obj, ch):
     """Render obj into a binary channel's stream, RSUBRs as binary portions."""
     if _rsubr_with_code(obj):
         code = obj.items[0]
-        ch._wbuf.append("\x03")
-        ch._wpos = len(ch._wbuf)
-        _nbin_pad(ch, "\x03")
+        # era protocol (reader.mcr342 RRSUBR): the ^C lives in a word whose
+        # LOW BIT IS SET -- "SEE IF FLAG SAYS START OF RSUBR" is TRNN C,1 --
+        # and an UNflagged ^C is the EOF idiom instead.  Match the era files:
+        # pad text to a fresh word, then one raw word of ^C + four spaces
+        # with the flag bit.
+        _nbin_pad(ch, " ")
+        ch._wbuf.append((3 << 29) | (0o40 << 22) | (0o40 << 15)
+                        | (0o40 << 8) | (0o40 << 1) | 1)
         ch._wbuf.append(code.length())
         ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36
                         for x in code.items)
