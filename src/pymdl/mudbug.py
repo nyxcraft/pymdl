@@ -39,6 +39,9 @@ TOOLS = {
     "PURITY": "purity.mud",
     "CLEAN": "clean.mud",
     "UNASSM": "unassm.mud",
+    # ch7.2 -- DDT debugging of binary code; vendored from 7005458/mudbug
+    # rdb.ur&t39 (9006255's copy is byte-identical)
+    "RDB": "rdb.mud",
     "NLIB": "nlib.mud",
     # keyed NLUP (the era file's own name) so plain <USE "LUP"> still resolves
     # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
@@ -198,6 +201,12 @@ _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',
                # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
                # MUDREF-PRINTER supplies the PRINTTYPE it installs.
                "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),
+               # RDB's two hand assemblies (ch7.2) are builtins over the
+               # persistent Machine: ADR = the loaded block base (what the
+               # executing PC agrees with), SYM-TO-DDT = symbol insertion
+               # into the mini-DDT (the era's .BREAK 0500 per pair)
+               "RDB": ('<SETG ADR!-RDB ,IADR>',
+                       '<SETG SYM-TO-DDT!-IRDB ,ISYMDDT>'),
                # the LIB assembly crufties (CORBLK paging, byte-pointer string
                # ops, the hash) are builtins under their INTERNAL-ENTRY names;
                # wire the package's entry atoms to them

@@ -57,7 +57,9 @@
       "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_nlib.py::test_use_loads_through_era_library tests/test_manual_examples.py::test_ch15_boot_oblist_buckets)",
       "Bash(PYTHONPATH=src timeout 1700 python -m pytest -q tests/test_nlib.py)",
       "Bash(PYTHONPATH=src timeout 1700 python3 /tmp/claude-1000/-home-su-nkisseberth-pymdl/dafab07c-2a4f-4ad5-8a2f-bca36415f965/scratchpad/probe_raw14.py)",
-      "Bash(~/pdp10-xdev/bin/pdp10-das -S -u its -p u36 -f sblk ~/mdl55/dsk/mudsav/ts.mud55)"
+      "Bash(~/pdp10-xdev/bin/pdp10-das -S -u its -p u36 -f sblk ~/mdl55/dsk/mudsav/ts.mud55)",
+      "Bash(PYTHONPATH=src timeout 900 python -m pytest -q tests/test_rdb.py)",
+      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q \"tests/test_mudbug.py::test_tool_loads[RDB]\" tests/test_rdb.py)"
     ],
     "additionalDirectories": [
       "/home/su-nkisseberth/mdl-1971-1987/mdl/7005458/mudbug"

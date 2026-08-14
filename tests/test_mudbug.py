@@ -21,7 +21,10 @@ _ASM_HEAVY = {"NLIB": 110,
               # two OP table forms need bit ops on era literals we skip
               "OP": 496,
               # SUBRFY references two atoms its era FLOADs would define
-              "SUBRFY": 68}
+              "SUBRFY": 68,
+              # the two hand-assembled TITLEs (ADR, SYM-TO-DDT) skip as
+              # forms; post-setup wires both atoms to builtins (ch7.2)
+              "RDB": 11}
 
 
 @pytest.mark.parametrize("name", sorted(TOOLS))

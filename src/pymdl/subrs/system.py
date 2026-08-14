@@ -602,8 +602,14 @@ def s_logout(interp, args):
 
 @subr("VALRET")
 def s_valret(interp, args):
-    """<VALRET string-or-fix> -- pass a message to MDL's superior; pymdl has no
-    superior process, so it returns #FALSE () (ch23.3)."""
+    """<VALRET string-or-fix> -- pass a message to MDL's superior (ch23.3).
+    With the mini-DDT resident (the RDB tool loaded -- 'running under DDT',
+    ch7.2) the string is DDT commands and the superior acts on them; with no
+    superior it returns #FALSE ()."""
+    ddt = getattr(interp, "_ddt", None)
+    if ddt is not None and args and isinstance(args[0], T.String):
+        ddt.valret(args[0].value)
+        return T.Atom("T")
     return T.False_()
 
 

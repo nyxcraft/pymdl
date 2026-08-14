@@ -20,12 +20,7 @@ Structural limits behind most entries:
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-- **Chapters 0–6, 8.** No gaps.
-- **Chapter 7 (assembler).**
-  - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
-  - `MUDSAV;SQUOZE TAB55` carries the release's exported globals only;
-    local labels the era's in-core DDT knew are absent.  Nothing
-    witnessed needs them.
+- **Chapters 0–8.** No gaps.
 
 ---
 

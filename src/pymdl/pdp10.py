@@ -96,6 +96,9 @@ class Machine:
         self.pc = 0
         self.services = services or {}  # addr -> fn(machine)
         self.uuo = None                # fn(machine, op, ac, e) for opcodes 1-77
+        self.breaks = None             # set of PC breakpoints (the mini-DDT's)
+        self.on_break = None           # fn(machine) -- the DDT stop
+        self._bp_skip = None           # resume past a just-hit breakpoint
         self.budget = budget
         self.steps = 0
         self._wr_journal = None        # armed per outermost entry: addresses
@@ -174,6 +177,16 @@ class Machine:
                 if svc is not None:
                     svc(self)
                     continue
+                if self.breaks:
+                    # a DDT breakpoint (ch7.2 RBREAK): stop BEFORE the
+                    # instruction; _bp_skip lets the proceed execute it
+                    if self.pc in self.breaks and self.pc != self._bp_skip:
+                        self._bp_skip = self.pc
+                        if self.on_break is not None:
+                            self.on_break(self)
+                    elif self._bp_skip is not None and \
+                            self.pc != self._bp_skip:
+                        self._bp_skip = None
                 self.step()
         except Halt as h:
             return h.reason
@@ -1626,7 +1639,7 @@ def _machine_for(interp):
     m._blocks = {}                      # id(code uvector) -> stable base
     m._block_objs = {}                  # keep those objects alive (id reuse)
     m._code_next = _CODE_BASE
-    m._refareas = {}                    # id(rsubr) -> reference-area address
+    m._refareas = {}                    # (id(rsubr), id(code)) -> ref-area addr
     m._refobjs = {}
     refbase = [None]                    # the RUNNING rsubr's reference area
     m._refbase = refbase
@@ -3263,8 +3276,10 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
         pairs = [mar.pair(a) for a in args]
 
         # the reference area: every RSUBR vector element as a (type,value)
-        # pair over the 1-based elements; built ONCE per rsubr, reused
-        rkey = id(rsubr)
+        # pair over the 1-based elements; built ONCE per (rsubr, code) --
+        # RFREEZE (ch7.2) replaces slot 1 with the frozen copy, and the
+        # rebuilt area must carry the NEW code base in its TCODE pair
+        rkey = (id(rsubr), id(code))
         ref = m._refareas.get(rkey)
         if ref is None:
             ref = mar.alloc(2 * rsubr.length())
@@ -3277,7 +3292,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
                 m.wr(ref + 2 * (k - 1), tw)
                 m.wr(ref + 2 * (k - 1) + 1, vw)
             m._refareas[rkey] = ref
-            m._refobjs[rkey] = rsubr
+            m._refobjs[rkey] = (rsubr, code)
         m.ac[AC_R] = ref
         m._refbase[0] = ref
         m._cur_rsubr = rsubr
