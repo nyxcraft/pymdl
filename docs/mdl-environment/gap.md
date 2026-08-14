@@ -36,9 +36,11 @@ Structural limits behind most entries:
 - **Chapter 19 (compiled programs).**
   - Era binaries that .CALL the ITS OS layer beyond RQDATE don't run
     (witnessed: CLR;SUBRAD's CORBLK page-mapping; see the preamble).
-  - The old assembler "CRUFT" binary format isn't recognized
-    (MUDBUG;DFL NBIN stops FLOADing its dfl.cruft), and DEBUGR's
-    compiled NBIN doesn't finish loading.  The other witnessed
+  - Era binary files whose extension is outside the loader's sniff
+    list read as text (MUDBUG;DFL NBIN stops FLOADing its dfl.cruft,
+    which is ordinary NBIN-mechanism binary), and DEBUGR's compiled
+    NBIN loads hollow -- the package skeleton only, its first
+    flagged-^C RSUBR section yielding nothing.  The other witnessed
     compiled tools (FR&, EDIT, FRMSP, FINDAT) load; FR& runs end
     to end.
 - **Chapter 22 (storage management).**
