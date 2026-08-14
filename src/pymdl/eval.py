@@ -293,6 +293,18 @@ def apply(interp, app, arg_forms, call_form=None):
     # applicable host/interpreted routine).  Apply by delegating to that slot.
     if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
             and app.items:
+        # pymac override: when the session names a Python peer for a compiled
+        # routine (era_compiler's PRIMHK), that peer IS this machine's code
+        # for it -- the era NBIN's words index interpreter internals (TYPVEC
+        # through TVP) that live outside machine memory here.  Checked at the
+        # apply boundary because reference vectors capture the NBIN's RSUBR
+        # OBJECT at read time: rebinding the GVAL alone cannot reach those
+        # call sites.
+        _ovr = interp.__dict__.get("_pymac_overrides")
+        if _ovr and len(app.items) > 1 and isinstance(app.items[1], T.Atom):
+            _fn = _ovr.get(app.items[1].name)
+            if _fn is not None:
+                return _fn(interp, _eval_seq(interp, arg_forms))
         target = app.items[0]
         # 19.7: an RSUBR-ENTRY's first slot may be the ATOM naming its RSUBR
         # (a forward reference) -- resolve through the GVAL at apply time.
@@ -402,6 +414,11 @@ def apply_evaluated(interp, app, args):
         return _apply_index(interp, app.value, list(args))
     if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
             and app.items:
+        _ovr = interp.__dict__.get("_pymac_overrides")    # see apply() above
+        if _ovr and len(app.items) > 1 and isinstance(app.items[1], T.Atom):
+            _fn = _ovr.get(app.items[1].name)
+            if _fn is not None:
+                return _fn(interp, list(args))
         target = app.items[0]
         entry_off = getattr(app, "_entry_offset", 0)      # ch19.7 ENTRY-LOC
         holder = app          # whose vector the code's M/R-relative refs mean

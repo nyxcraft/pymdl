@@ -380,15 +380,28 @@ def stage_fbins(root):
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
         open(p, "w", encoding="latin-1").write(
             CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
-    # nested floads inside era binaries: case.fbin floads COMPIL;PRCOD NBIN
-    # (a single compiled PRIM-CODE uvector, byte-identical across four
-    # sibling corpus snapshots -- 9006255's own copy is the one gap);
+    # nested floads inside era binaries: case.fbin floads COMPIL;PRCOD NBIN;
     # fcompil.mud floads COMFIL.MUD, and ncompi carries comfil.fbin.  Both
     # reads happen INSIDE the CC package, exactly where the era read them,
     # so they stage raw -- no wrapper.
+    #
+    # PRCOD provenance: nine of the ten surviving prcod.nbin copies (9000679
+    # and siblings -- the "byte-identical" set) descend from one damaged
+    # master with BIT 35 (the low bit) OF EVERY WORD ZEROED: PUSH TP,1(AB)/
+    # ASH A,1/MOVSI A,1 collapse to their y=0 forms, the TYPVEC squoze in the
+    # fixup record stops resolving, and the MPOPJ fixup loc slides off the
+    # JRST onto the MOVSI before it -- leaving a stale release-52 JRST 742630
+    # in the code, which happens to equal release 55's STACKF+0o57 (mid
+    # APTYPE dispatch table).  7005401's copy is the intact original: its
+    # words match primhk.1's assembler source and its fixup locations land on
+    # the actual reference sites.  Stage that one; fall back to the rotted
+    # lineage only if 7005401 is absent.
     _corpus = os.path.dirname(_NCOMPI)
-    _prcod = os.path.join(os.path.dirname(_corpus), "9000679",
-                          "compil", "prcod.nbin.1")
+    _prcod = os.path.join(os.path.dirname(_corpus), "7005401",
+                          "compil", "prcod.nbin")
+    if not os.path.isfile(_prcod):
+        _prcod = os.path.join(os.path.dirname(_corpus), "9000679",
+                              "compil", "prcod.nbin.1")
     if os.path.isfile(_prcod):
         with open(_prcod, "rb") as fsrc, \
              open(os.path.join(cdir, "prcod.nbin"), "wb") as fdst:
@@ -712,6 +725,13 @@ def load(root, verbose=True):
             _a = getattr(_ob, "table", {}).get(_nm)
             if _a is not None and not ip.gassigned(_a.name, _a.oblist):
                 ip.setg(_a.name, pymdl.types.Subr(_nm, _impl), _a.oblist)
+    # ... and as apply-boundary overrides: case.fbin's nested PRCOD.NBIN read
+    # captures the NBIN's RSUBR OBJECT in reference vectors, so compiled call
+    # sites reach the machine code without ever consulting the GVAL.  The
+    # override map is what eval's RSUBR apply consults; the pymac peer IS
+    # this machine's code for the era assembler file (see pymac/primhk.py).
+    ip._pymac_overrides = {"PRIM-CODE": _primhk.prim_code,
+                           "CONVERT-SAT": _primhk.convert_sat}
     ev('<DECL-CHECK <>>')                      # the era ran its compiler this way
     # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
     # do not replay verbatim; without it the driver stops on an unassigned DEATH
