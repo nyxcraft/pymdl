@@ -210,8 +210,13 @@ def s_bufout(interp, args):
         return ch
     wbuf = getattr(ch, "_wbuf", None)
     if wbuf is not None and getattr(ch, "_wpath", None):
-        with open(ch._wpath, "w", encoding="latin-1") as f:
-            f.write("".join(wbuf))
+        if any(isinstance(x, int) for x in wbuf):
+            from .. import its36            # NBIN mixed text/binary stream
+            with open(ch._wpath, "wb") as f:
+                f.write(its36.encode(its36.pack_stream(wbuf)))
+        else:
+            with open(ch._wpath, "w", encoding="latin-1") as f:
+                f.write("".join(wbuf))
     try:
         interp.out.flush()
     except Exception:
@@ -1318,13 +1323,19 @@ def s_close(interp, args):
     if ch is not None and id(ch) in tty:
         raise MDLError("ATTEMPT-TO-CLOSE-TTY-CHANNEL", ch)
     store = getattr(ch, "_era_store", None)
-    if store is not None and getattr(ch, "_wpath", None):
+    wbuf = getattr(ch, "_wbuf", None)
+    mixed = wbuf is not None and any(isinstance(x, int) for x in wbuf)
+    if mixed and getattr(ch, "_wpath", None):          # NBIN mixed stream: an
+        from .. import its36                           # RSUBR was printed here
+        with open(ch._wpath, "wb") as f:
+            f.write(its36.encode(its36.pack_stream(wbuf)))
+    elif store is not None and getattr(ch, "_wpath", None):
         from .. import its36                           # era-binary write channel:
         with open(ch._wpath, "wb") as f:               # encode the word store
             f.write(its36.encode([x.value for x in store if isinstance(x, T.Fix)]))
-    elif getattr(ch, "_wbuf", None) is not None:       # flush a write channel to disk
+    elif wbuf is not None:                             # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
-            f.write("".join(ch._wbuf))
+            f.write("".join(wbuf))
     for attr in ("_net_sock", "_net_listen"):          # close any NET sockets
         s = getattr(ch, attr, None)
         if s is not None:

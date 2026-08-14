@@ -101,6 +101,36 @@ def sixbit_word(w):
 _SAFE7 = set(range(0, 0o177)) - {0o12, 0o15}
 
 
+def pack_stream(items):
+    """Pack a mixed output stream -- single characters and raw 36-bit ints --
+    into words.  Characters fill five 7-bit fields per word (bits 35-1, the
+    ascii_word layout); an int flushes the partial character word first,
+    padded with ^C the way era encoders pad, and rides through whole.  The
+    tail is ^C-padded too (the Reader treats trailing ^C/NUL as EOF).  This
+    is the write half of the NBIN mixed text/binary format (ch19.8)."""
+    words, acc = [], []
+
+    def flush(pad):
+        if not acc:
+            return
+        while len(acc) < 5:
+            acc.append(pad)
+        words.append(sum((b & 0x7F) << s for b, s in
+                         zip(acc, (29, 22, 15, 8, 1))))
+        del acc[:]
+
+    for it in items:
+        if isinstance(it, int):
+            flush(0o3)
+            words.append(it & W36)
+        else:
+            acc.append(ord(it) & 0x7F)
+            if len(acc) == 5:
+                flush(0)
+    flush(0o3)
+    return words
+
+
 def encode(words):
     """Encode 36-bit words into evacuated-format bytes (the pack.c inverse).
 

@@ -150,6 +150,107 @@ def _render(interp, fn, obj):
         _P._PRINT_INTERP = prev
 
 
+# --- NBIN writing (ch19.8): compiled RSUBRs printed on a binary channel ----
+# GROUP-DUMP's compiled path opens its output "PRINTB" and PRINTs each
+# <SETG name '#RSUBR ...> form; the era printer emits the RSUBR as a ^C
+# binary portion -- the exact stream Reader._read_nbin_rsubr consumes:
+# ^C (pad to word boundary), [N][N code words], the RSUBR vector as TEXT
+# with 0 in the code slot, (pad) [L][L fixup words, release first].  The
+# channel's _wbuf carries chars AND raw word ints; its36.pack_stream packs
+# the mixture at CLOSE/BUFOUT.
+
+_W36 = (1 << 36) - 1
+
+
+def _rsubr_with_code(obj):
+    return (getattr(obj, "type_name", None) in T._RSUBR_TYPES
+            and isinstance(obj, T._Seq) and obj.items
+            and getattr(obj.items[0], "type_name", None) == "CODE")
+
+
+def _contains_rsubr_code(obj, depth=0):
+    if depth > 6:
+        return False
+    if _rsubr_with_code(obj):
+        return True
+    if isinstance(obj, T._Seq) and \
+            getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
+        return any(_contains_rsubr_code(x, depth + 1) for x in obj.items)
+    return False
+
+
+def _nbin_charpos(ch):
+    return sum(5 if isinstance(x, int) else 1 for x in ch._wbuf)
+
+
+def _nbin_pad(ch, c):
+    while _nbin_charpos(ch) % 5:
+        ch._wbuf.append(c)
+    ch._wpos = len(ch._wbuf)
+
+
+def _emit_nbin_obj(interp, obj, ch):
+    """Render obj into a binary channel's stream, RSUBRs as binary portions."""
+    if _rsubr_with_code(obj):
+        code = obj.items[0]
+        ch._wbuf.append("\x03")
+        ch._wpos = len(ch._wbuf)
+        _nbin_pad(ch, "\x03")
+        ch._wbuf.append(code.length())
+        ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36
+                        for x in code.items)
+        ch._wpos = len(ch._wbuf)
+        # the textual vector tail, code slot a 0 placeholder; reference-vector
+        # items (%<TYPE-C ...> and kin) re-evaluate on READ, as in the era
+        tail = T.Vector([T.Fix(0)] + list(obj.items[1:]))
+        _emit(interp, _render(interp, unparse, tail), ch)
+        _nbin_pad(ch, " ")
+        from .assoc import getprop
+        fx = getprop(interp, obj, T.Atom("RSUBR"))
+        if fx is not None and isinstance(fx, T._Seq) and fx.items:
+            ch._wbuf.append(fx.length() & _W36)
+            ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36
+                            for x in fx.items)
+        else:
+            ch._wbuf.extend((1, 55))          # no fixups: length + release
+        ch._wpos = len(ch._wbuf)
+        return
+    tn = getattr(obj, "type_name", None)
+    if tn == "FORM" and isinstance(obj, T._Seq) and len(obj.items) == 2 \
+            and getattr(obj.items[0], "name", None) == "QUOTE":
+        _emit(interp, "'", ch)
+        _emit_nbin_obj(interp, obj.items[1], ch)
+        return
+    if isinstance(obj, T._Seq) and tn in ("FORM", "LIST", "VECTOR") \
+            and _contains_rsubr_code(obj):
+        op, cl = {"FORM": ("<", ">"), "LIST": ("(", ")"),
+                  "VECTOR": ("[", "]")}[tn]
+        _emit(interp, op, ch)
+        for k, it in enumerate(obj.items):
+            if k:
+                _emit(interp, " ", ch)
+            _emit_nbin_obj(interp, it, ch)
+        _emit(interp, cl, ch)
+        return
+    _emit(interp, _render(interp, unparse, obj), ch)
+
+
+def _nbin_print(interp, args, lead, trail):
+    """The binary-channel interception for PRIN1/PRINT: real when the object
+    carries a compiled RSUBR and the channel is a binary write channel."""
+    ch = _chan_arg(args, 1)
+    if ch is not None and getattr(ch, "_binary", False) \
+            and getattr(ch, "_wbuf", None) is not None \
+            and _contains_rsubr_code(args[0]):
+        if lead:
+            _emit(interp, lead, ch)
+        _emit_nbin_obj(interp, args[0], ch)
+        if trail:
+            _emit(interp, trail, ch)
+        return args[0]
+    return None
+
+
 @subr("PRINC")
 def s_princ(interp, args):
     # PRINC of a STRING is "display mode" (raw control chars, ch11.8); PRINC of a
@@ -161,12 +262,18 @@ def s_princ(interp, args):
 
 @subr("PRIN1")
 def s_prin1(interp, args):
+    r = _nbin_print(interp, args, "", "")
+    if r is not None:
+        return r
     _emit(interp, _render(interp, unparse, args[0]), _chan_arg(args, 1))
     return args[0]
 
 
 @subr("PRINT")
 def s_print(interp, args):
+    r = _nbin_print(interp, args, "\n", " ")
+    if r is not None:
+        return r
     _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ", _chan_arg(args, 1))
     return args[0]
 

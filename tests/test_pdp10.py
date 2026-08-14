@@ -939,3 +939,40 @@ def test_character_marshals_as_its_code():
         assert (tw >> 18) & 0o17777 == 3, ch      # TCHRS
         assert vw == code, ch
         assert unparse(_unmarshal(m, tw, vw)) == '!\\%s' % ch
+
+
+def test_nbin_write_round_trip(tmp_path):
+    # ch19.8, the write half: PRINT of a compiled RSUBR on a binary channel
+    # emits the ^C binary portion (GROUP-DUMP's PRINTB path), and a FRESH
+    # session FLOADs the file back to a running RSUBR.  The code is the
+    # three-word compiled shape of a constant function -- MOVSI A,TFIX /
+    # MOVEI B,42 / JRST FINIS -- executed by the in-process machine on call.
+    import io as _io
+    from pymdl.subrs.io import s_print
+    from pymdl.subrs.system import s_close
+    ip = pymdl.new_interpreter()
+    ip.out = _io.StringIO()
+    ip._file_root = str(tmp_path)
+    code = T.Uvector([T.Fix(w) for w in
+                      (0o205040000001, 0o201100000052, 0o254000703120)])
+    code.type_name = "CODE"
+    rsubr = T.Vector([code, T.Atom("TESTFN"),
+                      pymdl.evaluate_str('<QUOTE #DECL ("VALUE" FIX)>', ip)]
+                     ).chtype("RSUBR")
+    form = T.Form([T.Atom("SETG"), T.Atom("TESTFN"),
+                   T.Form([T.Atom("QUOTE"), rsubr])])
+    ch = pymdl.evaluate_str('<OPEN "PRINTB" "WORK;OUT NBIN">', ip)
+    assert getattr(ch, "_binary", False)
+    s_print(ip, [form, ch])
+    assert any(isinstance(x, int) for x in ch._wbuf)   # raw words in the stream
+    s_close(ip, [ch])
+    raw = (tmp_path / "work" / "out.nbin").read_bytes()
+    assert any(b >= 0o360 for b in raw)                # escaped binary on disk
+    # fresh session: no compiler, just the machine
+    jp = pymdl.new_interpreter()
+    jp.out = _io.StringIO()
+    jp._file_root = str(tmp_path)
+    ev_jp = lambda s: unparse(pymdl.evaluate_str(s, jp))
+    assert ev_jp('<FLOAD "WORK;OUT NBIN">') == '"DONE"'
+    assert ev_jp('<TYPE ,TESTFN>') == 'RSUBR'
+    assert ev_jp('<TESTFN>') == '42'
