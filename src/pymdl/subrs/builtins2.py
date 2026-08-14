@@ -997,26 +997,37 @@ def _save_path(interp, args):
         return None
     from .system import _candidate_paths
     cands = _candidate_paths(interp, args)
-    return (cands[0] + ".save") if cands else None
+    if not cands:
+        return None
+    p = cands[0]                     # "MUDDLE SAVE" resolves to muddle.save
+    return p if p.endswith(".save") else p + ".save"
 
 
 @subr("FSAVE")      # old programs call FSAVE; the manual (11.6.1) calls it an alias for SAVE
 @subr("SAVE")
 def s_save(interp, args):
-    """<SAVE [filespec]> -> snapshot the game state; return "SAVED".  Kept in
-    memory under the name, and (when a file root is configured) also written to a
-    file so it survives across interpreter instances -- a pymdl-native pickle, not
-    the PDP-10 address-space image of the manual (ch11.6)."""
-    name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
+    """<SAVE [filespec] [gc?]> -> snapshot the whole state; return "SAVED".
+    Kept in memory under the name, and (when a file root is configured) also
+    written to a file -- THIS machine's address-space image (a pymdl pickle),
+    with the release number as its very first, ASCII-readable part, exactly
+    the layout ch11.6 describes for era files.  All filespec arguments are
+    optional, "MUDDLE SAVE" by default (11.6.1); a FALSE *gc?* is accepted
+    and moot -- there is no collection to skip."""
+    strs = [a for a in args if isinstance(a, T.String)]
+    if not strs:
+        strs = [T.String("MUDDLE SAVE")]
+    name = strs[0].value
     snap = interp.snapshot()
     interp.__dict__.setdefault("_saves", {})[name] = snap
-    path = _save_path(interp, args)
+    path = _save_path(interp, strs)
     if path is not None:
         try:
             import pickle, os
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            rel = interp.gval("MUDDLE").value
             with open(path, "wb") as f:
-                pickle.dump((interp.gval("MUDDLE").value, snap), f)
+                f.write(("%d\n" % rel).encode())       # READ-able release head
+                pickle.dump((rel, snap), f)
         except Exception:
             pass
     return T.String("SAVED")      # MDL SAVE returns "SAVED" (the game checks this)
@@ -1037,17 +1048,26 @@ def s_restore(interp, args):
     snapshot doesn't carry; a mid-program save restores to the world's top
     level instead.)"""
     from ..env import RestoreTransfer
-    name = args[0].value if args and isinstance(args[0], T.String) else "*SAVE*"
+    strs = [a for a in args if isinstance(a, T.String)]
+    if not strs:
+        strs = [T.String("MUDDLE SAVE")]      # same defaults as SAVE (11.6.2)
+    name = strs[0].value
     saves = getattr(interp, "_saves", {})
     if name in saves:
         interp.restore(saves[name])
         raise RestoreTransfer()
-    path = _save_path(interp, args)
+    path = _save_path(interp, strs)
     if path is not None:
         import os
         if os.path.isfile(path):
             import pickle
             with open(path, "rb") as f:
+                head = f.read(16)
+                nl = head.find(b"\n")
+                if nl > 0 and head[:nl].isdigit():     # release head + pickle
+                    f.seek(nl + 1)
+                else:                                  # older headerless save
+                    f.seek(0)
                 rel, snap = pickle.load(f)
             if rel != interp.gval("MUDDLE").value:
                 raise MDLError("RESTORE: SAVE file is from a different release")

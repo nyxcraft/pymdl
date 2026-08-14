@@ -33,10 +33,9 @@ Structural limits behind most entries:
 
 - **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
 - **Chapter 11 (input/output).**
-  - `SAVE` writes a pymdl-native snapshot, not a 36-bit address-space
-    image; a save made mid-program restores to top level instead of
-    resuming inside its `SAVE` call.  An era SAVE image cannot be
-    `RESTORE`d.
+  - A mid-program `SAVE` cannot resume: the snapshot carries no control
+    stack, so `RESTORE` of one unwinds to top level instead of the
+    `SAVE` call returning `"RESTORED"` inside the running program.
 - **Chapter 19 (compiled programs).**
   - Era binaries needing the JSYS/.CALL OS layer or inline
     channel/oblist internals don't run (see the preamble).
