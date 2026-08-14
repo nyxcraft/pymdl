@@ -308,26 +308,41 @@ class _Seq(Object):
             h(self.store)
 
     def view(self, n: int) -> "_Seq":
-        """A REST-by-n view sharing this structure's storage."""
+        """A REST-by-n view sharing this structure's storage.  A capped
+        structure (``_end``: GROW extents, stack TUPLEs) keeps its cap --
+        without it a REST view of a stack TUPLE ran off into the shared
+        tuple stack and read its neighbors' words."""
         v = object.__new__(type(self))
         v.store = self.store
         v.offset = self.offset + n
         v.type_name = self.type_name
+        for cap in ("_end", "_start"):
+            c = getattr(self, cap, None)
+            if c is not None:
+                setattr(v, cap, c)
         return v
 
     def top(self) -> "_Seq":
         v = object.__new__(type(self))
         v.store = self.store
-        v.offset = 0
+        v.offset = getattr(self, "_start", 0)   # a stack TUPLE's own base
         v.type_name = self.type_name
+        for cap in ("_end", "_start"):
+            c = getattr(self, cap, None)
+            if c is not None:
+                setattr(v, cap, c)
         return v
 
     def back(self, n: int) -> "_Seq":
-        if n > self.offset:
+        if self.offset - n < getattr(self, "_start", 0):
             raise IndexError("BACK past the top of the structure")
         v = object.__new__(type(self))
         v.store = self.store
         v.offset = self.offset - n
+        for cap in ("_end", "_start"):
+            c = getattr(self, cap, None)
+            if c is not None:
+                setattr(v, cap, c)
         v.type_name = self.type_name
         return v
 

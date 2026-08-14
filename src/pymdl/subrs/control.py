@@ -182,6 +182,7 @@ def _run_prog(interp, forms, loop):
     pushed_frame = True
     bound = []
     pushed_decl = False
+    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
@@ -252,6 +253,7 @@ def _run_prog(interp, forms, loop):
             act.dead = True                             # TAGs into here now illegal
             interp.activations.pop()
     finally:
+        interp._tuple_sp = _tsp              # pop this frame's TUPLEs (9.2.1)
         if pushed_decl:
             interp._decl_stack.pop()
         for name, bid in reversed(bound):

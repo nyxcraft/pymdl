@@ -32,10 +32,6 @@ Structural limits behind most entries:
 ## The MDL Programming Language (the first manual)
 
 - **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
-- **Chapter 9 (TUPLEs, §9.2.1).**
-  - Element access through a dead TUPLE returns the original values
-    where the era read reused stack words -- a difference inside
-    era-undefined behavior.  (`LEGAL?` and PRIN1 refusal match.)
 - **Chapter 11 (input/output).**
   - `SAVE` writes a pymdl-native snapshot, not a 36-bit address-space
     image; a save made mid-program restores to top level instead of

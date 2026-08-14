@@ -2064,6 +2064,22 @@ def test_ch9_ituple_and_closure():
         for o in read_all(s):
             r = evaluate(ip, o)
         return unparse(r)
+    # 9.2.1: a TUPLE lives on the tuple stack and its words are REUSED by
+    # later frames once its own frame returns -- a dangling TUPLE first shows
+    # its old words (untouched stack), then whatever the next frame put there
+    # (the era's reused-stack shape; MDL 55 oracle, 2026-08-12).  PRIN1 of the
+    # dead one refuses ILLEGAL-ARGUMENT-BLOCK; LEGAL? answers #FALSE.
+    assert run('<PROG () <SET DT <<FUNCTION ("TUPLE" T) .T> 1 2 3>> "SET">') == '"SET"'
+    assert run('<1 .DT>') == '1'                  # dead, stack not yet reused
+    assert run('<LEGAL? .DT>') == '#FALSE ()'
+    assert run('<PROG () <<FUNCTION ("TUPLE" T2) <1 .T2>> 7 8 9> "RE">') == '"RE"'
+    assert run('<1 .DT>') == '7'                  # the reused stack words
+    assert run('<3 .DT>') == '9'
+    try:
+        run('.DT')
+        assert False, "PRIN1 of a dead TUPLE must refuse"
+    except Exception as e:
+        assert 'ILLEGAL-ARGUMENT-BLOCK' in str(e)
     # 9.2.2: TUPLE/ITUPLE "can be used only at top level in an OPTIONAL list
     # or AUX list" -- the SUBRs themselves are the era's dummies, erroring
     # NOT-IN-AUX-LIST (eval.mcr111:1294; MDL 55 oracle row, 2026-08-12)

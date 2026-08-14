@@ -181,6 +181,26 @@ def _eval_seq(interp, items):
     return out
 
 
+def _stack_tuple(interp, vals):
+    """A TUPLE built on the interpreter's tuple stack (9.2.1): the object is
+    a VIEW of stack words, and the stack pointer pops with the frame -- so a
+    TUPLE outliving its frame reads whatever LATER frames put in those words,
+    exactly the era's reused-stack shape.  (Era MDL 55 keeps these on TP; a
+    dangling TUPLE there read reused stack words, witnessed 2026-08-12.)"""
+    stk = interp.__dict__.setdefault("_tuple_stack", [])
+    base = interp.__dict__.setdefault("_tuple_sp", 0)
+    need = base + len(vals)
+    if len(stk) < need:
+        stk.extend([T.False_()] * (need - len(stk)))
+    for k, v in enumerate(vals):
+        stk[base + k] = v
+    interp._tuple_sp = need
+    t = T.Vector().chtype("TUPLE")         # exact TUPLE typing (own PRIMTYPE)
+    t.store, t.offset, t._end = stk, base, need
+    t._start = base                        # TOP/BACK stop at the TUPLE's base
+    return t
+
+
 def _eval_param_init(interp, form):
     """Evaluate an OPTIONAL/AUX (or PROG-binding) initialiser.
 
@@ -202,9 +222,9 @@ def _eval_param_init(interp, form):
         if isinstance(gv, T.Subr) and gv.name in ("TUPLE", "ITUPLE"):
             vals = _eval_seq(interp, form.items[1:])
             if gv.name == "TUPLE":
-                return T.Vector(list(vals)).chtype("TUPLE")
+                return _stack_tuple(interp, list(vals))
             from .subrs.struc import _ielems
-            return T.Vector(_ielems(interp, vals)).chtype("TUPLE")
+            return _stack_tuple(interp, _ielems(interp, vals))
     return evaluate(interp, form)
 
 
@@ -523,6 +543,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
 
     argvals = []                             # the call's arguments (for the FRAME)
     pushed_frame = False
+    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
     try:
         # 9.2: ALL supplied arguments EVAL in the caller's environment before
         # ANY parameter is bound (they're the frame's TUPLE first) -- era code
@@ -599,7 +620,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         vals.extend(_as_items(_segment_value(interp, it[1])))
                     else:
                         vals.append(as_val(it))
-                tup = T.Vector(vals).chtype("TUPLE")
+                tup = _stack_tuple(interp, vals)
                 tup._activation = act        # a "TUPLE" lives on this frame's stack:
                 tup._param_tuple = True      # LEGAL? -> #FALSE once it dies, and
                 binds.append((name, "val", tup))   # PRIN1 of a dead one refuses
@@ -687,6 +708,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             if pushed_decl:
                 interp._decl_stack.pop()
     finally:
+        interp._tuple_sp = _tsp              # pop the frame's TUPLEs (9.2.1):
+                                             # their stack words are now reusable
         if pushed_frame:
             # remove by identity: with coroutines (ch20) another PROCESS may have
             # pushed frames onto the shared list and be suspended above us, so a
