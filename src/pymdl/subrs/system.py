@@ -11,11 +11,16 @@ from ..env import MDLError
 from .registry import subr
 from .oblist import get_oblist, Oblist
 
-# the shipped system library directory (PS:<MDLLIB> / LIBMUD;): a REAL era
-# .nlib+.dat pair built by the authentic LUP over the vendored packages
+# the shipped system library directories.  PS:<MDLLIB> (Tenex shape): a REAL
+# era .nlib+.dat pair built by the authentic LUP over the vendored packages.
+# LIBMUD; (ITS shape): the 9006255 compiler tape's own system LIBMUD verbatim
+# -- 257 packages of datfile stubs, the database the MIT-DM library system
+# actually served -- with MDLLIB; as its fallback for files the era
+# directory lacks (the administered LIST manifest among them).
 import os as _os
 _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                         "mdl", "mdllib")
+_LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
 
 
 # --- interrupt system: see subrs/interrupts.py (ch21) ----------------------
@@ -960,8 +965,10 @@ def _candidate_paths(interp, parts):
 
     The SYSTEM library directories -- Tenex ``PS:<MDLLIB>`` and ITS
     ``LIBMUD;`` (npck's default L-SEARCH-PATH names both) -- additionally
-    resolve to pymdl's shipped ``mdl/mdllib/``, AFTER any file-root
-    candidate: the local site shadows the installation, era-style."""
+    resolve to the shipped trees, AFTER any file-root candidate (the local
+    site shadows the installation, era-style): ``LIBMUD;`` serves the era
+    9006255 system database from ``mdl/libmud/`` first, then falls back to
+    the administered ``mdl/mdllib/``; ``MDLLIB;`` serves ``mdl/mdllib/``."""
     import os
     root = getattr(interp, "_file_root", None)
     p = _parse_filespec(parts)
@@ -985,6 +992,10 @@ def _candidate_paths(interp, parts):
             out.append(os.path.join(root, snm.lower(), fname))
         out.append(os.path.join(root, fname))
     if snm and snm.lower() in ("mdllib", "libmud"):
+        if snm.lower() == "libmud":
+            # the ITS system library: the era 9006255 database itself,
+            # ahead of the administered MDLLIB fallback
+            out.append(os.path.join(_LIBMUD, fname))
         out.append(os.path.join(_MDLLIB, fname))
     return out
 

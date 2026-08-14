@@ -246,6 +246,31 @@ def test_datfile_library():
         ev(ip, '<SHOW-TAILOR>')
 
 
+def test_era_system_libmud_served_at_libmud():
+    # the ITS system library: LIBMUD; serves the 9006255 compiler tape's own
+    # 257-package LIBMUD database verbatim (mdl/libmud/), while MDLLIB; keeps
+    # the administered LUP-built pair -- the Tenex/ITS split the era had.
+    import io
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    from pymdl.mudbug import load_tool
+    load_tool(ip, "NLIB")
+    ev(ip, '<USE "LIB">')
+    # HOSTS is packed only in the era database; PP is in both
+    assert ev(ip, '<PACKAGE-FIND!-LIB "HOSTS" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB "PP" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB "HOSTS" "MDLLIB;LIBMUD NLIB">') == '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB "PP" "MDLLIB;LIBMUD NLIB">') != '#FALSE ()'
+    # and the datfile text itself is reachable through the same directory
+    from pymdl.subrs.system import _candidate_paths
+    import os as _os
+    from pymdl import types as T
+    p = next(p for p in _candidate_paths(ip, [T.String("LIBMUD;LIBMUD DAT")])
+             if _os.path.isfile(p))
+    txt = open(p, "rb").read().decode("latin-1")
+    assert txt.count('<PACKAGE "') == 257
+
+
 def test_lup_library_maintenance(tmp_path):
     # ch4.1.10: the "LUP" package maintains a library -- a catalog of package ->
     # source-file pointers (like LIBMUD, it points at files, never contains
