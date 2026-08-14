@@ -20,15 +20,7 @@ Structural limits behind most entries:
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-- **Chapters 0–4, 6, 8.** No gaps.
-- **Chapter 5 (compiler).**
-  - pymdl's own `COMPILE`/`FILE-COMPILE` (`<USE "COMPILE">`; like the
-    era's, the compiler is a separate load) produce ch19-substitute
-    RSUBRs whose code slot is the applicable FUNCTION, not PDP-10
-    instructions: the interface behaves as documented, but UNASSM shows
-    no real code and nothing runs faster.  (The era compiler itself
-    loads, runs, and emits real code here -- `tools/era_compiler.py` --
-    but it is era MDL, not pymdl's.)
+- **Chapters 0–6, 8.** No gaps.
 - **Chapter 7 (assembler).**
   - RDB (§7.2) needs ITS DDT over a live core image — not implemented.
   - `MUDSAV;SQUOZE TAB55` carries the release's exported globals only;

@@ -456,14 +456,16 @@ def test_dbmain_over_the_pymac_library(tmp_path):
 
 
 def test_compile_package(tmp_path):
-    # env-manual ch5.1.1 via the loadable "COMPILE" package: pymdl's compiled
-    # form is ch19's -- an RSUBR whose code slot is the applicable (interpreted)
-    # FUNCTION.  FILE-COMPILE orders by call graph, replaces DEFINEs with
-    # <SETG name rsubr> in the output, leaves failures unchanged, and keeps a
-    # RECORD file; the output loads in a fresh interpreter and runs; STATUS
-    # reports the compilation.  The corpus's <LOOKUP "COMPILE" <ROOT>> gate
-    # stays #FALSE even after <USE "COMPILE"> (ENTRYs live on the package
-    # OBLIST, as with a separately-loaded compiler MDL).
+    # env-manual ch5.1.1: <USE "COMPILE"> is the ERA compiler -- the vendored
+    # ncompi binaries booted in a companion session on first use, PCOMP-style
+    # (this test pays that boot; the session is per-process).  FILE-COMPILE
+    # orders by call graph, the era compiler emits REAL PDP-10 code,
+    # GROUP-DUMP writes an NBIN with ch19.8 binary portions, failures stay
+    # unchanged, a RECORD file accumulates; the output loads in a fresh
+    # interpreter and RUNS on the in-process machine; STATUS reports.  The
+    # corpus's <LOOKUP "COMPILE" <ROOT>> gate stays #FALSE even after
+    # <USE "COMPILE"> (ENTRYs live on the package OBLIST, as with a
+    # separately-loaded compiler MDL).
     import io
     (tmp_path / "prog.mud").write_text(
         '<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n'
@@ -478,21 +480,22 @@ def test_compile_package(tmp_path):
     rec = (tmp_path / "prog.record").read_text()
     assert "compiled LEAF" in rec and "compiled MID" in rec
     assert rec.index("compiled LEAF") < rec.index("compiled MID")   # leaves first
-    out = (tmp_path / "prog.nbin").read_text()
-    assert out.startswith("<SETG LEAF #RSUBR [#FUNCTION")
-    assert "<SETG K 9>" in out                        # non-DEFINE forms unchanged
-    # the compiled file loads into a FRESH interpreter and runs
-    from pymdl.loader import load_source
+    raw = (tmp_path / "prog.nbin").read_bytes()
+    assert any(b >= 0o360 for b in raw)          # real binary portions on disk
+    # the compiled file loads into a FRESH interpreter and RUNS as machine code
     j = pymdl.new_interpreter(); j._file_root = str(tmp_path)
-    rep = load_source(j, path=str(tmp_path / "prog.nbin"))
-    assert rep.ok == rep.total
+    j.out = io.StringIO()
+    assert ev(j, '<FLOAD "PROG NBIN">') == '"DONE"'
     assert ev(j, '<TYPE ,MID>') == 'RSUBR'
-    assert ev(j, '<MID 5>') == '7'
+    assert ev(j, '<TYPE <1 ,MID>>') == 'CODE'    # REAL code in the code slot
+    assert ev(j, '<MID 5>') == '7'               # era machine code, executed
+    assert ev(j, ',K') == '9'                    # non-DEFINE forms unchanged
     # STATUS reports the finished compilation
     ip.out = buf = io.StringIO()
     assert ev(ip, '<STATUS>') == 'T'
     assert "Group: PROG" in buf.getvalue() and "Compiled 2 of 2" in buf.getvalue()
-    # COMPILE of one FUNCTION prints its RSUBR counterpart
+    # COMPILE of one FUNCTION compiles it and prints the real RSUBR
+    ev(ip, '<DEFINE SQ2 (X) <* .X .X>>')
     ip.out = buf = io.StringIO()
-    ev(ip, '<COMPILE MID>')
-    assert buf.getvalue().startswith("#RSUBR [#FUNCTION ((X)")
+    ev(ip, '<COMPILE SQ2>')
+    assert buf.getvalue().startswith("#RSUBR [#CODE")
