@@ -179,26 +179,48 @@ def _era_libname(name):
     return "MDLLIB;LIBMUD" if name.upper().startswith("PS:<MDLLIB>") else name
 
 
-def _path_library_specs(interp):
-    """(libname, spec) for each STRING element of L-SEARCH-PATH whose era
-    library file ("<libname> <L-LIBRARY-NAME>") exists under the file root."""
-    from .subrs.system import _candidate_paths
+def _element_specs(interp, libname):
+    """The library file specs a STRING path element denotes, in search order.
+    Usually one; the ITS system element (sname LIBMUD) resolves to the era
+    system database with the administered MDLLIB library shadowed behind it
+    in the same candidate list -- era DB-OPEN reads ONE file, so the
+    administered library is served as its own spec after the era one (the
+    Tenex path names it directly as PS:<MDLLIB>LIBMUD)."""
+    from .subrs.system import _parse_filespec
     second = _library_second_name(interp)
+    spec = T.String(_era_libname(libname) + " " + second)
+    yield spec
+    p = _parse_filespec([spec])
+    if p and (p[1] or "").upper() == "LIBMUD":
+        yield T.String("MDLLIB;" + (p[2] or "LIBMUD") + " " + second)
+
+
+def _path_library_specs(interp):
+    """(libname, spec) for each library file an L-SEARCH-PATH STRING element
+    denotes ("<libname> <L-LIBRARY-NAME>") that exists under the file root."""
+    from .subrs.system import _candidate_paths
     try:
         elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
     except Exception:
         elems = []
     for el in elems:
         if isinstance(el, T.String):
-            spec = T.String(_era_libname(el.value) + " " + second)
-            if any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
-                yield el.value, spec
+            for spec in _element_specs(interp, el.value):
+                if any(os.path.isfile(p)
+                       for p in _candidate_paths(interp, [spec])):
+                    yield el.value, spec
 
 
 def _library_load_1(interp, libname, pkg, check):
+    for spec in _element_specs(interp, libname):
+        if _library_load_spec(interp, spec, pkg, check):
+            return True
+    return False
+
+
+def _library_load_spec(interp, spec, pkg, check):
     from .subrs.system import _candidate_paths
     from . import eval as _ev
-    spec = T.String(_era_libname(libname) + " " + _library_second_name(interp))
     if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
         return False
     if _shipped_only(interp, spec) and pkg.upper() not in _shipped_manifest()[0]:
@@ -220,20 +242,33 @@ def _library_load_1(interp, libname, pkg, check):
                 return True
         return False
 
-    def from_datfile():
-        from .subrs.nlibdb import s_datfile_load
-        try:
-            _with_its(interp, lambda: s_datfile_load(interp, [T.String(pkg), spec]))
-        except Exception:
-            return False
-        return _pkg_atom(interp, check or pkg) is not None
-
     try:
         prefer_dat = not _T_false(interp.gval("L-USE-DATFILE"))
     except Exception:
         prefer_dat = False
-    order = (from_datfile, from_file) if prefer_dat else (from_file, from_datfile)
-    return order[0]() or order[1]()
+    if prefer_dat:                      # explicit §4.1.6 preference: datfile first
+        return _datfile_fallback(interp, pkg, spec, check) or from_file()
+    if from_file():
+        return True
+    # the datfile is interface stubs only (entry DECLs, no bodies): a LAST
+    # resort below the vendored substitutes (tools with their pre-setups,
+    # the pymac catalog).  Defer it; _autoload drains when everything misses.
+    pend = getattr(interp, "_datfile_pending", None)
+    if pend is not None:
+        pend.append((pkg, spec))
+        return False
+    return _datfile_fallback(interp, pkg, spec, check)
+
+
+def _datfile_fallback(interp, pkg, spec, check):
+    """Load *pkg* from the library's datfile record (entry stubs carrying the
+    era DECLs) -- §4.1.6's interface file, used when no real source serves."""
+    from .subrs.nlibdb import s_datfile_load
+    try:
+        _with_its(interp, lambda: s_datfile_load(interp, [T.String(pkg), spec]))
+    except Exception:
+        return False
+    return _pkg_atom(interp, check or pkg) is not None
 
 
 _MANIFEST = None
@@ -317,7 +352,23 @@ def _try_load(interp, name, path, check=None):
 
 
 def _autoload(interp, name, check=None):
-    """Find and load package ``name``'s source the proper way (ch2.3.2 / 4.1.1):
+    """Find and load package ``name`` (ch2.3.2 / 4.1.1) -- the search proper
+    (_autoload_1), then, only when EVERYTHING misses, any library datfile
+    records the path offered (interface stubs are the very last resort)."""
+    prior = getattr(interp, "_datfile_pending", None)
+    interp._datfile_pending = pending = []
+    try:
+        _autoload_1(interp, name, check)
+    finally:
+        interp._datfile_pending = prior
+    if _pkg_atom(interp, check or name) is None:
+        for pkg, spec in pending:
+            if _datfile_fallback(interp, pkg, spec, check):
+                return
+
+
+def _autoload_1(interp, name, check=None):
+    """The search proper (ch2.3.2 / 4.1.1):
     the L-SEARCH-PATH IN ORDER first, exactly as era USE does -- STRING
     elements are binary library databases (consulted via the authentic LIB
     reader), VECTOR elements are source directories.  Only when the path
@@ -349,6 +400,20 @@ def _autoload(interp, name, check=None):
                         if isinstance(s, T.String)] or default_secs
             for base in bases:
                 for ext in secs:
+                    if ext == ">":
+                        # the ITS "newest version" second name: any extension,
+                        # highest numeric version first, then source names --
+                        # era "LSRTNS >" found "lsrtns 20"; here it finds
+                        # lsrtns.mud/lsrtns.20 alike
+                        import glob as _g
+                        def _vkey(pp):
+                            e = pp.rsplit(".", 1)[-1]
+                            return (1, int(e)) if e.isdigit() else (0, 0)
+                        for pp in sorted(_g.glob(os.path.join(d, base + ".*")),
+                                         key=_vkey, reverse=True):
+                            if _try_load(interp, name, pp, check):
+                                return
+                        continue
                     if _try_load(interp, name, os.path.join(d, base + "." + ext),
                                  check):
                         return
@@ -775,6 +840,15 @@ def install_package_system(interp) -> bool:
             # (ch4.1.8), replacing the binary-library-dependent versions
             from . import pymaclib
             pymaclib.install_library_api(interp)
+            # nl's <USE "LIB" "PKG" "SORTX"> can pull the ERA library world in
+            # (under the ITS personality the path reaches the vendored system
+            # LIBMUD, which carries LIB and SORTX), and that load re-SETGs
+            # FIND/LOAD with npck's own -- which ERRORS when the path
+            # exhausts instead of falling to the vendored substitutes.
+            # Re-install the shim over every atom it landed on, as above.
+            for key in [k for k in interp.gvals if k[0] == "FIND/LOAD"]:
+                interp.gvals[key] = shim
+            interp.gvals[("FIND/LOAD", None)] = shim
         return ok
     except Exception:
         return False

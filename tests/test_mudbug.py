@@ -140,7 +140,9 @@ def _string_channel(commands):
 def test_edit_runs_a_session():
     # docs/mdl-environment 3.2: EDIT is the interactive structure editor; driven
     # from an in-memory input channel it opens an object, runs commands (PT =
-    # pretty-print the whole open object, with the cursor '|'), and Q quits.
+    # pretty-print the whole open object, with the cursor), and Q quits.  Under
+    # the ITS boot personality edit.mud sets E-OVERPRINT: the cursor is the
+    # ZNZN overstrike glyph (Z^HN^HZ^HN), not the Tops-20 '|'.
     import io
     ip = pymdl.new_interpreter()
     load_tool(ip, "PP")
@@ -156,7 +158,7 @@ def test_edit_runs_a_session():
     ip.out = None
     out = buf.getvalue()
     assert "#FUNCTION" in out and "<+ .N 1>" in out   # printed the function
-    assert "|" in out                                 # with the edit cursor
+    assert "Z^HN^HZ^HN" in out    # the ITS overprint cursor (backspaces caretized)
 
 
 def test_edit_mutates_a_structure():

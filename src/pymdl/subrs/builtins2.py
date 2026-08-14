@@ -1069,7 +1069,12 @@ def s_restore(interp, args):
                 else:                                  # older headerless save
                     f.seek(0)
                 rel, snap = pickle.load(f)
-            if rel != interp.gval("MUDDLE").value:
+            cur = interp.gval("MUDDLE").value
+            if rel != cur and {rel, cur} != {55, 105}:
+                # ch11.6 release check -- but 55 and 105 are BOTH this
+                # engine's personalities (the ITS default and the Tenex
+                # one), and the snapshot carries its own ,MUDDLE: a save
+                # from either restores in either
                 raise MDLError("RESTORE: SAVE file is from a different release")
             interp.restore(snap)
             raise RestoreTransfer()

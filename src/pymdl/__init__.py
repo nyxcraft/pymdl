@@ -43,12 +43,14 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     if daemons:
         interp.daemons.update(daemons)
     register_all(interp)
-    # version stamp: 105 FOR NOW; the 55 default is an in-progress migration
-    # (docs/IDEA-mdl55-default-personality.md -- session-1 findings mapped
-    # the first blocker: under a 55 boot the package system's ITS branches
-    # shift oblist claim order and the OP package's identity SPLITS, so the
-    # assembler's DECLARE lands unreachable and every compile fails).
-    interp.setg("MUDDLE", types.Fix(105))
+    # version stamp: MDL 55 -- pymdl is the ITS-based emulation (superset of
+    # ITS v55 + Tenex v105, LEANING ITS), so version gates like npck/grload's
+    # <G? ,MUDDLE 100> take their ITS branches, and the boot's library flows
+    # reach the vendored ITS system LIBMUD.  A flow wanting the Tenex
+    # personality SETGs its own MUDDLE.  (The oblist-identity blocker this
+    # flip once had is fixed in subrs/oblist.oblist_named_by -- see
+    # docs/IDEA-mdl55-default-personality.md.)
+    interp.setg("MUDDLE", types.Fix(55))
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
     # init/prelude, not in the game source).

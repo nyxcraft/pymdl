@@ -266,6 +266,19 @@ def oblist_named_by(interp, atom) -> Oblist:
     if isinstance(ob, Oblist):
         return ob
     key = qualified_name(atom)
+    if getattr(atom, "oblist", None) == "PACKAGE":
+        # a PACKAGE-oblist name atom names a PACKAGE's oblist: PKG-OB is the
+        # era's one registry for those, so the flat key is the bare PNAME
+        # (npck's <MOBLIST OP!-PACKAGE> and a trailered read of
+        # OPCODE!-OP!-PACKAGE must land on ONE oblist regardless of which
+        # runs first -- the MDL-55 migration's first blocker).  The bare key
+        # yields only to a DIFFERENT name atom's prior claim.
+        existing = interp.oblists.get(atom.name)
+        claimant = None if existing is None else getprop(interp, existing, obl)
+        if not (isinstance(claimant, T.Atom) and not (
+                claimant is atom or (claimant.name == atom.name and
+                                     claimant.oblist == atom.oblist))):
+            key = atom.name
     ob = interp.oblists.get(key)
     if ob is None:
         ob = Oblist(key, 13)

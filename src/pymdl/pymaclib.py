@@ -587,6 +587,27 @@ def _defer_find(interp, args):
         T.List([T.String(e) for e in info["rentries"]])])
 
 
+def _era_bridged(fn, era):
+    """A ch4.1.9 find that keeps BOTH worlds reachable at one name: the
+    catalog-backed *fn* answers for registered LUP catalogs; the displaced
+    era LIB Function *era* answers for anything else -- a named library
+    file (a real .nlib database), or no library at all (the era reader's
+    currently-open db, which lup's duplicate checks depend on)."""
+    def bridge(interp, args):
+        lib = (args[1].value
+               if len(args) > 1 and isinstance(args[1], T.String) else "")
+        cats = [(p, os.path.basename(p))
+                for p in list(getattr(interp, "_lib_cats", None) or [])]
+        if lib and any(lib in pair for pair in cats):
+            return fn(interp, args)
+        from . import eval as _ev
+        try:
+            return _ev.apply_evaluated(interp, era, list(args))
+        except Exception:
+            return T.False_()
+    return bridge
+
+
 _LIBRARY_API = {
     "L-FILE": _l_file, "L-WHERE": _l_where, "L-FIND": _l_find,
     "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
@@ -604,7 +625,19 @@ def install_library_api(interp):
     """Replace the binary-library-dependent L-* utilities with catalog-backed
     Python SUBRs (ch4.1.8).  Binds each over every OBLIST that already holds the
     name (so a reference on any path resolves to ours), else the default OBLIST."""
+    _ERA_FINDS = ("PACKAGE-FIND", "ENTRY-FIND", "DEFER-FIND")
     for name, fn in _LIBRARY_API.items():
+        if name in _ERA_FINDS:
+            # the era LIB reader may already be loaded (the ITS boot
+            # cascade): its finds search the real .nlib databases; ours
+            # only know the catalogs.  The library ARGUMENT selects the
+            # database, so bridge: a registered LUP catalog answers from
+            # the catalogs, anything else (a library file, or none = the
+            # reader's currently-open db) goes to the era reader.
+            era = next((v for k, v in interp.gvals.items()
+                        if k[0] == name and isinstance(v, T.Function)), None)
+            if era is not None:
+                fn = _era_bridged(fn, era)
         subr = T.Subr(name, fn)
         for ob in interp.oblists.values():
             a = getattr(ob, "table", {}).get(name)

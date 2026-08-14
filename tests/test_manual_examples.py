@@ -2844,7 +2844,7 @@ def test_ch15_boot_oblist_buckets():
     ip = new_interpreter(); ip.out = _io.StringIO()
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
-    assert ev("<LENGTH <ROOT>>") == "1"                 # boot default: 105
+    assert ev("<LENGTH <ROOT>>") == "151"               # boot default: 55 (ITS)
     ev("<SETG MUDDLE 55>")
     assert ev("<LENGTH <ROOT>>") == "151"
     assert ev("<LENGTH <1 .OBLIST>>") == "19"           # INITIAL

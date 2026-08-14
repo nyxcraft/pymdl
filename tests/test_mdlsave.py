@@ -144,8 +144,8 @@ def test_era_oblist_hash_against_real_1977_buckets():
 
 
 def test_oblist_personalities():
-    # ch15.2 era shapes: ITS (,MUDDLE < 100) hash-buckets with MOBLIST's
-    # count (default 13); the Tops-20 lineage (105, the boot default)
+    # ch15.2 era shapes: ITS (,MUDDLE < 100, the boot default) hash-buckets
+    # with MOBLIST's count (default 13); the Tops-20 lineage (105)
     # IGNORES the count -- one bucket, atoms consed on (atomhk INSRT8), so
     # enumeration runs in reverse interning order (1984 ZILCH's "reversed"
     # object numbering)
@@ -155,6 +155,7 @@ def test_oblist_personalities():
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    ev("<SETG MUDDLE 105>")
     ev('<PROG ((OB <MOBLIST T20 17>)) <INSERT "BOARD" .OB>'
        ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>')
     assert ev("<LENGTH <GET T20 OBLIST>>") == "1"

@@ -622,10 +622,11 @@ def test_use_loads_through_era_library(tmp_path):
     jp.out = io.StringIO()
     jp._file_root = str(tmp_path)
     ej = lambda s: unparse(pymdl.evaluate_str(s, jp))
+    ej("<SETG MUDDLE 105>")                  # a non-default session personality
     ej('<SETG L-SEARCH-PATH ("DSK;TLIB")>')
     assert ej('<USE "TPACK">') == "USE"
     assert ej("<TFOO 41>") == "42"
-    assert ej(",MUDDLE") == "105"            # session personality untouched
+    assert ej(",MUDDLE") == "105"            # ...survives the pinned-55 library ops
 
     # with the source hidden, the same USE falls back to the datfile record
     os.rename(tmp_path / "tpack.mud", tmp_path / "tpack.hid")
@@ -646,11 +647,12 @@ def test_use_loads_through_era_library(tmp_path):
     mp.out = io.StringIO()
     mp._file_root = str(root)
     em = lambda s: unparse(pymdl.evaluate_str(s, mp))
+    em("<SETG MUDDLE 105>")                  # a non-default session personality
     em('<SETG L-SEARCH-PATH ("LIBMUD")>')
     em("<SETG L-USE-DATFILE T>")             # npck's USE-DATFILE preference
     assert em('<USE "HISTORY">') == "USE"
     assert em('<SPNAME <GET <OBLIST? MAKE-SAVE> OBLIST>>') == '"HISTORY"'
-    assert em(",MUDDLE") == "105"
+    assert em(",MUDDLE") == "105"            # ...survives the pinned-55 library ops
 
 
 def test_era_library_default_path_dynamic_and_defer(tmp_path):
@@ -766,8 +768,10 @@ def test_shipped_system_library_serves_bare_checkout():
     hits = _era_entry_find(pymdl.new_interpreter(), "FILE-COMPILE")
     assert hits == [("COMPILE", "MDLLIB;COMPILE PYM")]
 
-    # the manifest miss-probe: an unknown name doesn't even load the reader
+    # the manifest miss-probe answers unknown names without new db work
+    # (the era reader itself is already resident: the 55 boot's nl cascade
+    # <USE "LIB" ...> loads it in every session, as on real ITS MDL)
     lp = pymdl.new_interpreter()
     lp.out = io.StringIO()
     assert _era_entry_find(lp, "NO-SUCH-ENTRY-XYZ") == []
-    assert lp.gvals.get(("DB-OPEN", "LIB")) is None
+    assert lp.gvals.get(("DB-OPEN", "LIB")) is not None
