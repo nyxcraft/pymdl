@@ -1148,11 +1148,22 @@ def _maybe_nbin(ch, path):
     low = path.lower()
     # ".file" is the pure-mapping library pair (MUDSAV;SAV FILE / FIXUP FILE,
     # ch4.2); ".sav55"/".fix55"-style names are the demon's between-dumps
-    # recovery copies of individual database 'files' (MUDRST, MUDTMP)
+    # recovery copies of individual database 'files' (MUDRST, MUDTMP).
+    # Beyond the known extensions, sniff CONTENT: an itstar-evacuated
+    # binary file's first byte is in the 0o360-0o377 word-marker family,
+    # where a text file starts ASCII -- the era's own binaries under odd
+    # names (MUDBUG;DFL CRUFT is ordinary NBIN-mechanism binary) load the
+    # same way.
     import re
     if not (low.endswith((".nbin", ".dat", ".nlib", ".file"))
             or re.search(r"\.(sav|fix)\d+$", low)):
-        return
+        try:
+            with open(path, "rb") as f:
+                lead = f.read(1)
+        except OSError:
+            return
+        if not lead or lead[0] < 0o360:
+            return
     from .. import its36
     try:
         import os
@@ -1168,10 +1179,12 @@ def _maybe_nbin(ch, path):
     except Exception:
         return
     words, rendering = hit
-    if low.endswith(".nbin"):
-        ch._nbin_words = words
-    ch._era_words = words
-    ch._filedata = rendering
+    if low.endswith(".nbin") or not (
+            low.endswith((".dat", ".nlib", ".file"))
+            or re.search(r"\.(sav|fix)\d+$", low)):
+        ch._nbin_words = words        # code sections: the ^C handler reads
+    ch._era_words = words             # the raw words (content-sniffed files
+    ch._filedata = rendering          # are code, not database, formats)
 
 
 _era_cache = {}

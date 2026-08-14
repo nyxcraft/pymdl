@@ -566,12 +566,16 @@ def s_fload(interp, args):
         # ch11.7.2: "If the OPEN fails, an error occurs" -- and tool loaders
         # rely on the failure to supply their FLOAD shims
         raise MDLError("FILE-NOT-FOUND", *args)
-    data = open(path, encoding="latin-1").read()
+    raw = open(path, "rb").read()
+    data = raw.decode("latin-1")
     nbin_words = None
-    if path.lower().endswith(".nbin"):
+    # era binary: the .nbin extension, or ANY file leading with an
+    # itstar-evacuated word marker (0o360-0o377) -- the era's binaries
+    # under other names (MUDBUG;DFL CRUFT) are the same NBIN mechanism
+    if path.lower().endswith(".nbin") or (raw and raw[0] >= 0o360):
         from .. import its36
         try:
-            nbin_words = its36.decode(open(path, "rb").read())
+            nbin_words = its36.decode(raw)
             data = "".join(its36.ascii_word(w) for w in nbin_words)
         except Exception:
             nbin_words = None

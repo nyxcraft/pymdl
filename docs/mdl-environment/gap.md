@@ -4,12 +4,14 @@ Structural limits behind most entries:
 
 - The in-process PDP-10 executes machine-code RSUBRs (interpreter-service
   core, MCALL/ACALL, reference-vector calls, purified RSUBRs out of the
-  era SAV database, era-layout rendering of the data types).  Not
-  bridged: most of the JSYS/.CALL OS layer (witnessed hits: RQDATE is
-  bridged, SUBRAD's CORBLK page-mapping is not).  The interpreter-service
-  frontier is witness-driven -- an era binary reaching an unbridged
-  service stops with the service NAMED (ddt.syms55), and the witnessed
-  compiled tools' services are bridged.
+  era SAV database, era-layout rendering of the data types).  The
+  JSYS/.CALL OS layer and the interpreter-service set are WITNESS-DRIVEN:
+  an era binary reaching an unbridged call stops with it named (the
+  .CALL's SIXBIT, or the service address rendered through ddt.syms55),
+  and every witnessed call is bridged (RQDATE; CORBLK's self-page shape;
+  the compiled tools' frame/print services).  Unwitnessed OS calls --
+  including CORBLK's file-channel mapping, whose two known users are
+  peer-served -- stay unbridged until a live witness needs them.
 - The SP register/stack is not modelled: shallow-bind cells serve
   bindings, and frame SPSAV slots hold zeros where the era saved SP.
 - The marshal heap has no collector: an unusually large single compile
@@ -28,21 +30,11 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–10, 12–18, 20, 21, 23, 24; appendixes 1–9.** No gaps.
+- **Chapters 0–10, 12–21, 23, 24; appendixes 1–9.** No gaps.
 - **Chapter 11 (input/output).**
   - A mid-program `SAVE` cannot resume: the snapshot carries no control
     stack, so `RESTORE` of one unwinds to top level instead of the
     `SAVE` call returning `"RESTORED"` inside the running program.
-- **Chapter 19 (compiled programs).**
-  - Era binaries that .CALL the ITS OS layer beyond RQDATE don't run
-    (witnessed: CLR;SUBRAD's CORBLK page-mapping; see the preamble).
-  - Era binary files whose extension is outside the loader's sniff
-    list read as text (MUDBUG;DFL NBIN stops FLOADing its dfl.cruft,
-    which is ordinary NBIN-mechanism binary), and DEBUGR's compiled
-    NBIN loads hollow -- the package skeleton only, its first
-    flagged-^C RSUBR section yielding nothing.  The other witnessed
-    compiled tools (FR&, EDIT, FRMSP, FINDAT) load; FR& runs end
-    to end.
 - **Chapter 22 (storage management).**
   - Storage quantities are Python heap objects, not PDP-10 words;
     `BLOAT-STAT` slots for spaces that don't exist here read 0; "used

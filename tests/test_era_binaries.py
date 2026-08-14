@@ -64,3 +64,29 @@ def test_compiled_edit_loads():
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
     ev('<FLOAD "MUDBUG;EDIT NBIN">')
     assert ev("<APPLICABLE? ,EDIT>") == "T"
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
+def test_dfl_nbin_loads_its_cruft():
+    # dfl.cruft is ordinary NBIN-mechanism binary behind a .cruft name:
+    # the content sniff (0o36x word-marker lead byte) decodes it, and the
+    # nested FLOAD serves the ERA compiled READST
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _CORPUS
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<FLOAD "MUDBUG;DFL NBIN">') == '"DONE"'
+    assert ev("<TYPE ,READST!-IDFL>") == "RSUBR"
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
+def test_compiled_debugr_loads():
+    # the "hollow load" theory is dead: the entries live on the DEBUGR
+    # oblist and all three are real RSUBRs
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = _CORPUS
+    ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
+    assert ev('<FLOAD "MUDBUG;DEBUGR NBIN">') == '"DONE"'
+    for entry in ("DEBUG", "HELP", "REPAIR"):
+        assert ev("<TYPE ,%s!-DEBUGR>" % entry) == "RSUBR"

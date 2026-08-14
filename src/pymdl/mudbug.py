@@ -154,25 +154,21 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",),
 # in the SAME reader context (the names intern on the package's own
 # oblists).  The era helper NBINs are vendored (mdl/nbin/, served by the
 # CLR;/BTB;/MUDDLE; filespec fallback) and RUN on the in-process PDP-10,
-# so an entry here needs a diagnosis.  SUBRFY's three (bisected 2026-08-14
-# against its end-to-end flow):
+# so an entry here needs a diagnosis.  SUBRFY's two (bisected 2026-08-14
+# against its end-to-end flow; the era SUBRAD serves since the CORBLK
+# self-page bridge -- the transform completes and answers identically):
 # - CLR;BYTER: the on-disk survivor (9006260) is a later vintage than
 #   1975 subrfy expects -- the era load leaves the flow indexing out of
 #   range; ISBYTER encodes the old shape.
 # - BTB;LOC: with the era LOC the flow dies on arithmetic-on-non-number;
 #   ILOC serves the location semantics the transform needs.
-# - CLR;SUBRAD: the era code .CALLs CORBLK (page-mapping) -- the one
-#   genuine OS-layer hit of the census; the builtin ISUBRAD answers
-#   without it (and the SETG also undoes the nbin's clobber of the
-#   builtin's own ISUBRAD gval).
 # GLUE/PDUMP's CLR;NBYTER (bisected against the secret.34 fbin pipeline):
 # with the era NBYTER the glue flow dies PUT/RESTing a non-structure --
 # its byte-pointer answer shape predates what glue.mud expects -- and
 # GROUP-GLUE reaches BOTH packages' byters, so both override.  Everything
 # else era serves: RAND, ROTATE, RGLOCS, HASHER, PUREQ, REPUT run live.
 _FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
-                           "BTB;LOC NBIN": '<SETG LOC ,ILOC>',
-                           "CLR;SUBRAD NBIN": '<SETG SUBRAD ,ISUBRAD>'},
+                           "BTB;LOC NBIN": '<SETG LOC ,ILOC>'},
                 "GLUE": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'},
                 "PDUMP": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'}}
 
@@ -183,7 +179,10 @@ _FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
 # supply it on DFL's own OBLIST (the !-IDFL trailer; <ENDPACKAGE> has run) so
 # DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
 # compiled RSUBRs.
-_POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',),
+_POST_SETUP = {"DFL": ('<OR <AND <GASSIGNED? READST!-IDFL>'
+                       ' <APPLICABLE? ,READST!-IDFL>>'
+                       ' <DEFINE READST!-IDFL (BUF CHN)'
+                       ' <READSTRING .BUF .CHN>>>',),
                # SQUOTA was an interpreter SUBR (squoze -> symbol address);
                # ours serves MUDSAV;SQUOZE TAB55 when reachable
                "CODING": ('<SETG SQUOTA!-IC ,ISQUOTA>',),

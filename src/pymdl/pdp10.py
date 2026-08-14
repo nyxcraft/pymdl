@@ -1133,6 +1133,19 @@ def _its_call(mach, block):
         args.append(w)
         if (w >> 18) & _ITS_LAST:
             break
+    if name == "CORBLK":
+        # (mode, job, job-page, source, source-page).  The witnessed shape
+        # (era SUBRAD under the SUBRFY flow) passes source -1: the job's
+        # OWN core -- page protection / fresh-page management.  This
+        # machine's core is flat and writable and fresh pages read as
+        # zeros, so success is a no-op skip.  A real file-channel source
+        # (the nlib DB-ACCESS shape, peer-served by builtins) stays
+        # unbridged until a live witness needs it.
+        vals = [w & W18 for w in args]
+        if len(vals) > 3 and vals[3] == 0o777777:
+            mach.pc = (mach.pc + 1) & W18        # ITS skips on success
+            return
+        raise MDLError("ITS .CALL CORBLK: file-channel mapping not bridged")
     if name != "RQDATE":
         raise MDLError("ITS .CALL %s: no OS bridge for this call yet" % name)
     import time as _time
