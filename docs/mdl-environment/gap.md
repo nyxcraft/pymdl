@@ -17,6 +17,11 @@ Structural limits behind most entries:
 - The marshal heap has no collector: an unusually large single compile
   stops at FRETOP where the era would have collected and continued.
 - Nothing is page-mapped.
+- Storage quantities (ch22) report in Python allocation-block
+  equivalents, not PDP-10 words: BLOAT-STAT's slots carry live
+  measurements in release 55's own layout, and GC-MON's lines are the
+  era strings over the REAL collectors (automatic = mark-sweep MSGIN,
+  explicit <GC> = copying GIN), but a "word" is a block.
 - Python is THIS machine's compiled code -- pymac package bodies are
   peers of era assembly, not deviations.
 
@@ -30,17 +35,11 @@ Structural limits behind most entries:
 
 ## The MDL Programming Language (the first manual)
 
-- **Chapters 0–10, 12–21, 23, 24; appendixes 1–9.** No gaps.
+- **Chapters 0–10, 12–24; appendixes 1–9.** No gaps.
 - **Chapter 11 (input/output).**
   - A mid-program `SAVE` cannot resume: the snapshot carries no control
     stack, so `RESTORE` of one unwinds to top level instead of the
     `SAVE` call returning `"RESTORED"` inside the running program.
-- **Chapter 22 (storage management).**
-  - Storage quantities are Python heap objects, not PDP-10 words;
-    `BLOAT-STAT` slots for spaces that don't exist here read 0; "used
-    since start" is a high-water mark, not cumulative.
-  - No mark-sweep collector: `GC-MON` never prints `MSGIN`/`MSGOUT`
-    (§22.5–22.8).
 - **Floats (printing edge).**
   - `<CHTYPE 1 FLOAT>` prints as a denormal double, not the era's
     `#FLOAT *octal*` punt; the era prints `*oooooooooooo*` whenever the

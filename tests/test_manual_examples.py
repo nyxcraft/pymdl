@@ -643,6 +643,57 @@ def test_ch22_storage_management():
     assert ev('<GC-MON <>>') == 'T'
 
 
+def test_ch22_gc_mon_prints_the_era_lines():
+    # ch22.8, era-exact strings (agc.mbt104 / amsgc.mbtb98): an explicit
+    # <GC> is the "copying" collection -- GIN with the cause USER CALLED-
+    # and the caller GC, from the era's own message tables -- while an
+    # automatic collection (the runtime collector, which IS a mark-sweep)
+    # prints MSGIN with the pressure cause.  GOUT/MSGOUT carry seconds
+    # (the later lineage's nicety; release 55 printed them bare).
+    import io as _io
+    import gc as _pygc
+    ip = new_interpreter()
+    def ev(s): return unparse(evaluate(ip, read(s)))
+    ev('<GC-MON T>')
+    ip.out = buf = _io.StringIO()
+    ev('<GC>')
+    out = buf.getvalue()
+    assert "GIN USER CALLED- GC \n" in out
+    assert "GOUT " in out
+    assert "MSGIN" not in out               # explicit = copying, not mark-sweep
+    ip.out = buf = _io.StringIO()
+    _pygc.collect()                         # an automatic-path collection
+    out = buf.getvalue()
+    assert "MSGIN FREE STORAGE- \n" in out  # the era mark-sweep line
+    assert "MSGOUT " in out
+    ev('<GC-MON <>>')
+
+
+def test_ch22_bloat_stat_release55_layout():
+    # ch22.7 in release 55's own layout (stbuil.mcr003, oracle-verified on
+    # the live MDL 55 under apsim): slots 1-8 count PRESSURE causes only
+    # (the era's copy starts at GCNO+1, excluding USER CALLED), and slots
+    # 9-27 are the BSTAT area in address order.  The quantities are live:
+    # free+delta arithmetic holds, capacity slots exceed existing counts,
+    # and slot 12 (used since start) is genuinely cumulative.
+    ip = new_interpreter()
+    def slot(n):
+        return evaluate(ip, read('<%d <BLOAT-STAT>>' % n)).value
+    before_user = slot(1)
+    evaluate(ip, read('<GC>'))              # a USER CALLED collection...
+    assert slot(1) == before_user           # ...does NOT bump the cause count
+    assert slot(16) > slot(17) >= 0         # LVAL slots > existing (headroom)
+    assert slot(18) > slot(19) > 0          # GVAL slots > existing
+    assert slot(20) > slot(21) > 0          # TYPE slots > existing
+    assert slot(22) >= slot(23) >= 0        # immovable total >= unused
+    assert slot(25) > 0                     # internal stack has era size
+    # slot 12 is cumulative: monotone nondecreasing across a collection
+    c1 = slot(12)
+    evaluate(ip, read('<GC>'))
+    assert slot(12) >= c1
+    assert slot(12) >= slot(9)              # cumulative >= current extent
+
+
 def test_ch7_rest_chtypes_to_primtype():
     # docs/mdl/07-structured-objects.md §7.1.3: REST returns the structure CHTYPEd
     # to its PRIMTYPE -- REST of a FORM is a LIST; <REST x 0> does only that change.

@@ -493,9 +493,18 @@ def s_pcode(interp, args):
 
 @subr("GC-MON")
 def s_gc_mon(interp, args):
-    """<GC-MON pred> (ch22.8) -- toggle printing GIN/GOUT lines when a garbage
-    collection starts/finishes; returns the previous state.  Hooked into the
-    real collector's callbacks, so the lines report actual collections."""
+    """<GC-MON pred> (ch22.8) -- toggle printing monitor lines when a garbage
+    collection starts/finishes; returns the previous state (release 55's own
+    SUBR name and return; the manual's GC-MOND spelling is aliased).
+
+    Two collectors, both real: an AUTOMATIC collection (the runtime's own
+    collector, reached through its callbacks) IS a mark-sweep -- nothing is
+    ever copied -- so it prints the era mark-sweep lines (amsgc.mbtb98):
+    ``MSGIN FREE STORAGE- `` / ``MSGOUT``, the pressure cause from the
+    era's own table (the caller field is omitted: the allocating SUBR is
+    not identifiable here).  An explicit <GC> is the manual's "copying"
+    collection and prints GIN/GOUT from s_gc itself -- the callback stands
+    down while one runs."""
     import gc as _pygc
     import time as _time
     prev = getattr(interp, "_gc_mon", T.False_())
@@ -506,14 +515,14 @@ def s_gc_mon(interp, args):
     if not T.is_false(args[0]) and cb is None:
         def _cb(phase, info):
             out = getattr(interp, "out", None)
-            if out is None:
+            if out is None or getattr(interp, "_gc_explicit", False):
                 return
             if phase == "start":
                 interp._gc_t0 = _time.monotonic()
-                out.write("GIN STORAGE GC\n")
+                out.write("MSGIN FREE STORAGE- \n")
             else:
                 dt = _time.monotonic() - getattr(interp, "_gc_t0", _time.monotonic())
-                out.write("GOUT %.3f\n" % dt)
+                out.write("MSGOUT %.3f\n" % dt)
         interp._gc_mon_cb = _cb
         _pygc.callbacks.append(_cb)
     elif T.is_false(args[0]) and cb is not None:

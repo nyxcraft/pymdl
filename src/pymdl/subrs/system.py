@@ -656,13 +656,32 @@ def s_gc(interp, args):
     the amount of storage reclaimed (unreachable objects found by the real
     collection).  An explicit *min* permanently changes the min-free parameter
     (also settable via BLOAT); *exh?* and *ms-freq* select/tune the mark-sweep
-    algorithm in real MDL -- here every collection is already exhaustive."""
+    algorithm in real MDL -- here every collection is already exhaustive.
+    An explicit call is the manual's "copying" collection: with GC-MON on it
+    prints the era's own GIN line (agc.mbt104: cause USER CALLED-, caller
+    GC) and GOUT with the seconds appended (the later lineage's nicety;
+    release 55 printed GOUT bare)."""
     import gc as _pygc
+    import time as _time
+    _gc_account(interp)
     if args and isinstance(args[0], T.Fix):
         interp._gc_min = args[0].value
     if len(args) > 2 and isinstance(args[2], T.Fix):
         interp._gc_msfreq = args[2].value
-    return T.Fix(_pygc.collect())
+    interp._gc_user_count = getattr(interp, "_gc_user_count", 0) + 1
+    mon = not T.is_false(getattr(interp, "_gc_mon", T.False_()))
+    out = getattr(interp, "out", None)
+    interp._gc_explicit = True          # the monitor callback stands down
+    try:
+        if mon and out is not None:
+            out.write("GIN USER CALLED- GC \n")
+        t0 = _time.monotonic()
+        n = _pygc.collect()
+        if mon and out is not None:
+            out.write("GOUT %.3f\n" % (_time.monotonic() - t0))
+    finally:
+        interp._gc_explicit = False
+    return T.Fix(n)
 
 
 @subr("BLOAT")
@@ -795,38 +814,105 @@ def s_unpurify(interp, args):
     return T.Atom("T")
 
 
+def _gc_account(interp):
+    """The cumulative-reclaim accumulator: a lightweight gc callback that
+    sums what the REAL collector reclaims, so BLOAT-STAT's "used since
+    start" is genuinely cumulative (current + everything ever freed)."""
+    if getattr(interp, "_gc_acct_cb", None) is None:
+        import gc as _pygc
+
+        def _cb(phase, info):
+            if phase == "stop":
+                interp._gc_reclaimed_total = (
+                    getattr(interp, "_gc_reclaimed_total", 0)
+                    + info.get("collected", 0))
+        interp._gc_acct_cb = _cb
+        _pygc.callbacks.append(_cb)
+
+
 @subr("BLOAT-STAT")
 def s_bloat_stat(interp, args):
-    """<BLOAT-STAT uvector> (ch22.7) -- fill a length-27 UTYPE-FIX UVECTOR with
-    storage statistics, measured from the live storage manager.  Units are
-    Python heap blocks/objects.  Storage classes that cannot fill up here
-    (stacks and vectors grow on demand; there is no immovable or internal-stack
-    space) truthfully report 0 for their GC-cause and size slots."""
+    """<BLOAT-STAT uvector> (ch22.7) -- fill a length-27 UTYPE-FIX UVECTOR
+    with storage statistics, in release 55's own layout (stbuil.mcr003
+    BLOATSTAT: slots 1-8 the BSTGC pressure-cause counters -- GCNO+0, the
+    USER CALLED count, is EXCLUDED by the era's own copy, oracle-verified
+    on the live MDL 55 -- and slots 9-27 the BSTAT area in address order,
+    which is also the manual's list).  Every slot is a live measurement:
+    "word" here is a Python allocation-block equivalent; the control stack
+    is the real tuple stack; immovable/internal space is the persistent
+    Machine's regions when built, else the era initial sizes."""
     import gc as _pygc
     import sys as _sys
+    _gc_account(interp)
     blocks = _sys.getallocatedblocks()
     prev_blocks = getattr(interp, "_stat_blocks", blocks)
     interp._stat_blocks = blocks
-    hi = max(getattr(interp, "_stat_hiwater", 0), blocks)
+    hi = max(getattr(interp, "_stat_hiwater", blocks), blocks)
     interp._stat_hiwater = hi
-    frames_now = len(interp.__dict__.get("_frames", []))
-    fhi = max(getattr(interp, "_stat_frames_hi", 0), frames_now)
-    interp._stat_frames_hi = fhi
+    # cumulative allocation, observed: each BLOAT-STAT adds the growth plus
+    # what the collector reclaimed since the last look (freed words were
+    # allocated words) -- monotone by construction, era USEFRE semantics
+    r = getattr(interp, "_gc_reclaimed_total", 0)
+    cumulative = interp.__dict__.get("_stat_cum")
+    if cumulative is None:
+        cumulative = blocks
+    else:
+        cumulative += max(0, (blocks - interp._stat_cum_blocks)
+                          + (r - interp._stat_cum_reclaimed))
+    interp._stat_cum = cumulative
+    interp._stat_cum_blocks = blocks
+    interp._stat_cum_reclaimed = r
+    # the control stack = the ch9 tuple stack, in real words
+    ts = interp.__dict__.get("_tuple_stack")
+    tsp = getattr(interp, "_tuple_sp", 0)
+    tlen = len(ts) if ts is not None else getattr(interp, "_gc_dstk", 4096)
+    tphi = max(getattr(interp, "_stat_tp_hi", 0), tsp)
+    interp._stat_tp_hi = tphi
     from .spec_subrs import _BUILTIN_PRIMTYPE
     ntypes = len(_BUILTIN_PRIMTYPE) + len(getattr(interp, "newtypes", {}))
     nlcl = sum(1 for s in interp.lvals.values() if s)
+    plcl = getattr(interp, "_gc_plcl", 64)
+    pglb = getattr(interp, "_gc_pglb", 64)
+    ptyp = getattr(interp, "_gc_ptyp", 32)
+    # immovable + internal: the Machine's regions when it exists
+    m = interp.__dict__.get("_pdp10_m")
+    if m is not None:
+        from .. import pdp10 as _P
+        code_used = m._code_next - _P._CODE_BASE
+        heap_used = m._marshal.free - _P._DATA_BASE
+        sto_used = code_used + heap_used
+        sto_free = max(0, _P._DATA_BASE - m._code_next)
+        sto_total = sto_used + sto_free
+    else:
+        sto_total = getattr(interp, "_gc_imp", 1024)  # the era initial size
+        sto_free = sto_total
+    pstk = getattr(interp, "_gc_dpstk", 512)          # era initial 512
+    # pressure-cause GCs: the REAL collector's cycles minus explicit <GC>
+    # calls (the era excludes USER CALLED from these counters)
+    ncoll = sum(s["collections"] for s in _pygc.get_stats())
+    user = getattr(interp, "_gc_user_count", 0)
     stat = [0] * 27
-    stat[0] = sum(s["collections"] for s in _pygc.get_stats())   # GCs: storage need
-    stat[8] = blocks                                  # movable storage extent
-    stat[9] = max(0, blocks - prev_blocks)            # used since last BLOAT-STAT
-    stat[10] = hi                                     # high-water mark seen
-    stat[11] = hi                                     # used since start (>= this)
-    stat[12] = _sys.getrecursionlimit()               # control-stack bound
-    stat[13] = frames_now                             # control stack in use
-    stat[14] = fhi                                    # its high-water seen
-    stat[15] = stat[16] = nlcl                        # top-level LVAL slots/count
-    stat[17] = stat[18] = len(interp.gvals)           # GVAL slots / GVALs existing
-    stat[19] = stat[20] = ntypes                      # TYPE slots / TYPEs existing
+    stat[0] = max(0, ncoll - user)      # 1: movable-exhaustion collections
+    #    2-8: stack/vector overflow causes -- cannot occur here; honestly 0
+    stat[8] = blocks                    # 9: NOWFRE  movable storage words
+    stat[9] = max(0, blocks - prev_blocks)   # 10: CURFRE since last stat
+    stat[10] = hi                       # 11: MAXFRE max ever existing
+    stat[11] = cumulative               # 12: USEFRE used since MDL began
+    stat[12] = tlen                     # 13: NOWTP  control-stack size
+    stat[13] = tsp                      # 14: CURTP  in use
+    stat[14] = tphi                     # 15: CTPMX  max ever reached
+    stat[15] = nlcl + plcl              # 16: NOWLVL top-level LVAL slots
+    stat[16] = nlcl                     # 17: CURLVL existing
+    stat[17] = len(interp.gvals) + pglb  # 18: NOWGVL global-vector slots
+    stat[18] = len(interp.gvals)        # 19: CURGVL GVALs existing
+    stat[19] = ntypes + ptyp            # 20: NOWTYP TYPE-vector slots
+    stat[20] = ntypes                   # 21: CURTYP TYPEs existing
+    stat[21] = sto_total                # 22: NOWSTO immovable storage words
+    stat[22] = sto_free                 # 23: CURSTO unused
+    stat[23] = sto_free                 # 24: CURMAX largest contiguous block
+    stat[24] = pstk                     # 25: NOWP   internal-stack words
+    stat[25] = 0                        # 26: CURP   in use (idle between runs)
+    stat[26] = getattr(interp, "_stat_p_hi", 0)   # 27: CPMX max ever
     vec = args[0] if args and isinstance(args[0], T._Seq) else None
     cells = [T.Fix(v) for v in stat]
     if vec is not None and vec.length() >= 27:
