@@ -533,10 +533,20 @@ _CODE_BASE = 0o040000                   # code REGION base: blocks load once
                                         # runs to _DATA_BASE
 _P_BASE = 0o002000
 _TP_BASE = 0o006000
-_DATA_BASE = 0o400000                   # marshal heap: above the code region,
+_DATA_BASE = 0o440000                   # marshal heap: above the code region,
                                         # below the interpreter's 7xxxxx
                                         # service space.  Persistent-machine
                                         # era: one heap for the session.
+                                        # 0o400000 starved the CODE region:
+                                        # the raw compiler's lazily-loaded
+                                        # fbins alone total 113,823 words by
+                                        # the 13th sample (measured; no
+                                        # fragmentation -- the bump is words
+                                        # + 8/block) and DBL's next block
+                                        # crossed the old ceiling.  One notch
+                                        # up gives code 131,072 words; the
+                                        # heap keeps 81,408 against a 66,039
+                                        # peak over the full 14-sample sweep.
 _GCTOP = 0o677000                       # the heap's FRETOP: the last address
                                         # below the interpreter's own cells
                                         # ($TLOSE at 0o700000, GCDUMP, the
