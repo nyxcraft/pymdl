@@ -43,7 +43,13 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     if daemons:
         interp.daemons.update(daemons)
     register_all(interp)
-    # version stamp: an MDL program's `<L? ,MUDDLE 100>` gate must be false (we target 104+)
+    # version stamp: 105 FOR NOW.  The direction (2026-08-14) is 55 -- pymdl
+    # is the ITS-based emulation -- but the stamp gates the OBLIST bucket
+    # presentation and every machine-boundary flow was validated against the
+    # one-bucket Tops-20 shape: flipping the default alone took the raw
+    # compiler sweep from 14/14 to 0/14 (the compiled RSUBR construction
+    # loses its DECL element over bucketed oblists).  The migration is
+    # planned as its own arc -- docs/IDEA-mdl55-default-personality.md.
     interp.setg("MUDDLE", types.Fix(105))
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
