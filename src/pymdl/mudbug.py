@@ -150,29 +150,31 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
 _PRE_FILES = {"UNASSM": ("newvecs.mud",),
               "NLIB": ("nlibma.mud",)}      # the LIB package's DEFMACs load first
 
-# a tool FLOADs a compiled helper we cannot execute as data: when THAT exact
-# FLOAD form fails, evaluate the substitute in the SAME reader context, so
-# the names intern on the package's own oblists (the atom-resolution the
-# rest of the file counts on -- e.g. subrfy's BYTER must be BYTER!-ISUBRFY,
-# shadowing the default builtin of the same name)
+# pymac OVERRIDES for helper FLOADs: evaluated INSTEAD of the era binary,
+# in the SAME reader context (the names intern on the package's own
+# oblists).  The era helper NBINs are vendored (mdl/nbin/, served by the
+# CLR;/BTB;/MUDDLE; filespec fallback) and RUN on the in-process PDP-10,
+# so an entry here needs a diagnosis.  SUBRFY's three (bisected 2026-08-14
+# against its end-to-end flow):
+# - CLR;BYTER: the on-disk survivor (9006260) is a later vintage than
+#   1975 subrfy expects -- the era load leaves the flow indexing out of
+#   range; ISBYTER encodes the old shape.
+# - BTB;LOC: with the era LOC the flow dies on arithmetic-on-non-number;
+#   ILOC serves the location semantics the transform needs.
+# - CLR;SUBRAD: the era code .CALLs CORBLK (page-mapping) -- the one
+#   genuine OS-layer hit of the census; the builtin ISUBRAD answers
+#   without it (and the SETG also undoes the nbin's clobber of the
+#   builtin's own ISUBRAD gval).
+# GLUE/PDUMP's CLR;NBYTER (bisected against the secret.34 fbin pipeline):
+# with the era NBYTER the glue flow dies PUT/RESTing a non-structure --
+# its byte-pointer answer shape predates what glue.mud expects -- and
+# GROUP-GLUE reaches BOTH packages' byters, so both override.  Everything
+# else era serves: RAND, ROTATE, RGLOCS, HASHER, PUREQ, REPUT run live.
 _FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
                            "BTB;LOC NBIN": '<SETG LOC ,ILOC>',
                            "CLR;SUBRAD NBIN": '<SETG SUBRAD ,ISUBRAD>'},
-                "PDUMP": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'},
-                "GLUE": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>',
-                         "MUDDLE;RAND NBIN": '<SETG RAND ,RANDOM>',
-                         "MUDDLE;ROTATE NBIN":
-                             '<SETG ROTATE <FUNCTION (W) <ROT .W 1>>>',
-                         "MUDDLE;RGLOCS NBIN":
-                             '<SETG RGLOC-CHTYPE ,RGLOC-CHTYPE>',
-                         "MUDDLE;HASHER NBIN": '<SETG HASHER ,IHASHER>'},
-                "PURITY": {"MUDDLE;PUREQ NBIN": '<SETG PUREQ ,PUREQ>',
-                           "MUDDLE;REPUT NBIN": '<>',
-                           "CLR;BYTER NBIN": '<SETG BYTER ,IBYTER>'},
-                "CLEAN": {"MUDDLE;PUREQ NBIN": '<SETG PUREQ ,PUREQ>',
-                          "MUDDLE;RGLOCS NBIN":
-                              '<SETG RGLOC-CHTYPE ,RGLOC-CHTYPE>',
-                          "MUDDLE;HASHER NBIN": '<SETG HASHER ,IHASHER>'}}
+                "GLUE": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'},
+                "PDUMP": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'}}
 
 # MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
 # the interpreted part of the package; the file comment "Contains READST" refers to
@@ -186,18 +188,36 @@ _POST_SETUP = {"DFL": ('<DEFINE READST!-IDFL (BUF CHN) <READSTRING .BUF .CHN>>',
                # ours serves MUDSAV;SQUOZE TAB55 when reachable
                "CODING": ('<SETG SQUOTA!-IC ,ISQUOTA>',),
                # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
-               # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): with the
-               # corpus mounted those load as DATA (real machine code, not
-               # applicable) -- wire the atoms to the equivalent builtins
-               "GLUE": ('<SETG RAND!-IGLUE ,RANDOM>',
-                        '<SETG HASHER ,IHASHER>',
-                        '<SETG FIXMUNG!-IGLUE ,IFIXMUNG>',
-                        '<SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>',
-                        '<SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>',
-                        '<SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>'),
-               "PDUMP": ('<SETG BYTER!-IPDUMP ,IBYTER>',
-                         '<SETG SUBUV!-IPDUMP ,SUBUV>'),
-               "SUBRFY": ('<SETG BYTER!-ISUBRFY ,ISBYTER>',),
+               # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): the
+               # vendored era NBINs load and RUN on the in-process PDP-10,
+               # so each wiring is a FALLBACK -- the builtin serves only
+               # when the era load left the atom without an applicable
+               "GLUE": ('<OR <AND <GASSIGNED? RAND!-IGLUE>'
+                        ' <APPLICABLE? ,RAND!-IGLUE>>'
+                        ' <SETG RAND!-IGLUE ,RANDOM>>',
+                        '<OR <AND <GASSIGNED? HASHER> <APPLICABLE? ,HASHER>>'
+                        ' <SETG HASHER ,IHASHER>>',
+                        '<OR <AND <GASSIGNED? FIXMUNG!-IGLUE>'
+                        ' <APPLICABLE? ,FIXMUNG!-IGLUE>>'
+                        ' <SETG FIXMUNG!-IGLUE ,IFIXMUNG>>',
+                        '<OR <AND <GASSIGNED? MAKE-CODE!-IGLUE>'
+                        ' <APPLICABLE? ,MAKE-CODE!-IGLUE>>'
+                        ' <SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>>',
+                        '<OR <AND <GASSIGNED? ROTATE!-IGLUE>'
+                        ' <APPLICABLE? ,ROTATE!-IGLUE>>'
+                        ' <SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>>',
+                        '<OR <AND <GASSIGNED? RGLOC-CHTYPE!-IGLUE>'
+                        ' <APPLICABLE? ,RGLOC-CHTYPE!-IGLUE>>'
+                        ' <SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>>'),
+               "PDUMP": ('<OR <AND <GASSIGNED? BYTER!-IPDUMP>'
+                         ' <APPLICABLE? ,BYTER!-IPDUMP>>'
+                         ' <SETG BYTER!-IPDUMP ,IBYTER>>',
+                         '<OR <AND <GASSIGNED? SUBUV!-IPDUMP>'
+                         ' <APPLICABLE? ,SUBUV!-IPDUMP>>'
+                         ' <SETG SUBUV!-IPDUMP ,SUBUV>>'),
+               "SUBRFY": ('<OR <AND <GASSIGNED? BYTER!-ISUBRFY>'
+                          ' <APPLICABLE? ,BYTER!-ISUBRFY>>'
+                          ' <SETG BYTER!-ISUBRFY ,ISBYTER>>',),
                # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
                # MUDREF-PRINTER supplies the PRINTTYPE it installs.
                "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),
@@ -276,22 +296,27 @@ def load_tool(interp, name: str) -> dict:
         if obj is _SKIP:
             continue
         total += 1
+        shim = None
+        if (isinstance(obj, T.Form) and obj.items
+                and getattr(obj.items[0], "name", "") == "FLOAD"
+                and len(obj.items) > 1 and isinstance(obj.items[1], T.String)):
+            shim = _FLOAD_SHIMS.get(name.upper(), {}).get(obj.items[1].value)
+        if shim is not None:
+            # a pymac override: this tool's flow needs the builtin peer,
+            # not the on-disk era binary (see the per-entry diagnoses) --
+            # evaluate the substitute INSTEAD of the FLOAD
+            try:
+                _ev.evaluate(interp, Reader(shim, interp).read())
+                ok += 1
+            except Exception as e:
+                if first is None:
+                    first = f"{type(e).__name__}: " \
+                            f"{str(getattr(e, 'message', e))[:60]}"
+            continue
         try:
             _ev.evaluate(interp, obj)
             ok += 1
         except Exception as e:
-            shim = None
-            if (isinstance(obj, T.Form) and obj.items
-                    and getattr(obj.items[0], "name", "") == "FLOAD"
-                    and len(obj.items) > 1 and isinstance(obj.items[1], T.String)):
-                shim = _FLOAD_SHIMS.get(name.upper(), {}).get(obj.items[1].value)
-            if shim is not None:
-                try:
-                    _ev.evaluate(interp, Reader(shim, interp).read())
-                    ok += 1
-                    continue
-                except Exception:
-                    pass
             if first is None:
                 first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
     for form in _POST_SETUP.get(name.upper(), ()):    # supply compiled-only helpers

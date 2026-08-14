@@ -21,6 +21,7 @@ import os as _os
 _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                         "mdl", "mdllib")
 _LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
+_NBIN_DIR = _os.path.join(_os.path.dirname(_MDLLIB), "nbin")
 
 
 # --- interrupt system: see subrs/interrupts.py (ch21) ----------------------
@@ -1008,6 +1009,11 @@ def _candidate_paths(interp, parts):
             # ahead of the administered MDLLIB fallback
             out.append(os.path.join(_LIBMUD, fname))
         out.append(os.path.join(_MDLLIB, fname))
+    if snm and snm.lower() in ("clr", "btb", "muddle"):
+        # the era helper binaries the tools FLOAD (CLR;BYTER NBIN,
+        # BTB;LOC NBIN, MUDDLE;RAND NBIN, ...): vendored under mdl/nbin/,
+        # AFTER any file-root candidate, so a mounted corpus still wins
+        out.append(os.path.join(_NBIN_DIR, fname))
     return out
 
 

@@ -1723,6 +1723,50 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word(vw)
         mach.jump(mach._pop(AC_P) & W18)
 
+    def cframe(mach):
+        """CFRAME (main.mcr342 FRM1): the FRAME SUBR's internal.  A=0 is
+        the no-argument call -- the LERR level's frame, <FRAME> -- else
+        (A,B) carries a FRAME/PROCESS/ACTIVATION pair.  Same python as
+        the FRAME SUBR; POPJ return.  First witnessed by MUDBUG;FR& NBIN
+        (the compiled frame printer)."""
+        from .subrs.control import s_frame
+        a = _word(mach.ac[AC_A])
+        args = [] if not a else [_unmarshal(mach, a, mach.ac[AC_B] & W18)]
+        _popj_return(mach, s_frame(interp, args))
+
+    def cargs(mach):
+        """CARGS (main.mcr342): the ARGS SUBR's internal -- (A,B) a
+        FRAME pair, answer its argument TUPLE."""
+        from .subrs.control import s_args
+        arg = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
+        _popj_return(mach, s_args(interp, [arg]))
+
+    def cfunct(mach):
+        """CFUNCT (main.mcr342): the FUNCT SUBR's internal -- (A,B) a
+        FRAME pair, answer the ATOM whose application built the frame."""
+        from .subrs.control import s_funct
+        arg = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
+        _popj_return(mach, s_funct(interp, [arg]))
+
+    def cifltz(mach):
+        """CIFLTZ (print.mcr334): compiled FLATSIZE -- C the radix, D the
+        maximum, (A,B) the object.  Skip-return with the TFIX count when
+        the object flattens within the maximum; plain return (the
+        caller's JRST right after) when it does not.  Witnessed by
+        MUDBUG;FR& NBIN sizing each frame line."""
+        from .subrs.spec_subrs import s_flatsize
+        ret = mach._pop(AC_P) & W18
+        obj = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
+        mx = _sgn(mach.ac[AC_D])
+        radix = _sgn(mach.ac[AC_C]) or 10
+        res = s_flatsize(interp, [obj, T.Fix(mx), T.Fix(radix)])
+        if isinstance(res, T.Fix):
+            mach.ac[AC_A] = _word(TFIX << 18)
+            mach.ac[AC_B] = _word(res.value)
+            mach.jump((ret + 1) & W18)
+        else:
+            mach.jump(ret)
+
     def cilval(mach):
         """CILVAL: B holds the ATOM; return its local value in A/B
         (the compiled .VAR -- the census's most-demanded call service).
@@ -2991,7 +3035,9 @@ def _machine_for(interp):
                    ("CTYPEP", ctypep), ("CVTYPE", cvtype),
                    ("CTYPEC", ctypec), ("CIBACK", ciback),
                    ("CP1ATM", cp1atm), ("CSETG", csetg),
-                   ("BFRAME", bframe), ("MAKACT", makact)):
+                   ("BFRAME", bframe), ("MAKACT", makact),
+                   ("CFRAME", cframe), ("CARGS", cargs),
+                   ("CFUNCT", cfunct), ("CIFLTZ", cifltz)):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail

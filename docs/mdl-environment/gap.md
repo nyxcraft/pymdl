@@ -5,9 +5,11 @@ Structural limits behind most entries:
 - The in-process PDP-10 executes machine-code RSUBRs (interpreter-service
   core, MCALL/ACALL, reference-vector calls, purified RSUBRs out of the
   era SAV database, era-layout rendering of the data types).  Not
-  bridged: most of the JSYS/.CALL OS layer (only ITS .CALL RQDATE), and
-  channel/oblist/template internals walked inline -- era binaries needing
-  those don't run.
+  bridged: most of the JSYS/.CALL OS layer (witnessed hits: RQDATE is
+  bridged, SUBRAD's CORBLK page-mapping is not).  The interpreter-service
+  frontier is witness-driven -- an era binary reaching an unbridged
+  service stops with the service NAMED (ddt.syms55), and the witnessed
+  compiled tools' services are bridged.
 - The SP register/stack is not modelled: shallow-bind cells serve
   bindings, and frame SPSAV slots hold zeros where the era saved SP.
 - The marshal heap has no collector: an unusually large single compile
@@ -32,8 +34,13 @@ Structural limits behind most entries:
     stack, so `RESTORE` of one unwinds to top level instead of the
     `SAVE` call returning `"RESTORED"` inside the running program.
 - **Chapter 19 (compiled programs).**
-  - Era binaries needing the JSYS/.CALL OS layer or inline
-    channel/oblist internals don't run (see the preamble).
+  - Era binaries that .CALL the ITS OS layer beyond RQDATE don't run
+    (witnessed: CLR;SUBRAD's CORBLK page-mapping; see the preamble).
+  - The old assembler "CRUFT" binary format isn't recognized
+    (MUDBUG;DFL NBIN stops FLOADing its dfl.cruft), and DEBUGR's
+    compiled NBIN doesn't finish loading.  The other witnessed
+    compiled tools (FR&, EDIT, FRMSP, FINDAT) load; FR& runs end
+    to end.
 - **Chapter 22 (storage management).**
   - Storage quantities are Python heap objects, not PDP-10 words;
     `BLOAT-STAT` slots for spaces that don't exist here read 0; "used
