@@ -95,7 +95,11 @@ def s_putbits(interp, args):
 
 @subr("TUPLE")
 def s_tuple(interp, args):
-    return T.Vector(list(args)).chtype("TUPLE")
+    """The era's is a DUMMY: eval.mcr111:1294 "DUMMY TUPLE AND ITUPLE" is
+    ENTRY / ERRUUO NOT-IN-AUX-LIST, unconditionally.  The real construction
+    happens in the binder (eval._eval_param_init) when the call is the whole
+    OPTIONAL/AUX initialiser -- manual 9.2.2, oracle row 2026-08-12."""
+    raise MDLError("NOT-IN-AUX-LIST", T.Atom("TUPLE"))
 
 
 # --- errors / frames / LISTEN levels (ch16) --------------------------------

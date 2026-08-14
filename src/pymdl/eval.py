@@ -181,6 +181,33 @@ def _eval_seq(interp, items):
     return out
 
 
+def _eval_param_init(interp, form):
+    """Evaluate an OPTIONAL/AUX (or PROG-binding) initialiser.
+
+    TUPLE and ITUPLE are DUMMY SUBRs in the era -- eval.mcr111:1294's
+    "DUMMY TUPLE AND ITUPLE" errors NOT-IN-AUX-LIST unconditionally --
+    and the real construction happens HERE, in the binder, and only when
+    the call is the WHOLE initialiser: manual 9.2.2 shows
+    ``(C <REST <TUPLE !.A>>)`` as invalid, the nested call reaching the
+    dummy SUBR.  Segments splice (``<TUPLE !.A 1 2 3>`` is the manual's
+    own example), and ITUPLE keeps IVECTOR's per-element init EVAL."""
+    if isinstance(form, T.Form) and form.items and \
+            isinstance(form.items[0], T.Atom) and \
+            form.items[0].name in ("TUPLE", "ITUPLE"):
+        try:
+            gv = interp.gvals.get((form.items[0].name, form.items[0].oblist)) \
+                or interp.gval(form.items[0].name)
+        except Exception:
+            gv = None
+        if isinstance(gv, T.Subr) and gv.name in ("TUPLE", "ITUPLE"):
+            vals = _eval_seq(interp, form.items[1:])
+            if gv.name == "TUPLE":
+                return T.Vector(list(vals)).chtype("TUPLE")
+            from .subrs.struc import _ielems
+            return T.Vector(_ielems(interp, vals)).chtype("TUPLE")
+    return evaluate(interp, form)
+
+
 def _eval_list_literal(interp, items):
     """A LIST written directly: ( ... ).
 
@@ -591,7 +618,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             raise MDLError("TOO-MANY-ARGUMENTS-SUPPLIED" + hint)
         for name, kind, pay in binds:
             if kind == "default":
-                push(name, evaluate(interp, pay) if pay is not None else UNASSIGNED)
+                push(name, _eval_param_init(interp, pay) if pay is not None else UNASSIGNED)
             else:
                 push(name, pay)
 
@@ -747,12 +774,12 @@ def _expand_macro(interp, mac: T.Function, raw_args):
                 if ai < len(raw_args):
                     bound.append((name, interp.bind(name, raw_args[ai]))); ai += 1
                 elif mode == "OPTIONAL":
-                    val = evaluate(interp, default) if default is not None else UNASSIGNED
+                    val = _eval_param_init(interp, default) if default is not None else UNASSIGNED
                     bound.append((name, interp.bind(name, val)))
                 else:
                     raise MDLError(f"too few arguments to MACRO (need {name})")
             elif mode in ("AUX", "EXTRA"):
-                val = evaluate(interp, default) if default is not None else UNASSIGNED
+                val = _eval_param_init(interp, default) if default is not None else UNASSIGNED
                 bound.append((name, interp.bind(name, val)))
             elif mode in ("ARGS", "TUPLE"):
                 bound.append((name, interp.bind(name, T.List(list(raw_args[ai:])))))

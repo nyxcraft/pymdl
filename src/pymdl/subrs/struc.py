@@ -497,9 +497,11 @@ def s_istorage(interp, args):
 
 @subr("ITUPLE")
 def s_ituple(interp, args):
-    """<ITUPLE n [init]> — an implicit TUPLE of n elements, analogous to IVECTOR
-    (a TUPLE is a VECTOR on the control stack) (ch9.2.2)."""
-    return T.Vector(_ielems(interp, args)).chtype("TUPLE")
+    """The era's is a DUMMY sharing TUPLE's NOT-IN-AUX-LIST error
+    (eval.mcr111:1294's MFUNCTIO ITUPLE / JRST TUPLE).  The implicit-tuple
+    construction happens in the binder (eval._eval_param_init) when the call
+    is the whole OPTIONAL/AUX initialiser (ch9.2.2)."""
+    raise MDLError("NOT-IN-AUX-LIST", T.Atom("ITUPLE"))
 
 
 @subr("IFORM")

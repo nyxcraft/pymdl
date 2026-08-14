@@ -187,7 +187,9 @@ def _run_prog(interp, forms, loop):
             if isinstance(b, T.Atom):
                 bound.append((b.name, interp.bind(b.name, T.False_())))
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
-                init = (_ev.evaluate(interp, b.items[1])
+                # a PROG/REPEAT binding list is an AUX list (ch10), so a
+                # top-level <TUPLE ...>/<ITUPLE ...> initialiser builds here
+                init = (_ev._eval_param_init(interp, b.items[1])
                         if len(b.items) > 1 else T.False_())
                 bound.append((b.items[0].name, interp.bind(b.items[0].name, init)))
             else:

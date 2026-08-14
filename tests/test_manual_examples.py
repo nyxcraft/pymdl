@@ -654,7 +654,8 @@ def test_ch7_rest_chtypes_to_primtype():
     assert ev("<TYPE <REST '<A B C> 0>>") == 'LIST'     # <REST x 0>: type change only
     assert ev("<TYPE <REST '(A B C)>>") == 'LIST'
     assert ev("<TYPE <REST '[A B C]>>") == 'VECTOR'
-    assert ev('<TYPE <REST <TUPLE 1 2 3>>>') == 'TUPLE'  # TUPLE's PRIMTYPE is TUPLE
+    # TUPLE's PRIMTYPE is TUPLE -- built in AUX, where the era allows it (9.2.2)
+    assert ev('<<FUNCTION ("AUX" (T <TUPLE 1 2 3>)) <TYPE <REST .T>>>>') == 'TUPLE'
     assert ev('<REST "abcd" 2>') == '"cd"'
 
 
@@ -1391,9 +1392,12 @@ def test_appendix3_typeprim_table():
     assert ev('<TYPEPRIM TUPLE>') == 'TUPLE'
     # the invariant: TYPEPRIM(T) == <PRIMTYPE obj-of-T>
     pairs = [('<EVENT "Q" 1>', 'IHEADER'), ('<CLOSURE <FUNCTION () 1>>', 'CLOSURE'),
-             ('<ROOT>', 'OBLIST'), ('<BITS 3>', 'BITS'), ('<ITUPLE 2>', 'TUPLE')]
+             ('<ROOT>', 'OBLIST'), ('<BITS 3>', 'BITS')]
     for expr, ty in pairs:
         assert ev('<PRIMTYPE %s>' % expr) == ev('<TYPEPRIM %s>' % ty)
+    # ITUPLE only builds in an AUX initialiser (9.2.2) -- check the invariant there
+    assert ev('<<FUNCTION ("AUX" (T <ITUPLE 2>)) <PRIMTYPE .T>>>') == \
+        ev('<TYPEPRIM TUPLE>')
 
 
 def test_appendix2_added_primitives():
@@ -2060,8 +2064,23 @@ def test_ch9_ituple_and_closure():
         for o in read_all(s):
             r = evaluate(ip, o)
         return unparse(r)
-    assert run('<TYPE <ITUPLE 3 5>>') == 'TUPLE'
-    assert run('<ITUPLE 3 5>') == '#TUPLE [5 5 5]'
+    # 9.2.2: TUPLE/ITUPLE "can be used only at top level in an OPTIONAL list
+    # or AUX list" -- the SUBRs themselves are the era's dummies, erroring
+    # NOT-IN-AUX-LIST (eval.mcr111:1294; MDL 55 oracle row, 2026-08-12)
+    assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <TYPE .T>>>') == 'TUPLE'
+    assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <LENGTH .T>>>') == '3'
+    assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <1 .T>>>') == '5'
+    # the manual's own OPTIONAL example shape, and segment splicing
+    assert run('<<FUNCTION ("OPTIONAL" (A <ITUPLE 2 7>) "AUX" (B <TUPLE !.A 1>))'
+               ' <LENGTH .B>>>') == '3'
+    for bad in ('<TUPLE 1 2 3>', '<ITUPLE 3 5>',
+                # 9.2.2: not at top level of the initialiser -> invalid
+                '<<FUNCTION ("AUX" (C <REST <TUPLE 1 2>>)) .C>>'):
+        try:
+            run(bad)
+            assert False, bad
+        except Exception as e:
+            assert 'NOT-IN-AUX-LIST' in str(e), bad
     # a CLOSURE rebinds captured ATOMs to their captured VALUEs, then applies fn;
     # state persists by mutating a captured structure (ch9.11 use case).
     assert run('<TYPE <CLOSURE <FUNCTION () 1>>>') == 'CLOSURE'
