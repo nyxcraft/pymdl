@@ -79,7 +79,8 @@
       "Bash(grep Seccomp /proc/self/status)",
       "Read(//proc/25890/**)",
       "Bash(PYTHONPATH=src timeout 900 python -m pytest -q tests/test_resumable_save.py tests/test_parked_save.py)",
-      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_resumable_save.py::test_save_inside_mapf_resumes_across_the_reboot)"
+      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_resumable_save.py::test_save_inside_mapf_resumes_across_the_reboot)",
+      "Bash(PYTHONPATH=src timeout 900 python -m pytest -q tests/test_resumable_save.py tests/test_parked_save.py tests/test_mdlsave.py)"
     ],
     "additionalDirectories": [
       "/home/su-nkisseberth/mdl-1971-1987/mdl/7005458/mudbug"

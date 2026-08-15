@@ -78,3 +78,34 @@ def test_dead_park_falls_back_to_snapshot(tmp_path):
                        capture_output=True, text=True, timeout=300)
     # no resumption text -- the snapshot fallback restores to top level
     assert "RESTORED after: 42" not in b.stdout
+
+
+def test_restore_conformance_touches(tmp_path):
+    # 11.6.1/11.6.2's small promises: the save is written via the era's
+    # _MUDS_ scratch name (no leftover on success); a file open at SAVE
+    # time that no longer exists at RESTORE prints the terminal message
+    # (channel DATA still restores by value); a null <VALUE SNM> is
+    # replaced with the OS working directory.
+    import io as _io
+    import pymdl as _p
+    from pymdl.printer import unparse as _u
+    victim = tmp_path / "gone.mud"
+    victim.write_text("hello world")
+    ip = _p.new_interpreter()
+    ip.out = _io.StringIO()
+    ip._file_root = str(tmp_path)
+    ev = lambda s: _u(_p.evaluate_str(s, ip))
+    ev('<SETG CH <OPEN "READ" "GONE MUD">>')
+    ev('<SETG SNM "">')
+    assert ev('<SAVE "CONF SAVE">') == '"SAVED"'
+    assert not (tmp_path / "_muds_").exists()        # renamed, not left over
+    victim.unlink()                                  # the file vanishes
+    jp = _p.new_interpreter()
+    jp.out = buf = _io.StringIO()
+    jp._file_root = str(tmp_path)
+    try:
+        _p.evaluate_str('<RESTORE "CONF SAVE">', jp)
+    except BaseException:
+        pass
+    assert "NO LONGER EXISTS" in buf.getvalue()      # the promised message
+    assert _u(_p.evaluate_str(",SNM", jp)) != '""'   # working directory SNAMEd

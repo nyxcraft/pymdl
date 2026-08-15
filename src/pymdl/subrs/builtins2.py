@@ -1021,24 +1021,32 @@ def s_save(interp, args):
     interp.__dict__.setdefault("_saves", {})[name] = snap
     path = _save_path(interp, strs)
     if path is not None:
-        try:
-            import pickle, os
-            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            rel = interp.gval("MUDDLE").value
-            from .. import resume as _R
-            payload = (rel, snap)
-            if _R.serializable(interp):
+        import pickle, os
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        rel = interp.gval("MUDDLE").value
+        from .. import resume as _R
+        payload = (rel, snap)
+        if _R.serializable(interp):
+            try:
                 # ch11.6.2 ACROSS REBOOTS: the pending control stack is
                 # fully described by the resumable-frame records -- pickle
                 # them in ONE graph with the world (resume.py)
                 payload = (rel, ("R1",
                                  interp.snapshot_with_records(
                                      _R.capture(interp))))
-            with open(path, "wb") as f:
+            except Exception:
+                payload = (rel, snap)     # records didn't copy: plain save
+        # 11.6.1 ITS crash safety: write under the era's own scratch name
+        # (_MUDS_ >) and rename only when complete; a write failure is an
+        # ERROR, not a silent "SAVED" over a missing file
+        tmp = os.path.join(os.path.dirname(path) or ".", "_muds_")
+        try:
+            with open(tmp, "wb") as f:
                 f.write(("%d\n" % rel).encode())       # READ-able release head
                 pickle.dump(payload, f)
-        except Exception:
-            pass
+            os.replace(tmp, path)
+        except OSError as e:
+            raise MDLError("SAVE: cannot write %s: %s" % (path, e))
         if getattr(interp, "_park_saves", False):
             # ch11.6.2 mid-program resumption: fork a PARKED WORLD holding
             # the live control stack; a later session's RESTORE adopts it
@@ -1050,6 +1058,60 @@ def s_save(interp, args):
 
 from ..resume import TRANSPARENT as _R_TRANSPARENT
 _R_TRANSPARENT.add(s_save)        # SAVE is the resume point, not an opacity
+
+
+def _post_restore(interp):
+    """The two 11.6.2 conformance touches after a world restore.
+
+    - Channel state comes back BY VALUE (read data and pending write
+      buffers are in the snapshot; no OS handle ever lives on a CHANNEL),
+      so restored channels simply work -- but the manual promises a
+      terminal message when a file that was open at SAVE time no longer
+      exists, so say so.
+    - If <VALUE SNM> is the null STRING, ask the OS for the working
+      directory and SNAME it (the "public SAVE file" mechanism)."""
+    import os
+    seen, work = set(), []
+    for src in (interp.gvals, interp.lvals):
+        try:
+            work.extend(v[-1][1] if isinstance(v, list) and v and
+                        isinstance(v[-1], tuple) else v
+                        for v in src.values())
+        except Exception:
+            pass
+    msgs = []
+    while work:
+        o = work.pop()
+        if id(o) in seen or o is None:
+            continue
+        seen.add(id(o))
+        if len(seen) > 200000:
+            break
+        if getattr(o, "type_name", None) == "CHANNEL":
+            rp = getattr(o, "_rpath", None)
+            try:
+                is_open = getattr(o.nth(1), "value", 0) != 0
+            except Exception:
+                is_open = False
+            if is_open and rp and not os.path.exists(rp):
+                msgs.append(rp)
+        items = getattr(o, "items", None)
+        if items is not None and not isinstance(o, T.String):
+            try:
+                work.extend(items)
+            except Exception:
+                pass
+    out = getattr(interp, "out", None)
+    if out is not None:
+        for rp in sorted(set(msgs)):
+            out.write("FILE %s NO LONGER EXISTS\n" % rp)
+    try:
+        snm = interp.lval("SNM") if interp.assigned("SNM") \
+            else interp.gval("SNM")
+        if isinstance(snm, T.String) and snm.value == "":
+            interp.setg("SNM", T.String(os.getcwd()))
+    except Exception:
+        pass
 
 
 @subr("RESTORE")
@@ -1107,10 +1169,12 @@ def s_restore(interp, args):
                 # on from there before the session returns to top level
                 state, records = snap[1]
                 interp.restore(state)
+                _post_restore(interp)
                 from .. import resume as _R
                 _R.resume(interp, records)
                 raise RestoreTransfer()
             interp.restore(snap)
+            _post_restore(interp)
             raise RestoreTransfer()
     raise MDLError("FILE-NOT-FOUND", *args)
 
