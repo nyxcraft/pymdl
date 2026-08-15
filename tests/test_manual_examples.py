@@ -767,9 +767,10 @@ def test_ch6_evaltype_printtype_honored():
     def out(s):
         buf = _io.StringIO(); ip.out = buf
         evaluate(ip, read(s)); return buf.getvalue()
-    # queries default to #FALSE, not the type itself
+    # queries default to #FALSE for EVALTYPE; PRINTTYPE of a built-in TYPE
+    # answers the type itself (the 55: FIX -> FIX, LIST -> LIST, 2026-08-15)
     assert ev("<EVALTYPE FIX>") == "#FALSE ()"
-    assert ev("<PRINTTYPE FIX>") == "#FALSE ()"
+    assert ev("<PRINTTYPE FIX>") == "FIX"
     # EVALTYPE: a custom `how` is applied when an object of that TYPE is EVALed
     ev("<NEWTYPE GRITCH LIST>")
     ev("<DEFINE GE (X) 42>")
@@ -2054,19 +2055,23 @@ def test_frame_aware_lloc_and_locative_equality():
 def test_ch16_frame_over_error_levels():
     # docs/mdl/16-errors-frames-etc.md 16.3.3/16.3.4 -- inside an ERROR's LISTEN
     # loop, <FRAME> is the ERROR level (== .LERR), <FUNCT <FRAME>> is ERROR, and
-    # <FRAME <FRAME>> is the frame that called ERROR (here the function F).
+    # <FRAME <FRAME>> is the frame that called ERROR: the EVAL of the calling
+    # form (a FUNCTION application has no frame of its own on the 55 --
+    # ERROR [FOO] / EVAL [<ERROR FOO>] / EVAL [<F 1>], witnessed 2026-08-15).
     import io
     ip = new_interpreter(); ip.interactive_errors = True; ip.out = io.StringIO()
     evaluate(ip, read('<DEFINE F (A) <ERROR "OOPS" A>>'))
     ip.input_lines = ['<FUNCT <FRAME>>', '<FUNCT <FRAME <FRAME>>>',
-                      '<ARGS <FRAME <FRAME>>>', '<==? <FRAME> .LERR>', '<ERRET 0>']
+                      '<ARGS <FRAME <FRAME>>>', '<ARGS <FRAME <FRAME <FRAME>>>>',
+                      '<==? <FRAME> .LERR>', '<ERRET 0>']
     evaluate(ip, read('<F 42>'))
     out = ip.out.getvalue().splitlines()
     res = out[out.index('LISTENING-AT-LEVEL 2 PROCESS 1') + 1:]
     assert res[0] == 'ERROR'              # <FUNCT <FRAME>>
-    assert res[1] == 'F'                  # <FUNCT <FRAME <FRAME>>> = caller of ERROR
-    assert res[2] == '#TUPLE [42]'        # <ARGS <FRAME <FRAME>>>  = F's args
-    assert res[3] == 'T'                  # <FRAME> is .LERR
+    assert res[1] == 'EVAL'               # <FUNCT <FRAME <FRAME>>> = the EVAL of <ERROR ...>
+    assert res[2] == '#TUPLE [<ERROR "OOPS" A>]'   # its ARGS: the form
+    assert res[3] == '#TUPLE [<F 42>]'    # one deeper: the EVAL of the call
+    assert res[4] == 'T'                  # <FRAME> is .LERR
 
 
 def test_ch16_lerr_interrupts_atom():

@@ -126,6 +126,14 @@ class LineEditor:
         return [("echo", self._close_rub() + ch)]
 
 
+def prin1_text(interp, obj) -> str:
+    """What the listener PRIN1s for a value: through the interpreter, so a
+    TYPE's PRINTTYPE how applies (the era REP prints 5000 for a TIME whose
+    PRINTTYPE is FIX; ch6.4.4)."""
+    from .subrs.io import _render
+    return _render(interp, unparse, obj)
+
+
 def run(source=None, out=sys.stdout, interp=None) -> None:
     text = source if source is not None else sys.stdin.read()
     interp = interp or new_interpreter()
@@ -138,7 +146,7 @@ def run(source=None, out=sys.stdout, interp=None) -> None:
             print(f";READ-ERROR: {e}", file=out)
             return
         try:
-            print(unparse(evaluate(interp, obj)), file=out)
+            print(prin1_text(interp, evaluate(interp, obj)), file=out)
         except MDLError as e:
             irr = " ".join(unparse(i) for i in e.irritants)
             print(f";ERROR: {e.message}{(' ' + irr) if irr else ''}", file=out)
@@ -157,6 +165,10 @@ def _fload_init(interp, out=sys.stdout) -> None:
     try:
         evaluate(interp, Reader('<FLOAD "MUDDLE" "INIT">', interp).read())
     except MDLError as e:
+        # no init file is the ordinary case (manual 1.3: FLOADed "if it
+        # exists") -- silent; a broken one is reported
+        if "FILE-NOT-FOUND" in str(getattr(e, "message", "")):
+            return
         print(f";ERROR in MUDDLE INIT: {e.message}", file=out)
 
 
@@ -171,7 +183,7 @@ def _eval_print(interp, src, out) -> None:
             if obj is _SKIP:
                 continue
             try:
-                out.write(unparse(evaluate(interp, obj)) + "\n")
+                out.write(prin1_text(interp, evaluate(interp, obj)) + "\n")
             except RestoreTransfer:
                 # a completed <RESTORE>: the restored world's <SAVE> returns
                 # again at this listener, with the value "RESTORED" (11.6.2)
@@ -179,16 +191,21 @@ def _eval_print(interp, src, out) -> None:
     except ReadError as e:
         out.write(f";READ-ERROR: {e}\n")
     except MDLError as e:
-        # the era report leads with the canonical error-naming ATOM when the
-        # message maps to one (appendix 4), e.g. *ERROR* ARG-WRONG-TYPE!-ERRORS
-        from .subrs.builtins2 import canonical_args
-        try:
-            parts = " ".join(unparse(a) for a in canonical_args(interp, e))
-        except Exception:
-            irr = " ".join(unparse(i) for i in e.irritants)
-            parts = f"{e.message}{(' ' + irr) if irr else ''}"
-        out.write(f"*ERROR*\r\n{parts}\r\n"
-                  "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+        if getattr(e, "message", None) == "ERRET-TO-TOP-LEVEL":
+            # <ERRET v> at level 1: the REP's LISTEN returns and TOPLEVEL
+            # calls it again -- the banner reappears (era main.mcr342)
+            out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+        else:
+            # an error that escaped the level machinery (batch-shaped): the
+            # era report, canonical error-naming ATOM first (appendix 4)
+            from .subrs.builtins2 import canonical_args
+            try:
+                parts = " ".join(unparse(a) for a in canonical_args(interp, e))
+            except Exception:
+                irr = " ".join(unparse(i) for i in e.irritants)
+                parts = f"{e.message}{(' ' + irr) if irr else ''}"
+            out.write(f"*ERROR*\r\n{parts}\r\n"
+                      "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
     out.flush()
 
 
@@ -322,12 +339,34 @@ def tty_readline(interp, out=None) -> str:
         rub_open = False
 
 
+def tty_read_form(interp, out=None) -> str:
+    """One ESC-activated form from the console for a nested LISTEN/ERROR
+    level (16.1): the same LineEditor discipline as the level-1 listener --
+    rubout/^@/^D/^L editing, ESC (echoed as $) evaluates once the brackets
+    balance -- reading interp._tty_fd directly."""
+    import os
+    fd = interp._tty_fd
+    out = out or sys.stdout
+    ed = LineEditor(printing=is_printing_terminal(interp))
+    while True:
+        b = os.read(fd, 1)
+        if not b:
+            raise EOFError
+        for kind, data in ed.feed(chr(b[0] & 0x7f)):
+            if kind == "echo":
+                _echo(interp, out, data)
+            elif kind == "eval":
+                return data
+
+
 def interactive(interp, out=sys.stdout) -> None:
     """A char-level listener implementing MDL's input editing (manual 1.2).  Reads
     the terminal a character at a time in cbreak mode; the LineEditor handles the
     buffer and signals when to evaluate.  ^C (SIGINT) aborts a running evaluation
-    and returns to listening."""
+    and returns to listening.  Errors enter nested LISTEN levels (ch16) that
+    read the console the same way."""
     ed = LineEditor()
+    interp.interactive_errors = True     # ERROR -> LISTENING-AT-LEVEL 2 (16.2)
     out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n"); out.flush()
     with tty_session(interp):
         while True:

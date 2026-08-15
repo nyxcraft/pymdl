@@ -15,12 +15,114 @@ quoted params are supported; ``#DECL`` in a body is skipped (Phase 3 enforces it
 from __future__ import annotations
 
 from . import types as T
-from .env import (Interpreter, MDLError, Unbound, Activation,
-                  ReturnTransfer, AgainTransfer, ErretTransfer, UNASSIGNED)
+from .env import (Interpreter, MDLError, Unbound, Activation, Frame,
+                  ReturnTransfer, AgainTransfer, ErretTransfer, RetryTransfer,
+                  UNASSIGNED)
 
 
 _MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
                            # (new_interpreter raises sys recursionlimit to suit)
+
+# --- the control stack (ch16) ----------------------------------------------
+# The era pushes a FRAME for every MCALL: each pending EVAL of a structured
+# object, each SUBR/FSUBR application, each ERROR/LISTEN level (main.mcr342,
+# eval.mcr111; witnessed on the 55 image 2026-08-15 -- ERROR / + [A 1] /
+# EVAL [<+ A 1>] / EVAL [<* 3 <+ A 1>>] / LISTEN [] / TOPLEVEL []).  A frame's
+# owner catches the transfers that target it: <ERRET v frame> makes that
+# call return v, <RETRY frame> re-runs it, and an error detected in its
+# dynamic extent is "a call to ERROR" made at that frame -- whatever the
+# ERROR level returns is the frame's value (16.2).
+
+_EVAL_ATOM = T.Atom("EVAL")
+
+# SUBRs whose single ATOM argument the era EVAL passes UNEVALUATED
+_ATOM_ARG_FAST = frozenset(("LVAL", "GVAL"))
+
+
+def _push_frame(interp, funct, argvals):
+    """Push a visible frame (FUNCT funct, ARGS a TUPLE view of argvals) on
+    the running PROCESS's control stack (interp._frames -- process.enter
+    swaps it per process)."""
+    fr = Frame()
+    fr.funct = funct
+    fr._argvals = argvals
+    d = interp.__dict__
+    frames = d.get("_frames")
+    if frames is None:
+        frames = interp._frames = []
+    if frames:
+        fr._below = frames[-1]
+    else:
+        fr._below = process_bottom(interp)   # ... > f > LISTEN > TOPLEVEL
+    fr._process = d.get("_current_process")
+    frames.append(fr)
+    return fr
+
+
+def process_bottom(interp):
+    """The frame under a PROCESS's first frame: MAIN's is the REP's LISTEN
+    (over TOPLEVEL); any other PROCESS has its own TOPLEVEL bottom, where the
+    FRAME walk of ITS stack ends (ch20: one control stack per PROCESS)."""
+    proc = interp.__dict__.get("_current_process")
+    if proc is None or proc is interp.__dict__.get("_main_process"):
+        from .subrs.control import _listen_frame
+        return _listen_frame(interp)
+    bot = proc.__dict__.get("_bottom")
+    if bot is None:
+        bot = Activation()
+        bot.funct = T.Atom("TOPLEVEL")
+        bot._argvals = []
+        bot._process = proc
+        bot._seq = 0
+        proc._bottom = bot
+    return bot
+
+
+def is_bottom(act):
+    """A control stack's bottom frame (FUNCT TOPLEVEL, nothing below):
+    <FRAME bottom> is the era's TOP-LEVEL-FRAME error."""
+    return act is not None and act._below is None \
+        and getattr(act.funct, "name", None) == "TOPLEVEL"
+
+
+def frames_of(interp, proc):
+    """The live control stack of *proc* (the running one's is interp._frames)."""
+    if proc is None or proc is interp.__dict__.get("_current_process"):
+        return interp.__dict__.get("_frames") or []
+    return proc.__dict__.get("_frames") or []
+
+
+def _pop_frame(interp, fr):
+    frames = interp._frames
+    if frames and frames[-1] is fr:
+        frames.pop()
+    else:                                    # a coroutine may sit above us
+        try:
+            frames.remove(fr)
+        except ValueError:
+            pass
+    fr.dead = True                           # FRAME-NO-LONGER-EXISTS from now
+
+
+def _signal(interp, e, fr):
+    """An internal error surfaced at frame *fr* -- the SUBR/FSUBR whose body
+    detected it, or the EVAL whose own checking did (16.2: "it calls ERROR ...
+    and then returns whatever the call to ERROR returns").  Offered ONCE to
+    the "ERROR" interrupt (appendix 4 / 21.8.11); then, in a session with
+    error levels, an ERROR level runs with fr the frame below it and its
+    ERRET value becomes fr's value.  Otherwise the error propagates (batch)."""
+    if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
+        raise e
+    e._offered = True
+    from .subrs.builtins2 import (canonical_args, _fire_error_interrupt,
+                                  _NO_HANDLE, _error_level)
+    args = canonical_args(interp, e, fr)
+    v = _fire_error_interrupt(interp, args)
+    if v is not _NO_HANDLE:
+        return v
+    if getattr(interp, "interactive_errors", False):
+        return _error_level(interp, args, is_error=True, unattended=e)
+    raise e
 
 # set by subrs.process when a PROCESS is in single-step mode (ch20.7.6); a no-op
 # slot otherwise, so the EVAL hot path stays a single truthy check
@@ -63,10 +165,10 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
                 _late_evlout(interp, result)
             return result
         except MDLError as e:
-            # appendix 4: an internal error offers itself ONCE to the "ERROR"
-            # interrupt (canonical name atom first), exactly as an explicit
-            # <ERROR ...> does; a handler that takes care of it supplies the
-            # failing subexpression's value via <ERRET value frame>
+            # an error raised OUTSIDE any frame's extent (a bare object's
+            # evaluation) is signalled here as a last resort: offered once to
+            # the "ERROR" interrupt (appendix 4) -- errors inside frames were
+            # signalled at their frame by _run_framed and arrive _offered
             if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
                 raise
             e._offered = True
@@ -75,6 +177,11 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             if v is not _NO_HANDLE:
                 return v
             raise
+        except RetryTransfer as tr:
+            # a RETRY whose frame no Python frame above us owns any more
+            if d > 1:
+                raise
+            raise MDLError("FRAME-NO-LONGER-EXISTS", T.Atom("RETRY"))
         except (ReturnTransfer, AgainTransfer) as tr:
             # OUTERMOST eval only: a control transfer nothing above can catch
             # must never escape as a Python exception (the oracle saw a raw
@@ -103,6 +210,20 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
 
 def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     t = type(obj)
+    tn = obj.type_name
+
+    # EVALTYPE (ch6.4.4) comes first: a TYPE -- built-in or NEWTYPE -- may
+    # be declared to evaluate as another TYPE of its TYPEPRIM (<EVALTYPE
+    # GRITCH LIST>, <EVALTYPE LIST FORM>: the 55 honours both) or by an
+    # applicable (<EVALTYPE ATOM ,LVAL>).  The table is empty in an initial
+    # MDL, so this is one dict lookup on the hot path.
+    et = interp.__dict__.get("_evaltypes")
+    if et and not interp.__dict__.get("_in_sysfn"):
+        how = et.get(tn)
+        if how is not None:
+            if isinstance(how, T.Atom):
+                return _eval_as(interp, obj, how.name)
+            return apply_evaluated(interp, how, [obj])
 
     if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr,
              T.Function, T.False_):
@@ -113,50 +234,40 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
 
     # type declarations are data, not code: a #DECL must not have its type
     # patterns (e.g. <<PRIMTYPE VECTOR> ATOM CEXIT>) evaluated/applied
-    if getattr(obj, "type_name", None) == "DECL":
+    if tn == "DECL":
         return obj
 
-    # EVAL dispatches on the TYPE, not the Python class -- the era's EVAL is
-    # a GETYP over the type word, so a LIST CHTYPEd to FORM evaluates as a
-    # form (the manual's own CHTYPE example, 6.3.4: <CHTYPE (+ 2 2) FORM>)
-    # and a FORM CHTYPEd to LIST evaluates element-wise.  Confirmed against
-    # the MDL 55 oracle (2026-08-12 report).  CHTYPE guarantees the PRIMTYPE
-    # matches, so .items is always right for these.
-    tn = getattr(obj, "type_name", None)
+    return _eval_as(interp, obj, tn, t)
+
+
+def _eval_as(interp, obj, tn, t=None):
+    """EVAL obj as an object of TYPE tn (its own, or its EVALTYPE's TYPE
+    how).  EVAL dispatches on the TYPE, not the Python class -- the era's
+    EVAL is a GETYP over the type word, so a LIST CHTYPEd to FORM evaluates
+    as a form (6.3.4) and a FORM CHTYPEd to LIST element-wise (MDL 55
+    oracle, 2026-08-12).  Element-wise evaluation as LIST/VECTOR/UVECTOR
+    builds a new structure OF THE OBJECT'S OWN TYPE (``#GRITCH (A <+ 1 5>)``
+    -> ``#GRITCH (A 6)`` on the 55).  Anything else evaluates to itself
+    (7.5: a structure of a custom TYPE with no EVALTYPE is not evaluated
+    element-wise -- which also keeps cyclic data such as the maze's CEXIT
+    exits from recursing forever)."""
+    if t is None:
+        t = type(obj)
     if tn == "FORM" and isinstance(obj, T._Seq):
         return _eval_form(interp, obj if t is T.Form else T.Form(list(obj.items)))
-
-    # Only TYPE LIST/VECTOR/UVECTOR evaluates element-wise (a new structure of
-    # the EVALs of its elements).  A structure CHTYPEd to a custom TYPE keeps its
-    # Python class but has a different type_name; per the manual (7.5) it is NOT
-    # evaluated element-wise (it has no EVALTYPE) -- it evaluates to itself.  This
-    # also avoids infinite recursion on cyclic custom structures such as the maze's
-    # CEXIT exits (which point back to their rooms).
     if tn == "LIST" and isinstance(obj, T._Seq):
-        return _eval_list_literal(interp, obj.items)
-    if t is T.Vector and tn == "VECTOR":
-        return T.Vector(_eval_seq(interp, obj.items))
-    if t is T.Uvector and tn == "UVECTOR":
-        return T.Uvector(_eval_seq(interp, obj.items))
-
-    if obj.type_name == "SEGMENT":          # reader Segment or CHTYPE'd-to-SEGMENT
+        r = _eval_framed(interp, obj, _eval_list_literal, interp, obj.items)
+        return r if obj.type_name == "LIST" else r.chtype(obj.type_name)
+    if tn == "VECTOR" and isinstance(obj, T.Vector):
+        r = _eval_framed(interp, obj, _eval_vector_literal, interp, obj)
+        return r if obj.type_name == "VECTOR" else r.chtype(obj.type_name)
+    if tn == "UVECTOR" and isinstance(obj, T.Uvector):
+        r = _eval_framed(interp, obj, _eval_uvector_literal, interp, obj)
+        return r if obj.type_name == "UVECTOR" else r.chtype(obj.type_name)
+    if tn == "SEGMENT":                     # reader Segment or CHTYPE'd-to-SEGMENT
         return _segment_value(interp, obj)
-
     if t is T.ReadEval:
         return evaluate(interp, obj.obj)
-
-    # A CHTYPEd structure (a custom TYPE whose TYPEPRIM is LIST/VECTOR/UVECTOR)
-    # is NOT evaluated element-wise.  Per the manual (7.5): EVAL of such a TYPE
-    # returns the object itself unless the TYPE has a user EVALTYPE (ch6.4.4) --
-    # then EVAL is that ``how`` applied to the object.  (The built-in EVALTYPEs,
-    # FORM and SEGMENT, are handled above; evaluating element-wise would recurse
-    # forever on cyclic data such as the maze's CEXIT exits.)
-    et = interp.__dict__.get("_evaltypes")
-    if et:
-        how = et.get(obj.type_name)
-        if how is not None and not isinstance(how, T.Atom):
-            return apply_evaluated(interp, how, [obj])
-
     return obj
 
 
@@ -228,6 +339,14 @@ def _eval_param_init(interp, form):
     return evaluate(interp, form)
 
 
+def _eval_vector_literal(interp, obj):
+    return T.Vector(_eval_seq(interp, obj.items))
+
+
+def _eval_uvector_literal(interp, obj):
+    return T.Uvector(_eval_seq(interp, obj.items))
+
+
 def _eval_list_literal(interp, items):
     """A LIST written directly: ( ... ).
 
@@ -267,10 +386,102 @@ def _segment_value(interp, seg: T.Segment):
     return _apply_form(interp, seg.items)
 
 
+def _run_framed(interp, fr, fn, *a):
+    """Run fn(*a) as the body of frame fr: catch the transfers that target
+    fr (ERRET returns, RETRY re-runs) and turn an error detected in fr's own
+    extent into a call to ERROR at fr (see _signal)."""
+    pending = None
+    while True:
+        try:
+            if pending is not None:
+                e, pending = pending, None
+                return _signal(interp, e, fr)
+            return fn(*a)
+        except ErretTransfer as t:
+            if t.target is fr:
+                return t.value
+            raise
+        except RetryTransfer as t:
+            if t.target is fr:
+                continue
+            raise
+        except MDLError as e:
+            if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
+                raise                        # signalled deeper (or unwinding)
+            pending = e
+
+
+def _opaque_call(interp, fn, args):
+    """fn(interp, args) with its dynamic extent marked opaque to the
+    resumable-frame protocol (un-instrumented applicable)."""
+    from . import resume as _R
+    with _R.opaque(interp):
+        return fn(interp, args)
+
+
+def _funct_atom(app):
+    """The ATOM naming a SUBR/FSUBR, cached on it (a frame's FUNCT)."""
+    a = app.__dict__.get("_fatom")
+    if a is None:
+        a = app._fatom = _EVAL_ATOM if app.name == "EVAL" else T.Atom(app.name)
+    return a
+
+
+def eval_frame_for(interp, obj):
+    """The frame already standing for THIS evaluation of obj, if the top
+    frame is an EVAL of exactly it -- the EVAL SUBR's own application frame
+    (``EVAL [<SQ 3>]`` is ONE frame on the era, the SUBR's; the recursion it
+    starts must not stack a second) -- else None."""
+    frames = interp.__dict__.get("_frames")
+    if frames:
+        top = frames[-1]
+        if top.funct is _EVAL_ATOM and top._argvals \
+                and top._argvals[0] is obj and not top.hidden:
+            return top
+    return None
+
+
+def _eval_framed(interp, obj, fn, *a):
+    """Evaluate structured object obj under its EVAL frame (era: EVAL is
+    MCALLed per pending evaluation -- ``EVAL [<form>]``, ``EVAL [(1 ...)]``).
+    While a PROCESS is single-stepped, the step hook has already pushed this
+    EVAL's frame (before its EVLIN break); it hands it down in _hookframe."""
+    d = interp.__dict__
+    hf = None
+    if d.get("_any_stepping"):
+        hf = d.get("_hookframe")
+        if hf is not None:
+            interp._hookframe = None
+    frames = d.get("_frames")
+    if frames is None:
+        frames = interp._frames = []
+    if hf is None and frames:
+        top = frames[-1]                     # <EVAL obj>: the SUBR's own frame
+        if top.funct is _EVAL_ATOM and top._argvals \
+                and top._argvals[0] is obj and not top.hidden:
+            hf = top
+    if hf is not None:
+        return _run_framed(interp, hf, fn, *a)
+    fr = Frame()                             # (_push_frame, inlined: hot path)
+    fr.funct = _EVAL_ATOM
+    fr._argvals = [obj]
+    fr._below = frames[-1] if frames else process_bottom(interp)
+    fr._process = d.get("_current_process")
+    frames.append(fr)
+    try:
+        return _run_framed(interp, fr, fn, *a)
+    finally:
+        if frames and frames[-1] is fr:
+            frames.pop()
+        else:
+            _pop_frame(interp, fr)
+        fr.dead = True
+
+
 def _eval_form(interp, form: T.Form):
     if not form.items:
         return T.EMPTY_FALSE
-    return _apply_form(interp, form.items, call_form=form)
+    return _eval_framed(interp, form, _apply_form, interp, form.items, form)
 
 
 def _apply_form(interp, items, call_form=None):
@@ -288,9 +499,10 @@ def _apply_form(interp, items, call_form=None):
                     app = dl(head.name)
             if app is None:
                 # applying an unbound atom: the era irritants are
-                # (UNBOUND-VARIABLE atom CALLER) -- what npck's L-HANDLER
-                # dynamic loading dispatches on (appendix 4)
-                ue.era = ("UNBOUND-VARIABLE", head.name, head.oblist, "CALLER")
+                # (UNBOUND-VARIABLE atom VALUE) on the 55 image (witnessed
+                # 2026-08-15; later releases say CALLER -- npck's L-HANDLER
+                # dynamic loading dispatches on either, appendix 4)
+                ue.era = ("UNBOUND-VARIABLE", head.name, head.oblist, "VALUE")
                 raise
     else:
         app = evaluate(interp, head)
@@ -311,21 +523,53 @@ def apply(interp, app, arg_forms, call_form=None):
     if at:
         how = at.get(getattr(app, "type_name", None))
         if how is not None:
+            if isinstance(how, T.Atom):          # "applied just like TYPE how"
+                return _apply_as_type(interp, app, how.name,
+                                      _eval_seq(interp, arg_forms))
             return apply_evaluated(interp, how, [app] + _eval_seq(interp, arg_forms))
     if type(app) is T.Fsubr:
-        if not interp.__dict__.get("_resumable"):
-            return app.fn(interp, arg_forms)
-        from . import resume as _R
-        if app.fn in _R.TRANSPARENT:         # records its own construct frame
-            return app.fn(interp, arg_forms)
-        with _R.opaque(interp):              # un-instrumented: honest opacity
-            return app.fn(interp, arg_forms)
+        # the FSUBR's frame: FUNCT its name, ARGS the one LIST of raw forms
+        # (era: ``COND [((<+ 1 A> 2))]``, ``REPEAT [(((F <FRAME>)) ...)]``)
+        fr = _push_frame(interp, _funct_atom(app), [T.List(list(arg_forms))])
+        try:
+            if not interp.__dict__.get("_resumable"):
+                return _run_framed(interp, fr, app.fn, interp, arg_forms)
+            from . import resume as _R
+            if app.fn in _R.TRANSPARENT:     # records its own construct frame
+                return _run_framed(interp, fr, app.fn, interp, arg_forms)
+            return _run_framed(interp, fr, _opaque_call, interp, app.fn,
+                               arg_forms)
+        finally:
+            _pop_frame(interp, fr)
     if type(app) is T.Subr:
+        if len(arg_forms) == 1 and type(arg_forms[0]) is T.Atom \
+                and app.name in _ATOM_ARG_FAST:
+            # the era EVAL's fast path for <LVAL atom> / <GVAL atom> (what
+            # .X and ,X read as): the ATOM is pushed unevaluated -- so the
+            # manual's <EVALTYPE 'ATOM ,EVAL> undo works with ,EVAL bare
+            # while atoms evaluate as LVALs.  The frame still exists (era:
+            # LVAL [Q] over EVAL [.Q]).
+            vals = [arg_forms[0]]
+            fr = _push_frame(interp, _funct_atom(app), vals)
+            try:
+                return _run_framed(interp, fr, app.fn, interp, vals)
+            finally:
+                _pop_frame(interp, fr)
         if not interp.__dict__.get("_resumable"):
-            return app.fn(interp, _eval_seq(interp, arg_forms))
+            vals = _eval_seq(interp, arg_forms)
+            fr = _push_frame(interp, _funct_atom(app), vals)   # ``+ [A 1]``
+            try:
+                return _run_framed(interp, fr, app.fn, interp, vals)
+            finally:
+                _pop_frame(interp, fr)
         from . import resume as _R
         if app.fn in _R.TRANSPARENT:
-            return app.fn(interp, _eval_seq(interp, arg_forms))
+            vals = _eval_seq(interp, arg_forms)
+            fr = _push_frame(interp, _funct_atom(app), vals)
+            try:
+                return _run_framed(interp, fr, app.fn, interp, vals)
+            finally:
+                _pop_frame(interp, fr)
         # the resumable-frame call record: arg position while evaluating,
         # then the fn's dynamic extent marked opaque
         vals = []
@@ -339,8 +583,12 @@ def apply(interp, app, arg_forms, call_form=None):
                 else:
                     vals.append(evaluate(interp, f))
             rec[5] = "applied"
-            with _R.opaque(interp):
-                return app.fn(interp, vals)
+            fr = _push_frame(interp, _funct_atom(app), vals)
+            try:
+                return _run_framed(interp, fr, _opaque_call, interp, app.fn,
+                                   vals)
+            finally:
+                _pop_frame(interp, fr)
         finally:
             _R.pop(interp, rec)
     if type(app) is T.Function:
@@ -356,6 +604,10 @@ def apply(interp, app, arg_forms, call_form=None):
         finally:
             for name, bid in reversed(bound):
                 interp.unbind(name, bid)
+    if getattr(app, "type_name", None) in ("FUNCTION", "MACRO") \
+            and isinstance(app, T._Seq):
+        # a LIST CHTYPEd to FUNCTION/MACRO (6.3.4): the same data, applied
+        return apply(interp, _as_function(app), arg_forms, call_form=call_form)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
     if type(app) is T.Fix and app.type_name == "FIX":
@@ -416,6 +668,27 @@ def apply(interp, app, arg_forms, call_form=None):
     raise MDLError("not applicable", app)
 
 
+def _as_function(obj):
+    """A FUNCTION/MACRO object over the data of a LIST CHTYPEd to that TYPE."""
+    fn = T.Function(list(obj.items))
+    fn.type_name = obj.type_name
+    fn.actname = None
+    return fn
+
+
+def _apply_as_type(interp, app, tname, vals):
+    """<APPLYTYPE type how> with a TYPE how (6.4.4): app is applied "just
+    like" an object of TYPE tname -- a FIX indexes (NTH/PUT), a FUNCTION/
+    MACRO runs the same data as one; nothing else is applicable."""
+    if tname == "FIX" and isinstance(app, T.Fix):
+        return _apply_index(interp, app.value, vals)
+    if tname in ("FUNCTION", "MACRO") and isinstance(app, T._Seq):
+        fn = _as_function(app)
+        fn.type_name = tname
+        return apply_evaluated(interp, fn, vals)
+    raise MDLError("not applicable", app)
+
+
 def _apply_index(interp, idx, args, decl=None):
     struct = args[0]
     # 14.8: an OFFSET's STRUCTURED argument "must match the Pattern contained in
@@ -464,21 +737,32 @@ def apply_evaluated(interp, app, args):
     if at:
         how = at.get(getattr(app, "type_name", None))
         if how is not None and how is not app:    # guard self-reference
+            if isinstance(how, T.Atom):
+                return _apply_as_type(interp, app, how.name, list(args))
             return apply_evaluated(interp, how, [app] + list(args))
     if type(app) is T.Fsubr:
-        if interp.__dict__.get("_resumable"):
-            from . import resume as _R
-            if app.fn not in _R.TRANSPARENT:
-                with _R.opaque(interp):           # honest opacity (as apply)
-                    return app.fn(interp, args)
-        return app.fn(interp, args)               # rare; pass through
+        fr = _push_frame(interp, _funct_atom(app), [T.List(list(args))])
+        try:
+            if interp.__dict__.get("_resumable"):
+                from . import resume as _R
+                if app.fn not in _R.TRANSPARENT:  # honest opacity (as apply)
+                    return _run_framed(interp, fr, _opaque_call, interp,
+                                       app.fn, args)
+            return _run_framed(interp, fr, app.fn, interp, args)   # rare
+        finally:
+            _pop_frame(interp, fr)
     if type(app) is T.Subr:
-        if interp.__dict__.get("_resumable"):
-            from . import resume as _R
-            if app.fn not in _R.TRANSPARENT:
-                with _R.opaque(interp):
-                    return app.fn(interp, list(args))
-        return app.fn(interp, list(args))
+        vals = list(args)
+        fr = _push_frame(interp, _funct_atom(app), vals)
+        try:
+            if interp.__dict__.get("_resumable"):
+                from . import resume as _R
+                if app.fn not in _R.TRANSPARENT:
+                    return _run_framed(interp, fr, _opaque_call, interp,
+                                       app.fn, vals)
+            return _run_framed(interp, fr, app.fn, interp, vals)
+        finally:
+            _pop_frame(interp, fr)
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, args)
@@ -492,6 +776,9 @@ def apply_evaluated(interp, app, args):
         finally:
             for name, bid in reversed(bound):
                 interp.unbind(name, bid)
+    if getattr(app, "type_name", None) in ("FUNCTION", "MACRO") \
+            and isinstance(app, T._Seq):
+        return apply_evaluated(interp, _as_function(app), args)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, list(args), app.decl)
     if type(app) is T.Fix:
@@ -587,6 +874,13 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     argvals = []                             # the call's arguments (for the FRAME)
     pushed_frame = False
     _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
+    _sys = None
+    if interp.__dict__.get("_evaltypes"):
+        # a FUNCTION standing for compiled era code (pkgsys marks the boot
+        # library's) binds and runs without EVAL dispatch, as its NBIN would;
+        # an ordinary FUNCTION it applies gets the dispatch back
+        _sys = interp.__dict__.get("_in_sysfn", False)
+        interp._in_sysfn = bool(getattr(fn, "_sysfn", False))
     try:
         # 9.2: ALL supplied arguments EVAL in the caller's environment before
         # ANY parameter is bound (they're the frame's TUPLE first) -- era code
@@ -686,20 +980,18 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             else:
                 push(name, pay)
 
-        act.funct = getattr(fn, "_defname", None)        # FRAME info (ch16)
+        act.funct = getattr(fn, "_defname", None)        # (the DEFINEd name)
         act.args = T.Vector(argvals).chtype("TUPLE")
         act.args._activation = act                       # frame's arg TUPLE (§9.2.1)
+        # A FUNCTION application has NO frame of its own on the era's control
+        # stack -- EVAL applies it inline, so the frame that stands for it is
+        # its calling form's ``EVAL [<F 1>]`` (witnessed on the 55, 2026-08-15:
+        # ``<F 1>`` -> ERROR / EVAL [<ERROR FOO>] / EVAL [<F 1>] / LISTEN).
+        # The Activation still goes on the frame list -- bindings are tagged
+        # with it and ENVIRONMENTs threshold on it -- but hidden from the walk.
+        act.hidden = True
         _frames = interp.__dict__.setdefault("_frames", [])
-        # link to the caller's Activation so <FRAME f> can walk down the control
-        # stack even after f's own call has returned (FRM/FRAMES, ch16.3.3) -- the
-        # live list is popped on return, but the chain persists.
-        if _frames:
-            act._below = _frames[-1]
-        else:
-            # a call made from the REP sits ABOVE the REP's LISTEN frame
-            # (16.3.3): the downward walk shows ... > F1 > LISTEN > TOPLEVEL
-            from .subrs.control import _listen_frame
-            act._below = _listen_frame(interp)
+        act._below = _frames[-1] if _frames else process_bottom(interp)
         act._process = interp.__dict__.get("_current_process")   # its stack (ch20.8)
         _frames.append(act)
         pushed_frame = True
@@ -763,6 +1055,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             if pushed_decl:
                 interp._decl_stack.pop()
     finally:
+        if _sys is not None:
+            interp._in_sysfn = _sys
         if _opa:                             # binder never reached the record
             interp._opaque -= 1
         interp._tuple_sp = _tsp              # pop the frame's TUPLEs (9.2.1):
@@ -948,7 +1242,7 @@ def _env_ref(interp, env):
     can be used in place of an ENVIRONMENT in any application" -- the
     environment current at its topmost frame).  (None, None) if unusable."""
     if isinstance(env, T.Process):
-        for fr in reversed(interp.__dict__.get("_frames", ())):
+        for fr in reversed(frames_of(interp, env)):
             if getattr(fr, "_process", None) is env and not fr.dead:
                 return fr._seq, env
         return 0, env                            # no frames yet: only its own cells

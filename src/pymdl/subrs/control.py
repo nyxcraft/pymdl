@@ -153,6 +153,8 @@ def f_define(interp, forms):
     _check_redefine(interp, name)
     fn = _make_function(forms[1:])
     fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
+    if interp.__dict__.get("_sys_load"):
+        fn._sysfn = True            # stands for compiled era code (pkgsys)
     interp.setg(name.name, fn, name.oblist)
     return name
 
@@ -220,18 +222,15 @@ def _run_prog(interp, forms, loop):
 
     act = Activation(actname)
     act._process = interp.__dict__.get("_current_process")
-    # A PROG/REPEAT is an APPLICATION and owns a control-stack frame in the
-    # era, so it goes on the frame chain like a FUNCTION's activation does
-    # (eval._apply_function).  Two things depend on this: FRM/FRAMES walks
-    # list PROG frames (ch16), and env.bind() tags these bindings with THIS
-    # frame -- with no frame the tag was None, _fseq(None) == 0, and a
-    # top-level PROG's locals stayed visible at the LISTEN threshold, which
-    # is the oracle's <LVAL X <FRAME>> row (2026-08-12 FRAME report).
+    # A PROG/REPEAT is an FSUBR application, and its control-stack frame is
+    # the one eval.apply pushed for it (``PROG [(() ...)]`` on the era, ARGS
+    # the raw form list); env.bind() tags these bindings with that frame.
+    # The activation itself is the RETURN/AGAIN/GO target: it stands for
+    # that frame (hidden, linked below to it), like a FUNCTION's does.
     act.funct = T.Atom("REPEAT" if loop else "PROG")
+    act.hidden = True
     _fl = interp.__dict__.setdefault("_frames", [])
-    act._below = _fl[-1] if _fl else _listen_frame(interp)
-    _fl.append(act)
-    pushed_frame = True
+    act._below = _fl[-1] if _fl else _ev.process_bottom(interp)
     bound = []
     pushed_decl = False
     _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
@@ -319,15 +318,6 @@ def _run_prog(interp, forms, loop):
             interp._decl_stack.pop()
         for name, bid in reversed(bound):
             interp.unbind(name, bid)
-        # pop this PROG's frame (mirrors eval._apply_function: a suspended
-        # PROCESS may have pushed frames above us, so remove, don't blind-pop)
-        if _fl and _fl[-1] is act:
-            _fl.pop()
-        else:
-            try:
-                _fl.remove(act)
-            except ValueError:
-                pass
         act.dead = True
 
 
@@ -356,9 +346,9 @@ def resume_prog(interp, rec, inner):
     act = Activation(actname)
     act._process = interp.__dict__.get("_current_process")
     act.funct = T.Atom("REPEAT" if loop else "PROG")
+    act.hidden = True                        # stands for the PROG's frame
     _fl = interp.__dict__.setdefault("_frames", [])
-    act._below = _fl[-1] if _fl else _listen_frame(interp)
-    _fl.append(act)
+    act._below = _fl[-1] if _fl else _ev.process_bottom(interp)
     act.is_prog = True
     act.body = body
     if actname:
@@ -403,8 +393,6 @@ def resume_prog(interp, rec, inner):
     finally:
         act.dead = True
         interp.activations.pop()
-        if _fl and _fl[-1] is act:
-            _fl.pop()
         for name, bid in reversed(bound):
             try:
                 interp.unbind(name, bid)
@@ -843,12 +831,23 @@ def _act_atom(act):
 
 
 # --- frames / stack introspection (ch16) -----------------------------------
-# Every FUNCTION application pushes its Activation onto interp._frames (see
-# eval._apply_function); these expose that stack as MDL FRAME objects.
+# The control stack is interp._frames (eval._push_frame): a visible frame per
+# pending EVAL of a structured object, per SUBR/FSUBR application and per
+# ERROR/LISTEN level, plus each FUNCTION's Activation marked ``hidden`` (the
+# era gives a FUNCTION application no frame of its own; its calling form's
+# EVAL frame stands for it).  These expose that stack as MDL FRAME objects.
+
+def _visible(act):
+    """The frame a (possibly hidden) Activation stands for."""
+    while act is not None and act.hidden:
+        act = act._below
+    return act
+
 
 def _frame_obj(act):
     """Wrap an Activation as a FRAME object: an ATOM CHTYPEd to FRAME, named
     after the applied function so it PRINTs as ``#FRAME funcname`` (ch16)."""
+    act = _visible(act)
     nm = act.funct.name if isinstance(act.funct, T.Atom) else "FRAME"
     a = T.Atom(nm)
     a._frame = act
@@ -909,63 +908,75 @@ def _top_frame(interp):
     for nm in ("LERR ", "LERR"):
         if interp.assigned(nm):
             v = interp.lval(nm)
-            fr = getattr(v, "_frame", None)
+            # a FRAME, or an ACTIVATION standing for its construct's frame
+            # (INQUIRE's <PROG LERR\ !-INTERRUPTS ...>, DEBUGR's BREAKR
+            # "ACT" LERR\ !-INTERRUPTS)
+            fr = getattr(v, "_frame", None) or getattr(v, "_activation", None)
             if fr is not None:
-                return fr
+                return _visible(fr)
     errs = getattr(interp, "_error_frames", [])
     if errs:
         return errs[-1]
     return _listen_frame(interp)
 
 
-def _frame_arg(interp, args, idx):
-    """The Activation named by args[idx] (a FRAME or ACTIVATION), else the top."""
+def _frame_arg(interp, args, idx, who="FRAME"):
+    """The (visible) frame named by args[idx] -- a FRAME, an ACTIVATION or an
+    ENVIRONMENT (each stands for the frame of the construct that made it), or
+    a PROCESS (its topmost frame) -- else the top.  Anything else is the
+    era's WTYP1: FIRST-ARG-WRONG-TYPE (main.mcr342 OKFRT)."""
     if len(args) > idx:
         a = args[idx]
         if hasattr(a, "_frame"):
-            return a._frame
+            return _visible(a._frame)
         if hasattr(a, "_activation"):
-            return a._activation
-    return _top_frame(interp)
+            return _visible(a._activation)
+        if getattr(a, "_env_frame", None) is not None:
+            return _visible(a._env_frame)
+        if isinstance(a, T.Process):
+            for act in reversed(_ev.frames_of(interp, a)):
+                if getattr(act, "_process", None) is a and not act.dead \
+                        and not act.hidden:
+                    return act
+            return _toplevel_frame(interp)
+        raise MDLError("FIRST-ARG-WRONG-TYPE", T.Atom(who))
+    return _visible(_top_frame(interp))
 
 
 @subr("FRAME")
 def s_frame(interp, args):
-    """<FRAME [frame]> — given a FRAME, the one stacked BEFORE it (a level deeper,
-    bottoming out at the TOPLEVEL frame); with no argument, the topmost ERROR/
-    LISTEN frame (LERR), else the topmost application frame (ch16.3.3).  Given a
-    PROCESS, the topmost frame of THAT process's stack (ch20.8)."""
+    """<FRAME [frame]> -- given a FRAME, the one stacked BEFORE it (a level
+    deeper; past the bottom, the TOPLEVEL frame, is an error: main.mcr342's
+    TOPLOSE, witnessed on the 55); with no argument, the topmost ERROR/LISTEN
+    frame (LERR) (ch16.3.3).  Given a PROCESS, the topmost frame of THAT
+    process's stack (ch20.8)."""
     if args and isinstance(args[0], T.Process):
-        for act in reversed(getattr(interp, "_frames", [])):
-            if getattr(act, "_process", None) is args[0] and not act.dead:
-                return _frame_obj(act)
-        return _frame_obj(_toplevel_frame(interp))
-    if args and (hasattr(args[0], "_frame") or hasattr(args[0], "_activation")):
+        return _frame_obj(_frame_arg(interp, args, 0))
+    if args:
         act = _frame_arg(interp, args, 0)
-        if act is getattr(interp, "_toplevel_act", None):
-            # the walk "bottoms out at the TOPLEVEL frame" (16.3.3): a
-            # CLAMP, not an error -- era code over-walks it as routine
-            # setup (INQUIRE's <FRAME <FRAME <FRAME>>> from a fresh PROG),
-            # so going past the bottom answers the bottom
-            return _frame_obj(act)
-        # follow the caller chain set at push (eval._apply_function); this works
+        if _ev.is_bottom(act):
+            raise MDLError("TOP-LEVEL-FRAME", T.Atom("FRAME"))
+        # follow the caller chain set at push (eval._push_frame); this works
         # even after act's own call returned and left the live _frames list.
-        below = getattr(act, "_below", None)
+        below = _visible(getattr(act, "_below", None))
         return _frame_obj(below if below is not None else _toplevel_frame(interp))
     return _frame_obj(_top_frame(interp))
 
 
 @subr("ARGS")
 def s_args(interp, args):
-    """<ARGS frame> — the argument TUPLE of that frame's call (ch16)."""
-    act = _frame_arg(interp, args, 0)
+    """<ARGS frame> -- the argument TUPLE of that frame's call (ch16): a
+    SUBR's evaluated arguments, an FSUBR's one LIST of raw forms, an EVAL's
+    one object.  It is a view of the live argument list, so a PUT into it
+    is what <RETRY frame> re-applies."""
+    act = _frame_arg(interp, args, 0, "ARGS")
     return act.args if act.args is not None else T.Vector([]).chtype("TUPLE")
 
 
 @subr("FUNCT")
 def s_funct(interp, args):
-    """<FUNCT frame> — the ATOM whose value was applied in that frame (ch16)."""
-    act = _frame_arg(interp, args, 0)
+    """<FUNCT frame> -- the ATOM whose value was applied in that frame (ch16)."""
+    act = _frame_arg(interp, args, 0, "FUNCT")
     return act.funct if isinstance(act.funct, T.Atom) else T.False_()
 
 

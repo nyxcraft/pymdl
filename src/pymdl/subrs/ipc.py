@@ -225,7 +225,7 @@ def s_ipc_handler(interp, args):
         act = Activation(None)
         act.funct = T.Atom("IPC-HANDLER")
         frames = interp.__dict__.setdefault("_frames", [])
-        act._below = frames[-1] if frames else None
+        act._below = frames[-1] if frames else _ev.process_bottom(interp)
         act._process = interp.__dict__.get("_current_process")
         frames.append(act)
         try:

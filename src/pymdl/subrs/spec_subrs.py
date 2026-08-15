@@ -618,23 +618,21 @@ def s_fload(interp, args):
 
 @subr("PRINTTYPE")
 def s_printtype(interp, args):
-    """<PRINTTYPE type [how]> (ch6.4.4): declare how a TYPE PRINTs.  With ``how`` (an
-    applicable that PRINCs the object; the SUBR PRINT/PRIN1 means "no special
-    treatment"), PRINT/PRIN1/PRINC of an object of that TYPE run ``how`` and use its
-    output.  With only ``type``, returns the current ``how`` or #FALSE."""
-    if not args:
-        return T.False_()
-    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
-    table = interp.__dict__.setdefault("_printtypes", {})
-    if len(args) < 2:
-        return table.get(tn, T.False_())
-    how = args[1]
-    # PRINT/PRIN1 (the SUBRs) mean "no special treatment": clear any registration
-    if isinstance(how, T.Subr) and how.name in ("PRINT", "PRIN1"):
-        table.pop(tn, None)
-    else:
-        table[tn] = how
-    return args[0]
+    """<PRINTTYPE type [how]> (ch6.4.4): declare how a TYPE PRINTs -- as
+    another TYPE of the same TYPEPRIM (``<PRINTTYPE TIME FIX>``: 5000, the
+    built-in printer for FIX, not FIX's own PRINTTYPE), or by an applicable
+    that PRINCs the object.  The SUBR PRINT means "no special treatment".
+    With only ``type``: the registration; a built-in TYPE, or a NEWTYPE of
+    PRIMTYPE WORD, answers itself (the 55: FIX -> FIX, TIME -> TIME, a
+    fresh GRITCH -> #FALSE)."""
+    from .builtins2 import _register_how
+    from .type_ops import _typeprim_of
+    r = _register_how(interp, args, "_printtypes", ("PRINT",), "PRINTTYPE")
+    if len(args) < 2 and T.is_false(r):
+        tn = args[0].name
+        if tn in _BUILTIN_PRIMTYPE or _typeprim_of(interp, tn) == "WORD":
+            return args[0]
+    return r
 
 
 @subr("VALID-TYPE?")

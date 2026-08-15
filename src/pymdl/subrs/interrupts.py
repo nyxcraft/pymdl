@@ -285,7 +285,8 @@ def _run_handlers(interp, ih, hargs):
                 from ..env import DismissTransfer
                 saved = getattr(interp, "_current_process", None)
                 if run_in is not None:
-                    interp._current_process = run_in
+                    from .process import enter
+                    enter(interp, run_in)
                 interp._in_handler = getattr(interp, "_in_handler", 0) + 1
                 try:
                     r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
@@ -293,8 +294,8 @@ def _run_handlers(interp, ih, hargs):
                     r = dt.value                 # <DISMISS val> ended the handler
                 finally:
                     interp._in_handler -= 1
-                    if run_in is not None:
-                        interp._current_process = saved
+                    if run_in is not None and saved is not None:
+                        enter(interp, saved)
             if _is(r, "DISMISS"):                # a handler dismissed the rest
                 break
     finally:

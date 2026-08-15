@@ -835,8 +835,11 @@ _RSUBR_TYPES = ("RSUBR", "RSUBR-ENTRY", "QUICK-RSUBR", "QUICK-ENTRY")
 
 
 def is_applicable(obj: Object) -> bool:
+    tn = getattr(obj, "type_name", None)
     return (isinstance(obj, APPLICABLE_TYPES)
-            or getattr(obj, "type_name", None) in _RSUBR_TYPES)
+            or tn in _RSUBR_TYPES
+            # a LIST CHTYPEd to FUNCTION/MACRO IS one (6.3.4: same data part)
+            or (tn in ("FUNCTION", "MACRO") and isinstance(obj, _Seq)))
 
 
 def is_applicable_form(obj: Object) -> bool:
@@ -915,6 +918,16 @@ class Process(Object):
         self.stepping_by = None         # the PROCESS that 1STEP'd this one (ch20.7.6)
         self.eval_depth = 0             # EVAL nesting while single-stepping
         self.dismiss_floor = None       # depth below which a DISMISS suppresses breaks
+
+    def __getstate__(self):
+        # a greenlet stack cannot serialize (SAVE/deepcopy): the copied
+        # PROCESS is a husk -- resume.unsafe_reason warns at SAVE time,
+        # and a restored suspended PROCESS reads DEAD, not a live lie
+        st = dict(self.__dict__)
+        if st.get("_greenlet") is not None:
+            st["_greenlet"] = None
+            st["state"] = "DEAD"
+        return st
 
 
 def is_false(obj: Object) -> bool:

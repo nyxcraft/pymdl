@@ -33,6 +33,18 @@ def _greenlet():
     return greenlet
 
 
+def enter(interp, proc):
+    """Make *proc* the running PROCESS: interp._current_process, and
+    interp._frames becomes ITS control stack (ch20: each PROCESS has its own;
+    the FRAME walk of one never crosses into another's, and DEBUGR's
+    FRAME-COUNT of the stepped process sees only that process's EVAL frames)."""
+    interp._current_process = proc
+    fl = proc.__dict__.get("_frames")
+    if fl is None:
+        fl = proc._frames = []
+    interp._frames = fl
+
+
 def _init(interp):
     """Set up MAIN as the running PROCESS (pure stdlib; no greenlet needed yet)."""
     if getattr(interp, "_main_process", None) is not None:
@@ -42,7 +54,8 @@ def _init(interp):
     main.started = True
     main._greenlet = None                    # captured lazily on first RESUME
     interp._main_process = main
-    interp._current_process = main
+    main._frames = interp.__dict__.setdefault("_frames", [])   # MAIN's stack
+    enter(interp, main)
     interp._proc_counter = 1
     interp.setg("THIS-PROCESS", main)
     interp.set_lval("THIS-PROCESS", main)    # appendix-5: <SET THIS-PROCESS <SETG ...>>
@@ -107,7 +120,7 @@ def _proc_body(interp, proc, first_value):
     proc.state = "DEAD"
     back.state = "RUNNING"
     back.error = err
-    interp._current_process = back
+    enter(interp, back)
     back._greenlet.switch(result)            # hand control back; never returns
 
 
@@ -129,7 +142,7 @@ def _switch(interp, target, value):
     target.state = "RUNNING"
     if target is not interp._main_process:       # <MAIN> never has a resumer (ch20.7.2/.4)
         target.resumer = cur
-    interp._current_process = target
+    enter(interp, target)
     back = target._greenlet.switch(value)    # -> target; returns when resumed
     if cur.error is not None:
         e = cur.error
@@ -170,6 +183,8 @@ def s_process(interp, args):
     interp._proc_counter += 1
     p = T.Process(interp._proc_counter, args[0])
     p._greenlet = None
+    import weakref
+    interp.__dict__.setdefault("_procs", weakref.WeakSet()).add(p)
     # ch20: from now on binding visibility is per-PROCESS (one process's LVALs
     # are invisible to another except via the 20.8 env-arg SUBRs)
     interp._multiproc = True
@@ -261,12 +276,16 @@ def _stepped_evaluate(interp, obj):
     # steppers count them -- DEBUGR's FRAME-COUNT walks <FRAME <RESUMER>> tallying
     # frames whose FUNCT is EVAL to derive the display depth.  Only while stepped.
     from ..env import Activation
-    act = Activation(None)
-    act.funct = T.Atom("EVAL")
     frames = interp.__dict__.setdefault("_frames", [])
-    act._below = frames[-1] if frames else None
-    act._process = proc
-    frames.append(act)
+    act = _ev.eval_frame_for(interp, obj)    # <EVAL obj>'s own frame stands
+    own = act is None
+    if own:
+        act = Activation(None)
+        act.funct = _ev._EVAL_ATOM
+        act._argvals = [obj]
+        act._below = frames[-1] if frames else _ev.process_bottom(interp)
+        act._process = proc
+        frames.append(act)
     try:
         suppressed = proc.dismiss_floor is not None and d > proc.dismiss_floor
         if not suppressed:
@@ -280,7 +299,13 @@ def _stepped_evaluate(interp, obj):
             r = _switch(interp, proc.stepping_by, tup)
             if proc.stepping_by is not None and getattr(r, "type_name", None) == "DISMISS":
                 proc.dismiss_floor = d
-        result = _ev._evaluate(interp, obj)
+        # this EVAL's frame is already up: the evaluator's own EVAL-frame
+        # push (eval._eval_framed) reuses it instead of stacking a second
+        interp._hookframe = act
+        try:
+            result = _ev._evaluate(interp, obj)
+        finally:
+            interp._hookframe = None
         if proc.stepping_by is not None and not (
                 proc.dismiss_floor is not None and d > proc.dismiss_floor):
             tup = T.Vector([T.Atom("EVLOUT"), result]).chtype("TUPLE")
@@ -289,13 +314,8 @@ def _stepped_evaluate(interp, obj):
                 proc.dismiss_floor = None
         return result
     finally:
-        if frames and frames[-1] is act:
-            frames.pop()
-        else:
-            try:
-                frames.remove(act)
-            except ValueError:
-                pass
+        if own:
+            _ev._pop_frame(interp, act)
         act.dead = True
         proc.eval_depth -= 1
 

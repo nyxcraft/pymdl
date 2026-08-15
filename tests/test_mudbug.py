@@ -103,9 +103,13 @@ def test_frames_walks_the_control_stack():
     ip.out = None
     out = buf.getvalue()
     assert r == "TOPLEVEL"                       # the ERRET's value
-    assert "F2\t#TUPLE [7 99]" in out            # the erring frames with their args
-    assert "F1\t#TUPLE [7]" in out
-    assert "ERROR" in out                        # the walk starts at the ERROR level
+    # the 55's chain (2026-08-15): a FUNCTION application has no frame of
+    # its own -- the EVAL of its calling form stands for it
+    assert "0 ERROR\t#TUPLE [BREAK!-INTERRUPTS]" in out   # the walk starts at the level
+    assert "1 EVAL\t#TUPLE [<ERROR BREAK!-INTERRUPTS>]" in out
+    assert "2 EVAL\t#TUPLE [<F2 .A 99>]" in out
+    assert "3 EVAL\t#TUPLE [<F1 7>]" in out
+    assert "4 LISTEN\t#TUPLE []" in out
 
 
 def test_frand_ampersand_printer():
@@ -229,7 +233,9 @@ def test_frmsp_framesp_lists_process_frames():
     ip.out = None
     out = buf.getvalue()
     assert r == "TOPLEVEL"
-    assert "H2\t#TUPLE [6 88]" in out and "H1\t#TUPLE [6]" in out
+    # the 55's chain: FUNCTION applications show as the EVAL of their
+    # calling form (2026-08-15); FRAMESP's own interpreted frames precede
+    assert "EVAL\t#TUPLE [<H2 .A 88>]" in out and "EVAL\t#TUPLE [<H1 6>]" in out
 
 
 def test_debugr_loads_and_debug_is_applicable():
@@ -301,11 +307,19 @@ def test_debugr_one_step_display():
     ip.out = None
     assert r == "9"                                   # the stepped target's value
     out = buf.getvalue()
-    assert "1=> <SET OBJ!-IDEBUGR <EVAL .OBJ!-IDEBUGR>>" in out   # level entry
-    assert "3=> <SQ 3>" in out                        # nested entries at real depths
-    assert "4=> <* .X .X>" in out
-    assert "5:  .X" in out                            # FORM-FAST short-form display
-    assert "4<= 9" in out                             # level exit with the result
+    # Depths are FRAME-COUNTs of EVAL frames on MAIN's control stack relative
+    # to the count at BEGIN-CHAR.  The MDL 55 (compiled DEBUGR from LIBMUD,
+    # 2026-08-15) shows ``1=> <SQ 3>``: its compiled DEBUG adds no EVAL frames
+    # of its own.  DEBUG runs INTERPRETED here, so its <SET OBJ <EVAL .OBJ>>
+    # and <EVAL .OBJ> are visible steps and the count sits one higher from
+    # <SQ 3> down -- an interpreted-tool artifact (the compiled FR& NBIN,
+    # test_era_binaries, walks the exact era chain).
+    assert "0=> <SET OBJ!-IDEBUGR <EVAL .OBJ!-IDEBUGR>>" in out   # level entry
+    assert "1=> <EVAL .OBJ!-IDEBUGR>" in out
+    assert "2=> <SQ 3>" in out                        # nested entries at real depths
+    assert "3=> <* .X .X>" in out
+    assert "4:  .X" in out                            # FORM-FAST short-form display
+    assert "3<= 9" in out                             # level exit with the result
 
 
 def test_dfl_loads_named_functions_from_source(tmp_path):

@@ -774,8 +774,14 @@ def _load_resilient(interp, path):
         text = f.read().replace("\x00", "")
     r = Reader(text, interp)
     n = len(text)
-    with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
-     while True:
+    # the FUNCTIONs defined here stand for era code that was COMPILED (the
+    # LIBMUD npck fbin): DEFINE marks them so an EVALTYPE/APPLYTYPE laid on a
+    # built-in TYPE by user code (<EVALTYPE ATOM ,LVAL>) does not reach into
+    # them -- compiled code carries no EVAL dispatch (pymac-peer doctrine)
+    interp._sys_load = getattr(interp, "_sys_load", 0) + 1
+    try:
+     with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
+      while True:
         try:
             r._skip_ws()
         except Exception:
@@ -807,6 +813,8 @@ def _load_resilient(interp, path):
                 print("  [load-skip] %s @%d <%s ...>: %s"
                       % (os.path.basename(path), start, head,
                          str(exc)[:80]))
+    finally:
+        interp._sys_load -= 1
 
 
 def install_package_system(interp) -> bool:

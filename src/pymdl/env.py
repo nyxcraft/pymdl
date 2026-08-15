@@ -65,6 +65,11 @@ _COMPILER_DIRECTIVES = frozenset((
 # separate stub for them -- they are covered by the drivers above.
 
 
+# the FSUBR applications whose frames own bindings (SPECIAL-CHECK's "same
+# invocation" test walks to the nearest of these or a FUNCTION's activation)
+_BINDER_FRAMES = frozenset(("PROG", "REPEAT", "BIND"))
+
+
 # Sentinel for an LVAL binding that exists but has no value yet -- an "AUX" or
 # "OPTIONAL" parameter (or a PROG/REPEAT AUX) given no default.  In MDL such an
 # atom is BOUND but UNASSIGNED: <ASSIGNED? X> is false and .X errors until SET.
@@ -149,32 +154,69 @@ class MapRet(Exception):
 ANY_OWNER = object()
 
 
-class Activation:
-    """A target for RETURN/AGAIN — one per PROG/REPEAT/FUNCTION entry.
+# the frame-creation clock: caller._seq < callee._seq (ENVIRONMENT thresholds,
+# ch9.7).  A one-cell list is the cheapest mutable counter on the hot path.
+_SEQ = [0]
 
-    For FUNCTION entries it also records the call as a FRAME (ch16): ``funct``
-    (the applied ATOM) and ``args`` (the argument TUPLE).  PROG/REPEAT entries
-    set ``is_prog`` and keep their ``body`` (for GO/TAG, ch10.4); ``dead`` marks
-    a frame whose call has returned (so TAGs/ACTIVATIONs into it go illegal)."""
-    __slots__ = ("name", "funct", "args", "is_prog", "body", "dead", "_below",
-                 "_seq", "_process", "_decls")
-    _counter = 0
+
+class Frame:
+    """A control-stack FRAME record (ch16) -- the hot-path base of Activation
+    (every SUBR/FSUBR application and pending EVAL pushes one)."""
+    __slots__ = ("funct", "_args", "_argvals", "dead", "hidden", "_below",
+                 "_seq", "_process")
+
+    def __init__(self):
+        self.funct = None
+        self._args = None
+        self._argvals = None
+        self.dead = False
+        self.hidden = False
+        self._below = None      # caller's frame (FRAME control-stack chain)
+        self._process = None    # the PROCESS whose stack this frame is on (ch20.8)
+        _SEQ[0] += 1
+        self._seq = _SEQ[0]
+
+    @property
+    def args(self):
+        a = self._args
+        if a is None and self._argvals is not None:
+            from . import types as T
+            a = T.Vector().chtype("TUPLE")     # a TUPLE VIEW of the live list
+            a.store = self._argvals
+            self._args = a
+        return a
+
+    @args.setter
+    def args(self, value):
+        self._args = value
+
+
+class Activation(Frame):
+    """A target for RETURN/AGAIN -- one per PROG/REPEAT/FUNCTION entry -- and
+    the control-stack FRAME record (ch16).
+
+    The era's control stack (main.mcr342 / eval.mcr111, witnessed on the 55
+    image 2026-08-15) has a FRAME for every MCALL: each pending EVAL of a
+    structured object (``EVAL [<form>]``), each SUBR/FSUBR application
+    (``+ [A 1]``, ``COND [((...))]``), and each ERROR/LISTEN level; a FUNCTION
+    application has NO frame of its own (EVAL applies it inline), so the
+    frame that stands for it is the ``EVAL [<F 1>]`` of its calling form.
+    pymdl keeps a FUNCTION's Activation on the frame list for the binding/
+    ENVIRONMENT machinery but marks it ``hidden``: the FRAME walk skips it.
+
+    ``funct`` is the applied ATOM, ``args`` the argument TUPLE (built lazily
+    from ``_argvals`` -- the live argument list, so a PUT into <ARGS f> is
+    what a RETRY re-applies).  PROG/REPEAT entries set ``is_prog`` and keep
+    their ``body`` (GO/TAG, ch10.4); ``dead`` marks a frame whose call has
+    returned (TAGs/ACTIVATIONs/FRAMEs into it go illegal)."""
+    __slots__ = ("name", "is_prog", "body", "_decls")
 
     def __init__(self, name=None):
+        Frame.__init__(self)
         self.name = name
-        self.funct = None
-        self.args = None
         self.is_prog = False
         self.body = None
-        self.dead = False
-        self._below = None      # caller's Activation (FRAME control-stack chain)
         self._decls = None      # the call's parsed #DECL (SPECIAL-CHECK, 14.7.2)
-        self._process = None    # the PROCESS whose stack this frame is on (ch20.8)
-        # monotonic creation order: a callee's frame is created after its caller's,
-        # so caller._seq < callee._seq.  ENVIRONMENT resolution (ch9.7) uses this to
-        # tell "which binding was visible at a given call-time environment".
-        Activation._counter += 1
-        self._seq = Activation._counter
 
 
 class Interpreter:
@@ -289,8 +331,14 @@ class Interpreter:
         if getattr(self, "_tty_fd", None) is not None:
             # a live character-mode terminal (repl.tty_session): read the line
             # through MDL's own editing -- rubout/^@/^D/^L, TTYECHO-honoring
-            # echo via the ECHOPAIRing (manual 1.2, ch11.8)
-            from .repl import tty_readline
+            # echo via the ECHOPAIRing (manual 1.2, ch11.8).  A nested
+            # LISTEN/ERROR level reads ESC-activated forms instead (16.1).
+            from .repl import tty_readline, tty_read_form
+            if self.__dict__.get("_reading_level"):
+                try:
+                    return self._after_input(tty_read_form(self))
+                except EOFError:
+                    raise SystemExit(0)
             if self._int_armed:
                 from .subrs.interrupts import on_input_block, on_input_unblock
                 on_input_block(self)
@@ -375,7 +423,7 @@ class Interpreter:
         return -1
 
     def _now_seq(self):
-        return Activation._counter
+        return _SEQ[0]
 
     # -- per-PROCESS binding visibility (ch20) ------------------------------
     def _cur_proc(self):
@@ -412,6 +460,21 @@ class Interpreter:
             owners.append(None)
         owners.append(proc)
 
+    def _binder_frame(self):
+        """The innermost frame that BINDS: a FUNCTION's (hidden) Activation
+        or a PROG/REPEAT/BIND application frame -- skipping the EVAL and
+        SUBR frames stacked above it (ch16 control stack)."""
+        fr = self.__dict__.get("_frames")
+        if not fr:
+            return None
+        for act in reversed(fr):
+            if act.hidden:
+                return act
+            f = act.funct
+            if f is not None and getattr(f, "name", None) in _BINDER_FRAMES:
+                return act
+        return None
+
     def _specialty_ok(self, name, i):
         """14.7.2 SPECIAL checking: a compiled FUNCTION could only see its own
         bindings (stack slots) and SPECIAL ones (value cells), so under
@@ -421,8 +484,7 @@ class Interpreter:
         SPECIAL-MODE default."""
         frames = self.lval_frames.get(name)
         F = frames[i] if frames and i < len(frames) else None
-        cur_frames = self.__dict__.get("_frames")
-        cur = cur_frames[-1] if cur_frames else None
+        cur = self._binder_frame()
         if F is cur:
             return True             # same invocation (or both top level): lexical
         pat = None

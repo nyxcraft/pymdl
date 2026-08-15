@@ -708,6 +708,24 @@ class _Marshal:
             # decode convention, run in reverse)
             bp = (0o44 << 30) | (0o07 << 24) | (addr & W18)
             return (TCHSTR << 18) | len(s), bp
+        if isinstance(obj, T.Atom) and (
+                getattr(obj, "_frame", None) is not None
+                or getattr(obj, "_activation", None) is not None
+                or getattr(obj, "_env_frame", None) is not None):
+            # a FRAME / ACTIVATION / ENVIRONMENT object (an ATOM in Python
+            # only): its identity is the frame it names, so it crosses as
+            # an identity handle under its own type code -- keyed by the
+            # atom's NAME it would come back as the bare atom, and the
+            # compiled frame printer's CFUNCT/CARGS (MUDBUG;FR&) would
+            # then be handed EVAL the atom for #FRAME EVAL.
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC6
+            key = id(obj)
+            addr = self.handles.get(key)
+            if addr is None:
+                addr = self.alloc(1)
+                self.handles[key] = addr
+                self.m._objects[addr] = obj
+            return _TMC6.get(obj.type_name, 37) << 18, addr
         if isinstance(obj, T.Atom):
             # a real atom block: [value cell: 2][oblist link: 1][ASCIZ pname
             # words] -- the TATOM value word is an AOBJN -(len),,addr, which

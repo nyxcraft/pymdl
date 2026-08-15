@@ -148,7 +148,7 @@ def _float_str(v: float, word=None) -> str:
 _PRINT_INTERP = None
 
 
-def _custom_print(obj: T.Object):
+def _custom_print(obj: T.Object, princ: bool = False):
     """If obj's TYPE has a user PRINTTYPE ``how`` (ch6.4.4), run it -- capturing its
     PRIN1-style output -- and return the text; else None.  A per-type guard and the
     fall-back-on-error keep a mis-written ``how`` from looping or crashing PRINT."""
@@ -160,11 +160,25 @@ def _custom_print(obj: T.Object):
         return None
     tn = getattr(obj, "type_name", None)
     how = tbl.get(tn)
-    if how is None or isinstance(how, T.Atom):    # unset, or a TYPE how (not applied)
+    if how is None:
         return None
     guard = ip.__dict__.setdefault("_printing", set())
     if tn in guard:                               # how PRIN1s its own TYPE: avoid loop
         return None
+    if isinstance(how, T.Atom):
+        # a TYPE how: "treat type just like the TYPE given as how" -- the
+        # BUILT-IN printing of that TYPE (<PRINTTYPE TIME FIX> prints 5000
+        # on the 55; the manual's ROMAN-PRINT relies on TIME reaching the
+        # digits, not FIX's own PRINTTYPE), on a view of the same data
+        try:
+            view = obj.chtype(how.name)
+        except Exception:
+            return None
+        guard.add(how.name)
+        try:
+            return _emit(view, princ)
+        finally:
+            guard.discard(how.name)
     import io as _io
     from . import eval as _ev
     guard.add(tn)
@@ -182,7 +196,7 @@ def _custom_print(obj: T.Object):
 
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if _PRINT_INTERP is not None:
-        custom = _custom_print(obj)
+        custom = _custom_print(obj, princ)
         if custom is not None:
             return custom
     # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);

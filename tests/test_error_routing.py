@@ -38,8 +38,9 @@ def test_internal_error_fires_error_interrupt():
 
 def test_unbound_variable_era_irritant_shapes():
     # the era shapes npck's L-HANDLER dispatches on: (UNASSIGNED-VARIABLE atom
-    # GVAL) for ,X, (UNBOUND-VARIABLE atom CALLER) for applying an unbound
-    # atom, (UNBOUND-VARIABLE atom LVAL) for .X
+    # GVAL) for ,X, (UNBOUND-VARIABLE atom VALUE) for applying an unbound
+    # atom (the 55 image's word; later releases say CALLER, and npck takes
+    # both), (UNBOUND-VARIABLE atom LVAL) for .X
     ip = _ip()
     ev(ip, '''<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
         <COND (<==? <LENGTH .JUNK> 3>
@@ -50,7 +51,7 @@ def test_unbound_variable_era_irritant_shapes():
     assert ev(ip, ".NOSUCHL") == \
         '(UNBOUND-VARIABLE!-ERRORS "NOSUCHL" LVAL)'
     assert ev(ip, "<NOSUCHF 1>") == \
-        '(UNBOUND-VARIABLE!-ERRORS "NOSUCHF" CALLER)'
+        '(UNBOUND-VARIABLE!-ERRORS "NOSUCHF" VALUE)'
 
 
 def test_unhandled_internal_errors_unchanged():

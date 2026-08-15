@@ -110,8 +110,20 @@ def _error_frames(interp):
 
 def _resolve_frame(interp, obj):
     """An ERRET/RETRY frame argument -> the Activation it denotes (or None).
-    Accepts a FRAME object (from FRAME/FUNCT/ARGS) or an ACTIVATION."""
-    return getattr(obj, "_frame", None) or getattr(obj, "_activation", None)
+    Accepts a FRAME object (from FRAME/FUNCT/ARGS), an ACTIVATION, an
+    ENVIRONMENT (the frame it was made at) or a PROCESS (its topmost frame)
+    -- main.mcr342's OKFRT/CHPROC."""
+    act = getattr(obj, "_frame", None) or getattr(obj, "_activation", None)
+    if act is not None:
+        return act
+    if getattr(obj, "_env_frame", None) is not None:
+        return obj._env_frame
+    if isinstance(obj, T.Process):
+        for act in reversed(_ev.frames_of(interp, obj)):
+            if getattr(act, "_process", None) is obj and not act.dead \
+                    and not act.hidden:
+                return act
+    return None
 
 
 def _push_history(interp, name, item):
@@ -128,7 +140,7 @@ def _push_history(interp, name, item):
     lst.set(1, item)
 
 
-def _listen_loop(interp, frame):
+def _listen_loop(interp, frame, unattended=None):
     """The READ-EVAL-PRINT body of one LISTEN/ERROR level: read forms from the
     current input, EVAL and PRINT each, until input is exhausted (return the last
     value) -- ERRET/RETRY unwind out via their transfer exceptions.
@@ -139,9 +151,19 @@ def _listen_loop(interp, frame):
     result = T.False_()
     while True:
         try:
-            line = interp._read_line()
+            interp._reading_level = True         # console: ESC-activated forms
+            try:
+                line = interp._read_line()
+            finally:
+                interp._reading_level = False
         except SystemExit:
-            return result                          # end of input: leave this level
+            # end of input: leave this level.  A level an INTERNAL error
+            # opened, left unattended (no one typed an ERRET), re-raises
+            # that error instead of quietly returning FALSE into the erring
+            # call -- the batch behaviour a script without a listener gets.
+            if unattended is not None:
+                raise unattended
+            return result
         r = Reader(line, interp)
         while not r.at_end():
             val = r.read()
@@ -149,7 +171,8 @@ def _listen_loop(interp, frame):
             result = _ev.evaluate(interp, val)
             interp.set_lval("LAST-OUT", result)    # 16.1: always SET
             _push_history(interp, "L-OUTS", result)  # outputs (what EVAL returned)
-            interp.out.write(unparse(result) + "\n")
+            from .io import _render                # PRIN1 through PRINTTYPE
+            interp.out.write(_render(interp, unparse, result) + "\n")
 
 
 @subr("REP")
@@ -160,27 +183,90 @@ def s_rep(interp, args):
     return _listen_loop(interp, errs[-1] if errs else None)
 
 
-def _error_level(interp, args, is_error):
+def _level_banner(interp, args, is_error):
+    """The era's LISTEN/ERROR entry printing (main.mcr342 ER1..LEVPRT,
+    witnessed on the 55): ``*ERROR*`` (ERROR only), then EACH argument on
+    its own line -- an ATOM on the ERRORS OBLIST PRINCed (no trailer),
+    anything else PRIN1ed -- then ``LISTENING-AT-LEVEL n PROCESS p``, with
+    `` INT-LEVEL i`` appended while the interrupt level is non-zero."""
+    from .oblist import get_oblist
+    errs_ob = get_oblist(interp, "ERRORS")
+    out = interp.out
+    if is_error:
+        out.write("\n*ERROR*\n")
+    for a in args:
+        if isinstance(a, T.Atom) and a.oblist == "ERRORS" \
+                and errs_ob.table.get(a.name) is a:
+            out.write(princ(a) + "\n")
+        else:
+            out.write(unparse(a) + "\n")
+
+
+def _rebind_for_level(interp):
+    """What ER1 binds before a level's REP loop: INCHAN/OUTCHAN back to the
+    terminal channels when the LVALs are elsewhere (an error inside an
+    FLOAD reads from you, not the file), and READ-TABLE to its GVAL if
+    that is a VECTOR, else unbound (17.1: "ERROR and LISTEN rebind
+    READ-TABLE to the GVAL ... else UNASSIGN it").  Returns the binding
+    ids to undo."""
+    from ..env import UNASSIGNED
+    bound = []
+    for nm in ("INCHAN", "OUTCHAN"):
+        try:
+            tty = interp.gval(nm)
+        except Exception:
+            continue
+        cur = interp.lval(nm) if interp.assigned(nm) else None
+        if cur is not tty:
+            bound.append((nm, interp.bind(nm, tty)))
+    rt = None
+    try:
+        rt = interp.gval("READ-TABLE")
+    except Exception:
+        rt = None
+    if getattr(rt, "type_name", None) == "VECTOR":
+        bound.append(("READ-TABLE", interp.bind("READ-TABLE", rt)))
+    elif interp.assigned("READ-TABLE"):
+        bound.append(("READ-TABLE", interp.bind("READ-TABLE", UNASSIGNED)))
+    return bound
+
+
+def _error_level(interp, args, is_error, unattended=None):
     """Enter a LISTEN level: a new FRAME on the control stack (FUNCT ERROR or
     LISTEN, ARGS the call's TUPLE), bound to LERR, running its REPL loop.  An
     <ERRET v> targeting this level returns v as the level's value; <RETRY> re-runs
-    the loop.  ERROR (16.2) first PRINTs ``*ERROR*`` and its arguments."""
+    the loop.  ERROR (16.2) first PRINTs ``*ERROR*``; both PRINT their arguments.
+    ``unattended`` is the internal error that opened the level, re-raised if
+    the input runs out before anyone answers it."""
     from ..env import Activation, ErretTransfer, RetryTransfer
     from .control import _frame_obj
-    act = Activation()
-    act.funct = T.Atom("ERROR" if is_error else "LISTEN")
-    act.args = T.Vector(list(args)).chtype("TUPLE")
     stack = interp.__dict__.setdefault("_frames", [])
     errs = _error_frames(interp)
     level = len(errs) + 2                           # the base REPL is level 1
-    if is_error:
-        interp.out.write("\n*ERROR*\n"
-                         + " ".join(princ(a) if isinstance(a, T.String)
-                                    else unparse(a) for a in args) + "\n")
-    interp.out.write("LISTENING-AT-LEVEL %d PROCESS 1\n" % level)
-    act._below = stack[-1] if stack else None       # link to the frame that errored
-    stack.append(act)
+    own = False
+    if stack and stack[-1]._argvals is args and not stack[-1].hidden:
+        # called AS the SUBR ERROR/LISTEN: the level's frame IS the SUBR's
+        # own application frame (era: one ``ERROR [FOO]`` above ``EVAL
+        # [<ERROR FOO>]``), not a second one stacked on it
+        act = stack[-1]
+        own = True
+    else:
+        # an internal error, or ^G: a new ERROR frame above the frame that
+        # detected it
+        act = Activation()
+        act.funct = T.Atom("ERROR" if is_error else "LISTEN")
+        act.args = T.Vector(list(args)).chtype("TUPLE")
+        act._below = stack[-1] if stack else None
+        act._process = interp.__dict__.get("_current_process")
+        stack.append(act)
     errs.append(act)
+    rebound = _rebind_for_level(interp)
+    _level_banner(interp, args, is_error)
+    banner = "LISTENING-AT-LEVEL %d PROCESS 1" % level
+    il = getattr(interp, "_int_level", 0)
+    if il:
+        banner += " INT-LEVEL %d" % il
+    interp.out.write(banner + "\n")
     # ch16.3.3: the level's FRAME is bound to LERR!-INTERRUPTS ("last error").
     from .oblist import get_oblist
     iob = get_oblist(interp, "INTERRUPTS")
@@ -203,7 +289,7 @@ def _error_level(interp, args, is_error):
                 if rep is not None and T.is_applicable(rep) \
                         and not (isinstance(rep, T.Subr) and rep.fn is s_rep):
                     return _ev.apply_evaluated(interp, rep, [])
-                return _listen_loop(interp, act)
+                return _listen_loop(interp, act, unattended)
             except RetryTransfer as rt:
                 if rt.target is act:
                     continue                        # re-run this level's loop
@@ -214,10 +300,24 @@ def _error_level(interp, args, is_error):
                 raise
     finally:
         interp.unbind("LERR")
+        for nm, bid in reversed(rebound):
+            interp.unbind(nm, bid)
         if errs and errs[-1] is act:
             errs.pop()
-        if stack and stack[-1] is act:
-            stack.pop()
+        else:
+            try:
+                errs.remove(act)
+            except ValueError:
+                pass
+        if not own:                                 # (the SUBR frame's owner pops it)
+            if stack and stack[-1] is act:
+                stack.pop()
+            else:
+                try:
+                    stack.remove(act)
+                except ValueError:
+                    pass
+            act.dead = True
 
 
 @subr("LISTEN")
@@ -252,6 +352,8 @@ def _fire_error_interrupt(interp, args):
     act.args = T.Vector(list(args)).chtype("TUPLE")
     errs = _error_frames(interp)
     stack = interp.__dict__.setdefault("_frames", [])
+    act._below = stack[-1] if stack else None       # the frame that errored
+    act._process = interp.__dict__.get("_current_process")
     stack.append(act)
     errs.append(act)
     frame = _frame_obj(act)
@@ -278,6 +380,7 @@ def _fire_error_interrupt(interp, args):
             errs.pop()
         if stack and stack[-1] is act:
             stack.pop()
+        act.dead = True
 
 
 # canonical appendix-4 names for the interpreter's internal (English-message)
@@ -370,11 +473,19 @@ _PYMDL_CANON = (
 )
 
 
-def canonical_args(interp, e):
+def canonical_args(interp, e, frame=None):
     """An internal MDLError as era ERROR arguments: the canonical error-naming
     ATOM (interned in ERRORS) first when the message maps to one, then the
     irritants.  Unbound-variable errors carry the era irritant shape --
-    (UNASSIGNED-VARIABLE atom GVAL), (UNBOUND-VARIABLE atom LVAL|CALLER)."""
+    (UNASSIGNED-VARIABLE atom GVAL), (UNBOUND-VARIABLE atom LVAL|VALUE).
+
+    With the FRAME the error was detected at (16.2: a Subroutine "calls
+    ERROR with ... an ATOM whose PNAME describes the problem ... [and] the
+    ATOM that names the SUBR or FSUBR"), a canonically-named error takes the
+    era's two-argument shape -- ``ARG-WRONG-TYPE +``, ``OUT-OF-BOUNDS NTH``,
+    ``TOO-FEW-ARGUMENTS-SUPPLIED EVAL`` (all witnessed on the 55) -- with
+    pymdl's own irritants kept only for its own (uncanonical) messages, and
+    for DECL violations, whose irritants ARE the era's."""
     from ..reader import _intern
     from .oblist import get_oblist
     errs_ob = get_oblist(interp, "ERRORS")
@@ -395,8 +506,15 @@ def canonical_args(interp, e):
         # new code adds new names to ERRORS)
         name = next((cn for pfx, cn in _PYMDL_CANON if msg.startswith(pfx)),
                     None)
-    first = _intern(errs_ob, name) if name else T.String(msg)
-    return [first] + list(getattr(e, "irritants", ()))
+    irritants = list(getattr(e, "irritants", ()))
+    if name is None:
+        return [T.String(msg)] + irritants
+    first = _intern(errs_ob, name)
+    funct = getattr(frame, "funct", None) if frame is not None else None
+    if isinstance(funct, T.Atom) and name != "DECL-VIOLATION" \
+            and not getattr(e, "_keep_irritants", False):
+        return [first, funct]
+    return [first] + irritants
 
 
 def offer_internal_error(interp, e):
@@ -452,7 +570,8 @@ def s_erret(interp, args):
     value = args[0] if args else T.False_()
     errs = _error_frames(interp)
     if len(args) > 1:                               # explicit target frame
-        act = _resolve_frame(interp, args[1])
+        tgt = args[1]
+        act = _resolve_frame(interp, tgt)
         if act is not None:
             # ch20.8: ERRET to a FRAME of ANOTHER (suspended) PROCESS transfers
             # control into that process, delivering value at its wake-up point --
@@ -463,16 +582,22 @@ def s_erret(interp, args):
                     and owner.state == "RESUMABLE"):
                 from .process import _switch
                 return _switch(interp, owner, value)
-            # an ERROR/LISTEN level returns value; any other frame returns from
-            # its application (a non-local RETURN to that activation).
-            # A synthetic LISTEN/TOPLEVEL target (what <FRAME> now answers
-            # outside any error) strips to the REP level, exactly like the
-            # no-frame default -- a raw ReturnTransfer at it had no catcher
-            # and leaked as a Python exception (oracle, 2026-08-13).
-            if act is getattr(interp, "_listen_act", None) \
-                    or act is getattr(interp, "_toplevel_act", None):
+            if _ev.is_bottom(act):
+                raise MDLError("TOP-LEVEL-FRAME", T.Atom("ERRET"))   # TOPLOS
+            if act.dead:                            # CHFSWP's validity check
+                raise MDLError("FRAME-NO-LONGER-EXISTS", T.Atom("ERRET"))
+            # The REP's own LISTEN frame: strip to the REP level (16.4: the
+            # stack is stripped to frame, THEN any is returned -- ERRET never
+            # returns in place; the LISTEN returns and TOPLEVEL re-enters it).
+            if act is getattr(interp, "_listen_act", None):
                 raise ErretTransfer(act, value)
-            raise (ErretTransfer if act in errs else ReturnTransfer)(act, value)
+            # an ACTIVATION returns from its construct (a non-local RETURN);
+            # a FRAME -- an ERROR/LISTEN level, a SUBR/FSUBR application or a
+            # pending EVAL -- makes THAT call return value (its owner catches)
+            if hasattr(tgt, "_activation") and not hasattr(tgt, "_frame"):
+                raise ReturnTransfer(act, value)
+            raise ErretTransfer(act, value)
+        raise MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("ERRET"))
     if not args:                                    # drop to the bottom level
         if errs:
             raise ErretTransfer(errs[0], value)
@@ -492,12 +617,22 @@ def s_erret(interp, args):
 def s_retry(interp, args):
     """<RETRY [frame]> -- strip the stack to ``frame`` (default: the innermost
     ERROR/LISTEN level) and re-run it (ch16.5)."""
-    from ..env import RetryTransfer
-    frames = _error_frames(interp)
-    ef = _resolve_frame(interp, args[0]) if args else (frames[-1] if frames else None)
-    if ef is not None:
-        raise RetryTransfer(ef)
-    return T.False_()
+    from ..env import RetryTransfer, ErretTransfer
+    from .control import _top_frame, _visible
+    if args:
+        if not hasattr(args[0], "_frame"):          # era: TYPE FRAME only
+            raise MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("RETRY"))
+        ef = args[0]._frame
+    else:
+        ef = _visible(_top_frame(interp))           # LERR (16.5)
+    if ef is getattr(interp, "_listen_act", None) or _ev.is_bottom(ef):
+        # RESTAR: re-enter the top level (the REP's LISTEN returns and
+        # TOPLEVEL calls it again)
+        raise ErretTransfer(getattr(interp, "_listen_act", None) or ef,
+                            T.False_())
+    if ef.dead:                                     # CHFSWP's validity check
+        raise MDLError("FRAME-NO-LONGER-EXISTS", T.Atom("RETRY"))
+    raise RetryTransfer(ef)
 
 
 @fsubr("UNWIND")
@@ -652,43 +787,59 @@ def s_image(interp, args):
 
 # --- type machinery extras -------------------------------------------------
 
-@subr("EVALTYPE")
-def s_evaltype(interp, args):
-    """<EVALTYPE type [how]> (ch6.4.4): declare how a TYPE is EVALuated.  With
-    ``how`` (an applicable; the SUBR EVAL means "no special treatment"), EVAL of an
-    object of that TYPE returns ``how`` applied to it.  With only ``type``, returns
-    the current ``how`` or #FALSE."""
-    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
-    table = interp.__dict__.setdefault("_evaltypes", {})
+def _register_how(interp, args, table_name, undo_names, who):
+    """The shared body of EVALTYPE/APPLYTYPE/PRINTTYPE (ch6.4.4).  ``how`` is
+    a TYPE (an ATOM: "treat type just like the TYPE given as how" -- it must
+    be a valid TYPE, BAD-TYPE-NAME, of the same TYPEPRIM, STORAGE-TYPES-
+    DIFFER: both witnessed on the 55, 2026-08-15) or an applicable; the
+    named SUBR (EVAL / APPLY / PRINT) or the type itself means "no special
+    treatment".  With no how: the current registration, else #FALSE."""
+    from .type_ops import _typeprim_of
+    if not args or not isinstance(args[0], T.Atom):
+        raise MDLError("FIRST-ARG-WRONG-TYPE", T.Atom(who))
+    tn = args[0].name
+    if _typeprim_of(interp, tn) is None:
+        raise MDLError("BAD-TYPE-NAME", T.Atom(who))
+    table = interp.__dict__.setdefault(table_name, {})
     if len(args) < 2:
         return table.get(tn, T.False_())
     how = args[1]
-    # EVAL (the SUBR) means "no special treatment": clear any registration
-    if isinstance(how, T.Subr) and how.name == "EVAL":
+    if isinstance(how, T.Atom):
+        hp = _typeprim_of(interp, how.name)
+        if hp is None:
+            raise MDLError("BAD-TYPE-NAME", T.Atom(who))
+        if hp != _typeprim_of(interp, tn):
+            raise MDLError("STORAGE-TYPES-DIFFER", T.Atom(who))
+        if how.name == tn:
+            table.pop(tn, None)
+        else:
+            table[tn] = how
+    elif isinstance(how, T.Subr) and how.name in undo_names:
         table.pop(tn, None)
-    else:
+    elif T.is_applicable(how):
         table[tn] = how
+    else:
+        raise MDLError("SECOND-ARG-WRONG-TYPE", T.Atom(who))
     return args[0]
+
+
+@subr("EVALTYPE")
+def s_evaltype(interp, args):
+    """<EVALTYPE type [how]> (ch6.4.4): declare how a TYPE is EVALuated -- as
+    another TYPE of the same TYPEPRIM (``<EVALTYPE GRITCH LIST>``: element-
+    wise, the result keeping TYPE GRITCH; ``<EVALTYPE LIST FORM>``: Lisp), or
+    by an applicable given the object.  The SUBR EVAL means "no special
+    treatment".  With only ``type``, the current ``how`` or #FALSE."""
+    return _register_how(interp, args, "_evaltypes", ("EVAL",), "EVALTYPE")
 
 
 @subr("APPLYTYPE")
 def s_applytype(interp, args):
-    """<APPLYTYPE type [how]> (ch6.4.4): declare how a TYPE is applied.  With
-    ``how`` (an applicable, or the SUBR APPLY for "no special treatment"), an
-    object of that TYPE, when APPLYed, has ``how`` called with the object then
-    its argument objects.  With only ``type``, returns the current ``how`` or
-    #FALSE.  Used by TRACE (applying a CHTYPEd TFUNCTION dispatches to TRACER)."""
-    tn = args[0].name if isinstance(args[0], T.Atom) else getattr(args[0], "type_name", None)
-    table = interp.__dict__.setdefault("_applytypes", {})
-    if len(args) < 2:
-        return table.get(tn, T.False_())
-    how = args[1]
-    # APPLY (the SUBR) means "no special treatment": clear any registration
-    if isinstance(how, T.Subr) and how.name == "APPLY":
-        table.pop(tn, None)
-    else:
-        table[tn] = how
-    return args[0]
+    """<APPLYTYPE type [how]> (ch6.4.4): declare how a TYPE is applied -- as
+    another TYPE (``<APPLYTYPE MYFIX FIX>``: NTH/PUT), or by an applicable
+    called with the object then its arguments (TRACE's TFUNCTION -> TRACER).
+    The SUBR APPLY means "no special treatment"."""
+    return _register_how(interp, args, "_applytypes", ("APPLY",), "APPLYTYPE")
 
 
 def _is_ref_to(v, old):
@@ -1036,6 +1187,15 @@ def s_save(interp, args):
                                      _R.capture(interp))))
             except Exception:
                 payload = (rel, snap)     # records didn't copy: plain save
+        elif _R.enabled(interp):
+            why = _R.unsafe_reason(interp)
+            if why and why != "NO PENDING PROGRAM":
+                # say so NOW, at save time -- not at some future failed
+                # restore: this save resumes only via the parked world
+                out = getattr(interp, "out", None)
+                if out is not None:
+                    out.write("SAVE: NOT RESUMABLE ACROSS REBOOT (%s)\n"
+                              % why)
         # 11.6.1 ITS crash safety: write under the era's own scratch name
         # (_MUDS_ >) and rename only when complete; a write failure is an
         # ERROR, not a silent "SAVED" over a missing file

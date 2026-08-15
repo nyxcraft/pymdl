@@ -151,6 +151,10 @@ class Reader:
         interp = self.interp
         if interp is None or self.table_atom is None:
             return None
+        # asked per character: test the binding first -- raising and catching
+        # an Unbound per character was 3M exceptions on a load (2026-08-15)
+        if not interp.assigned(self.table_atom):
+            return None
         try:
             t = interp.lval(self.table_atom)
         except Exception:

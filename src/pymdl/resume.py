@@ -77,9 +77,23 @@ class opaque:
         self.interp._opaque -= 1
 
 
+def unsafe_reason(interp):
+    """Why the pending state cannot be serialized, or None when it can.
+    A SUSPENDED coroutine PROCESS is as opaque as compiled code: its
+    continuation lives in a greenlet stack, which no record describes."""
+    for p in list(interp.__dict__.get("_procs", ())):
+        if getattr(p, "state", None) == "RESUMABLE" \
+                and getattr(p, "_greenlet", None) is not None:
+            return "SUSPENDED PROCESS"      # (its parked stack is usually
+    if getattr(interp, "_opaque", 0):       # also opaque -- name the cause)
+        return "OPAQUE CODE ACTIVE"
+    if not getattr(interp, "_rstack", None):
+        return "NO PENDING PROGRAM"
+    return None
+
+
 def serializable(interp):
-    return enabled(interp) and getattr(interp, "_opaque", 0) == 0 \
-        and bool(getattr(interp, "_rstack", None))
+    return enabled(interp) and unsafe_reason(interp) is None
 
 
 def capture(interp):

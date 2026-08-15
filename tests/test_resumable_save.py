@@ -119,3 +119,34 @@ def test_save_inside_mapf_resumes_across_the_reboot(tmp_path):
                        capture_output=True, text=True, timeout=300)
     assert "RESTORED" in b.stdout and "aMapb" in b.stdout, \
         b.stdout + b.stderr
+
+
+def test_suspended_process_makes_save_honestly_unresumable(tmp_path):
+    # the failure-mode enumeration's untracked hole, now detected: a
+    # SUSPENDED coroutine PROCESS holds its continuation in a greenlet
+    # stack no record describes -- SAVE says so AT SAVE TIME, writes a
+    # plain (non-R1) file, and the parked world remains the same-boot
+    # cover.
+    import pytest
+    pytest.importorskip("greenlet")
+    import io as _io
+    import pickle
+    import pymdl as _p
+    from pymdl.printer import unparse as _u
+    ip = _p.new_interpreter()
+    ip.out = buf = _io.StringIO()
+    ip._file_root = str(tmp_path)
+    ip._resumable = True
+    ip._rstack = []
+    ip._opaque = 0
+    ev = lambda s: _u(_p.evaluate_str(s, ip))
+    # a process that RESUMEs back to MAIN mid-run stays RESUMABLE
+    ev('<SETG P1 <PROCESS <FUNCTION (X) <RESUME "back" <MAIN>> "done">>>')
+    ev('<RESUME "go" ,P1>')
+    assert ev("<STATE ,P1>") == "RESUMABLE"
+    assert ev('<PROG () <SAVE "SUSP SAVE">>') == '"SAVED"'
+    assert "NOT RESUMABLE ACROSS REBOOT (SUSPENDED PROCESS)" in buf.getvalue()
+    with open(tmp_path / "susp.save", "rb") as f:
+        f.readline()
+        payload = pickle.load(f)
+    assert not (isinstance(payload[1], tuple) and payload[1][0] == "R1")
