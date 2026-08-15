@@ -34,8 +34,10 @@ def test_nth_and_put(ip):
     assert ev(ip, "<PUT .A 1 6>") == "#BAR {6 #FALSE () 1 1.0}"
     # (FLOAT 18) keeps only the top halfword of the float word -- "somewhat
     # restricts the precision" (ch6.6): 1.999 stores as its 18-bit form.
-    assert ev(ip, "<PUT .A 4 1.999>") == "#BAR {6 #FALSE () 1 1.9960938}"
-    assert ev(ip, "<NTH .A 4>") == "1.9960938"
+    # (1.99609375 exactly: the era's truncating printer stops at the
+    # 8-significant-digit budget before the final 5 -- 1.9960937)
+    assert ev(ip, "<PUT .A 4 1.999>") == "#BAR {6 #FALSE () 1 1.9960937}"
+    assert ev(ip, "<NTH .A 4>") == "1.9960937"
 
 
 def test_already_a_template(ip):

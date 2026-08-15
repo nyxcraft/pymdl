@@ -32,9 +32,14 @@ def test_parse_and_roundtrip(rel):
     text = open(os.path.join(ZORK, rel), encoding="latin-1").read()
     objs = read_all(text)
     assert objs, f"{rel}: parsed nothing"
-    # every top-level object must survive print -> read unchanged
+    # every top-level object must survive print -> read with STABLE text.
+    # (Value identity is too strict for FLOATs since the era printer landed:
+    # the era's own truncating print means read(".8") and read("0.79999998")
+    # differ by an ulp, on the real MDL 55 too.  The era-meaningful
+    # invariant is that the printed text is a fixed point.)
     for o in objs:
-        assert read_all(unparse(o))[0] == o
+        t = unparse(o)
+        assert unparse(read_all(t)[0]) == t
 
 
 def test_dung_parses_with_brace_macro():

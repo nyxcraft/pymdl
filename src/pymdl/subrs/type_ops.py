@@ -54,10 +54,15 @@ def s_chtype(interp, args):
     # FLOAT and FIX are both PRIMTYPE WORD; CHTYPE reinterprets the 36-bit PDP-10
     # word (ch6), so <CHTYPE <MIN> FIX> (greatest FLOAT) => 2^35-1, not a relabel.
     if name == "FIX" and isinstance(obj, T.Float):
-        w = T.float_to_word(obj.value)
+        w = getattr(obj, "_word", None)      # a CHTYPEd word round-trips
+        if w is None:
+            w = T.float_to_word(obj.value)
         return T.Fix(w - (1 << 36) if w & (1 << 35) else w)   # sign-extend
     if name == "FLOAT" and isinstance(obj, T.Fix):
-        return T.Float(T.word_to_float(obj.value & ((1 << 36) - 1)))
+        w = obj.value & ((1 << 36) - 1)
+        fl = T.Float(T.word_to_float(w))
+        fl._word = w             # the era CHTYPE is bit identity: the word
+        return fl                # rides along (the printer's octal punt)
     # 6.3.4: target must name a TYPE, and <PRIMTYPE any> must equal <TYPEPRIM type>.
     target_prim = _typeprim_of(interp, name)
     if target_prim is None:

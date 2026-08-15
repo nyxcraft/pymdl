@@ -146,18 +146,24 @@ def test_scientific_notation_fix_rule():
 
 
 def test_float_print_format():
-    # manual 2.6.2 / 3: FLOAT PRINTs as the shortest round-tripping decimal for the
-    # normal range (the ch3 worked examples), and MDL E-notation for the extremes.
+    # The era's own float printer (print.mcr334's DDT algorithm, f36):
+    # every expected string below was verified against the LIVE MDL 55
+    # under apsim.  Truncating 8-significant-digit emission (3.1415926,
+    # 1.2345000), early stop on exact fractions (5.0, 0.5), the DDT E
+    # forms for the extremes -- including the max FLOAT printing as
+    # 1.7014117E+38 (truncated), exactly as the real interpreter does.
     assert unparse(read("5.0")) == "5.0"                 # ch3: <SQRT 25.0>
     assert unparse(read("1.0")) == "1.0"                 # ch3: <MIN 1 2.0>
     assert unparse(read("0.5")) == "0.5"                 # ch3: </ 11 7 2.0>
-    assert unparse(read("1.2345")) == "1.2345"
-    assert unparse(read("1.7014118E38")) == "1.7014118E+38"   # manual's max FLOAT
-    assert unparse(read("1.0E-5")) == "1.0E-5"           # E-notation, not Python 1e-05
-    assert unparse(read("1.0E20")) == "1.0E+20"
-    assert unparse(read("3.14159265")) == "3.1415927"    # 8 sig figs (2^27 precision)
-    # every printed FLOAT READs back to an equal FLOAT
-    for s in ("5.0", "0.5", "1.2345", "1.7014118E+38", "1.0E-5", "-2.5E-12"):
+    assert unparse(read("1.2345")) == "1.2345000"        # oracle-verified
+    assert unparse(read("1.7014118E38")) == "1.7014117E+38"   # oracle-verified
+    assert unparse(read("1.0E-5")) == "1.0E-5"           # E-notation, not 1e-05
+    assert unparse(read("1.0E20")) == "1.0E+20"          # oracle-verified
+    assert unparse(read("3.14159265")) == "3.1415926"    # oracle-verified
+    assert unparse(read("-2.5E-12")) == "-0.25E-11"      # oracle-verified
+    # printed FLOATs READ back equal across the plain range (the era's own
+    # print is not round-trip-guaranteed at the max-float edge)
+    for s in ("5.0", "0.5", "1.2345", "1.0E-5", "-2.5E-12"):
         assert read(unparse(read(s))) == read(s)
 
 

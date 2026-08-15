@@ -837,6 +837,41 @@ def _int_in_radix(tok: str, radix: int):
     return -val if neg else val
 
 
+def _era_float(tok: str):
+    """A float literal as the era READ built it (reader.mcr342 FLOATIT):
+    the digits as ONE integer, times 10^(explicit exponent + implicit
+    fraction exponent), computed in single precision (f36.read_float) --
+    so `.1` is 0.09999999... exactly as on MDL 55, and the printed text
+    round-trips against the live oracle.  None when the era conversion
+    does not apply (mantissa past 35 bits, exponent out of range): the
+    caller keeps the double (the recorded floats-are-doubles extension)."""
+    from . import f36
+    from .types import word_to_float
+    body = tok
+    sign = 1
+    if body and body[0] in "+-":
+        sign = -1 if body[0] == "-" else 1
+        body = body[1:]
+    mant, _, exp = body.lower().partition("e")
+    try:
+        e = int(exp) if exp else 0
+    except ValueError:
+        return None
+    ip, _, fp = mant.partition(".")
+    digits = ip + fp
+    if not digits.isdigit():
+        return None
+    dnum = int(digits)
+    if dnum >= (1 << 35):                    # the era accumulator's range
+        return None
+    w = f36.read_float(dnum, e - len(fp))
+    if w is None:
+        return None
+    if sign < 0:
+        w = (-w) & f36.W36
+    return T.Float(word_to_float(w))
+
+
 def _parse_number(tok: str, radix: int = 10):
     """Return a Fix/Float for a numeric token, else None.  ``radix`` is the input
     radix for FIXes (PARSE radix arg); octal ``*..*`` and FLOATs are unaffected."""
@@ -862,6 +897,9 @@ def _parse_number(tok: str, radix: int = 10):
     # may include letters) in the radix.  No E-exponent reading (E is a digit).
     if radix != 10:
         if "." in body and not body.endswith("."):
+            f = _era_float(tok)
+            if f is not None:
+                return f
             try:
                 return T.Float(float(tok))
             except ValueError:
@@ -889,6 +927,9 @@ def _parse_number(tok: str, radix: int = 10):
                 v = int(sign + mant) * (10 ** e)
                 if -_FIXMAX - 1 <= v <= _FIXMAX:
                     return T.Fix(v)
+        f = _era_float(tok)
+        if f is not None:
+            return f
         try:
             return T.Float(float(tok))
         except ValueError:

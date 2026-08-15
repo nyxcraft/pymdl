@@ -62,7 +62,12 @@
       "Bash(PYTHONPATH=src timeout 300 python -m pytest -q \"tests/test_mudbug.py::test_tool_loads[RDB]\" tests/test_rdb.py)",
       "Bash(PYTHONPATH=src timeout 900 python -m pytest -q tests/test_era_binaries.py tests/test_mudbug.py)",
       "Bash(APSIM_ILIMIT=1000000000 ~/pdp10-xdev/bin/pdp10-apsim -u its -p u36 -f pdump dsk/mudsav/ts.mud55)",
-      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_manual_examples.py::test_ch22_bloat_stat_release55_layout)"
+      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_manual_examples.py::test_ch22_bloat_stat_release55_layout)",
+      "Bash(~/pdp10-xdev/bin/pdp10-das -r -u its -p u36 -f pdump ~/its/bin/mudsav/ts.mud55)",
+      "Bash(awk -F/ '{a=strtonum\\(\"0\"$1\\)} $1+0>=0 {gsub\\(/ /,\"\",$1\\)}1')",
+      "Bash(PYTHONPATH=src timeout 300 python -m pytest -q tests/test_float_print.py)",
+      "Bash(PYTHONPATH=src timeout 1700 python -m pytest -q tests/test_reader_printer.py tests/test_eval.py tests/test_manual_examples.py tests/test_spec_subrs.py tests/test_repl.py)",
+      "Bash(PYTHONPATH=src timeout 900 python -m pytest -q \"tests/test_corpus.py::test_parse_and_roundtrip[lcf/rooms.99]\" tests/test_template.py::test_nth_and_put)"
     ],
     "additionalDirectories": [
       "/home/su-nkisseberth/mdl-1971-1987/mdl/7005458/mudbug"

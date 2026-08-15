@@ -109,23 +109,37 @@ def _fix_str(v: int) -> str:
     return ("-" + s) if neg else s
 
 
-def _float_str(v: float) -> str:
-    """PRINT a FLOAT (manual 2.6.2 / §3).  MDL shows ~8 significant figures (the
-    PDP-10's one-part-in-2^27 precision) with trailing zeros stripped -- so `5.0`,
-    `1.0`, `0.5`, `1.2345`, and the greatest FLOAT as `1.7014118E+38` -- using MDL
-    `E`-notation for scientific-range magnitudes rather than Python's `1e+38`.  We
-    round the (wider) Python double to 8 figures first, then take its shortest repr
-    (which does the trailing-zero stripping)."""
-    if v == v and v not in (float("inf"), float("-inf")):
-        v = float("%.7e" % v)                # 8 significant figures (1 + 7)
-    r = repr(v)
-    if "e" not in r:                         # decimal range (or inf/nan): as-is
-        return r
-    mant, exp = r.split("e")
-    if "." not in mant:                      # decimal-point notation needs a fraction
-        mant += ".0"
-    e = int(exp)                             # drops Python's leading-zero exponent pad
-    return mant + "E" + ("+" if e >= 0 else "-") + str(abs(e))
+_SINGLE_MIN = 2.0 ** -129                    # smallest normalized PDP-10 single
+_SINGLE_MAX = (2 ** 27 - 1) * 2.0 ** 100     # greatest (frac max, exp 127)
+
+
+def _float_str(v: float, word=None) -> str:
+    """PRINT a FLOAT with the era's own algorithm (print.mcr334 PFLOAT /
+    FLOATB, translated in f36): fixed point for 0.1 <= |v| < 1E8 with
+    truncating 8-significant-digit emission, the DDT E form outside, zero
+    as 0.0000000 -- oracle-verified against the live MDL 55.  A CHTYPEd
+    word rides along on the object: if it is UNNORMALIZED the era punts to
+    the octal form (the caller prints ``#FLOAT *word*``).  Doubles outside
+    the single range (never producible on the era) keep the double
+    rendering."""
+    from . import f36
+    if word is None:
+        if v != v or v in (float("inf"), float("-inf")) or \
+                (v != 0.0 and not (_SINGLE_MIN <= abs(v) <= _SINGLE_MAX)):
+            r = repr(float("%.7e" % v) if v == v and
+                     v not in (float("inf"), float("-inf")) else v)
+            if "e" not in r:
+                return r
+            mant, exp = r.split("e")
+            if "." not in mant:
+                mant += ".0"
+            e = int(exp)
+            return mant + "E" + ("+" if e >= 0 else "-") + str(abs(e))
+        word = T.float_to_word(v)
+    era = f36.print_float(word)
+    if era is None:                          # unnormalized: the octal punt
+        return "#FLOAT *%012o*" % (word & f36.W36)
+    return era
 
 
 # PRINTTYPE dispatch (ch6.4.4): set to the interpreter by the PRINT/PRINC/PRIN1
@@ -300,7 +314,7 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if isinstance(obj, T.Fix):
         return _fix_str(obj.value)
     if isinstance(obj, T.Float):
-        return _float_str(obj.value)
+        return _float_str(obj.value, getattr(obj, "_word", None))
     if isinstance(obj, T.Character):
         return obj.ch if princ else "!\\" + obj.ch
     if isinstance(obj, T.String):

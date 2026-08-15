@@ -2655,7 +2655,8 @@ def test_ch14_newtype_decl_value_check_and_depth():
     ev("<SET A <CHTYPE (E 2.71828) OOPS>>")
     with pytest.raises(Exception):
         ev("<CHTYPE .A OOPS>")                           # head LIST != TYPE OOPS
-    assert ev("<CHTYPE <CHTYPE .A LIST> OOPS>") == '#OOPS (E 2.71828)'   # workaround
+    # (2.71828 prints 2.7182799 -- the era's truncating float printer)
+    assert ev("<CHTYPE <CHTYPE .A LIST> OOPS>") == '#OOPS (E 2.7182799)'   # workaround
     # -- DECL-CHECK <> disables all of it (14.7.1)
     ev("<DECL-CHECK <>>")
     assert ev("<CHTYPE (X) OOPS>") == '#OOPS (X)'
