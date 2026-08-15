@@ -2569,6 +2569,43 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word((mach.rd(tb + OTBSAV) & ~W18) | tb)
         mach.jump(mach._pop(AC_P) & W18)
 
+    def makenv(mach):
+        """MAKENV (eval.mcr111:1378): MOVSI A,TENV / HRRZ B,OTBSAV(TB) /
+        JRST MAKAC1 -- an ENVIRONMENT pair for the CALLER's frame: A =
+        TENV(42),,process (0 here, as MAKACT), B = time,,previous-TB from
+        the caller frame's own OTBSAV.  Witnessed by MUDDLE;DOCTOR NBIN
+        (ELIZA) in the corpus sweep."""
+        tb = mach.ac[AC_TB] & W18
+        prev = mach.rd(tb + OTBSAV) & W18
+        mach.ac[AC_A] = _word(42 << 18)          # TENV (census code 42)
+        mach.ac[AC_B] = _word((mach.rd(prev + OTBSAV) & ~W18) | prev)
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cchuty(mach):
+        """CCHUTY (main.mcr342:1917): the CHUTYPE SUBR's internal -- at
+        entry A = the UVECTOR's value word, B = the TYPE ATOM's value word
+        (the SUBR's own call site: MOVE A,1(AB) / MOVE B,3(AB) / PUSHJ).
+        The python CHUTYPE does the SAT checks and retypes in place; the
+        identity-unmarshalled uvector shares storage, so the effect lands.
+        Witnessed by LIBRM1;CALTOP FBIN in the corpus sweep."""
+        from .subrs.type_ops import s_chutype
+        uv = _unmarshal(mach, (19 << 18), _word(mach.ac[AC_A]))  # TUVEC pair
+        atom = _unmarshal(mach, (39 << 18), mach.ac[AC_B] & W18)
+        s_chutype(interp, [uv, atom])
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def cirmv(mach):
+        """CIRMV (atomhk.mcr137:533): compiled REMOVE -- (A,B) the
+        string-or-atom pair, C the OBLIST value word (IRMV pushes $TOBLS,C
+        unconditionally; the atom path ignores it).  Witnessed by
+        MUDDLE;DOCTOR NBIN, one stop past MAKENV."""
+        from .subrs.oblist import s_remove
+        arg = _unmarshal(mach, _word(mach.ac[AC_A]), _word(mach.ac[AC_B]))
+        args = [arg]
+        if not isinstance(arg, T.Atom):
+            args.append(_unmarshal(mach, (20 << 18), _word(mach.ac[AC_C])))
+        _popj_return(mach, s_remove(interp, args))
+
     def atosq(mach):
         """ATOSQ (mudsqu.mcr025:70) -- "GIVEN LOCN OF SUBR RET SQUO NAME ARG
         AND VAL IN E", the reverse of SQUOTA.  It walks the squoze table
@@ -3050,7 +3087,9 @@ def _machine_for(interp):
                    ("CP1ATM", cp1atm), ("CSETG", csetg),
                    ("BFRAME", bframe), ("MAKACT", makact),
                    ("CFRAME", cframe), ("CARGS", cargs),
-                   ("CFUNCT", cfunct), ("CIFLTZ", cifltz)):
+                   ("CFUNCT", cfunct), ("CIFLTZ", cifltz),
+                   ("MAKENV", makenv), ("CCHUTY", cchuty),
+                   ("CIRMV", cirmv)):
         if nm in syms:
             services[syms[nm]] = fn
     services[_RMCALL_TAIL] = rmcall_tail

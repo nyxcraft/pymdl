@@ -2,11 +2,14 @@
 
 Cross-chapter differences:
 
-- Latent only (no witnessed binary affected): an UNTRIED era binary
-  needing an unbridged ITS .CALL stops with the call named; one
-  DEREFERENCING the unmodelled SP stack would misread (the standard
-  `CAME SP,SPSAV` unbind idiom is benign -- both sides zero, and the
-  bridge unbinds itself).  Every witnessed era binary runs.
+- None witnessed.  Every unique era binary in the corpus (749, deduped
+  from 1619 .nbin/.fbin) has a recorded status
+  (reports/2026-08-14-corpus-binary-sweep.*): none stops on an
+  unbridged service or .CALL.  The residue is environmental (partial
+  snapshots missing their companion packages) plus ONE named
+  diagnostic (mirmak.nbin's all-ones type word).  The SP clause fell
+  separately: the compiler allocates SP as a SCRATCH register
+  (compdec ALLACS), so no compiled code walks a binding stack.
 
 ---
 

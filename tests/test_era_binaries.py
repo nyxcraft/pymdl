@@ -79,6 +79,35 @@ def test_dfl_nbin_loads_its_cruft():
     assert ev("<TYPE ,READST!-IDFL>") == "RSUBR"
 
 
+def test_sweep_named_services_registered():
+    # the 2026-08-14 corpus sweep (749 unique binaries; the report) named
+    # three services, bridged same day: MAKENV/CIRMV (MUDDLE;DOCTOR NBIN,
+    # which now loads through its code and comes up live) and CCHUTY
+    # (LIBRM1;CALTOP FBIN, now past the machine level)
+    import pymdl.pdp10 as P
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    m = P._machine_for(ip)
+    for name in ("MAKENV", "CIRMV", "CCHUTY"):
+        addr = m._syms[name]
+        assert addr in m.services, name
+
+
+@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
+def test_caltop_stops_mdl_level_not_machine_level():
+    # CCHUTY bridged: caltop's residual failure is ordinary MDL load
+    # logic (an out-of-range structure op in its environment), NOT an
+    # unimplemented instruction/service
+    from pymdl.env import MDLError
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+    with pytest.raises(MDLError) as ei:
+        pymdl.evaluate_str('<FLOAD "LIBRM1;CALTOP FBIN">', ip)
+    assert "not implemented" not in str(ei.value)
+    assert "no OS bridge" not in str(ei.value)
+
+
 @pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_debugr_loads():
     # the "hollow load" theory is dead: the entries live on the DEBUGR
