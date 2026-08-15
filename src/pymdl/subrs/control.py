@@ -38,35 +38,87 @@ def f_quote(interp, forms):
 
 @fsubr("COND")
 def f_cond(interp, forms):
-    for clause in forms:
-        if not isinstance(clause, T._Seq) or not clause.items:
-            raise MDLError("COND clause must be a non-empty LIST", clause)
-        test = _ev.evaluate(interp, clause.items[0])
-        if not T.is_false(test):
-            result = test
-            for b in clause.items[1:]:
-                result = _ev.evaluate(interp, b)
-            return result
-    return T.False_()
+    rec = None
+    if interp.__dict__.get("_resumable"):
+        from .. import resume as _R
+        rec = _R.push(interp, ["cond", list(forms), 0, -1])
+    try:
+        for _ci, clause in enumerate(forms):
+            if not isinstance(clause, T._Seq) or not clause.items:
+                raise MDLError("COND clause must be a non-empty LIST", clause)
+            if rec is not None:
+                rec[2], rec[3] = _ci, -1
+            test = _ev.evaluate(interp, clause.items[0])
+            if not T.is_false(test):
+                result = test
+                for _fi, b in enumerate(clause.items[1:]):
+                    if rec is not None:
+                        rec[3] = _fi + 1
+                    result = _ev.evaluate(interp, b)
+                return result
+        return T.False_()
+    finally:
+        if rec is not None:
+            _R.pop(interp, rec)
+
+
+def resume_cond(interp, rec, inner):
+    """Re-enter a saved COND at (clause ci, form fi); the pending form's
+    value arrives from the inner resume."""
+    _tag, clauses, ci, fi = rec
+    val = inner()
+    clause = clauses[ci]
+    if fi == -1:                             # pending was the clause TEST
+        if T.is_false(val):
+            rest = list(clauses[ci + 1:])
+            return f_cond(interp, rest) if rest else T.False_()
+        result = val
+        for b in clause.items[1:]:
+            result = _ev.evaluate(interp, b)
+        return result
+    result = val
+    for b in clause.items[fi + 1:]:
+        result = _ev.evaluate(interp, b)
+    return result
 
 
 @fsubr("AND")
 def f_and(interp, forms):
-    result = T.Atom("T")
-    for f in forms:
-        result = _ev.evaluate(interp, f)
-        if T.is_false(result):
-            return result
-    return result
+    rec = None
+    if interp.__dict__.get("_resumable"):
+        from .. import resume as _R
+        rec = _R.push(interp, ["andor", list(forms), 0, True])
+    try:
+        result = T.Atom("T")
+        for _i, f in enumerate(forms):
+            if rec is not None:
+                rec[2] = _i
+            result = _ev.evaluate(interp, f)
+            if T.is_false(result):
+                return result
+        return result
+    finally:
+        if rec is not None:
+            _R.pop(interp, rec)
 
 
 @fsubr("OR")
 def f_or(interp, forms):
-    for f in forms:
-        result = _ev.evaluate(interp, f)
-        if not T.is_false(result):
-            return result
-    return T.False_()
+    rec = None
+    if interp.__dict__.get("_resumable"):
+        from .. import resume as _R
+        rec = _R.push(interp, ["andor", list(forms), 0, False])
+    try:
+        for _i, f in enumerate(forms):
+            if rec is not None:
+                rec[2] = _i
+            result = _ev.evaluate(interp, f)
+            if not T.is_false(result):
+                return result
+        return T.False_()
+    finally:
+        if rec is not None:
+            _R.pop(interp, rec)
 
 
 def _check_redefine(interp, name):
@@ -211,6 +263,11 @@ def _run_prog(interp, forms, loop):
         act.is_prog = True          # for GO/TAG (ch10.4): the body is searchable
         act.body = body
         interp.activations.append(act)
+        _rec = None
+        if interp.__dict__.get("_resumable"):
+            from .. import resume as _R
+            _rec = _R.push(interp, ["prog", list(body), 0, loop,
+                                    actname, list(bound)])
         try:
             start = 0
             while True:
@@ -224,6 +281,8 @@ def _run_prog(interp, forms, loop):
                             result = f                  # still EVALUATES (to
                             continue                    # itself): <PROG () .. T>
                                                         # returns T (ch10)
+                        if _rec is not None:
+                            _rec[2] = i - 1             # the form being evaluated
                         result = _ev.evaluate(interp, f)
                     if loop:
                         continue
@@ -250,6 +309,8 @@ def _run_prog(interp, forms, loop):
                         return rt.value
                     raise
         finally:
+            if _rec is not None:
+                _R.pop(interp, _rec)
             act.dead = True                             # TAGs into here now illegal
             interp.activations.pop()
     finally:
@@ -283,6 +344,122 @@ def f_bind(interp, forms):
 @fsubr("REPEAT")
 def f_repeat(interp, forms):
     return _run_prog(interp, forms, loop=True)
+
+
+def resume_prog(interp, rec, inner):
+    """Re-enter a saved PROG/REPEAT at its body index: a fresh activation
+    stands in (the name, if any, is retargeted in place), the pending
+    form's value arrives from the inner resume, and the construct's own
+    GO/AGAIN/RETURN handling runs as normal."""
+    from ..env import Activation, AgainTransfer, ReturnTransfer, GoTransfer
+    _tag, body, cur, loop, actname, bound = rec
+    act = Activation(actname)
+    act._process = interp.__dict__.get("_current_process")
+    act.funct = T.Atom("REPEAT" if loop else "PROG")
+    _fl = interp.__dict__.setdefault("_frames", [])
+    act._below = _fl[-1] if _fl else _listen_frame(interp)
+    _fl.append(act)
+    act.is_prog = True
+    act.body = body
+    if actname:
+        try:
+            interp.set_lval(actname, _act_atom(act))    # retarget the name
+        except Exception:
+            pass
+    interp.activations.append(act)
+    try:
+        first = True
+        start = cur + 1
+        while True:
+            try:
+                result = T.False_()
+                if first:
+                    result = inner()
+                    first = False
+                i = start
+                start = 0
+                while i < len(body):
+                    f = body[i]; i += 1
+                    if isinstance(f, T.Atom):
+                        result = f
+                        continue
+                    result = _ev.evaluate(interp, f)
+                if loop:
+                    continue
+                return result
+            except GoTransfer as g:
+                if g.activation is act:
+                    start = g.index
+                    continue
+                raise
+            except AgainTransfer as ag:
+                if ag.activation is act:
+                    continue
+                raise
+            except ReturnTransfer as rt:
+                if rt.activation is act:
+                    return rt.value
+                raise
+    finally:
+        act.dead = True
+        interp.activations.pop()
+        if _fl and _fl[-1] is act:
+            _fl.pop()
+        for name, bid in reversed(bound):
+            try:
+                interp.unbind(name, bid)
+            except Exception:
+                pass
+
+
+def resume_mapf(interp, rec, inner):
+    """Re-enter a saved MAPF/MAPR: the pending element application's value
+    arrives from the inner resume, then the walk and the finalizer run as
+    in _do_map."""
+    _tag, finalize, fn, views, results, by_rest, has_structs = rec
+    results = list(results)
+    try:
+        try:
+            results.append(inner())
+        except MapRet as mr:
+            results.extend(mr.values)
+        if has_structs:
+            views = [v.view(1) for v in views]
+            while True:
+                if any(_view_empty(v) for v in views):
+                    break
+                elems = list(views) if by_rest \
+                    else [_view_first(v) for v in views]
+                try:
+                    results.append(_ev.apply_evaluated(interp, fn, elems))
+                except MapRet as mr:
+                    results.extend(mr.values)
+                views = [v.view(1) for v in views]
+        else:
+            while True:
+                try:
+                    results.append(_ev.apply_evaluated(interp, fn, []))
+                except MapRet as mr:
+                    results.extend(mr.values)
+                if len(results) > _accum_limit(interp):
+                    raise MDLError("PDL-OVERFLOW", T.Fix(len(results)))
+    except MapLeave as ml:
+        return ml.value
+    except MapStop as ms:
+        results.extend(ms.values)
+    if T.is_applicable(finalize):
+        return _ev.apply_evaluated(interp, finalize, results)
+    if T.is_false(finalize):
+        return results[-1] if results else T.False_()
+    raise MDLError("MAPF finalizer must be applicable or FALSE", finalize)
+
+
+def _register_transparent():
+    from .. import resume as _R
+    for fn in (f_cond, f_and, f_or, f_prog, f_bind, f_repeat,
+               s_mapf, s_mapr):
+        _R.TRANSPARENT.add(fn)
+# (called at end-of-module: MAPF/MAPR are defined below)
 
 
 # --- assignment SUBRs ------------------------------------------------------
@@ -502,6 +679,11 @@ def _do_map(interp, args, by_rest):
     finalize, fn = args[0], args[1]
     structs = args[2:]
     results = []
+    _rec = None
+    if interp.__dict__.get("_resumable"):
+        from .. import resume as _R
+        _rec = _R.push(interp, ["mapf", finalize, fn, None, results,
+                                by_rest, bool(structs)])
     try:
         if not structs:
             # function-driven iteration (MAPF): with NO structures, apply the
@@ -528,6 +710,8 @@ def _do_map(interp, args, by_rest):
             while True:
                 if any(_view_empty(v) for v in views):
                     break
+                if _rec is not None:
+                    _rec[3] = list(views)        # this cycle's positions
                 if by_rest:
                     elems = list(views)
                 else:
@@ -541,6 +725,10 @@ def _do_map(interp, args, by_rest):
         return ml.value
     except MapStop as ms:
         results.extend(ms.values)                # add, then force the finalizer
+    finally:
+        if _rec is not None:
+            from .. import resume as _R
+            _R.pop(interp, _rec)
     if T.is_applicable(finalize):
         return _ev.apply_evaluated(interp, finalize, results)
     if T.is_false(finalize):
@@ -779,3 +967,6 @@ def s_funct(interp, args):
     """<FUNCT frame> — the ATOM whose value was applied in that frame (ch16)."""
     act = _frame_arg(interp, args, 0)
     return act.funct if isinstance(act.funct, T.Atom) else T.False_()
+
+
+_register_transparent()          # noqa: E305 -- after every construct exists

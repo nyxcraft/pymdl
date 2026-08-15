@@ -23,6 +23,13 @@ Cross-chapter differences:
 
 - **Chapters 0–10, 12–24; appendixes 1–9.** No gaps.
 - **Chapter 11 (input/output).**
-  - A mid-program `SAVE` cannot resume: the snapshot carries no control
-    stack, so `RESTORE` of one unwinds to top level instead of the
-    `SAVE` call returning `"RESTORED"` inside the running program.
+  - A mid-program `SAVE` resumes -- same boot via the parked world
+    (parked.py), and ACROSS reboots from the save file itself when the
+    pending control stack is fully described by resumable-frame
+    records (resume.py: FUNCTION bodies, PROG/REPEAT, COND/AND/OR,
+    MAPF/MAPR walks, and argument positions).  What remains: a SAVE
+    pending inside an UN-instrumented construct (a read macro, macro
+    expansion, an un-instrumented SUBR's re-entry, compiled code) is
+    honestly opaque -- it still resumes via the parked world within
+    the boot, but a post-reboot RESTORE of it unwinds to top level,
+    where the era's disk image resumed from any depth.

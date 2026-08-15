@@ -1025,12 +1025,31 @@ def s_save(interp, args):
             import pickle, os
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
             rel = interp.gval("MUDDLE").value
+            from .. import resume as _R
+            payload = (rel, snap)
+            if _R.serializable(interp):
+                # ch11.6.2 ACROSS REBOOTS: the pending control stack is
+                # fully described by the resumable-frame records -- pickle
+                # them in ONE graph with the world (resume.py)
+                payload = (rel, ("R1",
+                                 interp.snapshot_with_records(
+                                     _R.capture(interp))))
             with open(path, "wb") as f:
                 f.write(("%d\n" % rel).encode())       # READ-able release head
-                pickle.dump((rel, snap), f)
+                pickle.dump(payload, f)
         except Exception:
             pass
+        if getattr(interp, "_park_saves", False):
+            # ch11.6.2 mid-program resumption: fork a PARKED WORLD holding
+            # the live control stack; a later session's RESTORE adopts it
+            # and this very call returns "RESTORED" there (parked.py)
+            from ..parked import park_after_save
+            return T.String(park_after_save(interp, path))
     return T.String("SAVED")      # MDL SAVE returns "SAVED" (the game checks this)
+
+
+from ..resume import TRANSPARENT as _R_TRANSPARENT
+_R_TRANSPARENT.add(s_save)        # SAVE is the resume point, not an opacity
 
 
 @subr("RESTORE")
@@ -1059,6 +1078,11 @@ def s_restore(interp, args):
     path = _save_path(interp, strs)
     if path is not None:
         import os
+        # a live PARKED WORLD for this save resumes the program inside its
+        # SAVE call (ch11.6.2); adopt() never returns on success.  A dead
+        # park (reboot) falls through to the snapshot -- top level.
+        from ..parked import adopt
+        adopt(path)
         if os.path.isfile(path):
             import pickle
             with open(path, "rb") as f:
@@ -1076,6 +1100,16 @@ def s_restore(interp, args):
                 # one), and the snapshot carries its own ,MUDDLE: a save
                 # from either restores in either
                 raise MDLError("RESTORE: SAVE file is from a different release")
+            if isinstance(snap, tuple) and len(snap) == 2 and snap[0] == "R1":
+                # a RESUMABLE save (ch11.6.2): restore the world, then
+                # rebuild the saved recursion -- the pending SAVE call
+                # returns "RESTORED" where it stood and the program runs
+                # on from there before the session returns to top level
+                state, records = snap[1]
+                interp.restore(state)
+                from .. import resume as _R
+                _R.resume(interp, records)
+                raise RestoreTransfer()
             interp.restore(snap)
             raise RestoreTransfer()
     raise MDLError("FILE-NOT-FOUND", *args)

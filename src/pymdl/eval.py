@@ -313,9 +313,36 @@ def apply(interp, app, arg_forms, call_form=None):
         if how is not None:
             return apply_evaluated(interp, how, [app] + _eval_seq(interp, arg_forms))
     if type(app) is T.Fsubr:
-        return app.fn(interp, arg_forms)
+        if not interp.__dict__.get("_resumable"):
+            return app.fn(interp, arg_forms)
+        from . import resume as _R
+        if app.fn in _R.TRANSPARENT:         # records its own construct frame
+            return app.fn(interp, arg_forms)
+        with _R.opaque(interp):              # un-instrumented: honest opacity
+            return app.fn(interp, arg_forms)
     if type(app) is T.Subr:
-        return app.fn(interp, _eval_seq(interp, arg_forms))
+        if not interp.__dict__.get("_resumable"):
+            return app.fn(interp, _eval_seq(interp, arg_forms))
+        from . import resume as _R
+        if app.fn in _R.TRANSPARENT:
+            return app.fn(interp, _eval_seq(interp, arg_forms))
+        # the resumable-frame call record: arg position while evaluating,
+        # then the fn's dynamic extent marked opaque
+        vals = []
+        rec = _R.push(interp, ["call", app, list(arg_forms), vals, 0, "args"])
+        try:
+            for _ai, f in enumerate(arg_forms):
+                rec[4] = _ai
+                if getattr(f, "type_name", None) == "SEGMENT" or \
+                        type(f) is T.ReadEval:
+                    vals.extend(_eval_seq(interp, [f]))    # splice as _eval_seq
+                else:
+                    vals.append(evaluate(interp, f))
+            rec[5] = "applied"
+            with _R.opaque(interp):
+                return app.fn(interp, vals)
+        finally:
+            _R.pop(interp, rec)
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, arg_forms)
@@ -439,8 +466,18 @@ def apply_evaluated(interp, app, args):
         if how is not None and how is not app:    # guard self-reference
             return apply_evaluated(interp, how, [app] + list(args))
     if type(app) is T.Fsubr:
+        if interp.__dict__.get("_resumable"):
+            from . import resume as _R
+            if app.fn not in _R.TRANSPARENT:
+                with _R.opaque(interp):           # honest opacity (as apply)
+                    return app.fn(interp, args)
         return app.fn(interp, args)               # rare; pass through
     if type(app) is T.Subr:
+        if interp.__dict__.get("_resumable"):
+            from . import resume as _R
+            if app.fn not in _R.TRANSPARENT:
+                with _R.opaque(interp):
+                    return app.fn(interp, list(args))
         return app.fn(interp, list(args))
     if type(app) is T.Function:
         if app.type_name == "MACRO":
@@ -505,6 +542,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         raise MDLError("apply: FUNCTION needs an argument LIST and a body", fn)
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []           # names we pushed, to unbind in finally
+    _opa = False
+    if interp.__dict__.get("_resumable"):
+        # the BINDER phase (argument evaluation, defaults) has no record
+        # type yet: opaque until the fbody record stands (released there)
+        interp._opaque += 1
+        _opa = True
     act = Activation(getattr(fn, "actname", None))
 
     # Positional argument items as (kind, payload): "raw" = an unevaluated form
@@ -682,13 +725,23 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             act._decls = fn_decls            # binder's #DECL (SPECIAL-CHECK, 14.7.2)
             pushed_decl = True
         interp.activations.append(act)
+        _rec = None
+        if interp.__dict__.get("_resumable"):    # the resumable-frame record
+            from . import resume as _R
+            _rec = _R.push(interp, ["fbody", fn, list(fn.body), 0,
+                                    list(bound)])
+            if _opa:                             # binder done: transparent now
+                interp._opaque -= 1
+                _opa = False
         try:
             result = T.EMPTY_FALSE
             while True:
                 try:
-                    for b in fn.body:
+                    for _bi, b in enumerate(fn.body):
                         if getattr(b, "type_name", None) == "DECL":
                             continue
+                        if _rec is not None:
+                            _rec[3] = _bi
                         result = evaluate(interp, b)
                     if pushed_decl:                      # (VALUE) decl, 14.7.1
                         _decl.check_value(interp, fn_decls, result, "FUNCTION")
@@ -704,10 +757,14 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         return rt.value
                     raise
         finally:
+            if _rec is not None:
+                _R.pop(interp, _rec)
             interp.activations.pop()
             if pushed_decl:
                 interp._decl_stack.pop()
     finally:
+        if _opa:                             # binder never reached the record
+            interp._opaque -= 1
         interp._tuple_sp = _tsp              # pop the frame's TUPLEs (9.2.1):
                                              # their stack words are now reusable
         if pushed_frame:
@@ -820,6 +877,11 @@ def _expand_macro(interp, mac: T.Function, raw_args):
 
 def _apply_macro(interp, mac: T.Function, raw_args):
     """Apply a MACRO: expand it (first EVAL) then EVAL the expansion (ch17)."""
+    if interp.__dict__.get("_resumable"):
+        from . import resume as _R
+        with _R.opaque(interp):              # expansion state is unrecorded
+            expansion = _expand_macro(interp, mac, raw_args)
+        return evaluate(interp, expansion)
     return evaluate(interp, _expand_macro(interp, mac, raw_args))
 
 

@@ -247,6 +247,19 @@ class Interpreter:
                  getattr(self, "_rand", None), dict(self.gdecls))
         return copy.deepcopy(state)
 
+    def snapshot_with_records(self, records):
+        """The ch11.6.2 resumable snapshot: the world AND the pending
+        control-stack records, deepcopied as ONE graph so the records'
+        forms/values share identity with the snapshot's."""
+        import copy
+        from . import types as T
+        gv = {k: v for k, v in self.gvals.items()
+              if not isinstance(v, (T.Subr, T.Fsubr))}
+        oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
+        state = (gv, self.lvals, dict(self.assocs), oblists,
+                 getattr(self, "_rand", None), dict(self.gdecls))
+        return copy.deepcopy((state, records))
+
     def restore(self, snap):
         import copy
         gv, lvals, assocs, oblists, rand, gdecls = copy.deepcopy(snap)

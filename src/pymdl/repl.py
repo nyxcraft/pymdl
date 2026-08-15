@@ -357,6 +357,15 @@ def main(argv=None) -> int:
     import os
     argv = list(argv if argv is not None else sys.argv[1:])
     interp = new_interpreter()
+    # an interactive session gets full ch11.6.2 SAVE semantics: a
+    # mid-program SAVE parks a live world for a later RESTORE to resume
+    # (parked.py) AND, when the pending control stack is fully described
+    # by resumable-frame records (resume.py), the save file itself
+    # carries the recursion -- resumable ACROSS reboots
+    interp._park_saves = True
+    interp._resumable = True
+    interp._rstack = []
+    interp._opaque = 0
     # --random[=seed]: switch RANDOM off its deterministic default for varied play
     # (manual 3.5; deterministic is otherwise the default).
     rnd = [a for a in argv if a == "--random" or a.startswith("--random=")]

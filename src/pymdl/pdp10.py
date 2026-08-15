@@ -3338,6 +3338,16 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     offset to start at, non-zero for pure code shared by a whole package."""
     if code is None:
         code = rsubr.items[0]
+    if interp.__dict__.get("_resumable"):
+        # machine state is not describable by resumable-frame records: the
+        # whole corridor is opaque (a SAVE under it falls back honestly)
+        from .resume import opaque
+        with opaque(interp):
+            return _execute_rsubr_1(interp, rsubr, args, code, entry, m_base)
+    return _execute_rsubr_1(interp, rsubr, args, code, entry, m_base)
+
+
+def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
     m = _machine_for(interp)
     mar = m._marshal
     syms = m._syms
