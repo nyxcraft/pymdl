@@ -315,6 +315,19 @@ def use_defer(interp, args):
             elif name in catalog(interp):
                 entries = catalog(interp)[name]["entries"]
         if entries is None:
+            if not no_defer and not _pkg_defined(interp, name):
+                # 4.1.3: "the PACKAGE must be in one of the currently active
+                # libraries; it may not simply be a file as in the case of
+                # USE" -- the 55: *ERROR* PACKAGE "NOSUCHPKG" NOT-FOUND
+                # USE-DEFER
+                from .env import MDLError
+                from .reader import _intern
+                from .subrs.oblist import get_oblist
+                e = MDLError("NOT-FOUND", arg)
+                e._era_args = [T.Atom("PACKAGE"), arg,
+                               _intern(get_oblist(interp, "ERRORS"), "NOT-FOUND"),
+                               T.Atom("USE-DEFER")]
+                raise e
             result = _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
         # a name that already has a default binding (a pymdl-registered

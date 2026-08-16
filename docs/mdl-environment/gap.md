@@ -24,11 +24,9 @@ the bridge maps only the self-page case.
 Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
-(Closed 2026-08-15/16: per-SUBR FRAMEs + the internal-error LISTEN,
-TYPE-as-how dispatch, the association plumbing, the INTERRUPTS bindings
-and process transfers, the argument-validation cluster, the reader/printer
-forms, the macro expansion environment, the DECL subset and the ch11
-channels -- reports/2026-08-15-round{1..8}-*.md.)
+(Closed 2026-08-15/16 by the nine-round fix arc --
+reports/2026-08-15-round{1..8}-*.md and
+reports/2026-08-16-round9-env-packages.md.)
 
 - **ch11.** transcript-channels slot inert; terminal slot 1 not a FIX;
   ^-conversion only on the terminal; GC-DUMP accepts stack objects.
@@ -49,11 +47,4 @@ Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =
 
 Clean: chapters 1, 2, 5, 6, 7, 8.
 
-- **ch3.** `UC`/`UM` fail -- CURSOR, EMONIT, MONITR not in any served library
-  (the era binaries load; catalog gap); 3.7 MONITOR/KILL-MONITOR/MONOBJ/
-  MONSPEC/CLEAN-MONITORS are datfile stubs, `.MONITORS` unbound; EDIT
-  macros (`M`, `SU`, `I!`/`DO`) never run the macro string; `?`/`??` help
-  files not vendored (edit.nhelp exists in the corpus).
-- **ch4.** `<USE-DEFER "TRACE">` of a non-library package returns T and
-  poisons its entries (era: NOT-FOUND); `<TRANSLATE "PKG" <>>` then USE
-  loads nothing.
+- **ch3.** EDIT macros (`M`, `SU`, `I!`/`DO`) never run the macro string.

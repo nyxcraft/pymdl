@@ -344,11 +344,52 @@ def _try_load(interp, name, path, check=None):
         except Exception:
             pass
         return _pkg_atom(interp, check or name) is not None
+    if getattr(interp, "_nonpackage_load", 0):
+        # 4.1.5's TRANSLATE-to-FALSE: load the file with its package framing
+        # skipped, so its ATOMs intern in <1 .OBLIST>
+        _load_without_package_framing(interp, path)
+        return True
     try:
         _load_resilient(interp, path)
     except Exception:
         pass
     return _pkg_atom(interp, check or name) is not None
+
+
+_PKG_FRAMING = ("PACKAGE", "RPACKAGE", "ENTRY", "RENTRY", "ENDPACKAGE",
+                "USE-TOTAL", "IN-COLLECTION", "END-COLLECTION")
+
+
+def _load_without_package_framing(interp, path):
+    """FLOAD *path*, skipping its <PACKAGE>/<ENTRY>/<ENDPACKAGE> forms: the
+    file's definitions land in the ambient environment (4.1.5)."""
+    from . import eval as _ev
+    from .reader import Reader, _SKIP
+    with open(path, encoding="latin-1") as f:
+        text = f.read().replace("\x00", "")
+    r = Reader(text, interp)
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= len(text):
+            break
+        try:
+            obj = r.read()
+        except Exception:
+            break
+        if obj is _SKIP:
+            continue
+        head = None
+        if isinstance(obj, T.Form) and getattr(obj, "items", None):
+            head = getattr(obj.items[0], "name", None)
+        if head in _PKG_FRAMING:
+            continue
+        try:
+            _ev.evaluate(interp, obj)
+        except Exception:
+            pass
 
 
 def _autoload(interp, name, check=None):
@@ -727,8 +768,11 @@ def _find_load(interp, args):
         return T.Atom("T")
     requested = args[0].value
     name = _translate_name(interp, requested)
-    if name is None:                              # translated to FALSE: non-package
-        return T.Atom("T")
+    if name is None:
+        # 4.1.5: "If new is FALSE ... its ATOMs will appear on the DEFAULT
+        # OBLIST or <1 .OBLIST>" -- the file is still LOADED, just without
+        # package oblists: FLOAD it with the PACKAGE/ENTRY forms neutered
+        return _load_as_non_package(interp, requested)
     a = _pkg_atom(interp, name)
     if a is not None:
         return a
@@ -742,6 +786,19 @@ def _find_load(interp, args):
     # faithful: a package that can't be found is FALSE, so USE signals
     # PACKAGE name NOT-FOUND (npck USE) rather than silently doing nothing.
     return a if a is not None else T.False_()
+
+
+def _load_as_non_package(interp, requested):
+    """Load package file ``requested`` with no package oblists (4.1.5's
+    TRANSLATE-to-FALSE): its <PACKAGE>/<ENTRY>/<RENTRY>/<ENDPACKAGE> forms
+    become no-ops, so every ATOM it reads interns in <1 .OBLIST>."""
+    interp._nonpackage_load = getattr(interp, "_nonpackage_load", 0) + 1
+    try:
+        _autoload(interp, requested)
+    finally:
+        interp._nonpackage_load -= 1
+    _noisy(interp, requested, requested)
+    return T.Atom("T")
 
 
 def _noisy(interp, requested, loaded):

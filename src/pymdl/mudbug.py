@@ -42,6 +42,12 @@ TOOLS = {
     # ch7.2 -- DDT debugging of binary code; vendored from 7005458/mudbug
     # rdb.ur&t39 (9006255's copy is byte-identical)
     "RDB": "rdb.mud",
+    # env-manual 3.2/3.7: EDIT's own UC/UM sub-packages and the MONITOR
+    # package -- vendored authentic sources (9006255/mprog2 monitr.56 and
+    # emonit.udl001; 7005458/mudbug cursor.utt005)
+    "CURSOR": "cursor.mud",
+    "EMONIT": "emonit.mud",
+    "MONITOR": "monitr.mud",
     "NLIB": "nlib.mud",
     # keyed NLUP (the era file's own name) so plain <USE "LUP"> still resolves
     # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
@@ -82,6 +88,8 @@ TOOLS = {
 
 # tools that need another tool loaded first (LUP runs on the LIB package)
 _PRE_TOOLS = {"NLUP": ("NLIB",),
+              "CURSOR": ("PP", "EDIT"),      # <USE-TOTAL "EDIT">
+              "EMONIT": ("PP", "EDIT", "MONITOR"),
               "SUBRFY": ("OP", "PURITY")}
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:

@@ -22,6 +22,7 @@ _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__fil
                         "mdl", "mdllib")
 _LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
 _NBIN_DIR = _os.path.join(_os.path.dirname(_MDLLIB), "nbin")
+_MUDBUG_HELP = _os.path.join(_os.path.dirname(_MDLLIB), "mudbug", "help")
 
 
 # --- interrupt system: see subrs/interrupts.py (ch21) ----------------------
@@ -1149,6 +1150,14 @@ def _candidate_paths(interp, parts):
             # ahead of the administered MDLLIB fallback
             out.append(os.path.join(_LIBMUD, fname))
         out.append(os.path.join(_MDLLIB, fname))
+    if snm and snm.lower() == "mudbug":
+        # the tools' own help files (env-manual 3.2's EDIT ? / ??): the era
+        # names carry '?', which no host filesystem likes -- vendored as
+        # mudbug/help/edit_q and edit_qq
+        leaf = fn1.lower().replace("?", "_q" if fn1.count("?") == 1 else "_qq")
+        if "?" in fn1:
+            leaf = fn1.lower().replace("??", "_qq").replace("?", "_q")
+        out.append(_os.path.join(_MUDBUG_HELP, leaf))
     if snm and snm.lower() in ("clr", "btb", "muddle"):
         # the era helper binaries the tools FLOAD (CLR;BYTER NBIN,
         # BTB;LOC NBIN, MUDDLE;RAND NBIN, ...): vendored under mdl/nbin/,
