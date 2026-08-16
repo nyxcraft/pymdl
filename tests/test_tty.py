@@ -28,7 +28,12 @@ def _spawn(args=(), cwd=None):
     return proc, master
 
 
-def _read_until(fd, needle, timeout=20.0):
+# 60s, not 20: this is the only test in the suite whose timing depends on
+# MACHINE LOAD -- it boots a real pymdl REPL under a pty and waits for its
+# output.  Under a parallel era-compiler run or an apsim sweep the boot
+# outruns a 20-second budget, and the failure ("timeout; got b''") reads
+# exactly like a regression.  It passes in ~5s on an idle machine.
+def _read_until(fd, needle, timeout=60.0):
     got = b""
     end = time.time() + timeout
     while needle not in got:
