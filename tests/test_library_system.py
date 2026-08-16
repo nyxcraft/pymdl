@@ -239,7 +239,7 @@ def test_datfile_library():
     assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
     ev(ip, '<USE-DATFILE "V-DEFS">')
     assert ev(ip, '<VALID-TYPE? VIEW>') != '#FALSE ()'          # NEWTYPE now defined
-    assert ev(ip, ',VWIDTHS') == '#19 VIEW!-V-DEFS'             # data entry (OFFSET) set
+    assert ev(ip, ',VWIDTHS') == "%<OFFSET 19 'VIEW!-V-DEFS>"   # data entry (OFFSET) set
     # a function entry is deferred; with no pymac body, calling it errors
     ev(ip, '<USE-DATFILE "R-TAIL">')
     with pytest.raises(Exception):

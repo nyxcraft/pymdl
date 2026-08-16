@@ -105,11 +105,11 @@ def test_frames_walks_the_control_stack():
     assert r == "TOPLEVEL"                       # the ERRET's value
     # the 55's chain (2026-08-15): a FUNCTION application has no frame of
     # its own -- the EVAL of its calling form stands for it
-    assert "0 ERROR\t#TUPLE [BREAK!-INTERRUPTS]" in out   # the walk starts at the level
-    assert "1 EVAL\t#TUPLE [<ERROR BREAK!-INTERRUPTS>]" in out
-    assert "2 EVAL\t#TUPLE [<F2 .A 99>]" in out
-    assert "3 EVAL\t#TUPLE [<F1 7>]" in out
-    assert "4 LISTEN\t#TUPLE []" in out
+    assert "0 ERROR\t[BREAK!-INTERRUPTS]" in out   # the walk starts at the level
+    assert "1 EVAL\t[<ERROR BREAK!-INTERRUPTS>]" in out
+    assert "2 EVAL\t[<F2 .A 99>]" in out
+    assert "3 EVAL\t[<F1 7>]" in out
+    assert "4 LISTEN\t[]" in out
 
 
 def test_frand_ampersand_printer():
@@ -235,7 +235,7 @@ def test_frmsp_framesp_lists_process_frames():
     assert r == "TOPLEVEL"
     # the 55's chain: FUNCTION applications show as the EVAL of their
     # calling form (2026-08-15); FRAMESP's own interpreted frames precede
-    assert "EVAL\t#TUPLE [<H2 .A 88>]" in out and "EVAL\t#TUPLE [<H1 6>]" in out
+    assert "EVAL\t[<H2 .A 88>]" in out and "EVAL\t[<H1 6>]" in out
 
 
 def test_debugr_loads_and_debug_is_applicable():

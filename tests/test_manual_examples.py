@@ -2069,8 +2069,8 @@ def test_ch16_frame_over_error_levels():
     res = out[out.index('LISTENING-AT-LEVEL 2 PROCESS 1') + 1:]
     assert res[0] == 'ERROR'              # <FUNCT <FRAME>>
     assert res[1] == 'EVAL'               # <FUNCT <FRAME <FRAME>>> = the EVAL of <ERROR ...>
-    assert res[2] == '#TUPLE [<ERROR "OOPS" A>]'   # its ARGS: the form
-    assert res[3] == '#TUPLE [<F 42>]'    # one deeper: the EVAL of the call
+    assert res[2] == '[<ERROR "OOPS" A>]'   # its ARGS: the form
+    assert res[3] == '[<F 42>]'    # one deeper: the EVAL of the call
     assert res[4] == 'T'                  # <FRAME> is .LERR
 
 

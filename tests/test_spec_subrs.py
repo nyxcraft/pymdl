@@ -174,7 +174,7 @@ def test_gdecl_get_put_decl():
     assert s("<GET-DECL 'Z>", ip) == "<LIST [REST FIX]>"
     # OFFSET DECLs
     assert s('<GET-DECL <OFFSET 3 FIX>>', ip) == "FIX"
-    assert s("<SET O <OFFSET 5>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "STRING"
+    assert s("<SET O <OFFSET 5 ANY>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "STRING"
     # a recorded DECL drives DECL?
     assert s("<DECL? 3 <GET-DECL 'X>>", ip) == "T"
     assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"
@@ -356,7 +356,7 @@ def test_frames():
     # 2026-08-12): FUNCT is LISTEN and its ARGS TUPLE is empty even though
     # BAR was called with an argument
     s('<DEFINE BAR (X) <LIST <FUNCT <FRAME>> <ARGS <FRAME>>>>', ip)
-    assert s('<FOO 2 3>', ip) == "(LISTEN #TUPLE [])"
+    assert s('<FOO 2 3>', ip) == "(LISTEN [])"
     # <FRAME <FRAME>> walks one level deeper -- below LISTEN sits TOPLEVEL
     s('<DEFINE BAR (X) <FUNCT <FRAME <FRAME>>>>', ip)
     assert s('<FOO 2 3>', ip) == "TOPLEVEL"

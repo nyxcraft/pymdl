@@ -25,15 +25,11 @@ Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
 **Recurring roots** (each closes several lines): the DECL pattern subset;
-the macro expansion environment; a handful of print forms.  (Closed
-2026-08-15: per-SUBR FRAMEs + the internal-error LISTEN, TYPE-as-how
-dispatch, the association plumbing, the INTERRUPTS bindings and process
-transfers, the argument-validation cluster --
-reports/2026-08-15-round{1,2,3,4,5}-*.md.)
+the macro expansion environment.  (Closed 2026-08-15: per-SUBR FRAMEs + the
+internal-error LISTEN, TYPE-as-how dispatch, the association plumbing, the
+INTERRUPTS bindings and process transfers, the argument-validation
+cluster, the reader/printer forms -- reports/2026-08-15-round{1..6}-*.md.)
 
-- **ch2-3.** `1.2.345` reads as two FLOATs (era: one ATOM `\1.2.345`);
-  digit-heavy PNAMEs print unescaped and re-read as FIX (era: `\123456789`).
-- **ch7.** TUPLEs print `#TUPLE [...]` (era: bare `[42]`).
 - **ch11.** conversion I/O ignores the LVALs of INCHAN/OUTCHAN; IMAGE
   ignores its channel; FLATSIZE hangs on self-reference; EOF default is a
   quiet FALSE, not ERROR; SNAME is not SETG of SNM; `.OUTCHAN` not `==?`
@@ -45,19 +41,16 @@ reports/2026-08-15-round{1,2,3,4,5}-*.md.)
   compare, no-digit names last for `>` -- reports/2026-08-15-its-semantics-
   from-the-sweep.md).
 - **ch12.** GETPL default not re-EVALed, GETL FIX-indicator no range
-  error; LLOC ignores its env arg; B-flag locatives print `#LOCD #OBJECT`
-  (era: `#LOCD 10`).
+  error; LLOC ignores its env arg.
 - **ch14.** QUOTEd-object patterns don't use =?; `[N pat ...]` repetition
   under-enforced; PUT-DECL on a value slot doesn't stick and MANIFEST
   pattern not rejected; GET-DECL of a MANIFEST slot isn't the ATOM
-  MANIFEST; GDECL doesn't make GBOUND? true; OFFSETs print `#1 <...>` not
-  `%<OFFSET 1 '<...>>`.
+  MANIFEST; GDECL doesn't make GBOUND? true.
 - **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
 - **ch17.** MACRO is a 2-element LIST, not `#MACRO (#FUNCTION ...)`;
   expansion runs in the dynamic environment (era: top-level bindings),
   EXPAND at top level empties genuine LVALs, DEFMAC parameters
-  unevaluated; `!`-character read-table slots never consulted; channel
-  slot 18 radix ignored (era: `<PUT .INCHAN 18 8>` makes `10` read as 8).
+  unevaluated.
 - **ch21.** ACTIVATE-CHARS answers `""` while ^G/^S work (not in release
   55 at all); preinstalled CHAR handler's PROCESS slot is FIX 0.
 - **appendix 5.** OUTCHAN as ch11.

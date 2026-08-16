@@ -590,27 +590,48 @@ def s_fload(interp, args):
             nbin_words = None
     r = Reader(data, interp)
     r._nbin_words = nbin_words
-    while True:
-        try:
-            r._skip_ws()
-        except Exception:
-            break
-        if r.i >= len(data):
-            break
-        try:
-            obj = r.read()
-        except Exception as exc:
-            # a file may end in control junk (^C^L tails); real content
-            # after a read error means the load would silently TRUNCATE --
-            # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
-            # lost this way, each costing a debugging round.  Fail loudly.
-            rest = data[r.i:]
-            if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
-                raise MDLError(
-                    "READ-ERROR-IN-FLOAD %s at %d: %s"
-                    % (os.path.basename(path), r.i, str(exc)[:80]))
-            break
-        _ev.evaluate(interp, obj)
+    # 11.7.2: FLOAD reads through a CHANNEL open on the file, bound as
+    # .INCHAN while it loads -- so the file's own <PUT .INCHAN 18 8> makes
+    # its later FIXes octal (the 55), and .INCHAN answers a CHANNEL there
+    from .system import _channel, _set_channel_names
+    from .io import chan_radix
+    ch = _channel()
+    ch.set(1, T.Fix(1))
+    ch.set(2, T.String("READ"))
+    ch._filedata = data
+    ch._filepos = 0
+    ch._rpath = path
+    try:
+        _set_channel_names(interp, ch, list(args), path)
+    except Exception:
+        pass
+    inbid = interp.bind("INCHAN", ch)
+    try:
+        while True:
+            try:
+                r._skip_ws()
+            except Exception:
+                break
+            if r.i >= len(data):
+                break
+            r.radix = chan_radix(ch)
+            try:
+                obj = r.read()
+            except Exception as exc:
+                # a file may end in control junk (^C^L tails); real content
+                # after a read error means the load would silently TRUNCATE --
+                # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
+                # lost this way, each costing a debugging round.  Fail loudly.
+                rest = data[r.i:]
+                if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
+                    raise MDLError(
+                        "READ-ERROR-IN-FLOAD %s at %d: %s"
+                        % (os.path.basename(path), r.i, str(exc)[:80]))
+                break
+            ch._filepos = r.i
+            _ev.evaluate(interp, obj)
+    finally:
+        interp.unbind("INCHAN", inbid)
     from .embed import load_sidecar           # autodetect a <path>.py sidecar
     load_sidecar(interp, path)
     return T.String("DONE")
@@ -779,8 +800,9 @@ def s_offset(interp, args):
     n = args[0]
     if not isinstance(n, T.Fix):
         raise MDLError("OFFSET needs a FIX index", n)
-    pattern = args[1] if len(args) > 1 else None
-    return T.Offset(n.value, pattern)
+    if len(args) < 2:                       # 14.8: <OFFSET fix pattern> -- both (the 55)
+        raise MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom("OFFSET"))
+    return T.Offset(n.value, args[1])
 
 
 # --- locatives (chapter 12) ------------------------------------------------

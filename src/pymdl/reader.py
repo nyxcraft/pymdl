@@ -499,6 +499,24 @@ class Reader:
     def _read_bang(self):
         """Handle the '!' family: ![ uvector, !< segment, !.X/!,X segment, !\\ char."""
         nxt = self._peek(1)
+        # 17.1.3.1: a read table's second half -- element <+ 129 <ASCII c>> is
+        # the treatment of the pair !c: an APPLICABLE there is applied to
+        # the CHARACTER and its value is what was read (a SPLICE splices)
+        table = self._macro_table()
+        if table is not None and nxt:
+            idx = 128 + ord(nxt)                 # 0-based: element 129+ASCII
+            items = table.items
+            if idx < len(items):
+                e = items[idx]
+                fn = None
+                if T.is_applicable(e):
+                    fn = e
+                elif isinstance(e, T._Seq) and e.type_name == "LIST" and e.items \
+                        and T.is_applicable(e.items[0]):
+                    fn = e.items[0]
+                if fn is not None:
+                    self.i += 1                  # the '!'; the macro consumes c
+                    return self._run_read_macro(fn, nxt)
         if nxt == "[":
             self.i += 1                      # consume '!', leaving '['
             return self._read_uvector()
@@ -833,8 +851,10 @@ class Reader:
             return None
         end = m.end()
         after = self.s[end] if end < self.n else ""
-        if _is_constituent(after) or after == "\\":
-            return None                            # e.g. "1ADD" / "1?" -> atom
+        if _is_constituent(after) or after in ("\\", "."):
+            # e.g. "1ADD" / "1?" -> atom; a further '.' continues the token
+            # too: 1.2.345 is ONE ATOM (the 55 prints it \1.2.345)
+            return None
         tok = m.group(0)
         val = _parse_number(tok, self.radix)
         if val is None:

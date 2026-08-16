@@ -36,8 +36,8 @@ def _walk_rows(ip):
     for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith(("*ERROR*", "LISTENING")) \
-                and " " in line and line.split(" ", 1)[1].startswith("#TUPLE"):
-            rows.append(line.replace("#TUPLE ", ""))
+                and " " in line and line.split(" ", 1)[1].startswith("["):
+            rows.append(line)
     return rows
 
 

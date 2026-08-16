@@ -6,6 +6,8 @@ emitted without their quoting syntax.
 """
 from __future__ import annotations
 
+import re
+
 from . import types as T
 
 _PREFIX = {"LVAL": ".", "GVAL": ",", "QUOTE": "'"}
@@ -42,21 +44,52 @@ def _atom_name(a: T.Atom, princ: bool = False) -> str:
     if princ:
         return a.name
     out = []
-    for ch in a.name:
-        if ch in _SPECIAL:
+    for k, ch in enumerate(a.name):
+        # a '.' is a prefix only at token start (mid-token it is PNAME:
+        # DMX.MAKE, UNIQ.SIZE); the other specials are quoted anywhere
+        if ch in _SPECIAL and (ch != "." or k == 0):
             out.append("\\")
         out.append(ch)
     name = "".join(out)
+    if _NUMERIC_PNAME.fullmatch(a.name):
+        # a PNAME that READ would take for a number is led by a backslash
+        # (the 55: \1.2.345, \123456789, \-3, \1E3, \3. -- but 12A and
+        # *77* bare)
+        name = "\\" + name
     if getattr(a, "uninterned", False) or getattr(a, "_homeless", False):
         name += "!-#FALSE ()"            # an ATOM on no OBLIST (ch15.7.4/.5)
     elif a.oblist is not None:
         # 15.4: PRINT emits "as little of the trailer as is necessary" -- none
         # at all if this atom is the first of its PNAME on the current .OBLIST
-        # path (so a bare re-READ finds it).  Only PRINT proper knows the
-        # path (_PRINT_INTERP); internal unparse always shows the trailer.
+        # path (so a bare re-READ finds it), else "!-" and the name of the
+        # OBLIST recursively PRIN1ed.  Only PRINT proper knows the path
+        # (_PRINT_INTERP); internal unparse shows the registry key.
         if not (_PRINT_INTERP is not None and _first_on_path(_PRINT_INTERP, a)):
-            name += "!-" + a.oblist
+            name += "!-" + _trailer_name(a)
     return name
+
+
+# number-characters only, digit-led (or a sign / point before a digit): what
+# the 55's PRIN1 backslashes; *octal* is not led by a digit ("*77*" prints bare)
+_NUMERIC_PNAME = re.compile(r"[+-.]?\d[0-9.E+-]*")
+
+
+def _trailer_name(a):
+    """The trailer text for a's OBLIST: the PRIN1 of the OBLIST's name ATOM
+    (15.4 -- recursively, so B!-C prints as such), when the printing
+    interpreter knows it; else the registry key."""
+    ip = _PRINT_INTERP
+    if ip is not None:
+        ob = getattr(ip, "oblists", {}).get(a.oblist)
+        if ob is not None:
+            try:
+                from .subrs.assoc import getprop
+                nm = getprop(ip, ob, T.Atom("OBLIST"))
+            except Exception:
+                nm = None
+            if isinstance(nm, T.Atom):
+                return _atom_name(nm)
+    return a.oblist
 
 
 def _first_on_path(ip, a):
@@ -263,6 +296,22 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
         nm, tag = obj.key
         return "%<RGLOC " + nm + ("!-" + tag if tag else "") + ">"
 
+    if isinstance(obj, T.Locative):
+        # appendix 3's B flag: a LOCATIVE prints as #TYPE followed by the object
+        # it points to (the 55: #LOCD 10, #LOCV 2, #LOCS !\B, #LOCAS 5); a
+        # GLOC as the read-eval form %<GLOC atom T> (its printed identity)
+        if obj.type_name == "LOCD" and obj.kind == "dict" \
+                and isinstance(getattr(obj, "key", None), tuple):
+            nm, tag = obj.key
+            return "%<GLOC " + nm + ("!-" + tag if tag else "") + " T>"
+        try:
+            pointed = obj.read()
+        except Exception:
+            pointed = None
+        if pointed is None:
+            return "#" + obj.type_name + " #OBJECT"
+        return "#" + obj.type_name + " " + _emit(pointed, princ, depth + 1)
+
     # a TYPE-C / TYPE-W (ch19.5) PRINTs as the round-trippable read-eval form
     # %<TYPE-C type primtype> -- codes differ per run, so it carries the type name
     # and PRIMTYPE rather than its raw WORD.
@@ -316,8 +365,9 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
             and hasattr(obj, "value")):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
-    # a CHTYPEd object: #TYPE <primtype representation>
-    if obj.type_name != _natural_type(obj):
+    # a CHTYPEd object: #TYPE <primtype representation> -- except a TUPLE,
+    # which prints as a bare [...] (appendix 3's B flag; the 55: [42])
+    if obj.type_name != _natural_type(obj) and obj.type_name != "TUPLE":
         saved = obj.type_name
         obj.type_name = _natural_type(obj)
         try:
@@ -339,7 +389,11 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if isinstance(obj, T.Atom):
         return _atom_name(obj, princ)
     if isinstance(obj, T.Offset):
-        return f"#{obj.index} OFFSET" if obj.decl is None else f"#{obj.index} {_emit(obj.decl, princ, depth + 1)}"
+        # 14.8: the re-readable read-eval form (the 55: %<OFFSET 1 '<CHANNEL FIX>>)
+        if obj.decl is None:
+            return f"%<OFFSET {obj.index}>"
+        return f"%<OFFSET {obj.index} '{_emit(obj.decl, princ, depth + 1)}>"
+
     if isinstance(obj, (T.Subr, T.Fsubr)):
         return f"#{obj.type_name} {obj.name}"
     if isinstance(obj, T.Form):

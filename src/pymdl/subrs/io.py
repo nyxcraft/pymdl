@@ -431,6 +431,16 @@ def s_readstring(interp, args):
     return T.Fix(len(line))
 
 
+def chan_radix(ch):
+    """11.2.8 / 17.1: a CHANNEL's slot 18 is the radix READ uses for FIXes
+    (initially 10; the 55 reads ``10`` as 8 after <PUT .INCHAN 18 8>)."""
+    try:
+        v = ch.nth(18)
+    except Exception:
+        return 10
+    return v.value if isinstance(v, T.Fix) and v.value >= 2 else 10
+
+
 @subr("READ")
 def s_read(interp, args):
     """<READ [channel] [eof-routine] ...> — read one MDL object (ch11).  From an
@@ -461,7 +471,7 @@ def s_read(interp, args):
     try:
         data = getattr(ch, "_filedata", None)
         if data is not None:
-            r = Reader(data, interp, read_table=rt)
+            r = Reader(data, interp, read_table=rt, radix=chan_radix(ch))
             r.i = ch._filepos
             r._nbin_words = getattr(ch, "_nbin_words", None)
             while True:
@@ -525,7 +535,8 @@ def s_read(interp, args):
                 text = "".join(acc)
                 if (at_eof or (acc and acc[-1] in " \t\n\r>)]}")) and text.strip():
                     try:
-                        return Reader(text, interp, read_table=rt).read()
+                        return Reader(text, interp, read_table=rt,
+                                      radix=chan_radix(ch)).read()
                     except Exception:
                         if not at_eof:
                             continue        # object still incomplete: keep pulling
@@ -534,7 +545,12 @@ def s_read(interp, args):
                         return _ev.evaluate(interp, args[1])
                     return T.False_()
         line = interp._read_line()
-        return _read1(line) if line else T.False_()
+        if not line:
+            return T.False_()
+        # the console: .INCHAN's slot 18 is the input radix too (17.1)
+        tty = ch if ch is not None else (
+            interp.lval("INCHAN") if interp.assigned("INCHAN") else None)
+        return Reader(line, interp, read_table=rt, radix=chan_radix(tty)).read()
     finally:
         if bound:
             interp.unbind("OBLIST")

@@ -55,7 +55,7 @@ def test_compiled_frame_printer_runs():
     # at the REP: one row (LISTEN []), then FRTYPE meets TOPLEVEL and
     # returns that atom (frmsp.mud) -- the walk ends at the bottom frame
     assert ev("<FR&>") == "TOPLEVEL"
-    assert "0  LISTEN\t#TUPLE []" in buf.getvalue()
+    assert "0  LISTEN\t[]" in buf.getvalue()
     # at an error level: the live chain, exactly the 55's
     ip.interactive_errors = True
     ip.out = buf = io.StringIO()
@@ -64,12 +64,12 @@ def test_compiled_frame_printer_runs():
     assert ev("<G a>") == "21"                  # the + returns 7, * 3
     rows = [l for l in buf.getvalue().splitlines() if l[:1].isdigit()]
     assert rows == [
-        "0  ERROR\t\t#TUPLE [ARG-WRONG-TYPE!-ERRORS +]",
-        "1  +\t\t#TUPLE [a 1]",
-        "2  EVAL\t\t#TUPLE [<+ .X 1>]",
-        "3  EVAL\t\t#TUPLE [<* 3 <+ .X 1>>]",
-        "4  EVAL\t\t#TUPLE [<G a>]",
-        "5  LISTEN\t\t#TUPLE []",
+        "0  ERROR\t\t[ARG-WRONG-TYPE!-ERRORS +]",
+        "1  +\t\t[a 1]",
+        "2  EVAL\t\t[<+ .X 1>]",
+        "3  EVAL\t\t[<* 3 <+ .X 1>>]",
+        "4  EVAL\t\t[<G a>]",
+        "5  LISTEN\t\t[]",
     ]
 
 
