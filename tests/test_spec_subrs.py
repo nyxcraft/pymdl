@@ -153,7 +153,12 @@ def test_read_objects_from_channel(tmp_path):
     assert s('<READ ,IN>', ip) == "FOO"
     assert s('<READ ,IN>', ip) == "42"
     assert s('<READ ,IN>', ip) == "(1 2 3)"
-    assert s('<READ ,IN>', ip) == "#FALSE ()"            # EOF
+    # 11.3: at end of file with no eof-routine the CHANNEL's slot 13 runs --
+    # "the value used by default is a call to ERROR" (the 55)
+    import pytest as _pt
+    from pymdl.env import MDLError as _ME
+    with _pt.raises(_ME):
+        s('<READ ,IN>', ip)
     assert s("<READ ,IN '<QUOTE DONE>>", ip) == "DONE"   # EOF routine
 
 
@@ -174,7 +179,10 @@ def test_gdecl_get_put_decl():
     assert s("<GET-DECL 'Z>", ip) == "<LIST [REST FIX]>"
     # OFFSET DECLs
     assert s('<GET-DECL <OFFSET 3 FIX>>', ip) == "FIX"
-    assert s("<SET O <OFFSET 5 ANY>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "STRING"
+    # 14.8: PUT-DECL of an OFFSET "returns a NEW OFFSET ... with a new
+    # Pattern" -- the argument keeps its own (the 55)
+    assert s("<GET-DECL <PUT-DECL <OFFSET 5 ANY> 'STRING>>", ip) == "STRING"
+    assert s("<SET O <OFFSET 5 ANY>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "ANY"
     # a recorded DECL drives DECL?
     assert s("<DECL? 3 <GET-DECL 'X>>", ip) == "T"
     assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"

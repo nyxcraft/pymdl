@@ -227,7 +227,59 @@ def _custom_print(obj: T.Object, princ: bool = False):
         guard.discard(tn)
 
 
+class _TooLong(Exception):
+    """The bounded-measure abort (FLATSIZE's max, 11.1.2.5)."""
+
+
+_MAX_CHARS = None            # when set, _emit aborts past this many characters
+_CHARS = 0
+
+
 def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
+    """Render obj, honouring the bounded-measure cap when one is set: every
+    rendered piece counts, and a cons list is walked node by node, so even a
+    circular structure (whose printing never terminates, ch7.8) stops as
+    soon as it passes the cap."""
+    if _MAX_CHARS is None:
+        return _emit1(obj, princ, depth)
+    global _CHARS
+    if isinstance(obj, T._ConsList) and obj.type_name in ("LIST", "FORM", "SEGMENT") \
+            and not obj._empty():
+        open_c, close_c = {"LIST": ("(", ")"), "FORM": ("<", ">"),
+                           "SEGMENT": ("!<", "!>")}[obj.type_name]
+        _CHARS += len(open_c) + len(close_c)
+        if _CHARS > _MAX_CHARS:
+            raise _TooLong()
+        parts = []
+        for node in obj._nodes():             # yields forever when circular
+            if parts:
+                _CHARS += 1                   # the separating space
+                if _CHARS > _MAX_CHARS:
+                    raise _TooLong()
+            parts.append(_emit(node.store[node.offset], princ, depth + 1))
+        return open_c + " ".join(parts) + close_c
+    out = _emit1(obj, princ, depth)
+    _CHARS += len(out)
+    if _CHARS > _MAX_CHARS:
+        raise _TooLong()
+    return out
+
+
+def measure(obj, radix, mx):
+    """len(unparse(obj, radix)) if it is <= mx, else None -- without ever
+    rendering more than mx characters."""
+    global _MAX_CHARS, _CHARS
+    prev, prevc = _MAX_CHARS, _CHARS
+    _MAX_CHARS, _CHARS = mx, 0
+    try:
+        return len(unparse(obj, radix))
+    except _TooLong:
+        return None
+    finally:
+        _MAX_CHARS, _CHARS = prev, prevc
+
+
+def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if _PRINT_INTERP is not None:
         custom = _custom_print(obj, princ)
         if custom is not None:
@@ -392,7 +444,10 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
         # 14.8: the re-readable read-eval form (the 55: %<OFFSET 1 '<CHANNEL FIX>>)
         if obj.decl is None:
             return f"%<OFFSET {obj.index}>"
-        return f"%<OFFSET {obj.index} '{_emit(obj.decl, princ, depth + 1)}>"
+        # the pattern is QUOTEd only when it would evaluate on re-reading:
+        # the 55 prints %<OFFSET 3 FIX> but %<OFFSET 1 '<CHANNEL FIX>>
+        q = "" if isinstance(obj.decl, T.Atom) else "'"
+        return f"%<OFFSET {obj.index} {q}{_emit(obj.decl, princ, depth + 1)}>"
 
     if isinstance(obj, (T.Subr, T.Fsubr)):
         return f"#{obj.type_name} {obj.name}"

@@ -635,6 +635,12 @@ def s_get_decl(interp, args):
     o = args[0]
     if isinstance(o, T.Offset):
         return o.decl if o.decl is not None else T.False_()
+    # 14.7.3: "If the slot being examined is the global slot and the value
+    # is MANIFEST, then the ATOM MANIFEST is returned" (the 55)
+    key = _decl_key(o)
+    if key is not None and getattr(o, "kind", None) == "dict" \
+            and key in getattr(interp, "_manifest", ()):
+        return T.Atom("MANIFEST")
     name = _local_decl_name(interp, o)
     if name is not None:
         for frame in reversed(getattr(interp, "_decl_stack", [])):
@@ -654,8 +660,9 @@ def s_put_decl(interp, args):
     <DECL-CHECK> on, the current value must satisfy the new Pattern (ch14.7.3)."""
     o, pat = args[0], args[1]
     if isinstance(o, T.Offset):
-        o.decl = pat
-        return o
+        # 14.8: "returns a NEW OFFSET with the same INDEX ... but with a new
+        # Pattern" -- the argument keeps its own (the 55)
+        return T.Offset(o.index, pat)
     name = _local_decl_name(interp, o)
     if name is not None:
         if interp.enforce_decl:                   # value must satisfy the new pattern

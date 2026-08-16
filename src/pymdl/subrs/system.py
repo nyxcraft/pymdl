@@ -1029,7 +1029,7 @@ def _parse_filespec(parts):
     NPCK do -- re-parses to the same (sname, fn1, fn2), hence the same file."""
     strs = [p.value for p in parts if isinstance(p, T.String)]
     if not strs:
-        return None
+        return "", "", "", ""            # all four names default (11.2.1)
     if len(strs) >= 2:                                   # name1 name2 [dev] [snm]
         dev = strs[2] if len(strs) > 2 else ""
         sname = strs[3] if len(strs) > 3 else ""
@@ -1061,6 +1061,46 @@ def _fname(fn1, fn2):
     return fn1.lower()
 
 
+def _qlook_versions(dirpath, fn1, want):
+    """ITS's own `>` / `<` resolution (DSK disk.1228 QLOOK5/QLOOK7): every
+    file with this FN1 is a candidate; the sort key is the FN2 up through
+    its TRAILING DIGITS compared as a right-adjusted SIXBIT word, with the
+    peeled alpha tail as tiebreak, and an FN2 with NO digits ranks LEAST for
+    `>` and GREATEST for `<` -- so `UNLINK >` really does resolve to UNLINK
+    PLAN in a directory holding only that (reports/2026-08-15-its-semantics-
+    from-the-sweep.md).  Returns the chosen path, or None."""
+    import os
+    import re as _re
+    try:
+        names = os.listdir(dirpath)
+    except OSError:
+        return None
+    pre = fn1.lower() + "."
+    cands = [n for n in names if n.lower().startswith(pre)
+             and os.path.isfile(os.path.join(dirpath, n))]
+    if not cands:
+        return None
+
+    def key(name):
+        fn2 = name[len(pre):]
+        m = _re.match(r"^(.*?)(\d+)([^\d]*)$", fn2)
+        if not m:
+            # no digits: LEAST for '>' and GREATEST for '<' -- avoided in
+            # favour of any numbered file, but a legitimate answer alone
+            return ((0, 0, fn2.upper()) if want == ">"
+                    else (1, 0, fn2.upper()))
+        head, digits, tail = m.groups()
+        # right-adjusted SIXBIT of the name through its digits
+        word = 0
+        for ch in (head + digits).upper()[-6:].rjust(6):
+            word = (word << 6) | ((ord(ch) - 0o40) & 0o77)
+        return ((1, word, tail.upper()) if want == ">"
+                else (0, word, tail.upper()))
+
+    cands.sort(key=key)
+    return os.path.join(dirpath, cands[-1 if want == ">" else 0])
+
+
 def _candidate_paths(interp, parts):
     """An OPEN filespec -> candidate filesystem paths under the file root.  The
     sname (explicit, else the ,SNM global) maps to a subdir, exactly how the repo
@@ -1083,18 +1123,26 @@ def _candidate_paths(interp, parts):
     # lexical bindings first) -- nlup binds NM2 so "SNM;_LIBMUD" resolves to
     # _libmud.nlib, and its OPEN-DAT-FILE gets " DAT" the same way
     if not fn1:
-        fn1 = _value_str(interp, "NM1")
+        fn1 = _value_str(interp, "NM1") or "INPUT"   # 11.2.1's own fallback
     if not fn2:
         fn2 = _value_str(interp, "NM2")
-    if not fn1:
-        return []
     snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
     fname = _fname(fn1, fn2)
+    version = fn2 if fn2 in (">", "<") else None
     out = []
+    dirs = []
     if root:
         if snm:
-            out.append(os.path.join(root, snm.lower(), fname))
-        out.append(os.path.join(root, fname))
+            dirs.append(os.path.join(root, snm.lower()))
+        dirs.append(root)
+    if version is not None:
+        # `FN1 >` / `FN1 <`: resolve the version among the real files here
+        for d in dirs:
+            hit = _qlook_versions(d, fn1, version)
+            if hit is not None:
+                out.append(hit)
+    for d in dirs:
+        out.append(os.path.join(d, fname))
     if snm and snm.lower() in ("mdllib", "libmud"):
         if snm.lower() == "libmud":
             # the ITS system library: the era 9006255 database itself,
@@ -1141,8 +1189,16 @@ def _set_channel_names(interp, ch, parts, path=None):
         if not fn1:
             fn1 = os.path.splitext(os.path.basename(path))[0]
     S = T.String
+    # slots 7/8 are the RESOLVED names: a ">"/"<" version marker in the
+    # argument resolves to the real file's second name (DFL's UN-DFL
+    # compares <8 .ICH> with <8 .OCH> to see whether a later version exists)
+    rfn1, rfn2 = fn1, fn2
+    if path and fn2 in (">", "<"):
+        base = os.path.basename(path)
+        stem, _, ext = base.partition(".")
+        rfn1, rfn2 = (fn1 or stem), ext        # as the file is named on disk
     for slot, val in ((3, fn1), (4, fn2), (5, dev), (6, sname),
-                      (7, fn1), (8, fn2), (9, dev or "DSK"), (10, real_dir)):
+                      (7, rfn1), (8, rfn2), (9, dev or "DSK"), (10, real_dir)):
         ch.set(slot, S(val))
 
 
@@ -1368,6 +1424,14 @@ def s_open(interp, args):
         ch = _channel()
         ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
         ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
+        # an INPUT channel's slot 13 is the end-of-file routine -- "the value
+        # used by default is a call to ERROR" (11.3; the 55 shows
+        # <ERROR END-OF-FILE!-ERRORS> there) -- and slot 18 its input radix
+        from ..reader import _intern
+        from .oblist import get_oblist
+        ch.set(13, T.Form([T.Atom("ERROR"),
+                           _intern(get_oblist(interp, "ERRORS"), "END-OF-FILE")]))
+        ch.set(18, T.Fix(10))
         # newline="" disables universal-newline translation: an MDL program reads
         # the file as a raw character stream and CR (ASCII 13) is significant -- e.g.
         # ZAP's FLUSH-COMMENT scans <READCHR> until <ASCII 13>, so stripping CR from

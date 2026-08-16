@@ -24,32 +24,21 @@ the bridge maps only the self-page case.
 Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
-**Recurring roots**: the DECL pattern subset.  (Closed 2026-08-15:
-per-SUBR FRAMEs + the internal-error LISTEN, TYPE-as-how dispatch, the
-association plumbing, the INTERRUPTS bindings and process transfers, the
-argument-validation cluster, the reader/printer forms, the macro
-expansion environment -- reports/2026-08-15-round{1..7}-*.md.)
+(Closed 2026-08-15/16: per-SUBR FRAMEs + the internal-error LISTEN,
+TYPE-as-how dispatch, the association plumbing, the INTERRUPTS bindings
+and process transfers, the argument-validation cluster, the reader/printer
+forms, the macro expansion environment, the DECL subset and the ch11
+channels -- reports/2026-08-15-round{1..8}-*.md.)
 
-- **ch11.** conversion I/O ignores the LVALs of INCHAN/OUTCHAN; IMAGE
-  ignores its channel; FLATSIZE hangs on self-reference; EOF default is a
-  quiet FALSE, not ERROR; SNAME is not SETG of SNM; `.OUTCHAN` not `==?`
-  `,OUTCHAN` at boot (era: T); FILE-LENGTH not rounded to 5; OPEN name1
-  fallback "INPUT" not applied; transcript-channels slot inert, terminal
-  slot 1 not a FIX, ^-conversion only on the terminal, GC-DUMP accepts
-  stack objects; a `>`/`<` second name resolves to the extension-less file,
-  not by ITS QLOOK's version sort over the FN2s (digit-trailing SIXBIT
-  compare, no-digit names last for `>` -- reports/2026-08-15-its-semantics-
-  from-the-sweep.md).
+- **ch11.** transcript-channels slot inert; terminal slot 1 not a FIX;
+  ^-conversion only on the terminal; GC-DUMP accepts stack objects.
 - **ch12.** GETPL default not re-EVALed, GETL FIX-indicator no range
   error; LLOC ignores its env arg.
-- **ch14.** QUOTEd-object patterns don't use =?; `[N pat ...]` repetition
-  under-enforced; PUT-DECL on a value slot doesn't stick and MANIFEST
-  pattern not rejected; GET-DECL of a MANIFEST slot isn't the ATOM
-  MANIFEST; GDECL doesn't make GBOUND? true.
+- **ch14.** GET-DECL/PUT-DECL accept a bare quoted ATOM (era: they want a
+  LOCATIVE -- FIRST-ARG-WRONG-TYPE).
 - **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
 - **ch21.** ACTIVATE-CHARS answers `""` while ^G/^S work (not in release
   55 at all); preinstalled CHAR handler's PROCESS slot is FIX 0.
-- **appendix 5.** OUTCHAN as ch11.
 
 Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =
 -34359738367; `<EVALTYPE LIST>` on a built-in type = `#FALSE ()`.

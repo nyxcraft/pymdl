@@ -254,13 +254,16 @@ def test_lup_writes_a_real_library(tmp_path):
     d = ev('<LUP-ADD-PACK "tpack.mud">')
     assert '"TPACK"' in d and '"TQUUX"' in d          # the DEFINF comes back
     assert ev('<LUP-DCT>') == '"DONE"'
-    lib = tmp_path / "dsk" / "tlib.nlib"
+    # no sname was given, so the files land in the current directory -- the
+    # file root, pymdl's stand-in for the era's login directory (the 55's
+    # <SNAME> at boot is that directory, and ,SNM answers the same)
+    lib = tmp_path / "tlib.nlib"
     assert lib.is_file() and lib.stat().st_size % 5120 == 0
     assert its36.decode(lib.read_bytes())[0] == 0o545142556544   # the magic
     # the datfile record: era behavior for an interpreted package is the
     # ENTRY/RENTRY lists (RSUBR-ENTRY stubs are written only for compiled
     # entries with RSUBR DECLs)
-    dat = (tmp_path / "dsk" / "tlib.dat").read_text()
+    dat = (tmp_path / "tlib.dat").read_text()
     assert '<PACKAGE "TPACK">' in dat and '<RENTRY TQUUX>' in dat
     # a fresh interpreter's authentic reader answers from the written library
     jp = pymdl.new_interpreter()
@@ -269,14 +272,14 @@ def test_lup_writes_a_real_library(tmp_path):
     load_tool(jp, "NLIB")
     def ej(s):
         return unparse(pymdl.evaluate_str(s, jp))
-    assert ej('<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">') == '":;tpack mud"'
-    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TFOO" "DSK;TLIB NLIB">') == \
+    assert ej('<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" ";TLIB NLIB">') == '":;tpack mud"'
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TFOO" ";TLIB NLIB">') == \
         '("TPACK" ":;tpack mud" #FALSE () #FALSE ())'
-    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TQUUX" "DSK;TLIB NLIB">') == \
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TQUUX" ";TLIB NLIB">') == \
         '("TPACK" ":;tpack mud" #FALSE () T)'          # the RENTRY flag
-    d = ej('<DEFER-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">')
+    d = ej('<DEFER-FIND!-LIB!-PACKAGE "TPACK" ";TLIB NLIB">')
     assert '("TBAR" "TFOO")' in d and '("TQUUX")' in d
-    assert ej('<DATFILE-LOAD "TPACK" "DSK;TLIB NLIB" "DSK;TLIB DAT">') == '"TPACK"'
+    assert ej('<DATFILE-LOAD "TPACK" ";TLIB NLIB" "DSK;TLIB DAT">') == '"TPACK"'
     # and the authentic LUP can DELETE from its own library
     ev('<LUP-ACT "TLIB">')
     assert ev('<LUP-DEL "TPACK">') != '#FALSE ()'
@@ -286,7 +289,7 @@ def test_lup_writes_a_real_library(tmp_path):
     kp._file_root = str(tmp_path)
     load_tool(kp, "NLIB")
     assert unparse(pymdl.evaluate_str(
-        '<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">', kp)) == '#FALSE ()'
+        '<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" ";TLIB NLIB">', kp)) == '#FALSE ()'
 
 
 def test_lib_gc_and_lib_stat_on_1976_libmud(tmp_path):

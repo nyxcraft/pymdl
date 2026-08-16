@@ -10,7 +10,33 @@ from __future__ import annotations
 
 from .. import types as T
 from ..printer import unparse, princ
+from ..env import MDLError
 from .registry import subr
+
+
+def eof_action(interp, ch, args, i):
+    """11.3: what an input SUBR returns at end of file -- the explicit
+    eof-routine argument (args[i]) EVALed, else the CHANNEL's own slot 13,
+    "the value ... used by default is a call to ERROR"; the CHANNEL has been
+    CLOSEd by the time it is evaluated."""
+    from .. import eval as _ev
+    if len(args) > i:
+        return _ev.evaluate(interp, args[i])
+    routine = None
+    if ch is not None:
+        try:
+            routine = ch.nth(13)
+        except Exception:
+            routine = None
+    from .system import s_close
+    if ch is not None:
+        try:
+            s_close(interp, [ch])
+        except Exception:
+            pass
+    if routine is not None and not isinstance(routine, T.Fix):
+        return _ev.evaluate(interp, routine)
+    raise MDLError("END-OF-FILE", ch if ch is not None else T.False_())
 
 
 def _write_chan(interp, explicit):
@@ -454,6 +480,16 @@ def s_read(interp, args):
     if ar is not None and not args:
         return ar.read()
     ch = args[0] if args else None
+    if ch is None:
+        # 11.3: with no channel READ uses .INCHAN -- a program that binds it
+        # to a file reads from there (the era's conversion input)
+        try:
+            cur = interp.lval("INCHAN") if interp.assigned("INCHAN") else None
+        except Exception:
+            cur = None
+        if getattr(cur, "_filedata", None) is not None \
+                or getattr(cur, "_int_read", None) is not None:
+            ch = cur
     # fullest call <READ channel eof-routine look-up read-table:vector> (ch11.3):
     # the 3rd arg is the OBLIST (or LIST of OBLISTs) to read against, the 4th a
     # VECTOR read-table to use for this call (ch17.1.3.1).
@@ -482,10 +518,7 @@ def s_read(interp, args):
                 if r.i >= len(data):
                     ch._filepos = r.i
                     _sync_access(ch)
-                    if len(args) > 1:
-                        from .. import eval as _ev
-                        return _ev.evaluate(interp, args[1])
-                    return T.False_()
+                    return eof_action(interp, ch, args, 1)
                 # a read-macro returning an (empty) SPLICE -- e.g. ZAP's
                 # FLUSH-COMMENT for a ';' comment -- contributes no object: skip it
                 # and read the next, rather than handing the SPLICE back to <READ>
@@ -541,9 +574,7 @@ def s_read(interp, args):
                         if not at_eof:
                             continue        # object still incomplete: keep pulling
                 if at_eof:
-                    if len(args) > 1:
-                        return _ev.evaluate(interp, args[1])
-                    return T.False_()
+                    return eof_action(interp, ch, args, 1)
         line = interp._read_line()
         if not line:
             return T.False_()
@@ -608,6 +639,12 @@ def _read_char(interp, args, peek):
             if not peek:
                 ar.i += 1
             return T.Character(c)
+        # 11.1.1.2: with no channel the input is .INCHAN -- a program that
+        # binds it to a file reads characters from there
+        cur = _bound_chan(interp, "INCHAN")
+        if any(getattr(cur, a, None) is not None
+               for a in ("_filedata", "_int_read", "_net_sock", "_sty")):
+            ch = cur
     sock = getattr(ch, "_net_sock", None)
     if sock is not None and getattr(ch, "_net_mode", "") == "READ":
         buf, pos = getattr(ch, "_netbuf", ""), getattr(ch, "_netpos", 0)
@@ -649,10 +686,7 @@ def _read_char(interp, args, peek):
     if data is not None:
         pos = ch._filepos
         if pos >= len(data):
-            if len(args) > 1:
-                from .. import eval as _ev
-                return _ev.evaluate(interp, args[1])
-            return T.False_()
+            return eof_action(interp, ch, args, 1)
         if not peek:
             ch._filepos = pos + 1
             _sync_access(ch)

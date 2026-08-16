@@ -907,13 +907,21 @@ def s_locativep(interp, args):
 
 @subr("FLATSIZE")
 def s_flatsize(interp, args):
+    """<FLATSIZE object max [radix]> (11.1.2.5) -- the printed length, or
+    #FALSE if it exceeds max.  A self-referencing structure never fits: the
+    measure stops at max instead of printing forever (the manual's own
+    reason for the max argument)."""
     obj = args[0]
     mx = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else None
     radix = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 10
-    n = len(unparse(obj, radix))
-    if mx is not None and n > mx:
-        return T.False_()
-    return T.Fix(n)
+    if mx is not None:
+        from ..printer import measure
+        n = measure(obj, radix, mx)          # never renders past mx
+        return T.False_() if n is None else T.Fix(n)
+    return T.Fix(len(unparse(obj, radix)))
+
+
+
 
 
 # --- manual-fidelity additions (ch7/12/14) ---------------------------------

@@ -121,10 +121,9 @@ def matches(interp, obj, pattern, exact=False, seen=None) -> bool:
         if head == "OR":
             return any(matches(interp, obj, p, seen=seen) for p in rest)
         if head == "QUOTE":
-            # a 'value pattern: the object must be ==? that specific value
-            # (e.g. <OR 'T FALSE> -- the atom T, or a FALSE)
-            from .subrs.pred import eq_exact
-            return bool(rest) and eq_exact(obj, rest[0])
+            # a 'value pattern: 14.1 -- "the test used is =?, not ==?"
+            # (the 55: <DECL? '(1 2) ''(1 2)> is T)
+            return bool(rest) and obj == rest[0]
         if head == "PRIMTYPE":
             want = _atom_name(rest[0]) if rest else None
             return _obj_pt(obj) == want
@@ -282,17 +281,22 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
             # [N p...] : exactly N elements match p... (cyclically); a trailing
             # REST after the count means "N or more" (e.g. [3 ANY], [1 REST FIX])
             if isinstance(head0, T.Fix):
+                # 14.2: "the sequence of Patterns which is REST of the VECTOR
+                # is repeated the number of times given" -- N repetitions of
+                # the WHOLE group (the 55: <VECTOR [2 FIX STRING]> wants four
+                # elements; [1 "A" 2] fails)
                 count = head0.value
                 tail = pat.items[1:]
                 rest = bool(tail) and _atom_name(tail[0]) == "REST"
                 reps = tail[1:] if rest else tail
-                for k in range(count):
-                    if not cur.has(i):
-                        return False
-                    rp = reps[k % len(reps)] if reps else None
-                    if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
-                        return False
-                    i += 1
+                for _r in range(count):
+                    for rp in (reps or [None]):
+                        if not cur.has(i):
+                            return False
+                        if rp is not None and not _scalar_or_match(
+                                interp, cur.get(i), rp, seen):
+                            return False
+                        i += 1
                 if rest:
                     k = 0
                     while cur.has(i):
@@ -355,14 +359,24 @@ def parse_decl(declobj):
     return out
 
 
+def type_mismatch(atom, pattern, val, who):
+    """The era's DECL-violation ERROR call (the 55: <PROG (X) #DECL ((X) FIX)
+    <SET X "A">> -> *ERROR* TYPE-MISMATCH X FIX "A" SET) -- the ATOM, its
+    Pattern, the offending value, and the SUBR that complained."""
+    from .env import MDLError
+    e = MDLError("TYPE-MISMATCH", val)
+    e._era_args = [T.Atom("TYPE-MISMATCH", "ERRORS"),
+                   atom if isinstance(atom, T.Atom) else T.Atom(str(atom)),
+                   pattern, val, T.Atom(who)]
+    return e
+
+
 def check_value(interp, decls, val, where):
     """14.7.1: when DECL checking is on, the value returned by a FUNCTION (and
     by PROG and REPEAT) is checked against the body's (VALUE) DECL."""
     vd = decls.get("VALUE") if decls else None
     if vd is not None and not matches(interp, val, vd):
-        from .env import MDLError
-        raise MDLError(f"DECL violation: {where} returns a "
-                       f"{getattr(val, 'type_name', '?')}, not its declared VALUE")
+        raise type_mismatch(T.Atom("VALUE"), vd, val, where)
     return val
 
 
@@ -377,7 +391,5 @@ def check_args(interp, body, bound_names):
                 if name in decls and interp.assigned(name):
                     val = interp.lval(name)
                     if not matches(interp, val, decls[name]):
-                        raise MDLError(
-                            f"DECL violation: {name} is {val.type_name}, "
-                            f"not declared type")
+                        raise type_mismatch(T.Atom(name), decls[name], val, "EVAL")
             return

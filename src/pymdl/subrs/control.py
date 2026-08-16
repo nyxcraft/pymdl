@@ -510,8 +510,8 @@ def s_set(interp, args):
         if stack:
             frame = stack[-1]
             if a.name in frame and not matches(interp, val, frame[a.name]):
-                raise MDLError(f"DECL violation: SET {a.name} is a "
-                               f"{val.type_name}", val)
+                from ..decl import type_mismatch
+                raise type_mismatch(a, frame[a.name], val, "SET")
     if getattr(interp, "_wmon_lval", False):     # ch21.8.9 WRITE monitor on an LVAL
         from .interrupts import monitor_setlval
         monitor_setlval(interp, a.name, val)
@@ -561,7 +561,8 @@ def s_setg(interp, args):
         from ..decl import matches
         pat = interp.gdecls.get((a.name, a.oblist))
         if pat is not None and not matches(interp, val, pat):
-            raise MDLError(f"DECL violation: SETG {a.name} is a {val.type_name}", val)
+            from ..decl import type_mismatch
+            raise type_mismatch(a, pat, val, "SETG")
     if interp._wmon:                              # ch21.8.9 WRITE monitor
         from .interrupts import monitor_setg
         monitor_setg(interp, a.name, a.oblist, val)

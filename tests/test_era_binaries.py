@@ -64,12 +64,12 @@ def test_compiled_frame_printer_runs():
     assert ev("<G a>") == "21"                  # the + returns 7, * 3
     rows = [l for l in buf.getvalue().splitlines() if l[:1].isdigit()]
     assert rows == [
-        "0  ERROR\t\t[ARG-WRONG-TYPE!-ERRORS +]",
-        "1  +\t\t[a 1]",
-        "2  EVAL\t\t[<+ .X 1>]",
-        "3  EVAL\t\t[<* 3 <+ .X 1>>]",
-        "4  EVAL\t\t[<G a>]",
-        "5  LISTEN\t\t[]",
+        "0  ERROR\t[ARG-WRONG-TYPE!-ERRORS +]",
+        "1  +\t[a 1]",
+        "2  EVAL\t[<+ .X 1>]",
+        "3  EVAL\t[<* 3 <+ .X 1>>]",
+        "4  EVAL\t[<G a>]",
+        "5  LISTEN\t[]",
     ]
 
 

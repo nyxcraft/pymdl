@@ -926,7 +926,10 @@ def test_env_ch5_compiler_directives():
     # FUNCTION rejects the bad argument itself
     with pytest.raises(MDLError) as exc:
         evaluate(ip, read('<FILE-ASSEMBLE FOO>'))
-    assert 'INFIL' in str(exc.value)
+    # the era FUNCTION's own DECL rejects it: TYPE-MISMATCH names the
+    # parameter, its Pattern, the value and the complainer (the 55's shape)
+    assert exc.value.message == "TYPE-MISMATCH"
+    assert "INFIL" in " ".join(unparse(a) for a in exc.value._era_args)
     assert ev('<APPLICABLE? ,ASSEMBLE>') == 'T' 
     # GROUP-GLUE is the REAL thing now (ELMER, dynamically loaded): a bare
     # call loads the package and the era FUNCTION demands its group argument

@@ -807,11 +807,17 @@ def s_unparse(interp, args):
 
 @subr("IMAGE")
 def s_image(interp, args):
+    """<IMAGE fix-or-char [channel]> (11.1.2.4) -- output the character
+    without any conversion, on ``channel`` (default .OUTCHAN)."""
+    from .io import _emit, _chan_arg
     a = args[0]
     if isinstance(a, T.Fix):
-        interp.out.write(chr(a.value))
+        c = chr(a.value & 0x7f)
     elif isinstance(a, T.Character):
-        interp.out.write(a.ch)
+        c = a.ch
+    else:
+        raise MDLError("FIRST-ARG-WRONG-TYPE", a)
+    _emit(interp, c, _chan_arg(args, 1), display=True)   # image: no ^-conversion
     return a
 
 
@@ -1095,7 +1101,15 @@ def s_special_mode(interp, args):
 
 @subr("SNAME")
 def s_sname(interp, args):
-    return T.String("DSK") if not args else args[0]
+    """<SNAME [string]> -- the default file directory (11.1.1): with an
+    argument it is <SETG SNM string> and returns it; with none it is ,SNM
+    (the 55: <SNAME "SUB"> then ,SNM is "SUB")."""
+    if args and isinstance(args[0], T.String):
+        interp.setg("SNM", args[0])
+        return args[0]
+    if interp.gassigned("SNM", None):
+        return interp.gval("SNM")
+    return T.String("")
 
 
 # --- system / time / files (stubs sufficient for play) ---------------------
@@ -1126,7 +1140,13 @@ def s_file_length(interp, args):
             return T.Fix(len(words))          # era read channel: words
     data = getattr(ch, "_filedata", None)
     if data is not None:
-        return T.Fix(len(data))
+        # 11.7.5: a "READ" channel's length is in CHARACTERS, "rounded up to
+        # a multiple of five" (five per PDP-10 word; the 55's answers are)
+        n = len(data)
+        mode = ch.nth(2)
+        if isinstance(mode, T.String) and not mode.value.endswith("B"):
+            n = -(-n // 5) * 5
+        return T.Fix(n)
     wbuf = getattr(ch, "_wbuf", None)
     return T.Fix(len(wbuf) if wbuf is not None else 0)
 
