@@ -1778,7 +1778,10 @@ def test_ch14_offset_pattern_check_honours_decl_check():
     ip = new_interpreter()
     def ev(s): return unparse(evaluate(ip, read(s)))
     ev("<SETG FOO <OFFSET 1 '<CHANNEL FIX>>>")
-    assert ev('<TYPE <FOO ,INCHAN>>') == 'VECTOR'          # matches the Pattern
+    # element 1 of a CHANNEL is its channel NUMBER (11.2.8), so the era answers
+    # a FIX here -- MDL 55 (2026-08-16): <TYPE <FOO ,INCHAN>> = FIX, <FOO
+    # ,INCHAN> = 2
+    assert ev('<TYPE <FOO ,INCHAN>>') == 'FIX'             # matches the Pattern
     with pytest.raises(MDLError):                          # 14.8's own example
         ev('<FOO <ROOT>>')
     assert ev('<DECL-CHECK <>>') == 'T'                    # previous state
@@ -2899,19 +2902,20 @@ def test_ch15_recursive_trailers():
 
 
 def test_ch15_boot_oblist_buckets():
-    # The interpreter's own OBLISTs carry their era bucket counts (mudsys
-    # boot; live in release 55's newmud.save): ROOT 151, INITIAL 19 -- shown
-    # under the ITS personality; the Tops-20 lineage presents every oblist as
-    # ONE bucket.  <BLOCK <ROOT>> -- .OBLIST as a single OBLIST (15.5) -- is
-    # how npck.mud pre-interns its entry names.
+    # The interpreter's own OBLISTs carry their era bucket counts, read off
+    # the live 55 by walking <ROOT> for every ATOM with an OBLIST property
+    # (2026-08-16): ROOT 317, INITIAL 151 -- shown under the ITS personality;
+    # the Tops-20 lineage presents every oblist as ONE bucket.  <BLOCK <ROOT>>
+    # -- .OBLIST as a single OBLIST (15.5) -- is how npck.mud pre-interns its
+    # entry names.
     import io as _io
     from pymdl.reader import Reader
     ip = new_interpreter(); ip.out = _io.StringIO()
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
-    assert ev("<LENGTH <ROOT>>") == "151"               # boot default: 55 (ITS)
+    assert ev("<LENGTH <ROOT>>") == "317"               # boot default: 55 (ITS)
     ev("<SETG MUDDLE 55>")
-    assert ev("<LENGTH <ROOT>>") == "151"
+    assert ev("<LENGTH <ROOT>>") == "317"
     # INITIAL: the live 55 image (ts.mud55 under apsim) answers 151 for
     # <LENGTH <1 .OBLIST>> (2026-08-15); newmud.save's 19 was that image's
     assert ev("<LENGTH <1 .OBLIST>>") == "151"          # INITIAL

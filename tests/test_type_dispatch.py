@@ -173,3 +173,24 @@ def test_edit_breakpoint_fires(monkeypatch):
     assert ev(ip, "<FF 1>") == "2"
     assert "**BREAK**" in ip.out.getvalue()
     assert "LISTENING-AT-LEVEL 2 PROCESS 1" in ip.out.getvalue()
+
+
+def test_picture_is_a_built_in_type():
+    # <ALLTYPES> on MDL 55 (2026-08-16) lists PICTURE -- a release-55 built-in
+    # neither manual documents -- and <TYPEPRIM PICTURE> there is STORAGE.
+    #
+    # It is a TYPE and nothing more.  PICTURE is the graphics type the
+    # display SUBRs took (mudsys83/displa.mbd052: <DISPLAY channel picture>,
+    # <ERASE channel picture>), but the era's own reference marks both
+    # "******* This SUBR is obsolete as of MUD55 *******" and the 55 answers
+    # #FALSE to <GASSIGNED? DISPLAY> and <GASSIGNED? ERASE> -- as it does to
+    # <GASSIGNED? STORAGE>, so nothing in the interpreter makes one either.
+    ip = _ip()
+    assert ev(ip, "<TYPEPRIM PICTURE>") == "STORAGE"
+    assert ev(ip, "<TYPE-C PICTURE>") == "%<TYPE-C PICTURE STORAGE>"
+    assert ev(ip, "<TYPE-W PICTURE>") == "%<TYPE-W PICTURE STORAGE>"
+    assert "PICTURE" in ev(ip, "<ALLTYPES>")
+    for gone in ("DISPLAY", "ERASE", "STORAGE"):
+        assert ev(ip, "<GASSIGNED? %s>" % gone) == "#FALSE ()"
+    with pytest.raises(MDLError):                  # the 55: STORAGE-TYPES-DIFFER
+        ev(ip, "<CHTYPE <IUVECTOR 3 0> PICTURE>")

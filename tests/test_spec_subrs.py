@@ -165,18 +165,25 @@ def test_read_objects_from_channel(tmp_path):
 def test_gdecl_get_put_decl():
     """GDECL records a global value's DECL; GET-DECL/PUT-DECL retrieve/set it
     (ch14).  Advisory only -- not enforced."""
+    import pytest as _pt
+    from pymdl.env import MDLError as _ME
     ip = new_interpreter()
-    # GDECL is an FSUBR: atoms and pattern are literal (no quoting)
+    # GDECL is an FSUBR: atoms and pattern are literal (no quoting).  The
+    # value slot is named by a LOCATIVE -- GLOC for a global (14.7.3); MDL 55
+    # (2026-08-16) answers FIRST-ARG-WRONG-TYPE for a bare ATOM, and GLOC's
+    # second argument makes it work on an unassigned one
     s('<GDECL (X Y) <OR FIX FLOAT>>', ip)
-    assert s("<GET-DECL 'X>", ip) == "<OR FIX FLOAT>"
-    assert s("<GET-DECL 'Y>", ip) == "<OR FIX FLOAT>"
-    assert s("<GET-DECL 'UNDECLARED>", ip) == "#FALSE ()"
+    assert s("<GET-DECL <GLOC X T>>", ip) == "<OR FIX FLOAT>"
+    assert s("<GET-DECL <GLOC Y T>>", ip) == "<OR FIX FLOAT>"
+    assert s("<GET-DECL <GLOC UNDECLARED T>>", ip) == "#FALSE ()"
+    with _pt.raises(_ME):
+        s("<GET-DECL 'X>", ip)
     # also reachable through a GLOC locative
     s('<SETG X 5>', ip)
     assert s('<GET-DECL <GLOC X>>', ip) == "<OR FIX FLOAT>"
     # PUT-DECL sets an atom's global DECL (pattern is evaluated -> quote it)
-    s("<PUT-DECL 'Z '<LIST [REST FIX]>>", ip)
-    assert s("<GET-DECL 'Z>", ip) == "<LIST [REST FIX]>"
+    s("<PUT-DECL <GLOC Z T> '<LIST [REST FIX]>>", ip)
+    assert s("<GET-DECL <GLOC Z T>>", ip) == "<LIST [REST FIX]>"
     # OFFSET DECLs
     assert s('<GET-DECL <OFFSET 3 FIX>>', ip) == "FIX"
     # 14.8: PUT-DECL of an OFFSET "returns a NEW OFFSET ... with a new
@@ -184,8 +191,8 @@ def test_gdecl_get_put_decl():
     assert s("<GET-DECL <PUT-DECL <OFFSET 5 ANY> 'STRING>>", ip) == "STRING"
     assert s("<SET O <OFFSET 5 ANY>> <PUT-DECL .O 'STRING> <GET-DECL .O>", ip) == "ANY"
     # a recorded DECL drives DECL?
-    assert s("<DECL? 3 <GET-DECL 'X>>", ip) == "T"
-    assert s("<DECL? \"hi\" <GET-DECL 'X>>", ip) == "#FALSE ()"
+    assert s("<DECL? 3 <GET-DECL <GLOC X>>>", ip) == "T"
+    assert s("<DECL? \"hi\" <GET-DECL <GLOC X>>>", ip) == "#FALSE ()"
 
 
 def test_get_put_decl_of_a_local():

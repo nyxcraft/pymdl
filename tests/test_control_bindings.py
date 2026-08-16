@@ -107,3 +107,19 @@ def test_off_with_nothing_to_turn_off_is_not_handled():
     ip.input_lines = ["<ERRET 0>"]
     ev(ip, '<OFF "FOO">')
     assert '\n*ERROR*\nFOO!-INTERRUPTS\n"FOO"\nNOT-HANDLED\nOFF\n' in ip.out.getvalue()
+
+
+def test_lloc_resolves_in_the_environment_it_is_given():
+    # 12.1.1: "<LLOC atom env>" -- the locative is to the binding visible in
+    # env, the same rule <LVAL atom env> follows (9.7.1), not to whatever the
+    # caller has bound now.  MDL 55 (2026-08-16), with <SET G1 7> and
+    #   <DEFINE OU6 ("BIND" E) <PROG ((G1 9)) <IN <LLOC G1 .E>>>>
+    # <OU6> = 7 and <PROG ((G1 5)) <OU6>> = 5, while the same FUNCTION without
+    # the env argument answers its own PROG's 9.
+    ip = _ip()
+    ev(ip, "<SET G1 7>")
+    ev(ip, '<DEFINE OU6 ("BIND" E) <PROG ((G1 9)) <IN <LLOC G1 .E>>>>')
+    ev(ip, '<DEFINE OU9 ("BIND" E) <PROG ((G1 9)) <IN <LLOC G1>>>>')
+    assert ev(ip, "<OU6>") == "7"
+    assert ev(ip, "<PROG ((G1 5)) <OU6>>") == "5"
+    assert ev(ip, "<PROG ((G1 5)) <OU9>>") == "9"

@@ -53,3 +53,16 @@ answers "what interpreter routine is at this PC" in seconds.
 Older probes (probe_seg*, probe_sq*, probe_vec*, probe_node*, ...) date from
 rounds 39-83 and may reference staging states that have since changed; they
 are kept as the working record, not as maintained tools.
+
+## errsweep.py — the error-banner differ (not an fbin probe)
+
+Runs a battery of forms through BOTH listeners -- the live MDL 55 under
+apsim and pymdl's own -- and diffs the `*ERROR*` banners, which are the era
+observable.  A `<PRINC "@@n@@">` marker between probes keeps the output
+splittable even when a form returns a value instead of erroring.
+
+    python3 tools/probes/errsweep.py forms.txt      # one form per line
+
+Built 2026-08-16 for gap.md's appendix-4 line: the 55 names the ARGUMENT
+POSITION (`FIRST-ARG-WRONG-TYPE REST`) where pymdl uses a generic atom, and
+it is per-SUBR, so the table has to be built from the oracle SUBR by SUBR.

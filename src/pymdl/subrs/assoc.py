@@ -6,6 +6,7 @@ scalars by value, ATOMs by name/oblist, other structures by identity.
 from __future__ import annotations
 
 from .. import types as T
+from ..env import MDLError
 from .registry import subr
 
 
@@ -79,9 +80,15 @@ def s_getprop(interp, args):
 def s_getpl(interp, args):
     """<GETPL item indicator [if-none]> — a locative (LOCAS) to the association's
     value, or IF-NONE (default #FALSE) if there is no such association (ch13)."""
-    if_none = args[2] if len(args) > 2 else T.False_()
     a = interp.assocs.get((assoc_key(args[0]), assoc_key(args[1])))
-    return T.Locative("asoc", a, None, "LOCAS") if a is not None else if_none
+    if a is not None:
+        return T.Locative("asoc", a, None, "LOCAS")
+    if len(args) > 2:
+        # 13.2.1: with no association the if-none expression is EVALuated --
+        # once per call (the 55: a counting default counts up each time)
+        from .. import eval as _ev
+        return _ev.evaluate(interp, args[2])
+    return T.False_()
 
 
 @subr("GETL")
@@ -95,7 +102,9 @@ def s_getl(interp, args):
         if 1 <= n <= item.length():
             from .spec_subrs import s_at
             return s_at(interp, [item, T.Fix(n)])
-        return args[2] if len(args) > 2 else T.False_()
+        # 13.3: a FIX indicator into a structure is NTH's, so it is
+        # range-checked (the 55: OUT-OF-BOUNDS GETL, as GET)
+        raise MDLError("OUT-OF-BOUNDS", item)
     return s_getpl(interp, args)
 
 

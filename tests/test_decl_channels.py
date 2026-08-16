@@ -139,3 +139,186 @@ def test_its_version_resolution(tmp_path):
     assert ev(ip, '<READ <OPEN "READ" "UNLINK" ">">>') == "a"
     assert ev(ip, '<READ <OPEN "READ" "FOO" ">">>') == "b"
     assert ev(ip, '<READ <OPEN "READ" "FOO" "<">>') == "c"
+
+
+def test_channel_shape_has_the_two_slots_below_one(tmp_path):
+    # 11.2.8: a CHANNEL's visible elements are 1..19, but two more sit BELOW
+    # them, reached through <TOP>: element 0 is device information and element
+    # -1 is "a LIST of CHANNELs [on which] anything input or output on the
+    # original CHANNEL is output".  MDL 55 (2026-08-16): <LENGTH .C> = 19,
+    # <LENGTH <TOP .C>> = 21, <TYPE <NTH <TOP .C> 1>> = LIST, <NTH <TOP .C> 2>
+    # = 0 -- so the CHANNEL is a VECTOR view at offset 2 of a 21-element store.
+    ip = _ip(tmp_path)
+    ev(ip, '<SET C <OPEN "PRINT" "SHAPE TXT">>')
+    assert ev(ip, "<LENGTH .C>") == "19"
+    assert ev(ip, "<LENGTH <TOP .C>>") == "21"
+    assert ev(ip, "<TYPE <NTH <TOP .C> 1>>") == "LIST"
+    assert ev(ip, "<NTH <TOP .C> 2>") == "0"
+    ev(ip, "<CLOSE .C>")
+    # the terminal channels have it too, and a real (nonzero) channel number
+    # in slot 1 -- the 55 answers <1 ,OUTCHAN> = 1, "0 for internal or closed"
+    assert ev(ip, "<TYPE <NTH <TOP ,OUTCHAN> 1>>") == "LIST"
+    assert ev(ip, "<==? <1 ,OUTCHAN> 0>") == "#FALSE ()"
+    assert ev(ip, "<==? <1 ,INCHAN> 0>") == "#FALSE ()"
+
+
+def test_transcript_channels_mirror_the_output(tmp_path):
+    # 11.2.8 element -1: "if this slot contains a LIST of CHANNELs, then
+    # anything input or output on the original CHANNEL is output on these
+    # CHANNELs" -- the era's transcript/script facility.
+    ip = _ip(tmp_path)
+    ev(ip, '<SET T <OPEN "PRINT" "TRANS TXT">>')
+    ev(ip, '<SET C <OPEN "PRINT" "MAIN TXT">>')
+    ev(ip, "<PUT <TOP .C> 1 (.T)>")
+    ev(ip, '<PRINC "hello" .C>')
+    ev(ip, "<CLOSE .C>")
+    ev(ip, "<CLOSE .T>")
+    assert (tmp_path / "main.txt").read_text() == "hello"
+    assert (tmp_path / "trans.txt").read_text() == "hello"
+
+
+def test_transcript_channels_mirror_the_input_too(tmp_path):
+    # the same slot, the other direction: "anything INPUT or output on the
+    # original CHANNEL is output on these CHANNELs" (11.2.8)
+    (tmp_path / "src.txt").write_text("HELLO")
+    ip = _ip(tmp_path)
+    ev(ip, '<SET T <OPEN "PRINT" "TRANS TXT">>')
+    ev(ip, '<SET C <OPEN "READ" "SRC TXT">>')
+    ev(ip, "<PUT <TOP .C> 1 (.T)>")
+    assert [ev(ip, "<READCHR .C>") for _ in range(3)] == ["!\\H", "!\\E", "!\\L"]
+    ev(ip, "<CLOSE .C>")
+    ev(ip, "<CLOSE .T>")
+    assert (tmp_path / "trans.txt").read_text() == "HEL"
+
+
+def test_get_decl_wants_a_value_slot_locative():
+    # 14.7.3: GET-DECL/PUT-DECL examine "the current DECL (of either the global
+    # or the local value) of an ATOM" -- named by a LOCD (from LLOC or GLOC), or
+    # an OFFSET (14.8).  MDL 55 (2026-08-16): an ATOM, a FUNCTION, a FIX, a
+    # STRING and a STRUCTURE locative <AT (1 2) 1> are all FIRST-ARG-WRONG-TYPE.
+    ip = _ip()
+    for bad in ("5", '"S"', "'V", "<AT '(1 2) 1>", "<DEFINE FF (X) .X>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, "<GET-DECL %s>" % bad)
+        assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+    with pytest.raises(MDLError):
+        ev(ip, "<PUT-DECL 'V FIX>")
+    # and a PUT-DECL through an LLOC is remembered on that BINDING, even with
+    # no enclosing #DECL to hold it: the 55 answers FIX at top level
+    ev(ip, "<SET V 5>")
+    assert ev(ip, "<PUT-DECL <LLOC V> FIX>") == "#LOCD 5"
+    assert ev(ip, "<GET-DECL <LLOC V>>") == "FIX"
+
+
+def test_gc_dump_refuses_the_control_stack(tmp_path):
+    # 11.5.1: a GC-DUMP is read back by a LATER MDL, so what only means
+    # something inside THIS one cannot go out.  MDL 55 (2026-08-16), dumping to
+    # a real "PRINTB" channel: <FRAME>, an ACTIVATION (<PROG AC () .AC>), a
+    # "TUPLE" argument and an <LLOC> are each *ERROR*
+    # STRUCTURE-CONTAINS-UNDUMPABLE-TYPE (naming FRAME / FRAME / TUPLE / LOCD),
+    # and so is a LIST that merely CONTAINS one.
+    ip = _ip(tmp_path)
+    ev(ip, '<SET C <OPEN "PRINTB" "GCD TEST">>')
+    assert ev(ip, "<GC-DUMP '(1 2 3) .C>") == "(1 2 3)"       # ordinary data: fine
+    ev(ip, "<SET Q 5>")
+    for bad in ("<FRAME>", "<LLOC Q>", "(1 <FRAME> 3)", "<PROG AC () .AC>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, "<GC-DUMP %s .C>" % bad)
+        assert e.value.message == "STRUCTURE-CONTAINS-UNDUMPABLE-TYPE"
+    ev(ip, '<DEFINE TT ("TUPLE" TU) <GC-DUMP .TU .C>>')
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<TT 1 2>")
+    assert e.value.message == "STRUCTURE-CONTAINS-UNDUMPABLE-TYPE"
+    assert prin1_text(ip, e.value.irritants[0]) == '"TUPLE"'  # the era names it
+    ev(ip, "<CLOSE .C>")
+
+
+def test_channel_contents_match_the_era(tmp_path):
+    # 11.2.8's own table, against the 55 (2026-08-16).  ,OUTCHAN there is
+    #   [1 "PRINT" "INPUT" ">" "TTY" " " "INPUT" ">" "TTY" " " 65 <instr>
+    #    80 3 24 17 967 10 ""]
+    # -- 19 elements: the file-name arguments and their resolved copies in
+    # 3-10, characters-per-line 80, lines-per-page 24, radix 10, and a STRING
+    # buffer in 19.  (Slots 11 and 12 are ITS status bits and "the PDP-10
+    # instruction used to do one I/O operation" -- substrate, left 0.)
+    ip = _ip(tmp_path)
+    assert ev(ip, "<LENGTH ,OUTCHAN>") == "19"
+    assert ev(ip, "<LENGTH ,INCHAN>") == "19"
+    for i, part in ((3, '"INPUT"'), (4, '">"'), (5, '"TTY"'), (6, '" "')):
+        assert ev(ip, "<%d ,OUTCHAN>" % i) == part
+        assert ev(ip, "<%d ,OUTCHAN>" % (i + 4)) == part       # the real names
+    assert ev(ip, "<13 ,OUTCHAN>") == "80"                     # chars per line
+    assert ev(ip, "<15 ,OUTCHAN>") == "24"                     # lines per page
+    assert ev(ip, "<18 ,OUTCHAN>") == "10"                     # radix
+    assert ev(ip, "<19 ,OUTCHAN>") == '""'
+    assert ev(ip, "<18 <OPEN \"PRINT\" \"F TXT\">>") == "10"   # a file channel too
+
+
+def test_channel_numbers_are_handed_out_by_open(tmp_path):
+    # 11.2.8 slot 1: "channel number (ITS) or JFN, 0 for internal or closed".
+    # The 55's terminal channels are 1 and 2 and its first disk channel is 4 --
+    # a fresh number per OPEN, while an unopened <CHANNEL ...> (11.7.7), a
+    # CLOSEd one and an internal one are 0.
+    ip = _ip(tmp_path)
+    a = ev(ip, '<1 <OPEN "PRINT" "A TXT">>')
+    b = ev(ip, '<1 <OPEN "PRINT" "B TXT">>')
+    assert a != "0" and b != "0" and a != b
+    assert ev(ip, '<1 <CHANNEL "READ" "C" "IN">>') == "0"      # never opened
+    assert ev(ip, '<1 <OPEN "READ" "INT:" ,ASCII>>') == "0"    # internal
+    ev(ip, '<SET C <OPEN "PRINT" "D TXT">>')
+    assert ev(ip, "<1 <CLOSE .C>>") == "0"                     # closed
+    assert ev(ip, "<1 ,OUTCHAN>") == "1" and ev(ip, "<1 ,INCHAN>") == "2"
+
+
+def test_internal_channel_names_and_live_source_slot(tmp_path):
+    # MDL 55 (2026-08-16): <OPEN "READ" "INT:EDIT;MACRO CHAN" ,RDR> -- the
+    # spelling edit.mud's MACSET uses -- answers
+    #   [0 "READ" "MACRO" "CHAN" "INT" "EDIT" "MACRO" "CHAN" "INT" "EDIT" -1
+    #    <instr> 0 0 0 0 0 10 #SUBR ...]
+    # so the spec fills the name slots and element 19 ("sink for an internal
+    # CHANNEL") holds the function ITSELF -- and <PUT .C 19 ,ASCII> there
+    # makes the very next READCHR call ASCII instead.
+    ip = _ip(tmp_path)
+    ev(ip, '<SET S "AB">')
+    ev(ip, "<SET P 0>")
+    ev(ip, "<DEFINE R1 () <SET P <+ .P 1>> <COND (<G? .P 2> "
+           "<CHTYPE *777777000003* CHARACTER>) (<NTH .S .P>)>>")
+    ev(ip, '<SET C <OPEN "READ" "INT:EDIT;MACRO CHAN" ,R1>>')
+    assert ev(ip, "<3 .C>") == '"MACRO"' and ev(ip, "<7 .C>") == '"MACRO"'
+    assert ev(ip, "<4 .C>") == '"CHAN"' and ev(ip, "<6 .C>") == '"EDIT"'
+    assert ev(ip, "<13 .C>") == "0"                  # no line geometry
+    assert ev(ip, "<==? <19 .C> ,R1>") == "T"        # the source function
+    assert ev(ip, "<READCHR .C>") == "!\\A"
+    ev(ip, "<PUT .C 19 ,ASCII>")                     # swap the source live
+    assert ev(ip, "<==? <19 .C> ,ASCII>") == "T"
+
+
+def test_output_position_is_tracked_on_the_channel(tmp_path):
+    # 11.2.8.1 slots 14/16/17: the current column, the current line number on
+    # the page (wrapping at slot 15's lines-per-page), and the access pointer.
+    ip = _ip(tmp_path)
+    ev(ip, '<PRINC "abc">')
+    assert ev(ip, "<14 ,OUTCHAN>") == "3"
+    ev(ip, "<CRLF>")
+    assert ev(ip, "<14 ,OUTCHAN>") == "0"            # a newline resets the column
+    assert ev(ip, "<16 ,OUTCHAN>") == "1"            # ... and advances the line
+    assert ev(ip, "<G? <17 ,OUTCHAN> 0>") == "T"     # characters written so far
+
+
+def test_the_terminal_input_channels_hidden_cells(tmp_path):
+    # 11.2.8.2 on the 55 (2026-08-16): slot 16 of the TERMINAL input CHANNEL
+    # is the "queue of buffers for input from a terminal" -- a LIST, empty at
+    # rest (a disk READ channel has a FIX 0 there) -- and element 0, its
+    # device-dependent information, is a 31-element UVECTOR of LOSE words
+    # whose element 6 is #LOSE *33*: the 27 Zork's nrooms writes with
+    # <PUT <1 <BACK ,INCHAN>> 6 #LOSE 27>.
+    ip = _ip(tmp_path)
+    assert ev(ip, "<TYPE <16 ,INCHAN>>") == "LIST"
+    assert ev(ip, "<LENGTH <16 ,INCHAN>>") == "0"
+    assert ev(ip, "<TYPE <NTH <TOP ,INCHAN> 2>>") == "UVECTOR"
+    assert ev(ip, "<LENGTH <1 <BACK ,INCHAN>>>") == "31"
+    assert ev(ip, "<6 <1 <BACK ,INCHAN>>>") == "#LOSE *000000000033*"
+    assert ev(ip, "<NTH <TOP ,OUTCHAN> 2>") == "#LOSE *000000000000*"
+    # and the game's own write into it still lands
+    ev(ip, "<PUT <1 <BACK ,INCHAN>> 6 <CHTYPE 27 LOSE>>")
+    assert ev(ip, "<6 <1 <BACK ,INCHAN>>>") == "#LOSE *000000000033*"

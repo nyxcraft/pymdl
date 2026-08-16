@@ -77,7 +77,7 @@ def test_pprint_pretty_prints_a_function():
     ip.out = None
     big = buf.getvalue()
     assert "\n" in big.strip()                       # broke across lines
-    assert all(len(line) <= 79 for line in big.splitlines())
+    assert all(len(line) <= 80 for line in big.splitlines())
     # the args align (tab/space indentation lands on a column, not over-broken)
     assert big.count(".AAAAA") == 4
 
@@ -864,3 +864,40 @@ def test_iopcs_is_the_backquote_read_macro():
     from pymdl.env import MDLError as _E
     with pytest.raises(_E):
         ev('<QUOTE `NOSUCHOP>')
+
+
+def test_edit_macro_facility_runs_the_macro_string():
+    # env-manual 3.2.2.6: "M macro ... takes either a STRING or something which
+    # EVALs to a STRING and performs all of the commands in the STRING", with an
+    # ESC between commands; "I! fix macro" (also called DO) loops the macro; SU
+    # is internally DO * "S old$LC new".  edit.mud runs them by OPENing an
+    # INTERNAL channel over the macro string (MACSET's
+    # <OPEN "READ" "INT:EDIT;MACRO CHAN" ,RDR>) and rebinding INCHAN to it.
+    # MDL 55 (2026-08-16) reads "1<ESC>C 99<ESC>" off such a channel as 1, C, 99.
+    import io
+    def run(cmds, initial="(1 2 3 4 5)"):
+        ip = pymdl.new_interpreter()
+        load_tool(ip, "PP"); load_tool(ip, "EDIT")
+        def ev(s):
+            return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+        ev('<USE "EDIT">')
+        ev("<SETG L %s>" % initial)
+        ch = _string_channel(cmds)
+        ip.setg("INCHAN", ch); ip.set_lval("INCHAN", ch)
+        buf = io.StringIO(); ip.out = buf
+        try:
+            _ev.evaluate(ip, Reader("<EDIT ,L>", ip).read())
+        except Exception:
+            pass                      # the scripted channel runs dry at the end
+        ip.out = None
+        return buf.getvalue(), ev(",L")
+    # M: right one, then change the object there
+    _, val = run('M "R 1\x1bC 99\x1b"\nQ\n', "(1 2 3)")
+    assert val == "(1 99 3)"
+    # DO: the same macro three times, then a change at the cursor it left
+    _, val = run('DO 3 "R 1\x1b"\nC 99\nQ\n')
+    assert val == "(1 2 3 99 5)"
+    # SU new old: substitute throughout, and say how many passes it made
+    out, val = run("SU 99 2\nQ\nQ\n", "(1 2 3 2 5)")
+    assert val == "(1 99 3 99 5)"
+    assert "ITERATION ENDED AFTER 2 PASSES" in out

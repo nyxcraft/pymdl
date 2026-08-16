@@ -154,11 +154,16 @@ def test_ctrl_c_batch_exits_cleanly(monkeypatch, tmp_path):
     assert R.main([str(f)]) == 130            # caught; no KeyboardInterrupt escapes
 
 
-def test_keyboard_interrupt_during_running_eval():
-    # ch1.2: a typed ^S/^O aborts a *running* evaluation; the eval poll reads the
-    # live tty (interp._tty_fd), delivers active chars as the "CHAR" interrupt (the
-    # appendix-5 QUITTER handler), and buffers the rest for <TYI>.
+def test_control_s_stops_a_running_eval_and_returns_t_to_lerr():
+    # ch16.8: a typed ^S/^O "causes it to stop what is happening and return to
+    # the FRAME .LERR!-INTERRUPTS, returning the ATOM T" -- a RECOVERABLE
+    # <ERRET T .LERR>, not an abort to level 1 (MDL 55, 2026-08-16: at level 2
+    # <ERRET 10 .LERR!-INTERRUPTS> resumes the erring call with 10).  The eval
+    # poll reads the live tty (interp._tty_fd), delivers active characters as
+    # the "CHAR" interrupt (the appendix-5 QUITTER handler), and buffers the
+    # rest for <TYI>.
     import pytest
+    from pymdl.env import ErretTransfer, MDLError
     from pymdl.subrs.interrupts import _poll, _arm
     i = pymdl.new_interpreter()
     r, w = os.pipe()
@@ -168,18 +173,23 @@ def test_keyboard_interrupt_during_running_eval():
     os.write(w, b"X")
     _poll(i)
     assert unparse(pymdl.evaluate_str("<TYI>", i)) == "!\\X"
-    # ^S is active -> QUITTER aborts (surfaced as KeyboardInterrupt, like ^C)
+    # ^S is active -> QUITTER returns T to .LERR (here: the REP's own LISTEN)
     os.write(w, b"\x13")
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(ErretTransfer) as ei:
         _poll(i)
+    assert unparse(ei.value.value) == "T"
     os.close(r); os.close(w)
-    # end to end: a ^S pending on the tty aborts a running loop
+    # end to end: a ^S pending on the tty stops a running loop.  With no error
+    # level open, .LERR is the REP's LISTEN, so an API-driven eval surfaces the
+    # strip-to-top-level carrying the T (the same route <ERRET T> takes)
     j = pymdl.new_interpreter()
     r2, w2 = os.pipe(); j._tty_fd = r2; _arm(j)
     os.write(w2, b"\x13")
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(MDLError) as ej:
         pymdl.evaluate_str(
             "<REPEAT ((N 0)) <COND (<G? .N 5000000> <RETURN>)> <SET N <+ .N 1>>>", j)
+    assert ej.value.message == "ERRET-TO-TOP-LEVEL"
+    assert unparse(ej.value.irritants[0]) == "T"
     os.close(r2); os.close(w2)
 
 

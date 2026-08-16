@@ -63,35 +63,68 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # this path (first match) or intern into its first oblist.
     interp.bind("OBLIST", types.List([get_oblist(interp, "INITIAL"),
                                       get_oblist(interp, "ROOT")]))
-    for name in ("WORDS", "ACTIONS", "FLAG",
-                 "DIRECTIONS", "BUZZ", "PREPOSITIONS", "PREPS", "ADJECTIVES"):
-        interp.setg(name, get_oblist(interp, name))
-    # FIND-ROOM/FIND-OBJ insert into ,ROOM-OBL / ,OBJECT-OBL; name those oblists
-    # ROOMS / OBJECTS so the interned atoms carry the !-ROOMS / !-OBJECTS
-    # trailers the source uses to reference room/object globals.
-    interp.setg("ROOM-OBL", get_oblist(interp, "ROOMS"))
-    interp.setg("OBJECT-OBL", get_oblist(interp, "OBJECTS"))
+    # NOT pre-created: the game's own source makes these, with ITS bucket
+    # counts -- np.168 does <SETG WORDS <OR <GET WORDS OBLIST> <MOBLIST WORDS
+    # 23>>> and mazer <MOBLIST FLAG 17>.  Handing it a 13-bucket oblist first
+    # wins the <OR> and silently changes them (and a fresh 55 has no such GVAL).
+    # ,ROOM-OBL / ,OBJECT-OBL are the game's too (np.168: <SETG OBJECT-OBL <OR
+    # <GET OBJECTS OBLIST> <MOBLIST OBJECTS 23>>>), so they are not boot state
+    # either -- a fresh 55 answers #FALSE to <GASSIGNED? ROOM-OBL>.
     # constructors do <GET <atom> OBLIST>; associate each named atom with its OBLIST.
     # Also the reverse, <GET oblist OBLIST> -> name ATOM, which L-OBL / L-PATH use
     # to report an atom's home OBLIST (ch15.2.2).
     from .subrs.assoc import putprop
     obl = types.Atom("OBLIST")
-    for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE",
-               "ROOMS", "OBJECTS"):
+    # RSUBRS is one of the 55's own boot OBLISTs (ch19: where compiled RSUBRs
+    # intern their names) -- walking <ROOT> on the 55 for every ATOM with an
+    # OBLIST property lists it, 13 buckets, alongside PACKAGE/RPACKAGE/USE-DATUM
+    from .reader import _intern
+    root_ob = get_oblist(interp, "ROOT")
+    for nm in ("INITIAL", "ROOT", "PACKAGE", "RSUBRS"):
         ob = get_oblist(interp, nm)
-        putprop(interp, types.Atom(nm), obl, ob)
-        putprop(interp, ob, obl, types.Atom(nm))
+        name_atom = _intern(root_ob, nm)       # the OBLIST's name lives on ROOT
+        putprop(interp, name_atom, obl, ob)
+        putprop(interp, ob, obl, name_atom)
     # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
     # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
-    outchan = types.Vector([types.Fix(0) for _ in range(30)]).chtype("CHANNEL")
+    # the era's shape (11.2.8): elements -1 (transcript LIST) and 0 (device
+    # info) sit below the visible 1..19, so the object is a view at offset 2
+    def _tty_chan(number, mode, device_info):
+        """A terminal CHANNEL with the 55's own contents (11.2.8).  MDL 55,
+        2026-08-16: ,OUTCHAN is
+        [1 "PRINT" "INPUT" ">" "TTY" " " "INPUT" ">" "TTY" " " 65 <instr>
+         80 3 24 17 967 10 ""] and ,INCHAN the same through element 10 with
+        channel number 2 -- 19 elements, over a 21-element store whose two
+        hidden cells are the transcript LIST (-1) and device info (0)."""
+        st = [types.List([]), device_info] + [types.Fix(0) for _ in range(19)]
+        ch = types.Vector(st).view(2).chtype("CHANNEL")
+        ch.set(1, types.Fix(number))            # 0 only for internal/closed
+        ch.set(2, types.String(mode))
+        for i, part in ((3, "INPUT"), (4, ">"), (5, "TTY"), (6, " ")):
+            ch.set(i, types.String(part))       # the name arguments ...
+            ch.set(i + 4, types.String(part))   # ... and the resolved names
+        ch.set(18, types.Fix(10))               # radix for FIX conversion
+        ch.set(19, types.String(""))            # buffer / internal sink
+        return ch
+
+    def _lose(v=0):
+        return types.Fix(v).chtype("LOSE")      # an uninitialized era word
+
+    outchan = _tty_chan(1, "PRINT", _lose())
     # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
     # slot 13 chars-per-line, slot 15 lines-per-page (MEND sizes its display
     # from ,OUTCHAN's; PP/DEBUGR wrap on 13).  Headless default: a glass tty.
-    outchan.set(13, types.Fix(79))
+    outchan.set(13, types.Fix(80))
     outchan.set(15, types.Fix(24))
-    # INCHAN cells are sub-vectors: CONTIN does <PUT <1 <BACK ,INCHAN>> 6 ...>
-    inchan = types.Vector([types.Vector([types.Fix(0) for _ in range(40)])
-                           for _ in range(30)]).view(3).chtype("CHANNEL")
+    # INCHAN's element 0 is the device-information cell (11.2.8): on the 55 a
+    # 31-element UVECTOR of LOSE words whose element 6 is #LOSE *33* -- which
+    # is the 27 Zork's nrooms writes there, <PUT <1 <BACK ,INCHAN>> 6 #LOSE 27>
+    _devinfo = types.Uvector([_lose() for _ in range(31)])
+    _devinfo.set(6, _lose(27))
+    inchan = _tty_chan(2, "READ", _devinfo)
+    # slot 16 of an INPUT channel is the "queue of buffers for input from a
+    # terminal" -- a LIST (empty at rest on the 55), not a FIX
+    inchan.set(16, types.List([]))
     interp.setg("OUTCHAN", outchan)
     interp.setg("INCHAN", inchan)
     inchan._echopair = outchan          # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)

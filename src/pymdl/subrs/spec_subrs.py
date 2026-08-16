@@ -362,6 +362,9 @@ _BUILTIN_PRIMTYPE = {
     "ATOM": "ATOM", "LINK": "ATOM", "DISMISS": "ATOM",
     "FRAME": "FRAME", "ACTIVATION": "FRAME", "ENVIRONMENT": "FRAME", "READA": "FRAME",
     "ASOC": "ASOC", "PROCESS": "PROCESS", "STORAGE": "STORAGE", "TEMPLATE": "TEMPLATE",
+    # PICTURE is a release-55 built-in neither manual documents, but <ALLTYPES>
+    # lists it and the 55 answers <TYPEPRIM PICTURE> = STORAGE (2026-08-16)
+    "PICTURE": "STORAGE",
     "INTERNAL": "INTERNAL-TYPE",
     "LOCD": "LOCD", "LOCL": "LOCL", "LOCV": "LOCV", "LOCU": "LOCU", "LOCS": "LOCS",
     "LOCA": "LOCA", "LOCB": "LOCB", "LOCAS": "LOCAS", "LOCT": "LOCT", "LOCR": "LOCR",
@@ -819,7 +822,15 @@ def s_lloc(interp, args):
     stk = interp.lvals.get(a.name)
     if not stk:
         raise MDLError("LLOC of an unbound ATOM", a)
-    if len(args) > 1 and _frame_act(args[1]) is not None:
+    if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
+        # 9.7/12.1.1: an ENVIRONMENT argument resolves the binding as of that
+        # environment -- the same rule <LVAL atom env> uses, so the two agree
+        from .. import eval as _ev
+        t, ow = _ev._env_ref(interp, args[1])
+        idx = interp._env_index(a.name, t, owner=ow) if t is not None else -1
+        if idx < 0:
+            raise MDLError("LLOC of an unbound ATOM", a)
+    elif len(args) > 1 and _frame_act(args[1]) is not None:
         idx = _binding_index_at(interp, a.name, _frame_act(args[1]))
         if idx is None:
             raise MDLError("LLOC of an unbound ATOM", a)

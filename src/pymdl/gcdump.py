@@ -21,10 +21,22 @@ _KINDS = [("VECTOR", T.Vector), ("UVECTOR", T.Uvector), ("FALSE", T.False_),
 _CONS_KINDS = [("LIST", T.List), ("FORM", T.Form), ("SEGMENT", T.Segment)]
 
 
+# 11.5.1: a GC-DUMP is read back into a LATER MDL, so anything that only means
+# something inside THIS one -- the control stack and the associations -- cannot
+# go out.  MDL 55 (2026-08-16), dumping to a real "PRINTB" channel:
+#   <GC-DUMP <FRAME> .C>       *ERROR* STRUCTURE-CONTAINS-UNDUMPABLE-TYPE FRAME
+#   <GC-DUMP <LLOC Q> .C>      ... LOCD ;  <TT 1 2> of a "TUPLE" ... TUPLE
+#   <PROG AC () <GC-DUMP .AC .C>>  ... FRAME  (an ACTIVATION IS a FRAME, app-3)
+#   <GC-DUMP (1 <FRAME> 3) .C> ... FRAME     (nested, hence "STRUCTURE-CONTAINS")
+_UNDUMPABLE = {"FRAME": "FRAME", "ACTIVATION": "FRAME", "ENVIRONMENT": "FRAME",
+               "PROCESS": "PROCESS", "TUPLE": "TUPLE", "ARGS": "TUPLE"}
+
+
 def _undumpable(obj):
     from .env import MDLError
+    tn = getattr(obj, "type_name", type(obj).__name__)
     raise MDLError("STRUCTURE-CONTAINS-UNDUMPABLE-TYPE",
-                   T.String(getattr(obj, "type_name", type(obj).__name__)))
+                   T.String(_UNDUMPABLE.get(tn, tn)))
 
 
 class _Enc:
@@ -60,6 +72,8 @@ class _Enc:
     def obj(self, o):
         from .printer import unparse
         tname = getattr(o, "type_name", "")
+        if tname in _UNDUMPABLE:                    # the control stack (11.5.1)
+            _undumpable(o)
         if isinstance(o, T.Fix):                    # FIX and every WORD chtype
             self.byte(1); self.zz(o.value); self.string("" if tname == "FIX" else tname)
         elif isinstance(o, T.Float):

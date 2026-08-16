@@ -1,0 +1,103 @@
+"""Compare the ERROR BANNER of a battery of forms on MDL 55 and on pymdl.
+
+Both sides run their real listener, so both print real banners; a PRINC
+marker between probes makes the output splittable even when a form succeeds.
+Usage:  python3 errsweep.py forms.txt
+"""
+import os
+import pty
+import re
+import select
+import subprocess
+import sys
+import time
+
+ROOT = "/home/su-nkisseberth/pymdl"
+APSIM = os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim")
+ITS = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+IMAGE = os.path.expanduser("~/its/bin/mudsav/ts.mud55")
+MARK = "@@%d@@"
+
+
+def _banners(text, n):
+    """Split a listener transcript on the markers; return each probe's banner."""
+    out = []
+    for i in range(n):
+        a = text.find(MARK % i)
+        b = text.find(MARK % (i + 1))
+        chunk = text[a + len(MARK % i):(b if b > 0 else len(text))]
+        lines = [l.strip() for l in chunk.splitlines() if l.strip()]
+        lines = [l for l in lines if "LISTENING-AT-LEVEL" not in l
+                 and not l.startswith("<") and not l.startswith("@@")]
+        if "*ERROR*" in lines:
+            j = lines.index("*ERROR*")
+            out.append(" ".join(lines[j + 1:]))
+        else:
+            out.append("VALUE " + " ".join(lines))
+    return out
+
+
+def era(forms):
+    script = "X\033"
+    for i, f in enumerate(forms):
+        script += '<PRINC "%s">\033' % (MARK % i) + f + "\033"
+    script += '<PRINC "%s">\033' % (MARK % len(forms))
+    out = subprocess.run(
+        [APSIM, "-u", "its", "-p", "u36", "-f", "pdump", IMAGE],
+        input=script.encode("latin-1"), capture_output=True, timeout=900,
+        env=dict(os.environ, APSIM_ITS_ROOT=ITS, APSIM_ILIMIT="4000000000"),
+    ).stdout.decode("latin-1")
+    return _banners(out, len(forms))
+
+
+def pymdl(forms):
+    master, slave = pty.openpty()
+    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), TERM="dumb")
+    p = subprocess.Popen([sys.executable, "-m", "pymdl.repl"], stdin=slave,
+                         stdout=slave, stderr=slave, cwd=ROOT, env=env,
+                         close_fds=True)
+    os.close(slave)
+
+    def drain(t):
+        got = b""
+        end = time.time() + t
+        while time.time() < end:
+            r, _, _ = select.select([master], [], [], max(0, end - time.time()))
+            if not r:
+                continue
+            try:
+                c = os.read(master, 8192)
+            except OSError:
+                break
+            if not c:
+                break
+            got += c
+        return got.decode("latin-1")
+
+    text = drain(9)
+    for i, f in enumerate(forms):
+        os.write(master, ('<PRINC "%s">' % (MARK % i)).encode() + b"\x1b")
+        text += drain(1.5)
+        os.write(master, f.encode("latin-1") + b"\x1b")
+        text += drain(2.5)
+    os.write(master, ('<PRINC "%s">' % (MARK % len(forms))).encode() + b"\x1b")
+    text += drain(2)
+    try:
+        os.close(master)
+    except OSError:
+        pass
+    p.terminate()
+    p.wait(timeout=10)
+    return _banners(text, len(forms))
+
+
+if __name__ == "__main__":
+    forms = [l.rstrip("\n") for l in open(sys.argv[1]) if l.strip()]
+    e, m = era(forms), pymdl(forms)
+    bad = 0
+    for f, x, y in zip(forms, e, m):
+        x, y = x.strip(), y.strip()
+        if x != y:
+            bad += 1
+            print("FORM  %s\n  era   %s\n  pymdl %s" % (f, x, y))
+    print("\n%d/%d differ" % (bad, len(forms)))

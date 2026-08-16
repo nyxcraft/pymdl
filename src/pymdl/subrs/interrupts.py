@@ -55,6 +55,15 @@ def _process0():
     return T.Process(0)                       # "whatever PROCESS was running" (ch21.5.2)
 
 
+def _proc_arg(p):
+    """A HANDLER's slot 4 is a PROCESS or ``#PROCESS 0`` (21.5.2); a plain FIX 0
+    written for it means the latter -- the era's own initial CHAR handler, made
+    by <ON "CHAR" ,QUITTER 8 0 ,INCHAN>, holds ``#PROCESS 0`` of TYPE PROCESS."""
+    if isinstance(p, T.Fix) and p.value == 0 and p.type_name == "FIX":
+        return _process0()
+    return p
+
+
 def make_iheader(name, priority):
     return T.Vector([name, T.Fix(0), _empty_handler(), T.Fix(priority)]).chtype("IHEADER")
 
@@ -176,7 +185,7 @@ def s_handler(interp, args):
         return h
     if len(args) < 2:
         raise MDLError("HANDLER needs an applicable", *args)
-    process = args[2] if len(args) > 2 else _process0()
+    process = _proc_arg(args[2]) if len(args) > 2 else _process0()
     return _add_handler(ih, args[1], process)
 
 
@@ -186,7 +195,7 @@ def s_on(interp, args):
     if len(args) < 2:
         raise MDLError("ON needs: name applicable", *args)
     pri = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 1
-    process = args[3] if len(args) > 3 else _process0()
+    process = _proc_arg(args[3]) if len(args) > 3 else _process0()
     which = args[4] if len(args) > 4 else None
     ev_args = [args[0], T.Fix(pri)] + ([which] if which is not None else [])
     ih = s_event(interp, ev_args)
@@ -619,14 +628,17 @@ def s_activate_chars(interp, args):
 @subr("QUITTER")
 def s_quitter(interp, args):
     """The built-in "CHAR" handler for ^S/^O/^G on ,INCHAN (ch21.8.1 / ch1.2).
-    ^S and ^O abort the running evaluation back to the listener (surfaced as a
-    KeyboardInterrupt, which the interactive listener catches as ;ABORTED, just
-    like ^C).  ^G is the *recoverable* interrupt -- not yet implemented (Tier B) --
-    so it is left a no-op here."""
+
+    ch16.8: ^S (and, in the Tenex/Tops-20 versions, ^O) "causes it to stop what
+    is happening and return to the FRAME .LERR!-INTERRUPTS, returning the ATOM
+    T" -- i.e. exactly <ERRET T .LERR>, which is a RECOVERABLE return of T at
+    the current error/LISTEN level, not an abort to level 1.  ^G is the
+    *error-like* interrupt: it enters a nested LISTEN level (ch16.7)."""
     c = args[0].ch if args and isinstance(args[0], T.Character) else ""
-    if c in ("\x13", "\x0f"):                     # ^S (abort), ^O (flush + abort)
-        interp._aborting = True
-        raise KeyboardInterrupt
+    if c in ("\x13", "\x0f"):                     # ^S / ^O: <ERRET T .LERR>
+        from .builtins2 import s_erret
+        from .control import _top_frame, _frame_obj
+        return s_erret(interp, [T.Atom("T"), _frame_obj(_top_frame(interp))])
     if c == "\x07":                               # ^G: recoverable interrupt (ch1.2)
         # enter a nested LISTEN level; when <ERRET value> (or end of input) exits it,
         # this handler returns and the interrupted evaluation RESUMES from here.

@@ -163,3 +163,25 @@ def test_tyi_on_pipe_delivers_partial_writes():
         sys.stdin.close()
         sys.stdin = saved
         os.close(w)
+
+
+def test_control_s_at_an_error_level_returns_t_to_lerr():
+    # ch16.8: typing ^S "causes it to stop what is happening and return to the
+    # FRAME .LERR!-INTERRUPTS, returning the ATOM T".  MDL 55 (2026-08-16), at
+    # a level 2 opened by an UNBOUND-VARIABLE inside
+    #   <PROG () <PRINC "BEFORE"> <+ 1 <PRINC .A>> <PRINC "AFTER"> 5>
+    # answers <ERRET 10 .LERR\ !-INTERRUPTS> with "10AFTER5" -- the erring call
+    # RESUMES with the value.  ^S is that same return, with T.
+    proc, master = _spawn()
+    try:
+        _read_until(master, b"LISTENING-AT-LEVEL 1")
+        time.sleep(0.8)          # let the child enter cbreak
+        os.write(master, b'<PROG () <PRINC "B2"> <PRINC .A> <PRINC "A2"> 7>\x1b')
+        _read_until(master, b"LISTENING-AT-LEVEL 2")
+        os.write(master, b"\x13")                       # a typed ^S
+        got = _read_until(master, b"A27")               # PRINC T, "A2", then 7
+        assert b"\r\nTA27" in got
+        os.write(master, b"<+ 6 6>\x1b")                # and the listener lives on
+        assert b"12" in _read_until(master, b"12")
+    finally:
+        _cleanup(proc, master)

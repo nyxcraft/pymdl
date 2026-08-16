@@ -984,14 +984,34 @@ def s_random(interp, args):
     return T.Fix(out - (1 << 36) if out & (1 << 35) else out)   # sign-extend to a FIX
 
 
+_CHAN_SEQ = [2]                        # 1 and 2 are the terminal's (appendix 5)
+
+
+def _next_channel_number():
+    """11.2.8: slot 1 is the "channel number (ITS) or JFN", and the 55 hands
+    out a fresh one per OPEN -- its first disk channel is 4, not another 1."""
+    _CHAN_SEQ[0] += 1
+    return _CHAN_SEQ[0]
+
+
 def _channel(status=196691):
-    """A minimal CHANNEL structure.  Field 3 is the open/status word; the
-    high-score RECORD loop polls it -- 196691 means 'done/idle' so RECORD's
-    <RETURN T> fires instead of looping forever on an IPC server we don't have."""
-    v = T.Vector([T.Fix(0) for _ in range(20)])
+    """A CHANNEL with the era's own shape (11.2.8): elements 1-19 are the
+    visible structure, and BELOW them sit element 0 (device-dependent
+    information) and element -1 (the transcript-channel LIST) -- reachable
+    only through <NTH <TOP channel> 1|2>, which is why the object is a VIEW
+    at offset 2 of a 21-element store (the 55: <LENGTH ch> is 19, <LENGTH
+    <TOP ch>> is 21, and <NTH <TOP ch> 1> is a LIST).
+
+    Field 3 is the open/status word; the high-score RECORD loop polls it --
+    196691 means 'done/idle' so RECORD's <RETURN T> fires instead of looping
+    forever on an IPC server we don't have."""
+    store = [T.List([]), T.Fix(0)] + [T.Fix(0) for _ in range(19)]
+    v = T.Vector(store).view(2)
     v.set(3, T.Fix(status))
-    v.set(13, T.Fix(79))               # line length (rightmost column) -- PP reads <13 ch>
+    v.set(13, T.Fix(80))               # line length (rightmost column) -- PP reads <13 ch>
     v.set(14, T.Fix(0))                # current output column -- PP reads <14 ch>
+    v.set(18, T.Fix(10))               # radix for FIX conversion (11.2.8)
+    v.set(19, T.String(""))            # buffer / internal source-sink
     return v.chtype("CHANNEL")
 
 
@@ -1233,7 +1253,7 @@ def _net_spec(args):
 def _net_open(interp, mode, spec):
     import socket
     host, port, listen = spec
-    ch = _channel(); ch.set(1, T.Fix(1))
+    ch = _channel(); ch.set(1, T.Fix(_next_channel_number()))
     ch._net_mode = "READ" if mode.startswith("READ") else "PRINT"
     try:
         if listen:
@@ -1372,13 +1392,35 @@ def s_open(interp, args):
     # INT device (ch11.9): an internal CHANNEL backed by a function -- for READ
     # the function yields a CHARACTER per call; for PRINT it is handed each
     # CHARACTER.  No external device, so this works without a file root.
-    # accept both the device arg "INT" and the single-spec form "INT:" (11.9)
-    if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "INT"
-           for a in args):
+    # accept the device arg "INT", the bare single-spec form "INT:" (11.9's own
+    # example <OPEN "PRINT" "INT:" ,FCN>), and a spec that merely NAMES the
+    # internal channel after the prefix -- EDIT's macro facility opens
+    # <OPEN "READ" "INT:EDIT;MACRO CHAN" ,RDR> (mudbug edit.mud MACSET)
+    def _is_int_spec(a):
+        if not isinstance(a, T.String):
+            return False
+        v = a.value.upper()
+        return v.rstrip(":") == "INT" or v.startswith("INT:")
+    if any(_is_int_spec(a) for a in args):
         fn = next((a for a in args if T.is_applicable(a)), None)
-        ch = _channel(); ch.set(1, T.Fix(1))
+        ch = _channel(); ch.set(1, T.Fix(0))       # "0 for internal or closed"
         ch.set(2, T.String(mode or "READ"))
         ch.set(5, T.String("INT")); ch.set(9, T.String("INT"))
+        # <OPEN "READ" "INT:EDIT;MACRO CHAN" ,RDR> on the 55 fills the name
+        # slots from the spec -- 3/7 "MACRO", 4/8 "CHAN", 6/10 "EDIT" -- and
+        # puts the function itself in slot 19 ("sink for an internal CHANNEL")
+        for a in args:
+            if isinstance(a, T.String) and a.value.upper().startswith("INT:"):
+                sname, _, names = a.value[4:].rpartition(";")
+                n1, _, n2 = names.partition(" ")
+                for i, part in ((3, n1), (4, n2), (6, sname)):
+                    if part:
+                        ch.set(i, T.String(part)); ch.set(i + 4, T.String(part))
+                break
+        if fn is not None:
+            ch.set(19, fn)
+        ch.set(13, T.Fix(0))          # no line geometry on an internal CHANNEL
+        ch.set(11, T.Fix(-1))         # the 55's status word for one
         if mode.startswith("READ"):
             ch._int_read = fn
         else:
@@ -1393,7 +1435,7 @@ def s_open(interp, args):
     # queue (ch._sty) is fed externally; PRINT STY captures output like a file.
     if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "STY"
            for a in args):
-        ch = _channel(); ch.set(1, T.Fix(1))
+        ch = _channel(); ch.set(1, T.Fix(_next_channel_number()))
         ch.set(2, T.String(mode or "READ"))
         ch.set(5, T.String("STY")); ch.set(9, T.String("STY"))
         if mode.startswith("READ"):
@@ -1431,8 +1473,8 @@ def s_open(interp, args):
         if path is None:
             return _open_fail(args[1:])
         ch = _channel()
-        ch.set(1, T.Fix(1))                            # open flag (<1 .CH> nonzero)
-        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
+        ch.set(1, T.Fix(_next_channel_number()))       # slot 1: its channel number
+        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)                      # slot 2: the mode (11.2.8)
         # an INPUT channel's slot 13 is the end-of-file routine -- "the value
         # used by default is a call to ERROR" (11.3; the 55 shows
         # <ERROR END-OF-FILE!-ERRORS> there) -- and slot 18 its input radix
@@ -1465,7 +1507,7 @@ def s_open(interp, args):
         binary = mode == "PRINTB"
         seed = mode in ("PRINTO", "PRINTI") and os.path.isfile(path)
         ch = _channel()
-        ch.set(1, T.Fix(1))
+        ch.set(1, T.Fix(_next_channel_number()))       # slot 1: its channel number
         ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)

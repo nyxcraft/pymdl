@@ -105,9 +105,13 @@ class LineEditor:
         if ch == self.NUL:                                  # ^@
             self.buf = []
             return [("echo", "\n")]
-        if ch in self.ABORT:                                # ^S / ^O (at the prompt)
+        if ch in self.ABORT:                                # ^S / ^O (ch16.8)
+            # not merely "flush the typed line": 16.8 says ^S "causes it to stop
+            # what is happening and return to the FRAME .LERR!-INTERRUPTS,
+            # returning the ATOM T" -- the driver fires the "CHAR" interrupt so
+            # QUITTER does exactly that (a recoverable <ERRET T .LERR>).
             self.buf = []
-            return [("echo", "\n")]
+            return [("echo", "\n"), ("quit", ch)]
         if ch == self.CTRL_G:
             # ^G acts as if an error had occurred (manual 1.2): the CONTROL-G
             # error banner, then a fresh listen prompt
@@ -355,8 +359,28 @@ def tty_read_form(interp, out=None) -> str:
         for kind, data in ed.feed(chr(b[0] & 0x7f)):
             if kind == "echo":
                 _echo(interp, out, data)
+            elif kind == "quit":
+                _fire_quit(interp, data)        # ^S: <ERRET T .LERR> (16.8)
             elif kind == "eval":
                 return data
+
+
+def _fire_quit(interp, ch):
+    """Deliver a typed ^S/^O as the "CHAR" interrupt it is (ch21.8.1), so the
+    installed handler runs -- QUITTER's <ERRET T .LERR> (16.8), or whatever
+    handler the user put in front of it."""
+    from . import types as _T
+    from .subrs import interrupts as _int
+    from .subrs.assoc import getprop
+    try:
+        chan = interp.gval("INCHAN")
+        ih = getprop(interp, chan, _T.Atom("INTERRUPT"))
+    except Exception:
+        chan, ih = None, None
+    if ih is not None and getattr(ih, "type_name", None) == "IHEADER":
+        _int._fire(interp, ih, [_T.Character(ch), chan])
+    else:
+        _int.s_quitter(interp, [_T.Character(ch), None])
 
 
 def interactive(interp, out=sys.stdout) -> None:
@@ -379,6 +403,13 @@ def interactive(interp, out=sys.stdout) -> None:
             for kind, data in ed.feed(ch):
                 if kind == "echo":
                     _echo(interp, out, data)
+                elif kind == "quit":
+                    # at level 1 .LERR is the REP's own LISTEN, so <ERRET T
+                    # .LERR> is "abandon what is being typed/run and re-prompt"
+                    try:
+                        _fire_quit(interp, data)
+                    except BaseException:
+                        pass
                 elif kind == "control-g":
                     out.write("*ERROR*\r\nCONTROL-G!-ERRORS\r\n"
                               "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")

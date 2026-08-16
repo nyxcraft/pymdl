@@ -47,9 +47,14 @@ _SKIP = object()
 _COMMENT_ATOM = T.Atom("COMMENT", None)
 
 
-_WS = " \t\n\r\f"
+# ESC separates tokens like whitespace -- it is the era's activation character,
+# and EDIT's macro facility relies on it ("put an ESC between commands",
+# env-manual 3.2.2.6): MDL 55 (2026-08-16) reads "1<ESC>C" from an INT channel
+# as the FIX 1 then the ATOM C, while other control characters do NOT break a
+# token there ("1^AC" reads as the single ATOM 1C).
+_WS = " \t\n\r\f\x1b"
 # characters that always delimit / are syntactically special
-_SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f")
+_SPECIAL = set("()[]<>{}\";',.%#!\\ \t\n\r\f\x1b")
 
 
 def _is_constituent(c: str) -> bool:

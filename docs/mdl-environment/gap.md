@@ -21,30 +21,49 @@ the bridge maps only the self-page case.
 
 ## The MDL Programming Language (the first manual)
 
-Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
-spot-checked); appendixes 1, 4, 6-9.
+- **appendix 4 — the ERROR ATOM for a wrong-typed argument.** The 55 names
+  the argument POSITION where pymdl uses a generic atom; the SUBR names
+  itself as the irritant either way.  Witnessed
+  (`tools/probes/errsweep.py` runs a battery through both listeners
+  and diffs the banners):
 
-(Closed 2026-08-15/16 by the nine-round fix arc --
-reports/2026-08-15-round{1..8}-*.md and
-reports/2026-08-16-round9-env-packages.md.)
+  | form | MDL 55 | pymdl |
+  |---|---|---|
+  | `<REST 5>` `<NTH 5 1>` `<TOP 5>` `<PUTREST 5 (1)>` | `FIRST-ARG-WRONG-TYPE` | `NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK` |
+  | `<PUTREST (1) 5>` `<NTH (1 2) "A">` `<EVAL 1 2>` | `SECOND-ARG-WRONG-TYPE` | generic / prose |
+  | `<LENGTH 5>` `<ABS "A">` `<SET 5 1>` `<SPNAME 5>` `<PNAME 5>` `<ASCII "AB">` `<INSERT 5 <ROOT>>` | `FIRST-ARG-WRONG-TYPE` | `ARG-WRONG-TYPE` |
+  | `<SETG 5 1>` `<LVAL 5>` `<GVAL 5>` `<TYPEPRIM 5>` | `NON-ATOMIC-ARGUMENT` | `ARG-WRONG-TYPE` |
+  | `<CHTYPE 1 LIST>` | `STORAGE-TYPES-DIFFER` | `CANT-CHTYPE-INTO` |
 
-- **ch11.** transcript-channels slot inert; terminal slot 1 not a FIX;
-  ^-conversion only on the terminal; GC-DUMP accepts stack objects.
-- **ch12.** GETPL default not re-EVALed, GETL FIX-indicator no range
-  error; LLOC ignores its env arg.
-- **ch14.** GET-DECL/PUT-DECL accept a bare quoted ATOM (era: they want a
-  LOCATIVE -- FIRST-ARG-WRONG-TYPE).
-- **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
-- **ch21.** ACTIVATE-CHARS answers `""` while ^G/^S work (not in release
-  55 at all); preinstalled CHAR handler's PROCESS slot is FIX 0.
-
-Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =
--34359738367; `<EVALTYPE LIST>` on a built-in type = `#FALSE ()`.
-
----
+  It is per-SUBR, not a blanket rule: the 55 answers a plain
+  `ARG-WRONG-TYPE` for `<+ 1 A>`, `<SUBSTRUC "AB" "X">`, `<ILIST "A">`
+  and `<LOOKUP 5 <ROOT>>`.  Closing it means a table built SUBR by SUBR
+  from the oracle, not a derived rule; what is measured so far, including
+  which forms ALREADY agree, is
+  reports/2026-08-16-error-banner-reference.md.
+- **Some of that class is worse than a name.** pymdl crashes with a Python
+  exception on `<CHUTYPE 5 LIST>` and `<ISTRING "A">`, and silently
+  ACCEPTS `<UNPARSE 1 "A">` (answers `"1"`), `<FLATSIZE (1) "A">` (`3`),
+  `<PRIN1 1 2>` (`1`) and `<TERPRI 5>` (`#FALSE ()`) where the 55 errors.
+  (The offsetting SUBRs' own count arguments -- `<REST (1 2) "A">`,
+  `<BACK ... "A">`, `<SUBSTRUC "AB" "X" 1>` -- and BACK/TOP of a LIST are
+  closed: reports/2026-08-16-round13-argument-errors.md.)
 
 ## The MDL Programming Environment (Lebling) — `docs/mdl-environment/`
 
-Clean: chapters 1, 2, 5, 6, 7, 8.
+No witnessed difference in any chapter.
 
-- **ch3.** EDIT macros (`M`, `SU`, `I!`/`DO`) never run the macro string.
+---
+
+The 2026-08-15 audit found 84 (75 + 9); the fix arc closed them in twelve
+rounds -- reports/2026-08-15-round{1..8}-*.md,
+reports/2026-08-16-round9-env-packages.md,
+reports/2026-08-16-round10-last-gaps.md,
+reports/2026-08-16-round11-channel-contents.md,
+reports/2026-08-16-round12-boot-oblists.md.  The last three rounds came
+from closures exposing their own neighbours: getting the CHANNEL's shape
+right showed its slot VALUES were wrong, and sweeping the other
+era-visible objects the same way showed the boot OBLISTs were.
+
+Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =
+-34359738367; `<EVALTYPE LIST>` on a built-in type = `#FALSE ()`.

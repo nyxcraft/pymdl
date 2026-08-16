@@ -67,23 +67,38 @@ def _outchan(interp):
 
 
 def _track_column(ch, text):
-    """Maintain the channel's current output column (slot 14, 1-indexed): a newline
-    resets to 0, a TAB advances to the next 8-column stop, any other character is
-    one column.  PPRINT/COLPP read <14 ch> to fit objects within <13 ch> (the line
-    width), and INDENT-TO relies on TABs landing on 8-column boundaries."""
+    """Maintain the channel's current output position: slot 14 the column
+    (a newline resets to 0, a TAB advances to the next 8-column stop, any other
+    character is one column), slot 16 the current line number on the page
+    (bumped per newline, wrapping at slot 15's lines-per-page), and slot 17 the
+    access pointer -- the 55's own ,OUTCHAN carries all three
+    (`... 80 3 24 17 967 10 ""`, 11.2.8.1).  PPRINT/COLPP read <14 ch> to fit
+    objects within <13 ch>, and INDENT-TO relies on TABs landing on 8-column
+    boundaries."""
     if ch is None or not text:
         return
     cur = ch.nth(14)
     col = cur.value if isinstance(cur, T.Fix) else 0
+    lines = 0
     for c in text:
         if c == "\n":
             col = 0
+            lines += 1
         elif c == "\t":
             col = (col // 8 + 1) * 8
         else:
             col += 1
     try:
         ch.set(14, T.Fix(col))
+        if lines:
+            page = ch.nth(15)
+            page = page.value if isinstance(page, T.Fix) else 0
+            ln = ch.nth(16)
+            ln = (ln.value if isinstance(ln, T.Fix) else 0) + lines
+            ch.set(16, T.Fix(ln % page if page > 0 else ln))
+        ptr = ch.nth(17)
+        if isinstance(ptr, T.Fix):
+            ch.set(17, T.Fix(ptr.value + len(text)))
     except Exception:
         pass
 
@@ -109,7 +124,51 @@ def _caretize(text):
     return "".join(out)
 
 
+def _int_fn(ch, attr):
+    """The function an internal CHANNEL reads from / writes to: element 19,
+    "sink for an internal CHANNEL" (11.2.8), which the 55 lets you replace
+    live -- <PUT .C 19 ,ASCII> makes the next READCHR call ASCII.  The Python
+    attribute is the fallback, and the marker that says this IS an INT
+    channel."""
+    try:
+        v = ch.nth(19)
+    except Exception:
+        v = None
+    if v is not None and T.is_applicable(v):
+        return v
+    return getattr(ch, attr, None)
+
+
+def _transcripts(ch):
+    """11.2.8: a CHANNEL's element -1 (``<NTH <TOP ch> 1>``) may hold a LIST
+    of CHANNELs -- "anything input or output on the original CHANNEL is
+    output on these CHANNELs".
+
+    This sits in the output hot path, so it reads the slot straight out of the
+    store (a CHANNEL is a view at offset 2 of its 21-element store) and gets
+    out on the usual empty-LIST case without allocating a <TOP>."""
+    st = getattr(ch, "store", None)
+    if st is None:
+        return ()
+    off = getattr(ch, "offset", 0)
+    if off < 2:
+        return ()
+    slot = st[off - 2]
+    items = getattr(slot, "items", None)
+    if not items or getattr(slot, "type_name", None) != "LIST":
+        return ()
+    return [c for c in items
+            if getattr(c, "type_name", None) == "CHANNEL" and c is not ch]
+
+
 def _emit(interp, text, explicit=None, display=False):
+    out = _emit1(interp, text, explicit, display)
+    for t in _transcripts(explicit if explicit is not None else _outchan(interp)):
+        _emit1(interp, text, t, display)      # the transcript copy
+    return out
+
+
+def _emit1(interp, text, explicit=None, display=False):
     # keep the output column current for PPRINT/COLUMN (the channel actually
     # written to; an explicit CHANNEL arg wins, else the active OUTCHAN)
     _track_column(explicit if (explicit is not None
@@ -125,7 +184,8 @@ def _emit(interp, text, explicit=None, display=False):
     if explicit is not None and getattr(explicit, "_int_write", None) is not None:
         from .. import eval as _ev          # INT channel: hand each char to its fn
         for c in text:
-            _ev.apply_evaluated(interp, explicit._int_write, [T.Character(c)])
+            _ev.apply_evaluated(interp, _int_fn(explicit, "_int_write"),
+                                [T.Character(c)])
         return
     ch = _write_chan(interp, explicit)
     if ch is None:
@@ -551,7 +611,7 @@ def s_read(interp, args):
                 from ..reader import _COMMENT_ATOM   # canonical, un-interned indicator
                 putprop(interp, ch, _COMMENT_ATOM, r.top_comment)
                 return obj
-        fn = getattr(ch, "_int_read", None)
+        fn = _int_fn(ch, "_int_read")
         if fn is not None:
             # ch11.9: READ from an INT channel applies the char-source function
             # "several times per call", assembling text until one object parses
@@ -560,19 +620,29 @@ def s_read(interp, args):
             acc = []
             if getattr(ch, "_int_peek", None) is not None:
                 acc.append(_int_char_str(ch._int_peek)); ch._int_peek = None
+            if getattr(ch, "_int_push", ""):     # text an earlier READ over-pulled
+                acc.append(ch._int_push); ch._int_push = ""
             while True:
                 c = _ev.apply_evaluated(interp, fn, [])
                 at_eof = _int_eof_char(c)
                 if not at_eof:
                     acc.append(_int_char_str(c))
                 text = "".join(acc)
-                if (at_eof or (acc and acc[-1] in " \t\n\r>)]}")) and text.strip():
+                if (at_eof or (acc and acc[-1] in " \t\n\r\x1b>)]}")) and text.strip():
                     try:
-                        return Reader(text, interp, read_table=rt,
-                                      radix=chan_radix(ch)).read()
+                        r = Reader(text, interp, read_table=rt,
+                                   radix=chan_radix(ch))
+                        obj = r.read()
                     except Exception:
                         if not at_eof:
                             continue        # object still incomplete: keep pulling
+                    else:
+                        # whatever the parse did not consume belongs to the NEXT
+                        # read -- "1<ESC>C 99" is 1, then C, then 99 on the 55,
+                        # so the tail cannot be thrown away with the object
+                        if r.i < len(text):
+                            ch._int_push = text[r.i:] + getattr(ch, "_int_push", "")
+                        return obj
                 if at_eof:
                     return eof_action(interp, ch, args, 1)
         line = interp._read_line()
@@ -662,13 +732,18 @@ def _read_char(interp, args, peek):
         if not peek:
             ch._netpos = pos + 1
         return T.Character(buf[pos])
-    fn = getattr(ch, "_int_read", None)
+    fn = _int_fn(ch, "_int_read")
     if fn is not None:                       # INT channel: a function yields chars
         from .. import eval as _ev
         if peek and getattr(ch, "_int_peek", None) is not None:
             return ch._int_peek
         if not peek and getattr(ch, "_int_peek", None) is not None:
             c = ch._int_peek; ch._int_peek = None; return c
+        push = getattr(ch, "_int_push", "")
+        if push:                             # text a previous READ over-pulled
+            if not peek:
+                ch._int_push = push[1:]
+            return T.Character(push[0])
         c = _ev.apply_evaluated(interp, fn, [])
         if _int_eof_char(c):                 # ch11.9: -1||^C (ITS) or -1||^Z (Tenex)
             if len(args) > 1:                # end-of-file: the eof routine, if any
@@ -694,10 +769,22 @@ def _read_char(interp, args, peek):
     return T.Character("\n")
 
 
+def _mirror_input(interp, ch, text):
+    """11.2.8 element -1: "anything INPUT or output on the original CHANNEL is
+    output on these CHANNELs" -- the input half of the transcript slot."""
+    if not text:
+        return
+    for t in _transcripts(ch if ch is not None else _bound_chan(interp, "INCHAN")):
+        _emit1(interp, text, t)
+
+
 @subr("READCHR")
 def s_readchr(interp, args):
     """<READCHR channel [eof]> — read and consume the next character (ch11.1.1.2)."""
-    return _read_char(interp, args, peek=False)
+    c = _read_char(interp, args, peek=False)
+    if isinstance(c, T.Character):
+        _mirror_input(interp, args[0] if args else None, c.ch)
+    return c
 
 
 @subr("NEXTCHR")

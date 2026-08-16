@@ -234,7 +234,11 @@ class Oblist(T._Seq):
 # the ITS personality, single-bucket under Tops-20 like everything else.
 # Every other oblist gets the MOBLIST/READ default of 13 (ch15.2.2/15.3):
 # the ITS lineage has no bucketless oblist.
-_BOOT_BUCKETS = {"ROOT": 151, "INITIAL": 151}      # the 55: both 151
+# MDL 55, 2026-08-16 (walking <ROOT> for every ATOM with an OBLIST
+# property, and <LENGTH> of each):
+_BOOT_BUCKETS = {"ROOT": 317, "INITIAL": 151, "ERRORS": 151,
+                 "INTERRUPTS": 151, "PACKAGE": 29, "RPACKAGE": 7,
+                 "USE-DATUM": 17, "RSUBRS": 13, "MUDDLE": 13}
 
 
 def get_oblist(interp, name: str) -> Oblist:
@@ -618,6 +622,41 @@ def s_gdecl(interp, forms):
     return T.Atom("T")
 
 
+def _locd(o, who):
+    """14.7.3: GET-DECL/PUT-DECL examine "the current DECL (of either the global
+    or the local value) of an ATOM", so the first argument is a value-slot
+    locative -- a LOCD from LLOC or GLOC -- or an OFFSET (14.8).  MDL 55
+    (2026-08-16): an ATOM, a FUNCTION, a FIX, a STRING and even a structure
+    locative (<AT (1 2) 1>) are all FIRST-ARG-WRONG-TYPE."""
+    if isinstance(o, T.Offset) or (isinstance(o, T.Locative) and o.type_name == "LOCD"):
+        return o
+    raise MDLError("FIRST-ARG-WRONG-TYPE", T.Atom(who))
+
+
+def _binding_id(interp, o, make=False):
+    """The unique id of the BINDING an LLOC locative points at, so a DECL put
+    on it is remembered even with no enclosing #DECL frame to hold it (the 55
+    answers FIX to <GET-DECL <LLOC V>> after <PUT-DECL <LLOC V> FIX>, at top
+    level)."""
+    name = _local_decl_name(interp, o)
+    if name is None:
+        return None, None
+    idx = o.key
+    if not isinstance(idx, int):
+        return name, None
+    ids = interp.lval_ids.setdefault(name, [])
+    stk = interp.lvals.get(name) or []
+    if len(ids) < len(stk):                       # keep POSITIONALLY aligned
+        ids[0:0] = [None] * (len(stk) - len(ids))
+    bid = ids[idx] if 0 <= idx < len(ids) else None
+    if bid is None and make and 0 <= idx < len(ids):
+        # an id-less cell (a lenient top-level SET): give it one now, so the
+        # DECL cannot be inherited by a LATER binding pushed at this depth
+        bid = interp._bind_seq = interp.__dict__.get("_bind_seq", 0) + 1
+        ids[idx] = bid
+    return name, bid
+
+
 def _local_decl_name(interp, o):
     """The ATOM name behind an LLOC LOCD (its container is that ATOM's LVAL
     stack), or None if ``o`` isn't a locative to a local value slot."""
@@ -632,7 +671,7 @@ def s_get_decl(interp, args):
     """<GET-DECL loc-or-offset> — the DECL Pattern of an OFFSET, of an ATOM's
     global value (via the ATOM or a GLOC locative), or of a local value (via an
     LLOC locative, from the in-scope #DECL); #FALSE if none (ch14.7.3)."""
-    o = args[0]
+    o = _locd(args[0], "GET-DECL")
     if isinstance(o, T.Offset):
         return o.decl if o.decl is not None else T.False_()
     # 14.7.3: "If the slot being examined is the global slot and the value
@@ -641,8 +680,11 @@ def s_get_decl(interp, args):
     if key is not None and getattr(o, "kind", None) == "dict" \
             and key in getattr(interp, "_manifest", ()):
         return T.Atom("MANIFEST")
-    name = _local_decl_name(interp, o)
+    name, bid = _binding_id(interp, o)
     if name is not None:
+        put = getattr(interp, "_binding_decls", None)
+        if put and bid is not None and bid in put:
+            return put[bid]                       # a PUT-DECL on this binding
         for frame in reversed(getattr(interp, "_decl_stack", [])):
             if name in frame:
                 return frame[name]
@@ -658,12 +700,12 @@ def s_put_decl(interp, args):
     """<PUT-DECL loc-or-offset pattern> — set the DECL of an OFFSET, an ATOM's
     global value, or a local value (LLOC); returns the identifier.  With
     <DECL-CHECK> on, the current value must satisfy the new Pattern (ch14.7.3)."""
-    o, pat = args[0], args[1]
+    o, pat = _locd(args[0], "PUT-DECL"), args[1]
     if isinstance(o, T.Offset):
         # 14.8: "returns a NEW OFFSET with the same INDEX ... but with a new
         # Pattern" -- the argument keeps its own (the 55)
         return T.Offset(o.index, pat)
-    name = _local_decl_name(interp, o)
+    name, bid = _binding_id(interp, o, make=True)
     if name is not None:
         if interp.enforce_decl:                   # value must satisfy the new pattern
             from ..decl import matches
@@ -676,6 +718,10 @@ def s_put_decl(interp, args):
             target = stack[-1]
         if target is not None:
             target[name] = pat
+        if bid is not None:                       # remembered per BINDING, so a
+            if not hasattr(interp, "_binding_decls"):   # top-level SET works too
+                interp._binding_decls = {}
+            interp._binding_decls[bid] = pat
         return o
     key = _decl_key(o)
     if key is not None:

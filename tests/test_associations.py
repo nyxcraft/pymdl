@@ -3,7 +3,10 @@
 2026-08-15, reports/2026-08-15-round3-associations.md)."""
 import io
 
+import pytest
+
 from pymdl import new_interpreter, unparse
+from pymdl.env import MDLError
 from pymdl.eval import evaluate
 from pymdl.reader import Reader
 
@@ -78,10 +81,59 @@ def test_monitor_iheaders_hang_under_read_and_write_interrupts():
     assert ev(ip, "<TYPE <GET ,INCHAN INTERRUPT>>") == "IHEADER"
 
 
-def test_null_is_the_rubout_atom_and_initial_has_151_buckets():
+def test_null_is_the_rubout_atom_and_the_oblists_are_sized():
+    # MDL 55 (2026-08-16): INITIAL has 151 buckets and ROOT has 317 -- the
+    # in-code claim that both were 151 was wrong
     ip = _ip()
     assert ev(ip, "<TYPE ,NULL>") == "ATOM"
     assert ev(ip, "<ASCII <1 <SPNAME ,NULL>>>") == "127"
     assert ev(ip, "<LENGTH <SPNAME ,NULL>>") == "1"
     assert ev(ip, "<LENGTH <1 .OBLIST>>") == "151"
-    assert ev(ip, "<LENGTH <ROOT>>") == "151"
+    assert ev(ip, "<LENGTH <ROOT>>") == "317"
+
+
+def test_getpl_evaluates_its_if_none_expression_every_call():
+    # 15.3: "GETPL ... a third argument [is] the value returned if there is no
+    # association" -- it is an ARGUMENT, so it is EVALuated on every call, not
+    # a constant computed once.  MDL 55 (2026-08-16): with
+    # <SET N 0> and <GETPL X Y <SET N <+ .N 1>>> the answers count 1, 2, ...
+    ip = _ip()
+    ev(ip, "<SET N 0>")
+    assert ev(ip, "<GETPL X Y <SET N <+ .N 1>>>") == "1"
+    assert ev(ip, "<GETPL X Y <SET N <+ .N 1>>>") == "2"
+    assert ev(ip, ".N") == "2"
+
+
+def test_getl_range_checks_a_fix_indicator_but_getpl_does_not():
+    # 15.3: GETL/PUTL are the "L" (structure-element) forms -- a FIX indicator
+    # names an element, so an out-of-range one is an ERROR, while GETPL's
+    # association lookup simply finds nothing.  MDL 55 (2026-08-16):
+    # <GETL '(1 2) 5> -> *ERROR* OUT-OF-BOUNDS GETL, <GETPL '(1 2) 5> -> #FALSE
+    ip = _ip()
+    assert ev(ip, "<GETL '(1 2) 1>") == "#LOCL 1"          # the era prints this
+    assert ev(ip, "<GETPL '(1 2) 5>") == "#FALSE ()"
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<GETL '(1 2) 5>")
+    assert e.value.message == "OUT-OF-BOUNDS"
+
+
+def test_the_boot_oblists_are_the_eras():
+    # ch15.2/19: walking <ROOT> on MDL 55 (2026-08-16) for every ATOM with an
+    # OBLIST property, and taking <LENGTH> of each, gives exactly nine
+    # OBLISTs -- ROOT 317, INITIAL 151, ERRORS 151, INTERRUPTS 151, PACKAGE
+    # 29, RPACKAGE 7, USE-DATUM 17, RSUBRS 13, MUDDLE 13.  Nothing else: the
+    # game's vocabulary OBLISTs are the GAME's (np.168 does
+    # <SETG WORDS <OR <GET WORDS OBLIST> <MOBLIST WORDS 23>>>, mazer
+    # <MOBLIST FLAG 17>), so a boot that pre-made them would win that <OR>
+    # and silently change their bucket counts.
+    import re
+    ip = _ip()
+    walk = ('<MAPF ,LIST <FUNCTION (B) <MAPF ,LIST <FUNCTION (A) '
+            '<COND (<==? <TYPE <GETPROP .A OBLIST>> OBLIST> '
+            '(.A <LENGTH <GETPROP .A OBLIST>>)) (T <MAPRET>)>> .B>> <ROOT>>')
+    got = dict(re.findall(r"\((\w[\w-]*) (\d+)\)", ev(ip, walk)))
+    assert got == {"ROOT": "317", "INITIAL": "151", "ERRORS": "151",
+                   "INTERRUPTS": "151", "PACKAGE": "29", "RPACKAGE": "7",
+                   "USE-DATUM": "17", "RSUBRS": "13", "MUDDLE": "13"}
+    assert ev(ip, "<GASSIGNED? WORDS>") == "#FALSE ()"       # the game's, not ours
+    assert ev(ip, "<GASSIGNED? ROOM-OBL>") == "#FALSE ()"
