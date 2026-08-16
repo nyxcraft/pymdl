@@ -257,10 +257,10 @@ def test_era_system_libmud_served_at_libmud():
     load_tool(ip, "NLIB")
     ev(ip, '<USE "LIB">')
     # HOSTS is packed only in the era database; PP is in both
-    assert ev(ip, '<PACKAGE-FIND!-LIB "HOSTS" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB "PP" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB "HOSTS" "MDLLIB;LIBMUD NLIB">') == '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB "PP" "MDLLIB;LIBMUD NLIB">') != '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "MDLLIB;LIBMUD NLIB">') == '#FALSE ()'
+    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "MDLLIB;LIBMUD NLIB">') != '#FALSE ()'
     # and the datfile text itself is reachable through the same directory
     from pymdl.subrs.system import _candidate_paths
     import os as _os

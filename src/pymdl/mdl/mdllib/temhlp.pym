@@ -10,9 +10,11 @@ is this machine's compiled form of the same thing.
 """
 
 PACKAGE = "TEMHLP"
-ENTRIES = ["BUILD-TEMPLATE", "TEMPLATE?", "TEMPLATE-DATA",
-           "TEMPLATE-LENGTH", "TEMPLATE-GET", "TEMPLATE-PUT"]
-RENTRIES = []
+# the era's librm4/temhlp.fbin is <RPACKAGE "TEMHLP">: its entries live in
+# ROOT, so a dumped file's <BUILD-TEMPLATE ...> reads bare anywhere
+ENTRIES = []
+RENTRIES = ["BUILD-TEMPLATE", "TEMPLATE?", "TEMPLATE-DATA",
+            "TEMPLATE-LENGTH", "TEMPLATE-GET", "TEMPLATE-PUT"]
 
 
 def register(interp):

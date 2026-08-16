@@ -267,11 +267,19 @@ class Reader:
         if obls is None:
             tag = "!-".join(parts[:-1] + [oblist_name])
             return T.Atom(name, tag)
-        ob = obls.get(oblist_name)
-        if ob is None:
-            from .subrs.oblist import get_oblist
-            ob = get_oblist(interp, oblist_name)
-        from .subrs.oblist import oblist_named_by
+        from .subrs.oblist import oblist_named_by, get_oblist
+        if not parts[-1]:
+            # the empty trailer IS ROOT, whatever .OBLIST is (op.mud's whole
+            # body reads NEWTYPE!- / SETG!- / ENDBLOCK!- inside a <BLOCK
+            # (OP-only)>; the 55 reads TYPE!- under <BLOCK (.ZZ)> fine)
+            ob = get_oblist(interp, "ROOT")
+        else:
+            # a named trailer: the rightmost component is an ATOM read in
+            # the usual way (looked up along .OBLIST, made in the default if
+            # new) and the OBLIST is the one it NAMES -- so ``QQ!-NEWOB``
+            # leaves <GET NEWOB OBLIST> the oblist and <GET <that> OBLIST>
+            # the atom, NEWOB interned in <1 .OBLIST> (15.3; the 55)
+            ob = oblist_named_by(interp, self._intern_bare(oblist_name))
         for comp in reversed(parts[:-1]):
             ob = oblist_named_by(interp, _intern(ob, comp))
         return _intern(ob, name)

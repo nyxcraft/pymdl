@@ -234,7 +234,7 @@ class Oblist(T._Seq):
 # the ITS personality, single-bucket under Tops-20 like everything else.
 # Every other oblist gets the MOBLIST/READ default of 13 (ch15.2.2/15.3):
 # the ITS lineage has no bucketless oblist.
-_BOOT_BUCKETS = {"ROOT": 151, "INITIAL": 19}
+_BOOT_BUCKETS = {"ROOT": 151, "INITIAL": 151}      # the 55: both 151
 
 
 def get_oblist(interp, name: str) -> Oblist:
@@ -280,6 +280,16 @@ def oblist_named_by(interp, atom) -> Oblist:
                                      claimant.oblist == atom.oblist))):
             key = atom.name
     ob = interp.oblists.get(key)
+    if ob is not None:
+        # a registry entry of that key already CLAIMED by a different name
+        # atom is not this atom's oblist (the 55: QQQ!-ZOP typed at top
+        # level, ZOP not on the path, is a NEW oblist -- not ZOP!-PACKAGE's)
+        claimant = getprop(interp, ob, obl)
+        if isinstance(claimant, T.Atom) and not (
+                claimant is atom or (claimant.name == atom.name and
+                                     claimant.oblist == atom.oblist)):
+            key = key + "!-" + (getattr(atom, "oblist", None) or "INITIAL")
+            ob = interp.oblists.get(key)
     if ob is None:
         ob = Oblist(key, 13)
         ob._interp = interp
@@ -320,7 +330,9 @@ def intern_builtins(interp) -> None:
     # manual, but era tools know it (CLEAN's IGNOBL is (<ROOT> <GET MUDDLE
     # OBLIST>), DECLed <LIST [REST OBLIST]>, so the association must yield a
     # real OBLIST).
-    for obname in ("INITIAL", "ROOT", "MUDDLE"):
+    # ERRORS and INTERRUPTS are named the same way (15.2.2 / 15.6; the 55:
+    # <GET ERRORS OBLIST> is the ERRORS oblist, <GET <ERRORS> OBLIST> = ERRORS)
+    for obname in ("INITIAL", "ROOT", "MUDDLE", "ERRORS", "INTERRUPTS"):
         atom = root.table.get(obname)
         if atom is None:
             atom = root.table[obname] = T.Atom(obname, _tag(root))

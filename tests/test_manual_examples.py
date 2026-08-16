@@ -2731,7 +2731,10 @@ def test_ch15_oblist_surgery_and_trailers():
     assert buf.getvalue() == 'GRITCH-X!-BAZ2'      # not on the toplevel path
     ev('<BLOCK (<MOBLIST BAZ2> <ROOT>)>')
     ip.out = buf = _io.StringIO()
-    ev('<PRIN1 GRITCH-X!-BAZ2>')
+    # inside the block the trailer name BAZ2 is NOT on the path (15.3, and
+    # the manual's own INCO warning: "trailer notation ... will not work
+    # within the current BLOCK"), so name the atom by its saved value
+    ev('<PRIN1 .NEW>')
     assert buf.getvalue() == 'GRITCH-X'            # BAZ2 first on path: bare
     ev('<ENDBLOCK>')
 
@@ -2904,7 +2907,9 @@ def test_ch15_boot_oblist_buckets():
     assert ev("<LENGTH <ROOT>>") == "151"               # boot default: 55 (ITS)
     ev("<SETG MUDDLE 55>")
     assert ev("<LENGTH <ROOT>>") == "151"
-    assert ev("<LENGTH <1 .OBLIST>>") == "19"           # INITIAL
+    # INITIAL: the live 55 image (ts.mud55 under apsim) answers 151 for
+    # <LENGTH <1 .OBLIST>> (2026-08-15); newmud.save's 19 was that image's
+    assert ev("<LENGTH <1 .OBLIST>>") == "151"          # INITIAL
     ev("<SETG MUDDLE 105>")
     assert ev("<LENGTH <ROOT>>") == "1"
     # a single-OBLIST BLOCK path: bare reads intern into that oblist -- ALL

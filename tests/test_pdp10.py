@@ -186,14 +186,14 @@ def test_era_compiled_word_and_uvector_functions():
     unparse(ev('<USE "GRLOAD">'))
     unparse(ev('<SET KEEP-FIXUPS T>'))
     unparse(ev('<GROUP-LOAD "LIBRM4;RLSLOO NBIN" RL!- >'))
-    assert unparse(ev('<ZEROS!-IRLSLOOK 1>')) == "35"
-    assert unparse(ev('<ZEROS!-IRLSLOOK 0>')) == "36"
-    assert unparse(ev('<ZEROS!-IRLSLOOK 255>')) == "28"
-    assert unparse(ev('<ZEROS!-IRLSLOOK -1>')) == "0"
-    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2 3!] ![1 2 3!]>')) == "T"
-    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2 3!] ![1 2 4!]>')) == "#FALSE ()"
-    assert unparse(ev('<KEY=?!-IRLSLOOK ![1 2!] ![1 2 9!]>')) == "T"
-    assert unparse(ev('<0REST!-IRLSLOOK ![5 0 7 0!]>')) == "![5 0 7 0!]"
+    assert unparse(ev('<ZEROS!-IRLSLOOK!-RLSLOOK!-PACKAGE 1>')) == "35"
+    assert unparse(ev('<ZEROS!-IRLSLOOK!-RLSLOOK!-PACKAGE 0>')) == "36"
+    assert unparse(ev('<ZEROS!-IRLSLOOK!-RLSLOOK!-PACKAGE 255>')) == "28"
+    assert unparse(ev('<ZEROS!-IRLSLOOK!-RLSLOOK!-PACKAGE -1>')) == "0"
+    assert unparse(ev('<KEY=?!-IRLSLOOK!-RLSLOOK!-PACKAGE ![1 2 3!] ![1 2 3!]>')) == "T"
+    assert unparse(ev('<KEY=?!-IRLSLOOK!-RLSLOOK!-PACKAGE ![1 2 3!] ![1 2 4!]>')) == "#FALSE ()"
+    assert unparse(ev('<KEY=?!-IRLSLOOK!-RLSLOOK!-PACKAGE ![1 2!] ![1 2 9!]>')) == "T"
+    assert unparse(ev('<0REST!-IRLSLOOK!-RLSLOOK!-PACKAGE ![5 0 7 0!]>')) == "![5 0 7 0!]"
 
 
 @pytest.mark.skipif(not os.path.isdir(_LIBRM4),
@@ -222,7 +222,7 @@ def test_era_compiled_strsrc_with_optional_args():
                        ('"abc" "xyz"', "#FALSE ()"),
                        ('"" "xyz"', "#FALSE ()"),
                        ('"foo.bar" "."', '".bar"')):
-        got = unparse(ev('<STRSRC!-ITOKENS %s>' % args))
+        got = unparse(ev('<STRSRC!-ITOKENS!-TOKENS!-PACKAGE %s>' % args))
         assert got == want, "STRSRC %s: %s != %s" % (args, got, want)
 
 
@@ -430,8 +430,8 @@ def test_era_compiled_pck_oblist_end_to_end():
     # the interpreted source (pinfo.mud) is the oracle: PCK-OBLIST returns
     # ,.N -- the package atom's GVAL, its USE path list -- when it is a
     # LIST longer than 1, else FALSE
-    assert unparse(ev('<==? <PCK-OBLIST!-IPINFO "GRLOAD"> ,GRLOAD!-PACKAGE>')) == "T"
-    assert unparse(ev('<PCK-OBLIST!-IPINFO "NOSUCH">')) == "#FALSE ()"
+    assert unparse(ev('<==? <PCK-OBLIST!-IPINFO!-PINFO!-PACKAGE "GRLOAD"> ,GRLOAD!-PACKAGE>')) == "T"
+    assert unparse(ev('<PCK-OBLIST!-IPINFO!-PINFO!-PACKAGE "NOSUCH">')) == "#FALSE ()"
 
 
 def test_refcall_and_nth_rest(tmp_path):

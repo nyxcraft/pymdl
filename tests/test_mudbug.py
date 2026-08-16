@@ -701,7 +701,7 @@ def test_glue_pdump_era_pipeline(tmp_path):
     evs('<BLOCK (<ROOT>)> <SET GLUE T> <ENDBLOCK>')
     evs('<GROUP-LOAD "MUDBUG;FINDAT NBIN" FINDAT!- >')
     assert evs('<GROUP-GLUE FINDAT!- >') == '"DONE"'
-    glued = [w.value for w in ev('<1 ,FINDATOM!-FINDATOM>').items]
+    glued = [w.value for w in ev('<1 ,FINDATOM!-FINDATOM!-PACKAGE>').items]
     assert len(glued) > 1000                        # one big glued RSUBR
     assert evs('<PDUMP FINDAT!- >') == '"DUMPED"'
     # the FBIN leads with the real name form, as secret.34 II documents
@@ -859,7 +859,7 @@ def test_iopcs_is_the_backquote_read_macro():
     ev('<SET READ-TABLE <SETG READ-TABLE <IVECTOR 128 0>>>')
     ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
     assert ev('<TYPE <QUOTE `MOVE>>') == "OPCODE"
-    assert ev('<CHTYPE <QUOTE `MOVE> FIX>') == ev('<CHTYPE ,MOVE!-OP FIX>')
+    assert ev('<CHTYPE <QUOTE `MOVE> FIX>') == ev('<CHTYPE ,MOVE!-OP!-PACKAGE FIX>')
     # a name that is not in the table is the era's own error
     from pymdl.env import MDLError as _E
     with pytest.raises(_E):

@@ -478,6 +478,19 @@ def load(root, verbose=True):
 
     ev('<SETG L-SEARCH-PATH (["COMPIL"] ["MDLLIB"])>')
     ev('<SET MESSAGE-CHANNEL <>>')
+    _mk = os.path.join(root, "ccmode")
+    rawmode = os.path.isfile(_mk) and open(_mk).read().startswith("RAW")
+    if rawmode:
+        # the era's fbins AND its own sources spell bare package names --
+        # bophac.mud's top-level <PRINTTYPE OPCODE!-OP ...>, cup's RVECTOR
+        # "OP" -- so the write-time path had the PACKAGE oblist visible.
+        # READ resolves a trailer's oblist NAME along .OBLIST (15.3; the 55
+        # makes X!-ZOP at top level a NEW oblist when ZOP is not on the
+        # path), so the append must precede the first such read: appended
+        # at the END of the ambient path it resolves existing names without
+        # ever capturing fresh interns; raw mode has no per-file rebinds,
+        # so one append covers every load.
+        ev('<SET OBLIST (!.OBLIST <GET PACKAGE OBLIST>)>')
     # pcomp.load.13's prologue settings.  These are not decoration: the era ran
     # its compiler in this configuration and its code reads them unguarded.
     for _form in ('<OR <ASSIGNED? PURE!-> <SET PURE!- T>>',
@@ -536,16 +549,6 @@ def load(root, verbose=True):
         for nm in re.findall(r'"([A-Z0-9-]+)"', m.group(1)):
             if nm not in order:
                 order.append(nm)
-    _mk = os.path.join(root, "ccmode")
-    rawmode = os.path.isfile(_mk) and open(_mk).read().startswith("RAW")
-    if rawmode:
-        # the era's fbins spell bare package names (cup's RVECTOR "OP")
-        # and its own sources reach the same oblist as OP!-PACKAGE -- the
-        # write-time path had the PACKAGE oblist visible.  Appending it at
-        # the END of the ambient path resolves existing names without ever
-        # capturing fresh interns; raw mode has no per-file rebinds, so one
-        # append covers every load.
-        ev('<SET OBLIST (!.OBLIST <GET PACKAGE OBLIST>)>')
     if os.path.isfile(_mk):
         # FBIN/CC mode: the era's own per-module order, 1comp.load's MAPF
         # list then 2comp.load's, in OUR module names (NCHKDCL->CHKDCL,

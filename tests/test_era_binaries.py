@@ -93,7 +93,7 @@ def test_dfl_nbin_loads_its_cruft():
     ip._file_root = _CORPUS
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
     assert ev('<FLOAD "MUDBUG;DFL NBIN">') == '"DONE"'
-    assert ev("<TYPE ,READST!-IDFL>") == "RSUBR"
+    assert ev("<TYPE ,READST!-IDFL!-DFL!-PACKAGE>") == "RSUBR"
 
 
 def test_sweep_named_services_registered():
@@ -135,4 +135,4 @@ def test_compiled_debugr_loads():
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
     assert ev('<FLOAD "MUDBUG;DEBUGR NBIN">') == '"DONE"'
     for entry in ("DEBUG", "HELP", "REPAIR"):
-        assert ev("<TYPE ,%s!-DEBUGR>" % entry) == "RSUBR"
+        assert ev("<TYPE ,%s!-DEBUGR!-PACKAGE>" % entry) == "RSUBR"

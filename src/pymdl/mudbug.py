@@ -318,9 +318,23 @@ def load_tool(interp, name: str) -> dict:
         except Exception as e:
             if first is None:
                 first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
-    for form in _POST_SETUP.get(name.upper(), ()):    # supply compiled-only helpers
+    post = _POST_SETUP.get(name.upper(), ())
+    if post:
+        # supply compiled-only helpers.  These host forms name the tool's
+        # internal atoms by short trailers (SQUOTA!-IC, RAND!-IGLUE); READ
+        # resolves a trailer's oblist NAME along .OBLIST (15.3), and IC lives
+        # on the CODING oblist, CODING on PACKAGE -- neither on the path
+        # after ENDPACKAGE.  Read them with every oblist appended to the
+        # path (after the real one, so bare names still resolve normally).
+        path = list(getattr(interp.lval("OBLIST"), "items", ()))
+        extra = [ob for ob in interp.oblists.values() if ob not in path]
+        interp.bind("OBLIST", T.List(path + extra))
         try:
-            _ev.evaluate(interp, Reader(form, interp).read())
-        except Exception:
-            pass
+            for form in post:
+                try:
+                    _ev.evaluate(interp, Reader(form, interp).read())
+                except Exception:
+                    pass
+        finally:
+            interp.unbind("OBLIST")
     return {"ok": ok, "total": total, "first_err": first}

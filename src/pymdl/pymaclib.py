@@ -467,10 +467,16 @@ def _l_listp(interp, args):
     return T.Fix(len(pkgs))
 
 
+def _all_entries(info):
+    """A package's ENTRYs and RENTRYs alike: an RPACKAGE's root entries are
+    library entries too (the era catalog lists TEMHLP's)."""
+    return list(info["entries"]) + list(info["rentries"])
+
+
 def _l_liste(interp, args):
     n = 0
     for pkg, info in sorted(all_packages(interp).items()):
-        for e in info["entries"]:
+        for e in _all_entries(info):
             _w(interp, e + "\n")
             n += 1
     return T.Fix(n)
@@ -480,9 +486,9 @@ def _l_listpe(interp, args):
     info = all_packages(interp).get(args[0].value) if args else None
     if not info:
         return T.False_()
-    for e in info["entries"]:
+    for e in _all_entries(info):
         _w(interp, e + "\n")
-    return T.Fix(len(info["entries"]))
+    return T.Fix(len(_all_entries(info)))
 
 
 def _l_countp(interp, args):
@@ -490,7 +496,7 @@ def _l_countp(interp, args):
 
 
 def _l_counte(interp, args):
-    return T.Fix(sum(len(i["entries"]) for i in all_packages(interp).values()))
+    return T.Fix(sum(len(_all_entries(i)) for i in all_packages(interp).values()))
 
 
 def _l_load(interp, args):

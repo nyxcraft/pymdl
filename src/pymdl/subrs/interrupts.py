@@ -37,11 +37,13 @@ def _ind(natom=None):
     a WRITE monitor on the same cell would collide in association space (their
     locative items are now ==?, ch13)."""
     nm = natom.name if isinstance(natom, T.Atom) else natom
-    # READ and WRITE monitors can share one locative item, so qualify those two.
-    # CHAR (on a CHANNEL item) and the rest stay under plain INTERRUPT -- code like
+    # READ and WRITE monitors can share one locative item, so those two hang
+    # under the name ATOM itself -- <GET locative READ!-INTERRUPTS> / <GET
+    # locative WRITE!-INTERRUPTS> (21.5.1, witnessed on the 55).  CHAR (on a
+    # CHANNEL item) and the rest stay under plain INTERRUPT -- code like
     # DEBUGR reads its CHAR IHEADER via <GET ,INCHAN INTERRUPT>.
     if nm in ("READ", "WRITE"):
-        return T.Atom("INTERRUPT-" + nm)
+        return T.Atom(nm, "INTERRUPTS")
     return T.Atom("INTERRUPT")
 
 

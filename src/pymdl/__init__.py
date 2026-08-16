@@ -102,8 +102,16 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     interp.set_lval("INCHAN", inchan)
     interp.setg("INBUF", types.String(" " * 200))
     interp.setg("READER-STRING", types.String(""))
-    # runtime globals normally initialised by the environment / first listen
-    interp.setg("NULL", types.False_())
+    # runtime globals normally initialised by the environment / first listen.
+    # ,NULL is the ATOM whose PNAME is a single rubout, interned in ROOT (the
+    # 55: <SPNAME ,NULL> is <ASCII 127>; PPRINT returns it, the game's CONTIN
+    # returns it -- the listener echoes an invisible character)
+    from .subrs.oblist import get_oblist as _gob
+    _root = _gob(interp, "ROOT")
+    _null = _root.table.get("\x7f")
+    if _null is None:
+        _null = _root.table["\x7f"] = types.Atom("\x7f", None)
+    interp.setg("NULL", _null)
     interp.setg("TELL-FLAG", types.False_())
     interp.setg("PARSE-WON", types.False_())
     interp.setg("ALT-FLAG", types.False_())

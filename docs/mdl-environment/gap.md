@@ -12,7 +12,10 @@ binary in the corpus (749) loads or names its stop
 with its discriminator intact (reports/2026-08-15-save-usage-census.md).
 Latent: an untried binary needing an unbridged .CALL stops with the call
 NAMED; a SAVE from an un-instrumented position says so at save time and
-unwinds to top level after a reboot.
+unwinds to top level after a reboot; CORBLK over an EXISTING page is
+three-way on ITS (fresh / replace-if-shared / reuse-in-place, SYSTEM;CORE
+NCORF0..NCORB5 -- reports/2026-08-15-its-semantics-from-the-sweep.md) and
+the bridge maps only the self-page case.
 
 ---
 
@@ -21,12 +24,11 @@ unwinds to top level after a reboot.
 Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
-**Recurring roots** (each closes several lines): association plumbing on
-creation paths; the DECL pattern subset; the INTERRUPTS bindings; the
-macro expansion environment; a handful of print forms.  (Per-SUBR FRAMEs
-and the internal-error LISTEN closed 2026-08-15, reports/2026-08-15-round1-
-control-stack.md; TYPE-as-how dispatch, reports/2026-08-15-round2-type-
-dispatch.md.)
+**Recurring roots** (each closes several lines): the DECL pattern subset;
+the INTERRUPTS bindings; the macro expansion environment; a handful of
+print forms.  (Closed 2026-08-15: per-SUBR FRAMEs + the internal-error
+LISTEN, TYPE-as-how dispatch, the association plumbing --
+reports/2026-08-15-round{1,2,3}-*.md.)
 
 - **ch2-3.** MOD accepts FLOATs (era: FIRST-ARG-WRONG-TYPE); `1.2.345`
   reads as two FLOATs (era: one ATOM `\1.2.345`); digit-heavy PNAMEs print
@@ -51,7 +53,10 @@ dispatch.md.)
   `,OUTCHAN` at boot (era: T); FILE-LENGTH not rounded to 5; OPEN name1
   fallback "INPUT" not applied; transcript-channels slot inert, terminal
   slot 1 not a FIX, ^-conversion only on the terminal, GC-DUMP accepts
-  stack objects.
+  stack objects; a `>`/`<` second name resolves to the extension-less file,
+  not by ITS QLOOK's version sort over the FN2s (digit-trailing SIXBIT
+  compare, no-digit names last for `>` -- reports/2026-08-15-its-semantics-
+  from-the-sweep.md).
 - **ch12.** AT on a TUPLE gives LOCV (era: LOCA); GETPL default not
   re-EVALed, GETL FIX-indicator no range error; LLOC ignores its env arg;
   B-flag locatives print `#LOCD #OBJECT` (era: `#LOCD 10`).
@@ -60,9 +65,8 @@ dispatch.md.)
   pattern not rejected; GET-DECL of a MANIFEST slot isn't the ATOM
   MANIFEST; GDECL doesn't make GBOUND? true; OFFSETs print `#1 <...>` not
   `%<OFFSET 1 '<...>>`.
-- **ch15.** no name<->OBLIST association for ERRORS, INTERRUPTS, or
-  READ-created oblists; `<UTYPE <ROOT>>` errors (era: LIST); PUT into
-  `<SPNAME atom>` silently mutates a copy (era: ATTEMPT-TO-MUNG-ATOMS-PNAME).
+- **ch15.** `<UTYPE <ROOT>>` errors (era: LIST); PUT into `<SPNAME atom>`
+  silently mutates a copy (era: ATTEMPT-TO-MUNG-ATOMS-PNAME).
 - **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
 - **ch17.** MACRO is a 2-element LIST, not `#MACRO (#FUNCTION ...)`;
   expansion runs in the dynamic environment (era: top-level bindings),
@@ -77,8 +81,7 @@ dispatch.md.)
   ERRET into another PROCESS's activation errors instead of restarting it
   (era: `<RETURN 99 .A2>` restarts P3); CHTYPE among FRAME/ENVIRONMENT/
   ACTIVATION refused.
-- **ch21.** "GC" never fires after a real GC; monitor associations
-  (`<GET loc READ!-INTERRUPTS>`) missing; `<OFF name>` with nothing to
+- **ch21.** "GC" never fires after a real GC; `<OFF name>` with nothing to
   turn off returns FALSE (era: NOT-HANDLED); ACTIVATE-CHARS answers `""`
   while ^G/^S work (not in release 55 at all); preinstalled CHAR handler's
   PROCESS slot is FIX 0.
@@ -86,7 +89,7 @@ dispatch.md.)
   SUBSTITUTE-TYPE-FOR-TYPE).
 - **ch23.** JNAME returns lowercase "mdl" (cosmetic).
 - **appendix 3.** `<CHTYPE 1 ILLEGAL>` succeeds (era: CANT-CHTYPE-INTO).
-- **appendix 5.** INITIAL has 19 buckets (era: 151); OUTCHAN as ch11.
+- **appendix 5.** OUTCHAN as ch11.
 
 Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =
 -34359738367; `<EVALTYPE LIST>` on a built-in type = `#FALSE ()`.
@@ -100,9 +103,8 @@ Clean: chapters 1, 2, 5, 6, 7, 8.
 - **ch3.** `UC`/`UM` fail -- CURSOR, EMONIT, MONITR not in any served library
   (the era binaries load; catalog gap); 3.7 MONITOR/KILL-MONITOR/MONOBJ/
   MONSPEC/CLEAN-MONITORS are datfile stubs, `.MONITORS` unbound; EDIT
-  macros (`M`, `SU`, `I!`/`DO`) never run the macro string; PPRINT returns
-  `#FALSE ()` because `,NULL` is pre-defined FALSE (era: the rubout ATOM);
-  `?`/`??` help files not vendored (edit.nhelp exists in the corpus).
+  macros (`M`, `SU`, `I!`/`DO`) never run the macro string; `?`/`??` help
+  files not vendored (edit.nhelp exists in the corpus).
 - **ch4.** `<USE-DEFER "TRACE">` of a non-library package returns T and
   poisons its entries (era: NOT-FOUND); `<TRANSLATE "PKG" <>>` then USE
   loads nothing.

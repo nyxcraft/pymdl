@@ -44,19 +44,19 @@ def test_authentic_lib_package_against_1976_libmud():
         return unparse(pymdl.evaluate_str(s, ip))
     ev('<USE "LIB">')
     # PACKAGE-FIND: where did a package live in 1976?
-    assert ev('<PACKAGE-FIND!-LIB "PP" "LIBMUD-1976 NLIB">') == '"DSK:MUDBUG;PPRINT FBIN"'
-    assert ev('<PACKAGE-FIND!-LIB "HISTORY" "LIBMUD-1976 NLIB">') == \
+    assert ev('<PACKAGE-FIND!-LIB!-PACKAGE "PP" "LIBMUD-1976 NLIB">') == '"DSK:MUDBUG;PPRINT FBIN"'
+    assert ev('<PACKAGE-FIND!-LIB!-PACKAGE "HISTORY" "LIBMUD-1976 NLIB">') == \
         '"DSK:LIBRM2;HISTOR NBIN"'
-    assert ev('<PACKAGE-FIND!-LIB "NO-SUCH-PKG" "LIBMUD-1976 NLIB">') == '#FALSE ()'
+    assert ev('<PACKAGE-FIND!-LIB!-PACKAGE "NO-SUCH-PKG" "LIBMUD-1976 NLIB">') == '#FALSE ()'
     # ENTRY-FIND: which package exports PPRINT?  (an RENTRY of PP)
-    assert ev('<ENTRY-FIND!-LIB "PPRINT" "LIBMUD-1976 NLIB">') == \
+    assert ev('<ENTRY-FIND!-LIB!-PACKAGE "PPRINT" "LIBMUD-1976 NLIB">') == \
         '("PP" "DSK:MUDBUG;PPRINT FBIN" #FALSE () T)'
     # DEFER-FIND: the full 1976 manifest of a package
-    d = ev('<DEFER-FIND!-LIB "HISTORY" "LIBMUD-1976 NLIB">')
+    d = ev('<DEFER-FIND!-LIB!-PACKAGE "HISTORY" "LIBMUD-1976 NLIB">')
     assert d == ('[#FALSE () "HISTORY" "DSK:LIBRM2;HISTOR NBIN" '
                  '("SCRIPT-HISTORY" "HISTORY" "LONG-TERM-HISTORY" "MAKE-SAVE") ()]')
     # PP's 1976 RENTRY list contains the same names our vendored pprint.mud has
-    d = ev('<DEFER-FIND!-LIB "PP" "LIBMUD-1976 NLIB">')
+    d = ev('<DEFER-FIND!-LIB!-PACKAGE "PP" "LIBMUD-1976 NLIB">')
     for entry in ('"PPRINT"', '"COLPP"', '"EPRINT"', '"FRLVAL"', '"DENSE"'):
         assert entry in d
 
@@ -160,11 +160,11 @@ def test_datfile_load_from_1976_pair():
     def ev(s):
         return unparse(pymdl.evaluate_str(s, ip))
     assert ev('<DATFILE-LOAD "DMX" "LIBMUD-1976 NLIB">') == '"DMX"'
-    assert ev('<TYPE ,DMX.MAKE!-DMX>') == 'RSUBR-ENTRY'
-    assert '"VALUE" DMX!-DMX FIX FIX "OPTIONAL" FIX' in ev('<3 ,DMX.MAKE!-DMX>')
+    assert ev('<TYPE ,DMX.MAKE!-DMX!-PACKAGE>') == 'RSUBR-ENTRY'
+    assert '"VALUE" DMX!-DMX FIX FIX "OPTIONAL" FIX' in ev('<3 ,DMX.MAKE!-DMX!-PACKAGE>')
     assert ev('<DATFILE-LOAD "INV" "LIBMUD-1976 NLIB">') == '"INV"'
-    assert ev('<TYPE ,INV-INSERT!-INV>') == 'RSUBR-ENTRY'
-    assert 'INVERSION' in ev('<3 ,INV-INSERT!-INV>')       # the era DECL
+    assert ev('<TYPE ,INV-INSERT!-INV!-PACKAGE>') == 'RSUBR-ENTRY'
+    assert 'INVERSION' in ev('<3 ,INV-INSERT!-INV!-PACKAGE>')       # the era DECL
     assert ev('<DATFILE-LOAD "NO-SUCH" "LIBMUD-1976 NLIB">') == '#FALSE ()'
 
 
@@ -179,12 +179,12 @@ def test_fbin_loads_as_data():
     def ev(s):
         return unparse(pymdl.evaluate_str(s, ip))
     assert ev('<FLOAD "DFL FBIN">') == '"DONE"'
-    assert ev('<TYPE ,READST!-IDFL>') == 'RSUBR'
-    assert ev('<TYPE <1 ,READST!-IDFL>>') == 'PCODE'
-    assert ev('<1 ,READST!-IDFL>') == '%<PCODE "1DFL" 0>'
-    assert ev('<3 ,READST!-IDFL>') == '#DECL ("VALUE" FIX STRING CHANNEL)'
-    assert ev('<TYPE ,DFL!-DFL>') == 'RSUBR-ENTRY'
-    assert ev('<TYPE ,UN-DFL!-DFL>') == 'RSUBR-ENTRY'
+    assert ev('<TYPE ,READST!-IDFL!-DFL!-PACKAGE>') == 'RSUBR'
+    assert ev('<TYPE <1 ,READST!-IDFL!-DFL!-PACKAGE>>') == 'PCODE'
+    assert ev('<1 ,READST!-IDFL!-DFL!-PACKAGE>') == '%<PCODE "1DFL" 0>'
+    assert ev('<3 ,READST!-IDFL!-DFL!-PACKAGE>') == '#DECL ("VALUE" FIX STRING CHANNEL)'
+    assert ev('<TYPE ,DFL!-DFL!-PACKAGE>') == 'RSUBR-ENTRY'
+    assert ev('<TYPE ,UN-DFL!-DFL!-PACKAGE>') == 'RSUBR-ENTRY'
 
 
 _CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
@@ -212,7 +212,7 @@ def test_sav_pure_code_disassembles():
     assert ev('<TYPE <SET C <SAV-BLOCK "1DFL" "MUDSAV;SAV FILE">>>') == 'CODE'
     # 2 blocks of 1024: the length(7 bits at 28) field newlf's SRCH-DIR reads
     assert ev('<LENGTH .C>') == '2048'
-    ev('<SET V <CHTYPE ,READST!-IDFL VECTOR>>')
+    ev('<SET V <CHTYPE ,READST!-IDFL!-DFL!-PACKAGE VECTOR>>')
     ev('<PUT .V 1 .C>')
     ev('<SETG PUREDFL <RSUBR .V>>')
     ip.out = buf = io.StringIO()
@@ -269,12 +269,12 @@ def test_lup_writes_a_real_library(tmp_path):
     load_tool(jp, "NLIB")
     def ej(s):
         return unparse(pymdl.evaluate_str(s, jp))
-    assert ej('<PACKAGE-FIND!-LIB "TPACK" "DSK;TLIB NLIB">') == '":;tpack mud"'
-    assert ej('<ENTRY-FIND!-LIB "TFOO" "DSK;TLIB NLIB">') == \
+    assert ej('<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">') == '":;tpack mud"'
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TFOO" "DSK;TLIB NLIB">') == \
         '("TPACK" ":;tpack mud" #FALSE () #FALSE ())'
-    assert ej('<ENTRY-FIND!-LIB "TQUUX" "DSK;TLIB NLIB">') == \
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TQUUX" "DSK;TLIB NLIB">') == \
         '("TPACK" ":;tpack mud" #FALSE () T)'          # the RENTRY flag
-    d = ej('<DEFER-FIND!-LIB "TPACK" "DSK;TLIB NLIB">')
+    d = ej('<DEFER-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">')
     assert '("TBAR" "TFOO")' in d and '("TQUUX")' in d
     assert ej('<DATFILE-LOAD "TPACK" "DSK;TLIB NLIB" "DSK;TLIB DAT">') == '"TPACK"'
     # and the authentic LUP can DELETE from its own library
@@ -286,7 +286,7 @@ def test_lup_writes_a_real_library(tmp_path):
     kp._file_root = str(tmp_path)
     load_tool(kp, "NLIB")
     assert unparse(pymdl.evaluate_str(
-        '<PACKAGE-FIND!-LIB "TPACK" "DSK;TLIB NLIB">', kp)) == '#FALSE ()'
+        '<PACKAGE-FIND!-LIB!-PACKAGE "TPACK" "DSK;TLIB NLIB">', kp)) == '#FALSE ()'
 
 
 def test_lib_gc_and_lib_stat_on_1976_libmud(tmp_path):
@@ -403,10 +403,10 @@ def test_lib_gc_and_lib_stat_on_1976_libmud(tmp_path):
     jp._file_root = str(tmp_path)
     load_tool(jp, "NLIB")
     f = unparse(pymdl.evaluate_str(
-        '<ENTRY-FIND!-LIB "TTY-GET" "DSK;LIBMUD NLIB">', jp))
+        '<ENTRY-FIND!-LIB!-PACKAGE "TTY-GET" "DSK;LIBMUD NLIB">', jp))
     assert f.startswith("(")                 # found: (pkg file ...) not #FALSE
     f = unparse(pymdl.evaluate_str(
-        '<ENTRY-FIND!-LIB "SDATA" "DSK;LIBMUD NLIB">', jp))
+        '<ENTRY-FIND!-LIB!-PACKAGE "SDATA" "DSK;LIBMUD NLIB">', jp))
     assert f == "#FALSE ()"                  # era bit-rot: hash-unreachable
 
 
@@ -483,9 +483,9 @@ def test_lup_add_del_on_1976_libmud(tmp_path):
     jp._file_root = str(tmp_path)
     load_tool(jp, "NLIB")
     ej = lambda s: unparse(pymdl.evaluate_str(s, jp))
-    assert ej('<ENTRY-FIND!-LIB "CRITIC" "DSK;LIBMUD NLIB">') == '#FALSE ()'
-    assert ej('<ENTRY-FIND!-LIB "TFOO" "DSK;LIBMUD NLIB">').startswith('("TPACK"')
-    assert ej('<ENTRY-FIND!-LIB "TTY-GET" "DSK;LIBMUD NLIB">').startswith('("TTY"')
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "CRITIC" "DSK;LIBMUD NLIB">') == '#FALSE ()'
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TFOO" "DSK;LIBMUD NLIB">').startswith('("TPACK"')
+    assert ej('<ENTRY-FIND!-LIB!-PACKAGE "TTY-GET" "DSK;LIBMUD NLIB">').startswith('("TTY"')
     # the appended datfile record loads; CRITIC's is orphaned in place (era
     # behavior: LUP-DEL leaves datfile text for LIB-GC to reclaim)
     assert ej('<DATFILE-LOAD "TPACK" "DSK;LIBMUD NLIB" "DSK;LIBMUD DAT">') \

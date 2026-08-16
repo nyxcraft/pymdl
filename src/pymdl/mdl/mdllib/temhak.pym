@@ -21,12 +21,13 @@ def register(interp):
     from pymdl.pymaclib import define_entry
 
     def _temhlp_atom(interp, name):
-        """The TEMHLP entry atom itself (identity matters for the dumped
-        form's trailer)."""
+        """The TEMHLP entry atom itself: an RENTRY, so the ROOT atom (the
+        era's temhlp.fbin is <RPACKAGE "TEMHLP">) -- the dumped form's
+        BUILD-TEMPLATE then reads bare anywhere."""
         pymaclib.load(interp, "TEMHLP")
-        ob = interp.oblists.get("TEMHLP")
-        a = ob.table.get(name) if ob is not None else None
-        return a if a is not None else T.Atom(name, "TEMHLP")
+        root = interp.oblists.get("ROOT")
+        a = root.table.get(name) if root is not None else None
+        return a if a is not None else T.Atom(name, None)
 
     def _grload_entry(interp, name):
         _ev.evaluate(interp, T.Form([T.Atom("USE"), T.String("GRLOAD")]))
