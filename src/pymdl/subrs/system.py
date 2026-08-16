@@ -40,6 +40,13 @@ def s_block(interp, args):
     interleave, so a <BLOCK> form governs the forms read after it, until the
     matching <ENDBLOCK>)."""
     path = args[0] if args else None
+    # the 55 checks it: <BLOCK 5> is FIRST-ARG-WRONG-TYPE BLOCK (2026-08-16),
+    # where pymdl fell back to the default path and carried on
+    if not (isinstance(path, Oblist)
+            or any(isinstance(o, Oblist) for o in getattr(path, "items", []))):
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("BLOCK"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("BLOCK")]
+        raise e
     if isinstance(path, Oblist):
         # <BLOCK <ROOT>> -- .OBLIST may be a single OBLIST (15.5, "reasonable
         # but not standard"); npck.mud pre-interns its entry names this way
@@ -56,6 +63,11 @@ def s_block(interp, args):
 def s_endblock(interp, args):
     """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK> and
     return the resultant (now-current) .OBLIST (15.6)."""
+    if args:                                   # the 55 takes none
+        e = MDLError("TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom("ENDBLOCK"))
+        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"),
+                       T.Atom("ENDBLOCK")]
+        raise e
     interp.unbind("OBLIST")
     try:
         return interp.lval("OBLIST")

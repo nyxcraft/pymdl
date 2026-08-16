@@ -16,14 +16,20 @@ REGISTRY: dict[str, T.Object] = {}
 
 def subr(name):
     def deco(fn):
-        REGISTRY[name] = T.Subr(name, fn)
+        # argcheck.wrap is a no-op for every SUBR its measured table does not
+        # name, so an unlisted SUBR keeps a call path with nothing added
+        from .argcheck import wrap
+        REGISTRY[name] = T.Subr(name, wrap(name, fn))
         return fn
     return deco
 
 
 def fsubr(name):
     def deco(fn):
-        REGISTRY[name] = T.Fsubr(name, fn)
+        from .argcheck import wrap
+        # an FSUBR's arguments are unevaluated FORMs: count them, do not test
+        # their TYPE
+        REGISTRY[name] = T.Fsubr(name, wrap(name, fn, shapes=False))
         return fn
     return deco
 

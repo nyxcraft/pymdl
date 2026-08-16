@@ -195,6 +195,13 @@ def s_on(interp, args):
     if len(args) < 2:
         raise MDLError("ON needs: name applicable", *args)
     pri = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 1
+    if len(args) > 2 and not isinstance(args[2], T.Fix):
+        # the 55 (2026-08-16): <ON "AB" 1 "A"> is SECOND-ARG-WRONG-TYPE EVENT
+        # -- ON builds its HANDLER over an EVENT, and the banner names the
+        # SUBR that rejected the argument rather than the one called
+        e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("EVENT"))
+        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("EVENT")]
+        raise e
     process = _proc_arg(args[3]) if len(args) > 3 else _process0()
     which = args[4] if len(args) > 4 else None
     ev_args = [args[0], T.Fix(pri)] + ([which] if which is not None else [])

@@ -484,21 +484,26 @@ def _register_transparent():
     from .. import resume as _R
     for fn in (f_cond, f_and, f_or, f_prog, f_bind, f_repeat,
                s_mapf, s_mapr):
-        _R.TRANSPARENT.add(fn)
+        _R.mark_transparent(fn)     # ... and its argcheck wrapper, if any
 # (called at end-of-module: MAPF/MAPR are defined below)
 
 
 # --- assignment SUBRs ------------------------------------------------------
 
-def _atom_arg(o, who):
+def _atom_arg(o, who, err="NON-ATOMIC-ARGUMENT"):
+    """The ATOM a value SUBR names.  MDL 55 (2026-08-16) is not uniform here:
+    <SETG 5 1>, <LVAL 5>, <GVAL 5> and <VALUE 5> are NON-ATOMIC-ARGUMENT, but
+    <SET 5 1> is FIRST-ARG-WRONG-TYPE SET."""
     if not isinstance(o, T.Atom):
-        raise MDLError(f"{who} needs an ATOM", o)
+        e = MDLError(err, T.Atom(who))
+        e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+        raise e
     return o
 
 
 @subr("SET")
 def s_set(interp, args):
-    a = _atom_arg(args[0], "SET")
+    a = _atom_arg(args[0], "SET", "FIRST-ARG-WRONG-TYPE")
     val = args[1]
     if interp.enforce_decl:                       # DECL-CHECK on: honor the active
         from ..decl import matches                # FUNCTION's #DECL for this local
@@ -703,8 +708,24 @@ def s_mapret(interp, args):
 def s_eval(interp, args):
     # 9.7: <EVAL obj env> evaluates obj in the given ENVIRONMENT -- LVALs resolve
     # as of env, while bindings made during the eval still shadow.
+    #
+    # EVAL is the one that does NOT say "too few": the 55 answers
+    # WRONG-NUMBER-OF-ARGUMENTS EVAL to a bare <EVAL> (2026-08-16).
+    if not args:
+        e = MDLError("WRONG-NUMBER-OF-ARGUMENTS", T.Atom("EVAL"))
+        e._era_args = [T.Atom("WRONG-NUMBER-OF-ARGUMENTS", "ERRORS"),
+                       T.Atom("EVAL")]
+        raise e
     if len(args) > 1:
         t, ow = _ev._env_ref(interp, args[1])
+        if t is None:
+            # 9.7: the second argument IS an ENVIRONMENT (or a FRAME /
+            # ACTIVATION / PROCESS standing for one).  The 55 (2026-08-16):
+            # <EVAL 1 2> is SECOND-ARG-WRONG-TYPE EVAL, where pymdl ignored it
+            e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("EVAL"))
+            e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"),
+                           T.Atom("EVAL")]
+            raise e
         if t is not None:
             interp._env_ctx.append((t, interp._now_seq(), ow))
             try:

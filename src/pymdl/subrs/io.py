@@ -221,9 +221,21 @@ def _sync_access(ch):
         pass
 
 
-def _chan_arg(args, i):
-    return args[i] if len(args) > i and isinstance(args[i], T.Object) \
-        and getattr(args[i], "type_name", "") == "CHANNEL" else None
+def _chan_arg(args, i, who=None):
+    """The optional CHANNEL argument at position *i*, else None (the current
+    OUTCHAN/INCHAN).  Given *who*, a non-CHANNEL there is the 55's own error:
+    MDL 55 (2026-08-16) answers BAD-CHANNEL PRIN1 / PRINC / PRINT / TERPRI /
+    CRLF / READ, where pymdl used to ignore the argument and print anyway."""
+    if len(args) <= i:
+        return None
+    a = args[i]
+    if isinstance(a, T.Object) and getattr(a, "type_name", "") == "CHANNEL":
+        return a
+    if who is not None:
+        e = MDLError("BAD-CHANNEL", T.Atom(who))
+        e._era_args = [T.Atom("BAD-CHANNEL", "ERRORS"), T.Atom(who)]
+        raise e
+    return None
 
 
 def _render(interp, fn, obj):
@@ -349,7 +361,8 @@ def s_princ(interp, args):
     # PRINC of a STRING is "display mode" (raw control chars, ch11.8); PRINC of a
     # CHARACTER or other object is non-display -> its control chars caret-note.
     display = getattr(args[0], "primtype", None) == T.STRING_PT
-    _emit(interp, _render(interp, princ, args[0]), _chan_arg(args, 1), display=display)
+    _emit(interp, _render(interp, princ, args[0]),
+          _chan_arg(args, 1, "PRINC"), display=display)
     return args[0]
 
 
@@ -358,7 +371,7 @@ def s_prin1(interp, args):
     r = _nbin_print(interp, args, "", "")
     if r is not None:
         return r
-    _emit(interp, _render(interp, unparse, args[0]), _chan_arg(args, 1))
+    _emit(interp, _render(interp, unparse, args[0]), _chan_arg(args, 1, "PRIN1"))
     return args[0]
 
 
@@ -367,7 +380,8 @@ def s_print(interp, args):
     r = _nbin_print(interp, args, "\n", " ")
     if r is not None:
         return r
-    _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ", _chan_arg(args, 1))
+    _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ",
+          _chan_arg(args, 1, "PRINT"))
     return args[0]
 
 
@@ -1051,11 +1065,11 @@ def s_printb(interp, args):
 
 @subr("CRLF")
 def s_crlf(interp, args):
-    _emit(interp, "\n", _chan_arg(args, 0))        # <CRLF [channel]>
+    _emit(interp, "\n", _chan_arg(args, 0, "CRLF"))   # <CRLF [channel]>
     return T.Atom("T")
 
 
 @subr("TERPRI")
 def s_terpri(interp, args):
-    _emit(interp, "\n", _chan_arg(args, 0))
+    _emit(interp, "\n", _chan_arg(args, 0, "TERPRI"))
     return T.False_()                  # 11.1.2.4: TERPRI returns #FALSE () (CRLF returns T)

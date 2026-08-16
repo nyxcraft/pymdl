@@ -108,10 +108,29 @@ def s_getl(interp, args):
     return s_getpl(interp, args)
 
 
+def _asoc_arg(args, who):
+    """The ASOC an association SUBR walks.  MDL 55 (2026-08-16):
+    <ITEM 5>, <INDICATOR 5>, <AVALUE 5> and <NEXT 5> are all
+    FIRST-ARG-WRONG-TYPE <subr> -- pymdl crashed with an AttributeError on
+    the first three and answered #FALSE to the fourth."""
+    a = args[0] if args else None
+    if getattr(a, "type_name", None) != "ASOC":
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom(who))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom(who)]
+        raise e
+    return a
+
+
 @subr("ASSOCIATIONS")
 def s_associations(interp, args):
     """The first ASOC in the global association chain, or #FALSE.  The chain is
     in order of creation, NEWEST first (ch13.4)."""
+    if args:
+        # the 55 takes NO argument here: TOO-MANY-ARGUMENTS-SUPPLIED
+        e = MDLError("TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom("ASSOCIATIONS"))
+        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"),
+                       T.Atom("ASSOCIATIONS")]
+        raise e
     for a in reversed(interp.assocs.values()):
         return a
     return T.False_()
@@ -121,7 +140,7 @@ def s_associations(interp, args):
 def s_next(interp, args):
     """The next ASOC after the given one in the chain (newest-first), or #FALSE
     (ch13.4)."""
-    cur = args[0]
+    cur = _asoc_arg(args, "NEXT")
     seen = False
     for a in reversed(interp.assocs.values()):
         if seen:
@@ -133,17 +152,17 @@ def s_next(interp, args):
 
 @subr("ITEM")
 def s_item(interp, args):
-    return args[0].item
+    return _asoc_arg(args, "ITEM").item
 
 
 @subr("INDICATOR")
 def s_indicator(interp, args):
-    return args[0].indicator
+    return _asoc_arg(args, "INDICATOR").indicator
 
 
 @subr("AVALUE")
 def s_avalue(interp, args):
-    return args[0].value
+    return _asoc_arg(args, "AVALUE").value
 
 
 @subr("ASSOCIATED?")

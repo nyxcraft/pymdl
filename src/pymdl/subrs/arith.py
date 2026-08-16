@@ -17,7 +17,7 @@ def wrap_fix(x: int) -> int:
     return ((int(x) + _HALF) % _MOD) - _HALF
 
 
-def _num(o):
+def _num(o, err="arithmetic on non-number"):
     # only TYPE FIX / FLOAT are numbers: a WORD/BITS (or any other PRIMTYPE WORD
     # object) cannot be an argument to +,-,*,/ etc. -- it must be CHTYPEd to FIX
     # first (ch18.1).  WORD/BITS are T.Fix instances retyped, so check type_name.
@@ -30,7 +30,7 @@ def _num(o):
         return wrap_fix(o.value), False
     if isinstance(o, T.Float) and o.type_name == "FLOAT":
         return o.value, True
-    raise MDLError("arithmetic on non-number", o)
+    raise MDLError(err, o)
 
 
 def _result(val, is_float):
@@ -149,7 +149,9 @@ def s_max(interp, args):
 
 @subr("ABS")
 def s_abs(interp, args):
-    v, f = _num(args[0])
+    # the 55: <ABS "A"> is FIRST-ARG-WRONG-TYPE ABS, where the variadic
+    # arithmetic SUBRs say a plain ARG-WRONG-TYPE (2026-08-16)
+    v, f = _num(args[0], "FIRST-ARG-WRONG-TYPE")
     return _result(abs(v), f)
 
 
@@ -178,7 +180,7 @@ _MASK36 = _MOD - 1
 
 
 # ch18 bit ops take any PRIMTYPE WORD (FIX/WORD/BITS/CHARACTER) and return a WORD.
-def _ubits(o):
+def _ubits(o, err=None):
     if isinstance(o, T.Character):
         return ord(o.ch) & _MASK36
     if isinstance(o, T.Float):                # a FLOAT is PRIMTYPE WORD too (18.1):
@@ -187,6 +189,14 @@ def _ubits(o):
     v = getattr(o, "value", None)
     if isinstance(v, int):
         return v & _MASK36
+    if err is not None:
+        # the fixed-arity shifts name the POSITION -- MDL 55 (2026-08-16):
+        # <LSH "A" 1> is FIRST-ARG-WRONG-TYPE LSH and <ROT "A" 1>
+        # FIRST-ARG-WRONG-TYPE ROT, while the variadic ANDB/ORB/XORB/EQVB say
+        # a plain ARG-WRONG-TYPE
+        e = MDLError(err[0], T.Atom(err[1]))
+        e._era_args = [T.Atom(err[0], "ERRORS"), T.Atom(err[1])]
+        raise e
     raise MDLError("bit operation needs a PRIMTYPE WORD", o)
 
 
@@ -231,7 +241,7 @@ def s_eqvb(interp, args):
 def s_lsh(interp, args):
     """<LSH from amount> (ch18.6) -- the hardware takes the shift count from
     the low 8 bits of the effective address, signed ("mod 256")."""
-    val = _ubits(args[0])
+    val = _ubits(args[0], ("FIRST-ARG-WRONG-TYPE", "LSH"))
     n = ((args[1].value & 0o377) ^ 0o200) - 0o200
     res = (val << n) if n >= 0 else (val >> -n)
     return _word(res & _MASK36)

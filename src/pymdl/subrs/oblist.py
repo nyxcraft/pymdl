@@ -345,11 +345,28 @@ def intern_builtins(interp) -> None:
         putprop(interp, ob, T.Atom("OBLIST"), atom)
 
 
-def _name_of(o):
+def _obl_err(err, who):
+    """The 55 names the argument POSITION, or the arity, with the SUBR as the
+    irritant (2026-08-16): <OBLIST? 5> and <MOBLIST 5> are
+    FIRST-ARG-WRONG-TYPE, <REMOVE 5> TOO-FEW-ARGUMENTS-SUPPLIED, and
+    <ROOT 1> / <ENDBLOCK 1> TOO-MANY-ARGUMENTS-SUPPLIED."""
+    e = MDLError(err, T.Atom(who))
+    e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+    return e
+
+
+def _name_of(o, err=None):
+    """The PNAME a LOOKUP/INSERT names.  The 55 is not uniform: <INSERT 5
+    <ROOT>> is FIRST-ARG-WRONG-TYPE INSERT, while <LOOKUP 5 <ROOT>> is a
+    plain ARG-WRONG-TYPE LOOKUP (2026-08-16)."""
     if isinstance(o, T.String):
         return o.value
     if isinstance(o, T.Atom):
         return o.name
+    if err is not None:
+        e = MDLError(err[0], T.Atom(err[1]))
+        e._era_args = [T.Atom(err[0], "ERRORS"), T.Atom(err[1])]
+        raise e
     raise MDLError("LOOKUP/INSERT need a STRING or ATOM", o)
 
 
@@ -373,8 +390,11 @@ def s_insert(interp, args):
     arg = args[0]
     ob = args[1]
     if not isinstance(ob, Oblist):
-        raise MDLError("INSERT needs an OBLIST", ob)
-    name = _name_of(arg)
+        # the 55: <INSERT "A" 5> is SECOND-ARG-WRONG-TYPE INSERT (2026-08-16)
+        e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("INSERT"))
+        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("INSERT")]
+        raise e
+    name = _name_of(arg, ("FIRST-ARG-WRONG-TYPE", "INSERT"))
     existing = ob.find(name)
     # <INSERT atom oblist>: the atom must be on NO oblist -- "it must have been
     # REMOVEd, or just created by ATOM -- else an error occurs" (15.7.6).  It is
@@ -438,6 +458,17 @@ def s_remove(interp, args):
     Returns the removed ATOM, or #FALSE if it wasn't there.  <REMOVE atom>
     removes the atom from whichever OBLIST actually holds it."""
     pn = args[0]
+    # MDL 55, 2026-08-16: <REMOVE 5> is TOO-FEW-ARGUMENTS-SUPPLIED (a
+    # non-ATOM name has no home OBLIST to find, so the second argument is
+    # required), <REMOVE 5 <ROOT>> is FIRST-ARG-WRONG-TYPE, and
+    # <REMOVE 1 2> / <REMOVE "A" 5> are SECOND-ARG-WRONG-TYPE
+    if len(args) < 2:
+        if not isinstance(pn, (T.Atom, T.Link)):
+            raise _obl_err("TOO-FEW-ARGUMENTS-SUPPLIED", "REMOVE")
+    elif not isinstance(args[1], Oblist):
+        raise _obl_err("SECOND-ARG-WRONG-TYPE", "REMOVE")
+    elif not isinstance(pn, (T.Atom, T.String, T.Link)):
+        raise _obl_err("FIRST-ARG-WRONG-TYPE", "REMOVE")
     name = _name_of(pn)
     ob = args[1] if len(args) > 1 else None
     if ob is None and isinstance(pn, T.Atom):
@@ -470,7 +501,17 @@ def s_moblist(interp, args):
     is the bucket count (default 13, ch15.2.2), effective under the ITS
     personality (,MUDDLE < 100); the Tops-20 lineage IGNORES it -- every
     oblist presents as ONE bucket (atomhk.mid.150)."""
+    if not args:
+        # the 55 answers a fresh 13-bucket OBLIST, named by nothing
+        # (2026-08-16); pymdl indexed args[0] and errored
+        n = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 13
+        ob = Oblist(None, n)
+        ob._interp = interp          # the personality decides how it presents
+        return ob
     nm = args[0]
+    if not isinstance(nm, (T.Atom, T.Link)):
+        # the 55: FIRST-ARG-WRONG-TYPE MOBLIST (2026-08-16)
+        raise _obl_err("FIRST-ARG-WRONG-TYPE", "MOBLIST")
     from .assoc import putprop, getprop
     obl = T.Atom("OBLIST")
     if isinstance(nm, T.Atom):
@@ -508,6 +549,8 @@ def s_moblist(interp, args):
 
 @subr("ROOT")
 def s_root(interp, args):
+    if args:                                   # the 55 takes none
+        raise _obl_err("TOO-MANY-ARGUMENTS-SUPPLIED", "ROOT")
     return get_oblist(interp, "ROOT")
 
 
@@ -588,6 +631,8 @@ def s_oblistp(interp, args):
     a = args[0]
     if isinstance(a, Oblist):
         return a
+    if not isinstance(a, (T.Atom, T.Link)):
+        raise _obl_err("FIRST-ARG-WRONG-TYPE", "OBLIST?")
     ob = _home_oblist(interp, a)
     return ob if ob is not None else T.False_()
 

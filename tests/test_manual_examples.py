@@ -1416,7 +1416,10 @@ def test_appendix4_error_names():
         '<MEMQ 1 2>': 'SECOND-ARG-WRONG-TYPE',
         '<NTH (1 2) 9>': 'OUT-OF-BOUNDS',
         '<3 (1 2)>': 'OUT-OF-BOUNDS',
-        '<REST 5>': 'NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK',
+        # MDL 55 (2026-08-16): the atom names the argument POSITION here --
+        # <REST 5> is FIRST-ARG-WRONG-TYPE REST, not the generic
+        # NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK
+        '<REST 5>': 'FIRST-ARG-WRONG-TYPE',
         '<MAPF <> ,LENGTH 5>': 'ARG-WRONG-TYPE',
     }
     for src, name in cases.items():
@@ -2145,8 +2148,11 @@ def test_ch9_ituple_and_closure():
     except Exception as e:
         assert 'ILLEGAL-ARGUMENT-BLOCK' in str(e)
     # 9.2.2: TUPLE/ITUPLE "can be used only at top level in an OPTIONAL list
-    # or AUX list" -- the SUBRs themselves are the era's dummies, erroring
-    # NOT-IN-AUX-LIST (eval.mcr111:1294; MDL 55 oracle row, 2026-08-12)
+    # or AUX list" -- the SUBRs themselves are the era's dummies
+    # (eval.mcr111:1294).  The ATOM is NOT-IN-ARG-LIST: the 55 banners
+    # <TUPLE 1> and <ITUPLE 1> that way (2026-08-16).  The 2026-08-12 row
+    # here said NOT-IN-AUX-LIST, which is the assembly's LABEL rather than
+    # the error the listener prints.
     assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <TYPE .T>>>') == 'TUPLE'
     assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <LENGTH .T>>>') == '3'
     assert run('<<FUNCTION ("AUX" (T <ITUPLE 3 5>)) <1 .T>>>') == '5'
@@ -2160,7 +2166,7 @@ def test_ch9_ituple_and_closure():
             run(bad)
             assert False, bad
         except Exception as e:
-            assert 'NOT-IN-AUX-LIST' in str(e), bad
+            assert 'NOT-IN-ARG-LIST' in str(e), bad
     # a CLOSURE rebinds captured ATOMs to their captured VALUEs, then applies fn;
     # state persists by mutating a captured structure (ch9.11 use case).
     assert run('<TYPE <CLOSURE <FUNCTION () 1>>>') == 'CLOSURE'
@@ -2310,7 +2316,10 @@ def test_ch11_channels_and_chars(tmp_path):
     # READB fills a uvector with byte codes ('<' == 60)
     ev('<SET C2 <OPEN-NR "READ" "DATA" "TXT">>')
     ev('<SET U <IUVECTOR 4 0>>')
-    assert ev('<READB .C2 .U>') == '4' and ev('<1 .U>') == '60'
+    # buffer FIRST (11.4.1.1, and every era caller: newlf.mud <READB ,RCL
+    # .CH>).  MDL 55 (2026-08-16) rejects the reverse: <READB .C .U> is
+    # FIRST-ARG-WRONG-TYPE READB there, as <PRINTB .C .U> is for PRINTB.
+    assert ev('<READB .U .C2>') == '4' and ev('<1 .U>') == '60'
 
 
 def test_ch11_filesystem_and_dump(tmp_path):
@@ -2436,7 +2445,7 @@ def test_ch11_binary_gc_dump(tmp_path):
     # reads back byte-for-byte with READB
     ev('<SET R <OPEN "READB" "zork1.zip">>')
     ev('<SET UV <IUVECTOR 8 0>>')
-    assert ev('<READB .R .UV>') == '8'
+    assert ev('<READB .UV .R>') == '8'          # buffer first (11.4.1.1)
     assert ev('.UV') == '![1 0 0 2 93 236 71 179!]'
     # GC-READ is the symmetric inverse of binary GC-DUMP: on a READB channel it
     # reconstructs the byte-size-8 BYTES (what ZIP does to load the .ZIP image)
@@ -2992,11 +3001,15 @@ def test_appendix4_canonical_error_atoms():
             ('<CHTYPE 1 SUBR>', "CANT-CHTYPE-INTO!-ERRORS"),
             ('<+ 1 T>', "ARG-WRONG-TYPE!-ERRORS"),
             ('<NTH (1 2) 99>', "OUT-OF-BOUNDS!-ERRORS"),
-            ('<SPNAME 3>', "ARG-WRONG-TYPE!-ERRORS"),
+            # the 55: FIRST-ARG-WRONG-TYPE SPNAME (2026-08-16)
+            ('<SPNAME 3>', "FIRST-ARG-WRONG-TYPE!-ERRORS"),
             ('</ 1 0>', "OVERFLOW!-ERRORS"),
             ('<GO NOWHERE>', "NOT-IN-PROG!-ERRORS"),
             ('<COND 5>', "BAD-CLAUSE!-ERRORS"),
-            ('<REMOVE 1 2>', "ARG-WRONG-TYPE!-ERRORS"),
+            # the 55 (2026-08-16): the OBLIST is the wrong argument here --
+            # <REMOVE 1 2> and <REMOVE "A" 5> are SECOND-ARG-WRONG-TYPE, while
+            # <REMOVE 5 <ROOT>> is FIRST and <REMOVE 5> is TOO-FEW
+            ('<REMOVE 1 2>', "SECOND-ARG-WRONG-TYPE!-ERRORS"),
             ('<PROG 5 6>', "BAD-ARGUMENT-LIST!-ERRORS")):
         assert e(src) == "RECOVERED", src
         assert e('.CAUGHT') == want, "%s -> %s (want %s)" % (

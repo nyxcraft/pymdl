@@ -262,8 +262,11 @@ def tty_session(interp):
             from . import types as _T
             sz = _os.get_terminal_size(fd)
             ch = interp.gval("OUTCHAN")
-            ch.set(13, _T.Fix(sz.columns - 1))
-            ch.set(15, _T.Fix(sz.lines))
+            # a pty with no size set reports 0 columns, and columns-1 = -1
+            # would have PP wrapping against a negative width -- fall back to
+            # the geometry the 55 boots with (<13 ,OUTCHAN> 80, <15 ...> 24)
+            ch.set(13, _T.Fix(sz.columns - 1 if sz.columns > 1 else 80))
+            ch.set(15, _T.Fix(sz.lines if sz.lines > 0 else 24))
         except Exception:
             pass
         from .subrs.interrupts import _arm

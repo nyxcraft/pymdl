@@ -40,9 +40,25 @@ from . import types as T
 TRANSPARENT = set()
 
 
-def transparent(fn):
+def mark_transparent(fn):
+    """Add *fn* to TRANSPARENT -- and its argcheck wrapper, if it has one.
+
+    This set is tested by IDENTITY (``app.fn in TRANSPARENT``), and
+    argcheck.wrap replaces a checked SUBR's function with a wrapper, so
+    registering only the original silently drops the SUBR out of the set.
+    That is how a SAVE taken inside a MAPF stopped being able to resume
+    (test_save_inside_mapf_resumes_across_the_reboot)."""
     TRANSPARENT.add(fn)
+    from .subrs.registry import REGISTRY
+    for app in REGISTRY.values():
+        w = getattr(app, "fn", None)
+        if w is not None and getattr(w, "_unchecked", None) is fn:
+            TRANSPARENT.add(w)
     return fn
+
+
+def transparent(fn):
+    return mark_transparent(fn)
 
 
 def enabled(interp):

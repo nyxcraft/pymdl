@@ -24,7 +24,14 @@ _ASM_HEAVY = {"NLIB": 110,
               "SUBRFY": 68,
               # the two hand-assembled TITLEs (ADR, SYM-TO-DDT) skip as
               # forms; post-setup wires both atoms to builtins (ch7.2)
-              "RDB": 11}
+              "RDB": 11,
+              # NEWLF opens SAV FILE and FIXUP FILE at top level, which are
+              # not served here, so both PROGs fail at their <CLOSE .CH> with
+              # CH bound to the FALSE that OPEN returned.  The 55 fails them
+              # the same way -- <CLOSE <>> is FIRST-ARG-WRONG-TYPE CLOSE there
+              # too (2026-08-16); pymdl used to swallow it and count the form
+              # as loaded.
+              "NEWLF": 76}
 
 
 @pytest.mark.parametrize("name", sorted(TOOLS))

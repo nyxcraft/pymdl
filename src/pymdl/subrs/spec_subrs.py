@@ -316,6 +316,11 @@ def s_rot(interp, args):
     rotation count is the low 8 bits of the amount, signed -- "(mod 256, says
     the hardware)"."""
     from .builtins2 import word_val, make_word
+    if getattr(args[0], "primtype", None) != "WORD":
+        # the 55: FIRST-ARG-WRONG-TYPE ROT (2026-08-16), as for LSH
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("ROT"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("ROT")]
+        raise e
     word = word_val(args[0])
     amt = (((args[1].value & 0o377) ^ 0o200) - 0o200) % _W
     rotated = ((word << amt) | (word >> (_W - amt))) & _WMASK if amt else word
@@ -375,7 +380,12 @@ _BUILTIN_PRIMTYPE = {
 def s_typeprim(interp, args):
     a = args[0]
     if not isinstance(a, T.Atom):
-        raise MDLError("TYPEPRIM needs a TYPE ATOM", a)
+        # the 55: NON-ATOMIC-ARGUMENT, and it names the OBJECT as well as the
+        # SUBR -- <TYPEPRIM 5> banners "NON-ATOMIC-ARGUMENT / 5 / TYPEPRIM"
+        e = MDLError("NON-ATOMIC-ARGUMENT", a)
+        e._era_args = [T.Atom("NON-ATOMIC-ARGUMENT", "ERRORS"), a,
+                       T.Atom("TYPEPRIM")]
+        raise e
     name = a.name
     if name in _BUILTIN_PRIMTYPE:
         return T.Atom(_BUILTIN_PRIMTYPE[name])
@@ -663,7 +673,11 @@ def s_printtype(interp, args):
 def s_valid_typep(interp, args):
     a = args[0]
     if not isinstance(a, T.Atom):
-        raise MDLError("VALID-TYPE? needs an ATOM", a)
+        # the 55: FIRST-ARG-WRONG-TYPE VALID-TYPE? (2026-08-16)
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("VALID-TYPE?"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"),
+                       T.Atom("VALID-TYPE?")]
+        raise e
     known = a.name in _BUILTIN_PRIMTYPE or a.name in interp.newtypes \
         or a.name in ("SEGMENT", "TUPLE", "ASOC", "CHANNEL", "OBLIST",
                       "ACTIVATION", "ENVIRONMENT", "FRAME", "PROCESS")
@@ -923,8 +937,16 @@ def s_flatsize(interp, args):
     measure stops at max instead of printing forever (the manual's own
     reason for the max argument)."""
     obj = args[0]
-    mx = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else None
-    radix = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 10
+    # both counts are CHECKED: MDL 55 (2026-08-16) answers
+    # SECOND-ARG-WRONG-TYPE FLATSIZE to <FLATSIZE (1) "A"> and ARG-WRONG-TYPE
+    # FLATSIZE to a non-FIX radix -- pymdl ignored either and measured anyway
+    for i, err in ((1, "SECOND-ARG-WRONG-TYPE"), (2, "ARG-WRONG-TYPE")):
+        if len(args) > i and not isinstance(args[i], T.Fix):
+            e = MDLError(err, T.Atom("FLATSIZE"))
+            e._era_args = [T.Atom(err, "ERRORS"), T.Atom("FLATSIZE")]
+            raise e
+    mx = args[1].value if len(args) > 1 else None
+    radix = args[2].value if len(args) > 2 else 10
     if mx is not None:
         from ..printer import measure
         n = measure(obj, radix, mx)          # never renders past mx
@@ -979,6 +1001,20 @@ def s_declp(interp, args):
     unlike the interpreter's runtime SET/arg enforcement, which stays shallow for
     speed (the 14.2 "excessive checking time" note)."""
     from ..decl import matches
+    # 14.1: a PATTERN is an ATOM, a FORM, or the SEGMENT form of one
+    # (<DECL? '[1 2.0] '!<VECTOR FIX FLOAT>> is T).  A malformed one is an
+    # ERROR, not
+    # a non-match -- MDL 55 (2026-08-16) answers <DECL? 1 (1 2)> with
+    # BAD-TYPE-SPECIFICATION / DECL-ELEMENT-NOT-FORM-OR-ATOM / (1 2) / DECL?,
+    # where pymdl said #FALSE and hid the mistake.
+    pat = args[1] if len(args) > 1 else None
+    if not (isinstance(pat, T.Atom)
+            or getattr(pat, "type_name", None) in ("FORM", "SEGMENT")):
+        e = MDLError("BAD-TYPE-SPECIFICATION", pat)
+        e._era_args = [T.Atom("BAD-TYPE-SPECIFICATION", "ERRORS"),
+                       T.Atom("DECL-ELEMENT-NOT-FORM-OR-ATOM", "ERRORS"),
+                       pat, T.Atom("DECL?")]
+        raise e
     saved = getattr(interp, "decl_deep", False)
     interp.decl_deep = True
     try:

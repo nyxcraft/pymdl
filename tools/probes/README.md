@@ -66,3 +66,23 @@ splittable even when a form returns a value instead of erroring.
 Built 2026-08-16 for gap.md's appendix-4 line: the 55 names the ARGUMENT
 POSITION (`FIRST-ARG-WRONG-TYPE REST`) where pymdl uses a generic atom, and
 it is per-SUBR, so the table has to be built from the oracle SUBR by SUBR.
+
+## errforms.py — the battery generator
+
+Reads `docs/mdl/appendix-2-predefined-subroutines.md` and emits the probe
+forms for `errsweep.py`: for each SUBR, one arity probe (the call one
+argument short) and one wrong-type probe per required position.  216 forms
+for the whole appendix.
+
+    python3 tools/probes/errforms.py > forms.txt      # everything
+    python3 tools/probes/errforms.py NTH PUT REST     # named SUBRs
+
+It only produces the QUESTIONS -- the era's atom is per-SUBR and has to be
+measured (`<REST 5>` is FIRST-ARG-WRONG-TYPE, `<SUBSTRUC "AB" "X">` is a
+plain ARG-WRONG-TYPE, BACK is always SECOND).
+
+Argument types come from each signature's own `#DECL` block where the
+appendix gives one, else from the parameter NAME.  A `SKIP` set leaves out
+the SUBRs that would end the session -- QUIT, LOGOUT, SAVE, HANG, GC,
+PURIFY, the network and the stepper -- since one of those mid-battery costs
+the whole run; name one explicitly on the command line to probe it anyway.

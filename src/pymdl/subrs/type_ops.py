@@ -90,7 +90,13 @@ def s_chtype(interp, args):
                 e.type_name = "ENVIRONMENT"
                 return e
     if getattr(obj, "primtype", None) != target_prim:
-        raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
+        # the 55 (2026-08-16): a PRIMTYPE mismatch is STORAGE-TYPES-DIFFER
+        # CHTYPE -- appendix 4's own example is <CHTYPE 1 LIST>.
+        # CANT-CHTYPE-INTO is the OTHER case: primtypes agree but the target
+        # may not be built by relabeling (<CHTYPE 1 SUBR>), handled below.
+        e = MDLError("STORAGE-TYPES-DIFFER", T.Atom("CHTYPE"))
+        e._era_args = [T.Atom("STORAGE-TYPES-DIFFER", "ERRORS"), T.Atom("CHTYPE")]
+        raise e
     # appendix 4's own example: <CHTYPE 1 SUBR> is CANT-CHTYPE-INTO -- a
     # plain word cannot become interpreter code by relabeling; appendix 3's
     # X flag: nothing may be CHTYPEd to ILLEGAL (the 55: CANT-CHTYPE-INTO
@@ -156,6 +162,13 @@ def _decl_blame(interp, obj, pat):
 def s_chutype(interp, args):
     # change a UVECTOR's uniform element type; permissive in Phase 2
     obj, ty = args[0], args[1]
+    # 7.6.5.2: the first argument IS a UVECTOR.  MDL 55 (2026-08-16):
+    # <CHUTYPE 5 LIST> is FIRST-ARG-WRONG-TYPE CHUTYPE -- pymdl reached for
+    # .items and died of an AttributeError
+    if getattr(obj, "primtype", None) != T.UVECTOR_PT:
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("CHUTYPE"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("CHUTYPE")]
+        raise e
     new_ty = ty.name if isinstance(ty, T.Atom) else None
     # current UTYPE: an explicit _utype, else the elements' shared TYPE (LOSE for a
     # fresh <IUVECTOR n>)

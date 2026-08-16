@@ -107,7 +107,7 @@ def s_tuple(interp, args):
     ENTRY / ERRUUO NOT-IN-AUX-LIST, unconditionally.  The real construction
     happens in the binder (eval._eval_param_init) when the call is the whole
     OPTIONAL/AUX initialiser -- manual 9.2.2, oracle row 2026-08-12."""
-    raise MDLError("NOT-IN-AUX-LIST", T.Atom("TUPLE"))
+    raise MDLError("NOT-IN-ARG-LIST", T.Atom("TUPLE"))
 
 
 # --- errors / frames / LISTEN levels (ch16) --------------------------------
@@ -417,7 +417,6 @@ _CANON_PREFIX = (
     ("GO/TAG outside", "NOT-IN-PROG"),
     ("no activation for RETURN/AGAIN", "NOT-IN-PROG"),
     ("DECL violation", "DECL-VIOLATION"),
-    ("CHTYPE: PRIMTYPE", "CANT-CHTYPE-INTO"),
     ("CHTYPE: not a type", "BAD-TYPE-NAME"),
     ("TYPEPRIM: unknown type", "TYPE-UNDEFINED"),
     ("INSERT: PNAME already", "ATOM-ALREADY-THERE"),
@@ -795,7 +794,13 @@ def s_lparse(interp, args):
 
 @subr("UNPARSE")
 def s_unparse(interp, args):
-    radix = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 10
+    # the radix is CHECKED: MDL 55 (2026-08-16) answers SECOND-ARG-WRONG-TYPE
+    # UNPARSE to <UNPARSE 1 "A">, where pymdl ignored it and printed anyway
+    if len(args) > 1 and not isinstance(args[1], T.Fix):
+        e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("UNPARSE"))
+        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("UNPARSE")]
+        raise e
+    radix = args[1].value if len(args) > 1 else 10
     # UNPARSE is "the STRING PRINT would have produced", so a TYPE's custom
     # PRINTTYPE ``how`` runs here too -- MDL 55 answers "ZAP" for an UNPARSE
     # of a type whose PRINTTYPE PRINCs ZAP (oracle, 2026-08-12).  Arming it is
@@ -1270,8 +1275,8 @@ def s_save(interp, args):
     return T.String("SAVED")      # MDL SAVE returns "SAVED" (the game checks this)
 
 
-from ..resume import TRANSPARENT as _R_TRANSPARENT
-_R_TRANSPARENT.add(s_save)        # SAVE is the resume point, not an opacity
+from ..resume import mark_transparent as _mark_transparent
+_mark_transparent(s_save)         # SAVE is the resume point, not an opacity
 
 
 def _post_restore(interp):

@@ -10,13 +10,23 @@ from ..env import MDLError
 from .registry import subr
 
 
+
+def _argerr(err, who):
+    """The 55 names the argument POSITION with the SUBR as the irritant:
+    <PNAME 5> is FIRST-ARG-WRONG-TYPE PNAME, <ASCII "AB"> FIRST-ARG-WRONG-TYPE
+    ASCII (2026-08-16), where pymdl said a plain ARG-WRONG-TYPE."""
+    e = MDLError(err, T.Atom(who))
+    e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+    return e
+
+
 @subr("SPNAME")
 def s_spname(interp, args):
     """<SPNAME atom> -- the ATOM's PNAME as a STRING that shares its
     storage (15.7.3): a PUT into it is ATTEMPT-TO-MUNG-ATOMS-PNAME."""
     a = args[0]
     if not isinstance(a, T.Atom):
-        raise MDLError("SPNAME needs an ATOM", a)
+        raise _argerr("FIRST-ARG-WRONG-TYPE", "SPNAME")
     s = T.String(a.name)
     s._atom_pname = True
     return s
@@ -33,7 +43,7 @@ def s_atom(interp, args):
     if isinstance(s, T.Character):
         s = T.String(s.ch)
     if not isinstance(s, T.String):
-        raise MDLError("ATOM needs a STRING", s)
+        raise _argerr("FIRST-ARG-WRONG-TYPE", "ATOM")
     a = T.Atom(s.value)
     a.uninterned = True
     return a
@@ -44,7 +54,7 @@ def s_pname(interp, args):
     """<PNAME atom> -- a fresh copy of the ATOM's PNAME (15.7.3)."""
     a = args[0]
     if not isinstance(a, T.Atom):
-        raise MDLError("PNAME needs an ATOM", a)
+        raise _argerr("FIRST-ARG-WRONG-TYPE", "PNAME")
     return T.String(a.name)
 
 
@@ -60,4 +70,4 @@ def s_ascii(interp, args):
         return T.Character(chr(a.value))
     if isinstance(a, T.Character):
         return T.Fix(ord(a.ch))
-    raise MDLError("ASCII needs a FIX or CHARACTER", a)
+    raise _argerr("FIRST-ARG-WRONG-TYPE", "ASCII")

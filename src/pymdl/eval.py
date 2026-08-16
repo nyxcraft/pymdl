@@ -395,17 +395,33 @@ def _segment_value(interp, seg: T.Segment):
     return _apply_form(interp, seg.items)
 
 
-def _run_framed(interp, fr, fn, *a):
+def _run_framed(interp, fr, fn, *a, subr=False):
     """Run fn(*a) as the body of frame fr: catch the transfers that target
     fr (ERRET returns, RETRY re-runs) and turn an error detected in fr's own
-    extent into a call to ERROR at fr (see _signal)."""
+    extent into a call to ERROR at fr (see _signal).
+
+    ``subr`` marks a SUBR/FSUBR body.  Those index their arguments directly,
+    so calling one short raised a Python IndexError straight out of the
+    listener; the era has a name for it (MDL 55, 2026-08-16: <NTH> is
+    TOO-FEW-ARGUMENTS-SUPPLIED NTH).  Only the SUBR sites opt in, so an
+    IndexError from the evaluator itself still surfaces as the pymdl bug it
+    is."""
     pending = None
     while True:
         try:
             if pending is not None:
                 e, pending = pending, None
                 return _signal(interp, e, fr)
-            return fn(*a)
+            try:
+                return fn(*a)
+            except IndexError:
+                if not subr:
+                    raise
+                who = getattr(fr.funct, "name", None) or "SUBR"
+                e = MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom(who))
+                e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"),
+                               T.Atom(who)]
+                raise e from None
         except ErretTransfer as t:
             if t.target is fr:
                 return t.value
@@ -542,12 +558,14 @@ def apply(interp, app, arg_forms, call_form=None):
         fr = _push_frame(interp, _funct_atom(app), [T.List(list(arg_forms))])
         try:
             if not interp.__dict__.get("_resumable"):
-                return _run_framed(interp, fr, app.fn, interp, arg_forms)
+                return _run_framed(interp, fr, app.fn, interp, arg_forms,
+                                   subr=True)
             from . import resume as _R
             if app.fn in _R.TRANSPARENT:     # records its own construct frame
-                return _run_framed(interp, fr, app.fn, interp, arg_forms)
+                return _run_framed(interp, fr, app.fn, interp, arg_forms,
+                                   subr=True)
             return _run_framed(interp, fr, _opaque_call, interp, app.fn,
-                               arg_forms)
+                               arg_forms, subr=True)
         finally:
             _pop_frame(interp, fr)
     if type(app) is T.Subr:
@@ -561,14 +579,16 @@ def apply(interp, app, arg_forms, call_form=None):
             vals = [arg_forms[0]]
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals)
+                return _run_framed(interp, fr, app.fn, interp, vals,
+                                   subr=True)
             finally:
                 _pop_frame(interp, fr)
         if not interp.__dict__.get("_resumable"):
             vals = _eval_seq(interp, arg_forms)
             fr = _push_frame(interp, _funct_atom(app), vals)   # ``+ [A 1]``
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals)
+                return _run_framed(interp, fr, app.fn, interp, vals,
+                                   subr=True)
             finally:
                 _pop_frame(interp, fr)
         from . import resume as _R
@@ -576,7 +596,8 @@ def apply(interp, app, arg_forms, call_form=None):
             vals = _eval_seq(interp, arg_forms)
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals)
+                return _run_framed(interp, fr, app.fn, interp, vals,
+                                   subr=True)
             finally:
                 _pop_frame(interp, fr)
         # the resumable-frame call record: arg position while evaluating,
@@ -595,7 +616,7 @@ def apply(interp, app, arg_forms, call_form=None):
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
                 return _run_framed(interp, fr, _opaque_call, interp, app.fn,
-                                   vals)
+                                   vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
         finally:
@@ -740,8 +761,11 @@ def _apply_index(interp, idx, args, decl=None):
         if not _in_range(struct, idx):
             raise MDLError("OUT-OF-BOUNDS", struct)   # the 55's name
     elif not isinstance(struct, T._Seq):
-        raise MDLError("NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK",
-                       struct)
+        # applying a FIX IS an NTH, so the 55 blames NTH: <1 5> banners
+        # FIRST-ARG-WRONG-TYPE NTH (2026-08-16)
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("NTH"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("NTH")]
+        raise e
     if len(args) >= 2:
         # eval.mcr111's APNUM3, comment and all: "HACK FOR TURNING <3 .FOO
         # .BAR> INTO <PUT .FOO 3 .BAR>" -- it ends MCALL 3,PUT / POPJ P, so
@@ -779,8 +803,9 @@ def apply_evaluated(interp, app, args):
                 from . import resume as _R
                 if app.fn not in _R.TRANSPARENT:
                     return _run_framed(interp, fr, _opaque_call, interp,
-                                       app.fn, vals)
-            return _run_framed(interp, fr, app.fn, interp, vals)
+                                       app.fn, vals, subr=True)
+            return _run_framed(interp, fr, app.fn, interp, vals,
+                               subr=True)
         finally:
             _pop_frame(interp, fr)
     if type(app) is T.Function:

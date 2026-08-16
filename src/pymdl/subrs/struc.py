@@ -14,6 +14,15 @@ from .pred import mdl_bool, eq_exact
 
 # canonical ERRORS-oblist condition names (appendix-4)
 _E_NONSTRUC = "NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK"
+
+
+def _argerr(err, who):
+    """The 55 names the argument POSITION, with the SUBR as the irritant:
+    <REST 5> is FIRST-ARG-WRONG-TYPE REST there, not the generic
+    NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK (2026-08-16)."""
+    e = MDLError(err, T.Atom(who))
+    e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+    return e
 _E_RANGE = "OUT-OF-BOUNDS"        # the 55's name (NTH-REST-PUT-OUT-OF-RANGE is a later release's)
 
 _SEQ = (T.List, T.Form, T.Vector, T.Uvector, T.Segment, T.False_, T.Function)
@@ -37,19 +46,19 @@ def _index(o):
     raise MDLError("index must be a FIX or OFFSET", o)
 
 
-def _len(o):
+def _len(o, err="ARG-WRONG-TYPE"):
     if isinstance(o, T.String):
         return len(o.value)
     if isinstance(o, T._Seq):
         return o.length()          # O(1) via the flat cache; .items would rebuild O(n)
     if getattr(o, "type_name", None) == "OBLIST":
         return len(o.items)        # PRIMTYPE UVECTOR of buckets: the bucket count
-    raise MDLError("ARG-WRONG-TYPE", o)
+    raise MDLError(err, o)
 
 
 @subr("LENGTH")
 def s_length(interp, args):
-    return T.Fix(_len(args[0]))
+    return T.Fix(_len(args[0], "FIRST-ARG-WRONG-TYPE"))
 
 
 @subr("EMPTY?")
@@ -59,7 +68,10 @@ def s_empty(interp, args):
 
 @subr("LENGTH?")
 def s_lengthp(interp, args):
-    o, limit = args[0], args[1].value
+    # the 55 checks the max: <LENGTH? (1 2) "A"> is SECOND-ARG-WRONG-TYPE
+    # LENGTH? (2026-08-16), where pymdl died of a Python TypeError
+    o = args[0]
+    limit = _count_arg(args, 1, "LENGTH?", "SECOND-ARG-WRONG-TYPE")
     # 8.2.4: LENGTH? need not step to the end -- stop once it exceeds `limit`.  On a
     # cons LIST that keeps it O(limit), not O(length) (avoids the peephole going n^2).
     if isinstance(o, T._Seq) and hasattr(o, "_rest"):
@@ -101,10 +113,26 @@ def _to_primtype(v, prim):
     return v
 
 
+def _count_arg(args, i, who, err, default=1):
+    """The FIX an offsetting SUBR takes.  MDL 55 (2026-08-16) checks it:
+    <REST (1 2) "A"> is SECOND-ARG-WRONG-TYPE REST, <BACK <REST (1 2)> "A">
+    SECOND-ARG-WRONG-TYPE BACK, <SUBSTRUC "AB" "X" 1> ARG-WRONG-TYPE
+    SUBSTRUC -- where pymdl used to reach for .value and die of a Python
+    TypeError.  The banner's irritant is the SUBR."""
+    if len(args) <= i:
+        return default
+    a = args[i]
+    if not isinstance(a, T.Fix) or a.type_name not in ("FIX", "OFFSET"):
+        e = MDLError(err, T.Atom(who))
+        e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+        raise e
+    return a.value
+
+
 @subr("REST")
 def s_rest(interp, args):
     o = args[0]
-    n = args[1].value if len(args) > 1 else 1
+    n = _count_arg(args, 1, "REST", "SECOND-ARG-WRONG-TYPE")
     if isinstance(o, _STRUCT):
         # MDL 55 lets REST reach exactly the end and refuses to go past it
         # (OUT-OF-BOUNDS); clamping instead let walkers run off quietly (the
@@ -118,7 +146,7 @@ def s_rest(interp, args):
         # TUPLE's PRIMTYPE is TUPLE (appendix-3), so REST of a TUPLE stays a TUPLE.
         from .spec_subrs import _primtype_of
         return _to_primtype(o.view(n), _primtype_of(interp, o.type_name))
-    raise MDLError(_E_NONSTRUC, o)
+    raise _argerr("FIRST-ARG-WRONG-TYPE", "REST")
 
 
 def _rest_in_bounds(o, n):
@@ -135,7 +163,15 @@ def _rest_in_bounds(o, n):
 
 # a PRIMTYPE LIST is singly-linked, so its RESTed-off elements are unreachable:
 # BACK and TOP error on one (appendix 1, "a list cannot be BACKed or TOPped").
-_E_LIST_BACK = "a LIST cannot be BACKed or TOPped"
+# A LIST has no back-pointer, so neither BACK nor TOP can reach its front.
+# MDL 55 (2026-08-16) names the argument that is wrong for the operation:
+# <TOP (1 2)> is FIRST-ARG-WRONG-TYPE TOP, while <BACK (1 2)> and
+# <BACK (1 2) 1> are SECOND-ARG-WRONG-TYPE BACK -- the AMOUNT is what a LIST
+# cannot supply.
+def _no_back(who, err):
+    e = MDLError(err, T.Atom(who))
+    e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
+    return e
 
 
 @subr("TOP")
@@ -143,23 +179,23 @@ def s_top(interp, args):
     o = args[0]
     if isinstance(o, _STRUCT):
         if getattr(o, "primtype", None) == T.LIST_PT:
-            raise MDLError(_E_LIST_BACK, o)
+            raise _no_back("TOP", "FIRST-ARG-WRONG-TYPE")
         return o.top()
-    raise MDLError(_E_NONSTRUC, o)
+    raise _argerr("FIRST-ARG-WRONG-TYPE", "TOP")
 
 
 @subr("BACK")
 def s_back(interp, args):
     o = args[0]
-    n = args[1].value if len(args) > 1 else 1
+    n = _count_arg(args, 1, "BACK", "SECOND-ARG-WRONG-TYPE")
     if isinstance(o, _STRUCT):
         if getattr(o, "primtype", None) == T.LIST_PT:
-            raise MDLError(_E_LIST_BACK, o)
+            raise _no_back("BACK", "SECOND-ARG-WRONG-TYPE")
         try:
             return o.back(n)
         except IndexError as e:
             raise MDLError(str(e), o)
-    raise MDLError(_E_NONSTRUC, o)
+    raise _argerr("SECOND-ARG-WRONG-TYPE", "BACK")
 
 
 @subr("NTH")
@@ -177,7 +213,7 @@ def s_nth(interp, args):
             from .interrupts import monitor_read
             monitor_read(interp, o, i)
         return o.nth(i)
-    raise MDLError(_E_NONSTRUC, o)
+    raise _argerr("FIRST-ARG-WRONG-TYPE", "NTH")
 
 
 def _in_range(o, i):
@@ -260,8 +296,10 @@ def s_put(interp, args):
 @subr("PUTREST")
 def s_putrest(interp, args):
     o, rest = args[0], args[1]
-    if not isinstance(o, T._Seq) or not isinstance(rest, T._Seq):
-        raise MDLError(_E_NONSTRUC, o)
+    if not isinstance(o, T._Seq):
+        raise _argerr("FIRST-ARG-WRONG-TYPE", "PUTREST")
+    if not isinstance(rest, T._Seq):
+        raise _argerr("SECOND-ARG-WRONG-TYPE", "PUTREST")
     # primit.mcr310's PUTREST checks BOTH args: CAIE A,P2WORD / JRST WTYP1
     # for the first, then the same for the second -- a LIST's cdr must be a
     # LIST, and a VECTOR there is SECOND-ARG-WRONG-TYPE (MDL 55 oracle,
@@ -381,8 +419,8 @@ def s_substruc(interp, args):
     form is what LEX uses to fill its fixed-size word buffers.
     """
     o = args[0]
-    rest = args[1].value if len(args) > 1 else 0
-    amount = args[2].value if len(args) > 2 else _len(o) - rest
+    rest = _count_arg(args, 1, "SUBSTRUC", "ARG-WRONG-TYPE", 0)
+    amount = _count_arg(args, 2, "SUBSTRUC", "ARG-WRONG-TYPE", _len(o) - rest)
     dest = args[3] if len(args) > 3 else None
     # The slice must lie within the source: MDL 55 wants rest + amount <=
     # <LENGTH src> and signals OUT-OF-BOUNDS otherwise, where a Python slice
@@ -453,15 +491,21 @@ def s_string(interp, args):
         elif isinstance(a, T.Character):
             out.append(a.ch)
         else:
-            raise MDLError("STRING needs STRINGs/CHARACTERs", a)
+            # the 55: ARG-WRONG-TYPE STRING -- no position, like the other
+            # variadic constructors (2026-08-16)
+            raise MDLError("ARG-WRONG-TYPE", a)
     return T.String("".join(out))
 
 
-def _ielems(interp, args):
+def _ielems(interp, args, who="ILIST"):
     """N elements: if the init is a FORM/applicable it is evaluated once *per
     element* (MDL idiom <IVECTOR 10 '<...>> -> 10 distinct objects); otherwise
-    the single init value is reused."""
-    n = args[0].value
+    the single init value is reused.
+
+    The count is CHECKED: MDL 55 (2026-08-16) answers ARG-WRONG-TYPE ILIST /
+    IVECTOR / IUVECTOR / ISTRING to a non-FIX, where pymdl used to die of a
+    Python TypeError."""
+    n = _count_arg(args, 0, who, "ARG-WRONG-TYPE", 0)
     if n < 0:
         # stbuil.mcr003's BADNUM (:1657): a negative count is its own error
         raise MDLError("NEGATIVE-ARGUMENT", args[0])
@@ -479,17 +523,17 @@ def _ielems(interp, args):
 
 @subr("ILIST")
 def s_ilist(interp, args):
-    return T.List(_ielems(interp, args))
+    return T.List(_ielems(interp, args, "ILIST"))
 
 
 @subr("IVECTOR")
 def s_ivector(interp, args):
-    return T.Vector(_ielems(interp, args))
+    return T.Vector(_ielems(interp, args, "IVECTOR"))
 
 
 @subr("IUVECTOR")
 def s_iuvector(interp, args):
-    return T.Uvector(_ielems(interp, args))
+    return T.Uvector(_ielems(interp, args, "IUVECTOR"))
 
 
 @subr("ISTORAGE")
@@ -498,7 +542,7 @@ def s_istorage(interp, args):
     PRIMTYPE, "always pointed to by something internal to MDL and thus never
     garbage-collectible" (ch22.2.2).  The interpreter keeps a strong reference
     so it truly cannot be collected."""
-    st = T.Uvector(_ielems(interp, args))
+    st = T.Uvector(_ielems(interp, args, "ISTORAGE"))
     st.type_name = "STORAGE"
     st.primtype = "STORAGE"
     interp.__dict__.setdefault("_storages", []).append(st)
@@ -507,23 +551,23 @@ def s_istorage(interp, args):
 
 @subr("ITUPLE")
 def s_ituple(interp, args):
-    """The era's is a DUMMY sharing TUPLE's NOT-IN-AUX-LIST error
+    """The era's is a DUMMY sharing TUPLE's NOT-IN-ARG-LIST error
     (eval.mcr111:1294's MFUNCTIO ITUPLE / JRST TUPLE).  The implicit-tuple
     construction happens in the binder (eval._eval_param_init) when the call
     is the whole OPTIONAL/AUX initialiser (ch9.2.2)."""
-    raise MDLError("NOT-IN-AUX-LIST", T.Atom("ITUPLE"))
+    raise MDLError("NOT-IN-ARG-LIST", T.Atom("ITUPLE"))
 
 
 @subr("IFORM")
 def s_iform(interp, args):
     """<IFORM n [init]> — an implicit FORM of n elements, analogous to ILIST
     (the init is EVAL'd once per element if applicable) (ch7.5.5)."""
-    return T.Form(_ielems(interp, args))
+    return T.Form(_ielems(interp, args, "IFORM"))
 
 
 @subr("ISTRING")
 def s_istring(interp, args):
-    n = args[0].value
+    n = _count_arg(args, 0, "ISTRING", "ARG-WRONG-TYPE", 0)
     if n < 0:
         raise MDLError("NEGATIVE-ARGUMENT", args[0])
     # 7.5.4: with no expression, a STRING of ^@ (NUL) characters, not spaces;
@@ -543,9 +587,19 @@ def s_grow(interp, args):
     a PRIMTYPE VECTOR/UVECTOR vu (a negative count removes from that end), in
     place; return the whole (TOPped) result.  vu itself keeps referring to its
     original elements, now embedded in the grown storage (ch7.6.3.1)."""
+    if len(args) < 3:
+        e = MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom("GROW"))
+        e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"),
+                       T.Atom("GROW")]
+        raise e
     vu = args[0]
-    end = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
-    beg = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else 0
+    # the 55 checks the amounts: <GROW (1 2) "A" 0> is SECOND-ARG-WRONG-TYPE
+    # GROW (2026-08-16), where pymdl treated a non-FIX as 0 and grew nothing
+    end = _count_arg(args, 1, "GROW", "SECOND-ARG-WRONG-TYPE", 0)
+    # ... and the THIRD by its own name: <GROW [1] 1 "A"> is
+    # THIRD-ARG-WRONG-TYPE GROW on the 55 (2026-08-16), where <GROW (1 2)
+    # "A" 0> is SECOND -- the atom follows the POSITION, not the SUBR
+    beg = _count_arg(args, 2, "GROW", "THIRD-ARG-WRONG-TYPE", 0)
     if not isinstance(vu, T._Seq) or isinstance(vu, (T.String,)):
         raise MDLError("GROW needs a VECTOR or UVECTOR", vu)
     T.check_not_pure(vu.store)               # a PURIFYed structure is read-only
