@@ -602,7 +602,7 @@ def apply(interp, app, arg_forms, call_form=None):
             _R.pop(interp, rec)
     if type(app) is T.Function:
         if app.type_name == "MACRO":
-            return _apply_macro(interp, app, arg_forms)
+            return _apply_macro(interp, app, arg_forms, call_form)
         return _apply_function(interp, app, arg_forms, raw=True, call_form=call_form)
     if type(app) is T.Closure:
         bound = []
@@ -613,9 +613,10 @@ def apply(interp, app, arg_forms, call_form=None):
         finally:
             for name, bid in reversed(bound):
                 interp.unbind(name, bid)
-    if getattr(app, "type_name", None) in ("FUNCTION", "MACRO") \
-            and isinstance(app, T._Seq):
-        # a LIST CHTYPEd to FUNCTION/MACRO (6.3.4): the same data, applied
+    if getattr(app, "type_name", None) == "MACRO" and isinstance(app, T._Seq):
+        return _apply_macro(interp, app, arg_forms, call_form)
+    if getattr(app, "type_name", None) == "FUNCTION" and isinstance(app, T._Seq):
+        # a LIST CHTYPEd to FUNCTION (6.3.4): the same data, applied
         return apply(interp, _as_function(app), arg_forms, call_form=call_form)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
@@ -796,8 +797,9 @@ def apply_evaluated(interp, app, args):
         finally:
             for name, bid in reversed(bound):
                 interp.unbind(name, bid)
-    if getattr(app, "type_name", None) in ("FUNCTION", "MACRO") \
-            and isinstance(app, T._Seq):
+    if getattr(app, "type_name", None) == "MACRO" and isinstance(app, T._Seq):
+        return _apply_macro(interp, app, args)
+    if getattr(app, "type_name", None) == "FUNCTION" and isinstance(app, T._Seq):
         return apply_evaluated(interp, _as_function(app), args)
     if type(app) is T.Offset:
         return _apply_index(interp, app.index, list(args), app.decl)
@@ -1116,15 +1118,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
 
 
 def _macro_applicable(mac):
-    """A MACRO built around an already-applicable object rather than a FUNCTION
-    body (ch17): a MACRO is PRIMTYPE LIST holding one applicable, so a compiled
-    package's MACRO holds an RSUBR -- `<1 ,IF>` in the era MDLLIB MACROS is
-    `#RSUBR [... IF #DECL ("VALUE" FORM "ARGS" ANY) COND]`.  Stored that way,
-    what a FUNCTION would call its arglist IS the applicable.  Returns it, or
-    None for an ordinary FUNCTION-bodied macro."""
-    spec = getattr(mac, "arglist", None)
-    if getattr(spec, "type_name", None) in T._RSUBR_TYPES or type(spec) is T.Subr:
-        return spec
+    """The applicable a MACRO holds (ch17.2): a MACRO is PRIMTYPE LIST with
+    ONE element, the applicable that computes the expansion -- a FUNCTION
+    from DEFMAC (the 55 prints ``#MACRO (#FUNCTION (() ...))``), or an RSUBR
+    in a compiled package (`<1 ,IF>` in the era MDLLIB MACROS is `#RSUBR
+    [... IF #DECL ("VALUE" FORM "ARGS" ANY) COND]`).  A LIST retyped to
+    MACRO by hand holds whatever it holds."""
+    items = getattr(mac, "items", None)
+    if items:
+        first = items[0]
+        if T.is_applicable(first):
+            return first
     return None
 
 
@@ -1156,62 +1160,47 @@ def _decl_args_split(app):
     return None
 
 
-def _expand_macro(interp, mac: T.Function, raw_args):
-    """The FIRST EVAL of a MACRO (ch17): bind params to the UNevaluated args,
-    evaluate the body, and return the expansion -- WITHOUT the second EVAL.
-    EXPAND uses this; _apply_macro adds the second EVAL."""
+def _top_level_env(interp):
+    """The environment a MACRO's first EVAL runs in (17.2.2): only top-level
+    bindings are visible (threshold 0), plus whatever the expansion itself
+    binds (frames newer than now).  Same machinery as ``<EVAL form env>``."""
+    interp._env_ctx.append((0, interp._now_seq(),
+                            interp.__dict__.get("_current_process")))
+
+
+def _expand_macro(interp, mac, raw_args, call_form=None):
+    """The FIRST EVAL of a MACRO (ch17.2): apply the applicable it holds to
+    the argument FORMS -- evaluating each one the applicable does not QUOTE,
+    IN A TOP-LEVEL ENVIRONMENT (17.2.2, witnessed on the 55: with <SET Z
+    100> at top level and <DEFINE FZ (Z) <MZ>>, <FZ 5> expands to 100) --
+    and return the expansion, WITHOUT the second EVAL.  EXPAND uses this;
+    _apply_macro adds the second EVAL."""
     app = _macro_applicable(mac)
-    if app is not None:                  # compiled macro: apply it, unevaluated
+    if app is None:
+        raise MDLError("BAD-USE-OF-MACRO", mac)
+    _top_level_env(interp)
+    try:
+        if type(app) is T.Function and app.type_name != "MACRO":
+            return _apply_function(interp, app, list(raw_args), raw=True,
+                                   call_form=call_form)
+        # a compiled macro: its DECL says how many arguments precede the
+        # "ARGS" LIST; the era's own MACROS package hands them unevaluated
         n = _decl_args_split(app)
         args = (list(raw_args) if n is None
                 else list(raw_args[:n]) + [T.List(list(raw_args[n:]))])
         return apply_evaluated(interp, app, args)
-    spec = mac.arglist
-    params = spec.items if isinstance(spec, T._Seq) else []
-    bound = []
-    try:
-        mode = "required"
-        ai = 0
-        i = 0
-        while i < len(params):
-            p = params[i]; i += 1
-            if isinstance(p, T.String) and p.value in _MARKERS:
-                mode = _MARKER_ALIAS.get(p.value, p.value)
-                continue
-            name, default, _q = _param_parts(p)
-            if mode in ("required", "OPTIONAL"):
-                if ai < len(raw_args):
-                    bound.append((name, interp.bind(name, raw_args[ai]))); ai += 1
-                elif mode == "OPTIONAL":
-                    val = _eval_param_init(interp, default) if default is not None else UNASSIGNED
-                    bound.append((name, interp.bind(name, val)))
-                else:
-                    raise MDLError(f"too few arguments to MACRO (need {name})")
-            elif mode in ("AUX", "EXTRA"):
-                val = _eval_param_init(interp, default) if default is not None else UNASSIGNED
-                bound.append((name, interp.bind(name, val)))
-            elif mode in ("ARGS", "TUPLE"):
-                bound.append((name, interp.bind(name, T.List(list(raw_args[ai:])))))
-                ai = len(raw_args)
-        expansion = T.EMPTY_FALSE
-        for b in mac.body:
-            if getattr(b, "type_name", None) == "DECL":
-                continue
-            expansion = evaluate(interp, b)
     finally:
-        for name, bid in reversed(bound):
-            interp.unbind(name, bid)
-    return expansion
+        interp._env_ctx.pop()
 
 
-def _apply_macro(interp, mac: T.Function, raw_args):
+def _apply_macro(interp, mac, raw_args, call_form=None):
     """Apply a MACRO: expand it (first EVAL) then EVAL the expansion (ch17)."""
     if interp.__dict__.get("_resumable"):
         from . import resume as _R
         with _R.opaque(interp):              # expansion state is unrecorded
-            expansion = _expand_macro(interp, mac, raw_args)
+            expansion = _expand_macro(interp, mac, raw_args, call_form)
         return evaluate(interp, expansion)
-    return evaluate(interp, _expand_macro(interp, mac, raw_args))
+    return evaluate(interp, _expand_macro(interp, mac, raw_args, call_form))
 
 
 def _param_parts(p):

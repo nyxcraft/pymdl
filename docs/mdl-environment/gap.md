@@ -24,11 +24,11 @@ the bridge maps only the self-page case.
 Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
-**Recurring roots** (each closes several lines): the DECL pattern subset;
-the macro expansion environment.  (Closed 2026-08-15: per-SUBR FRAMEs + the
-internal-error LISTEN, TYPE-as-how dispatch, the association plumbing, the
-INTERRUPTS bindings and process transfers, the argument-validation
-cluster, the reader/printer forms -- reports/2026-08-15-round{1..6}-*.md.)
+**Recurring roots**: the DECL pattern subset.  (Closed 2026-08-15:
+per-SUBR FRAMEs + the internal-error LISTEN, TYPE-as-how dispatch, the
+association plumbing, the INTERRUPTS bindings and process transfers, the
+argument-validation cluster, the reader/printer forms, the macro
+expansion environment -- reports/2026-08-15-round{1..7}-*.md.)
 
 - **ch11.** conversion I/O ignores the LVALs of INCHAN/OUTCHAN; IMAGE
   ignores its channel; FLATSIZE hangs on self-reference; EOF default is a
@@ -47,10 +47,6 @@ cluster, the reader/printer forms -- reports/2026-08-15-round{1..6}-*.md.)
   pattern not rejected; GET-DECL of a MANIFEST slot isn't the ATOM
   MANIFEST; GDECL doesn't make GBOUND? true.
 - **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
-- **ch17.** MACRO is a 2-element LIST, not `#MACRO (#FUNCTION ...)`;
-  expansion runs in the dynamic environment (era: top-level bindings),
-  EXPAND at top level empties genuine LVALs, DEFMAC parameters
-  unevaluated.
 - **ch21.** ACTIVATE-CHARS answers `""` while ^G/^S work (not in release
   55 at all); preinstalled CHAR handler's PROCESS slot is FIX 0.
 - **appendix 5.** OUTCHAN as ch11.

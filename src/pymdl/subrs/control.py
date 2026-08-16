@@ -182,9 +182,13 @@ def f_defmac(interp, forms):
     if not _redefine_gate(interp, name):
         return T.False_()
     fn = _make_function(forms[1:])
-    fn.type_name = "MACRO"
     fn._defname = name
-    interp.setg(name.name, fn, name.oblist)
+    # 17.2: a MACRO is PRIMTYPE LIST holding ONE applicable -- the 55 prints
+    # <DEFMAC MZ () ...> as #MACRO (#FUNCTION (() ...)), <LENGTH ,MZ> = 1
+    mac = T.List([fn])
+    mac.type_name = "MACRO"
+    mac._defname = name
+    interp.setg(name.name, mac, name.oblist)
     return name
 
 
@@ -525,21 +529,19 @@ def s_expand(interp, args):
     otherwise just evaluate FORM.  Done in a top-level environment so identical
     invocations expand identically."""
     form = args[0] if args else T.False_()
-    saved = interp.lvals
-    interp.lvals = {}                              # top-level environment
-    try:
-        if isinstance(form, T.Form) and form.items:
-            fn = form.items[0]
-            if isinstance(fn, T.Atom):
-                try:
-                    fn = interp.gval(fn.name, fn.oblist)
-                except Exception:
-                    fn = None
-            if isinstance(fn, T.Function) and fn.type_name == "MACRO":
-                return _ev._expand_macro(interp, fn, form.items[1:])
-        return _ev.evaluate(interp, form)
-    finally:
-        interp.lvals = saved
+    if isinstance(form, T.Form) and form.items:
+        fn = form.items[0]
+        if isinstance(fn, T.Atom):
+            try:
+                fn = interp.gval(fn.name, fn.oblist)
+            except Exception:
+                fn = None
+        if getattr(fn, "type_name", None) == "MACRO":
+            # _expand_macro runs the first EVAL in the top-level environment
+            # itself (17.2.2) -- top-level SETs stay visible, unlike the
+            # older "empty every binding" stand-in
+            return _ev._expand_macro(interp, fn, form.items[1:], form)
+    return _ev.evaluate(interp, form)
 
 
 @subr("SETG")
