@@ -62,6 +62,23 @@ def _is_constituent(c: str) -> bool:
 _DEFAULT_OBLISTS = ("INITIAL", "ROOT")
 
 
+def _uniform(items):
+    """stbuil's WRNGUT at construction: a ![...!] read whose elements are not
+    all of one TYPE is TYPES-DIFFER-IN-UNIFORM-VECTOR (the 55: ![1 .A!] --
+    a FIX and a FORM -- errors in READ).  A ReadEval element (%...) is
+    whatever it evaluated to; comments are not elements."""
+    if len(items) > 1:
+        t0 = getattr(items[0], "type_name", None)
+        for it in items[1:]:
+            if getattr(it, "type_name", None) != t0:
+                from .env import MDLError
+                e = MDLError("TYPES-DIFFER-IN-UNIFORM-VECTOR", it)
+                e._era_args = [T.Atom("TYPES-DIFFER-IN-UNIFORM-VECTOR", "ERRORS"),
+                               T.Atom("READ")]
+                raise e
+    return items
+
+
 def _intern(ob, name: str) -> "T.Atom":
     """Find-or-create the atom NAME in OBLIST ``ob`` (one atom per pname/oblist).
     The find is the lineage's ILOOK (Oblist.find): the ITS personality walks
@@ -550,7 +567,7 @@ class Reader:
                         return struct
                 if closed or self.s[self.i] == "]":   # tolerate a plain ']' close
                     self.i += 2 if closed else 1
-                    struct = T.Uvector(items)
+                    struct = T.Uvector(_uniform(items))
                     if comments:
                         self._attach_comments(struct, comments)
                     return struct

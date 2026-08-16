@@ -99,6 +99,11 @@ def s_div(interp, args):
 def s_mod(interp, args):
     if len(args) != 2:
         raise MDLError("MOD needs 2 arguments")
+    # 3.1: MOD "requires FIXes" -- a FLOAT is FIRST/SECOND-ARG-WRONG-TYPE (the 55)
+    if not (isinstance(args[0], T.Fix) and args[0].type_name == "FIX"):
+        raise MDLError("FIRST-ARG-WRONG-TYPE", args[0])
+    if not (isinstance(args[1], T.Fix) and args[1].type_name == "FIX"):
+        raise MDLError("SECOND-ARG-WRONG-TYPE", args[1])
     a, _ = _num(args[0]); b, _ = _num(args[1])
     if b == 0:
         raise MDLError("MOD by zero")
@@ -176,6 +181,9 @@ _MASK36 = _MOD - 1
 def _ubits(o):
     if isinstance(o, T.Character):
         return ord(o.ch) & _MASK36
+    if isinstance(o, T.Float):                # a FLOAT is PRIMTYPE WORD too (18.1):
+        w = getattr(o, "_word", None)         # its bits, as the 55's <ANDB 1.0 3>
+        return (w if w is not None else T.float_to_word(o.value)) & _MASK36
     v = getattr(o, "value", None)
     if isinstance(v, int):
         return v & _MASK36

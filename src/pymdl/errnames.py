@@ -174,6 +174,17 @@ ERROR_NAMES = (
 # machine (the in-process PDP-10 bridge, the Python substrate, the library
 # plumbing) signal with these, interned in ERRORS on first use exactly as
 # new era code added its own names (16.6).
+# Names the MDL 55 image's own ERRORS oblist holds beyond appendix 4
+# (<MAPF ... <ERRORS>> on ts.mud55, 2026-08-15) -- the package system's and
+# the compiler-world's own atoms; interned so NAME!-ERRORS references unify.
+ERROR_NAMES = ERROR_NAMES + (
+    "ALREADY-USED-ELSEWHERE", "ARGUMENT-NOT-A-GROUP", "BAD-CALL-TO-INTERNAL-RSUBR",
+    "CAN-NOT-BE-DUMPED", "CANT-PPRINT", "CANT-PRINT-INTERNAL-RSUBR",
+    "CANT-PURIFY-RSUBR-WITH-IMPURE-LOCATION", "CANT-PURIFY-RSUBR-WITHOUT-GLUE-BITS",
+    "NOT-FOUND", "NOT-IN-PACKAGE-OR-COLLECTION", "NOT-PACKAGE-OR-COLLECTION",
+    "UNKNOWN-SYMBOL", "UNKNOWN-TYPE", "UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION",
+)
+
 PYMDL_ERROR_NAMES = (
     "ABNORMAL-MACHINE-EXIT",
     "ATTEMPT-TO-SUICIDE-TO-MAIN",

@@ -264,8 +264,11 @@ def _eval_as(interp, obj, tn, t=None):
     if tn == "UVECTOR" and isinstance(obj, T.Uvector):
         r = _eval_framed(interp, obj, _eval_uvector_literal, interp, obj)
         return r if obj.type_name == "UVECTOR" else r.chtype(obj.type_name)
-    if tn == "SEGMENT":                     # reader Segment or CHTYPE'd-to-SEGMENT
-        return _segment_value(interp, obj)
+    if tn == "SEGMENT":
+        # a SEGMENT evaluates only INSIDE a structure or a FORM's arguments
+        # (7.7 / 8.4); on its own it is ILLEGAL-SEGMENT (the 55: !.ARF at top
+        # level -> *ERROR* ILLEGAL-SEGMENT EVAL)
+        raise MDLError("ILLEGAL-SEGMENT", obj)
     if t is T.ReadEval:
         return evaluate(interp, obj.obj)
     return obj
@@ -344,7 +347,13 @@ def _eval_vector_literal(interp, obj):
 
 
 def _eval_uvector_literal(interp, obj):
-    return T.Uvector(_eval_seq(interp, obj.items))
+    vals = _eval_seq(interp, obj.items)
+    if len(vals) > 1:                       # stbuil's WRNGUT: one TYPE throughout
+        t0 = getattr(vals[0], "type_name", None)
+        for v in vals[1:]:
+            if getattr(v, "type_name", None) != t0:
+                raise MDLError("TYPES-DIFFER-IN-UNIFORM-VECTOR", v)
+    return T.Uvector(vals)
 
 
 def _eval_list_literal(interp, items):
@@ -668,6 +677,23 @@ def apply(interp, app, arg_forms, call_form=None):
     raise MDLError("not applicable", app)
 
 
+def _check_evaluated_apply(fn):
+    """9.2: a FUNCTION applied to ALREADY-EVALUATED arguments (APPLY, MAPF)
+    cannot want them unevaluated: a QUOTEd parameter, "ARGS" or "CALL" is
+    MEANINGLESS-PARAMETER-DECLARATION (the 55, for APPLY and MAPF alike)."""
+    spec = fn.arglist
+    for p in (spec.items if isinstance(spec, T._Seq) else ()):
+        if isinstance(p, T.String) and p.value in ("ARGS", "CALL"):
+            raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
+        if isinstance(p, T.Form) and p.items and isinstance(p.items[0], T.Atom) \
+                and p.items[0].name == "QUOTE":
+            raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
+        if isinstance(p, T._Seq) and not isinstance(p, T.Form) and p.items \
+                and isinstance(p.items[0], T.Form) and p.items[0].items \
+                and getattr(p.items[0].items[0], "name", None) == "QUOTE":
+            raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
+
+
 def _as_function(obj):
     """A FUNCTION/MACRO object over the data of a LIST CHTYPEd to that TYPE."""
     fn = T.Function(list(obj.items))
@@ -706,12 +732,12 @@ def _apply_index(interp, idx, args, decl=None):
     if getattr(struct, "type_name", None) == "OBLIST" and len(args) < 2:
         buckets = struct.items                    # PRIMTYPE UVECTOR of buckets
         if not (1 <= idx <= len(buckets)):
-            raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)
+            raise MDLError("OUT-OF-BOUNDS", struct)
         return buckets[idx - 1]
     if isinstance(struct, (T._Seq, T.String)):
         from .subrs.struc import _in_range        # circular-LIST-safe (ch7.8)
         if not _in_range(struct, idx):
-            raise MDLError("NTH-REST-PUT-OUT-OF-RANGE", struct)   # appendix-4
+            raise MDLError("OUT-OF-BOUNDS", struct)   # the 55's name
     elif not isinstance(struct, T._Seq):
         raise MDLError("NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK",
                        struct)
@@ -741,16 +767,9 @@ def apply_evaluated(interp, app, args):
                 return _apply_as_type(interp, app, how.name, list(args))
             return apply_evaluated(interp, how, [app] + list(args))
     if type(app) is T.Fsubr:
-        fr = _push_frame(interp, _funct_atom(app), [T.List(list(args))])
-        try:
-            if interp.__dict__.get("_resumable"):
-                from . import resume as _R
-                if app.fn not in _R.TRANSPARENT:  # honest opacity (as apply)
-                    return _run_framed(interp, fr, _opaque_call, interp,
-                                       app.fn, args)
-            return _run_framed(interp, fr, app.fn, interp, args)   # rare
-        finally:
-            _pop_frame(interp, fr)
+        # 9.5 / appendix 4: an FSUBR cannot be APPLYed to evaluated arguments
+        # (the 55: <APPLY ,QUOTE 1> is APPLY-OR-STACKFORM-OF-FSUBR APPLY)
+        raise MDLError("APPLY-OR-STACKFORM-OF-FSUBR", app)
     if type(app) is T.Subr:
         vals = list(args)
         fr = _push_frame(interp, _funct_atom(app), vals)
@@ -766,6 +785,7 @@ def apply_evaluated(interp, app, args):
     if type(app) is T.Function:
         if app.type_name == "MACRO":
             return _apply_macro(interp, app, args)
+        _check_evaluated_apply(app)
         return _apply_function(interp, app, list(args), raw=False)
     if type(app) is T.Closure:                     # ch9.11: rebind captures, then apply
         bound = []
@@ -948,7 +968,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 binds.append((name, "default", default))
             elif mode == "ARGS":
                 forms = [as_raw(it) for it in items[ai:]]
-                binds.append((name, "val", T.List(forms)))
+                # 9.5: "the LIST is a REST of the invoking FORM" -- shared,
+                # not copied: a PUT into it changes the caller's code (the
+                # 55: <ASH 99 BBB> after the callee's PUT)
+                if raw and call_form is not None and isinstance(call_form, T._Seq) \
+                        and not any(is_seg(it) or it[0] == "val" for it in items[ai:]):
+                    rest = call_form.view(ai + 1)
+                    rest = rest._share_as("LIST") if isinstance(rest, T._ConsList) \
+                        else T.List(forms)
+                    binds.append((name, "val", rest))
+                else:
+                    binds.append((name, "val", T.List(forms)))
                 argvals.extend(forms); ai = len(items)
             elif mode == "TUPLE":
                 vals = []                    # evaluated rest; SEGMENTs splice in
@@ -979,6 +1009,11 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 push(name, _eval_param_init(interp, pay) if pay is not None else UNASSIGNED)
             else:
                 push(name, pay)
+        # 10.1.2: a bare AGAIN/RETURN reaches only a PROG/REPEAT "within the
+        # current function": the era's binder leaves LPROG\ !-INTERRUPTS
+        # unassigned for the body (the 55: <ASSIGNED? LPROG\ !-INTERRUPTS>
+        # inside a FUNCTION called from a PROG is #FALSE)
+        push("LPROG ", UNASSIGNED)
 
         act.funct = getattr(fn, "_defname", None)        # (the DEFINEd name)
         act.args = T.Vector(argvals).chtype("TUPLE")

@@ -443,8 +443,8 @@ def test_ch23_names_and_exits():
         ('<TYPE <TIME>>', 'FLOAT'),                   # CPU seconds
         ('<UNAME>', '"player"'),
         ('<XUNAME>', '"player"'),                     # == UNAME on Tenex/TOPS-20
-        ('<JNAME>', '"mdl"'),
-        ('<XJNAME>', '"mdl"'),
+        ('<JNAME>', '"MDL"'),               # 23.2: SIXBIT -- uppercase (the 55: "MAIN")
+        ('<XJNAME>', '"MDL"'),
         ('<LOGOUT>', '#FALSE ()'),                    # not top-level
         ('<VALRET "x">', '#FALSE ()'),                # no superior
         ('<DEMSIG "d">', '#FALSE ()'),                # no daemon
@@ -1406,13 +1406,13 @@ def test_appendix4_error_names():
         return evaluate(ip, Reader(s, ip).read())
     errs = get_oblist(ip, "ERRORS").table
     for nm in ("CANT-CHTYPE-INTO", "ARGUMENT-OUT-OF-RANGE", "ATOM-ALREADY-THERE",
-               "NTH-REST-PUT-OUT-OF-RANGE", "SECOND-ARG-WRONG-TYPE"):
+               "OUT-OF-BOUNDS", "SECOND-ARG-WRONG-TYPE"):
         assert nm in errs, nm
     # the condition signalled matches the canonical appendix-4 name
     cases = {
         '<MEMQ 1 2>': 'SECOND-ARG-WRONG-TYPE',
-        '<NTH (1 2) 9>': 'NTH-REST-PUT-OUT-OF-RANGE',
-        '<3 (1 2)>': 'NTH-REST-PUT-OUT-OF-RANGE',
+        '<NTH (1 2) 9>': 'OUT-OF-BOUNDS',
+        '<3 (1 2)>': 'OUT-OF-BOUNDS',
         '<REST 5>': 'NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK',
         '<MAPF <> ,LENGTH 5>': 'ARG-WRONG-TYPE',
     }
@@ -2108,7 +2108,9 @@ def test_ch7_iform_and_grow():
     assert run('.A') == '![1!]'                                  # the view is unchanged
     assert run('<SET D [9]> <LENGTH <GROW .D 1 2>>') == '65'     # 32 + 1 + 32 (VECTOR)
     assert run('.D') == '[9]' and run('<LENGTH .D>') == '1'
-    assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![2 3!]'   # removal isn't rounded
+    # a negative count is rounded up like any other ("-1 produces 0"): the
+    # 55 leaves <GROW [1 2 3] -1 0> as [1 2 3]; only a whole -X removes
+    assert run('<SET C ![1 2 3 4!]> <GROW .C -1 -1>') == '![1 2 3 4!]'
 
 
 def test_ch9_ituple_and_closure():
@@ -2982,7 +2984,7 @@ def test_appendix4_canonical_error_atoms():
     for src, want in (
             ('<CHTYPE 1 SUBR>', "CANT-CHTYPE-INTO!-ERRORS"),
             ('<+ 1 T>', "ARG-WRONG-TYPE!-ERRORS"),
-            ('<NTH (1 2) 99>', "NTH-REST-PUT-OUT-OF-RANGE!-ERRORS"),
+            ('<NTH (1 2) 99>', "OUT-OF-BOUNDS!-ERRORS"),
             ('<SPNAME 3>', "ARG-WRONG-TYPE!-ERRORS"),
             ('</ 1 0>', "OVERFLOW!-ERRORS"),
             ('<GO NOWHERE>', "NOT-IN-PROG!-ERRORS"),

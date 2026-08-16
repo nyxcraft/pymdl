@@ -18,7 +18,7 @@ raise a clear error rather than crashing.
 from __future__ import annotations
 
 from .. import types as T
-from ..env import MDLError
+from ..env import MDLError, ErretTransfer
 from .registry import subr
 from .. import eval as _ev
 
@@ -75,6 +75,25 @@ class _HandlerCall:
         self.requester, self.fn, self.args = requester, fn, args
 
 
+class _XferReq:
+    """Delivered to a suspended PROCESS instead of a RESUME value: raise this
+    transfer there (20.8: GO/RETURN/AGAIN/ERRET "given arguments which lie in
+    another PROCESS ... effectively restart the PROCESS of its argument")."""
+    __slots__ = ("exc",)
+
+    def __init__(self, exc):
+        self.exc = exc
+
+
+def transfer_into(interp, owner, exc):
+    """Restart *owner* (RESUMABLE) by raising *exc* -- a Return/Again/Go/
+    ErretTransfer whose target lies on its stack -- at its wake-up point;
+    the caller then waits as after a RESUME (the 55: <RETURN 99 .A2> with
+    .A2 P2's PROG activation restarts P2, whose later <RESUME 77 <MAIN>>
+    is the RETURN's value)."""
+    return _switch(interp, owner, _XferReq(exc))
+
+
 class _AbandonBreakseq(Exception):
     """A handler running in another PROCESS did a nonlocal exit there (DISMISS
     with an activation, ch21.7.3): the computation interrupted in THIS process is
@@ -111,7 +130,13 @@ def _proc_body(interp, proc, first_value):
     """A worker greenlet: apply the starter to its first value; when it returns,
     the PROCESS becomes DEAD and control passes to its resumer (ch20.5.2)."""
     try:
+        # 20.7: "the LVAL of THIS-PROCESS in a RUNABLE (new) PROCESS is what
+        # ME always returns" -- the process's own binding (the 55 answers
+        # PROCESS for <TYPE .THIS-PROCESS> in a starter)
+        interp.bind("THIS-PROCESS", proc)
         _run_breakseq(interp, proc)
+        if type(first_value) is _XferReq:
+            raise first_value.exc
         result = _ev.apply_evaluated(interp, proc.starter, [first_value])
         err = None
     except BaseException as e:                # propagate to the resumer
@@ -153,6 +178,8 @@ def _switch(interp, target, value):
     # back, and wait again for our real resumption.  A nonlocal exit from the
     # handler (DISMISS with an activation, ch21.7.3) propagates DOWN OUR stack --
     # the requester's interrupted computation is flagged abandoned.
+    if type(back) is _XferReq:               # restarted by a transfer (20.8)
+        raise back.exc
     while type(back) is _HandlerCall:
         hc = back
         from ..env import DismissTransfer
@@ -313,6 +340,13 @@ def _stepped_evaluate(interp, obj):
             if proc.dismiss_floor == d:
                 proc.dismiss_floor = None
         return result
+    except ErretTransfer as t:
+        # this EVAL's own frame is the target (a stepper's <ERRET v .TLF>
+        # into a frame it captured at an earlier break, 20.8): the EVAL
+        # returns v -- the era's frame return
+        if t.target is act:
+            return t.value
+        raise
     finally:
         if own:
             _ev._pop_frame(interp, act)

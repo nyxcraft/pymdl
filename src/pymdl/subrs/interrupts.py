@@ -206,6 +206,8 @@ def s_off(interp, args):
         putprop(interp, a.nth(1), getattr(a, "_aind", None) or _ind())  # remove assoc
         a.set(2, T.Fix(-1))
         return a
+    pre = not isinstance(a, T.String) or \
+        get_oblist(interp, "INTERRUPTS").table.get(a.value) is not None
     natom = _name_atom(interp, a)
     which = args[1] if len(args) > 1 else None
     item = _assoc_item(interp, natom, which)
@@ -223,7 +225,12 @@ def s_off(interp, args):
             if reg is not None:
                 reg.pop(_loc_key(which), None)
         return ih
-    return T.False_()
+    # nothing to turn off is an error (21.4; the 55: <OFF "QUUX"> -> *ERROR*
+    # "QUUX" NOT-HANDLED OFF; a name atom that exists precedes the string)
+    e = MDLError("NOT-HANDLED", a)
+    e._era_args = ([natom] if pre and isinstance(natom, T.Atom) else []) + \
+        [a, T.Atom("NOT-HANDLED", "ERRORS"), T.Atom("OFF")]
+    raise e
 
 
 @subr("ENABLE")

@@ -40,7 +40,9 @@ def _ipc_dir():
 
 
 def _ipc_path(n1, n2):
-    tag = hashlib.sha1(f"{n1}\0{n2}".encode()).hexdigest()[:16]
+    # ITS IPC names are SIXBIT (case-less, uppercase): "player mdl" and
+    # <UNAME>/<JNAME>'s "PLAYER"/"MDL" are the same channel
+    tag = hashlib.sha1(f"{n1.upper()}\0{n2.upper()}".encode()).hexdigest()[:16]
     return os.path.join(_ipc_dir(), f"ipc_{tag}.sock")
 
 
@@ -304,6 +306,6 @@ def drain_ipc(interp):
         # 6-arg form: append the addressee pair when the message was sent to a name
         # other than this process's UNAME/JNAME (ch23.4.2)
         on1, on2 = m.get("on1", ""), m.get("on2", "")
-        if (on1, on2) != (_uname(interp), _jname(interp)):
+        if (on1.upper(), on2.upper()) != (_uname(interp).upper(), _jname(interp).upper()):
             hargs += [T.String(on1), T.String(on2)]
         _fire(interp, ih, hargs)

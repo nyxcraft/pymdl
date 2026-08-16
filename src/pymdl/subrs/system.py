@@ -583,13 +583,14 @@ def s_uname(interp, args):
 @subr("JNAME")
 def s_jname(interp, args):
     """<JNAME> -> the process's job name (ch23.2); pymdl's IPC identity name2."""
-    return T.String(getattr(interp, "_jname", "mdl"))
+    # 23.2: a job name is SIXBIT -- <ASCII *40*>..<ASCII *137*>, no lowercase
+    return T.String(getattr(interp, "_jname", "MDL").upper())
 
 
 @subr("XJNAME")
 def s_xjname(interp, args):
     """<XJNAME> -> intended job name; == <JNAME> off ITS (ch23.2)."""
-    return T.String(getattr(interp, "_jname", "mdl"))
+    return T.String(getattr(interp, "_jname", "MDL").upper())
 
 
 # --- exits (ch23.3): no superior process here, so these report failure ---------
@@ -681,6 +682,11 @@ def s_gc(interp, args):
             out.write("GOUT %.3f\n" % (_time.monotonic() - t0))
     finally:
         interp._gc_explicit = False
+    # 21.8.4: "GC occurs just after every garbage collection" -- deliver the
+    # occurrence NOW (the 55 runs an <ON "GC" ...> handler before <GC>
+    # returns), not at the next EVAL poll
+    from .interrupts import _drain_gc
+    _drain_gc(interp)
     return T.Fix(n)
 
 

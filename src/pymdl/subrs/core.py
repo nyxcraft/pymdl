@@ -12,10 +12,14 @@ from .registry import subr
 
 @subr("SPNAME")
 def s_spname(interp, args):
+    """<SPNAME atom> -- the ATOM's PNAME as a STRING that shares its
+    storage (15.7.3): a PUT into it is ATTEMPT-TO-MUNG-ATOMS-PNAME."""
     a = args[0]
     if not isinstance(a, T.Atom):
         raise MDLError("SPNAME needs an ATOM", a)
-    return T.String(a.name)
+    s = T.String(a.name)
+    s._atom_pname = True
+    return s
 
 
 @subr("ATOM")
@@ -37,7 +41,11 @@ def s_atom(interp, args):
 
 @subr("PNAME")
 def s_pname(interp, args):
-    return s_spname(interp, args)
+    """<PNAME atom> -- a fresh copy of the ATOM's PNAME (15.7.3)."""
+    a = args[0]
+    if not isinstance(a, T.Atom):
+        raise MDLError("PNAME needs an ATOM", a)
+    return T.String(a.name)
 
 
 @subr("ASCII")

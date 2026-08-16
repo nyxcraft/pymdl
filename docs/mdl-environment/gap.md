@@ -25,28 +25,15 @@ Clean: chapters 13, 23, 24; appendix 2 (all 275 names, semantics
 spot-checked); appendixes 1, 4, 6-9.
 
 **Recurring roots** (each closes several lines): the DECL pattern subset;
-the INTERRUPTS bindings; the macro expansion environment; a handful of
-print forms.  (Closed 2026-08-15: per-SUBR FRAMEs + the internal-error
-LISTEN, TYPE-as-how dispatch, the association plumbing --
-reports/2026-08-15-round{1,2,3}-*.md.)
+the macro expansion environment; a handful of print forms.  (Closed
+2026-08-15: per-SUBR FRAMEs + the internal-error LISTEN, TYPE-as-how
+dispatch, the association plumbing, the INTERRUPTS bindings and process
+transfers, the argument-validation cluster --
+reports/2026-08-15-round{1,2,3,4,5}-*.md.)
 
-- **ch2-3.** MOD accepts FLOATs (era: FIRST-ARG-WRONG-TYPE); `1.2.345`
-  reads as two FLOATs (era: one ATOM `\1.2.345`); digit-heavy PNAMEs print
-  unescaped and re-read as FIX (era: `\123456789`).
-- **ch4-7.** `<NTH struct>` raises IndexError (era: defaults to 1); GROW
-  negative args not clamped to 0; ISTRING non-CHARACTER fill silently NULs
-  (era: SECOND-ARG-WRONG-TYPE); `![1 .A!]` not a READ error (era:
-  TYPES-DIFFER-IN-UNIFORM-VECTOR); bare `!.X` at top level returns the
-  value (era: ILLEGAL-SEGMENT); SUBSTRUC of a TUPLE gives TUPLE (era:
-  VECTOR); IBYTES third arg unevaluated; TUPLEs print `#TUPLE [...]`
-  (era: bare `[42]`); CHUTYPE lacks STORAGE-TYPES-DIFFER and retypes
-  interned ATOMs.
-- **ch8-9.** OR/OR? return a fresh FALSE, not the last FALSE seen;
-  "ARGS" copies the spine (PUTs don't reach the caller); APPLY of an
-  FSUBR / QUOTE-args FUNCTION doesn't error.
-- **ch10.** LPROG!-INTERRUPTS and LMAP!-INTERRUPTS never bound; BIND is
-  not transparent to bare AGAIN/RETURN; bare RETURN/AGAIN outside PROG
-  don't error (era: NOT-IN-PROG).
+- **ch2-3.** `1.2.345` reads as two FLOATs (era: one ATOM `\1.2.345`);
+  digit-heavy PNAMEs print unescaped and re-read as FIX (era: `\123456789`).
+- **ch7.** TUPLEs print `#TUPLE [...]` (era: bare `[42]`).
 - **ch11.** conversion I/O ignores the LVALs of INCHAN/OUTCHAN; IMAGE
   ignores its channel; FLATSIZE hangs on self-reference; EOF default is a
   quiet FALSE, not ERROR; SNAME is not SETG of SNM; `.OUTCHAN` not `==?`
@@ -57,38 +44,22 @@ reports/2026-08-15-round{1,2,3}-*.md.)
   not by ITS QLOOK's version sort over the FN2s (digit-trailing SIXBIT
   compare, no-digit names last for `>` -- reports/2026-08-15-its-semantics-
   from-the-sweep.md).
-- **ch12.** AT on a TUPLE gives LOCV (era: LOCA); GETPL default not
-  re-EVALed, GETL FIX-indicator no range error; LLOC ignores its env arg;
-  B-flag locatives print `#LOCD #OBJECT` (era: `#LOCD 10`).
+- **ch12.** GETPL default not re-EVALed, GETL FIX-indicator no range
+  error; LLOC ignores its env arg; B-flag locatives print `#LOCD #OBJECT`
+  (era: `#LOCD 10`).
 - **ch14.** QUOTEd-object patterns don't use =?; `[N pat ...]` repetition
   under-enforced; PUT-DECL on a value slot doesn't stick and MANIFEST
   pattern not rejected; GET-DECL of a MANIFEST slot isn't the ATOM
   MANIFEST; GDECL doesn't make GBOUND? true; OFFSETs print `#1 <...>` not
   `%<OFFSET 1 '<...>>`.
-- **ch15.** `<UTYPE <ROOT>>` errors (era: LIST); PUT into `<SPNAME atom>`
-  silently mutates a copy (era: ATTEMPT-TO-MUNG-ATOMS-PNAME).
 - **ch16.** ^S aborts to level 1 instead of returning T to `.LERR`.
 - **ch17.** MACRO is a 2-element LIST, not `#MACRO (#FUNCTION ...)`;
   expansion runs in the dynamic environment (era: top-level bindings),
   EXPAND at top level empties genuine LVALs, DEFMAC parameters
   unevaluated; `!`-character read-table slots never consulted; channel
   slot 18 radix ignored (era: `<PUT .INCHAN 18 8>` makes `10` read as 8).
-- **ch18.** FLOAT rejected by all bit ops (era: `<ANDB 1.0 3>` =
-  `#WORD *0*`); `<BITS 7.0>` leaks a raw TypeError.
-- **ch19.** one-arg `<TYPE-C unknown>` returns an unregistered TYPE-C
-  (era 55: TYPE-UNDEFINED error).
-- **ch20.** `.THIS-PROCESS` unbound in a new PROCESS; RETURN/GO/AGAIN/
-  ERRET into another PROCESS's activation errors instead of restarting it
-  (era: `<RETURN 99 .A2>` restarts P3); CHTYPE among FRAME/ENVIRONMENT/
-  ACTIVATION refused.
-- **ch21.** "GC" never fires after a real GC; `<OFF name>` with nothing to
-  turn off returns FALSE (era: NOT-HANDLED); ACTIVATE-CHARS answers `""`
-  while ^G/^S work (not in release 55 at all); preinstalled CHAR handler's
-  PROCESS slot is FIX 0.
-- **ch22.** `<SUBSTITUTE FIX FLOAT>` silently returns FLOAT (era:
-  SUBSTITUTE-TYPE-FOR-TYPE).
-- **ch23.** JNAME returns lowercase "mdl" (cosmetic).
-- **appendix 3.** `<CHTYPE 1 ILLEGAL>` succeeds (era: CANT-CHTYPE-INTO).
+- **ch21.** ACTIVATE-CHARS answers `""` while ^G/^S work (not in release
+  55 at all); preinstalled CHAR handler's PROCESS slot is FIX 0.
 - **appendix 5.** OUTCHAN as ch11.
 
 Manual wrong, pymdl right (era agrees with pymdl): `<CHTYPE <MAX> FIX>` =

@@ -746,6 +746,10 @@ def s_type_c(interp, args):
     WORD).  The optional primtype is a check / auto-NEWTYPEs an unknown type."""
     name = _type_name_of(args[0])
     _maybe_newtype(interp, name, args)
+    if len(args) < 2 and not (name in _BUILTIN_PRIMTYPE or name in interp.newtypes):
+        # the 55: one-arg TYPE-C of an unknown TYPE is TYPE-UNDEFINED (the
+        # manual's auto-NEWTYPE is a later release's)
+        raise MDLError("TYPE-UNDEFINED", args[0])
     return _make_type_c(interp, name, "TYPE-C", _type_code(interp, name))
 
 
@@ -842,6 +846,8 @@ def s_at(interp, args):
     if not (1 <= n <= struc.length()):
         raise MDLError(f"AT index {n} out of range", struc)
     loctype = _AT_LOCTYPE.get(struc.primtype, "LOCV")
+    if getattr(struc, "type_name", None) == "TUPLE":
+        loctype = "LOCA"                     # 12.1.1: a TUPLE's is a LOCA (the 55)
     return T.Locative("struct", struc, n, loctype)
 
 
@@ -911,6 +917,8 @@ def s_utype(interp, args):
         ut = getattr(uv, "_utype", None)     # IUVECTOR-set type, if any
         if ut:
             return T.Atom(ut)
+    if getattr(uv, "type_name", None) == "OBLIST":
+        return T.Atom("LIST")                # 15.1: a UVECTOR of LISTs (the 55)
     raise MDLError("UTYPE needs a UVECTOR with a determinable element type", uv)
 
 

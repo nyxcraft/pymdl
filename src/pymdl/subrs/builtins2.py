@@ -26,6 +26,9 @@ def word_val(o):
     their release-symbol address in ``word`` (see populate_subr_addresses)."""
     if isinstance(o, T.Character):
         return ord(o.ch) & _MASK36
+    if isinstance(o, T.Float):                # PRIMTYPE WORD: its bits (18.1)
+        w = getattr(o, "_word", None)
+        return (w if w is not None else T.float_to_word(o.value)) & _MASK36
     v = getattr(o, "value", None)
     if isinstance(v, int):
         return v & _MASK36
@@ -45,6 +48,11 @@ def s_bits(interp, args):
     """<BITS width right-edge> -> a BITS (ch18.2): a PDP-10 byte pointer, PRIMTYPE
     WORD, with size S=width (bits 6-11) and position P=right-edge (bits 0-5, i.e.
     the high 6 bits in MDL's right-to-left numbering)."""
+    if not (isinstance(args[0], T.Fix) and args[0].type_name == "FIX"):
+        raise MDLError("FIRST-ARG-WRONG-TYPE", args[0])       # 18.2: FIXes only
+    if len(args) > 1 and not (isinstance(args[1], T.Fix)
+                              and args[1].type_name == "FIX"):
+        raise MDLError("SECOND-ARG-WRONG-TYPE", args[1])
     width = args[0].value
     pos = args[1].value if len(args) > 1 else 0
     bp = ((pos & 0o77) << 30) | ((width & 0o77) << 24)
@@ -489,6 +497,10 @@ def canonical_args(interp, e, frame=None):
     from ..reader import _intern
     from .oblist import get_oblist
     errs_ob = get_oblist(interp, "ERRORS")
+    raw = getattr(e, "_era_args", None)
+    if raw is not None:                      # the SUBR spelled its own ERROR call
+        return [_intern(errs_ob, a.name) if isinstance(a, T.Atom)
+                and a.oblist == "ERRORS" else a for a in raw]
     era = getattr(e, "era", None)
     if era is not None:
         nm, var, obl, mode = era
@@ -580,8 +592,26 @@ def s_erret(interp, args):
             cur = interp.__dict__.get("_current_process")
             if (owner is not None and cur is not None and owner is not cur
                     and owner.state == "RESUMABLE"):
-                from .process import _switch
-                return _switch(interp, owner, value)
+                from .process import _switch, transfer_into
+                from .. import eval as _ev2
+                top = None
+                for f in reversed(_ev2.frames_of(interp, owner)):
+                    if not f.dead and not f.hidden:
+                        top = f
+                        break
+                if top is act or top is None or (
+                        act.funct is _ev2._EVAL_ATOM
+                        and getattr(owner, "stepping_by", None) is not None):
+                    # its topmost frame is where it sleeps (the RESUME): the
+                    # value arrives as that RESUME's -- how DEBUGR's MAIN-LOOP
+                    # resumes the stepped process via its TLF, the EVAL frame
+                    # of a 1STEP break (its break IS a RESUME in the era)
+                    return _switch(interp, owner, value)
+                # deeper: restart the process by making THAT frame return
+                # (20.8; the 55: <ERRET 99 .A3> into P3's PROG resumes P3)
+                if hasattr(tgt, "_activation") and not hasattr(tgt, "_frame"):
+                    return transfer_into(interp, owner, ReturnTransfer(act, value))
+                return transfer_into(interp, owner, ErretTransfer(act, value))
             if _ev.is_bottom(act):
                 raise MDLError("TOP-LEVEL-FRAME", T.Atom("ERRET"))   # TOPLOS
             if act.dead:                            # CHFSWP's validity check
@@ -954,9 +984,13 @@ def s_substitute(interp, args):
             if pn in restricted or po in restricted or on_stack:
                 raise MDLError("SUBSTITUTE: STRING/BYTES/LOCD/stack argument "
                                "needs matching PRIMTYPEs", new, old)
-        if (isinstance(new, T.Atom) and isinstance(old, T.Atom)
-                and new.name in interp.newtypes and old.name in interp.newtypes):
-            raise MDLError("SUBSTITUTE: one TYPE name for another", new, old)
+        if isinstance(new, T.Atom) and isinstance(old, T.Atom):
+            from .type_ops import _typeprim_of
+            if _typeprim_of(interp, new.name) is not None \
+                    and _typeprim_of(interp, old.name) is not None:
+                # 22.9.1: built-in TYPE names too (the 55: <SUBSTITUTE FIX
+                # FLOAT> is SUBSTITUTE-TYPE-FOR-TYPE)
+                raise MDLError("SUBSTITUTE-TYPE-FOR-TYPE", new, old)
         _substitute_sweep(interp, new, old)
         _substitute_python_sweep(new, old, skip_codes={
             s_substitute.fn.__code__ if hasattr(s_substitute, "fn")
@@ -1356,9 +1390,15 @@ def s_ibytes(interp, args):
     each ELEMENT (default 0)."""
     size = args[0].value
     length = args[1].value
-    e = args[2] if len(args) > 2 else None
-    ev = (e.value & ((1 << size) - 1)) if isinstance(e, T.Fix) else 0
-    return T.Bytes([T.Fix(ev) for _ in range(length)], size)
+    mask = (1 << size) - 1
+    if len(args) < 3:
+        return T.Bytes([T.Fix(0) for _ in range(length)], size)
+    # 7.7: like ILIST/IVECTOR, an expression element is EVALuated once per
+    # byte (the 55: <IBYTES 3 9 '<SET A <+ .A 1>>> is #3 {1 2 3 4 5 6 7 0 1})
+    from .struc import _ielems
+    vals = _ielems(interp, [args[1], args[2]])
+    return T.Bytes([T.Fix((v.value if isinstance(v, T.Fix) else 0) & mask)
+                    for v in vals], size)
 
 
 @subr("BYTE-SIZE")

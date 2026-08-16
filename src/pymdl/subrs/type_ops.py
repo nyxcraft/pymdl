@@ -67,12 +67,39 @@ def s_chtype(interp, args):
     target_prim = _typeprim_of(interp, name)
     if target_prim is None:
         raise MDLError("CHTYPE: not a type", ty)
+    if target_prim == "FRAME" and _typeprim_of(
+            interp, getattr(obj, "type_name", None)) == "FRAME":
+        # the stack types (20.8): a FRAME or ACTIVATION may become an
+        # ENVIRONMENT, an ACTIVATION a FRAME; nothing becomes an ACTIVATION
+        # (the 55: <CHTYPE <FRAME> ACTIVATION> is CANT-CHTYPE-INTO)
+        if name == "ACTIVATION":
+            e = MDLError("CANT-CHTYPE-INTO", ty)
+            e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHTYPE")]
+            raise e
+        act = getattr(obj, "_frame", None) or getattr(obj, "_activation", None) \
+            or getattr(obj, "_env_frame", None)
+        if act is not None:
+            if name == "FRAME":
+                from .control import _frame_obj
+                return _frame_obj(act)
+            if name == "ENVIRONMENT":
+                e = T.Atom("ENVIRONMENT")
+                e._env_threshold = act._seq
+                e._env_process = getattr(act, "_process", None)
+                e._env_frame = act
+                e.type_name = "ENVIRONMENT"
+                return e
     if getattr(obj, "primtype", None) != target_prim:
         raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
     # appendix 4's own example: <CHTYPE 1 SUBR> is CANT-CHTYPE-INTO -- a
-    # plain word cannot become interpreter code by relabeling
-    if name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr)):
-        raise MDLError("CHTYPE: PRIMTYPE of object is not TYPEPRIM of type", obj, ty)
+    # plain word cannot become interpreter code by relabeling; appendix 3's
+    # X flag: nothing may be CHTYPEd to ILLEGAL (the 55: CANT-CHTYPE-INTO
+    # ILLEGAL CHTYPE)
+    if (name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr))) \
+            or name == "ILLEGAL":
+        e = MDLError("CANT-CHTYPE-INTO", ty)
+        e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHTYPE")]
+        raise e
     check_newtype_decl(interp, obj, ty)
     return _share_data_part(obj).chtype(name)
 
@@ -152,6 +179,18 @@ def s_chutype(interp, args):
     # [REST WORD]-style DECL sees what era saw (PDUMP's FIXUP-MUNG relies
     # on <CHUTYPE fixups WORD>)
     if new_ty is not None:
+        # 7.6.5.2: the new UTYPE must have the current one's TYPEPRIM (the
+        # 55: <CHUTYPE ![A B!] FIX> is STORAGE-TYPES-DIFFER; ATOM elements
+        # cannot be retagged in place at all -- <CHUTYPE ![A B!] LINK> is
+        # CANT-CHTYPE-INTO LINK -- since the interned ATOM IS the object)
+        if _typeprim_of(interp, new_ty) is None:
+            raise MDLError("BAD-TYPE-NAME", ty)
+        if cur is not None and _typeprim_of(interp, cur) != _typeprim_of(interp, new_ty):
+            raise MDLError("STORAGE-TYPES-DIFFER", obj)
+        if any(isinstance(el, T.Atom) for el in obj.items) and new_ty != cur:
+            e = MDLError("CANT-CHTYPE-INTO", ty)
+            e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHUTYPE")]
+            raise e
         T.check_not_pure(obj.store)
         end = getattr(obj, "_end", None)
         obj.store[obj.offset:end] = [

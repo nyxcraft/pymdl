@@ -14,7 +14,7 @@ from .pred import mdl_bool, eq_exact
 
 # canonical ERRORS-oblist condition names (appendix-4)
 _E_NONSTRUC = "NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK"
-_E_RANGE = "NTH-REST-PUT-OUT-OF-RANGE"
+_E_RANGE = "OUT-OF-BOUNDS"        # the 55's name (NTH-REST-PUT-OUT-OF-RANGE is a later release's)
 
 _SEQ = (T.List, T.Form, T.Vector, T.Uvector, T.Segment, T.False_, T.Function)
 
@@ -165,7 +165,7 @@ def s_back(interp, args):
 @subr("NTH")
 def s_nth(interp, args):
     o = args[0]
-    i = _index(args[1])
+    i = _index(args[1]) if len(args) > 1 else 1      # 7.1.2: fix defaults to 1
     if isinstance(o, T.String):
         if not (1 <= i <= len(o.value)):
             raise MDLError(_E_RANGE, o)
@@ -234,6 +234,14 @@ def s_put(interp, args):
         # 2026-08-12).  <ASCII fix> is the sanctioned spelling.
         if not isinstance(val, T.Character):
             raise MDLError("THIRD-ARG-WRONG-TYPE", val)
+        if getattr(o, "_atom_pname", False):
+            # 15.7.3: SPNAME's STRING "shares storage with atom ... PUTting
+            # into such a STRING will cause an error" (the 55:
+            # ATTEMPT-TO-MUNG-ATOMS-PNAME "FOO2" PUT)
+            e = MDLError("ATTEMPT-TO-MUNG-ATOMS-PNAME", o)
+            e._era_args = [T.Atom("ATTEMPT-TO-MUNG-ATOMS-PNAME", "ERRORS"), o,
+                           T.Atom("PUT")]
+            raise e
         o.set(i, val)                    # in place: preserves shared views
         return o
     if not _in_range(o, i):
@@ -402,6 +410,8 @@ def s_substruc(interp, args):
         for i, v in enumerate(chunk):
             dest.set(i + 1, v)
         return dest
+    if getattr(o, "type_name", None) == "TUPLE":
+        return T.Vector(list(chunk))          # 7.6.4: a TUPLE's copy is a VECTOR (the 55)
     return _same(o, chunk)
 
 
@@ -516,8 +526,14 @@ def s_istring(interp, args):
     n = args[0].value
     if n < 0:
         raise MDLError("NEGATIVE-ARGUMENT", args[0])
-    # 7.5.4: with no expression, a STRING of ^@ (NUL) characters, not spaces.
-    ch = args[1].ch if len(args) > 1 and isinstance(args[1], T.Character) else "\x00"
+    # 7.5.4: with no expression, a STRING of ^@ (NUL) characters, not spaces;
+    # a fill that is not a CHARACTER is SECOND-ARG-WRONG-TYPE (the 55)
+    if len(args) > 1:
+        if not isinstance(args[1], T.Character):
+            raise MDLError("SECOND-ARG-WRONG-TYPE", args[1])
+        ch = args[1].ch
+    else:
+        ch = "\x00"
     return T.String(ch * n)
 
 
@@ -538,14 +554,14 @@ def s_grow(interp, args):
     x = 64 if vu.primtype == T.UVECTOR_PT else 32
     roundup = lambda n: ((n + x - 1) // x) * x
     elems = list(vu.items)
+    # a negative count is "increased to a multiple of X" like any other, so
+    # -1 removes nothing (the 55: <GROW [1 2 3] -1 0> is [1 2 3]) and only
+    # a whole -X removes X
+    beg, end = roundup(beg), roundup(end)
     if beg < 0:                              # remove from the beginning
-        elems = elems[-beg:]; beg = 0
-    else:
-        beg = roundup(beg)
+        elems = elems[min(-beg, len(elems)):]; beg = 0
     if end < 0:                              # remove from the end
-        elems = elems[:len(elems) + end]; end = 0
-    else:
-        end = roundup(end)
+        elems = elems[:max(0, len(elems) + end)]; end = 0
     # (7.6.3.1 says GROW always forces a GC; pymdl has no relocating collector,
     # so there is nothing to force -- the rounding above is the observable part.)
     # 7.6.3.1: "The elements added will be LOSEs if vu is of PRIMTYPE

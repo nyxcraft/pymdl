@@ -157,10 +157,12 @@ def s_andp(interp, args):
 
 @subr("OR?")
 def s_orp(interp, args):
+    result = T.False_()
     for a in args:
+        result = a
         if not T.is_false(a):
             return a
-    return T.False_()
+    return result                            # the last FALSE seen (the 55)
 
 
 @subr("TYPE?")

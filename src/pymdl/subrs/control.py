@@ -109,13 +109,14 @@ def f_or(interp, forms):
         from .. import resume as _R
         rec = _R.push(interp, ["andor", list(forms), 0, False])
     try:
+        result = T.False_()
         for _i, f in enumerate(forms):
             if rec is not None:
                 rec[2] = _i
             result = _ev.evaluate(interp, f)
             if not T.is_false(result):
                 return result
-        return T.False_()
+        return result                        # 8.2.3: the LAST FALSE seen (the 55)
     finally:
         if rec is not None:
             _R.pop(interp, rec)
@@ -147,10 +148,26 @@ def _define_name(interp, name):
     return val
 
 
+def _redefine_gate(interp, name):
+    """5.4's ERROR with the era's own arguments (``F ALREADY-DEFINED-ERRET-
+    NON-FALSE-TO-REDEFINE``) and its nonstandard continuation: an ERRET of
+    a non-FALSE value from the level redefines, FALSE gives up (the 55)."""
+    try:
+        _check_redefine(interp, name)
+        return True
+    except MDLError as e:
+        e._era_args = [name, T.Atom("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE",
+                                    "ERRORS")]
+        fr = interp._frames[-1] if getattr(interp, "_frames", None) else None
+        v = _ev._signal(interp, e, fr)          # the level's ERRET value (or raise)
+        return not T.is_false(v)
+
+
 @fsubr("DEFINE")
 def f_define(interp, forms):
     name = _define_name(interp, forms[0])
-    _check_redefine(interp, name)
+    if not _redefine_gate(interp, name):
+        return T.False_()
     fn = _make_function(forms[1:])
     fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
     if interp.__dict__.get("_sys_load"):
@@ -162,7 +179,8 @@ def f_define(interp, forms):
 @fsubr("DEFMAC")
 def f_defmac(interp, forms):
     name = _define_name(interp, forms[0])
-    _check_redefine(interp, name)
+    if not _redefine_gate(interp, name):
+        return T.False_()
     fn = _make_function(forms[1:])
     fn.type_name = "MACRO"
     fn._defname = name
@@ -211,7 +229,11 @@ def _make_function(parts):
     return fn
 
 
-def _run_prog(interp, forms, loop):
+LPROG = "LPROG "         # the PNAME of LPROG\ !-INTERRUPTS (10.1.2)
+LMAP = "LMAP "           # the PNAME of LMAP\ !-INTERRUPTS (10.3.3)
+
+
+def _run_prog(interp, forms, loop, bind_lprog=True):
     idx = 0
     actname = None
     if forms and isinstance(forms[0], T.Atom):
@@ -248,6 +270,10 @@ def _run_prog(interp, forms, loop):
                 raise MDLError("bad PROG binding", b)
         if actname:
             bound.append((actname, interp.bind(actname, _act_atom(act))))
+        if bind_lprog:
+            # 10.1.2: "the interpreter binds it to the ATOM LPROG\ !-INTERRUPTS
+            # ('last PROG')" -- what a bare AGAIN/RETURN targets; BIND does not
+            bound.append((LPROG, interp.bind(LPROG, _act_atom(act))))
 
         prog_decls = {}
         if interp.enforce_decl:     # track this PROG's #DECL, like a FUNCTION's, so
@@ -328,7 +354,10 @@ def f_prog(interp, forms):
 
 @fsubr("BIND")
 def f_bind(interp, forms):
-    return _run_prog(interp, forms, loop=False)
+    # "identical to PROG except that BIND does not bind that ATOM" (10.1.2):
+    # a bare AGAIN/RETURN inside reaches the enclosing PROG (the 55:
+    # <PROG () <BIND () <RETURN 5>> 10> is 5)
+    return _run_prog(interp, forms, loop=False, bind_lprog=False)
 
 
 @fsubr("REPEAT")
@@ -354,6 +383,11 @@ def resume_prog(interp, rec, inner):
     if actname:
         try:
             interp.set_lval(actname, _act_atom(act))    # retarget the name
+        except Exception:
+            pass
+    if any(nm == LPROG for nm, _b in bound):            # PROG/REPEAT (not BIND)
+        try:
+            interp.set_lval(LPROG, _act_atom(act))      # retarget LPROG too
         except Exception:
             pass
     interp.activations.append(act)
@@ -593,34 +627,70 @@ def _target(interp, args, idx):
         # body instead -- pass1's ATOM-FCN restarted COMPILE-FUNCTION
         # forever (74k identical PASS1 calls, the frozen-compile bug).
         return args[idx]
-    if not interp.activations:
-        raise MDLError("no activation for RETURN/AGAIN")
-    return interp.activations[-1]
+    # bare: the LVAL of LPROG\ !-INTERRUPTS -- bound by PROG/REPEAT to their
+    # ACTIVATION, unbound by every FUNCTION application ("within the
+    # current function"), so a RETURN with no PROG in this function is
+    # NOT-IN-PROG (the 55: <DEFINE F () <RETURN 3>> <F> errors, and so does
+    # the FUNCTION a MAPF applies inside an outer PROG)
+    if interp.assigned(LPROG):
+        act = getattr(interp.lval(LPROG), "_activation", None)
+        if act is not None:
+            return act
+    raise MDLError("NOT-IN-PROG")
+
+
+def _other_process(interp, act):
+    """The RESUMABLE PROCESS whose stack *act* is on, when that is not the
+    running one (20.8's cross-process transfer); else None."""
+    owner = getattr(act, "_process", None)
+    cur = interp.__dict__.get("_current_process")
+    if owner is not None and cur is not None and owner is not cur \
+            and getattr(owner, "state", None) == "RESUMABLE":
+        return owner
+    return None
 
 
 @subr("RETURN")
 def s_return(interp, args):
     value = args[0] if args else T.Atom("T")
-    raise ReturnTransfer(_target(interp, args, 1), value)
+    act = _target(interp, args, 1)
+    owner = _other_process(interp, act)
+    if owner is not None:
+        from .process import transfer_into
+        return transfer_into(interp, owner, ReturnTransfer(act, value))
+    raise ReturnTransfer(act, value)
 
 
 @subr("AGAIN")
 def s_again(interp, args):
-    raise AgainTransfer(_target(interp, args, 0))
+    act = _target(interp, args, 0)
+    owner = _other_process(interp, act)
+    if owner is not None:
+        from .process import transfer_into
+        return transfer_into(interp, owner, AgainTransfer(act))
+    raise AgainTransfer(act)
+
+
+def _in_map(interp, who):
+    if not interp.assigned(LMAP):
+        raise MDLError("NOT-IN-MAP-FUNCTION", T.Atom(who))
 
 
 @subr("MAPLEAVE")
 def s_mapleave(interp, args):
+    _in_map(interp, "MAPLEAVE")
     raise MapLeave(args[0] if args else T.Atom("T"))
 
 
 @subr("MAPSTOP")
 def s_mapstop(interp, args):
+    _in_map(interp, "MAPSTOP")
     raise MapStop(list(args))
 
 
 @subr("MAPRET")
 def s_mapret(interp, args):
+    _in_map(interp, "MAPRET")
     raise MapRet(list(args))
 
 
@@ -672,6 +742,11 @@ def _do_map(interp, args, by_rest):
         from .. import resume as _R
         _rec = _R.push(interp, ["mapf", finalize, fn, None, results,
                                 by_rest, bool(structs)])
+    # 10.3.3: MAPLEAVE "finds the MAPF/R that should return in the current
+    # binding of the ATOM LMAP\ !-INTERRUPTS" -- bound to this MAPF's FRAME
+    # (the 55: <TYPE .LMAP\ !-INTERRUPTS> inside the mapped function is FRAME)
+    _fr = interp.__dict__.get("_frames")
+    _lmap_bid = interp.bind(LMAP, _frame_obj(_fr[-1]) if _fr else T.False_())
     try:
         if not structs:
             # function-driven iteration (MAPF): with NO structures, apply the
@@ -714,6 +789,7 @@ def _do_map(interp, args, by_rest):
     except MapStop as ms:
         results.extend(ms.values)                # add, then force the finalizer
     finally:
+        interp.unbind(LMAP, _lmap_bid)
         if _rec is not None:
             from .. import resume as _R
             _R.pop(interp, _rec)
@@ -769,6 +845,11 @@ def s_go(interp, args):
     if isinstance(target, T.Tag):
         if target.activation.dead:
             raise MDLError("GO to a TAG whose PROG/REPEAT has returned")
+        owner = _other_process(interp, target.activation)
+        if owner is not None:                    # 20.8: restarts that PROCESS
+            from .process import transfer_into
+            return transfer_into(interp, owner,
+                                 GoTransfer(target.activation, target.index))
         raise GoTransfer(target.activation, target.index)
     if isinstance(target, T.Atom):
         act = _innermost_prog(interp)
