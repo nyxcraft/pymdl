@@ -67,6 +67,8 @@ _SHAPES = {
                          and getattr(o, "type_name", None) != "CHANNEL"),
 }
 
+# Per-argument checks; for the few that must compare arguments to EACH OTHER
+# see CROSS above.
 # name -> (required-arity, arity-atom, [(index, shape, atom[, names-object]),
 #          ...], max-arity).  max-arity None means "no upper limit"; the
 # optional 4th field says the banner also prints the offending OBJECT.
@@ -312,6 +314,19 @@ CHECKS = {
 }
 
 
+# Checks that need to see MORE THAN ONE argument at once, which the
+# per-position table cannot state.  name -> (predicate over args, atom).
+CROSS = {
+    # STRCOMP takes two STRINGs or two ATOMs and the KINDS must MATCH: MDL 55
+    # (2026-08-16) answers both <STRCOMP "A" FOO> and <STRCOMP FOO "A"> with
+    # SECOND-ARG-WRONG-TYPE, while <STRCOMP FOO BAR> is 1 and
+    # <STRCOMP "A" "B"> is -1.
+    "STRCOMP": (lambda a: len(a) < 2
+                or isinstance(a[0], T.String) == isinstance(a[1], T.String),
+                "SECOND-ARG-WRONG-TYPE"),
+}
+
+
 def _err(atom, who, obj=None):
     e = MDLError(atom, T.Atom(who))
     args = [T.Atom(atom, "ERRORS")]
@@ -354,6 +369,9 @@ def check(who, args, shapes=True):
         with_obj = len(entry) > 3 and entry[3]
         if i < len(args) and not _SHAPES[shape](args[i]):
             raise _err(atom, who, args[0] if with_obj else None)
+    cross = CROSS.get(who)
+    if cross is not None and not cross[0](args):
+        raise _err(cross[1], who)
 
 
 def wrap(name, fn, shapes=True):

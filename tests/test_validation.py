@@ -345,3 +345,22 @@ def test_what_the_second_sweep_found():
     assert ev(ip, "<DECL? 1 '<OR FIX FLOAT>>") == "T"
     assert ev(ip, "<GROW [1] 1 0>").startswith("[1 #LOSE")
     assert ev(ip, '<PCODE "AB" 0>') == '%<PCODE "AB" 0>'
+
+
+def test_strcomp_kinds_must_match():
+    # Round 22: STRCOMP takes two STRINGs *or* two ATOMs, and the KINDS must
+    # MATCH.  MDL 55 (2026-08-16) answers BOTH <STRCOMP "A" FOO> and
+    # <STRCOMP FOO "A"> with SECOND-ARG-WRONG-TYPE, while <STRCOMP FOO BAR>
+    # is 1 and <STRCOMP "A" "B"> is -1.  No per-position shape rule can say
+    # "these two agree", so argcheck grew a CROSS check for it.
+    ip = _ip()
+    for form in ('<STRCOMP "A" FOO>', '<STRCOMP FOO "A">'):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "SECOND-ARG-WRONG-TYPE", form
+    assert ev(ip, "<STRCOMP FOO BAR>") == "1"
+    assert ev(ip, '<STRCOMP "A" "B">') == "-1"
+    # the per-position checks still answer first
+    with pytest.raises(MDLError) as e:
+        ev(ip, '<STRCOMP 5 "AB">')
+    assert e.value.message == "FIRST-ARG-WRONG-TYPE"
