@@ -1091,10 +1091,15 @@ def s_declp(interp, args):
     pat = args[1] if len(args) > 1 else None
     if not (isinstance(pat, T.Atom)
             or getattr(pat, "type_name", None) in ("FORM", "SEGMENT")):
-        e = MDLError("BAD-TYPE-SPECIFICATION", pat)
+        # never put a Python None in a banner: PRINTing one is an
+        # AttributeError inside the listener's error report, which killed the
+        # session outright (2026-08-17).  argcheck answers the no-PATTERN case
+        # first now, so this only guards the path.
+        e = MDLError("BAD-TYPE-SPECIFICATION", pat if pat is not None
+                     else T.False_())
         e._era_args = [T.Atom("BAD-TYPE-SPECIFICATION", "ERRORS"),
-                       T.Atom("DECL-ELEMENT-NOT-FORM-OR-ATOM", "ERRORS"),
-                       pat, T.Atom("DECL?")]
+                       T.Atom("DECL-ELEMENT-NOT-FORM-OR-ATOM", "ERRORS")] + \
+                      ([pat] if pat is not None else []) + [T.Atom("DECL?")]
         raise e
     saved = getattr(interp, "decl_deep", False)
     interp.decl_deep = True

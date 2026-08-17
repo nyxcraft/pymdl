@@ -116,7 +116,11 @@ def _shorthand(form: T.Form):
 
 
 def _natural_type(obj: T.Object) -> str:
-    return type(obj).type_name
+    # A non-Object (a Python None that leaked into an error's banner
+    # arguments) must not raise here: the exception escapes the interactive
+    # listener and ends the session.  MDL cannot print such a thing at all,
+    # so name it and move on.
+    return getattr(type(obj), "type_name", "LOSE")
 
 
 # Current output radix for FIX printing (manual 2.6.1 / UNPARSE/FLATSIZE radix
@@ -548,6 +552,15 @@ def _guard(fn):
         from .env import MDLError
         raise MDLError(
             "PDL overflow: structure too deep or self-referencing (ch7.8)")
+    except (AttributeError, TypeError) as exc:
+        # Something that is not an MDL object reached the printer -- a Python
+        # None leaking into an error's banner arguments is how this was found
+        # (<DECL? 1>, 2026-08-17).  Raising AttributeError from HERE is fatal:
+        # the listener is usually printing an error report when it happens, so
+        # the exception escapes and ends the session.  An MDLError keeps the
+        # session alive and still makes the leak visible.
+        from .env import MDLError
+        raise MDLError("cannot PRINT a non-MDL value: %s" % (exc,))
 
 
 def unparse(obj: T.Object, radix: int = 10) -> str:

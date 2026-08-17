@@ -65,6 +65,10 @@ _SHAPES = {
                           or getattr(o, "type_name", None) in ("FORM", "SEGMENT")),
     "BUFFER": lambda o: ((isinstance(o, T._Seq) or isinstance(o, T.String))
                          and getattr(o, "type_name", None) != "CHANNEL"),
+    # what GROW can actually grow: a VECTOR or UVECTOR, not any STRUCTURED --
+    # a STRING passes the wider test and then GROW's own body rejects it with
+    # a non-era message, where the 55 says SECOND-ARG-WRONG-TYPE (2026-08-17)
+    "GROWABLE": lambda o: getattr(o, "primtype", None) in ("VECTOR", "UVECTOR"),
 }
 
 # Per-argument checks; for the few that must compare arguments to EACH OTHER
@@ -110,6 +114,11 @@ CHECKS = {
     "CLOSE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
     "CLOSURE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [], None),
+    # <DECL? 1> is TOO-FEW-ARGUMENTS-SUPPLIED DECL? on the 55 (2026-08-17).
+    # pymdl reached the body with no PATTERN, built a banner around a Python
+    # None, and PRINTING it killed the listener.
+    "DECL?": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [], None),
     # CONS 1 is the LIST being consed onto (<CONS 1 5>
     # SECOND-ARG-WRONG-TYPE CONS)
@@ -159,6 +168,16 @@ CHECKS = {
     "HANDLER": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [], None),
     # IFORM: type check(s) on FIX left for a hand entry
+    # GROW blames its SECOND argument for a bad FIRST one -- the quirk BACK
+    # also has -- and checks that before the third.  MDL 55 (2026-08-17):
+    #   <GROW "A" 1 1>      SECOND-ARG-WRONG-TYPE   (arg 0 is not a structure)
+    #   <GROW '[1] "A" 1>   SECOND-ARG-WRONG-TYPE
+    #   <GROW '[1] 1 "A">   THIRD-ARG-WRONG-TYPE
+    #   <GROW 1 1 "A">      SECOND-ARG-WRONG-TYPE   (arg 0 wins over arg 2)
+    "GROW": (3, "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "GROWABLE", "SECOND-ARG-WRONG-TYPE"),
+         (1, "FIX", "SECOND-ARG-WRONG-TYPE"),
+         (2, "FIX", "THIRD-ARG-WRONG-TYPE")], None),
     "IFORM": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [], None),
     "ILIST": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
@@ -199,8 +218,11 @@ CHECKS = {
         [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
     "LOOKUP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [(1, "OBLIST", "ARG-WRONG-TYPE")], None),
+    # LSH/ROT take the shift count in the low 8 bits of arg 1: a non-FIX there
+    # reached `args[1].value & 0o377` and raised TypeError THROUGH the
+    # listener (2026-08-17).  The 55 answers SECOND-ARG-WRONG-TYPE.
     "LSH": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [], None),
+        [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
     "LVAL": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
     "MANIFEST?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
@@ -269,7 +291,7 @@ CHECKS = {
     "RGLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
     "ROT": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [], None),
+        [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
     "RSUBR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
         [], None),
     # RSUBR-ENTRY's candidate is a VECTOR and its offset a FIX.  The first

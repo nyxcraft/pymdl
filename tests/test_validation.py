@@ -786,3 +786,54 @@ def test_surplus_arity_for_the_heads_a_value_battery_cannot_reach():
     # <TIME 0> is LEGAL -- TIME takes an optional argument, so no entry
     assert ev(ip, "<TYPE <TIME 0>>") == "FLOAT"
     assert ev(ip, "<TYPE <ROOT>>") == "OBLIST"
+
+
+def test_a_banner_cannot_kill_the_listener():
+    # Round 37, found by re-running the ERROR battery after rounds 24-36.
+    # <DECL? 1> is TOO-FEW-ARGUMENTS-SUPPLIED DECL? on the 55 (2026-08-17).
+    # pymdl reached DECL?'s body with no PATTERN, put the Python None into the
+    # error's banner arguments, and PRINTING that raised AttributeError inside
+    # the listener's error report -- which ended the session with a traceback.
+    ip = _ip()
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<DECL? 1>")
+    assert e.value.message == "TOO-FEW-ARGUMENTS-SUPPLIED"
+    assert [a.name for a in e.value._era_args] == ["TOO-FEW-ARGUMENTS-SUPPLIED",
+                                                   "DECL?"]
+    # round 24's measured answer for a malformed PATTERN is unchanged, and it
+    # still names the offending object
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<DECL? 1 (1 2)>")
+    assert e.value.message == "BAD-TYPE-SPECIFICATION"
+    names = [getattr(a, "name", None) for a in e.value._era_args]
+    assert names[0] == "BAD-TYPE-SPECIFICATION" and names[-1] == "DECL?"
+    # ... and the printer no longer dies on a non-MDL value, whatever leaks
+    from pymdl.printer import unparse as _un
+    with pytest.raises(MDLError):
+        _un(None)
+    assert ev(ip, "<DECL? 1 FIX>") == "T"        # the ordinary calls still work
+
+
+def test_lsh_rot_and_grow_blame_the_era_position():
+    # Round 37, from the ERROR battery re-run.  <LSH 1 "A"> reached
+    # `args[1].value & 0o377` and raised TypeError THROUGH the listener,
+    # ending the session; the 55 answers SECOND-ARG-WRONG-TYPE.  GROW blames
+    # its SECOND argument for a bad FIRST one -- the quirk BACK also has --
+    # and checks that before the third.  All measured 2026-08-17.
+    ip = _ip()
+    cases = [("<LSH \"A\" 1>", "FIRST-ARG-WRONG-TYPE"),
+             ("<LSH 1 \"A\">", "SECOND-ARG-WRONG-TYPE"),
+             ("<ROT \"A\" 1>", "FIRST-ARG-WRONG-TYPE"),
+             ("<ROT 1 \"A\">", "SECOND-ARG-WRONG-TYPE"),
+             ('<GROW "A" 1 1>', "SECOND-ARG-WRONG-TYPE"),
+             ("<GROW '[1] \"A\" 1>", "SECOND-ARG-WRONG-TYPE"),
+             ("<GROW '[1] 1 \"A\">", "THIRD-ARG-WRONG-TYPE"),
+             ('<GROW 1 1 "A">', "SECOND-ARG-WRONG-TYPE")]
+    for form, name in cases:
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == name, form
+    # the legal calls are untouched, VECTOR and UVECTOR alike
+    assert ev(ip, "<LSH 1 3>") == "#WORD *000000000010*"
+    assert ev(ip, "<LENGTH <GROW '[1] 1 0>>") == "33"
+    assert ev(ip, "<LENGTH <GROW '![1!] 1 0>>") == "65"
