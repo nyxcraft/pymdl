@@ -177,3 +177,21 @@ def test_boot_does_not_assign_the_games_globals():
                  "ALT-FLAG"):
         assert ev(ip, "<GASSIGNED? %s>" % name) == "#FALSE ()", name
     assert ev(ip, "<GASSIGNED? NULL>") == "T"      # this one the 55 has
+
+
+def test_the_eras_root_atoms_are_interned():
+    # Round 32: pymdl can hand back an ATOM without interning it, which MDL
+    # cannot -- the same class as test_a_boot_global_has_its_root_atom, but
+    # found by DIFFING the two ROOTs rather than by chasing a banner.  That
+    # only became possible once PP and EDIT load on both sides (round 31).
+    # MDL 55 (2026-08-17): <GET <OBLIST? RUNNING> OBLIST> is ROOT, and so for
+    # all 45 -- the process states STATE answers, the DECL keywords, the
+    # reader's tables, the loader/GLUE names, and COMMENT/TENEX?/Z.
+    ip = _ip()
+    for name in ("RUNNING", "RUNABLE", "RESUMABLE", "BLOCKED", "DEAD",
+                 "BOOLEAN", "OPT", "OPTIONAL", "TO", "ELSE",
+                 "READ-TABLE", "PARSE-TABLE", "PARSE-STRING",
+                 "COMMENT", "TENEX?", "Z", "GLUE", "FEATURES"):
+        assert ev(ip, "<GET <OBLIST? %s> OBLIST>" % name) == "ROOT", name
+    # a name the era does NOT have there still interns where READ puts it
+    assert ev(ip, "<GET <OBLIST? ZZNOSUCHATOM> OBLIST>") == "INITIAL"

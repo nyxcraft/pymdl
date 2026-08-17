@@ -88,11 +88,24 @@ def test_chtype_among_the_stack_types():
 
 
 def test_gc_occurs_just_after_a_garbage_collection():
+    # 21.8.4: "GC occurs just after every garbage collection".  pymdl surfaces
+    # PYTHON's collector as that interrupt, so a spontaneous generational
+    # collection between the <ON> and the <GC> fires the handler an extra time
+    # and the count is 2 -- which is faithful (a collection really happened)
+    # but not what this test is asking.  Automatic collection is off for the
+    # window so the only collection is the explicit one.
+    import gc as _gc
     ip = _ip()
     ev(ip, "<SETG GCFLAG 0>")
     ev(ip, '<ON "GC" #FUNCTION (("TUPLE" TT) <SETG GCFLAG <+ ,GCFLAG 1>>) 1>')
-    ev(ip, "<GC>")
-    assert ev(ip, ",GCFLAG") == "1"
+    was_enabled = _gc.isenabled()
+    _gc.disable()
+    try:
+        ev(ip, "<GC>")
+        assert ev(ip, ",GCFLAG") == "1"
+    finally:
+        if was_enabled:
+            _gc.enable()
 
 
 def test_off_with_nothing_to_turn_off_is_not_handled():

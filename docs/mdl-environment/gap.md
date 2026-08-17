@@ -30,23 +30,7 @@ PDP-10 I/O instruction).
   number's spaces as two writes where the NBIN emits one, so the 1975 binary
   is not that source.  Witnessed by the xfail on
   tests/test_era_binaries.py::test_compiled_frame_printer_runs.
-- **The listener's echo is counted into the column.**  MDL 55 (2026-08-17)
-  answers `<PROG () <PRINC "ABC"> <LINPOS .OUTCHAN>>` **3** and pymdl **22**:
-  the era's column is 0 when evaluation begins, pymdl's still carries the
-  echoed input line.
 
-## ROOT contents
-
-- **46 atoms the 55 has interned in ROOT are not interned in pymdl's** --
-  process states (RUNNING RUNABLE RESUMABLE BLOCKED DEAD), DECL keywords
-  (BOOLEAN OPT OPTIONAL TO ELSE), reader tables (READ-TABLE PARSE-TABLE
-  PARSE-STRING), the loader/GLUE names, COMMENT, TENEX?, and others.  pymdl
-  makes them as values without interning, the same class round 24 closed for
-  twelve boot globals: `<GET <OBLIST? RUNNING> OBLIST>` is ROOT on the 55.
-  Comparable for the first time now that PP and EDIT are loaded on both sides
-  (round 24 read the whole 419-vs-455 gap as PP/EDIT, which was incomplete);
-  pymdl's ROOT is 469 to the image's 455, so it is a superset with these 46
-  missing rather than a subset.
 
 ## Argument checking
 

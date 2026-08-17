@@ -256,6 +256,30 @@ _BOOT_ROOT_GLOBALS = (
 )
 
 
+# Atoms the 55's ROOT holds that pymdl made only as VALUES.  The same class as
+# _BOOT_ROOT_GLOBALS -- pymdl can hand back an ATOM without interning it, which
+# MDL cannot -- but found by DIFFING the two ROOTs rather than by chasing a
+# banner, which only became possible once PP and EDIT load on both sides
+# (round 31).  Measured 2026-08-17: <GET <OBLIST? RUNNING> OBLIST> is ROOT on
+# the image and INITIAL here, and so for all 45.
+#
+# They are the process states STATE answers, the DECL keywords, the reader's
+# tables, the loader/GLUE names, and COMMENT/TENEX?/Z.  Interning changes what
+# a bare READ resolves to -- round 12's lesson, where pre-creating the game's
+# vocabulary OBLISTs won an <OR> the game meant to win itself -- so the three
+# gates, not the list, are the argument that it is safe.
+_BOOT_ROOT_ATOMS = (
+    "AGC-FLAG", "BLOCKED", "BOOLEAN", "BREAKER", "BYTES1", "CALLER",
+    "COMMENT", "CORE-BLOCK", "DEAD", "DEV", "ELSE", "EVAL-WHEN", "EXPFLOAD",
+    "EXPSPLICE", "FEATURE?", "FEATURES", "GLUE", "GROUP-DUMP", "GROUP-LOAD",
+    "INTERNAL-RSUBR", "INTERNAL-RSUBR-TABLE", "INTERNAL-TYPE",
+    "INTERRUPT-HANDLER", "KEEP-FIXUPS", "L-INS", "L-OUTS", "LAST-OUT",
+    "NM1", "NM2", "OPT", "OPTIONAL", "PAGE-FIND", "PAGE-GIVE",
+    "PARSE-STRING", "PARSE-TABLE", "PGLUE", "PURE-PAGE-LOADER", "READ-TABLE",
+    "REDEFINE", "RESUMABLE", "RUNABLE", "RUNNING", "TENEX?", "TO", "Z",
+)
+
+
 def _intern_boot_globals(interp) -> None:
     """Give each `_BOOT_ROOT_GLOBALS` name its ROOT atom, as the 55 has.  ROOT is
     a default oblist, so the atom's oblist tag stays None and the existing
@@ -263,7 +287,7 @@ def _intern_boot_globals(interp) -> None:
     from .reader import _intern
     from .subrs.oblist import get_oblist
     root_ob = get_oblist(interp, "ROOT")
-    for name in _BOOT_ROOT_GLOBALS:
+    for name in _BOOT_ROOT_GLOBALS + _BOOT_ROOT_ATOMS:
         _intern(root_ob, name)
 
 
