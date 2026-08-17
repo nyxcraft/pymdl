@@ -91,12 +91,19 @@ def pymdl(forms):
     return _banners(text, len(forms))
 
 
-_VMARK = re.compile(r'^VALUE\s*(?:"@@\d+@@"|">\$)\s*')
+# The pymdl listener echoes what it was sent, so a VALUE row can arrive as
+#   VALUE "@@3@@"                      (the marker's own echo)
+#   VALUE ">$ 5                        (the prompt and activation character)
+#   VALUE ">\x1b<FLATSIZE '(1 2) 3>$ #FALSE ()
+#                                      (prompt, ESC, the FORM echoed back)
+# Only the last is the VALUE.  The third shape was missing until 2026-08-17
+# and showed two rows as differing whose values were identical on both sides.
+_VMARK = re.compile(r'^VALUE\s*(?:"@@\d+@@"|">\x1b.*?\$|">\$)\s*')
 
 
 def _norm(banner):
-    """Strip the marker echo, which differs between the two listeners, so a
-    VALUE row compares on the VALUE alone."""
+    """Strip the marker/prompt/form echo, which differs between the two
+    listeners, so a VALUE row compares on the VALUE alone."""
     return _VMARK.sub("VALUE ", banner.strip()).strip()
 
 
