@@ -179,7 +179,37 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     from .pkgsys import install_package_system
     install_package_system(interp, after_npck=lambda ip: _assign_null(ip, _null))
     _intern_boot_globals(interp)
+    _preload_environment(interp)
     return interp
+
+
+def _preload_environment(interp) -> None:
+    """Load PP and EDIT and put their oblists on the read path, as the 55's own
+    image has them.
+
+    `ts.mud55` is a SAVEd environment, not a bare interpreter: MDL 55
+    (2026-08-16) answers `<LENGTH .OBLIST>` 4, and
+    `<MAPF ,LIST <FUNCTION (O) <GET .O OBLIST>> .OBLIST>`
+    `(INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE)` with bucket counts
+    `(151 317 19 19)`.  pymdl used to boot bare and autoload both on demand,
+    which left `.OBLIST` 2 long and ROOT 24 atoms short of the image's 455.
+
+    Costs about 0.2s of a 0.6s boot.  Resilient: a failure here leaves a
+    working bare interpreter rather than no interpreter, and the on-demand
+    autoload (pkgsys._dynamic_load) still covers PPRINT/EDIT if it does."""
+    try:
+        from .mudbug import load_tool
+        from .reader import Reader as _Rdr
+        from . import eval as _ev1
+        out, interp.out = getattr(interp, "out", None), None   # no /PP /FR& at boot
+        try:
+            for tool in ("PP", "EDIT"):
+                load_tool(interp, tool)
+            _ev1.evaluate(interp, _Rdr('<USE "PP" "EDIT">', interp).read())
+        finally:
+            interp.out = out
+    except Exception:
+        pass
 
 
 def _assign_null(interp, null_atom) -> None:

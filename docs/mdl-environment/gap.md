@@ -11,16 +11,34 @@ because IDIV leaves the accumulator alone on a zero divisor); and slots the
 corpus cannot reach (a CHANNEL's 11 and 12 are ITS status bits and the
 PDP-10 I/O instruction).
 
-## Boot state
+## The output COLUMN
 
-- `<LENGTH .OBLIST>` is **4** on the image and **2** in pymdl: `ts.mud55` is
-  a SAVEd environment with PP and EDIT already loaded
-  (`(INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE)`, ROOT 455 atoms against
-  pymdl's 431); pymdl autoloads both on demand instead.
-  **Deliberate, decided 2026-08-16**: preloading them was proposed and
-  declined -- pymdl's boot is the interpreter, not a particular SAVEd
-  environment.  The difference is real and stays listed; it is not a defect
-  to fix.
+- **Compiled output does not advance the CHANNEL's column** (slot 14, what
+  `,LINPOS` indexes).  Interpreted output does -- LINPOS reads 0/3/0/9 across
+  `<PRINC "XYZ">`, `<TERPRI>`, `<PRINC "0  LISTEN">` -- but a compiled RSUBR's
+  writes leave it stale, so PP's authentic `INDENT-TO`, which computes its tab
+  count from `<LINPOS .OUTCHAN>`, indents one tab too far.  The 55 prints
+  `0  LISTEN^I[]` for `<FR&>` with ONE tab; pymdl prints two.  Witnessed by
+  the xfail on tests/test_era_binaries.py::test_compiled_frame_printer_runs.
+  Only visible since PP is loaded at boot (before that pymdl's own INDENT-TO
+  stand-in ran and happened to agree).
+- **The listener's echo is counted into the column.**  MDL 55 (2026-08-17)
+  answers `<PROG () <PRINC "ABC"> <LINPOS .OUTCHAN>>` **3** and pymdl **22**:
+  the era's column is 0 when evaluation begins, pymdl's still carries the
+  echoed input line.
+
+## ROOT contents
+
+- **46 atoms the 55 has interned in ROOT are not interned in pymdl's** --
+  process states (RUNNING RUNABLE RESUMABLE BLOCKED DEAD), DECL keywords
+  (BOOLEAN OPT OPTIONAL TO ELSE), reader tables (READ-TABLE PARSE-TABLE
+  PARSE-STRING), the loader/GLUE names, COMMENT, TENEX?, and others.  pymdl
+  makes them as values without interning, the same class round 24 closed for
+  twelve boot globals: `<GET <OBLIST? RUNNING> OBLIST>` is ROOT on the 55.
+  Comparable for the first time now that PP and EDIT are loaded on both sides
+  (round 24 read the whole 419-vs-455 gap as PP/EDIT, which was incomplete);
+  pymdl's ROOT is 469 to the image's 455, so it is a superset with these 46
+  missing rather than a subset.
 
 ## Argument checking
 

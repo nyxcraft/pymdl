@@ -207,6 +207,9 @@ def test_ch21_dismiss_exits_the_handler():
     # function body continues with a <SETG> that must not clobber the result.)
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG AFTER 0>')
@@ -238,6 +241,9 @@ def test_ch21_user_defined_interrupts():
     # stops the rest, DISABLE/ENABLE gate, and INT-LEVEL queues low-priority ones.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG LOG ()>')
@@ -283,6 +289,9 @@ def test_ch21_emulated_timers():
     # points (ch21.7.1); pymdl polls during SLEEP/HANG and (throttled) at EVAL.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG TICKS 0>')
@@ -298,8 +307,8 @@ def test_ch21_emulated_timers():
     ev('<SLEEP 0.2>')
     assert ev(',TICKS') == '1'
     ev('<OFF "RUNT">')
-    # disarming leaves nothing armed -> no poll overhead
-    assert ip._int_armed == 0
+    # disarming leaves nothing of OURS armed -> no added poll overhead
+    assert ip._int_armed == armed_at_boot
 
 
 def test_ch21_error_interrupt():
@@ -336,6 +345,9 @@ def test_ch21_global_monitors():
     # slot, set via a GLOC locative.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG WATCHED 1>')
@@ -358,6 +370,9 @@ def test_ch21_read_write_monitors():
     # WRITE/READ to the monitored slot fires the handler.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG LOG ()>')
@@ -386,6 +401,9 @@ def test_ch21_gc_interrupt():
     import gc
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG N 0>')
@@ -402,6 +420,9 @@ def test_ch21_blocked_interrupt():
     # read would wait.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG BL 0>')
@@ -491,6 +512,9 @@ def test_ch21_char_interrupt():
     # fires the handler (char, channel) and is omitted from the input stream.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG LOG ()>')
@@ -950,6 +974,9 @@ def test_ch20_process_introspection():
     # stdlib (no greenlet): the PROCESS type, <PROCESS>, STATE, ME, MAIN, RESUMER.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     assert ev('<==? <ME> <MAIN>>') == 'T'                 # MAIN is the running one
@@ -966,6 +993,9 @@ def test_ch20_coroutines_resume():
     pytest.importorskip("greenlet")
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<DEFINE SUM3 (A) <REPEAT ((S .A))'
@@ -1097,6 +1127,9 @@ def test_custom_type_structure_self_evaluates():
     # else evaluation would recurse forever.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<NEWTYPE FOO VECTOR>')                # FOO has TYPEPRIM VECTOR
@@ -1114,6 +1147,9 @@ def test_ch17_link_substitution():
     # substitutes the LINK's value (quoted, so the FORM is preserved).
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     assert ev("<LINK '<+ 2 3> \"FUM\" <1 .OBLIST>>") == '<+ 2 3>'
@@ -1125,6 +1161,9 @@ def test_ch17_read_table_macro_chars():
     # docs/mdl/17-macro-operations.md 17.1.3.2 -- program-defined macro-chars.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SET READ-TABLE <IVECTOR 256 0>>')
@@ -1249,6 +1288,9 @@ def test_ch17_defmac_and_expand():
     # only the first EVAL (the expansion).
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip, eval_pct=True).read()))
     ev('<DEFMAC INC (ATM "OPTIONAL" (N 1))'
@@ -1267,6 +1309,9 @@ def test_ch17_macro_via_parse_and_percent():
     # the bare atom X -- bare atoms self-EVAL in MDL and aren't numbers.)
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip, eval_pct=True).read()))
     ev('<DEFMAC INC (ATM "OPTIONAL" (N 1))'
@@ -1314,6 +1359,9 @@ def test_appendix5_initial_settings():
     # docs/mdl/appendix-5 -- the initial switch/variable settings of a fresh MDL.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     assert set(ev('<ACTIVATE-CHARS>')) == set('"\x07\x0f\x13"')  # ^G ^O ^S
@@ -1353,6 +1401,9 @@ def test_appendix8_name_index_aliases():
     #   SORTX  -- "the SUBR SORT calls the RSUBR SORTX" (7.6.3.2)
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     assert ev('<APPLICABLE? ,FSAVE>') == 'T'
@@ -1369,6 +1420,9 @@ def test_sort_examples_from_7632():
     # may omit its length (the third example's .V), defaulting to 1.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SET V [1 MONEY 2 SHOW 3 READY 4 GO]>')
@@ -1445,6 +1499,9 @@ def test_appendix3_typeprim_table():
     # agrees with the PRIMTYPE of an actual object of that TYPE.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     # a sampling of appendix-3's TYPE -> TYPEPRIM rows (the ones with a TYPEPRIM
@@ -1507,6 +1564,9 @@ def test_ch24_efficient_idioms():
     # array offsets via SETG (24.5).
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SET X 0>')
@@ -1602,6 +1662,9 @@ def test_ch19_rsubr_analogs():
     # via their code slot; ENTRY-LOC returns the offset.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG MYCODE <FUNCTION (X) <* .X .X>>>')
@@ -1638,6 +1701,9 @@ def test_ch19_embed_python():
     # genuine RSUBR.  Additive -- no authentic game file uses PYCODE/PYDEFINE.
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     ev('<SETG SQUARE <PYCODE "lambda interp, args: T.Fix(args[0].value ** 2)">>')
@@ -1953,7 +2019,10 @@ def test_ch15_oblists_and_atoms():
     assert ev('<PNAME <INSERT "QUUX" <MOBLIST INCO 1>>>') == '"QUUX"'
     # 15.4 the reader path is the LVAL of OBLIST (default (INITIAL ROOT))
     assert ev('<TYPE <1 .OBLIST>>') == 'OBLIST'
-    assert ev('<LENGTH .OBLIST>') == '2'
+    # 4, not 2: the boot loads PP and EDIT as the 55's own image has them, so
+    # the path is (INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE) -- MDL 55
+    # (2026-08-16) answers <LENGTH .OBLIST> 4 with bucket counts (151 317 19 19)
+    assert ev('<LENGTH .OBLIST>') == '4'
     # 15.2 an OBLIST is PRIMTYPE UVECTOR of buckets (LISTs of ATOMs); it PRINTs as
     # such, not as a bare #OBLIST -- the atoms appear, with their !-OBLIST trailers
     ev('<SETG OB <MOBLIST PRTOB 13>>')
@@ -1983,8 +2052,8 @@ def test_ch15_block_reader_interning():
     assert "BRANDNEW" in foo.table          # never seen -> interned into first oblist
     assert "KNOWN" not in foo.table         # already in INITIAL -> resolves there
     assert "UVECTOR" not in foo.table       # a builtin resolves via ROOT
-    # the path was restored after <ENDBLOCK>
-    assert unparse(evaluate(ip, read("<LENGTH .OBLIST>"))) == "2"
+    # the path was restored after <ENDBLOCK> (4 at boot: PP and EDIT are on it)
+    assert unparse(evaluate(ip, read("<LENGTH .OBLIST>"))) == "4"
 
 
 def _error_run(form, lines):
@@ -2668,6 +2737,9 @@ def test_ch14_newtype_decl_value_check_and_depth():
     import pytest
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
     # -- COMPLEX-NUMBER (14.6): the pattern rides the (type DECL) association
@@ -3081,6 +3153,9 @@ def test_ch22_substitute_reaches_inflight_state():
     pytest.importorskip("greenlet")
     from pymdl.reader import Reader
     ip = new_interpreter()
+    # the boot loads EDIT, which arms an interrupt of its own, so this test's
+    # question is whether ON/OFF returns to the BOOT baseline -- not to zero
+    armed_at_boot = ip._int_armed
     def ev(s):
         # interned reading: SUBSTITUTE repoints by object identity, so the
         # WRONG the coroutine holds must BE the WRONG we substitute away
