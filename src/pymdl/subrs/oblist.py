@@ -658,12 +658,20 @@ def _decl_key(o):
 def s_gdecl(interp, forms):
     """<GDECL (atom...) decl (atom...) decl ...> — record the DECL of each atom's
     global value (advisory; retrievable with GET-DECL).  Not enforced (ch14)."""
+    from ..env import gunbound
     for i in range(0, len(forms) - 1, 2):
         names, pat = forms[i], forms[i + 1]
         if isinstance(names, T._Seq):
             for nm in names.items:
                 if isinstance(nm, T.Atom):
-                    interp.gdecls[(nm.name, nm.oblist)] = pat
+                    key = (nm.name, nm.oblist)
+                    interp.gdecls[key] = pat
+                    # 14.2: declaring a global ALLOCATES its value cell.  The
+                    # 55 then answers <GBOUND? x> T, <GLOC x> a LOCD and
+                    # <GET-DECL <GLOC x>> the pattern, while <GASSIGNED? x>
+                    # stays #FALSE () until a SETG.
+                    if key not in interp.gvals:
+                        interp.gvals[key] = gunbound()
     return T.Atom("T")
 
 

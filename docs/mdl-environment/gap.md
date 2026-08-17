@@ -22,6 +22,15 @@ PDP-10 I/O instruction).
   environment.  The difference is real and stays listed; it is not a defect
   to fix.
 
+## Argument checking
+
+- A SUBR given one argument MORE than its signature allows can be accepted
+  where the 55 rejects it: `<LENGTH '(1) 2>` is 1 in pymdl and
+  `TOO-MANY-ARGUMENTS-SUPPLIED LENGTH` on the 55 (2026-08-16).  LENGTH is
+  the witness, not the extent -- the error battery holds only illegal calls
+  of the documented arity, so it never probed a surplus argument.  Needs its
+  own sweep: every named SUBR, one argument past its signature.
+
 ## Latent — no difference witnessed, but a place one could appear
 
 - An untried era binary needing an unbridged `.CALL` stops with the call

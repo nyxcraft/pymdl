@@ -123,6 +123,76 @@ CASES = [
     ("SHARING", "<PROG ((L '(1 2 3))) <=? <REST .L> <REST .L>>>"),
     ("SHARING", "<PROG ((S \"ABC\")) <PUT .S 1 !\\Z> .S>"),
     ("SHARING", "<PROG ((V '[1 2 3])) <==? <TOP <REST .V>> .V>>"),
+
+    # ==== wave 2: the topics wave 1 did not reach =========================
+
+    # --- MACRO: expansion meets EVAL, and the expansion's own environment -
+    ("MACRO", "<PROG () <DEFMAC ZM1 (X) <FORM + .X 1>> <ZM1 5>>"),
+    ("MACRO", "<PROG () <DEFMAC ZM2 (X) <FORM + .X 1>> <TYPE <EXPAND '<ZM2 5>>>>"),
+    ("MACRO", "<PROG () <DEFMAC ZM3 (X) <FORM + .X 1>> <TYPE ,ZM3>>"),
+    ("MACRO", "<PROG () <DEFMAC ZM4 ('X) <FORM * .X .X>> <ZM4 <+ 1 2>>>"),
+    ("MACRO", "<PROG ((A 2)) <DEFMAC ZM5 () '<+ .A 1>> <ZM5>>"),
+    # --- GDECL / MANIFEST: the global declaration meets SETG --------------
+    ("GDECL", "<PROG () <GDECL (ZG1) FIX> <SETG ZG1 5> ,ZG1>"),
+    ("GDECL", "<PROG () <GDECL (ZG2) FIX> <GET-DECL <GLOC ZG2>>>"),
+    ("GDECL", "<PROG () <SETG ZG3 7> <MANIFEST ZG3> <MANIFEST? ZG3>>"),
+    ("GDECL", "<MANIFEST? ZG4>"),
+    ("GDECL", "<PROG () <SETG ZG5 7> <UNMANIFEST ZG5> <MANIFEST? ZG5>>"),
+    # --- LOCATIVE on a GLOBAL, and the DECL of a local --------------------
+    ("LOCG", "<PROG () <SETG ZL1 1> <SETLOC <GLOC ZL1> 9> ,ZL1>"),
+    ("LOCG", "<PROG () <SETG ZL2 1> <TYPE <GLOC ZL2>>>"),
+    ("LOCG", "<PROG ((N 1)) #DECL ((N) FIX) <GET-DECL <LLOC N>>>"),
+    ("LOCG", "<PROG ((N 1)) <PUT-DECL <LLOC N> '<OR FIX FLOAT>> "
+             "<GET-DECL <LLOC N>>>"),
+    # --- PROCESS: a second process meets RESUME and the resumer ----------
+    ("PROCESS", "<TYPE <MAIN>>"),
+    ("PROCESS", "<STATE <MAIN>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () 5>>> <STATE .P>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () 5>>> <RESUME 0 .P>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUMER>>>> "
+                "<==? <RESUME 0 .P> <MAIN>>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUME 1>>>> "
+                "<RESUME 0 .P> <STATE .P>>"),
+    # --- EVENT / HANDLER shapes (nothing armed -- an armed interrupt is
+    #     not comparable across two listeners) ------------------------------
+    ("EVENT", '<TYPE <EVENT "ZE1" 1>>'),
+    ("EVENT", '<PROG () <SET E <EVENT "ZE2" 1>> <==? .E <EVENT "ZE2" 1>>>'),
+    ("EVENT", '<TYPE <HANDLER <EVENT "ZE3" 1> ,+>>'),
+    ("EVENT", "<TYPE ,INTERRUPTS>"),
+    # --- OFFSET / PATTERN: a type-checked accessor -------------------------
+    ("OFFSET", "<PROG () <SET O <OFFSET 1 '<LIST FIX>>> <TYPE .O>>"),
+    ("OFFSET", "<PROG () <SET O <OFFSET 1 '<LIST FIX>>> <INDEX .O>>"),
+    ("OFFSET", "<PROG () <SET O <OFFSET 2 '<VECTOR FIX FIX>>> <.O '[7 8]>>"),
+    ("OFFSET", "<PROG () <SET O <OFFSET 1 '<LIST FIX>>> <GET-DECL .O>>"),
+    # --- NEWTYPE with a DECL, and CHTYPE through it -----------------------
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN1 LIST '<LIST FIX>> "
+                "<TYPE <CHTYPE '(1) ZN1>>>"),
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN2 LIST '<LIST FIX>> <GET-DECL ZN2>>"),
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN3 VECTOR> <CHTYPE <CHTYPE '[1] ZN3> "
+                "VECTOR>>"),
+    ("NEWTYPE", "<CHTYPE <CHTYPE 1 WORD> FIX>"),
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN4 LIST> <VALID-TYPE? ZN4>>"),
+    # --- BYTES / UVECTOR: the sized store meets PUT and CHTYPE ------------
+    ("BYTES", "<PROG ((B <BYTES 7 1 2>)) <PUT .B 1 5> <1 .B>>"),
+    ("BYTES", "<PROG ((B <BYTES 7 1 2>)) <BYTE-SIZE .B>>"),
+    ("BYTES", "<PROG ((B <BYTES 7 1 2>)) <LENGTH .B>>"),
+    ("BYTES", "<PROG ((U <IUVECTOR 3 0>)) <PUT .U 2 9> <2 .U>>"),
+    ("BYTES", "<PROG ((U '![1 2 3!])) <TYPE <REST .U>>>"),
+    # --- PARSE / UNPARSE round trip meets EVAL ---------------------------
+    ("PARSE", '<EVAL <PARSE "<+ 1 2>">>'),
+    ("PARSE", '<LENGTH <LPARSE "1 2 3">>'),
+    ("PARSE", '<PARSE <UNPARSE 255>>'),
+    ("PARSE", "<UNPARSE 255 16>"),
+    ("PARSE", '<PARSE "377" 8>'),
+    ("PARSE", "<FLATSIZE '(1 2) 100>"),
+    # --- equality: structure, string and the empty cases -------------------
+    ("EQUAL", "<=? '[1 2] '[1 2]>"),
+    ("EQUAL", "<==? '[1 2] '[1 2]>"),
+    ("EQUAL", '<=? "" "">'),
+    ("EQUAL", '<==? "" "">'),
+    ("EQUAL", "<=? '() '()>"),
+    ("EQUAL", "<LENGTH? '(1 2 3) 2>"),
+    ("EQUAL", "<TYPE <REST '() 0>>"),
 ]
 
 

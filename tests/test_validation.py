@@ -364,3 +364,69 @@ def test_strcomp_kinds_must_match():
     with pytest.raises(MDLError) as e:
         ev(ip, '<STRCOMP 5 "AB">')
     assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+
+
+def test_a_functions_arity_error_names_the_applier():
+    # Round 26: a FUNCTION's own arity error names the APPLIER -- and only two
+    # names ever appear.  MDL 55 (2026-08-16):
+    #   <PROG () <DEFINE F () 1> <F 5>>          TOO-MANY-...-SUPPLIED EVAL
+    #   <<FUNCTION () 1> 5>                      TOO-MANY-...-SUPPLIED EVAL
+    #   <APPLY <FUNCTION () 1> 5>                TOO-MANY-...-SUPPLIED APPLY
+    #   <MAPF ,LIST <FUNCTION (A B) 1> '(1 2)>   TOO-FEW-...-SUPPLIED  APPLY
+    # EVAL when a FORM is being evaluated, APPLY for every path through the
+    # era's APPLY (APPLY itself, the mappers, RESUME starting a PROCESS).
+    ip = _ip()
+    cases = [
+        ("<PROG () <DEFINE ZF9 () 1> <ZF9 5>>", "TOO-MANY-ARGUMENTS-SUPPLIED",
+         "EVAL"),
+        ("<<FUNCTION () 1> 5>", "TOO-MANY-ARGUMENTS-SUPPLIED", "EVAL"),
+        ("<PROG () <DEFINE ZF8 (A) 1> <ZF8>>", "TOO-FEW-ARGUMENTS-SUPPLIED",
+         "EVAL"),
+        ("<APPLY <FUNCTION () 1> 5>", "TOO-MANY-ARGUMENTS-SUPPLIED", "APPLY"),
+        ("<APPLY <FUNCTION (A) 1>>", "TOO-FEW-ARGUMENTS-SUPPLIED", "APPLY"),
+        ("<MAPF ,LIST <FUNCTION (A B) 1> '(1 2)>",
+         "TOO-FEW-ARGUMENTS-SUPPLIED", "APPLY"),
+        ("<PROG () <SET P <PROCESS <FUNCTION () 5>>> <RESUME 0 .P>>",
+         "TOO-MANY-ARGUMENTS-SUPPLIED", "APPLY"),
+    ]
+    for form, name, who in cases:
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == name, form
+        args = getattr(e.value, "_era_args", [])
+        assert [a.name for a in args] == [name, who], form
+
+
+def test_gdecl_allocates_the_global_cell():
+    # Round 26: <GDECL> DECLARES a global, and declaring it allocates its value
+    # cell.  MDL 55 (2026-08-16), after a bare <GDECL (X) FIX>:
+    #   <GASSIGNED? X>        #FALSE ()      <GBOUND? X>          T
+    #   <TYPE <GLOC X>>       LOCD           <IN <GLOC X>>        #UNBOUND ...
+    #   <GET-DECL <GLOC X>>   FIX
+    # pymdl keyed "assigned" by dict presence, so GLOC answered NO-GVAL-SLOT.
+    ip = _ip()
+    assert ev(ip, "<PROG () <GDECL (ZQ1) FIX> <GASSIGNED? ZQ1>>") == "#FALSE ()"
+    assert ev(ip, "<PROG () <GDECL (ZQ2) FIX> <GBOUND? ZQ2>>") == "T"
+    assert ev(ip, "<PROG () <GDECL (ZQ3) FIX> <TYPE <GLOC ZQ3>>>") == "LOCD"
+    assert (ev(ip, "<PROG () <GDECL (ZQ4) FIX> <IN <GLOC ZQ4>>>")
+            == "#UNBOUND *777777777777*")
+    assert ev(ip, "<PROG () <GDECL (ZQ5) FIX> <GET-DECL <GLOC ZQ5>>>") == "FIX"
+    # ... and reading it is still UNASSIGNED, until a SETG
+    with pytest.raises(MDLError):
+        ev(ip, "<PROG () <GDECL (ZQ6) FIX> ,ZQ6>")
+    assert ev(ip, "<PROG () <GDECL (ZQ7) FIX> <SETG ZQ7 5> ,ZQ7>") == "5"
+
+
+def test_a_digit_above_nine_is_not_a_letter():
+    # Round 26: UNPARSE's digits are '0'+d, with no letter table.  MDL 55
+    # (2026-08-16): <UNPARSE 10 16> ":" , <UNPARSE 26 16> "1:" ,
+    # <UNPARSE 255 16> "??" -- ASCII '0' is 0x30, so 10 lands on ':' and 15
+    # on '?'.  Not an inverse of PARSE: the READER's digits stop at 9, so
+    # <PARSE "1:" 16> is the ATOM `1:` on both sides.
+    ip = _ip()
+    assert ev(ip, "<UNPARSE 10 16>") == '":"'
+    assert ev(ip, "<UNPARSE 26 16>") == '"1:"'
+    assert ev(ip, "<UNPARSE 255 16>") == '"??"'
+    assert ev(ip, "<UNPARSE 255 2>") == '"11111111"'      # below 10, unchanged
+    assert ev(ip, "<UNPARSE 255>") == '"255"'
+    assert ev(ip, '<TYPE <PARSE "1:" 16>>') == "ATOM"

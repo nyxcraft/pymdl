@@ -123,7 +123,16 @@ def _natural_type(obj: T.Object) -> str:
 # arg).  10 by default; set for the duration of an unparse/princ call.  Only FIXes
 # honor it -- FLOATs are always decimal (2.6.2).
 _RADIX = 10
-_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+# A digit above 9 is `'0' + digit`, NOT a letter.  MDL 55 (2026-08-16):
+# <UNPARSE 10 16> is ":" , <UNPARSE 26 16> is "1:" and <UNPARSE 255 16> is
+# "??" -- ASCII '0' is 0x30, so 10 lands on ':' and 15 on '?'.  The era does
+# the arithmetic and never consults a letter table.
+#
+# It is NOT an inverse of PARSE above radix 10: <PARSE "1:" 16> answers the
+# ATOM `1:` on both sides, because the READER's digit set stops at 9.  Above
+# radix 10 the era can print a FIX it cannot read back -- witnessed, not
+# assumed, and pymdl now does the same.
+_DIGITS = "".join(chr(ord("0") + d) for d in range(36))
 
 
 _FIX_MIN = -(1 << 35)              # -2^35: representable, but not READable

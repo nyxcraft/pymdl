@@ -88,8 +88,10 @@ def s_boundp(interp, args):
 
 @subr("GBOUND?")
 def s_gboundp(interp, args):
+    # ch9.1's global counterpart: BOUND asks whether the value CELL exists,
+    # which <GDECL> makes without assigning it -- so this is not gassigned.
     a = _atom(args, "GBOUND?")
-    return _bool(interp.gassigned(a.name, a.oblist))
+    return _bool(interp.gbound(a.name, a.oblist))
 
 
 @subr("LEGAL?")

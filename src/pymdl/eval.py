@@ -868,6 +868,27 @@ _MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND",
 _MARKER_ALIAS = {"OPT": "OPTIONAL", "EXTRA": "AUX", "ACT": "NAME"}
 
 
+def _arity_error(kind, call_form):
+    """A FUNCTION's own arity error names the APPLIER, not the function and not
+    the SUBR that happened to be on the stack.  MDL 55 (2026-08-16):
+
+        <PROG () <DEFINE ZF9 () 1> <ZF9 5>>      TOO-MANY-...-SUPPLIED EVAL
+        <<FUNCTION () 1> 5>                      TOO-MANY-...-SUPPLIED EVAL
+        <APPLY <FUNCTION () 1> 5>                TOO-MANY-...-SUPPLIED APPLY
+        <MAPF ,LIST <FUNCTION (A B) 1> '(1 2)>   TOO-FEW-...-SUPPLIED  APPLY
+        <PROG () <SET P <PROCESS <FUNCTION () 5>>> <RESUME 0 .P>>
+                                                 TOO-MANY-...-SUPPLIED APPLY
+
+    Only two names appear: EVAL when a FORM is being evaluated, APPLY for
+    every path through the era's APPLY (APPLY itself, MAPF/MAPR, RESUME's
+    start of a PROCESS).  `call_form` is exactly that distinction here -- the
+    FORM-evaluating path sets it, `apply_evaluated` does not."""
+    who = "EVAL" if call_form is not None else "APPLY"
+    e = MDLError(kind, T.Atom(who))
+    e._era_args = [T.Atom(kind, "ERRORS"), T.Atom(who)]
+    return e
+
+
 def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     spec = fn.arglist
     # a usable FUNCTION needs an argument LIST and at least one body object (5.2);
@@ -985,12 +1006,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 elif mode == "OPTIONAL":
                     binds.append((name, "default", default))
                 else:
-                    hint = ""
-                    if call_form is not None and getattr(call_form, "items", None):
-                        head = call_form.items[0]
-                        hint = " in <%s ...>" % getattr(head, "name", head)
-                    raise MDLError(
-                        f"too few arguments to FUNCTION (need {name}){hint}")
+                    raise _arity_error("TOO-FEW-ARGUMENTS-SUPPLIED", call_form)
             elif mode in ("AUX", "EXTRA"):
                 binds.append((name, "default", default))
             elif mode == "ARGS":
@@ -1026,11 +1042,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # its say are an error, not silently dropped.  A "CALL" parameter
         # receives the invoking FORM whole, so any count is legal there.
         if ai < len(items) and not saw_call:
-            hint = ""
-            if call_form is not None and getattr(call_form, "items", None):
-                head = call_form.items[0]
-                hint = " in <%s ...>" % getattr(head, "name", head)
-            raise MDLError("TOO-MANY-ARGUMENTS-SUPPLIED" + hint)
+            raise _arity_error("TOO-MANY-ARGUMENTS-SUPPLIED", call_form)
         for name, kind, pay in binds:
             if kind == "default":
                 push(name, _eval_param_init(interp, pay) if pay is not None else UNASSIGNED)

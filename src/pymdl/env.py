@@ -75,6 +75,19 @@ _BINDER_FRAMES = frozenset(("PROG", "REPEAT", "BIND"))
 # atom is BOUND but UNASSIGNED: <ASSIGNED? X> is false and .X errors until SET.
 UNASSIGNED = object()
 
+_MISSING = object()                  # "no entry", distinct from an UNBOUND cell
+
+
+def gunbound() -> T.Object:
+    """The contents of an allocated-but-unassigned GVAL cell: the era's
+    all-ones word, which PRINTs as `#UNBOUND *777777777777*` (MDL 55,
+    2026-08-16, via `<IN <GLOC x>>` after a bare <GDECL>)."""
+    return T.Fix(-1).chtype("UNBOUND")
+
+
+def is_gunbound(v) -> bool:
+    return getattr(v, "type_name", None) == "UNBOUND"
+
 
 # --- non-local control transfers -------------------------------------------
 
@@ -388,13 +401,23 @@ class Interpreter:
 
     def gval(self, name: str, oblist=None) -> T.Object:
         key = (name, oblist)
-        if key not in self.gvals:
+        v = self.gvals.get(key, _MISSING)
+        if v is _MISSING or is_gunbound(v):
             e = Unbound(f"GVAL of unassigned atom: {name}")
             e.era = ("UNASSIGNED-VARIABLE", name, oblist, "GVAL")
             raise e
-        return self.gvals[key]
+        return v
 
     def gassigned(self, name: str, oblist=None) -> bool:
+        v = self.gvals.get((name, oblist), _MISSING)
+        return v is not _MISSING and not is_gunbound(v)
+
+    def gbound(self, name: str, oblist=None) -> bool:
+        """Whether the ATOM has a global value CELL, assigned or not.  <GDECL>
+        makes one without assigning it -- MDL 55 (2026-08-16):
+        `<PROG () <GDECL (X) FIX> <GBOUND? X>>` is T while <GASSIGNED? X> is
+        #FALSE (), <GLOC X> answers a LOCD, and <IN <GLOC X>> is the cell's
+        `#UNBOUND *777777777777*`."""
         return (name, oblist) in self.gvals
 
     # -- ENVIRONMENT resolution (ch9.7) -------------------------------------

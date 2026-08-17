@@ -932,10 +932,17 @@ def test_env_ch5_compiler_directives():
     assert "INFIL" in " ".join(unparse(a) for a in exc.value._era_args)
     assert ev('<APPLICABLE? ,ASSEMBLE>') == 'T' 
     # GROUP-GLUE is the REAL thing now (ELMER, dynamically loaded): a bare
-    # call loads the package and the era FUNCTION demands its group argument
+    # call loads the package and the era FUNCTION demands its group argument.
+    # Round 26: this asserted the PARAMETER name, from pymdl's own descriptive
+    # "too few arguments to FUNCTION (need NAM)".  The 55 names neither the
+    # function nor the parameter -- it names the APPLIER, and a FORM being
+    # evaluated makes that EVAL (2026-08-16:
+    # <PROG () <DEFINE F (NAM) 1> <F>> is TOO-FEW-ARGUMENTS-SUPPLIED EVAL).
     with pytest.raises(MDLError) as exc:
         evaluate(ip, read('<GROUP-GLUE>'))
-    assert 'NAM' in str(exc.value)
+    assert exc.value.message == "TOO-FEW-ARGUMENTS-SUPPLIED"
+    assert [a.name for a in exc.value._era_args] == [
+        "TOO-FEW-ARGUMENTS-SUPPLIED", "EVAL"]
 
 
 def test_ch20_process_introspection():

@@ -234,23 +234,33 @@ def test_bytes_byte_size_print_read_roundtrip():
 
 def test_radix_parse_and_unparse():
     # manual 2.6.1: PARSE/UNPARSE/FLATSIZE take a radix for FIX read/print.
+    #
+    # Round 26 re-measured the digits above 9, which this test had pinned as
+    # LETTERS from pymdl's own behaviour.  MDL 55 (2026-08-16) uses neither a
+    # letter table nor letter digits, on EITHER side -- it is `'0' + d`
+    # arithmetic printing and 0-9 only reading:
+    #     <UNPARSE 10 16>   ":"        <PARSE "FF" 16>    the ATOM FF
+    #     <UNPARSE 255 16>  "??"       <PARSE "ABC" 16>   the ATOM ABC
+    # ASCII '0' is 0x30, so 10 lands on ':' and 15 on '?'.  A radix above 10
+    # is therefore PRINT-ONLY: the era can print a FIX it cannot read back.
     import pymdl
     i = pymdl.new_interpreter()
     ev = lambda s: unparse(pymdl.evaluate_str(s, i))
     assert ev('<PARSE "10" 8>') == "8"               # octal read
-    assert ev('<PARSE "FF" 16>') == "255"            # hex (letter digits)
-    assert ev('<PARSE "ABC" 16>') == "2748"
     assert ev('<PARSE "-7" 8>') == "-7"
     assert ev('<PARSE "10." 8>') == "10"             # trailing dot forces decimal
-    assert ev('<PARSE "GG" 16>') == "GG"             # not valid hex -> ATOM
+    assert ev('<PARSE "FF" 16>') == "FF"             # NOT 255 -- an ATOM
+    assert ev('<PARSE "ABC" 16>') == "ABC"
+    assert ev('<PARSE "GG" 16>') == "GG"
+    assert ev('<TYPE <PARSE "1:" 16>>') == "ATOM"    # ':' is not a digit either
     assert ev("<UNPARSE 8 8>") == '"10"'             # octal print
-    assert ev("<UNPARSE 255 16>") == '"FF"'
-    assert ev("<UNPARSE -255 16>") == '"-FF"'
-    assert ev("<UNPARSE (1 255) 16>") == '"(1 FF)"'  # nested FIXes too
+    assert ev("<UNPARSE 255 16>") == '"??"'
+    assert ev("<UNPARSE -255 16>") == '"-??"'
+    assert ev("<UNPARSE (1 255) 16>") == '"(1 ??)"'  # nested FIXes too
     assert ev("<FLATSIZE 255 100 16>") == "2"
-    assert ev("<PARSE <UNPARSE 2748 16> 16>") == "2748"   # round-trip
-    # default radix 10 unchanged
+    # default radix 10 unchanged, and there PARSE/UNPARSE ARE inverses
     assert ev('<PARSE "10">') == "10" and ev("<UNPARSE 255>") == '"255"'
+    assert ev("<PARSE <UNPARSE 2748>>") == "2748"
 
 
 def test_read_inserts_after_default_marker():

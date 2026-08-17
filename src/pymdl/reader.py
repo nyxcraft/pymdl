@@ -831,8 +831,9 @@ class Reader:
                 trailer.append("".join(tbuf))
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
-        # a non-decimal input radix makes letter-leading digit groups (e.g. hex
-        # "FF") FIXes, not ATOMs (the regex number path only sees leading digits).
+        # a non-decimal input radix reads the token's digits in that radix --
+        # digits being 0-9 only (see _RDIGITS), so "FF" stays an ATOM as it does
+        # on the 55.  The regex number path only sees leading digits.
         if trailer is None and self.radix != 10:
             v = _int_in_radix(tok, self.radix)
             if v is not None:
@@ -868,12 +869,18 @@ class Reader:
         return val
 
 
-_RDIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+# The reader's digits are '0'..'9' and nothing else, at EVERY radix -- the same
+# `'0' + d` arithmetic PRINT does (printer._DIGITS), read backwards.  MDL 55
+# (2026-08-16): <PARSE "FF" 16> answers the ATOM FF and <PARSE "ABC" 16> the
+# ATOM ABC, not 255 and 2748; <PARSE "1:" 16> is the ATOM `1:` as well, because
+# ':' is not in the token's digit run.  So a radix above 10 is PRINT-ONLY on
+# both sides: the era can print a FIX it cannot read back.
+_RDIGITS = "0123456789"
 
 
 def _int_in_radix(tok: str, radix: int):
-    """The integer value of TOK read in RADIX (case-insensitive 0-9 A-Z, optional
-    sign), or None if TOK is not a valid integer in that radix."""
+    """The integer value of TOK read in RADIX (digits 0-9 only, optional sign),
+    or None if TOK is not a valid integer in that radix."""
     if not tok:
         return None
     body, neg = tok, False
@@ -947,8 +954,8 @@ def _parse_number(tok: str, radix: int = 10):
     if body == "":
         return None
     # a non-decimal input radix: FLOATs are still decimal, a trailing '.' still
-    # forces decimal (10. == ten, manual 2.6.1), otherwise read the digits (which
-    # may include letters) in the radix.  No E-exponent reading (E is a digit).
+    # forces decimal (10. == ten, manual 2.6.1), otherwise read the token's
+    # 0-9 digits in the radix.
     if radix != 10:
         if "." in body and not body.endswith("."):
             f = _era_float(tok)
