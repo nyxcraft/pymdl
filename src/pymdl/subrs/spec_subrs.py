@@ -121,6 +121,13 @@ def s_legalp(interp, args):
 @subr("UNASSIGN")
 def s_unassign(interp, args):
     a = _atom(args, "UNASSIGN")
+    if len(args) > 1:
+        # as with SET/LVAL/VALUE/LLOC: an ENVIRONMENT or nothing.  MDL 55
+        # (2026-08-17): <PROG ((ZD 1)) <UNASSIGN ZD 0>> is
+        # SECOND-ARG-WRONG-TYPE UNASSIGN, where pymdl ignored it.
+        from .control import _env_ok
+        if not _env_ok(args[1]):
+            raise _named_err("SECOND-ARG-WRONG-TYPE", "UNASSIGN")
     if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
         interp.unbind_in_env(a.name, args[1]._env_threshold,   # 9.7.1: in that env
                              owner=getattr(args[1], "_env_process", None))
@@ -884,9 +891,21 @@ def s_lloc(interp, args):
     """<LLOC atom [frame]> -- locative (LOCD) to an ATOM's LVAL binding: the
     current one, or (with a FRAME) the binding visible at that frame (ch16)."""
     a = _atom(args, "LLOC")
+    if len(args) > 1:
+        # 9.7.1: an ENVIRONMENT (or something standing for one) or nothing.
+        # The 55 checks it BEFORE the binding: <PROG ((ZE 1)) <LLOC ZE 0>> is
+        # SECOND-ARG-WRONG-TYPE LLOC (2026-08-17).
+        from .control import _env_ok
+        if not _env_ok(args[1]):
+            raise _named_err("SECOND-ARG-WRONG-TYPE", "LLOC")
     stk = interp.lvals.get(a.name)
     if not stk:
-        raise MDLError("LLOC of an unbound ATOM", a)
+        # the 55 names the ATOM: <LLOC ZZUNBOUND1> is
+        # "UNBOUND-VARIABLE ZZUNBOUND1 LLOC" (2026-08-17), where pymdl left it
+        # out and printed only the SUBR
+        e = MDLError("UNBOUND-VARIABLE", a)
+        e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a, T.Atom("LLOC")]
+        raise e
     if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
         # 9.7/12.1.1: an ENVIRONMENT argument resolves the binding as of that
         # environment -- the same rule <LVAL atom env> uses, so the two agree
@@ -894,11 +913,17 @@ def s_lloc(interp, args):
         t, ow = _ev._env_ref(interp, args[1])
         idx = interp._env_index(a.name, t, owner=ow) if t is not None else -1
         if idx < 0:
-            raise MDLError("LLOC of an unbound ATOM", a)
+            e = MDLError("UNBOUND-VARIABLE", a)
+            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a,
+                           T.Atom("LLOC")]
+            raise e
     elif len(args) > 1 and _frame_act(args[1]) is not None:
         idx = _binding_index_at(interp, a.name, _frame_act(args[1]))
         if idx is None:
-            raise MDLError("LLOC of an unbound ATOM", a)
+            e = MDLError("UNBOUND-VARIABLE", a)
+            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a,
+                           T.Atom("LLOC")]
+            raise e
     else:
         idx = len(stk) - 1
     loc = T.Locative("list", stk, idx, "LOCD")

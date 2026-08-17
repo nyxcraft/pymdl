@@ -501,10 +501,46 @@ def _atom_arg(o, who, err="NON-ATOMIC-ARGUMENT"):
     return o
 
 
+def _env_ok(obj):
+    """Is *obj* an ENVIRONMENT, or something that stands for one (9.7.1)?
+
+    NOT the same question as "can _env_ref resolve it": _env_ref answers None
+    for a FRAME, which IS a legal environment -- <PROG ((ZJ 1)) <VALUE ZJ
+    <FRAME>>> is 1 on the 55.  Conflating the two makes the check reject a
+    legal call, which is exactly the over-strictness that dropped the compiler
+    bar in round 22."""
+    if getattr(obj, "_env_threshold", None) is not None:
+        return True
+    if getattr(obj, "_frame", None) is not None or \
+            getattr(obj, "_activation", None) is not None:
+        return True
+    return getattr(obj, "type_name", None) in ("ENVIRONMENT", "FRAME",
+                                               "ACTIVATION", "PROCESS")
+
+
+def _env_arg(interp, args, i, who):
+    """Reject a non-ENVIRONMENT at position *i*, else return.
+
+    9.7.1 gives SET/LVAL/VALUE/UNASSIGN/LLOC an optional ENVIRONMENT, and the
+    55 REJECTS anything that is not one rather than ignoring it -- MDL 55
+    (2026-08-17), each measured in its own PROG so nothing depends on order:
+    <PROG ((ZA 1)) <SET ZA 2 0>> is SECOND-ARG-WRONG-TYPE SET, and LVAL /
+    VALUE / UNASSIGN / LLOC answer the same for their own name.  Note SET's
+    environment is its THIRD argument and the atom is still SECOND -- the
+    banner does not track the position, the same per-SUBR irregularity
+    rounds 13-22 found in the wrong-type atoms."""
+    if not _env_ok(args[i]):
+        e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom(who))
+        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom(who)]
+        raise e
+
+
 @subr("SET")
 def s_set(interp, args):
     a = _atom_arg(args[0], "SET", "FIRST-ARG-WRONG-TYPE")
     val = args[1]
+    if len(args) > 2:                             # 9.7.1: <SET atom value env>
+        _env_arg(interp, args, 2, "SET")
     if interp.enforce_decl:                       # DECL-CHECK on: honor the active
         from ..decl import matches                # FUNCTION's #DECL for this local
         # A local's #DECL is the one declared by the function whose body is running
@@ -581,6 +617,7 @@ def s_lval(interp, args):
         from .interrupts import monitor_lval
         monitor_lval(interp, a.name)
     if len(args) > 1:                            # 9.7.1: <LVAL atom env>
+        _env_arg(interp, args, 1, "LVAL")
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
             return interp.lval_in_env(a.name, t, owner=ow)
@@ -611,6 +648,7 @@ def s_gval(interp, args):
 def s_value(interp, args):
     a = _atom_arg(args[0], "VALUE")
     if len(args) > 1:                            # 9.7.1: <VALUE atom env>
+        _env_arg(interp, args, 1, "VALUE")
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
             if interp.assigned_in_env(a.name, t, owner=ow):

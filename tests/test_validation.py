@@ -686,3 +686,57 @@ def test_closure_prints_its_function_and_captures():
             == "#CLOSURE (#FUNCTION (() .A) ((A 1)))")
     assert (ev(ip, "<PROG ((A 1) (B 2)) <CLOSURE <FUNCTION () .A> A B>>")
             == "#CLOSURE (#FUNCTION (() .A) ((A 1) (B 2)))")
+
+
+def test_surplus_sweep_wave_four():
+    # Round 33.  MDL 55, 2026-08-17, each measured in its OWN form so nothing
+    # depends on batch order -- the wave's first pass shared one atom across
+    # SET/LVAL/UNASSIGN/LLOC and a failing SET changed what the later rows saw,
+    # differently on each side, which is the trap valforms' docstring warns of.
+    ip = _ip()
+    for form in ("<GVAL MUDDLE 0>", "<PUTPROP ZP1 ZP2 7 0>", "<IUVECTOR 2 1 0>",
+                 "<MOBLIST ZOB9 1 0>", "<ARGS <FRAME> 0>", "<FUNCT <FRAME> 0>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "TOO-MANY-ARGUMENTS-SUPPLIED", form
+    assert ev(ip, "<GVAL MUDDLE>") == "55"            # the legal count answers
+
+
+def test_the_environment_argument_is_type_checked():
+    # Round 33: SET/LVAL/VALUE/UNASSIGN/LLOC take an optional ENVIRONMENT
+    # (9.7.1) and pymdl ignored anything else.  MDL 55 (2026-08-17) rejects
+    # it -- and note SET's environment is its THIRD argument while the banner
+    # still says SECOND, the per-SUBR irregularity rounds 13-22 found in the
+    # wrong-type atoms.
+    ip = _ip()
+    for form, who in (("<PROG ((ZA 1)) <SET ZA 2 0>>", "SET"),
+                      ("<PROG ((ZB 1)) <LVAL ZB 0>>", "LVAL"),
+                      ("<PROG ((ZC 1)) <VALUE ZC 0>>", "VALUE"),
+                      ("<PROG ((ZD 1)) <UNASSIGN ZD 0>>", "UNASSIGN"),
+                      ("<PROG ((ZE 1)) <LLOC ZE 0>>", "LLOC")):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "SECOND-ARG-WRONG-TYPE", form
+        assert [a.name for a in e.value._era_args] == ["SECOND-ARG-WRONG-TYPE",
+                                                       who], form
+    # a real ENVIRONMENT still resolves -- the check must not reject a FRAME,
+    # which _env_ref cannot turn into a threshold but which IS one (the
+    # over-strictness that dropped the compiler bar in round 22)
+    assert ev(ip, "<PROG ((ZF 1)) <SET ZF 2 <FRAME>>>") == "2"
+    assert ev(ip, "<PROG ((ZK 1)) <UNASSIGN ZK <FRAME>>>") == "ZK"
+    assert ev(ip, "<PROG ((ZH 1)) <SET ZH 2>>") == "2"      # and no env at all
+
+
+def test_lloc_names_the_unbound_atom():
+    # Round 33: the 55 answers <LLOC ZZUNBOUND1> with
+    # "UNBOUND-VARIABLE ZZUNBOUND1 LLOC" -- pymdl left the ATOM out and
+    # printed only the SUBR.  Both of LLOC's unbound paths, the plain one and
+    # the one reached through a FRAME.
+    ip = _ip()
+    for form in ("<LLOC ZZUNBOUND1>", "<PROG ((ZL 1)) <LLOC ZL <FRAME>>>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "UNBOUND-VARIABLE", form
+        names = [a.name for a in e.value._era_args]
+        assert names[0] == "UNBOUND-VARIABLE" and names[-1] == "LLOC", form
+        assert len(names) == 3, form              # the ATOM is in the middle

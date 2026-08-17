@@ -89,6 +89,24 @@ BASELINES = [
     "<SPECIAL ZSP1>", "<UNSPECIAL ZSP2>",
     "<ISTORAGE 2 1>", "<IBYTES 7 2 1>", "<IFORM 2 1>", "<ITUPLE 2 1>",
     "<SUBUV '![1 2 3!] 1 2>", "<TYPE? 1 FIX>", "<PRIMTYPE-C FIX>",
+
+    # --- round 33.  Of the 166 heads still unswept, most are unusable in a
+    #     VALUE battery for reasons valforms' docstring already gives: I/O
+    #     (READ PRINT PRINC OPEN CLOSE TYI READB PRINTB TERPRI CRLF BUFOUT --
+    #     and round 30's <IMAGE 65 0>, which wrote to the terminal and made
+    #     the rest of its batch unreadable), the clock and the job (TIME
+    #     RUNTIMER REALTIMER UNAME JNAME DSKDATE RANDOM), control transfers
+    #     that never return (AGAIN GO RETURN ERRET RETRY MAPLEAVE UNWIND
+    #     LISTEN REP), FSUBRs whose arguments are not evaluated (QUOTE
+    #     FUNCTION GDECL BIND BLOCK), answers that PRINT an oblist or a live
+    #     object (ROOT ERRORS INTERRUPTS OBLIST? CHANLIST ALLTYPES CHANNEL),
+    #     and pymdl's own hooks.  These are what is left that a value sweep
+    #     can actually ask.
+    "<SET ZR1 5>", "<LVAL ZR1>", "<VALUE ZR1>", "<GVAL MUDDLE>",
+    "<UNASSIGN ZR1>", "<LLOC ZR1>", "<ILOC ZR1>",
+    "<PUTPROP ZP1 ZP2 7>", '<LPARSE "1 2">', "<IUVECTOR 2 1>",
+    "<MOBLIST ZOB9 1>", '<EVENT "ZE9" 1>', "<INT-LEVEL>",
+    "<ARGS <FRAME>>", "<FUNCT <FRAME>>",
 ]
 
 

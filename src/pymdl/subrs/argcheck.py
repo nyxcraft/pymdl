@@ -415,6 +415,18 @@ MOST = {
     #     it, whatever it is (see builtins2._register_how)
     #   SPECIAL / UNSPECIAL / SUBUV are not in the 55 image
     #   TUPLE answers NOT-IN-ARG-LIST on both sides, at any count
+
+    # --- round 33 ---------------------------------------------------------
+    "GVAL": 1, "PUTPROP": 3, "IUVECTOR": 2, "MOBLIST": 2,
+    "ARGS": 1, "FUNCT": 1,
+    # and again NOT here:
+    #   SET / LVAL / VALUE / UNASSIGN / LLOC take an optional ENVIRONMENT
+    #     (9.7.1), so a FIX there is SECOND-ARG-WRONG-TYPE -- enforced in
+    #     their own bodies, as ASSIGNED?/BOUND? were in round 29.  SET's
+    #     environment is its THIRD argument and the banner still says SECOND.
+    #   EVENT's third argument is the object it watches, so <EVENT "X" 1 0> is
+    #     ARG-WRONG-TYPE -- a shape whose legal set is not yet measured
+    #   ILOC is not in the 55 image
 }
 
 

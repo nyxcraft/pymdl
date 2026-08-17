@@ -32,10 +32,21 @@ PDP-10 I/O instruction).
   tests/test_era_binaries.py::test_compiled_frame_printer_runs.
 
 
+## Environments
+
+- `<VALUE atom <FRAME>>` answers the binding on the 55 and errors here:
+  `<PROG ((ZJ 1)) <VALUE ZJ <FRAME>>>` is **1** there and
+  `UNASSIGNED-VARIABLE ZJ GVAL` in pymdl (2026-08-17).  A FRAME is a legal
+  ENVIRONMENT, but pymdl resolves it to a threshold at which the PROG's own
+  binding is not visible, so VALUE falls through to the global.  Pre-existing
+  -- round 33's probe exposed it, and the same round's type check on that
+  argument deliberately does NOT touch how it resolves.  `<LVAL atom <FRAME>>`
+  and `<UNASSIGN atom <FRAME>>` agree on both sides.
+
 ## Argument checking
 
-- A surplus argument is checked only for the **80 SUBRs measured so far**
-  (`argcheck.MOST`; rounds 27-30, reports/2026-08-16-round27-the-surplus-sweep.md
+- A surplus argument is checked only for the **86 SUBRs measured so far**
+  (`argcheck.MOST`; rounds 27-33, reports/2026-08-16-round27-the-surplus-sweep.md
   onward).  Every other SUBR is **unswept** -- pymdl may still ignore an extra
   argument there, or reject one it should take (round 30 found three of those:
   EVALTYPE/APPLYTYPE/PRINTTYPE).  Each further head needs a hand-written legal
@@ -68,7 +79,7 @@ The era agrees with pymdl against the printed manual: `<CHTYPE <MAX> FIX>`
 What is different now is the standard of evidence, not the wording:
 reports/2026-08-16-how-the-84-were-closed.md records the method (a generated
 battery run through both real listeners), what it covers, and what it does
-not.  Three batteries have run against that boundary, each finding what the
+not.  FOUR batteries have run against that boundary, each finding what the
 one before it structurally could not:
 
 | | | |
@@ -76,12 +87,21 @@ one before it structurally could not:
 | `errforms` | illegal calls, compares BANNERS | a wrong VALUE is invisible |
 | `valforms` | 134 legal calls, compares VALUES | one feature at a time |
 | `intforms` | 61 composite forms, two features meeting | the two lines above |
+| `surplus` | a legal call plus one argument | a check that should not exist |
 
-The entry above came from the third
-(reports/2026-08-16-round24-the-interaction-battery.md), which also found
-the fourth gate: a defect can pass in-process, pass through
-`Reader(src, interp)`, pass the REPL on piped stdin, and fail only on the
-INTERACTIVE listener -- where an error becomes a nested LISTEN instead of
-the Python exception a resilient loader quietly skips.
+The fourth has been the most productive -- 86 SUBRs measured across rounds
+27-33, and the only one that can catch pymdl being OVER-strict, since it is
+the only one whose probes are sometimes legal.
+
+Two findings about the METHOD, both of which cost a round:
+
+- a battery row is a LEAD, not a finding.  Three entries were recorded here
+  from a single differing row and later withdrawn or re-diagnosed: the
+  compiled-FR& mechanism (twice), and a "listener echo in the column" that
+  turned out to be the two harnesses' own output.  Isolate the row into a
+  self-contained form and re-measure before writing it down.
+- rows must be order-INDEPENDENT.  Round 33's first pass shared one atom
+  across SET/LVAL/UNASSIGN/LLOC, and a failing SET changed what the later
+  rows saw -- differently on each side.
 
 What no battery has probed: anything the manuals do not describe.
