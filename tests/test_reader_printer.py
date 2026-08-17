@@ -182,11 +182,37 @@ def test_hash_type_primtype_check():
         Reader("#UNDEF (A)", ip).read()       # not a TYPE -> §6.3.4 error
 
 
-def test_oversized_fix_literal_reads_as_float():
-    # manual 2.6.1: a FIX literal outside the 36-bit range READs as a FLOAT
+def test_oversized_fix_literal_is_number_out_of_range():
+    # MANUAL vs ERA, and the era wins.  2.6.1 says "if you attempt to type in
+    # a FIX outside that range, READ converts it to a FLOAT" -- but MDL 55
+    # (2026-08-16) refuses to read it: 34359738368 answers
+    #   *ERROR* / NUMBER-OUT-OF-RANGE / READ
+    # and leaves you at LISTENING-AT-LEVEL 2.  The check is on the MAGNITUDE,
+    # so -34359738368 (-2^35) is not a writable literal either, though it IS
+    # a representable FIX -- READ takes the digits first.
+    import pytest
+    from pymdl.env import MDLError
     assert read("34359738367").type_name == "FIX"    # 2^35-1, the max FIX
-    assert read("34359738368").type_name == "FLOAT"  # 2^35, just over
-    assert read("99999999999999999999").type_name == "FLOAT"
+    assert read("-34359738367").type_name == "FIX"
+    for src in ("34359738368", "-34359738368", "99999999999999999999"):
+        with pytest.raises(MDLError) as e:
+            read(src)
+        assert e.value.message == "NUMBER-OUT-OF-RANGE", src
+    # a FLOAT literal that big is fine -- it is the INTEGER form that cannot
+    assert read("1e20").type_name == "FLOAT"
+
+
+def test_the_one_fix_that_prints_as_a_word():
+    # -2^35 is representable but not readable as a decimal, so the 55 prints
+    # it as its octal WORD: <CHTYPE *400000000000* FIX> answers
+    # *400000000000* there (2026-08-16).  That keeps PRINT and READ inverses
+    # -- and Zork's own lcf/act1.38 writes the value that way.
+    import pymdl
+    i = pymdl.new_interpreter()
+    v = pymdl.evaluate_str("<CHTYPE *400000000000* FIX>", i)
+    assert v.type_name == "FIX"
+    assert pymdl.unparse(v) == "*400000000000*"
+    assert pymdl.unparse(pymdl.evaluate_str("-34359738367", i)) == "-34359738367"
 
 
 def test_bytes_byte_size_print_read_roundtrip():

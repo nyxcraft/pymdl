@@ -39,4 +39,10 @@ before 2026-08-15 too, and a from-zero re-audit found 84 differences behind
 it.  What is different now is the standard of evidence, not the wording:
 reports/2026-08-16-how-the-84-were-closed.md records the method (a
 generated battery run through both real listeners), what it covers, and
-what it does not.
+what it does not.  Its stated blind spot -- the battery compares error
+BANNERS, so a wrong VALUE is invisible to it -- has since been probed too:
+a second battery of 134 legal calls
+(reports/2026-08-16-round23-the-value-battery.md) found one difference, the
+reader's FIX range, now closed -- and re-running it after that fix leaves
+zero real differences.  What is still unprobed: feature INTERACTIONS, and
+anything outside appendix 2's signatures.

@@ -2572,7 +2572,10 @@ def test_ch18_octal_sign_extension_and_overflow():
     def ev(s):
         return unparse(evaluate(ip, read(s)))
     assert ev('*377*') == '255'
-    assert ev('*400000000000*') == '-34359738368'    # 2^35 -> -2^35 (sign bit)
+    # 2^35 -> -2^35 (sign bit), and it PRINTS as the word it was written as:
+    # a decimal -34359738368 could not be READ back, so the 55 emits the
+    # octal form (2026-08-16, and Zork's lcf/act1.38 writes it that way)
+    assert ev('*400000000000*') == '*400000000000*'
     assert ev('*777777777777*') == '-1'              # all ones
     # LONG-TELL+1 pattern: <+ -2^35 1> is in range (no false overflow)
     assert ev('<+ *400000000000* 1>') == '-34359738367'

@@ -126,7 +126,17 @@ _RADIX = 10
 _DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
+_FIX_MIN = -(1 << 35)              # -2^35: representable, but not READable
+
+
 def _fix_str(v: int) -> str:
+    if v == _FIX_MIN:
+        # READ takes a decimal literal's digits as a MAGNITUDE, so 2^35 is
+        # already past the largest FIX and -34359738368 cannot be read back.
+        # The 55 prints this one value as its octal WORD instead (2026-08-16:
+        # <CHTYPE *400000000000* FIX> answers *400000000000*), which keeps
+        # PRINT and READ inverses -- Zork's own act1.38 writes it that way.
+        return "*400000000000*"
     if _RADIX == 10:
         return str(v)
     neg = v < 0

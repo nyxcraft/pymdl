@@ -91,12 +91,21 @@ def pymdl(forms):
     return _banners(text, len(forms))
 
 
+_VMARK = re.compile(r'^VALUE\s*(?:"@@\d+@@"|">\$)\s*')
+
+
+def _norm(banner):
+    """Strip the marker echo, which differs between the two listeners, so a
+    VALUE row compares on the VALUE alone."""
+    return _VMARK.sub("VALUE ", banner.strip()).strip()
+
+
 if __name__ == "__main__":
     forms = [l.rstrip("\n") for l in open(sys.argv[1]) if l.strip()]
     e, m = era(forms), pymdl(forms)
     bad = 0
     for f, x, y in zip(forms, e, m):
-        x, y = x.strip(), y.strip()
+        x, y = _norm(x), _norm(y)
         if x != y:
             bad += 1
             print("FORM  %s\n  era   %s\n  pymdl %s" % (f, x, y))

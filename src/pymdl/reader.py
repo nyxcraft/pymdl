@@ -992,10 +992,24 @@ def _parse_number(tok: str, radix: int = 10):
     digits = body[:-1] if body.endswith(".") else body
     if digits and digits.isdigit():
         v = int(sign + digits)
-        # a FIX literal outside the 36-bit range READs as a FLOAT (manual 2.6.1)
-        if -_FIXMAX - 1 <= v <= _FIXMAX:
+        # the MAGNITUDE is what is checked, so -34359738368 (-2^35) is not a
+        # writable literal on the 55 even though it is a representable FIX:
+        # READ takes the digits first and 2^35 is already past the largest
+        if int(digits) <= _FIXMAX:
             return T.Fix(v)
-        return T.Float(float(v))
+        # MANUAL vs ERA, and the era wins (gap.md's standard).  2.6.1 says
+        # "if you attempt to type in a FIX outside that range, READ converts
+        # it to a FLOAT" -- but MDL 55 (2026-08-16) refuses to read it:
+        #   34359738368     *ERROR* NUMBER-OUT-OF-RANGE READ
+        #   -34359738368    *ERROR* NUMBER-OUT-OF-RANGE READ   (-2^35: the
+        #                   digits are read as a MAGNITUDE first, and 2^35
+        #                   is already past the largest FIX)
+        # while 34359738367 and -34359738367 read as FIXes and 1e20 reads as
+        # a FLOAT.  pymdl answered FLOAT 3.4359738E+10, following the manual.
+        from .env import MDLError
+        e = MDLError("NUMBER-OUT-OF-RANGE", T.Atom("READ"))
+        e._era_args = [T.Atom("NUMBER-OUT-OF-RANGE", "ERRORS"), T.Atom("READ")]
+        raise e
     return None
 
 

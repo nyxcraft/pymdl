@@ -37,8 +37,11 @@ def test_fix_wraparound():
     # OVERFLOW is enabled by default (ch16.9): an out-of-range + signals an error
     with pytest.raises(MDLError):
         s(f"<+ {2**35 - 1} 1>")
-    # with OVERFLOW disabled, (2^35 - 1) + 1 wraps to -2^35
-    assert s(f"<PROG () <OVERFLOW <>> <+ {2**35 - 1} 1>>") == str(-(2**35))
+    # with OVERFLOW disabled, (2^35 - 1) + 1 wraps to -2^35 -- which PRINTS
+    # as its octal WORD, because a decimal -34359738368 could not be READ
+    # back (READ takes the digits as a magnitude, and 2^35 is past the
+    # largest FIX).  MDL 55, 2026-08-16: that PROG answers *400000000000*.
+    assert s(f"<PROG () <OVERFLOW <>> <+ {2**35 - 1} 1>>") == "*400000000000*"
 
 
 def test_fix_float_coerce():

@@ -180,6 +180,7 @@ def _eval_print(interp, src, out) -> None:
     """Interpret the objects in ``src`` and print each result (PRIN1), MDL-style;
     errors are reported and the rest of the buffer is abandoned."""
     from .env import RestoreTransfer
+    from . import types as T
     r = Reader(src, interp)
     try:
         while not r.at_end():
@@ -200,16 +201,31 @@ def _eval_print(interp, src, out) -> None:
             # calls it again -- the banner reappears (era main.mcr342)
             out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
         else:
-            # an error that escaped the level machinery (batch-shaped): the
-            # era report, canonical error-naming ATOM first (appendix 4)
-            from .subrs.builtins2 import canonical_args
+            # An error that escaped the level machinery -- a READ-time one has
+            # no frame to signal at, so it arrives here.  The era reports it
+            # like any other: EACH irritant on its own line, an ERRORS-oblist
+            # ATOM PRINCed without its trailer, and a NEW level (MDL 55,
+            # 2026-08-16: 34359738368 answers NUMBER-OUT-OF-RANGE / READ and
+            # leaves you at LISTENING-AT-LEVEL 2).
+            from .subrs.builtins2 import canonical_args, _error_level
             try:
-                parts = " ".join(unparse(a) for a in canonical_args(interp, e))
+                args = list(canonical_args(interp, e))
             except Exception:
-                irr = " ".join(unparse(i) for i in e.irritants)
-                parts = f"{e.message}{(' ' + irr) if irr else ''}"
-            out.write(f"*ERROR*\r\n{parts}\r\n"
-                      "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+                args = [T.Atom(e.message)] + list(e.irritants)
+            if getattr(interp, "interactive_errors", False):
+                saved, interp.out = interp.out, out
+                try:
+                    _error_level(interp, args, is_error=True)
+                finally:
+                    interp.out = saved
+            else:
+                from .subrs.builtins2 import _level_banner
+                saved, interp.out = interp.out, out
+                try:
+                    _level_banner(interp, args, True)
+                finally:
+                    interp.out = saved
+                out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
     out.flush()
 
 
