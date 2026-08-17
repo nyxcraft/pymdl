@@ -1,8 +1,5 @@
 # Gaps — what is still functionally different
 
-**None witnessed, as of 2026-08-16** — both manuals, every chapter and
-appendix.
-
 A line here is a CURRENT functional difference: reproduced in a fresh
 interpreter and, where the manual and the 55 image could disagree,
 arbitrated on the live MDL 55 under apsim.  Closed lines are deleted; the
@@ -13,6 +10,17 @@ blocks are words); machine artifacts (`<MOD 1 0>` answers 242098 on the 55
 because IDIV leaves the accumulator alone on a zero divisor); and slots the
 corpus cannot reach (a CHANNEL's 11 and 12 are ITS status bits and the
 PDP-10 I/O instruction).
+
+## Boot state
+
+- `<LENGTH .OBLIST>` is **4** on the image and **2** in pymdl: `ts.mud55` is
+  a SAVEd environment with PP and EDIT already loaded
+  (`(INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE)`, ROOT 455 atoms against
+  pymdl's 431); pymdl autoloads both on demand instead.
+  **Deliberate, decided 2026-08-16**: preloading them was proposed and
+  declined -- pymdl's boot is the interpreter, not a particular SAVEd
+  environment.  The difference is real and stays listed; it is not a defect
+  to fix.
 
 ## Latent — no difference witnessed, but a place one could appear
 
@@ -34,15 +42,25 @@ The era agrees with pymdl against the printed manual: `<CHTYPE <MAX> FIX>`
 
 ---
 
-**How much this emptiness is worth.**  This file said "none witnessed"
-before 2026-08-15 too, and a from-zero re-audit found 84 differences behind
-it.  What is different now is the standard of evidence, not the wording:
-reports/2026-08-16-how-the-84-were-closed.md records the method (a
-generated battery run through both real listeners), what it covers, and
-what it does not.  Its stated blind spot -- the battery compares error
-BANNERS, so a wrong VALUE is invisible to it -- has since been probed too:
-a second battery of 134 legal calls
-(reports/2026-08-16-round23-the-value-battery.md) found one difference, the
-reader's FIX range, now closed -- and re-running it after that fix leaves
-zero real differences.  What is still unprobed: feature INTERACTIONS, and
-anything outside appendix 2's signatures.
+**How far the evidence reaches.**  This file said "none witnessed" before
+2026-08-15 too, and a from-zero re-audit found 84 differences behind it.
+What is different now is the standard of evidence, not the wording:
+reports/2026-08-16-how-the-84-were-closed.md records the method (a generated
+battery run through both real listeners), what it covers, and what it does
+not.  Three batteries have run against that boundary, each finding what the
+one before it structurally could not:
+
+| | | |
+|---|---|---|
+| `errforms` | illegal calls, compares BANNERS | a wrong VALUE is invisible |
+| `valforms` | 134 legal calls, compares VALUES | one feature at a time |
+| `intforms` | 61 composite forms, two features meeting | the two lines above |
+
+The entry above came from the third
+(reports/2026-08-16-round24-the-interaction-battery.md), which also found
+the fourth gate: a defect can pass in-process, pass through
+`Reader(src, interp)`, pass the REPL on piped stdin, and fail only on the
+INTERACTIVE listener -- where an error becomes a nested LISTEN instead of
+the Python exception a resilient loader quietly skips.
+
+What no battery has probed: anything the manuals do not describe.

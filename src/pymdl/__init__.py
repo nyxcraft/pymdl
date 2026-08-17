@@ -134,21 +134,23 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # in both cells (the 55: <==? .OUTCHAN ,OUTCHAN> is T), INCHAN alike
     interp.set_lval("OUTCHAN", outchan)
     interp.set_lval("INCHAN", inchan)
-    interp.setg("INBUF", types.String(" " * 200))
-    interp.setg("READER-STRING", types.String(""))
-    # runtime globals normally initialised by the environment / first listen.
-    # ,NULL is the ATOM whose PNAME is a single rubout, interned in ROOT (the
-    # 55: <SPNAME ,NULL> is <ASCII 127>; PPRINT returns it, the game's CONTIN
-    # returns it -- the listener echoes an invisible character)
+    # NOT pre-assigned: INBUF, READER-STRING, TELL-FLAG, PARSE-WON, ALT-FLAG.
+    # The 55 answers <GASSIGNED? INBUF> #FALSE (2026-08-16) -- these are the
+    # GAME's globals and the game's own load sets them
+    # (zork/versions._new_core_interpreter, and the era source's own SETGs),
+    # exactly as with the game-vocabulary OBLISTs the boot stopped pre-making.
+    # A boot that assigns them answers T to a program testing whether it is
+    # the first time through.
+    #
+    # ,NULL is the ATOM whose PNAME is a single rubout (the 55:
+    # <SPNAME ,NULL> is <ASCII 127>; PPRINT returns it, the game's CONTIN
+    # returns it -- the listener echoes an invisible character).  The atom is
+    # made here; the assignment waits for the seam in _assign_null.
     from .subrs.oblist import get_oblist as _gob
     _root = _gob(interp, "ROOT")
     _null = _root.table.get("\x7f")
     if _null is None:
         _null = _root.table["\x7f"] = types.Atom("\x7f", None)
-    interp.setg("NULL", _null)
-    interp.setg("TELL-FLAG", types.False_())
-    interp.setg("PARSE-WON", types.False_())
-    interp.setg("ALT-FLAG", types.False_())
     from .subrs.oblist import populate_errors, populate_decl_keywords
     populate_errors(interp)              # appendix-4 names in the ERRORS oblist
     populate_decl_keywords(interp)       # ANY/STRUCTURED/... shared from ROOT
@@ -175,8 +177,64 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # load the authentic MDL package system (PACKAGE/ENTRY/USE/...) over the
     # bootstrap Python builtins; falls back to the builtins if it can't load
     from .pkgsys import install_package_system
-    install_package_system(interp)
+    install_package_system(interp, after_npck=lambda ip: _assign_null(ip, _null))
+    _intern_boot_globals(interp)
     return interp
+
+
+def _assign_null(interp, null_atom) -> None:
+    """Assign ,NULL -- the ATOM whose PNAME is a single rubout (the 55:
+    <SPNAME ,NULL> is <ASCII 127>; PPRINT returns it, the game's CONTIN returns
+    it, and the listener echoes an invisible character).
+
+    BETWEEN npck and nl.2, because the era's order is the behaviour, and this
+    is the seam it runs through.
+
+    npck line 456 is `<SETG NULL-OBLIST <MOBLIST NULL 1>>`, inside its
+    <BLOCK (<MOBLIST IPKG!-PKG!-PACKAGE 23> ...)>.  Nothing has defined NULL
+    when that runs, so the era's read interns it in IPKG and the OBLIST
+    association lands THERE; ROOT's NULL arrives later, from the PP package's
+    ENTRY list, with no association -- which is why the 55 answers
+    <GETPROP NULL OBLIST> #FALSE.  Assigning ,NULL before npck made its read
+    resolve to the global instead (a known global resolves in the default
+    namespace whenever ROOT is on the path), and the top-level NULL came out
+    naming an OBLIST.
+
+    nl.2 needs the other side of the same seam: <L-PATH> ends `,NULL`, so by
+    then NULL must be the assigned global -- in the era because PP is loaded
+    by that point, here because this runs first."""
+    interp.setg("NULL", null_atom)
+
+
+# Boot globals whose ATOM the 55 has interned in ROOT.  pymdl keys a GVAL by
+# (pname, oblist), so a <SETG> can leave a global assigned with its atom in no
+# oblist at all -- and the 55 has no such thing: measured on the image,
+# <GET <OBLIST? INCHAN> OBLIST> (and OUTCHAN/SNM/THIS-PROCESS/NULL-OBLIST/
+# L-NOISY/NULL) is ROOT where pymdl answered #FALSE.
+#
+# It is not only a printed difference.  npck's DO-ENTRY moves an ENTRY name
+# from the package oblist to <2 .OBLIST> and errors when the name is interned
+# anywhere ELSE -- and an atom in NO oblist fails both tests, so <USE "PP">
+# stopped with ENTRY NULL ALREADY-USED-ELSEWHERE.  In the interactive listener
+# (which turns an error into a nested LISTEN rather than a Python exception the
+# resilient loader can skip) that left PPRINT undefined at level 2.
+_BOOT_ROOT_GLOBALS = (
+    "INCHAN", "OUTCHAN", "NULL", "NULL-OBLIST", "SNM", "THIS-PROCESS",
+    # the §4.1 loader switches, set by pkgsys's scaffold
+    "L-ALWAYS-INQUIRE", "L-NO-DEFER", "L-NOISY", "L-SEARCH-PATH",
+    "L-TRANSLATIONS", "L-USE-DATFILE",
+)
+
+
+def _intern_boot_globals(interp) -> None:
+    """Give each `_BOOT_ROOT_GLOBALS` name its ROOT atom, as the 55 has.  ROOT is
+    a default oblist, so the atom's oblist tag stays None and the existing
+    (pname, None) GVAL keeps resolving to it."""
+    from .reader import _intern
+    from .subrs.oblist import get_oblist
+    root_ob = get_oblist(interp, "ROOT")
+    for name in _BOOT_ROOT_GLOBALS:
+        _intern(root_ob, name)
 
 
 def evaluate_str(text: str, interp: Interpreter | None = None):

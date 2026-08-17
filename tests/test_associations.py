@@ -137,3 +137,43 @@ def test_the_boot_oblists_are_the_eras():
                    "USE-DATUM": "17", "RSUBRS": "13", "MUDDLE": "13"}
     assert ev(ip, "<GASSIGNED? WORDS>") == "#FALSE ()"       # the game's, not ours
     assert ev(ip, "<GASSIGNED? ROOM-OBL>") == "#FALSE ()"
+
+
+def test_a_boot_global_has_its_root_atom():
+    # MDL 55 (2026-08-16): <GET <OBLIST? INCHAN> OBLIST> is ROOT, and so for
+    # OUTCHAN / NULL / NULL-OBLIST / SNM / THIS-PROCESS and the §4.1 loader
+    # switches.  pymdl keys a GVAL by (pname, oblist), so a boot <SETG> could
+    # leave a global assigned with its atom in NO oblist -- which MDL has no
+    # way to express, and which npck's DO-ENTRY reads as "interned somewhere
+    # else": <USE "PP"> stopped with ENTRY NULL ALREADY-USED-ELSEWHERE.
+    # (reports/2026-08-16-round24-the-interaction-battery.md)
+    ip = _ip()
+    for name in ("INCHAN", "OUTCHAN", "NULL", "NULL-OBLIST", "SNM",
+                 "THIS-PROCESS", "L-NOISY", "L-SEARCH-PATH"):
+        assert ev(ip, "<GET <OBLIST? %s> OBLIST>" % name) == "ROOT", name
+
+
+def test_root_null_names_no_oblist():
+    # The 55 answers <TYPE <GETPROP NULL OBLIST>> FALSE: npck's
+    # <SETG NULL-OBLIST <MOBLIST NULL 1>> runs inside its IPKG BLOCK before
+    # anything has defined NULL, so the association lands on IPKG's NULL --
+    # ROOT's NULL comes later from the PP package's ENTRY list, with none.
+    # ,NULL is therefore assigned AFTER the package system loads.
+    ip = _ip()
+    assert ev(ip, "<TYPE <GETPROP NULL OBLIST>>") == "FALSE"
+    assert ev(ip, "<==? ,NULL-OBLIST <GETPROP NULL OBLIST>>") == "#FALSE ()"
+    # the PNAME is one rubout -- which a terminal transcript shows as ""
+    assert ev(ip, "<SPNAME ,NULL>") == '"\x7f"'
+
+
+def test_boot_does_not_assign_the_games_globals():
+    # MDL 55 (2026-08-16): <GASSIGNED? INBUF> is #FALSE (), and so for
+    # READER-STRING / TELL-FLAG / PARSE-WON / ALT-FLAG.  These are the GAME's
+    # globals -- its own load sets them -- and a boot that assigns them
+    # answers T to a program asking whether this is the first time through.
+    # Same reasoning as the game-vocabulary OBLISTs above.
+    ip = _ip()
+    for name in ("INBUF", "READER-STRING", "TELL-FLAG", "PARSE-WON",
+                 "ALT-FLAG"):
+        assert ev(ip, "<GASSIGNED? %s>" % name) == "#FALSE ()", name
+    assert ev(ip, "<GASSIGNED? NULL>") == "T"      # this one the 55 has

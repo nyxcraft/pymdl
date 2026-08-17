@@ -874,9 +874,13 @@ def _load_resilient(interp, path):
         interp._sys_load -= 1
 
 
-def install_package_system(interp) -> bool:
+def install_package_system(interp, after_npck=None) -> bool:
     """Load the authentic PACKAGE/ENTRY/USE/... over the bootstrap builtins.
-    Returns True on success; on any failure leaves the Python builtins in place."""
+    Returns True on success; on any failure leaves the Python builtins in place.
+
+    ``after_npck`` runs between npck and the library-utility package -- the one
+    point in the boot where the era's own order matters (see _assign_null in
+    __init__): npck must see NULL undefined, and nl.2 must see it defined."""
     try:
         from . import eval as _ev
         from . import read_all
@@ -898,6 +902,8 @@ def install_package_system(interp) -> bool:
         # ch4.1.2 dynamic loader: eval/GVAL call this on an undefined INITIAL atom
         interp._dyn_load = lambda pname: _dynamic_load(interp, pname)
         ok = isinstance(interp.gvals.get(("USE", None)), T.Function)
+        if after_npck is not None:
+            after_npck(interp)
         # the standard library-utility PACKAGE "L" (L-OBL / L-PATH and friends)
         if ok:
             _load_resilient(interp, _NL)
