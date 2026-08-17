@@ -430,3 +430,259 @@ def test_a_digit_above_nine_is_not_a_letter():
     assert ev(ip, "<UNPARSE 255 2>") == '"11111111"'      # below 10, unchanged
     assert ev(ip, "<UNPARSE 255>") == '"255"'
     assert ev(ip, '<TYPE <PARSE "1:" 16>>') == "ATOM"
+
+
+def test_a_surplus_argument_is_an_error():
+    # Round 27: `errforms` generates ILLEGAL calls at the documented arity and
+    # `valforms` LEGAL ones, so a call that is legal except for ONE argument
+    # too many was in neither -- and argcheck's own `most` field was never
+    # populated (0 of 88 entries).  tools/probes/surplus.py appends an argument
+    # to valforms' already-agreeing calls: 41 of 66 differed.
+    #
+    # The ATOM does not follow from the arity.  MDL 55 (2026-08-16) answers
+    # LSH and ROT with WRONG-NUMBER-OF-ARGUMENTS where their neighbours say
+    # TOO-MANY-ARGUMENTS-SUPPLIED -- the same per-SUBR irregularity rounds
+    # 13-22 found in the wrong-type atoms.
+    ip = _ip()
+    too_many = [
+        "<MOD -7 2 0>", "<ABS -5 0>", "<FIX 2.7 0>", "<FLOAT 3 0>",
+        "<0? 0 0>", "<1? 1 0>", "<G? 1 1.0 0>", "<L=? 1 1.0 0>",
+        "<==? 1 1.0 0>", "<=? 1 1.0 0>", "<NOT <> 0>", '<LENGTH "" 0>',
+        '<NTH "ABC" 2 0>', "<ASCII 65 0>", '<STRCOMP "A" "B" 0>',
+        '<ISTRING 3 !\\X 0>', '<EMPTY? "" 0>', "<TOP <REST '[1 2 3] 2> 0>",
+        "<PUTREST '(1 2) '(9) 0>", "<CONS 1 '(2) 0>", "<MEMBER 2 '(1 2 3) 0>",
+        "<MEMQ 2 '(1 2 3) 0>", "<LENGTH? '(1 2 3) 5 0>", "<ILIST 3 0 0>",
+        "<IVECTOR 2 1 0>", "<GROW '[1] 1 0 0>", "<TYPE 1 0>",
+        "<PRIMTYPE '<+ 1 1> 0>", "<TYPEPRIM FORM 0>", "<CHTYPE 1 WORD 0>",
+        "<STRUCTURED? '(1) 0>", "<APPLICABLE? ,+ 0>", "<MONAD? 1 0>",
+        "<VALID-TYPE? FIX 0>", "<DECL? 1 FIX 0>",
+    ]
+    for form in too_many:
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "TOO-MANY-ARGUMENTS-SUPPLIED", form
+    for form in ("<LSH 1 35 0>", "<ROT 1 -1 0>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "WRONG-NUMBER-OF-ARGUMENTS", form
+    # the legal counts still answer
+    assert ev(ip, "<ABS -5>") == "5" and ev(ip, "<LSH 1 3>") == "#WORD *000000000010*"
+    assert ev(ip, "<GROW '[1] 1 0>") != ""      # 3 is GROW's maximum, not 2
+
+
+def test_the_mapper_says_illegal_segment():
+    # Round 27: a mapper STEPS a SEGMENT over each structure, so an argument it
+    # cannot step is ILLEGAL-SEGMENT, not ARG-WRONG-TYPE.  MDL 55 (2026-08-16):
+    # <MAPF ,LIST ,LENGTH '(1) 0> is ILLEGAL-SEGMENT MAPF, MAPR likewise.
+    ip = _ip()
+    for form, who in (("<MAPF ,LIST ,LENGTH '(1) 0>", "MAPF"),
+                      ("<MAPR ,LIST ,LENGTH '(1) 0>", "MAPR")):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "ILLEGAL-SEGMENT", form
+        assert [a.name for a in e.value._era_args] == ["ILLEGAL-SEGMENT", who]
+
+
+def test_eqvb_folds_left():
+    # Round 27: EQV folded LEFT, not "NOT of the XOR of all" -- the two agree
+    # at two arguments and part company at three.  MDL 55 (2026-08-16):
+    # <EQVB 5> is 5 (the identity), <EQVB 12 10 0> *...006*, <EQVB 5 3 1>
+    # *...007*; pymdl answered *...772*, *...771* and *...770*.
+    ip = _ip()
+    assert ev(ip, "<EQVB 5>") == "#WORD *000000000005*"
+    assert ev(ip, "<EQVB 12 10 0>") == "#WORD *000000000006*"
+    assert ev(ip, "<EQVB 5 3 1>") == "#WORD *000000000007*"
+    assert ev(ip, "<EQVB 12 10>") == "#WORD *777777777771*"   # unchanged
+    assert ev(ip, "<EQVB>") == "#WORD *777777777777*"
+
+
+def test_parse_takes_the_radix_literally():
+    # Round 27: the era runs `val = val*radix + (ch - '0')` and checks NOTHING
+    # -- not that a digit is below the radix, not that the radix is sane.
+    # MDL 55 (2026-08-16): <PARSE "123" 3> is 18 ('3' is taken as a digit),
+    # <PARSE "123" 1> is 6, <PARSE "123" 0> is 3 and <PARSE "123" -2> is 3.
+    # pymdl clamped a radix below 2 up to 10 and rejected an out-of-range digit.
+    ip = _ip()
+    assert ev(ip, '<PARSE "123" 3>') == "18"
+    assert ev(ip, '<PARSE "123" 1>') == "6"
+    assert ev(ip, '<PARSE "123" 0>') == "3"
+    assert ev(ip, '<PARSE "123" -2>') == "3"
+    # a character outside 0-9 still ends the attempt -- the token is an ATOM
+    assert ev(ip, '<PARSE "FF" 16>') == "FF"
+    # and the ordinary radices are untouched
+    assert ev(ip, '<PARSE "123">') == "123" and ev(ip, '<PARSE "10" 8>') == "8"
+
+
+def test_the_surplus_sweep_widened():
+    # Round 28: 53 more heads, from surplus.BASELINES -- SUBRs valforms never
+    # calls -- each emitted WITH its baseline so a failing baseline marks its
+    # surplus row uninformative.  MDL 55, 2026-08-16.
+    ip = _ip()
+    ones = ["<SIN 0 0>", "<COS 0 0>", "<ATAN 0 0>", "<EXP 0 0>", "<LOG 1 0>",
+            "<SQRT 4 0>", "<UTYPE '![1 2!] 0>", "<PRIMTYPE-C WORD 0>",
+            "<INDEX <OFFSET 1 '<LIST FIX>> 0>", "<IN <AT '(1 2) 1> 0>",
+            "<GET-DECL <OFFSET 1 '<LIST FIX>> 0>", "<SPNAME FOO 0>",
+            "<PNAME FOO 0>", '<ATOM "ZQA" 0>', "<GASSIGNED? ZQB 0>",
+            "<GBOUND? ZQC 0>", "<MANIFEST? ZQF 0>", "<LOCATIVE? 1 0>",
+            "<LEGAL? 1 0>"]
+    twos = ["<CHUTYPE '![1 2!] FIX 0>", "<OFFSET 1 '<LIST FIX> 0>",
+            "<AT '(1 2) 1 0>", "<SETLOC <AT '(1 2) 1> 9 0>", "<BITS 3 0 0>",
+            "<GETBITS 255 <BITS 3 0> 0>", '<LOOKUP "REST" <ROOT> 0>',
+            "<N==? 1 1 0>", "<N=? 1 1 0>", "<G=? 2 1 0>", "<L? 1 2 0>"]
+    for form in ones + twos + ["<PUTBITS 255 <BITS 3 0> 1 0>"]:
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "TOO-MANY-ARGUMENTS-SUPPLIED", form
+    # BYTE-SIZE joins LSH and ROT in the other family
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<BYTE-SIZE <BYTES 7 1> 0>")
+    assert e.value.message == "WRONG-NUMBER-OF-ARGUMENTS"
+    # and the ones that legitimately take the extra argument still do
+    assert ev(ip, "<LIST 1 2 0>") == "(1 2 0)"          # variadic
+    assert ev(ip, "<GET ZQJ ZQK 0>") == "0"             # the optional DEFAULT
+    assert ev(ip, "<GETPROP ZQH ZQI 0>") == "0"
+
+
+def test_primtype_c_prints_as_a_read_eval_form():
+    # Round 28: the 55 answers <PRIMTYPE-C WORD> with %<PRIMTYPE-C WORD>, like
+    # its TYPE-C/TYPE-W neighbours; pymdl printed the raw code as
+    # #PRIMTYPE-C *000000000123*, which no reader could take back.
+    ip = _ip()
+    assert ev(ip, "<PRIMTYPE-C WORD>") == "%<PRIMTYPE-C WORD>"
+    assert ev(ip, "<PRIMTYPE-C LIST>") == "%<PRIMTYPE-C LIST>"
+    assert ev(ip, "<TYPE-C FIX>") == "%<TYPE-C FIX WORD>"      # unchanged
+
+
+def test_index_names_the_position():
+    # Round 28: MDL 55 (2026-08-16) answers <INDEX <REST '(1 2 3) 1>> with
+    # FIRST-ARG-WRONG-TYPE INDEX; pymdl said the generic ARG-WRONG-TYPE.
+    # Only the ATOM is asserted -- which values INDEX accepts is not measured.
+    ip = _ip()
+    with pytest.raises(MDLError) as e:
+        ev(ip, "<INDEX <REST '(1 2 3) 1>>")
+    assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+    assert [a.name for a in e.value._era_args] == ["FIRST-ARG-WRONG-TYPE",
+                                                   "INDEX"]
+
+
+def test_type_c_second_argument_is_a_three_way():
+    # Round 29: what the 55 answers for TYPE-C/TYPE-W's optional PRIMTYPE is
+    # three different atoms, where pymdl had one (BAD-PRIMTYPEC) and accepted
+    # the third case outright.  MDL 55 (2026-08-17):
+    #   <TYPE-C FIX "WORD">      SECOND-ARG-WRONG-TYPE   (not an ATOM)
+    #   <TYPE-C FIX NOSUCHPRIM>  BAD-TYPE-NAME           (names no type)
+    #   <TYPE-C FIX LIST>        STORAGE-TYPES-DIFFER    (primtype mismatch)
+    ip = _ip()
+    for who in ("TYPE-C", "TYPE-W"):
+        for arg, name in (('"WORD"', "SECOND-ARG-WRONG-TYPE"),
+                          ("NOSUCHPRIM", "BAD-TYPE-NAME"),
+                          ("LIST", "STORAGE-TYPES-DIFFER")):
+            form = "<%s FIX %s>" % (who, arg)
+            with pytest.raises(MDLError) as e:
+                ev(ip, form)
+            assert e.value.message == name, form
+            assert [a.name for a in e.value._era_args] == [name, who], form
+    # ... and <> is not a placeholder for "no primtype" either, though pymdl's
+    # own test suite had used it that way (2026-08-17)
+    for form in ("<TYPE-W FIX <> 5>", "<TYPE-C FIX <>>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "SECOND-ARG-WRONG-TYPE", form
+    # the legal call, and the auto-NEWTYPE of an unknown type, are untouched
+    assert ev(ip, "<TYPE-C FIX WORD>") == "%<TYPE-C FIX WORD>"
+    assert ev(ip, "<TYPE-W FIX WORD>") == "%<TYPE-W FIX WORD>"
+    assert ev(ip, "<TYPE-C NOSUCHTYPE WORD>") == "%<TYPE-C NOSUCHTYPE WORD>"
+    # a TYPE-W's right half PRINTs, so the form reads back to the same word:
+    # the 55 answers <TYPE-W FIX WORD 5> with %<TYPE-W FIX WORD 5>, where
+    # pymdl dropped the 5
+    assert ev(ip, "<TYPE-W FIX WORD 5>") == "%<TYPE-W FIX WORD 5>"
+
+
+def test_assigned_and_bound_reject_a_non_environment():
+    # Round 29: the second argument IS an ENVIRONMENT (or a FRAME/ACTIVATION/
+    # PROCESS standing for one).  pymdl ignored anything else and answered;
+    # MDL 55 (2026-08-17) rejects it -- <PROG ((X 1)) <ASSIGNED? X 1.0>> is
+    # SECOND-ARG-WRONG-TYPE ASSIGNED?, and <BOUND? X 0> likewise.
+    ip = _ip()
+    for form, who in (("<PROG ((X 1)) <ASSIGNED? X 1.0>>", "ASSIGNED?"),
+                      ("<PROG ((X 1)) <ASSIGNED? X 0>>", "ASSIGNED?"),
+                      ("<PROG ((X 1)) <BOUND? X 0>>", "BOUND?")):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "SECOND-ARG-WRONG-TYPE", form
+        assert [a.name for a in e.value._era_args] == ["SECOND-ARG-WRONG-TYPE",
+                                                       who], form
+    # the one-argument form and a real environment still answer
+    assert ev(ip, "<PROG ((X 1)) <ASSIGNED? X>>") == "T"
+    assert ev(ip, "<PROG ((X 1)) <BOUND? X>>") == "T"
+    assert ev(ip, "<PROG ((X 1)) <ASSIGNED? X <FRAME>>>") == "#FALSE ()"
+    assert ev(ip, "<ASSIGNED? ZQZ <MAIN>>") == "#FALSE ()"
+    # ... and the ENVIRONMENT is HONOURED, not merely tolerated: ZQY is bound
+    # in the inner PROG, which the captured outer environment cannot see
+    assert ev(ip, '<<FUNCTION ("BIND" E) <PROG ((ZQY 2)) '
+                  "<ASSIGNED? ZQY .E>>>>") == "#FALSE ()"
+
+
+def test_surplus_sweep_wave_three():
+    # Round 30: 30 more heads.  MDL 55, 2026-08-17.
+    ip = _ip()
+    cases = ["<PUT '(1 2) 1 9 0>", "<STATE <MAIN> 0>", "<ME 0>",
+             '<INSERT "ZIN1" <MOBLIST ZOB1 7> 0>',
+             '<REMOVE "ZIN2" <MOBLIST ZOB2 7> 0>',
+             "<GLOC ZQG1 T 0>", "<SETG ZSG1 5 0>", "<GUNASSIGN ZGU1 0>",
+             "<ISTORAGE 2 1 0>", "<IBYTES 7 2 1 0>", "<IFORM 2 1 0>"]
+    for form in cases:
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "TOO-MANY-ARGUMENTS-SUPPLIED", form
+    assert ev(ip, "<PUT '(1 2) 1 9>") == "(9 2)"      # the legal count answers
+
+
+def test_manifest_rejects_a_non_atom():
+    # Round 30: MANIFEST/UNMANIFEST are variadic over ATOMs, and the 55
+    # (2026-08-17) answers ARG-WRONG-TYPE to <MANIFEST X 0> -- pymdl silently
+    # skipped the 0 and answered T.
+    ip = _ip()
+    for form, who in (("<MANIFEST ZMQ1 0>", "MANIFEST"),
+                      ("<UNMANIFEST ZMQ2 0>", "UNMANIFEST")):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "ARG-WRONG-TYPE", form
+        assert [a.name for a in e.value._era_args] == ["ARG-WRONG-TYPE", who]
+    assert ev(ip, "<PROG () <MANIFEST ZMQ3> <MANIFEST? ZMQ3>>") == "T"
+
+
+def test_evaltype_stores_whatever_it_is_given():
+    # Round 30, the OTHER direction: pymdl was OVER-strict.  The 55
+    # (2026-08-17) takes any second argument and STORES it --
+    # <EVALTYPE LIST 0> answers LIST, and on a fresh type the value reads
+    # back, after which evaluating an object of that type dies on its own
+    # (OUT-OF-BOUNDS NTH there, the era using the 0 as a type code).
+    # pymdl raised SECOND-ARG-WRONG-TYPE, refusing a call the era takes.
+    ip = _ip()
+    assert ev(ip, "<EVALTYPE LIST 0>") == "LIST"
+    assert ev(ip, "<APPLYTYPE FIX 0>") == "FIX"
+    assert ev(ip, "<PRINTTYPE FIX 0>") == "FIX"
+    assert ev(ip, "<PROG () <NEWTYPE ZNQ2 LIST> <EVALTYPE ZNQ2 0> "
+                  "<EVALTYPE ZNQ2>>") == "0"
+    # the ATOM cases keep the checks measured in round 5
+    for form, name in (("<EVALTYPE LIST NOSUCHTYPE>", "BAD-TYPE-NAME"),
+                       ("<EVALTYPE LIST FIX>", "STORAGE-TYPES-DIFFER")):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == name, form
+
+
+def test_closure_prints_its_function_and_captures():
+    # Round 30: the 55 (2026-08-17) prints
+    #   <CLOSURE <FUNCTION () 1>>                #CLOSURE (#FUNCTION (() 1) ())
+    #   <PROG ((A 1)) <CLOSURE <FUNCTION () .A> A>>
+    #                              #CLOSURE (#FUNCTION (() .A) ((A 1)))
+    # pymdl printed a bare #CLOSURE -- neither the function nor the captures.
+    ip = _ip()
+    assert (ev(ip, "<CLOSURE <FUNCTION () 1>>")
+            == "#CLOSURE (#FUNCTION (() 1) ())")
+    assert (ev(ip, "<PROG ((A 1)) <CLOSURE <FUNCTION () .A> A>>")
+            == "#CLOSURE (#FUNCTION (() .A) ((A 1)))")
+    assert (ev(ip, "<PROG ((A 1) (B 2)) <CLOSURE <FUNCTION () .A> A B>>")
+            == "#CLOSURE (#FUNCTION (() .A) ((A 1) (B 2)))")

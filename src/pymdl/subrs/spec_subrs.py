@@ -77,6 +77,14 @@ def s_boundp(interp, args):
     # <BOUND? atom frame>: is the atom bound as seen from that FRAME (ch16/FRLVAL)
     if len(args) > 1 and _frame_act(args[1]) is not None:
         return _bool(_binding_index_at(interp, a.name, _frame_act(args[1])) is not None)
+    if len(args) > 1:
+        # as with ASSIGNED?: an ENVIRONMENT (or something standing for one) or
+        # nothing.  MDL 55 (2026-08-17): <BOUND? X 0> is SECOND-ARG-WRONG-TYPE
+        # BOUND?, where pymdl ignored the argument and answered.
+        t, _ow = _ev._env_ref(interp, args[1])
+        if t is None:
+            raise _named_err("SECOND-ARG-WRONG-TYPE", "BOUND?")
+        return _bool(interp.bound_in_env(a.name, t))
     # 9.1: BOUND? is T if the atom has a binding frame (via an argument LIST or a
     # top-level SET) -- even if that binding is unassigned.  This is weaker than
     # ASSIGNED?, which also requires a value.
@@ -131,11 +139,15 @@ def s_unassign(interp, args):
 
 @subr("MANIFEST")
 def s_manifest(interp, args):
-    """Declare globals constant; we record the set so MANIFEST? can answer."""
+    """Declare globals constant; we record the set so MANIFEST? can answer.
+    Variadic over ATOMs, and anything else is rejected rather than skipped --
+    MDL 55 (2026-08-17): <MANIFEST X 0> is ARG-WRONG-TYPE MANIFEST, where
+    pymdl silently ignored the 0 and answered T."""
     m = interp.__dict__.setdefault("_manifest", set())
     for a in args:
-        if isinstance(a, T.Atom):
-            m.add((a.name, a.oblist))
+        if not isinstance(a, T.Atom):
+            raise _named_err("ARG-WRONG-TYPE", "MANIFEST")
+        m.add((a.name, a.oblist))
     return TRUE
 
 
@@ -143,8 +155,9 @@ def s_manifest(interp, args):
 def s_unmanifest(interp, args):
     m = interp.__dict__.setdefault("_manifest", set())
     for a in args:
-        if isinstance(a, T.Atom):
-            m.discard((a.name, a.oblist))
+        if not isinstance(a, T.Atom):
+            raise _named_err("ARG-WRONG-TYPE", "UNMANIFEST")
+        m.discard((a.name, a.oblist))
     return TRUE
 
 
@@ -753,20 +766,45 @@ def _type_code(interp, key):
     return reg[key]
 
 
-def _make_type_c(interp, name, type_name, value):
+def _make_type_c(interp, name, type_name, value, right=0):
     """Build a TYPE-C/TYPE-W WORD carrying the *type* name and its PRIMTYPE, so the
-    printer can emit the round-trippable %<TYPE-C type primtype> form (ch19.5)."""
+    printer can emit the round-trippable %<TYPE-C type primtype> form (ch19.5).
+
+    A TYPE-W's right half rides along and PRINTs when it is nonzero: the 55
+    (2026-08-17) answers <TYPE-W FIX WORD 5> with %<TYPE-W FIX WORD 5>, where
+    pymdl dropped the 5 and printed a form that read back as a different
+    word."""
     w = T.Fix(value).chtype(type_name)
     w._type_c_name = name
     w._type_c_prim = _primtype_of(interp, name)
+    if right:
+        w._type_c_right = right
     return w
 
 
-def _maybe_newtype(interp, name, args):
+def _named_err(atom, who):
+    """An error banner naming the ATOM and the SUBR that raised it."""
+    e = MDLError(atom, T.Atom(who))
+    e._era_args = [T.Atom(atom, "ERRORS"), T.Atom(who)]
+    return e
+
+
+def _maybe_newtype(interp, name, args, who="TYPE-C"):
     """ch19.5: the optional primtype arg auto-NEWTYPE's an unknown TYPE, and for a
-    known TYPE is a check against its PRIMTYPE (a mismatch is an error)."""
-    if len(args) <= 1 or not isinstance(args[1], T.Atom):
+    known TYPE is a check against its PRIMTYPE (a mismatch is an error).
+
+    Round 28 measured what the 55 answers, and it is a THREE-way -- pymdl said
+    the one atom BAD-PRIMTYPEC to the last two, and accepted the first
+    (2026-08-17, TYPE-C and TYPE-W alike):
+
+        <TYPE-C FIX "WORD">        SECOND-ARG-WRONG-TYPE   (not an ATOM)
+        <TYPE-C FIX NOSUCHPRIM>    BAD-TYPE-NAME           (names no type)
+        <TYPE-C FIX LIST>          STORAGE-TYPES-DIFFER    (primtype mismatch)
+    """
+    if len(args) <= 1:
         return
+    if not isinstance(args[1], T.Atom):
+        raise _named_err("SECOND-ARG-WRONG-TYPE", who)
     pt = args[1].name
     if name in _BUILTIN_PRIMTYPE or name in interp.newtypes:
         actual = _primtype_of(interp, name)
@@ -775,7 +813,11 @@ def _maybe_newtype(interp, name, args):
         # and ch19.5 scopes the check to "the call to NEWTYPE", not to
         # existing types
         if pt != actual and pt != "ANY":
-            raise MDLError("TYPE-C/TYPE-W: primtype does not match the type", args[1])
+            # a name that is not a TYPE at all is BAD-TYPE-NAME; a real TYPE
+            # whose storage differs is STORAGE-TYPES-DIFFER
+            if pt not in _BUILTIN_PRIMTYPE and pt not in interp.newtypes:
+                raise _named_err("BAD-TYPE-NAME", who)
+            raise _named_err("STORAGE-TYPES-DIFFER", who)
     else:
         interp.newtypes[name] = pt
 
@@ -785,7 +827,7 @@ def s_type_c(interp, args):
     """<TYPE-C type [primtype]> — an internal TYPE code (a TYPE-C, PRIMTYPE
     WORD).  The optional primtype is a check / auto-NEWTYPEs an unknown type."""
     name = _type_name_of(args[0])
-    _maybe_newtype(interp, name, args)
+    _maybe_newtype(interp, name, args, "TYPE-C")
     if len(args) < 2 and not (name in _BUILTIN_PRIMTYPE or name in interp.newtypes):
         # the 55: one-arg TYPE-C of an unknown TYPE is TYPE-UNDEFINED (the
         # manual's auto-NEWTYPE is a later release's)
@@ -799,10 +841,11 @@ def s_type_w(interp, args):
     PRIMTYPE WORD): the type code in the left half, an optional WORD's right half
     in the right half."""
     name = _type_name_of(args[0])
-    _maybe_newtype(interp, name, args)
+    _maybe_newtype(interp, name, args, "TYPE-W")
     rh = args[2].value if len(args) > 2 and hasattr(args[2], "value") else 0
     return _make_type_c(interp, name, "TYPE-W",
-                        (_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1)))
+                        (_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1)),
+                        right=rh & ((1 << 18) - 1))
 
 
 @subr("PRIMTYPE-C")
@@ -811,7 +854,13 @@ def s_primtype_c(interp, args):
     WORD); keyed by the type's PRIMTYPE, so it agrees with TYPEPRIM except for
     distinct TEMPLATE types (ch19.5)."""
     name = _type_name_of(args[0])
-    return T.Fix(_type_code(interp, "PRIM:" + _primtype_of(interp, name))).chtype("PRIMTYPE-C")
+    prim = _primtype_of(interp, name)
+    o = T.Fix(_type_code(interp, "PRIM:" + prim)).chtype("PRIMTYPE-C")
+    # PRINTs as the read-eval form, like its TYPE-C/TYPE-W neighbours: the 55
+    # (2026-08-16) answers <PRIMTYPE-C WORD> with %<PRIMTYPE-C WORD>, where
+    # pymdl printed the raw code as #PRIMTYPE-C *000000000123*
+    o._type_c_name = prim
+    return o
 
 
 @subr("OFFSET")
@@ -993,7 +1042,12 @@ def s_index(interp, args):
     o = args[0]
     if isinstance(o, T.Offset):
         return T.Fix(o.index)
-    raise MDLError("INDEX needs an OFFSET", o)
+    # the 55 names the POSITION (2026-08-16: <INDEX <REST '(1 2 3) 1>> is
+    # FIRST-ARG-WRONG-TYPE INDEX, where pymdl said ARG-WRONG-TYPE).  Only the
+    # ATOM changes here -- which values are accepted is not yet measured.
+    e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("INDEX"))
+    e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("INDEX")]
+    raise e
 
 
 @subr("DECL?")

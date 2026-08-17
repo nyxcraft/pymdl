@@ -143,8 +143,10 @@ class Reader:
         self.eof_closes = eof_closes
         self.interp = interp        # when set, honor an active <BLOCK> read path
         # input radix for FIXes (manual 2.6.1 / PARSE radix arg); 10 by default.
-        # FLOATs and *octal* are always their own radix.
-        self.radix = radix if (isinstance(radix, int) and radix >= 2) else 10
+        # FLOATs and *octal* are always their own radix.  NOT clamped to >= 2:
+        # the era simply multiplies by whatever it was given, so <PARSE "123" 0>
+        # is 3 and <PARSE "123" 1> is 6 (see _int_in_radix).
+        self.radix = radix if isinstance(radix, int) else 10
         # eval_pct: evaluate % / %% *immediately* during READ (ch17.1.1) -- MDL's
         # true semantics: `%E` means "use EVAL of E in place of E", at read time.
         # This is the default; it needs `interp`, so a Reader built without one
@@ -879,8 +881,21 @@ _RDIGITS = "0123456789"
 
 
 def _int_in_radix(tok: str, radix: int):
-    """The integer value of TOK read in RADIX (digits 0-9 only, optional sign),
-    or None if TOK is not a valid integer in that radix."""
+    """The integer value of TOK read in RADIX, or None if TOK is not made of
+    digits.
+
+    The era runs `val = val*radix + (ch - '0')` over the token and checks
+    NOTHING else -- not that a digit is less than the radix, not that the radix
+    is sane.  MDL 55 (2026-08-16):
+
+        <PARSE "123" 3>    18     (1*3+2 = 5, 5*3+3 = 18 -- '3' is taken)
+        <PARSE "123" 1>     6     (1, 1+2 = 3, 3+3 = 6)
+        <PARSE "123" 0>     3     (the last digit: 0*0+3)
+        <PARSE "123" -2>    3
+
+    so this reproduces the arithmetic rather than validating it.  A character
+    outside 0-9 still ends the attempt (the token is an ATOM then): the 55
+    answers the ATOM FF to <PARSE "FF" 16>."""
     if not tok:
         return None
     body, neg = tok, False
@@ -890,9 +905,9 @@ def _int_in_radix(tok: str, radix: int):
     if not body:
         return None
     val = 0
-    for ch in body.upper():
+    for ch in body:
         d = _RDIGITS.find(ch)
-        if d < 0 or d >= radix:
+        if d < 0:
             return None
         val = val * radix + d
     return -val if neg else val

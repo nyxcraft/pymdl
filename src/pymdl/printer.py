@@ -387,7 +387,23 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # %<TYPE-C type primtype> -- codes differ per run, so it carries the type name
     # and PRIMTYPE rather than its raw WORD.
     if getattr(obj, "type_name", None) in ("TYPE-C", "TYPE-W") and hasattr(obj, "_type_c_name"):
-        return f"%<{obj.type_name} {obj._type_c_name} {obj._type_c_prim}>"
+        rh = getattr(obj, "_type_c_right", 0)
+        tail = f" {rh}" if rh else ""
+        return f"%<{obj.type_name} {obj._type_c_name} {obj._type_c_prim}{tail}>"
+    # a PRIMTYPE-C the same way, but it carries only the PRIMTYPE (the 55:
+    # <PRIMTYPE-C WORD> is %<PRIMTYPE-C WORD>, 2026-08-16)
+    if getattr(obj, "type_name", None) == "PRIMTYPE-C" and hasattr(obj, "_type_c_name"):
+        return f"%<PRIMTYPE-C {obj._type_c_name}>"
+
+    # a CLOSURE prints as #CLOSURE (function ((atom value) ...)) -- the 55
+    # (2026-08-17): <CLOSURE <FUNCTION () 1>> is #CLOSURE (#FUNCTION (() 1) ())
+    # and with captures #CLOSURE (#FUNCTION (() .A) ((A 1) (B 2))).  pymdl
+    # printed a bare #CLOSURE, showing neither the function nor what it caught.
+    if isinstance(obj, T.Closure):
+        caps = " ".join("(%s %s)" % (nm, _emit(v, princ, depth + 1))
+                        for nm, v in obj.captures)
+        return ("#CLOSURE (" + _emit(obj.fn, princ, depth + 1)
+                + " (" + caps + "))")
 
     # an ASOC prints as #ASOC (item indicator value) (ch13.4)
     if isinstance(obj, T.Asoc):

@@ -231,10 +231,16 @@ def s_xorb(interp, args):
 
 @subr("EQVB")
 def s_eqvb(interp, args):
-    acc = 0
-    for a in args:
-        acc ^= _ubits(a)
-    return _word(acc ^ _MASK36)
+    """EQV folded LEFT, not "NOT of the XOR of all" -- the two agree at two
+    arguments and part company at three.  MDL 55 (2026-08-16):
+    <EQVB 5> is 5 (the identity), <EQVB 12 10 0> is *...006* and
+    <EQVB 5 3 1> is *...007*; pymdl's fold answered *...771* and *...770*."""
+    if not args:
+        return _word(_MASK36)
+    acc = _ubits(args[0])
+    for a in args[1:]:
+        acc = (acc ^ _ubits(a)) ^ _MASK36
+    return _word(acc)
 
 
 @subr("LSH")

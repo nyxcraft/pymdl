@@ -24,12 +24,14 @@ PDP-10 I/O instruction).
 
 ## Argument checking
 
-- A SUBR given one argument MORE than its signature allows can be accepted
-  where the 55 rejects it: `<LENGTH '(1) 2>` is 1 in pymdl and
-  `TOO-MANY-ARGUMENTS-SUPPLIED LENGTH` on the 55 (2026-08-16).  LENGTH is
-  the witness, not the extent -- the error battery holds only illegal calls
-  of the documented arity, so it never probed a surplus argument.  Needs its
-  own sweep: every named SUBR, one argument past its signature.
+- A surplus argument is checked only for the **80 SUBRs measured so far**
+  (`argcheck.MOST`; rounds 27-30, reports/2026-08-16-round27-the-surplus-sweep.md
+  onward).  Every other SUBR is **unswept** -- pymdl may still ignore an extra
+  argument there, or reject one it should take (round 30 found three of those:
+  EVALTYPE/APPLYTYPE/PRINTTYPE).  Each further head needs a hand-written legal
+  baseline, emitted paired with its surplus so a bad baseline is visible, and
+  no I/O SUBR among them (round 30: `<IMAGE 65 0>` wrote to the terminal and
+  made the rest of its batch unreadable).
 
 ## Latent — no difference witnessed, but a place one could appear
 

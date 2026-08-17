@@ -1427,7 +1427,12 @@ def test_appendix4_error_names():
         # <REST 5> is FIRST-ARG-WRONG-TYPE REST, not the generic
         # NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK
         '<REST 5>': 'FIRST-ARG-WRONG-TYPE',
-        '<MAPF <> ,LENGTH 5>': 'ARG-WRONG-TYPE',
+        # ... and round 27 measured this one instead of taking appendix 4's
+        # word for it: a mapper STEPS a SEGMENT over each structure, so an
+        # argument it cannot step is ILLEGAL-SEGMENT.  MDL 55 (2026-08-16)
+        # answers that for <MAPF <> ,LENGTH 5>, <MAPF ,LIST ,LENGTH '(1) 0>
+        # and MAPR alike -- whatever the position of the bad argument.
+        '<MAPF <> ,LENGTH 5>': 'ILLEGAL-SEGMENT',
     }
     for src, name in cases.items():
         with pytest.raises(MDLError) as ei:

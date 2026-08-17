@@ -860,7 +860,13 @@ def _register_how(interp, args, table_name, undo_names, who):
     elif T.is_applicable(how):
         table[tn] = how
     else:
-        raise MDLError("SECOND-ARG-WRONG-TYPE", T.Atom(who))
+        # NOT an error.  The 55 stores whatever it is given and lets the
+        # consequences arrive later (2026-08-17): <EVALTYPE LIST 0> answers
+        # LIST, and on a fresh type <EVALTYPE ZNQ2 0> then <EVALTYPE ZNQ2>
+        # reads back 0 -- after which <EVAL <CHTYPE '(1) ZNQ2>> dies with
+        # OUT-OF-BOUNDS NTH, the era using that 0 as a type code.  pymdl
+        # raised SECOND-ARG-WRONG-TYPE here, refusing a call the era takes.
+        table[tn] = how
     return args[0]
 
 

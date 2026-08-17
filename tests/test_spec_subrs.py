@@ -335,8 +335,14 @@ def test_type_codes():
     assert s('<TYPE-W FIX>', ip) == "%<TYPE-W FIX WORD>"
     assert s('%<TYPE-C LIST LIST>', ip) == "%<TYPE-C LIST LIST>"     # round-trips
     assert s('<==? <TYPE-C FIX> %<TYPE-C FIX WORD>>', ip) == "T"
-    # TYPE-W packs an optional right-half into the low 18 bits (ANDB -> WORD)
-    assert s('<CHTYPE <ANDB <TYPE-W FIX <> 5> *777777*> FIX>', ip) == "5"
+    # TYPE-W packs an optional right-half into the low 18 bits (ANDB -> WORD).
+    # Round 29: this passed <> as the primtype placeholder, which was pymdl's
+    # own invention -- MDL 55 (2026-08-17) answers <TYPE-W FIX <> 5> with
+    # SECOND-ARG-WRONG-TYPE, the primtype being an ATOM or nothing.  The
+    # right half is spelled with the real primtype, and it PRINTS.
+    assert s('<CHTYPE <ANDB <TYPE-W FIX WORD 5> *777777*> FIX>', ip) == "5"
+    assert s('<TYPE-W FIX WORD 5>', ip) == "%<TYPE-W FIX WORD 5>"
+    assert s('%<TYPE-W FIX WORD 5>', ip) == "%<TYPE-W FIX WORD 5>"   # round-trips
 
 
 def test_byte_strings():

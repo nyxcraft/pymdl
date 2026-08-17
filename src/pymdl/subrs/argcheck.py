@@ -337,11 +337,105 @@ def _err(atom, who, obj=None):
     return e
 
 
+# --- the MAXIMUM argument count ---------------------------------------------
+# A separate table because it is a separate MEASUREMENT.  `errforms` generates
+# illegal calls at the DOCUMENTED arity and `valforms` legal ones, so a call
+# that is legal except for one argument too many was in neither battery --
+# and CHECKS' own `most` field was never populated (0 of 88 entries).
+# `tools/probes/surplus.py` fills the gap: it takes valforms' already-agreeing
+# calls and appends one argument, so the baseline is known good and any
+# difference is about the COUNT alone.  Of 66 probes, 41 differed
+# (reports/2026-08-16-round27-the-surplus-sweep.md).
+#
+# The value is the greatest legal count, or (count, ATOM) where the 55 answers
+# something other than TOO-MANY-ARGUMENTS-SUPPLIED.  It does NOT follow from
+# the arity: LSH and ROT say WRONG-NUMBER-OF-ARGUMENTS where their neighbours
+# say TOO-MANY-ARGUMENTS-SUPPLIED, which is the same per-SUBR irregularity
+# rounds 13-22 found in the wrong-type atoms.
+#
+# Only SUBRs whose surplus call was actually measured are here.  A SUBR absent
+# from this table is UNSWEPT, not known-variadic -- see gap.md.
+MOST = {
+    # arithmetic
+    "ABS": 1, "FIX": 1, "FLOAT": 1, "MOD": 2,
+    "LSH": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
+    "ROT": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
+    # predicates
+    "0?": 1, "1?": 1, "G?": 2, "L=?": 2, "==?": 2, "=?": 2, "NOT": 1,
+    "EMPTY?": 1, "MONAD?": 1, "STRUCTURED?": 1, "APPLICABLE?": 1,
+    "LENGTH?": 2, "DECL?": 2, "VALID-TYPE?": 1,
+    # strings and characters
+    "ASCII": 1, "STRCOMP": 2, "ISTRING": 2,
+    # structures
+    "LENGTH": 1, "NTH": 2, "TOP": 1, "PUTREST": 2, "CONS": 2,
+    "MEMBER": 2, "MEMQ": 2, "ILIST": 2, "IVECTOR": 2, "GROW": 3,
+    # types
+    "TYPE": 1, "PRIMTYPE": 1, "TYPEPRIM": 1, "CHTYPE": 2,
+
+    # --- round 28, from surplus.BASELINES (53 more heads, paired with their
+    # baselines so a failing baseline marks its surplus row uninformative) ---
+    # transcendental
+    "SIN": 1, "COS": 1, "ATAN": 1, "EXP": 1, "LOG": 1, "SQRT": 1,
+    # types
+    "UTYPE": 1, "CHUTYPE": 2, "PRIMTYPE-C": 1,
+    # locatives and structure accessors
+    "AT": 2, "IN": 1, "SETLOC": 2, "INDEX": 1, "OFFSET": 2, "GET-DECL": 1,
+    "BYTE-SIZE": (1, "WRONG-NUMBER-OF-ARGUMENTS"),
+    # bits
+    "BITS": 2, "GETBITS": 2, "PUTBITS": 3,
+    # atoms
+    "SPNAME": 1, "PNAME": 1, "ATOM": 1, "LOOKUP": 2,
+    # comparisons and predicates
+    "N==?": 2, "N=?": 2, "G=?": 2, "L?": 2,
+    "GASSIGNED?": 1, "GBOUND?": 1, "MANIFEST?": 1, "LOCATIVE?": 1,
+    "LEGAL?": 1,
+    # NOT here, and each for a reason the sweep showed:
+    #   ASSIGNED? / BOUND? / TYPE-C / TYPE-W take a legal SECOND argument, so
+    #     <ASSIGNED? X 0> is SECOND-ARG-WRONG-TYPE, not a surplus -- a shape
+    #     entry, once the legal shape is measured rather than guessed
+    #   GET / GETPROP take an optional DEFAULT, so the extra argument is legal
+    #     and both sides agree
+    #   LIST / VECTOR / UVECTOR / FORM are variadic, and agree
+    #   PURE? is a loaded FUNCTION on the 55 (the probe pulls /UNLINK in), so
+    #     its arity error names EVAL by round 26's applier rule; pymdl has it
+    #     as a builtin, which is the pymac substrate boundary, not a gap
+    #   SQUOZE / HASHER / ZERO / ASSOCIATED? are not in the 55 image at all
+    #     (UNBOUND-VARIABLE there) -- pymdl's superset, nothing to measure
+
+    # --- round 30, a third wave of BASELINES ------------------------------
+    "PUT": 3, "STATE": 1, "ME": 0, "INSERT": 2, "REMOVE": 2,
+    "GLOC": 2, "SETG": 2, "GUNASSIGN": 1,
+    "ISTORAGE": 2, "IBYTES": 3, "IFORM": 2,
+    # again NOT here:
+    #   MANIFEST / UNMANIFEST are variadic over ATOMs, so a FIX is
+    #     ARG-WRONG-TYPE -- a shape, now enforced in their own bodies
+    #   CLOSURE's extra arguments name ATOMs to capture, so <CLOSURE fn 0> is
+    #     NON-ATOMIC-ARGUMENT
+    #   EVALTYPE / APPLYTYPE / PRINTTYPE take the second argument and STORE
+    #     it, whatever it is (see builtins2._register_how)
+    #   SPECIAL / UNSPECIAL / SUBUV are not in the 55 image
+    #   TUPLE answers NOT-IN-ARG-LIST on both sides, at any count
+}
+
+
+def _most(who, args):
+    """Enforce MOST for *who*, if it was measured."""
+    lim = MOST.get(who)
+    if lim is None:
+        return
+    atom = "TOO-MANY-ARGUMENTS-SUPPLIED"
+    if isinstance(lim, tuple):
+        lim, atom = lim
+    if len(args) > lim:
+        raise _err(atom, who)
+
+
 def check(who, args, shapes=True):
     """Raise what the 55 raises for a bad call of *who*, or return.
 
     ``shapes`` is False for an FSUBR, whose arguments arrive as UNEVALUATED
     forms -- counting them is still right, but testing their TYPE is not."""
+    _most(who, args)
     spec = CHECKS.get(who)
     if spec is None:
         return
@@ -375,8 +469,8 @@ def check(who, args, shapes=True):
 
 
 def wrap(name, fn, shapes=True):
-    """The registration hook: only a SUBR the table names gets wrapped."""
-    if name not in CHECKS:
+    """The registration hook: only a SUBR one of the tables names gets wrapped."""
+    if name not in CHECKS and name not in MOST:
         return fn
 
     def checked(interp, args):
