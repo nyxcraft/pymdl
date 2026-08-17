@@ -13,14 +13,17 @@ PDP-10 I/O instruction).
 
 ## Argument checking
 
-- A surplus argument is checked only for the **86 SUBRs measured so far**
-  (`argcheck.MOST`; rounds 27-33, reports/2026-08-16-round27-the-surplus-sweep.md
+- A surplus argument is checked only for the **107 SUBRs measured so far**
+  (`argcheck.MOST`; rounds 27-36, reports/2026-08-16-round27-the-surplus-sweep.md
   onward).  Every other SUBR is **unswept** -- pymdl may still ignore an extra
   argument there, or reject one it should take (round 30 found three of those:
-  EVALTYPE/APPLYTYPE/PRINTTYPE).  Each further head needs a hand-written legal
-  baseline, emitted paired with its surplus so a bad baseline is visible, and
-  no I/O SUBR among them (round 30: `<IMAGE 65 0>` wrote to the terminal and
-  made the rest of its batch unreadable).
+  EVALTYPE/APPLYTYPE/PRINTTYPE).  Two ways to add one: a hand-written legal
+  baseline emitted PAIRED with its surplus, so a bad baseline is visible; or,
+  where the answer is the clock/job/an oblist/output and no baseline can
+  agree, ask the ERA ALONE what it answers to one argument too many and hold
+  pymdl to that by test (round 36).  Wrap an oblist-returning head
+  (`<TYPE <ROOT 0>>`) so a legal surplus cannot flood the transcript, and keep
+  `<IMAGE 65 0>` out -- it writes to the terminal (round 30).
 
 ## Latent — no difference witnessed, but a place one could appear
 

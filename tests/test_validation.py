@@ -758,3 +758,31 @@ def test_value_ignores_its_environment_argument():
     # ASSIGNED? / BOUND? / LVAL DO honour theirs -- this is VALUE's own rule
     assert ev(ip, '<<FUNCTION ("BIND" E) <PROG ((ZQY 2)) '
                   "<ASSIGNED? ZQY .E>>>>") == "#FALSE ()"
+
+
+def test_surplus_arity_for_the_heads_a_value_battery_cannot_reach():
+    # Round 36: these answer the clock, the job, an oblist or output, so the
+    # paired baseline+surplus comparison does not apply.  Arity does not need
+    # it -- the ERA alone was asked what each answers to one argument too many
+    # (2026-08-17) and pymdl is held to that here.  An oblist-returning head
+    # was wrapped (<TYPE <ROOT 0>>) so a legal surplus could not flood the
+    # transcript.
+    ip = _ip()
+    for form in ("<UNAME 0>", "<JNAME 0>", "<XUNAME 0>", "<XJNAME 0>",
+                 "<TERPRI ,OUTCHAN 0>", "<CRLF ,OUTCHAN 0>",
+                 '<PRINC "A" ,OUTCHAN 0>', '<PRIN1 "A" ,OUTCHAN 0>',
+                 '<PRINT "A" ,OUTCHAN 0>', "<CHANLIST 0>",
+                 "<ASSOCIATIONS 0>", "<OVERFLOW <> 0>", "<DECL-CHECK T 0>",
+                 "<RANDOM 1 2 0>", "<TYPE <ROOT 0>>", "<TYPE <ERRORS 0>>",
+                 "<TYPE <INTERRUPTS 0>>", "<LENGTH <ALLTYPES 0>>",
+                 "<TYPE <FRAME <FRAME> 0>>", "<TYPE <MAIN 0>>"):
+        with pytest.raises(MDLError) as e:
+            ev(ip, form)
+        assert e.value.message == "TOO-MANY-ARGUMENTS-SUPPLIED", form
+    # PRINTSTRING joins LSH/ROT/BYTE-SIZE in the other family
+    with pytest.raises(MDLError) as e:
+        ev(ip, '<PRINTSTRING "A" ,OUTCHAN 1 0>')
+    assert e.value.message == "WRONG-NUMBER-OF-ARGUMENTS"
+    # <TIME 0> is LEGAL -- TIME takes an optional argument, so no entry
+    assert ev(ip, "<TYPE <TIME 0>>") == "FLOAT"
+    assert ev(ip, "<TYPE <ROOT>>") == "OBLIST"

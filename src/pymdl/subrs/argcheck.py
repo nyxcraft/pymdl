@@ -427,6 +427,22 @@ MOST = {
     #   EVENT's third argument is the object it watches, so <EVENT "X" 1 0> is
     #     ARG-WRONG-TYPE -- a shape whose legal set is not yet measured
     #   ILOC is not in the 55 image
+
+    # --- round 36: the heads a VALUE battery cannot reach ------------------
+    # Their answers are the clock, the job, an oblist, or output -- so the
+    # paired baseline+surplus comparison does not apply.  Arity does not need
+    # it: the ERA alone was asked what each answers to one argument too many
+    # (2026-08-17), and pymdl is held to that by test rather than by diff.
+    # An oblist-returning head was wrapped (<TYPE <ROOT 0>>) so a legal
+    # surplus could not flood the transcript.
+    "UNAME": 0, "JNAME": 0, "XUNAME": 0, "XJNAME": 0,
+    "ROOT": 0, "ERRORS": 0, "INTERRUPTS": 0, "ALLTYPES": 0,
+    "CHANLIST": 0, "ASSOCIATIONS": 0, "MAIN": 0,
+    "TERPRI": 1, "CRLF": 1, "OVERFLOW": 1, "DECL-CHECK": 1, "FRAME": 1,
+    "PRINC": 2, "PRIN1": 2, "PRINT": 2, "RANDOM": 2,
+    "PRINTSTRING": (3, "WRONG-NUMBER-OF-ARGUMENTS"),
+    # <TIME 0> is LEGAL (0.69212000 there) -- TIME takes an optional argument,
+    # so it gets no entry.
 }
 
 
@@ -480,15 +496,34 @@ def check(who, args, shapes=True):
         raise _err(cross[1], who)
 
 
+class _Checked:
+    """A wrapped SUBR body.  An OBJECT, not a closure, so that <SAVE> can
+    pickle it.
+
+    A resumable SAVE pickles the pending control stack, and a pending record
+    holds the SUBR's function -- so as soon as a SUBR that can appear there
+    got wrapped, SAVE died with "Can't pickle local object
+    'wrap.<locals>.checked'".  Round 36 hit it by wrapping PRINC, whose
+    ARGUMENT POSITION is exactly where test_resumable_save takes its SAVE.
+    `__reduce__` rebuilds from the module-level unchecked function, which
+    pickles by reference."""
+
+    def __init__(self, name, fn, shapes=True):
+        self.name, self.fn, self.shapes = name, fn, shapes
+        self._unchecked = fn
+        self.__name__ = getattr(fn, "__name__", name)
+        self.__doc__ = getattr(fn, "__doc__", None)
+
+    def __call__(self, interp, args):
+        check(self.name, args, self.shapes)
+        return self.fn(interp, args)
+
+    def __reduce__(self):
+        return (_Checked, (self.name, self.fn, self.shapes))
+
+
 def wrap(name, fn, shapes=True):
     """The registration hook: only a SUBR one of the tables names gets wrapped."""
     if name not in CHECKS and name not in MOST:
         return fn
-
-    def checked(interp, args):
-        check(name, args, shapes)
-        return fn(interp, args)
-    checked.__name__ = getattr(fn, "__name__", name)
-    checked.__doc__ = getattr(fn, "__doc__", None)
-    checked._unchecked = fn
-    return checked
+    return _Checked(name, fn, shapes)
