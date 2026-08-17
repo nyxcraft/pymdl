@@ -740,3 +740,21 @@ def test_lloc_names_the_unbound_atom():
         names = [a.name for a in e.value._era_args]
         assert names[0] == "UNBOUND-VARIABLE" and names[-1] == "LLOC", form
         assert len(names) == 3, form              # the ATOM is in the middle
+
+
+def test_value_ignores_its_environment_argument():
+    # Round 34: <VALUE atom env> TYPE-checks the environment and then IGNORES
+    # it -- the 55 answers the innermost CURRENT local, not the environment's.
+    # Three discriminating forms (2026-08-17), pymdl's old answers in comments:
+    ip = _ip()
+    assert ev(ip, "<PROG () <SETG ZN1 2> <PROG ((ZN1 1)) "
+                  "<VALUE ZN1 <FRAME>>>>") == "1"          # pymdl gave 2
+    assert ev(ip, '<PROG ((ZN3 1)) <<FUNCTION ("BIND" E) '
+                  "<PROG ((ZN3 9)) <VALUE ZN3 .E>>>>>") == "9"   # gave 1
+    assert ev(ip, '<PROG () <SETG ZN4 2> <<FUNCTION ("BIND" E) '
+                  "<PROG ((ZN4 9)) <VALUE ZN4 .E>>>>>") == "9"   # gave 2
+    # plain VALUE is unchanged, and prefers the local over the global
+    assert ev(ip, "<PROG () <SETG ZN2 2> <PROG ((ZN2 1)) <VALUE ZN2>>>") == "1"
+    # ASSIGNED? / BOUND? / LVAL DO honour theirs -- this is VALUE's own rule
+    assert ev(ip, '<<FUNCTION ("BIND" E) <PROG ((ZQY 2)) '
+                  "<ASSIGNED? ZQY .E>>>>") == "#FALSE ()"

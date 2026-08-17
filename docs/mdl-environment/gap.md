@@ -24,24 +24,38 @@ PDP-10 I/O instruction).
     to the one console object and its column traces 0/1/3/9/16/24/26 exactly,
     and every CHANNEL the compiled code unmarshals IS that object with that
     live column.
-  Two plausible mechanisms were checked and are ruled out: the bridge handing
-  back a channel COPY, and compiled writes failing to advance the column.
-  Reasoning from `frmsp.mud` misleads -- the vendored source emits the row
+  It IS apples-to-apples: the corpus NBIN pymdl loads and the one behind the
+  image's `,FR&` are byte-identical (same md5 under 7005458 and 9006255), and
+  the era's is an RSUBR, so the same binary produces different output.
+  The interpreted and compiled write sequences agree exactly up to the first
+  tab -- `'\n'`, `'0'`, `'  '`, `'LISTEN'`, `'\t'` at columns 0/0/1/3/9 --
+  and only the compiled one then emits a second tab from column 16.
+
+  **Three mechanisms ruled out and one still open**, so the next attempt
+  need not re-walk them:
+  1. the bridge hands back a channel COPY (`_channel_of` resolved to the
+     interpreter's own object by number -- no change);
+  2. compiled WRITES do not advance the column (traced: they do, exactly);
+  3. compiled READS get a stale channel (`_unmarshal` returns the live object
+     with the live column);
+  4. *(NOT ruled out -- the disproof was bad.)*  The channel's RENDER into
+     machine memory going stale between the outermost-entry
+     `_boundary_refresh` calls was dismissed on `mar.vecs` being empty, but
+     that was read BEFORE the run populated it: after `<FR&>` there are six
+     registered vectors.  A per-service resync of the channel changed
+     nothing, and none of the six IS the console channel -- but "the channel
+     is never rendered" is not established, and this remains open.
+
+  What a machine-level trace adds: at the decision point the compiled code
+  reads address `441104` and gets **0**.  That address belongs to no
+  registered vector and has no `owner`/`_objects` entry, and whether the read
+  is the branch's input or merely nearby is not established either.
+
+  Reasoning from `frmsp.mud` misleads: the vendored source emits the row
   number's spaces as two writes where the NBIN emits one, so the 1975 binary
   is not that source.  Witnessed by the xfail on
   tests/test_era_binaries.py::test_compiled_frame_printer_runs.
 
-
-## Environments
-
-- `<VALUE atom <FRAME>>` answers the binding on the 55 and errors here:
-  `<PROG ((ZJ 1)) <VALUE ZJ <FRAME>>>` is **1** there and
-  `UNASSIGNED-VARIABLE ZJ GVAL` in pymdl (2026-08-17).  A FRAME is a legal
-  ENVIRONMENT, but pymdl resolves it to a threshold at which the PROG's own
-  binding is not visible, so VALUE falls through to the global.  Pre-existing
-  -- round 33's probe exposed it, and the same round's type check on that
-  argument deliberately does NOT touch how it resolves.  `<LVAL atom <FRAME>>`
-  and `<UNASSIGN atom <FRAME>>` agree on both sides.
 
 ## Argument checking
 

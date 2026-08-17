@@ -647,13 +647,18 @@ def s_gval(interp, args):
 @subr("VALUE")
 def s_value(interp, args):
     a = _atom_arg(args[0], "VALUE")
-    if len(args) > 1:                            # 9.7.1: <VALUE atom env>
+    if len(args) > 1:
+        # <VALUE atom env> TYPE-checks the environment and then IGNORES it:
+        # the 55 answers the innermost CURRENT local, not the environment's.
+        # Measured 2026-08-17 with three discriminating forms --
+        #   <PROG () <SETG ZN1 2> <PROG ((ZN1 1)) <VALUE ZN1 <FRAME>>>>   1
+        #   <PROG ((ZN3 1)) <<FUNCTION ("BIND" E)
+        #                      <PROG ((ZN3 9)) <VALUE ZN3 .E>>>>>         9
+        #   ... and 9 again with a global in play
+        # -- where pymdl answered 2, 1 and 2, having honoured the argument.
+        # ASSIGNED?/BOUND?/LVAL DO honour theirs (they agree on both sides),
+        # so this is VALUE's own rule and not a general one.
         _env_arg(interp, args, 1, "VALUE")
-        t, ow = _ev._env_ref(interp, args[1])
-        if t is not None:
-            if interp.assigned_in_env(a.name, t, owner=ow):
-                return interp.lval_in_env(a.name, t, owner=ow)
-            return interp.gval(a.name, a.oblist)
     if interp.assigned(a.name):
         return interp.lval(a.name)
     return interp.gval(a.name, a.oblist)
