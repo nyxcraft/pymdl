@@ -13,15 +13,23 @@ PDP-10 I/O instruction).
 
 ## The output COLUMN
 
-- **Compiled output does not advance the CHANNEL's column** (slot 14, what
-  `,LINPOS` indexes).  Interpreted output does -- LINPOS reads 0/3/0/9 across
-  `<PRINC "XYZ">`, `<TERPRI>`, `<PRINC "0  LISTEN">` -- but a compiled RSUBR's
-  writes leave it stale, so PP's authentic `INDENT-TO`, which computes its tab
-  count from `<LINPOS .OUTCHAN>`, indents one tab too far.  The 55 prints
-  `0  LISTEN^I[]` for `<FR&>` with ONE tab; pymdl prints two.  Witnessed by
-  the xfail on tests/test_era_binaries.py::test_compiled_frame_printer_runs.
-  Only visible since PP is loaded at boot (before that pymdl's own INDENT-TO
-  stand-in ran and happened to agree).
+- **The compiled frame printer indents one tab too far.**  `<FR&>` from
+  MUDBUG;FR& NBIN prints `0  LISTEN^I^I[]` where the 55 prints
+  `0  LISTEN^I[]` (`cat -A` on the live image, 2026-08-17).  **Mechanism not
+  identified** -- what is measured:
+  - it appears only with PP loaded (which the boot now does); pymdl's own
+    INDENT-TO stand-in agreed, PP's authentic one does not;
+  - the same frame printer run INTERPRETED prints one tab;
+  - pymdl's side of the channel is sound -- every write during the run goes
+    to the one console object and its column traces 0/1/3/9/16/24/26 exactly,
+    and every CHANNEL the compiled code unmarshals IS that object with that
+    live column.
+  Two plausible mechanisms were checked and are ruled out: the bridge handing
+  back a channel COPY, and compiled writes failing to advance the column.
+  Reasoning from `frmsp.mud` misleads -- the vendored source emits the row
+  number's spaces as two writes where the NBIN emits one, so the 1975 binary
+  is not that source.  Witnessed by the xfail on
+  tests/test_era_binaries.py::test_compiled_frame_printer_runs.
 - **The listener's echo is counted into the column.**  MDL 55 (2026-08-17)
   answers `<PROG () <PRINC "ABC"> <LINPOS .OUTCHAN>>` **3** and pymdl **22**:
   the era's column is 0 when evaluation begins, pymdl's still carries the

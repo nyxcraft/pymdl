@@ -40,12 +40,16 @@ def test_vendored_era_helpers_run(tmp_path):
     assert ev("<APPLICABLE? ,BYTER>") == "T"
 
 
-@pytest.mark.xfail(reason="compiled output does not advance the CHANNEL column "
-                          "(slot 14), so PP's authentic INDENT-TO -- loaded at "
-                          "boot since 2026-08-17 -- indents one tab too far. "
-                          "The 55 prints '0  LISTEN^I[]' with ONE tab (cat -A "
-                          "on the live image); interpreted output tracks the "
-                          "column correctly (LINPOS 0/3/0/9 measured). "
+@pytest.mark.xfail(reason="the compiled frame printer indents one tab too "
+                          "far: <FR&> prints '0  LISTEN^I^I[]' where the "
+                          "55 prints one tab (cat -A on the live image). "
+                          "Appears only with PP loaded, which the boot "
+                          "does since 2026-08-17; the same printer run "
+                          "INTERPRETED prints one tab. Mechanism NOT "
+                          "identified -- pymdl's channel side is sound "
+                          "(one console object, column traces "
+                          "0/1/3/9/16/24/26, and every CHANNEL the "
+                          "compiled code unmarshals is that object). "
                           "docs/mdl-environment/gap.md", strict=True)
 @pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_frame_printer_runs():
