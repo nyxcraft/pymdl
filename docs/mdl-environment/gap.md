@@ -11,52 +11,6 @@ because IDIV leaves the accumulator alone on a zero divisor); and slots the
 corpus cannot reach (a CHANNEL's 11 and 12 are ITS status bits and the
 PDP-10 I/O instruction).
 
-## The output COLUMN
-
-- **The compiled frame printer indents one tab too far.**  `<FR&>` from
-  MUDBUG;FR& NBIN prints `0  LISTEN^I^I[]` where the 55 prints
-  `0  LISTEN^I[]` (`cat -A` on the live image, 2026-08-17).  **Mechanism not
-  identified** -- what is measured:
-  - it appears only with PP loaded (which the boot now does); pymdl's own
-    INDENT-TO stand-in agreed, PP's authentic one does not;
-  - the same frame printer run INTERPRETED prints one tab;
-  - pymdl's side of the channel is sound -- every write during the run goes
-    to the one console object and its column traces 0/1/3/9/16/24/26 exactly,
-    and every CHANNEL the compiled code unmarshals IS that object with that
-    live column.
-  It IS apples-to-apples: the corpus NBIN pymdl loads and the one behind the
-  image's `,FR&` are byte-identical (same md5 under 7005458 and 9006255), and
-  the era's is an RSUBR, so the same binary produces different output.
-  The interpreted and compiled write sequences agree exactly up to the first
-  tab -- `'\n'`, `'0'`, `'  '`, `'LISTEN'`, `'\t'` at columns 0/0/1/3/9 --
-  and only the compiled one then emits a second tab from column 16.
-
-  **Three mechanisms ruled out and one still open**, so the next attempt
-  need not re-walk them:
-  1. the bridge hands back a channel COPY (`_channel_of` resolved to the
-     interpreter's own object by number -- no change);
-  2. compiled WRITES do not advance the column (traced: they do, exactly);
-  3. compiled READS get a stale channel (`_unmarshal` returns the live object
-     with the live column);
-  4. *(NOT ruled out -- the disproof was bad.)*  The channel's RENDER into
-     machine memory going stale between the outermost-entry
-     `_boundary_refresh` calls was dismissed on `mar.vecs` being empty, but
-     that was read BEFORE the run populated it: after `<FR&>` there are six
-     registered vectors.  A per-service resync of the channel changed
-     nothing, and none of the six IS the console channel -- but "the channel
-     is never rendered" is not established, and this remains open.
-
-  What a machine-level trace adds: at the decision point the compiled code
-  reads address `441104` and gets **0**.  That address belongs to no
-  registered vector and has no `owner`/`_objects` entry, and whether the read
-  is the branch's input or merely nearby is not established either.
-
-  Reasoning from `frmsp.mud` misleads: the vendored source emits the row
-  number's spaces as two writes where the NBIN emits one, so the 1975 binary
-  is not that source.  Witnessed by the xfail on
-  tests/test_era_binaries.py::test_compiled_frame_printer_runs.
-
-
 ## Argument checking
 
 - A surplus argument is checked only for the **86 SUBRs measured so far**

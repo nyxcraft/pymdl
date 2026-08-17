@@ -773,7 +773,7 @@ class _Marshal:
                     self.pending_links[key] = addr
             return (TATOM << 18), _word((-blocklen) << 18) | addr
         if isinstance(obj, T.Vector) and (
-                obj.type_name in ("VECTOR", "TUPLE")
+                obj.type_name in ("VECTOR", "TUPLE", "CHANNEL")
                 or (getattr(obj, "primtype", None) == "VECTOR"
                     and getattr(self.m, "_deep", False))):
             # NEWTYPE vectors get the real layout only under _deep_newtypes
@@ -1904,10 +1904,41 @@ def _machine_for(interp):
         from . import eval as _ev
         return _ev.apply_evaluated(interp, interp.gval(name), args)
 
+    def _resync(obj):
+        """Re-render ONE registered vector into machine memory.
+
+        `_boundary_refresh` is outermost-ENTRY coherence (`m._depth == 1`), so
+        a service that calls OUT and mutates interp state leaves the machine's
+        copy stale for the rest of the run -- and era-compiled code reads a
+        vector's slots DIRECTLY.  The printing services move a CHANNEL's
+        column (io._track_column, slot 14), and MUDBUG;FR& NBIN reads it back
+        with `MOVE AC2, 33(AC1)` / `CAIL AC2, 15` to decide whether to emit a
+        second TAB -- traced 2026-08-17.  Reading the entry-time column there
+        prints `0  LISTEN<TAB><TAB>[]` where the 55 prints one TAB.
+
+        One vector, not a sweep: the full boundary sweep was 95% of a
+        compile's wall-clock (see the module comment)."""
+        mar2 = getattr(m, "_marshal", None)
+        if mar2 is None or obj is None:
+            return
+        for i, (base, size, orig) in enumerate(mar2.vecs):
+            if orig is not obj:
+                continue
+            try:
+                for k in range(size):
+                    tw, vw = mar2.pair(orig.nth(k + 1))
+                    m.wr(base + 2 * k, tw)
+                    m.wr(base + 2 * k + 1, vw)
+                mar2.vec_gen[i] = _vec_reach(orig)
+            except Exception:
+                pass
+            return
+
     def cicrlf(mach):
         """CICRLF: channel pair in (A,B); print a CRLF on it."""
         ch = _channel_of(mach)
         _apply_subr("CRLF", [ch] if ch is not None else [])
+        _resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
     def cpch(mach):
@@ -1915,6 +1946,7 @@ def _machine_for(interp):
         ch = _channel_of(mach)
         c = T.Character(chr(mach.ac[AC_D] & 0x7F))
         _apply_subr("PRINC", [c] + ([ch] if ch is not None else []))
+        _resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
     def cpcstr(mach):
@@ -1922,6 +1954,7 @@ def _machine_for(interp):
         ch = _channel_of(mach)
         st = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         _apply_subr("PRINC", [st] + ([ch] if ch is not None else []))
+        _resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
     def cassq(mach):
@@ -2071,6 +2104,7 @@ def _machine_for(interp):
         ch = _channel_of(mach)
         obj = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         _apply_subr("PRINC", [obj] + ([ch] if ch is not None else []))
+        _resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
     def cpcatm(mach):
@@ -2079,6 +2113,7 @@ def _machine_for(interp):
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_D] & W18)
         pn = T.String(atom.name if isinstance(atom, T.Atom) else "?")
         _apply_subr("PRINC", [pn] + ([ch] if ch is not None else []))
+        _resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
     def ciset(mach):

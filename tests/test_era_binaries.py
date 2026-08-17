@@ -40,17 +40,6 @@ def test_vendored_era_helpers_run(tmp_path):
     assert ev("<APPLICABLE? ,BYTER>") == "T"
 
 
-@pytest.mark.xfail(reason="the compiled frame printer indents one tab too "
-                          "far: <FR&> prints '0  LISTEN^I^I[]' where the "
-                          "55 prints one tab (cat -A on the live image). "
-                          "Appears only with PP loaded, which the boot "
-                          "does since 2026-08-17; the same printer run "
-                          "INTERPRETED prints one tab. Mechanism NOT "
-                          "identified -- pymdl's channel side is sound "
-                          "(one console object, column traces "
-                          "0/1/3/9/16/24/26, and every CHANNEL the "
-                          "compiled code unmarshals is that object). "
-                          "docs/mdl-environment/gap.md", strict=True)
 @pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_frame_printer_runs():
     # MUDBUG;FR& NBIN -- compiled MDL walking the frame chain and printing
@@ -66,7 +55,13 @@ def test_compiled_frame_printer_runs():
     # at the REP: one row (LISTEN []), then FRTYPE meets TOPLEVEL and
     # returns that atom (frmsp.mud) -- the walk ends at the bottom frame
     assert ev("<FR&>") == "TOPLEVEL"
+    # ONE tab, as the 55 prints it ("0  LISTEN^I[]", cat -A on the live
+    # image).  pymdl printed two until round 35: a CHANNEL was marshalled as
+    # an OPAQUE HANDLE, so this binary's <MOVE AC2, 33(AC1)> / <CAIL AC2, 15>
+    # read heap garbage where slot 14 (the column) belongs, and even once
+    # rendered the slots went stale between outermost-entry refreshes.
     assert "0  LISTEN\t[]" in buf.getvalue()
+    assert "0  LISTEN\t\t[]" not in buf.getvalue()
     # at an error level: the live chain, exactly the 55's
     ip.interactive_errors = True
     ip.out = buf = io.StringIO()
@@ -74,12 +69,19 @@ def test_compiled_frame_printer_runs():
     ev("<DEFINE G (X) <* 3 <+ .X 1>>>")
     assert ev("<G a>") == "21"                  # the + returns 7, * 3
     rows = [l for l in buf.getvalue().splitlines() if l[:1].isdigit()]
+    # TWO tabs where the name is short enough that the first lands ON column
+    # 8, one where it does not -- the binary's own <CAIL AC2, 15> rule.  The
+    # 55 prints exactly this (cat -A on the live image, 2026-08-17):
+    #   0  ERROR^I[...]   1  +^I^I[A 1]   2  EVAL^I^I[...]   5  LISTEN^I[]
+    # This list said one tab everywhere, which was pymdl's own INDENT-TO
+    # stand-in before PP was loaded at boot.  (`a` not `A`: the apsim
+    # terminal upcases its input, pymdl's listener does not.)
     assert rows == [
         "0  ERROR\t[ARG-WRONG-TYPE!-ERRORS +]",
-        "1  +\t[a 1]",
-        "2  EVAL\t[<+ .X 1>]",
-        "3  EVAL\t[<* 3 <+ .X 1>>]",
-        "4  EVAL\t[<G a>]",
+        "1  +\t\t[a 1]",
+        "2  EVAL\t\t[<+ .X 1>]",
+        "3  EVAL\t\t[<* 3 <+ .X 1>>]",
+        "4  EVAL\t\t[<G a>]",
         "5  LISTEN\t[]",
     ]
 
