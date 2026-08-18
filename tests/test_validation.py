@@ -901,3 +901,43 @@ def test_the_six_the_appendix_under_describes():
     from pymdl.subrs.argcheck import MOST
     assert MOST["TYPE-C"] == 2 and MOST["TYPE-W"] == 3
     assert MOST["EVENT"] == 3 and MOST["HANDLER"] == 3 and MOST["PCODE"] == 2
+
+
+def _banner(ip, s):
+    """The error's ERA banner: the atoms the 55 prints under *ERROR*."""
+    with pytest.raises(MDLError) as ei:
+        ev(ip, s)
+    era = getattr(ei.value, "_era_args", None)
+    assert era is not None, "no era banner for %s (%s)" % (s, ei.value)
+    return " ".join(unparse(a).replace("!-ERRORS", "") for a in era)
+
+
+def test_applying_an_index_and_a_non_applicable():
+    """Measured on MDL 55, 2026-08-18.  The batteries could not reach any of
+    these: errforms and surplus generate <NAME 0 0> shapes with SUBR heads,
+    never an index application or a non-applicable one.
+
+    The rule the six rows show: an error the DISPATCHER raises before any
+    SUBR runs blames EVAL or APPLY by the path taken, while an error raised
+    by the SUBR the dispatch reaches blames that SUBR on either path --
+    <APPLY 5 (1 2 3)> is OUT-OF-BOUNDS NTH, not APPLY.
+    """
+    ip = _ip()
+    # <5> used to leak a Python IndexError out of _apply_index
+    assert _banner(ip, "<5>") == "TOO-FEW-ARGUMENTS-SUPPLIED EVAL"
+    assert _banner(ip, "<APPLY 5>") == "TOO-FEW-ARGUMENTS-SUPPLIED APPLY"
+    # a non-applicable head named its type but not the blamed dispatcher
+    assert _banner(ip, '<"AB">') == "NON-APPLICABLE-TYPE EVAL"
+    assert _banner(ip, '<APPLY "AB">') == "NON-APPLICABLE-TYPE APPLY"
+    # ONE argument is a read and NTH blames itself; TWO is the PUT hack, and
+    # the 55 catches the bad structure in the dispatcher before PUT runs
+    assert _banner(ip, "<1 5>") == "FIRST-ARG-WRONG-TYPE NTH"
+    assert _banner(ip, "<5 1 2>") == "FIRST-ARG-WRONG-TYPE EVAL"
+    assert _banner(ip, "<APPLY 5 1 2>") == "FIRST-ARG-WRONG-TYPE APPLY"
+    # OUT-OF-BOUNDS blames the SUBR the dispatch would have reached
+    assert _banner(ip, "<5 (1 2 3)>") == "OUT-OF-BOUNDS NTH"
+    assert _banner(ip, "<5 (1 2 3) 9>") == "OUT-OF-BOUNDS PUT"
+    assert _banner(ip, "<APPLY 5 (1 2 3)>") == "OUT-OF-BOUNDS NTH"
+    # and the legal ones still answer
+    assert ev(ip, "<2 (1 2 3)>") == "2"
+    assert ev(ip, "<2 (1 2 3) 9>") == "(1 9 3)"

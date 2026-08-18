@@ -640,11 +640,13 @@ def apply(interp, app, arg_forms, call_form=None):
         # a LIST CHTYPEd to FUNCTION (6.3.4): the same data, applied
         return apply(interp, _as_function(app), arg_forms, call_form=call_form)
     if type(app) is T.Offset:
-        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl)
+        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl,
+                            call_form=call_form)
     if type(app) is T.Fix and app.type_name == "FIX":
         # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
         # (only TYPE FIX: a retyped WORD/OPCODE is not applicable)
-        return _apply_index(interp, app.value, _eval_seq(interp, arg_forms))
+        return _apply_index(interp, app.value, _eval_seq(interp, arg_forms),
+                            call_form=call_form)
     # ch19 compiled subroutines: an RSUBR/RSUBR-ENTRY is a VECTOR whose first
     # element is the code (the real machine code on the PDP-10; in pymdl, the
     # applicable host/interpreted routine).  Apply by delegating to that slot.
@@ -696,7 +698,7 @@ def apply(interp, app, arg_forms, call_form=None):
             return execute_pcode(interp, holder, _eval_seq(interp, arg_forms),
                                  target, entry=entry_off or None)
         return apply(interp, target, arg_forms)
-    raise MDLError("not applicable", app)
+    raise _dispatch_error("NON-APPLICABLE-TYPE", call_form)
 
 
 def _check_evaluated_apply(fn):
@@ -734,10 +736,26 @@ def _apply_as_type(interp, app, tname, vals):
         fn = _as_function(app)
         fn.type_name = tname
         return apply_evaluated(interp, fn, vals)
-    raise MDLError("not applicable", app)
+    raise _dispatch_error("NON-APPLICABLE-TYPE", None)
 
 
-def _apply_index(interp, idx, args, decl=None):
+def _index_out_of_bounds(struct, args):
+    """OUT-OF-BOUNDS from an index application blames the SUBR the dispatch
+    would have reached -- NTH for a read, PUT for a write -- and does so on
+    BOTH paths: <APPLY 5 (1 2 3)> is OUT-OF-BOUNDS NTH, not APPLY (measured
+    2026-08-18)."""
+    who = "PUT" if len(args) >= 2 else "NTH"
+    e = MDLError("OUT-OF-BOUNDS", struct)
+    e._era_args = [T.Atom("OUT-OF-BOUNDS", "ERRORS"), T.Atom(who)]
+    return e
+
+
+def _apply_index(interp, idx, args, decl=None, call_form=None):
+    # <5> -- an index applied to NOTHING.  The 55 answers
+    # TOO-FEW-ARGUMENTS-SUPPLIED blaming the dispatcher, EVAL or APPLY
+    # (measured 2026-08-18); this used to leak a Python IndexError.
+    if not args:
+        raise _dispatch_error("TOO-FEW-ARGUMENTS-SUPPLIED", call_form)
     struct = args[0]
     # 14.8: an OFFSET's STRUCTURED argument "must match the Pattern contained in
     # the OFFSET, or an error will result" -- and that is a DECL Pattern, so
@@ -754,15 +772,20 @@ def _apply_index(interp, idx, args, decl=None):
     if getattr(struct, "type_name", None) == "OBLIST" and len(args) < 2:
         buckets = struct.items                    # PRIMTYPE UVECTOR of buckets
         if not (1 <= idx <= len(buckets)):
-            raise MDLError("OUT-OF-BOUNDS", struct)
+            raise _index_out_of_bounds(struct, args)
         return buckets[idx - 1]
     if isinstance(struct, (T._Seq, T.String)):
         from .subrs.struc import _in_range        # circular-LIST-safe (ch7.8)
         if not _in_range(struct, idx):
-            raise MDLError("OUT-OF-BOUNDS", struct)   # the 55's name
+            raise _index_out_of_bounds(struct, args)  # the 55's name
     elif not isinstance(struct, T._Seq):
-        # applying a FIX IS an NTH, so the 55 blames NTH: <1 5> banners
-        # FIRST-ARG-WRONG-TYPE NTH (2026-08-16)
+        # One argument is a READ, and the 55 lets NTH blame itself: <1 5>
+        # banners FIRST-ARG-WRONG-TYPE NTH (2026-08-16).  TWO arguments is
+        # the PUT hack, and there the 55 catches it in the DISPATCHER before
+        # PUT runs: <5 1 2> banners FIRST-ARG-WRONG-TYPE EVAL, and under
+        # <APPLY 5 1 2> the same error blames APPLY (measured 2026-08-18).
+        if len(args) >= 2:
+            raise _dispatch_error("FIRST-ARG-WRONG-TYPE", call_form)
         e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("NTH"))
         e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("NTH")]
         raise e
@@ -857,7 +880,7 @@ def apply_evaluated(interp, app, args):
             return execute_pcode(interp, holder, list(args), target,
                                  entry=entry_off or None)
         return apply_evaluated(interp, target, args)         # ch19: via code slot
-    raise MDLError("not applicable", app)
+    raise _dispatch_error("NON-APPLICABLE-TYPE", None)
 
 
 # --- FUNCTION application --------------------------------------------------
@@ -868,7 +891,7 @@ _MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND",
 _MARKER_ALIAS = {"OPT": "OPTIONAL", "EXTRA": "AUX", "ACT": "NAME"}
 
 
-def _arity_error(kind, call_form):
+def _dispatch_error(kind, call_form):
     """A FUNCTION's own arity error names the APPLIER, not the function and not
     the SUBR that happened to be on the stack.  MDL 55 (2026-08-16):
 
@@ -878,6 +901,13 @@ def _arity_error(kind, call_form):
         <MAPF ,LIST <FUNCTION (A B) 1> '(1 2)>   TOO-FEW-...-SUPPLIED  APPLY
         <PROG () <SET P <PROCESS <FUNCTION () 5>>> <RESUME 0 .P>>
                                                  TOO-MANY-...-SUPPLIED APPLY
+
+    The same two names blame every error the DISPATCHER raises before any
+    SUBR runs -- NON-APPLICABLE-TYPE, and the wrong-type of an index
+    application's structure when there are two arguments.  Errors raised by
+    the SUBR the dispatch reaches blame that SUBR instead, whichever path led
+    there: <APPLY 5 (1 2 3)> is OUT-OF-BOUNDS NTH, not APPLY (measured
+    2026-08-18).
 
     Only two names appear: EVAL when a FORM is being evaluated, APPLY for
     every path through the era's APPLY (APPLY itself, MAPF/MAPR, RESUME's
@@ -1006,7 +1036,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 elif mode == "OPTIONAL":
                     binds.append((name, "default", default))
                 else:
-                    raise _arity_error("TOO-FEW-ARGUMENTS-SUPPLIED", call_form)
+                    raise _dispatch_error("TOO-FEW-ARGUMENTS-SUPPLIED", call_form)
             elif mode in ("AUX", "EXTRA"):
                 binds.append((name, "default", default))
             elif mode == "ARGS":
@@ -1042,7 +1072,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # its say are an error, not silently dropped.  A "CALL" parameter
         # receives the invoking FORM whole, so any count is legal there.
         if ai < len(items) and not saw_call:
-            raise _arity_error("TOO-MANY-ARGUMENTS-SUPPLIED", call_form)
+            raise _dispatch_error("TOO-MANY-ARGUMENTS-SUPPLIED", call_form)
         for name, kind, pay in binds:
             if kind == "default":
                 push(name, _eval_param_init(interp, pay) if pay is not None else UNASSIGNED)
