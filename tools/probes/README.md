@@ -115,3 +115,23 @@ test GVAL instead.
 construction, since it contains four of the five forms that DID differ before
 that round's fix.  That is the check to make of any clean battery: not "did
 it differ?" but "does it contain something that would have".
+
+## pdp10census.py — which tests reach the PDP-10 layer (a pytest plugin)
+
+Not a standalone probe: a plugin that wraps the emulator's production entry
+points and records, per test, which were used.  It answers the second-axis
+question `docs/mdl-environment/native.md` tracks -- how much of MDL runs
+natively versus through the compatibility layer.
+
+    PYTHONPATH=src:tools/probes python -m pytest -q -p pdp10census
+    # writes pdp10-census.txt beside the plugin
+
+The doors it watches are the only ones production code uses: `execute_rsubr`
+and `execute_pcode` (applying era compiled code), `apply_fixups` (reading an
+NBIN's binary portions), `_its_call` (the ITS OS bridge), and
+`_machine_for`/`_load_block` (the per-application machinery, and DDT's view
+of core).
+
+Result 2026-08-18, recorded in `docs/reports/2026-08-18-pdp10-dependency-
+census.txt`: 98 of 811 tests, in 7 files, all of them about era artifacts or
+the machine itself.  Ordinary MDL evaluation and Zork never reach it.

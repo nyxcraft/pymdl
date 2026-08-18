@@ -3,6 +3,10 @@
 Current differences only, one bullet each; everything else is in
 `docs/reports/` (start with `2026-08-16-how-the-84-were-closed.md`).
 
+This file is one axis -- whether the OBSERVABLES match the era.  What still
+runs through the PDP-10 compatibility layer rather than natively is the other,
+tracked in `native.md`.
+
 ## Witnessed
 
 - *(none)*
