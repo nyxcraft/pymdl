@@ -72,11 +72,22 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
 
 ## Open native work
 
-- **A Python code slot for RSUBRs** -- the representation a native compiler
-  must produce, and independently the thing that would close the SUBR-vs-RSUBR
-  asymmetry (a pymac entry is a `SUBR`; the era's compiled package is an
-  `RSUBR` whose slot 1 is `CODE`).  See
-  `reports/2026-08-18-round47-the-pymac-package-audit.md`.
+- ~~A Python code slot for RSUBRs~~ -- **already exists.**  `<PYCODE>` and
+  `<PYDEFINE>` (`subrs/embed.py`) install a Python callable as a genuine ch19
+  RSUBR, and the engine needed no change: `eval.apply` already dispatches
+  through the code slot.  So a native compiler's BACK end is done and the
+  remaining work is the front end -- the MDL-to-Python transpiler -- plus
+  wiring it behind `<USE "COMPILE">`
+  (`reports/2026-08-18-round48-the-compiler-back-end-already-existed.md`).
+- **The SUBR-vs-RSUBR asymmetry for pymac PACKAGES** is separate and open: a
+  pymac entry is bound as a `SUBR` (`pymaclib.define_entry`), where the era's
+  compiled package gives an `RSUBR`.  `embed.py` shows the shape that would
+  close it; migrating the nine packages is a decision, not a discovery, since
+  some of them (SORTX) stand in for era SUBRs and should stay SUBRs.
+- **A distinct type for a Python code slot.**  It reports `SUBR` where an era
+  RSUBR reports `CODE`, and CHTYPE cannot bridge them -- an era CODE is
+  PRIMTYPE UVECTOR of words.  A third code flavour beside `CODE` and `PCODE`
+  would be idiomatic.
 - **BLOAT-STAT storage accounting** in pure Python.
 - **Undecided:** what `GROUP-DUMP` and `PURIFY` mean for an RSUBR whose code
   slot is a Python callable.  The era operations write and map CODE WORDS; a

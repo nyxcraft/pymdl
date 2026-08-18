@@ -463,6 +463,7 @@ _PYMDL_CANON = (
     ("HANG: no interrupt source", "WOULD-HANG-FOREVER"),
     ("READ/WRITE interrupt cannot be queued", "INTERRUPT-NOT-QUEUEABLE"),
     ("PURIFY: ", "CANT-PURIFY"),
+    ("PYCODE compile error", "PYCODE-COMPILE-ERROR"),
     ("ERROR in compiled code", "ERROR-IN-COMPILED-CODE"),
     ("PDP-10 execution exceeded", "INSTRUCTION-BUDGET-EXCEEDED"),
     ("PDP-10 execution ended abnormally", "ABNORMAL-MACHINE-EXIT"),
