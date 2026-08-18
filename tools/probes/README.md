@@ -86,3 +86,32 @@ appendix gives one, else from the parameter NAME.  A `SKIP` set leaves out
 the SUBRs that would end the session -- QUIT, LOGOUT, SAVE, HANG, GC,
 PURIFY, the network and the stepper -- since one of those mid-battery costs
 the whole run; name one explicitly on the command line to probe it anyway.
+
+## dispatch.py — the battery the other four could not write
+
+`errforms`, `valforms`, `intforms` and `surplus` all emit `<NAME arg ...>`
+where NAME is a **SUBR**.  None of them can produce `<5>`, `<5 1 2>` or
+`<"AB">` -- an index applied to nothing, an index applied to a non-structure,
+or a head that is not applicable at all -- so the whole DISPATCH layer,
+everything that happens before a SUBR is reached, went unprobed for months.
+Six such forms tried by hand on 2026-08-18 differed in five
+(reports/2026-08-18-round46-*), one of them by leaking a Python IndexError
+into MDL.
+
+    python3 tools/probes/dispatch.py > forms.txt
+    python3 tools/probes/errsweep.py forms.txt
+
+81 forms: a literal of each type -- FIX, FLOAT, STRING, CHARACTER, LIST,
+VECTOR, UVECTOR, FALSE, ATOM, FORM, OFFSET, WORD, CHANNEL, SUBR, FSUBR and a
+NEWTYPE -- applied to nothing, to `0`, to `0 1`, to `(1 2 3)` and to
+`(1 2 3) 9`.  The last two matter because they are where an index head
+SUCCEEDS, which is what separates a dispatch error from a real answer.
+
+Every head is a form that EVALUATES to a value of its type, so what is probed
+is "apply a THAT": `'FOO` rather than `FOO`, since a bare atom head would
+test GVAL instead.
+
+**0/81 differ** as of 2026-08-18 -- and the battery has teeth by
+construction, since it contains four of the five forms that DID differ before
+that round's fix.  That is the check to make of any clean battery: not "did
+it differ?" but "does it contain something that would have".
