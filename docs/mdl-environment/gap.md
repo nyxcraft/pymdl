@@ -5,22 +5,20 @@ Current differences only, one bullet each; everything else is in
 
 ## Witnessed
 
-- `<IOT8 ,OUTCHAN>` after FLOADing `9006255/librm2/iot8.nbin` stops with
-  "ITS .CALL IOT: no OS bridge for this call yet"; the era executes the
-  transfer (reports/2026-08-18-round40-the-its-call-surface.md).
+- *(none)*
 
 ## Latent — no difference witnessed, but a place one could appear
 
-- The other 19 ITS `.CALL` names the corpus uses are unbridged too (of 25;
-  RQDATE, CORBLK, FILLEN, RFDATE, ACCESS and RFNAME are bridged); each stops
-  with the call NAMED.  200 sites in 50 binaries, 43 of them LOAD-OK, so
-  they are reachable by applying an entry — `tools/probes/callscan.py`,
-  `tools/probes/probe_itscall.py`.
-- CORBLK from a DISK CHANNEL (map the file's Nth page, core.83's NCORQD arm)
-  stops with the call named; every same-job case is bridged.
+- *(none)*
 
 ## Accepted divergences — real, understood, and not going to be closed
 
+- `.CALL LOAD` stops with the call NAMED.  It reads an SBLK or PDUMP image
+  into a job's ADDRESS SPACE; this engine's address space is Python objects
+  and it has no inferior jobs, so there is nothing for the image to be loaded
+  into.  The other 24 ITS calls the corpus uses are bridged
+  (reports/2026-08-18-round45-the-iot-family.md,
+  `tools/probes/callscan.py`).
 - A SAVE taken with OPAQUE code active resumes in-boot through the parked
   world, but after a REBOOT restores the world without the program: `<SAVE>`
   never returns its second time, so a `<COND (<=? <SAVE .F> "SAVED"> ...)>`

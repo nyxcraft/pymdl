@@ -240,7 +240,11 @@ def s_bufout(interp, args):
 
 @subr("XUNAME")
 def s_xuname(interp, args):
-    return T.String("player")
+    """<XUNAME> -> the job's ACCOUNTING name (ch23.2).  On ITS it is normally
+    the same as the uname and is set alongside it by LOGIN, so it follows
+    _xuname when a login set one, else the uname, else the default."""
+    return T.String(getattr(interp, "_xuname", None)
+                    or getattr(interp, "_uname", "player"))
 
 
 @subr("TTYECHO")
