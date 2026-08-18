@@ -150,3 +150,71 @@ def test_suspended_process_makes_save_honestly_unresumable(tmp_path):
         f.readline()
         payload = pickle.load(f)
     assert not (isinstance(payload[1], tuple) and payload[1][0] == "R1")
+
+
+def test_a_reboot_restore_that_cannot_resume_says_so(tmp_path):
+    """The save-time warning is about a RISK; by restore time it is what just
+    happened, and the two are separated by a reboot and possibly a person.
+
+    A top-level save restoring to top level is CORRECT and must stay silent
+    (its reason is "NO PENDING PROGRAM"), so only the file can tell the two
+    apart -- which is why SAVE stamps the reason into the payload.
+    """
+    import io as _io
+    import pickle
+    import pytest
+    pytest.importorskip("greenlet")
+    import pymdl as _p
+    from pymdl.printer import unparse as _u
+
+    def session(resumable):
+        ip = _p.new_interpreter()
+        ip.out = _io.StringIO()
+        ip._file_root = str(tmp_path)
+        if resumable:
+            ip._resumable = True
+            ip._rstack = []
+            ip._opaque = 0
+        return ip, lambda s: _u(_p.evaluate_str(s, ip))
+
+    ip, ev = session(True)
+    ev('<SETG P1 <PROCESS <FUNCTION (X) <RESUME "back" <MAIN>> "done">>>')
+    ev('<RESUME "go" ,P1>')
+    assert ev('<PROG () <SAVE "REBOOT SAVE">>') == '"SAVED"'
+    with open(tmp_path / "reboot.save", "rb") as f:
+        f.readline()
+        payload = pickle.load(f)
+    assert payload[1][0] == "T1"                  # the reason rode along
+    assert payload[1][2] == "SUSPENDED PROCESS"
+
+    # a fresh interpreter with no parked world is the reboot.  RESTORE
+    # transfers rather than returning, and evaluate_str absorbs that transfer
+    # (pymdl/__init__.py), so the observable is the output, not an exception.
+    ip2, ev2 = session(False)
+    ev2('<RESTORE "REBOOT SAVE">')
+    assert ("RESTORE: PROGRAM NOT RESUMED (SUSPENDED PROCESS); AT TOP LEVEL"
+            in ip2.out.getvalue())
+
+
+def test_a_top_level_save_restores_quietly(tmp_path):
+    """The other half of the same rule: restoring to top level is what a
+    top-level save MEANS, and must not be announced as a divergence."""
+    import io as _io
+    import pytest
+    import pymdl as _p
+    from pymdl.printer import unparse as _u
+
+    ip = _p.new_interpreter()
+    ip.out = _io.StringIO()
+    ip._file_root = str(tmp_path)
+    ip._resumable = True
+    ip._rstack = []
+    ip._opaque = 0
+    assert _u(_p.evaluate_str('<SAVE "QUIET SAVE">', ip)) == '"SAVED"'
+    assert "NOT RESUMABLE" not in ip.out.getvalue()
+
+    ip2 = _p.new_interpreter()
+    ip2.out = _io.StringIO()
+    ip2._file_root = str(tmp_path)
+    _p.evaluate_str('<RESTORE "QUIET SAVE">', ip2)
+    assert "PROGRAM NOT RESUMED" not in ip2.out.getvalue()

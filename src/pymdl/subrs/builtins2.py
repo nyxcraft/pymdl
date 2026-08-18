@@ -1261,6 +1261,12 @@ def s_save(interp, args):
                 if out is not None:
                     out.write("SAVE: NOT RESUMABLE ACROSS REBOOT (%s)\n"
                               % why)
+                # ...and CARRY the reason, so the restore can say so too.
+                # A plain snapshot restoring to top level is correct for a
+                # save taken AT top level ("NO PENDING PROGRAM") and is a
+                # stated divergence for this one; only the file knows which,
+                # because by restore time the pending program is long gone.
+                payload = (rel, ("T1", snap, why))
         # 11.6.1 ITS crash safety: write under the era's own scratch name
         # (_MUDS_ >) and rename only when complete; a write failure is an
         # ERROR, not a silent "SAVED" over a missing file
@@ -1350,9 +1356,12 @@ def s_restore(interp, args):
     way RESTORE returns.
 
     (The manual's mid-program resumption -- continuing the saved program from
-    inside its SAVE call -- needs the saved control stack, which the host
-    snapshot doesn't carry; a mid-program save restores to the world's top
-    level instead.)"""
+    inside its SAVE call -- needs the saved control stack.  Instrumented
+    positions carry it in the file (the "R1" payload) and resume exactly;
+    opaque ones carry it in a LIVE PARKED WORLD, which does not survive a
+    reboot.  When neither is available the world is restored and the program
+    is not, and this says so rather than presenting a top-level listener as
+    though the program had resumed.)"""
     from ..env import RestoreTransfer
     strs = [a for a in args if isinstance(a, T.String)]
     if not strs:
@@ -1397,6 +1406,20 @@ def s_restore(interp, args):
                 _post_restore(interp)
                 from .. import resume as _R
                 _R.resume(interp, records)
+                raise RestoreTransfer()
+            if isinstance(snap, tuple) and len(snap) == 3 and snap[0] == "T1":
+                # A save taken with opaque code active, whose parked world is
+                # gone (adopt() above would not have returned otherwise).  The
+                # world comes back; the program does not.  SAVE warned when it
+                # wrote this, but that was a previous boot and possibly a
+                # previous person, so say it again HERE, where it is no longer
+                # a risk but the thing that just happened.
+                interp.restore(snap[1])
+                _post_restore(interp)
+                out = getattr(interp, "out", None)
+                if out is not None:
+                    out.write("RESTORE: PROGRAM NOT RESUMED (%s); "
+                              "AT TOP LEVEL\n" % snap[2])
                 raise RestoreTransfer()
             interp.restore(snap)
             _post_restore(interp)
