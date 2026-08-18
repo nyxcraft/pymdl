@@ -5,17 +5,19 @@ Current differences only, one bullet each; everything else is in
 
 ## Witnessed
 
-- *(none, as of 2026-08-17)*
+- `<IOT8 ,OUTCHAN>` after FLOADing `9006255/librm2/iot8.nbin` stops with
+  "ITS .CALL IOT: no OS bridge for this call yet"; the era executes the
+  transfer (reports/2026-08-18-round40-the-its-call-surface.md).
 
 ## Latent — no difference witnessed, but a place one could appear
 
-- An untried era binary needing an unbridged `.CALL` stops with the call
-  NAMED.  All 749 unique corpus binaries load or name their stop
-  (reports/2026-08-14-corpus-binary-sweep.*).
+- The other 19 ITS `.CALL` names the corpus uses are unbridged too (of 25;
+  RQDATE, CORBLK, FILLEN, RFDATE, ACCESS and RFNAME are bridged); each stops
+  with the call NAMED.  200 sites in 50 binaries, 43 of them LOAD-OK, so
+  they are reachable by applying an entry — `tools/probes/callscan.py`,
+  `tools/probes/probe_itscall.py`.
+- CORBLK from a DISK CHANNEL (map the file's Nth page, core.83's NCORQD arm)
+  stops with the call named; every same-job case is bridged.
 - A SAVE from an un-instrumented position says so at save time and unwinds to
   top level after a reboot.  Every archive SAVE resumes with its
   discriminator intact (reports/2026-08-15-save-usage-census.md).
-- CORBLK over an EXISTING page is three-way on ITS — fresh /
-  replace-if-shared / reuse-in-place (SYSTEM;CORE NCORF0..NCORB5,
-  reports/2026-08-15-its-semantics-from-the-sweep.md); the bridge maps only
-  the self-page case.

@@ -104,12 +104,19 @@ class Machine:
         self._wr_journal = None        # armed per outermost entry: addresses
                                        # written while compiled code can run,
                                        # so the exit reflect touches only them
+        # ITS paging, as far as CORBLK exposes it (see _its_corblk).  Empty
+        # for every run that never maps a page, which is nearly all of them --
+        # the truth test below costs one dict lookup and keeps rd/wr flat.
+        self.pagemap = {}              # page -> the page it is mapped ONTO
+        self.shared = set()            # pages a CORBLK made shared
 
     # -- memory (addresses 0-15 are the ACs, as on the machine) -------------
     def rd(self, a):
         a &= W18
         if a < 16:
             return self.ac[a]
+        if self.pagemap:
+            a = self._through(a)
         return self.core.get(a, 0)
 
     def wr(self, a, w):
@@ -117,10 +124,19 @@ class Machine:
         if a < 16:
             self.ac[a] = w & W36
         else:
+            if self.pagemap:
+                a = self._through(a)
             self.core[a] = w & W36
             j = self._wr_journal
             if j is not None:
                 j.add(a)
+
+    def _through(self, a):
+        """Resolve an address through the CORBLK page map.  A mapped page is
+        an ALIAS, not a copy: ITS maps the same physical page into both names,
+        so a write through either is visible through the other."""
+        p = self.pagemap.get(a >> 10)
+        return a if p is None else ((p << 10) | (a & 0o1777))
 
     # -- effective address ---------------------------------------------------
     def ea(self, i, x, y):
@@ -1121,61 +1137,418 @@ def _newtype_words(m):
     return out
 
 
-_ITS_CRET = 0o2000          # its/src/sysen2/name.559: CRET==2000,,0
+# .CALL argument-word flags, its/src/sysen2/name.559: CIMM==1000,,0
+# CRET==2000,,0 CERR==3000,,0 CTL==4000,,0 CTLI==5000,,0
+_ITS_FLD = 0o7000           # the field those five names live in
+_ITS_CIMM = 0o1000          # the RIGHT half IS the value
+_ITS_CRET = 0o2000          # deliver the result here
+_ITS_CERR = 0o3000          # deliver the error code here
 _ITS_LAST = 0o400000        # last argument word
+
+# CORBLK, SYSTEM;CORE core.83.  Mode bits -- the caller writes them in the
+# RIGHT half and the kernel XORs it into the left before decoding (NCORBL's
+# TSC A,CTLBTS(U) / TLC A,(A)), which is why %CB==0,,525252 exists.
+_CB_WRT, _CB_RED, _CB_NDW = 0o400000, 0o200000, 0o100000
+_CB_PUB, _CB_PRV, _CB_NDR = 0o40000, 0o20000, 0o10000
+_CB_CPY, _CB_LOK, _CB_ULK = 0o4000, 0o2000, 0o1000
+
+# job specs (core.83); %JSNUL and %JSALL are documented "NOT VALID FOR CORBLK"
+_JS_SELF, _JS_TVB, _JS_NUL = -1, -2, -3
+_JS_ALL, _JS_NEW, _JS_ABS = -4, -5, -6
+
+ITS_PAGE = 1 << 10          # words per page: the era's own CORE-BLOCK turns a
+                            # block number into an address with LSH B,10
+ITS_PAGES = 1 << 8          # pages in a user's 18-bit address space
 
 
 def _sixbit(w):
     return "".join(chr(((w >> (30 - 6 * k)) & 0o77) + 0o40) for k in range(6)).strip()
 
 
+class _CallArg:
+    """One .CALL argument word, resolved.
+
+    name.559 names the flag field; the kernel's own decoder is NCORBL's
+    ``TLNE C,1000 / TLZA C,-1 / UMOVE C,(C)``.  Bit 1000 in the LEFT half
+    (CIMM) means the right half IS the value; otherwise the word is an
+    ordinary effective-address spec -- indirect bit, index field, address --
+    and the value is what that address holds.
+
+    Both shapes are live in the corpus, which is why reading the word itself
+    as the value is not good enough: MUDSAV;SUBRAD writes ``CIMM 777777``
+    while the MDL CORE-BLOCK RSUBR (MPROG;CORBLK) writes ``1(AB)``, an index
+    off the argument-block register.
+    """
+    __slots__ = ("word", "kind", "addr", "last")
+
+    def __init__(self, mach, word):
+        lh = word >> 18
+        self.word = word
+        self.kind = lh & _ITS_FLD
+        self.last = bool(lh & _ITS_LAST)
+        self.addr = (None if self.kind == _ITS_CIMM
+                     else mach.ea((lh >> 4) & 1, lh & 0o17, word & W18))
+
+    def value(self, mach):
+        return self.word & W18 if self.addr is None else mach.rd(self.addr)
+
+    def signed(self, mach):
+        """The value as an integer.  An immediate carries 18 bits (the kernel
+        reaches it with TLZA C,-1, so -1 arrives as 0,,777777 and is compared
+        against %JSELF==,,-1); a fetched word carries all 36."""
+        v = self.value(mach)
+        if self.addr is None:
+            return v - (1 << 18) if v & (1 << 17) else v
+        return v - (1 << 36) if v & (1 << 35) else v
+
+    def store(self, mach, w):
+        if self.addr is not None:
+            mach.wr(self.addr, w)
+
+
+def _call_args(mach, block):
+    """The block's argument words: everything after the header and the SIXBIT
+    name, up to and including the one flagged LAST."""
+    args = []
+    for k in range(2, 20):
+        a = _CallArg(mach, mach.rd(block + k))
+        args.append(a)
+        if a.last:
+            break
+    return args
+
+
+def _page_clear(mach, page):
+    """Leave nothing at this page: drop its mapping AND its own words.  ITS
+    leaves the address unmapped and a reference faults; this machine's core is
+    a sparse dict, so an absent word reads as zero.
+
+    Both halves are needed.  Dropping only the mapping would expose whatever
+    the page held BEFORE it was aliased, which is neither a deleted page nor
+    NCORB5's fresh one.  The page it was mapped ONTO is untouched -- that is
+    the other name for the same physical page, and it survives."""
+    mach.shared.discard(page)
+    mach.pagemap.pop(page, None)
+    base = page << 10
+    for a in range(base, base + ITS_PAGE):
+        mach.core.pop(a, None)
+
+
+def _its_corblk(mach, args):
+    """CORBLK -- map, share or delete a page (SYSTEM;CORE core.83).
+
+    (mode, into-job, into-page, from-job, from-page).  A missing 4th argument
+    means the 2nd ("IF NO 4TH ARG, SAME AS 2ND"), a missing 5th the 3rd.  The
+    3rd argument's LEFT half, when negative, is a BLOCK count: NCORX repeats
+    the mapping with ``ADD C,[1,,1]`` and writes both page numbers back
+    through SRN3/SRN4 each pass -- the 5th only if it was given.
+
+    Only same-job sources are bridged.  A disk-channel source (map the file's
+    Nth page, the NCORQD arm) has no meaning for this flat core and stops with
+    the call NAMED rather than answering something invented.
+    """
+    if len(args) < 3:
+        return False
+    mode = args[0].value(mach)
+    flags = ((mode >> 18) ^ (mode & W18)) & W18       # "RH XOR'D INTO LH"
+    if flags & _CB_NDW:                               # NCORB9: force write
+        flags |= _CB_WRT                              # implies write
+    into = args[1].signed(mach)
+    src_job = args[3].signed(mach) if len(args) > 3 else into
+    if into in (_JS_NUL, _JS_ALL) or src_job in (_JS_NUL, _JS_ALL):
+        return False                                  # "NOT VALID FOR CORBLK"
+    if into != _JS_SELF or src_job not in (_JS_SELF, _JS_NEW):
+        raise MDLError("ITS .CALL CORBLK: %s -> %s not bridged"
+                       % (_js_name(src_job), _js_name(into)))
+    c = args[2].value(mach)
+    e = (args[4].value(mach) & W18) if len(args) > 4 else (c & W18)
+    while True:
+        # A page number wider than the address space is NOT refused: the 55
+        # answers <CORE-BLOCK <CHTYPE 0 WORD> -1 300 -1 300> with 307200,
+        # i.e. 300 LSH 10, a success (measured 2026-08-18; an earlier
+        # bounds check here was invented and wrong -- MPROG;CORBLK's
+        # PAGE-GIVE does check CAIGE B,256, but CORBLK itself does not).
+        # Only the return value is measured, so the page the operation
+        # lands on is the one an 18-bit address decomposes to.
+        dest = (c & W18) & (ITS_PAGES - 1)
+        src = (e & W18) & (ITS_PAGES - 1)
+        if flags == 0:                                # NCORB9's JUMPE A,NCORD
+            _page_clear(mach, dest)
+        elif src_job == _JS_NEW:
+            # core.83's three way.  Every address on this core is readable
+            # and writable, so a page "exists" always and is read-only never;
+            # what is left of the three arms is the one distinction this
+            # machine can make.  Shared -> NCORB5's "JUST REPLACE WITH FRESH
+            # PAGE"; unshared -> NCORF0, which documents the kernel's own bug
+            # that a fresh page is RE-USED IN PLACE, contents and all.
+            if dest in mach.shared or dest in mach.pagemap:
+                _page_clear(mach, dest)
+        elif dest != src:
+            mach.pagemap[dest] = mach.pagemap.get(src, src)
+            mach.shared.add(dest)
+            mach.shared.add(src)
+        else:
+            # MAPPUR's me->me CORBLK: the page does not move, it becomes
+            # SHARED, which is what makes the next %JSNEW replace it.
+            if flags & _CB_RED:
+                mach.shared.add(dest)
+        if not c & (1 << 35):                # NCORX's JUMPGE C: LH positive,
+            return True                      # so not block mode -- done
+        c = (c + 0o000001000001) & W36       # ADD C,[1,,1]: count and page
+        e = (e + 1) & W36                    # ADDI E,1
+        args[2].store(mach, c)
+        if len(args) > 4:                    # "REWRITE 5TH ARG ONLY IF GIVEN"
+            args[4].store(mach, e)
+        if not c & (1 << 35):
+            return True
+
+
+def _js_name(spec):
+    return {_JS_SELF: "%JSELF", _JS_TVB: "%JSTVB", _JS_NUL: "%JSNUL",
+            _JS_ALL: "%JSALL", _JS_NEW: "%JSNEW",
+            _JS_ABS: "%JSABS"}.get(spec, "job/channel %d" % spec)
+
+
+def _its_channel(mach, num):
+    """The pymdl CHANNEL whose ITS channel number is `num`.
+
+    A CHANNEL's slot 1 IS that number (ch11.2.1), and pymdl already hands out
+    distinct ones -- OUTCHAN 1, INCHAN 2, opened files from 8 up -- so the
+    lookup is the channel list itself rather than a second registry that
+    could drift out of step with it."""
+    interp = getattr(mach, "_interp", None)
+    if interp is None:
+        return None
+    chans = list(getattr(interp, "_channels", []))
+    for nm in ("INCHAN", "OUTCHAN"):
+        try:
+            chans.append(interp.gval(nm))
+        except Exception:
+            pass
+    for ch in chans:
+        if getattr(ch, "type_name", None) != "CHANNEL":
+            continue
+        try:
+            if int(getattr(ch.nth(1), "value", -1)) == num:
+                return ch
+        except Exception:
+            continue
+    return None
+
+
+def _deliver(mach, args, values):
+    """Fill the CRET slots, in order, with the call's return values.
+
+    ITS returns "val 1, val 2, ..." into whichever argument words the caller
+    flagged CRET (name.559), so a caller wanting only the first writes only
+    one -- which is exactly what MBPROG;HOSTS does with FILLEN, while
+    COMBAT;PRIVAT writes three for RFNAME."""
+    it = iter(values)
+    for a in args:
+        if a.kind != _ITS_CRET:
+            continue
+        try:
+            a.store(mach, next(it) & W36)
+        except StopIteration:
+            return
+
+
+def _its_fillen(mach, args):
+    """FILLEN -- get file length (its/doc/sysdoc/_calls.127):
+
+        arg 1   disk channel number
+        val 1   file length in bytes of the size the channel is open in
+        val 2   the size of those bytes
+        val 3   length in the size it was WRITTEN in
+        val 4   the size of those bytes
+
+    pymdl's own FILE-LENGTH already draws val 1's distinction -- WORDS on a
+    binary channel, characters rounded up to a multiple of five on a text one
+    (11.7.5) -- so this reads it rather than measuring the file a second and
+    differently-wrong way.  Vals 3 and 4 repeat 1 and 2, which is what the
+    kernel's NFILL2 does when the written size is the current size.
+    """
+    ch = _its_channel(mach, args[0].signed(mach) & W18)
+    if ch is None:
+        return False                         # NFILLEN's OPNL34: "NOT A FILE"
+    from .subrs.builtins2 import s_file_length
+    interp = getattr(mach, "_interp", None)
+    try:
+        n = int(getattr(s_file_length(interp, [ch]), "value", 0))
+    except Exception:
+        return False
+    mode = ch.nth(2)
+    binary = isinstance(mode, T.String) and mode.value.endswith("B")
+    bits = 36 if binary else 7
+    _deliver(mach, args, [n, bits, n, bits])
+    return True
+
+
+def _date_word(lt):
+    """The DSK-format date word, timrts.42's field table: year-1900 at
+    177000,,0, month at 740,,0, day at 37,,0, and seconds-since-midnight
+    DOUBLED in the right half at 777776, low bit the Daylight Savings bit.
+
+    RQDATE and RFDATE share it -- _calls.127 describes RFDATE's fields
+    separately (4.7-4.1 year, 3.9-3.6 month, 3.5-3.1 day, 2.9-1.1 the time in
+    half-seconds) and they are the same bits.  Its "year (mod 100.)" wording
+    and the kernel's year-1900 cannot be told apart from any date the era
+    could produce, and the field is 7 bits, which reaches 2027; the kernel is
+    the better authority, so year-1900 it is, for both."""
+    lh = ((((lt.tm_year - 1900) & 0o177) << 9) | ((lt.tm_mon & 0o17) << 5)
+          | (lt.tm_mday & 0o37))
+    secs = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
+    return ((lh & W18) << 18) | ((secs << 1) & 0o777776)
+
+
+def _its_rqdate(mach, args):
+    """RQDATE -- the current date and time as the DSK-format word."""
+    import time as _time
+    _deliver(mach, args, [_date_word(_time.localtime())])
+    return True
+
+
+def _its_rfdate(mach, args):
+    """RFDATE -- read file creation date (_calls.127):
+
+        arg 1   disk channel number
+        val 1   the creation date of the file, packed as _date_word
+
+    ITS has one date per file; a host filesystem has three, and the closest
+    to "creation" that is portable is st_mtime -- st_ctime is inode change on
+    Linux, which a mere chmod moves."""
+    ch = _its_channel(mach, args[0].signed(mach) & W18)
+    path = getattr(ch, "_rpath", None) if ch is not None else None
+    if not path:
+        return False                         # not a file -> the caller's arm
+    import os as _os
+    import time as _time
+    try:
+        st = _os.stat(path)
+    except OSError:
+        return False
+    _deliver(mach, args, [_date_word(_time.localtime(st.st_mtime))])
+    return True
+
+
+def _sixbit_of(s):
+    """SIXBIT for an ITS name: six characters, blank-padded.
+
+    None when the string cannot BE one -- longer than six, or holding a
+    character outside SIXBIT's printable range (ASCII 40 through 137, so
+    lower case is out).  That is not a limitation to work around by
+    truncating: a pymdl channel opened on a host path carries the whole path
+    in its name slot, and six characters of it would be a plausible-looking
+    lie where a failure is the truth."""
+    if len(s) > 6:
+        return None
+    w = 0
+    for c in (s + "      ")[:6]:
+        v = ord(c) - 0o40
+        if not 0 <= v <= 0o77:
+            return None
+        w = (w << 6) | v
+    return w
+
+
+def _its_rfname(mach, args):
+    """RFNAME -- read the name of the file a channel is open to (_calls.127):
+
+        arg 1   <JOB> whose channel should be read (OPTIONAL; self if omitted)
+        arg 2   channel number
+        arg 3   optional byte pointer to store an ASCIZ filename through
+        arg 4   optional maximum number of characters to store
+        val 1   fullword SIXBIT name of the DEVICE open on the channel
+        val 2   the first file name          val 3   the second
+        val 4   the directory name           val 5   the mode it is open in
+
+    pymdl's channel slots 3-6 hold exactly vals 2, 3, 1 and 4 -- an ITS-style
+    <OPEN "READ" "FOO" "BAR" "DSK" "MYDIR"> gives them back verbatim.
+
+    Two shapes are refused rather than approximated: the byte-pointer form
+    (args 3-4), and any caller wanting val 5, which is an ITS open-mode word
+    this machine has no faithful value for.  Both take the failure arm, so
+    the caller finds out."""
+    inputs = [a for a in args if a.kind not in (_ITS_CRET, _ITS_CERR)]
+    if not inputs:
+        return False
+    # The job argument is optional and comes FIRST, so tell them apart by
+    # shape: a job spec is negative (%JSELF) or carries %JSNUM's 400000,
+    # where a channel number is a small non-negative integer.
+    first = inputs[0].signed(mach)
+    if first < 0 or (first & 0o400000):
+        if first != _JS_SELF:
+            raise MDLError("ITS .CALL RFNAME: %s not bridged"
+                           % _js_name(first))
+        inputs = inputs[1:]
+    if len(inputs) != 1:
+        return False                         # the ASCIZ byte-pointer form
+    ch = _its_channel(mach, inputs[0].signed(mach) & W18)
+    if ch is None:
+        return False
+    if sum(1 for a in args if a.kind == _ITS_CRET) > 4:
+        return False                         # val 5 is the open mode
+    vals = []
+    for slot in (5, 3, 4, 6):                # device, name1, name2, directory
+        try:
+            s = ch.nth(slot)
+        except Exception:
+            return False
+        w = _sixbit_of(s.value if isinstance(s, T.String) else "")
+        if w is None:
+            return False
+        vals.append(w)
+    _deliver(mach, args, vals)
+    return True
+
+
+def _its_access(mach, args):
+    """ACCESS -- set the file access pointer (_calls.127):
+
+        arg 1   channel number
+        arg 2   new access pointer, the number of BYTES from the beginning of
+                the file of the next byte to be processed.  "Note that in
+                block mode, even ASCII block mode, a byte is always a full
+                word" -- which is the distinction pymdl's own ACCESS SUBR
+                already draws for an era binary channel.
+
+    Its documented error 14 is BAD CHANNEL NUMBER, so an unknown channel
+    fails rather than silently doing nothing."""
+    if len(args) < 2:
+        return False
+    ch = _its_channel(mach, args[0].signed(mach) & W18)
+    if ch is None:
+        return False
+    from .subrs.builtins2 import s_access
+    s_access(getattr(mach, "_interp", None),
+             [ch, T.Fix(args[1].signed(mach))])
+    return True
+
+
+_ITS_CALLS = {"RQDATE": _its_rqdate, "CORBLK": _its_corblk,
+              "FILLEN": _its_fillen, "RFDATE": _its_rfdate,
+              "ACCESS": _its_access, "RFNAME": _its_rfname}
+
+
 def _its_call(mach, block):
     """The ITS .CALL (the OP package's *CALL, opcode 043).
 
     Block layout: word 0 the header, word 1 the SIXBIT function name, then
-    argument words whose LEFT half carries flags -- CRET (2000) delivers the
-    result into the AC named in the right half, 400000 marks the last
-    argument.  ITS skips the following instruction on success, which is why
-    every call site has its failure path immediately after (timrts.42's
-    SYSCAL RQDATE,[CRET A] / JSR SYSLOS).
+    argument words -- see _CallArg for how one resolves.  ITS SKIPS the
+    following instruction on success, which is why every call site has its
+    failure path immediately after (timrts.42's SYSCAL RQDATE,[CRET A] / JSR
+    SYSLOS, and MPROG;CORBLK's *CALL CORE / JRST FAIL).
 
-    Only RQDATE is bridged: the era compiler asks for the date when it opens
-    its RECORD file.  Its answer is the DSK-format date word (timrts.42's
-    field table): year-1900 at 177000,,0, month at 740,,0, day at 37,,0, and
-    seconds-since-midnight doubled in the right half at 777776, low bit the
-    Daylight Savings indicator."""
+    Two calls are bridged, RQDATE and CORBLK.  `tools/probes/callscan.py`
+    reads the other 23 names the corpus uses out of the binaries themselves;
+    each of those still stops with the call NAMED, which is the point -- an
+    invented answer would be worse than a stop that says what is missing."""
     name = _sixbit(mach.rd(block + 1))
-    args = []
-    for k in range(2, 18):
-        w = mach.rd(block + k)
-        args.append(w)
-        if (w >> 18) & _ITS_LAST:
-            break
-    if name == "CORBLK":
-        # (mode, job, job-page, source, source-page).  The witnessed shape
-        # (era SUBRAD under the SUBRFY flow) passes source -1: the job's
-        # OWN core -- page protection / fresh-page management.  This
-        # machine's core is flat and writable and fresh pages read as
-        # zeros, so success is a no-op skip.  A real file-channel source
-        # (the nlib DB-ACCESS shape, peer-served by builtins) stays
-        # unbridged until a live witness needs it.
-        vals = [w & W18 for w in args]
-        if len(vals) > 3 and vals[3] == 0o777777:
-            mach.pc = (mach.pc + 1) & W18        # ITS skips on success
-            return
-        raise MDLError("ITS .CALL CORBLK: file-channel mapping not bridged")
-    if name != "RQDATE":
+    fn = _ITS_CALLS.get(name)
+    if fn is None:
         raise MDLError("ITS .CALL %s: no OS bridge for this call yet" % name)
-    import time as _time
-    lt = _time.localtime()
-    lh = ((((lt.tm_year - 1900) & 0o177) << 9) | ((lt.tm_mon & 0o17) << 5)
-          | (lt.tm_mday & 0o37))
-    secs = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
-    word = ((lh & W18) << 18) | ((secs << 1) & 0o777776)
-    for w in args:
-        if (w >> 18) & _ITS_CRET:
-            mach.ac[(w & W18) & 0o17] = word
-    mach.pc = (mach.pc + 1) & W18            # ITS skips on success
+    if fn(mach, _call_args(mach, block)):
+        mach.pc = (mach.pc + 1) & W18        # ITS skips on success
     return
 
 
