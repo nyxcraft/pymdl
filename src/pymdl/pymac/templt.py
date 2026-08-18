@@ -8,8 +8,8 @@ which is what TEMHLP's TEMPLATE-DATA and TEMHAK's dumps serve back.
 """
 
 PACKAGE = "TEMPLATE"
-ENTRIES = ["TEMPLATE"]
-RENTRIES = []
+ENTRIES = []
+RENTRIES = ["TEMPLATE"]
 
 
 def register(interp):

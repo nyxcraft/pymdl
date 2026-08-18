@@ -122,3 +122,70 @@ def test_temhak_file_template_round_trip(tmp_path):
         e2('<POINT 3 4.0>')                      # field checking survives
     assert e2('<TEMPLATE? POINT>') == "T"
     assert e2('<UNPARSE <TEMPLATE-DATA BOX>>') == '"(POINT POINT \\"OPTIONAL\\" ATOM)"'
+
+
+def test_the_template_pymac_package_loads_as_an_rpackage():
+    """The era package is `<RPACKAGE "TEMPLATE">` (muddle/templt.fbin), so its
+    one entry is a ROOT entry.  Declaring it under ENTRIES made the load fail
+    with ENTRY TEMPLATE ALREADY-USED-ELSEWHERE -- TEMPLATE is already a root
+    atom -- so the package could not be loaded at all.  TEMHLP, its sibling
+    runtime package, had it right already.
+
+    (pymaclib.entry_index indexes entries and rentries alike, so the dynamic
+    loader still finds it by name.)
+    """
+    import pymdl
+    from pymdl import pymaclib
+    from pymdl.printer import unparse
+
+    ip = pymdl.new_interpreter()
+    cat = pymaclib.catalog(ip)
+    assert cat["TEMPLATE"]["rentries"] == ["TEMPLATE"]
+    assert cat["TEMPLATE"]["entries"] == []
+    assert "TEMPLATE" in pymaclib.entry_index(ip)
+
+    pymaclib.load(ip, "TEMHLP")
+    pymaclib.load(ip, "TEMPLATE")                 # this used to raise
+    assert unparse(pymdl.evaluate_str('<TEMPLATE ZQT (FIX) (FIX)>', ip)) == "ZQT"
+    # the package's own reason to exist: the raw specs, for TEMPLATE-DATA
+    assert unparse(pymdl.evaluate_str('<TEMPLATE-DATA ZQT>', ip)) == "((FIX) (FIX))"
+    assert unparse(pymdl.evaluate_str("<TEMPLATE? 'ZQT>", ip)) == "T"
+    assert unparse(pymdl.evaluate_str('<ZQT 3 4>', ip)) == "#ZQT {3 4}"
+
+
+def test_use_template_actually_runs_the_package_body():
+    """The PRODUCTION path, and the one that mattered.
+
+    `pkgsys._try_load` and the dynamic loader both wrap the pymac load in
+    `except Exception: pass` and then decide success by asking whether the
+    entry ATOM is defined.  TEMPLATE is a ROOT atom, so that check passed on a
+    pre-existing name while `register()` had never run: <USE "TEMPLATE">
+    reported success and the package body was skipped.
+
+    So this asserts the OBSERVABLE rather than that a load does not raise --
+    through <USE>, nothing ever raised.  <TEMPLATE-DATA> answered () for every
+    template defined, which is the one thing templt.py exists to provide.
+    """
+    import pymdl
+    from pymdl.printer import unparse
+
+    ip = pymdl.new_interpreter()
+    pymdl.evaluate_str('<USE "TEMHLP">', ip)
+    pymdl.evaluate_str('<USE "TEMPLATE">', ip)
+    pymdl.evaluate_str('<TEMPLATE ZQT (FIX) (FIX)>', ip)
+    assert unparse(pymdl.evaluate_str('<TEMPLATE-DATA ZQT>', ip)) == "((FIX) (FIX))"
+
+
+def test_every_pymac_package_in_the_system_library_loads():
+    """A package that cannot load is dead weight in the catalog, and the
+    catalog is what USE and the dynamic loader search."""
+    import pymdl
+    from pymdl import pymaclib
+
+    names = sorted(pymaclib.catalog(pymdl.new_interpreter()))
+    assert len(names) >= 9
+    for name in names:
+        ip = pymdl.new_interpreter()
+        if name == "TEMPLATE":
+            pymaclib.load(ip, "TEMHLP")           # TEMPLATE runs over TEMHLP
+        pymaclib.load(ip, name)                   # must not raise
