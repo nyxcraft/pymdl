@@ -465,6 +465,51 @@ MOST = {
     "PRINTSTRING": (3, "WRONG-NUMBER-OF-ARGUMENTS"),
     # <TIME 0> is LEGAL (0.69212000 there) -- TIME takes an optional argument,
     # so it gets no entry.
+
+    # --- round 38: arity WITHOUT a baseline at all ------------------------
+    # `tools/probes/surplus_all.py`.  Round 28 measured that the 55 checks the
+    # COUNT before the TYPES, so an arity probe needs no well-typed arguments:
+    # a row of zeros one past the appendix's documented maximum asks the
+    # question by itself, and 41 heads fell out of one era-only pass.
+    #
+    # Each was then CONFIRMED with one fewer argument, and that pass was not a
+    # formality -- **8 of the 41 were still too high**, because the signature
+    # parse over-counts (it read SUBSTRUC's maximum as 9).  Encoding those
+    # would have REJECTED legal calls, the over-strictness that dropped the
+    # compiler bar in round 22.  The eight were narrowed until the count below
+    # answers something other than TOO-MANY.
+    "ACCESS": 2, "APPLYTYPE": 2, "ASSIGNED?": 2, "AVALUE": 1, "BACK": 2,
+    "BOUND?": 2, "ENTRY-LOC": 1, "EVALTYPE": 2, "FILE-LENGTH": 1,
+    "GET": 3, "GETL": 3, "GETPL": 3, "GETPROP": 3, "INDICATOR": 1,
+    "ITEM": 1, "LLOC": 2, "LVAL": 2, "NEWTYPE": 3, "NEXT": 1, "OBLIST?": 1,
+    "PRINTTYPE": 2, "PROCESS": 1, "PUT-DECL": 2, "REALTIMER": 1, "REST": 2,
+    "RGLOC": 2, "RSUBR": 1, "RSUBR-ENTRY": 2, "RSUBR-LINK": 1, "RUNTIMER": 1,
+    "SET": 3, "SNAME": 1, "SPECIAL-CHECK": 1, "SPECIAL-MODE": 1, "SQUOTA": 1,
+    "SUBSTRUC": 4, "UNASSIGN": 2, "UNPARSE": 2, "VALUE": 2,
+    "EVAL": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
+    "FLATSIZE": (3, "WRONG-NUMBER-OF-ARGUMENTS"),
+    # --- round 39: the six the appendix under-describes --------------------
+    # These answered a TYPE error at the documented maximum + 1, so round 38
+    # could not read their arity.  The reason is a REFINEMENT of round 28's
+    # rule, and worth stating because round 38's whole method rests on it:
+    # count-before-type is NOT universal.  <INDEX 0 0> is TOO-MANY even with
+    # argument 0 wrong-typed, but EVENT / HANDLER / TYPE-C / TYPE-W check
+    # their FIRST argument's type FIRST, and answer that at any count --
+    # <EVENT 0*6> is still FIRST-ARG-WRONG-TYPE.
+    #
+    # Given a VALID first argument the count check appears, and each maximum
+    # below is confirmed legal at that count (2026-08-17):
+    #   <TYPE-C FIX WORD>            %<TYPE-C FIX WORD>
+    #   <TYPE-W FIX WORD 5>          %<TYPE-W FIX WORD 5>
+    #   <EVENT "ZQ3" 1 ,INCHAN>      #IHEADER ZQ3!-INTERRUPTS
+    #   <HANDLER <EVENT ...> ,+>     #HANDLER ...   (3 is a legal COUNT: it
+    #                                answers THIRD-ARG-WRONG-TYPE, 4 TOO-MANY)
+    # The appendix gives EVENT 2, HANDLER 2, PCODE 1, TAG 1, TYPE-C 1 and
+    # TYPE-W 1 -- every one of the six is under-described there.
+    "TYPE-C": 2, "TYPE-W": 3, "EVENT": 3, "HANDLER": 3, "PCODE": 2,
+    "TAG": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
+    # Still no entry: <INT-LEVEL 0 0> answers 0, ITUPLE answers
+    # NOT-IN-ARG-LIST, and ACTIVATE-CHARS is not in the 55 image.
 }
 
 

@@ -837,3 +837,67 @@ def test_lsh_rot_and_grow_blame_the_era_position():
     assert ev(ip, "<LSH 1 3>") == "#WORD *000000000010*"
     assert ev(ip, "<LENGTH <GROW '[1] 1 0>>") == "33"
     assert ev(ip, "<LENGTH <GROW '![1!] 1 0>>") == "65"
+
+
+def test_arity_without_a_baseline_at_all():
+    # Round 38, tools/probes/surplus_all.py.  Round 28 measured that the 55
+    # checks the COUNT before the TYPES, so an arity probe needs no
+    # well-typed arguments -- a row of zeros one past the appendix's
+    # documented maximum asks the question by itself.  41 heads fell out of
+    # one era-only pass (2026-08-17), each then CONFIRMED with one fewer
+    # argument: 8 of the 41 were STILL too high, because the signature parse
+    # over-counts (it read SUBSTRUC's maximum as 9, not 4).  Encoding those
+    # would have rejected legal calls.
+    #
+    # A FRESH interpreter per probe: <SPECIAL-CHECK 0> and <SPECIAL-MODE 0>
+    # set a mode, and a shared one poisons every later probe.
+    import pymdl as _P
+    from pymdl.subrs.argcheck import MOST
+    heads = ["ACCESS", "APPLYTYPE", "AVALUE", "BACK", "ENTRY-LOC", "EVALTYPE",
+             "GET", "GETL", "GETPL", "GETPROP", "INDICATOR", "ITEM",
+             "NEWTYPE", "NEXT", "OBLIST?", "PRINTTYPE", "PROCESS", "REST",
+             "RGLOC", "RSUBR-ENTRY", "SET", "SUBSTRUC", "UNPARSE", "VALUE",
+             "EVAL", "FLATSIZE"]
+    arity = {"TOO-MANY-ARGUMENTS-SUPPLIED", "WRONG-NUMBER-OF-ARGUMENTS"}
+    for h in heads:
+        spec = MOST[h]
+        mx = spec[0] if isinstance(spec, tuple) else spec
+        for count, want_arity in ((mx, False), (mx + 1, True)):
+            ip2 = _P.new_interpreter()
+            form = "<%s%s>" % (h, (" " + " ".join(["0"] * count)) if count else "")
+            try:
+                _P.evaluate_str(form, ip2)
+                got = None
+            except MDLError as exc:
+                got = exc.message
+            assert (got in arity) is want_arity, (form, got)
+
+
+def test_the_six_the_appendix_under_describes():
+    # Round 39.  These answered a TYPE error at the appendix's maximum + 1,
+    # so round 38's sweep could not read their arity -- and the reason is a
+    # REFINEMENT of round 28's rule: count-before-type is NOT universal.
+    # <INDEX 0 0> is TOO-MANY even with argument 0 wrong-typed, but EVENT /
+    # HANDLER / TYPE-C / TYPE-W check their FIRST argument's TYPE first and
+    # answer that at any count (<EVENT 0 0 0 0 0 0> is still
+    # FIRST-ARG-WRONG-TYPE).  Given a valid first argument the count check
+    # appears.  MDL 55, 2026-08-17.
+    import pymdl as _P
+    for form, want in (("<TYPE-C FIX WORD>", "%<TYPE-C FIX WORD>"),
+                       ("<TYPE-W FIX WORD 5>", "%<TYPE-W FIX WORD 5>")):
+        ip2 = _P.new_interpreter()
+        assert unparse(_P.evaluate_str(form, ip2)) == want, form
+    over = {"<TYPE-C FIX WORD 0>": "TOO-MANY-ARGUMENTS-SUPPLIED",
+            "<TYPE-W FIX WORD 5 0>": "TOO-MANY-ARGUMENTS-SUPPLIED",
+            '<EVENT "ZQ4" 1 ,INCHAN 0>': "TOO-MANY-ARGUMENTS-SUPPLIED",
+            "<PCODE 0 0 0>": "TOO-MANY-ARGUMENTS-SUPPLIED",
+            "<TAG 0 0 0>": "WRONG-NUMBER-OF-ARGUMENTS"}
+    for form, want in over.items():
+        ip2 = _P.new_interpreter()
+        with pytest.raises(MDLError) as e:
+            _P.evaluate_str(form, ip2)
+        assert e.value.message == want, form
+    # the appendix gives all six a LOWER maximum than the machine takes
+    from pymdl.subrs.argcheck import MOST
+    assert MOST["TYPE-C"] == 2 and MOST["TYPE-W"] == 3
+    assert MOST["EVENT"] == 3 and MOST["HANDLER"] == 3 and MOST["PCODE"] == 2
