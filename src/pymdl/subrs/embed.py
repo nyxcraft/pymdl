@@ -141,3 +141,72 @@ def s_pydefine(interp, args):
     rsubr = _as_rsubr(ns["_f"], name.name, interp)
     interp.setg(name.name, rsubr, name.oblist)
     return name
+
+
+@subr("PYCOMPILE")
+def s_pycompile(interp, args):
+    """<PYCOMPILE atom-or-function> -- compile to PYTHON (pymdl/pycomp.py).
+
+    Deliberately a SEPARATE entry point from `<USE "COMPILE">`, which drives the
+    ERA compiler: that path emits real PDP-10 code for the in-process emulator
+    and is what the era-compiler bars measure, so it is not something to
+    reroute.  The two compilers coexist, and a caller chooses.
+
+    An ATOM compiles its GVAL and replaces it in place, answering the ATOM --
+    DEFINE's shape, and what makes the compiled definition reachable by the
+    late-bound recursive call inside itself.  A FUNCTION answers the RSUBR and
+    binds nothing.
+
+    A form outside the compiled subset answers `#FALSE (reason)` and changes
+    nothing, so the FUNCTION stays interpreted.  That is ch5.1.1's behaviour --
+    "failures stay unchanged in the output" -- and it is why a partial compiler
+    is usable rather than dangerous.
+    """
+    _guard(interp)
+    from .. import pycomp
+    if not args:
+        raise MDLError("PYCOMPILE needs an ATOM or a FUNCTION")
+    target = args[0]
+    name, fn = None, target
+    if isinstance(target, T.Atom):
+        name = target.name
+        fn = interp.gval(name)
+    try:
+        rs = pycomp.compile_function(interp, fn, name or "PYCOMPILE")
+    except pycomp.Unsupported as e:
+        return T.False_([T.String(str(e))])
+    if name is None:
+        return rs
+    interp.setg(name, rs)
+    return target
+
+
+@subr("PYCOMPILE-SOURCE")
+def s_pycompile_source(interp, args):
+    """<PYCOMPILE-SOURCE atom-or-function> -- the Python a compile WOULD emit,
+    as a STRING, or `#FALSE (reason)`.
+
+    The era compiler produced an assembler listing; this is the same courtesy,
+    and the way a mis-compile gets diagnosed.  Nothing is compiled or bound.
+
+    An ALREADY-COMPILED RSUBR answers the source it was compiled from, which is
+    when a listing is most wanted -- after the fact, looking at what ran.
+    """
+    _guard(interp)
+    from .. import pycomp
+    if not args:
+        raise MDLError("PYCOMPILE-SOURCE needs an ATOM or a FUNCTION")
+    target = args[0]
+    name, fn = None, target
+    if isinstance(target, T.Atom):
+        name = target.name
+        fn = interp.gval(name)
+    kept = getattr(fn, "_pycomp_source", None)
+    if kept is not None:
+        return T.String(kept)
+    try:
+        src, _consts, _params = pycomp.python_source(interp, fn,
+                                                    name or "PYCOMPILE")
+    except pycomp.Unsupported as e:
+        return T.False_([T.String(str(e))])
+    return T.String(src)

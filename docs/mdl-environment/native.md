@@ -78,16 +78,39 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   through the code slot
   (`reports/2026-08-18-round48-the-compiler-back-end-already-existed.md`).
 - **The front end exists too, for a subset.**  `pymdl/pycomp.py` compiles
-  constants, a self-evaluating ATOM, `.X`, `,X`, COND and calls -- 5.3x faster
-  than interpreting on `<FIB 20>`, values differentially checked against the
-  interpreter, and everything outside the subset REFUSED so the FUNCTION stays
-  interpreted (ch5.1.1).  Still to widen, in order of value: PROG/REPEAT and
-  SET (needs a local model beyond the arguments, and is where AGAIN/RETURN
-  live); inlining arithmetic instead of routing every call through
-  `apply_evaluated`; then wiring into `<USE "COMPILE">` with a RECORD file.
+  constants, a self-evaluating ATOM, `.X`, `,X`, COND, calls, and (round 50)
+  PROG/REPEAT/SET/RETURN/AGAIN with a scope-stack local model, and (round 51)
+  open-coded two-argument FIX arithmetic and comparisons -- **15.0x** on
+  `<FIB 20>` and **32.4x** on a counting loop (14,992 -> 485,792 iters/sec),
+  values differentially checked against the interpreter, and everything outside
+  the subset REFUSED so the FUNCTION stays interpreted (ch5.1.1).  Round 51
+  also added structure literals -- which is all "the mappers" needed, a mapper
+  call being an ordinary call -- and round 51/increment 6 added the INDEX
+  APPLICATION (`<2 .L>`), NTH/REST/PUT having already been ordinary calls.
+  Round 51/increment 7 added SEGMENT splicing, sharing `eval.list_from_parts`
+  so 7.6's tail-SHARING rule is the interpreter's own -- CODGEN's
+  grow-and-walk idiom terminates compiled, which a copying compiler would hang
+  on.  **The widening list is clear.**  What remains is wiring into
+  `<USE "COMPILE">` with a RECORD file, which is a design decision rather than
+  a gap: that interface currently drives the era compiler and both bars depend
+  on it, so the native and authentic paths have to be given a way to coexist.
   Not wired there yet on purpose -- that interface drives the era compiler and
   both bars depend on it
-  (`reports/2026-08-18-round49-the-transpiler-front-end.md`).
+  (`reports/2026-08-18-round49-the-transpiler-front-end.md`,
+  `reports/2026-08-19-round50-prog-repeat-and-the-local-model.md`).
+- **Known compiled-vs-interpreted divergences, both era-correct and both
+  tested as decisions rather than left as surprises.**  Neither is a gap.md
+  entry: they are what compiling means.
+  1. A compiled PROG does not bind LPROG, so a bare `<RETURN>` in an
+     INTERPRETED callee does not find it.  Compiled code pushes one opaque
+     frame and publishes no PROG activation -- which is also why compiled code
+     was never steppable by DEBUGR or MEND.
+  2. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
+     redefined `+` or `L?` is not seen
+     by compiled code (999 interpreted against 3 compiled, measured).  The era
+     compiler emits an ADD instruction rather than a call and behaves the same.
+     Exact late-binding fidelity here would cost a GVAL lookup per operation
+     and most of the speedup; the era-faithful option was taken.
 - **The SUBR-vs-RSUBR asymmetry for pymac PACKAGES** is separate and open: a
   pymac entry is bound as a `SUBR` (`pymaclib.define_entry`), where the era's
   compiled package gives an `RSUBR`.  `embed.py` shows the shape that would

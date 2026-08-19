@@ -50,7 +50,78 @@ CASES = [
     ("<DEFINE LAST3 (N) <+ .N 1> <+ .N 2> <+ .N 3>>", "LAST3", ["<LAST3 10>"]),
     # a global read, and a string result
     ("<DEFINE GETG () ,MUDDLE>", "GETG", ["<GETG>"]),
+    # --- increment 5: structure literals (7.5, element-wise) ---
+    ("<DEFINE L1 (A) (1 .A <+ .A 1>)>", "L1", ["<L1 5>", "<L1 0>"]),
+    ("<DEFINE V1 (A) [.A .A]>", "V1", ["<V1 7>"]),
+    ("<DEFINE U1 (A) ![.A .A!]>", "U1", ["<U1 7>"]),
+    ("<DEFINE E1 () ()>", "E1", ["<E1>"]),
+    ("<DEFINE NEST (A) (1 [.A] ![.A!])>", "NEST", ["<NEST 3>"]),
+    # a UVECTOR whose elements are uniform as WRITTEN but not once EVALuated:
+    # the rule is shared with the interpreter (eval.uvector_from_values)
+    ("<DEFINE UM (A B) ![.A .B!]>", "UM", ["<UM 1 2>", '<UM 1 "x">']),
+    # what "the mappers" actually needed: a mapper call is an ordinary call,
+    # and it was the LITERAL argument that was unsupported
+    ("<DEFINE M1 (A) <MAPF ,LIST ,1? (1 0 .A)>>", "M1", ["<M1 1>", "<M1 0>"]),
+    # --- increment 6: NTH/PUT/REST, and the INDEX APPLICATION ---
+    # NTH, REST and PUT were already ordinary calls; what was missing was a
+    # form whose head is a literal FIX
+    ("<DEFINE N1 (L) <NTH .L 2>>", "N1", ["<N1 (1 2 3)>", "<N1 5>"]),
+    ("<DEFINE R1 (L) <REST .L>>", "R1", ["<R1 (1 2 3)>", "<R1 ()>"]),
+    ("<DEFINE P1 (L V) <PUT .L 2 .V>>", "P1", ["<P1 (1 2 3) 9>"]),
+    # <2 .L> is NTH; <2 .L .V> is the PUT hack.  All four of round 46's error
+    # banners are exercised here, and they differ from each other:
+    #   <1 5>       FIRST-ARG-WRONG-TYPE NTH    (one arg: NTH blames itself)
+    #   <2 (1)>     OUT-OF-BOUNDS NTH
+    #   <2 5 9>     FIRST-ARG-WRONG-TYPE EVAL   (two args: the dispatcher)
+    #   <2 (1) 9>   OUT-OF-BOUNDS PUT
+    ("<DEFINE I1 (L) <2 .L>>", "I1",
+     ["<I1 (1 2 3)>", "<I1 [9 8 7]>", "<I1 5>", "<I1 (1)>"]),
+    ("<DEFINE I2 (L V) <2 .L .V>>", "I2",
+     ["<I2 (1 2 3) 9>", "<I2 5 9>", "<I2 (1) 9>"]),
+    ("<DEFINE I3 (L) <1 .L>>", "I3", ['<I3 "AB">', "<I3 ![4 5!]>"]),
+    # --- increment 7: SEGMENT splicing ---
+    ("<DEFINE S1 (L) (1 !.L)>", "S1",
+     ["<S1 (2 3)>", "<S1 ()>", '<S1 "AB">', "<S1 5>"]),
+    ("<DEFINE S2 (L) (!.L)>", "S2", ["<S2 (2 3)>"]),
+    ("<DEFINE S3 (L) [!.L 2]>", "S3", ["<S3 (7 8)>"]),
+    ("<DEFINE S4 (L) (1 !<REST .L>)>", "S4", ["<S4 (1 2 3)>"]),
+    ("<DEFINE S5 (L) ![!.L!]>", "S5", ["<S5 ![4 5!]>"]),
+    ("<DEFINE S6 (L) (!.L 9)>", "S6", ["<S6 (2 3)>"]),
+    # a SEGMENT in an ARGUMENT list splices there too
+    ("<DEFINE AD (L) <+ !.L>>", "AD", ["<AD (1 2 3)>", "<AD (1)>"]),
+    ("<DEFINE CP (L) <LIST !.L>>", "CP", ["<CP (1 2)>"]),
+    # --- increment 2: PROG/REPEAT/SET/RETURN/AGAIN ---
+    ("<DEFINE SUMTO (N) <PROG ((I 0) (S 0)) <REPEAT () "
+     "<COND (<==? .I .N> <RETURN .S>)> <SET S <+ .S .I>> <SET I <+ .I 1>>>>>",
+     "SUMTO", ["<SUMTO 0>", "<SUMTO 1>", "<SUMTO 10>", "<SUMTO 100>"]),
+    # PROG's value is its last body form, with no RETURN involved
+    ("<DEFINE PVAL (N) <PROG ((A 1)) <SET A <+ .A .N>> <* .A 2>>>",
+     "PVAL", ["<PVAL 0>", "<PVAL 9>"]),
+    # AGAIN restarts the activation
+    ("<DEFINE CNT (N) <PROG ((I 0)) <COND (<==? .I .N> .I) "
+     "(T <SET I <+ .I 1>> <AGAIN>)>>>", "CNT", ["<CNT 0>", "<CNT 5>"]),
+    # RETURN in ARGUMENT position -- legal MDL, and why RETURN compiles to a
+    # call that raises rather than a `raise` statement
+    ("<DEFINE RARG () <PROG () <+ 1 <RETURN 9>>>>", "RARG", ["<RARG>"]),
+    # a binding initialiser can read an earlier binding in the same list
+    ("<DEFINE SEQB () <PROG ((A 2) (B <* .A 3>)) .B>>", "SEQB", ["<SEQB>"]),
+    # nested activations: the inner RETURN must not exit the outer PROG
+    ("<DEFINE NEST () <PROG ((X 0)) <SET X <PROG () <RETURN 5>>> <+ .X 1>>>",
+     "NEST", ["<NEST>"]),
+    # a bare-ATOM binding is bound to #FALSE ()
+    ("<DEFINE BAREB () <PROG (A) .A>>", "BAREB", ["<BAREB>"]),
 ]
+
+
+def _outcome(ip, call):
+    """The value, or the canonical error name.  Error-tolerant so a case can
+    include a call that MUST fail -- an error the compiled code raises at a
+    different point, or not at all, is exactly the kind of difference worth
+    catching, and a harness that only compares successes cannot see it."""
+    try:
+        return ev(ip, call)
+    except MDLError as e:
+        return "ERROR " + e.message
 
 
 @pytest.mark.parametrize("defn,name,calls", CASES,
@@ -58,13 +129,13 @@ CASES = [
 def test_compiled_agrees_with_interpreted(defn, name, calls):
     interp_ip = _ip()
     pymdl.evaluate_str(defn, interp_ip)
-    want = [ev(interp_ip, c) for c in calls]
+    want = [_outcome(interp_ip, c) for c in calls]
 
     comp_ip = _ip()
     pymdl.evaluate_str(defn, comp_ip)
     rs = pycomp.compile_function(comp_ip, comp_ip.gval(name), name)
     comp_ip.setg(name, rs)                 # so recursion reaches compiled code
-    got = [ev(comp_ip, c) for c in calls]
+    got = [_outcome(comp_ip, c) for c in calls]
 
     assert got == want, "%s: %s" % (name, list(zip(calls, want, got)))
 
@@ -111,6 +182,110 @@ def test_calls_stay_late_bound():
     assert ev(ip, "<OUTER 1>") == "101"
 
 
+# --- inlined arithmetic ----------------------------------------------------
+
+@pytest.mark.parametrize("call", [
+    "<A2 1 2>",                      # the fast path itself
+    "<A2 1 1.5>",                    # a FLOAT operand -> delegate
+    "<A2 34359738367 1>",            # out of the 36-bit range -> delegate
+    '<A2 1 "Z">',                    # not a number -> delegate
+    "<A2 <CHTYPE 5 WORD> 1>",        # a RETYPED Fix is not a number (ch18.1)
+])
+def test_inlined_arithmetic_delegates_whatever_it_cannot_answer(call):
+    """The fast path is total and error-free: it answers only when the result
+    is certain and hands everything else to the real SUBR, so the error, the
+    coercion and the overflow rule stay in one place."""
+    interp_ip, comp_ip = _ip(), _ip()
+    for ip in (interp_ip, comp_ip):
+        pymdl.evaluate_str("<DEFINE A2 (X Y) <+ .X .Y>>", ip)
+    comp_ip.setg("A2", pycomp.compile_function(comp_ip, comp_ip.gval("A2"), "A2"))
+
+    def run(ip):
+        try:
+            return ev(ip, call)
+        except MDLError as e:
+            return "ERROR " + e.message
+
+    assert run(comp_ip) == run(interp_ip)
+
+
+def test_inlined_arithmetic_is_open_coded_not_late_bound():
+    """A DIFFERENCE, pinned deliberately.  Redefining + is seen by interpreted
+    code and NOT by the inlined fast path -- 999 against 3.
+
+    That is era-correct: the era compiler emits an ADD instruction rather than
+    a call, so open-coded arithmetic there does not see a redefinition either.
+    It is recorded here (and in native.md) so it stays a decision rather than
+    becoming a surprise."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE A2 (X Y) <+ .X .Y>>", ip)
+    ip.setg("A2", pycomp.compile_function(ip, ip.gval("A2"), "A2"))
+    assert ev(ip, "<A2 1 2>") == "3"
+    pymdl.evaluate_str("<SET REDEFINE T>", ip)
+    pymdl.evaluate_str('<SETG + <PYCODE "lambda i, a: T.Fix(999)">>', ip)
+    pymdl.evaluate_str("<DEFINE B2 (X Y) <+ .X .Y>>", ip)
+    assert ev(ip, "<B2 1 2>") == "999"        # interpreted sees it
+    assert ev(ip, "<A2 1 2>") == "3"          # open-coded does not
+
+
+# --- inlined comparisons: THREE guards, not one ---------------------------
+
+@pytest.mark.parametrize("defn,name,calls", [
+    # L? follows pred._nv: ANY Fix or Float whatever its type_name, raw value.
+    # So a retyped WORD IS comparable here, though it is not a number to +.
+    ("<DEFINE C2 (X Y) <L? .X .Y>>", "C2",
+     ["<C2 1 2>", "<C2 2 1>", "<C2 1.5 2>", "<C2 <CHTYPE 5 WORD> 9>",
+      '<C2 1 "Z">']),
+    # ==? follows eq_exact's scalar rule, type_name INCLUDED, so a WORD is
+    # never ==? to a FIX of the same value (the SUBR cites CUP's ADDIT for it)
+    ("<DEFINE E2 (X Y) <==? .X .Y>>", "E2",
+     ["<E2 1 1>", "<E2 1 2>", "<E2 <CHTYPE 5 WORD> 5>", '<E2 "A" "A">',
+      "<E2 1.0 1.0>"]),
+    ("<DEFINE NE (X Y) <N==? .X .Y>>", "NE", ["<NE 1 2>", "<NE 1 1>"]),
+    ("<DEFINE GE (X Y) <G=? .X .Y>>", "GE", ["<GE 2 2>", "<GE 1 2>"]),
+])
+def test_inlined_comparisons_match_the_interpreter(defn, name, calls):
+    """The arithmetic and comparison SUBRs do NOT share a guard, and assuming
+    they did would have been a quiet bug in either direction: <+ <CHTYPE 5
+    WORD> 1> must ERROR while <L? <CHTYPE 5 WORD> 9> must answer T."""
+    interp_ip, comp_ip = _ip(), _ip()
+    for ip in (interp_ip, comp_ip):
+        pymdl.evaluate_str(defn, ip)
+    comp_ip.setg(name, pycomp.compile_function(comp_ip, comp_ip.gval(name), name))
+
+    def run(ip, call):
+        try:
+            return ev(ip, call)
+        except MDLError as e:
+            return "ERROR " + e.message
+
+    for call in calls:
+        assert run(comp_ip, call) == run(interp_ip, call), call
+
+
+def test_the_arithmetic_and_comparison_guards_really_differ():
+    """The asymmetry itself, in one place, so it cannot be 'tidied' away."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE A (X Y) <+ .X .Y>>", ip)
+    pymdl.evaluate_str("<DEFINE C (X Y) <L? .X .Y>>", ip)
+    for nm in ("A", "C"):
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+    with pytest.raises(MDLError):                     # not a number (ch18.1)
+        ev(ip, "<A <CHTYPE 5 WORD> 1>")
+    assert ev(ip, "<C <CHTYPE 5 WORD> 9>") == "T"     # but IS comparable
+
+
+def test_a_three_argument_add_is_not_inlined():
+    """The fast path is two-argument only; <+ .A .B .C> keeps the SUBR, so the
+    variadic fold stays in one implementation."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE A3 (X Y Z) <+ .X .Y .Z>>", ip)
+    src, _c, _p = pycomp.python_source(ip, ip.gval("A3"), "A3")
+    assert "_add2(" not in src
+    ip.setg("A3", pycomp.compile_function(ip, ip.gval("A3"), "A3"))
+    assert ev(ip, "<A3 1 2 3>") == "6"
+
+
 def test_cond_stops_at_the_first_winning_test():
     """A COND evaluates tests only until one wins.  Compiled as an if/elif
     chain this would be wrong AND unrepresentable; nested if/else keeps it."""
@@ -137,10 +312,13 @@ def test_arity_is_checked_like_a_subr():
 
 @pytest.mark.parametrize("defn,name", [
     ('<DEFINE F ("OPTIONAL" (N 1)) .N>', "F"),          # argument-list marker
-    ("<DEFINE F (N) <PROG () .N>>", "F"),               # PROG: not yet
     ("<DEFINE F (N) <SET X .N> .X>", "F"),              # a local it did not bind
-    ("<DEFINE F (N) (1 2 3)>", "F"),                    # structure literal
-    ("<DEFINE F (N) <.N>>", "F"),                       # computed head
+    ("<DEFINE F (N) <.N>>", "F"),                       # a computed head
+    ("<DEFINE F (L) <%<OFFSET 1 ANY> .L>>", "F"),        # an OFFSET head
+    ("<DEFINE F (N) <BIND () .N>>", "F"),               # BIND: no LPROG binding
+    ("<DEFINE F (N) <PROG () <GO SOMEWHERE>>>", "F"),   # GO needs body labels
+    ("<DEFINE F (N) <PROG ACT () <RETURN .N ACT>>>", "F"),  # named activation
+    ("<DEFINE F (N) <RETURN .N>>", "F"),                # no compiled activation
 ])
 def test_outside_the_subset_is_refused_not_miscompiled(defn, name):
     """Refusing is the era behaviour and the safety property: the caller leaves
@@ -149,6 +327,117 @@ def test_outside_the_subset_is_refused_not_miscompiled(defn, name):
     pymdl.evaluate_str(defn, ip)
     with pytest.raises(pycomp.Unsupported):
         pycomp.compile_function(ip, ip.gval(name), name)
+
+
+def test_the_index_application_reuses_the_interpreters_own_dispatch():
+    """The generated code calls `eval._apply_index` rather than repeating it.
+
+    Round 46 measured four DIFFERENT banners for this one operation against the
+    55, and they do not follow a single rule -- one argument lets NTH blame
+    itself, two is eval.mcr111's PUT hack where the dispatcher catches a bad
+    structure first, and OUT-OF-BOUNDS blames NTH or PUT but never the
+    dispatcher.  Reimplementing that would have been four chances to be wrong,
+    so this test pins the reuse as well as the results."""
+    import inspect
+    from pymdl import pycomp as _pc
+    assert "_apply_index" in inspect.getsource(_pc._index)
+
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE I1 (L) <2 .L>>", ip)
+    pymdl.evaluate_str("<DEFINE I2 (L V) <2 .L .V>>", ip)
+    for nm in ("I1", "I2"):
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+
+    def banner(call):
+        with pytest.raises(MDLError) as ei:
+            ev(ip, call)
+        era = getattr(ei.value, "_era_args", None)
+        assert era is not None, call
+        return " ".join(unparse(a).replace("!-ERRORS", "") for a in era)
+
+    assert banner("<I1 5>") == "FIRST-ARG-WRONG-TYPE NTH"
+    assert banner("<I1 (1)>") == "OUT-OF-BOUNDS NTH"
+    assert banner("<I2 5 9>") == "FIRST-ARG-WRONG-TYPE EVAL"
+    assert banner("<I2 (1) 9>") == "OUT-OF-BOUNDS PUT"
+
+
+def test_segment_splicing_shares_the_tail_as_7_6_requires():
+    """The load-bearing property, and the reason `eval.list_from_parts` is
+    SHARED with the compiler rather than reimplemented in it.
+
+    7.6: "if .L is a LIST, <LIST !.L> makes a copy of .L whereas (!.L)
+    doesn't."  So `(!.L)` IS `.L`, and a prefix is CONSED onto the existing
+    list -- its REST is the original object, not a copy.  Values alone cannot
+    show this; the tests are identity (==?)."""
+    for defn, name, probe, want in (
+            ("<DEFINE SH (L) (!.L)>", "SH",
+             "<PROG () <SETG X (1 2)> <==? <SH ,X> ,X>>", "T"),
+            ("<DEFINE PRE (L) (0 !.L)>", "PRE",
+             "<PROG () <SETG X (1 2)> <==? <REST <PRE ,X>> ,X>>", "T"),
+            # ... and the LIST SUBR still copies, so this one must be FALSE
+            ("<DEFINE CP2 (L) <LIST !.L>>", "CP2",
+             "<PROG () <SETG X (1 2)> <==? <CP2 ,X> ,X>>", "#FALSE ()"),
+    ):
+        ip = _ip()
+        pymdl.evaluate_str(defn, ip)
+        assert ev(ip, probe) == want, "interpreted " + name
+        ip2 = _ip()
+        pymdl.evaluate_str(defn, ip2)
+        ip2.setg(name, pycomp.compile_function(ip2, ip2.gval(name), name))
+        assert ev(ip2, probe) == want, "compiled " + name
+
+
+def test_the_codgen_idiom_terminates_compiled():
+    """The reason 7.6 matters at all: CODGEN's ADD:STACK grows a stack model
+    with <SET STK (0 !.STK)> and STACK:L walks by REST until <==? .TO .FROM>,
+    which only TERMINATES if the old list IS the new one's tail.  A compiler
+    that copied instead of sharing would hang or miscount here, not merely
+    return a different value.
+
+    (GROW is a real SUBR -- ch7 -- so the helper is GROWSTK; 5.4's redefine
+    gate is not decoration.)"""
+    defn = "<DEFINE GROWSTK (STK) (0 !.STK)>"
+    probe = ("<PROG ((STK (9)) (N 0)) <SET STK <GROWSTK .STK>> "
+             "<SET STK <GROWSTK .STK>> <REPEAT () "
+             "<COND (<==? .STK ()> <RETURN .N>)> <SET N <+ .N 1>> "
+             "<SET STK <REST .STK>>>>")
+    ip = _ip()
+    pymdl.evaluate_str(defn, ip)
+    assert ev(ip, probe) == "3"
+    ip2 = _ip()
+    pymdl.evaluate_str(defn, ip2)
+    ip2.setg("GROWSTK", pycomp.compile_function(ip2, ip2.gval("GROWSTK"), "GROWSTK"))
+    assert ev(ip2, probe) == "3"
+
+
+def test_the_sharing_rule_is_not_duplicated():
+    import inspect
+    from pymdl import eval as _ev, pycomp as _pc
+    assert callable(_ev.list_from_parts) and callable(_ev.splice_parts)
+    assert "list_from_parts" in inspect.getsource(_pc._mklist)
+    assert "splice_parts" in inspect.getsource(_pc._splice)
+
+
+def test_a_retyped_structure_literal_is_refused():
+    """7.5: a structure of a custom TYPE is evaluated element-wise only if its
+    TYPE has an EVALTYPE saying so, and otherwise evaluates to ITSELF.  That
+    depends on runtime state, so only the three base types are compiled."""
+    ip = _ip()
+    pymdl.evaluate_str("<NEWTYPE GRITCH LIST>", ip)
+    pymdl.evaluate_str("<DEFINE F (A) <CHTYPE (.A) GRITCH>>", ip)
+    # the CALL is fine (CHTYPE is an ordinary call); a retyped LITERAL is not
+    pymdl.evaluate_str("<DEFINE G (A) #GRITCH (.A)>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("G"), "G")
+
+
+def test_the_uvector_uniformity_rule_is_not_duplicated():
+    """The compiled literal goes through the interpreter's own
+    `eval.uvector_from_values`, so the two cannot drift about WRNGUT."""
+    import inspect
+    from pymdl import eval as _ev, pycomp as _pc
+    assert callable(_ev.uvector_from_values)
+    assert "uvector_from_values" in inspect.getsource(_pc._mkuv)
 
 
 def test_a_non_function_is_refused():
@@ -160,7 +449,111 @@ def test_a_non_function_is_refused():
 def test_a_refused_function_still_works_interpreted():
     """The point of refusing: nothing is lost."""
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE F (N) <PROG () <+ .N 1>>>", ip)
+    pymdl.evaluate_str("<DEFINE F (N) <BIND () <+ .N 1>>>", ip)
     with pytest.raises(pycomp.Unsupported):
         pycomp.compile_function(ip, ip.gval("F"), "F")
     assert ev(ip, "<F 1>") == "2"
+
+
+def test_a_local_stops_being_visible_after_its_prog():
+    """MDL UNBINDS a PROG's locals on exit, so reading .X afterwards is an
+    error -- the generator must not silently find the Python variable that
+    still exists.  Popping the scope is what does that."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE F () <PROG ((A 1)) .A> .A>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("F"), "F")
+
+
+def test_an_inner_return_does_not_exit_the_outer_prog():
+    """Each activation gets its own identity tag, and a transfer aimed at an
+    INTERPRETED enclosing PROG passes through us untouched -- which is why the
+    transfer classes are pycomp's own."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        "<DEFINE NEST () <PROG ((X 0)) <SET X <PROG () <RETURN 5>>> <+ .X 1>>>", ip)
+    want = ev(ip, "<NEST>")
+    ip.setg("NEST", pycomp.compile_function(ip, ip.gval("NEST"), "NEST"))
+    assert ev(ip, "<NEST>") == want == "6"
+
+
+# --- the MDL-level entry point ---------------------------------------------
+
+def test_pycompile_compiles_an_atom_in_place():
+    """An ATOM compiles its GVAL and replaces it, answering the ATOM (DEFINE's
+    shape).  Replacing it in place is what makes the compiled definition
+    reachable by the late-bound recursive call inside itself."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE FIB (N) <COND (<L? .N 2> .N) "
+                       "(T <+ <FIB <- .N 1>> <FIB <- .N 2>>>)>>", ip)
+    assert ev(ip, "<FIB 10>") == "55"
+    assert ev(ip, "<PYCOMPILE FIB>") == "FIB"
+    assert ev(ip, "<TYPE ,FIB>") == "RSUBR"
+    assert ev(ip, "<FIB 10>") == "55"          # same answer, compiled
+
+
+def test_pycompile_of_a_function_binds_nothing():
+    ip = _ip()
+    assert ev(ip, "<TYPE <PYCOMPILE <FUNCTION (X) <+ .X 1>>>>") == "RSUBR"
+    assert ev(ip, "<APPLY <PYCOMPILE <FUNCTION (X) <+ .X 1>>> 41>") == "42"
+
+
+def test_pycompile_refuses_without_changing_anything():
+    """ch5.1.1: failures stay unchanged in the output.  The reason comes back
+    in the FALSE, and the FUNCTION still runs interpreted -- which is why a
+    partial compiler is usable rather than dangerous."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE NOPE (N) <BIND () .N>>", ip)
+    assert ev(ip, "<PYCOMPILE NOPE>") == '#FALSE ("BIND")'
+    assert ev(ip, "<TYPE ,NOPE>") == "FUNCTION"
+    assert ev(ip, "<NOPE 3>") == "3"
+
+
+def test_pycompile_source_is_the_listing_before_and_after():
+    """The era compiler produced an assembler listing; an already-compiled
+    RSUBR answers the source it came from, which is when a listing is most
+    wanted -- after the fact, looking at what ran."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE DBL (N) <* .N 2>>", ip)
+    before = pymdl.evaluate_str("<PYCOMPILE-SOURCE DBL>", ip).value
+    assert "def _compiled(interp, args):" in before
+    pymdl.evaluate_str("<PYCOMPILE DBL>", ip)
+    after = pymdl.evaluate_str("<PYCOMPILE-SOURCE DBL>", ip).value
+    assert after == before
+    assert ev(ip, "<DBL 21>") == "42"
+
+
+def test_pycompile_source_reports_a_refusal_too():
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE NOPE (N) <BIND () .N>>", ip)
+    assert ev(ip, "<PYCOMPILE-SOURCE NOPE>") == '#FALSE ("BIND")'
+
+
+@pytest.mark.parametrize("form", ["<PYCOMPILE D2>", "<PYCOMPILE-SOURCE D2>"])
+def test_pycompile_honours_allow_pycode(form):
+    """It generates and execs Python, so it takes the same guard as PYCODE."""
+    ip = _ip()
+    ip.allow_pycode = False
+    pymdl.evaluate_str("<DEFINE D2 (N) <* .N 2>>", ip)
+    assert err_atom_pycomp(ip, form) == "PYCODE-DISABLED"
+
+
+def err_atom_pycomp(ip, s):
+    from pymdl.subrs.builtins2 import canonical_args
+    with pytest.raises(MDLError) as ei:
+        ev(ip, s)
+    return unparse(canonical_args(ip, ei.value)[0]).replace("!-ERRORS", "")
+
+
+def test_the_era_compile_interface_is_untouched():
+    """PYCOMPILE is deliberately BESIDE <USE "COMPILE">, not instead of it.
+    That package drives the era compiler -- real PDP-10 code for the in-process
+    emulator, which is what the era-compiler bars measure -- so nothing here
+    reroutes it."""
+    from pymdl import pymaclib
+    ip = _ip()
+    cat = pymaclib.catalog(ip)
+    assert "COMPILE" in cat
+    assert cat["COMPILE"]["entries"] == ["COMPILE", "COMPILE-GROUP",
+                                         "FILE-COMPILE", "FCOMP", "STATUS"]
+    assert cat["COMPILE"]["autoload"] is False        # explicit <USE> only

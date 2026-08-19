@@ -346,9 +346,12 @@ def _eval_vector_literal(interp, obj):
     return T.Vector(_eval_seq(interp, obj.items))
 
 
-def _eval_uvector_literal(interp, obj):
-    vals = _eval_seq(interp, obj.items)
-    if len(vals) > 1:                       # stbuil's WRNGUT: one TYPE throughout
+def uvector_from_values(vals):
+    """A UVECTOR from already-evaluated elements, enforcing stbuil's WRNGUT:
+    one TYPE throughout.  Shared with the native compiler (pycomp), which
+    builds the same literal without going through EVAL -- the rule lives here
+    so the two cannot drift."""
+    if len(vals) > 1:
         t0 = getattr(vals[0], "type_name", None)
         for v in vals[1:]:
             if getattr(v, "type_name", None) != t0:
@@ -356,8 +359,27 @@ def _eval_uvector_literal(interp, obj):
     return T.Uvector(vals)
 
 
-def _eval_list_literal(interp, items):
-    """A LIST written directly: ( ... ).
+def _eval_uvector_literal(interp, obj):
+    return uvector_from_values(_eval_seq(interp, obj.items))
+
+
+def splice_parts(parts):
+    """[(is_segment, value), ...] flattened, splicing the segments.
+
+    The values-level half of `_eval_seq`, shared with the native compiler
+    (pycomp), which evaluates the elements itself and then needs the same
+    splicing."""
+    out = []
+    for is_seg, v in parts:
+        if is_seg:
+            out.extend(_as_items(v))
+        else:
+            out.append(v)
+    return out
+
+
+def list_from_parts(parts):
+    """A LIST from [(is_segment, value), ...].
 
     7.6: "if .L is a LIST, <LIST !.L> makes a copy of .L whereas (!.L)
     doesn't."  So a trailing SEGMENT whose value is a LIST is SHARED as the new
@@ -367,10 +389,12 @@ def _eval_list_literal(interp, items):
 
     The compiler depends on this: CODGEN's ADD:STACK grows its stack model with
     <SET STK (0 !.STK)> and STACK:L then walks by REST until <==? .TO .FROM>,
-    which only terminates if the old list IS the new one's tail."""
-    if items and getattr(items[-1], "type_name", None) == "SEGMENT":
-        head = _eval_seq(interp, items[:-1])          # left to right, as MDL
-        tail = _segment_value(interp, items[-1])
+    which only terminates if the old list IS the new one's tail.  Which is also
+    why the rule lives HERE and is shared with pycomp rather than reimplemented
+    there: getting it nearly right would break the era compiler's own idiom."""
+    if parts and parts[-1][0]:
+        head = splice_parts(parts[:-1])               # left to right, as MDL
+        tail = parts[-1][1]
         if type(tail) is T.List and tail.type_name == "LIST":
             if not head:
                 return tail                           # (!.L) is .L, uncopied
@@ -378,7 +402,20 @@ def _eval_list_literal(interp, items):
             new.view(len(head) - 1).putrest(tail)     # last node's cdr := .L
             return new
         return T.List(head + _as_items(tail))
-    return T.List(_eval_seq(interp, items))
+    return T.List(splice_parts(parts))
+
+
+def _eval_list_literal(interp, items):
+    """A LIST written directly: ( ... )."""
+    parts = []
+    for it in items:
+        if getattr(it, "type_name", None) == "SEGMENT":
+            parts.append((True, _segment_value(interp, it)))
+        elif type(it) is T.ReadEval and it.discard:
+            evaluate(interp, it.obj)   # %%form: side effect only, splices nothing
+        else:
+            parts.append((False, evaluate(interp, it)))
+    return list_from_parts(parts)
 
 
 def _as_items(obj):
