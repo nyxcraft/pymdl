@@ -90,7 +90,20 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   Round 51/increment 7 added SEGMENT splicing, sharing `eval.list_from_parts`
   so 7.6's tail-SHARING rule is the interpreter's own -- CODGEN's
   grow-and-walk idiom terminates compiled, which a copying compiler would hang
-  on.  **The widening list is clear.**  What remains is wiring into
+  on.
+- **Coverage now matches the ERA compiler's own bar: 14 of 14.**  Round 52
+  measured the native compiler against `era_compiler.SAMPLES` -- the same 14
+  FUNCTIONs both authentic bars are driven over -- rather than against a corpus
+  of its own choosing, and `tests/test_pycomp.py` imports that list instead of
+  copying it, so a sample added for the machine-code bar becomes a native
+  obligation at once.  Reaching 14 needed FSUBR calls REFUSED at compile time
+  (`<AND .X <SETG MARK T>>` had been mis-compiled to code that raised
+  `APPLY-OR-STACKFORM-OF-FSUBR`), AND/OR added as short-circuiting special
+  forms, `FUNCTION` and `QUOTE` recognised as PURE FSUBRs and therefore
+  compile-time constants, and `#DECL` **enforced** -- `enforce_decl` is True by
+  default, so skipping DECLs would have silently given the era's CAREFUL-off
+  behaviour (`reports/2026-08-19-round52-era-parity-coverage.md`).
+  **The widening list is clear.**  What remains is wiring into
   `<USE "COMPILE">` with a RECORD file, which is a design decision rather than
   a gap: that interface currently drives the era compiler and both bars depend
   on it, so the native and authentic paths have to be given a way to coexist.

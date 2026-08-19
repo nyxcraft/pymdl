@@ -280,7 +280,7 @@ def test_a_three_argument_add_is_not_inlined():
     variadic fold stays in one implementation."""
     ip = _ip()
     pymdl.evaluate_str("<DEFINE A3 (X Y Z) <+ .X .Y .Z>>", ip)
-    src, _c, _p = pycomp.python_source(ip, ip.gval("A3"), "A3")
+    src, _c, _p, _d = pycomp.python_source(ip, ip.gval("A3"), "A3")
     assert "_add2(" not in src
     ip.setg("A3", pycomp.compile_function(ip, ip.gval("A3"), "A3"))
     assert ev(ip, "<A3 1 2 3>") == "6"
@@ -557,3 +557,131 @@ def test_the_era_compile_interface_is_untouched():
     assert cat["COMPILE"]["entries"] == ["COMPILE", "COMPILE-GROUP",
                                          "FILE-COMPILE", "FCOMP", "STATUS"]
     assert cat["COMPILE"]["autoload"] is False        # explicit <USE> only
+
+
+# --- coverage measured against the ERA compiler's own corpus ---------------
+
+def _era_samples():
+    import os
+    import sys
+    tools = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import era_compiler
+    return era_compiler.SAMPLES
+
+
+def test_every_era_compiler_sample_compiles_and_agrees():
+    """The coverage bar, measured rather than asserted.
+
+    `tools/era_compiler.py` keeps the 14 FUNCTIONs the ERA compiler is driven
+    over -- what both compiler bars prove the authentic path on.  Running the
+    NATIVE compiler over the same corpus is a coverage comparison against the
+    real thing instead of against an opinion about which forms matter.
+
+    All 14 compile and answer what the interpreter answers AND what the era
+    compiler is expected to produce.  Reaching that needed three fixes worth
+    naming: FSUBR calls refused at compile time (AND was being mis-compiled),
+    AND/OR added as short-circuiting special forms, and #DECL ENFORCED rather
+    than skipped -- every sample has one and pymdl's DECL-CHECK is on by
+    default.
+    """
+    samples = _era_samples()
+    assert len(samples) >= 14
+    for name, defn, call, want in samples:
+        interp_ip, comp_ip = _ip(), _ip()
+        pymdl.evaluate_str(defn, interp_ip)
+        pymdl.evaluate_str(defn, comp_ip)
+        comp_ip.setg(name, pycomp.compile_function(
+            comp_ip, comp_ip.gval(name), name))
+        assert _outcome(interp_ip, call) == want, "interpreted " + name
+        assert _outcome(comp_ip, call) == want, "compiled " + name
+
+
+# --- the FSUBR rule --------------------------------------------------------
+
+def test_and_or_short_circuit_compiled():
+    """AND/OR are FSUBRs AND they short-circuit, so the generic call path was
+    wrong twice over: it evaluated every argument, then handed an FSUBR
+    evaluated values, which the engine refuses (APPLY-OR-STACKFORM-OF-FSUBR).
+    Before this they compiled to code that raised at run time."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE A1 (X) <AND .X <SETG MARK T>>>", ip)
+    ip.setg("A1", pycomp.compile_function(ip, ip.gval("A1"), "A1"))
+    assert ev(ip, "<A1 <>>") == "#FALSE ()"
+    assert ev(ip, "<GASSIGNED? MARK>") == "#FALSE ()"   # never evaluated
+    assert ev(ip, "<A1 T>") == "T"
+    assert ev(ip, "<GASSIGNED? MARK>") == "T"           # now it was
+    # the empty and single cases
+    pymdl.evaluate_str("<DEFINE A0 () <AND>>", ip)
+    pymdl.evaluate_str("<DEFINE O0 () <OR>>", ip)
+    for nm, want in (("A0", "T"), ("O0", "#FALSE ()")):
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+        assert ev(ip, "<%s>" % nm) == want
+
+
+def test_a_call_to_an_fsubr_is_refused_at_compile_time():
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE F (X) <UNWIND .X .X>>", ip)
+    with pytest.raises(pycomp.Unsupported) as e:
+        pycomp.compile_function(ip, ip.gval("F"), "F")
+    assert "FSUBR" in str(e.value)
+
+
+def test_the_pure_fsubrs_are_compile_time_constants():
+    """FUNCTION and QUOTE are FSUBRs but PURE -- control.f_function is
+    `_make_function(forms)` with no interpreter state, and <QUOTE x> IS x -- so
+    they compile to the very object the interpreter would build.  That is what
+    took the era-sample corpus from 13/14 to 14/14 (DBL maps a FUNCTION
+    literal)."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE DBL (L) <MAPF ,LIST <FUNCTION (X) <* 2 .X>> .L>>", ip)
+    ip.setg("DBL", pycomp.compile_function(ip, ip.gval("DBL"), "DBL"))
+    assert ev(ip, "<DBL '(1 2 3)>") == "(2 4 6)"
+    pymdl.evaluate_str("<DEFINE Q () '<+ 1 2>>", ip)
+    ip.setg("Q", pycomp.compile_function(ip, ip.gval("Q"), "Q"))
+    assert ev(ip, "<Q>") == "<+ 1 2>"          # unevaluated, as QUOTE gives
+
+
+# --- #DECL is enforced, not skipped ---------------------------------------
+
+def test_decls_are_enforced_by_compiled_code():
+    """Every era sample carries a #DECL and pymdl's DECL-CHECK is ON by
+    default, so skipping them would give a different error or none.  That is
+    the era's CAREFUL-OFF behaviour, which is a setting and not the default.
+
+    The Pattern matcher and the error shape are the interpreter's, so the
+    banner is identical -- checked here rather than assumed."""
+    ip = _ip()
+    defn = "<DEFINE AD (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>"
+    pymdl.evaluate_str(defn, ip)
+
+    def banner(ip_, call):
+        with pytest.raises(MDLError) as ei:
+            ev(ip_, call)
+        era = getattr(ei.value, "_era_args", None)
+        assert era is not None, call
+        return " ".join(unparse(a).replace("!-ERRORS", "") for a in era)
+
+    want = banner(ip, '<AD "q">')
+    assert want.startswith("TYPE-MISMATCH")
+
+    ip2 = _ip()
+    pymdl.evaluate_str(defn, ip2)
+    ip2.setg("AD", pycomp.compile_function(ip2, ip2.gval("AD"), "AD"))
+    assert ev(ip2, "<AD 5>") == "6"
+    assert banner(ip2, '<AD "q">') == want
+
+
+def test_decl_checking_off_is_honoured_by_compiled_code():
+    """14.7.1's gate is `when DECL checking is on`, and compiled code consults
+    the same flag the interpreter does."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE AD (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>", ip)
+    ip.setg("AD", pycomp.compile_function(ip, ip.gval("AD"), "AD"))
+    ip.enforce_decl = False
+    # no TYPE-MISMATCH now; the + SUBR is what complains
+    with pytest.raises(MDLError) as e:
+        ev(ip, '<AD "q">')
+    assert e.value.message != "TYPE-MISMATCH"

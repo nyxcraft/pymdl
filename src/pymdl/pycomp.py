@@ -63,6 +63,34 @@ def _true(v):
     return not T.is_false(v)
 
 
+def _decl_args(interp, decls, names, args, ):
+    """Check each parameter against its #DECL Pattern, as `decl.check_args`
+    does -- but at VALUES level, because a compiled function's parameters are
+    Python locals and never bound for `interp.lval` to find.
+
+    The Pattern matcher, the parse and the error shape are all the
+    interpreter's (`decl.matches`, `parse_decl`, `type_mismatch`), so a
+    violation gets the same TYPE-MISMATCH banner it would interpreted, blaming
+    EVAL.  Gated on interp.enforce_decl exactly as the interpreter is: 14.7.1's
+    "when DECL checking is on"."""
+    if not decls or not getattr(interp, "enforce_decl", False):
+        return
+    from .decl import matches, type_mismatch
+    for nm, val in zip(names, args):
+        pat = decls.get(nm)
+        if pat is not None and not matches(interp, val, pat):
+            raise type_mismatch(T.Atom(nm), pat, val, "EVAL")
+
+
+def _decl_value(interp, decls, val):
+    """14.7.1: the value a FUNCTION returns is checked against its (VALUE)
+    DECL.  `decl.check_value` already gates on nothing, so the gate is here."""
+    if not decls or not getattr(interp, "enforce_decl", False):
+        return val
+    from .decl import check_value
+    return check_value(interp, decls, val, "FUNCTION")
+
+
 def _index(interp, idx, args, form):
     """An index application, through the interpreter's own `_apply_index`.
 
@@ -227,7 +255,8 @@ def _again(tag):
 class _Gen:
     """Generates the body of one Python function."""
 
-    def __init__(self, params):
+    def __init__(self, params, interp=None):
+        self.interp = interp
         # a STACK of scopes: MDL pname -> Python local.  PROG bindings shadow,
         # and popping the scope is what makes a local stop being visible after
         # the PROG -- MDL unbinds it there, so reading .X afterwards must not
@@ -275,6 +304,29 @@ class _Gen:
         if isinstance(obj, (T.List, T.Vector, T.Uvector)):
             return self.structure(obj, indent)
         return self.k(obj)                # self-evaluating: FIX, STRING, ...
+
+    def andor(self, rest, indent, is_and):
+        """AND / OR.  They are FSUBRs and they SHORT CIRCUIT, so they cannot go
+        through the generic call path twice over: that path would evaluate every
+        argument (wrong) and then hand an FSUBR already-evaluated values (which
+        the engine refuses outright, APPLY-OR-STACKFORM-OF-FSUBR).
+
+        <AND> is T and <OR> is #FALSE (); otherwise the value is the last
+        argument evaluated -- the first FALSE for AND, the first true for OR."""
+        out = self.name()
+        if not rest:
+            self.emit(indent, "%s = %s" % (out, "TRUE" if is_and else "FALSE"))
+            return out
+        self.emit(indent, "%s = %s" % (out, "FALSE"))
+        depth = 0
+        for i, a in enumerate(rest):
+            self.emit(indent + depth, "%s = %s" % (out, self.expr(a, indent + depth)))
+            if i < len(rest) - 1:
+                # AND keeps going while true; OR keeps going while false
+                self.emit(indent + depth,
+                          "if %s_true(%s):" % ("" if is_and else "not ", out))
+                depth += 1
+        return out
 
     def structure(self, obj, indent):
         """A LIST, VECTOR or UVECTOR written directly: its elements are
@@ -361,6 +413,24 @@ class _Gen:
             return self.return_(rest, indent)
         if op == "AGAIN":
             return self.again(rest)
+        if op == "FUNCTION":
+            # an FSUBR, but a PURE one: control.f_function is
+            # `_make_function(forms)` -- built from the unevaluated forms with
+            # no interpreter state -- so the FUNCTION is a compile-time
+            # CONSTANT, exactly the object the interpreter would build.
+            #
+            # MDL FUNCTIONs are not closures, so nothing is captured; a `.X` in
+            # the body resolves dynamically when it is applied, which is the
+            # unspecial-locals divergence already documented and not a new one.
+            from .subrs.control import _make_function
+            return self.k(_make_function(list(rest)))
+        if op == "QUOTE":
+            # also an FSUBR and also pure: <QUOTE x> IS x, unevaluated
+            if len(rest) != 1:
+                raise Unsupported("QUOTE of %d objects" % len(rest))
+            return self.k(rest[0])
+        if op in ("AND", "OR"):
+            return self.andor(rest, indent, is_and=(op == "AND"))
         if op in ("BIND", "GO", "TAG", "ACTIVATE"):
             # BIND does not bind LPROG, GO needs body labels, TAG/ACTIVATE are
             # activation plumbing -- each is a real construct, none is guessed
@@ -546,6 +616,20 @@ class _Gen:
         return "[%s]" % ", ".join(self.expr(a, indent) for a in rest), len(rest)
 
     def call(self, op, rest, indent):
+        # An FSUBR takes its arguments UNEVALUATED, so the generic call path is
+        # wrong for it twice over -- it would evaluate them, and then hand an
+        # FSUBR evaluated values, which the engine refuses outright
+        # (APPLY-OR-STACKFORM-OF-FSUBR).  The ones worth compiling are special
+        # forms above; the rest are refused HERE, at compile time, rather than
+        # left to fail at run time.
+        #
+        # This is decided from the GVAL as it stands now, which is what a
+        # compiler can know.  A name that becomes an FSUBR later would still be
+        # called the compiled way -- the same exposure the era compiler has, and
+        # the same one open-coded arithmetic has for a redefined +.
+        cur = self.interp.gvals.get((op, None)) if self.interp else None
+        if getattr(cur, "type_name", None) == "FSUBR":
+            raise Unsupported("call to the FSUBR %s" % op)
         argexpr, count = self.arglist(rest, indent)
         if count is None:                    # a spliced argument list
             return "_call(interp, _gv(interp, %r), %s)" % (op, argexpr)
@@ -588,21 +672,37 @@ def python_source(interp, fn, name="PYCOMP"):
     if not isinstance(fn, T.Function):
         raise Unsupported("not a FUNCTION")
     params = _params(fn.arglist)
-    body = list(fn.body)
+    # a #DECL is a DECLARATION, not a body form to evaluate -- but it is
+    # ENFORCED, because pymdl's DECL-CHECK is on by default and the interpreter
+    # raises TYPE-MISMATCH for a violating argument.  Ignoring it would be the
+    # era's CAREFUL-off behaviour, which is a SETTING and not the default.
+    decls = {}
+    body = []
+    for b in fn.body:
+        if getattr(b, "type_name", None) == "DECL":
+            from .decl import parse_decl
+            decls.update(parse_decl(b))
+        else:
+            body.append(b)
     if not body:
         raise Unsupported("empty body")
-    g = _Gen(params)
+    g = _Gen(params, interp)
     g.emit(1, "if len(args) != %d:" % len(params))
     g.emit(2, "raise _arity(%r, len(args), %d)" % (name, len(params)))
     for i, p in enumerate(params):
         g.emit(1, "L_%s = args[%d]" % (_pyname(p), i))
+    if decls:
+        g.emit(1, "_decl_args(interp, DECLS, %r, args)" % (params,))
     for b in body[:-1]:
         v = g.expr(b, 1)
         g.emit(1, v if v.startswith("_t") else "_ = %s" % v)
     last = g.expr(body[-1], 1)
-    g.emit(1, "return %s" % last)
+    if decls:
+        g.emit(1, "return _decl_value(interp, DECLS, %s)" % last)
+    else:
+        g.emit(1, "return %s" % last)
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
-    return src, g.consts, params
+    return src, g.consts, params, decls
 
 
 def _arity(name, got, want):
@@ -616,14 +716,16 @@ def compile_function(interp, fn, name="PYCOMP"):
     Raises `Unsupported` for anything outside the subset, so a caller can leave
     the FUNCTION interpreted -- ch5.1.1's "failures stay unchanged in the
     output"."""
-    src, consts, _params_ = python_source(interp, fn, name)
+    src, consts, _params_, decls = python_source(interp, fn, name)
     ns = {"T": T, "K": consts, "_call": _call, "_gv": _gv, "_true": _true,
           "_arity": _arity, "FALSE": T.False_(), "MDLError": MDLError,
           "_ret": _ret, "_again": _again, "_Return": _Return, "_Again": _Again,
           "_add2": _add2, "_sub2": _sub2, "_mul2": _mul2,
           "_lt2": _lt2, "_gt2": _gt2, "_le2": _le2, "_ge2": _ge2,
           "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
-          "_index": _index, "_mklist": _mklist, "_splice": _splice}
+          "_index": _index, "_mklist": _mklist, "_splice": _splice,
+          "_decl_args": _decl_args, "_decl_value": _decl_value,
+          "DECLS": decls, "TRUE": _TRUE}
     try:
         exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)   # noqa: S102
     except SyntaxError as e:                     # a generator bug, not a user's
