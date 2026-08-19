@@ -37,7 +37,7 @@ Two semantics worth stating, because they are choices and not accidents:
 from __future__ import annotations
 
 from . import types as T
-from .env import MDLError
+from .env import MDLError, UNASSIGNED
 from .subrs.arith import _HALF, wrap_fix as _wrap
 from .subrs.pred import TRUE as _TRUE
 
@@ -48,10 +48,12 @@ class Unsupported(Exception):
 
 # --- the runtime the generated code calls -----------------------------------
 
-def _gv(interp, name):
+def _gv(interp, name, oblist=None):
     """A late-bound callee: looked up when the call runs (the era's unlinked
-    mode), so redefining the callee takes effect as it does interpreted."""
-    return interp.gval(name)
+    mode), so redefining the callee takes effect as it does interpreted.
+
+    `oblist` is part of the ATOM's identity and must travel with the name."""
+    return interp.gval(name, oblist)
 
 
 def _call(interp, fn, args):
@@ -63,10 +65,14 @@ def _true(v):
     return not T.is_false(v)
 
 
-def _decl_args(interp, decls, names, args, ):
-    """Check each parameter against its #DECL Pattern, as `decl.check_args`
+def _decl_args(interp, decls, pairs):
+    """Check each BOUND name against its #DECL Pattern, as `decl.check_args`
     does -- but at VALUES level, because a compiled function's parameters are
     Python locals and never bound for `interp.lval` to find.
+
+    `pairs` is (name, value) for every bound name, "AUX" ones included, because
+    that is what `check_args` walks.  An UNASSIGNED one is SKIPPED, matching its
+    `interp.assigned(name)` guard -- there is no value to check yet.
 
     The Pattern matcher, the parse and the error shape are all the
     interpreter's (`decl.matches`, `parse_decl`, `type_mismatch`), so a
@@ -76,7 +82,9 @@ def _decl_args(interp, decls, names, args, ):
     if not decls or not getattr(interp, "enforce_decl", False):
         return
     from .decl import matches, type_mismatch
-    for nm, val in zip(names, args):
+    for nm, val in pairs:
+        if val is UNASSIGNED:
+            continue
         pat = decls.get(nm)
         if pat is not None and not matches(interp, val, pat):
             raise type_mismatch(T.Atom(nm), pat, val, "EVAL")
@@ -257,6 +265,10 @@ class _Gen:
 
     def __init__(self, params, interp=None):
         self.interp = interp
+        # Python locals that may hold the UNASSIGNED sentinel (a bare
+        # "AUX"/"OPTIONAL" variable).  Reads of these -- and ONLY these -- get
+        # a guard, so the common case pays nothing for the rare one.
+        self.unassignable = set()
         # a STACK of scopes: MDL pname -> Python local.  PROG bindings shadow,
         # and popping the scope is what makes a local stop being visible after
         # the PROG -- MDL unbinds it there, so reading .X afterwards must not
@@ -380,7 +392,10 @@ class _Gen:
     def form(self, form, indent):
         items = list(form.items)
         if not items:
-            raise Unsupported("empty FORM")
+            # <> is how MDL writes FALSE, and eval._eval_form answers the
+            # SHARED T.EMPTY_FALSE for it -- so the constant must be that very
+            # object, or <==? <> <>> would stop being T in compiled code.
+            return self.k(T.EMPTY_FALSE)
         head = items[0]
         if type(head) is T.Fix and head.type_name == "FIX":
             # <2 .L> is NTH and <2 .L .V> is PUT -- an INDEX APPLICATION.  Round
@@ -422,12 +437,31 @@ class _Gen:
             # MDL FUNCTIONs are not closures, so nothing is captured; a `.X` in
             # the body resolves dynamically when it is applied, which is the
             # unspecial-locals divergence already documented and not a new one.
+            #
+            # But it must be CLOSED over this function's locals.  A FUNCTION
+            # literal is applied LATER (by MAPF, by a caller), and a `.X` in it
+            # is resolved dynamically then -- so if X is one of OUR locals, it
+            # is a Python local the interpreter cannot see, and the literal
+            # would silently read the wrong binding or none.  Zork's INVENT is
+            # exactly this: it binds ANY, then MAPFs a FUNCTION that does
+            # `<SET ANY T>`.  Refusing keeps "partial is safe" true; compiling
+            # it would be the UNSPECIAL-locals divergence turned into a wrong
+            # answer instead of an honest refusal.
             from .subrs.control import _make_function
+            if not self._closed(T.Form(list(rest))):
+                raise Unsupported("a FUNCTION literal that reads this "
+                                  "function's locals")
             return self.k(_make_function(list(rest)))
         if op == "QUOTE":
             # also an FSUBR and also pure: <QUOTE x> IS x, unevaluated
             if len(rest) != 1:
                 raise Unsupported("QUOTE of %d objects" % len(rest))
+            # same reasoning: a QUOTEd form that someone EVALs later would
+            # resolve our locals dynamically (ordinary quoted DATA has no LVAL
+            # forms in it, so this costs those nothing)
+            if not self._closed(rest[0]):
+                raise Unsupported("a QUOTEd form that reads this "
+                                  "function's locals")
             return self.k(rest[0])
         if op in ("AND", "OR"):
             return self.andor(rest, indent, is_and=(op == "AND"))
@@ -435,7 +469,7 @@ class _Gen:
             # BIND does not bind LPROG, GO needs body labels, TAG/ACTIVATE are
             # activation plumbing -- each is a real construct, none is guessed
             raise Unsupported(op)
-        return self.call(op, rest, indent)
+        return self.call(op, rest, indent, form, head.oblist)
 
     def lval(self, rest):
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
@@ -446,12 +480,19 @@ class _Gen:
             # a local this function did not bind: the interpreter's binding
             # stacks own it, so it is not a Python local
             raise Unsupported("LVAL of a local this function does not bind: %s" % nm)
+        if py in self.unassignable:
+            return "_ckasn(interp, %s, %r)" % (py, nm)
         return py
 
     def gval(self, rest):
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("GVAL of a non-ATOM")
-        return "interp.gval(%r)" % rest[0].name
+        # the OBLIST is part of the identity: ,LOOK!-WORDS and ,LOOK are
+        # different ATOMs, and `s_gval` passes `a.oblist` for exactly that
+        # reason.  Zork puts its vocabulary, rooms and objects on their own
+        # oblists, so dropping it reads the wrong global almost everywhere.
+        a = rest[0]
+        return "interp.gval(%r, %r)" % (a.name, getattr(a, "oblist", None))
 
     def cond(self, clauses, indent):
         """COND as NESTED if/else, not an if/elif chain.
@@ -615,7 +656,42 @@ class _Gen:
             return "_splice([%s])" % ", ".join(parts), None
         return "[%s]" % ", ".join(self.expr(a, indent) for a in rest), len(rest)
 
-    def call(self, op, rest, indent):
+    # SUBRs that address a variable BY NAME through the interpreter's binding
+    # stacks.  A compiled local is a Python local and is on no such stack, so
+    # handing one of these the ATOM of a local we bind answers about the wrong
+    # binding (or none): <ASSIGNED? X> says #FALSE where interpreted it says T.
+    # Same doctrine as the FUNCTION-literal rule -- refuse, do not diverge.
+    _BINDING_SUBRS = ("ASSIGNED?", "BOUND?", "UNASSIGN", "LLOC", "SETLOC",
+                      "VALUE", "GDECL", "SPECIAL", "UNSPECIAL")
+
+    def _closed(self, obj):
+        """True if evaluating *obj* interpreted, here, would see everything it
+        needs -- i.e. it names no local this compiled FUNCTION binds.
+
+        Conservative on purpose.  Any `.X` / `<SET X ..>` / `<SETLOC X ..>` /
+        `<UNASSIGN X>` naming an in-scope local disqualifies it, as does any
+        RETURN/AGAIN/GO, which would be a control transfer aimed at an
+        activation the interpreter cannot see (a compiled PROG publishes none).
+
+        A callee that reads its caller's local DYNAMICALLY is still not seen --
+        but that is the UNSPECIAL-locals divergence that already applies to
+        every compiled call (ch5), not a new exposure introduced here."""
+        if isinstance(obj, T.Atom):
+            return True
+        items = getattr(obj, "items", None)
+        if items is None:
+            return True
+        if isinstance(obj, T.Form) and items and isinstance(items[0], T.Atom):
+            op = items[0].name
+            if op in ("RETURN", "AGAIN", "GO"):
+                return False
+            if op in ("LVAL", "SET", "SETLOC", "UNASSIGN") and len(items) > 1 \
+                    and isinstance(items[1], T.Atom):
+                if self.lookup(items[1].name) is not None:
+                    return False
+        return all(self._closed(it) for it in items)
+
+    def call(self, op, rest, indent, form=None, oblist=None):
         # An FSUBR takes its arguments UNEVALUATED, so the generic call path is
         # wrong for it twice over -- it would evaluate them, and then hand an
         # FSUBR evaluated values, which the engine refuses outright
@@ -627,14 +703,32 @@ class _Gen:
         # compiler can know.  A name that becomes an FSUBR later would still be
         # called the compiled way -- the same exposure the era compiler has, and
         # the same one open-coded arithmetic has for a redefined +.
-        cur = self.interp.gvals.get((op, None)) if self.interp else None
+        if op in self._BINDING_SUBRS:
+            for a in rest:
+                if isinstance(a, T.Atom) and self.lookup(a.name) is not None:
+                    raise Unsupported("%s of a local this function binds" % op)
+        cur = self.interp.gvals.get((op, oblist)) if self.interp else None
         if getattr(cur, "type_name", None) == "FSUBR":
+            # ...unless the whole FORM is CLOSED over this function's locals,
+            # in which case the interpreter can evaluate the original form in
+            # place.  An FSUBR evaluates its arguments itself, in the caller's
+            # environment; the only thing a compiled caller fails to provide is
+            # its own locals, so a form that mentions none of them evaluates
+            # identically interpreted.  That is the general rule, not a special
+            # case: it is what lets 1977 Zork's TELL -- an FSUBR, and by far the
+            # commonest call in the game -- compile at all.
+            #
+            # Slower than compiled code, but CORRECT, and it inherits the era
+            # frame shape, resumability and every FSUBR's own semantics rather
+            # than reimplementing them.
+            if form is not None and self._closed(form):
+                return "_evalform(interp, %s)" % self.k(form)
             raise Unsupported("call to the FSUBR %s" % op)
         argexpr, count = self.arglist(rest, indent)
         if count is None:                    # a spliced argument list
-            return "_call(interp, _gv(interp, %r), %s)" % (op, argexpr)
+            return "_call(interp, _gv(interp, %r, %r), %s)" % (op, oblist, argexpr)
         args = [self.expr(a, indent) for a in rest]
-        if len(args) == 2 and op in _INLINE2:
+        if len(args) == 2 and op in _INLINE2 and oblist is None:
             # OPEN CODED, and therefore NOT late bound for the case it answers
             # itself: with two FIXes in range, a redefined + is not seen (999
             # interpreted, 3 compiled -- measured, not assumed).  That is what
@@ -642,7 +736,7 @@ class _Gen:
             # than a call, so it is era-correct; it is also a real
             # compiled-vs-interpreted difference and is tested as one.
             return "%s(interp, %s, %s)" % (_INLINE2[op], args[0], args[1])
-        return "_call(interp, _gv(interp, %r), [%s])" % (op, ", ".join(args))
+        return "_call(interp, _gv(interp, %r, %r), [%s])" % (op, oblist, ", ".join(args))
 
 
 def _pyname(mdl_name):
@@ -650,28 +744,93 @@ def _pyname(mdl_name):
     return "".join(c if c.isalnum() else "_" for c in mdl_name)
 
 
-def _params(arglist):
-    """The required positional parameters, or Unsupported for anything fancier.
+class _ArgSpec:
+    """A FUNCTION's argument list, split by mode.
 
-    OPTIONAL/AUX/TUPLE/ARGS/CALL and quoted or DECLed parameters all change how
-    the arguments arrive; increment 1 takes only the flat required case."""
-    out = []
+    `required` is a list of names; `optional` and `aux` are (name, default)
+    pairs where a default of None means the parameter is BOUND BUT UNASSIGNED
+    -- `eval.py`'s `push(name, _eval_param_init(...) if pay is not None else
+    UNASSIGNED)`.  That distinction is not cosmetic: binding a bare "AUX"
+    variable to #FALSE instead would make `<ASSIGNED? X>` answer T and turn an
+    UNASSIGNED-VARIABLE error into a silently wrong value."""
+
+    def __init__(self):
+        self.required, self.optional, self.aux = [], [], []
+
+    @property
+    def names(self):
+        return (list(self.required) + [n for n, _ in self.optional]
+                + [n for n, _ in self.aux])
+
+
+def _params(arglist):
+    """Parse an argument list, or Unsupported for a mode not yet compiled.
+
+    The marker names and their aliases are the INTERPRETER's tables
+    (`eval._MARKERS`, `eval._MARKER_ALIAS`) and each parameter is split by the
+    interpreter's own `_param_parts`, so "OPT"/"EXTRA" and the `(X init)` form
+    cannot drift between the two implementations.
+
+    Still refused: "ARGS"/"TUPLE"/"CALL"/"BIND"/"NAME" (they change how the
+    arguments ARRIVE, or hand out an ENVIRONMENT that a Python local cannot be
+    a member of) and QUOTEd parameters (they need the unevaluated form, which a
+    compiled caller no longer has)."""
+    from .eval import _MARKERS, _MARKER_ALIAS, _param_parts
+    spec = _ArgSpec()
+    mode = "required"
     for a in getattr(arglist, "items", []):
-        if not isinstance(a, T.Atom):
-            raise Unsupported("parameter %r" % (a,))
-        if a.name.startswith('"') or a.name in (
-                "OPTIONAL", "OPT", "AUX", "EXTRA", "TUPLE", "ARGS", "CALL",
-                "BIND", "NAME", "ACT"):
-            raise Unsupported("argument-list marker %s" % a.name)
-        out.append(a.name)
-    return out
+        # the markers are STRINGS in the argument list, not ATOMs (9.2)
+        if isinstance(a, T.String):
+            if a.value not in _MARKERS:
+                raise Unsupported('argument-list marker "%s"' % a.value)
+            m = _MARKER_ALIAS.get(a.value, a.value)
+            if m not in ("OPTIONAL", "AUX"):
+                raise Unsupported('argument-list marker "%s"' % a.value)
+            mode = m
+            continue
+        try:
+            name, default, quoted = _param_parts(a)
+        except MDLError:
+            raise Unsupported("parameter of type %s" % _typename(a))
+        if quoted:
+            raise Unsupported("a QUOTEd parameter")
+        if default is not None and _is_tuple_init(default):
+            # TUPLE/ITUPLE are DUMMY SUBRs that mean something only while an
+            # aux list is being bound (eval._eval_param_init); compiling one as
+            # an ordinary call would reach the dummy and error NOT-IN-AUX-LIST
+            raise Unsupported("a TUPLE/ITUPLE initialiser")
+        if mode == "required":
+            if default is not None:
+                raise Unsupported("a required parameter with an initialiser")
+            spec.required.append(name)
+        elif mode == "OPTIONAL":
+            spec.optional.append((name, default))
+        else:
+            spec.aux.append((name, default))
+    return spec
+
+
+def _is_tuple_init(form):
+    return (isinstance(form, T.Form) and form.items
+            and isinstance(form.items[0], T.Atom)
+            and form.items[0].name in ("TUPLE", "ITUPLE"))
+
+
+def _typename(obj):
+    """An MDL TYPE name for a diagnostic, never a Python repr: an address in a
+    refusal message tells the reader nothing and differs run to run."""
+    ty = getattr(obj, "type_name", None)
+    if ty:
+        return str(ty)
+    return type(obj).__name__.upper()
 
 
 def python_source(interp, fn, name="PYCOMP"):
     """(source, constants, params) for FUNCTION *fn*, or raise Unsupported."""
     if not isinstance(fn, T.Function):
         raise Unsupported("not a FUNCTION")
-    params = _params(fn.arglist)
+    spec = _params(fn.arglist)
+    params = spec.names
     # a #DECL is a DECLARATION, not a body form to evaluate -- but it is
     # ENFORCED, because pymdl's DECL-CHECK is on by default and the interpreter
     # raises TYPE-MISMATCH for a violating argument.  Ignoring it would be the
@@ -686,13 +845,51 @@ def python_source(interp, fn, name="PYCOMP"):
             body.append(b)
     if not body:
         raise Unsupported("empty body")
-    g = _Gen(params, interp)
-    g.emit(1, "if len(args) != %d:" % len(params))
-    g.emit(2, "raise _arity(%r, len(args), %d)" % (name, len(params)))
-    for i, p in enumerate(params):
+    g = _Gen([], interp)
+    nreq, nopt = len(spec.required), len(spec.optional)
+    # 9.2: too few is an error; too many is an error too (primit.mcr310's TMA
+    # -- surplus arguments are NOT silently dropped) once OPTIONAL has absorbed
+    # what it can.
+    if nopt:
+        g.emit(1, "if len(args) < %d or len(args) > %d:" % (nreq, nreq + nopt))
+    else:
+        g.emit(1, "if len(args) != %d:" % nreq)
+    g.emit(2, "raise _arity(%r, len(args), %d)" % (name, nreq))
+    # Bind IN ORDER, pushing each name as it is bound: an initialiser sees the
+    # parameters to its left and not those to its right, exactly as the
+    # interpreter's sequential `binds` loop does.
+    scope = g.scopes[0]
+    for i, p in enumerate(spec.required):
         g.emit(1, "L_%s = args[%d]" % (_pyname(p), i))
+        scope[p] = "L_%s" % _pyname(p)
+    for j, (p, default) in enumerate(spec.optional):
+        py = "L_%s" % _pyname(p)
+        g.emit(1, "if len(args) > %d:" % (nreq + j))
+        g.emit(2, "%s = args[%d]" % (py, nreq + j))
+        g.emit(1, "else:")
+        if default is None:
+            g.emit(2, "%s = UNASSIGNED" % py)
+            g.unassignable.add(py)
+        else:
+            v = g.expr(default, 2)
+            g.emit(2, "%s = %s" % (py, v))
+        scope[p] = py
+    for p, default in spec.aux:
+        py = "L_%s" % _pyname(p)
+        if default is None:
+            g.emit(1, "%s = UNASSIGNED" % py)
+            g.unassignable.add(py)
+        else:
+            v = g.expr(default, 1)
+            g.emit(1, "%s = %s" % (py, v))
+        scope[p] = py
     if decls:
-        g.emit(1, "_decl_args(interp, DECLS, %r, args)" % (params,))
+        # every BOUND name is checked, not just the arguments -- decl.check_args
+        # walks `bound_names`, which includes AUX -- and an UNASSIGNED one is
+        # skipped there (`interp.assigned(name)`), so it is skipped here too.
+        pairs = ", ".join("(%r, L_%s)" % (p, _pyname(p)) for p in spec.names)
+        g.emit(1, "_decl_args(interp, DECLS, (%s%s))"
+               % (pairs, "," if len(spec.names) == 1 else ""))
     for b in body[:-1]:
         v = g.expr(b, 1)
         g.emit(1, v if v.startswith("_t") else "_ = %s" % v)
@@ -710,6 +907,25 @@ def _arity(name, got, want):
                     else "TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom(name))
 
 
+def _evalform(interp, form):
+    """Interpret one FORM in place -- the compiler's fallback for a sub-form it
+    cannot compile but has PROVEN independent of this function's locals."""
+    from . import eval as _ev
+    return _ev.evaluate(interp, form)
+
+
+def _ckasn(interp, val, name):
+    """Reading a BOUND BUT UNASSIGNED local -- a bare "AUX"/"OPTIONAL" variable
+    before anything SETs it -- is UNASSIGNED-VARIABLE, not #FALSE.
+
+    The error comes from the interpreter's own `_no_lval(name, bound=True)`, so
+    the banner is the one `.X` gives interpreted.  Emitted only for locals that
+    CAN be unassigned, so a parameter or an initialised local costs nothing."""
+    if val is UNASSIGNED:
+        raise interp._no_lval(name, True)
+    return val
+
+
 def compile_function(interp, fn, name="PYCOMP"):
     """FUNCTION -> an RSUBR whose code slot is generated Python.
 
@@ -725,6 +941,8 @@ def compile_function(interp, fn, name="PYCOMP"):
           "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
           "_index": _index, "_mklist": _mklist, "_splice": _splice,
           "_decl_args": _decl_args, "_decl_value": _decl_value,
+          "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,
+          "_evalform": _evalform,
           "DECLS": decls, "TRUE": _TRUE}
     try:
         exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)   # noqa: S102

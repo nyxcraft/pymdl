@@ -311,7 +311,8 @@ def test_arity_is_checked_like_a_subr():
 # --- refusals: partial must be SAFE ---------------------------------------
 
 @pytest.mark.parametrize("defn,name", [
-    ('<DEFINE F ("OPTIONAL" (N 1)) .N>', "F"),          # argument-list marker
+    ('<DEFINE F ("TUPLE" N) .N>', "F"),                 # a marker still outside
+    ("<DEFINE F ('N) .N>", "F"),                        # a QUOTEd parameter
     ("<DEFINE F (N) <SET X .N> .X>", "F"),              # a local it did not bind
     ("<DEFINE F (N) <.N>>", "F"),                       # a computed head
     ("<DEFINE F (L) <%<OFFSET 1 ANY> .L>>", "F"),        # an OFFSET head
@@ -685,3 +686,188 @@ def test_decl_checking_off_is_honoured_by_compiled_code():
     with pytest.raises(MDLError) as e:
         ev(ip, '<AD "q">')
     assert e.value.message != "TYPE-MISMATCH"
+
+
+# --- the argument list: "OPTIONAL" and "AUX" -------------------------------
+
+def test_optional_and_aux_bind_like_the_interpreter():
+    """The measured #1 blocker on real code: 210 of 1977 Zork's 355 FUNCTIONs
+    refused on "AUX" alone, and another 33 on "OPTIONAL".
+
+    The marker tables and the per-parameter split are the INTERPRETER's
+    (`eval._MARKERS`, `_MARKER_ALIAS`, `_param_parts`), so "OPT"/"EXTRA" and
+    the `(X init)` form cannot drift between the two implementations."""
+    cases = [
+        ('<DEFINE O1 (A "OPTIONAL" (B 10)) <+ .A .B>>',
+         ["<O1 1>", "<O1 1 2>", "<O1>", "<O1 1 2 3>"]),
+        ('<DEFINE A1 (A "AUX" (C 5)) <+ .A .C>>', ["<A1 1>"]),
+        # initialisers are SEQUENTIAL: each sees the ones to its left
+        ('<DEFINE S1 (A "AUX" (B <* .A 2>) (C <+ .B 1>)) .C>', ["<S1 5>"]),
+        # the aliases
+        ('<DEFINE AL (A "OPT" (B 3) "EXTRA" (C 4)) <+ .A .B .C>>',
+         ["<AL 1>", "<AL 1 9>"]),
+        # an OPTIONAL with no initialiser, supplied and not
+        ('<DEFINE U1 ("OPTIONAL" (X 2)) <+ .X 1>>', ["<U1>", "<U1 5>"]),
+    ]
+    for defn, calls in cases:
+        i_ip, c_ip = _ip(), _ip()
+        pymdl.evaluate_str(defn, i_ip)
+        pymdl.evaluate_str(defn, c_ip)
+        nm = defn.split()[1]
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+        for call in calls:
+            assert _outcome(c_ip, call) == _outcome(i_ip, call), defn + " " + call
+
+
+def test_a_bare_aux_variable_is_bound_but_unassigned():
+    """`eval.py` binds a bare "AUX" parameter to the UNASSIGNED sentinel, not
+    to #FALSE.  Binding it to #FALSE would turn an UNASSIGNED-VARIABLE error
+    into a silently wrong value, so compiled code carries the sentinel and
+    guards reads of exactly those locals."""
+    i_ip, c_ip = _ip(), _ip()
+    defn = '<DEFINE J ("AUX" X) .X>'
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    c_ip.setg("J", pycomp.compile_function(c_ip, c_ip.gval("J"), "J"))
+    assert _outcome(i_ip, "<J>") == _outcome(c_ip, "<J>")
+    with pytest.raises(MDLError):
+        ev(c_ip, "<J>")
+    # ...and it stops being unassigned once SET
+    defn2 = '<DEFINE J2 ("AUX" X) <SET X 7> .X>'
+    pymdl.evaluate_str(defn2, c_ip)
+    c_ip.setg("J2", pycomp.compile_function(c_ip, c_ip.gval("J2"), "J2"))
+    assert ev(c_ip, "<J2>") == "7"
+
+
+def test_only_possibly_unassigned_locals_are_guarded():
+    """The guard is emitted for the locals that can hold the sentinel and no
+    others, so an ordinary parameter read stays a bare Python local."""
+    ip = _ip()
+    pymdl.evaluate_str('<DEFINE G1 (A "AUX" B (C 1)) <+ .A .C>>', ip)
+    src, _c, _p, _d = pycomp.python_source(ip, ip.gval("G1"), "G1")
+    assert "_ckasn(interp, L_B" not in src        # B is never read
+    assert "L_C" in src and "_ckasn(interp, L_C" not in src   # C is initialised
+    pymdl.evaluate_str('<DEFINE G2 ("AUX" B) .B>', ip)
+    src2, _c, _p, _d = pycomp.python_source(ip, ip.gval("G2"), "G2")
+    assert "_ckasn(interp, L_B" in src2
+
+
+# --- the OBLIST is part of a global's identity -----------------------------
+
+def test_the_oblist_travels_with_a_global_read():
+    """A bug the 14-sample bar could not have caught, found by playing the game:
+    `,LOOK!-WORDS` was compiling to `interp.gval('LOOK')`.
+
+    `s_gval` passes `a.oblist` because the trailer is part of the ATOM's
+    IDENTITY.  Zork keeps its vocabulary, rooms and objects on their own
+    oblists, so dropping it read the wrong global nearly everywhere -- and
+    silently, when some unrelated atom of that pname happened to exist."""
+    ip = _ip()
+    pymdl.evaluate_str("<SETG MYOB <MOBLIST MYOB>>", ip)
+    pymdl.evaluate_str("<SETG BAR!-MYOB 9>", ip)
+    pymdl.evaluate_str("<SETG BAR 4>", ip)
+    pymdl.evaluate_str("<DEFINE Q () ,BAR!-MYOB>", ip)
+    pymdl.evaluate_str("<DEFINE R () ,BAR>", ip)
+    for nm in ("Q", "R"):
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+    assert ev(ip, "<Q>") == "9"
+    assert ev(ip, "<R>") == "4"
+
+
+def test_the_oblist_travels_with_a_call():
+    """The same identity rule for the operator of a call."""
+    ip = _ip()
+    pymdl.evaluate_str("<SETG MYOB <MOBLIST MYOB>>", ip)
+    pymdl.evaluate_str("<DEFINE FN!-MYOB () 11>", ip)
+    pymdl.evaluate_str("<DEFINE FN () 22>", ip)
+    pymdl.evaluate_str("<DEFINE CALLER () <FN!-MYOB>>", ip)
+    ip.setg("CALLER", pycomp.compile_function(ip, ip.gval("CALLER"), "CALLER"))
+    assert ev(ip, "<CALLER>") == "11"
+
+
+# --- <> is the shared FALSE ------------------------------------------------
+
+def test_the_empty_form_is_the_shared_false():
+    """<> is how MDL writes FALSE and `_eval_form` answers T.EMPTY_FALSE for
+    it, so the compiled constant has to be that very object or <==? <> <>>
+    would stop being T."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE M () <>>", ip)
+    pymdl.evaluate_str("<DEFINE M2 () <==? <> <>>>", ip)
+    for nm in ("M", "M2"):
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+    assert ev(ip, "<M>") == "#FALSE ()"
+    assert ev(ip, "<M2>") == "T"
+
+
+# --- the CLOSED rule: what may be handed back to the interpreter -----------
+
+def test_a_closed_fsubr_call_is_interpreted_in_place():
+    """An FSUBR evaluates its arguments itself, in the caller's environment.
+    The only thing a compiled caller cannot supply is its own locals -- so a
+    form naming none of them evaluates identically interpreted, and the
+    compiler hands the original FORM back rather than refusing.
+
+    This is what lets 1977 Zork's TELL compile: 174 of the 181 FSUBR refusals
+    measured on the game were TELL alone."""
+    ip = _ip()
+    pymdl.evaluate_str("<SETG W 3>", ip)
+    # AND/OR/COND are special-formed; UNWIND is a plain FSUBR
+    pymdl.evaluate_str("<DEFINE C1 () <UNWIND ,W ,W>>", ip)
+    ip.setg("C1", pycomp.compile_function(ip, ip.gval("C1"), "C1"))
+    src = ip.gval("C1")._pycomp_source
+    assert "_evalform" in src
+    assert ev(ip, "<C1>") == "3"
+
+
+def test_an_fsubr_call_reading_a_local_is_refused():
+    """...and when the form DOES name one of our locals, it must be refused:
+    interpreting it in place would resolve that name against the interpreter's
+    bindings, which never received the Python local."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE C2 (X) <UNWIND .X .X>>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("C2"), "C2")
+
+
+def test_a_function_literal_reading_a_local_is_refused():
+    """Zork's INVENT shape, and the divergence that the whole-game differential
+    caught: it binds ANY, then MAPFs a <FUNCTION (X) ... <SET ANY T>>.
+
+    A FUNCTION literal is applied LATER, so its `.ANY` resolves dynamically --
+    against bindings that a compiled caller's Python local is not among.  This
+    is the UNSPECIAL-locals divergence (ch5), and refusing is what keeps it an
+    honest refusal instead of a wrong answer."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        '<DEFINE IV ("AUX" (ANY <>)) '
+        '<MAPF <> <FUNCTION (X) <SET ANY T>> (1 2)> .ANY>', ip)
+    with pytest.raises(pycomp.Unsupported) as e:
+        pycomp.compile_function(ip, ip.gval("IV"), "IV")
+    assert "locals" in str(e.value)
+    # a literal that reads NOTHING of ours still compiles
+    pymdl.evaluate_str('<DEFINE IV2 (L) <MAPF ,LIST <FUNCTION (X) <* 2 .X>> .L>>', ip)
+    ip.setg("IV2", pycomp.compile_function(ip, ip.gval("IV2"), "IV2"))
+    assert ev(ip, "<IV2 '(1 2)>") == "(2 4)"
+
+
+def test_naming_a_local_to_a_binding_subr_is_refused():
+    """<ASSIGNED? X>, <BOUND? X>, <UNASSIGN X> and friends address a variable BY
+    NAME through the interpreter's binding stacks.  A compiled local is a Python
+    local and is on no stack, so <ASSIGNED? X> answered #FALSE where interpreted
+    it answers T -- caught by the differential harness, not by inspection.
+
+    Refused for the same reason a non-closed FUNCTION literal is: this is the
+    UNSPECIAL-locals divergence, and an honest refusal beats a wrong answer."""
+    ip = _ip()
+    for defn in ('<DEFINE B1 ("OPTIONAL" X) <ASSIGNED? X>>',
+                 '<DEFINE B2 (N) <BOUND? N>>',
+                 '<DEFINE B3 ("AUX" X) <UNASSIGN X>>'):
+        nm = defn.split()[1]
+        pymdl.evaluate_str(defn, ip)
+        with pytest.raises(pycomp.Unsupported):
+            pycomp.compile_function(ip, ip.gval(nm), nm)
+    # a binding SUBR naming something we do NOT bind is fine
+    pymdl.evaluate_str("<DEFINE B4 () <GASSIGNED? NOPE>>", ip)
+    ip.setg("B4", pycomp.compile_function(ip, ip.gval("B4"), "B4"))
+    assert ev(ip, "<B4>") == "#FALSE ()"

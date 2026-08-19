@@ -103,6 +103,18 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   compile-time constants, and `#DECL` **enforced** -- `enforce_decl` is True by
   default, so skipping DECLs would have silently given the era's CAREFUL-off
   behaviour (`reports/2026-08-19-round52-era-parity-coverage.md`).
+- **Measured against a PROGRAM, not a bar: 61.7% of 1977 Zork.**  Round 53
+  pointed the compiler at the game's 355 FUNCTIONs, which put the 14/14 sample
+  result in proportion -- real code started at **11.3%**.  The refusal histogram
+  then ordered the work instead of my taste: argument-list features were 74% of
+  refusals, and `GO`/`BIND`/named activations (which I had ranked highly)
+  appear zero times.  Adding "OPTIONAL"/"AUX", `<>`, and CLOSED FSUBR calls
+  (174 of 181 FSUBR refusals were TELL alone) took it to 61.7%, with a
+  whole-game differential playthrough BYTE-IDENTICAL to interpreted at 219
+  FUNCTIONs compiled.  Two mis-compiles surfaced that the sample bar could not
+  reach: a dropped OBLIST (`,LOOK!-WORDS` read as `,LOOK`) and the
+  UNSPECIAL-locals divergence biting a real FUNCTION
+  (`reports/2026-08-19-round53-real-code-coverage.md`).
   **The widening list is clear.**  What remains is wiring into
   `<USE "COMPILE">` with a RECORD file, which is a design decision rather than
   a gap: that interface currently drives the era compiler and both bars depend
@@ -111,14 +123,21 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   both bars depend on it
   (`reports/2026-08-18-round49-the-transpiler-front-end.md`,
   `reports/2026-08-19-round50-prog-repeat-and-the-local-model.md`).
-- **Known compiled-vs-interpreted divergences, both era-correct and both
-  tested as decisions rather than left as surprises.**  Neither is a gap.md
-  entry: they are what compiling means.
+- **Known compiled-vs-interpreted divergences, era-correct and tested as
+  decisions rather than left as surprises.**  None is a gap.md entry: they are
+  what compiling means.
   1. A compiled PROG does not bind LPROG, so a bare `<RETURN>` in an
      INTERPRETED callee does not find it.  Compiled code pushes one opaque
      frame and publishes no PROG activation -- which is also why compiled code
      was never steppable by DEBUGR or MEND.
-  2. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
+  2. UNSPECIAL locals are the LARGEST remaining limit on native compilation,
+     and are now REFUSALS rather than silent divergences: a FUNCTION literal or
+     an FSUBR argument that names one of the compiled function's locals, and
+     `<ASSIGNED? X>`-style binding SUBRs naming one, are all refused.  Closing
+     them means implementing SPECIAL variables -- a local bound on the
+     interpreter's stack, and so visible to a callee -- which is the era's own
+     answer and the next design decision (35 + 54 of Zork's 136 refusals).
+  3. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
      redefined `+` or `L?` is not seen
      by compiled code (999 interpreted against 3 compiled, measured).  The era
      compiler emits an ADD instruction rather than a call and behaves the same.
