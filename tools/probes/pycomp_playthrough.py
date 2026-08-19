@@ -80,8 +80,14 @@ def run(compiled):
     from pymdl import eval as _ev
     from zork.versions import zork_1977
 
+    from pymdl.subrs.builtins2 import pin_dskdate
     loader = zork_1977()
     interp, _ = loader.load_zork(None, verbose=False)
+    # Zork seeds its RNG from <DSKDATE> in START, so without pinning the clock
+    # the two runs get different random streams and the comparison is
+    # meaningless -- it would report DIFFERS for combat rolls, not for
+    # compilation.
+    pin_dskdate(interp)
     stats = {}
     if compiled:
         # compile AFTER the boot, so every FUNCTION the game defines exists --

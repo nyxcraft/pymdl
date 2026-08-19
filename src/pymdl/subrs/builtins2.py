@@ -1128,7 +1128,49 @@ def s_sname(interp, args):
 
 @subr("DSKDATE")
 def s_dskdate(interp, args):
-    return T.Fix(0)
+    """<DSKDATE> -- the current date-time as an ITS disk-date word.
+
+    Was a stub returning 0, which decoded to month 0: 1977 Zork's
+    REMARKABLY-DISGUSTING-CODE does `<NTH ,MONTHS <GETBITS .N <BITS 4 23>>>`
+    and got OUT-OF-BOUNDS, so `,VERS` was never set and the `version` command
+    faulted.
+
+    The encoding is `nlibdb._era_date`, already used by CRDATE/TDSKDATE -- the
+    same layout PDSKDATE decodes (year-1900 in <BITS 7 27>, month <BITS 4 23>,
+    day <BITS 5 18>, 2*seconds-since-midnight in <BITS 18 0>) -- so there is one
+    disk-date encoder here, not two that could disagree."""
+    import os
+    import time
+    from .nlibdb import _era_date
+    pinned = interp.__dict__.get("_dskdate")
+    if pinned is None:
+        # a process-wide pin, so a whole test session is reproducible without
+        # every harness having to remember (tests/conftest.py sets it)
+        env = os.environ.get("PYMDL_DSKDATE")
+        if env:
+            pinned = int(env)
+    if pinned is not None:
+        return T.Fix(pinned)
+    return T.Fix(_era_date(time.time()))
+
+
+def pin_dskdate(interp, when=None):
+    """Freeze <DSKDATE> so a session is REPRODUCIBLE.
+
+    1977 Zork's START does `<RANDOM <CHTYPE <DSKDATE> FIX>>` -- it seeds the RNG
+    from the clock -- so a faithful DSKDATE makes play differ run to run, as it
+    did in 1977.  pymdl's previous reproducibility was an ARTIFACT of DSKDATE
+    being stubbed to 0, i.e. a constant seed.
+
+    Harnesses that need to compare two runs (the compiled-vs-interpreted
+    differential, the scripted playthrough) pin the clock instead of relying on
+    that artifact.  `when` is epoch seconds; the default is a fixed date, not
+    `time.time()`, so calling this always gives the same stream.
+
+    The sibling knob for the generator itself is `system.seed_random`."""
+    from .nlibdb import _era_date
+    interp._dskdate = _era_date(1_500_000_000 if when is None else when)
+    return interp
 
 
 @subr("GXUNAME")
