@@ -75,10 +75,19 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
 - ~~A Python code slot for RSUBRs~~ -- **already exists.**  `<PYCODE>` and
   `<PYDEFINE>` (`subrs/embed.py`) install a Python callable as a genuine ch19
   RSUBR, and the engine needed no change: `eval.apply` already dispatches
-  through the code slot.  So a native compiler's BACK end is done and the
-  remaining work is the front end -- the MDL-to-Python transpiler -- plus
-  wiring it behind `<USE "COMPILE">`
+  through the code slot
   (`reports/2026-08-18-round48-the-compiler-back-end-already-existed.md`).
+- **The front end exists too, for a subset.**  `pymdl/pycomp.py` compiles
+  constants, a self-evaluating ATOM, `.X`, `,X`, COND and calls -- 5.3x faster
+  than interpreting on `<FIB 20>`, values differentially checked against the
+  interpreter, and everything outside the subset REFUSED so the FUNCTION stays
+  interpreted (ch5.1.1).  Still to widen, in order of value: PROG/REPEAT and
+  SET (needs a local model beyond the arguments, and is where AGAIN/RETURN
+  live); inlining arithmetic instead of routing every call through
+  `apply_evaluated`; then wiring into `<USE "COMPILE">` with a RECORD file.
+  Not wired there yet on purpose -- that interface drives the era compiler and
+  both bars depend on it
+  (`reports/2026-08-18-round49-the-transpiler-front-end.md`).
 - **The SUBR-vs-RSUBR asymmetry for pymac PACKAGES** is separate and open: a
   pymac entry is bound as a `SUBR` (`pymaclib.define_entry`), where the era's
   compiled package gives an `RSUBR`.  `embed.py` shows the shape that would
