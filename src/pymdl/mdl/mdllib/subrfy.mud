@@ -399,13 +399,16 @@
 	   #DECL ((WRD BIT CNT) FIX)
 	   <SET WRD <1 .CODE>>
 	   <SET BIT <CHTYPE <1 .GLUE-BITS> FIX>>
-	   <COND (<REPEAT ((PTR .IENTS))
-			  #DECL ((PTR) <LIST [REST FIX]>)
-			  <COND (<EMPTY? .PTR> <RETURN <>>)
-				(<==? .CNT <2 .PTR>> <RETURN>)>
-			  <SET PTR <REST .PTR 2>>>
-		  <SET GLUE-BITS <REST .GLUE-BITS>>
-		  <SET BIT <CHTYPE <1 .GLUE-BITS> FIX>>)>
+	   "pymdl: the original skipped one glue code at every internal entry --
+    compensation for the code-removal pass that deleted the SUBM M,(P)
+    entry word, disabled here (see PUTIN above, the SUBSTRUC below, and
+    UPDATE-M's commented-out body: 'no longer applicable').  The skip
+    survived in every preserved version, ubtb47 through ubtb75.  With the
+    words kept, the glue stream is one code per word: in LIBRM4;S-TO-6 the
+    codes equal to 1 fall exactly on the M-indexed words (2 9 10 17 19) at
+    shift 0, and pass 2 above walks the same string with no skip.  Skipping
+    desynchronizes the stream after the first entry and relocates the wrong
+    words.  Pristine source in subrfy.mud.orig."
 	   <COND (<==? .BIT 1>
 		  <SET WRD
 		       <PUTBITS <PUTBITS .WRD

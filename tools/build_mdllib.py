@@ -1,7 +1,7 @@
 """Build pymdl's shipped system library (PS:<MDLLIB> / LIBMUD;) the era way.
 
 The vendored tool packages are administered into a REAL era library --
-libmud.nlib + libmud.dat -- by the AUTHENTIC LUP (libmud/nlup.70,
+libmud.nlib + libmud.dat -- by the AUTHENTIC LUP (libmud/nlup.72,
 load_tool("NLUP")), one activate->add->commit session per package, exactly
 the §4.1.10 maintenance workflow.  The artifacts (plus the package sources
 the library points at, and a `libmud.list` manifest used only as a fast
