@@ -2309,6 +2309,23 @@ _ITS_CALLS = {"RQDATE": _its_rqdate, "CORBLK": _its_corblk,
               "STDMST": _its_stdmst, "SSTATU": _its_sstatu}
 
 
+
+class NoEmulator(Exception):
+    """PYMDL_NO_PDP10=1: the PDP-10 emulator is switched off.
+
+    The project's destination is a PURE PYTHON MDL -- the emulator is backward
+    compatibility for era-authored artifacts (`native.md`), not the goal.  This
+    switch measures how far off that destination we are: with it set, every
+    door into the emulator refuses, and whatever still fails is exactly the
+    work left.  Off by default; nothing in an ordinary run sets it."""
+
+
+def _no_emulator(door):
+    import os
+    if os.environ.get("PYMDL_NO_PDP10"):
+        raise NoEmulator("PDP-10 emulator disabled (PYMDL_NO_PDP10): " + door)
+
+
 def _its_call(mach, block):
     """The ITS .CALL (the OP package's *CALL, opcode 043).
 
@@ -2797,6 +2814,7 @@ def execute_pcode(interp, rsubr, args, pcode, entry=None):
     it at the PCODE's offset -- or at ``entry`` when an RSUBR-ENTRY supplies
     its own (ch19.7's ENTRY-LOC; the era fbins put a whole package in one
     block, the parent at the PCODE offset and each entry at its own)."""
+    _no_emulator('execute_pcode -- a purified RSUBR from a SAV database')
     name = getattr(pcode, "_pcode_name", "")
     block = _pure_block(interp, name)
     if block is None:
@@ -2811,6 +2829,7 @@ def _machine_for(interp):
     """The interpreter's ONE persistent Machine (docs/persistent-machine.md):
     heap, marshalled identity, services, and loaded code blocks live for the
     session; execute_rsubr re-enters it per call.  Built lazily, once."""
+    _no_emulator('_machine_for -- a PDP-10 machine instance')
     m = getattr(interp, "_pdp10_m", None)
     if m is not None:
         return m
@@ -4541,6 +4560,7 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     and the bottom-frame marker saved and restored around each entry.
     The value comes back through FINIS in (A, B).  ``entry`` is the word
     offset to start at, non-zero for pure code shared by a whole package."""
+    _no_emulator('execute_rsubr -- an RSUBR whose code slot is machine CODE')
     if code is None:
         code = rsubr.items[0]
     if interp.__dict__.get("_resumable"):
@@ -4835,6 +4855,7 @@ def apply_fixups(interp, code, fixups):
     after [squoze][value,,loc1] further locations come packed two per word,
     zero-terminated.  Unknown symbols are left untouched (their sites keep
     the dumped addresses)."""
+    _no_emulator("apply_fixups -- an NBIN's binary portions")
     from .subrs.nlibdb import _squoze_table
     tab = _squoze_table(interp)
     ws = fixups.items
