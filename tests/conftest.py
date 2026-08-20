@@ -30,10 +30,15 @@ import pytest
 #     compiled with compiled and the refusal tests are handed RSUBRs (88 of the
 #     failures were literally `Unsupported: not a FUNCTION`).
 #
-#   test_mudbug -- BY DESIGN.  Compiled code is not steppable by DEBUGR: a
-#     compiled PROG publishes no activation for the interpreter to find, which
-#     is why the era could not step compiled code either (round 50).
-_NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py")
+#   test_mudbug, test_control_stack -- BY DESIGN.  Compiled code publishes ONE
+#     opaque frame instead of a frame per evaluated form, so it is not steppable
+#     by DEBUGR and the frame chain a walk reports is legitimately different
+#     ('G [a]' where the interpreter shows 'EVAL [<+ .X 1>]').  That is round
+#     50's documented divergence and the reason the era could not step compiled
+#     code either -- these tests are about the INTERPRETER's control stack, so
+#     compiling everything underneath them measures nothing.
+_NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
+                 "test_control_stack.py")
 
 
 @pytest.fixture(autouse=True)
