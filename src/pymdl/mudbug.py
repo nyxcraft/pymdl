@@ -21,6 +21,16 @@ from . import types as T
 
 _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 
+
+def _tool_path(fname):
+    """Where a tool's source lives.  A name containing "/" is relative to the
+    PACKAGE root, so a tool can be served from the vendored ITS sources in
+    `libmud/` instead of being copied into `mdl/mudbug/` -- one vendored copy
+    of an era file, not two that can drift to different vintages."""
+    if "/" in fname:
+        return os.path.join(os.path.dirname(__file__), *fname.split("/"))
+    return os.path.join(_MUDBUG, fname)
+
 # vendored tool file -> the PACKAGE name it defines
 TOOLS = {
     "TRACE": "trace.mud",
@@ -53,7 +63,12 @@ TOOLS = {
     # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
     # tool -- it declares <PACKAGE "LUP">, so after loading it, USE "LUP" IS
     # the authentic one in that interpreter
-    "NLUP": "nlup.lup70",
+    # the VINTAGE-MATCHED source: libmud/nlup.72 is 9006255's (byte-identical
+    # to 9006235's), the same tape the rest of the vendored libmud/ comes from.
+    # mdl/mudbug/nlup.lup70 was 9006231's older version -- authentic, but a
+    # different tape, and missing 72's binary-safe COPY-FILE (a "PRINTB" MODE
+    # parameter; 70 copies a library file in TEXT mode).
+    "NLUP": "libmud/nlup.72",
     # DBMAIN's function library (mdllib/newlf.mud.2, pure MDL): the §4.2.2
     # user functions over the REAL pure-mapping-library databases
     # (MUDSAV;SAV FILE / MUDSAV;FIXUP FILE); loading requires both under the
@@ -268,7 +283,7 @@ def load_tool(interp, name: str) -> dict:
     for pf in _PRE_FILES.get(name.upper(), ()):       # vendored era FLOADs
         from .pkgsys import _load_resilient
         try:
-            _load_resilient(interp, os.path.join(_MUDBUG, pf))
+            _load_resilient(interp, _tool_path(pf))
         except Exception:
             pass
     for form in _PRE_SETUP.get(name.upper(), ()):     # environment state the tool expects
@@ -276,7 +291,7 @@ def load_tool(interp, name: str) -> dict:
             _ev.evaluate(interp, Reader(form, interp).read())
         except Exception:
             pass
-    path = os.path.join(_MUDBUG, fname)
+    path = _tool_path(fname)
     text = open(path, encoding="latin-1").read().replace("\x00", "")
     r = Reader(text, interp)
     n = len(text)
