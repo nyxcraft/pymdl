@@ -1111,3 +1111,62 @@ def test_a_bare_return_answers_t():
         assert _outcome(c_ip, "<%s>" % nm) == _outcome(i_ip, "<%s>" % nm), defn
     assert ev(i_ip, "<BR>") == "T"
     assert ev(i_ip, "<TYPE <BR>>") == "ATOM"
+
+
+def test_an_argument_is_compiled_exactly_once():
+    """Compiling an argument EMITS its side effects, so it must happen once.
+
+    `call()` asked `arglist()` for the argument list and then rebuilt the
+    per-argument expressions with a second pass, so EVERY call with a
+    non-spliced argument list emitted its arguments twice.  Pure arguments only
+    duplicated work; a `<SET>` in argument position RAN TWICE.
+
+    That is what made mdllib's COB loop forever: its
+    `<NOT <SET FOO <OBLIST? .FOO>>>` advanced the oblist chain two steps per
+    iteration, so it stepped over the ROOT that ends the walk.  Found by running
+    compiled code, not by any value comparison -- the Zork differential stayed
+    byte-identical throughout, because a doubled PURE call answers the same."""
+    i_ip, c_ip = _ip(), _ip()
+    cases = [
+        # a SET consumed by a one-argument call
+        ("<DEFINE ONCE () <PROG ((N 0)) <NOT <SET N <+ .N 1>>> .N>>", "ONCE", "1"),
+        # two side-effecting arguments, and their ORDER
+        ("<DEFINE ONCE2 () <PROG ((N 0)) <+ <SET N <+ .N 1>> <SET N <+ .N 10>>> .N>>",
+         "ONCE2", "11"),
+        # the inlined two-argument path is the one that took the second pass
+        ("<DEFINE ONCE3 () <PROG ((N 0)) <+ <SET N <+ .N 1>> 5> .N>>", "ONCE3", "1"),
+    ]
+    for defn, nm, want in cases:
+        pymdl.evaluate_str(defn, i_ip)
+        pymdl.evaluate_str(defn, c_ip)
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+        assert _outcome(i_ip, "<%s>" % nm) == want, defn
+        assert _outcome(c_ip, "<%s>" % nm) == want, defn
+    # and the generated source ASSIGNS the local once, not twice -- the shape
+    # of the bug, so a regression shows up here even if the value survived
+    import re
+    src = c_ip.gval("ONCE3")._pycomp_source
+    assigns = [ln for ln in src.splitlines() if re.match(r"\s*L_N\w*\s*=", ln)]
+    assert len(assigns) == 2, assigns          # the binding, then the one SET
+
+
+def test_a_special_prog_binding_is_on_the_control_stack():
+    """ch5's rule applies to a PROG's own bindings, not just a FUNCTION's
+    parameters.  mdllib's COB does
+
+        <PROG ((OBLIST ())) #DECL ((OBLIST) <SPECIAL ANY>) <UNPARSE ...>>
+
+    where rebinding OBLIST is the entire point of the PROG."""
+    i_ip, c_ip = _ip(), _ip()
+    defs = ["<DEFINE SEE () .PV>",
+            "<DEFINE PS () <PROG ((PV 7)) #DECL ((PV) <SPECIAL FIX>) <SEE>>>",
+            "<DEFINE PU () <PROG ((PV 7)) #DECL ((PV) FIX) <SEE>>>"]
+    for ip in (i_ip, c_ip):
+        for d in defs:
+            pymdl.evaluate_str(d, ip)
+    for nm in ("SEE", "PS", "PU"):
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+    assert _outcome(c_ip, "<PS>") == _outcome(i_ip, "<PS>") == "7"
+    assert _outcome(i_ip, "<PU>") == "7"                 # UNSPECIAL: era-correct
+    assert "unbound" in _outcome(c_ip, "<PU>").lower()
+    assert ev(c_ip, "<BOUND? PV>") == "#FALSE ()"        # unbound again after

@@ -309,10 +309,19 @@ class _Gen:
         # but a mid-body <SET> IS (control.py: "DECL-CHECK on: honor the active
         # ..."), so the patterns have to be reachable from `set_`.
         self.decl_scopes = [{}]
-        # names bound HERE but living on the interpreter's control stack
-        # because their #DECL says <SPECIAL ...>; reads and writes of these go
-        # through the stack, exactly as a free reference does
-        self.specials = set()
+        # Names bound in each scope that live on the interpreter's CONTROL
+        # STACK because their #DECL says <SPECIAL ...>.  A stack parallel to
+        # `scopes`, not a flat set: an inner PROG may rebind an outer SPECIAL
+        # name as an ordinary local (or the reverse), and the INNERMOST binding
+        # decides how a read is compiled.
+        self.special_scopes = [set()]
+
+    def is_special(self, name):
+        """Is *name*'s innermost binding a SPECIAL one (on the control stack)?"""
+        for i in range(len(self.scopes) - 1, -1, -1):
+            if name in self.scopes[i]:
+                return name in self.special_scopes[i]
+        return False
 
     def decl_for(self, name):
         """The innermost #DECL Pattern covering *name*, or None."""
@@ -527,7 +536,7 @@ class _Gen:
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("LVAL of a non-ATOM")
         nm = rest[0].name
-        if nm in self.specials:
+        if self.is_special(nm):
             return "_lvfree(interp, %r)" % nm
         py = self.lookup(nm)
         if py is None:
@@ -668,12 +677,25 @@ class _Gen:
         scope = {}
         self.scopes.append(scope)
         self.decl_scopes.append(prog_decls)
+        self.special_scopes.append(set())
         try:
             self._bindings(bindspec, scope, indent)
         except Exception:
             self.scopes.pop()             # every refusal path unwinds the scope
             self.decl_scopes.pop()
+            self.special_scopes.pop()
             raise
+        # ch5 again, now for a PROG's own bindings: one whose #DECL says
+        # <SPECIAL ...> goes on the CONTROL STACK so the forms that need to see
+        # it can.  mdllib's COB does <PROG ((OBLIST ())) #DECL ((OBLIST)
+        # <SPECIAL ANY>) <UNPARSE ...>> -- rebinding OBLIST is the whole point
+        # of that PROG, and compiling it as a Python local left the
+        # interpreter's OBLIST untouched.
+        prog_specials = [n for n in scope if _is_special(prog_decls.get(n))]
+        for n in prog_specials:
+            self.emit(indent, "_pb_%s_%d = _pushb(interp, %r, %s)"
+                      % (_pyname(n), len(self.scopes), n, scope[n]))
+            self.special_scopes[-1].add(n)
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
         self.emit(indent + 1, "while True:")
@@ -689,8 +711,10 @@ class _Gen:
                 self.emit(indent + 3, "%s = %s" % (out, last))
                 self.emit(indent + 3, "break")
         finally:
+            depth = len(self.scopes)
             self.scopes.pop()
             self.decl_scopes.pop()
+            self.special_scopes.pop()
             self.tags.pop()
         self.emit(indent + 2, "except _Again as _a:")
         self.emit(indent + 3, "if _a.tag is not %s:" % tag)
@@ -700,6 +724,13 @@ class _Gen:
         self.emit(indent + 1, "if _r.tag is not %s:" % tag)
         self.emit(indent + 2, "raise")
         self.emit(indent + 1, "%s = _r.value" % out)
+        if prog_specials:
+            # unbind on EVERY exit -- normal, RETURN, or an error unwinding
+            # through us -- and in reverse binding order, BY ID
+            self.emit(indent, "finally:")
+            for n in reversed(prog_specials):
+                self.emit(indent + 1, "_popb(interp, %r, _pb_%s_%d)"
+                          % (n, _pyname(n), depth))
         return out
 
     def set_(self, rest, indent):
@@ -710,7 +741,7 @@ class _Gen:
             raise Unsupported("SET of a non-ATOM")
         py = self.lookup(rest[0].name)
         v = self.expr(rest[1], indent)
-        if rest[0].name in self.specials:
+        if self.is_special(rest[0].name):
             return "_setfree(interp, %r, %s)" % (rest[0].name, v)
         if py is None:
             # the same rule as a free LVAL: assign the dynamic binding, through
@@ -752,11 +783,19 @@ class _Gen:
         return "_again(%s)" % self.tags[-1]
 
     def arglist(self, rest, indent):
-        """(python expression for the argument list, exact count or None).
+        """(argument-list expression, the per-argument expressions or None).
 
-        A SEGMENT among the arguments splices, so the count is only known at
-        run time -- `<LIST !.L>` applies LIST to the ELEMENTS of .L.  Same rule
-        as a literal's elements, and the same shared helper."""
+        A SEGMENT among the arguments splices, so the count is only known at run
+        time -- `<LIST !.L>` applies LIST to the ELEMENTS of .L.  Same rule as a
+        literal's elements, and the same shared helper.  In that case there are
+        no separable per-argument expressions and the second value is None.
+
+        **Compiling an argument EMITS its side effects**, so it must happen
+        exactly once.  This returns the pieces for the caller to reuse; asking
+        for them again would run `<SET X ...>` in argument position twice, which
+        is precisely the bug that made mdllib's COB loop forever (its
+        `<NOT <SET FOO <OBLIST? .FOO>>>` advanced the oblist chain two steps per
+        iteration and so never reached the ROOT that ends it)."""
         if any(getattr(a, "type_name", None) == "SEGMENT" for a in rest):
             parts = []
             for a in rest:
@@ -765,7 +804,8 @@ class _Gen:
                 else:
                     parts.append("(False, %s)" % self.expr(a, indent))
             return "_splice([%s])" % ", ".join(parts), None
-        return "[%s]" % ", ".join(self.expr(a, indent) for a in rest), len(rest)
+        args = [self.expr(a, indent) for a in rest]
+        return "[%s]" % ", ".join(args), args
 
     # SUBRs that address a variable BY NAME through the interpreter's binding
     # stacks.  A compiled local is a Python local and is on no such stack, so
@@ -801,7 +841,7 @@ class _Gen:
                 # a SPECIAL local IS on the control stack, so an interpreted
                 # sub-form or a FUNCTION literal can see it -- that is what
                 # declaring it SPECIAL is FOR
-                if (items[1].name not in self.specials
+                if (not self.is_special(items[1].name)
                         and self.lookup(items[1].name) is not None):
                     return False
         return all(self._closed(it) for it in items)
@@ -820,7 +860,7 @@ class _Gen:
         # the same one open-coded arithmetic has for a redefined +.
         if op in self._BINDING_SUBRS:
             for a in rest:
-                if (isinstance(a, T.Atom) and a.name not in self.specials
+                if (isinstance(a, T.Atom) and not self.is_special(a.name)
                         and self.lookup(a.name) is not None):
                     raise Unsupported("%s of a local this function binds" % op)
         cur = self.interp.gvals.get((op, oblist)) if self.interp else None
@@ -840,10 +880,9 @@ class _Gen:
             if form is not None and self._closed(form):
                 return "_evalform(interp, %s)" % self.k(form)
             raise Unsupported("call to the FSUBR %s" % op)
-        argexpr, count = self.arglist(rest, indent)
-        if count is None:                    # a spliced argument list
+        argexpr, args = self.arglist(rest, indent)
+        if args is None:                     # a spliced argument list
             return "_call(interp, _gv(interp, %r, %r), %s)" % (op, oblist, argexpr)
-        args = [self.expr(a, indent) for a in rest]
         if len(args) == 2 and op in _INLINE2 and oblist is None:
             # OPEN CODED, and therefore NOT late bound for the case it answers
             # itself: with two FIXes in range, a redefined + is not seen (999
@@ -1024,7 +1063,7 @@ def python_source(interp, fn, name="PYCOMP"):
     for n in specials:
         g.emit(1, "_b_%s = _pushb(interp, %r, L_%s)"
                % (_pyname(n), n, _pyname(n)))
-        g.specials.add(n)
+        g.special_scopes[0].add(n)
     if decls:
         # every BOUND name is checked, not just the arguments -- decl.check_args
         # walks `bound_names`, which includes AUX -- and an UNASSIGNED one is
