@@ -92,3 +92,72 @@ Still not ITS-shaped, and deliberately: `mdl/mdllib/` is a BUILD OUTPUT (`MDLLIB
 is the Tops-20 directory name for the same library, so on ITS it would not
 exist at all), and `mdl/compiler/<tape>/<sname>/` keeps its tape number because
 it vendors several tapes of the same snames side by side.
+
+## Our packages are the PERSONAL library, not a rival public one
+
+ch4.1.1 gives the ITS search path as
+
+    ("LIBMUD" "LIBMUD;LIBMUD" [] ["MBPROG"] ["MPROG" ">"])
+
+and says what the first two elements mean: *"first search the user's PERSONAL
+library (if it exists), then the 'public' library."*  The bare `"LIBMUD"` is a
+library file on `<SNAME>`; `"LIBMUD;LIBMUD"` is the installed one.
+
+So the era already provides for exactly what pymdl needs.  Its own packages --
+the pymacs above all, which no era database can hold -- are a **personal
+library**.  They do not need to masquerade as a second *system* library, which
+is what serving them at `MDLLIB;` amounted to.
+
+`_candidate_paths` now resolves a bare `LIBMUD` (no sname) to the administered
+library, so the FIRST search-path element finds it, before the public database:
+
+    "LIBMUD NLIB"        PP  ->  "MDLLIB;PPRINT MUD"        (ours, personal)
+    "LIBMUD;LIBMUD NLIB" PP  ->  "DSK:MUDBUG;PPRINT FBIN"   (era, public)
+    "LIBMUD NLIB"        TEMPLATE -> "MDLLIB;TEMPLT PYM"    (a pymac)
+
+`MDLLIB;` still resolves, and correctly: it is the Tops-20 directory name for
+the public library, which is right when `,MUDDLE` > 100.  What changed is that
+pymdl's own packages are no longer *only* reachable through a fallback bolted
+onto the public library's name.
+
+## The pymac work turned out not to be needed
+
+Direction was: anything we have only as PDP-10 assembly, try a pymac.  Measured
+before writing any, and the measurement says do not.
+
+`PYMDL_BINARY_LOG=<path>` records every era object file a run actually opens.
+A full suite run loads **92 distinct binaries** -- and of the eleven pymac
+candidates, exactly **one** appears:
+
+| candidate | loads in a full run |
+|---|---|
+| hasher | 1 -- and HASHER already has a native SUBR |
+| jobass, loc, nbyter, rand, rotate | 0 |
+| gdrive, ncacs, ninf, rglocs, snmset | 0 |
+
+They are not unreferenced, though, which is the interesting part: GLUE, PDUMP,
+PURITY, CLEAN and SUBRFY all FLOAD them (`CLR;BYTER NBIN`, `MUDDLE;RAND NBIN`,
+...).  The reason nothing reaches them is that those tools are loaded from
+their MDL SOURCE, and source needs no helper binaries.
+
+Confirmed directly, with the emulator switched off:
+
+    GLUE     from SOURCE, emulator OFF: 98/98 forms
+    PURITY   from SOURCE, emulator OFF: 18/18
+    CLEAN    from SOURCE, emulator OFF: 32/32
+    PDUMP    from SOURCE, emulator OFF: 32/32
+
+So the route to a pure-Python baseline for these is **prefer the source**, not
+write a pymac.  `L-SECOND-NAMES` is `["FBIN" "GBIN" "NBIN" ">"]` -- the era
+prefers COMPILED, which is right for the era and backwards for us.  It is a
+documented, settable VECTOR, so preferring source is tailoring the mechanism the
+manual already provides, not bending it.
+
+### What that leaves
+
+The residual `test_mudbug` failures under `PYMDL_NO_PDP10` are NOT missing
+pymacs.  GLUE, PDUMP, PURITY and SUBRFY are tools whose SUBJECT MATTER is
+machine code -- gluing RSUBRs, purifying code vectors, turning a SUBR into
+machine instructions.  Their own code interprets fine; what they operate ON is
+PDP-10 words.  They belong with DDT/RDB in `native.md`'s "not native, by
+nature" line, and a pymac for `rand.nbin` would not have moved any of them.

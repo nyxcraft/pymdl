@@ -1182,6 +1182,14 @@ def _candidate_paths(interp, parts):
                 out.append(hit)
     for d in dirs:
         out.append(os.path.join(d, fname))
+    if not snm and fn1.lower() == "libmud":
+        # 4.1.1's FIRST search-path element is the bare string "LIBMUD": the
+        # user's PERSONAL library, on <SNAME>, searched BEFORE the public one.
+        # pymdl's own packages -- the pymacs above all, which no era database
+        # can hold -- are exactly that: a personal library, not a rival public
+        # one.  Serving them here is what the era provides for, and it is why
+        # they need not masquerade as a second system library.
+        out.append(os.path.join(_MDLLIB, fname))
     if snm and snm.lower() in ("mdllib", "libmud"):
         if snm.lower() == "libmud":
             # the ITS system library: the era 9006255 database itself,
@@ -1349,6 +1357,12 @@ def _maybe_nbin(ch, path):
     ACCPTRs count era characters, and a packed CRLF is two of them) and, for
     NBIN, the control-C handler can reach the raw words."""
     low = path.lower()
+    _log = _os.environ.get("PYMDL_BINARY_LOG")
+    if _log and low.endswith((".nbin", ".fbin", ".xbin", ".ibin", ".gbin")):
+        # which era OBJECT FILES a run actually reaches -- the punch list for a
+        # pure-Python baseline is the ones we cannot rebuild from source
+        with open(_log, "a") as _fh:
+            _fh.write(_os.path.basename(path) + "\n")
     # ".file" is the pure-mapping library pair (MUDSAV;SAV FILE / FIXUP FILE,
     # ch4.2); ".sav55"/".fix55"-style names are the demon's between-dumps
     # recovery copies of individual database 'files' (MUDRST, MUDTMP).
