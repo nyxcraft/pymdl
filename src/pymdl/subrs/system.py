@@ -21,7 +21,7 @@ import os as _os
 _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                         "mdl", "mdllib")
 _LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
-_NBIN_DIR = _os.path.join(_os.path.dirname(_MDLLIB), "nbin")
+_MDL_ROOT = _os.path.dirname(_MDLLIB)          # the ITS "disk": snames live here
 _MUDBUG_HELP = _os.path.join(_os.path.dirname(_MDLLIB), "mudbug", "help")
 
 
@@ -1148,7 +1148,9 @@ def _candidate_paths(interp, parts):
     ``LIBMUD;`` (npck's default L-SEARCH-PATH names both) -- additionally
     resolve to the shipped trees, AFTER any file-root candidate (the local
     site shadows the installation, era-style): ``LIBMUD;`` serves the era
-    9006255 system database from ``mdl/libmud/`` first, then falls back to
+    9006255 system database from ``mdl/libmud/`` (which mirrors the era ITS
+    LIBMUD; directory: the library, the datfile AND their sources together)
+    first, then falls back to
     the administered ``mdl/mdllib/``; ``MDLLIB;`` serves ``mdl/mdllib/``."""
     import os
     root = getattr(interp, "_file_root", None)
@@ -1196,9 +1198,17 @@ def _candidate_paths(interp, parts):
         out.append(_os.path.join(_MUDBUG_HELP, leaf))
     if snm and snm.lower() in ("clr", "btb", "muddle"):
         # the era helper binaries the tools FLOAD (CLR;BYTER NBIN,
-        # BTB;LOC NBIN, MUDDLE;RAND NBIN, ...): vendored under mdl/nbin/,
-        # AFTER any file-root candidate, so a mounted corpus still wins
-        out.append(os.path.join(_NBIN_DIR, fname))
+        # BTB;LOC NBIN, MUDDLE;RAND NBIN, ...).  The tree mirrors the ITS SNAME
+        # layout, so a sname resolves to the directory of that name; the
+        # siblings are tried too because a file's era home is not always the
+        # sname the caller asks under (BTB;LOC NBIN lives in MUDDLE; on
+        # 9006255).  All AFTER any file-root candidate, so a mounted corpus
+        # still wins.
+        seen = []
+        for d in (snm.lower(), "muddle", "clr", "btb"):
+            if d not in seen:
+                seen.append(d)
+                out.append(os.path.join(_MDL_ROOT, d, fname))
     return out
 
 

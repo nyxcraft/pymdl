@@ -14,8 +14,10 @@ pymdl has no on-disk library to load from, so FIND/LOAD resolves an
 already-defined package and otherwise returns T (a no-op USE), instead of the
 real source's file search.
 
-``mdl/npck.mud`` is a vendored, null-stripped copy of the library distribution's
-``libmud/npck.26`` (kept in-tree so pymdl is self-contained).
+``mdl/libmud/npck.26`` is the library distribution's own file, vendored
+verbatim (kept in-tree so pymdl is self-contained).  The tree mirrors the ITS
+SNAME layout: on the era tape npck.26 and nl.2 live in ``LIBMUD;`` beside
+libmud.dat and libmud.nlib, so they live together here too.
 """
 from __future__ import annotations
 
@@ -24,13 +26,13 @@ import os
 from . import types as T
 from .subrs.registry import subr  # noqa: F401  (kept for parity / future use)
 
-_NPCK = os.path.join(os.path.dirname(__file__), "mdl", "npck.mud")
+_NPCK = os.path.join(os.path.dirname(__file__), "mdl", "libmud", "npck.26")
 # PACKAGE "L", the library-utility package (Lebling ch4.1.8): library listing
 # functions plus the library-INdependent L-OBL (an atom's home OBLIST) and
 # L-PATH (the OBLISTs in the current path).  The listing functions need the
 # on-disk binary library (PACKAGE "LIB"), which pymdl doesn't have, so they
 # define but don't run; L-OBL / L-PATH work (they only need <GET oblist OBLIST>).
-_NL = os.path.join(os.path.dirname(__file__), "libmud", "nl.2")
+_NL = os.path.join(os.path.dirname(__file__), "mdl", "libmud", "nl.2")
 
 _SCAFFOLD = """
 <SETG L-TRANSLATIONS ()>  <SETG L-SEARCH-PATH ()>  <SETG L-USE-DATFILE <>>

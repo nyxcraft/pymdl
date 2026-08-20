@@ -225,11 +225,13 @@ def test_use_defer_pymac(tmp_path):
 
 
 def test_datfile_library():
-    # ch4.1.6: a real LIBMUD `.dat` datfile (vendored libmud.dat.281, plain MDL
+    # ch4.1.6: a real `.dat` datfile -- 100332/commud's libmud.dat.281, a COMMUD
+    # USER library (not a system one), vendored under its own ITS sname; plain MDL
     # text) backs the catalog + USE-DATFILE.  USE-DATFILE applies a package's
     # compile-time side effects (NEWTYPE/data OFFSETs) and defers function bodies.
     import os, pytest
-    datfile = os.path.join(os.path.dirname(pymdl.__file__), "libmud", "libmud.dat.281")
+    datfile = os.path.join(os.path.dirname(pymdl.__file__),
+                           "mdl", "commud", "libmud.dat.281")
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')

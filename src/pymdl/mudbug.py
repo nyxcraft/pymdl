@@ -25,7 +25,7 @@ _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 def _tool_path(fname):
     """Where a tool's source lives.  A name containing "/" is relative to the
     PACKAGE root, so a tool can be served from the vendored ITS sources in
-    `libmud/` instead of being copied into `mdl/mudbug/` -- one vendored copy
+    `mdl/libmud/` instead of being copied into `mdl/mudbug/` -- one vendored copy
     of an era file, not two that can drift to different vintages."""
     if "/" in fname:
         return os.path.join(os.path.dirname(__file__), *fname.split("/"))
@@ -63,12 +63,12 @@ TOOLS = {
     # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
     # tool -- it declares <PACKAGE "LUP">, so after loading it, USE "LUP" IS
     # the authentic one in that interpreter
-    # the VINTAGE-MATCHED source: libmud/nlup.72 is 9006255's (byte-identical
+    # the VINTAGE-MATCHED source: mdl/libmud/nlup.72 is 9006255's (byte-identical
     # to 9006235's), the same tape the rest of the vendored libmud/ comes from.
     # mdl/mudbug/nlup.lup70 was 9006231's older version -- authentic, but a
     # different tape, and missing 72's binary-safe COPY-FILE (a "PRINTB" MODE
     # parameter; 70 copies a library file in TEXT mode).
-    "NLUP": "libmud/nlup.72",
+    "NLUP": "mdl/libmud/nlup.72",
     # DBMAIN's function library (mdllib/newlf.mud.2, pure MDL): the §4.2.2
     # user functions over the REAL pure-mapping-library databases
     # (MUDSAV;SAV FILE / MUDSAV;FIXUP FILE); loading requires both under the
@@ -175,7 +175,8 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",),
 
 # pymac OVERRIDES for helper FLOADs: evaluated INSTEAD of the era binary,
 # in the SAME reader context (the names intern on the package's own
-# oblists).  The era helper NBINs are vendored (mdl/nbin/, served by the
+# oblists).  The era helper NBINs are vendored under their ITS SNAMEs
+# (mdl/muddle/, mdl/clr/ -- served by the
 # CLR;/BTB;/MUDDLE; filespec fallback) and RUN on the in-process PDP-10,
 # so an entry here needs a diagnosis.  SUBRFY's two (bisected 2026-08-14
 # against its end-to-end flow; the era SUBRAD serves since the CORBLK
