@@ -205,8 +205,7 @@ def s_pycompile_source(interp, args):
     if kept is not None:
         return T.String(kept)
     try:
-        src, _consts, _params, _decls = pycomp.python_source(
-            interp, fn, name or "PYCOMPILE")
+        src = pycomp.python_source(interp, fn, name or "PYCOMPILE").src
     except pycomp.Unsupported as e:
         return T.False_([T.String(str(e))])
     return T.String(src)

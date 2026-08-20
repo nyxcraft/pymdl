@@ -173,7 +173,38 @@ def f_define(interp, forms):
     if interp.__dict__.get("_sys_load"):
         fn._sysfn = True            # stands for compiled era code (pkgsys)
     interp.setg(name.name, fn, name.oblist)
+    _maybe_pycompile(interp, name, fn)
     return name
+
+
+def _maybe_pycompile(interp, name, fn):
+    """PYMDL_PYCOMPILE_ALL=1: compile every DEFINEd FUNCTION as it appears.
+
+    A TEST harness, not a production default.  Coverage probes measure how much
+    the native compiler ACCEPTS; this makes an existing test suite RUN what it
+    accepted, turning any corpus the suite already exercises into a correctness
+    bar.  A refusal leaves the FUNCTION interpreted, which is the normal
+    contract (ch5.1.1)."""
+    import os
+    if not os.environ.get("PYMDL_PYCOMPILE_ALL"):
+        return
+    only = os.environ.get("PYMDL_PYCOMPILE_ONLY")
+    if only is not None and name.name not in only.split(","):
+        return                              # subset mode, for bisecting
+    from .. import pycomp
+    try:
+        rs = pycomp.compile_function(interp, fn, name.name)
+    except pycomp.Unsupported:
+        return
+    except Exception:
+        return                              # never let the harness break a load
+    if getattr(fn, "_sysfn", False):
+        rs._sysfn = True                    # carry pkgsys's "compiled era code"
+    interp.setg(name.name, rs, name.oblist)
+    log = os.environ.get("PYMDL_PYCOMPILE_LOG")
+    if log:
+        with open(log, "a") as fh:          # what a run actually compiled
+            fh.write(name.name + "\n")
 
 
 @fsubr("DEFMAC")

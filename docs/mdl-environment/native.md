@@ -115,6 +115,36 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   reach: a dropped OBLIST (`,LOOK!-WORDS` read as `,LOOK`) and the
   UNSPECIAL-locals divergence biting a real FUNCTION
   (`reports/2026-08-19-round53-real-code-coverage.md`).
+- **67.3% after round 55.**  A `#DECL` inside a PROG/REPEAT body had been
+  compiled as a VALUE (refused as a "retyped LIST literal" -- a message naming
+  the wrong thing); `,.X`, a GVAL whose ATOM is computed, now compiles; and the
+  `"TUPLE"` argument-list marker is built through the interpreter's own
+  `eval._stack_tuple`, so 9.2.1's storage lifetime is shared rather than
+  reimplemented.  A first attempt also DECL-checked a PROG's bindings at entry,
+  which the interpreter does not do -- it checks later `<SET>`s -- and that
+  broke Zork's LEX until the whole-game differential and
+  `probes/pycomp_bisect.py` named it
+  (`reports/2026-08-19-round55-special-is-not-the-unlock.md`).
+- **A SECOND corpus, and 69.3% / 66.1%.**  Zork ran INTERPRETED, so measuring a
+  compiler only against it flatters whatever the compiler already does.  MDLLIB
+  SHIPPED compiled, and `tools/probes/pycomp_mdllib.py` measures it: it started
+  at 39.6% and named an OVER-STRICT refusal invisible on Zork -- a FREE variable
+  reference (`.OBLIST`, `.OUTCHAN`) was refused for not being a Python local,
+  where there is no Python local precisely BECAUSE there is no binding here, so
+  it is simply read at run time from the binding stack, as interpreted code does
+  and as era-compiled code does for a SPECIAL.  131 mdllib refusals against 4 in
+  Zork.  With free reads/writes and a computed `.<form>` LVAL, mdllib reached
+  **66.1%** and Zork **69.3%**
+  (`reports/2026-08-19-round56-the-second-corpus.md`).
+- **Compiled code is now RUN, not just accepted.**  `PYMDL_PYCOMPILE_ALL=1`
+  makes DEFINE compile every FUNCTION, turning any suite that exercises MDL into
+  a correctness bar; `PYMDL_PYCOMPILE_ONLY` and `PYMDL_PYCOMPILE_LOG` make a
+  failing test bisectable.  Off by default.  It found what reach measurements
+  could not: SPECIAL binding is REQUIRED, and **16 divergences remain in library
+  code**, the largest being that compiling `USE` (npck.mud) silently stops the
+  "L" package loading during boot -- diagnosed as a genuine compiler bug, not an
+  era-correct divergence, and left open with the evidence recorded
+  (`reports/2026-08-19-round57-running-what-we-compiled.md`).
   **The widening list is clear.**  What remains is wiring into
   `<USE "COMPILE">` with a RECORD file, which is a design decision rather than
   a gap: that interface currently drives the era compiler and both bars depend
@@ -133,10 +163,21 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   2. UNSPECIAL locals are the LARGEST remaining limit on native compilation,
      and are now REFUSALS rather than silent divergences: a FUNCTION literal or
      an FSUBR argument that names one of the compiled function's locals, and
-     `<ASSIGNED? X>`-style binding SUBRs naming one, are all refused.  Closing
-     them means implementing SPECIAL variables -- a local bound on the
-     interpreter's stack, and so visible to a callee -- which is the era's own
-     answer and the next design decision (35 + 54 of Zork's 136 refusals).
+     `<ASSIGNED? X>`-style binding SUBRs naming one, are all refused.  **This is
+     the manual's DEFAULT, not a shortcut** -- ch5: "variables which aren't
+     declared SPECIAL aren't SPECIAL ... available only to the RSUBR in which
+     they are declared".  Round 55 measured what implementing the SPECIAL case
+     would buy: across Zork's 355 FUNCTIONs exactly ONE local is DECLed SPECIAL
+     and SPECIAL-MODE is unset, so those ~109 FUNCTIONs are not compilable under
+     the ERA's rules either.  Not built; pymdl already has the model
+     (`env._specialty_ok`, `<SPECIAL ...>` wrappers, `_special_mode`) if a
+     corpus ever needs it.  Round 56 re-tested that on mdllib, which HAS 60
+     SPECIAL-declaring FUNCTIONs: 29 compile without any SPECIAL work (they
+     needed free-variable ACCESS, not SPECIAL BINDING), and of the 31 still
+     refused only **13** are blocked by an unspecial-locals reason -- 10 of
+     them `<ASSIGNED? X>` of the function's own local.  So SPECIAL BINDING is
+     worth ~13 FUNCTIONs / 3.4% of mdllib: a bounded prize with a number
+     attached, not the unlock it was first billed as.
   3. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
      redefined `+` or `L?` is not seen
      by compiled code (999 interpreted against 3 compiled, measured).  The era

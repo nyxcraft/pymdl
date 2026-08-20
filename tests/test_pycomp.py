@@ -280,7 +280,7 @@ def test_a_three_argument_add_is_not_inlined():
     variadic fold stays in one implementation."""
     ip = _ip()
     pymdl.evaluate_str("<DEFINE A3 (X Y Z) <+ .X .Y .Z>>", ip)
-    src, _c, _p, _d = pycomp.python_source(ip, ip.gval("A3"), "A3")
+    src = pycomp.python_source(ip, ip.gval("A3"), "A3").src
     assert "_add2(" not in src
     ip.setg("A3", pycomp.compile_function(ip, ip.gval("A3"), "A3"))
     assert ev(ip, "<A3 1 2 3>") == "6"
@@ -311,9 +311,11 @@ def test_arity_is_checked_like_a_subr():
 # --- refusals: partial must be SAFE ---------------------------------------
 
 @pytest.mark.parametrize("defn,name", [
-    ('<DEFINE F ("TUPLE" N) .N>', "F"),                 # a marker still outside
+    ('<DEFINE F ("ARGS" N) .N>', "F"),                  # "ARGS" wants the
+    ('<DEFINE F ("CALL" C) .C>', "F"),                  # UNEVALUATED rest, and
+    ('<DEFINE F ("BIND" E) .E>', "F"),                  # "CALL"/"BIND" the
+    ('<DEFINE F ("NAME" A) 1>', "F"),                   # form / environment
     ("<DEFINE F ('N) .N>", "F"),                        # a QUOTEd parameter
-    ("<DEFINE F (N) <SET X .N> .X>", "F"),              # a local it did not bind
     ("<DEFINE F (N) <.N>>", "F"),                       # a computed head
     ("<DEFINE F (L) <%<OFFSET 1 ANY> .L>>", "F"),        # an OFFSET head
     ("<DEFINE F (N) <BIND () .N>>", "F"),               # BIND: no LPROG binding
@@ -457,13 +459,24 @@ def test_a_refused_function_still_works_interpreted():
 
 
 def test_a_local_stops_being_visible_after_its_prog():
-    """MDL UNBINDS a PROG's locals on exit, so reading .X afterwards is an
-    error -- the generator must not silently find the Python variable that
-    still exists.  Popping the scope is what does that."""
-    ip = _ip()
-    pymdl.evaluate_str("<DEFINE F () <PROG ((A 1)) .A> .A>", ip)
-    with pytest.raises(pycomp.Unsupported):
-        pycomp.compile_function(ip, ip.gval("F"), "F")
+    """MDL UNBINDS a PROG's locals on exit, so reading .A afterwards must NOT
+    find the Python variable that still exists.  Popping the scope is what does
+    that: the read compiles as a FREE one instead, and a free read of an unbound
+    name gives the interpreter's own UNBOUND-VARIABLE.
+
+    (This used to assert a REFUSAL.  Free reads compile now, so the check is the
+    stronger one it should always have been -- the generated source must not
+    mention the dead local, and the outcome must match interpreted.)"""
+    i_ip, c_ip = _ip(), _ip()
+    defn = "<DEFINE F () <PROG ((A 1)) .A> .A>"
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    src = pycomp.python_source(c_ip, c_ip.gval("F"), "F").src
+    body_after_prog = src.rsplit("return", 1)[-1]
+    assert "L_A" not in body_after_prog, src
+    c_ip.setg("F", pycomp.compile_function(c_ip, c_ip.gval("F"), "F"))
+    assert _outcome(c_ip, "<F>") == _outcome(i_ip, "<F>")
+    assert "unbound" in _outcome(i_ip, "<F>").lower()
 
 
 def test_an_inner_return_does_not_exit_the_outer_prog():
@@ -744,11 +757,11 @@ def test_only_possibly_unassigned_locals_are_guarded():
     others, so an ordinary parameter read stays a bare Python local."""
     ip = _ip()
     pymdl.evaluate_str('<DEFINE G1 (A "AUX" B (C 1)) <+ .A .C>>', ip)
-    src, _c, _p, _d = pycomp.python_source(ip, ip.gval("G1"), "G1")
+    src = pycomp.python_source(ip, ip.gval("G1"), "G1").src
     assert "_ckasn(interp, L_B" not in src        # B is never read
     assert "L_C" in src and "_ckasn(interp, L_C" not in src   # C is initialised
     pymdl.evaluate_str('<DEFINE G2 ("AUX" B) .B>', ip)
-    src2, _c, _p, _d = pycomp.python_source(ip, ip.gval("G2"), "G2")
+    src2 = pycomp.python_source(ip, ip.gval("G2"), "G2").src
     assert "_ckasn(interp, L_B" in src2
 
 
@@ -871,3 +884,208 @@ def test_naming_a_local_to_a_binding_subr_is_refused():
     pymdl.evaluate_str("<DEFINE B4 () <GASSIGNED? NOPE>>", ip)
     ip.setg("B4", pycomp.compile_function(ip, ip.gval("B4"), "B4"))
     assert ev(ip, "<B4>") == "#FALSE ()"
+
+
+# --- a #DECL inside a PROG/REPEAT body -------------------------------------
+
+def test_a_prog_body_decl_is_a_declaration_not_a_value():
+    """A DECL object in a PROG body is a DECLARATION, as `control._run_prog`
+    treats it.  Compiling it as a value sent it to `structure()`, which refused
+    it as a "retyped LIST literal" -- so 7 of Zork's FUNCTIONs refused for a
+    reason naming the wrong thing entirely."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        "<DEFINE PD (N) <PROG ((X .N)) #DECL ((X) FIX) <+ .X 1>>>", ip)
+    ip.setg("PD", pycomp.compile_function(ip, ip.gval("PD"), "PD"))
+    assert ev(ip, "<PD 4>") == "5"
+
+
+def test_a_prog_binding_is_not_decl_checked_but_a_set_is():
+    """The asymmetry, measured against the interpreter rather than assumed:
+
+        <PROG (SLEN) #DECL ((SLEN) FIX) 1>            -> 1, no error
+        <PROG ((X 1)) #DECL ((X) FIX) <SET X "a">>    -> TYPE-MISMATCH
+
+    Checking the BINDING at entry (my first attempt) broke Zork's LEX, which
+    binds a bare SLEN DECLed FIX -- caught by the whole-game differential."""
+    cases = [
+        "<DEFINE B1 () <PROG (SLEN) #DECL ((SLEN) FIX) 1>>",
+        '<DEFINE B2 () <PROG ((X 1)) #DECL ((X) FIX) <SET X "a"> .X>>',
+        "<DEFINE B3 () <PROG ((X 1)) #DECL ((X) FIX) <SET X 2> .X>>",
+        # the FUNCTION's own #DECL governs a SET of a parameter too
+        '<DEFINE B4 (N) #DECL ((N) FIX) <SET N "a"> .N>',
+    ]
+    for defn in cases:
+        nm = defn.split()[1]
+        i_ip, c_ip = _ip(), _ip()
+        pymdl.evaluate_str(defn, i_ip)
+        pymdl.evaluate_str(defn, c_ip)
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+        assert _outcome(c_ip, "<%s>" % nm) == _outcome(i_ip, "<%s>" % nm), defn
+
+
+# --- ,.X : a GVAL whose ATOM is computed -----------------------------------
+
+def test_a_computed_gval_reads_the_atom_at_run_time():
+    """`,.FN` is <GVAL <LVAL FN>>.  Zork's DA and FIND-ROOM look a global up by
+    a name they were handed."""
+    i_ip, c_ip = _ip(), _ip()
+    defn = "<DEFINE CG (A) ,.A>"
+    for ip in (i_ip, c_ip):
+        pymdl.evaluate_str("<SETG TARGET 42>", ip)
+        pymdl.evaluate_str(defn, ip)
+    c_ip.setg("CG", pycomp.compile_function(c_ip, c_ip.gval("CG"), "CG"))
+    assert ev(c_ip, "<CG TARGET>") == "42"
+    # a non-ATOM gets the SUBR's own banner, not a Python error
+    assert _outcome(c_ip, "<CG 5>") == _outcome(i_ip, "<CG 5>")
+
+
+# --- the "TUPLE" argument-list marker --------------------------------------
+
+TUPLE_CASES = [
+    ('<DEFINE TP (A "TUPLE" T) <LENGTH .T>>', "TP",
+     ["<TP 1>", "<TP 1 2 3>", "<TP>"]),
+    ('<DEFINE TS ("TUPLE" T) <+ !.T>>', "TS", ["<TS 1 2 3>", "<TS>"]),
+    # OPTIONAL absorbs first, then "TUPLE" takes what is left
+    ('<DEFINE TO (A "OPTIONAL" (B 9) "TUPLE" T) (.A .B <LENGTH .T>)>', "TO",
+     ["<TO 1>", "<TO 1 2>", "<TO 1 2 3 4>"]),
+    ('<DEFINE TT ("TUPLE" T) <TYPE .T>>', "TT", ["<TT 1 2>"]),
+    ('<DEFINE TL ("TUPLE" T) <LEGAL? .T>>', "TL", ["<TL 1 2>"]),
+    # "TUPLE" then "AUX"
+    ('<DEFINE TA ("TUPLE" T "AUX" (N 3)) <+ <LENGTH .T> .N>>', "TA",
+     ["<TA 1 2>"]),
+]
+
+
+@pytest.mark.parametrize("defn,name,calls", TUPLE_CASES,
+                         ids=[c[1] for c in TUPLE_CASES])
+def test_tuple_parameter_agrees_with_interpreted(defn, name, calls):
+    """9.2's "TUPLE": the remaining arguments as a TUPLE.  Built through the
+    interpreter's own `eval._stack_tuple`, so 9.2.1's storage rule is shared --
+    the TUPLE is a VIEW of tuple-stack words, and the compiled body runs under
+    a try/finally that pops the stack pointer and marks its activation dead."""
+    i_ip, c_ip = _ip(), _ip()
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    c_ip.setg(name, pycomp.compile_function(c_ip, c_ip.gval(name), name))
+    for call in calls:
+        assert _outcome(c_ip, call) == _outcome(i_ip, call), call
+
+
+# --- FREE variables: read and written through the binding stack ------------
+
+def test_a_free_lval_reads_the_dynamic_binding():
+    """A variable this FUNCTION does not bind has no Python local to be, so it
+    is read at run time from the interpreter's binding stack -- which is what
+    interpreted code does, and what the era compiler does for a SPECIAL.
+
+    Refusing these was over-strict, and the cost showed only on a corpus
+    WRITTEN to be compiled: 131 of mdllib's 386 FUNCTIONs refused on this alone
+    (.OBLIST, .OUTCHAN, .FAMILY), against 4 in Zork."""
+    i_ip, c_ip = _ip(), _ip()
+    defn = "<DEFINE FR () .FREEV>"
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    c_ip.setg("FR", pycomp.compile_function(c_ip, c_ip.gval("FR"), "FR"))
+    for call in ("<PROG ((FREEV 7)) <FR>>", "<FR>"):
+        assert _outcome(c_ip, call) == _outcome(i_ip, call), call
+
+
+def test_a_free_set_assigns_the_dynamic_binding():
+    i_ip, c_ip = _ip(), _ip()
+    defn = "<DEFINE FW () <SET FREEW 3>>"
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    c_ip.setg("FW", pycomp.compile_function(c_ip, c_ip.gval("FW"), "FW"))
+    call = "<PROG ((FREEW 0)) <FW> .FREEW>"
+    assert _outcome(c_ip, call) == _outcome(i_ip, call) == "3"
+
+
+def test_a_compiled_binders_local_is_still_invisible_to_a_free_read():
+    """The boundary, pinned as a DECISION rather than left as a surprise.
+
+    ch5: an UNSPECIAL local is "available only to the RSUBR in which [it is]
+    declared".  So when the BINDER is compiled, its parameter is a Python local
+    and a free `.XV` elsewhere does not find it -- interpreted gives 5, compiled
+    gives UNBOUND-VARIABLE.  Era-correct.
+
+    Worth stating precisely: the divergence comes from compiling the BINDER, not
+    the reader.  An interpreted reader would fail the same way against a
+    compiled binder, so compiling free reads adds no new exposure -- it is the
+    same ch5 rule seen from the other side."""
+    i_ip, c_ip = _ip(), _ip()
+    for ip in (i_ip, c_ip):
+        pymdl.evaluate_str("<DEFINE G () .XV>", ip)
+        pymdl.evaluate_str("<DEFINE F (XV) <G>>", ip)
+    for nm in ("G", "F"):
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+    assert _outcome(i_ip, "<F 5>") == "5"
+    assert _outcome(c_ip, "<F 5>") == "ERROR LVAL of unbound atom: XV"
+
+
+def test_a_computed_lval_reads_the_atom_at_run_time():
+    """`.<form>` -- the mirror of the `,.X` computed GVAL.  9 of mdllib's
+    refusals, and nothing to do with SPECIAL."""
+    i_ip, c_ip = _ip(), _ip()
+    defn = "<DEFINE CL (A) .<1 .A>>"
+    pymdl.evaluate_str(defn, i_ip)
+    pymdl.evaluate_str(defn, c_ip)
+    c_ip.setg("CL", pycomp.compile_function(c_ip, c_ip.gval("CL"), "CL"))
+    for call in ("<PROG ((Q 9)) <CL (Q)>>", "<CL (5)>"):
+        assert _outcome(c_ip, call) == _outcome(i_ip, call), call
+    # the non-ATOM case is the SUBR's own banner, not a Python error
+    assert "NON-ATOMIC-ARGUMENT" in _outcome(i_ip, "<CL (5)>")
+
+
+# --- SPECIAL: the one kind of local that IS published ----------------------
+
+def test_a_special_local_is_bound_on_the_control_stack():
+    """ch5: "SPECIAL variables are bound on the control stack, just as all
+    variables are in interpreted code" -- which is what makes them visible to a
+    callee.  An UNSPECIAL local stays a Python local and is not.
+
+    Not academic: mdllib's purity.mud DECLares `(CHN) <SPECIAL <OR CHANNEL
+    FALSE>>` precisely so its callees can read `.CHN`, and compiling CHN as a
+    Python local made the library's own tests fail with "LVAL of unassigned
+    atom: CHN"."""
+    i_ip, c_ip = _ip(), _ip()
+    defs = ["<DEFINE G () .XV>",
+            "<DEFINE FS (XV) #DECL ((XV) <SPECIAL FIX>) <G>>",
+            "<DEFINE FU (XV) #DECL ((XV) FIX) <G>>"]
+    for ip in (i_ip, c_ip):
+        for d in defs:
+            pymdl.evaluate_str(d, ip)
+    for nm in ("G", "FS", "FU"):
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+    # SPECIAL: the callee sees it, compiled exactly as interpreted
+    assert _outcome(c_ip, "<FS 5>") == _outcome(i_ip, "<FS 5>") == "5"
+    # UNSPECIAL: it does not -- ch5's rule, and era-correct
+    assert _outcome(i_ip, "<FU 5>") == "5"
+    assert "unbound" in _outcome(c_ip, "<FU 5>").lower()
+
+
+def test_a_special_local_is_unbound_again_on_exit():
+    """The binding is pushed on entry and popped in a finally, BY ID, so it
+    cannot outlive the call or take a later binding out from under someone."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE FS (XV) #DECL ((XV) <SPECIAL FIX>) .XV>", ip)
+    ip.setg("FS", pycomp.compile_function(ip, ip.gval("FS"), "FS"))
+    assert ev(ip, "<FS 5>") == "5"
+    assert ev(ip, "<BOUND? XV>") == "#FALSE ()"      # gone again
+    # and it unwinds even when the body errors
+    pymdl.evaluate_str("<DEFINE FE (XV) #DECL ((XV) <SPECIAL FIX>) <+ .XV \"x\">>", ip)
+    ip.setg("FE", pycomp.compile_function(ip, ip.gval("FE"), "FE"))
+    with pytest.raises(MDLError):
+        ev(ip, "<FE 5>")
+    assert ev(ip, "<BOUND? XV>") == "#FALSE ()"
+
+
+def test_a_special_local_may_be_named_by_the_forms_that_need_it():
+    """Because a SPECIAL local is on the stack, the refusals that exist for
+    UNSPECIAL ones do not apply to it: <ASSIGNED? X> answers about the real
+    binding, and an FSUBR argument naming it is closed."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        '<DEFINE SA (XV) #DECL ((XV) <SPECIAL FIX>) <ASSIGNED? XV>>', ip)
+    ip.setg("SA", pycomp.compile_function(ip, ip.gval("SA"), "SA"))
+    assert ev(ip, "<SA 5>") == "T"

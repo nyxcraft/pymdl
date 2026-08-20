@@ -42,6 +42,20 @@ from .subrs.arith import _HALF, wrap_fix as _wrap
 from .subrs.pred import TRUE as _TRUE
 
 
+class Source:
+    """What `python_source` produces.
+
+    An object rather than a widening tuple: this grew from 3 fields to 5 as
+    DECL enforcement and inner-PROG DECLs arrived, and each time every caller's
+    positional unpack broke at run time instead of at the edit."""
+
+    __slots__ = ("src", "consts", "params", "decls", "decl_tables")
+
+    def __init__(self, src, consts, params, decls, decl_tables):
+        self.src, self.consts, self.params = src, consts, params
+        self.decls, self.decl_tables = decls, decl_tables
+
+
 class Unsupported(Exception):
     """This form is outside the compiled subset; leave the FUNCTION interpreted."""
 
@@ -88,6 +102,17 @@ def _decl_args(interp, decls, pairs):
         pat = decls.get(nm)
         if pat is not None and not matches(interp, val, pat):
             raise type_mismatch(T.Atom(nm), pat, val, "EVAL")
+
+
+def _decl_set(interp, pat, name, val):
+    """Check a <SET> against the binder's #DECL Pattern, blaming SET as
+    `control.s_set` does.  Same matcher and same error builder."""
+    if not getattr(interp, "enforce_decl", False):
+        return val
+    from .decl import matches, type_mismatch
+    if not matches(interp, val, pat):
+        raise type_mismatch(T.Atom(name), pat, val, "SET")
+    return val
 
 
 def _decl_value(interp, decls, val):
@@ -278,6 +303,23 @@ class _Gen:
         self.lines = []
         self.tmp = 0
         self.tags = []                    # enclosing PROG/REPEAT activations
+        self.decl_tables = []             # parsed #DECLs of inner PROG/REPEATs
+        # #DECL scopes parallel to `scopes`.  A PROG's bindings are NOT checked
+        # when bound -- <PROG (SLEN) #DECL ((SLEN) FIX) 1> is fine interpreted --
+        # but a mid-body <SET> IS (control.py: "DECL-CHECK on: honor the active
+        # ..."), so the patterns have to be reachable from `set_`.
+        self.decl_scopes = [{}]
+        # names bound HERE but living on the interpreter's control stack
+        # because their #DECL says <SPECIAL ...>; reads and writes of these go
+        # through the stack, exactly as a free reference does
+        self.specials = set()
+
+    def decl_for(self, name):
+        """The innermost #DECL Pattern covering *name*, or None."""
+        for i in range(len(self.scopes) - 1, -1, -1):
+            if name in self.scopes[i]:
+                return self.decl_scopes[i].get(name)
+        return None
 
     def lookup(self, name):
         for sc in reversed(self.scopes):
@@ -292,6 +334,11 @@ class _Gen:
         reference area does."""
         self.consts.append(obj)
         return "K[%d]" % (len(self.consts) - 1)
+
+    def k_decls(self, decls):
+        """A parsed #DECL table referenced by index, like a constant."""
+        self.decl_tables.append(decls)
+        return "DT[%d]" % (len(self.decl_tables) - 1)
 
     def name(self):
         self.tmp += 1
@@ -415,9 +462,9 @@ class _Gen:
                               % getattr(head, "type_name", type(head).__name__))
         op, rest = head.name, items[1:]
         if op == "LVAL":
-            return self.lval(rest)
+            return self.lval(rest, indent)
         if op == "GVAL":
-            return self.gval(rest)
+            return self.gval(rest, indent)
         if op == "COND":
             return self.cond(rest, indent)
         if op in ("PROG", "REPEAT"):
@@ -471,20 +518,48 @@ class _Gen:
             raise Unsupported(op)
         return self.call(op, rest, indent, form, head.oblist)
 
-    def lval(self, rest):
+    def lval(self, rest, indent=1):
+        if len(rest) == 1 and not isinstance(rest[0], T.Atom):
+            # `.<form>` -- the ATOM is COMPUTED, so the binding is looked up at
+            # run time.  Mirror of the computed GVAL; mdllib uses it to read a
+            # variable whose name it was handed.
+            return "_lvatom(interp, %s)" % self.expr(rest[0], indent)
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("LVAL of a non-ATOM")
         nm = rest[0].name
+        if nm in self.specials:
+            return "_lvfree(interp, %r)" % nm
         py = self.lookup(nm)
         if py is None:
-            # a local this function did not bind: the interpreter's binding
-            # stacks own it, so it is not a Python local
-            raise Unsupported("LVAL of a local this function does not bind: %s" % nm)
+            # A FREE reference -- a variable this function does not bind.  There
+            # is no Python local for it because there is no binding here to make
+            # one from, so it is read at run time from the interpreter's binding
+            # stack, which is exactly what interpreted code does and what the
+            # era compiler does for a SPECIAL variable.
+            #
+            # This is NOT the unspecial-locals divergence.  That one is about
+            # OUR locals being invisible to others; this is about reading
+            # someone else's binding, which the stack has.  If the binder is
+            # itself compiled and left its variable UNSPECIAL, this read does
+            # not find it -- and neither would era-compiled code, for the same
+            # reason.
+            #
+            # 131 of mdllib's 386 FUNCTIONs refused on this alone (.OBLIST,
+            # .OUTCHAN, .FAMILY ...), against 4 in Zork: the library is written
+            # to be compiled and uses SPECIAL variables, Zork is not and does
+            # not.
+            return "_lvfree(interp, %r)" % nm
         if py in self.unassignable:
             return "_ckasn(interp, %s, %r)" % (py, nm)
         return py
 
-    def gval(self, rest):
+    def gval(self, rest, indent=1):
+        if len(rest) == 1 and not isinstance(rest[0], T.Atom):
+            # `,.FN` is <GVAL <LVAL FN>>: the ATOM is COMPUTED, so the read
+            # happens at run time.  Zork's DA and FIND-ROOM do this to look a
+            # global up by a name they were handed.
+            inner = self.expr(rest[0], indent)
+            return "_gvatom(interp, %s)" % inner
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("GVAL of a non-ATOM")
         # the OBLIST is part of the identity: ,LOOK!-WORDS and ,LOOK are
@@ -568,6 +643,21 @@ class _Gen:
         bindspec, body = rest[0], list(rest[1:])
         if not isinstance(bindspec, (T.List, T.Form)):
             raise Unsupported("binding list")
+        # A #DECL in a PROG/REPEAT body is a DECLARATION, not a form to
+        # evaluate -- `control._run_prog` pulls it out the same way.  Compiling
+        # it as a value was a real defect: it reached `structure()` and got
+        # refused as "retyped LIST literal", which is why 7 of Zork's FUNCTIONs
+        # (RDCOM, DO-RESTORE, ...) refused for a reason that named the wrong
+        # thing entirely.
+        prog_decls = {}
+        kept = []
+        for b in body:
+            if getattr(b, "type_name", None) == "DECL":
+                from .decl import parse_decl
+                prog_decls.update(parse_decl(b) or {})
+            else:
+                kept.append(b)
+        body = kept
         if not body:
             raise Unsupported("empty body")
         tag, out = self.name(), self.name()
@@ -577,10 +667,12 @@ class _Gen:
         # initialiser, exactly as the interpreter does
         scope = {}
         self.scopes.append(scope)
+        self.decl_scopes.append(prog_decls)
         try:
             self._bindings(bindspec, scope, indent)
         except Exception:
             self.scopes.pop()             # every refusal path unwinds the scope
+            self.decl_scopes.pop()
             raise
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
@@ -598,6 +690,7 @@ class _Gen:
                 self.emit(indent + 3, "break")
         finally:
             self.scopes.pop()
+            self.decl_scopes.pop()
             self.tags.pop()
         self.emit(indent + 2, "except _Again as _a:")
         self.emit(indent + 3, "if _a.tag is not %s:" % tag)
@@ -616,10 +709,22 @@ class _Gen:
         if len(rest) != 2 or not isinstance(rest[0], T.Atom):
             raise Unsupported("SET of a non-ATOM")
         py = self.lookup(rest[0].name)
-        if py is None:
-            raise Unsupported("SET of a local this function does not bind: %s"
-                              % rest[0].name)
         v = self.expr(rest[1], indent)
+        if rest[0].name in self.specials:
+            return "_setfree(interp, %r, %s)" % (rest[0].name, v)
+        if py is None:
+            # the same rule as a free LVAL: assign the dynamic binding, through
+            # the SUBR so the #DECL check, SPECIAL-CHECK and the era's own
+            # error banners all apply
+            return "_setfree(interp, %r, %s)" % (rest[0].name, v)
+        pat = self.decl_for(rest[0].name)
+        if pat is not None:
+            # 14.7.1: with DECL checking on, a <SET> is checked against the
+            # binder's #DECL -- interpreted, <PROG ((X 1)) #DECL ((X) FIX)
+            # <SET X "a">> is TYPE-MISMATCH.  (The BINDING itself is not
+            # checked, which is why a bare <PROG (SLEN) #DECL ((SLEN) FIX) ...>
+            # is legal and an entry check here was wrong.)
+            v = "_decl_set(interp, %s, %r, %s)" % (self.k(pat), rest[0].name, v)
         self.emit(indent, "%s = %s" % (py, v))
         return py
 
@@ -687,7 +792,11 @@ class _Gen:
                 return False
             if op in ("LVAL", "SET", "SETLOC", "UNASSIGN") and len(items) > 1 \
                     and isinstance(items[1], T.Atom):
-                if self.lookup(items[1].name) is not None:
+                # a SPECIAL local IS on the control stack, so an interpreted
+                # sub-form or a FUNCTION literal can see it -- that is what
+                # declaring it SPECIAL is FOR
+                if (items[1].name not in self.specials
+                        and self.lookup(items[1].name) is not None):
                     return False
         return all(self._closed(it) for it in items)
 
@@ -705,7 +814,8 @@ class _Gen:
         # the same one open-coded arithmetic has for a redefined +.
         if op in self._BINDING_SUBRS:
             for a in rest:
-                if isinstance(a, T.Atom) and self.lookup(a.name) is not None:
+                if (isinstance(a, T.Atom) and a.name not in self.specials
+                        and self.lookup(a.name) is not None):
                     raise Unsupported("%s of a local this function binds" % op)
         cur = self.interp.gvals.get((op, oblist)) if self.interp else None
         if getattr(cur, "type_name", None) == "FSUBR":
@@ -756,10 +866,12 @@ class _ArgSpec:
 
     def __init__(self):
         self.required, self.optional, self.aux = [], [], []
+        self.tuple_name = None            # "TUPLE": the rest, as a TUPLE
 
     @property
     def names(self):
         return (list(self.required) + [n for n, _ in self.optional]
+                + ([self.tuple_name] if self.tuple_name else [])
                 + [n for n, _ in self.aux])
 
 
@@ -784,7 +896,7 @@ def _params(arglist):
             if a.value not in _MARKERS:
                 raise Unsupported('argument-list marker "%s"' % a.value)
             m = _MARKER_ALIAS.get(a.value, a.value)
-            if m not in ("OPTIONAL", "AUX"):
+            if m not in ("OPTIONAL", "AUX", "TUPLE"):
                 raise Unsupported('argument-list marker "%s"' % a.value)
             mode = m
             continue
@@ -799,6 +911,12 @@ def _params(arglist):
             # aux list is being bound (eval._eval_param_init); compiling one as
             # an ordinary call would reach the dummy and error NOT-IN-AUX-LIST
             raise Unsupported("a TUPLE/ITUPLE initialiser")
+        if mode == "TUPLE":
+            if default is not None or spec.tuple_name is not None:
+                raise Unsupported('a "TUPLE" parameter with an initialiser')
+            spec.tuple_name = name
+            mode = "required"             # 9.2: only AUX may follow
+            continue
         if mode == "required":
             if default is not None:
                 raise Unsupported("a required parameter with an initialiser")
@@ -826,7 +944,7 @@ def _typename(obj):
 
 
 def python_source(interp, fn, name="PYCOMP"):
-    """(source, constants, params) for FUNCTION *fn*, or raise Unsupported."""
+    """A `Source` for FUNCTION *fn*, or raise Unsupported."""
     if not isinstance(fn, T.Function):
         raise Unsupported("not a FUNCTION")
     spec = _params(fn.arglist)
@@ -846,11 +964,15 @@ def python_source(interp, fn, name="PYCOMP"):
     if not body:
         raise Unsupported("empty body")
     g = _Gen([], interp)
+    g.decl_scopes[0] = decls          # the FUNCTION's own #DECL, outermost
     nreq, nopt = len(spec.required), len(spec.optional)
     # 9.2: too few is an error; too many is an error too (primit.mcr310's TMA
     # -- surplus arguments are NOT silently dropped) once OPTIONAL has absorbed
     # what it can.
-    if nopt:
+    if spec.tuple_name:
+        # a "TUPLE" absorbs everything left, so there is no upper bound
+        g.emit(1, "if len(args) < %d:" % nreq)
+    elif nopt:
         g.emit(1, "if len(args) < %d or len(args) > %d:" % (nreq, nreq + nopt))
     else:
         g.emit(1, "if len(args) != %d:" % nreq)
@@ -874,6 +996,12 @@ def python_source(interp, fn, name="PYCOMP"):
             v = g.expr(default, 2)
             g.emit(2, "%s = %s" % (py, v))
         scope[p] = py
+    if spec.tuple_name:
+        py = "L_%s" % _pyname(spec.tuple_name)
+        g.emit(1, "_act = _activation()")
+        g.emit(1, "_tsp = interp.__dict__.get('_tuple_sp', 0)")
+        g.emit(1, "%s = _mktuple(interp, args[%d:], _act)" % (py, nreq + nopt))
+        scope[spec.tuple_name] = py
     for p, default in spec.aux:
         py = "L_%s" % _pyname(p)
         if default is None:
@@ -883,6 +1011,14 @@ def python_source(interp, fn, name="PYCOMP"):
             v = g.expr(default, 1)
             g.emit(1, "%s = %s" % (py, v))
         scope[p] = py
+    # ch5: a local whose #DECL says <SPECIAL ...> is bound on the CONTROL
+    # STACK, so callees can see it.  Bound after all the Python locals so an
+    # initialiser still reads the ones to its left as plain locals.
+    specials = [n for n in spec.names if _is_special(decls.get(n))]
+    for n in specials:
+        g.emit(1, "_b_%s = _pushb(interp, %r, L_%s)"
+               % (_pyname(n), n, _pyname(n)))
+        g.specials.add(n)
     if decls:
         # every BOUND name is checked, not just the arguments -- decl.check_args
         # walks `bound_names`, which includes AUX -- and an UNASSIGNED one is
@@ -890,16 +1026,30 @@ def python_source(interp, fn, name="PYCOMP"):
         pairs = ", ".join("(%r, L_%s)" % (p, _pyname(p)) for p in spec.names)
         g.emit(1, "_decl_args(interp, DECLS, (%s%s))"
                % (pairs, "," if len(spec.names) == 1 else ""))
+    # A "TUPLE" parameter is a view of tuple-stack words, so the body runs
+    # under a try/finally that pops the stack pointer and marks the TUPLE's
+    # activation dead -- 9.2.1's lifetime, which is what makes <LEGAL? .T>
+    # answer #FALSE afterwards.  Only emitted when there IS such a parameter.
+    bi = 2 if (spec.tuple_name or specials) else 1
+    if spec.tuple_name or specials:
+        g.emit(1, "try:")
     for b in body[:-1]:
-        v = g.expr(b, 1)
-        g.emit(1, v if v.startswith("_t") else "_ = %s" % v)
-    last = g.expr(body[-1], 1)
+        v = g.expr(b, bi)
+        g.emit(bi, v if v.startswith("_t") else "_ = %s" % v)
+    last = g.expr(body[-1], bi)
     if decls:
-        g.emit(1, "return _decl_value(interp, DECLS, %s)" % last)
+        g.emit(bi, "return _decl_value(interp, DECLS, %s)" % last)
     else:
-        g.emit(1, "return %s" % last)
+        g.emit(bi, "return %s" % last)
+    if spec.tuple_name or specials:
+        g.emit(1, "finally:")
+        if spec.tuple_name:
+            g.emit(2, "_act.dead = True")
+            g.emit(2, "interp._tuple_sp = _tsp")
+        for n in reversed(specials):         # unwind in reverse binding order
+            g.emit(2, "_popb(interp, %r, _b_%s)" % (n, _pyname(n)))
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
-    return src, g.consts, params, decls
+    return Source(src, g.consts, params, decls, g.decl_tables)
 
 
 def _arity(name, got, want):
@@ -912,6 +1062,85 @@ def _evalform(interp, form):
     cannot compile but has PROVEN independent of this function's locals."""
     from . import eval as _ev
     return _ev.evaluate(interp, form)
+
+
+def _mktuple(interp, vals, act):
+    """A "TUPLE" parameter's value, through the interpreter's own
+    `eval._stack_tuple` -- so 9.2.1's storage rule is shared rather than
+    reimplemented: the TUPLE is a VIEW of tuple-stack words, and one that
+    outlives its frame reads whatever later frames put there.
+
+    `act` is the Activation the TUPLE belongs to; marking it dead on exit is
+    what makes <LEGAL? .T> answer #FALSE afterwards, as it does interpreted."""
+    from .eval import _stack_tuple
+    t = _stack_tuple(interp, list(vals))
+    t._activation = act
+    t._param_tuple = True
+    return t
+
+
+def _activation():
+    """A bare Activation, only so a "TUPLE" parameter has something to die
+    with.  Compiled code publishes no PROG activation (round 50), and this one
+    is not published either -- it is a lifetime marker, not a transfer target."""
+    from .eval import Activation
+    return Activation(None)
+
+
+def _is_special(pat):
+    """True if a #DECL Pattern wraps its type in <SPECIAL ...>."""
+    return (isinstance(pat, T.Form) and pat.items
+            and isinstance(pat.items[0], T.Atom)
+            and pat.items[0].name == "SPECIAL")
+
+
+def _pushb(interp, name, value):
+    """Bind a SPECIAL local on the interpreter's control stack.
+
+    ch5: "SPECIAL variables are bound on the control stack, just as all
+    variables are in interpreted code" -- which is what makes them visible to a
+    callee, an FSUBR argument or a FUNCTION literal.  An UNSPECIAL local stays a
+    Python local and is visible only here.
+
+    Not optional for real library code: mdllib's purity.mud DECLares
+    `(CHN) <SPECIAL <OR CHANNEL FALSE>>` precisely so its callees can read
+    `.CHN`, and compiling CHN as a Python local made the library's own tests
+    fail with "LVAL of unassigned atom: CHN"."""
+    return interp.bind(name, value)
+
+
+def _popb(interp, name, bid):
+    interp.unbind(name, bid)                 # by ID: see env.bind's docstring
+
+
+def _lvatom(interp, atom):
+    """<LVAL <form>> -- the ATOM is computed, so the lookup is at run time.
+    Through the SUBR, so a non-ATOM gets the era's banner."""
+    from .subrs.control import s_lval
+    return s_lval(interp, [atom])
+
+
+def _lvfree(interp, name):
+    """Read a FREE variable -- one this compiled function does not bind -- from
+    the interpreter's binding stack, through the SUBR so the ch21.8.9 READ
+    monitor and the era's UNBOUND/UNASSIGNED banners are the interpreter's."""
+    from .subrs.control import s_lval
+    return s_lval(interp, [T.Atom(name)])
+
+
+def _setfree(interp, name, val):
+    """Assign a FREE variable, through the SUBR so the active #DECL, the
+    SPECIAL-CHECK path and the error banners are all the interpreter's."""
+    from .subrs.control import s_set
+    return s_set(interp, [T.Atom(name), val])
+
+
+def _gvatom(interp, atom):
+    """<GVAL <form>> -- the ATOM is computed, so the lookup is at run time.
+    Goes through the SUBR's own argument check so a non-ATOM gets the banner
+    the interpreter gives, rather than a Python AttributeError."""
+    from .subrs.control import s_gval
+    return s_gval(interp, [atom])
 
 
 def _ckasn(interp, val, name):
@@ -932,7 +1161,8 @@ def compile_function(interp, fn, name="PYCOMP"):
     Raises `Unsupported` for anything outside the subset, so a caller can leave
     the FUNCTION interpreted -- ch5.1.1's "failures stay unchanged in the
     output"."""
-    src, consts, _params_, decls = python_source(interp, fn, name)
+    r = python_source(interp, fn, name)
+    src, consts, decls, decl_tables = r.src, r.consts, r.decls, r.decl_tables
     ns = {"T": T, "K": consts, "_call": _call, "_gv": _gv, "_true": _true,
           "_arity": _arity, "FALSE": T.False_(), "MDLError": MDLError,
           "_ret": _ret, "_again": _again, "_Return": _Return, "_Again": _Again,
@@ -943,7 +1173,11 @@ def compile_function(interp, fn, name="PYCOMP"):
           "_decl_args": _decl_args, "_decl_value": _decl_value,
           "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,
           "_evalform": _evalform,
-          "DECLS": decls, "TRUE": _TRUE}
+          "DECLS": decls, "DT": decl_tables, "_gvatom": _gvatom,
+          "_mktuple": _mktuple, "_activation": _activation,
+          "_decl_set": _decl_set, "_lvfree": _lvfree, "_setfree": _setfree,
+          "_lvatom": _lvatom, "_pushb": _pushb, "_popb": _popb,
+          "TRUE": _TRUE}
     try:
         exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)   # noqa: S102
     except SyntaxError as e:                     # a generator bug, not a user's
