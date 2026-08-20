@@ -1089,3 +1089,25 @@ def test_a_special_local_may_be_named_by_the_forms_that_need_it():
         '<DEFINE SA (XV) #DECL ((XV) <SPECIAL FIX>) <ASSIGNED? XV>>', ip)
     ip.setg("SA", pycomp.compile_function(ip, ip.gval("SA"), "SA"))
     assert ev(ip, "<SA 5>") == "T"
+
+
+def test_a_bare_return_answers_t():
+    """<PROG () <RETURN>> is T, not #FALSE (the 55: <TYPE ...> -> ATOM).
+
+    Emitting FALSE was a real mis-compile and an expensive one to SEE: it
+    surfaced far from the cause, as 23 TYPE-MISMATCHes across the suite, because
+    npck.mud's ENDPACKAGE ends two COND arms with a bare <RETURN> under a
+    `(VALUE) ATOM` DECL.  Found only by RUNNING compiled code
+    (PYMDL_PYCOMPILE_ALL), not by any coverage measure."""
+    i_ip, c_ip = _ip(), _ip()
+    for defn in ("<DEFINE BR () <PROG () <RETURN>>>",
+                 "<DEFINE BR2 () <REPEAT () <RETURN>>>",
+                 # and still the given value when there is one
+                 "<DEFINE BR3 () <PROG () <RETURN 9>>>"):
+        nm = defn.split()[1]
+        pymdl.evaluate_str(defn, i_ip)
+        pymdl.evaluate_str(defn, c_ip)
+        c_ip.setg(nm, pycomp.compile_function(c_ip, c_ip.gval(nm), nm))
+        assert _outcome(c_ip, "<%s>" % nm) == _outcome(i_ip, "<%s>" % nm), defn
+    assert ev(i_ip, "<BR>") == "T"
+    assert ev(i_ip, "<TYPE <BR>>") == "ATOM"

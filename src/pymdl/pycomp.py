@@ -735,7 +735,13 @@ class _Gen:
             raise Unsupported("RETURN outside a compiled PROG/REPEAT")
         if len(rest) > 1:
             raise Unsupported("RETURN with an explicit activation")
-        v = self.expr(rest[0], indent) if rest else "FALSE"
+        # a BARE <RETURN> answers T, not #FALSE (the 55: <PROG () <RETURN>>
+        # -> T, <TYPE ...> -> ATOM).  Emitting FALSE here was a real
+        # mis-compile, and an expensive one to see: npck.mud's ENDPACKAGE ends
+        # two of its COND arms with a bare <RETURN> under a `(VALUE) ATOM`
+        # DECL, so the wrong constant surfaced far away as TYPE-MISMATCH -- 23
+        # of them across the suite, from this one word.
+        v = self.expr(rest[0], indent) if rest else "TRUE"
         return "_ret(%s, %s)" % (v, self.tags[-1])
 
     def again(self, rest):

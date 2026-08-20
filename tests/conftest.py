@@ -16,3 +16,27 @@ import os
 # and thief move -- is the same on every run
 os.environ.setdefault("PYMDL_DSKDATE", str(
     ((2017 - 1900) << 27) | (7 << 23) | (14 << 18) | 0))
+
+
+import pytest
+
+# Files that must NOT run under PYMDL_PYCOMPILE_ALL, and why.  Without this the
+# compile-everything bar reports 118 failures that say nothing about the
+# compiler:
+#
+#   test_pycomp / test_embed -- SELF-REFERENTIAL.  They compile a FUNCTION
+#     themselves and compare it against an interpreted one; with the global hook
+#     on, the "interpreted" side is compiled too, so the differential compares
+#     compiled with compiled and the refusal tests are handed RSUBRs (88 of the
+#     failures were literally `Unsupported: not a FUNCTION`).
+#
+#   test_mudbug -- BY DESIGN.  Compiled code is not steppable by DEBUGR: a
+#     compiled PROG publishes no activation for the interpreter to find, which
+#     is why the era could not step compiled code either (round 50).
+_NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py")
+
+
+@pytest.fixture(autouse=True)
+def _pycompile_exemptions(request, monkeypatch):
+    if request.node.path.name in _NO_PYCOMPILE:
+        monkeypatch.delenv("PYMDL_PYCOMPILE_ALL", raising=False)
