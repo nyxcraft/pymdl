@@ -277,3 +277,44 @@ have MDL SOURCE in the archive, so an interpreted era compiler is possible in
 principle -- the four `ncompi` modules with no source anywhere (gdrive, ncacs,
 ninf, snmset) are what stands in the way, and whether they are reachable at all
 is unmeasured.
+
+## Basing it on PCOMP: what the era compiler actually needs
+
+Direction (user): *"you should probably be basing things on pcomp"* -- and the
+compiler's own load file is the authority on what the compiler IS.
+`~/muddle/<mdl.comp>/pcomp.load.13` (175 lines) FLOADs **eight** binaries:
+
+| binary | MDL source? | where |
+|---|---|---|
+| ASSEM.FBIN | yes | `muddle/<mdl.int>/assem.all.7` |
+| ATOSQ.NBIN | yes | `muddle/<mdl.comp>/atosq.mud.1` |
+| CONNECT-DIR.NBIN | yes | `100332/compil/connect-dir.mud.2` |
+| POPWR2.FBIN | yes | **inside `cargen.mud`**, 7 lines |
+| COMPDE.FBIN | yes | `muddle/<mdl.comp>/compde.mud.32` |
+| PRIMHK.NBIN | yes | `7005401/compil/primhk.1` |
+| WOFCH.FBIN | **no** | a PCODE providing `SNAME-SETTER` |
+| BIGANA.FBIN | **no** | appears only in load files |
+
+**Six of eight have source, and the two that do not are both already solved.**
+
+- `WOFCH` provides `SNAME-SETTER`, and pymdl implements `SNAME` natively.
+- `BIGANA` (and `COMPDE.FBIN`) are glued bundles of the analysis modules that
+  the very next line of pcomp.load USEs by name -- `<USE "PASS1" "CODGEN"
+  "SYMANA" ...>`.  The evidence they are redundant is direct:
+  `tools/era_compiler.py` loads neither and still passes **14/14** on both bars.
+
+A method note that cost a wrong answer first: `POPWR2` was filed as "no source
+anywhere" because the search was by FILENAME, and its definition lives INSIDE
+`cargen.mud`.  Searching for `<DEFINE POPWR2` found it at once.  Verified
+interpreted -- `<POPWR2 1024>` is 10, `<POPWR2 7>` is `#FALSE ()` -- so it is
+seven lines of pure MDL, not assembly.
+
+The same correction applies to the four `ncompi` modules earlier called
+source-less (gdrive, ncacs, ninf, snmset): they appear in **neither** PCOMP's
+manifest nor `era_compiler.py`'s BUILD/BINARIES, so the compiler never loads
+them and there is nothing there to convert.
+
+**So: nothing in the era compiler is un-convertible.**  The path to an
+interpreted PCOMP is to load ASSEM, ATOSQ, CONNECT-DIR, POPWR2, COMPDE and
+PRIMHK from their sources, and to satisfy `SNAME-SETTER` natively.  Not built
+yet; the obstacle was never missing source.
