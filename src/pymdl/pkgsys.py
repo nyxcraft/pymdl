@@ -454,6 +454,22 @@ def _autoload_1(interp, name, check=None):
     their deps/pre-setup), the pymac (compiled) catalog, the LUP text
     catalog, and finally explicit ``_package_dirs`` / the vendored tree."""
     from . import mudbug, pymaclib
+    # PREFER THE PYMAC.  A pymac is this machine's COMPILED code -- the peer of
+    # an era FBIN, not a shim (the pymac peer doctrine) -- so preferring it is
+    # the same instinct that puts "FBIN" first in L-SECOND-NAMES: take the
+    # compiled form when there is one.  Here it is also the pure-Python one,
+    # which an .fbin can never be: an .fbin has to be EMULATED.
+    #
+    # Ahead of the search path, so a mounted era corpus no longer shadows it.
+    # The era archaeology entry point is unaffected -- load_tool("NLUP") reaches
+    # the authentic package directly and does not come through here.
+    if name in pymaclib.catalog(interp):
+        try:
+            pymaclib.load(interp, name)
+        except Exception:
+            pass
+        if _pkg_atom(interp, name) is not None:
+            return
     bases = (name.lower(), name, name.upper())
     fr = getattr(interp, "_file_root", None)
     default_secs = _second_names(interp)
