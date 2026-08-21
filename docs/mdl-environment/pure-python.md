@@ -318,3 +318,157 @@ them and there is nothing there to convert.
 interpreted PCOMP is to load ASSEM, ATOSQ, CONNECT-DIR, POPWR2, COMPDE and
 PRIMHK from their sources, and to satisfy `SNAME-SETTER` natively.  Not built
 yet; the obstacle was never missing source.
+
+## PCOMP from source: five of eight binaries gone, still 14/14
+
+`EC_SOURCE=1` (or a comma list of leaf names) makes `tools/era_compiler.py`
+stage the MDL SOURCE of a helper under the name its FLOAD asks for, instead of
+the binary.  The loader decides binary-vs-text by CONTENT, so a source file
+named `ASSEM.FBIN` loads as source -- `.nbin` now sniffs too, which changes
+nothing for a real NBIN (they always start with a word marker) and is what lets
+a source file stand in.
+
+Measured one at a time, then together:
+
+| helper | from source | bar |
+|---|---|---|
+| POPWR2.FBIN | its 7 lines inside `cargen.mud` | **14/14** |
+| PRIMHK.NBIN | `7005401/compil/primhk.1` | **14/14** |
+| CONNECT-DIR.NBIN | `100332/compil/connect-dir.mud.2` | **14/14** |
+| ASSEM.FBIN | `muddle/<mdl.int>/assem.all.7` | **14/14** |
+| ATOSQ.NBIN | *native stand-in* (below) | **14/14** |
+| all five together | | **14/14** |
+
+**ATOSQ needed no pymac.**  Its surviving source is PDP-10 ASSEMBLY
+(`<TITLE ATOSQ>`, `<PUSHJ P* IATOSQ>`), so interpreting it is impossible -- but
+"atom to squoze" is `<SPNAME>` then `<SQUOZE>`, and both are pymdl builtins
+already.  So the stand-in is four lines of ordinary MDL over native
+primitives, and it produces real squoze words (`<ATOSQ FOO>` -> 1704000000).
+
+### What is left, and what it cost to learn
+
+- **WOFCH.FBIN** -- supplies `SNAME-SETTER`; pymdl has `SNAME` natively, so the
+  same trick should work.  Untried.
+- **MUDREF.NBIN, NT.NBIN** -- tried and REVERTED.  Both have "source", and both
+  sources are ASSEMBLER (`mudref.mud.1` is `<TITLE MUDREFIN>`); substituting
+  them fails with STORAGE-TYPES-DIFFER.  **Having source is not the same as
+  having MDL**, which is the correction to the survey that started this: the
+  57-of-68 count was of files that are not binaries, not of files that are MDL.
+- **ops.vec / ops.ovec** -- data vectors, not code.
+- **PUREQ.NBIN** -- already a native SUBR.
+- **COMPDE.FBIN / BIGANA.FBIN** -- in pcomp.load but never staged by
+  era_compiler, which passes 14/14 without them.
+
+## Status: the compiler is MDL+Python except for three assembly modules
+
+The goal is not an emulator-free COMPILE -- its output is PDP-10 machine code
+by design, and that is right.  The goal is that **the compiler itself** be MDL
+and Python.  Measured by content on the staged compiler (`EC_SOURCE=all`):
+
+**123 of 128 staged files are text.**  The era binaries remaining are:
+
+| binary | why it stays |
+|---|---|
+| `mudref.nbin` (staged twice) | source is ASSEMBLY (`<TITLE MUDREFIN>`) |
+| `sbrnam.nbin` | source is ASSEMBLY (`<TITLE HACK-NAME>`) |
+| `nt.nbin` | source is ASSEMBLY |
+| ~~`pureq.nbin`~~ | **dropped** -- pymdl has PUREQ as a builtin, so staging it was pointless; 14/14 without it |
+
+`wofch.fbin` is NOT among them: despite the name it is MDL text wrapping a
+`<PCODE "WOFCH">` reference, not machine code.
+
+So **three assembly-only modules** stand between the compiler and being wholly
+MDL+Python, and they are precisely the pymac case: `HACK-NAME` (sbrnam),
+`MUDREFIN` (mudref) and the opcode table (nt).  Each is a short PDP-10 routine
+whose behaviour can be read off its assembly and written in Python, the way
+ATOSQ was written in MDL over native SQUOZE.
+
+Everything else is done: the 50 compiler modules stage from MDL source, five
+helpers were converted (four to their own source, ATOSQ to MDL over native
+primitives), and the bar is 14/14 in all three modes -- linked, `EC_RAW=1`, and
+`EC_SOURCE=all`.
+
+## Three more retired: nt, mudref, and HACK-NAME
+
+Each of the three "assembly-only" modules turned out not to need a Python
+rewrite after all -- the assembly was worth reading, but for what it revealed
+rather than for what it had to become.
+
+**nt.nbin** -- `era_compiler.py`'s own comment said it: the binary must merely
+be PRESENT, because BOPHAC FLOADs it first and a failure aborts the file, "even
+though pymdl's own IOPCS is then installed over its compiled OPCS."  So its only
+real contribution is the `<NEWTYPE OPCODE!-OP WORD>` its source opens with,
+which BOPHAC PRINTTYPEs on the next line.  One line of MDL.  **14/14.**
+
+**mudref.nbin** -- the same shape: a NEWTYPE plus a reader (`<TITLE MUDREFIN>`).
+pymdl supplies the printing side natively (MUDREF-PRINTER), and the reader is
+only reached by input containing MUDREF syntax, which compiling a FUNCTION does
+not.  One line of MDL.  **14/14.**
+
+**sbrnam.nbin** -- fourteen lines of PDP-10 that fetch the word before a SUBR's
+entry point, where MDL keeps its name: `HACK-NAME` is "given a SUBR, return its
+name ATOM".  There is no MDL-level way to ask, which is why it was assembly --
+but in pymdl the name is an attribute.  Added as a builtin, joining SQUOZE,
+SQUOTA, PUREQ, IOPCS and MUDREF-PRINTER as an era compiled-code primitive
+served natively.  `<HACK-NAME ,LENGTH>` is LENGTH.
+
+**pureq.nbin** is no longer staged at all (`_NATIVE_HELPERS`), since PUREQ was
+already a builtin.
+
+## What the staged compiler still contains -- measured, not assumed
+
+    BINARY-CONTENT 5 of 129 files
+      compil/ops.ovec        data: the opcode tables
+      compil/ops.vec         data
+      mudsav/fixup.file      data: the ch19.9 fixup database (symlinked)
+      mudsav/sav.file        data: the pure-mapping database
+      compil/sbrnam.nbin     ** unexplained **
+
+Four of the five are DATA, not code -- opcode tables and the SAV/FIXUP
+databases the compiler reads.
+
+The fifth is an open loose end and is recorded as one: `sbrnam.nbin` is still
+staged by the bar even though `stage_fbins` skips it under EC_SOURCE, which a
+direct call to `stage`/`stage_fbins` confirms.  So the bar reaches it by a route
+I have not found, and the honest statement is that the native HACK-NAME is in
+place and tested while its binary is still being copied in -- not that the
+binary is gone.
+
+A measurement correction worth keeping: the first version of this count tested
+only each file's FIRST byte, which a wrapped FBIN passes (it opens with
+`<PACKAGE ...` and carries binary in its body).  Counting any word-marker byte
+anywhere is what produced the table above.
+
+## ops.vec / ops.ovec: what they are, and that they are load-bearing
+
+**What.** Pure DATA -- the compiler's opcode tables.  BOPHAC's BEGIN-HACK:
+
+    <SETG OPLEN 836>
+    (CH1 <OPEN "READB" "PS:<COMPIL>OPS.VEC">)
+    <READB <SETG OPT  <IUVECTOR ,OPLEN>> .CH1>
+    <READB <SETG OOPT <IUVECTOR ,OPLEN>> .CH2>
+
+Two **836-word uniform vectors** of PDP-10 words, read with `<READB>` (a binary
+read, not a FLOAD) into the globals `OPT` and `OOPT`.  836 words x 5 bytes is
+4180, and the files are 4190.  They are never executed -- a lookup table, not
+code.  The two differ (distinct checksums).
+
+**Where.** `tests/data/pdp10/compiler/7005401/btb/ops.vec` and `ops.ovec`,
+vendored verbatim from `~/mdl-1971-1987/mdl/7005401/btb/` -- tape 7005401,
+sname `BTB;` -- and staged by era_compiler to `compil/ops.vec` /
+`compil/ops.ovec`, where BEGIN-HACK's `OPEN "READB"` finds them.  (Tape 9006260
+also has an `ops.bvec`, which we do not use.)
+
+**And they are load-bearing, contrary to a tempting inference.**  It looks as
+though the CONTENTS cannot matter: pymdl's native IOPCS computes an opcode word
+from the mnemonic itself instead of consulting the tables, and no `.mud` module
+mentions `,OPT` or `,OOPT`.  Tested rather than assumed -- staging 836 ZERO
+words in their place takes the bar from **14 to 0**.  Something reads them (the
+assembler path is the obvious suspect).  Reverted, and the wrong inference is
+recorded here so it is not made again.
+
+So the compiler's remaining era binaries are three, and all three are DATA:
+these two opcode tables, plus `mudsav/sav.file` and `mudsav/fixup.file` (the
+pure-mapping and fixup databases).  `compil/sbrnam.nbin` remains the one open
+loose end -- native HACK-NAME is in place, its binary is still being staged by a
+route not yet found.

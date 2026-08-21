@@ -203,6 +203,19 @@ def stage(root):
                      encoding="latin-1").write(text)
         staged += 1
     for leaf, dest in BINARIES:
+        _want = os.environ.get("EC_SOURCE", "")
+        if _want and leaf in _NATIVE_HELPERS:
+            continue                         # pymdl has it natively
+        if _want and (_want in ("1", "all") or leaf in _want.split(",")):
+            # EC_SOURCE=1: stage the MDL SOURCE under the name the FLOAD asks
+            # for, so the compiler's helpers are INTERPRETED instead of
+            # emulated.  The loader decides binary-vs-text by CONTENT, not by
+            # extension, so a source file named ASSEM.FBIN loads as source.
+            src = _helper_source(leaf)
+            if src is not None:
+                open(os.path.join(root, dest), "w",
+                     encoding="latin-1").write(src)
+                continue
         hits = (sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf))) +
                 sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf + ".*"))))
         if hits:
@@ -250,6 +263,112 @@ FBINS = {m: m + ".fbin" for m in
             comcod nprint case peeph newrep""".split()}
 FBINS["bitana"] = "bits.fbin"          # bits.fbin SETGs BIT-ANA/GETBITS-ANA...
 _NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
+
+
+
+# --- EC_SOURCE: the compiler's binary helpers, from MDL source --------------
+#
+# pcomp.load.13 FLOADs eight binaries.  SIX have MDL source somewhere in the
+# archive -- and POPWR2's lives INSIDE cargen.mud, which is why a search by
+# filename called it source-less.  Of the other two, WOFCH supplies
+# SNAME-SETTER (pymdl has SNAME natively) and BIGANA is a glued bundle of the
+# analysis modules the next line of pcomp.load USEs by name.
+#
+# ATOSQ is the one helper whose surviving "source" is PDP-10 ASSEMBLY
+# (atosq.mud.1 is <TITLE ATOSQ> / <PUSHJ P* IATOSQ> / <MOVSI A* ...>), so it
+# cannot simply be interpreted.  It needs no pymac either: "atom to squoze" is
+# <SPNAME> then <SQUOZE>, and both are pymdl builtins (SQUOZE is the radix-40
+# encoder, SQUOTA the symbol lookup -- they were compiled code on ITS too).
+# So the stand-in is ordinary MDL over the native primitives.
+# nt.nbin exists only so BOPHAC's first FLOAD succeeds: its compiled OPCS is
+# immediately replaced by pymdl's native IOPCS, put into the read table below.
+# So all it needs to contribute is the NEWTYPE its own source opens with --
+# BOPHAC PRINTTYPEs OPCODE!-OP on the next line and needs the type to exist.
+_NT_MDL = "\t<NEWTYPE OPCODE!-OP WORD>\n"
+
+# mudref.nbin, like nt.nbin, is a NEWTYPE plus a reader for that type
+# (<TITLE MUDREFIN>).  pymdl supplies the printing side natively
+# (MUDREF-PRINTER); the reader is only reached by input that actually contains
+# MUDREF syntax, which compiling a FUNCTION does not.
+_MUDREF_MDL = "\t<NEWTYPE MUDREF!-OP WORD>\n"
+
+_ATOSQ_MDL = """<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
+	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
+	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
+	      (T <>)>>
+"""
+
+# Each entry is (glob-relative-to-an-archive-root, extractor) -- or
+# (None, literal-MDL-text) for a native stand-in with no era source to read.
+_HELPER_SOURCES = {
+    "assem.fbin":       ("<mdl.int>/assem.all.*", None),
+    "atosq.nbin":       (None, _ATOSQ_MDL),
+    "nt.nbin":          (None, _NT_MDL),
+    "mudref.nbin":      (None, _MUDREF_MDL),
+    "connect-dir.nbin": ("*/compil/connect-dir.mud.*", None),
+    "primhk.nbin":      ("*/compil/primhk.[0-9]*", None),
+    "popwr2.fbin":      ("mim/development/mim/mimc/cargen.mud", "POPWR2"),
+}
+# Helpers pymdl already provides as BUILTINS: staging the era binary is
+# pointless because the native SUBR is in force anyway.  Under EC_SOURCE they
+# are simply not staged, which is one less binary in the compiler.
+_NATIVE_HELPERS = {"pureq.nbin", "sbrnam.nbin"}
+
+# ops.vec / ops.ovec are pure DATA and LOAD-BEARING.  BOPHAC's BEGIN-HACK
+# <READB>s each into an 836-word IUVECTOR bound to ,OPT and ,OOPT.  It looks as
+# though the contents cannot matter -- pymdl's native IOPCS computes an opcode
+# word from the mnemonic itself rather than consulting the tables, and no .mud
+# module names ,OPT or ,OOPT -- but staging 836 ZERO words instead of the era
+# tables takes the bar from 14 to 0.  Something reads them (the assembler path
+# is the obvious suspect), so they are copied verbatim, and the inference that
+# they were vestigial is recorded here as WRONG rather than repeated.
+_OPS_WORDS = 836
+
+# NOT substitutable, measured: mudref.mud.1 and nt.1 are ASSEMBLER sources, so
+# interpreting them fails (STORAGE-TYPES-DIFFER as the backquote hack runs) --
+# having "source" is not the same as having MDL.  Their binaries stand.
+
+
+def _extract_define(text, name):
+    """One <DEFINE NAME ...> out of a larger file, balanced on angle brackets --
+    POPWR2 is seven lines inside cargen.mud, not a file of its own."""
+    i = text.find("<DEFINE " + name + " ")
+    if i < 0:
+        i = text.find("<DEFINE " + name + "\n")
+    if i < 0:
+        return None
+    depth, j = 0, i
+    while j < len(text):
+        if text[j] == "<":
+            depth += 1
+        elif text[j] == ">":
+            depth -= 1
+            if depth == 0:
+                return text[i:j + 1] + "\n"
+        j += 1
+    return None
+
+
+def _helper_source(leaf):
+    """The MDL source standing in for binary helper *leaf*, or None."""
+    spec = _HELPER_SOURCES.get(leaf)
+    if spec is None:
+        return None
+    pattern, extract = spec
+    if pattern is None:                      # a native stand-in, not a file
+        return extract
+    roots = [os.path.expanduser("~/muddle"), CORPUS,
+             os.path.expanduser("~/mdl-1971-1987/mdl")]
+    for r in roots:
+        hits = sorted(glob.glob(os.path.join(r, pattern)))
+        if not hits:
+            continue
+        text = open(hits[-1], encoding="latin-1").read().replace("\x00", "")
+        if extract:
+            text = _extract_define(text, extract)
+        if text:
+            return text
+    return None
 
 
 def stage_fbins(root):
@@ -443,10 +562,12 @@ def stage_fbins(root):
                  open(os.path.join(_ncdir, _leaf), "wb") as fdst:
                 fdst.write(fsrc.read())
     # pass1.fbin floads SBRNAM NBIN from COMPIL; -- same sibling snapshot,
-    # byte-identical across the corpus copies checked
+    # byte-identical across the corpus copies checked.  Under EC_SOURCE it is
+    # not staged at all: SBRNAM is HACK-NAME, and pymdl now serves that
+    # natively, so the era binary has nothing left to contribute.
     _sbrnam = os.path.join(os.path.dirname(_corpus), "9000679",
                            "compil", "sbrnam.nbin.1")
-    if os.path.isfile(_sbrnam):
+    if os.path.isfile(_sbrnam) and not os.environ.get("EC_SOURCE"):
         with open(_sbrnam, "rb") as fsrc, \
              open(os.path.join(cdir, "sbrnam.nbin"), "wb") as fdst:
             fdst.write(fsrc.read())

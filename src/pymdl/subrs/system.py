@@ -443,6 +443,29 @@ def s_mudobj(interp, args):
     return T.False_()
 
 
+@subr("HACK-NAME")
+def s_hack_name(interp, args):
+    """<HACK-NAME subr> -- the ATOM naming an applicable.
+
+    The compiler's SBRNAM module (era `<TITLE HACK-NAME>`, fourteen lines of
+    PDP-10) did this by fetching the word just before a SUBR's entry point,
+    where MDL keeps its name.  There is no MDL-level way to ask, which is why
+    it was assembly; here the name is simply an attribute, so it joins SQUOZE,
+    SQUOTA, PUREQ, IOPCS and MUDREF-PRINTER as an era compiled-code primitive
+    served natively."""
+    a = args[0] if args else None
+    nm = getattr(a, "name", None)
+    if nm is None and getattr(a, "type_name", None) in ("RSUBR", "RSUBR-ENTRY"):
+        try:
+            slot = a.nth(1)                   # [code name decl]
+            return slot if isinstance(slot, T.Atom) else T.Atom(str(slot))
+        except Exception:
+            return T.False_()
+    if nm is None:
+        return T.False_()
+    return T.Atom(nm)
+
+
 @subr("MUDREF-PRINTER")
 def s_mudref_printer(interp, args):
     """The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD):
@@ -1380,7 +1403,13 @@ def _maybe_nbin(ch, path):
     # names (MUDBUG;DFL CRUFT is ordinary NBIN-mechanism binary) load the
     # same way.
     import re
-    if not (low.endswith((".nbin", ".dat", ".nlib", ".file"))
+    # ".nbin" sniffs too, rather than being forced: a real NBIN always starts
+    # with a word marker, so nothing changes for one -- but it lets a source
+    # file stand in for an object file under the name its FLOAD asks for, which
+    # is how the era compiler is loaded from MDL sources instead of binaries.
+    # ".dat"/".nlib"/".file" stay forced: those are era databases whose decoded
+    # form IS text, so a leading "<" says nothing about them.
+    if not (low.endswith((".dat", ".nlib", ".file"))
             or re.search(r"\.(sav|fix)\d+$", low)):
         try:
             with open(path, "rb") as f:
