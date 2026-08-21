@@ -68,37 +68,99 @@ def _pcomp():
     from pymdl import eval as _ev
     from pymdl.reader import Reader
     root = os.environ.get("PYMDL_PCOMP_ROOT", "/tmp/pymdl-pcomp")
-    mk = os.path.join(root, "ccmode")
-    # The marker records the SOURCE the root was staged from, not just the
-    # mode.  Without that a staged root outlives a move of the vendored tree
-    # and the session fails far away with PURE-CODE-NOT-FOUND -- which is
-    # exactly what happened when the era material moved to era/.
-    want = "RAW " + os.path.abspath(getattr(EC, "CORPUS", ""))
+    # BESIDE the staged root, never inside it.  The marker used to be
+    # root/ccmode, and one 45-byte file at the top of the tree is enough to
+    # break a SOURCE-mode load: copying a known-good root and adding only
+    # ccmode reproduces it exactly -- the compiler loads, packages still
+    # report 49/49 clean, and CDRIVE never gets defined, so COMPILE ends up an
+    # unassigned placeholder on ROOT.  The staged root is an ITS file system
+    # the compiler reads by bare name; anything we drop in it is input.
+    mk = os.path.abspath(root.rstrip("/\\")) + ".ccmode"
+    legacy = os.path.join(root, "ccmode")
+    if os.path.isfile(legacy):
+        try:                                   # a root staged by an older run
+            os.remove(legacy)
+        except OSError:
+            pass
+    # TWO MODES.  The marker records which one the root holds AND the source
+    # it was staged from -- without the latter a staged root outlives a move
+    # of the era tree and the session fails far away with PURE-CODE-NOT-FOUND,
+    # which is exactly what happened when the era material moved.
+    #
+    #   RAW (default)  stage the era FBINs and run them -- the authentic path,
+    #                  which is what this door exists for.
+    #   SOURCE         stage MDL instead: the same compiler, with nothing
+    #                  PDP-10 underneath it.  PYMDL_ERA_SOURCE=1 asks for it
+    #                  (EC_SOURCE, the gate's own spelling, is honoured too).
+    #                  It needs no pure-mapping database, so PYMDL_NO_PDP10
+    #                  implies it -- with the emulator refused, RAW cannot even
+    #                  load, and picking it would only fail later and further
+    #                  away.  That frees the COMPILER, not its OUTPUT: code
+    #                  generation still emits PDP-10 words, so APPLYING what
+    #                  this compiler produces goes through execute_rsubr in
+    #                  either mode.  The native compiler is the path whose
+    #                  output is Python.
+    src = (os.environ.get("PYMDL_ERA_SOURCE") or os.environ.get("EC_SOURCE")
+           or ("all" if os.environ.get("PYMDL_NO_PDP10") else ""))
+    if src == "1":
+        src = "all"
+    want = ("SOURCE " if src else "RAW ") + os.path.abspath(
+        getattr(EC, "CORPUS", ""))
     try:
         have = open(mk).read().strip() if os.path.isfile(mk) else ""
     except OSError:
         have = ""
-    if have != want:
-        prev = os.environ.get("EC_RAW")
+    # The mode has to be in the ENVIRONMENT for the whole of staging AND
+    # loading: era_compiler reads EC_SOURCE in three places, one of them
+    # inside load() (whether to take the compiler's own sbrnam.nbin), so
+    # restoring it before load would stage one way and load the other.
+    _prev = {k: os.environ.get(k) for k in ("EC_RAW", "EC_SOURCE")}
+    if src:
+        os.environ["EC_SOURCE"] = src
+        os.environ.pop("EC_RAW", None)
+    else:
         os.environ["EC_RAW"] = "1"
-        try:
+    try:
+        if have != want:
             EC.stage(root)
-            EC.stage_fbins(root)
+            if not src:
+                EC.stage_fbins(root)       # SOURCE mode wants the MDL left
             with open(mk, "w") as fh:
                 fh.write(want)
-        finally:
-            if prev is None:
-                os.environ.pop("EC_RAW", None)
+        ip, _ev_fn = EC.load(
+            root, verbose=bool(os.environ.get("PYMDL_ERA_VERBOSE")))
+    finally:
+        for k, v in _prev.items():
+            if v is None:
+                os.environ.pop(k, None)
             else:
-                os.environ["EC_RAW"] = prev
-    ip, _ev_fn = EC.load(root, verbose=False)
+                os.environ[k] = v
     ip._pdp10_budget = 3_000_000_000
+    # GRAB COMPILE FIRST.  Both era load shapes end by moving it to ROOT, so
+    # that is where to look -- but the lookup has to happen before anything
+    # else USEs a package, because a USE can put another oblist carrying its
+    # own unassigned COMPILE ahead of ROOT on the path.  In SOURCE mode
+    # <USE "GRLOAD"> does exactly that, and the session then fails with
+    # GVAL-of-unassigned-COMPILE while the value sits one oblist away.
+    try:
+        comp = ip.gval("COMPILE", ip.oblists["ROOT"].table["COMPILE"].oblist)
+    except Exception:
+        try:
+            comp = _ev.evaluate(ip, Reader(",COMPILE", ip).read())
+        except Exception:
+            where = ", ".join(
+                "%s=%s" % (nm, ip.gassigned(a.name, a.oblist))
+                for nm, ob in ip.oblists.items()
+                for a in [getattr(ob, "table", {}).get("COMPILE")] if a)
+            raise RuntimeError(
+                "the era compiler session loaded but COMPILE is not assigned "
+                "(found on: %s) -- the load did not get far enough to define "
+                "the driver" % (where or "no oblist"))
     for form in ('<SET REDEFINE T>', '<USE "GRLOAD">'):
         try:
             _ev.evaluate(ip, Reader(form, ip).read())
         except Exception:
             pass
-    comp = ip.gval("COMPILE", ip.oblists["ROOT"].table["COMPILE"].oblist)
     pymdl._pcomp_session = (ip, EC, comp, root)
     return pymdl._pcomp_session
 
@@ -119,11 +181,27 @@ def _in_session(sip, text, secs=600):
 
 
 def _session_atom(sip, name):
+    """The atom the session's own <DEFINE name ...> just bound.
+
+    READ it in the session rather than guess an oblist.  INITIAL and ROOT are
+    right for a RAW session, but in SOURCE mode a package oblist sits at the
+    front of the path, the DEFINE interns the name there, and a search of
+    those two alone misses it -- the compile then fails "no such FUNCTION in
+    the compiler session" on a FUNCTION that is plainly there."""
+    import pymdl.types as T
+    from pymdl.reader import Reader
+    read = None
+    try:
+        read = Reader(name, sip).read()
+        if isinstance(read, T.Atom) and sip.gassigned(read.name, read.oblist):
+            return read
+    except Exception:
+        read = None
     for obl in ("INITIAL", "ROOT"):
         a = sip.oblists[obl].table.get(name)
         if a is not None:
             return a
-    return None
+    return read if isinstance(read, T.Atom) else None
 
 
 def _compile_in_session(sip, comp, name, secs=900):

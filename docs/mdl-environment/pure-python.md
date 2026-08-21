@@ -782,6 +782,45 @@ purified group was there and the index's pointers resolved.  With it missing,
 the era would have found no package and gone on down the path -- which is now
 what pymdl does.
 
+### Source mode from pymdl's own door -- and a 45-byte lesson
+
+`tools/era_compiler.py` was the only way to run the compiler in source mode.
+pymdl's own era door (`PYMDL_ERA_COMPILER`, `pymac/compile.py`) always staged
+RAW.  It now takes both: `PYMDL_ERA_SOURCE=1` (or `EC_SOURCE`) stages MDL, and
+`PYMDL_NO_PDP10` implies it, since RAW cannot even load with the emulator
+refused.  Through the door, in source mode, `<COMPILE DBL>` returns a genuine
+`#RSUBR [#CODE ![23851171840 ...]] DBL!-ISYMANA #DECL (...)`.  Note what that
+frees and what it does not: the COMPILER runs on nothing but MDL and Python,
+while its OUTPUT is still PDP-10 words, so APPLYING the result goes through
+`execute_rsubr` either way.  The native compiler is the path whose output is
+Python.
+
+Getting there cost three rounds of chasing a wrong suspect, and the answer is
+worth writing down.  The door's session loaded, reported **49/49 packages
+clean**, and then had no COMPILE: the atom on ROOT was unassigned and the
+assigned one -- which lives on the CDRIVE oblist, where a bare `,COMPILE`
+finds it -- did not exist at all.  The same `EC.load` on a root staged by the
+gate worked.  Diffing the two staged roots turned up exactly two differences,
+one of them the compiler's own output; the other was `ccmode`, **45 bytes, my
+own mode marker, written into the staged root**.  Copying the known-good root
+and adding only that file reproduces the failure exactly.
+
+The staged root is an ITS file system that the compiler reads by bare name.
+Anything dropped in it is INPUT.  The marker now lives beside the root
+(`<root>.ccmode`), and a legacy in-root one is deleted on sight.
+
+This is the same failure shape as the earlier `48/49` that was read past, and
+as `sbrnam` and the first-byte binary count: a healthy-looking proxy -- "49/49
+clean" -- sitting right next to a broken result.  The load was reporting on the
+packages and had nothing to say about the driver.
+
+One real bug fell out of it too.  `_session_atom` looked for the FUNCTION on
+INITIAL and ROOT only, which is right for a RAW session; in source mode a
+package oblist sits at the front of the path, so the session's own `<DEFINE>`
+interns the name there and the compile failed "no such FUNCTION in the
+compiler session" on a FUNCTION that was plainly there.  It now READS the name
+in the session, resolving it exactly as the DEFINE did.
+
 ### What the emulator is still for
 
 Nothing in the compiler.  `EC_RAW=1` and the default linked mode still run the
