@@ -56,6 +56,30 @@ Every door is either the compatibility mission itself or doc-required:
   constants otherwise.  A pure-Python end state wants a Python storage
   accounting instead.  A reporting change, not a capability one.
 
+## The era compiler no longer needs the compat layer either
+
+Written down here because it is the second axis, not the first: this is not a
+native compilation path, it is the ERA compiler -- the authentic PCOMP -- with
+nothing PDP-10 underneath it.
+
+`EC_SOURCE=all EC_NO_MUDSAV=1` reads **14/14 with 49/49 packages clean**, and
+the staged input contains no `<PCODE` reference at all.  So the compiler runs
+from MDL source with the pure-mapping databases (`mudsav/sav.file`,
+`fixup.file`) absent, which means `execute_pcode` and `apply_fixups` are not on
+the path.  Code GENERATION still emits PDP-10 machine words -- that is what
+this compiler is for, and the samples are checked by running the results -- so
+`execute_rsubr` still is.
+
+The last four dependencies were LIBRARY packages, all now MDL under
+`src/pymdl/mdl/mdllib` (the tree mirroring ITS's library directory): NOW is the
+era's own source verbatim, and DATIME, DOW and ITIME's one assembly block are
+stand-ins derived from the decoded originals and their documentation.  Detail,
+including the checks each was validated by, is in `pure-python.md`.
+
+Both authentic modes still read 14/14 -- default (linked) and `EC_RAW=1` -- so
+the emulator path is intact and tested.  That is the arrangement the project
+wants: the ability to run PDP-10 code, with no part of the system requiring it.
+
 ## The conclusion that matters
 
 **There is nothing to disentangle.**  The emulator is not woven into the

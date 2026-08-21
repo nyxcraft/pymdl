@@ -296,12 +296,13 @@ compiler's own load file is the authority on what the compiler IS.
 | POPWR2.FBIN | yes | **inside `cargen.mud`**, 7 lines |
 | COMPDE.FBIN | yes | `muddle/<mdl.comp>/compde.mud.32` |
 | PRIMHK.NBIN | yes | `7005401/compil/primhk.1` |
-| WOFCH.FBIN | **no** | a PCODE providing `SNAME-SETTER` |
+| WOFCH.FBIN | **no** | a PCODE providing `WOFCH`, CHARACTER -> WORD |
 | BIGANA.FBIN | **no** | appears only in load files |
 
 **Six of eight have source, and the two that do not are both already solved.**
 
-- `WOFCH` provides `SNAME-SETTER`, and pymdl implements `SNAME` natively.
+- `WOFCH` provides `WOFCH` alone -- CHARACTER -> WORD; pymdl reaches it in
+  MDL through ASCII (see the closing section; the SNAME-SETTER claim was wrong).
 - `BIGANA` (and `COMPDE.FBIN`) are glued bundles of the analysis modules that
   the very next line of pcomp.load USEs by name -- `<USE "PASS1" "CODGEN"
   "SYMANA" ...>`.  The evidence they are redundant is direct:
@@ -351,8 +352,9 @@ primitives, and it produces real squoze words (`<ATOSQ FOO>` -> 1704000000).
 
 ### What is left, and what it cost to learn
 
-- **WOFCH.FBIN** -- supplies `SNAME-SETTER`; pymdl has `SNAME` natively, so the
-  same trick should work.  Untried.
+- **WOFCH.FBIN** -- supplies `WOFCH` alone, CHARACTER -> WORD (the
+  `SNAME-SETTER` attribution here was wrong; see the closing section).  DONE:
+  it is MDL now, `<CHTYPE <ASCII .C> WORD>`.
 - **MUDREF.NBIN, NT.NBIN** -- tried and REVERTED.  Both have "source", and both
   sources are ASSEMBLER (`mudref.mud.1` is `<TITLE MUDREFIN>`); substituting
   them fails with STORAGE-TYPES-DIFFER.  **Having source is not the same as
@@ -658,3 +660,105 @@ look like a win.
 Three blocks, and both remaining packages are pymac work rather than source
 substitution: a clock wrapper whose two entries the compiler uses only to print
 "Job done in: ...", and a CHARACTER-to-WORD primitive.
+
+## Zero: no PCODE, no SAV, no FIXUP
+
+`EC_SOURCE=all EC_NO_MUDSAV=1` now gives **14/14 with 49/49 packages clean**,
+and there is no longer a single `<PCODE` reference anywhere in the staged
+input.  The compiler builds and compiles with the pure-mapping databases absent
+from the tree.
+
+Four files did it, and all four live where ITS kept them --
+`src/pymdl/mdl/mdllib`, the tree that mirrors the library directory -- because
+that is the shape the project keeps: what we take from the era is MDL under
+`src/`, or a pymac.
+
+**`now.mud` needed nothing but a decode.**  `9006255/mprog/now.ujfh09` is pure
+MDL; it looked source-less only because it is itstar-evacuated on the tape and
+its first byte is `<`, so a content sniff calls it text and the reader chokes
+on the packed bytes.  Decoded, it is verbatim usable.  Two other files in this
+round had the same disguise, which makes it a general lesson: **decode before
+concluding a file has no source.**
+
+Called, it answers `"Friday, 21 Aug 19126 16:28 EST"` -- right in every field
+but the year, and that is the era's own arithmetic showing: the string is
+`"19"` followed by `<UNPARSE <1 .DAT>>`, and `<1 .DAT>` is the ITS word's 7-bit
+year-minus-1900 field, so 1979 printed "1979" and 2026 prints "19126".  Kept,
+because it is the era source; a corrected NOW would be a different file.
+
+**`datime.mud` and `dow.mud` are stand-ins, but not guesses.**  Both are
+assembly on the tapes, and the decoded originals hand over exactly the two
+things the first DATIME attempt got wrong:
+
+- the package's own shape.  `datime.udl006` opens `<RPACKAGE "DATIME">` and
+  advertises all five entries, `<ENTRY DATE RTIME RTIME:SEC GETTIMEZONE
+  FIX-DATE>`.  The earlier attempt wrote `<PACKAGE "DATIME">` exporting two
+  names, which is the vintage error again in a new costume.
+- each entry's DECL, transcribed from its `<TITLE>`: `DATE` and `RTIME` are
+  `("VALUE" <LIST FIX FIX FIX> "OPTIONAL" <LIST FIX FIX FIX>)`, `RTIME:SEC` and
+  `FIX-DATE` are FIX, `GETTIMEZONE` is a STRING.
+
+`dow.mud` is a stand-in whose answer is nailed down by the era having written
+it TWICE.  ITS's `dow.undr02` reads a 3-bit field out of the long-print-date
+word -- which gives the width but not the origin.  Tenex's `dow.xdl001` gives
+the origin, because it has to correct it: `<ODCNV>` returns TOPS-20's day of
+week, 0 = Monday, and the code does `<ADDI B* 1>` then `<CAIN B* 7> <SETZ B*>`.
+That is 0 = Sunday .. 6 = Saturday, which is ITIME's convention, so `DOW` is
+`IDAY`.
+
+**`itime.mud` is the era's file with its one assembly block written in MDL.**
+`9006255/mprog2/itime.udl037` is MDL except for a single `<TITLE ITIME> ...
+<END>` block supplying four names -- ITIME, QTIME, IZONE, IDAY.  LTIME, ZONE,
+ZONELIST and BTIME are kept **verbatim**; only the block is replaced.
+
+The representation is documented, which is why this one could be done exactly.
+`9006255/mudman/itime.doc` (pdl 7/2/79): a daytime is a FIX whose left half is
+a day number and whose right half is a fraction of a day in units of 1/262144,
+"the standard ... described in the TOPS-20 Monitor Calls Manual, section
+2.8.2".  262144 is 2^18, which also decodes the assembly's `<MUL A* [<(1)>]>`
+-- a 1 in the LEFT half.
+
+The day number is deliberately **not** corrected.  The assembly anchors 15020
+(the MJD of 1 January 1900) and then counts whole four-year quads of 1461 days,
+so it treats 1900 as a leap year and runs one day ahead of MJD from March 1900
+on.  Reproducing that is not sentiment: the era's own LTIME -- kept verbatim
+above it -- inverts this arithmetic, subtracting the same 15020 and dividing by
+the same 1461, and IDAY's `<ADDI A* 2>` is calibrated to it.  Its comment says
+"JAN 1, 1900 WAS A TUESDAY" and that is wrong (it was a Monday), but the 2 is
+right, because the day count is one ahead.  The two errors cancel.
+
+Checked against real calendars, over both leap-day boundaries and the one date
+where the 1900 quirk is visible:
+
+| date | IDAY | QTIME | LTIME |
+|---|---|---|---|
+| 1979-01-01 00:00:00 | Monday | 0 | `((79 1 1) (0 0 0) "EST")` |
+| 1976-02-28 12:00:00 | Saturday | 43200 | `((76 2 28) (12 0 0) "EST")` |
+| 1976-03-01 23:59:59 | Monday | 86399 | `((76 3 1) (23 59 59) "EST")` |
+| 1980-12-31 06:30:15 | Wednesday | 23415 | `((80 12 31) (6 30 15) "EST")` |
+| 2026-08-21 14:05:09 | Friday | 50709 | `((126 8 21) (14 5 9) "EST")` |
+| 1900-03-01 00:00:01 | Thursday | 1 | `((0 3 1) (0 0 1) "EST")` |
+| 2000-02-29 18:45:00 | Tuesday | 67500 | `((100 2 29) (18 45 0) "EST")` |
+
+Every weekday matches the real calendar, and every row round-trips: the era's
+LTIME reading back what the new ITIME wrote is a stronger check than either
+half alone.
+
+**And `wofch.mud`, correcting an earlier note.**  This record said twice that
+WOFCH "supplies `SNAME-SETTER`, and pymdl implements `SNAME` natively".  It does
+not.  The whole file is two lines -- a `<PCODE "WOFCH">` and one
+`<SETG WOFCH %<RSUBR!- '[%<PCODE!- "WOFCH" 0> WOFCH #DECL ("VALUE" WORD
+CHARACTER)]>>` -- so the only name it defines is WOFCH itself, and the reason it
+had to be machine code is legible from the DECL: a CHARACTER cannot be CHTYPEd
+to a WORD, CHARACTER being its own PRIMTYPE, so reaching a character's storage
+word needs a SUBR.  In pymdl it is MDL, because ASCII crosses the gap and FIX
+and WORD do share a PRIMTYPE: `<CHTYPE <ASCII .C> WORD>`.  The other name in
+that PCODE block is POPWR2, at offset 39, whose source survives inside
+cargen.mud and was imported separately.
+
+### What the emulator is still for
+
+Nothing in the compiler.  `EC_RAW=1` and the default linked mode still run the
+era fbins and still read 14/14, so the authentic path is intact and tested --
+which is the arrangement asked for: the ability to run PDP-10 code, with no
+part of the system requiring it.

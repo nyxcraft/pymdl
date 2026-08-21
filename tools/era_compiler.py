@@ -107,7 +107,7 @@ BINARIES = (("assem.fbin", "compil/assem.fbin"),
             ("popwr2.fbin", "compil/popwr2.fbin"),
             ("primhk.nbin", "compil/primhk.nbin"),
             ("pureq.nbin", "muddle/pureq.nbin"))
-LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "sortx")
+LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "itime", "sortx")
 
 
 # Some modules survive in revisions that differ in a way that decides whether
@@ -144,6 +144,7 @@ SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
 _IN_TREE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "src", "pymdl", "mdl", "compil"))
+_IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mdllib")
 
 
 def _source_for(module):
@@ -337,6 +338,8 @@ _ATOSQ_MDL = """<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
 _HELPER_SOURCES = {
     "assem.fbin":       ("<mdl.int>/assem.all.*", None),
     "atosq.nbin":       (None, _ATOSQ_MDL),
+    "wofch.fbin":       (None, None),        # in-tree only: see wofch.mud
+
     "nt.nbin":          (None, _NT_MDL),
     "mudref.nbin":      (None, _MUDREF_MDL),
     "connect-dir.nbin": ("*/compil/connect-dir.mud.*", None),
@@ -412,13 +415,18 @@ _LIBRARY_SOURCES = {
     "macros": "9006255/mprog/macros.ubkd*",
     "timfcn": "9006255/mprog/timfcn.umss*",
 }
-# DATIME is NOT here: it is ASSEMBLY on every tape (datime.udl006 and
-# datime.xdl004 both open <TITLE DATE>), being a system-call wrapper for the
-# clock.  It needs a pymac, not a source substitution.
+# DATIME, ITIME, NOW and DOW are LIBRARY packages pymdl carries as its own
+# source, under src/pymdl/mdl/mdllib -- the tree that mirrors ITS's library
+# directory.  Three were assembly on the tapes (a clock wrapper each) and are
+# stand-ins; NOW is the era's own MDL, verbatim.  Each file documents which it
+# is and what it was derived from.  _library_source prefers them.
 
 
 def _library_source(lib):
     """MDL source for a LIBRARY package, or None to fall back to its fbin."""
+    own = os.path.join(_IN_TREE_LIB, lib + ".mud")
+    if os.path.exists(own):
+        return open(own, encoding="latin-1").read()
     pat = _LIBRARY_SOURCES.get(lib)
     if pat is None:
         return None
@@ -435,7 +443,7 @@ def _helper_source(leaf):
     spec = _HELPER_SOURCES.get(leaf)
     if spec is None:
         return None
-    stem = {"popwr2.fbin": "popwr2", "atosq.nbin": "atosq", "nt.nbin": "nt",
+    stem = {"popwr2.fbin": "popwr2", "wofch.fbin": "wofch", "atosq.nbin": "atosq", "nt.nbin": "nt",
             "mudref.nbin": "mudref", "assem.fbin": "assem",
             "primhk.nbin": "primhk", "connect-dir.nbin": "connect-dir"}.get(leaf)
     if stem:
