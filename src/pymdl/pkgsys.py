@@ -77,6 +77,41 @@ def _pkg_atom(interp, name):
 _PKG_EXTS = ("mud", "mud1", "mud56", "muddle", "mudl")
 
 
+def _prefer_source(interp):
+    """PYMDL_PREFER_SOURCE=1 (implied by PYMDL_NO_PDP10): look for a PACKAGE's
+    SOURCE before its compiled object file.
+
+    npck sets L-SECOND-NAMES to `["FBIN" "GBIN" "NBIN" ">"]` on ITS -- compiled
+    first, source last.  That is right for the era, where compiled code ran
+    natively, and backwards here, where an .fbin has to be EMULATED and the
+    source can simply be interpreted.
+
+    This is tailoring, not bending: 4.1.1 makes L-SECOND-NAMES a settable
+    VECTOR and shows the search mechanism being adjusted for local needs.  The
+    era file is untouched; only its VALUE is reordered afterwards, and only when
+    asked.  Measured effect: GLUE, PURITY, CLEAN and PDUMP load every form from
+    source with no emulator at all."""
+    import os
+    if not (os.environ.get("PYMDL_PREFER_SOURCE")
+            or os.environ.get("PYMDL_NO_PDP10")):
+        return
+    try:
+        v = interp.gval("L-SECOND-NAMES")
+    except Exception:
+        return
+    items = list(getattr(v, "items", []))
+    if not items:
+        return
+    src, obj = [], []
+    for it in items:
+        val = getattr(it, "value", "")
+        # ">" is the ITS source (highest version); "MUD" is the Tenex one
+        (src if val in (">", "MUD", "<") else obj).append(it)
+    if not src:
+        return
+    interp.setg("L-SECOND-NAMES", T.Vector(src + obj))
+
+
 def _second_names(interp):
     """L-SECOND-NAMES (a VECTOR of STRING second-names, §4.1.1) lowercased into
     file extensions; falls back to pymdl's source extensions."""
@@ -904,6 +939,7 @@ def install_package_system(interp, after_npck=None) -> bool:
         # ch4.1.2 dynamic loader: eval/GVAL call this on an undefined INITIAL atom
         interp._dyn_load = lambda pname: _dynamic_load(interp, pname)
         ok = isinstance(interp.gvals.get(("USE", None)), T.Function)
+        _prefer_source(interp)
         if after_npck is not None:
             after_npck(interp)
         # the standard library-utility PACKAGE "L" (L-OBL / L-PATH and friends)

@@ -153,6 +153,24 @@ prefers COMPILED, which is right for the era and backwards for us.  It is a
 documented, settable VECTOR, so preferring source is tailoring the mechanism the
 manual already provides, not bending it.
 
+**Implemented** as `PYMDL_PREFER_SOURCE=1` (implied by `PYMDL_NO_PDP10`):
+`pkgsys._prefer_source` reorders the VALUE after npck sets it, leaving the era
+file untouched.  Demonstrated on a directory holding both forms of one PACKAGE:
+
+    default                 ->  "from-fbin"
+    PYMDL_PREFER_SOURCE=1   ->  "from-source"
+
+**And it moves the baseline by nothing: 37 failed / 906 passed either way.**
+Worth stating rather than quietly shipping a switch that sounds useful.  The
+reason is a real limit, not a bug: `L-SECOND-NAMES` governs DIRECTORY search,
+and a library INDEX records the exact file it was told about ("DSK:MUDBUG;PPRINT
+FBIN") -- no second-name ordering redirects that.  The emulator-off failures all
+come through library lookups.
+
+Moving those needs a different lever: either the library index would have to
+prefer a source sibling of the file it points at, or `execute_rsubr` would have
+to fall back to loading the package's source.  Neither is done.
+
 ### What that leaves
 
 The residual `test_mudbug` failures under `PYMDL_NO_PDP10` are NOT missing
@@ -161,3 +179,24 @@ machine code -- gluing RSUBRs, purifying code vectors, turning a SUBR into
 machine instructions.  Their own code interprets fine; what they operate ON is
 PDP-10 words.  They belong with DDT/RDB in `native.md`'s "not native, by
 nature" line, and a pymac for `rand.nbin` would not have moved any of them.
+
+## The library-index redirect: tried, backfired, reverted
+
+The lever the previous section named -- "the library index would have to prefer
+a source sibling of the file it points at" -- was implemented and **made the
+baseline worse: 37 failures became 39**.  Reverted.
+
+The flaw is structural, not a detail.  `_candidate_paths` resolves EVERY OPEN,
+not just a package load, so redirecting any request for an `.fbin`/`.nbin` to a
+source sibling also redirected data files -- TEMHAK's file-template round trip
+started failing with FileNotFound.  A package's object file and an era data file
+are the same shape to that function; only the CALLER knows which is which.
+
+A correct version would hook the package loader alone, where "this is a PACKAGE
+being loaded, and its source would do" is actually known.  That is a narrower
+change than it sounds, and it is not done.
+
+The same run exposed an env-fragile test of mine: the "off" arm of
+`test_prefer_source_reorders_l_second_names` cleared `PYMDL_PREFER_SOURCE` but
+not `PYMDL_NO_PDP10`, which implies it -- so the test passed or failed depending
+on how the suite was invoked.  It now clears both.

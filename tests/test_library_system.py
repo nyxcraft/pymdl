@@ -501,3 +501,41 @@ def test_compile_package(tmp_path):
     ip.out = buf = io.StringIO()
     ev(ip, '<COMPILE SQ2>')
     assert buf.getvalue().startswith("#RSUBR [#CODE")
+
+
+def test_prefer_source_reorders_l_second_names(tmp_path, monkeypatch):
+    """PYMDL_PREFER_SOURCE=1 (implied by PYMDL_NO_PDP10): look for a PACKAGE's
+    SOURCE before its compiled object file.
+
+    npck sets L-SECOND-NAMES to `["FBIN" "GBIN" "NBIN" ">"]` on ITS -- compiled
+    first.  Right for the era, where compiled code ran natively; backwards here,
+    where an .fbin must be EMULATED and the source can just be interpreted.
+    4.1.1 makes L-SECOND-NAMES a settable VECTOR and shows the search mechanism
+    being tailored, so this reorders the VALUE and leaves the era file alone.
+
+    Scope worth knowing: this governs DIRECTORY search only.  A library index
+    records the exact file it was told about, and no second-name ordering
+    redirects that -- which is why the switch does not move the
+    PYMDL_NO_PDP10 baseline, whose failures come through library lookups.
+    """
+    (tmp_path / "twoway.mud").write_text(
+        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-source">\n<ENDPACKAGE>\n')
+    (tmp_path / "twoway.fbin").write_text(
+        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-fbin">\n<ENDPACKAGE>\n')
+
+    def which(prefer):
+        # NO_PDP10 implies PREFER_SOURCE, so the "off" arm must clear both --
+        # otherwise this test passes or fails depending on how the suite was
+        # invoked, which is how it first broke
+        monkeypatch.delenv("PYMDL_PREFER_SOURCE", raising=False)
+        monkeypatch.delenv("PYMDL_NO_PDP10", raising=False)
+        if prefer:
+            monkeypatch.setenv("PYMDL_PREFER_SOURCE", "1")
+        ip = pymdl.new_interpreter()
+        ip.out = io.StringIO()
+        ip._file_root = str(tmp_path)
+        ev(ip, '<USE "TWOWAY">')
+        return ev(ip, "<WHICH>")
+
+    assert which(False) == '"from-fbin"'        # the era's own preference
+    assert which(True) == '"from-source"'       # ours, when there is no emulator
