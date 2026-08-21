@@ -1,0 +1,58 @@
+file	provenance	sha1-12	note
+advmes.mud	~/muddle/<mdl.comp>/advmes.mud.9	d346d200ed04	
+allr.mud	~/muddle/<mdl.comp>/allr.mud.14	d6d0705bc5cc	
+assem.mud	helper for assem.fbin	de5594e79f39	stands in for the era binary
+atosq.mud	helper for atosq.nbin	aff38d4d1f9b	stands in for the era binary
+atosq.mud	~/muddle/<mdl.comp>/atosq.mud.1	63507e56dd48	
+backan.mud	~/muddle/<mdl.comp>/backan.mud.3	0f46321738a4	
+bitana.mud	~/muddle/<mdl.comp>/bitana.mud.5	512002f42e12	
+bitsgen.mud	~/muddle/<mdl.comp>/bitsgen.mud.1	9cbf9b8a8362	
+bittst.mud	~/muddle/<mdl.comp>/bittst.mud.9	e1a3b15f39d0	
+bophac.mud	~/muddle/<mdl.comp>/bophac.mud.3	1a6c295f8015	
+buildl.mud	~/muddle/<mdl.comp>/buildl.mud.19	6b07e8c80df7	
+cacs.mud	~/muddle/<mdl.comp>/cacs.mud.28	425e50391341	
+carana.mud	~/muddle/<mdl.comp>/carana.mud.337	66063df54f31	
+cargen.mud	~/muddle/<mdl.comp>/cargen.mud.31	8be70645f4f6	
+case.mud	~/muddle/<mdl.comp>/case.mud.59	e8c2343656fd	
+cback.mud	~/muddle/<mdl.comp>/cback.mud.18	0a1b4b654ea8	
+cdrive.mud	~/muddle/<mdl.comp>/cdrive.mud.12	20a207ec5ce7	
+chkdcl.mud	~/muddle/<mdl.comp>/chkdcl.mud.44	80ecfae18a3f	
+codgen.mud	~/muddle/<mdl.comp>/codgen.mud.8	1f69bfa20c82	
+comcod.mud	~/muddle/<mdl.comp>/comcod.mud.45	76b23931f798	
+compdec.mud	~/muddle/<mdl.comp>/compdec.mud.1	ca97a35985c4	
+comsub.mud	~/muddle/<mdl.comp>/comsub.mud.10	83144e70041a	
+comtem.mud	~/muddle/<mdl.comp>/comtem.mud.2	217ffb2a1914	
+confor.mud	~/mdl-1971-1987/mdl/7005458/xcompi/confor.ucr007	d96215a761e8	
+connect-dir.mud	helper for connect-dir.nbin	79a35b6a7371	stands in for the era binary
+cprint.mud	~/mdl-1971-1987/mdl/7005458/xcompi/cprint.ucr016	2db88fd6cc7f	
+cup.mud	~/muddle/<mdl.comp>/cup.mud.57	12f327f6428f	
+eupdat.mud	~/muddle/<mdl.comp>/eupdat.mud.1	f7168c5fed17	
+infcmp.mud	~/muddle/<mdl.comp>/infcmp.mud.21	2f0644d37b40	
+istruc.mud	~/muddle/<mdl.comp>/istruc.mud.102	fea8cabd4bcd	
+lnqgen.mud	~/muddle/<mdl.comp>/lnqgen.mud.9	90522f247e6b	
+mapana.mud	~/muddle/<mdl.comp>/mapana.mud.231	8e9b1cf5f34f	
+mapgen.mud	~/mdl-1971-1987/mdl/7005458/xcompi/mapgen.ucr069	2e7ae0fc9d33	
+mapps1.mud	~/muddle/<mdl.comp>/mapps1.mud.207	4e92914c25b5	
+mmqgen.mud	~/muddle/<mdl.comp>/mmqgen.mud.27	7beee0c3fa32	
+mudhak.mud	~/muddle/<mdl.comp>/mudhak.mud.2	19da361bcdd3	
+mudref.mud	helper for mudref.nbin	0dfe9e2bf7ab	stands in for the era binary
+mudref.mud	~/muddle/<mdl.comp>/mudref.mud.1	28a3d5f5f17e	
+ncomfi.mud	~/muddle/<mdl.comp>/ncomfi.mud.2	a8af7d0a7658	
+newop.mud	~/muddle/<mdl.comp>/newop.mud.1	6fc5b3fadbae	
+newrep.mud	~/muddle/<mdl.comp>/newrep.mud.60	e81ec68d030d	
+notana.mud	~/muddle/<mdl.comp>/notana.mud.116	39d63ba9f98e	
+notgen.mud	~/muddle/<mdl.comp>/notgen.mud.119	dde131779b6f	
+nprint.mud	~/muddle/<mdl.comp>/nprint.mud.21	40035dceb63a	
+nt.mud	helper for nt.nbin	58bf3d754de4	stands in for the era binary
+pass1.mud	~/muddle/<mdl.comp>/pass1.mud.45	543dc1e231c8	
+peeph.mud	~/muddle/<mdl.comp>/peeph.mud.92	91dbc46da445	
+popwr2.mud	helper for popwr2.fbin	007dadf41e2d	stands in for the era binary
+primhk.mud	helper for primhk.nbin	b39b345b501b	stands in for the era binary
+prntyp.mud	~/muddle/<mdl.comp>/prntyp.mud.5	94f5219d33d4	
+sbrnam.mud	~/muddle/<mdl.comp>/sbrnam.mud.1	a7d3853ba901	
+spcgen.mud	~/mdl-1971-1987/mdl/7445/compil/spcgen.mud.2	33aec8351837	composed: header + spcgen.mud.2 + trailer
+strana.mud	~/muddle/<mdl.comp>/strana.mud.362	d00c9daf9fd1	
+strgen.mud	~/muddle/<mdl.comp>/strgen.mud.33	2d18e04c3eb5	
+subrty.mud	~/muddle/<mdl.comp>/subrty.mud.61	719932e4062a	
+symana.mud	~/muddle/<mdl.comp>/symana.mud.70	11237864e837	
+varana.mud	~/muddle/<mdl.comp>/varana.mud.43	1c37c2649ecb	

@@ -136,8 +136,24 @@ LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "sortx")
 SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
 
 
+# The compiler's MDL lives IN THE TREE, on the ITS sname it lived on
+# (PS:<COMPIL>).  tools/import_compiler_source.py put it there and
+# MANIFEST.tsv records each file's provenance; the archive is only a fallback
+# for anything not imported.  This is the project rule applied to the compiler:
+# what we take from the era is MDL under src/, or a pymac.
+_IN_TREE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "src", "pymdl", "mdl", "compil"))
+
+
 def _source_for(module):
-    """Newest source for a module, preferring one that declares PACKAGE."""
+    """Newest source for a module, preferring one that declares PACKAGE.
+
+    The in-tree copy wins: it is the revision this project selected, already
+    composed where the surviving tape revisions were damaged."""
+    intree = os.path.join(_IN_TREE, module + ".mud")
+    if os.path.isfile(intree):
+        return intree
     pinned = SOURCE.get(module)
     if pinned and os.path.isfile(pinned):
         return pinned
@@ -166,7 +182,8 @@ def stage(root):
         os.makedirs(os.path.join(root, d), exist_ok=True)
     staged, missing = 0, []
     for module in BUILD:
-        if module in REBUILD:
+        if module in REBUILD and not os.path.isfile(
+                os.path.join(_IN_TREE, module + ".mud")):
             src, header, trailer = REBUILD[module]
             if os.path.isfile(src):
                 body = header + open(src, encoding="latin-1",
@@ -197,6 +214,12 @@ def stage(root):
         _want = os.environ.get("EC_SOURCE", "")
         if _want and leaf in _NATIVE_HELPERS:
             continue                         # pymdl has it natively
+        if leaf in ("ops.vec", "ops.ovec"):
+            from pymdl.pymac import opstables
+            opstables.write(os.path.join(root, dest),
+                            opstables.OPT if leaf == "ops.vec"
+                            else opstables.OOPT)
+            continue
         if _want and (_want in ("1", "all") or leaf in _want.split(",")):
             # EC_SOURCE=1: stage the MDL SOURCE under the name the FLOAD asks
             # for, so the compiler's helpers are INTERPRETED instead of
@@ -305,6 +328,13 @@ _HELPER_SOURCES = {
 # are simply not staged, which is one less binary in the compiler.
 _NATIVE_HELPERS = {"pureq.nbin", "sbrnam.nbin"}
 
+# ops.vec / ops.ovec are now GENERATED from Python: pymdl.pymac.opstables holds
+# the words and renders them into the itstar form BEGIN-HACK <READB>s, so the
+# last era BINARIES the compiler needed are in the tree as Python rather than as
+# copies of a tape.  The words round-trip exactly (the bytes do not -- encode
+# writes canonical framing -- and it is the words BEGIN-HACK reads).
+#
+# The note below is kept because the inference it corrects is a tempting one:
 # ops.vec / ops.ovec are pure DATA and LOAD-BEARING.  BOPHAC's BEGIN-HACK
 # <READB>s each into an 836-word IUVECTOR bound to ,OPT and ,OOPT.  It looks as
 # though the contents cannot matter -- pymdl's native IOPCS computes an opcode
@@ -341,10 +371,19 @@ def _extract_define(text, name):
 
 
 def _helper_source(leaf):
-    """The MDL source standing in for binary helper *leaf*, or None."""
+    """The MDL source standing in for binary helper *leaf*, or None.
+
+    Prefers the in-tree copy, for the same reason as _source_for."""
     spec = _HELPER_SOURCES.get(leaf)
     if spec is None:
         return None
+    stem = {"popwr2.fbin": "popwr2", "atosq.nbin": "atosq", "nt.nbin": "nt",
+            "mudref.nbin": "mudref", "assem.fbin": "assem",
+            "primhk.nbin": "primhk", "connect-dir.nbin": "connect-dir"}.get(leaf)
+    if stem:
+        intree = os.path.join(_IN_TREE, stem + ".mud")
+        if os.path.isfile(intree):
+            return open(intree, encoding="latin-1").read()
     pattern, extract = spec
     if pattern is None:                      # a native stand-in, not a file
         return extract

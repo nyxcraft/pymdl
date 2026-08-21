@@ -17,7 +17,7 @@ exists; `,PLAYER` is an `ADV` starting West of House.
 
 ## Strategy (hybrid)
 Load the eight original 1977 files from the PDP-10/zork-1 clone, plus two
-reconstructed files vendored into [zork/](../zork/) (`78melee.mud`,
+reconstructed files under [src/zork/zork-1977-12-15/src/](../src/zork/zork-1977-12-15/src/) (`78melee.mud`,
 `77patch.mud` — provenance in [REFERENCES.md](REFERENCES.md)); supply the prelude
 macros (TELL/NEWSTRUC/FLAGWORD/PSETG/MSETG/prim) in Python. Authoritative order
 ([pymdl/zork.py](../pymdl/zork.py)):

@@ -1,0 +1,4 @@
+<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
+	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
+	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
+	      (T <>)>>

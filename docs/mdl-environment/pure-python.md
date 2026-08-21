@@ -509,3 +509,40 @@ So:
 Nothing else.  That is what makes the EC_SOURCE work above the right shape:
 POPWR2 came in as MDL, ATOSQ as MDL over native primitives, HACK-NAME as a
 builtin, and `nt`/`mudref` as the one NEWTYPE line each actually contributed.
+
+## The compiler's MDL is in src/, and the opcode tables are Python
+
+Applying the rule to the compiler itself.
+
+**1. The compiler's MDL now lives in the tree.**
+`tools/import_compiler_source.py` resolved all fifty modules plus the converted
+helpers and wrote them to `src/pymdl/mdl/compil/` -- the ITS sname the compiler's
+MDL lived on (`PS:<COMPIL>`) -- 57 files, 872 KB, with `MANIFEST.tsv` recording
+each file's provenance and sha1.  Provenance is load-bearing for this corpus:
+MAPGEN **UCR069** versus mapgen.mud.71 decides whether a value-returning MAPF
+can compile at all, so "which revision" is part of the artifact.
+
+A module the staging used to RECONSTRUCT is stored composed.  spcgen survives as
+two damaged halves; the file in `src/` is the header/body/trailer text the
+compiler actually reads, so the tree holds what loads rather than a recipe.
+
+`era_compiler._source_for` now prefers the in-tree copy and falls back to the
+archive only for anything not imported.  **14/14 building from src/.**
+
+**2. The opcode tables are Python.**
+`ops.vec` / `ops.ovec` were the last era BINARIES the compiler needed.
+`src/pymdl/pymac/opstables.py` holds their words -- 838 each, (squoze-name,
+opcode-word) pairs, 418 entries per table -- and renders them back into the
+itstar form `BEGIN-HACK` `<READB>`s.  The WORDS round-trip exactly; the bytes do
+not, because `its36.encode` writes canonical framing, and it is the words that
+are read.  **14/14 with the tables generated.**
+
+The staged files are still binary, necessarily -- BEGIN-HACK opens them "READB".
+The difference is that they are now BUILT from `src/` into the staging
+directory, which is the sanctioned shape: source in the tree, artifacts built
+out of it.
+
+**3. The top-level `zork/` directory is gone.**  Its two files were MDL
+(`78melee.mud`, `77patch.mud`, used by the 1977-12-15 hybrid loader), so they
+moved to `src/zork/zork-1977-12-15/src/` with the rest of that version's
+sources, and `load.py`'s repo-root VENDOR path became `V_ROOT`.

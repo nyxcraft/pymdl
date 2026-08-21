@@ -86,8 +86,8 @@ Record every file copied from a reference into this repo, so provenance is clear
 
 | Copied to | From | When | Why |
 |---|---|---|---|
-| `zork/78melee.mud` | **authentic** `MITDDC/zork-1978-01 zork/lcf/melee.105` (verified == heasm66 copy) | 2026-06-27 | Phase 4 (hybrid): the 1978 melee/combat the 1977 source is missing (`ADD-MELEE`, `BLOW`, `WINNING?`, `*-MELEE` tables). Now stored **verbatim** from the MIT archive (tabs/LF, authentic `OFFSET` DECLs). |
-| `zork/77patch.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/77patch.mud` | 2026-06-27 | Phase 4 (hybrid): driver/save glue (`OBJECTS`, `DO-SAVE`/`DO-RESTORE`, `START-ZORK`, TELL bit-flags). Not a game-source file — a pymdl shim; no authentic counterpart. sha1 ef004cc7 |
+| `src/zork/zork-1977-12-15/src/78melee.mud` | **authentic** `MITDDC/zork-1978-01 zork/lcf/melee.105` (verified == heasm66 copy) | 2026-06-27 | Phase 4 (hybrid): the 1978 melee/combat the 1977 source is missing (`ADD-MELEE`, `BLOW`, `WINNING?`, `*-MELEE` tables). Now stored **verbatim** from the MIT archive (tabs/LF, authentic `OFFSET` DECLs). |
+| `src/zork/zork-1977-12-15/src/77patch.mud` | heasm66/mdlzork `mdlzork_771212/patched_confusion/77patch.mud` | 2026-06-27 | Phase 4 (hybrid): driver/save glue (`OBJECTS`, `DO-SAVE`/`DO-RESTORE`, `START-ZORK`, TELL bit-flags). Not a game-source file — a pymdl shim; no authentic counterpart. sha1 ef004cc7 |
 | `src/pymdl/mdl/mat.mud` | **authentic** `MITDDC/mdl-1971-1987 mdl/5609/mdllib/mat.mud.1` | 2026-06-30 | MAT (Muddle ATsign) 1.4, K. Shane Hartman, MIT LCS, 1982 — the portable MDL cross-reference listing program. Vendored **verbatim** (no NULs; MIT-licensed archive) and run end-to-end on pymdl to produce a real listing + symbol table + cross-reference (`tests/test_mat.py`). |
 | `src/pymdl/mdl/inquire.mud` | **authentic** `MITDDC/mdl-1971-1987 mdl/9006255/mprog2/inquir.1` | 2026-06-30 | MUDINQ — the MDL-IPC device interface (env-manual ch8.3): the `INQUIRE` package formulates and sends an inquiry to a target MDL and prints its reply. Vendored **verbatim** (no NULs; MIT-licensed archive); loads and rides pymdl's IPC device (`tests/test_mudinq.py`). |
 
