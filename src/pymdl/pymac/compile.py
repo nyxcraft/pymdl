@@ -72,7 +72,7 @@ def _pcomp():
     # The marker records the SOURCE the root was staged from, not just the
     # mode.  Without that a staged root outlives a move of the vendored tree
     # and the session fails far away with PURE-CODE-NOT-FOUND -- which is
-    # exactly what happened when the era material moved to tests/data/pdp10/.
+    # exactly what happened when the era material moved to era/.
     want = "RAW " + os.path.abspath(getattr(EC, "CORPUS", ""))
     try:
         have = open(mk).read().strip() if os.path.isfile(mk) else ""

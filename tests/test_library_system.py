@@ -591,7 +591,7 @@ def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
 def test_the_package_does_not_reach_into_tools_or_tests():
     """A package that imports from the repo's `tools/` or reads `tests/data/`
     is depending on a development tree it has no right to assume -- and it
-    broke exactly that way: after the era material moved to tests/data/pdp10/,
+    broke exactly that way: after the era material moved out of the package,
     `pymac/compile.py` was a *package* module loading from the test tree.
 
     The emulator itself stays; what must not happen is the package REQUIRING

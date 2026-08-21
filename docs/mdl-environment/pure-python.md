@@ -210,8 +210,12 @@ MATERIAL, so nothing in `src/pymdl` depends on any of it being present.
 
 | moved | to | size |
 |---|---|---|
-| `mdl/compiler/` | `tests/data/pdp10/compiler/` | 16M -- the era compiler's vendored input, read only by `tools/era_compiler.py` |
-| `mdl/muddle/`, `mdl/clr/` | `tests/data/pdp10/` | the era helper NBINs the tools FLOAD |
+| `mdl/compiler/` | *removed from the tree* | 16M of era machine code |
+| `mdl/muddle/`, `mdl/clr/` | *removed from the tree* | the era helper NBINs |
+
+*(These went to `tests/data/pdp10/` first, then to a vendored `era/` -- both
+wrong.  See "No era material in the tree" below: the answer is that they are not
+in the tree at all.)*
 
 `src/pymdl/mdl` went from 18M to **2.0M**, and the package now contains **zero**
 `.fbin`/`.nbin`/`.xbin`/`.file` -- no PDP-10 machine code at all.
@@ -453,10 +457,12 @@ read, not a FLOAD) into the globals `OPT` and `OOPT`.  836 words x 5 bytes is
 4180, and the files are 4190.  They are never executed -- a lookup table, not
 code.  The two differ (distinct checksums).
 
-**Where.** `tests/data/pdp10/compiler/7005401/btb/ops.vec` and `ops.ovec`,
+**Where.** `era/compiler/7005401/btb/ops.vec` and `ops.ovec`,
 vendored verbatim from `~/mdl-1971-1987/mdl/7005401/btb/` -- tape 7005401,
-sname `BTB;` -- and staged by era_compiler to `compil/ops.vec` /
-`compil/ops.ovec`, where BEGIN-HACK's `OPEN "READB"` finds them.  (Tape 9006260
+sname `BTB;` -- and staged by era_compiler to `compil/ops.vec` / `compil/ops.ovec`, where
+BEGIN-HACK's `OPEN "READB"` finds them -- so the repo keeps them at the sname
+they lived on (`BTB;`) and stages them to the sname the compiler opens
+(`COMPIL;`), which is what the era did.  (Tape 9006260
 also has an `ops.bvec`, which we do not use.)
 
 **And they are load-bearing, contrary to a tempting inference.**  It looks as
@@ -472,3 +478,34 @@ these two opcode tables, plus `mudsav/sav.file` and `mudsav/fixup.file` (the
 pure-mapping and fixup databases).  `compil/sbrnam.nbin` remains the one open
 loose end -- native HACK-NAME is in place, its binary is still being staged by a
 route not yet found.
+
+## No era material in the tree at all
+
+Direction (user, 2026-08-21): *"we don't really want era in the project tree,
+stop trying to keep things vendored neatly.  We are creating a python version of
+MDL.  It should all live under src ... anything we pull from era should be mdl we
+put in src somewhere or binaries we converted to pymac."*
+
+That retires two rounds of my own tidying.  Vendoring era material into the
+repo -- first `mdl/compiler/`, then `tests/data/pdp10/`, then `era/` -- was
+solving the wrong problem: the question is not WHERE a copy of a tape should
+sit, it is that a copy of a tape should not be here.
+
+So:
+
+- **`era/` is deleted** (16M), and `tools/vendor_compiler.py` with it -- that
+  tool existed only to make the copy.
+- `tools/era_compiler.py` reads the archive where it actually lives
+  (`~/mdl-1971-1987/mdl`, `~/muddle/<mdl.comp>`), overridable with
+  `PYMDL_ERA_CORPUS` / `PYMDL_ERA_MUDDLE`.  The compiler gate therefore needs
+  the archive present, which is a fair requirement for a gate that exercises
+  era binaries.
+- `tests/conftest.py` points `PYMDL_PDP10_DATA` at the archive when one is
+  present and leaves it unset otherwise; the tests that need era artifacts
+  already skip.
+
+**The standing rule for anything taken from the era:** it enters the tree as
+**MDL source under `src/`**, or as a **pymac** -- a binary converted to Python.
+Nothing else.  That is what makes the EC_SOURCE work above the right shape:
+POPWR2 came in as MDL, ATOSQ as MDL over native primitives, HACK-NAME as a
+builtin, and `nt`/`mudref` as the one NEWTYPE line each actually contributed.

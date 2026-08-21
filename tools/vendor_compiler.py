@@ -4,7 +4,7 @@
 Copies, byte-exact, every external file tools/era_compiler.py resolves --
 the ~/muddle/<mdl.comp> source tree whole, and each corpus file the staging
 picks (fbins, pinned revisions, support binaries, the mudsav pure-code
-database) -- into tests/data/pdp10/compiler/, laid out as a mirror of the
+database) -- into era/compiler/, laid out as a mirror of the
 corpus so era_compiler's own search logic works against it unchanged:
 
     compiler/muddle/...            <- ~/muddle/<mdl.comp> (whole tree)
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import era_compiler as EC                                  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-VENDOR = os.path.join(REPO, "tests", "data", "pdp10", "compiler")
+VENDOR = os.path.join(REPO, "era", "compiler")
 EXT_CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl")
 EXT_MUDDLE = os.path.expanduser("~/muddle/<mdl.comp>")
 

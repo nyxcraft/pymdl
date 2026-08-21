@@ -21,12 +21,24 @@ _CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
 def _session(tmp_path):
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
-    ip._file_root = str(tmp_path)         # an EMPTY root: the vendored
-    return ip, lambda s: unparse(pymdl.evaluate_str(s, ip))   # nbins serve
+    ip._file_root = str(tmp_path)         # an EMPTY root: PYMDL_PDP10_DATA
+    return ip, lambda s: unparse(pymdl.evaluate_str(s, ip))   # supplies them
 
 
-def test_vendored_era_helpers_run(tmp_path):
-    # the deshimmed helpers, loaded from mdl/nbin/ and executed for real
+# The helpers are spread over several tapes -- MUDDLE; on 9006255, CLR; on
+# 9006260 and 7005401 -- so this needs a root that carries them all.  They used
+# to be vendored into the package, which made the test unconditional; era
+# material is no longer copied into the tree at all (a Python MDL ships Python
+# and MDL), so the test asks an archive for them and skips when there is none.
+_HELPER_ROOTS = [os.path.expanduser("~/mdl-1971-1987/mdl/" + t)
+                 for t in ("9006255", "9006260", "7005401")]
+
+
+@pytest.mark.skipif(not all(os.path.isdir(d) for d in _HELPER_ROOTS),
+                    reason="era archive not present")
+def test_era_helpers_run_from_an_archive(tmp_path, monkeypatch):
+    # the deshimmed helpers, loaded from an era archive and executed for real
+    monkeypatch.setenv("PYMDL_PDP10_DATA", os.pathsep.join(_HELPER_ROOTS))
     ip, ev = _session(tmp_path)
     ev('<FLOAD "MUDDLE;ROTATE NBIN">')
     assert ev("<ROTATE 1>") == "#WORD *000000000002*"

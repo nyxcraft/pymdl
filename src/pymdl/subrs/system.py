@@ -1241,13 +1241,17 @@ def _candidate_paths(interp, parts):
         # material present.  A harness that wants them points PYMDL_PDP10_DATA
         # at a tree of ITS SNAME directories (tests/conftest.py does).  Running
         # era code stays possible; requiring it does not.
+        # PYMDL_PDP10_DATA may name SEVERAL archive roots (os.pathsep): the era
+        # helpers are spread over tapes -- MUDDLE; on one, CLR; on another --
+        # and nothing in the tree carries them, so a caller points at whichever
+        # archives it has.
         data = _os.environ.get("PYMDL_PDP10_DATA")
-        if data:
+        for root_dir in (data.split(_os.pathsep) if data else ()):
             seen = []
             for d in (snm.lower(), "muddle", "clr", "btb"):
                 if d not in seen:
                     seen.append(d)
-                    out.append(os.path.join(data, d, fname))
+                    out.append(os.path.join(root_dir, d, fname))
     return out
 
 

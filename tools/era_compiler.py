@@ -55,24 +55,15 @@ from pymdl.reader import Reader                           # noqa: E402
 from pymdl import eval as _ev                             # noqa: E402
 from pymdl.mudbug import load_tool                        # noqa: E402
 
-# The compiler's input set is vendored in-repo (tools/vendor_compiler.py
-# captured exactly the files the staging resolves, laid out as a corpus
-# mirror -- MANIFEST.tsv is the provenance record), so the gates run
-# self-contained.  The external trees remain the fallback for anything the
-# vendor does not carry.
-#
-# It lives under tests/data/pdp10/, NOT in the package: it is 16M of era
-# machine code, it is read only by this gate, and src/pymdl must not require
-# PDP-10 material to be installed.  Running era code stays possible; needing
-# it does not.
-_VENDOR = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..", "tests", "data", "pdp10", "compiler"))
-CORPUS = (_VENDOR if os.path.isdir(_VENDOR)
-          else os.path.expanduser("~/mdl-1971-1987/mdl"))
-MUDDLE = (os.path.join(_VENDOR, "muddle")
-          if os.path.isdir(os.path.join(_VENDOR, "muddle"))
-          else os.path.expanduser("~/muddle/<mdl.comp>"))
+# ERA MATERIAL IS NOT VENDORED.  This project is a Python MDL: what lives in the
+# tree is Python and MDL, under src/.  Anything taken from the era is either MDL
+# source placed in src/, or a binary CONVERTED to a pymac -- never a copy of a
+# tape.  So the era compiler reads the archive where it actually is, and this
+# gate simply requires that archive to be present.
+CORPUS = os.environ.get(
+    "PYMDL_ERA_CORPUS", os.path.expanduser("~/mdl-1971-1987/mdl"))
+MUDDLE = os.environ.get(
+    "PYMDL_ERA_MUDDLE", os.path.expanduser("~/muddle/<mdl.comp>"))
 LOADFILE = os.path.join(MUDDLE, "pcomp.load.13")
 
 # the build's own modules, plus the helpers its prologue FLOADs

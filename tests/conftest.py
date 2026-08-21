@@ -48,9 +48,11 @@ def _pycompile_exemptions(request, monkeypatch):
 
 
 # The era helper binaries (CLR;BYTER NBIN, MUDDLE;RAND NBIN, ...) are PDP-10
-# machine code and are NOT shipped inside src/pymdl -- the package must not
-# require era material to be installed.  They live here, and the engine finds
-# them only because this points at them.
-os.environ.setdefault("PYMDL_PDP10_DATA",
-                      os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   "data", "pdp10"))
+# machine code and are vendored NOWHERE: this project is a Python MDL, so the
+# tree holds Python and MDL only.  A run that wants them points
+# PYMDL_PDP10_DATA at an archive; the tests that need era artifacts skip when
+# there is none.
+# era material is vendored NOWHERE; point at an archive if one is present
+_corpus = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+if os.path.isdir(_corpus):
+    os.environ.setdefault("PYMDL_PDP10_DATA", _corpus)
