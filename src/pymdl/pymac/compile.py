@@ -1,14 +1,21 @@
 """PACKAGE "COMPILE" -- the compiler (env-manual ch5.1).
 
-The compiler is the ERA'S OWN: the vendored ncompi binaries
-(src/pymdl/mdl/compiler/, staged and loaded by tools/era_compiler.py)
-running in a companion session, built lazily on first use -- the way
-PCOMP took its minutes to come up.  COMPILE and FILE-COMPILE hand
-FUNCTIONs across, the era compiler emits real PDP-10 code, GROUP-DUMP
-writes the output NBIN (ch19.8 binary portions), and the output loads
-into any session and runs on the in-process machine.  ch5.1.1's flow is
-kept exactly: call-graph ordering (leaves first), a RECORD file,
-failures left unchanged in the output, STATUS reporting progress.
+**The default compiler is NATIVE**: `pymdl.pycomp` turns each FUNCTION into
+Python, and FILE-COMPILE writes a Python OBJECT FILE beside the source -- the
+generated code as text, plus its constant table and #DECL patterns as MDL text
+that is re-read on load.  Nothing here needs the PDP-10 emulator, and nothing
+here reads from `tools/` or `tests/`: a package must not depend on the
+development tree it happens to live in.
+
+ch5.1.1's flow is kept whichever compiler runs: call-graph ordering (leaves
+first), a RECORD file, failures left unchanged in the output, STATUS reporting
+progress.
+
+The ERA compiler remains available and is opt-in.  With PYMDL_ERA_COMPILER
+pointing at a checkout's `tools/` directory, COMPILE drives the authentic
+ncompi binaries in a companion session and GROUP-DUMPs a real NBIN, exactly as
+before -- that is what `tools/era_compiler.py` and both compiler gates use.  It
+is not the default because it requires era material the package does not ship.
 
 Like the real compiler (a separately-loaded MDL), none of this exists
 until <USE "COMPILE">; and since ENTRYs live on the package OBLIST, the
@@ -44,9 +51,17 @@ def _pcomp():
     s = getattr(pymdl, "_pcomp_session", None)
     if s is not None:
         return s
-    repo = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(pymdl.__file__))))
-    tools = os.path.join(repo, "tools")
+    # OPT-IN, and never by guessing at the repo layout: a package that reaches
+    # into tools/ or tests/ is depending on a development tree it has no right
+    # to assume.  PYMDL_ERA_COMPILER names the directory holding
+    # era_compiler.py; without it the era path is simply unavailable and the
+    # native compiler serves.
+    tools = os.environ.get("PYMDL_ERA_COMPILER")
+    if not tools or not os.path.isfile(os.path.join(tools, "era_compiler.py")):
+        raise RuntimeError(
+            "the era compiler is not available (set PYMDL_ERA_COMPILER to a "
+            "directory holding era_compiler.py); the native compiler is used "
+            "by default")
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import era_compiler as EC
@@ -129,6 +144,130 @@ def _compile_in_session(sip, comp, name, secs=900):
     return sip.gval(atom.name, atom.oblist)
 
 
+
+
+# --- the NATIVE compiler ----------------------------------------------------
+
+_OBJ_HEADER = """# MDL object file -- written by <FILE-COMPILE %(src)s> (native compiler).
+#
+# The peer of an era NBIN: what the era compiler emitted as PDP-10 words, the
+# native compiler emits as Python.  Each FUNCTION below is a ch19 RSUBR whose
+# code slot is a Python callable; the constants and #DECL patterns travel as
+# MDL TEXT and are re-read here, because an MDL object is not a Python literal.
+#
+# Loaded like any sidecar: reading %(src)s runs this automatically.
+
+def install(interp):
+    from pymdl import pycomp
+    from pymdl.reader import Reader
+
+    def _r(text):
+        return Reader(text, interp).read()
+
+"""
+
+
+def _obj_entry(name, src, consts, decls, unparse):
+    """One compiled FUNCTION, as installable Python."""
+    out = ["    # --- %s ---" % name]
+    out.append("    _k = [")
+    for c in consts:
+        out.append("        _r(%r)," % unparse(c))
+    out.append("    ]")
+    out.append("    _d = {")
+    for k, v in (decls or {}).items():
+        out.append("        %r: _r(%r)," % (k, unparse(v)))
+    out.append("    }")
+    out.append("    _src = %r" % src)
+    out.append("    interp.setg(%r, pycomp.rsubr_from_source("
+               "interp, %r, _src, _k, _d))" % (name, name))
+    out.append("")
+    return "\n".join(out)
+
+
+def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
+                         inpath, inname, base, root, args):
+    """<FILE-COMPILE> with the NATIVE compiler (ch5.1.1's flow, Python output).
+
+    The source is loaded into a SCRATCH interpreter -- the era compiled in a
+    separate PCOMP job for the same reason: compiling must not disturb the
+    session asking for it.  Each FUNCTION is compiled leaves-first; a refusal
+    leaves it out of the object file, which is ch5.1.1's "failures unchanged".
+    """
+    import pymdl
+    from pymdl import pycomp
+    outname = (args[1].value if len(args) > 1 and isinstance(args[1], T.String)
+               else base + ".py")
+    outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
+    recpath = os.path.join(os.path.dirname(outpath) or ".", base + ".record")
+    text = open(inpath, encoding="latin-1").read().replace("\x00", "")
+
+    scratch = pymdl.new_interpreter()
+    import io as _io
+    scratch.out = _io.StringIO()
+    from pymdl.reader import Reader as _R
+    r = _R(text, scratch)
+    while True:
+        try:
+            form = r.read()
+        except Exception:
+            break
+        if form is None:
+            break
+        try:
+            _ev.evaluate(scratch, form)
+        except Exception:
+            pass                                  # a form we cannot evaluate
+
+    names = _fn_names(text)
+    bodies = {}
+    for m in re.finditer(r'<DEFINE\s+([A-Z0-9?!\-\.]+)', text):
+        nxt = text.find("<DEFINE ", m.end())
+        bodies[m.group(1)] = text[m.start():nxt if nxt > 0 else len(text)]
+    st = _st(interp)
+    group = re.sub(r"[^A-Z0-9-]", "-", base.upper()) or "GROUP"
+    st.update(group=group, current=None, done=0, total=len(names),
+              t0=time.monotonic(), cpu0=time.process_time())
+
+    order, placed = [], set()
+    while len(order) < len(names):
+        progressed = False
+        for nm in names:
+            if nm in placed:
+                continue
+            if _calls(bodies.get(nm, ""), set(names) - placed - {nm}) == set():
+                order.append(nm); placed.add(nm); progressed = True
+        if not progressed:
+            rest = [nm for nm in names if nm not in placed]
+            order.extend(rest); placed.update(rest)
+            break
+
+    rec = open(recpath, "w", encoding="latin-1")
+    rec.write("FILE-COMPILE %s\n" % inname)
+    parts, compiled = [], 0
+    for nm in order:
+        st["current"] = nm
+        try:
+            fn = scratch.gval(nm)
+            res = pycomp.python_source(scratch, fn, nm)
+            parts.append(_obj_entry(nm, res.src, res.consts, res.decls, unparse))
+            compiled += 1
+            rec.write("compiled %s\n" % nm)
+        except pycomp.Unsupported as e:
+            rec.write("failed %s: %s\n" % (nm, str(e)[:60]))
+        except Exception as e:
+            rec.write("failed %s: %s\n" % (nm, str(getattr(e, "message", e))[:60]))
+        st["done"] += 1
+    st["current"] = None
+
+    with open(outpath, "w", encoding="latin-1") as f:
+        f.write(_OBJ_HEADER % {"src": os.path.basename(inpath)})
+        f.write("\n".join(parts) if parts else "    pass\n")
+    rec.write("done: %d of %d\n" % (compiled, st["total"]))
+    rec.close()
+    return T.String(outname)
+
+
 def register(interp):
     import pymdl.types as T
     from pymdl.env import MDLError
@@ -190,6 +329,11 @@ def register(interp):
         outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
         recpath = os.path.join(os.path.dirname(outpath), base + ".record")
 
+        era = bool(os.environ.get("PYMDL_ERA_COMPILER"))
+        if not era:
+            return _file_compile_native(interp, T, MDLError, unparse, _ev,
+                                        _st, inpath, inname, base, root,
+                                        args)
         sip, _EC, comp, sroot = _pcomp()
         st = _st(interp)
         st.update(group=group, current=None, done=0, t0=time.monotonic(),

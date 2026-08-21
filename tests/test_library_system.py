@@ -469,6 +469,12 @@ def test_compile_package(tmp_path):
     # <USE "COMPILE"> (ENTRYs live on the package OBLIST, as with a
     # separately-loaded compiler MDL).
     import io
+    import os as _os
+    # the ERA compiler is now OPT-IN: the package must not reach into a
+    # development tree, so it drives ncompi only when PYMDL_ERA_COMPILER names
+    # the directory holding era_compiler.py.  A test may of course point at it.
+    _os.environ["PYMDL_ERA_COMPILER"] = _os.path.join(
+        _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools")
     (tmp_path / "prog.mud").write_text(
         '<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n'
         '<SETG K 9>\n')
@@ -539,3 +545,63 @@ def test_prefer_source_reorders_l_second_names(tmp_path, monkeypatch):
 
     assert which(False) == '"from-fbin"'        # the era's own preference
     assert which(True) == '"from-source"'       # ours, when there is no emulator
+
+
+def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
+    """ch5.1.1 with the NATIVE compiler, which is what runs unless the era one
+    is explicitly enabled.
+
+    The package must not reach into `tools/` or `tests/` to find a compiler --
+    it did, which is how a *package* module ended up loading era material from
+    the test tree.  So `pycomp` is the default, and FILE-COMPILE writes a
+    Python OBJECT FILE: the generated code as text, plus the constants and
+    #DECL patterns as MDL text re-read on load, because an MDL object is not a
+    Python literal.
+
+    The point of an object file is that it stands alone, so this loads it into
+    a session that has never seen the MDL source."""
+    import io
+    import os as _os
+    monkeypatch.delenv("PYMDL_ERA_COMPILER", raising=False)
+    (tmp_path / "prog.mud").write_text(
+        "<DEFINE LEAF (X) <+ .X 1>>\n"
+        "<DEFINE MID (X) <LEAF <* .X 2>>>\n")
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+    assert ev(ip, '<USE "COMPILE">') == "USE"
+    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.py"'
+
+    rec = (tmp_path / "prog.record").read_text()
+    assert "compiled LEAF" in rec and "compiled MID" in rec
+    assert rec.index("compiled LEAF") < rec.index("compiled MID")   # leaves first
+    assert "done: 2 of 2" in rec
+
+    # a FRESH session, no MDL source: the object file alone must suffice
+    j = pymdl.new_interpreter()
+    j.out = io.StringIO()
+    ns = {}
+    exec(compile((tmp_path / "prog.py").read_text(), "prog.py", "exec"), ns)
+    ns["install"](j)
+    assert ev(j, "<TYPE ,MID>") == "RSUBR"       # a genuine ch19 RSUBR
+    assert ev(j, "<MID 5>") == "11"              # and it RUNS -- 5*2 then +1
+    assert ev(j, "<LEAF 41>") == "42"
+
+
+def test_the_package_does_not_reach_into_tools_or_tests():
+    """A package that imports from the repo's `tools/` or reads `tests/data/`
+    is depending on a development tree it has no right to assume -- and it
+    broke exactly that way: after the era material moved to tests/data/pdp10/,
+    `pymac/compile.py` was a *package* module loading from the test tree.
+
+    The emulator itself stays; what must not happen is the package REQUIRING
+    era material or a checkout layout to be present."""
+    import pathlib
+    pkg = pathlib.Path(pymdl.__file__).parent
+    offenders = []
+    for py in pkg.rglob("*.py"):
+        text = py.read_text(encoding="utf-8", errors="replace")
+        for needle in ('"tools"', "'tools'", "tests/data", '"tests"', "'tests'"):
+            if needle in text and "PYMDL_ERA_COMPILER" not in text:
+                offenders.append("%s: %s" % (py.relative_to(pkg), needle))
+    assert not offenders, offenders

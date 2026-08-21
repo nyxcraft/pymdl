@@ -230,3 +230,50 @@ serves `CLR;` / `MUDDLE;` / `BTB;` only when **`PYMDL_PDP10_DATA`** points at a
 tree of ITS SNAME directories; `tests/conftest.py` sets it.  So the material is
 supplied by whoever wants it rather than assumed by the engine -- which is the
 difference between *being able to* run PDP-10 code and *requiring* it.
+
+## FILE-COMPILE is native now, and the package reaches into nothing
+
+Moving the era material to `tests/data/pdp10/` left a real regression: a
+*package* module, `pymac/compile.py`, was loading it from there -- and had
+always imported `era_compiler` out of `tools/` by guessing the repo layout.  A
+package must not depend on the development tree it happens to sit in.
+
+**The default compiler is now `pycomp`.**  `<FILE-COMPILE "prog.mud">` writes
+`prog.py`, a Python OBJECT FILE that is the peer of an era NBIN:
+
+- the generated Python as text;
+- the constant table and #DECL patterns as **MDL text**, re-read on load,
+  because an MDL object is not a Python literal (they round-trip through
+  `unparse`/read -- checked before the format was chosen);
+- `install(interp)`, which rebuilds each ch19 RSUBR via
+  `pycomp.rsubr_from_source`.
+
+It stands alone, which is the whole point of an object file.  In a session that
+has never seen the MDL source:
+
+    <TYPE ,MID>  ->  RSUBR
+    <MID 5>      ->  11
+    <LEAF 41>    ->  42
+
+ch5.1.1's flow is unchanged whichever compiler runs: leaves-first ordering, a
+RECORD file, failures left out of the output, STATUS reporting.  Compilation
+happens in a SCRATCH interpreter, for the reason the era used a separate PCOMP
+job -- compiling must not disturb the session that asked.
+
+**The era compiler is still there and still authentic**, now opt-in:
+`PYMDL_ERA_COMPILER` names a directory holding `era_compiler.py`, and with it
+COMPILE drives the ncompi binaries and GROUP-DUMPs a real NBIN exactly as
+before.  Both compiler gates use it, and `test_compile_package` still asserts
+the whole era path -- NBIN on disk with binary portions, `CODE` in the code
+slot, era machine code executed.
+
+`test_the_package_does_not_reach_into_tools_or_tests` now fails the build if any
+module under `src/pymdl` mentions `tools`, `tests` or `tests/data` again.
+
+### Still to do here
+
+The era compiler runs from its `.fbin` binaries.  57 of the 68 vendored objects
+have MDL SOURCE in the archive, so an interpreted era compiler is possible in
+principle -- the four `ncompi` modules with no source anywhere (gdrive, ncacs,
+ninf, snmset) are what stands in the way, and whether they are reachable at all
+is unmeasured.

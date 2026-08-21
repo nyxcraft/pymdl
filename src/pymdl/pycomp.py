@@ -1207,7 +1207,18 @@ def compile_function(interp, fn, name="PYCOMP"):
     the FUNCTION interpreted -- ch5.1.1's "failures stay unchanged in the
     output"."""
     r = python_source(interp, fn, name)
-    src, consts, decls, decl_tables = r.src, r.consts, r.decls, r.decl_tables
+    return rsubr_from_source(interp, name, r.src, r.consts, r.decls,
+                             r.decl_tables)
+
+
+def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
+    """Build the ch19 RSUBR from generated Python plus its constant table.
+
+    Split out of `compile_function` so an OBJECT FILE can rebuild one: the
+    generated source is text, and the constants and #DECL patterns are MDL
+    objects that round-trip through `unparse`/read, so the pair is all a
+    compiled FUNCTION needs to be reconstituted in another session."""
+    decl_tables = list(decl_tables)
     ns = {"T": T, "K": consts, "_call": _call, "_gv": _gv, "_true": _true,
           "_arity": _arity, "FALSE": T.False_(), "MDLError": MDLError,
           "_ret": _ret, "_again": _again, "_Return": _Return, "_Again": _Again,
