@@ -13,9 +13,9 @@ Every door into the emulator (`execute_rsubr`, `execute_pcode`, `apply_fixups`,
 `_machine_for`) raises `pdp10.NoEmulator`.  Off by default; nothing in an
 ordinary run sets it.
 
-**Result: 906 passed, 37 failed** (2026-08-20).  MDL evaluation, the package
-system, the library system, Zork and the native compiler all work with no
-emulator present at all.
+**Result: 909 passed, 37 failed** (2026-08-21; was 906/37 on 2026-08-20).  MDL
+evaluation, the package system, the library system, Zork and the native
+compiler all work with no emulator present at all.
 
 ## What the 37 are
 
@@ -25,11 +25,14 @@ emulator present at all.
 | 4 | test_era_binaries | **no** -- they assert era binaries RUN |
 | 3 | test_its_call | **no** -- the ITS `.CALL` bridge, reached only from era code |
 | 5 | test_rdb | **no, by nature** -- RDB debugs BINARY code over a mini-DDT; "examine STACKF+3" has no pure-Python meaning |
-| 4 | test_mudbug | **partly** -- GLUE/PDUMP/SUBRFY/PURITY operate on machine CODE |
-| 1 | test_library_system | **yes** -- `test_compile_package` |
+| 4 | test_mudbug | **no, by nature** -- GLUE/PDUMP/SUBRFY/PURITY operate on machine CODE (see "What that leaves") |
+| 1 | test_library_system | **no** -- `test_compile_package` sets `PYMDL_ERA_COMPILER` itself and asserts era machine code RUNS (`<TYPE <1 ,MID>>` is `CODE`, `<MID 5>` executes it) |
 
-27 of the 37 are tests OF the compatibility layer.  Counting them as baseline
-gaps would be like calling a test of the emulator a failure of the interpreter.
+**All 37 are tests OF the compatibility layer** -- 20 + 5 + 4 + 4 + 3 + 1, the
+whole list.  It was 27 of 37 when this was first measured; the rest moved as
+FILE-COMPILE became native by default and the last row turned out to be an
+era-path test rather than a baseline gap.  Counting any of them as a baseline
+gap would be like calling a test of the emulator a failure of the interpreter.
 
 ## The real remaining work
 
