@@ -9,18 +9,7 @@ tracked in `native.md`.
 
 ## Witnessed
 
-- **A library-index package whose purified group is absent binds DEAD entries
-  instead of failing over to the rest of the search path.**  `,L-SEARCH-PATH`
-  begins with the STRING `"LIBMUD"`, so `<USE "DATIME">` is answered by the era
-  library INDEX -- and an index holds POINTERS (ch4): its DATIME entries are
-  RSUBR-ENTRYs into a purified group pymdl does not have.  `<USE "DATIME">`
-  therefore succeeds, `<TYPE ,DATE>` is `RSUBR-ENTRY`, and `<DATE>` dies
-  `GVAL of unassigned atom: F`.  Same for NOW, DOW and ITIME.  On ITS the group
-  was there; with it missing the era would have found no package and gone on
-  down the path, which is what pymdl should do -- it now carries MDL source for
-  all four under `src/pymdl/mdl/mdllib`, and that source runs (checked: `<NOW>`
-  -> `"Friday, 21 Aug 19126 16:28 EST"`, `<DOW>` -> 5).  Pre-existing, not
-  caused by adding the source; `PYMDL_PREFER_SOURCE=1` does not change it.
+- *(none)*
 
 ## Latent — no difference witnessed, but a place one could appear
 

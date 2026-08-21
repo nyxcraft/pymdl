@@ -756,6 +756,32 @@ and WORD do share a PRIMTYPE: `<CHTYPE <ASCII .C> WORD>`.  The other name in
 that PCODE block is POPWR2, at offset 39, whose source survives inside
 cargen.mud and was imported separately.
 
+### The source had to be REACHABLE, which it was not
+
+Carrying the MDL is not the same as pymdl being able to load it.  With the
+four files in the tree, a plain session still answered `<USE "DATIME">` from
+the era library index -- `<TYPE ,DATE>` was `RSUBR-ENTRY` and `<DATE>` died
+`GVAL of unassigned atom: F`, and so did NOW, DOW and even ITIME's LTIME,
+which is era MDL verbatim.  `PYMDL_PREFER_SOURCE=1` did not change it.
+
+The reason is in the search order, not in the files.  `,L-SEARCH-PATH` is
+`("LIBMUD" [] "LIBMUD;LIBMUD" ["DSK" "MBPROG"] ["DSK" "MPROG" ">"])`: the
+STRING element is consulted first, PACKAGE-FIND finds DATIME in the index, and
+an index holds POINTERS (ch4) into a purified group pymdl does not have.  The
+code already knew that answer was poor -- `_library_load_spec` DEFERS the
+datfile stubs through `_datfile_pending`, "a LAST resort" -- but the search it
+defers to never reached the shipped library, because `_autoload_1`'s final
+directory list is `_package_dirs` (None here) plus the MUDBUG tree, and
+`mdl/mdllib` is in neither.  The VECTOR directory elements of the path are
+skipped outright in a plain session, `_file_root` being None.
+
+Adding `_MDLLIB` beside `mudbug._MUDBUG` in that last-resort list closes it:
+`<DATE>` -> `(2026 8 21)`, `<RTIME>` -> `(16 44 34)`, `<NOW>` -> the string,
+`<DOW>` -> 5.  This is not a preference FOR source over the era: on ITS the
+purified group was there and the index's pointers resolved.  With it missing,
+the era would have found no package and gone on down the path -- which is now
+what pymdl does.
+
 ### What the emulator is still for
 
 Nothing in the compiler.  `EC_RAW=1` and the default linked mode still run the

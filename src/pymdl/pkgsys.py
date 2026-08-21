@@ -528,7 +528,19 @@ def _autoload_1(interp, name, check=None):
     cat = _pl.library_catalog(interp).get(name)   # the library points at the file
     if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
         return
-    for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG]:
+    # ... and the SHIPPED SYSTEM LIBRARY's own sources, beside the MUDBUG tree.
+    # This is the last thing tried before the datfile drain, and it has to be
+    # tried before it: a library INDEX holds POINTERS (ch4), so when the
+    # purified group behind them is absent -- as it is here, pymdl having no
+    # sav.file -- the index's answer is a set of entry STUBS that die on the
+    # first call (<USE "DATIME"> then <DATE> gave GVAL of unassigned atom).
+    # Where the tree carries the package's own MDL, that runs.  Not a
+    # preference over the era: on ITS the group WAS there, and with it missing
+    # the era would have found no package and gone on down the path, which is
+    # what this makes pymdl do.
+    from .subrs.system import _MDLLIB
+    for d in (list(getattr(interp, "_package_dirs", None) or [])
+              + [mudbug._MUDBUG, _MDLLIB]):
         for base in bases:
             for ext in _PKG_EXTS:
                 if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
