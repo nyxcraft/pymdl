@@ -54,12 +54,23 @@ def _pcomp():
     from pymdl.reader import Reader
     root = os.environ.get("PYMDL_PCOMP_ROOT", "/tmp/pymdl-pcomp")
     mk = os.path.join(root, "ccmode")
-    if not (os.path.isfile(mk) and open(mk).read().startswith("RAW")):
+    # The marker records the SOURCE the root was staged from, not just the
+    # mode.  Without that a staged root outlives a move of the vendored tree
+    # and the session fails far away with PURE-CODE-NOT-FOUND -- which is
+    # exactly what happened when the era material moved to tests/data/pdp10/.
+    want = "RAW " + os.path.abspath(getattr(EC, "CORPUS", ""))
+    try:
+        have = open(mk).read().strip() if os.path.isfile(mk) else ""
+    except OSError:
+        have = ""
+    if have != want:
         prev = os.environ.get("EC_RAW")
         os.environ["EC_RAW"] = "1"
         try:
             EC.stage(root)
             EC.stage_fbins(root)
+            with open(mk, "w") as fh:
+                fh.write(want)
         finally:
             if prev is None:
                 os.environ.pop("EC_RAW", None)

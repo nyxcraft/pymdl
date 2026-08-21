@@ -45,3 +45,12 @@ _NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
 def _pycompile_exemptions(request, monkeypatch):
     if request.node.path.name in _NO_PYCOMPILE:
         monkeypatch.delenv("PYMDL_PYCOMPILE_ALL", raising=False)
+
+
+# The era helper binaries (CLR;BYTER NBIN, MUDDLE;RAND NBIN, ...) are PDP-10
+# machine code and are NOT shipped inside src/pymdl -- the package must not
+# require era material to be installed.  They live here, and the engine finds
+# them only because this points at them.
+os.environ.setdefault("PYMDL_PDP10_DATA",
+                      os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "data", "pdp10"))

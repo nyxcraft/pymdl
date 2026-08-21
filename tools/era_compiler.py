@@ -57,12 +57,17 @@ from pymdl.mudbug import load_tool                        # noqa: E402
 
 # The compiler's input set is vendored in-repo (tools/vendor_compiler.py
 # captured exactly the files the staging resolves, laid out as a corpus
-# mirror -- src/pymdl/mdl/compiler/MANIFEST.tsv is the provenance record),
-# so the gates run self-contained.  The external trees remain the fallback
-# for anything the vendor does not carry.
+# mirror -- MANIFEST.tsv is the provenance record), so the gates run
+# self-contained.  The external trees remain the fallback for anything the
+# vendor does not carry.
+#
+# It lives under tests/data/pdp10/, NOT in the package: it is 16M of era
+# machine code, it is read only by this gate, and src/pymdl must not require
+# PDP-10 material to be installed.  Running era code stays possible; needing
+# it does not.
 _VENDOR = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    "..", "src", "pymdl", "mdl", "compiler"))
+    "..", "tests", "data", "pdp10", "compiler"))
 CORPUS = (_VENDOR if os.path.isdir(_VENDOR)
           else os.path.expanduser("~/mdl-1971-1987/mdl"))
 MUDDLE = (os.path.join(_VENDOR, "muddle")

@@ -1212,11 +1212,19 @@ def _candidate_paths(interp, parts):
         # sname the caller asks under (BTB;LOC NBIN lives in MUDDLE; on
         # 9006255).  All AFTER any file-root candidate, so a mounted corpus
         # still wins.
-        seen = []
-        for d in (snm.lower(), "muddle", "clr", "btb"):
-            if d not in seen:
-                seen.append(d)
-                out.append(os.path.join(_MDL_ROOT, d, fname))
+        # The era helper binaries the tools FLOAD (CLR;BYTER NBIN, MUDDLE;RAND
+        # NBIN, ...) are PDP-10 machine code, so they are not shipped in the
+        # package: pymdl must be installable and runnable without any era
+        # material present.  A harness that wants them points PYMDL_PDP10_DATA
+        # at a tree of ITS SNAME directories (tests/conftest.py does).  Running
+        # era code stays possible; requiring it does not.
+        data = _os.environ.get("PYMDL_PDP10_DATA")
+        if data:
+            seen = []
+            for d in (snm.lower(), "muddle", "clr", "btb"):
+                if d not in seen:
+                    seen.append(d)
+                    out.append(os.path.join(data, d, fname))
     return out
 
 

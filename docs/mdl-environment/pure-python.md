@@ -200,3 +200,33 @@ The same run exposed an env-fragile test of mine: the "off" arm of
 `test_prefer_source_reorders_l_second_names` cleared `PYMDL_PREFER_SOURCE` but
 not `PYMDL_NO_PDP10`, which implies it -- so the test passed or failed depending
 on how the suite was invoked.  It now clears both.
+
+## PDP-10 material is out of the package
+
+Direction (user, 2026-08-21): *"we want the ability to run pdp10, just not have
+parts of the system require it."*  That is the distinction this move makes
+concrete -- the emulator stays and era code still runs; what leaves is the era
+MATERIAL, so nothing in `src/pymdl` depends on any of it being present.
+
+| moved | to | size |
+|---|---|---|
+| `mdl/compiler/` | `tests/data/pdp10/compiler/` | 16M -- the era compiler's vendored input, read only by `tools/era_compiler.py` |
+| `mdl/muddle/`, `mdl/clr/` | `tests/data/pdp10/` | the era helper NBINs the tools FLOAD |
+
+`src/pymdl/mdl` went from 18M to **2.0M**, and the package now contains **zero**
+`.fbin`/`.nbin`/`.xbin`/`.file` -- no PDP-10 machine code at all.
+
+What stays, and why it is not a contradiction:
+
+- **`pdp10.py` and `ddt.py`** -- the emulator itself.  It is Python, and keeping
+  it is the whole point: era binaries remain runnable.
+- **`mdl/libmud/libmud.nlib`** and **`mdl/mdllib/libmud.nlib`** -- library
+  INDEXES, not machine code.  A library is "a file which contains pointers"
+  (ch4); reading one needs no emulator, which the PYMDL_NO_PDP10 run confirms.
+  The second is our own personal library and could not live anywhere else.
+
+The engine no longer hardcodes a home for era binaries.  `_candidate_paths`
+serves `CLR;` / `MUDDLE;` / `BTB;` only when **`PYMDL_PDP10_DATA`** points at a
+tree of ITS SNAME directories; `tests/conftest.py` sets it.  So the material is
+supplied by whoever wants it rather than assumed by the engine -- which is the
+difference between *being able to* run PDP-10 code and *requiring* it.
