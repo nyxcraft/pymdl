@@ -235,6 +235,21 @@ def stage(root):
         if hits:
             shutil.copy(hits[0], os.path.join(root, dest))
     for lib in LIBRARY:
+        if os.environ.get("EC_SOURCE"):
+            # A LIBRARY package whose source is VINTAGE-MATCHED is staged as
+            # source under the fbin name its FLOAD asks for; the loader decides
+            # binary-vs-text by content.  Vintage matters more than "is it
+            # MDL": macros.mud.2 is clean MDL and still cannot load, because it
+            # opens <DEFINITIONS "MACROS"> and DEFINITIONS is an entry of the
+            # LATER VAX npck, not of the 9006255 npck.26 this build uses.  The
+            # same tape's own macros.ubkd02 opens <RPACKAGE "MACROS">, which
+            # npck.26 does provide.
+            _ls = _library_source(lib)
+            if _ls is not None:
+                with open(os.path.join(root, "mdllib", lib + ".fbin"), "w",
+                          encoding="latin-1") as _fh:
+                    _fh.write(_ls)
+                continue
         hits = (glob.glob(os.path.join(CORPUS, "9006255", "*", lib + ".fbin*")) +
                 glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".fbin.*")) +
                 glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".nbin.*")))
@@ -245,13 +260,18 @@ def stage(root):
         src = os.path.join(root, "compil", leaf)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(root, leaf))
+    # EC_NO_MUDSAV=1: leave the pure-mapping databases out, to find whether
+    # COMPILATION needs them or only the PCODE references do.  sav.file holds
+    # the PCODE blocks and fixup.file their ch19.9 fixup records; the only
+    # PCODE reference left in the compiler's input is WOFCH.
+    _mudsav = not os.environ.get("EC_NO_MUDSAV")
     fx = os.path.join(CORPUS, "9006255", "mudsav", "fixup.file")
-    if os.path.exists(fx):                     # the blocks' ch19.9 fixup records
+    if _mudsav and os.path.exists(fx):         # the blocks' ch19.9 fixup records
         dfx = os.path.join(root, "mudsav", "fixup.file")
         if not os.path.exists(dfx):
             os.symlink(fx, dfx)
     sav = os.path.join(CORPUS, "9006255", "mudsav", "sav.file")
-    if os.path.exists(sav):                    # the PCODE blocks live here
+    if _mudsav and os.path.exists(sav):        # the PCODE blocks live here
         dst = os.path.join(root, "mudsav", "sav.file")
         if not os.path.exists(dst):
             os.symlink(sav, dst)
@@ -368,6 +388,44 @@ def _extract_define(text, name):
                 return text[i:j + 1] + "\n"
         j += 1
     return None
+
+
+# LIBRARY packages whose MDL source is real MDL (not assembly, not an
+# itstar-packed file that only LOOKS like text).  macros.mud.2 is the prize:
+# 1MACROS is 17 of the 31 PCODE references the compiler's input carries.
+# DATIME and TIMFCN survive only as ASSEMBLY (datime.xdl004 is <TITLE DATE> /
+# <PUSHJ P* IDATE>) or as a binary (timfcn.abin), and they supply three of the
+# four remaining PCODE blocks.  The compiler needs little from them -- cdrive.mud
+# states the contract, `#DECL ((D1 D2 T1 T2) <LIST FIX FIX FIX>`, so <DATE> is
+# (year month day), <RTIME> is (hours minutes seconds), DAYS only ever gets
+# DIFFERENCED, and all three fall out of <DSKDATE> -- and it uses them only to
+# print "Job done in: ...".
+#
+# TRIED AND REVERTED: MDL stand-ins for both, over those native primitives.
+# They did remove 1DATIME and 5TIMFC from the PCODE references, and they broke
+# the build somewhere else entirely -- `PACKAGE MACROS NOT-FOUND`, 48/49 clean.
+# Replacing a package here is not just a matter of matching the entries the
+# compiler CALLS; the USE graph around it matters too.  Left for a round that
+# can chase that properly rather than guess.
+# Vintage-matched sources only: same package system as npck.26.
+_LIBRARY_SOURCES = {
+    "macros": "9006255/mprog/macros.ubkd*",
+    "timfcn": "9006255/mprog/timfcn.umss*",
+}
+# DATIME is NOT here: it is ASSEMBLY on every tape (datime.udl006 and
+# datime.xdl004 both open <TITLE DATE>), being a system-call wrapper for the
+# clock.  It needs a pymac, not a source substitution.
+
+
+def _library_source(lib):
+    """MDL source for a LIBRARY package, or None to fall back to its fbin."""
+    pat = _LIBRARY_SOURCES.get(lib)
+    if pat is None:
+        return None
+    hits = sorted(glob.glob(os.path.join(CORPUS, pat)))
+    if not hits:
+        return None
+    return open(hits[-1], encoding="latin-1", errors="replace").read()
 
 
 def _helper_source(leaf):

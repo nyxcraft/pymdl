@@ -546,3 +546,115 @@ out of it.
 (`78melee.mud`, `77patch.mud`, used by the 1977-12-15 hybrid loader), so they
 moved to `src/zork/zork-1977-12-15/src/` with the rest of that version's
 sources, and `load.py`'s repo-root VENDOR path became `V_ROOT`.
+
+## The last dependency is PCODE, and sbrnam was never one
+
+**sbrnam.nbin is the compiler's own OUTPUT.**  It was reported for two rounds as
+"an open loose end -- staged by a route I have not found".  There is no such
+route: `--stage-only` produces `sbrnam.mud` and `sbrnam` and no `.nbin` at all.
+SBRNAM is in BUILD, so the compiler COMPILES it and dumps `compil/sbrnam.nbin`
+as a product.  Nothing copies it in; the measurement that found it was looking
+at a staged root AFTER a run.  A binary appearing in a build directory is not
+evidence of a vendored input, and that is the mistake to remember.
+
+**What remains is the PCODE blocks.**  `EC_NO_MUDSAV=1` leaves out the
+pure-mapping databases, and the answer is exact: everything loads (49/49
+packages clean, all four of ALLACS / LVARTBL / ANALYZERS / GENERATORS built),
+and every sample then fails `PURE-CODE-NOT-FOUND`.  So `mudsav/sav.file` and
+`fixup.file` are needed for COMPILATION, not merely for PURIFY/GROUP-DUMP.
+
+The compiler's whole PCODE appetite, counted over its staged input:
+
+| block | refs | comes from |
+|---|---|---|
+| `1MACROS` | 17 | `macros.fbin` (the LIBRARY set) |
+| `1DATIME` | 8 | `datime.fbin` |
+| `WOFCH` | 2 | `wofch.fbin` -- CHARACTER -> WORD, no source anywhere |
+| `5TIMFC` | 2 | `timfcn.fbin` |
+| `1ITIME` | 2 | `datime`/`timfcn` |
+
+Four of the five come from LIBRARY packages -- MACROS, DATIME, TIMFCN -- which
+are date/time and macro utilities, and pymdl already serves that kind of thing
+natively (SORTX in the same LIBRARY set is a pymac).  `getord` has source
+(`7005401/compil/getord.ucr020`); `wofch` does not, and is the one genuine
+reimplementation: a CHARACTER-to-WORD primitive whose contract its own header
+states, `#DECL ("VALUE" WORD CHARACTER)`.
+
+So the goal is four library packages and one small primitive away, and the
+shape of each is known rather than guessed.
+
+## The LIBRARY substitution attempt: two reverts, no progress
+
+Tried to retire the PCODE dependency by replacing the LIBRARY packages that
+supply four of its five blocks.  Both attempts are reverted and the dependency
+stands unchanged at five blocks.  Recorded because the FAILURE MODE is the
+interesting part.
+
+**MACROS from `macros.mud.2`.**  It is clean MDL -- `<DEFINITIONS "MACROS">`,
+`<RENTRY DO CASE INC DEC CHOP IF IF-NOT PRIMTYPE?>`, no assembly -- and staging
+it removed all 17 `1MACROS` references while the bar still read **14/14**.  That
+looked like the round's win.  It was not: the package line had quietly gone
+`48/49 clean` with `PACKAGE MACROS NOT-FOUND`.  The references disappeared
+because the package **failed to load**, not because it loaded from source, and
+the fourteen samples simply do not need MACROS.
+
+**A falling PCODE count is not evidence of an elimination.**  That is the
+lesson, and it is the same one as `sbrnam` (a binary in a build directory is not
+a vendored input) and the first-byte binary count (a wrapped FBIN starts with
+text).  Three times now the cheap proxy has agreed with the hoped-for answer
+while the underlying claim was false; the `48/49` was in the output the whole
+time and I read past it.
+
+**DATIME and TIMFCN as MDL over native primitives.**  cdrive.mud states the
+contract -- `#DECL ((D1 D2 T1 T2) <LIST FIX FIX FIX>` -- so `<DATE>` is
+(year month day), `<RTIME>` is (hours minutes seconds), `DAYS` only ever gets
+differenced, and all three fall out of `<DSKDATE>`.  The stand-ins produce
+correct values in isolation (`<DATE>` -> `(2026 8 21)`, `<DAYS 2026 8 21>` ->
+740229) and they DID remove `1DATIME` and `5TIMFC` -- and took the bar to 0,
+breaking MACROS further still.  Replacing a package is not a matter of matching
+the entries the compiler CALLS; the USE graph around it decides too.
+
+So the dependency is still: `1MACROS` (17), `1DATIME` (6), `1ITIME` (2),
+`5TIMFC` (2), `WOFCH` (2).  What this round did establish is that the LIBRARY
+route needs the package system honoured, not just the entry names matched -- and
+that the check for "did this work" has to be `49/49 clean` **and** 14/14, never
+the reference count alone.
+
+## VINTAGE decides it: MACROS and TIMFCN retired for real
+
+The previous attempt failed for a reason the retry makes plain, and it is not
+"is this file MDL".
+
+`macros.mud.2` (tape 5609) is clean MDL and cannot load, because it opens
+`<DEFINITIONS "MACROS">` -- and `DEFINITIONS` is an entry of the **later VAX
+npck** (`~/muddle/mim/development/mim/vax/npck.mud` defines it), not of the
+9006255 `npck.26` this build uses.  pymdl has no DEFINITIONS at all, and the
+environment manual does not document one.  So the package system rejected a
+package written for a different package system, and the only visible symptom was
+one line of `48/49 clean` that I read past.
+
+The same tape as the compiler carries its own revision:
+`9006255/mprog/macros.ubkd02`, opening `<RPACKAGE "MACROS">`, which npck.26 does
+provide.  Staged from that source: **49/49 clean and 14/14, with `1MACROS`
+gone** -- 17 references, this time because the package LOADS.
+
+`9006255/mprog/timfcn.umss43` is the same story: `<PACKAGE "TIMFCN">`, zero
+assembly markers, 18.5 KB of MDL.  Staged: **49/49 clean and 14/14, `5TIMFC`
+gone.**
+
+So the rule for a LIBRARY substitution is **vintage before content**: match the
+package system, then check the source is MDL.  And the success test is `49/49
+clean` AND `14/14` -- the reference count alone was what made the first attempt
+look like a win.
+
+### What is left
+
+| block | refs | why it stays |
+|---|---|---|
+| `1DATIME` | 8 | DATIME is **assembly on every tape** (`datime.udl006` and `datime.xdl004` both open `<TITLE DATE>`) -- a system-call wrapper for the clock |
+| `1ITIME` | 2 | same package |
+| `WOFCH` | 2 | no source anywhere; `#DECL ("VALUE" WORD CHARACTER)` |
+
+Three blocks, and both remaining packages are pymac work rather than source
+substitution: a clock wrapper whose two entries the compiler uses only to print
+"Job done in: ...", and a CHARACTER-to-WORD primitive.
