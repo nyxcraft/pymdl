@@ -17,14 +17,14 @@ running Zork's FUNCTIONs needs the game state each one expects, and the
 differential harness in tests/test_pycomp.py is where behaviour is checked.
 Read this as a reach measurement, not a correctness one.
 
-  PYTHONPATH=src python3 tools/probes/pycomp_coverage.py [--verbose]
+  PYTHONPATH=src python3 tests/test_pycomp_coverage.py [--verbose]
 """
 import collections
 import os
 import re
 import sys
 
-_R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_R, "src"))
 sys.path.insert(0, os.path.join(_R, "tools"))
 
@@ -108,3 +108,33 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def test_pycomp_accepts_zork_without_breaking():
+    """Offer every FUNCTION 1977 Zork defines to the native compiler.
+
+    BROKE must be zero: a refusal is ch5.1.1's contract and leaves the
+    FUNCTION interpreted, but an exception that is neither a compile nor a
+    clean refusal is a compiler bug."""
+    import pymdl
+    from pymdl import pycomp
+    from pymdl import types as T
+    import _zorkpath                                     # noqa: F401
+    from zork.versions import zork_1977
+    interp, _ = zork_1977().load_zork(verbose=False)
+    ok = broke = refused = 0
+    for key, val in list(interp.gvals.items()):
+        if not (isinstance(val, T.Function)
+                or getattr(val, "typename", None) == "FUNCTION"):
+            continue
+        name = key[0] if isinstance(key, tuple) else key
+        try:
+            pycomp.compile_function(interp, val, str(name))
+            ok += 1
+        except pycomp.Unsupported:
+            refused += 1
+        except Exception as e:                            # a BUG, not a refusal
+            broke += 1
+            print("BROKE %s: %s" % (name, e))
+    assert broke == 0, "%d FUNCTIONs neither compiled nor cleanly refused" % broke
+    assert ok >= 200, "coverage collapsed: %d compiled, %d refused" % (ok, refused)

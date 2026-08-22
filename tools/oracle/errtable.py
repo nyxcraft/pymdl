@@ -1,7 +1,7 @@
 """Summarise an errsweep run: one row per DIFFERING form, grouped by SUBR.
 
     bash runsweep.sh                       # 33 batches -> sweep-results.txt
-    python3 tools/probes/errtable.py sweep-results.txt
+    python3 tools/oracle/errtable.py sweep-results.txt
 
 Prints a markdown table ready to paste into
 docs/reports/2026-08-16-error-banner-reference.md, and a tally of how many

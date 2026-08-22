@@ -17,7 +17,7 @@ literal of each type is a few dozen forms and covers the whole dispatch
 decision -- applicable or not, and if applicable, with how many arguments.
 
     python3 tools/probes/dispatch.py > forms.txt
-    python3 tools/probes/errsweep.py forms.txt
+    python3 tools/oracle/errsweep.py forms.txt
 
 Every head below is a form that EVALUATES to a value of the named type, so
 what is being probed is "apply a THAT", not "look up a name".  `'FOO` rather

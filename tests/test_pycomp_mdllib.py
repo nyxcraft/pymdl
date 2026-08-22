@@ -18,14 +18,14 @@ knowing when reading the output: names this file's package would define are not
 bound here, so the FSUBR test (which consults the GVAL) sees fewer FSUBRs than
 a real compile would, and the FSUBR count below is a LOWER bound.
 
-  PYTHONPATH=src python3 tools/probes/pycomp_mdllib.py [--special]
+  PYTHONPATH=src python3 tests/test_pycomp_mdllib.py [--special]
 """
 import collections
 import os
 import re
 import sys
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 
 import pymdl                                          # noqa: E402
@@ -163,3 +163,33 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def test_pycomp_over_mdllib_without_breaking():
+    """The second corpus: MDLLIB shipped as compiled RSUBRs, so unlike Zork its
+    sources were written to the compiler's rules.  Same invariant -- a refusal
+    is the contract, an exception is a bug.
+
+    The library is a BUILD output (tools/build_mdllib.py), so this needs it
+    built; the session fixture in conftest does that when it is missing."""
+    import io
+    import pymdl
+    from pymdl import pycomp
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    fns = _defines(ip)
+    if not fns:
+        import pytest
+        pytest.skip("no mdllib sources found to read")
+    broke = ok = 0
+    for _file, name, fn in fns:   # (file, name, FUNCTION)
+        try:
+            pycomp.compile_function(ip, fn, name)
+            ok += 1
+        except pycomp.Unsupported:
+            pass
+        except Exception as e:
+            broke += 1
+            print("BROKE %s: %s" % (name, e))
+    assert broke == 0, "%d neither compiled nor cleanly refused" % broke
+    assert ok >= 150, "coverage collapsed: %d compiled of %d" % (ok, len(fns))

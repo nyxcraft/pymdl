@@ -16,13 +16,13 @@ different and the diff explodes.  It is the project's own differential method
 (interpreter as the second opinion) applied to a whole program instead of to one
 function at a time.
 
-  PYTHONPATH=src python3 tools/probes/pycomp_playthrough.py
+  PYTHONPATH=src python3 tests/test_pycomp_playthrough.py
 """
 import difflib
 import os
 import sys
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)
@@ -139,3 +139,18 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def test_compiled_zork_plays_the_same_game():
+    """The differential, as a test: compile every FUNCTION pycomp accepts and
+    play the same fixed session twice.  The transcripts must be IDENTICAL.
+
+    The invariant is the identity, not the count -- a compiler that refuses
+    more is slower, one that MIS-compiles is wrong.  The count is guarded
+    loosely below so that a collapse in coverage still shows up."""
+    s0, e0, _ = run(False)
+    s1, e1, st = run(True)
+    assert e0 == e1, "compiled and interpreted transcripts differ"
+    assert s0 == s1
+    assert len(e0) > 2000, "the session must be a real one, not two failures"
+    assert st["compiled"] >= 200, st          # 246 at the time of writing

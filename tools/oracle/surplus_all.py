@@ -10,7 +10,7 @@ of zeros one past the documented maximum asks the question on its own.
 The maximum comes from the appendix signature: every named argument counts,
 and a "TUPLE"/"ARGS"/"CALL" makes the SUBR variadic (no maximum, no probe).
 
-    python3 tools/probes/surplus_all.py > forms.txt
+    python3 tools/oracle/surplus_all.py > forms.txt
 
 The era answers alone are the measurement -- pymdl is held to them by test
 (round 36's method).  Compare only the ERA column: a surplus call is illegal,

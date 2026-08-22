@@ -36,7 +36,7 @@ uses no coroutines.
 - **Manual audit** — *The MDL Programming Language* (Galley & Pfister) has been
   audited chapter by chapter, ch00–24 plus all 9 appendices, against the
   implementation. See [docs/mdl/](docs/mdl/).
-- **Tests** — `pytest` green (945 passed, 3 xfailed, 1 xpassed).
+- **Tests** — `pytest` green (948 passed, 3 xfailed, 1 xpassed).
 
 See also:
 

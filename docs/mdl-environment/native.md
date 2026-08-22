@@ -17,7 +17,7 @@ something the docs mention requires it.
 
 ## The measured surface
 
-`tools/probes/pdp10census.py` wraps the emulator's production entry points and
+`tests/pdp10census.py` wraps the emulator's production entry points and
 records which tests reach them.  Full output:
 `reports/2026-08-18-pdp10-dependency-census.txt`.
 
@@ -151,7 +151,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   (`reports/2026-08-19-round55-special-is-not-the-unlock.md`).
 - **A SECOND corpus, and 69.3% / 66.1%.**  Zork ran INTERPRETED, so measuring a
   compiler only against it flatters whatever the compiler already does.  MDLLIB
-  SHIPPED compiled, and `tools/probes/pycomp_mdllib.py` measures it: it started
+  SHIPPED compiled, and `tests/test_pycomp_mdllib.py` measures it: it started
   at 39.6% and named an OVER-STRICT refusal invisible on Zork -- a FREE variable
   reference (`.OBLIST`, `.OUTCHAN`) was refused for not being a Python local,
   where there is no Python local precisely BECAUSE there is no binding here, so
