@@ -203,15 +203,15 @@ def test_psetg_msetg(ip):
 
 
 # --- corpus: the real Zork definition + constructor files load -------------
-ZORK = next((p for p in (
-    "/home/su-nkisseberth/zork-1-mdl/zork",      # MIT zork MDL clone (renamed 2026-07:
-    "/home/su-nkisseberth/zork-1/zork",          #  ~/zork-1 now holds Infocom Zork I)
-) if __import__("os").path.isdir(p)), "/home/su-nkisseberth/zork-1-mdl/zork")
+# the suite carries its own Zork: tests/zork/src.  This used to hunt for
+# an external clone (~/zork-1-mdl), which made the tests depend on a
+# directory outside the repo -- and skip, silently, when it moved.
+ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 
 @pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
 def test_load_defs_and_makstr():
     ip = new_interpreter()
-    for rel in ["lcf/defs.63", "lcf/makstr.7"]:
+    for rel in ["defs.63", "lcf/makstr.7"]:
         text = open(os.path.join(ZORK, rel), encoding="latin-1").read()
         for o in read_all(text):
             evaluate(ip, o)

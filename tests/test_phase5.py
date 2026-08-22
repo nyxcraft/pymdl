@@ -3,11 +3,12 @@ import io
 import os
 import pytest
 
-ZORK = next((p for p in (
-    "/home/su-nkisseberth/zork-1-mdl/zork",      # MIT zork MDL clone (renamed 2026-07:
-    "/home/su-nkisseberth/zork-1/zork",          #  ~/zork-1 now holds Infocom Zork I)
-) if __import__("os").path.isdir(p)), "/home/su-nkisseberth/zork-1-mdl/zork")
-pytestmark = pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
+# the suite carries its own Zork: tests/zork/src.  This used to hunt for
+# an external clone (~/zork-1-mdl), which made the tests depend on a
+# directory outside the repo -- and skip, silently, when it moved.
+ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
+# no skipif: the corpus is in the repo now, so absence is a failure, not a
+# reason to go quiet
 
 
 def _run(cmds):

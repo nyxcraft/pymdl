@@ -21,7 +21,9 @@ import os
 import sys
 
 # make src/ (for `import pymdl`/`zork`) and this dir (for `import pymac`) importable
-_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+# tests/zork/py -> repo root is three up (there is no version dir any more:
+# the suite carries ONE Zork, and the version matrix lives in ~/zork-archive)
+_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 for _p in (os.path.join(_REPO, "src"), os.path.dirname(os.path.abspath(__file__))):
     if _p not in sys.path:
         sys.path.insert(0, _p)

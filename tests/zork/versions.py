@@ -26,14 +26,26 @@ from pymdl.subrs.registry import register_all
 import importlib
 import sys
 
-# this file lives at src/zork/versions.py, so the version dirs are right here.
+# the version dirs (archive) or the single flat tree (suite) sit beside this file
 ZORK_ROOT = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_VERSION = "zork-1978-04-02"
 
 
 def version_py_dir(version=DEFAULT_VERSION):
-    """The ``py/`` directory of co-located, version-specific Python."""
-    return os.path.join(ZORK_ROOT, version, "py")
+    """The ``py/`` directory of co-located Python.
+
+    Two layouts.  The ARCHIVE keeps one directory per version, so the answer is
+    ``<root>/<version>/py``.  The test suite carries ONE Zork and no version
+    directory at all, so the answer is ``<root>/py`` -- and asking for any
+    version gets it, because there is only the one and pretending otherwise
+    would just fail further away."""
+    versioned = os.path.join(ZORK_ROOT, version, "py")
+    if os.path.isdir(versioned):
+        return versioned
+    flat = os.path.join(ZORK_ROOT, "py")
+    if os.path.isdir(flat):
+        return flat
+    return versioned                       # let the caller fail with the real path
 
 
 def import_version_module(modname, version=DEFAULT_VERSION):
@@ -71,7 +83,12 @@ def load_1978_04(verbose=True):
 
 
 def zork_1977():
-    """The canonical 1977 game loader module (zork-1977-12-15: load_zork, play)."""
+    """The canonical 1977 game: load_zork, play.
+
+    The name of the version is kept because it is a FACT about which Zork this
+    is -- 1977-12-15 -- even though the suite's copy no longer sits in a
+    directory named for it.  In the archive that name still selects; here it
+    falls through to the single flat tree."""
     return import_version_module("load", "zork-1977-12-15")
 
 

@@ -1,23 +1,27 @@
+# The ONE Zork the suite carries: 1977-12-15, flat, no version directories.
+# Self-contained: no test reads a Zork file from outside the repo.
 file	provenance	sha1-12	note
 __init__.py	pymdl's own	7fb5efaa051f	host loader, not corpus
-versions.py	pymdl's own	7eee6bd6a8d2	host loader, not corpus
-zork-1977-07/src/9005183/madman/madadv.save	~/zork-archive/zork-1977-07/src/9005183/madman/madadv.save	c1a6a6859cde	the corpus copy, byte-identical
-zork-1977-12-15/py/load.py	pymdl's own	8a781b6125d4	host loader, not corpus
-zork-1977-12-15/py/pymac/__init__.py	pymdl's own	4c007773fda4	host loader, not corpus  [empty .orig beside it: the convention for "not originally present in this version"]
-zork-1977-12-15/py/pymac/tell.py	pymdl's own	42470f671bd4	host loader, not corpus  [empty .orig beside it: the convention for "not originally present in this version"]
-zork-1977-12-15/src/77patch.mud	~/zork-archive/zork-1977-12-15/src/77patch.mud	ef004cc71119	the corpus copy, byte-identical
-zork-1977-12-15/src/78melee.mud	~/zork-archive/zork-1977-12-15/src/78melee.mud	582065f2062b	the corpus copy, byte-identical
-zork-1977-12-15/src/defs.63	~/zork-archive/zork-1977-12-15/src/defs.63	7a64692b4855	the corpus copy, byte-identical
-zork-1977-12-15/src/dung.56	~/zork-archive/zork-1977-12-15/src/dung.56	019793bf26e3	the corpus copy, byte-identical
-zork-1977-12-15/src/lcf/act1.38	~/zork-archive/zork-1977-12-15/src/lcf/act1.38	44ed3a62835a	the corpus copy, byte-identical
-zork-1977-12-15/src/lcf/act2.27	~/zork-archive/zork-1977-12-15/src/lcf/act2.27	8a2340220feb	the corpus copy, byte-identical
-zork-1977-12-15/src/lcf/act3.13	~/zork-archive/zork-1977-12-15/src/lcf/act3.13	bfecbb178988	the corpus copy, byte-identical
-zork-1977-12-15/src/lcf/makstr.7	~/zork-archive/zork-1977-12-15/src/lcf/makstr.7	4cb57a2e82c9	the corpus copy, byte-identical
-zork-1977-12-15/src/load.7	zork-1978-01-28/src/load.7	856ff12820bf	the build is driven by this version's own load.7, copied from the byte-identical 01-28
-zork-1977-12-15/src/mdl/madadv.help	~/zork-archive/zork-1977-12-15/src/mdl/madadv.help	a3b21c358c2b	the corpus copy, byte-identical
-zork-1977-12-15/src/melee.105	zork-1978-01-28/src/melee.105	582065f2062b	byte-identical; 1977-12-15 has no melee source at all  [empty .orig beside it: the convention for "not originally present in this version"]
-zork-1977-12-15/src/np.93	~/zork-archive/zork-1977-12-15/src/np.93	897e201bc411	the corpus copy, byte-identical
-zork-1977-12-15/src/prim.1	zork-1978-01-28/src/prim.1 (EDITED)	28b6e187e540	1977-12-15 kept prim only as a compiled .nbin.  01-28's own prim was in turn vendored from 1978-04-02, whose FLAGWORD counted every element as its own bit and overflowed on the pair names; the fix is in the file's own comment.  So this is two hops from any tape, and edited on the way.  [empty .orig beside it: the convention for "not originally present in this version"]
-zork-1977-12-15/src/rooms.99	~/zork-archive/zork-1977-12-15/src/rooms.99	0f343f87ce79	the corpus copy, byte-identical
-zork-1977-12-15/src/sr.1	zork-1978-01-28/src/sr.1	8251c301321a	byte-identical; 1977-12-15 kept sr only as a compiled .nbin  [empty .orig beside it: the convention for "not originally present in this version"]
-zork-1977-12-15/src/typhak.1	zork-1978-01-28/src/typhak.1	517016a76056	byte-identical; 1977-12-15 kept typhak only as a compiled .nbin  [empty .orig beside it: the convention for "not originally present in this version"]
+py/load.py	pymdl's own	db562a7728e7	host loader, not corpus
+py/pymac/__init__.py	pymdl's own	4c007773fda4	host loader, not corpus  [empty .orig: the marker for "not originally present in this version"]
+py/pymac/tell.py	pymdl's own	42470f671bd4	host loader, not corpus  [empty .orig: the marker for "not originally present in this version"]
+src/77patch.mud	~/zork-archive/zork-1977-12-15/src/77patch.mud	ef004cc71119	byte-identical to the corpus copy
+src/78melee.mud	~/zork-archive/zork-1977-12-15/src/78melee.mud	582065f2062b	byte-identical to the corpus copy
+src/defs.63	~/zork-archive/zork-1977-12-15/src/defs.63	7a64692b4855	byte-identical to the corpus copy
+src/dung.56	~/zork-archive/zork-1977-12-15/src/dung.56	019793bf26e3	byte-identical to the corpus copy
+src/lcf/act1.37	~/zork-1-mdl/zork/lcf/act1.37	f22df13e665b	byte-identical to the corpus copy
+src/lcf/act1.38	~/zork-archive/zork-1977-12-15/src/lcf/act1.38	44ed3a62835a	byte-identical to the corpus copy
+src/lcf/act2.27	~/zork-archive/zork-1977-12-15/src/lcf/act2.27	8a2340220feb	byte-identical to the corpus copy
+src/lcf/act3.13	~/zork-archive/zork-1977-12-15/src/lcf/act3.13	bfecbb178988	byte-identical to the corpus copy
+src/lcf/makstr.7	~/zork-archive/zork-1977-12-15/src/lcf/makstr.7	4cb57a2e82c9	byte-identical to the corpus copy
+src/lcf/np.92	~/zork-1-mdl/zork/lcf/np.92	175dbde5a8ee	byte-identical to the corpus copy
+src/lcf/rooms.98	~/zork-1-mdl/zork/lcf/rooms.98	102c2682d003	byte-identical to the corpus copy
+src/load.7	~/zork-archive/zork-1978-01-28/src/load.7	856ff12820bf	the build is driven by load.7, copied from the byte-identical 01-28
+src/mdl/madadv.help	~/zork-archive/zork-1977-12-15/src/mdl/madadv.help	a3b21c358c2b	byte-identical to the corpus copy
+src/melee.105	~/zork-archive/zork-1978-01-28/src/melee.105	582065f2062b	byte-identical; 1977-12-15 has no melee source  [empty .orig: the marker for "not originally present in this version"]
+src/np.93	~/zork-archive/zork-1977-12-15/src/np.93	897e201bc411	byte-identical to the corpus copy
+src/prim.1	~/zork-archive/zork-1978-01-28/src/prim.1 (EDITED)	28b6e187e540	two hops and an edit: 1977-12-15 kept prim only as a compiled .nbin, and 01-28's own prim came from 1978-04-02 with a FLAGWORD bit-count fix  [empty .orig: the marker for "not originally present in this version"]
+src/rooms.99	~/zork-archive/zork-1977-12-15/src/rooms.99	0f343f87ce79	byte-identical to the corpus copy
+src/sr.1	~/zork-archive/zork-1978-01-28/src/sr.1	8251c301321a	byte-identical; kept here only as a compiled .nbin  [empty .orig: the marker for "not originally present in this version"]
+src/typhak.1	~/zork-archive/zork-1978-01-28/src/typhak.1	517016a76056	byte-identical; kept here only as a compiled .nbin  [empty .orig: the marker for "not originally present in this version"]
+versions.py	pymdl's own	8853b06f6fa4	host loader, not corpus

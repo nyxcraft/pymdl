@@ -97,11 +97,13 @@ def test_gc_occurs_just_after_a_garbage_collection():
     import gc as _gc
     ip = _ip()
     ev(ip, "<SETG GCFLAG 0>")
-    ev(ip, '<ON "GC" #FUNCTION (("TUPLE" TT) <SETG GCFLAG <+ ,GCFLAG 1>>) 1>')
     was_enabled = _gc.isenabled()
-    _gc.disable()
-    try:
-        ev(ip, "<GC>")
+    _gc.disable()                       # BEFORE the handler goes on: a
+    try:                                # collection between <ON> and disable
+        ev(ip, '<ON "GC" #FUNCTION (("TUPLE" TT) '        # would be counted,
+           '<SETG GCFLAG <+ ,GCFLAG 1>>) 1>')            # and under a full
+        ev(ip, "<SETG GCFLAG 0>")       # suite it sometimes was -- this test
+        ev(ip, "<GC>")                  # passed alone and failed in company
         assert ev(ip, ",GCFLAG") == "1"
     finally:
         if was_enabled:

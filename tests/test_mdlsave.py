@@ -104,10 +104,10 @@ def test_madadv_world_to_live_pymdl_objects():
 def test_second_madadv_specimen_is_an_earlier_world():
     # the corpus's own (9005183) madadv.save survives too -- an older game:
     # no volcano region or balloon yet, and type 89 is still ADV, not ROOM.
-    # The Zork corpus lives outside pymdl now (~/zork-archive); the suite
-    # carries the slice it exercises under tests/zork, this file among it.
-    p = os.path.join(os.path.dirname(__file__), "zork", "zork-1977-07",
-                     "src", "9005183", "madman", "madadv.save")
+    # A save IMAGE is a fixture, not source, so it lives with the other
+    # fixtures in tests/data -- which also means tests/zork holds exactly ONE
+    # Zork and no version directories.  The full matrix is ~/zork-archive.
+    p = os.path.join(DATA, "madadv-9005183.save")
     assert os.path.isfile(p), p
     img = Image(p)
     assert img.version == "54"

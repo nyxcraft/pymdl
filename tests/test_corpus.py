@@ -10,21 +10,26 @@ import pytest
 
 from pymdl import read_all, unparse
 
-ZORK = next((p for p in (
-    "/home/su-nkisseberth/zork-1-mdl/zork",      # MIT zork MDL clone (renamed 2026-07:
-    "/home/su-nkisseberth/zork-1/zork",          #  ~/zork-1 now holds Infocom Zork I)
-) if __import__("os").path.isdir(p)), "/home/su-nkisseberth/zork-1-mdl/zork")
+# the suite carries its own Zork: tests/zork/src.  This used to hunt for
+# an external clone (~/zork-1-mdl), which made the tests depend on a
+# directory outside the repo -- and skip, silently, when it moved.
+ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 
 # files that use only standard MDL surface syntax (decrypted/plain only —
 # the *z.* variants like act2z.27/dungz.56 are encrypted)
 STD_FILES = [
-    "lcf/defs.63", "lcf/makstr.7", "lcf/act1.38", "lcf/act1.37",
-    "lcf/act3.13", "act2.27",
-    "lcf/rooms.98", "lcf/rooms.99", "lcf/np.92", "lcf/np.93",
+    # paths as the SUITE's tree has them (tests/zork/src): the version's own
+    # files at the top, the lcf/ ones below.  The external clone nested them
+    # differently, which is one more thing that broke when it moved.
+    "defs.63", "lcf/makstr.7", "lcf/act1.38", "lcf/act1.37",
+    "lcf/act3.13", "lcf/act2.27",
+    "lcf/rooms.98", "rooms.99", "lcf/np.92", "np.93",
 ]
 
-pytestmark = pytest.mark.skipif(
-    not os.path.isdir(ZORK), reason="zork-1 clone not present")
+# No skipif any more.  This used to skip when an external clone was absent,
+# which meant the corpus went unparsed on any machine but one -- and said
+# nothing when it did.  The files are in the repo; if they are missing the
+# test should fail and say so.
 
 
 @pytest.mark.parametrize("rel", STD_FILES)
