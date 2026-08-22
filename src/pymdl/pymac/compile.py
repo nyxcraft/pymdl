@@ -50,7 +50,7 @@ def _input_digest():
     import hashlib
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pymdl/
     h = hashlib.sha1()
-    for sub in ("compil", "mdllib", "libmud"):
+    for sub in ("compil", "mdllib", "libmud", "mprog"):
         d = os.path.join(here, "mdl", sub)
         try:
             names = sorted(os.listdir(d))

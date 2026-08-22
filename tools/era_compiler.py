@@ -144,7 +144,11 @@ SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
 _IN_TREE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..", "src", "pymdl", "mdl", "compil"))
-_IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mdllib")
+# the LIBRARY packages pymdl carries as its own source live in mprog/ --
+# the era's home for MDL program sources, and on npck's default
+# L-SEARCH-PATH.  They were in mdllib/ until that turned out to be a
+# BUILD directory that the library build wipes.
+_IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 
 
 def _source_for(module):

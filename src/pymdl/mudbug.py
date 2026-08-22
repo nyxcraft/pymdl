@@ -166,8 +166,10 @@ _PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
               # nlib expects the version FIX and the library second-name; don't
               # clobber values a host already set
               # the library-maintenance code is ITS-shaped (lock-file names,
-              # rename-while-open, the 0o4000000 not-found status); boot's
-              # MUDDLE is the Tenex 105, so force the ITS personality here
+              # rename-while-open, the 0o4000000 not-found status).  The SETG
+              # is belt-and-braces now: boot's MUDDLE has been 55 since the
+              # ITS personality became the default, and this comment used to
+              # say it was the Tenex 105.
               "NLUP": ('<SETG MUDDLE 55>',
                        '<OR <GASSIGNED? L-DATFILE-NAME> <SETG L-DATFILE-NAME "DAT">>'),
               # ITS personality: 1024-word directory pages, MUDSAV/MUDTMP dirs

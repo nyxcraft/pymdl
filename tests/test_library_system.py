@@ -233,8 +233,7 @@ def test_datfile_library():
     # text) backs the catalog + USE-DATFILE.  USE-DATFILE applies a package's
     # compile-time side effects (NEWTYPE/data OFFSETs) and defers function bodies.
     import os, pytest
-    datfile = os.path.join(os.path.dirname(pymdl.__file__),
-                           "mdl", "commud", "libmud.dat.281")
+    datfile = os.path.join(DATA, "libmud-commud-100332.dat")
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
