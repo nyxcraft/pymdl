@@ -1,0 +1,249 @@
+"""Derive src/pymdl/mdl/MANIFEST.tsv -- provenance for every vendored MDL file.
+
+Provenance is DERIVED, not asserted: each file is matched by CONTENT against
+the MDL archive (~/mdl-1971-1987) and the PDP-10 muddle tree (~/muddle), with
+whitespace normalised and itstar-evacuated files decoded first.  A file that
+matches nothing is pymdl's own -- a stand-in, an extract, or a conversion --
+and keeps whatever note the previous manifest carried for it.
+
+Two things this catches that a search by filename cannot:
+
+  * the SIX-CHARACTER ITS name.  FN1 is six characters, so `bitsgen` is
+    `bitsge.ucr002` on the tape and `compdec` is `compde.ucr030`; both were
+    once recorded as having no ITS source at all.
+  * a file that lives INSIDE another, like POPWR2's DEFINE inside cargen.mud.
+
+mdl/mdllib is skipped: it is the library BUILD output (tools/build_mdllib.py),
+every file in it a copy of a source that lives elsewhere.
+
+  PYTHONPATH=src python tools/mdl_manifest.py [--check]
+
+--check exits non-zero if the manifest is out of date, without writing.
+"""
+import hashlib
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from pymdl import its36                                        # noqa: E402
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "..", "src", "pymdl", "mdl"))
+MANIFEST = os.path.join(ROOT, "MANIFEST.tsv")
+ARCHIVES = [("", os.path.expanduser("~/mdl-1971-1987/mdl")),
+            ("~/muddle/", os.path.expanduser("~/muddle"))]
+SKIP_DIRS = {"mdllib"}                       # the library build output
+BIN = (".nbin", ".fbin", ".gbin", ".xbin", ".record", ".sav54", ".fix54")
+# ITS and TOPS-20 both append a version, so a binary can be "mudref.nbin.2".
+# Matching on the bare extension alone lets those through -- and a 27-byte
+# stand-in then "matches" inside one, which is a false provenance.
+_VER = __import__("re").compile(r"\.\d+$")
+MIN_SUBSTRING = 200        # below this, a substring match means nothing
+
+
+def text_of(raw):
+    """Decode a file for comparison: itstar-evacuated files become their words."""
+    t = raw.decode("latin-1", "replace")
+    if raw[:200] and max(raw[:200]) >= 0xF0:
+        try:
+            t = "".join(its36.ascii_word(w) for w in its36.decode(raw))
+        except Exception:
+            pass
+    return t
+
+
+def norm(t):
+    return " ".join(t.split())
+
+
+def index():
+    """{normalised text: [provenance]} plus the raw texts, for substring hunts."""
+    exact, texts = {}, []
+    for prefix, base in ARCHIVES:
+        if not os.path.isdir(base):
+            continue
+        for dp, _, fs in os.walk(base):
+            if ".git" in dp:
+                continue
+            for f in fs:
+                if _VER.sub("", f).endswith(BIN):
+                    continue
+                p = os.path.join(dp, f)
+                try:
+                    raw = open(p, "rb").read()
+                except OSError:
+                    continue
+                if not raw or len(raw) > 400_000:
+                    continue
+                rel = prefix + os.path.relpath(p, base)
+                n = norm(text_of(raw))
+                exact.setdefault(n, rel)
+                texts.append((rel, n))
+    return exact, texts
+
+
+def ours():
+    for dp, dirs, fs in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in sorted(fs):
+            if f == "MANIFEST.tsv":
+                continue
+            p = os.path.join(dp, f)
+            yield os.path.relpath(p, ROOT).replace(os.sep, "/"), p
+
+
+def old_notes():
+    notes = {}
+    for path in (MANIFEST, os.path.join(ROOT, "compil", "MANIFEST.tsv")):
+        if not os.path.isfile(path):
+            continue
+        for line in open(path, encoding="latin-1"):
+            f = line.rstrip("\n").split("\t")
+            if len(f) >= 4 and f[0] != "file":
+                if len(f) >= 5:                  # new layout: prov, date, sha, note
+                    f = [f[0], f[1], f[3], f[4]]
+                # Never inherit a NON-provenance from an earlier run: this
+                # tool reads its own output, so carrying "pymdl's own"
+                # forward would make an unproven claim self-perpetuating.
+                if f[1] in ("pymdl's own", "UNRECORDED", "pymdl STAND-IN"):
+                    continue
+                key = f[0] if "/" in f[0] else "compil/" + f[0]
+                notes.setdefault(key, (f[1], f[3]))
+    return notes
+
+
+
+# Files whose origin is known but NOT derivable by matching: each is pymdl's
+# own work over an era artifact, and each says so in its own header.  Curated
+# rather than guessed, and deliberately short -- anything not here and not
+# matched stays UNRECORDED, which is a truthful state and a piece of work to
+# do, not a blank to fill.
+CURATED = {
+    "compil/wofch.mud": ("pymdl's own, over 9006255/ncompi/wofch.fbin",
+        "MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the "
+        "PCODE block behind it has no source on any tape"),
+    "mprog/itime.mud": ("9006255/mprog2/itime.udl037, part VERBATIM",
+        "LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one "
+        "<TITLE ITIME> assembly block is rewritten in MDL"),
+    "mudsav/ddt.syms55": ("MIT's dumped release-55 image",
+        "extracted with pdp10-das from mdl55/dsk/mudsav/ts.mud55, per the "
+        "file's own header; not a tape file"),
+}
+
+def era_dates():
+    """{archive-relative path: original tape timestamp}, from the archive's
+    own tree.txt -- "showing the original file timestamps as extracted from
+    the tape image".  The vintage of a vendored file is the thing you most
+    want when judging whether a set of them belongs together, and it is the
+    one fact the filesystem cannot tell you: every file here carries its
+    checkout date, not its 1980 one."""
+    import re
+    path = os.path.expanduser("~/mdl-1971-1987/tree.txt")
+    out = {}
+    if not os.path.isfile(path):
+        return out
+    stack = []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        line = line.rstrip("\n")
+        m = re.search(r"[\u251c\u2514]\u2500\u2500 ", line)
+        if not m:
+            continue
+        depth = len(line[:m.start()]) // 4       # nesting is 4 chars per level
+        rest = line[m.end():]
+        dt = re.match(r"\[([^\]]+)\]\s+(.*)$", rest)
+        stamp, name = (dt.group(1).strip(), dt.group(2)) if dt else ("", rest)
+        del stack[depth:]                        # any depth, not just tape/dir
+        stack.append(name)
+        out["/".join(stack)] = stamp
+    return out
+
+
+def near(rel, n, texts):
+    """The closest archive file, for one that matches nothing exactly.
+
+    Vendored files are not always byte-equal to a tape: a provenance banner may
+    precede the era text, or the file may be a composite.  Saying "pymdl's own"
+    for those would be a FALSE claim -- they are era-derived and the manifest
+    has to say so, with the difference stated rather than hidden."""
+    import difflib
+    stem = os.path.splitext(os.path.basename(rel))[0].lower()
+    cands = [(r, t) for r, t in texts
+             if os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])]
+    best, ratio = None, 0.0
+    for r, t in cands:
+        q = difflib.SequenceMatcher(None, n, t).quick_ratio()
+        if q > ratio:
+            best, ratio = r, q
+    if best and ratio >= 0.80:
+        real = difflib.SequenceMatcher(None, n, dict(texts)[best]).ratio()
+        if real >= 0.80:
+            return best, "era-derived, NOT byte-equal (%.0f%% of that file)" % (real * 100)
+    return None, ""
+
+
+def main():
+    check = "--check" in sys.argv
+    exact, texts = index()
+    notes = old_notes()
+    dates = era_dates()
+    rows = []
+    for rel, path in ours():
+        raw = open(path, "rb").read()
+        n = norm(text_of(raw))
+        sha = hashlib.sha1(raw).hexdigest()[:12]
+        prov = exact.get(n)
+        note = ""
+        if prov is None:
+            inside = ([r for r, t in texts if n and n in t]
+                      if len(n) >= MIN_SUBSTRING else [])
+            if inside:
+                prov, note = inside[0], "EXTRACT: this text lives inside that file"
+        if prov is None:                      # ARCHIVE TEXT INSIDE OURS: a
+            # vendored file may be the era source VERBATIM with a pymdl
+            # provenance banner prepended -- mprog/now.mud is exactly that.
+            stem = os.path.splitext(os.path.basename(rel))[0].lower()
+            holds = [(r, t) for r, t in texts
+                     if t and len(t) >= MIN_SUBSTRING and t in n
+                     and os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])]
+            if holds:
+                holds.sort(key=lambda rt: -len(rt[1]))
+                prov = holds[0][0]
+                note = ("the era source VERBATIM, with a pymdl provenance "
+                        "banner ahead of it")
+        if prov is None:                      # NEAR match, by name then content
+            prov, note = near(rel, n, texts)
+        old = notes.get(rel)
+        if prov is None and rel in CURATED:
+            prov, note = CURATED[rel]
+        if prov is None:
+            # Nothing matched.  Say WHICH kind of nothing: most of these
+            # announce themselves in their own first lines ("stand-in for the
+            # era TTY package ..."), and a file that does not is an
+            # unrecorded provenance, not a pymdl original by default.
+            head = text_of(raw)[:1500].lower()
+            if any(k in head for k in ("stand-in", "stand in", "stands in")):
+                prov = "pymdl STAND-IN"
+                note = note or "no era source: the file's own header says what it stands in for"
+            else:
+                prov = old[0] if old else "UNRECORDED"
+                note = note or (old[1] if old else
+                                "no match in the MDL archive or ~/muddle -- provenance unrecorded")
+        elif old and old[1] and not note:
+            note = old[1]
+        rows.append("\t".join([rel, prov, dates.get(prov, ""), sha, note]))
+    out = "\t".join(["file", "provenance", "era-date", "sha1-12", "note"]) + "\n" + \
+          "\n".join(sorted(rows)) + "\n"
+    if check:
+        cur = open(MANIFEST, encoding="latin-1").read() if os.path.isfile(MANIFEST) else ""
+        if cur != out:
+            print("MANIFEST.tsv is out of date; run tools/mdl_manifest.py")
+            return 1
+        print("MANIFEST.tsv is up to date (%d files)" % len(rows))
+        return 0
+    open(MANIFEST, "w", encoding="latin-1").write(out)
+    print("wrote %s (%d files)" % (MANIFEST, len(rows)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

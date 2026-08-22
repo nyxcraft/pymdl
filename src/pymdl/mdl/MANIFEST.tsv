@@ -1,0 +1,109 @@
+file	provenance	era-date	sha1-12	note
+compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	the era source, VERBATIM; it stands in for assem.fbin, not for the source
+compil/atosq.mud	helper for atosq.nbin		aff38d4d1f9b	stands in for the era binary; the era source (~/muddle/<mdl.comp>/atosq.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
+compil/backan.mud	7005458/xcompi/backan.ucr002	Mar  1  1980	d990dfe25dec	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/bitana.mud	7005458/xcompi/bitana.ucr004	Mar  1  1980	7f9c7ee176a4	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/bitsgen.mud	7005458/xcompi/bitsge.ucr002	Aug 28  1980	9cbf9b8a8362	ITS, 7005458/xcompi -- under the SIX-CHARACTER ITS name (bitsge), which is why a search by full module name missed it
+compil/bittst.mud	7005458/xcompi/bittst.ucr009	Mar  1  1980	e1a3b15f39d0	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/bophac.mud	7005401/compil/bophac.2	Mar 17  1978	f1f2c71d44bb	the ITS-side revision, VERBATIM
+compil/buildl.mud	7005458/xcompi/buildl.ucr019	Mar 18  1980	e63bf5509a4a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/cacs.mud	7005458/xcompi/cacs.ucr025	Mar  8  1980	9813964dfc24	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/carana.mud	7005458/xcompi/carana.ucr337	Mar  5  1980	aefdeeb47e2a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/cargen.mud	7005458/xcompi/cargen.ucr030	Jul 18  1980	3fa5882f5aa4	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/case.mud	7005458/xcompi/case.ucr056	Mar 18  1980	489229fdec24	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/cback.mud	7005458/xcompi/cback.ucr017	Mar  1  1980	724bf7d92c1e	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/cdrive.mud	7005458/xcompi/cdrive.ucr012	Apr  7  1980	db3a45d30754	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/chkdcl.mud	7005458/xcompi/chkdcl.ucr044	Aug 25  1980	80ecfae18a3f	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/codgen.mud	7005458/xcompi/codgen.1	Oct 17  1980	d7559345e908	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/comcod.mud	2100099/mdl/comp/comcod.mud.45	Feb 20  1981	76b23931f798	the later revision, whose <ENTRY> exports what a per-package loader needs; xcompi's comcod.ucr044 also exports FUNNY-STACK, already interned by varana/codgen/mapgen, so its ENTRY form dies ALREADY-USED-ELSEWHERE
+compil/compdec.mud	7005458/xcompi/compde.ucr029	Jan 20  1981	4b2a1cb6598d	ITS, 7005458/xcompi -- under the SIX-CHARACTER ITS name (compde)
+compil/comsub.mud	7005458/xcompi/comsub.ucr009	Mar  1  1980	811a76d5f90a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/comtem.mud	7005458/xcompi/comtem.ubtb53	Sep 10  1980	217ffb2a1914	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/confor.mud	7005458/xcompi/confor.ucr007	Mar  1  1980	d96215a761e8	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/connect-dir.mud	100332/compil/connect-dir.mud.2	Sep 10  1980	79a35b6a7371	the era source, VERBATIM (byte-identical on 8 tapes); it stands in for connect-dir.nbin, not for the source.  NEVER AN ITS FILE, so it has no ITS name: 17 copies across */compil/ (versioned, PS:<COMPIL>) and ZERO in any */ncompi/; no file under ncompi/ mentions CONNECT at all, ITS's own 1comp/2comp/pcomp/xcomp.load included.  Only the TOPS-20 pcomp.load.13 FLOADs it (PS:<COMPIL>CONNECT-DIR.NBIN) and calls it on TOPS-20 paths.  Everything agrees: 11 characters cannot be an ITS FN1 (six), the code is TOPS-20 (<ACCES> with <ERJMP>), and connecting to a directory is a TOPS-20 notion -- ITS has SNAME instead
+compil/cprint.mud	7005458/xcompi/cprint.ucr016	Feb 19  1980	2db88fd6cc7f	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/cup.mud	7005458/xcompi/cup.ubtb55	Mar 25  1980	e50f2fe8fe6a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/eupdat.mud	7005401/compil/eupdat.gen	Mar  6  1979	2802ed3d9591	the ITS-side revision, VERBATIM
+compil/infcmp.mud	7005458/xcompi/infcmp.ucr020	Feb 19  1980	c09344d9a431	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/istruc.mud	7005458/xcompi/istruc.ucr102	Mar  1  1980	21fa957f3742	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/lnqgen.mud	7005458/xcompi/lnqgen.ucr009	Mar  1  1980	e4ed098e3fbf	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/mapana.mud	7005458/xcompi/mapana.ucr230	Apr  8  1980	2f9d7b726f4b	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/mapgen.mud	7005458/xcompi/mapgen.ucr068	Jan 20  1981	2e7ae0fc9d33	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/mapps1.mud	7005458/xcompi/mapps1.ucr206	Feb 19  1980	1a68a2960cbb	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/mmqgen.mud	7005458/xcompi/mmqgen.ucr027	Feb 19  1980	e9f7083e29ec	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/mudhak.mud	9006260/clr/mudhak.3	Dec 29  1982	f6344eaf2ca5	the ITS-side revision, VERBATIM
+compil/mudref.mud	helper for mudref.nbin		0dfe9e2bf7ab	stands in for the era binary; the era source (~/muddle/<mdl.comp>/mudref.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
+compil/ncomfi.mud	7005458/xcompi/ncomfi.3	Jun 28  1980	ddbc9ded32d0	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/newop.mud	7005401/compil/newop.ucr002	May 13  1976	31bf50a4af42	the ITS-side revision, VERBATIM
+compil/newrep.mud	7005458/xcompi/newrep.ucr056	Oct 17  1980	229728b8c49b	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/notana.mud	7005458/xcompi/notana.ucr116	Aug 25  1980	d6d25351cfb5	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/notgen.mud	7005458/xcompi/notgen.ucr120	Jul 14  1980	633967ca7747	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/nprint.mud	7005458/xcompi/nprint.ucr021	Feb 19  1980	36a912f09aa7	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/nt.mud	helper for nt.nbin		58bf3d754de4	stands in for the era binary
+compil/pass1.mud	2100099/mdl/comp/pass1.mud.45	Sep 19  1980	543dc1e231c8	the later revision: xcompi's exports only PASS1 PCOMP PMACRO, this one also PAPPLY-OBJECT PAPPLY-TYPE PTHIS-OBJECT PTHIS-TYPE GEN-D ACT-FIX FIND:DECL SEG? PSUBR-C, which our per-package loader requires
+compil/peeph.mud	7005458/xcompi/peeph.ucr093	Mar 26  1980	138749756101	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud		007dadf41e2d	EXTRACT: this text lives inside that file
+compil/primhk.mud	7005401/compil/primhk.1	Aug 20  1976	b39b345b501b	the era source, VERBATIM; it stands in for primhk.nbin, not for the source
+compil/prntyp.mud	7005458/xcompi/prntyp.ucr005	Feb 19  1980	e4cba2028692	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/sbrnam.mud	7005458/xcompi/sbrnam.ucr001	Aug 21  1980	2db53c062593	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/spcgen.mud	100332/compil/spcgen.mud.2	Mar 18  1982	33aec8351837	the era source VERBATIM, with a pymdl provenance banner ahead of it
+compil/strana.mud	7005458/xcompi/strana.ucr362	Mar 19  1980	d0318a7b87a5	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/strgen.mud	7005458/xcompi/strgen.ucr031	Mar 19  1980	a0c0aee5de06	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/subrty.mud	7005458/xcompi/subrty.ucr060	Mar  1  1980	4f30070d03a6	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/symana.mud	7005458/xcompi/symana.ucr062	Apr  8  1980	9f116c581ddd	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/varana.mud	7005458/xcompi/varana.ucr040	Oct 17  1980	d72d3e4c1359	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+compil/wofch.mud	pymdl's own, over 9006255/ncompi/wofch.fbin		db99155fe9f2	MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the PCODE block behind it has no source on any tape
+inquire.mud	9006255/mprog2/inquir.1	Mar 20  1976	1853850256fb	
+libmud/nl.2	9006255/libmud/nl.2	Jul 26  1979	40a20ab91c17	
+libmud/nlib.17	9006255/libmud/nlib.17	Jun  1  1980	04bd008cd7ab	
+libmud/nlibma.1	9006255/libmud/nlibma.1	Apr 22  1981	69aa05789d16	
+libmud/nlup.72	9006255/libmud/nlup.72	Oct 24  1980	0a720899c550	
+libmud/nlupcr.8	9006255/libmud/nlupcr.8	Aug 11  1979	fd41704e8426	
+libmud/npck.26	9006255/libmud/npck.26	Mar 24  1981	a23de8d8ed08	
+libmud/pcksbr.2	9006255/libmud/pcksbr.2	Oct 24  1980	1da7c3d184a3	
+mat.mud	5609/mdllib/mat.mud.1	Jun 24  1982	46e6485965de	
+mprog/datime.mud	pymdl STAND-IN		8dbe545903b6	no era source: the file's own header says what it stands in for
+mprog/dow.mud	pymdl STAND-IN		78a4ee102ca7	no era source: the file's own header says what it stands in for
+mprog/itime.mud	9006255/mprog2/itime.udl037, part VERBATIM		03319cac8697	LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one <TITLE ITIME> assembly block is rewritten in MDL
+mprog/lsrtns.mud	pymdl STAND-IN		15dfa2a0d75a	no era source: the file's own header says what it stands in for
+mprog/now.mud	9006255/mprog/now.ujfh09	Mar 15  1979	86d76f561d56	the era source VERBATIM, with a pymdl provenance banner ahead of it
+mudbug/clean.mud	9006255/mprog1/clean.umsb06	May 20  1977	0e34144a2f31	
+mudbug/coding.mud	UNRECORDED		1d1ce3e2b498	no match in the MDL archive or ~/muddle -- provenance unrecorded
+mudbug/critic.mud	9006255/mprog2/critic.udl030	Mar 23  1979	477c783c2741	
+mudbug/cursor.mud	7005458/mudbug/cursor.utt005	Apr 17  1976	282cd8cd9cd2	
+mudbug/debugr.mud	7005458/mudbug/debugr.ubkd20	Aug 29  1980	04da632faa4a	
+mudbug/dfl.mud	7005458/mudbug/dfl.utaa47	Feb  1  1979	046375b1b27b	
+mudbug/edit.mud	7005458/mudbug/edit.57	Jul 31  1981	bd708149efac	
+mudbug/emonit.mud	9006255/mprog2/emonit.udl001	May 16  1978	b6930d6315cf	
+mudbug/env.mud	7005458/muddle/env.utaa06	May  1  1979	e8756e0382b7	
+mudbug/findatom.mud	7005458/mudbug/findat.utaa05	Apr  8  1978	031d265d62ca	
+mudbug/frand.mud	7005458/mudbug/fr&.ugp030	Mar 14  1979	da70b1eaea19	
+mudbug/frmsp.mud	7005458/mudbug/frmsp.ujmb08	Nov 27  1979	07cd431f13b1	
+mudbug/glue.mud	UNRECORDED		e014656c166d	no match in the MDL archive or ~/muddle -- provenance unrecorded
+mudbug/gluer.mud	7005458/muddle/gluer.18	Jun 19  1979	482f0aeb18e6	
+mudbug/grload.mud	9000697/mdllib/grload.mud.2	Jun  5  1981	b9f39e7b2b0f	
+mudbug/help/edit_q	7005458/mudbug/edit?.4	Feb  5  1976	3d39c05dd3da	
+mudbug/help/edit_qq	7005458/mudbug/edit??.mend	Feb 28  1976	c19a2d53263e	
+mudbug/jcl.mud	pymdl STAND-IN		f4a52e726639	no era source: the file's own header says what it stands in for
+mudbug/lsthck.mud	9006255/mprog/lsthck.undr01	Aug 26  1974	417769e4e0ca	
+mudbug/mend.mud	7005458/mudbug/mend.ujmb22	May 18  1980	944a42df4620	
+mudbug/monitr.mud	9006255/mprog2/monitr.56	Nov  3  1978	541042483e04	
+mudbug/newlf.mud	9000697/mdllib/newlf.mud.2	Jul  3  1979	5faa7c1d5aaf	
+mudbug/newvecs.mud	9006260/btb/new.vecs	Jun 22  1977	c3500c0ccad9	
+mudbug/nlib.mud	9006255/libmud/nlib.17	Jun  1  1980	04bd008cd7ab	
+mudbug/nlibma.mud	9006255/libmud/nlibma.1	Apr 22  1981	69aa05789d16	
+mudbug/nlup.lup70	9006231/libmud/nlup.70	Oct  6  1979	d11371710fd5	
+mudbug/op.mud	7005458/muddle/op.ubd047	May 21  1981	811fa7059bde	the era source VERBATIM, with a pymdl provenance banner ahead of it
+mudbug/pdump.mud	7005458/muddle/pdump.22	May 13  1981	f99661e1117e	the era source VERBATIM, with a pymdl provenance banner ahead of it
+mudbug/pinfo.mud	9006255/mprog2/pinfo.udl001	Apr 10  1979	50154976255f	
+mudbug/pprint.mud	7005458/mudbug/pprint.36	Oct 18  1979	766c50c6f3eb	
+mudbug/purity.mud	7005458/muddle/purity.28	Jun 26  1976	ba58594cf1b5	
+mudbug/rdb.mud	7005458/mudbug/rdb.ur&t39	Jan 13  1979	5e382632eeb8	
+mudbug/subrfy.mud	7005458/muddle/subrfy.ubtb75	Nov  2  1978	0e9cfdcb57ca	the era source VERBATIM, with a pymdl provenance banner ahead of it
+mudbug/trace.mud	7005458/mudbug/trace.utaa13	Aug 25  1979	fd952dcf90c8	
+mudbug/tty.mud	pymdl STAND-IN		e2a32eeda38f	no era source: the file's own header says what it stands in for
+mudbug/unassm.mud	7005458/mudbug/unassm.ubtb25	Oct  6  1978	db0e56ddf641	
+mudbug/unlink.mud	7005458/mudbug/unlink.utaa08	May 23  1978	906b120c47c2	
+mudsav/ddt.syms55	MIT's dumped release-55 image		fe620e8ffcfe	extracted with pdp10-das from mdl55/dsk/mudsav/ts.mud55, per the file's own header; not a tape file

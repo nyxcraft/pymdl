@@ -203,3 +203,18 @@ def test_vendored_era_sources_are_still_the_tape():
         if t not in o:
             bad.append("%s is no longer %s" % (rel, tape))
     assert not bad, bad
+
+
+@pytest.mark.skipif(not os.path.isdir(_ARCHIVE), reason="era archive not present")
+def test_mdl_manifest_is_current():
+    """Every vendored MDL file's provenance is DERIVED, not asserted, and the
+    manifest says so for all of them -- tools/mdl_manifest.py content-matches
+    the tree against the archive.  Checked here so a file cannot be imported,
+    or quietly edited, without its row moving with it."""
+    import subprocess
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONPATH=os.path.join(root, "src"))
+    r = subprocess.run([sys.executable, os.path.join(root, "tools", "mdl_manifest.py"),
+                        "--check"], cwd=root, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

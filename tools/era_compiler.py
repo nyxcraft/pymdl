@@ -138,7 +138,8 @@ SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
 
 # The compiler's MDL lives IN THE TREE, on the ITS sname it lived on
 # (PS:<COMPIL>).  tools/import_compiler_source.py put it there and
-# MANIFEST.tsv records each file's provenance; the archive is only a fallback
+# src/pymdl/mdl/MANIFEST.tsv records each file's provenance and era date;
+# the archive is only a fallback
 # for anything not imported.  This is the project rule applied to the compiler:
 # what we take from the era is MDL under src/, or a pymac.
 _IN_TREE = os.path.normpath(os.path.join(

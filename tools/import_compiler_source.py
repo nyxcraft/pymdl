@@ -12,7 +12,10 @@ What lands here is what LOADS, not the raw tape file:
 * a module the staging RECONSTRUCTS (spcgen, whose surviving revisions are two
   damaged halves) is written composed -- header, body, trailer -- so the file in
   src/ is the text the compiler actually reads;
-* MANIFEST.tsv records the provenance of every file, because "which revision"
+* Provenance now lives in src/pymdl/mdl/MANIFEST.tsv, covering EVERY vendored
+  MDL file and DERIVED by content-matching (tools/mdl_manifest.py).  Run that
+  after importing.  This note used to say MANIFEST.tsv was written here.
+* provenance matters because "which revision"
   is load-bearing for this corpus (MAPGEN UCR069 versus mapgen.mud.71 decides
   whether a value-returning MAPF can compile at all).
 
@@ -74,12 +77,8 @@ def main():
                      "stands in for the era binary"))
         n += 1
 
-    with open(os.path.join(DEST, "MANIFEST.tsv"), "w", encoding="utf-8") as fh:
-        fh.write("file\tprovenance\tsha1-12\tnote\n")
-        for r in sorted(rows):
-            fh.write("\t".join(r) + "\n")
-    print("imported %d files into %s" % (n, os.path.relpath(DEST)))
-    return 0
+    # (the manifest is no longer written here: run tools/mdl_manifest.py,
+    # which derives provenance for the whole tree by content-matching)
 
 
 if __name__ == "__main__":
