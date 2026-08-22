@@ -538,9 +538,17 @@ def _autoload_1(interp, name, check=None):
     # preference over the era: on ITS the group WAS there, and with it missing
     # the era would have found no package and gone on down the path, which is
     # what this makes pymdl do.
-    from .subrs.system import _MDLLIB
+    # _MDLLIB is the LIBRARY directory -- a BUILD output: tools/build_mdllib.py
+    # copies each package's file there and points the library at the copy, as
+    # ch4.1.10 says to ("the PACKAGE's object file should be copied to the
+    # appropriate library directory ... and the library pointed at that copy").
+    # _MPROG is where the SOURCES of pymdl's own library packages live, which
+    # is the era's home for them too -- MPROG; is on npck's default
+    # L-SEARCH-PATH, as ["DSK" "MPROG" ">"].  Searching it means a checkout
+    # with no library BUILT still finds them.
+    from .subrs.system import _MDLLIB, _MPROG
     for d in (list(getattr(interp, "_package_dirs", None) or [])
-              + [mudbug._MUDBUG, _MDLLIB]):
+              + [mudbug._MUDBUG, _MDLLIB, _MPROG]):
         for base in bases:
             for ext in _PKG_EXTS:
                 if _try_load(interp, name, os.path.join(d, base + "." + ext), check):

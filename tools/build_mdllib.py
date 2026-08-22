@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import pymdl
 from pymdl import types as T
 from pymdl.mudbug import load_tool, TOOLS, _MUDBUG, _PRE_CLEAR
+from pymdl.subrs.system import _MPROG
 
 # the library system itself never goes in its own library: NLIB/NLUP load
 # through the careful tool loader (personality pre-setup), NEWLF declares no
@@ -39,21 +40,47 @@ EXCLUDE = {"NLIB", "NLUP", "NEWLF"}
 SCAFFOLDING = ("NULL", "TELL-FLAG", "PARSE-WON", "ALT-FLAG")
 
 
+def _declared(path):
+    """(package-name, [entry names]) declared by an MDL package file."""
+    text = open(path, encoding="latin-1").read()
+    m = re.search(r'<R?PACKAGE\s+"([^"]+)"', text)
+    if not m:
+        return None, []
+    e = []
+    for em in re.finditer(r'<R?ENTRY\s+([^>]*)>', text):
+        e.extend(em.group(1).split())
+    return m.group(1), e
+
+
 def candidates():
+    """(tool, package, filename, source-dir) for everything to administer.
+
+    Two sources, and the distinction matters: MUDBUG holds the era DEBUG TOOLS,
+    while MPROG holds pymdl's own library packages -- DATIME, ITIME, NOW, DOW,
+    LSRTNS.  Both are SOURCE directories.  The library directory is neither: it
+    is this build's OUTPUT, holding the installed copy of each package, which
+    is what ch4.1.10 prescribes ("the PACKAGE's object file should be copied to
+    the appropriate library directory ... and the library pointed at that
+    copy").  Anything that lives ONLY in the library directory is therefore
+    deleted by the next build -- which is exactly what happened to those five
+    packages when they were first added there by hand."""
     out, ents = [], {}
     for tool, fname in sorted(TOOLS.items()):
         if tool in EXCLUDE:
             continue
-        path = os.path.join(_MUDBUG, fname)
-        text = open(path, encoding="latin-1").read()
-        m = re.search(r'<R?PACKAGE\s+"([^"]+)"', text)
-        if not m:
+        pkg, e = _declared(os.path.join(_MUDBUG, fname))
+        if pkg is None:
             continue
-        e = []
-        for em in re.finditer(r'<R?ENTRY\s+([^>]*)>', text):
-            e.extend(em.group(1).split())
-        out.append((tool, m.group(1), fname))
-        ents[m.group(1)] = e
+        out.append((tool, pkg, fname, _MUDBUG))
+        ents[pkg] = e
+    for fname in sorted(os.listdir(_MPROG)):
+        if not fname.endswith(".mud"):
+            continue
+        pkg, e = _declared(os.path.join(_MPROG, fname))
+        if pkg is None:
+            continue
+        out.append((pkg, pkg, fname, _MPROG))
+        ents[pkg] = e
     return out, ents
 
 
@@ -62,12 +89,12 @@ def build(staging):
     os.makedirs(lib)
     chosen, ents = candidates()
     clear = set(SCAFFOLDING)
-    for tool, pkg, fname in chosen:
+    for tool, pkg, fname, srcdir in chosen:
         clear.update(ents[pkg])
         clear.update(_PRE_CLEAR.get(tool, ()))
-        shutil.copy(os.path.join(_MUDBUG, fname), os.path.join(lib, fname))
+        shutil.copy(os.path.join(srcdir, fname), os.path.join(lib, fname))
     added, refused = [], []
-    for tool, pkg, fname in chosen:
+    for tool, pkg, fname, srcdir in chosen:
         ip = pymdl.new_interpreter()
         ip.out = io.StringIO()
         ip._file_root = staging

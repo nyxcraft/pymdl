@@ -17,3 +17,8 @@ dist/
 
 # vendored reference material (record copies in docs/REFERENCES.md instead)
 /reference/
+
+# the shipped system library: a BUILD OUTPUT (tools/build_mdllib.py runs the
+# authentic LUP over mudbug/ and mprog/ and installs the result here).  Every
+# file in it is an installed copy or the index itself -- nothing original.
+/src/pymdl/mdl/mdllib/

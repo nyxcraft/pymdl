@@ -26,6 +26,10 @@ import os as _os
 _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                         "mdl", "mdllib")
 _LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
+# MPROG; -- where pymdl's own library-package SOURCES live (the era kept its
+# MDL programs there too, and npck's default L-SEARCH-PATH names it).  The
+# library directory holds only INSTALLED COPIES, which the build produces.
+_MPROG = _os.path.join(_os.path.dirname(_MDLLIB), "mprog")
 _MDL_ROOT = _os.path.dirname(_MDLLIB)          # the ITS "disk": snames live here
 _MUDBUG_HELP = _os.path.join(_os.path.dirname(_MDLLIB), "mudbug", "help")
 

@@ -36,7 +36,7 @@ uses no coroutines.
 - **Manual audit** — *The MDL Programming Language* (Galley & Pfister) has been
   audited chapter by chapter, ch00–24 plus all 9 appendices, against the
   implementation. See [docs/mdl/](docs/mdl/).
-- **Tests** — `pytest` green (268 passed, 2 skipped, 2 xfailed).
+- **Tests** — `pytest` green (944 passed, 3 xfailed, 1 xpassed).
 
 See also:
 
@@ -47,6 +47,16 @@ See also:
 ## Running
 
 ```sh
+# ONE-TIME SETUP: build the system library (PS:<MDLLIB> / LIBMUD;).  It is a
+# build output, not a checked-in artifact -- tools/build_mdllib.py runs the
+# AUTHENTIC era LUP (the Library Update Program, ch4.1.10) over the package
+# sources in mdl/mudbug/ and mdl/mprog/, installing a copy of each beside a
+# real .nlib/.dat pair.  Takes about 40 seconds.  pymdl RUNS without it -- USE
+# falls through to the package sources -- but with it, USE resolves through
+# the era's own library machinery, which is the faithful path.  The test suite
+# builds it for you if it is missing.
+PYTHONPATH=src python tools/build_mdllib.py
+
 PYTHONPATH=src python -m pytest -q          # the test suite
 
 # play the 1977-12-15 game (interactive: omit commands=)
