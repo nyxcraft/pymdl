@@ -499,7 +499,10 @@ sit, it is that a copy of a tape should not be here.
 So:
 
 - **`era/` is deleted** (16M), and `tools/vendor_compiler.py` with it -- that
-  tool existed only to make the copy.
+  tool existed only to make the copy.  (The tool actually outlived this note
+  by a fortnight: it was still in the tree, still pointing at the deleted
+  `era/compiler`, until the tools sweep of 2026-08-22 caught up with what this
+  line already claimed.)
 - `tools/era_compiler.py` reads the archive where it actually lives
   (`~/mdl-1971-1987/mdl`, `~/muddle/<mdl.comp>`), overridable with
   `PYMDL_ERA_CORPUS` / `PYMDL_ERA_MUDDLE`.  The compiler gate therefore needs
