@@ -327,4 +327,3 @@ otherwise generate a full comparison."
 			   <FORM TYPE-CODE!-OP!-PACKAGE <NODE-NAME .N>>>>>
 
 <ENDPACKAGE>
-

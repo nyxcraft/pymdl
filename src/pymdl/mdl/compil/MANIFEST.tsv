@@ -1,56 +1,56 @@
 file	provenance	sha1-12	note
-advmes.mud	~/muddle/<mdl.comp>/advmes.mud.9	d346d200ed04	
-allr.mud	~/muddle/<mdl.comp>/allr.mud.14	d6d0705bc5cc	
+advmes.mud	7005458/xcompi/advmes.ucr009	5e57de93a1a6	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+allr.mud	7005458/xcompi/allr.ucr014	7537685aeaf1	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 assem.mud	2100099/mdl/int/assem.all.7	de5594e79f39	the era source, VERBATIM; it stands in for assem.fbin, not for the source
 atosq.mud	helper for atosq.nbin	aff38d4d1f9b	stands in for the era binary; the era source (~/muddle/<mdl.comp>/atosq.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
-backan.mud	~/muddle/<mdl.comp>/backan.mud.3	0f46321738a4	
-bitana.mud	~/muddle/<mdl.comp>/bitana.mud.5	512002f42e12	
-bitsgen.mud	~/muddle/<mdl.comp>/bitsgen.mud.1	9cbf9b8a8362	
-bittst.mud	~/muddle/<mdl.comp>/bittst.mud.9	e1a3b15f39d0	
+backan.mud	7005458/xcompi/backan.ucr002	d990dfe25dec	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+bitana.mud	7005458/xcompi/bitana.ucr004	7f9c7ee176a4	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+bitsgen.mud	7005458/xcompi/bitsge.ucr002	9cbf9b8a8362	ITS, 7005458/xcompi -- under the SIX-CHARACTER ITS name (bitsge), which is why a search by full module name missed it
+bittst.mud	7005458/xcompi/bittst.ucr009	e1a3b15f39d0	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 bophac.mud	7005401/compil/bophac.2	f1f2c71d44bb	the ITS-side revision, VERBATIM
-buildl.mud	~/muddle/<mdl.comp>/buildl.mud.19	6b07e8c80df7	
-cacs.mud	~/muddle/<mdl.comp>/cacs.mud.28	425e50391341	
-carana.mud	~/muddle/<mdl.comp>/carana.mud.337	66063df54f31	
-cargen.mud	~/muddle/<mdl.comp>/cargen.mud.31	8be70645f4f6	
-case.mud	~/muddle/<mdl.comp>/case.mud.59	e8c2343656fd	
-cback.mud	~/muddle/<mdl.comp>/cback.mud.18	0a1b4b654ea8	
-cdrive.mud	~/muddle/<mdl.comp>/cdrive.mud.12	20a207ec5ce7	
-chkdcl.mud	~/muddle/<mdl.comp>/chkdcl.mud.44	80ecfae18a3f	
-codgen.mud	~/muddle/<mdl.comp>/codgen.mud.8	1f69bfa20c82	
-comcod.mud	~/muddle/<mdl.comp>/comcod.mud.45	76b23931f798	
-compdec.mud	~/muddle/<mdl.comp>/compdec.mud.1	ca97a35985c4	
-comsub.mud	~/muddle/<mdl.comp>/comsub.mud.10	83144e70041a	
-comtem.mud	~/muddle/<mdl.comp>/comtem.mud.2	217ffb2a1914	
-confor.mud	~/mdl-1971-1987/mdl/7005458/xcompi/confor.ucr007	d96215a761e8	
+buildl.mud	7005458/xcompi/buildl.ucr019	e63bf5509a4a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+cacs.mud	7005458/xcompi/cacs.ucr025	9813964dfc24	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+carana.mud	7005458/xcompi/carana.ucr337	aefdeeb47e2a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+cargen.mud	7005458/xcompi/cargen.ucr030	3fa5882f5aa4	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+case.mud	7005458/xcompi/case.ucr056	489229fdec24	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+cback.mud	7005458/xcompi/cback.ucr017	724bf7d92c1e	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+cdrive.mud	7005458/xcompi/cdrive.ucr012	db3a45d30754	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+chkdcl.mud	7005458/xcompi/chkdcl.ucr044	80ecfae18a3f	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+codgen.mud	7005458/xcompi/codgen.1	d7559345e908	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+comcod.mud	2100099/mdl/comp/comcod.mud.45	76b23931f798	the later revision, whose <ENTRY> exports what a per-package loader needs; xcompi's comcod.ucr044 also exports FUNNY-STACK, already interned by varana/codgen/mapgen, so its ENTRY form dies ALREADY-USED-ELSEWHERE
+compdec.mud	7005458/xcompi/compde.ucr030	4b2a1cb6598d	ITS, 7005458/xcompi -- under the SIX-CHARACTER ITS name (compde)
+comsub.mud	7005458/xcompi/comsub.ucr009	811a76d5f90a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+comtem.mud	7005458/xcompi/comtem.ubtb53	217ffb2a1914	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+confor.mud	7005458/xcompi/confor.ucr007	d96215a761e8	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 connect-dir.mud	9000679/compil/connect-dir.mud.2	79a35b6a7371	the era source, VERBATIM (byte-identical on 8 tapes); it stands in for connect-dir.nbin, not for the source.  NEVER AN ITS FILE, so it has no ITS name: 17 copies across */compil/ (versioned, PS:<COMPIL>) and ZERO in any */ncompi/; no file under ncompi/ mentions CONNECT at all, ITS's own 1comp/2comp/pcomp/xcomp.load included.  Only the TOPS-20 pcomp.load.13 FLOADs it (PS:<COMPIL>CONNECT-DIR.NBIN) and calls it on TOPS-20 paths.  Everything agrees: 11 characters cannot be an ITS FN1 (six), the code is TOPS-20 (<ACCES> with <ERJMP>), and connecting to a directory is a TOPS-20 notion -- ITS has SNAME instead
-cprint.mud	~/mdl-1971-1987/mdl/7005458/xcompi/cprint.ucr016	2db88fd6cc7f	
-cup.mud	~/muddle/<mdl.comp>/cup.mud.57	12f327f6428f	
+cprint.mud	7005458/xcompi/cprint.ucr016	2db88fd6cc7f	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+cup.mud	7005458/xcompi/cup.ubtb55	e50f2fe8fe6a	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 eupdat.mud	7005401/compil/eupdat.gen	2802ed3d9591	the ITS-side revision, VERBATIM
-infcmp.mud	~/muddle/<mdl.comp>/infcmp.mud.21	2f0644d37b40	
-istruc.mud	~/muddle/<mdl.comp>/istruc.mud.102	fea8cabd4bcd	
-lnqgen.mud	~/muddle/<mdl.comp>/lnqgen.mud.9	90522f247e6b	
-mapana.mud	~/muddle/<mdl.comp>/mapana.mud.231	8e9b1cf5f34f	
-mapgen.mud	~/mdl-1971-1987/mdl/7005458/xcompi/mapgen.ucr069	2e7ae0fc9d33	
-mapps1.mud	~/muddle/<mdl.comp>/mapps1.mud.207	4e92914c25b5	
-mmqgen.mud	~/muddle/<mdl.comp>/mmqgen.mud.27	7beee0c3fa32	
+infcmp.mud	7005458/xcompi/infcmp.ucr020	c09344d9a431	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+istruc.mud	7005458/xcompi/istruc.ucr102	21fa957f3742	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+lnqgen.mud	7005458/xcompi/lnqgen.ucr009	e4ed098e3fbf	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+mapana.mud	7005458/xcompi/mapana.ucr230	2f9d7b726f4b	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+mapgen.mud	7005458/xcompi/mapgen.ucr069	2e7ae0fc9d33	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+mapps1.mud	7005458/xcompi/mapps1.ucr206	1a68a2960cbb	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+mmqgen.mud	7005458/xcompi/mmqgen.ucr027	e9f7083e29ec	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 mudhak.mud	7005401/compil/mudhak.3	f6344eaf2ca5	the ITS-side revision, VERBATIM
 mudref.mud	helper for mudref.nbin	0dfe9e2bf7ab	stands in for the era binary; the era source (~/muddle/<mdl.comp>/mudref.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
-ncomfi.mud	~/muddle/<mdl.comp>/ncomfi.mud.2	a8af7d0a7658	
+ncomfi.mud	7005458/xcompi/ncomfi.3	ddbc9ded32d0	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 newop.mud	7005401/compil/newop.ucr002	31bf50a4af42	the ITS-side revision, VERBATIM
-newrep.mud	~/muddle/<mdl.comp>/newrep.mud.60	e81ec68d030d	
-notana.mud	~/muddle/<mdl.comp>/notana.mud.116	39d63ba9f98e	
-notgen.mud	~/muddle/<mdl.comp>/notgen.mud.119	dde131779b6f	
-nprint.mud	~/muddle/<mdl.comp>/nprint.mud.21	40035dceb63a	
+newrep.mud	7005458/xcompi/newrep.ucr056	229728b8c49b	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+notana.mud	7005458/xcompi/notana.ucr116	d6d25351cfb5	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+notgen.mud	7005458/xcompi/notgen.ucr120	633967ca7747	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+nprint.mud	7005458/xcompi/nprint.ucr021	36a912f09aa7	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 nt.mud	helper for nt.nbin	58bf3d754de4	stands in for the era binary
-pass1.mud	~/muddle/<mdl.comp>/pass1.mud.45	543dc1e231c8	
-peeph.mud	~/muddle/<mdl.comp>/peeph.mud.92	91dbc46da445	
-popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud:1070	007dadf41e2d	the era DEFINE, VERBATIM, EXTRACTED from cargen.mud -- which is why a search by filename calls POPWR2 source-less; bits.mud and cargen.mud CALL it, no tape defines it standalone.  On ITS it was NCOMPI;POPWR2 FBIN -- six characters exactly, so unlike connect-dir it fits an ITS FN1, and it is there: 2 copies in */ncompi/ (unversioned) beside 10 in */compil/.  Compiled on both systems, source on neither
+pass1.mud	2100099/mdl/comp/pass1.mud.45	543dc1e231c8	the later revision: xcompi's exports only PASS1 PCOMP PMACRO, this one also PAPPLY-OBJECT PAPPLY-TYPE PTHIS-OBJECT PTHIS-TYPE GEN-D ACT-FIX FIND:DECL SEG? PSUBR-C, which our per-package loader requires
+peeph.mud	7005458/xcompi/peeph.ucr093	138749756101	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud:1070	007dadf41e2d	the era DEFINE, VERBATIM, EXTRACTED from the VAX MIM cargen.mud at line 1070.  The ONLY compil file with no archive source, and that is checked rather than assumed: 127 archive files MENTION POPWR2 and NONE define it -- on ITS it was only ever the compiled NCOMPI;POPWR2 FBIN, and bits.mud/cargen.mud merely call it
 primhk.mud	7005401/compil/primhk.1	b39b345b501b	the era source, VERBATIM; it stands in for primhk.nbin, not for the source
-prntyp.mud	7005401/compil/prntyp.ucr004	fa6b7a723e0f	the ITS-side revision, VERBATIM
-sbrnam.mud	7005401/compil/sbrnam.ucr001	2db53c062593	the ITS-side revision, VERBATIM
+prntyp.mud	7005458/xcompi/prntyp.ucr005	e4cba2028692	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+sbrnam.mud	7005458/xcompi/sbrnam.ucr001	2db53c062593	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
 spcgen.mud	~/mdl-1971-1987/mdl/7445/compil/spcgen.mud.2	33aec8351837	composed: header + spcgen.mud.2 + trailer
-strana.mud	~/muddle/<mdl.comp>/strana.mud.362	d00c9daf9fd1	
-strgen.mud	~/muddle/<mdl.comp>/strgen.mud.33	2d18e04c3eb5	
-subrty.mud	~/muddle/<mdl.comp>/subrty.mud.61	719932e4062a	
-symana.mud	~/muddle/<mdl.comp>/symana.mud.70	11237864e837	
-varana.mud	~/muddle/<mdl.comp>/varana.mud.43	1c37c2649ecb	
+strana.mud	7005458/xcompi/strana.ucr362	d0318a7b87a5	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+strgen.mud	7005458/xcompi/strgen.ucr031	a0c0aee5de06	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+subrty.mud	7005458/xcompi/subrty.ucr060	4f30070d03a6	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+symana.mud	7005458/xcompi/symana.ucr062	9f116c581ddd	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot
+varana.mud	7005458/xcompi/varana.ucr040	d72d3e4c1359	ITS, 7005458/xcompi -- the coherent 1980-81 compiler snapshot

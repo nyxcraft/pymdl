@@ -183,14 +183,5 @@
 		 <AND <TYPE? <2 .DATAC> FIX> <L? <2 .DATA> <2 .DATAC>>>>>>
 
 
-<DEFINE GET-SUB-DATA (NOD "AUX" SYM TNOD (NTYP <NODE-TYPE .NOD>)) 
-   #DECL ((NOD TNOD) NODE (SYM) SYMTAB (NTYP) FIX)
-   <COND (<OR <==? .NTYP ,LVAL-CODE> <==? .NTYP ,SET-CODE>>
-	  (<NODE-NAME .NOD> 0))
-	 (<AND <==? .NTYP ,REST-CODE>
-	       <COND (<OR <==? <SET NTYP <NODE-TYPE <SET TNOD <1 <KIDS .NOD>>>>>
-			       ,LVAL-CODE>
-			  <==? .NTYP ,SET-CODE>>
-		      <SET SYM <NODE-NAME .TNOD>>)>>
-	  (.SYM <NODE-NAME <2 <KIDS .NOD>>>))>><ENDPACKAGE>
+<ENDPACKAGE>
 

@@ -966,7 +966,7 @@
 	    <COND (<G=? .RQRG 0>
 		   <REPEAT ()
 			   <AND <EMPTY? <REST .INAME>> <LABEL:TAG .TG>>
-			   <EMIT <INSTRUCTION `SETZ <1 .INAME>>>
+			   <EMIT <INSTRUCTION <1 .INAME>>>
 			   <AND <EMPTY? <SET INAME <REST .INAME>>>
 				<RETURN>>>)>)>)
     (ELSE
@@ -1724,10 +1724,9 @@
 	#DECL ((NOD) NODE (S) SYMTAB)
 	<LADDR .S <> .STYP>>
 
-<DEFINE LADDR (S LOSER STYP
-	       "OPTIONAL" (NOSTORE T)
-	       "AUX" TEM T2 T3 T4 (FRMS .FRMS) (AC-HACK .AC-HACK)
-		     (NTSLOTS .NTSLOTS))
+<DEFINE LADDR (S LOSER STYP "OPTIONAL" (NOSTORE T) "AUX" TEM T2 T3 T4
+							 (FRMS .FRMS) (AC-HACK .AC-HACK)
+							 (NTSLOTS .NTSLOTS)) 
    #DECL ((S) SYMTAB (T4) ADDRESS:C (VALUE TEM) DATUM (FRMS NTSLOTS) LIST)
    <SET TEM
     <COND
@@ -1746,10 +1745,9 @@
 	<COND
 	 (<=? .AC-HACK '(STACK)>
 	  <SET T4
-	       <ADDRESS:C
-		!<FIX:ADDR (-1 !<STACK:L .STK <1 <ADDR-SYM .S>>>)
-			   <REST <ADDR-SYM .S>>>
-		`(TP) >>)
+	       <ADDRESS:C !<FIX:ADDR (-1 !<STACK:L .STK <1 <ADDR-SYM .S>>>)
+				     <REST <ADDR-SYM .S>>>
+			  `(TP) >>)
 	 (<SET T4
 	       <ADDRESS:C !<REST <ADDR-SYM .S>>
 			  <COND (<=? .AC-HACK '(FUNNY-STACK)> `(FRM) )
@@ -1794,24 +1792,22 @@
 		    (ELSE
 		     <SET LB T>
 		     <SET T3
-			  <SPEC-OFFPTR
-			   <- ,OTBSAV <1 .OFFS> 1>
-			   <DATUM <ADDRESS:PAIR |$TTB >
-				  <ADDRESS:PAIR |$TTB  `TB >>
-			   VECTOR
-			   (<FORM - 0 !<2 .OFFS>>)>>
+			  <SPEC-OFFPTR <- ,OTBSAV <1 .OFFS> 1>
+				       <DATUM <ADDRESS:PAIR |$TTB>
+					      <ADDRESS:PAIR |$TTB `TB >>
+				       VECTOR
+				       (<FORM - 0 !<2 .OFFS>>)>>
 		     <SET OFFS (0 ())>)>)
 	     (ELSE <SET OFFS <STFIXIT .OFFS <4 .FRMS>>>)>
 	    <AND <EMPTY? <SET FRMS <REST .FRMS 5>>>
-		 <MESSAGE INCONSISTANCY "BAD FRAME MODEL ">>
+		 <MESSAGE INCONSISTENCY "BAD FRAME MODEL ">>
 	    <AND
 	     <==? <FRMNO .S> <1 .FRMS>>
 	     <SET OFFS
 		  (<COND (<TYPE? <ADDR-SYM .S> FIX>
 			  (<+ <ADDR-SYM .S> <- <1 .OFFS>>>))
-			 (ELSE
-			  <FIX:ADDR (<1 .OFFS>)
-				    <REST <CHTYPE <ADDR-SYM .S> LIST>>>)>
+			 (ELSE <FIX:ADDR (<1 .OFFS>)
+					 <REST <CHTYPE <ADDR-SYM .S> LIST>>>)>
 		   (<FORM - 0 !<2 .OFFS>>))>
 	     <SET NNTSLTS <5 .FRMS>>
 	     <RETURN
@@ -1832,12 +1828,7 @@
 		 (!<1 .OFFS>
 		  !<COND (<TYPE? <ARGNUM-SYM .S> ATOM>
 			  <MEMBER <FORM GVAL <ARGNUM-SYM .S>> .NNTSLTS>)
-			 (<AND <TYPE? <ADDR-SYM .S> FIX>
-			       <G=? <CODE-SYM .S> 6>
-			       <L=? <CODE-SYM .S> 9>
-			       <N=? <ACS <3 .FRMS>> '(STACK)>>
-			  <REST .NNTSLTS <- <LENGTH .NNTSLTS> 1>>)
-			 (ELSE '(0))>
+			 (ELSE <REST .NNTSLTS <- <LENGTH .NNTSLTS> 1>>)>
 		  !<2 .OFFS>)>)>>>>)>)
        (ELSE <MESSAGE INCONSISTENCY "BAD VARIABLE ADDRESS ">)>)>>
    <COND (<AND <NOT .LOSER>
@@ -2189,4 +2180,4 @@ RGLOC
 		(,BIT-TEST-CODE ,BIT-TEST-GEN)>>
 )>
 
-<ENDPACKAGE>
+<ENDPACKAGE>  

@@ -59,26 +59,17 @@
    <VAR-STORE <>>
    <COND
     (<AND .BRANCH .FLS>
-     <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-	    <EMIT <INSTRUCTION <COND (.DIR `SKIPE ) (ELSE `SKIPN )>
-			       2
-			       (<ADDRSYM <DATVAL .ATO>>)>>
-	    <BRANCH:TAG .BRANCH>
-	    <RET-TMP-AC .ATO>)
-	   (ELSE
-	    <EMIT <INSTRUCTION `HRRZ 2 (<ADDRSYM <DATVAL .ATO>>)>>
-	    <EMIT <INSTRUCTION <COND (.DIR `JUMPN) (ELSE `JUMPE)> .BRANCH>>
-	    <RET-TMP-AC .ATO>)>)
+     <EMIT <INSTRUCTION <COND (.DIR `SKIPE ) (ELSE `SKIPN )>
+			2
+			(<ADDRSYM <DATVAL .ATO>>)>>
+     <BRANCH:TAG .BRANCH>
+     <RET-TMP-AC .ATO>)
     (<OR .NOTF <NOT <==? <NOT .BRANCH> <NOT .DIR>>>>
      <RET-TMP-AC .ATO>
-     <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-	    <EMIT <INSTRUCTION <COND (.DIR `SKIPE ) (ELSE `SKIPN )>
-			       2
-			       (<ADDRSYM <DATVAL .ATO>>)>>
-	    <BRANCH:TAG .B3>)
-	   (ELSE
-	    <EMIT <INSTRUCTION `HRRZ 2 (<ADDRSYM <DATVAL .ATO>>)>>
-	    <EMIT <INSTRUCTION <COND (.DIR `JUMPN) (ELSE `JUMPE)> .B3>>)>
+     <EMIT <INSTRUCTION <COND (.DIR `SKIPE ) (ELSE `SKIPN )>
+			2
+			(<ADDRSYM <DATVAL .ATO>>)>>
+     <BRANCH:TAG .B3>
      <MOVE:ARG <REFERENCE .SDIR> .W>
      <BRANCH:TAG .BRANCH>
      <LABEL:TAG .B3>)
@@ -89,35 +80,28 @@
 	   (ELSE <PUT .W2 ,DATVAL <SET VAC <GETREG .W2>>>)>
      <RET-TMP-AC .ATO>
      <COND (.BRANCH
-	    <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-		   <EMIT <INSTRUCTION `SKIPN <ACSYM .VAC> 2
-				      (<ADDRSYM <DATVAL .ATO>>)>>)
-		  (ELSE
-		   <EMIT <INSTRUCTION `HRRZ <ACSYM .VAC> 2
-				      (<ADDRSYM <DATVAL .ATO>>)>>)>
 	    <COND (<==? .BRANCH .B2>
-		   <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-			  <BRANCH:TAG .BRANCH>)
-			 (ELSE
-			  <EMIT <INSTRUCTION `JUMPE <ACSYM .VAC> .BRANCH>>)>
+		   <EMIT <INSTRUCTION `SKIPN 
+				      <ACSYM .VAC>
+				      2
+				      (<ADDRSYM <DATVAL .ATO>>)>>
+		   <BRANCH:TAG .BRANCH>
 		   <GEN-OBL .VAC .W .W2>)
 		  (ELSE
-		   <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-			  <BRANCH:TAG .B3>)
-			 (ELSE
-			  <EMIT <INSTRUCTION `JUMPE <ACSYM .VAC> .B3>>)>
+		   <EMIT <INSTRUCTION `SKIPN 
+				      <ACSYM .VAC>
+				      2
+				      (<ADDRSYM <DATVAL .ATO>>)>>
+		   <BRANCH:TAG .B3>
 		   <GEN-OBL .VAC .W .W2>
 		   <BRANCH:TAG .BRANCH>
 		   <LABEL:TAG .B3>)>)
 	   (ELSE
-	    <COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-		   <EMIT <INSTRUCTION `SKIPN <ACSYM .VAC> 2
-				      (<ADDRSYM <DATVAL .ATO>>)>>
-		   <BRANCH:TAG .B2>)
-		  (ELSE
-		   <EMIT <INSTRUCTION `HRRZ <ACSYM .VAC> 2
-				      (<ADDRSYM <DATVAL .ATO>>)>>
-		   <EMIT <INSTRUCTION `JUMPE <ACSYM .VAC> .B2>>)>
+	    <EMIT <INSTRUCTION `SKIPN 
+			       <ACSYM .VAC>
+			       2
+			       (<ADDRSYM <DATVAL .ATO>>)>>
+	    <BRANCH:TAG .B2>
 	    <GEN-OBL .VAC .W .W2>
 	    <RET-TMP-AC .W>
 	    <BRANCH:TAG .B3>
@@ -128,14 +112,9 @@
 
 <DEFINE GEN-OBL (AC W1 W2 "AUX" (B <MAKE:TAG>)) 
 	#DECL ((AC) AC (W1 W2) DATUM)
-	<COND (<OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>>
-	       <EMIT <INSTRUCTION `JUMPL  <ACSYM .AC> .B>>
-	       <EMIT <INSTRUCTION `MOVE  <ACSYM .AC> (<ADDRSYM .AC>)>>
-	       <LABEL:TAG .B>)
-	      (ELSE
-	       <EMIT <INSTRUCTION `CAMGE  <ACSYM .AC> |VECBOT>>
-	       <EMIT <INSTRUCTION `MOVE  <ACSYM .AC> (<ADDRSYM .AC>)>>
-	       <EMIT <INSTRUCTION `HRLI <ACSYM .AC> -1>>)>
+	<EMIT <INSTRUCTION `JUMPL  <ACSYM .AC> .B>>
+	<EMIT <INSTRUCTION `MOVE  <ACSYM .AC> (<ADDRSYM .AC>)>>
+	<LABEL:TAG .B>
 	<MOVE:ARG .W2 .W1>>
 
 <DEFINE ASSOCIATIONS-ANA (N R) <AS-NXT .N .R <>>>

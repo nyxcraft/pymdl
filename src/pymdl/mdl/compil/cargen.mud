@@ -432,9 +432,9 @@ note bug causing result to be left in AC even if not wanted."
       (<==? .ATYP 4>
        <COND (<AND <TYPE? <DATVAL .REG> AC>
 		   <OR <AC+1OK? <DATVAL .REG>>
-		       <AND <N==? <DATVAL .REG> ,LAST-AC>
-			    <==? <NTH ,ALLACS <+ <ACNUM <DATVAL .REG>> 1>>
-				 <DATVAL .REG2>>>>>)
+		       <N==? <DATVAL .REG> ,LAST-AC>
+		       <==? <NTH ,ALLACS <+ <ACNUM <DATVAL .REG>> 1>>
+			    <DATVAL .REG2>>>>)
 	     (<SET TT <GET2REG>>
 	      <SET REG <MOVE:ARG .REG <DATUM <DATTYP .REG> .TT>>>)
 	     (<TYPE? <DATVAL .REG> AC>

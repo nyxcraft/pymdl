@@ -178,9 +178,17 @@ def _its_source_for(module):
     is fine for measuring one module and wrong for building a compiler."""
     pin = os.environ.get("EC_ITS_FROM")
     if pin:
+        # ITS FN1 is SIX characters, so a longer module name is TRUNCATED on
+        # the tape: bitsgen is bitsge.ucr002 and compdec is compde.ucr029.
+        # Searching by full name alone reports them absent, which is how both
+        # came to be called "no ITS source anywhere".
         hits = [h for h in sorted(glob.glob(
                     os.path.join(CORPUS, pin, module + ".*")))
                 if not h.endswith(_ITS_BIN)]
+        if not hits and len(module) > 6:
+            hits = [h for h in sorted(glob.glob(
+                        os.path.join(CORPUS, pin, module[:6] + ".*")))
+                    if not h.endswith(_ITS_BIN)]
         # NEWEST, not first: a directory carries several revisions of a file
         # (cdrive.ucr011 beside cdrive.ucr012) and the era's own ">" second
         # name means exactly this -- highest version wins.

@@ -1,8 +1,8 @@
 <PACKAGE "CASE">
 
-<ENTRY CASE-FCN CASE-GEN>
+<ENTRY CASE-FCN CASE-GEN SPEC-ANA>
 
-<USE "PASS1" "CODGEN" "CHKDCL" "CACS" "COMPDEC" "COMCOD">
+<USE "PASS1" "SYMANA" "CODGEN" "CHKDCL" "CACS" "COMPDEC" "COMCOD">
 
 <SETG PMAX ,NUMPRI!-MUDDLE>
 
@@ -10,7 +10,7 @@
 
 <NEWTYPE OR LIST>
 
-<FLOAD "PRCOD.NBIN">
+<FLOAD "COMPIL;PRCOD NBIN">
 
 <DEFINE CASE-FCN (OBJ AP
 		  "AUX" (OP!-PACKAGE .PARENT) (PARENT .PARENT) (FLG T) (WIN T)
@@ -136,7 +136,51 @@
 	       <ERROR " MACRO EXPANSION LOSSAGE " !.TEM>)
 	      (ELSE <OFF "ERROR"> <AND .ERR <EVENT .ERR>> <1 .TEM>)>>
 
-
+<DEFINE SPEC-ANA (CONST PRED-NAME OTYPE RTYP DFLG NOD WHO "AUX" TEM PAT) 
+	#DECL ((NOD) NODE)
+	<SET PAT
+	     <COND (<TYPE? .CONST LIST>
+		    <COND (<==? .PRED-NAME ==?> <GEN-DECL <1 .CONST>>)
+			  (<==? .PRED-NAME TYPE?> <TYPE-MERGE !.CONST>)
+			  (ELSE
+			   <MAPF ,TYPE-MERGE
+				 <FUNCTION (X) <FORM PRIMTYPE .X>>
+				 .CONST>)>)
+		   (ELSE
+		    <COND (<==? .PRED-NAME ==?> <GEN-DECL .CONST>)
+			  (<==? .PRED-NAME TYPE?> .CONST)
+			  (ELSE <FORM PRIMTYPE .CONST>)>)>>
+	<COND (.DFLG
+	       <PUT .NOD ,RESULT-TYPE <SET TEM <TYPE-OK? ATOM .RTYP>>>
+	       .TEM)
+	      (ELSE
+	       <COND (<AND <N==? .PRED-NAME ==?>
+			   <N==? .OTYPE ANY>
+			   <NOT <TYPE-OK? <FORM NOT .PAT> .OTYPE>>>
+		      <SET TEM ATOM>)
+		     (<TYPE-OK? .OTYPE .PAT> <SET TEM '<OR FALSE ATOM>>)
+		     (ELSE <SET TEM FALSE>)>
+	       <MAPF <>
+		     <FUNCTION (L "AUX" (FLG <1 .L>) (SYM <2 .L>)) 
+			     #DECL ((L) <LIST <OR ATOM FALSE> SYMTAB>
+				    (SYM) SYMTAB)
+			     <SET TRUTH
+				  <ADD-TYPE-LIST .SYM
+						 .PAT
+						 .TRUTH
+						 .FLG
+						 <REST .L 2>>>
+			     <OR <==? .TEM ATOM>
+				 <SET UNTRUTH
+				      <ADD-TYPE-LIST
+				       .SYM
+				       <FORM NOT .PAT>
+				       .UNTRUTH
+				       .FLG
+				       <REST .L 2>>>>>
+		     .WHO>
+	       <PUT .NOD ,RESULT-TYPE <SET TEM <TYPE-OK? .TEM .RTYP>>>
+	       .TEM)>>
 
 <DEFINE DATFIX (W) <COND (<TYPE? .W DATUM> <DATUM !.W>) (ELSE .W)>>   
 
@@ -267,7 +311,7 @@
 	   (ELSE
 	    <IMCHK '(`CAMLE `CAILE) <ACSYM .DAC> <REFERENCE:ADR .MX>>
 	    <BRANCH:TAG .DFT>)>
-     <EMIT <INSTRUCTION `ADD  <ACSYM .DAC> [<INSTRUCTION `SETZ .TBL>]>>
+     <EMIT <INSTRUCTION `ADDI  <ACSYM .DAC> .TBL>>
      <EMIT <INSTRUCTION `JRST  `@  <- .MI> (<ADDRSYM .DAC>)>>
      <LABEL:TAG .DFT>
      <SET S1 <SAVE-STATE>>
@@ -290,9 +334,9 @@
 	     <COND (<EMPTY? .RNGS> <RETURN>)>
 	     <COND (<N==? .NOW <+ <1 .RNGS> 1>>
 		    <SET NOW <+ .NOW 1>>
-		    <EMIT <INSTRUCTION `SETZ .DFT>>)
+		    <EMIT <INSTRUCTION .DFT>>)
 		   (ELSE
-		    <EMIT <INSTRUCTION `SETZ <DOTAGS <1 .RNGS> .K>>>
+		    <EMIT <INSTRUCTION <DOTAGS <1 .RNGS> .K>>>
 		    <SET NOW <+ .NOW 1>>
 		    <SET RNGS <REST .RNGS>>)>>
      <MAPF <>

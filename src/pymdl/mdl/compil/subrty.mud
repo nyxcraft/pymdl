@@ -106,7 +106,7 @@
 	  (,GETPROP!- '(2 3) ANY)
 	  (,GLOC!- '(1 2) LOCD () ((ATOM ,AC-B)) <> |CGLOC)
 	  (,GO!- 1 ANY)
-	  (,MULTI-SECTION!- '(0 1) ANY)
+	  (,GROW!- 3 ANY)
 	  (,GUNASSIGN!- 1 ATOM)
 	  (,GVAL!- 1 ANY)
 	  (,HANDLER!- '(2 3) HANDLER)
