@@ -89,6 +89,29 @@ def test_pprint_pretty_prints_a_function():
     assert big.count(".AAAAA") == 4
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "PPRINT's surviving source has an uncorrected typo and we run era source "
+    "AS IT IS rather than patching it at load: FUNF holds an ATOM (#DECL "
+    "((FUNF) ATOM)) and nothing in the archive SETGs FUNF, so <TYPE? ,FUNF "
+    "FSUBR> reads an unassigned global and FRAMES dies on the first frame "
+    "whose function is a global -- which is every one of them here (ERROR, "
+    "EVAL, LISTEN are all assigned).  The next line proves the intent: it is "
+    "<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>, the LVAL of the LVAL, so "
+    "the GVAL arm should read ,.FUNF.  Every revision from 5609 through "
+    "9006255 carries it.\n\n"
+    "The assertions below are NOT wrong -- they are what MDL 55 itself "
+    "printed (oracle, 2026-08-12 and 2026-08-15).  The era's FRAMES WORKED, "
+    "and disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM "
+    "says why, which is NOT a fix: slot 13 of the compiled FRAMES is "
+    "%<RGLOC FUNF!-IPP>, a locative to the GLOBAL cell, so the binary has the "
+    "very same ,FUNF.  What saves it is COMPILATION.  <TYPE? ,FUNF FSUBR> "
+    "compiles to MOVE A,[RGLOC] / GETYP O,(A) / CAIN O,<type> -- the value is "
+    "never materialised, so there is no unassigned check and no error call, "
+    "and an unassigned cell simply reads as 'not an FSUBR' and falls into the "
+    "<ASSIGNED? .FUNF> arm.  Interpreted, ,FUNF signals UNASSIGNED-VARIABLE.  "
+    "So the era's INTERPRETED FRAMES was broken exactly as ours is; only the "
+    "compiled one ran, and the difference lives in the compiler, not the "
+    "source.  Kept strict: if FRAMES ever works, this says so."))
 def test_frames_walks_the_control_stack():
     # docs/mdl-environment 3.1.4: FRAMES lists FUNCT and ARGS for frames down the
     # control stack (FRM/FRAME walking), stopping at TOPLEVEL.
@@ -222,6 +245,29 @@ def test_frlval_shows_binding_per_frame():
     assert "Frame----Value" in out
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "PPRINT's surviving source has an uncorrected typo and we run era source "
+    "AS IT IS rather than patching it at load: FUNF holds an ATOM (#DECL "
+    "((FUNF) ATOM)) and nothing in the archive SETGs FUNF, so <TYPE? ,FUNF "
+    "FSUBR> reads an unassigned global and FRAMES dies on the first frame "
+    "whose function is a global -- which is every one of them here (ERROR, "
+    "EVAL, LISTEN are all assigned).  The next line proves the intent: it is "
+    "<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>, the LVAL of the LVAL, so "
+    "the GVAL arm should read ,.FUNF.  Every revision from 5609 through "
+    "9006255 carries it.\n\n"
+    "The assertions below are NOT wrong -- they are what MDL 55 itself "
+    "printed (oracle, 2026-08-12 and 2026-08-15).  The era's FRAMES WORKED, "
+    "and disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM "
+    "says why, which is NOT a fix: slot 13 of the compiled FRAMES is "
+    "%<RGLOC FUNF!-IPP>, a locative to the GLOBAL cell, so the binary has the "
+    "very same ,FUNF.  What saves it is COMPILATION.  <TYPE? ,FUNF FSUBR> "
+    "compiles to MOVE A,[RGLOC] / GETYP O,(A) / CAIN O,<type> -- the value is "
+    "never materialised, so there is no unassigned check and no error call, "
+    "and an unassigned cell simply reads as 'not an FSUBR' and falls into the "
+    "<ASSIGNED? .FUNF> arm.  Interpreted, ,FUNF signals UNASSIGNED-VARIABLE.  "
+    "So the era's INTERPRETED FRAMES was broken exactly as ours is; only the "
+    "compiled one ran, and the difference lives in the compiler, not the "
+    "source.  Kept strict: if FRAMES ever works, this says so."))
 def test_frmsp_framesp_lists_process_frames():
     # docs/mdl-environment 3.1.4: FRMSP's FRAMESP wraps FRAMES with a PROCESS/frame
     # spec; <FRAMESP> lists the current process's control stack.
@@ -807,6 +853,18 @@ def test_read_table_translates_char_to_whitespace():
 
 @pytest.mark.skipif(not os.path.isdir(os.path.expanduser(
     "~/mdl-1971-1987/mdl/9006255")), reason="librm4 corpus not present")
+@pytest.mark.xfail(strict=True, reason=(
+    "SUBRFY's glue pass skips one glue code per internal entry, compensating "
+    "for a code-removal pass THE ERA ITSELF RETIRED -- UPDATE-M's whole body "
+    "is commented out 'It is no longer applicable', as are <SET PUTIN <>> and "
+    "the <SET CODE <SUBSTRUC ...>>, each labelled obsolete.  The compensation "
+    "was left behind, so with the entry words kept the glue stream "
+    "desynchronizes after the first internal entry, the wrong words relocate, "
+    "and SUBRFY dies unmarshalling a bad type code.  Present in every "
+    "preserved revision, ubtb47 through ubtb75.  We run era source as it is "
+    "rather than patch it at load, so the tool is broken here as its "
+    "surviving source is; the era ran a compiled SUBRFY built from a revision "
+    "that did not survive.  Kept strict: if it ever works, this says so."))
 def test_subrfy_runs_end_to_end(tmp_path):
     # ch6.4: SUBRFY exercised end to end -- the group transforms (RSUBRs
     # rewired to the SUBR calling tier, location-absolute, with an

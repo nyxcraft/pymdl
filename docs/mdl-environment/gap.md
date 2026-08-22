@@ -9,6 +9,47 @@ tracked in `native.md`.
 
 ## Witnessed
 
+- **FRAMES and SUBRFY are broken, because the surviving SOURCE of each is.**
+  We run era source as it is rather than correct it on the way in, so both
+  tools fail where their own text is faulty.  `<FRAMES>` dies `GVAL of
+  unassigned atom: FUNF` on the first frame whose function is a global --
+  PPRINT tests `<TYPE? ,FUNF FSUBR>` where the very next line writes
+  `<TYPE? ..FUNF FSUBR>`, and nothing in the archive SETGs FUNF.  `<SUBRFY>`
+  dies unmarshalling a bad type code -- its glue pass still skips one code per
+  internal entry, compensating for a code-removal pass the era itself retired
+  (UPDATE-M's body is commented out, "It is no longer applicable").  Both
+  faults are in EVERY preserved revision.
+  MDL 55 printed the full FRAMES chain (oracle, 2026-08-12 / 2026-08-15), so
+  the era's running PPRINT worked.  Disassembling `7005458/mudbug/pprint.nbin`
+  with the era's own UNASSM says why, and it is NOT that a fixed source
+  existed: slot 13 of the compiled FRAMES is `%<RGLOC FUNF!-IPP>`, a locative
+  to the GLOBAL cell, so the binary carries the very same `,FUNF`.
+  **Compilation is what makes it harmless.**  `<TYPE? ,FUNF FSUBR>` compiles
+  to `MOVE A,[RGLOC]` / `GETYP O,(A)` / `CAIN O,<type>`: the value is never
+  materialised, so there is no unassigned check and no error call, and an
+  unassigned cell simply reads as "not an FSUBR" and falls into the
+  `<ASSIGNED? .FUNF>` arm.  Interpreted, `,FUNF` signals UNASSIGNED-VARIABLE.
+  So the era's INTERPRETED FRAMES was broken exactly as ours is; only its
+  compiled form ran.
+  That makes this a COMPILER difference, and it generalises past PPRINT --
+  see the next entry.  `tests/test_mudbug.py` holds the oracle-verified
+  assertions as strict xfails so they cannot be quietly lost.  SUBRFY has not
+  had the same treatment: compiled SUBRFYs survive (7005458/muddle/subrfy.nbin
+  among them) and the same disassembly would say whether its leftover skip is
+  likewise harmless when compiled.
+
+- **`<TYPE? ,X ...>` on an unassigned global: pymdl's compiler signals, the
+  era's did not.**  Found by disassembling the era's PPRINT (above).  The era
+  compiler open-codes a TYPE? of a global as a type-word test on the value
+  cell, which never materialises the value and so cannot signal
+  UNASSIGNED-VARIABLE; the same form interpreted does signal.  pycomp emits an
+  ordinary GVAL and therefore signals in BOTH modes, so era code that relies
+  on the compiled behaviour -- PPRINT's FRAMES is a real example -- fails when
+  pycomp compiles it where the era's compiler made it work.  Not yet
+  witnessed through pycomp itself: FRAMES is refused for other reasons.  The
+  fix is to open-code `<TYPE? ,X t>` the same way, reading the type without
+  the assignment check.
+
 - **MAT rejects `/X` and `/F`, which ch8.2.1 documents.**  The manual gives MAT
   switches for XGP output (`/X`) and XGP fonts (`/F[text,header,comment]`,
   which "also causes a /X to be performed"), and says the output file defaults

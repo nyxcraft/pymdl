@@ -22,35 +22,6 @@ from . import types as T
 _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 
 
-# --- era ERRATA -------------------------------------------------------------
-#
-# Bugs in the era source, corrected as the file is READ, so that what sits in
-# the tree stays exactly what the tape has.  This is the rule the project runs
-# on -- what is missing is ours to supply, not the corpus's to work around --
-# applied to the one case where the corpus is simply WRONG.  Editing the
-# vendored file would hide the fault; doing it here states it, cites it, and
-# keeps the file byte-comparable with the archive.
-#
-# {file: ((bad, good, why), ...)}.  A pattern that stops matching is an ERROR,
-# never a silent no-op: an erratum that quietly does nothing is exactly the
-# kind of healthy-looking proxy that has cost this project whole rounds.
-_ERRATA = {"pprint.mud": (('<OR <AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>>', '<OR <AND <GASSIGNED? .FUNF> <TYPE? ,.FUNF FSUBR>>', "PPRINT's FRAMES: FUNF holds an ATOM (#DECL ((FUNF) ATOM)) and NOTHING in the archive SETGs FUNF, so `,FUNF` is the GVAL of an unassigned atom and FRAMES dies on the first frame whose function is a global. The next line proves the intent -- it is <AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>, the LVAL of the LVAL -- so the GVAL arm should read ,.FUNF.  Every surviving revision has the typo (5609/mdllib, 7005458/mudbug .36, 9000697/mdllib .2, 9006231 .35 and .36, 9006255 .36): the era never fixed it."),),
-           "subrfy.mud": (('<COND (<REPEAT ((PTR .IENTS))\n\t\t\t  #DECL ((PTR) <LIST [REST FIX]>)\n\t\t\t  <COND (<EMPTY? .PTR> <RETURN <>>)\n\t\t\t\t(<==? .CNT <2 .PTR>> <RETURN>)>\n\t\t\t  <SET PTR <REST .PTR 2>>>\n\t\t  <SET GLUE-BITS <REST .GLUE-BITS>>\n\t\t  <SET BIT <CHTYPE <1 .GLUE-BITS> FIX>>)>', '"pymdl erratum: the glue pass skipped one glue code at every internal entry -- compensation for a code-removal pass THE ERA ITSELF RETIRED. See UPDATE-M, whose whole body is commented out \'This is code to handle the case where code is removed.  It is no longer applicable.\'; the commented-out <SET PUTIN <>> \'Yet another case of the obsolete code used to get rid of internal entries (i.e the SUBM M,(P) garbage\'; and the commented-out <SET CODE <SUBSTRUC ...>> \'This obsolete code used to get rid of all the useless internal entries\'.  With the entry words kept, the glue stream is one code per word, and skipping desynchronizes it after the first entry so the wrong words relocate. The skip survived every preserved revision, ubtb47 through ubtb75."', "SUBRFY's glue pass compensates for a code-removal pass the ERA retired in three places, each with a comment saying so (UPDATE-M 'no longer applicable', the commented-out <SET PUTIN <>>, the commented-out <SET CODE <SUBSTRUC ...>>).  The compensation was left behind, so the glue stream desynchronizes after the first internal entry and the wrong words are relocated -- <SUBRFY> dies unmarshalling a bad type code.  Present in every preserved revision, ubtb47 through ubtb75."),)}
-
-
-def _apply_errata(fname, text):
-    """Correct known era source bugs on the way in.  See _ERRATA."""
-    for bad, good, why in _ERRATA.get(fname, ()):
-        n = text.count(bad)
-        if n != 1:
-            raise RuntimeError(
-                "mudbug erratum for " + fname + " matched " + str(n) +
-                " times, expected 1 -- the vendored file changed under it.  "
-                "Why it exists: " + why)
-        text = text.replace(bad, good)
-    return text
-
-
 def _tool_path(fname):
     """Where a tool's source lives.  A name containing "/" is relative to the
     PACKAGE root, so a tool can be served from the vendored ITS sources in
@@ -336,7 +307,6 @@ def load_tool(interp, name: str) -> dict:
             pass
     path = _tool_path(fname)
     text = open(path, encoding="latin-1").read().replace("\x00", "")
-    text = _apply_errata(os.path.basename(path).lower(), text)
     r = Reader(text, interp)
     n = len(text)
     ok = total = 0
