@@ -125,6 +125,31 @@ CURATED = {
     "mprog/itime.mud": ("9006255/mprog2/itime.udl037, part VERBATIM",
         "LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one "
         "<TITLE ITIME> assembly block is rewritten in MDL"),
+    "compil/atosq.mud": ("pymdl's own, for PS:<COMPIL>ATOSQ.NBIN",
+        "the surviving atosq source is PDP-10 ASSEMBLY, so this is MDL over "
+        "the native primitives instead: <SQUOZE <SPNAME .X> 0 T>"),
+    "compil/mudref.mud": ("pymdl's own, for PS:<COMPIL>MUDREF.NBIN",
+        "the era file is a NEWTYPE plus a reader for it (<TITLE MUDREFIN>); "
+        "pymdl supplies the printing side natively, so only the NEWTYPE is "
+        "needed for the compiler's FLOAD to succeed"),
+    "compil/nt.mud": ("pymdl's own, for PS:<COMPIL>NT.NBIN",
+        "exists so BOPHAC's first FLOAD succeeds; its compiled OPCS is "
+        "immediately replaced by pymdl's native IOPCS, so all it must "
+        "contribute is the <NEWTYPE OPCODE!-OP WORD> its source opens with"),
+    "compil/ops.vec.txt": ("7005401/btb/ops.vec",
+        "that binary's WORDS, transcribed to octal and verified word-identical "
+        "to it.  Its ITS home is BTB; -- what BOPHAC's <BEGIN-HACK \"BTB\"> "
+        "reads -- and PS:<COMPIL>OPS.VEC on the TOPS-20 side, which is the "
+        "recipe we build from, so the text sits in compil/.  pymdl keeps no "
+        "binaries; pymac/opstables.py renders the itstar form back when BOPHAC "
+        "must open a file"),
+    "compil/ops.ovec.txt": ("7005401/btb/ops.ovec",
+        "the companion table, word-identical, same treatment"),
+    "mudsav/squoze.tab55.txt": ("7005458/mudsav/squoze.tab55",
+        "that binary's words in octal, word-identical (9006255's copy is the "
+        "same file).  It sits beside ddt.syms55, which describes the same link "
+        "and has always been text here; pymac/syms55.py reads it and renders "
+        "the era form"),
     "mudsav/ddt.syms55": ("MIT's dumped release-55 image",
         "extracted with pdp10-das from mdl55/dsk/mudsav/ts.mud55, per the "
         "file's own header; not a tape file"),
