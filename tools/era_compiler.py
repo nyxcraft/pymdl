@@ -857,7 +857,22 @@ def load(root, verbose=True):
         staged = [nm for nm in order
                   if os.path.isfile(os.path.join(root, "compil",
                                                  nm.lower() + ".mud"))]
-        if not rawmode:
+        # EC_ITS_LOAD: the ITS arrangement.  The ITS module sources are BARE
+        # BODIES -- only 1 of the 46 declares a <PACKAGE> -- because on ITS
+        # every module lives inside ONE package, opened by ncompi/pcomp.load
+        # as <PACKAGE "CC" "ICC" 13 157> and closed after the last FLOAD.
+        # TRANSLATE is meaningless for them (there is no package to rename);
+        # instead the package is opened here and the bodies loaded into it.
+        #
+        # Note what ncompi/pcomp.load actually does: it FLOADs ONE glued
+        # binary, COMPIL;NEWCMP NBIN, inside that package.  It is the USE
+        # recipe, not the BUILD recipe, and the .ucr sources are what NEWCMP
+        # was built FROM.  So this loads them in the order the TOPS-20 side
+        # gives us, which is the part still to be earned.
+        its_load = bool(os.environ.get("EC_ITS_LOAD"))
+        if its_load:
+            ev('<PACKAGE "CC" "ICC" 13 157>')
+        elif not rawmode:
             for _nm in staged:
                 ev('<TRANSLATE "%s" "CC">' % _nm)
         # REDEFINE T for the module floads: our order loads COMPDEC's
@@ -875,6 +890,8 @@ def load(root, verbose=True):
             if os.environ.get("EC_CKPT"):
                 print("   ckpt  %-8s assigned=%s" % (_nm,
                       ev("<GASSIGNED? %s>" % _nm)[:20]))
+        if its_load:
+            ev('<ENDPACKAGE>')
         ev('<SET REDEFINE <>>')
         # bpcomp.load's own top-level library USE -- macros.fbin is the only
         # definer of IF-NOT/IF, and under CC nothing else pulls the chain in
