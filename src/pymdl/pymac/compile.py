@@ -44,6 +44,27 @@ def _calls(body_text, names):
     return {n for n in names if n in toks}
 
 
+def _input_digest():
+    """A short digest of the in-tree MDL the stager copies into a root.  Names
+    and sizes only -- mtimes churn without meaning."""
+    import hashlib
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pymdl/
+    h = hashlib.sha1()
+    for sub in ("compil", "mdllib", "libmud"):
+        d = os.path.join(here, "mdl", sub)
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            try:
+                sz = os.path.getsize(os.path.join(d, n))
+            except OSError:
+                continue
+            h.update(("%s/%s:%d;" % (sub, n, sz)).encode())
+    return h.hexdigest()[:12]
+
+
 def _pcomp():
     """The one era-compiler session of this process, booted on first use.
     Returns (interp, era_compiler_module, COMPILE-applicable, staged-root)."""
@@ -104,8 +125,15 @@ def _pcomp():
            or ("all" if os.environ.get("PYMDL_NO_PDP10") else ""))
     if src == "1":
         src = "all"
+    # ... and a digest of the INPUTS the stager reads.  Mode and corpus alone
+    # are not enough: a root staged while the shipped library held one set of
+    # packages was silently reused after that set changed, and the session
+    # then failed far away -- NON-APPLICABLE-TYPE out of the compiler, or a
+    # COMPILE that was never defined.  It cost three false measurements before
+    # it was recognised, each of which looked like the change under test.  The
+    # staged root is STATE; the marker has to say which inputs produced it.
     want = ("SOURCE " if src else "RAW ") + os.path.abspath(
-        getattr(EC, "CORPUS", ""))
+        getattr(EC, "CORPUS", "")) + " " + _input_digest()
     try:
         have = open(mk).read().strip() if os.path.isfile(mk) else ""
     except OSError:

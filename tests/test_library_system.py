@@ -8,11 +8,14 @@ L-PATH (the OBLISTs in the current path) -- work, resting on the OBLIST->name
 association (<GET oblist OBLIST>).
 """
 import io
+import os
 
 import pymdl
 from pymdl.reader import Reader
 from pymdl import eval as _ev
 from pymdl.printer import unparse
+
+DATA = os.path.join(os.path.dirname(__file__), "data")
 
 
 def _ip():
@@ -248,29 +251,39 @@ def test_datfile_library():
         ev(ip, '<SHOW-TAILOR>')
 
 
-def test_era_system_libmud_served_at_libmud():
-    # the ITS system library: LIBMUD; serves the 9006255 compiler tape's own
-    # 257-package LIBMUD database verbatim (mdl/libmud/), while MDLLIB; keeps
-    # the administered LUP-built pair -- the Tenex/ITS split the era had.
+def test_one_library_under_both_names_and_the_era_database_as_era_material():
+    # ch4.1: LIBMUD; (ITS) and PS:<MDLLIB> (Tenex) are the two names npck's
+    # default L-SEARCH-PATH gives the SAME system library, and here that is
+    # ours -- the LUP-built pair over our own packages.
+    #
+    # The MIT-DM installation's own 257-package database used to be served at
+    # LIBMUD; ahead of it.  That made a foreign installation's index the
+    # environment's library, and an index holds POINTERS (ch4) into a purified
+    # group we do not have: <USE "DATIME"> answered with RSUBR-ENTRYs that died
+    # on the first call.  It is era material now, read as such.
     import io
+    import os as _os
+    from pymdl import types as T
+    from pymdl.subrs.system import _candidate_paths
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     from pymdl.mudbug import load_tool
     load_tool(ip, "NLIB")
     ev(ip, '<USE "LIB">')
-    # HOSTS is packed only in the era database; PP is in both
-    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "LIBMUD;LIBMUD NLIB">') != '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "MDLLIB;LIBMUD NLIB">') == '#FALSE ()'
-    assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "MDLLIB;LIBMUD NLIB">') != '#FALSE ()'
-    # and the datfile text itself is reachable through the same directory
-    from pymdl.subrs.system import _candidate_paths
-    import os as _os
-    from pymdl import types as T
-    p = next(p for p in _candidate_paths(ip, [T.String("LIBMUD;LIBMUD DAT")])
-             if _os.path.isfile(p))
-    txt = open(p, "rb").read().decode("latin-1")
+    # both names, one library: PP is ours, HOSTS was only ever the era's
+    for spec in ('LIBMUD;LIBMUD NLIB', 'MDLLIB;LIBMUD NLIB'):
+        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "%s">' % spec) != '#FALSE ()'
+        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "%s">' % spec) == '#FALSE ()'
+    # and LIBMUD; still reaches the library system's own SOURCES, as the era
+    # directory held them beside the database
+    assert any(_os.path.isfile(p) for p in
+               _candidate_paths(ip, [T.String("LIBMUD;NPCK 26")]))
+    # the era database is still READ -- by the authentic LIB package, from the
+    # era-material directory, which is what it is good for
+    era = _os.path.join(DATA, "libmud-9006255.dat")
+    txt = open(era, "rb").read().decode("latin-1")
     assert txt.count('<PACKAGE "') == 257
+    assert '<PACKAGE "LSRTNS">' in txt      # the only record of that vintage
 
 
 def test_lup_library_maintenance(tmp_path):

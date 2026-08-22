@@ -11,12 +11,17 @@ from ..env import MDLError
 from .registry import subr
 from .oblist import get_oblist, Oblist
 
-# the shipped system library directories.  PS:<MDLLIB> (Tenex shape): a REAL
-# era .nlib+.dat pair built by the authentic LUP over the vendored packages.
-# LIBMUD; (ITS shape): the 9006255 compiler tape's own system LIBMUD verbatim
-# -- 257 packages of datfile stubs, the database the MIT-DM library system
-# actually served -- with MDLLIB; as its fallback for files the era
-# directory lacks (the administered LIST manifest among them).
+# the shipped system library.  ONE library under two names -- PS:<MDLLIB> on
+# Tenex, LIBMUD; on ITS, which is what npck's default L-SEARCH-PATH names --
+# and it is ours: a real .nlib+.dat pair built by the authentic LUP over our
+# own packages.  mdl/libmud/ keeps the library SYSTEM's sources (npck, LIB, L,
+# LUP), which is what the era LIBMUD; directory held beside the database.
+#
+# The MIT-DM installation's own 257-package database is no longer served here.
+# It was, and it was the environment's library, which is how <USE "DATIME">
+# came to hand back RSUBR-ENTRYs pointing into a purified group we do not have.
+# It is era material now, kept and read as such with the rest of the era
+# corpus rather than shipped as this installation's library.
 import os as _os
 _MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                         "mdl", "mdllib")
@@ -1170,11 +1175,11 @@ def _candidate_paths(interp, parts):
     The SYSTEM library directories -- Tenex ``PS:<MDLLIB>`` and ITS
     ``LIBMUD;`` (npck's default L-SEARCH-PATH names both) -- additionally
     resolve to the shipped trees, AFTER any file-root candidate (the local
-    site shadows the installation, era-style): ``LIBMUD;`` serves the era
-    9006255 system database from ``mdl/libmud/`` (which mirrors the era ITS
-    LIBMUD; directory: the library, the datfile AND their sources together)
-    first, then falls back to
-    the administered ``mdl/mdllib/``; ``MDLLIB;`` serves ``mdl/mdllib/``."""
+    site shadows the installation, era-style).  Both names reach the SAME
+    library, ``mdl/mdllib/`` -- one library, called LIBMUD; on ITS and
+    PS:<MDLLIB> on Tenex -- and ``LIBMUD;`` additionally reaches
+    ``mdl/libmud/``, which holds the library system's own sources, as the era
+    LIBMUD; directory did beside its database."""
     import os
     root = getattr(interp, "_file_root", None)
     p = _parse_filespec(parts)
@@ -1214,9 +1219,10 @@ def _candidate_paths(interp, parts):
         # they need not masquerade as a second system library.
         out.append(os.path.join(_MDLLIB, fname))
     if snm and snm.lower() in ("mdllib", "libmud"):
+        # ONE library, under the name each system called it.  LIBMUD; also
+        # reaches mdl/libmud/, which still holds the library system's own
+        # sources -- the era directory kept them beside the database.
         if snm.lower() == "libmud":
-            # the ITS system library: the era 9006255 database itself,
-            # ahead of the administered MDLLIB fallback
             out.append(os.path.join(_LIBMUD, fname))
         out.append(os.path.join(_MDLLIB, fname))
     if snm and snm.lower() == "mudbug":
