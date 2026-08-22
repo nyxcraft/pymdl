@@ -673,6 +673,34 @@ def s_make_code(interp, args):
 _SQTAB_CACHE = {}
 
 
+def _sq_pairs(ws):
+    """(squoze -> address) from the table's raw words, plus the type-code
+    family the export prunes.  Shared by the file and the pymac data."""
+    tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
+           for k in range(0, len(ws) - 1, 2)
+           if ws[k] & ((1 << 32) - 1)}
+    # the type-code symbol family: interpreter MIDAS symbols pruned from
+    # the export but present in the era in-core table.  Names and order
+    # from muddle.mcr324's TYPMAK list (position = code); cross-checked
+    # against mdlsave's validated codes (TUVEC 19, TOBLS 20, TVEC 21,
+    # TCHSTR 38, TATOM 39) and the era-assembled hasher.nbin (TSTRING 46,
+    # TWORD 70 octal).  TSTRING is the source alias for TCHSTR.
+    typmak = ("TLOSE TFIX TFLOAT TCHRS TENTRY TSUBR TFSUBR TUNBOU TBIND"
+              " TILLEG TTIME TLIST TFORM TSEG TEXPR TFUNAR TLOCL TFALSE"
+              " TDEFER TUVEC TOBLS TVEC TCHAN TLOCV TTVP TBVL TTAG TPVP"
+              " TLOCI TTP TSP TLOCS TPP TPLD TARGS TAB TTB TFRAME TCHSTR"
+              " TATOM TLOCD TBYTE TENV TACT TASOC TLOCU TLOCS TLOCA TENTS"
+              " TBS TPLDS TPC TINFO TNBS TBVLS TCSUBR TWORD TRSUBR TCODE"
+              " TCLIST TBITS TSTORA TPICTU TSKIP TLINK TINTH THAND TLOCN"
+              " TDECL TDISMI TDCLI TMENT TENTER TSPLIC TPCODE").split()
+    for code, nm in list(enumerate(typmak)) + [(38, "TSTRING")]:
+        v = 0
+        for c in nm.ljust(6)[:6]:
+            v = v * 40 + " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%".find(c)
+        tab.setdefault(v, code)
+    return tab
+
+
 def _squoze_table(interp):
     """The interpreter symbol table (squoze -> address), served from
     MUDSAV;SQUOZE TAB55 -- the release's own export of its DDT symbols (the
@@ -688,35 +716,23 @@ def _squoze_table(interp):
         shipped = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                "mdl", "mudsav", "squoze.tab55")
         path = shipped if os.path.isfile(shipped) else None
+    # No file anywhere: the installation's own copy is PYTHON now
+    # (pymac/syms55.py), the last era binary converted rather than vendored.
+    # A site file wins above; this is what a bare installation answers from.
     if path is None:
-        return {}
+        key = ("<pymac/syms55>", 0)
+        tab = _SQTAB_CACHE.get(key)
+        if tab is None:
+            from ..pymac import syms55
+            ws = syms55.WORDS
+            tab = _sq_pairs(ws)
+            _SQTAB_CACHE[key] = tab
+        return tab
     key = (path, os.path.getmtime(path))
     tab = _SQTAB_CACHE.get(key)
     if tab is None:
         from .. import its36
-        ws = its36.decode(open(path, "rb").read())
-        tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
-               for k in range(0, len(ws) - 1, 2)
-               if ws[k] & ((1 << 32) - 1)}
-        # the type-code symbol family: interpreter MIDAS symbols pruned from
-        # the export but present in the era in-core table.  Names and order
-        # from muddle.mcr324's TYPMAK list (position = code); cross-checked
-        # against mdlsave's validated codes (TUVEC 19, TOBLS 20, TVEC 21,
-        # TCHSTR 38, TATOM 39) and the era-assembled hasher.nbin (TSTRING 46,
-        # TWORD 70 octal).  TSTRING is the source alias for TCHSTR.
-        typmak = ("TLOSE TFIX TFLOAT TCHRS TENTRY TSUBR TFSUBR TUNBOU TBIND"
-                  " TILLEG TTIME TLIST TFORM TSEG TEXPR TFUNAR TLOCL TFALSE"
-                  " TDEFER TUVEC TOBLS TVEC TCHAN TLOCV TTVP TBVL TTAG TPVP"
-                  " TLOCI TTP TSP TLOCS TPP TPLD TARGS TAB TTB TFRAME TCHSTR"
-                  " TATOM TLOCD TBYTE TENV TACT TASOC TLOCU TLOCS TLOCA TENTS"
-                  " TBS TPLDS TPC TINFO TNBS TBVLS TCSUBR TWORD TRSUBR TCODE"
-                  " TCLIST TBITS TSTORA TPICTU TSKIP TLINK TINTH THAND TLOCN"
-                  " TDECL TDISMI TDCLI TMENT TENTER TSPLIC TPCODE").split()
-        for code, nm in list(enumerate(typmak)) + [(38, "TSTRING")]:
-            v = 0
-            for c in nm.ljust(6)[:6]:
-                v = v * 40 + " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%".find(c)
-            tab.setdefault(v, code)
+        tab = _sq_pairs(its36.decode(open(path, "rb").read()))
         _SQTAB_CACHE[key] = tab
     return tab
 
