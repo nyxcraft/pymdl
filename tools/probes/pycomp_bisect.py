@@ -17,6 +17,7 @@ import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)
 
 from pymdl import types as T, read                      # noqa: E402
@@ -24,6 +25,7 @@ from pymdl import eval as _ev                           # noqa: E402
 from pymdl import pycomp                                # noqa: E402
 from pymdl.env import MDLError                          # noqa: E402
 from pymdl.subrs.builtins2 import pin_dskdate           # noqa: E402
+import _zorkpath                                       # noqa: F401
 from zork.versions import zork_1977                     # noqa: E402
 
 CMDS = ["look", "S", "E", "open window", "enter", "take bottle", "take sack",

@@ -24,6 +24,7 @@ import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)
 
 from pymdl import types as T                   # noqa: E402
@@ -78,6 +79,7 @@ def run(compiled):
     import io
     from pymdl import read
     from pymdl import eval as _ev
+    import _zorkpath                                  # noqa: F401
     from zork.versions import zork_1977
 
     from pymdl.subrs.builtins2 import pin_dskdate

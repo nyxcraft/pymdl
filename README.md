@@ -36,7 +36,7 @@ uses no coroutines.
 - **Manual audit** — *The MDL Programming Language* (Galley & Pfister) has been
   audited chapter by chapter, ch00–24 plus all 9 appendices, against the
   implementation. See [docs/mdl/](docs/mdl/).
-- **Tests** — `pytest` green (944 passed, 3 xfailed, 1 xpassed).
+- **Tests** — `pytest` green (945 passed, 3 xfailed, 1 xpassed).
 
 See also:
 
@@ -58,6 +58,12 @@ See also:
 PYTHONPATH=src python tools/build_mdllib.py
 
 PYTHONPATH=src python -m pytest -q          # the test suite
+
+# The ZORK CORPUS lives OUTSIDE pymdl -- pymdl is an MDL implementation, and
+# Zork is a program it runs.  Default location ~/zork-archive; set PYMDL_ZORK
+# to point elsewhere.  The suite carries only the slice it exercises, in
+# tests/zork (the 1977-12-15 game and one save image), so `pytest` needs
+# nothing external.  The dev tools reach the full corpus via tools/_zorkpath.
 
 # play the 1977-12-15 game (interactive: omit commands=)
 PYTHONPATH=src python -c "

@@ -24,8 +24,9 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))), "src"))
+_R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(_R, "src"))
+sys.path.insert(0, os.path.join(_R, "tools"))
 
 from pymdl import pycomp                        # noqa: E402
 from pymdl import types as T                    # noqa: E402
@@ -58,6 +59,7 @@ def _reason(exc):
 
 def main():
     verbose = "--verbose" in sys.argv
+    import _zorkpath                                  # noqa: F401
     from zork.versions import zork_1977
     sys.stderr.write("booting 1977 Zork...\n")
     interp, _report = zork_1977().load_zork(verbose=False)
