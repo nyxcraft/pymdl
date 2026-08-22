@@ -17,7 +17,7 @@ The gunkies recipe (Running TOPS-20 V4.1 under SIMH) is the route.
 - **Disk:** `~/tops20-oracle/t20.dsk` — RP06, created on first attach.
 - **MDL + game:** `~/muddle/lcml/mdl104.exe` (v104 interpreter), `madadv.save`
   (the game), `madadv.help/.info`. NOTE: the lcml files are in the **5-byte/word
-  ANSI-ASCII transport encoding** (same as decoded in `tools/save_decode.py`) and
+  ANSI-ASCII transport encoding** (same as decoded in `~/zork-archive/tools/save_decode.py`) and
   must be unpacked to real 36-bit PDP-10 words before a PDP-10 can use them.
 
 ## Progress (2026-06-27)
@@ -50,10 +50,10 @@ takes full words fine.
    ^F"); we stopped at `UNLOAD`. Add those steps, then boot from `t20.dsk` to a
    real `@` EXEC (no `MX>`).
 2. **Get MDL + save into TOPS-20.** Unpack `mdl104.exe`/`madadv.save` from the
-   5-byte transport format to real 36-bit words (reuse the `tools/save_decode.py`
+   5-byte transport format to real 36-bit words (reuse the `~/zork-archive/tools/save_decode.py`
    word codec), wrap in a SIMH `.tap`, DUMPER-restore into the FS.
 3. **Run.** `@RUN MDL104`, then `<RESTORE "madadv.save">` → authentic game →
-   diff transcripts against pymdl (`tools/playthrough.py`).
+   diff transcripts against pymdl (`~/zork-archive/tools/playthrough.py`).
 
 `tools/oracle/tops20-install.ini` is the verified installer (uses relative
 `i.tap`/`t20.dsk`; run it from `~/tops20-oracle/`).

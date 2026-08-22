@@ -11,7 +11,7 @@ Dated 2026-06-27. Executes the Phase-0 checklist from [PLAN.md §6](PLAN.md).
    source** (no compiled RSUBRs in the source path).
 3. Ran a FORM-head census over the canonical source files + dependency analysis
    → the bounded builtin work-list, the standard-prelude dependency, the load
-   order, and a source-completeness check. Tool: [../tools/census.py](../tools/census.py).
+   order, and a source-completeness check. Tool: [../~/zork-archive/tools/census.py](../~/zork-archive/tools/census.py).
 4. Located the Route C oracle pieces (SIMH `pdp10`, `mdl104.exe`, `madadv.save`).
 
 ## Findings
@@ -31,7 +31,7 @@ contact-database package — not the relevant one. Irrelevant either way.)
 ### 3. Builtin work-list is bounded and ordinary (~120 MDL primitives)
 After subtracting locally-defined names and struct accessors, the source calls
 ~120 standard MDL SUBR/FSUBRs. The full ranked list is regenerable via
-`python3 tools/census.py`. Grouped by the planned `pymdl/subrs/` modules:
+`python3 ~/zork-archive/tools/census.py`. Grouped by the planned `pymdl/subrs/` modules:
 
 - **arith/compare:** `+ - * / MOD MIN MAX ABS RANDOM  ==? N==? =? G? L? G=? L=? 0? 1?  FIX FLOAT`
 - **structure:** `PUT GET NTH REST TOP BACK LENGTH EMPTY? MEMQ MEMBER SUBSTRUC PUTREST  VECTOR LIST UVECTOR TUPLE IVECTOR IUVECTOR ISTRING STRING`

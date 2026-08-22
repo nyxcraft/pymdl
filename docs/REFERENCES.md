@@ -139,3 +139,13 @@ and `CLOCK-DEMON`/`CLOCK-INT`/`CLOCKER` (a `HACK`) in `rooms.99:1618-1660`,
 registered via `<ADD-DEMON <SETG CLOCKER ...>>`. **Verified ticking**: the lamp's
 `LNTIN` event counts 350→349 (lit)→346 (after 3 turns), so all timed puzzles
 (lamp battery, candles, match, dynamite fuse, safe) run authentically.
+
+
+## The Zork tools
+
+`autoplay.py`, `dungeon_map.py`, `playthrough.py`, `census.py` and
+`save_decode.py` live in `~/zork-archive/tools/` beside the corpus they drive.
+They are about the GAME, not about MDL: pymdl is an MDL implementation, and a
+tool that only makes sense with Zork loaded belongs with Zork.  Older reports
+still name them under `tools/`, which is where they were when those were
+written.

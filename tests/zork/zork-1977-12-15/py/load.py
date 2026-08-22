@@ -152,7 +152,7 @@ def _seed_version(interp):
     from `<REMARKABLY-DISGUSTING-CODE>`.  In the era nobody played a build that
     had not been through SAVE-IT, so VERS was always set by the time a player
     saw it.  pymdl loads the SOURCE and plays it directly, so VERS stayed bound
-    but unassigned and `version` faulted -- taking `tools/playthrough.py` with
+    but unassigned and `version` faulted -- taking `~/zork-archive/tools/playthrough.py` with
     it, since its first act is to boot and play.
 
     Same shape as _seed_monad_flags above: state the source assigns only on a
