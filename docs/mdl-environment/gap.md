@@ -9,6 +9,26 @@ tracked in `native.md`.
 
 ## Witnessed
 
+- **The ch4.1.8 library-utility functions ignore the library they are given.**
+  The manual is explicit: "All of the functions below except L-PATH and L-OBL
+  accept an optional STRING argument, a library specification.  If it is
+  defaulted, they operate on the public library."  pymdl's `L-LISTP`,
+  `L-LISTE`, `L-LISTPE`, `L-COUNTP`, `L-COUNTE` and `L-FIND` never look at
+  that argument: each answers over the pymac catalog (`pymaclib.all_packages`,
+  and `L-FIND` labels its rows with `_libname(interp)` rather than the library
+  asked for).  Witnessed by pointing `L-LISTP` at the era's own 257-package
+  index -- `tests/data/libmud-9006255.nlib` -- and getting the same nine names
+  it gives for every other library: COMPILE DBMAIN LUP PRIMHK SORTX SQUOZE
+  TEMHAK TEMHLP TEMPLATE, which is the pymac catalog exactly.
+  The era LIB package disagrees with them inside the same session, which is
+  how this surfaced: `<PACKAGE-FIND "PP" "MDLLIB;LIBMUD NLIB">` really does
+  read the file and answers `"MDLLIB;PPRINT MUD"`, and a bogus library name
+  correctly gives `#FALSE ()`.  So the database is readable and the listing
+  functions simply do not consult it.
+  Answering over the pymac catalog is the right DEFAULT here (it is this
+  installation's compiled-code base -- the DBMAIN doctrine), but an explicit
+  library argument has to win.
+
 - **FRAMES and SUBRFY are broken, because the surviving SOURCE of each is.**
   We run era source as it is rather than correct it on the way in, so both
   tools fail where their own text is faulty.  `<FRAMES>` dies `GVAL of
