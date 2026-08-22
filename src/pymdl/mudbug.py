@@ -78,8 +78,10 @@ TOOLS = {
     # answers as an interactive job with no DDT command line
     "JCL": "jcl.mud",
     # MEND, the earlier stepper-debugger (mudbug/mend.ujmb22, J. Berman;
-    # interpreted MDL): pristine except its machine-code REOPEN, see
-    # mend.mud.orig
+    # interpreted MDL).  PRISTINE now, machine-code REOPEN and all: the file
+    # is the tape's, and the peer that lets its #CODE block go unbuilt is
+    # bound in the pre-setup below.  This used to say "see mend.mud.orig",
+    # which stopped being true when the edit was reverted and the .orig went.
     "MEND": "mend.mud",
     # the ch6 speed toolchain, all surviving as interpreted MDL:
     # ELMER the gluer (muddle/elmer.ubt149), PDUMP the group-purifier
