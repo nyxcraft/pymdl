@@ -349,16 +349,20 @@
 	       ,NOUT>
 	<PUT ,NOUT 14 .X>>
 
-"pymdl: the original sets REOPEN to a FIXUP!-RSUBRS #CODE block (an ITS
- OPEN-on-the-existing-channel .CALL, changing the mode word in place --
- MEND uses it to put the console in display output mode).  Machine code
- cannot run here; the stand-in keeps the contract of its DECL -- return
- the CHANNEL on success -- and leaves the mode to the host console.
- The pristine source is mend.mud.orig."
 <SETG REOPEN
-      <FUNCTION (CH MODE)
-	#DECL ((VALUE) <OR FALSE CHANNEL> (CH) CHANNEL (MODE) <PRIMTYPE WORD>)
-	.CH>>>
+      %<FIXUP!-RSUBRS '[
+#CODE ![23851171840 23030136832 23751557124 23085677572 17199792126 17180393473 
+21474836503 -30598234094 17208442899 -30573592576 23353884672 23088857103 
+17859346454 25328615444 24150802432 17859346449 -33940307968 23088857101 
+4429185027 216377 1048580 524292 7202209520 0 262146!]
+			REOPEN
+			#DECL ("VALUE" <OR FALSE CHANNEL>
+			       CHANNEL <PRIMTYPE WORD>)]
+		      '(52 FINIS!-MUDDLE 228356 (4))>>
+
+<AND <ASSIGNED? GLUE>
+     .GLUE
+     <PUT ,REOPEN GLUE '![5370024193 0 524292!]>>
 
 <DEFINE MEND1 ("AUX" (HALT <>) (SKIP-THIS <>) (INVISIBLE <>) TUP M MPLNUM
 		     (MSLEEP ,MSLEEP) (NEXT-COUNT 0) (LAST-LEVEL ,LAST-LEVEL)
@@ -947,4 +951,3 @@
    T>
 
 <ENDPACKAGE>
-

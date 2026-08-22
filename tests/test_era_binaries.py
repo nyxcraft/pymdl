@@ -161,3 +161,42 @@ def test_compiled_debugr_loads():
     assert ev('<FLOAD "MUDBUG;DEBUGR NBIN">') == '"DONE"'
     for entry in ("DEBUG", "HELP", "REPAIR"):
         assert ev("<TYPE ,%s!-DEBUGR!-PACKAGE>" % entry) == "RSUBR"
+
+
+_ARCHIVE = os.path.expanduser("~/mdl-1971-1987/mdl")
+
+# Vendored era MDL -> the tape file it must still BE.  Not a provenance note:
+# a test, because three of these were quietly edited to work around something
+# missing on OUR side, and an edited corpus file hides which is which.  What is
+# missing is ours to supply -- a peer binding (mudbug's REOPEN), a documented
+# erratum (mudbug._ERRATA), or an honest gap.md entry (MAT's /X).
+_VENDORED = {
+    "mdl/mudbug/mend.mud":   "7005458/mudbug/mend.ujmb22",
+    "mdl/mudbug/pprint.mud": "7005458/mudbug/pprint.36",
+    "mdl/mdllib/now.mud":    "9006255/mprog/now.ujfh09",
+    "mdl/mat.mud":           "5609/mdllib/mat.mud.1",
+    # subrfy.mud is deliberately absent: no file in the archive matches it,
+    # even whitespace-normalised, so there is nothing to pin it to.  Its own
+    # erratum (mudbug._ERRATA) fails loudly if the text drifts under it, which
+    # is the check that matters here.
+}
+
+
+@pytest.mark.skipif(not os.path.isdir(_ARCHIVE), reason="era archive not present")
+def test_vendored_era_sources_are_still_the_tape():
+    from pymdl import its36
+    import pymdl as _p
+    pkg = os.path.dirname(os.path.abspath(_p.__file__))
+    bad = []
+    for rel, tape in _VENDORED.items():
+        ours = open(os.path.join(pkg, rel), encoding="latin-1").read()
+        raw = open(os.path.join(_ARCHIVE, tape), "rb").read()
+        theirs = raw.decode("latin-1")
+        if raw[:200] and max(raw[:200]) >= 0xf0:        # itstar-evacuated
+            theirs = "".join(its36.ascii_word(w) for w in its36.decode(raw))
+        # our copies may carry a provenance banner ahead of the era text, and
+        # line endings differ; nothing else may
+        o, t = ours.replace("\r", ""), theirs.replace("\r", "")
+        if t not in o:
+            bad.append("%s is no longer %s" % (rel, tape))
+    assert not bad, bad

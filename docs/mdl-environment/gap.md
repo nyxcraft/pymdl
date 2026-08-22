@@ -9,7 +9,18 @@ tracked in `native.md`.
 
 ## Witnessed
 
-- *(none)*
+- **MAT rejects `/X` and `/F`, which ch8.2.1 documents.**  The manual gives MAT
+  switches for XGP output (`/X`) and XGP fonts (`/F[text,header,comment]`,
+  which "also causes a /X to be performed"), and says the output file defaults
+  to `input @` or `@XGP` depending on whether X was used.  The MAT we run
+  implements neither: `<MAT "f.mud/X">` signals `Unrecognized Switch /X`.  It
+  is not a porting loss -- `5609/mdllib/mat.mud.1` is the ONLY mat source in
+  the archive, and the string "XGP" does not occur in it, so the manual
+  describes a later revision than any tape preserved.  pymdl briefly added the
+  switches to the vendored file; that edit is reverted, because implementing a
+  documented feature by editing the corpus hides which is which.  Closing it
+  means writing the switches as pymdl's own MAT extension, plus something for
+  the XGP to be.
 
 ## Latent — no difference witnessed, but a place one could appear
 

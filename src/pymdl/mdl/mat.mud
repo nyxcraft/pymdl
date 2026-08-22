@@ -612,23 +612,6 @@
 	   <COND (<OR <BUFFER-EMPTY? .BUF> <==? <NEXTCHR-BUFFER .BUF> !\/ >>
 		  <ERROR "Syntax Error For Switch: /T">)
 		 (<PUT .BUF 1 <+ <1 .BUF> 1>>)>)
-          (<MEMQ .CURRENT-CHARACTER "Xx">
-	   ;"pymdl: no XGP device exists; accept /X (8.2.1) and produce the
-             lineprinter-form listing, with a notice on the terminal."
-	   <PRINC "[MAT: no XGP here; /X ignored, lineprinter listing produced]">
-	   <CRLF>)
-          (<MEMQ .CURRENT-CHARACTER "Ff">
-	   ;"pymdl: /F[fonts] implies /X; consume the font list, same notice."
-	   <SKIP-TO-NEXT-IN-STRING .BUF "[/">
-	   <COND (<AND <NOT <BUFFER-EMPTY? .BUF>>
-		       <N==? <NEXTCHR-BUFFER .BUF> !\/ >>
-		  <PUT .BUF 1 <+ <1 .BUF> 1>>
-		  <GET-STRING-FROM-S-BUFFER .BUF "]/">
-		  <COND (<AND <NOT <BUFFER-EMPTY? .BUF>>
-			      <N==? <NEXTCHR-BUFFER .BUF> !\/ >>
-			 <PUT .BUF 1 <+ <1 .BUF> 1>>)>)>
-	   <PRINC "[MAT: no XGP here; /F fonts ignored, lineprinter listing produced]">
-	   <CRLF>)
           (<ERROR "Unrecognized Switch" <STRING !\/ .CURRENT-CHARACTER>>)>>
   "DONE">
 

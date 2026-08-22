@@ -76,23 +76,38 @@ def test_mat_symbol_table_only(tmp_path):
     assert "Cross Reference Listing" not in out
 
 
-def test_mat_xgp_switches_fall_back_to_lineprinter(tmp_path):
-    # ch8.2.1: /X (XGP output) and /F[fonts] (XGP fonts, implies /X) target the
-    # physical Xerox Graphics Printer.  No such device exists here: MAT accepts
-    # the switches, prints a notice on the terminal, and produces the normal
-    # lineprinter-form listing.
+def test_mat_rejects_the_xgp_switches_this_revision_never_had(tmp_path):
+    # ch8.2.1 documents /X (XGP output) and /F[fonts] (XGP fonts, implies /X).
+    # The MAT we run does not implement them -- and it is the ONLY MAT source
+    # that survives: 5609/mdllib/mat.mud.1, the sole hit for mat.* across the
+    # whole archive, with zero occurrences of "XGP" in it.  So the manual
+    # describes a later revision than any tape preserved.
+    #
+    # pymdl used to ADD the switches to the vendored file.  That is the wrong
+    # direction: it edits the corpus to implement something the corpus never
+    # had, and it hides the fact.  The file is the tape's now; the difference
+    # is written down in docs/mdl-environment/gap.md instead.
     import io
-    for jcl, tag in (('<MAT "test.mud/X/C">', "/X"),
-                     ('<MAT "test.mud/F[20FG,25FG,20FG]/C">', "/F"),
-                     ('<MAT "test.mud/F">', "/F")):
+    from pymdl.env import MDLError
+    for jcl in ('<MAT "test.mud/X/C">', '<MAT "test.mud/F[20FG,25FG,20FG]/C">'):
         (tmp_path / "test.mud").write_text(SAMPLE)
         ip = pymdl.new_interpreter()
         ip._file_root = str(tmp_path)
         load_source(ip, path=MAT)
         pymdl.evaluate_str('<USE "MAT">', ip)
         ip.out = io.StringIO()
-        assert pymdl.unparse(pymdl.evaluate_str(jcl, ip)) == '"DONE"'
-        assert "no XGP here; %s" % tag in ip.out.getvalue()
-        out = (tmp_path / "foo.mat").read_text()
-        assert "Muddle Atsign Listing for" in out       # the lineprinter listing
-        (tmp_path / "foo.mat").unlink()
+        try:
+            pymdl.evaluate_str(jcl, ip)
+        except MDLError as e:
+            assert "Unrecognized Switch" in e.message
+        else:
+            raise AssertionError("expected MAT to reject " + jcl)
+    # and the switches it DOES have still work
+    (tmp_path / "test.mud").write_text(SAMPLE)
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    load_source(ip, path=MAT)
+    pymdl.evaluate_str('<USE "MAT">', ip)
+    ip.out = io.StringIO()
+    assert pymdl.unparse(pymdl.evaluate_str('<MAT "test.mud/C">', ip)) == '"DONE"'
+    assert "Muddle Atsign Listing for" in (tmp_path / "foo.mat").read_text()
