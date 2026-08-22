@@ -44,27 +44,6 @@ def _calls(body_text, names):
     return {n for n in names if n in toks}
 
 
-def _input_digest():
-    """A short digest of the in-tree MDL the stager copies into a root.  Names
-    and sizes only -- mtimes churn without meaning."""
-    import hashlib
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pymdl/
-    h = hashlib.sha1()
-    for sub in ("compil", "mdllib", "libmud", "mprog"):
-        d = os.path.join(here, "mdl", sub)
-        try:
-            names = sorted(os.listdir(d))
-        except OSError:
-            continue
-        for n in names:
-            try:
-                sz = os.path.getsize(os.path.join(d, n))
-            except OSError:
-                continue
-            h.update(("%s/%s:%d;" % (sub, n, sz)).encode())
-    return h.hexdigest()[:12]
-
-
 def _pcomp():
     """The one era-compiler session of this process, booted on first use.
     Returns (interp, era_compiler_module, COMPILE-applicable, staged-root)."""
@@ -89,59 +68,33 @@ def _pcomp():
     from pymdl import eval as _ev
     from pymdl.reader import Reader
     root = os.environ.get("PYMDL_PCOMP_ROOT", "/tmp/pymdl-pcomp")
-    # BESIDE the staged root, never inside it.  The marker used to be
-    # root/ccmode, and one 45-byte file at the top of the tree is enough to
-    # break a SOURCE-mode load: copying a known-good root and adding only
-    # ccmode reproduces it exactly -- the compiler loads, packages still
-    # report 49/49 clean, and CDRIVE never gets defined, so COMPILE ends up an
-    # unassigned placeholder on ROOT.  The staged root is an ITS file system
-    # the compiler reads by bare name; anything we drop in it is input.
-    mk = os.path.abspath(root.rstrip("/\\")) + ".ccmode"
-    legacy = os.path.join(root, "ccmode")
-    if os.path.isfile(legacy):
-        try:                                   # a root staged by an older run
-            os.remove(legacy)
-        except OSError:
-            pass
-    # TWO MODES.  The marker records which one the root holds AND the source
-    # it was staged from -- without the latter a staged root outlives a move
-    # of the era tree and the session fails far away with PURE-CODE-NOT-FOUND,
-    # which is exactly what happened when the era material moved.
+    # TWO MODES.
     #
     #   RAW (default)  stage the era FBINs and run them -- the authentic path,
     #                  which is what this door exists for.
     #   SOURCE         stage MDL instead: the same compiler, with nothing
     #                  PDP-10 underneath it.  PYMDL_ERA_SOURCE=1 asks for it
     #                  (EC_SOURCE, the gate's own spelling, is honoured too).
-    #                  It needs no pure-mapping database, so PYMDL_NO_PDP10
-    #                  implies it -- with the emulator refused, RAW cannot even
-    #                  load, and picking it would only fail later and further
-    #                  away.  That frees the COMPILER, not its OUTPUT: code
-    #                  generation still emits PDP-10 words, so APPLYING what
-    #                  this compiler produces goes through execute_rsubr in
-    #                  either mode.  The native compiler is the path whose
-    #                  output is Python.
+    #                  PYMDL_NO_PDP10 implies it, since RAW cannot even load
+    #                  with the emulator refused.  That frees the COMPILER,
+    #                  not its OUTPUT: code generation still emits PDP-10
+    #                  words, so applying the result goes through
+    #                  execute_rsubr either way.
+    #
+    # ALWAYS STAGE FRESH.  A staged root is single-use: the load WRITES into
+    # it -- compil/sbrnam.nbin is the compiler's own output, and era_compiler
+    # keeps its own mode marker at root/ccmode -- so a reused root loads the
+    # last run's leavings and fails far away, with NON-APPLICABLE-TYPE or a
+    # COMPILE that was never defined.  There used to be a marker here to reuse
+    # roots across sessions; it produced FOUR false measurements in one day,
+    # each looking exactly like the change under test, and it was saving
+    # 0.14 seconds.  Staging is cheap; correctness is not.
     src = (os.environ.get("PYMDL_ERA_SOURCE") or os.environ.get("EC_SOURCE")
            or ("all" if os.environ.get("PYMDL_NO_PDP10") else ""))
     if src == "1":
         src = "all"
-    # ... and a digest of the INPUTS the stager reads.  Mode and corpus alone
-    # are not enough: a root staged while the shipped library held one set of
-    # packages was silently reused after that set changed, and the session
-    # then failed far away -- NON-APPLICABLE-TYPE out of the compiler, or a
-    # COMPILE that was never defined.  It cost three false measurements before
-    # it was recognised, each of which looked like the change under test.  The
-    # staged root is STATE; the marker has to say which inputs produced it.
-    want = ("SOURCE " if src else "RAW ") + os.path.abspath(
-        getattr(EC, "CORPUS", "")) + " " + _input_digest()
-    try:
-        have = open(mk).read().strip() if os.path.isfile(mk) else ""
-    except OSError:
-        have = ""
-    # The mode has to be in the ENVIRONMENT for the whole of staging AND
-    # loading: era_compiler reads EC_SOURCE in three places, one of them
-    # inside load() (whether to take the compiler's own sbrnam.nbin), so
-    # restoring it before load would stage one way and load the other.
+    # The mode has to be in the ENVIRONMENT for staging AND loading alike:
+    # era_compiler reads EC_SOURCE in three places, one of them inside load().
     _prev = {k: os.environ.get(k) for k in ("EC_RAW", "EC_SOURCE")}
     if src:
         os.environ["EC_SOURCE"] = src
@@ -149,12 +102,9 @@ def _pcomp():
     else:
         os.environ["EC_RAW"] = "1"
     try:
-        if have != want:
-            EC.stage(root)
-            if not src:
-                EC.stage_fbins(root)       # SOURCE mode wants the MDL left
-            with open(mk, "w") as fh:
-                fh.write(want)
+        EC.stage(root)
+        if not src:
+            EC.stage_fbins(root)       # SOURCE mode wants the MDL left alone
         ip, _ev_fn = EC.load(
             root, verbose=bool(os.environ.get("PYMDL_ERA_VERBOSE")))
     finally:
