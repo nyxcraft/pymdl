@@ -3,7 +3,8 @@
 
 pymdl reimplements MIT's MUDDLE 55.  The interpreter it reimplements
 still exists: the sources are on the Tapes of Tech Square, and
-`~/mdl55/build.sh' assembles all thirty-three modules, links them with
+`~/mdl/src/mdl55' holds the sources; its build assembles all thirty-three
+modules, links them with
 MIT's own STINK, and boots the result under apsim until it says MUDDLE
 55 IN OPERATION.  So the question "what did MDL really do here?" has an
 answer that is not a reading of the manual, and this asks it.
@@ -28,7 +29,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYMDL = os.path.dirname(os.path.dirname(HERE))
-MDL55 = os.path.expanduser("~/mdl55")
+# The oracle is its own project now -- MDL 55 assembled from MIT sources --
+# and it moved: ~/mdl/src/mdl55, with mdl54 and mdl56 beside it.  This said
+# ~/mdl55 long after that stopped existing, which is how a driver rots: the
+# path is only exercised when someone runs the oracle, and nothing else
+# notices.  PYMDL_MDL55 overrides.
+MDL55 = os.path.expanduser(os.environ.get("PYMDL_MDL55", "~/mdl/src/mdl55"))
 
 sys.path.insert(0, os.path.join(PYMDL, "src"))
 sys.path.insert(0, os.path.join(MDL55, "tools"))

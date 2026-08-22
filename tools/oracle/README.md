@@ -6,7 +6,7 @@ manual and hoping.
 ## `mdl55_diff.py` — MDL 55 itself
 
 pymdl reimplements MIT's MUDDLE 55, and MUDDLE 55 still exists. Its
-sources are on the Tapes of Tech Square; `~/mdl55/build.sh` assembles
+sources are on the Tapes of Tech Square; `~/mdl/src/mdl55`'s build assembles
 all thirty-three modules with MIT's own MIDAS, links them with MIT's own
 STINK, and boots the result under `pdp10-apsim` until it prints
 
@@ -20,7 +20,7 @@ pymdl, and prints what they disagree about.
     tools/oracle/mdl55_diff.py -v         # the agreements too
     tools/oracle/mdl55_diff.py -e '<FIX -3.7>'
 
-Requires the built interpreter (`~/mdl55/build/mudsys/muddle.dump`); it
+Requires the built interpreter (the built image under `~/mdl/build/mdl55`); it
 says so plainly if it is not there. A run of the whole corpus costs a
 couple of seconds, plus one interpreter boot for every expression that
 errors — an error abandons the rest of MDL's init file, so the era side
@@ -82,3 +82,17 @@ divergences — plus a fourth found by sweeping the neighbours afterwards:
 
 The corpus now carries all of these, on both sides of each boundary, so
 a regression shows up on the next run.
+
+
+## Where the corpora went
+
+`corpus*.mdl` are now `tests/data/oracle/`, because they became test input:
+`tests/test_oracle_corpora.py` asks pymdl all 710 of them in under a second and
+compares against a golden file of its own previous answers.  That is a
+REGRESSION net, not an oracle check -- it cannot say pymdl is right, only that
+it has not changed -- and the difference is stated in that file.
+
+The oracle proper still asks the same corpora, from their new home.  It needs
+the MDL 55 image, which is a separate project: `~/mdl/src/mdl55` for sources,
+`~/mdl/build/mdl55` for the assembled result.  Set PYMDL_MDL55 if yours is
+elsewhere.

@@ -1,0 +1,710 @@
+corpus-round3.mdl:7	<<FUNCTION (X "OPT" (Y 10)) <+ .X .Y>> 1>	11
+corpus-round3.mdl:8	<<FUNCTION (X "OPT" (Y 10)) <+ .X .Y>> 1 2>	3
+corpus-round3.mdl:9	<<FUNCTION (X "OPT" Y) <ASSIGNED? Y>> 1>	#FALSE ()
+corpus-round3.mdl:10	<<FUNCTION (X "OPT" Y) <ASSIGNED? Y>> 1 2>	T
+corpus-round3.mdl:11	<<FUNCTION (X "AUX" (Y <* .X 2>)) <+ .X .Y>> 5>	15
+corpus-round3.mdl:12	<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>	3
+corpus-round3.mdl:13	<<FUNCTION ("TUPLE" T) .T> 1 2 3>	MDLError: ILLEGAL-ARGUMENT-BLOCK
+corpus-round3.mdl:14	<<FUNCTION ("TUPLE" T) <1 .T>> 9 8 7>	9
+corpus-round3.mdl:15	<<FUNCTION ('X) .X> <+ 1 2>>	<+ 1 2>
+corpus-round3.mdl:16	<<FUNCTION (X) .X> <+ 1 2>>	3
+corpus-round3.mdl:17	<<FUNCTION ("ARGS" A) .A> <+ 1 2> FOO>	#LIST <<+ 1 2> FOO>
+corpus-round3.mdl:18	<<FUNCTION ("ARGS" A) <1 .A>> <+ 1 2> FOO>	<+ 1 2>
+corpus-round3.mdl:19	<<FUNCTION () 42>>	42
+corpus-round3.mdl:20	<<FUNCTION (X) <SET X 9> .X> 1>	9
+corpus-round3.mdl:23	<PROG ((X 1)) <<FUNCTION () .X>>>	1
+corpus-round3.mdl:24	<PROG ((X 1)) <PROG ((X 2)) .X>>	2
+corpus-round3.mdl:25	<PROG ((X 1)) <PROG ((X 2)) <SET X 9>> .X>	1
+corpus-round3.mdl:26	<PROG ((X 1)) <PROG () <SET X 9>> .X>	9
+corpus-round3.mdl:27	<PROG ((X 1) (Y .X)) .Y>	1
+corpus-round3.mdl:28	<PROG ((X 1)) <+ <PROG ((X 5)) .X> .X>>	6
+corpus-round3.mdl:29	<BIND ((X 1)) .X>	1
+corpus-round3.mdl:30	<PROG ((X 1)) <BIND ((X 2)) <SET X 7> .X>>	7
+corpus-round3.mdl:33	<PROG () 1 2 3>	3
+corpus-round3.mdl:34	<PROG () <RETURN 5> 9>	5
+corpus-round3.mdl:35	<PROG NAME () <RETURN 5 .NAME> 9>	5
+corpus-round3.mdl:36	<REPEAT ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 3> <RETURN .N>)>>	4
+corpus-round3.mdl:37	<PROG ((N 0)) <SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN>)> .N>	3
+corpus-round3.mdl:38	<REPEAT NAME ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 2> <RETURN <* .N 10> .NAME>)>>	30
+corpus-round3.mdl:39	<PROG (X) <SET X 1> <+ .X 1>>	2
+corpus-round3.mdl:40	<PROG ((A 1)) <PROG ((B 2)) <RETURN <+ .A .B>>> 99>	99
+corpus-round3.mdl:41	<PROG NAME ((A 1)) <PROG ((B 2)) <RETURN 42 .NAME>> 99>	42
+corpus-round3.mdl:42	<GO FOO>	MDLError: GO/TAG outside a PROG or REPEAT
+corpus-round3.mdl:43	<PROG () <GO END> 111 END 222>	222
+corpus-round3.mdl:44	<RETURN 5>	MDLError: NOT-IN-PROG
+corpus-round3.mdl:45	<AGAIN>	MDLError: NOT-IN-PROG
+corpus-round3.mdl:48	<COND (<==? 1 2> A) (<==? 1 1> B) (T C)>	B
+corpus-round3.mdl:49	<COND (<==? 1 2> A)>	#FALSE ()
+corpus-round3.mdl:50	<COND (5)>	5
+corpus-round3.mdl:51	<COND (<+ 2 3>)>	5
+corpus-round3.mdl:52	<AND 1 2 3>	3
+corpus-round3.mdl:53	<AND 1 <> 3>	#FALSE ()
+corpus-round3.mdl:54	<AND>	T
+corpus-round3.mdl:55	<OR <> <> 7>	7
+corpus-round3.mdl:56	<OR>	#FALSE ()
+corpus-round3.mdl:57	<OR <> <>>	#FALSE ()
+corpus-round3.mdl:58	<NOT <>>	T
+corpus-round3.mdl:59	<NOT 1>	#FALSE ()
+corpus-round3.mdl:60	<AND 1 .UNBOUNDX>	Unbound: LVAL of unbound atom: UNBOUNDX
+corpus-round3.mdl:61	<OR 1 .UNBOUNDX>	1
+corpus-round3.mdl:64	<MAPF ,VECTOR ,+ [1 2 3] [10 20 30]>	[11 22 33]
+corpus-round3.mdl:65	<MAPF ,LIST 1 [9 9]>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-round3.mdl:66	<MAPF <> ,+ [1 2] [3 4]>	6
+corpus-round3.mdl:67	<MAPF ,VECTOR <FUNCTION (X) <* .X .X>> [1 2 3]>	[1 4 9]
+corpus-round3.mdl:68	<MAPR ,VECTOR <FUNCTION (X) <1 .X>> [1 2 3]>	[1 2 3]
+corpus-round3.mdl:69	<MAPF ,VECTOR <FUNCTION (X) <COND (<0? <MOD .X 2>> <MAPRET>) (T .X)>> [1 2 3 4 5]>	[1 3 5]
+corpus-round3.mdl:70	<MAPF ,VECTOR <FUNCTION (X) <COND (<G? .X 2> <MAPSTOP 99>) (T .X)>> [1 2 3 4 5]>	[1 2 99]
+corpus-round3.mdl:71	<MAPF ,VECTOR <FUNCTION (X) <COND (<G? .X 2> <MAPLEAVE 77>) (T .X)>> [1 2 3 4 5]>	77
+corpus-round3.mdl:72	<MAPF ,+ <FUNCTION (X) .X> [1 2 3]>	6
+corpus-round3.mdl:73	<MAPF ,VECTOR <FUNCTION (X Y) <+ .X .Y>> [1 2 3] [10 20]>	[11 22]
+corpus-round3.mdl:74	<MAPF ,VECTOR <FUNCTION (X) <MAPRET .X .X>> [1 2]>	[1 1 2 2]
+corpus-round3.mdl:75	<MAPR ,LIST <FUNCTION (L) <PUT .L 1 <* <1 .L> 2>> <1 .L>> (1 2 3)>	(2 4 6)
+corpus-round3.mdl:78	<PROG ((L (1 2 3))) <PUT .L 1 9> .L>	(9 2 3)
+corpus-round3.mdl:79	<PROG ((L (1 2 3)) (M <REST .L 1>)) <PUT .M 1 9> .L>	(1 9 3)
+corpus-round3.mdl:80	<PROG ((V [1 2 3]) (W <REST .V 1>)) <PUT .W 1 9> .V>	[1 9 3]
+corpus-round3.mdl:81	<PROG ((L (1 2 3))) <PUTREST .L (8 9)> .L>	(1 8 9)
+corpus-round3.mdl:82	<PROG ((L (1 2 3))) <PUTREST <REST .L 1> .L> <4 .L>>	2
+corpus-round3.mdl:83	<PROG ((V [1 2 3])) <SUBSTRUC .V 1 2>>	[2 3]
+corpus-round3.mdl:84	<PROG ((V [1 2 3]) (W <SUBSTRUC .V 1 2>)) <PUT .W 1 9> .V>	[1 2 3]
+corpus-round3.mdl:85	<PROG ((S "ABC") (R <REST .S 1>)) <PUT .R 1 !\Z> .S>	"AZC"
+corpus-round3.mdl:86	<PROG ((V [1 2 3])) <==? <REST <REST .V 1> 1> <REST .V 2>>>	T
+corpus-round3.mdl:87	<PROG ((L (1 2 3))) <==? <REST .L 1> <REST .L 1>>>	T
+corpus-round3.mdl:88	<PROG ((V [1 2 3])) <TOP <REST .V 2>>>	[1 2 3]
+corpus-round3.mdl:89	<PROG ((V [1 2 3])) <BACK <REST .V 2> 1>>	[2 3]
+corpus-round3.mdl:90	<PROG ((V [1 2 3])) <BACK <REST .V 2> 5>>	MDLError: BACK past the top of the structure
+corpus-round3.mdl:91	<PROG ((V [1 2 3])) <LENGTH <BACK <REST .V 3> 2>>>	2
+corpus-round3.mdl:92	<GROW [1 2] 2 0>	[1 2 #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000*]
+corpus-round3.mdl:93	<PROG ((U ![1 2])) <LENGTH <GROW .U 2 0>>>	66
+corpus-round3.mdl:96	<LENGTH? [1 2 3] 5>	3
+corpus-round3.mdl:97	<LENGTH? [1 2 3] 2>	#FALSE ()
+corpus-round3.mdl:98	<LENGTH? [1 2 3] 3>	3
+corpus-round3.mdl:99	<EMPTY? []>	T
+corpus-round3.mdl:100	<EMPTY? [1]>	#FALSE ()
+corpus-round3.mdl:101	<MEMQ 2 [1 2 3]>	[2 3]
+corpus-round3.mdl:102	<MEMQ 9 [1 2 3]>	#FALSE ()
+corpus-round3.mdl:103	<MEMBER "B" ["A" "B" "C"]>	["B" "C"]
+corpus-round3.mdl:104	<MEMQ "B" ["A" "B" "C"]>	#FALSE ()
+corpus-round3.mdl:105	<MEMBER (2) ((1) (2) (3))>	((2) (3))
+corpus-round3.mdl:106	<MEMQ B (A B C)>	(B C)
+corpus-round3.mdl:109	<PROG () <NEWTYPE GNU LIST> <TYPE <CHTYPE (1 2) GNU>>>	GNU
+corpus-round3.mdl:110	<PROG () <NEWTYPE GNU LIST> <PRIMTYPE <CHTYPE (1 2) GNU>>>	LIST
+corpus-round3.mdl:111	<PROG () <NEWTYPE GNU LIST> <1 <CHTYPE (1 2) GNU>>>	1
+corpus-round3.mdl:112	<PROG () <NEWTYPE GNU LIST> <CHTYPE <CHTYPE (1 2) GNU> VECTOR>>	MDLError: STORAGE-TYPES-DIFFER
+corpus-round3.mdl:113	<CHTYPE 65 CHARACTER>	!\A
+corpus-round3.mdl:114	<CHTYPE !\A FIX>	65
+corpus-round3.mdl:115	<CHTYPE 1.0 FIX>	17381195776
+corpus-round3.mdl:116	<CHTYPE 1 FLOAT>	#FLOAT *000000000001*
+corpus-round3.mdl:117	<CHTYPE (1 2) FORM>	<1 2>
+corpus-round3.mdl:118	<PROG ((F <CHTYPE (+ 1 2) FORM>)) <EVAL .F>>	3
+corpus-round3.mdl:119	<CHTYPE [1 2] LIST>	MDLError: STORAGE-TYPES-DIFFER
+corpus-round3.mdl:120	<CHTYPE "AB" UVECTOR>	MDLError: STORAGE-TYPES-DIFFER
+corpus-round3.mdl:121	<TYPEPRIM FORM>	LIST
+corpus-round3.mdl:122	<TYPEPRIM ATOM>	ATOM
+corpus-round3.mdl:123	<TYPEPRIM FLOAT>	WORD
+corpus-round3.mdl:124	<APPLICABLE? ,+>	T
+corpus-round3.mdl:125	<APPLICABLE? 1>	T
+corpus-round3.mdl:126	<APPLICABLE? FIX>	#FALSE ()
+corpus-round3.mdl:129	<EVAL '<+ 1 2>>	3
+corpus-round3.mdl:130	<EVAL '.X>	Unbound: LVAL of unbound atom: X
+corpus-round3.mdl:131	'!<+ 1 2>	!<+ 1 2!>
+corpus-round3.mdl:132	<PROG ((V [1 2])) [!.V !.V]>	[1 2 1 2]
+corpus-round3.mdl:133	<PROG ((L (1 2))) (!.L 3)>	(1 2 3)
+corpus-round3.mdl:134	<PROG ((S "AB")) [!.S]>	[!\A !\B]
+corpus-round3.mdl:135	<PROG ((U ![1 2])) [!.U]>	[1 2]
+corpus-round3.mdl:136	<PROG ((V [<+ 1 2>])) .V>	[3]
+corpus-round3.mdl:137	%<+ 1 2>	3
+corpus-round3.mdl:138	<+ %<+ 1 2> 1>	4
+corpus-round3.mdl:139	<FORM + 1 2>	<+ 1 2>
+corpus-round3.mdl:140	<EVAL <FORM + 1 2>>	3
+corpus-round3.mdl:141	<LENGTH '<A B C>>	3
+corpus-round3.mdl:142	<1 '<A B C>>	A
+corpus-round3.mdl:143	<PUT <FORM A B C> 1 X>	<X B C>
+corpus-round3.mdl:146	<FLATSIZE [1 2 3] 100>	7
+corpus-round3.mdl:147	<FLATSIZE "AB" 100>	4
+corpus-round3.mdl:148	<FLATSIZE ABC 100>	3
+corpus-round3.mdl:149	<FLATSIZE [1 2 3] 2>	#FALSE ()
+corpus-round3.mdl:150	<UNPARSE [1 2]>	"[1 2]"
+corpus-round3.mdl:151	<UNPARSE 3.5>	"3.5"
+corpus-round3.mdl:152	<PARSE <UNPARSE [1 2 3]>>	[1 2 3]
+corpus-round3.mdl:155	<PROG ((X 1)) <VALUE X>>	1
+corpus-round3.mdl:156	<VALUE UNBOUNDY>	Unbound: GVAL of unassigned atom: UNBOUNDY
+corpus-round3.mdl:157	<PROG ((X 1)) <UNASSIGN X> <ASSIGNED? X>>	#FALSE ()
+corpus-round3.mdl:158	<PROG ((X 1)) <UNASSIGN X> <BOUND? X>>	T
+corpus-round3.mdl:159	<BOUND? NEVERBOUNDZ>	#FALSE ()
+corpus-round3.mdl:160	<GVAL NOGLOBALQ>	Unbound: GVAL of unassigned atom: NOGLOBALQ
+corpus-round3.mdl:161	<PROG () <SETG GTESTQ 7> ,GTESTQ>	7
+corpus-round3.mdl:162	<PROG () <SETG GTESTQ 7> <GUNASSIGN GTESTQ> <GASSIGNED? GTESTQ>>	#FALSE ()
+corpus-round3.mdl:163	<ASSIGNED? NEVERBOUNDZ>	#FALSE ()
+corpus-round4.mdl:7	<EVAL <CHTYPE '<+ 1 2> LIST>>	(+ 1 2)
+corpus-round4.mdl:8	<TYPE <CHTYPE '<+ 1 2> LIST>>	LIST
+corpus-round4.mdl:9	<1 <CHTYPE '<+ 1 2> LIST>>	+
+corpus-round4.mdl:10	<LENGTH <CHTYPE '<+ 1 2> LIST>>	3
+corpus-round4.mdl:11	<+ <CHTYPE 1 FLOAT> 0.0>	2.1895289E-47
+corpus-round4.mdl:12	<G? <CHTYPE 1 FLOAT> 0.0>	T
+corpus-round4.mdl:13	<FIX <CHTYPE 1 FLOAT>>	0
+corpus-round4.mdl:14	<==? <CHTYPE 1 FLOAT> <CHTYPE 1 FLOAT>>	T
+corpus-round4.mdl:17	<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X> X>)) <PROG ((X 99)) <.F>>>>	1
+corpus-round4.mdl:18	<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X> X>)) <SET X 5> <.F>>>	1
+corpus-round4.mdl:19	<PROG ((X 1) (Y 2)) <PROG ((F <CLOSURE <FUNCTION () <+ .X .Y>> X Y>)) <PROG ((X 10) (Y 20)) <.F>>>>	3
+corpus-round4.mdl:20	<PROG ((X 1)) <PROG ((F <CLOSURE <FUNCTION () .X>>)) <PROG ((X 99)) <.F>>>>	99
+corpus-round4.mdl:21	<TYPE <CLOSURE <FUNCTION () 1> X>>	MDLError: UNBOUND-VARIABLE X
+corpus-round4.mdl:22	<PROG ((X 1)) <APPLICABLE? <CLOSURE <FUNCTION () .X> X>>>	T
+corpus-round4.mdl:25	<PROG ((X 5)) <IN <LLOC X>>>	5
+corpus-round4.mdl:26	<PROG ((X 5)) <SETLOC <LLOC X> 9> .X>	9
+corpus-round4.mdl:27	<PROG ((X 5)) <TYPE <LLOC X>>>	LOCD
+corpus-round4.mdl:28	<PROG () <SETG GQR4 5> <IN <GLOC GQR4>>>	5
+corpus-round4.mdl:29	<PROG () <SETG GQR4B 5> <SETLOC <GLOC GQR4B> 9> ,GQR4B>	9
+corpus-round4.mdl:30	<PROG ((V [1 2 3])) <IN <AT .V 2>>>	2
+corpus-round4.mdl:31	<PROG ((V [1 2 3])) <SETLOC <AT .V 2> 9> .V>	[1 9 3]
+corpus-round4.mdl:32	<PROG ((V [1 2 3])) <TYPE <AT .V 2>>>	LOCV
+corpus-round4.mdl:33	<PROG ((L (1 2 3))) <IN <AT .L 2>>>	2
+corpus-round4.mdl:34	<PROG ((L (1 2 3))) <SETLOC <AT .L 2> 9> .L>	(1 9 3)
+corpus-round4.mdl:35	<PROG ((S "ABC")) <IN <AT .S 2>>>	!\B
+corpus-round4.mdl:36	<AT [1 2 3] 5>	MDLError: AT index 5 out of range
+corpus-round4.mdl:37	<AT [1 2 3] 0>	MDLError: AT index 0 out of range
+corpus-round4.mdl:38	<LEGAL? <PROG ((X 1)) <LLOC X>>>	#FALSE ()
+corpus-round4.mdl:39	<PROG ((X 1)) <LEGAL? <LLOC X>>>	T
+corpus-round4.mdl:40	<GLOC NEVERGLOBALR4>	MDLError: GLOC: ATOM has no GVAL slot
+corpus-round4.mdl:41	<PROG ((V [1 2 3])) <==? <AT .V 2> <AT .V 2>>>	T
+corpus-round4.mdl:44	<PROG ((X 1)) <<FUNCTION ("BIND" E) <LVAL X .E>>>>	1
+corpus-round4.mdl:45	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <LVAL X .E>>>>	1
+corpus-round4.mdl:46	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <SET X 9 .E> .X>>>	2
+corpus-round4.mdl:47	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <SET X 9 .E>>> .X>	9
+corpus-round4.mdl:48	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <BOUND? X .E>>>>	T
+corpus-round4.mdl:49	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <ASSIGNED? X .E>>>>	T
+corpus-round4.mdl:50	<<FUNCTION ("BIND" E) <BOUND? NEVERBOUNDR4 .E>>>	#FALSE ()
+corpus-round4.mdl:51	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <UNASSIGN X .E> <ASSIGNED? X .E>>>>	#FALSE ()
+corpus-round4.mdl:52	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <UNASSIGN X .E>>> .X>	Unbound: LVAL of unassigned atom: X
+corpus-round4.mdl:53	<PROG ((X 1)) <<FUNCTION ("BIND" E "AUX" (X 2)) <EVAL '.X .E>>>>	1
+corpus-round4.mdl:54	<PROG ((X 1)) <TYPE <<FUNCTION ("BIND" E) .E>>>>	ENVIRONMENT
+corpus-round4.mdl:57	<PROG () <DEFMAC MR4 ('A) <FORM + .A 1>> <MR4 5>>	6
+corpus-round4.mdl:58	<PROG () <DEFMAC MR4B ('A) <FORM SET .A <FORM + <FORM LVAL .A> 2>>> <PROG ((N 5)) <MR4B N> .N>>	7
+corpus-round4.mdl:59	<PROG () <DEFMAC MR4C ('A) <FORM + .A 1>> <TYPE ,MR4C>>	MACRO
+corpus-round4.mdl:60	<PROG () <DEFMAC MR4D ('A) <FORM + .A 1>> <EXPAND '<MR4D 5>>>	<+ 5 1>
+corpus-round4.mdl:63	<PROG () <PUTPROP AAR4 BBR4 42> <GETPROP AAR4 BBR4>>	42
+corpus-round4.mdl:64	<PROG () <PUTPROP AAR4B BBR4 42> <GETPROP AAR4B CCR4>>	#FALSE ()
+corpus-round4.mdl:65	<GETPROP NOPROPR4 NOINDR4>	#FALSE ()
+corpus-round4.mdl:66	<PROG () <PUTPROP AAR4C BBR4 42> <PUTPROP AAR4C BBR4> <GETPROP AAR4C BBR4>>	#FALSE ()
+corpus-round4.mdl:67	<PROG () <PUTPROP AAR4D BBR4 42> <PUTPROP AAR4D BBR4>>	42
+corpus-round4.mdl:68	<GETPROP NOPROPR4 NOINDR4 '<+ 1 2>>	3
+corpus-round4.mdl:69	<PROG ((L (1 2))) <PUTPROP .L COLOR RED> <GETPROP .L COLOR>>	RED
+corpus-round4.mdl:70	<PROG () <PUTPROP AAR4E BBR4 1> <PUTPROP AAR4E CCR4 2> <+ <GETPROP AAR4E BBR4> <GETPROP AAR4E CCR4>>>	3
+corpus-round4.mdl:73	<PROG (X) #DECL ((X) FIX) <SET X 1> .X>	1
+corpus-round4.mdl:74	<PROG (X) #DECL ((X) FIX) <SET X 1.5> .X>	MDLError: TYPE-MISMATCH
+corpus-round4.mdl:75	<PROG ((X 1)) #DECL ((X) FIX) .X>	1
+corpus-round4.mdl:76	<<FUNCTION (A) #DECL ((A) FIX) .A> 5>	5
+corpus-round4.mdl:77	<<FUNCTION (A) #DECL ((A) FIX) .A> 5.0>	MDLError: TYPE-MISMATCH
+corpus-round4.mdl:78	<PROG (X) #DECL ((X) <LIST [REST FIX]>) <SET X (1 2)> .X>	(1 2)
+corpus-round4.mdl:79	<PROG (X) #DECL ((X) <LIST [REST FIX]>) <SET X (1 A)> .X>	MDLError: TYPE-MISMATCH
+corpus-round4.mdl:82	<PROG ((O <MOBLIST ZAPR4 7>)) <SPNAME <INSERT "XY" .O>>>	"XY"
+corpus-round4.mdl:83	<PROG ((O <MOBLIST ZAPR4B>)) <INSERT "K" .O> <REMOVE "K" .O> <LOOKUP "K" .O>>	#FALSE ()
+corpus-round4.mdl:84	<PROG ((O <MOBLIST ZAPR4C>)) <==? <INSERT "K" .O> <LOOKUP "K" .O>>>	T
+corpus-round4.mdl:85	<==? <PARSE "FOO"> FOO>	T
+corpus-round4.mdl:86	<==? <PARSE "FOO"> <PARSE "FOO">>	T
+corpus-round4.mdl:87	<SPNAME <PARSE "AB">>	"AB"
+corpus-round4.mdl:88	<TYPE <ROOT>>	OBLIST
+corpus-round4.mdl:89	<==? <LOOKUP "T" <ROOT>> T>	T
+corpus-round4.mdl:90	<PROG ((A QWERTYR4)) <==? .A <PARSE <SPNAME .A>>>>	T
+corpus-round4.mdl:93	<PUT "ABC" 1 66>	MDLError: THIRD-ARG-WRONG-TYPE
+corpus-round4.mdl:94	<PROG ((S "ABC")) <PUT .S 1 !\Z> .S>	"ZBC"
+corpus-round4.mdl:95	<ASCII !\A>	65
+corpus-round4.mdl:96	<ASCII 65>	!\A
+corpus-round4.mdl:97	<CHTYPE <ASCII 65> FIX>	65
+corpus-round4.mdl:98	<STRING !\A !\B>	"AB"
+corpus-round4.mdl:99	<STRING "AB" "CD">	"ABCD"
+corpus-round4.mdl:100	<FLATSIZE "AB" 100>	4
+corpus-round4.mdl:101	<PROG ((S <ISTRING 3 !\Q>)) .S>	"QQQ"
+corpus-round4.mdl:102	<ILIST 3 '<+ 1 2>>	(3 3 3)
+corpus-round4.mdl:103	<PROG ((L <ILIST 2 '<LENGTH "XY">>)) .L>	(2 2)
+corpus-round4.mdl:104	<IVECTOR 3 9>	[9 9 9]
+corpus-round4.mdl:105	<IUVECTOR 3 9>	![9 9 9!]
+corpus-round4.mdl:106	<TYPE <IUVECTOR 2 1>>	UVECTOR
+corpus-round4.mdl:109	<APPLY ,+ 1 2>	3
+corpus-round4.mdl:110	<APPLY 2 [10 20 30]>	20
+corpus-round4.mdl:111	<APPLY <FUNCTION (X) <* .X .X>> 6>	36
+corpus-round4.mdl:112	<APPLY ,APPLY ,+ 1 2>	3
+corpus-round4.mdl:115	<TYPE <PROCESS <FUNCTION (V) <RESUME <* .V 2>>>>>	PROCESS
+corpus-round4.mdl:116	<PROG ((P <PROCESS <FUNCTION (V) <RESUME <* .V 2>>>)) <RESUME 21 .P>>	ReadError: unbalanced ')' at 51
+corpus-round4.mdl:117	<PROG ((P <PROCESS <FUNCTION (V) <+ <RESUME <* .V 2>> 100>>>)) <RESUME 21 .P> <RESUME 1 .P>>	101
+corpus-round4.mdl:118	<PROG ((P <PROCESS <FUNCTION (V) .V>>)) <STATE .P>>	RUNABLE
+corpus-round4.mdl:119	<PROG ((P <PROCESS <FUNCTION (V) <RESUME .V>>>)) <RESUME 5 .P> <STATE .P>>	RESUMABLE
+corpus-round4.mdl:120	<ME>	#PROCESS 1
+corpus-round4.mdl:121	<TYPE <ME>>	PROCESS
+corpus-round5.mdl:9	<PUT ![1 2] 1 1.0>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round5.mdl:10	<PUT ![1 2] 1 3>	![3 2!]
+corpus-round5.mdl:11	<PROG ((U ![1 2])) <PUT .U 1 9> .U>	![9 2!]
+corpus-round5.mdl:12	<PROG ((U ![1.0 2.0])) <PUT .U 1 3.5> .U>	![3.5 2.0!]
+corpus-round5.mdl:13	<PROG ((U ![1.0 2.0])) <PUT .U 1 3> .U>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round5.mdl:14	<PUT ![A B] 1 C>	![C B!]
+corpus-round5.mdl:15	<PROG ((U ![A B])) <PUT .U 1 5> .U>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round5.mdl:16	<UTYPE ![1 2]>	FIX
+corpus-round5.mdl:17	<PROG ((U ![1 2])) <CHUTYPE .U FLOAT> .U>	![#FLOAT *000000000001* #FLOAT *000000000002*!]
+corpus-round5.mdl:18	<PROG ((U ![1 2])) <CHUTYPE .U TIME> <UTYPE .U>>	TIME
+corpus-round5.mdl:19	<UVECTOR 1 2 3>	![1 2 3!]
+corpus-round5.mdl:20	<UVECTOR 1 A>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round5.mdl:21	<TYPE <UVECTOR !\A !\B>>	UVECTOR
+corpus-round5.mdl:24	<PROG ((S "ABC")) <SETLOC <AT .S 1> !\Z> .S>	"ZBC"
+corpus-round5.mdl:25	<PROG ((S "ABC")) <SETLOC <AT .S 1> 66> .S>	MDLError: THIRD-ARG-WRONG-TYPE
+corpus-round5.mdl:26	<PROG ((U ![1 2])) <SETLOC <AT .U 1> 1.5> .U>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round5.mdl:27	<PROG ((U ![1 2])) <SETLOC <AT .U 1> 7> .U>	![7 2!]
+corpus-round5.mdl:28	<PROG ((S "ABCD")) <SUBSTRUC "XY" 0 2 <REST .S 1>> .S>	"AXYD"
+corpus-round5.mdl:29	<PROG ((V [1 2 3 4])) <SUBSTRUC [8 9] 0 2 <REST .V 1>> .V>	[1 8 9 4]
+corpus-round5.mdl:30	<SUBSTRUC "AB" 0 2 [1 2]>	MDLError: ARG-WRONG-TYPE
+corpus-round5.mdl:33	#2 101	ReadError: #n must be followed by { ... } (a BYTES)
+corpus-round5.mdl:34	#8 777	ReadError: #n must be followed by { ... } (a BYTES)
+corpus-round5.mdl:35	#10 99	ReadError: #n must be followed by { ... } (a BYTES)
+corpus-round5.mdl:36	#16 FF	ReadError: #n must be followed by { ... } (a BYTES)
+corpus-round5.mdl:37	*777*	511
+corpus-round5.mdl:38	<TYPE *777*>	FIX
+corpus-round5.mdl:39	<CHTYPE *17* FIX>	15
+corpus-round5.mdl:40	<+ #2 101 #8 10>	ReadError: #n must be followed by { ... } (a BYTES)
+corpus-round5.mdl:41	#FALSE (1 2)	#FALSE (1 2)
+corpus-round5.mdl:42	<TYPE #FALSE (1)>	FALSE
+corpus-round5.mdl:43	<1 #FALSE (7)>	7
+corpus-round5.mdl:46	<TYPE <BITS 7 0>>	BITS
+corpus-round5.mdl:47	<GETBITS <CHTYPE 511 WORD> <BITS 3 0>>	#WORD *000000000007*
+corpus-round5.mdl:48	<GETBITS <CHTYPE 511 WORD> <BITS 3 3>>	#WORD *000000000007*
+corpus-round5.mdl:49	<GETBITS <CHTYPE 511 WORD> <BITS 3 9>>	#WORD *000000000000*
+corpus-round5.mdl:50	<CHTYPE <PUTBITS <CHTYPE 0 WORD> <BITS 3 3> 5> FIX>	40
+corpus-round5.mdl:51	<CHTYPE <PUTBITS <CHTYPE 511 WORD> <BITS 6 0> 0> FIX>	448
+corpus-round5.mdl:52	<GETBITS 511 <BITS 3 0>>	#WORD *000000000007*
+corpus-round5.mdl:53	<CHTYPE <ANDB 12 10> FIX>	8
+corpus-round5.mdl:54	<CHTYPE <ORB 12 10> FIX>	14
+corpus-round5.mdl:55	<CHTYPE <XORB 12 10> FIX>	6
+corpus-round5.mdl:56	<CHTYPE <EQVB 0 0> FIX>	-1
+corpus-round5.mdl:57	<CHTYPE <LSH 1 3> FIX>	8
+corpus-round5.mdl:58	<CHTYPE <LSH 8 -3> FIX>	1
+corpus-round5.mdl:59	<CHTYPE <ROT 1 -1> FIX>	*400000000000*
+corpus-round5.mdl:62	<==? FOO!- FOO!->	T
+corpus-round5.mdl:63	<==? FOO!- FOO>	T
+corpus-round5.mdl:64	<SPNAME QUX!->	"QUX"
+corpus-round5.mdl:65	<TYPE <PARSE "ZAX!-">>	ATOM
+corpus-round5.mdl:66	<==? T!- <LOOKUP "T" <ROOT>>>	T
+corpus-round5.mdl:67	<GVAL NOSUCH!->	Unbound: GVAL of unassigned atom: NOSUCH
+corpus-round5.mdl:68	<PROG ((A <PARSE "PLUGH">)) <==? .A PLUGH>>	T
+corpus-round5.mdl:74	<PROG ((A GRONK!-)) <==? <LOOKUP "GRONK" <ROOT>> .A>>	T
+corpus-round5.mdl:75	<PROG ((O <MOBLIST WOMR5 3>)) <==? <INSERT "A" .O> <PARSE "A">>>	#FALSE ()
+corpus-round5.mdl:78	<<FUNCTION ("CALL" C) <TYPE .C>> 1 2>	FORM
+corpus-round5.mdl:79	<<FUNCTION ("CALL" C) <LENGTH .C>> 1 2>	3
+corpus-round5.mdl:80	<<FUNCTION ("CALL" C) <1 .C>>>	<FUNCTION ("CALL" C) <1 .C>>
+corpus-round5.mdl:81	<PROG ((V [10 20 30])) <3 .V>>	30
+corpus-round5.mdl:82	<3 [10 20 30] 99>	[10 20 99]
+corpus-round5.mdl:83	<APPLY ,1 [5 6]>	MDLError: NON-ATOMIC-ARGUMENT
+corpus-round5.mdl:86	<PROG ((P <PROCESS <FUNCTION (V) <RESUME <RESUMER>>>>)) <==? <RESUME 1 .P> <ME>>>	T
+corpus-round5.mdl:87	<STATE <ME>>	RUNNING
+corpus-round5.mdl:88	<PROG ((P <PROCESS <FUNCTION (V) <RESUME 9>>>)) <RESUME 1 .P> <RESUME 2 .P>>	2
+corpus-round5.mdl:89	<RESUME 1 <ME>>	1
+corpus-round5.mdl:90	<PROG ((P <PROCESS <FUNCTION (V) V>>)) <TYPE .P>>	PROCESS
+corpus-round5.mdl:93	<SUBSTITUTE 3 4>	4
+corpus-round5.mdl:94	<PROG ((V [1 2 1 2])) <LENGTH <MEMBER 2 .V>>>	3
+corpus-round5.mdl:95	<PUTREST (1 2) [3]>	MDLError: SECOND-ARG-WRONG-TYPE
+corpus-round5.mdl:96	<PUTREST (1 2) 3>	MDLError: SECOND-ARG-WRONG-TYPE
+corpus-round5.mdl:97	<CONS 1 2>	MDLError: SECOND-ARG-WRONG-TYPE
+corpus-round5.mdl:98	<CONS 1 (2)>	(1 2)
+corpus-round5.mdl:99	<TYPE <TUPLE 1 2 3>>	MDLError: NOT-IN-ARG-LIST
+corpus-round5.mdl:102	<PROG ((N 0)) <STACKFORM ,+ <SET N <+ .N 1>> <L? .N 4>>>	10
+corpus-round5.mdl:103	<PROG ((L (1 2 3))) <SPLICE .L>>	Unbound: undefined function / unassigned atom: SPLICE
+corpus-round5.mdl:104	<PROG ((V [1 [2 [3]]])) <1 <2 <2 .V>>>>	3
+corpus-round5.mdl:105	<PROG ((V <VECTOR 1 2 3>)) <==? <TOP <REST .V 3>> .V>>	T
+corpus-round5.mdl:106	<VECTOR !"AB">	ReadError: unterminated string
+corpus-round5.mdl:107	<LIST ![1 2]>	(![1 2!])
+corpus-round5.mdl:108	<STRING !\A "BC" !\D>	"ABCD"
+corpus-round5.mdl:109	<FLOAT 0>	0.0000000
+corpus-round5.mdl:110	<FIX 0.5>	0
+corpus-round5.mdl:111	<FIX -0.5>	-1
+corpus-round5.mdl:112	<0? -0.0>	T
+corpus-round5.mdl:113	<MIN 1.0 2>	1.0
+corpus-round5.mdl:114	<TYPE <MIN 1.0 2>>	FLOAT
+corpus-round5.mdl:115	<MAX>	-1.7014118E+38
+corpus-round5.mdl:116	<MIN>	1.7014118E+38
+corpus-round6.mdl:11	<UVECTOR 1 A>	MDLError: TYPES-DIFFER-IN-UNIFORM-VECTOR
+corpus-round6.mdl:12	<IUVECTOR 2 A>	![A A!]
+corpus-round6.mdl:13	<PROG ((U <IUVECTOR 2 1>)) <UTYPE .U>>	FIX
+corpus-round6.mdl:14	<<OFFSET 3 FIX> [10 20 30] 99>	MDLError: ARG-WRONG-TYPE
+corpus-round6.mdl:15	<PROG ((V [10 20 30])) <<OFFSET 3 FIX> .V 99> .V>	MDLError: ARG-WRONG-TYPE
+corpus-round6.mdl:16	<<OFFSET 3 FIX> [10 20 30]>	MDLError: ARG-WRONG-TYPE
+corpus-round6.mdl:19	<PROG () <TYPE <FRAME>>>	FRAME
+corpus-round6.mdl:20	<<FUNCTION () <FUNCT <FRAME>>>>	LISTEN
+corpus-round6.mdl:21	<<FUNCTION (X) <LENGTH <ARGS <FRAME>>>> 1>	0
+corpus-round6.mdl:22	<<FUNCTION (X) <1 <ARGS <FRAME>>>> 7>	MDLError: OUT-OF-BOUNDS
+corpus-round6.mdl:23	<PROG () <TYPE <FRAME <FRAME>>>>	FRAME
+corpus-round6.mdl:24	<PROG ((X 1)) <<FUNCTION () <LVAL X <FRAME>>>>>	Unbound: LVAL of unbound atom: X
+corpus-round6.mdl:25	<ERRET 5>	MDLError: ERRET-TO-TOP-LEVEL
+corpus-round6.mdl:26	<PROG () <ERRET 5>>	MDLError: ERRET-TO-TOP-LEVEL
+corpus-round6.mdl:27	<UNWIND <+ 1 2> <+ 3 4>>	3
+corpus-round6.mdl:28	<PROG ((N 0)) <UNWIND <SET N 1> <SET N 2>> .N>	1
+corpus-round6.mdl:29	<PROG ((N 0)) <PROG () <UNWIND <RETURN 9> <SET N 5>>> .N>	5
+corpus-round6.mdl:30	<TYPE <ME>>	PROCESS
+corpus-round6.mdl:31	<LEGAL? <FRAME>>	T
+corpus-round6.mdl:34	<PROG () <NEWTYPE EV6 LIST> <EVALTYPE EV6 LIST> <EVAL <CHTYPE ((+ 1 2)) EV6>>>	#EV6 ((+ 1 2))
+corpus-round6.mdl:35	<PROG () <NEWTYPE EV6B LIST> <TYPE <EVAL <CHTYPE (1) EV6B>>>>	EV6B
+corpus-round6.mdl:36	<PROG () <NEWTYPE EV6C LIST> <EVALTYPE EV6C <FUNCTION (X) 42>> <EVAL <CHTYPE (1) EV6C>>>	42
+corpus-round6.mdl:37	<PROG () <NEWTYPE PR6 LIST> <PRINTTYPE PR6 <FUNCTION (X) <PRINC "ZAP">>> <UNPARSE <CHTYPE (1) PR6>>>	"ZAP"
+corpus-round6.mdl:38	<PROG () <NEWTYPE AP6 LIST> <APPLYTYPE AP6 <FUNCTION (X "TUPLE" T) 99>> <<CHTYPE (1) AP6> 5>>	99
+corpus-round6.mdl:39	<PROG () <NEWTYPE NT6 VECTOR> <TYPEPRIM NT6>>	VECTOR
+corpus-round6.mdl:40	<PROG () <NEWTYPE NT6B VECTOR> <VALID-TYPE? NT6B>>	%<TYPE-C NT6B VECTOR>
+corpus-round6.mdl:41	<VALID-TYPE? NEVERATYPE6>	#FALSE ()
+corpus-round6.mdl:42	<PROG () <NEWTYPE NT6C LIST> <PRINTTYPE NT6C>>	#FALSE ()
+corpus-round6.mdl:45	<PROG () <PUTPROP A6 B6 1> <PUTPROP A6 B6 2> <GETPROP A6 B6>>	2
+corpus-round6.mdl:46	<PROG () <PUTPROP A6B B6 1> <ASSOCIATED? A6B B6>>	T
+corpus-round6.mdl:47	<ASSOCIATED? NEVER6 NEVER6B>	#FALSE ()
+corpus-round6.mdl:48	<PROG () <PUT A6C B6 1> <GET A6C B6>>	1
+corpus-round6.mdl:49	<PROG ((V [1 2])) <PUTPROP .V IND6 9> <GETPROP .V IND6>>	9
+corpus-round6.mdl:50	<PROG ((V [1 2]) (W <REST .V 0>)) <PUTPROP .V IND6 9> <GETPROP .W IND6>>	9
+corpus-round6.mdl:51	<PROG () <PUTPROP 5 IND6 9> <GETPROP 5 IND6>>	9
+corpus-round6.mdl:52	<PROG () <PUTPROP "S6" IND6 9> <GETPROP "S6" IND6>>	#FALSE ()
+corpus-round6.mdl:53	<TYPE <ASSOCIATIONS>>	ASOC
+corpus-round6.mdl:56	<TYPE <IBYTES 8 3 0>>	BYTES
+corpus-round6.mdl:57	<LENGTH <IBYTES 8 3 0>>	3
+corpus-round6.mdl:58	<BYTE-SIZE <IBYTES 8 3 0>>	8
+corpus-round6.mdl:59	<PROG ((B <IBYTES 8 2 0>)) <PUT .B 1 65> <1 .B>>	65
+corpus-round6.mdl:60	<PROG ((B <IBYTES 8 2 0>)) <PUT .B 1 300> <1 .B>>	44
+corpus-round6.mdl:61	<BYTES 8 1 2>	#8 {1 2}
+corpus-round6.mdl:62	<TYPE <BYTES 8 1>>	BYTES
+corpus-round6.mdl:63	<PRIMTYPE <BYTES 8 1>>	BYTES
+corpus-round6.mdl:64	<BYTE-SIZE <BYTES 7 1>>	7
+corpus-round6.mdl:67	%<+ 1 2>	3
+corpus-round6.mdl:68	<+ 1 %<+ 1 1>>	3
+corpus-round6.mdl:69	'%<+ 1 2>	3
+corpus-round6.mdl:70	<LENGTH '(%<+ 1 2> 5)>	2
+corpus-round6.mdl:71	<TYPE <READ-TABLE>>	Unbound: undefined function / unassigned atom: READ-TABLE
+corpus-round6.mdl:74	<PROG ((C <OPEN "PRINT" "INTERNAL">)) <TYPE .C>>	CHANNEL
+corpus-round6.mdl:75	<UNPARSE <PARSE "(1 2 3)">>	"(1 2 3)"
+corpus-round6.mdl:76	<PARSE "<+ 1 2>">	<+ 1 2>
+corpus-round6.mdl:77	<TYPE <PARSE "<+ 1 2>">>	FORM
+corpus-round6.mdl:78	<EVAL <PARSE "<+ 1 2>">>	3
+corpus-round6.mdl:79	<LPARSE "1 2 3">	(1 2 3)
+corpus-round6.mdl:80	<PARSE "1 2 3">	1
+corpus-round6.mdl:81	<UNPARSE !\A>	"!\\A"
+corpus-round6.mdl:82	<UNPARSE "AB">	"\"AB\""
+corpus-round6.mdl:83	<PRINC "AB">	"AB"
+corpus-round6.mdl:84	<FLATSIZE <PARSE "ABC"> 100>	3
+corpus-round6.mdl:87	<TYPE <GC>>	FIX
+corpus-round6.mdl:88	<TYPE <BLOAT>>	FIX
+corpus-round6.mdl:89	<PURE? "AB">	#FALSE ()
+corpus-round6.mdl:90	<TYPE <GC-MON>>	FALSE
+corpus-round6.mdl:91	<0? <LENGTH <BLOAT-STAT>>>	#FALSE ()
+corpus-round6.mdl:94	<SUBSTITUTE 1 2>	2
+corpus-round6.mdl:95	<PROG ((A ATOM6A)) <SUBSTITUTE 5 .A>>	ATOM6A
+corpus-round6.mdl:96	<TYPE <CLOSURE <FUNCTION () 1>>>	CLOSURE
+corpus-round6.mdl:97	<APPLICABLE? <CLOSURE <FUNCTION () 1>>>	T
+corpus-round6.mdl:98	<PROG ((V [1 2 3])) <==? .V <SUBSTRUC .V>>>	#FALSE ()
+corpus-round6.mdl:99	<PROG ((V [1 2 3])) <LENGTH <SUBSTRUC .V 1>>>	2
+corpus-round6.mdl:100	<SORT <> [3 1 2] 1 0>	[1 2 3]
+corpus-round6.mdl:101	<SORT ,L? [3 1 2]>	[3 2 1]
+corpus-round6.mdl:102	<PROG ((V [3 1 2])) <SORT <> .V> .V>	[1 2 3]
+corpus-sweep.mdl:9	34359738367	34359738367
+corpus-sweep.mdl:10	-34359738368	MDLError: NUMBER-OUT-OF-RANGE
+corpus-sweep.mdl:11	<+ 34359738367 1>	MDLError: ARITHMETIC-OVERFLOW
+corpus-sweep.mdl:12	<- -34359738368 1>	MDLError: NUMBER-OUT-OF-RANGE
+corpus-sweep.mdl:13	<* 262144 262144>	MDLError: ARITHMETIC-OVERFLOW
+corpus-sweep.mdl:14	<MIN>	1.7014118E+38
+corpus-sweep.mdl:15	<MAX>	-1.7014118E+38
+corpus-sweep.mdl:16	<ABS -34359738368>	MDLError: NUMBER-OUT-OF-RANGE
+corpus-sweep.mdl:17	<- 0 -34359738368>	MDLError: NUMBER-OUT-OF-RANGE
+corpus-sweep.mdl:18	<MOD 7 -3>	1
+corpus-sweep.mdl:19	<MOD -7 -3>	-4
+corpus-sweep.mdl:20	</ -7 2>	-3
+corpus-sweep.mdl:21	</ 7 -2>	-3
+corpus-sweep.mdl:22	<+ -0>	0
+corpus-sweep.mdl:23	<0? -0>	T
+corpus-sweep.mdl:26	<LSH 1 35>	#WORD *400000000000*
+corpus-sweep.mdl:27	<LSH 1 36>	#WORD *000000000000*
+corpus-sweep.mdl:28	<LSH -1 1>	#WORD *777777777776*
+corpus-sweep.mdl:29	<LSH 1 -1>	#WORD *000000000000*
+corpus-sweep.mdl:30	<LSH 1 -36>	#WORD *000000000000*
+corpus-sweep.mdl:31	<ANDB 12 10>	#WORD *000000000010*
+corpus-sweep.mdl:32	<ORB 12 10>	#WORD *000000000016*
+corpus-sweep.mdl:33	<XORB 12 10>	#WORD *000000000006*
+corpus-sweep.mdl:34	<EQVB 12 10>	#WORD *777777777771*
+corpus-sweep.mdl:35	<ANDB -1 5>	#WORD *000000000005*
+corpus-sweep.mdl:36	<ORB>	#WORD *000000000000*
+corpus-sweep.mdl:37	<ANDB>	#WORD *777777777777*
+corpus-sweep.mdl:38	<ROT 1 1>	#WORD *000000000002*
+corpus-sweep.mdl:39	<ROT 1 -1>	#WORD *400000000000*
+corpus-sweep.mdl:40	<ROT 1 35>	#WORD *400000000000*
+corpus-sweep.mdl:41	<ROT 1 36>	#WORD *000000000001*
+corpus-sweep.mdl:42	<BITS 6 0>	#BITS *000600000000*
+corpus-sweep.mdl:45	1.0	1.0
+corpus-sweep.mdl:46	0.5	0.5
+corpus-sweep.mdl:47	-0.5	-0.5
+corpus-sweep.mdl:48	1.0E10	9.9999998E+9
+corpus-sweep.mdl:49	1.0E-10	1.0E-10
+corpus-sweep.mdl:50	0.1	0.09999999
+corpus-sweep.mdl:51	<+ 0.1 0.2>	0.29999999
+corpus-sweep.mdl:52	</ 1.0 3.0>	0.33333333
+corpus-sweep.mdl:53	<* 1.0E20 1.0E20>	1.0E+40
+corpus-sweep.mdl:54	<FLOAT 34359738367>	3.4359738E+10
+corpus-sweep.mdl:55	<+ 1.0 1>	2.0
+corpus-sweep.mdl:56	<EXP 1.0>	2.7182818
+corpus-sweep.mdl:57	<LOG 1.0>	0.0000000
+corpus-sweep.mdl:58	<SQRT 4.0>	2.0
+corpus-sweep.mdl:59	<SIN 0.0>	0.0000000
+corpus-sweep.mdl:60	<COS 0.0>	1.0
+corpus-sweep.mdl:61	<ATAN 1.0>	0.78539816
+corpus-sweep.mdl:62	<FIX 1.0E10>	10000000000
+corpus-sweep.mdl:63	<G? 1.0 1>	#FALSE ()
+corpus-sweep.mdl:64	<==? 1 1.0>	#FALSE ()
+corpus-sweep.mdl:65	<=? 1 1.0>	#FALSE ()
+corpus-sweep.mdl:68	""	""
+corpus-sweep.mdl:69	<LENGTH "">	0
+corpus-sweep.mdl:70	<ASCII 32>	!\ 
+corpus-sweep.mdl:71	!\A	!\A
+corpus-sweep.mdl:72	!\	ReadError: EOF after !\
+corpus-sweep.mdl:73	<ASCII !\ >	32
+corpus-sweep.mdl:74	<STRING>	""
+corpus-sweep.mdl:75	<STRING !\A !\B>	"AB"
+corpus-sweep.mdl:76	<STRING "A" !\B>	"AB"
+corpus-sweep.mdl:77	<UNPARSE "A">	"\"A\""
+corpus-sweep.mdl:78	<UNPARSE !\A>	"!\\A"
+corpus-sweep.mdl:79	<UNPARSE 1.0>	"1.0"
+corpus-sweep.mdl:80	<UNPARSE ()>	"()"
+corpus-sweep.mdl:81	<UNPARSE '[]>	"[]"
+corpus-sweep.mdl:82	<PARSE "1.0">	1.0
+corpus-sweep.mdl:83	<PARSE "FOO">	FOO
+corpus-sweep.mdl:84	<PARSE "(1 2)">	(1 2)
+corpus-sweep.mdl:85	<LPARSE "1 2 3">	(1 2 3)
+corpus-sweep.mdl:86	<PARSE "">	MDLError: CAN'T-PARSE
+corpus-sweep.mdl:87	<=? "A" "A">	T
+corpus-sweep.mdl:88	<==? "A" "A">	#FALSE ()
+corpus-sweep.mdl:89	<L? "A" "B">	MDLError: comparison on non-number
+corpus-sweep.mdl:90	<G? "AB" "A">	MDLError: comparison on non-number
+corpus-sweep.mdl:93	<TOP <REST (1 2 3) 2>>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-sweep.mdl:94	<BACK <REST '[1 2 3] 2>>	[2 3]
+corpus-sweep.mdl:95	<BACK <REST '[1 2 3] 2> 2>	[1 2 3]
+corpus-sweep.mdl:96	<BACK '[1 2 3]>	MDLError: BACK past the top of the structure
+corpus-sweep.mdl:97	<TOP '[1 2 3]>	[1 2 3]
+corpus-sweep.mdl:98	<PUTREST (1 2 3) (9)>	(1 9)
+corpus-sweep.mdl:99	<LENGTH <PUTREST (1 2) (3 4)>>	3
+corpus-sweep.mdl:100	<GROW '[1] 1 0>	[1 #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000* #LOSE *000000000000*]
+corpus-sweep.mdl:101	<CONS 1 ()>	(1)
+corpus-sweep.mdl:102	<CONS () ()>	(())
+corpus-sweep.mdl:103	<ILIST 0>	()
+corpus-sweep.mdl:104	<IVECTOR 0>	[]
+corpus-sweep.mdl:105	<IUVECTOR 2 5>	![5 5!]
+corpus-sweep.mdl:106	<ISTRING 3 !\A>	"AAA"
+corpus-sweep.mdl:107	<ISTRING 0>	""
+corpus-sweep.mdl:108	<LENGTH? (1 2 3) 3>	3
+corpus-sweep.mdl:109	<LENGTH? (1 2 3) 2>	#FALSE ()
+corpus-sweep.mdl:110	<MEMBER "A" ("A")>	("A")
+corpus-sweep.mdl:111	<MEMQ "A" ("A")>	#FALSE ()
+corpus-sweep.mdl:112	<REVERSE "ABC">	Unbound: undefined function / unassigned atom: REVERSE
+corpus-sweep.mdl:113	<REVERSE '[1 2]>	Unbound: undefined function / unassigned atom: REVERSE
+corpus-sweep.mdl:114	<NTH '[1 2 3] 1>	1
+corpus-sweep.mdl:115	<PUT '[1 2] 1 9>	[9 2]
+corpus-sweep.mdl:116	<SUBSTRUC (1 2 3)>	(1 2 3)
+corpus-sweep.mdl:117	<EMPTY? "">	T
+corpus-sweep.mdl:118	<STRUCTURED? (1)>	T
+corpus-sweep.mdl:119	<STRUCTURED? 1>	#FALSE ()
+corpus-sweep.mdl:120	<APPLICABLE? ,+>	T
+corpus-sweep.mdl:121	<APPLICABLE? 1>	T
+corpus-sweep.mdl:122	<MONAD? 1>	T
+corpus-sweep.mdl:123	<MONAD? (1)>	#FALSE ()
+corpus-sweep.mdl:126	<TYPE '<>>	FORM
+corpus-sweep.mdl:127	<TYPE <>>	FALSE
+corpus-sweep.mdl:128	<TYPE ,+>	SUBR
+corpus-sweep.mdl:129	<TYPE <QUOTE FOO>>	ATOM
+corpus-sweep.mdl:130	<TYPEPRIM LIST>	LIST
+corpus-sweep.mdl:131	<TYPEPRIM FORM>	LIST
+corpus-sweep.mdl:132	<TYPEPRIM STRING>	STRING
+corpus-sweep.mdl:133	<PRIMTYPE-C LIST>	%<PRIMTYPE-C LIST>
+corpus-sweep.mdl:134	<CHTYPE (1) FORM>	<1>
+corpus-sweep.mdl:135	<CHTYPE '[1] LIST>	MDLError: STORAGE-TYPES-DIFFER
+corpus-sweep.mdl:136	<CHTYPE 1 LIST>	MDLError: STORAGE-TYPES-DIFFER
+corpus-sweep.mdl:137	<CHTYPE 1.0 FIX>	17381195776
+corpus-sweep.mdl:138	<CHTYPE "A" ATOM>	MDLError: STORAGE-TYPES-DIFFER
+corpus-sweep.mdl:139	<UTYPE '![1 2]>	FIX
+corpus-sweep.mdl:140	<TYPE '![1 2]>	UVECTOR
+corpus-sweep.mdl:141	<ALLTYPES>	[FIX FLOAT ATOM LIST FORM VECTOR UVECTOR STRING CHARACTER FUNCTION SUBR FSUBR FALSE SEGMENT TUPLE OFFSET WORD BITS TIME TYPE-C TYPE-W PCODE PRIMTYPE-C ILLEGAL LOSE UNBOUND MACRO CLOSURE DECL SPLICE CHANNEL IHEADER HANDLER RSUBR RSUBR-ENTRY TAG QUICK-RSUBR QUICK-ENTRY OBLIST CODE BYTES LINK DISMISS FRAME ACTIVATION ENVIRONMENT READA ASOC PROCESS STORAGE TEMPLATE PICTURE INTERNAL LOCD LOCL LOCV LOCU LOCS LOCA LOCB LOCAS LOCT LOCR DATA-BASE!-LIB CURSOR!-IEDIT BREAK GNU EV6 EV6B EV6C PR6 AP6 NT6 NT6B NT6C]
+corpus-sweep.mdl:142	<VALID-TYPE? FIX>	%<TYPE-C FIX WORD>
+corpus-sweep.mdl:143	<VALID-TYPE? NOT-A-TYPE-AT-ALL>	#FALSE ()
+corpus-sweep.mdl:146	<SPNAME <PARSE "FOO">>	"FOO"
+corpus-sweep.mdl:147	<LENGTH <SPNAME FOO>>	3
+corpus-sweep.mdl:148	<==? <PARSE "FOO"> FOO>	T
+corpus-sweep.mdl:149	<OBLIST? FOO>	#OBLIST ![(RED COLOR) (CCR4 B) () () () () (L) (N) (P) (R) () (NEVERGLOBALR4 V) (X) (END) () () (NEVERATYPE6) () () () () (REVERSE) (QWERTYR4) () () () () (AAR4B) () (AAR4C NOGLOBALQ) (NT6C) (AAR4D GNU) () (AAR4E) () () () () () () () () (A6) () (MR4B) (UNBOUNDX) (AAR4 UNBOUNDY) (NEVER6) () () () () () () () (EV6C PLUGH) () () () () (MR4) () (NOPROPR4) (ZAPR4B) (ZAPR4) () () () (AB) () () () () () () () (NT6B A) (NEVERBOUNDZ C FOO) (E) () () () (M) (O) () (GTESTQ S) (U) (W) (Y) () () () (NT6) (NEVERBOUNDR4) () () (NAME) () (IND6) (BBR4) () (EV6B) (AP6) (MR4D) () () () () (A6B) (A6C) () () () () (NEVER6B) (GQR4B) () (EV6 WOMR5) (B6) (NOT-A-TYPE-AT-ALL) () () () () () () () () () () () () () () (GQR4) (ABC) () () () (PR6 ZAPR4C) () () () () () () () () (NOINDR4) (5 MR4C) ()!]
+corpus-sweep.mdl:150	<TYPE <ROOT>>	OBLIST
+corpus-sweep.mdl:151	<LOOKUP "FOO" <ROOT>>	FOO
+corpus-sweep.mdl:152	<LOOKUP "NEVER-EVER-HEARD-OF" <ROOT>>	#FALSE ()
+corpus-sweep.mdl:153	<PROG () <SET X 3> .X>	3
+corpus-sweep.mdl:154	<PROG () <SETG Y 4> ,Y>	4
+corpus-sweep.mdl:155	<PROG ((X 1)) <SET X 2> .X>	2
+corpus-sweep.mdl:156	<PROG () <SET X 1> <UNASSIGN X> <ASSIGNED? X>>	#FALSE ()
+corpus-sweep.mdl:157	<GVAL NEVER-HEARD-OF-THIS-EITHER>	Unbound: GVAL of unassigned atom: NEVER-HEARD-OF-THIS-EITHER
+corpus-sweep.mdl:158	<LVAL NEVER-HEARD-OF-THIS-EITHER>	Unbound: LVAL of unbound atom: NEVER-HEARD-OF-THIS-EITHER
+corpus-sweep.mdl:159	<VALUE NEVER-HEARD-OF-THIS-EITHER>	Unbound: GVAL of unassigned atom: NEVER-HEARD-OF-THIS-EITHER
+corpus-sweep.mdl:162	<PROG () <PUTPROP FOO BAR 9> <GETPROP FOO BAR>>	9
+corpus-sweep.mdl:163	<PROG () <PUTPROP FOO BAR 9> <PUTPROP FOO BAR> <GETPROP FOO BAR>>	#FALSE ()
+corpus-sweep.mdl:164	<GETPROP NEVER-ASSOCIATED-ATOM ANY>	#FALSE ()
+corpus-sweep.mdl:165	<GETPROP NEVER-ASSOCIATED-ATOM ANY DEFAULT>	DEFAULT
+corpus-sweep.mdl:166	<PROG () <PUT FOO BAR 9> <GET FOO BAR>>	9
+corpus-sweep.mdl:169	'FOO	FOO
+corpus-sweep.mdl:170	''FOO	'FOO
+corpus-sweep.mdl:171	<QUOTE FOO>	FOO
+corpus-sweep.mdl:172	'(1 2)	(1 2)
+corpus-sweep.mdl:173	<TYPE '(1 2)>	LIST
+corpus-sweep.mdl:174	<LENGTH '<+ 1 2>>	3
+corpus-sweep.mdl:175	<NTH '<+ 1 2> 1>	+
+corpus-sweep.mdl:176	<EVAL '<+ 1 2>>	3
+corpus-sweep.mdl:177	<PROG ((X (1 2))) (0 !.X 3)>	(0 1 2 3)
+corpus-sweep.mdl:178	<PROG ((X (1 2))) '[!.X]>	[!.X]
+corpus-sweep.mdl:179	<PROG ((X "AB")) <STRING !.X "C">>	"ABC"
+corpus-sweep.mdl:180	<FORM + 1 2>	<+ 1 2>
+corpus-sweep.mdl:181	<EVAL <FORM + 1 2>>	3
+corpus-sweep.mdl:184	<PROG () 1 2 3>	3
+corpus-sweep.mdl:185	<PROG () <RETURN 7> 9>	7
+corpus-sweep.mdl:186	<PROG ((N 0)) <REPEAT () <SET N <+ .N 1>> <COND (<==? .N 3> <RETURN .N>)>>>	3
+corpus-sweep.mdl:187	<REPEAT ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 2> <RETURN .N>)>>	3
+corpus-sweep.mdl:188	<PROG () <MAPF <> <FUNCTION (X) <COND (<==? .X 2> <MAPSTOP>)>> (1 2 3)>>	#FALSE ()
+corpus-sweep.mdl:189	<MAPF ,LIST <FUNCTION (X Y) <+ .X .Y>> (1 2) (10 20)>	(11 22)
+corpus-sweep.mdl:190	<MAPF ,+ <FUNCTION (X) .X> ()>	0
+corpus-sweep.mdl:191	<MAPF ,LIST <FUNCTION (X) .X> ()>	()
+corpus-sweep.mdl:192	<MAPR ,LIST <FUNCTION (X) <1 .X>> (1 2)>	(1 2)
+corpus-sweep.mdl:193	<COND ()>	MDLError: COND clause must be a non-empty LIST
+corpus-sweep.mdl:194	<COND (1)>	1
+corpus-sweep.mdl:195	<COND (<> 1)>	#FALSE ()
+corpus-sweep.mdl:196	<COND (<> 1) (2)>	2
+corpus-sweep.mdl:197	<AND 1 <> 2>	#FALSE ()
+corpus-sweep.mdl:198	<OR <> <> 3>	3
+corpus-sweep.mdl:199	<NOT 1>	#FALSE ()
+corpus-sweep.mdl:200	<PROG () <COND (<AND> YES) (ELSE NO)>>	YES
+corpus-sweep.mdl:201	<APPLY <FUNCTION (X) <* .X 2>> 5>	10
+corpus-sweep.mdl:202	<APPLY ,LENGTH (1 2 3)>	3
+corpus-sweep.mdl:203	<<FUNCTION ("ARGS" A) <LENGTH .A>> 1 2 3>	3
+corpus-sweep.mdl:204	<<FUNCTION (A "TUPLE" T) <LENGTH .T>> 1 2 3>	2
+corpus-sweep.mdl:205	<<FUNCTION ("OPTIONAL" (X 5)) .X>>	5
+corpus-sweep.mdl:206	<<FUNCTION (X) .X>>	MDLError: TOO-FEW-ARGUMENTS-SUPPLIED
+corpus-sweep.mdl:207	<<FUNCTION () 1> 2>	MDLError: TOO-MANY-ARGUMENTS-SUPPLIED
+corpus-sweep.mdl:210	<+ () 1>	MDLError: arithmetic on non-number
+corpus-sweep.mdl:211	<LENGTH 1>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-sweep.mdl:212	<NTH 1 1>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-sweep.mdl:213	<SPNAME 1>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-sweep.mdl:214	<CHTYPE 1 NOT-A-TYPE-AT-ALL>	MDLError: CHTYPE: not a type
+corpus-sweep.mdl:215	<1 2>	MDLError: FIRST-ARG-WRONG-TYPE
+corpus-sweep.mdl:216	<UNDEFINED-FUNCTION-NAME 1>	Unbound: undefined function / unassigned atom: UNDEFINED-FUNCTION-NAME
+corpus-sweep.mdl:217	<PARSE "(">	()
+corpus-sweep.mdl:218	<ASCII -1>	MDLError: BAD-ASCII-CHARACTER
+corpus-sweep.mdl:219	<ASCII 128>	MDLError: BAD-ASCII-CHARACTER
+corpus-sweep.mdl:220	<ISTRING -1>	MDLError: NEGATIVE-ARGUMENT
+corpus-sweep.mdl:221	<ILIST -1>	MDLError: NEGATIVE-ARGUMENT
+corpus.mdl:9	<+ 30 12>	42
+corpus.mdl:10	<+>	0
+corpus.mdl:11	<+ 1>	1
+corpus.mdl:12	<* 4 5 6>	120
+corpus.mdl:13	<*>	1
+corpus.mdl:14	<- 10 3 2>	5
+corpus.mdl:15	<- 5>	-5
+corpus.mdl:16	</ 17 5>	3
+corpus.mdl:17	</ -17 5>	-3
+corpus.mdl:18	</ 2.0>	0.5
+corpus.mdl:19	<MOD 17 5>	2
+corpus.mdl:20	<MOD -17 5>	3
+corpus.mdl:21	<MIN 3 1 2>	1
+corpus.mdl:22	<MAX 3 1 2>	3
+corpus.mdl:23	<ABS -4>	4
+corpus.mdl:24	<+ 1.0 2>	3.0
+corpus.mdl:25	<* 2 3.0>	6.0
+corpus.mdl:26	</ 1 3.0>	0.33333333
+corpus.mdl:27	<FIX 3.7>	3
+corpus.mdl:28	<FIX -3.7>	-4
+corpus.mdl:29	<FLOAT 3>	3.0
+corpus.mdl:30	<+ 1 2 3 4 5 6 7 8 9 10>	55
+corpus.mdl:33	<==? 1 1>	T
+corpus.mdl:34	<==? 1 2>	#FALSE ()
+corpus.mdl:35	<=? "AB" "AB">	T
+corpus.mdl:36	<N==? 1 2>	T
+corpus.mdl:37	<G? 3 2>	T
+corpus.mdl:38	<L? 3 2>	#FALSE ()
+corpus.mdl:39	<0? 0>	T
+corpus.mdl:40	<1? 1>	T
+corpus.mdl:41	<NOT <>>	T
+corpus.mdl:42	<AND 1 2 3>	3
+corpus.mdl:43	<AND>	T
+corpus.mdl:44	<OR <> 5>	5
+corpus.mdl:45	<OR>	#FALSE ()
+corpus.mdl:46	<COND (<G? 2 1> YES) (ELSE NO)>	YES
+corpus.mdl:47	<COND (<L? 2 1> YES) (ELSE NO)>	NO
+corpus.mdl:50	<TYPE 1>	FIX
+corpus.mdl:51	<TYPE 1.0>	FLOAT
+corpus.mdl:52	<TYPE "A">	STRING
+corpus.mdl:53	<TYPE ()>	LIST
+corpus.mdl:54	<TYPE '[]>	VECTOR
+corpus.mdl:55	<TYPE FOO>	ATOM
+corpus.mdl:56	<TYPE <ASCII 65>>	CHARACTER
+corpus.mdl:57	<TYPE?  1 FIX>	FIX
+corpus.mdl:58	<TYPE? 1 LIST>	#FALSE ()
+corpus.mdl:59	<CHTYPE 1 CHARACTER>	!\
+corpus.mdl:60	<CHTYPE <ASCII 65> FIX>	65
+corpus.mdl:63	(1 2 3)	(1 2 3)
+corpus.mdl:64	'[1 2 3]	[1 2 3]
+corpus.mdl:65	<LENGTH (1 2 3)>	3
+corpus.mdl:66	<LENGTH "ABCDE">	5
+corpus.mdl:67	<LENGTH '[1 2 3 4]>	4
+corpus.mdl:68	<LENGTH ()>	0
+corpus.mdl:69	<REST (1 2 3)>	(2 3)
+corpus.mdl:70	<REST (1 2 3) 2>	(3)
+corpus.mdl:71	<REST "ABCDE" 2>	"CDE"
+corpus.mdl:72	<REST '[1 2 3] 1>	[2 3]
+corpus.mdl:73	<NTH (1 2 3) 2>	2
+corpus.mdl:74	<NTH "ABCDE" 3>	!\C
+corpus.mdl:75	<1 (11 22 33)>	11
+corpus.mdl:76	<3 "ABCDE">	!\C
+corpus.mdl:77	<EMPTY? ()>	T
+corpus.mdl:78	<EMPTY? (1)>	#FALSE ()
+corpus.mdl:79	<CONS 1 (2 3)>	(1 2 3)
+corpus.mdl:80	<LIST 1 2 3>	(1 2 3)
+corpus.mdl:81	<VECTOR 1 2 3>	[1 2 3]
+corpus.mdl:82	<UVECTOR 1 2 3>	![1 2 3!]
+corpus.mdl:83	<ILIST 3 0>	(0 0 0)
+corpus.mdl:84	<IVECTOR 3 7>	[7 7 7]
+corpus.mdl:85	<PUT (1 2 3) 2 9>	(1 9 3)
+corpus.mdl:86	<GET '[] 1>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:87	<MEMQ 2 (1 2 3)>	(2 3)
+corpus.mdl:88	<MEMQ 9 (1 2 3)>	#FALSE ()
+corpus.mdl:89	<LENGTH? (1 2 3) 5>	3
+corpus.mdl:90	<REVERSE (1 2 3)>	Unbound: undefined function / unassigned atom: REVERSE
+corpus.mdl:93	"hello"	"hello"
+corpus.mdl:94	<ASCII 65>	!\A
+corpus.mdl:95	<ASCII !\A>	65
+corpus.mdl:96	<STRING "AB" "CD">	"ABCD"
+corpus.mdl:97	<SUBSTRUC "ABCDE" 1 3>	"BCD"
+corpus.mdl:98	<UNPARSE 42>	"42"
+corpus.mdl:99	<PARSE "42">	42
+corpus.mdl:100	<LENGTH <UNPARSE (1 2)>>	5
+corpus.mdl:103	<SPNAME FOO>	"FOO"
+corpus.mdl:104	<==? FOO FOO>	T
+corpus.mdl:105	<GASSIGNED? NEVER-HEARD-OF-THIS>	#FALSE ()
+corpus.mdl:106	<ASSIGNED? NEVER-HEARD-OF-THIS>	#FALSE ()
+corpus.mdl:109	<<FUNCTION (X) <* .X .X>> 9>	81
+corpus.mdl:110	<<FUNCTION (X "OPTIONAL" (Y 10)) <+ .X .Y>> 5>	15
+corpus.mdl:111	<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>	3
+corpus.mdl:112	<APPLY ,+ 1 2 3>	6
+corpus.mdl:113	<PROG ((X 3) (Y 4)) <+ .X .Y>>	7
+corpus.mdl:114	<PROG ((X 0)) <REPEAT () <SET X <+ .X 1>> <COND (<==? .X 5> <RETURN .X>)>>>	5
+corpus.mdl:115	<MAPF ,+ ,1? (1 0 2)>	MDLError: arithmetic on non-number
+corpus.mdl:116	<MAPF ,LIST <FUNCTION (X) <* .X 2>> (1 2 3)>	(2 4 6)
+corpus.mdl:117	<MAPR ,LIST <FUNCTION (X) <LENGTH .X>> (1 2 3)>	(3 2 1)
+corpus.mdl:118	<EVAL <+ 1 2>>	3
+corpus.mdl:119	<QUOTE <+ 1 2>>	<+ 1 2>
+corpus.mdl:120	<LENGTH <QUOTE (1 2 3)>>	3
+corpus.mdl:124	<FIX -3.7>	-4
+corpus.mdl:125	<FIX -0.5>	-1
+corpus.mdl:126	<FIX -1.0>	-1
+corpus.mdl:127	<REST (1) 1>	()
+corpus.mdl:128	<REST "A" 1>	""
+corpus.mdl:129	<SUBSTRUC "AB" 0 2>	"AB"
+corpus.mdl:130	<SUBSTRUC "AB" 2 0>	""
+corpus.mdl:131	<SUBSTRUC (1 2 3) 1 2>	(2 3)
+corpus.mdl:132	<GET '[1] 1>	1
+corpus.mdl:133	<GET 5 FOO>	#FALSE ()
+corpus.mdl:136	<NTH () 5>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:137	<NTH (1 2) 3>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:138	<REST () 1>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:139	<REST (1) 2>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:140	<GET '[] 1>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:141	<PUT (1 2) 3 9>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:142	<SUBSTRUC "AB" 0 3>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:143	<SUBSTRUC "AB" 3 0>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:144	<SUBSTRUC (1 2 3) 2 2>	MDLError: OUT-OF-BOUNDS
+corpus.mdl:145	</ 1 0>	MDLError: division by zero
+corpus.mdl:146	<+ 1 "A">	MDLError: arithmetic on non-number
+corpus.mdl:147	<1 ()>	MDLError: OUT-OF-BOUNDS

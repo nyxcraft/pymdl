@@ -38,7 +38,7 @@ gap would be like calling a test of the emulator a failure of the interpreter.
 
 **Every binary we ship, and what it would take to stop needing it.**  68 distinct
 object files; the archive was searched for sources across all 63 tapes
-(`~/mdl-1971-1987`, `~/muddle`, `~/mdl55`):
+(`~/mdl-1971-1987`, `~/muddle`, `~/mdl/src/mdl55`):
 
 | | count | route to pure Python |
 |---|---|---|
