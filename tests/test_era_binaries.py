@@ -175,6 +175,9 @@ _VENDORED = {
     "mdl/mudbug/pprint.mud": "7005458/mudbug/pprint.36",
     "mdl/mdllib/now.mud":    "9006255/mprog/now.ujfh09",
     "mdl/mat.mud":           "5609/mdllib/mat.mud.1",
+    "mdl/compil/connect-dir.mud": "9000679/compil/connect-dir.mud.2",
+    "mdl/compil/assem.mud":  "2100099/mdl/int/assem.all.7",
+    "mdl/compil/primhk.mud": "7005401/compil/primhk.1",
     # subrfy.mud is deliberately absent: no file in the archive matches it,
     # even whitespace-normalised, so there is nothing to pin it to.  Its own
     # erratum (mudbug._ERRATA) fails loudly if the text drifts under it, which

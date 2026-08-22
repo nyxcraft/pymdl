@@ -304,10 +304,13 @@ _NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
 # --- EC_SOURCE: the compiler's binary helpers, from MDL source --------------
 #
 # pcomp.load.13 FLOADs eight binaries.  SIX have MDL source somewhere in the
-# archive -- and POPWR2's lives INSIDE cargen.mud, which is why a search by
-# filename called it source-less.  Of the other two, WOFCH supplies
-# SNAME-SETTER (pymdl has SNAME natively) and BIGANA is a glued bundle of the
-# analysis modules the next line of pcomp.load USEs by name.
+# archive -- and POPWR2's lives INSIDE cargen.mud (~/muddle's VAX MIM copy,
+# line 1070), which is why a search by filename calls it source-less: bits.mud
+# and cargen.mud CALL POPWR2 and no tape defines it standalone.  Of the other
+# two, WOFCH is one RSUBR of its own, CHARACTER -> WORD (an earlier note here
+# credited it with SNAME-SETTER; that was wrong, the file is two lines and
+# defines only WOFCH), and BIGANA is a glued bundle of the analysis modules
+# the next line of pcomp.load USEs by name.
 #
 # ATOSQ is the one helper whose surviving "source" is PDP-10 ASSEMBLY
 # (atosq.mud.1 is <TITLE ATOSQ> / <PUSHJ P* IATOSQ> / <MOVSI A* ...>), so it

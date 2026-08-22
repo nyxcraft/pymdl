@@ -1,7 +1,7 @@
 file	provenance	sha1-12	note
 advmes.mud	~/muddle/<mdl.comp>/advmes.mud.9	d346d200ed04	
 allr.mud	~/muddle/<mdl.comp>/allr.mud.14	d6d0705bc5cc	
-assem.mud	helper for assem.fbin	de5594e79f39	stands in for the era binary
+assem.mud	2100099/mdl/int/assem.all.7	de5594e79f39	the era source, VERBATIM; it stands in for assem.fbin, not for the source
 atosq.mud	helper for atosq.nbin	aff38d4d1f9b	stands in for the era binary
 atosq.mud	~/muddle/<mdl.comp>/atosq.mud.1	63507e56dd48	
 backan.mud	~/muddle/<mdl.comp>/backan.mud.3	0f46321738a4	
@@ -23,7 +23,7 @@ compdec.mud	~/muddle/<mdl.comp>/compdec.mud.1	ca97a35985c4
 comsub.mud	~/muddle/<mdl.comp>/comsub.mud.10	83144e70041a	
 comtem.mud	~/muddle/<mdl.comp>/comtem.mud.2	217ffb2a1914	
 confor.mud	~/mdl-1971-1987/mdl/7005458/xcompi/confor.ucr007	d96215a761e8	
-connect-dir.mud	helper for connect-dir.nbin	79a35b6a7371	stands in for the era binary
+connect-dir.mud	9000679/compil/connect-dir.mud.2	79a35b6a7371	the era source, VERBATIM (byte-identical on 8 tapes); it stands in for connect-dir.nbin, not for the source -- and the name is the era's own, a TOPS-20 PS:<COMPIL> name, which is why it is longer than ITS's six
 cprint.mud	~/mdl-1971-1987/mdl/7005458/xcompi/cprint.ucr016	2db88fd6cc7f	
 cup.mud	~/muddle/<mdl.comp>/cup.mud.57	12f327f6428f	
 eupdat.mud	~/muddle/<mdl.comp>/eupdat.mud.1	f7168c5fed17	
@@ -46,8 +46,8 @@ nprint.mud	~/muddle/<mdl.comp>/nprint.mud.21	40035dceb63a
 nt.mud	helper for nt.nbin	58bf3d754de4	stands in for the era binary
 pass1.mud	~/muddle/<mdl.comp>/pass1.mud.45	543dc1e231c8	
 peeph.mud	~/muddle/<mdl.comp>/peeph.mud.92	91dbc46da445	
-popwr2.mud	helper for popwr2.fbin	007dadf41e2d	stands in for the era binary
-primhk.mud	helper for primhk.nbin	b39b345b501b	stands in for the era binary
+popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud:1070	007dadf41e2d	the era DEFINE, VERBATIM, EXTRACTED from cargen.mud -- which is why a search by filename calls POPWR2 source-less; bits.mud and cargen.mud CALL it, no tape defines it standalone
+primhk.mud	7005401/compil/primhk.1	b39b345b501b	the era source, VERBATIM; it stands in for primhk.nbin, not for the source
 prntyp.mud	~/muddle/<mdl.comp>/prntyp.mud.5	94f5219d33d4	
 sbrnam.mud	~/muddle/<mdl.comp>/sbrnam.mud.1	a7d3853ba901	
 spcgen.mud	~/mdl-1971-1987/mdl/7445/compil/spcgen.mud.2	33aec8351837	composed: header + spcgen.mud.2 + trailer
