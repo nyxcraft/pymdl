@@ -119,4 +119,4 @@
 		(,ROT-CODE ,ROT-GEN)
 		(,LSH-CODE ,LSH-GEN)
 		(,BIT-TEST-CODE ,BIT-TEST-GEN)>>
-
+

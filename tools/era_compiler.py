@@ -151,11 +151,53 @@ _IN_TREE = os.path.normpath(os.path.join(
 _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 
 
+# --- EC_ITS: build from the ITS-side revisions instead ----------------------
+#
+# The compiler MODULES are OS-neutral -- the only version tests in compil/ are
+# seven <OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>> in infcmp.mud, which accept
+# BOTH -- so "ITS vs TOPS-20" here is a question about which REVISION of each
+# file to read, not about different code.  46 of the 50 BUILD modules have an
+# ITS-side source; backan, bitana, bitsgen and compdec do not, and keep the
+# revision the tree already carries.
+#
+# EC_ITS names how many to switch, so the set can be BISECTED: "all", or a
+# comma list of module names.  A wholesale swap is the largest vintage change
+# this project has attempted, and vintage is what has bitten it -- MACROS from
+# the wrong one read 14/14 while quietly going 48/49 clean -- so the switch
+# exists to MEASURE the swap, not to assume it.
+_ITS_ROOTS = ("9006255", "7005458", "7005401")     # ITS tapes, newest first
+_ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
+
+
+def _its_source_for(module):
+    """The ITS-side revision of *module*, or None."""
+    for r in _ITS_ROOTS:
+        for d in ("compil", "ncompi", "clr", "btb"):
+            hits = [h for h in sorted(glob.glob(
+                        os.path.join(CORPUS, r, d, module + ".*")))
+                    if not h.endswith(_ITS_BIN)]
+            if hits:
+                return hits[0]
+    return None
+
+
+def _its_wanted(module):
+    want = os.environ.get("EC_ITS", "")
+    if not want:
+        return False
+    return want in ("1", "all") or module in want.split(",")
+
+
 def _source_for(module):
     """Newest source for a module, preferring one that declares PACKAGE.
 
     The in-tree copy wins: it is the revision this project selected, already
-    composed where the surviving tape revisions were damaged."""
+    composed where the surviving tape revisions were damaged -- unless EC_ITS
+    asks for the ITS-side revision of this module (see above)."""
+    if _its_wanted(module):
+        its = _its_source_for(module)
+        if its:
+            return its
     intree = os.path.join(_IN_TREE, module + ".mud")
     if os.path.isfile(intree):
         return intree

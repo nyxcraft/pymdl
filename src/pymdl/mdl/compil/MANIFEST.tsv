@@ -2,13 +2,12 @@ file	provenance	sha1-12	note
 advmes.mud	~/muddle/<mdl.comp>/advmes.mud.9	d346d200ed04	
 allr.mud	~/muddle/<mdl.comp>/allr.mud.14	d6d0705bc5cc	
 assem.mud	2100099/mdl/int/assem.all.7	de5594e79f39	the era source, VERBATIM; it stands in for assem.fbin, not for the source
-atosq.mud	helper for atosq.nbin	aff38d4d1f9b	stands in for the era binary
-atosq.mud	~/muddle/<mdl.comp>/atosq.mud.1	63507e56dd48	
+atosq.mud	helper for atosq.nbin	aff38d4d1f9b	stands in for the era binary; the era source (~/muddle/<mdl.comp>/atosq.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
 backan.mud	~/muddle/<mdl.comp>/backan.mud.3	0f46321738a4	
 bitana.mud	~/muddle/<mdl.comp>/bitana.mud.5	512002f42e12	
 bitsgen.mud	~/muddle/<mdl.comp>/bitsgen.mud.1	9cbf9b8a8362	
 bittst.mud	~/muddle/<mdl.comp>/bittst.mud.9	e1a3b15f39d0	
-bophac.mud	~/muddle/<mdl.comp>/bophac.mud.3	1a6c295f8015	
+bophac.mud	7005401/compil/bophac.2	f1f2c71d44bb	the ITS-side revision, VERBATIM
 buildl.mud	~/muddle/<mdl.comp>/buildl.mud.19	6b07e8c80df7	
 cacs.mud	~/muddle/<mdl.comp>/cacs.mud.28	425e50391341	
 carana.mud	~/muddle/<mdl.comp>/carana.mud.337	66063df54f31	
@@ -26,7 +25,7 @@ confor.mud	~/mdl-1971-1987/mdl/7005458/xcompi/confor.ucr007	d96215a761e8
 connect-dir.mud	9000679/compil/connect-dir.mud.2	79a35b6a7371	the era source, VERBATIM (byte-identical on 8 tapes); it stands in for connect-dir.nbin, not for the source.  NEVER AN ITS FILE, so it has no ITS name: 17 copies across */compil/ (versioned, PS:<COMPIL>) and ZERO in any */ncompi/; no file under ncompi/ mentions CONNECT at all, ITS's own 1comp/2comp/pcomp/xcomp.load included.  Only the TOPS-20 pcomp.load.13 FLOADs it (PS:<COMPIL>CONNECT-DIR.NBIN) and calls it on TOPS-20 paths.  Everything agrees: 11 characters cannot be an ITS FN1 (six), the code is TOPS-20 (<ACCES> with <ERJMP>), and connecting to a directory is a TOPS-20 notion -- ITS has SNAME instead
 cprint.mud	~/mdl-1971-1987/mdl/7005458/xcompi/cprint.ucr016	2db88fd6cc7f	
 cup.mud	~/muddle/<mdl.comp>/cup.mud.57	12f327f6428f	
-eupdat.mud	~/muddle/<mdl.comp>/eupdat.mud.1	f7168c5fed17	
+eupdat.mud	7005401/compil/eupdat.gen	2802ed3d9591	the ITS-side revision, VERBATIM
 infcmp.mud	~/muddle/<mdl.comp>/infcmp.mud.21	2f0644d37b40	
 istruc.mud	~/muddle/<mdl.comp>/istruc.mud.102	fea8cabd4bcd	
 lnqgen.mud	~/muddle/<mdl.comp>/lnqgen.mud.9	90522f247e6b	
@@ -34,11 +33,10 @@ mapana.mud	~/muddle/<mdl.comp>/mapana.mud.231	8e9b1cf5f34f
 mapgen.mud	~/mdl-1971-1987/mdl/7005458/xcompi/mapgen.ucr069	2e7ae0fc9d33	
 mapps1.mud	~/muddle/<mdl.comp>/mapps1.mud.207	4e92914c25b5	
 mmqgen.mud	~/muddle/<mdl.comp>/mmqgen.mud.27	7beee0c3fa32	
-mudhak.mud	~/muddle/<mdl.comp>/mudhak.mud.2	19da361bcdd3	
-mudref.mud	helper for mudref.nbin	0dfe9e2bf7ab	stands in for the era binary
-mudref.mud	~/muddle/<mdl.comp>/mudref.mud.1	28a3d5f5f17e	
+mudhak.mud	7005401/compil/mudhak.3	f6344eaf2ca5	the ITS-side revision, VERBATIM
+mudref.mud	helper for mudref.nbin	0dfe9e2bf7ab	stands in for the era binary; the era source (~/muddle/<mdl.comp>/mudref.mud.1) was imported here too and REPLACED by this stand-in -- it used to be a second row for the same file
 ncomfi.mud	~/muddle/<mdl.comp>/ncomfi.mud.2	a8af7d0a7658	
-newop.mud	~/muddle/<mdl.comp>/newop.mud.1	6fc5b3fadbae	
+newop.mud	7005401/compil/newop.ucr002	31bf50a4af42	the ITS-side revision, VERBATIM
 newrep.mud	~/muddle/<mdl.comp>/newrep.mud.60	e81ec68d030d	
 notana.mud	~/muddle/<mdl.comp>/notana.mud.116	39d63ba9f98e	
 notgen.mud	~/muddle/<mdl.comp>/notgen.mud.119	dde131779b6f	
@@ -48,8 +46,8 @@ pass1.mud	~/muddle/<mdl.comp>/pass1.mud.45	543dc1e231c8
 peeph.mud	~/muddle/<mdl.comp>/peeph.mud.92	91dbc46da445	
 popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud:1070	007dadf41e2d	the era DEFINE, VERBATIM, EXTRACTED from cargen.mud -- which is why a search by filename calls POPWR2 source-less; bits.mud and cargen.mud CALL it, no tape defines it standalone.  On ITS it was NCOMPI;POPWR2 FBIN -- six characters exactly, so unlike connect-dir it fits an ITS FN1, and it is there: 2 copies in */ncompi/ (unversioned) beside 10 in */compil/.  Compiled on both systems, source on neither
 primhk.mud	7005401/compil/primhk.1	b39b345b501b	the era source, VERBATIM; it stands in for primhk.nbin, not for the source
-prntyp.mud	~/muddle/<mdl.comp>/prntyp.mud.5	94f5219d33d4	
-sbrnam.mud	~/muddle/<mdl.comp>/sbrnam.mud.1	a7d3853ba901	
+prntyp.mud	7005401/compil/prntyp.ucr004	fa6b7a723e0f	the ITS-side revision, VERBATIM
+sbrnam.mud	7005401/compil/sbrnam.ucr001	2db53c062593	the ITS-side revision, VERBATIM
 spcgen.mud	~/mdl-1971-1987/mdl/7445/compil/spcgen.mud.2	33aec8351837	composed: header + spcgen.mud.2 + trailer
 strana.mud	~/muddle/<mdl.comp>/strana.mud.362	d00c9daf9fd1	
 strgen.mud	~/muddle/<mdl.comp>/strgen.mud.33	2d18e04c3eb5	
