@@ -170,7 +170,21 @@ _ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
 
 
 def _its_source_for(module):
-    """The ITS-side revision of *module*, or None."""
+    """The ITS-side revision of *module*, or None.
+
+    EC_ITS_FROM names a single tape/directory to take them all from --
+    "7005458/xcompi", say -- which is how a COHERENT vintage gets tried.  The
+    default order searches several tapes and therefore mixes vintages, which
+    is fine for measuring one module and wrong for building a compiler."""
+    pin = os.environ.get("EC_ITS_FROM")
+    if pin:
+        hits = [h for h in sorted(glob.glob(
+                    os.path.join(CORPUS, pin, module + ".*")))
+                if not h.endswith(_ITS_BIN)]
+        # NEWEST, not first: a directory carries several revisions of a file
+        # (cdrive.ucr011 beside cdrive.ucr012) and the era's own ">" second
+        # name means exactly this -- highest version wins.
+        return hits[-1] if hits else None
     for r in _ITS_ROOTS:
         for d in ("compil", "ncompi", "clr", "btb"):
             hits = [h for h in sorted(glob.glob(
