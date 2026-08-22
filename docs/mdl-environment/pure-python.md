@@ -824,7 +824,50 @@ interns the name there and the compile failed "no such FUNCTION in the
 compiler session" on a FUNCTION that was plainly there.  It now READS the name
 in the session, resolving it exactly as the DEFINE did.
 
-### What the emulator is still for
+### The era library database is down to one dependency: the test that it is there
+
+`src/pymdl/mdl/libmud/libmud.nlib` + `libmud.dat` are the MIT-DM installation's
+own library -- 267 packages, ASYLUM through JADE -- and they were serving as
+the environment's library, since `,L-SEARCH-PATH` starts with `"LIBMUD"` and
+`LIBMUD;` resolves to that tree first.  Measured by moving the pair aside and
+running the suite: **944 passed, 2 failed**, and one failure was real --
+`test_phase3::test_load_defs_and_makstr` dying `PACKAGE LSRTNS NOT-FOUND`.
+
+Every Zork version's defs opens `<USE "LSRTNS">`, and rooms.395 uses it to find
+out who is playing:
+
+	<DEFINE ITS-GET-NAME (UNAME "AUX" (NM <LSR-ENTRY .UNAME>) ...)
+		<COND (.NM <SETG AFFILIATION <STRING <LSR-EXTRACT .NM ,$GRP>>> ...
+
+LSR was MIT's personnel database.  21 revisions of LSRTNS survive in the
+archive and **not one is this vintage**: every full-sized one is 170-180
+assembly markers, and they are all the other generation of the schema, naming
+their fields `$DNAME $HNAME $NNAME $WADDR ...` where Zork wants `$NAME` and
+`$GRP`.  The generation Zork was written against survives in exactly one place
+-- the data file itself, which records per package its ENTRYs, MANIFEST GVALs
+and RSUBR DECLs (ch4.1.6).  So `mdllib/lsrtns.mud` is a stand-in whose every
+field index and every entry DECL is transcribed from `libmud/libmud.dat`.  The
+datfile earning its keep as DOCUMENTATION is the nicest thing about this round.
+
+It answers truthfully: there is no LSR database here and never will be, so
+`LSR-INIT` reports it cannot open one and every lookup reports it found nobody.
+That is not degraded -- it is what the era returned for anyone not in the file,
+which is why every one of these entries is DECLed `<OR FALSE ...>`.  Zork
+handles it: `<LSR-ENTRY .UNAME>` comes back FALSE and ITS-GET-NAME's COND falls
+through.
+
+With that one file added, the same measurement reads **945 passed, 1 failed**,
+and the single failure is `test_era_system_libmud_served_at_libmud` -- the test
+that asserts the era pair is served.  Nothing else in the suite needs it.
+
+**Two false alarms on the way, both the same trap.**  An intermediate run
+showed `test_compile_package` failing `NON-APPLICABLE-TYPE`, first with the
+pair aside and then WITH it present, which looked like the new file breaking
+the era compiler.  It was neither: both configurations shared
+`/tmp/pymdl-pcomp`, whose marker matched, so staging was skipped and the
+session loaded a root staged under the other configuration.  With a fresh root
+both pass.  Same lesson as `ccmode`: the staged root is state, and a
+measurement that reuses it is measuring the wrong run.
 
 Nothing in the compiler.  `EC_RAW=1` and the default linked mode still run the
 era fbins and still read 14/14, so the authentic path is intact and tested --
