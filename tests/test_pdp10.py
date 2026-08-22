@@ -8,8 +8,9 @@ import pytest
 import pymdl
 from pymdl import types as T
 from pymdl.printer import unparse
+from eradata import ARCHIVE
 
-_CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+_CORPUS_7005458 = os.path.join(ARCHIVE, "7005458")
 
 
 def test_hand_built_code_executes():
@@ -32,8 +33,6 @@ def test_hand_built_code_executes():
     assert r.type_name == "FIX" and r.value == 42
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="1981 MIT corpus not present")
 def test_assembled_hasher_executes_and_matches_builtin(tmp_path):
     # The loop closed: FILE-ASSEMBLE (the real assembler, interpreted)
     # produces machine code from muddle/hasher.ujil05, and APPLYing the
@@ -70,11 +69,9 @@ def test_assembled_hasher_executes_and_matches_builtin(tmp_path):
     assert unparse(ev('<TYPE <HASHER "FOO">>')) == "WORD"
 
 
-_LIBRM4 = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+_LIBRM4 = os.path.join(ARCHIVE, "9006255")
 
 
-@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
-                    reason="librm4 corpus not present")
 def test_era_compiled_rsubr_executes():
     # The MDL compiler's OWN output runs: librm4/s-to-6.nbin (compiled for
     # MUDDLE 55 -- its fixup vector's version word -- so its FINIS/MPOPJ
@@ -166,8 +163,6 @@ def test_cilval_cigval_services(tmp_path):
     assert unparse(ev('<==? <CLV FOO> .FOO>')) == "T"
 
 
-@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
-                    reason="librm4 corpus not present")
 def test_era_compiled_word_and_uvector_functions():
     # More of the compiler's own output runs: RLSLOOK's leaf functions.
     # ZEROS counts leading zeros (JFFO); KEY=? is prefix equality over
@@ -196,8 +191,6 @@ def test_era_compiled_word_and_uvector_functions():
     assert unparse(ev('<0REST!-IRLSLOOK!-RLSLOOK!-PACKAGE ![5 0 7 0!]>')) == "![5 0 7 0!]"
 
 
-@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
-                    reason="librm4 corpus not present")
 def test_era_compiled_strsrc_with_optional_args():
     # STRSRC (TOKENS): return the REST of string1 from the first character
     # that is MEMQ in string2, else FALSE.  Exercises the compiled
@@ -409,8 +402,6 @@ def test_builders_set_print_frame_batch(tmp_path):
     assert unparse(ev('<NP>')) == "143"                 # frame alloc + return
 
 
-@pytest.mark.skipif(not os.path.isdir(_LIBRM4),
-                    reason="librm4 corpus not present")
 def test_era_compiled_pck_oblist_end_to_end():
     # A real multi-service compiled function runs whole: PINFO's
     # PCK-OBLIST chains CILVAL (.OBLIST), CLOOKU (<LOOKUP str obl> with
@@ -531,8 +522,6 @@ def test_list_cells_walked_inline(tmp_path):
     assert ev('<==? <CD .L> <REST .L>>') == "T"
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="1981 MIT corpus not present")
 def test_atom_blocks_hasher_atom_path(tmp_path):
     # Atoms render as real blocks ([value cell][oblist link][ASCIZ pname
     # words], TATOM value = AOBJN -(len),,addr), so the 1977 HASHER's ATOM
@@ -651,7 +640,7 @@ def test_newtype_on_a_package_oblist_is_the_atom_alltypes_returns():
     assert ev('<MEMQ PLAINT <ALLTYPES>>') != "#FALSE ()"
 
 
-_CORPUS_MDL = os.path.expanduser("~/mdl-1971-1987/mdl")
+_CORPUS_MDL = ARCHIVE
 
 
 def test_fixup_records_resolve_from_the_fixup_file():

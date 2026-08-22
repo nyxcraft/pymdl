@@ -714,12 +714,11 @@ def test_mend_steps_with_substitution_display():
 
 
 import os
+from eradata import ARCHIVE
 
-_CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+_CORPUS_7005458 = os.path.join(ARCHIVE, "7005458")
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="1981 MIT corpus not present")
 def test_glue_pdump_era_pipeline(tmp_path):
     # env-manual ch6 via muddle/secret.34's own recipe ("Making an FBIN from
     # an NBIN"), all authentic programs: GROUP-LOAD a real 1981 NBIN with
@@ -737,9 +736,13 @@ def test_glue_pdump_era_pipeline(tmp_path):
         (tmp_path / d).mkdir()
     shutil.copy(os.path.join(_CORPUS_7005458, "mudbug", "findat.nbin"),
                 tmp_path / "mudbug" / "findat.nbin")
-    for f in ("sav.file", "fixup.file"):
-        shutil.copy(os.path.join(_CORPUS_7005458, "mudsav", f),
-                    tmp_path / "mudsav" / f)
+    # BUILD the databases instead of copying 25 MB of somebody's 1976 library
+    # to have somewhere to put two blocks.  Empty is the honest starting point:
+    # what this test checks is the round trip -- glue, PDUMP, the demon adds,
+    # SAV-BLOCK reads back -- and starting from a copy of the real library
+    # meant mutating a copy of an era artifact to prove it.
+    ndem.create(str(tmp_path / "mudsav" / "sav.file"))
+    ndem.create(str(tmp_path / "mudsav" / "fixup.file"))
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = str(tmp_path)
@@ -757,27 +760,37 @@ def test_glue_pdump_era_pipeline(tmp_path):
     glued = [w.value for w in ev('<1 ,FINDATOM!-FINDATOM!-PACKAGE>').items]
     assert len(glued) > 1000                        # one big glued RSUBR
     assert evs('<PDUMP FINDAT!- >') == '"DUMPED"'
-    # the FBIN leads with the real name form, as secret.34 II documents
+    # the FBIN leads with the real name form, as secret.34 II documents.
+    # Into an empty library UNIQUE-FILE's first candidate -- the bare name,
+    # truncated to ITS's six characters -- is free, so no digit is prepended.
     fbin = (tmp_path / "findat.fbin").read_text(encoding="latin-1")
-    assert fbin.startswith("'<PCODE \"1FINDA\">")
+    assert fbin.startswith("'<PCODE \"FINDAT\">")
     assert '<PACKAGE "FINDATOM">' in fbin
-    assert (tmp_path / "mudtmp" / "1finda.sav55").is_file()
-    assert (tmp_path / "mudtmp" / "1finda.fix55").is_file()
+    assert (tmp_path / "mudtmp" / "findat.sav55").is_file()
+    assert (tmp_path / "mudtmp" / "findat.fix55").is_file()
     # the demon migrates MUDTMP into the site databases (4.2.1)...
     log = ndem.run(str(tmp_path))
-    assert "ADDING FILE\t1FINDA\tSAV55" in log
-    assert "ADDING FILE\t1FINDA\tFIX55" in log
+    assert "ADDING FILE\tFINDAT\tSAV55" in log
+    assert "ADDING FILE\tFINDAT\tFIX55" in log
     # ...and the library serves our glued code back, word for word
     jp = pymdl.new_interpreter()
     jp.out = io.StringIO()
     jp._file_root = str(tmp_path)
-    back = pymdl.evaluate_str('<SAV-BLOCK "1FINDA" "MUDSAV;SAV FILE">', jp)
+    back = pymdl.evaluate_str('<SAV-BLOCK "FINDAT" "MUDSAV;SAV FILE">', jp)
     bws = [w.value for w in back.items]
     assert bws[:len(glued)] == glued
+    # Now that FINDAT is on file, UNIQUE-FILE must walk to its next candidate:
+    # <STRING <UNPARSE 1> "FINDATOM"> truncated to six -- "1FINDA".  This is
+    # the uniquifier loop of pdump.mud, and dumping into a library we built
+    # ourselves is the only way to put it under a test deliberately.
+    assert evs('<PDUMP FINDAT!- >') == '"DUMPED"'
+    fbin = (tmp_path / "findat.fbin").read_text(encoding="latin-1")
+    assert fbin.startswith("'<PCODE \"1FINDA\">")
+    assert (tmp_path / "mudtmp" / "1finda.sav55").is_file()
+    log = ndem.run(str(tmp_path))
+    assert "ADDING FILE\t1FINDA\tSAV55" in log
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="1981 MIT corpus not present")
 def test_assembler_runs_both_passes(tmp_path):
     # env-manual ch7: the MDL assembler itself (CODING, mprog/assem.undr88)
     # assembles a real hand-written source (muddle/hasher.ujil05) with NO
@@ -851,8 +864,6 @@ def test_read_table_translates_char_to_whitespace():
     assert [a.name for a in got.items] == ["FOO", "BAR"]
 
 
-@pytest.mark.skipif(not os.path.isdir(os.path.expanduser(
-    "~/mdl-1971-1987/mdl/9006255")), reason="librm4 corpus not present")
 @pytest.mark.xfail(strict=True, reason=(
     "SUBRFY's glue pass skips one glue code per internal entry, compensating "
     "for a code-removal pass THE ERA ITSELF RETIRED -- UPDATE-M's whole body "
@@ -872,7 +883,7 @@ def test_subrfy_runs_end_to_end(tmp_path):
     # The transform is behavior-preserving: the rewired code executes on the
     # emulator and answers exactly what it answered before SUBRFY.
     import shutil
-    src = os.path.expanduser("~/mdl-1971-1987/mdl/9006255/librm4/s-to-6.nbin")
+    src = os.path.join(ARCHIVE, "9006255/librm4/s-to-6.nbin")
     (tmp_path / "librm4").mkdir()
     (tmp_path / "mudtmp").mkdir()
     shutil.copy(src, tmp_path / "librm4" / "s-to-6.nbin")

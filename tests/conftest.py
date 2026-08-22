@@ -19,6 +19,7 @@ os.environ.setdefault("PYMDL_DSKDATE", str(
 
 
 import pytest
+from eradata import ARCHIVE
 
 # Files that must NOT run under PYMDL_PYCOMPILE_ALL, and why.  Without this the
 # compile-everything bar reports 118 failures that say nothing about the
@@ -48,12 +49,11 @@ def _pycompile_exemptions(request, monkeypatch):
 
 
 # The era helper binaries (CLR;BYTER NBIN, MUDDLE;RAND NBIN, ...) are PDP-10
-# machine code and are vendored NOWHERE: this project is a Python MDL, so the
-# tree holds Python and MDL only.  A run that wants them points
-# PYMDL_PDP10_DATA at an archive; the tests that need era artifacts skip when
-# there is none.
-# era material is vendored NOWHERE; point at an archive if one is present
-_corpus = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+# machine code.  src/ still holds Python and MDL only -- the package ships no
+# binaries -- but these are test INPUTS, and nothing here can regenerate them,
+# so they are vendored under tests/data/era (see tests/eradata.py) and this
+# always resolves.  The tests that need them no longer skip.
+_corpus = os.path.join(ARCHIVE, "9006255")
 if os.path.isdir(_corpus):
     os.environ.setdefault("PYMDL_PDP10_DATA", _corpus)
 

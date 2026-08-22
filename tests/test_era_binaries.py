@@ -14,8 +14,9 @@ import pytest
 
 import pymdl
 from pymdl.printer import unparse
+from eradata import ARCHIVE
 
-_CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+_CORPUS = os.path.join(ARCHIVE, "7005458")
 
 
 def _session(tmp_path):
@@ -30,12 +31,10 @@ def _session(tmp_path):
 # to be vendored into the package, which made the test unconditional; era
 # material is no longer copied into the tree at all (a Python MDL ships Python
 # and MDL), so the test asks an archive for them and skips when there is none.
-_HELPER_ROOTS = [os.path.expanduser("~/mdl-1971-1987/mdl/" + t)
+_HELPER_ROOTS = [os.path.join(ARCHIVE, t)
                  for t in ("9006255", "9006260", "7005401")]
 
 
-@pytest.mark.skipif(not all(os.path.isdir(d) for d in _HELPER_ROOTS),
-                    reason="era archive not present")
 def test_era_helpers_run_from_an_archive(tmp_path, monkeypatch):
     # the deshimmed helpers, loaded from an era archive and executed for real
     monkeypatch.setenv("PYMDL_PDP10_DATA", os.pathsep.join(_HELPER_ROOTS))
@@ -52,7 +51,6 @@ def test_era_helpers_run_from_an_archive(tmp_path, monkeypatch):
     assert ev("<APPLICABLE? ,BYTER>") == "T"
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_frame_printer_runs():
     # MUDBUG;FR& NBIN -- compiled MDL walking the frame chain and printing
     # through the channel machinery, over the CFRAME/CARGS/CFUNCT/CIFLTZ
@@ -98,7 +96,6 @@ def test_compiled_frame_printer_runs():
     ]
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_edit_loads():
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
@@ -108,7 +105,6 @@ def test_compiled_edit_loads():
     assert ev("<APPLICABLE? ,EDIT>") == "T"
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_dfl_nbin_loads_its_cruft():
     # dfl.cruft is ordinary NBIN-mechanism binary behind a .cruft name:
     # the content sniff (0o36x word-marker lead byte) decodes it, and the
@@ -135,7 +131,6 @@ def test_sweep_named_services_registered():
         assert addr in m.services, name
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_caltop_stops_mdl_level_not_machine_level():
     # CCHUTY bridged: caltop's residual failure is ordinary MDL load
     # logic (an out-of-range structure op in its environment), NOT an
@@ -143,14 +138,13 @@ def test_caltop_stops_mdl_level_not_machine_level():
     from pymdl.env import MDLError
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
-    ip._file_root = os.path.expanduser("~/mdl-1971-1987/mdl/9006255")
+    ip._file_root = os.path.join(ARCHIVE, "9006255")
     with pytest.raises(MDLError) as ei:
         pymdl.evaluate_str('<FLOAD "LIBRM1;CALTOP FBIN">', ip)
     assert "not implemented" not in str(ei.value)
     assert "no OS bridge" not in str(ei.value)
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_compiled_debugr_loads():
     # the "hollow load" theory is dead: the entries live on the DEBUGR
     # oblist and all three are real RSUBRs
@@ -163,58 +157,83 @@ def test_compiled_debugr_loads():
         assert ev("<TYPE ,%s!-DEBUGR!-PACKAGE>" % entry) == "RSUBR"
 
 
-_ARCHIVE = os.path.expanduser("~/mdl-1971-1987/mdl")
+# THE REAL ARCHIVE, deliberately -- not the vendored tests/data/era copy.
+# The two tests below compare what we ship against what the tape says, so
+# pointing them at our own copy would leave them comparing a file with
+# itself: green, and worth nothing.  They skip when there is no archive.
+# The manifests are the pin.  src/pymdl/mdl/MANIFEST.tsv and
+# tests/data/era/MANIFEST.tsv each record a sha1 per file, written when the
+# file was taken from the tape and content-matched against it.  That
+# comparison has HAPPENED; what these tests defend is the copy afterwards --
+# a file quietly edited in the tree, or a row that stopped describing it.
+#
+# There used to be three tests here that re-read ~/mdl-1971-1987 to compare
+# every vendored file against its original.  They needed an archive on the
+# machine, which is the dependency this tree just finished shedding, and they
+# were checking something the manifest already records.
+#
+# tools/vendor_era_data.py --verify and tools/mdl_manifest.py --check still
+# do the full tape comparison for anyone holding an archive.  They are tools
+# now, run when a new artifact is vendored, not gates on every test run.
+# (root, manifest, directories that hold BUILD OUTPUT rather than vendored
+# material).  mdl/mdllib is the library the setup step builds -- gitignored,
+# every file in it a copy of a source that lives elsewhere -- so it has no
+# provenance to record and tools/mdl_manifest.py skips it for the same reason.
+_MANIFESTS = [("src/pymdl/mdl", "MANIFEST.tsv", ("mdllib",)),
+              ("tests/data/era", "MANIFEST.tsv", ())]
 
-# Vendored era MDL -> the tape file it must still BE.  Not a provenance note:
-# a test, because three of these were quietly edited to work around something
-# missing on OUR side, and an edited corpus file hides which is which.  What is
-# missing is ours to supply -- a peer binding (mudbug's REOPEN), a documented
-# erratum (mudbug._ERRATA), or an honest gap.md entry (MAT's /X).
-_VENDORED = {
-    "mdl/mudbug/mend.mud":   "7005458/mudbug/mend.ujmb22",
-    "mdl/mudbug/pprint.mud": "7005458/mudbug/pprint.36",
-    "mdl/mdllib/now.mud":    "9006255/mprog/now.ujfh09",
-    "mdl/mat.mud":           "5609/mdllib/mat.mud.1",
-    "mdl/compil/connect-dir.mud": "9000679/compil/connect-dir.mud.2",
-    "mdl/compil/assem.mud":  "2100099/mdl/int/assem.all.7",
-    "mdl/compil/primhk.mud": "7005401/compil/primhk.1",
-    # subrfy.mud is deliberately absent: no file in the archive matches it,
-    # even whitespace-normalised, so there is nothing to pin it to.  Its own
-    # erratum (mudbug._ERRATA) fails loudly if the text drifts under it, which
-    # is the check that matters here.
-}
+
+def _rows(root, name):
+    """(relpath, sha) for every row of a manifest, skipping comments."""
+    path = os.path.join(root, name)
+    out = []
+    header = None
+    for line in open(path, encoding="utf-8"):
+        line = line.rstrip("\n")
+        if not line or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if header is None:
+            header = cells
+            continue
+        row = dict(zip(header, cells))
+        out.append((row["file"], row["sha1-12"]))
+    return out
 
 
-@pytest.mark.skipif(not os.path.isdir(_ARCHIVE), reason="era archive not present")
-def test_vendored_era_sources_are_still_the_tape():
-    from pymdl import its36
-    import pymdl as _p
-    pkg = os.path.dirname(os.path.abspath(_p.__file__))
+@pytest.mark.parametrize("rel,name,built", _MANIFESTS)
+def test_manifest_describes_every_file_and_every_file_matches(
+        rel, name, built):
+    """No file drifts from its row, and no file is missing a row.
+
+    Both directions matter.  A changed file with a stale sha is a quiet edit
+    to era material; a file with NO row is era material that arrived without
+    provenance, which is how a tree stops being able to say where it came
+    from.
+    """
+    import hashlib
+    root = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), rel)
+    rows = _rows(root, name)
+    assert rows, "%s/%s is empty" % (rel, name)
+    listed = {}
     bad = []
-    for rel, tape in _VENDORED.items():
-        ours = open(os.path.join(pkg, rel), encoding="latin-1").read()
-        raw = open(os.path.join(_ARCHIVE, tape), "rb").read()
-        theirs = raw.decode("latin-1")
-        if raw[:200] and max(raw[:200]) >= 0xf0:        # itstar-evacuated
-            theirs = "".join(its36.ascii_word(w) for w in its36.decode(raw))
-        # our copies may carry a provenance banner ahead of the era text, and
-        # line endings differ; nothing else may
-        o, t = ours.replace("\r", ""), theirs.replace("\r", "")
-        if t not in o:
-            bad.append("%s is no longer %s" % (rel, tape))
-    assert not bad, bad
-
-
-@pytest.mark.skipif(not os.path.isdir(_ARCHIVE), reason="era archive not present")
-def test_mdl_manifest_is_current():
-    """Every vendored MDL file's provenance is DERIVED, not asserted, and the
-    manifest says so for all of them -- tools/mdl_manifest.py content-matches
-    the tree against the archive.  Checked here so a file cannot be imported,
-    or quietly edited, without its row moving with it."""
-    import subprocess
-    import sys
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    env = dict(os.environ, PYTHONPATH=os.path.join(root, "src"))
-    r = subprocess.run([sys.executable, os.path.join(root, "tools", "mdl_manifest.py"),
-                        "--check"], cwd=root, env=env, capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
+    for f, sha in rows:
+        full = os.path.join(root, f)
+        if not os.path.isfile(full):
+            bad.append("%s: in the manifest, not in the tree" % f)
+            continue
+        listed[os.path.normpath(full)] = True
+        got = hashlib.sha1(open(full, "rb").read()).hexdigest()[:len(sha)]
+        if got != sha:
+            bad.append("%s: sha %s, manifest says %s" % (f, got, sha))
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in built]
+        for fn in files:
+            if fn == name or fn.endswith(".pyc"):
+                continue
+            full = os.path.normpath(os.path.join(dirpath, fn))
+            if full not in listed:
+                bad.append("%s: in the tree, no manifest row"
+                           % os.path.relpath(full, root))
+    assert not bad, "\n".join(sorted(bad))

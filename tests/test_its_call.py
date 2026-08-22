@@ -18,9 +18,9 @@ from pymdl.printer import unparse
 from pymdl.pdp10 import (Machine, _CallArg, _call_args, _its_corblk,
                          ITS_PAGE, ITS_PAGES)
 from pymdl.env import MDLError
+from eradata import ARCHIVE
 
-_CORBLK_NBIN = os.path.expanduser(
-    "~/mdl-1971-1987/mdl/9006255/mbprog/corblk.nbin")
+_CORBLK_NBIN = os.path.join(ARCHIVE, "9006255", "mbprog", "corblk.nbin")
 
 
 # -- argument words ---------------------------------------------------------
@@ -486,7 +486,6 @@ def test_rfname_for_another_job_names_itself(tmp_path):
 
 # -- end to end through the era's own RSUBR ---------------------------------
 
-@pytest.mark.skipif(not os.path.exists(_CORBLK_NBIN), reason="corpus absent")
 def test_the_era_core_block_rsubr_maps_a_page():
     """MPROG;CORBLK's CORE-BLOCK: *CALL CORE / JRST FAIL, then MOVE B,(AB)5 /
     LSH B,10 -- the mapped page's ADDRESS on success, #FALSE on failure.  Its
@@ -511,7 +510,7 @@ def test_the_era_core_block_rsubr_maps_a_page():
 
 # -- CORBLK from a DISK CHANNEL ---------------------------------------------
 
-_NLIB = os.path.expanduser("~/mdl-1971-1987/mdl/9006255/libmud/libmud.nlib")
+_NLIB = os.path.join(ARCHIVE, "9006255/libmud/libmud.nlib")
 
 
 def _nlib_session():
@@ -525,7 +524,6 @@ def _nlib_session():
     return m, ch, int(ch.nth(1).value), its36.decode(open(_NLIB, "rb").read())
 
 
-@pytest.mark.skipif(not os.path.exists(_NLIB), reason="corpus absent")
 def test_corblk_maps_a_page_of_a_file():
     """core.83's NCORQ1: a DISK CHANNEL source means "GET N'TH PAGE IN FILE".
     The words must be the file's own."""
@@ -540,7 +538,6 @@ def test_corblk_maps_a_page_of_a_file():
     assert _chan_wordpos(ch) == 3 * ITS_PAGE
 
 
-@pytest.mark.skipif(not os.path.exists(_NLIB), reason="corpus absent")
 def test_corblk_without_a_source_page_reads_sequentially():
     """"If source is a disk file, the current access pointer rounded down to
     a page boundary is the default" -- so successive calls walk the file."""
@@ -554,7 +551,6 @@ def test_corblk_without_a_source_page_reads_sequentially():
     assert _chan_wordpos(ch) == 4 * ITS_PAGE
 
 
-@pytest.mark.skipif(not os.path.exists(_NLIB), reason="corpus absent")
 def test_corblk_past_end_of_file_becomes_a_delete():
     """NCORE8 reaches EOF and cannot insert; NCORE6 turns the request into a
     DELETE unless the caller insisted on access."""
@@ -565,7 +561,6 @@ def test_corblk_past_end_of_file_becomes_a_delete():
     assert m.rd(42 * ITS_PAGE) == 0              # deleted, not left stale
 
 
-@pytest.mark.skipif(not os.path.exists(_NLIB), reason="corpus absent")
 def test_corblk_past_end_of_file_fails_if_access_was_insisted_on():
     """...unless %CBNDR ("fail if can't get read access") is set, which is
     OPNL32 -- _calls.127 error 32, CAN'T GET THAT ACCESS TO PAGE."""
@@ -574,7 +569,6 @@ def test_corblk_past_end_of_file_fails_if_access_was_insisted_on():
     assert _corblk(m, 0o200000 | 0o10000, -1, 43, num, far) is False
 
 
-@pytest.mark.skipif(not os.path.exists(_NLIB), reason="corpus absent")
 def test_a_mapped_file_page_survives_closing_the_channel():
     """The reason the pages are read EAGERLY: MDL maps its pure library and
     then CLOSES the channel while the mapping lives on."""
@@ -587,11 +581,9 @@ def test_a_mapped_file_page_survives_closing_the_channel():
 
 # -- IOT: the witnessed line ------------------------------------------------
 
-_IOT8_NBIN = os.path.expanduser(
-    "~/mdl-1971-1987/mdl/9006255/librm2/iot8.nbin")
+_IOT8_NBIN = os.path.join(ARCHIVE, "9006255", "librm2", "iot8.nbin")
 
 
-@pytest.mark.skipif(not os.path.exists(_IOT8_NBIN), reason="corpus absent")
 def test_iot8_writes_a_character_to_the_channel():
     """The gap.md WITNESSED line: <IOT8 ,OUTCHAN> used to stop with "ITS
     .CALL IOT: no OS bridge for this call yet".
@@ -611,7 +603,6 @@ def test_iot8_writes_a_character_to_the_channel():
     assert ip.out.getvalue() == "efg"
 
 
-@pytest.mark.skipif(not os.path.exists(_IOT8_NBIN), reason="corpus absent")
 def test_iot8_returns_the_channel_number():
     """Not an invention -- the MIDAS determines it.  IOT2 ends MOVSI A,TFIX /
     SUB TP,[4,,4] / JRST MPOPJ over a B register still holding the channel

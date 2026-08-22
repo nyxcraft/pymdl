@@ -55,15 +55,36 @@ from pymdl.reader import Reader                           # noqa: E402
 from pymdl import eval as _ev                             # noqa: E402
 from pymdl.mudbug import load_tool                        # noqa: E402
 
-# ERA MATERIAL IS NOT VENDORED.  This project is a Python MDL: what lives in the
-# tree is Python and MDL, under src/.  Anything taken from the era is either MDL
-# source placed in src/, or a binary CONVERTED to a pymac -- never a copy of a
-# tape.  So the era compiler reads the archive where it actually is, and this
-# gate simply requires that archive to be present.
-CORPUS = os.environ.get(
-    "PYMDL_ERA_CORPUS", os.path.expanduser("~/mdl-1971-1987/mdl"))
-MUDDLE = os.environ.get(
-    "PYMDL_ERA_MUDDLE", os.path.expanduser("~/muddle/<mdl.comp>"))
+# ERA MATERIAL IS NOT VENDORED INTO THE PACKAGE.  src/ holds Python and MDL:
+# anything from the era is MDL source placed there, or a binary CONVERTED to a
+# pymac -- never a copy of a tape.  That rule is about what pymdl SHIPS, and it
+# still holds.
+#
+# The era FBINs this gate boots are a different thing: inputs, which nothing
+# here can regenerate because MIT's compiler produced them.  They live in
+# tests/data/era, mirroring the archive's layout, so the gate and the suite
+# both run without a copy of the archive on the machine.  Preferred over the
+# archive when present; the archive still answers for anything not vendored
+# (the full sweep reaches wider than the tests do).
+def _corpus_root():
+    here = os.path.dirname(os.path.abspath(__file__))
+    vendored = os.path.join(here, "..", "tests", "data", "era", "mdl")
+    if os.path.isdir(vendored):
+        return os.path.normpath(vendored)
+    return os.path.expanduser("~/mdl-1971-1987/mdl")
+
+
+def _muddle_root():
+    here = os.path.dirname(os.path.abspath(__file__))
+    vendored = os.path.join(here, "..", "tests", "data", "era",
+                            "muddle", "<mdl.comp>")
+    if os.path.isdir(vendored):
+        return os.path.normpath(vendored)
+    return os.path.expanduser("~/muddle/<mdl.comp>")
+
+
+CORPUS = os.environ.get("PYMDL_ERA_CORPUS", _corpus_root())
+MUDDLE = os.environ.get("PYMDL_ERA_MUDDLE", _muddle_root())
 LOADFILE = os.path.join(MUDDLE, "pcomp.load.13")
 
 # the build's own modules, plus the helpers its prologue FLOADs
@@ -525,7 +546,8 @@ def _helper_source(leaf):
     pattern, extract = spec
     if pattern is None:                      # a native stand-in, not a file
         return extract
-    roots = [os.path.expanduser("~/muddle"), CORPUS,
+    roots = [os.path.dirname(MUDDLE), CORPUS,
+             os.path.expanduser("~/muddle"),
              os.path.expanduser("~/mdl-1971-1987/mdl")]
     for r in roots:
         hits = sorted(glob.glob(os.path.join(r, pattern)))

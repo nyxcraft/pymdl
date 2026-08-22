@@ -5,6 +5,7 @@ loaders don't carry an opcode table or a bracket state machine of their own.
 """
 import pymdl
 from pymdl import load_source, new_interpreter, unparse, evaluate_str
+from eradata import ZSYSTEM
 
 
 def _ev(i, s):
@@ -94,7 +95,7 @@ def test_fload_evaluates_read_eval_at_read_time():
 def test_loads_real_zac_assembly_file():
     # the actual ZAC disk-stream module: 4 hand-assembled routines, one <END>.
     import os
-    zac = "/home/su-nkisseberth/zsystem/src/zsystem/mdl/zac.mud.18"
+    zac = os.path.join(ZSYSTEM, "mdl", "zac.mud.18")
     if not os.path.isfile(zac):
         import pytest
         pytest.skip("zsystem zac.mud not present")

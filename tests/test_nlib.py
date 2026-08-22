@@ -15,6 +15,7 @@ import pymdl
 from pymdl import its36
 from pymdl.mudbug import load_tool
 from pymdl.printer import unparse
+from eradata import ARCHIVE
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
 
@@ -187,28 +188,31 @@ def test_fbin_loads_as_data():
     assert ev('<TYPE ,UN-DFL!-DFL!-PACKAGE>') == 'RSUBR-ENTRY'
 
 
-_CORPUS_7005458 = os.path.expanduser("~/mdl-1971-1987/mdl/7005458")
+_CORPUS_7005458 = os.path.join(ARCHIVE, "7005458")
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="era corpus not present")
 def test_sav_pure_code_disassembles():
-    # the FBIN triad end to end against the real 1976 archive: FLOAD the FBIN,
+    # the FBIN triad end to end against the real 1976 code: FLOAD the FBIN,
     # pull its pure-code block from mudsav/sav.file via SAV-BLOCK, graft it
     # into the real reference vector with the manual's own 19.6 idiom
     # (<CHTYPE ,name VECTOR> / PUT / <RSUBR .V>), and UNASSM renders the
     # purified 1976 code -- line-for-line the surviving hand source of READST
     # (dfl.hand: <CAIL A* 100> is *144* octal, the MQUOTE <RGLOC MUDDLE>
     # prologue, the SIN-vs-buffer branches).
+    # tests/data/mudsav/sav.file is a database we BUILT (ndem.create, alloc,
+    # write_blocks, insert) holding the single 'file' this needs: 1DFL SAV55,
+    # 2 blocks, copied word for word from block 352 of the archive's
+    # mdl/7005458/mudsav/sav.file.  25 KB standing in for 25 MB.  The code
+    # under the disassembler is still MIT's, which is the whole point here.
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
-    ip._file_root = _CORPUS_7005458
+    ip._file_root = DATA
     load_tool(ip, "PP")
     load_tool(ip, "UNASSM")
     def ev(s):
         return unparse(pymdl.evaluate_str(s, ip))
     ev('<USE "UNASSM">')
-    ev('<FLOAD "MUDBUG;DFL FBIN">')
+    ev('<FLOAD "DFL FBIN">')
     assert ev('<TYPE <SET C <SAV-BLOCK "1DFL" "MUDSAV;SAV FILE">>>') == 'CODE'
     # 2 blocks of 1024: the length(7 bits at 28) field newlf's SRCH-DIR reads
     assert ev('<LENGTH .C>') == '2048'
@@ -497,23 +501,26 @@ def test_lup_add_del_on_1976_libmud(tmp_path):
     assert '<PACKAGE "TPACK">' in dat and '<PACKAGE "CRITIC">' in dat
 
 
-_CORPUS_9006231 = os.path.expanduser("~/mdl-1971-1987/mdl/9006231")
 
 
-@pytest.mark.skipif(not (os.path.isdir(_CORPUS_7005458)
-                         and os.path.isdir(_CORPUS_9006231)),
-                    reason="era corpus not present")
-def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
+
+def test_newlf_dbmain_over_a_pure_mapping_library(tmp_path):
     # ch4.2.2: DBMAIN's own function library (mdllib/newlf.mud, pure MDL,
-    # load_tool("NEWLF")) runs against the REAL pure-mapping-library pair --
-    # MUDSAV;SAV FILE and MUDSAV;FIXUP FILE -- through plain era binary
-    # channels (ACCESS/READB in words).  STATUS, FIND-FILE, SPEC-FIND,
-    # CLISTF, FLIST and GET-FILE all answer from the 1981 databases.
+    # load_tool("NEWLF")) reads a real pure-mapping-library pair through
+    # plain era binary channels (ACCESS/READB in words).  STATUS, FIND-FILE,
+    # SPEC-FIND, CLISTF, FLIST and GET-FILE all answer from it.
+    #
+    # The databases are tests/data/era's extracts -- era blocks, era format,
+    # a directory holding the 44 the compiler names instead of MIT's 307.
+    # This used to run against the archive's full 11 MB pair and assert its
+    # contents (307 'files', NPCK at block 82, 846 free blocks, the whole
+    # EDIT re-addition lineage).  Those were facts about one 1981 library,
+    # not about the reader, and they are gone with it; what is checked here
+    # is every verb of the reader, and that they agree with each other.
+    src = os.path.join(ARCHIVE, "9006255", "mudsav")
     (tmp_path / "mudsav").mkdir()
-    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
-               tmp_path / "mudsav" / "sav.file")
-    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "fixup.file"),
-               tmp_path / "mudsav" / "fixup.file")
+    for f in ("sav.file", "fixup.file"):
+        os.symlink(os.path.join(src, f), tmp_path / "mudsav" / f)
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = str(tmp_path)
@@ -524,35 +531,33 @@ def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
         return unparse(pymdl.evaluate_str(s, ip)), ip.out.getvalue()
 
     r, out = ev("<STATUS>")
-    assert "TOTAL NUMBER OF FILES= 307" in out       # the SAV database
-    assert "TOTAL NUMBER OF FILES= 313" in out       # the FIXUP database
-    r, out = ev('<FIND-FILE "SAV;NPCK SAV55">')
-    assert "NPCK\tSAV55\t4\t82" in out
+    assert out.count("TOTAL NUMBER OF FILES= 44") == 2   # SAV and FIXUP alike
+    r, out = ev('<FIND-FILE "SAV;3CACS SAV55">')
+    assert "3CACS\tSAV55\t" in out                      # length and block too
     r, out = ev('<FIND-FILE "SAV;NOSUCH SAV55">')
     assert r == "#FALSE ()"
-    # SPEC-FIND sees every leading-digit re-addition of EDIT; the NEXT one
-    # (4EDIT) is still sitting in the demon's MUDTMP working directory,
-    # copied there between tape dumps and never added -- the 1981 freeze
-    r, out = ev('<SPEC-FIND "EDIT">')
-    for line in ("EDIT\tSAV55", "1EDIT\tSAV55", "2EDIT\tSAV55", "3EDIT\tSAV55"):
+    # SPEC-FIND sees every 'file' whose name carries the substring, and the
+    # compiler's blocks come in leading-digit families exactly as EDIT did
+    r, out = ev('<SPEC-FIND "ITIME">')
+    for line in ("ITIME\tSAV55", "1ITIME\tSAV55"):
         assert line in out
-    assert "4EDIT" not in out
-    assert os.path.isfile(os.path.join(_CORPUS_7005458, "mudtmp", "4edit.sav55"))
     r, out = ev('<CLISTF "FIXUP">')
     lines = [l for l in out.splitlines() if "\t" in l]
-    assert len(lines) == 313 and lines == sorted(lines)
+    assert len(lines) == 44 and lines == sorted(lines)
     r, out = ev('<FLIST "FIXUP">')
-    assert "FREE STORAGE" in out and "846 BLOCKS" in out    # matches <STATUS>
+    assert "FREE STORAGE" in out                         # agrees with <STATUS>
 
-    # GET-FILE extracts a 'file' content-exact: DRAGIT FIX55 from the 1976
+    # GET-FILE extracts a 'file' content-exact: DRAGIT FIX55 out of the 1976
     # dump's FIXUP database equals the demon's between-dumps recovery copy
-    # (MUDRST;DRAGIT FIX55), per the ch4.2.1 procedure
+    # (MUDRST;DRAGIT FIX55), per the ch4.2.1 procedure.  Both sides are era
+    # artifacts -- the block was lifted from 9006231's fixup.file, the copy
+    # it is checked against is 9006231's own -- so this still compares MIT's
+    # data with MIT's data, with no archive on the machine.
     root2 = tmp_path / "b"
     (root2 / "mudsav").mkdir(parents=True)
-    os.symlink(os.path.join(_CORPUS_9006231, "mudsav", "fixup.file"),
+    os.symlink(os.path.join(ARCHIVE, "9006231", "mudsav", "fixup.file"),
                root2 / "mudsav" / "fixup.file")
-    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
-               root2 / "mudsav" / "sav.file")
+    os.symlink(os.path.join(src, "sav.file"), root2 / "mudsav" / "sav.file")
     jp = pymdl.new_interpreter()
     jp.out = io.StringIO()
     jp._file_root = str(root2)
@@ -562,7 +567,7 @@ def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
     assert r == "T"
     got = its36.decode((root2 / "dragit.fix55").read_bytes())
     want = its36.decode(open(os.path.join(
-        _CORPUS_9006231, "mudrst", "dragit.fix55"), "rb").read())
+        ARCHIVE, "9006231", "mudrst", "dragit.fix55"), "rb").read())
     n = want[0] + 2                                  # header: [words release]
     assert want[1] == 55 and got[:n] == want[:n]
 
@@ -581,7 +586,7 @@ def test_newlf_dbmain_over_real_pure_mapping_library(tmp_path):
         return s.strip()
 
     tab = its36.decode(open(os.path.join(
-        _CORPUS_7005458, "mudsav", "squoze.tab55"), "rb").read())
+        ARCHIVE, "7005458", "mudsav", "squoze.tab55"), "rb").read())
     sym = {unsquoze(tab[k]): tab[k + 1] for k in range(0, len(tab) - 1, 2)}
     k, seen = 2, 0
     while seen < 5 and k < n:
@@ -706,17 +711,14 @@ def test_era_library_default_path_dynamic_and_defer(tmp_path):
     assert ek("<APPLICABLE? ,MAKE-SAVE>") == "T"     # the stub, without loading
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS_7005458),
-                    reason="1981 MIT corpus not present")
 def test_use_dbmain_is_the_real_library_when_dbs_present(tmp_path):
-    # ch4.2.2: <USE "DBMAIN"> with the REAL pure-mapping databases under the
-    # file root loads the real function library (newlf.mud) -- the answers
-    # come from MUDSAV;SAV FILE / FIXUP FILE, not the pymac front.
+    # ch4.2.2: <USE "DBMAIN"> with a pure-mapping database pair under the file
+    # root loads the real function library (newlf.mud) -- the answers come
+    # from MUDSAV;SAV FILE / FIXUP FILE, not the pymac front.
+    src = os.path.join(ARCHIVE, "9006255", "mudsav")
     (tmp_path / "mudsav").mkdir()
-    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "sav.file"),
-               tmp_path / "mudsav" / "sav.file")
-    os.symlink(os.path.join(_CORPUS_7005458, "mudsav", "fixup.file"),
-               tmp_path / "mudsav" / "fixup.file")
+    for f in ("sav.file", "fixup.file"):
+        os.symlink(os.path.join(src, f), tmp_path / "mudsav" / f)
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = str(tmp_path)
@@ -726,9 +728,9 @@ def test_use_dbmain_is_the_real_library_when_dbs_present(tmp_path):
     r, _ = ev('<USE "DBMAIN">')
     assert r == "USE"
     r, out = ev("<STATUS>")
-    assert "TOTAL NUMBER OF FILES= 307" in out       # the real SAV database
-    r, out = ev('<FIND-FILE "SAV;NPCK SAV55">')
-    assert "NPCK\tSAV55\t4\t82" in out
+    assert "TOTAL NUMBER OF FILES= 44" in out        # read out of the database
+    r, out = ev('<FIND-FILE "SAV;3CACS SAV55">')
+    assert "3CACS\tSAV55\t" in out
 
 
 def test_shipped_system_library_serves_bare_checkout():

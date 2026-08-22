@@ -254,6 +254,32 @@ class _Db:
         open(self.path, "wb").write(its36.encode(self.ws))
 
 
+def create(path: str, ndirs: int = 1) -> str:
+    """Write an EMPTY pure-mapping database (§4.2.5's structure).
+
+    The era never needed this: a site's SAV and FIXUP files already existed,
+    and the demon only ever added to them.  pymdl needs it to BUILD one --
+    compile, purify, dump, let the demon add, read back -- instead of copying
+    25 MB of somebody's 1976 library to have somewhere to put two blocks.
+
+    The layout is the reader's own, and the two granularities are the thing to
+    get right: page 0 holds the directory count and the page number of each
+    'directory', page 1 is the free map, and the 'directories' follow -- all in
+    1024-word pages, whatever the data unit is (1024 for SAV, 256 for FIXUP).
+    An empty free map is correct rather than lazy: alloc() falls through to
+    extending at the high block, which is where a fresh database should grow.
+    """
+    pages = 2 + ndirs
+    ws = [0] * (pages * 1024)
+    ws[0] = ndirs
+    for i in range(ndirs):
+        ws[1 + i] = 2 + i                    # the i'th 'directory' page
+    ws[1024] = 0                             # free map: no free areas yet
+    with open(path, "wb") as fh:
+        fh.write(its36.encode(ws))
+    return path
+
+
 def _append_added(workdir: str, kind: str, plan) -> None:
     """ADDED FILES record (ndem ADFILE): a 0 word, SIXBIT SAV|FIXUP, then the
     plan words -- (sixbit-fn1, block,,version) per added 'file'."""

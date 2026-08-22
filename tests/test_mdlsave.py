@@ -12,9 +12,10 @@ import os
 import pytest
 
 from pymdl.mdlsave import Image
+from eradata import ARCHIVE
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
-_CORPUS = os.path.expanduser("~/mdl-1971-1987/mdl")
+_CORPUS = ARCHIVE
 
 
 def test_madadv_save_world():
@@ -45,7 +46,6 @@ def test_madadv_save_world():
     assert "[-> " in txt
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_corpus_interpreter_saves():
     # the MDL team's own save images, both header layouts
     img = Image(os.path.join(_CORPUS, "7005458", "mudsav", "newmud.save"))
@@ -173,7 +173,6 @@ def test_oblist_personalities():
     ev("<SETG MUDDLE 105>")
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_ndem_completes_the_1981_pending_add(tmp_path):
     # §4.2.1: the maintainer demon's add cycle (reimplemented from mudsys/
     # ndem.46 -- the era demon survives only as MIDAS assembly) runs against
@@ -190,8 +189,9 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
     D = os.path.join(_CORPUS, "7005458")
     (tmp_path / "mudsav").mkdir()
     (tmp_path / "mudtmp").mkdir()
+    # databases we build, not 50 MB of copied archive to add two blocks to
     for f in ("sav.file", "fixup.file"):
-        shutil.copy(os.path.join(D, "mudsav", f), tmp_path / "mudsav" / f)
+        ndem.create(str(tmp_path / "mudsav" / f))
     for f in ("4edit.sav55", "4edit.fix55"):
         shutil.copy(os.path.join(D, "mudtmp", f), tmp_path / "mudtmp" / f)
 
@@ -215,8 +215,10 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
         return ip.out.getvalue()
 
     out = ev("<STATUS>")
-    assert "TOTAL NUMBER OF FILES= 308" in out       # SAV: was 307
-    assert "TOTAL NUMBER OF FILES= 314" in out       # FIXUP: was 313
+    # one file in each, and it is the one the demon just added: starting
+    # from an empty database the count is the whole assertion
+    assert out.count("TOTAL NUMBER OF FILES= 1") == 2
+    assert "TOTAL FREE SPACE= 0" in out
     assert "4EDIT\tSAV55" in ev('<SPEC-FIND "EDIT">')
     assert "4EDIT\tFIX55" in ev('<SPEC-FIND "EDIT" "FIXUP">')
     for spec, out_f, orig in (("FIXUP;4EDIT FIX55", "c.fix55", "4edit.fix55"),
@@ -227,7 +229,6 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
         assert got[:len(want)] == want
 
 
-@pytest.mark.skipif(not os.path.isdir(_CORPUS), reason="era corpus not present")
 def test_interp_pdump_names_the_high_segment():
     # MUDSAV;TS MUD55 -- the release-55 interpreter executable (ITS PDUMP
     # format) -- supplies the shared high segment a SAVE file never
@@ -243,8 +244,6 @@ def test_interp_pdump_names_the_high_segment():
     assert img.typevec()[1][0] == "FIX"   # save-resident names still right
 
 
-@pytest.mark.skipif(not os.path.isdir(os.path.join(_CORPUS, "7005458")),
-                    reason="1981 MIT corpus not present")
 def test_ndem_delete_pass_and_salvage(tmp_path):
     # §4.2.1: the delete pass -- a "DELETE SAVS" file on the working
     # directory ("filename1 SPACE filename2" per line) removes each named
@@ -261,20 +260,37 @@ def test_ndem_delete_pass_and_salvage(tmp_path):
     D = os.path.join(_CORPUS, "7005458")
     (tmp_path / "mudsav").mkdir()
     (tmp_path / "mudtmp").mkdir()
+    # Build the databases and let the demon fill them, so the delete pass is
+    # tested against an add we watched happen rather than against a 25 MB
+    # copy of the 1976 library: 4EDIT SAV55 is a real era block either way.
     for f in ("sav.file", "fixup.file"):
-        shutil.copy(os.path.join(D, "mudsav", f), tmp_path / "mudsav" / f)
+        ndem.create(str(tmp_path / "mudsav" / f))
+    for f in ("4edit.sav55", "4edit.fix55"):
+        shutil.copy(os.path.join(D, "mudtmp", f), tmp_path / "mudtmp" / f)
+    assert "ADDING FILE\t4EDIT\tSAV55" in ndem.run(str(tmp_path))
 
     def free_total(path):
         db = _Db(str(path), SAV_BLOCK)
         cnt = db.ws[1024]
         return sum(db.ws[1024 + 1 + k] >> 18 for k in range(cnt))
 
-    before = free_total(tmp_path / "mudsav" / "sav.file")
-    # NPCK SAV55: 4 blocks at block 82 (the newlf FIND-FILE test's answer)
+    def blocks_of(path, name):
+        db = _Db(str(path), SAV_BLOCK)
+        nm = ndem._sixbit(name)
+        for pg in db.dir_pages():
+            for n, info in db._pairs(pg * 1024):
+                if n == nm:
+                    return info >> 28
+        raise AssertionError("%s not in %s" % (name, path))
+
+    sav = tmp_path / "mudsav" / "sav.file"
+    before = free_total(sav)
+    nblocks = blocks_of(sav, "4EDIT")
+    assert nblocks > 0
     (tmp_path / "mudtmp" / "delete.savs").write_text(
-        "NPCK SAV55\nNOSUCH SAV99\n")
+        "4EDIT SAV55\nNOSUCH SAV99\n")
     log = ndem.run(str(tmp_path))
-    assert "DELETING FILE\tNPCK\tSAV55" in log
+    assert "DELETING FILE\t4EDIT\tSAV55" in log
     assert "NOSUCH" not in log                       # ignored, per the manual
     assert not (tmp_path / "mudtmp" / "delete.savs").exists()
 
@@ -286,10 +302,12 @@ def test_ndem_delete_pass_and_salvage(tmp_path):
         ip.out = io.StringIO()
         pymdl.evaluate_str(s, ip)
         return ip.out.getvalue()
-    assert "TOTAL NUMBER OF FILES= 306" in ev("<STATUS>")   # was 307
-    assert "NPCK" not in ev('<FIND-FILE "SAV;NPCK SAV55">')
-    after = free_total(tmp_path / "mudsav" / "sav.file")
-    assert after >= before + 4                       # the 4 blocks came back
+    out = ev("<STATUS>")
+    assert "SAV FILE\n\nDIRECTORY #1\t\t0\tFILES" in out    # SAV emptied
+    assert "TOTAL NUMBER OF FILES= 1" in out                  # FIXUP untouched
+    assert "4EDIT" not in ev('<FIND-FILE "SAV;4EDIT SAV55">')
+    after = free_total(sav)
+    assert after >= before + nblocks                 # the blocks came back
 
     # salvage is idempotent: a second pass changes nothing
     db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
