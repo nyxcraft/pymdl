@@ -666,6 +666,22 @@ class Subr(Object):
     def __hash__(self):
         return hash((self.type_name, id(self.fn)))
 
+    def __reduce__(self):
+        """Pickle a pycomp-built SUBR as the recipe that built it.
+
+        A builtin's `fn` is a module-level function and pickles by reference,
+        which is why SAVE has always worked for those.  A compiled FUNCTION's
+        is not: it was exec'd into a private namespace and pickle cannot name
+        it.  `_pycomp_recipe` is the generated source plus its constant and
+        #DECL tables -- the same pair an object file carries -- so it rebuilds
+        exactly, rather than the SAVE failing or the code being dropped.
+        """
+        recipe = getattr(self, "_pycomp_recipe", None)
+        if recipe is not None:
+            from .pycomp import _rebuild_pycomp_subr
+            return (_rebuild_pycomp_subr, tuple(recipe))
+        return (self.__class__, (self.name, self.fn))
+
 
 class Fsubr(Object):
     """A built-in whose arguments are passed UNevaluated (a special form).

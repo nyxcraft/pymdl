@@ -222,8 +222,18 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   PRIMTYPE UVECTOR of words.  A third code flavour beside `CODE` and `PCODE`
   would be idiomatic.
 - **BLOAT-STAT storage accounting** in pure Python.
-- **Undecided:** what `GROUP-DUMP` and `PURIFY` mean for an RSUBR whose code
-  slot is a Python callable.  The era operations write and map CODE WORDS; a
-  callable has none.  Needs a decision before a native compiler can claim
-  ch19 parity.
+- **SAVE of a compiled FUNCTION is answered: it travels as its RECIPE.**  A
+  SAVE pickles the world and pycomp's code slot is a function `exec`'d into a
+  private namespace, so a SAVE with any compiled FUNCTION alive used to die
+  "Can't pickle <function _compiled>" -- 8 failures on the compile-everything
+  bar.  It never needed pickling: the generated source plus its constant and
+  #DECL tables ARE the RSUBR (`rsubr_from_source`, which exists so an object
+  file can carry one), so the SUBR serialises as that pair and is rebuilt on
+  RESTORE.  Bar: 38 failures became 30.
+- **Still undecided:** what `GROUP-DUMP` and `PURIFY` mean for the same RSUBR.
+  The era operations write and map CODE WORDS; a callable has none.  SAVE now
+  shows the shape an answer can take -- carry the recipe, not the words -- but
+  GROUP-DUMP writes an era-format NBIN that another MDL is supposed to read,
+  which a Python recipe is not.  Needs a decision before a native compiler can
+  claim ch19 parity.
 - **Not native, by nature:** DDT/RDB.

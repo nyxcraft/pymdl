@@ -1208,3 +1208,38 @@ def test_type_p_of_an_unassigned_global_does_not_signal_compiled():
     ev("<DEFINE TR () <TYPE? ,G STRING LIST>>")
     ev("<PYCOMPILE TR>")
     assert ev("<TR>") == "#FALSE ()"
+
+
+def test_a_compiled_function_survives_a_save():
+    """A SAVE pickles the world, and a compiled FUNCTION is part of it.
+
+    pycomp's code slot is a Python function `exec`'d into a private namespace,
+    which pickle cannot reach by module lookup, so a SAVE taken with any
+    compiled FUNCTION alive died outright: "Can't pickle <function
+    _compiled>".  That was 8 failures on the compile-everything bar, all of
+    the SAVE/RESTORE tests.
+
+    It never needed to be pickled.  The generated source and its constant and
+    #DECL tables ARE the RSUBR -- that is exactly what lets an object file
+    carry one (`rsubr_from_source`) -- so the SUBR travels as its recipe and
+    is rebuilt on the way in.  The rebuilt one is a real RSUBR and runs.
+    """
+    import io
+    import pickle
+    import pymdl
+    from pymdl.printer import unparse as up
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev("<DEFINE ADD1C (X) #DECL ((VALUE X) FIX) <+ .X 1>>")
+    assert ev("<PYCOMPILE ADD1C>") == "ADD1C"
+    assert ev("<TYPE ,ADD1C>") == "RSUBR"
+    rs = ip.gvals[("ADD1C", None)]
+    back = pickle.loads(pickle.dumps(rs))         # what SAVE does
+    assert back.type_name == "RSUBR"
+    assert back.items[0].type_name == "SUBR"      # the code slot came back
+    ip.gvals[("ROUNDTRIP", None)] = back
+    assert ev("<ROUNDTRIP 41>") == "42"           # ...and it RUNS
+    assert ev("<ADD1C 41>") == "42"               # original still fine
+    # the recipe is what travelled, not the function object
+    assert getattr(rs.items[0], "_pycomp_recipe", None) is not None

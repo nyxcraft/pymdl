@@ -1294,6 +1294,20 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
     except SyntaxError as e:                     # a generator bug, not a user's
         raise Unsupported("generated source did not compile: %s" % e)
     code = T.Subr(name, ns["_compiled"])
+    # A SAVE pickles the world, and `_compiled` is a function this call just
+    # exec'd -- pickle cannot reach it by module lookup, so a SAVE taken with
+    # any compiled FUNCTION alive died "Can't pickle <function _compiled>".
+    # It does not have to be pickled: the generated source and the constants
+    # ARE the RSUBR (that is what lets an object file carry one), so the Subr
+    # travels as its recipe and is rebuilt on the way in.  This is the answer
+    # for SAVE of the same question ch19 asks about GROUP-DUMP and PURIFY.
+    code._pycomp_recipe = (name, src, consts, decls, decl_tables)
     rs = T.Vector([code, T.Atom(name), T.False_()]).chtype("RSUBR")
     rs._pycomp_source = src                      # inspectable, like a listing
     return rs
+
+
+def _rebuild_pycomp_subr(name, src, consts, decls, decl_tables):
+    """Reconstitute a compiled FUNCTION's code SUBR after a RESTORE."""
+    rs = rsubr_from_source(None, name, src, consts, decls, decl_tables)
+    return rs.items[0]
