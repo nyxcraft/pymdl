@@ -4,7 +4,7 @@
 correctness: a compiler that quietly gets a FUNCTION wrong still counts as a
 success there.  This probe is the behavioural half.
 
-It runs `~/zork-archive/tools/playthrough.py` -- the reproducible boot-to-ending playthrough --
+It runs the reproducible boot-to-ending playthrough, in process,
 TWICE: once interpreted, once with every FUNCTION the compiler accepts replaced
 by its compiled RSUBR.  The two transcripts must be IDENTICAL, character for
 character, and so must the final score.

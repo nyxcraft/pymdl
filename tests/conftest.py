@@ -38,8 +38,15 @@ from eradata import ARCHIVE
 #     50's documented divergence and the reason the era could not step compiled
 #     code either -- these tests are about the INTERPRETER's control stack, so
 #     compiling everything underneath them measures nothing.
+#   test_pycomp_coverage / test_pycomp_playthrough -- SELF-REFERENTIAL for the
+#     same reason.  Coverage offers the compiler every FUNCTION Zork defines
+#     and counts refusals; playthrough runs the game twice, interpreted and
+#     compiled, and demands identical transcripts.  With the global hook on,
+#     the "interpreted" side is compiled too and the differential compares
+#     compiled with compiled -- it would pass while measuring nothing.
 _NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
-                 "test_control_stack.py")
+                 "test_control_stack.py", "test_pycomp_coverage.py",
+                 "test_pycomp_playthrough.py")
 
 
 #   A single test can exempt itself with @pytest.mark.no_pycompile, for the
