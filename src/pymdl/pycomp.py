@@ -70,6 +70,24 @@ def _gv(interp, name, oblist=None):
     return interp.gval(name, oblist)
 
 
+def _gvat(interp, atom):
+    """A late-bound callee named by its ATOM, oblist read at CALL time.
+
+    The name alone is not the identity -- ,LOOK!-WORDS and ,LOOK are
+    different atoms -- but neither is the (name, oblist) pair frozen when the
+    caller was compiled.  `<ENTRY ...>` RE-HOMES an atom, and a package puts
+    its ENTRY after the DEFINEs that use it, so a callee compiled against the
+    package's internal oblist is looked up there forever while the value has
+    moved to the package's own.  RDB is the case that found it: compiled
+    IRFREEZE looked for ('RUNBREAK', 'IRDB') while RUNBREAK had become
+    ('RUNBREAK', 'RDB'), and four tests died on an atom that was plainly
+    assigned.
+
+    Interpreted code does not have this problem because the FORM holds the
+    ATOM and reads `.oblist` when the call happens.  So does this."""
+    return interp.gval(atom.name, getattr(atom, "oblist", None))
+
+
 def _call(interp, fn, args):
     from . import eval as _ev
     return _ev.apply_evaluated(interp, fn, args)
@@ -945,6 +963,11 @@ class _Gen:
             # than a call, so it is era-correct; it is also a real
             # compiled-vs-interpreted difference and is tested as one.
             return "%s(interp, %s, %s)" % (_INLINE2[op], args[0], args[1])
+        head_atom = form.items[0] if form is not None and form.items else None
+        if isinstance(head_atom, T.Atom) and head_atom.name == op:
+            # carry the ATOM, so a later <ENTRY> that re-homes it is followed
+            return "_call(interp, _gvat(interp, %s), [%s])" % (
+                self.k(head_atom), ", ".join(args))
         return "_call(interp, _gv(interp, %r, %r), [%s])" % (op, oblist, ", ".join(args))
 
 
@@ -1279,7 +1302,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
           "_add2": _add2, "_sub2": _sub2, "_mul2": _mul2,
           "_lt2": _lt2, "_gt2": _gt2, "_le2": _le2, "_ge2": _ge2,
           "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
-          "_type_p_g": _type_p_g,
+          "_type_p_g": _type_p_g, "_gvat": _gvat,
           "_index": _index, "_mklist": _mklist, "_splice": _splice,
           "_decl_args": _decl_args, "_decl_value": _decl_value,
           "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,

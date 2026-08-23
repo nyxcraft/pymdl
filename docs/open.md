@@ -29,13 +29,16 @@ them would go stale.
 
 ## Native compiler (detail in `mdl-environment/native.md`)
 
-5. **Divergences when compiled code RUNS: 30 on the compile-everything bar**
-   (`PYMDL_PYCOMPILE_ALL=1`), down from 51.  Two clusters are closed and
-   neither was a compiler bug: the whole PACKAGE "L" missing whenever `USE`
-   was compiled (a boot gate in `pkgsys` testing for a Python `T.Function`),
-   and every SAVE dying because a compiled code slot could not be pickled (it
-   travels as its recipe now).  The remaining 30 are unexamined, and at least
-   one is the accepted OPAQUE-CODE-ACTIVE divergence rather than a fault.
+5. **Divergences when compiled code RUNS: 26 on the compile-everything bar**
+   (`PYMDL_PYCOMPILE_ALL=1`), down from 51.  Three clusters closed:
+   - the whole PACKAGE "L" missing whenever `USE` was compiled -- a boot gate
+     in `pkgsys` testing for a Python `T.Function`, not a compiler bug;
+   - every SAVE dying because a compiled code slot could not be pickled -- it
+     travels as its recipe now;
+   - a compiled call frozen against the oblist the callee had at compile
+     time, which `<ENTRY>` then re-homed.  That one WAS a compiler bug.
+   The remaining 26 are unexamined, and at least one is the accepted
+   OPAQUE-CODE-ACTIVE divergence rather than a fault.
 
 6. **`GROUP-DUMP` / `PURIFY` for a Python code slot is undecided.**  The era
    operations write and map code WORDS; a callable has none.  Blocks any

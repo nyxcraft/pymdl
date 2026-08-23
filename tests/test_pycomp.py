@@ -1243,3 +1243,37 @@ def test_a_compiled_function_survives_a_save():
     assert ev("<ADD1C 41>") == "42"               # original still fine
     # the recipe is what travelled, not the function object
     assert getattr(rs.items[0], "_pycomp_recipe", None) is not None
+
+
+def test_a_compiled_call_follows_an_ENTRY_that_rehomes_the_callee(monkeypatch):
+    """`<ENTRY ...>` re-homes an atom, and a package puts its ENTRY AFTER the
+    DEFINEs that use it.
+
+    So a callee compiled inside a package is compiled against the package's
+    INTERNAL oblist, and moves to the package's own oblist a few forms later.
+    pycomp used to freeze the (name, oblist) pair at compile time and look
+    there forever: RDB's compiled IRFREEZE asked for ('RUNBREAK', 'IRDB')
+    while RUNBREAK had become ('RUNBREAK', 'RDB'), and four tests died on an
+    atom that was plainly assigned.
+
+    Interpreted code does not have the problem because the FORM holds the
+    ATOM and reads its oblist when the call happens.  Compiled code carries
+    the atom now and does the same.  The name alone would not do -- ,LOOK and
+    ,LOOK!-WORDS are different atoms -- so it is the ATOM that travels, not
+    the string.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev('<PACKAGE "TSTRH">')
+    ev("<DEFINE HLPR () 42>")
+    ev("<DEFINE CLLR () <HLPR>>")          # compiled here, against ITSTRH
+    ev("<ENTRY CLLR HLPR>")                # ...and re-homed here
+    ev("<ENDPACKAGE>")
+    ev('<USE "TSTRH">')
+    assert ev("<TYPE ,CLLR!-TSTRH!-PACKAGE>") == "RSUBR"
+    assert ev("<CLLR!-TSTRH!-PACKAGE>") == "42"     # the call finds the callee

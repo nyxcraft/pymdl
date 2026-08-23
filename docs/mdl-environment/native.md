@@ -230,6 +230,13 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   #DECL tables ARE the RSUBR (`rsubr_from_source`, which exists so an object
   file can carry one), so the SUBR serialises as that pair and is rebuilt on
   RESTORE.  Bar: 38 failures became 30.
+- **A compiled call now follows an `<ENTRY>` that re-homes its callee.**  A
+  package's ENTRY comes after the DEFINEs that use it, so a callee compiled
+  inside one is compiled against the package's INTERNAL oblist and moves a few
+  forms later.  pycomp froze the (name, oblist) pair and looked there forever
+  -- compiled RDB asked for ('RUNBREAK', 'IRDB') long after RUNBREAK had
+  become ('RUNBREAK', 'RDB').  It carries the ATOM and reads `.oblist` at call
+  time now, which is what interpreted code has always done.  Bar: 30 -> 26.
 - **Still undecided:** what `GROUP-DUMP` and `PURIFY` mean for the same RSUBR.
   The era operations write and map CODE WORDS; a callable has none.  SAVE now
   shows the shape an answer can take -- carry the recipe, not the words -- but
