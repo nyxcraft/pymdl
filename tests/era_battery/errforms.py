@@ -19,8 +19,8 @@ PER-SUBR (`<REST 5>` is FIRST-ARG-WRONG-TYPE, `<SUBSTRUC "AB" "X">` is a
 plain ARG-WRONG-TYPE, BACK is always SECOND), so the table must be measured
 rather than derived -- this only produces the questions.
 
-    python3 tools/oracle/errforms.py > forms.txt          # everything
-    python3 tools/oracle/errforms.py NTH PUT REST         # named SUBRs
+    python3 tests/era_battery/errforms.py > forms.txt          # everything
+    python3 tests/era_battery/errforms.py NTH PUT REST         # named SUBRs
 
 Batch it: a long chain can leave the image reporting
 ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT for every later form, and a form that

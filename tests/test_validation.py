@@ -147,7 +147,7 @@ def test_offsetting_subrs_check_their_count_argument():
 
 def test_the_checks_that_used_to_crash_or_be_skipped():
     # MDL 55 (2026-08-16), every banner read off its own listener and
-    # re-verified against pymdl's with tools/oracle/errsweep.py (0/8 differ):
+    # re-verified against pymdl's with tests/era_battery/errsweep.py (0/8 differ):
     #   <CHUTYPE 5 LIST>      FIRST-ARG-WRONG-TYPE CHUTYPE  (was AttributeError)
     #   <ILIST "A"> and kin   ARG-WRONG-TYPE <subr>         (was TypeError)
     #   <UNPARSE 1 "A">       SECOND-ARG-WRONG-TYPE UNPARSE (answered "1")
@@ -208,7 +208,7 @@ def test_too_few_arguments_does_not_crash():
 
 def test_the_error_atom_names_the_argument_position():
     # MDL 55 (2026-08-16), each banner read off its own listener and
-    # re-verified against pymdl's with tools/oracle/errsweep.py (0/8 differ per
+    # re-verified against pymdl's with tests/era_battery/errsweep.py (0/8 differ per
     # batch).  The atom is PER-SUBR: BACK is always SECOND, applying a FIX
     # blames NTH, SET differs from its own siblings, and the variadic
     # constructors stay unpositioned.
@@ -255,7 +255,7 @@ def test_the_error_atom_names_the_argument_position():
 def test_the_measured_argument_table():
     # Round 20: `src/pymdl/subrs/argcheck.py` holds what the 55 answered to a
     # full sweep of the appendix-2 battery (2026-08-16: 33 batches, 260 forms,
-    # 128 differing across 93 SUBRs -- tools/oracle/errsweep.py drives both
+    # 128 differing across 93 SUBRs -- tests/era_battery/errsweep.py drives both
     # real listeners and diffs the banners).  A sample, including every
     # irregularity that made the table necessary rather than a rule.
     ip = _ip()
@@ -435,7 +435,7 @@ def test_a_surplus_argument_is_an_error():
     # Round 27: `errforms` generates ILLEGAL calls at the documented arity and
     # `valforms` LEGAL ones, so a call that is legal except for ONE argument
     # too many was in neither -- and argcheck's own `most` field was never
-    # populated (0 of 88 entries).  tools/oracle/surplus.py appends an argument
+    # populated (0 of 88 entries).  tests/era_battery/surplus.py appends an argument
     # to valforms' already-agreeing calls: 41 of 66 differed.
     #
     # The ATOM does not follow from the arity.  MDL 55 (2026-08-16) answers
@@ -839,7 +839,7 @@ def test_lsh_rot_and_grow_blame_the_era_position():
 
 
 def test_arity_without_a_baseline_at_all():
-    # Round 38, tools/oracle/surplus_all.py.  Round 28 measured that the 55
+    # Round 38, tests/era_battery/surplus_all.py.  Round 28 measured that the 55
     # checks the COUNT before the TYPES, so an arity probe needs no
     # well-typed arguments -- a row of zeros one past the appendix's
     # documented maximum asks the question by itself.  41 heads fell out of

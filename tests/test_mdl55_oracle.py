@@ -5,7 +5,7 @@ from the release-55 image vendored for these tests.  This asks it and
 pymdl the same expressions and requires that they never DISAGREE --
 "ask the 55, do not reason" as an assertion rather than a habit.
 
-It used to be tools/oracle/mdl55_diff.py, run by hand.  Being run by hand
+It used to be tests/test_mdl55_oracle.py, run by hand.  Being run by hand
 is how it rotted three ways at once without anything noticing: a moved
 ask.py, a demand for a locally built interpreter, and a corpus that had
 gone to tests/data/oracle.  As a test it is exercised every run.
@@ -20,6 +20,8 @@ by hand for one expression:
 import argparse
 import os
 import sys
+
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PYMDL = os.path.dirname(HERE)
@@ -194,6 +196,7 @@ def read_corpus(path):
                 if l.strip() and not l.lstrip().startswith(";")]
 
 
+@pytest.mark.gate
 def test_pymdl_answers_what_mdl55_answers():
     """The whole corpus, both sides, no disagreements.
 

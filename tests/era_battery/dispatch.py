@@ -16,8 +16,8 @@ The cross product is small, which is the point: three argument counts by a
 literal of each type is a few dozen forms and covers the whole dispatch
 decision -- applicable or not, and if applicable, with how many arguments.
 
-    python3 tools/probes/dispatch.py > forms.txt
-    python3 tools/oracle/errsweep.py forms.txt
+    python3 tests/era_battery/dispatch.py > forms.txt
+    python3 tests/era_battery/errsweep.py forms.txt
 
 Every head below is a form that EVALUATES to a value of the named type, so
 what is being probed is "apply a THAT", not "look up a name".  `'FOO` rather

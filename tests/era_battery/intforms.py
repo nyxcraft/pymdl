@@ -9,9 +9,9 @@ Feed the output to `errsweep.py` as with the other two, in batches -- one
 form that drops a listener into level 2 answers that level to everything
 after it in its batch, so a small batch bounds the damage:
 
-    python3 tools/oracle/intforms.py > forms.txt
+    python3 tests/era_battery/intforms.py > forms.txt
     split -l 8 -d forms.txt b && for f in b*; do python3 errsweep.py $f; done
-    python3 tools/oracle/intforms.py DECL SEGMENT      # named topics
+    python3 tests/era_battery/intforms.py DECL SEGMENT      # named topics
 
 Each case is SELF-CONTAINED -- a single form, usually a PROG, that binds
 what it needs and answers a value.  Nothing here may depend on a previous

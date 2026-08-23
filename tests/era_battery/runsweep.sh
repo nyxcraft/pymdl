@@ -5,9 +5,9 @@
 # written; it was never in the repo.  It is here now, because the workflow it
 # describes is otherwise unrunnable by anyone but its author.
 #
-#   sh tools/oracle/runsweep.sh                 # every generator's forms
-#   sh tools/oracle/runsweep.sh forms.txt       # a file you made
-#   BATCH=10 sh tools/oracle/runsweep.sh        # smaller batches
+#   sh tests/era_battery/runsweep.sh                 # every generator's forms
+#   sh tests/era_battery/runsweep.sh forms.txt       # a file you made
+#   BATCH=10 sh tests/era_battery/runsweep.sh        # smaller batches
 #
 # Batching is not cosmetic.  A form boots the era interpreter, so the whole
 # battery is ~700 forms at roughly 6s each -- over an hour -- and a batch can
@@ -25,7 +25,7 @@ export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 FORMS=$1
 if [ -z "$FORMS" ]; then
     FORMS=$(mktemp)
-    for g in errforms valforms intforms surplus surplus_all; do
+    for g in errforms valforms intforms surplus surplus_all dispatch; do
         python3 "$HERE/$g.py"
     done | sort -u > "$FORMS"
     echo "generated $(wc -l < "$FORMS") forms from all five generators"

@@ -12,7 +12,7 @@ say pymdl is RIGHT.  It says pymdl has not silently CHANGED across 710 forms
 covering binding, control, mapping, aliasing and the type system -- which is
 worth having, and is not the same claim.
 
-Re-deriving the era side needs the oracle; `tools/oracle/mdl55_diff.py` drives
+Re-deriving the era side needs the oracle; `tests/test_mdl55_oracle.py` drives
 it.  When that runs again, these same corpora are what it asks.
 
 To re-bless after an intended change:

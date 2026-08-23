@@ -8,8 +8,8 @@ far as the error battery can tell.
 Feed the output to `errsweep.py` exactly as with the error battery; its
 `VALUE ...` rows are the comparison.
 
-    python3 tools/oracle/valforms.py > forms.txt
-    python3 tools/oracle/valforms.py LENGTH REST NTH        # named SUBRs
+    python3 tests/era_battery/valforms.py > forms.txt
+    python3 tests/era_battery/valforms.py LENGTH REST NTH        # named SUBRs
 
 Only SUBRs whose answer is DETERMINISTIC and environment-independent are
 generated.  Excluded, because a difference there would be noise rather than

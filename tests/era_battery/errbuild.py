@@ -1,7 +1,7 @@
 """Build `argcheck.CHECKS` entries from a measured sweep.
 
     bash runsweep.sh                                  # -> sweep-results.txt
-    python3 tools/oracle/errbuild.py sweep-results.txt
+    python3 tests/era_battery/errbuild.py sweep-results.txt
 
 Joins each probe form to the atom the 55 answered (from the sweep) and to
 what the form was probing (from `errforms.py --meta`), and prints the table

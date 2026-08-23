@@ -17,7 +17,7 @@ any difference is about the surplus and nothing else.
 One probe per distinct HEAD, which is what "does this SUBR notice a surplus
 argument at all" needs; widen to every case if a run finds many.
 
-    python3 tools/oracle/surplus.py > forms.txt
+    python3 tests/era_battery/surplus.py > forms.txt
     split -l 8 -d forms.txt b && for f in b*; do python3 errsweep.py $f; done
 
 Expect legitimate agreement from the variadic SUBRs -- `<+ 1 2 0>` is 3 on
