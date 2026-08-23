@@ -164,19 +164,23 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   makes DEFINE compile every FUNCTION, turning any suite that exercises MDL into
   a correctness bar; `PYMDL_PYCOMPILE_ONLY` and `PYMDL_PYCOMPILE_LOG` make a
   failing test bisectable.  Off by default.  It found what reach measurements
-  could not: SPECIAL binding is REQUIRED, and **16 divergences remain in library
-  code**, the largest being that compiling `USE` (npck.mud) silently stops the
-  "L" package loading during boot -- diagnosed as a genuine compiler bug, not an
-  era-correct divergence, and left open with the evidence recorded
-  (`reports/2026-08-19-round57-running-what-we-compiled.md`).
-  **The widening list is clear.**  What remains is wiring into
-  `<USE "COMPILE">` with a RECORD file, which is a design decision rather than
-  a gap: that interface currently drives the era compiler and both bars depend
-  on it, so the native and authentic paths have to be given a way to coexist.
-  Not wired there yet on purpose -- that interface drives the era compiler and
-  both bars depend on it
+  could not: SPECIAL binding is REQUIRED.
+  **The largest cluster is closed, and it was not a compiler bug.**  Compiling
+  `USE` made the whole PACKAGE "L" vanish from the boot -- `L-LISTP` and
+  friends unassigned, `L-LOAD` left as npck's MDL FUNCTION -- and that was
+  recorded here as a genuine compiler bug, with USE's oblist splicing named as
+  where to look next.  It was one line of `pkgsys`: the gate that decides
+  whether to load nl.2 asked `isinstance(<USE>, T.Function)`, so a COMPILED
+  USE (an RSUBR) failed it and nl.2 was skipped in silence.  The gate means
+  "USE is applicable" and now asks that.  **51 failures on the bar became 38**
+  (`tests/test_library_system.py` pins it).
+  What remains is wiring into `<USE "COMPILE">` with a RECORD file, which is a
+  design decision rather than a gap: that interface currently drives the era
+  compiler and both bars depend on it, so the native and authentic paths have
+  to be given a way to coexist
   (`reports/2026-08-18-round49-the-transpiler-front-end.md`,
-  `reports/2026-08-19-round50-prog-repeat-and-the-local-model.md`).
+  `reports/2026-08-19-round50-prog-repeat-and-the-local-model.md`,
+  `reports/2026-08-19-round57-running-what-we-compiled.md`).
 - **Known compiled-vs-interpreted divergences, era-correct and tested as
   decisions rather than left as surprises.**  None is a gap.md entry: they are
   what compiling means.

@@ -974,7 +974,16 @@ def install_package_system(interp, after_npck=None) -> bool:
         interp.gvals[("FIND/LOAD", None)] = shim
         # ch4.1.2 dynamic loader: eval/GVAL call this on an undefined INITIAL atom
         interp._dyn_load = lambda pname: _dynamic_load(interp, pname)
-        ok = isinstance(interp.gvals.get(("USE", None)), T.Function)
+        # Did npck really define USE?  Ask that, not "is it a Python
+        # T.Function": with PYMDL_PYCOMPILE_ALL, DEFINE compiles USE and it
+        # becomes an RSUBR, this gate went FALSE, and nl.2 was silently
+        # skipped -- the whole PACKAGE "L" absent, L-LISTP and friends
+        # unassigned, and L-LOAD left as npck's MDL FUNCTION.  That was
+        # recorded as the largest cluster of compiled-code divergences and
+        # diagnosed as a compiler bug in USE's oblist splicing; it was this
+        # line.  What matters here is that USE is APPLICABLE.
+        _use = interp.gvals.get(("USE", None))
+        ok = _use is not None and T.is_applicable(_use)
         _prefer_source(interp)
         if after_npck is not None:
             after_npck(interp)

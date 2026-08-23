@@ -666,3 +666,34 @@ def test_ch418_utilities_honour_their_library_argument(tmp_path):
     assert ev('<L-FIND "PPRINT" %s>' % LIB)[0] == '![["PP" "MDLLIB;LIBMUD NLIB"]!]'
     # and a library that is not there says so rather than answering anyway
     assert "FALSE" in ev('<L-COUNTP "NO;SUCH NLIB">')[0]
+
+
+def test_the_boot_does_not_require_USE_to_be_interpreted(monkeypatch):
+    """The library boot must not care HOW USE is implemented.
+
+    pkgsys gates loading nl.2 -- the whole PACKAGE "L" -- on npck having
+    defined USE.  It asked that by testing for a Python T.Function, so with
+    PYMDL_PYCOMPILE_ALL (which makes DEFINE compile USE to an RSUBR) the gate
+    went false and nl.2 was silently skipped: L-LISTP and the rest simply
+    absent, and L-LOAD left as npck's own MDL FUNCTION.
+
+    That cost 13 failing tests on the compile-everything bar and was recorded
+    as the largest cluster of compiled-code divergences -- diagnosed as a
+    compiler bug in USE's oblist splicing, which it was not.  What the gate
+    means is "USE is applicable", so that is what it asks now.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ONLY", "USE")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    assert ev("<TYPE ,USE>") == "RSUBR"          # compiled, as asked
+    assert ev("<TYPE ,L-LISTP>") == "SUBR"       # ...and PACKAGE "L" still loaded
+    assert ev("<APPLICABLE? ,L-COUNTP>") == "T"

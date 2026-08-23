@@ -29,9 +29,12 @@ them would go stale.
 
 ## Native compiler (detail in `mdl-environment/native.md`)
 
-5. **16 divergences when compiled code RUNS.**  The largest: compiling `USE`
-   (npck.mud) silently stops the "L" package loading during boot.  Diagnosed
-   as a genuine compiler bug, not an era-correct divergence.
+5. **Divergences when compiled code RUNS: 38 on the compile-everything bar**
+   (`PYMDL_PYCOMPILE_ALL=1`), down from 51.  The largest cluster -- the whole
+   PACKAGE "L" missing whenever `USE` was compiled -- is closed, and it was a
+   boot gate in `pkgsys` that tested for a Python `T.Function`, not the
+   compiler bug it had been recorded as.  The remaining 38 are unexamined.
+
 6. **`GROUP-DUMP` / `PURIFY` for a Python code slot is undecided.**  The era
    operations write and map code WORDS; a callable has none.  Blocks any
    claim of ch19 parity for natively compiled code.
