@@ -93,39 +93,22 @@ if __name__ == "__main__":
 def test_the_oracle_driver_can_still_find_its_pieces():
     """The oracle rots silently, because only running it touches its paths.
 
-    `tools/oracle/mdl55_diff.py` asks MUDDLE 55 -- MIT's own interpreter,
-    under apsim -- what an expression answers.  It is the instrument the era
-    behaviour in this suite was measured with, so when it stops working the
-    project loses the ability to check itself, and nothing fails to say so.
+    It is `tests/test_mdl55_oracle.py` now, which is most of the fix -- a test
+    is exercised every run, where a tool in tools/ was exercised whenever
+    someone remembered.  By 2026-08-23 it had rotted three ways at once, each
+    from a move made elsewhere: a hoisted `ask.py`, a demand for a locally
+    BUILT interpreter when MIT's own image is vendored here, and a corpus that
+    had moved to tests/data/oracle.
 
-    It had rotted three ways at once by 2026-08-23, each from a move made
-    elsewhere and each invisible until someone ran it:
-
-      ask.py       the MDL 55 tree grew siblings and its tools/ was hoisted
-                   a level, so `$MDL55/tools/ask.py` was not there
-      the image    it wanted a locally BUILT interpreter; MIT's own release-55
-                   image is vendored here now, and ask.py takes any image
-      the corpus   the corpora moved to tests/data/oracle with the golden
-                   answers, and the driver still defaulted to tools/oracle/
-
-    Two of the three need nothing external, so they are checked here.  The
-    third is checked when the MDL 55 tree happens to be present.
+    What that test cannot check is the half it SKIPS on: without apsim it
+    never reaches its corpus or its fallback image.  Those two are in the
+    repo, so they are checked here, unconditionally.
     """
     import os
-    import pytest
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    # the default corpus the driver reads
     assert os.path.isfile(os.path.join(DATA, "corpus.mdl"))
-    # the image its no-local-build path falls back to
     assert os.path.isfile(os.path.join(root, "tests", "data", "era", "mdl",
                                        "7005458", "mudsav", "ts.mud55"))
-    # and the driver's own resolution of ask.py, when there is a tree
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "_mdl55_diff", os.path.join(root, "tools", "oracle", "mdl55_diff.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    if not os.path.isdir(mod.MDL55):
-        pytest.skip("no MDL 55 source tree")
-    assert os.path.isfile(os.path.join(mod._ask_dir(mod.MDL55), "ask.py")), \
-        "mdl55_diff cannot find ask.py above %s" % mod.MDL55
+    # and the driver is where the suite thinks
+    assert os.path.isfile(os.path.join(root, "tests",
+                                       "test_mdl55_oracle.py"))

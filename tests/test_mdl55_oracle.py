@@ -1,26 +1,20 @@
-#!/usr/bin/env python3
-"""Diff pymdl against MDL 55 itself.
+"""Does pymdl still answer what MUDDLE 55 answers?
 
-pymdl reimplements MIT's MUDDLE 55.  The interpreter it reimplements
-still exists: the sources are on the Tapes of Tech Square, and
-`~/mdl/src/mdl55' holds the sources; its build assembles all thirty-three
-modules, links them with
-MIT's own STINK, and boots the result under apsim until it says MUDDLE
-55 IN OPERATION.  So the question "what did MDL really do here?" has an
-answer that is not a reading of the manual, and this asks it.
+MDL 55 still exists: MIT's own interpreter, booted under `pdp10-apsim`
+from the release-55 image vendored for these tests.  This asks it and
+pymdl the same expressions and requires that they never DISAGREE --
+"ask the 55, do not reason" as an assertion rather than a habit.
 
-Each expression goes to both interpreters and the printed results are
-compared.  Only the value is compared, never the wording of an error:
-error NAMES drifted between vintages -- 55 says OUT-OF-BOUNDS where
-pymdl says NTH-REST-PUT-OUT-OF-RANGE -- so what matters is whether both
-refused, not what they called it.  Disagreements are what this is for;
-`-v' also shows the agreements.
+It used to be tools/oracle/mdl55_diff.py, run by hand.  Being run by hand
+is how it rotted three ways at once without anything noticing: a moved
+ask.py, a demand for a locally built interpreter, and a corpus that had
+gone to tests/data/oracle.  As a test it is exercised every run.
 
-    mdl55_diff.py                       the default corpus
-    mdl55_diff.py -f other.mdl
-    mdl55_diff.py -e '<REST "ABC" 1>'
+Needs apsim, which cannot be vendored, so it SKIPS without it -- and
+says which piece is missing rather than passing quietly.  Still usable
+by hand for one expression:
 
-Exit status is 1 if anything disagreed, so it can be a check.
+    PYTHONPATH=src python3 tests/test_mdl55_oracle.py -e '<FIX -3.7>'
 """
 
 import argparse
@@ -28,7 +22,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PYMDL = os.path.dirname(os.path.dirname(HERE))
+PYMDL = os.path.dirname(HERE)
 # The oracle is its own project now -- MDL 55 assembled from MIT sources --
 # and it moved: ~/mdl/src/mdl55, with mdl54 and mdl56 beside it.  This said
 # ~/mdl55 long after that stopped existing, which is how a driver rots: the
@@ -75,7 +69,7 @@ def era_answers(exprs, build=None):
     # image off the 1981 tape, rather than "first assemble MUDDLE 55".
     kw = {}
     if build is None:
-        vendored = os.path.join(PYMDL, "tests", "data", "era", "mdl",
+        vendored = os.path.join(HERE, "data", "era", "mdl",
                                 "7005458", "mudsav", "ts.mud55")
         try:
             default = ask.paths.BUILD
@@ -132,7 +126,7 @@ def show(s):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("-f", "--file", default=os.path.join(PYMDL, "tests", "data", "oracle", "corpus.mdl"))
+    ap.add_argument("-f", "--file", default=os.path.join(HERE, "data", "oracle", "corpus.mdl"))
     ap.add_argument("-e", "--expr", action="append", default=[],
                     help="evaluate this instead of a corpus")
     ap.add_argument("-b", "--build", help="the built MDL 55's disk")
@@ -175,6 +169,55 @@ def main(argv=None):
     print("\n%d expressions: %d agree, %d both refuse, %d DISAGREE"
           % (n, agree, both_refused, differ))
     return 1 if differ else 0
+
+
+# --- the test ---------------------------------------------------------------
+
+APSIM = os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim")
+
+
+def _why_not():
+    """Which piece is missing, or None if the oracle can run."""
+    if not os.path.exists(APSIM):
+        return "no pdp10-apsim at %s" % APSIM
+    if not os.path.isdir(MDL55):
+        return "no MDL 55 tree at %s (PYMDL_MDL55 overrides)" % MDL55
+    if not os.path.isfile(os.path.join(_ask_dir(MDL55), "ask.py")):
+        return "cannot find ask.py above %s" % MDL55
+    return None
+
+
+def read_corpus(path):
+    """One expression per line; blanks and `;' comments skipped."""
+    with open(path) as f:
+        return [l.strip() for l in f
+                if l.strip() and not l.lstrip().startswith(";")]
+
+
+def test_pymdl_answers_what_mdl55_answers():
+    """The whole corpus, both sides, no disagreements.
+
+    A DISAGREE is the only failure: "both refuse" is agreement about an
+    error, and the two error TEXTS differ on purpose (the 55 prints its
+    LISTENING-AT-LEVEL banner).  What this catches is pymdl drifting from the
+    era on something 122 real expressions cover.
+    """
+    import pytest
+    why = _why_not()
+    if why:
+        pytest.skip("oracle unavailable: " + why)
+    exprs = read_corpus(os.path.join(HERE, "data", "oracle", "corpus.mdl"))
+    assert len(exprs) > 100, "the default corpus shrank: %d" % len(exprs)
+    era = era_answers(exprs)
+    ours = pymdl_answers(exprs)
+    bad = []
+    for src, e, (mv, merr) in zip(exprs, era, ours):
+        if e.error and merr:
+            continue                       # both refuse: agreement
+        if bool(e.error) != bool(merr) or (not e.error and e.value != mv):
+            bad.append("%s\n    MDL 55  %s\n    pymdl   %s"
+                       % (src, e.error or e.value, merr or mv))
+    assert not bad, "%d disagreements:\n  %s" % (len(bad), "\n  ".join(bad))
 
 
 if __name__ == "__main__":

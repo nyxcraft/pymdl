@@ -3,33 +3,23 @@
 Ways of asking "what did the real thing do?" instead of reading the
 manual and hoping.
 
-## `mdl55_diff.py` — MDL 55 itself
+## MDL 55 itself — now `tests/test_mdl55_oracle.py`
 
-pymdl reimplements MIT's MUDDLE 55, and MUDDLE 55 still exists. Its
-sources are on the Tapes of Tech Square; `~/mdl/src/mdl55`'s build assembles
-all thirty-three modules with MIT's own MIDAS, links them with MIT's own
-STINK, and boots the result under `pdp10-apsim` until it prints
+pymdl reimplements MIT's MUDDLE 55, and MUDDLE 55 still exists: booted under
+`pdp10-apsim` from the release-55 image vendored at
+`tests/data/era/mdl/7005458/mudsav/ts.mud55`.
 
-    MUDDLE 55 IN OPERATION.
-    LISTENING-AT-LEVEL 1 PROCESS 1
+This used to be `mdl55_diff.py` here, run by hand.  Being run by hand is how it
+rotted three ways at once without anything noticing -- a moved `ask.py`, a
+demand for a locally built interpreter, and a corpus that had gone to
+`tests/data/oracle`.  It is a TEST now, so every run exercises it, and it skips
+with a named reason when apsim is absent rather than passing quietly.
 
-`mdl55_diff.py` sends a corpus of expressions to that interpreter and to
-pymdl, and prints what they disagree about.
+    PYTHONPATH=src python -m pytest tests/test_mdl55_oracle.py
+    PYTHONPATH=src python3 tests/test_mdl55_oracle.py -e '<FIX -3.7>'
+    PYTHONPATH=src python3 tests/test_mdl55_oracle.py -v
 
-    tools/oracle/mdl55_diff.py            # the default corpus
-    tools/oracle/mdl55_diff.py -v         # the agreements too
-    tools/oracle/mdl55_diff.py -e '<FIX -3.7>'
-
-Needs `pdp10-apsim` and an initialised MDL image.  It does NOT need you to
-assemble one: MIT's own release-55 image is vendored for the tests
-(`tests/data/era/mdl/7005458/mudsav/ts.mud55`) and the driver falls back to it
-when there is no local build, so a checkout with apsim can ask the era
-directly.  A local `build.sh` image is used in preference when present. A run of the whole corpus costs a
-couple of seconds, plus one interpreter boot for every expression that
-errors — an error abandons the rest of MDL's init file, so the era side
-restarts after each one.
-
-### Reading the output
+## Reading the output
 
 Only values are compared, never the wording of an error. Error names
 drifted: 55 says `OUT-OF-BOUNDS` where pymdl says
