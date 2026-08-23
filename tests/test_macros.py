@@ -2,6 +2,7 @@
 (ch17.2), as the MDL 55 image has them (witnessed 2026-08-15,
 reports/2026-08-15-round7-macros.md)."""
 import io
+import pytest
 
 from pymdl import new_interpreter, unparse
 from pymdl.eval import evaluate
@@ -63,7 +64,20 @@ def test_expand_at_top_level_sees_top_level_bindings():
     assert ev(ip, "<EXPAND '<MZ>>") == "'100"
 
 
+@pytest.mark.no_pycompile
 def test_the_manual_inc_and_double_examples():
+    """17.2.2's own example, and it is about WHEN a macro expands.
+
+    The second half REDEFINES DOUBLE and expects the already-defined
+    INC-AND-DOUBLE to follow -- which it does interpreted, because a macro
+    expands at every call.  A COMPILED INC-AND-DOUBLE cannot: pycomp expands
+    macros at compile time, as the era compiler does, so it holds the
+    expansion it was built with.  Same shape as the open-coded arithmetic
+    divergence (a redefined + is not seen by compiled code).
+
+    So this test runs interpreted.  Compiling it would measure the decision,
+    not the interpreter.
+    """
     ip = _ip()
     ev(ip, """<DEFMAC INC ('ATM "OPTIONAL" (N 1)) <FORM SET .ATM <FORM + <FORM LVAL .ATM> .N>>>""")
     ev(ip, "<SET X 10>")

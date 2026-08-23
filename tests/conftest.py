@@ -42,9 +42,22 @@ _NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
                  "test_control_stack.py")
 
 
+#   A single test can exempt itself with @pytest.mark.no_pycompile, for the
+#   case where the file is otherwise a fair bar and one test is ABOUT a
+#   property compiling legitimately changes.
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "no_pycompile: this test measures something PYMDL_PYCOMPILE_ALL "
+        "legitimately changes; run it interpreted")
+
+
 @pytest.fixture(autouse=True)
 def _pycompile_exemptions(request, monkeypatch):
-    if request.node.path.name in _NO_PYCOMPILE:
+    if (request.node.path.name in _NO_PYCOMPILE
+            or request.node.get_closest_marker("no_pycompile")):
         monkeypatch.delenv("PYMDL_PYCOMPILE_ALL", raising=False)
 
 

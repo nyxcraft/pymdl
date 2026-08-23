@@ -829,7 +829,15 @@ class _Gen:
             # is legal and an entry check here was wrong.)
             v = "_decl_set(interp, %s, %r, %s)" % (self.k(pat), rest[0].name, v)
         self.emit(indent, "%s = %s" % (py, v))
-        return py
+        # ch10: a SET's VALUE is the value it set -- AT THAT MOMENT.  Returning
+        # the variable instead reads it again later, which is a different
+        # number as soon as the same expression sets it twice: the manual's own
+        # 17.2.2 example, <DOUBLE <SET Y <+ 1 .Y>>> expanding to
+        # <+ <SET Y ...> <SET Y ...>>, compiled to `_add2(L_Y, L_Y)` and
+        # answered 6 where MDL answers 5 (2 + 3, not 3 + 3).
+        t = self.name()
+        self.emit(indent, "%s = %s" % (t, py))
+        return t
 
     def return_(self, rest, indent):
         if not self.tags:
@@ -936,6 +944,25 @@ class _Gen:
                         and self.lookup(a.name) is not None):
                     raise Unsupported("%s of a local this function binds" % op)
         cur = self.interp.gvals.get((op, oblist)) if self.interp else None
+        if getattr(cur, "type_name", None) == "MACRO":
+            # ch17.2: a MACRO is a COMPILE-TIME device.  Interpreted, the call
+            # expands and the expansion is evaluated; compiling it as an
+            # ordinary application calls the macro with EVALUATED arguments
+            # and leaves the expansion unevaluated, which is not the same
+            # program.  LUP's LENHACK is the case that found it -- a DEFMAC
+            # with quoted parameters that reads and writes a length field, so
+            # compiled GC-ALLOC never wrote the field back and LIB-GC rebuilt
+            # the 1976 library wrong (302 packages / 2491 entries became
+            # 368 / 1009) without erroring anywhere.
+            #
+            # So expand here and compile the expansion, which is what the era
+            # compiler does with a macro too.
+            from . import eval as _ev
+            try:
+                expansion = _ev._expand_macro(self.interp, cur, list(rest), form)
+            except Exception as e:
+                raise Unsupported("expanding the MACRO %s: %s" % (op, e))
+            return self.expr(expansion, indent)
         if getattr(cur, "type_name", None) == "FSUBR":
             # ...unless the whole FORM is CLOSED over this function's locals,
             # in which case the interpreter can evaluate the original form in

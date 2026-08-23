@@ -1277,3 +1277,51 @@ def test_a_compiled_call_follows_an_ENTRY_that_rehomes_the_callee(monkeypatch):
     ev('<USE "TSTRH">')
     assert ev("<TYPE ,CLLR!-TSTRH!-PACKAGE>") == "RSUBR"
     assert ev("<CLLR!-TSTRH!-PACKAGE>") == "42"     # the call finds the callee
+
+
+def test_a_macro_call_is_expanded_at_compile_time(monkeypatch):
+    """ch17.2: a MACRO is a COMPILE-TIME device.
+
+    Compiled as an ordinary application, a macro is called with EVALUATED
+    arguments and its expansion is never evaluated -- a different program,
+    and a silent one.  LUP's LENHACK is what found it: a DEFMAC with quoted
+    parameters that reads and writes a length field, so compiled GC-ALLOC
+    never wrote the field back, and LIB-GC rebuilt the 1976 library wrong --
+    302 packages / 2491 entries became 368 / 1009 -- without erroring
+    anywhere.  Bisecting the compile set named GC-ALLOC; tracing its calls
+    showed the allocation pointer standing still.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    # a macro that WRITES through its quoted argument, as LENHACK does
+    ev("<DEFMAC BUMP ('V) <FORM SET .V <FORM + <FORM LVAL .V> 1>>>")
+    ev("<DEFINE USES-IT (N) <PROG () <BUMP N> <BUMP N> .N>>")
+    assert ev("<TYPE ,USES-IT>") == "RSUBR"
+    assert ev("<USES-IT 5>") == "7"          # expanded: two real SETs
+    src = getattr(ip.gvals[("USES-IT", None)], "_pycomp_source", "")
+    assert "BUMP" not in src                 # ...expanded away, not called
+
+
+def test_SET_yields_the_value_it_set_not_a_later_read():
+    """ch10: a SET's value is what it just set, at that moment.
+
+    Returning the VARIABLE instead reads it again later, which differs as
+    soon as one expression sets it twice.  The manual's 17.2.2 example is
+    exactly that shape once DOUBLE expands:
+    `<+ <SET Y <+ 1 .Y>> <SET Y <+ 1 .Y>>>` is 2 + 3, not 3 + 3.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev("<DEFINE TWICE (Y) <+ <SET Y <+ 1 .Y>> <SET Y <+ 1 .Y>>>>")
+    assert ev("<TWICE 1>") == "5"            # interpreted
+    assert ev("<PYCOMPILE TWICE>") == "TWICE"
+    assert ev("<TWICE 1>") == "5"            # ...and compiled

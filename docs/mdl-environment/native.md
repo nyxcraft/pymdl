@@ -206,7 +206,13 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
      them `<ASSIGNED? X>` of the function's own local.  So SPECIAL BINDING is
      worth ~13 FUNCTIONs / 3.4% of mdllib: a bounded prize with a number
      attached, not the unlock it was first billed as.
-  3. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
+  3. A MACRO redefined AFTER a caller was compiled is not seen by it: the
+     expansion is in the compiled code.  17.2.2's own example shows the
+     interpreted behaviour (redefining DOUBLE changes an existing
+     INC-AND-DOUBLE); compiled, it cannot, exactly as the era compiler could
+     not.  `tests/test_macros.py` runs that one interpreted, marked
+     `no_pycompile`.
+  4. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
      redefined `+` or `L?` is not seen
      by compiled code (999 interpreted against 3 compiled, measured).  The era
      compiler emits an ADD instruction rather than a call and behaves the same.
@@ -237,6 +243,16 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   -- compiled RDB asked for ('RUNBREAK', 'IRDB') long after RUNBREAK had
   become ('RUNBREAK', 'RDB').  It carries the ATOM and reads `.oblist` at call
   time now, which is what interpreted code has always done.  Bar: 30 -> 26.
+- **A MACRO call is EXPANDED at compile time (ch17.2), not compiled as a
+  call.**  Compiled as an application a macro gets EVALUATED arguments and its
+  expansion is never evaluated -- a different program, and a silent one.  LUP's
+  LENHACK found it: a DEFMAC that reads and writes a length field, so compiled
+  GC-ALLOC never wrote it back and LIB-GC rebuilt the 1976 library wrong (302
+  packages / 2491 entries became 368 / 1009) with no error anywhere.
+- **A `<SET>`'s value is what it set, at that moment.**  pycomp returned the
+  VARIABLE, which reads it again later: the manual's own 17.2.2 example,
+  `<+ <SET Y <+ 1 .Y>> <SET Y <+ 1 .Y>>>`, answered 6 where MDL answers 5.
+  Bar: 26 -> 20.
 - **Still undecided:** what `GROUP-DUMP` and `PURIFY` mean for the same RSUBR.
   The era operations write and map CODE WORDS; a callable has none.  SAVE now
   shows the shape an answer can take -- carry the recipe, not the words -- but
