@@ -1,15 +1,19 @@
-"""Suite-wide settings.
+"""Make the src-layout package importable, and hold the suite's fixtures.
 
-**Pin the clock.**  1977 Zork's START does `<RANDOM <CHTYPE <DSKDATE> FIX>>` --
-it seeds its RNG from the clock -- so once `<DSKDATE>` became real (it had been
-stubbed to 0, i.e. a constant seed) every test that PLAYS the game became
-nondeterministic.  `test_phase5.py::test_navigation_tracks_rooms` caught it by
-failing about one run in five.
-
-Pinning here rather than in each test means a harness cannot forget, and it
-covers every game version's `play()` at once.  Tests that want the live clock
-(`test_zork_boot.py`'s date assertions) clear it explicitly.
+``pymdl`` lives under ``src`` (src layout), so ``src`` goes on sys.path before
+test collection.  This used to be a conftest.py at the REPO ROOT, which meant
+pytest wrote a __pycache__ beside README.md for one file; it does the same job
+here, where the tests are.  Running with ``PYTHONPATH=src`` also works and is
+what the gates do.
 """
+import os
+import sys
+
+_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+
 import os
 
 # a fixed epoch, so the seed -- and therefore every combat roll, maze shuffle
@@ -52,13 +56,6 @@ _NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
 #   A single test can exempt itself with @pytest.mark.no_pycompile, for the
 #   case where the file is otherwise a fair bar and one test is ABOUT a
 #   property compiling legitimately changes.
-
-
-def pytest_configure(config):
-    config.addinivalue_line(
-        "markers",
-        "no_pycompile: this test measures something PYMDL_PYCOMPILE_ALL "
-        "legitimately changes; run it interpreted")
 
 
 @pytest.fixture(autouse=True)
