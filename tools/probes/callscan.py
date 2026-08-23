@@ -24,7 +24,8 @@ import collections
 import os
 import sys
 
-sys.path.insert(0, os.path.expanduser("~/pymdl/src"))
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "src"))
 from pymdl import its36                                    # noqa: E402
 
 ROOT = os.path.expanduser("~/mdl-1971-1987/mdl")

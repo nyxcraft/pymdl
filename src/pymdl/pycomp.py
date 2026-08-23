@@ -269,6 +269,33 @@ def _neqeq2(interp, a, b):
     return _same2(interp, "N==?", a, b, False)
 
 
+def _type_p_g(interp, name, oblist, types):
+    """`<TYPE? ,X t...>` where X is a GLOBAL -- open coded, as the era's
+    compiler open codes it.
+
+    Disassembling the era's own PPRINT (7005458/mudbug/pprint.nbin, with the
+    era's UNASSM) showed the shape: `MOVE A,[RGLOC]` / `GETYP O,(A)` /
+    `CAIN O,<type>`.  It reads the TYPE WORD of the global's value cell and
+    never materialises the value, so an UNASSIGNED cell cannot signal -- it
+    simply holds `#UNBOUND *777777777777*`, whose type matches nothing being
+    tested, and the test is false.
+
+    Interpreted, the same form signals UNASSIGNED-VARIABLE, because `,X` is
+    evaluated before TYPE? sees it.  That difference is the era's, not ours:
+    it is why PPRINT's FRAMES worked compiled and dies interpreted on a
+    `,FUNF` that nothing in the archive ever SETGs.  pycomp emitted an
+    ordinary GVAL here and so signalled in BOTH modes, which broke era code
+    that relies on the compiled behaviour.
+    """
+    if not interp.gassigned(name, oblist):
+        return T.False_()
+    v = interp.gval(name, oblist)
+    for ty in types:
+        if v.type_name == ty.name:
+            return ty
+    return T.False_()
+
+
 _INLINE2 = {"+": "_add2", "-": "_sub2", "*": "_mul2",
             "L?": "_lt2", "G?": "_gt2", "L=?": "_le2", "G=?": "_ge2",
             "==?": "_eqeq2", "N==?": "_neqeq2"}
@@ -474,6 +501,10 @@ class _Gen:
             return self.lval(rest, indent)
         if op == "GVAL":
             return self.gval(rest, indent)
+        if op == "TYPE?":
+            open_coded = self.type_p(rest, indent)
+            if open_coded is not None:
+                return open_coded
         if op == "COND":
             return self.cond(rest, indent)
         if op in ("PROG", "REPEAT"):
@@ -577,6 +608,29 @@ class _Gen:
         # oblists, so dropping it reads the wrong global almost everywhere.
         a = rest[0]
         return "interp.gval(%r, %r)" % (a.name, getattr(a, "oblist", None))
+
+    def type_p(self, rest, indent):
+        """`<TYPE? ,X t...>` open coded, or None to compile it as a call.
+
+        Only the GLOBAL case is open coded, and only when every type argument
+        is a literal ATOM: that is the case where evaluating the argument
+        first would signal where the era's compiled code did not.  Everything
+        else -- a computed global, a type argument that is a form, TYPE? of a
+        local or an expression -- goes through the ordinary call, where the
+        argument genuinely should be evaluated.
+        """
+        if len(rest) < 2 or not isinstance(rest[0], T.Form):
+            return None
+        it = list(rest[0].items)
+        if (len(it) != 2 or not isinstance(it[0], T.Atom)
+                or it[0].name != "GVAL" or not isinstance(it[1], T.Atom)):
+            return None
+        if not all(isinstance(t, T.Atom) for t in rest[1:]):
+            return None
+        a = it[1]
+        types = ", ".join(self.k(t) for t in rest[1:])
+        return "_type_p_g(interp, %r, %r, (%s,))" % (
+            a.name, getattr(a, "oblist", None), types)
 
     def cond(self, clauses, indent):
         """COND as NESTED if/else, not an if/elif chain.
@@ -1225,6 +1279,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
           "_add2": _add2, "_sub2": _sub2, "_mul2": _mul2,
           "_lt2": _lt2, "_gt2": _gt2, "_le2": _le2, "_ge2": _ge2,
           "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
+          "_type_p_g": _type_p_g,
           "_index": _index, "_mklist": _mklist, "_splice": _splice,
           "_decl_args": _decl_args, "_decl_value": _decl_value,
           "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,

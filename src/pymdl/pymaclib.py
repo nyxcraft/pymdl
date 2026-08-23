@@ -627,6 +627,146 @@ def _era_bridged(fn, era):
     return bridge
 
 
+# ch4.1.8: "All of the functions below except L-PATH and L-OBL accept an
+# optional STRING argument, a library specification.  If it is defaulted, they
+# operate on the public library."  The index is where that argument sits.
+# L-WHERE is NOT here: its optional argument is a search PATH (nl.2 defaults it
+# to ,L-SEARCH-PATH), not a library spec.  L-LOAD is not here either -- it
+# LOADS, and which library it loads from is L-SEARCH-PATH's business.
+_LIB_ARG_INDEX = {"L-LISTE": 0, "L-COUNTE": 0, "L-LISTP": 0, "L-COUNTP": 0,
+                  "L-LISTPE": 1, "L-FILE": 1, "L-FIND": 1}
+
+
+def _era_db_names(interp, lib, which):
+    """Every package or entry name in a real .nlib, or None.
+
+    nl.2's own loop, driven from here: `<DB-OPEN .LN>`, then `<NEXT-PACKAGE
+    .DB>` / `<NEXT-ENTRY .DB>` until it answers FALSE, then `<DB-CLOSE .DB>`.
+
+    Driven from HERE rather than by applying nl.2's L-COUNTP and friends,
+    which would be the obvious move and does not work: nl.2 opens
+    `<USE "LIB" "PKG" "SORTX">`, and under this personality that USE does not
+    bind, so every one of those functions dies "undefined function DB-OPEN"
+    no matter what order it is loaded in.  The reader underneath it is fine --
+    DB-OPEN!-LIB, NEXT-PACKAGE!-IL, NEXT-ENTRY!-IL are all there -- so this
+    calls the reader and skips the wrapper.
+    """
+    from .pkgsys import _era_lib_find
+    from . import eval as _ev
+    _era_lib_find(interp, "PACKAGE-FIND")       # loads the LIB reader on demand
+    # nl.2 opens `<USE "LIB" "PKG" "SORTX">`, but it is loaded during boot,
+    # BEFORE the reader exists, so that USE binds nothing and its own helpers
+    # (NEXT-PACKAGE!-IL, which calls DB-FLEN) are left referring to atoms with
+    # no value.  Bind LIB's entries onto the oblists those atoms live on now
+    # that the reader IS loaded -- which is what the USE would have done had
+    # the order allowed it.
+    for (nm, ob), v in list(interp.gvals.items()):
+        if ob == "LIB":
+            for target in ("L", "IL"):
+                interp.gvals.setdefault((nm, target), v)
+    g = interp.gvals.get
+    dbopen, dbclose, step = (g(("DB-OPEN", "LIB")), g(("DB-CLOSE", "LIB")),
+                             g((which, "IL")))
+    if not (dbopen and dbclose and step):
+        return None
+    try:
+        db = _ev.apply_evaluated(interp, dbopen, [T.String(lib)])
+    except Exception:
+        return None
+    if db is None or isinstance(db, T.False_):
+        return None
+    out = []
+    try:
+        while True:
+            x = _ev.apply_evaluated(interp, step, [db])
+            if x is None or isinstance(x, T.False_):
+                break
+            out.append(getattr(x, "value", None) or str(x))
+    finally:
+        try:
+            _ev.apply_evaluated(interp, dbclose, [db])
+        except Exception:
+            pass
+    return out
+
+
+def _era_find(interp, name):
+    """The ERA ch4.1.9 find, loading the LIB reader on demand.
+
+    Not the installed one: `install_library_api` bridges those to the era
+    reader only if the reader is ALREADY loaded when it runs, and at boot it
+    is not, so the installed PACKAGE-FIND answers from the catalog whatever
+    library it is handed.  Asking for the era Function directly is what makes
+    a library argument reach a real database.
+    """
+    from .pkgsys import _era_lib_find
+    return _era_lib_find(interp, name)
+
+
+def _era_lib_bridged(fn, name, idx):
+    """A ch4.1.8 utility that answers over the library it was GIVEN.
+
+    DEFAULTED, it stays the catalog: the public library of THIS installation
+    is its compiled-code base, which is the DBMAIN doctrine and the right
+    default.  GIVEN a library, the answer has to come from that library --
+    these used to ignore the argument entirely, which was a gap.md entry:
+    pointed at the era's own 257-package index, L-LISTP printed the same nine
+    names it prints for every other library, because it was reading the pymac
+    catalog either way.
+
+    A registered LUP catalog still answers from the catalog, since that IS
+    its library.
+    """
+    def bridge(interp, args):
+        lib = (args[idx].value
+               if len(args) > idx and isinstance(args[idx], T.String) else "")
+        if not lib:
+            return fn(interp, args)
+        cats = [(p, os.path.basename(p))
+                for p in list(getattr(interp, "_lib_cats", None) or [])]
+        if any(lib in pair for pair in cats):
+            return fn(interp, args)
+        if name in ("L-LISTP", "L-COUNTP", "L-LISTE", "L-COUNTE"):
+            which = ("NEXT-PACKAGE" if name in ("L-LISTP", "L-COUNTP")
+                     else "NEXT-ENTRY")
+            names = _era_db_names(interp, lib, which)
+            if names is None:
+                return T.False_([T.String("cannot read library")])
+            if name.startswith("L-LIST"):
+                for n in sorted(names):
+                    _w(interp, n + "\n")
+            return T.Fix(len(names))
+        # the rest are single lookups, and the ch4.1.9 finds already read a
+        # named database: reuse them rather than opening one again here
+        if name == "L-FIND":
+            ef = _era_find(interp, "ENTRY-FIND")
+            from . import eval as _ev
+            r = _ev.apply_evaluated(interp, ef, list(args)) if ef else None
+            if r is None or isinstance(r, T.False_):
+                return T.Uvector([])
+            pkg = getattr(r, "value", None)
+            if pkg is None and getattr(r, "items", None):
+                pkg = getattr(r.items[0], "value", None)
+            return T.Uvector([T.Vector([T.String(pkg or ""), T.String(lib)])])
+        pf = _era_find(interp, "PACKAGE-FIND" if name == "L-FILE"
+                       else "DEFER-FIND")
+        from . import eval as _ev
+        r = _ev.apply_evaluated(interp, pf, list(args)) if pf else None
+        if r is None or isinstance(r, T.False_):
+            return T.False_([T.String("not in library")])
+        if name == "L-FILE":
+            return r if isinstance(r, T.String) else T.String(str(r))
+        for label, k in (("Entries:", 3), ("Rentries:", 4)):
+            items = getattr(r, "items", None)
+            if items and len(items) > k and getattr(items[k], "items", None):
+                _w(interp, label + "\n")
+                for e in items[k].items:
+                    _w(interp, "%s\n" % getattr(e, "name",
+                                                getattr(e, "value", e)))
+        return T.Atom("T")
+    return bridge
+
+
 _LIBRARY_API = {
     "L-FILE": _l_file, "L-WHERE": _l_where, "L-FIND": _l_find,
     "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
@@ -657,6 +797,14 @@ def install_library_api(interp):
                         if k[0] == name and isinstance(v, T.Function)), None)
             if era is not None:
                 fn = _era_bridged(fn, era)
+        elif name in _LIB_ARG_INDEX:
+            # same bridge, one axis over: the ch4.1.8 utilities take the
+            # library as an argument too, and must honour it.  Installed
+            # unconditionally, NOT only when nl.2 supplied an era version of
+            # this name -- L-FIND is not one of nl.2's ENTRYs at all, so
+            # gating on that left the one function most likely to be asked
+            # about another library still reading the catalog.
+            fn = _era_lib_bridged(fn, name, _LIB_ARG_INDEX[name])
         subr = T.Subr(name, fn)
         for ob in interp.oblists.values():
             a = getattr(ob, "table", {}).get(name)

@@ -89,29 +89,24 @@ def test_pprint_pretty_prints_a_function():
     assert big.count(".AAAAA") == 4
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "PPRINT's surviving source has an uncorrected typo and we run era source "
-    "AS IT IS rather than patching it at load: FUNF holds an ATOM (#DECL "
-    "((FUNF) ATOM)) and nothing in the archive SETGs FUNF, so <TYPE? ,FUNF "
-    "FSUBR> reads an unassigned global and FRAMES dies on the first frame "
-    "whose function is a global -- which is every one of them here (ERROR, "
-    "EVAL, LISTEN are all assigned).  The next line proves the intent: it is "
-    "<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>, the LVAL of the LVAL, so "
-    "the GVAL arm should read ,.FUNF.  Every revision from 5609 through "
-    "9006255 carries it.\n\n"
-    "The assertions below are NOT wrong -- they are what MDL 55 itself "
-    "printed (oracle, 2026-08-12 and 2026-08-15).  The era's FRAMES WORKED, "
-    "and disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM "
-    "says why, which is NOT a fix: slot 13 of the compiled FRAMES is "
-    "%<RGLOC FUNF!-IPP>, a locative to the GLOBAL cell, so the binary has the "
-    "very same ,FUNF.  What saves it is COMPILATION.  <TYPE? ,FUNF FSUBR> "
-    "compiles to MOVE A,[RGLOC] / GETYP O,(A) / CAIN O,<type> -- the value is "
-    "never materialised, so there is no unassigned check and no error call, "
-    "and an unassigned cell simply reads as 'not an FSUBR' and falls into the "
-    "<ASSIGNED? .FUNF> arm.  Interpreted, ,FUNF signals UNASSIGNED-VARIABLE.  "
-    "So the era's INTERPRETED FRAMES was broken exactly as ours is; only the "
-    "compiled one ran, and the difference lives in the compiler, not the "
-    "source.  Kept strict: if FRAMES ever works, this says so."))
+# The era's FRAMES WORKED, and it worked because it was COMPILED.  PPRINT's
+# surviving source reads `<TYPE? ,FUNF FSUBR>` where the next line reads
+# `<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>` -- the LVAL of the LVAL --
+# and nothing in the archive ever SETGs FUNF, so INTERPRETED it signals
+# UNASSIGNED-VARIABLE on the first frame whose function is a global, which is
+# every one of them.  Every revision from 5609 through 9006255 carries it.
+#
+# Disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM showed
+# the binary is not a fix -- slot 13 of the compiled FRAMES is
+# %<RGLOC FUNF!-IPP>, the very same ,FUNF -- and showed what saves it:
+# `<TYPE? ,FUNF FSUBR>` compiles to a test on the value cell's TYPE, so the
+# value never materialises, nothing checks assignment, and the unassigned
+# cell simply reads as "not an FSUBR".
+#
+# These were strict xfails, marked "if FRAMES ever works, this says so".
+# pycomp open-codes that TYPE? now, so it does: COMPILED, FRAMES walks the
+# chain and prints exactly what MDL 55 printed (oracle, 2026-08-12 and
+# 2026-08-15).  Interpreted it still signals, which is also what the era did.
 def test_frames_walks_the_control_stack():
     # docs/mdl-environment 3.1.4: FRAMES lists FUNCT and ARGS for frames down the
     # control stack (FRM/FRAME walking), stopping at TOPLEVEL.
@@ -124,6 +119,8 @@ def test_frames_walks_the_control_stack():
     # FRAMES shows the live computation when called AT AN ERROR LEVEL -- its
     # actual era use (a bare mid-computation <FRAMES> starts at the REP's
     # LISTEN and sees only TOPLEVEL below; MDL 55 oracle, 2026-08-12).
+    ev('<USE "PP">')
+    assert ev("<PYCOMPILE FRAMES>") == "FRAMES"   # as the era shipped it
     ip.interactive_errors = True
     ev("<DEFINE F2 (P Q) <ERROR BREAK!-INTERRUPTS>>")
     ev("<DEFINE F1 (A) <F2 .A 99>>")
@@ -245,29 +242,24 @@ def test_frlval_shows_binding_per_frame():
     assert "Frame----Value" in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "PPRINT's surviving source has an uncorrected typo and we run era source "
-    "AS IT IS rather than patching it at load: FUNF holds an ATOM (#DECL "
-    "((FUNF) ATOM)) and nothing in the archive SETGs FUNF, so <TYPE? ,FUNF "
-    "FSUBR> reads an unassigned global and FRAMES dies on the first frame "
-    "whose function is a global -- which is every one of them here (ERROR, "
-    "EVAL, LISTEN are all assigned).  The next line proves the intent: it is "
-    "<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>, the LVAL of the LVAL, so "
-    "the GVAL arm should read ,.FUNF.  Every revision from 5609 through "
-    "9006255 carries it.\n\n"
-    "The assertions below are NOT wrong -- they are what MDL 55 itself "
-    "printed (oracle, 2026-08-12 and 2026-08-15).  The era's FRAMES WORKED, "
-    "and disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM "
-    "says why, which is NOT a fix: slot 13 of the compiled FRAMES is "
-    "%<RGLOC FUNF!-IPP>, a locative to the GLOBAL cell, so the binary has the "
-    "very same ,FUNF.  What saves it is COMPILATION.  <TYPE? ,FUNF FSUBR> "
-    "compiles to MOVE A,[RGLOC] / GETYP O,(A) / CAIN O,<type> -- the value is "
-    "never materialised, so there is no unassigned check and no error call, "
-    "and an unassigned cell simply reads as 'not an FSUBR' and falls into the "
-    "<ASSIGNED? .FUNF> arm.  Interpreted, ,FUNF signals UNASSIGNED-VARIABLE.  "
-    "So the era's INTERPRETED FRAMES was broken exactly as ours is; only the "
-    "compiled one ran, and the difference lives in the compiler, not the "
-    "source.  Kept strict: if FRAMES ever works, this says so."))
+# The era's FRAMES WORKED, and it worked because it was COMPILED.  PPRINT's
+# surviving source reads `<TYPE? ,FUNF FSUBR>` where the next line reads
+# `<AND <ASSIGNED? .FUNF> <TYPE? ..FUNF FSUBR>>` -- the LVAL of the LVAL --
+# and nothing in the archive ever SETGs FUNF, so INTERPRETED it signals
+# UNASSIGNED-VARIABLE on the first frame whose function is a global, which is
+# every one of them.  Every revision from 5609 through 9006255 carries it.
+#
+# Disassembling 7005458/mudbug/pprint.nbin with the era's own UNASSM showed
+# the binary is not a fix -- slot 13 of the compiled FRAMES is
+# %<RGLOC FUNF!-IPP>, the very same ,FUNF -- and showed what saves it:
+# `<TYPE? ,FUNF FSUBR>` compiles to a test on the value cell's TYPE, so the
+# value never materialises, nothing checks assignment, and the unassigned
+# cell simply reads as "not an FSUBR".
+#
+# These were strict xfails, marked "if FRAMES ever works, this says so".
+# pycomp open-codes that TYPE? now, so it does: COMPILED, FRAMES walks the
+# chain and prints exactly what MDL 55 printed (oracle, 2026-08-12 and
+# 2026-08-15).  Interpreted it still signals, which is also what the era did.
 def test_frmsp_framesp_lists_process_frames():
     # docs/mdl-environment 3.1.4: FRMSP's FRAMESP wraps FRAMES with a PROCESS/frame
     # spec; <FRAMESP> lists the current process's control stack.
@@ -277,8 +269,12 @@ def test_frmsp_framesp_lists_process_frames():
     load_tool(ip, "FRMSP")
     def ev(s):
         return unparse(_ev.evaluate(ip, Reader(s, ip).read()))
+    ev('<USE "PP">')
     ev('<USE "FRMSP">')
     assert ev("<APPLICABLE? ,FRAMESP>") == "T"
+    # FRAMESP wraps FRAMES, so the same thing saves it: compiled, the
+    # `<TYPE? ,FUNF FSUBR>` inside FRAMES is a type test on the value cell
+    assert ev("<PYCOMPILE FRAMES>") == "FRAMES"
     ev("<DEFINE H2 (P Q) <FRAMESP>>")
     ev("<DEFINE H1 (A) <H2 .A 88>>")
     buf = io.StringIO(); ip.out = buf
@@ -977,3 +973,219 @@ def test_edit_macro_facility_runs_the_macro_string():
     out, val = run("SU 99 2\nQ\nQ\n", "(1 2 3 2 5)")
     assert val == "(1 99 3 99 5)"
     assert "ITERATION ENDED AFTER 2 PASSES" in out
+
+
+def test_frames_interpreted_still_signals_as_the_era_did():
+    """The other half of the same fact, kept explicit.
+
+    COMPILED, FRAMES walks the chain (above).  INTERPRETED it signals
+    UNASSIGNED-VARIABLE on `,FUNF`, because the surviving PPRINT source says
+    `,FUNF` where it means `,.FUNF` and nothing in the archive SETGs FUNF.
+    That is not pymdl being fragile -- it is what MDL 55 did with the same
+    source, and it is why the era shipped PPRINT compiled.
+
+    If this ever starts passing interpreted, something has quietly patched
+    era source on the way in, which this project does not do.
+    """
+    import pytest
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    load_tool(ip, "PP")
+    pymdl.evaluate_str('<USE "PP">', ip)
+    with pytest.raises(Exception) as ei:
+        pymdl.evaluate_str("<PROG () <FRAMES>>", ip)
+    assert "FUNF" in str(ei.value)
+
+
+def test_subrfy_the_one_step_that_breaks_it(tmp_path, monkeypatch):
+    """WHICH step of SUBRFY's surviving source breaks it, demonstrated.
+
+    gap.md said the glue pass "skips one glue code per internal entry",
+    compensating for a code-removal pass the era itself retired.  That was a
+    reading of the source.  This runs the experiment: the same end-to-end
+    flow twice, once with the era text and once with that single extra
+    `<SET GLUE-BITS <REST .GLUE-BITS>>` removed from a COPY.
+
+    Era text: SUBRFY reports DONE, and the transformed code then fails to
+    execute -- the desynchronized glue relocated the wrong words.
+    Step removed: DONE, and the transformed code answers exactly what it
+    answered before, for every case.
+
+    Two things follow.  The fault is precisely that one step, not the
+    surrounding pass; and pymdl's own machinery -- the SUBR calling tier, the
+    purify, the emulator -- is correct, because the identical flow is
+    behaviour-preserving the moment the relocation is right.
+
+    The vendored file is NOT patched, here or anywhere: the copy lives in
+    tmp_path and `_tool_path` is redirected at it for one of the two runs.
+    We run era source as it is; this says what it would take, not what we do.
+    """
+    import shutil
+    import pymdl.mudbug as MB
+    src = open(MB._tool_path("subrfy.mud"), encoding="latin-1").read()
+    SKIP = ("\t\t  <SET GLUE-BITS <REST .GLUE-BITS>>\n"
+            "\t\t  <SET BIT <CHTYPE <1 .GLUE-BITS> FIX>>)>")
+    assert SKIP in src, "subrfy.mud's glue skip is not where gap.md says"
+    patched = tmp_path / "subrfy-noskip.mud"
+    patched.write_text(src.replace(SKIP, "\t\t  T)>", 1), encoding="latin-1")
+
+    def flow(tool_path):
+        root = tmp_path / ("p" if tool_path else "e")
+        (root / "librm4").mkdir(parents=True)
+        (root / "mudtmp").mkdir()
+        shutil.copy(os.path.join(ARCHIVE, "9006255", "librm4", "s-to-6.nbin"),
+                    root / "librm4" / "s-to-6.nbin")
+        with monkeypatch.context() as mp:
+            if tool_path:
+                orig = MB._tool_path
+                mp.setattr(MB, "_tool_path",
+                           lambda f: (str(tool_path)
+                                      if f.lower().startswith("subrfy")
+                                      else orig(f)))
+            ip = pymdl.new_interpreter()
+            ip.out = io.StringIO()
+            ip._file_root = str(root)
+            load_tool(ip, "GRLOAD")
+            load_tool(ip, "SUBRFY")
+
+            def ev(s):
+                ip.out = io.StringIO()
+                return unparse(pymdl.evaluate_str(s, ip))
+
+            for u in ("GRLOAD", "PURITY", "SUBRFY"):
+                ev('<USE "%s">' % u)
+            cases = ("ABC", "MUDDLE", "hello", "", "ZORK12")
+            ev('<GROUP-LOAD "LIBRM4;S-TO-6 NBIN" S6G>')
+            before = [ev('<S-TO-6!-  "%s">' % a) for a in cases]
+            ev('<BLOCK (<ROOT>)> <SET GLUE T> <ENDBLOCK>')
+            ev("<SET KEEP-FIXUPS T>")
+            ev('<GROUP-LOAD "LIBRM4;S-TO-6 NBIN" S6G>')
+            done = ev('<SUBRFY S6G "MUDTMP;S6 PRELOAD">')
+            after = []
+            for a in cases:
+                try:
+                    after.append(ev('<S-TO-6!-  "%s">' % a))
+                except Exception as e:
+                    after.append("ERR %s" % e)
+            return done, before, after
+
+    done, before, after = flow(None)                 # era source as it is
+    assert done == '"DONE"'                          # SUBRFY itself completes
+    assert all(a.startswith("ERR") for a in after)   # the transform is corrupt
+    assert any("unmarshal" in a for a in after)
+
+    done, before, after = flow(patched)              # the one step removed
+    assert done == '"DONE"'
+    assert after == before                           # behaviour-preserving
+    assert before[3] == "0" and before[0] != "0"     # a real answer, not a stub
+
+
+def _subrfy_probe_root(tmp_path):
+    """A file root the era SUBRFY NBIN can load itself from.
+
+    Its own <FLOAD>s want MUDDLE;SUBRFY, BTB;LOC, CLR;BYTER, CLR;SUBRAD and
+    MUDSAV;SQUOZE TAB55 -- which live in three different corpora, and LOC
+    under MUDDLE; rather than BTB;, hence the rename.
+    """
+    import shutil
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    for d in ("muddle", "btb", "clr", "mudsav"):
+        (tmp_path / d).mkdir()
+    A = ARCHIVE
+    shutil.copy(os.path.join(A, "7005458", "muddle", "subrfy.nbin"),
+                tmp_path / "muddle" / "subrfy.nbin")
+    shutil.copy(os.path.join(A, "7005458", "muddle", "loc.nbin"),
+                tmp_path / "btb" / "loc.nbin")
+    for f in ("byter.nbin", "subrad.nbin"):
+        shutil.copy(os.path.join(A, "9006260", "clr", f), tmp_path / "clr" / f)
+    shutil.copy(os.path.join(A, "7005458", "mudsav", "squoze.tab55"),
+                tmp_path / "mudsav" / "squoze.tab55")
+    return tmp_path
+
+
+def _unrelate_run(tmp_path, era):
+    """UNRELATE over six code words with alternating glue bits, for each
+    internal-entry list.  Returns {ients: [word, ...]}."""
+    root = _subrfy_probe_root(tmp_path / ("era" if era else "src"))
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(root)
+    real_fload = ip.gvals.get(("FLOAD", None))       # before the tool shim
+    load_tool(ip, "GRLOAD")
+    load_tool(ip, "SUBRFY")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return unparse(pymdl.evaluate_str(s, ip))
+
+    ev('<USE "SUBRFY">')
+    name = "UNRELATE!-ISUBRFY!-SUBRFY!-PACKAGE"
+    if era:
+        # the era binary's own helpers, as mudbug's _FLOAD_SHIMS supplies them
+        ev("<SETG BYTER ,ISBYTER>")
+        ev("<SETG LOC ,ILOC>")
+        # and the REAL FLOAD back, so the NBIN's own loads reach the disk
+        for k in [k for k in ip.gvals if k[0] == "FLOAD"]:
+            ip.gvals[k] = real_fload
+        try:
+            ev('<FLOAD "MUDDLE;SUBRFY NBIN">')
+        except Exception:
+            pass                      # a trailing optional load; the RSUBRs land
+        name = "UNRELATE"
+    assert ev("<TYPE ,%s>" % name) == ("RSUBR" if era else "FUNCTION")
+    ev("<DECL-CHECK <>>")             # the probe calls it with bare structures
+    bits = " ".join("<CHTYPE %d CHARACTER>" % b
+                    for b in (1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0))
+    ev("<SET GB <STRING %s>>" % bits)
+    out = {}
+    for ients in ("()", "'(0 2)", "'(0 3)", "'(0 1 0 4)"):
+        ev("<SET CODE <IUVECTOR 6 <CHTYPE 0 WORD>>>")
+        for k in range(1, 7):
+            ev("<PUT .CODE %d <CHTYPE %d WORD>>" % (k, k))
+        ev("<%s .CODE 100 .GB %s>" % (name, ients))
+        out[ients] = ev("<MAPF ,LIST <FUNCTION (W) <CHTYPE .W FIX>> .CODE>")
+    return out
+
+
+def test_the_era_compiled_subrfy_does_not_carry_the_glue_skip(tmp_path):
+    """The era's own binary is NOT what the surviving source says.
+
+    UNRELATE relocates each code word whose glue bit is 1.  Feed it six words
+    and alternating bits and the answer is (101 2 103 4 105 6) -- unless the
+    glue stream desynchronises, in which case the pattern shifts from the
+    internal entry onward.
+
+    Run both UNRELATEs over the same input, for several internal-entry lists:
+
+      the surviving SOURCE  moves with IENTS.  Each internal entry consumes a
+        second glue bit and the relocation shifts from there on, differently
+        for every list -- the fault gap.md describes.
+      the era BINARY (7005458/muddle/subrfy.nbin) is INVARIANT.  Same correct
+        answer for every list, including one with two entries.
+
+    So the era's compiled SUBRFY does not desynchronise, and the era's tool
+    worked.  The surviving source is not what MIT compiled.
+
+    The IENTS sweep is the part that matters: without it, "the binary answers
+    correctly" would equally fit a binary that never received the argument at
+    all.  The source moving under the same sweep is what proves the argument
+    is live and the two really differ.
+
+    NOTE this is NOT the FRAMES resolution.  There the era binary carried the
+    IDENTICAL fault and COMPILATION made it harmless (a TYPE? of an unassigned
+    global open-codes into a type test that cannot signal).  Here compilation
+    could not help -- a REST compiles to a REST -- and it did not have to: the
+    binary was built from a revision that did not survive.
+    """
+    src = _unrelate_run(tmp_path, era=False)
+    era = _unrelate_run(tmp_path, era=True)
+    CLEAN = "(101 2 103 4 105 6)"
+    assert src["()"] == CLEAN                     # no entries, no divergence
+    assert era["()"] == CLEAN
+    # the source desynchronises, and WHERE depends on the entry list
+    assert src["'(0 2)"] == "(101 2 3 104 5 106)"
+    assert src["'(0 3)"] == "(101 2 103 104 5 106)"
+    assert src["'(0 1 0 4)"] == "(101 102 3 104 105 6)"
+    assert len({src[k] for k in src}) == 4        # four inputs, four answers
+    # the era binary does not, for any of them
+    assert all(v == CLEAN for v in era.values()), era

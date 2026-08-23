@@ -1170,3 +1170,41 @@ def test_a_special_prog_binding_is_on_the_control_stack():
     assert _outcome(i_ip, "<PU>") == "7"                 # UNSPECIAL: era-correct
     assert "unbound" in _outcome(c_ip, "<PU>").lower()
     assert ev(c_ip, "<BOUND? PV>") == "#FALSE ()"        # unbound again after
+
+
+def test_type_p_of_an_unassigned_global_does_not_signal_compiled():
+    """`<TYPE? ,X t>` compiled reads the type word, as the era's did.
+
+    This was a gap.md entry.  Disassembling the era's PPRINT with the era's
+    own UNASSM showed `MOVE A,[RGLOC]` / `GETYP O,(A)` / `CAIN O,<type>`:
+    the value cell's TYPE is read and the value never materialises, so an
+    unassigned global cannot signal -- it reads as "not that type".  pycomp
+    emitted an ordinary GVAL and signalled in both modes, which is why era
+    code written against the compiled behaviour (PPRINT's FRAMES, on a
+    `,FUNF` that nothing in the archive SETGs) failed under it.
+
+    Interpreted it still signals.  That asymmetry IS the era's, and it is
+    the reason FRAMES ran compiled and dies interpreted.
+    """
+    import io
+    import pytest
+    import pymdl
+    from pymdl.env import MDLError
+    from pymdl.printer import unparse as up
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev("<GDECL (FUNF) ANY>")
+    with pytest.raises(Exception):                    # interpreted: signals
+        pymdl.evaluate_str("<TYPE? ,FUNF FSUBR>", ip)
+    ev("<DEFINE TP () <COND (<TYPE? ,FUNF FSUBR> 1) (T 2)>>")
+    assert ev("<PYCOMPILE TP>") == "TP"
+    assert ev("<TP>") == "2"                          # compiled: falls through
+    # and it still ANSWERS, rather than always being false
+    ev("<SETG G 5>")
+    ev("<DEFINE TQ () <TYPE? ,G FIX>>")
+    ev("<PYCOMPILE TQ>")
+    assert ev("<TQ>") == "FIX"
+    ev("<DEFINE TR () <TYPE? ,G STRING LIST>>")
+    ev("<PYCOMPILE TR>")
+    assert ev("<TR>") == "#FALSE ()"

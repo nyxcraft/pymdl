@@ -617,3 +617,52 @@ def test_the_package_does_not_reach_into_tools_or_tests():
             if needle in text and "PYMDL_ERA_COMPILER" not in text:
                 offenders.append("%s: %s" % (py.relative_to(pkg), needle))
     assert not offenders, offenders
+
+
+def test_ch418_utilities_honour_their_library_argument(tmp_path):
+    """ch4.1.8: "All of the functions below except L-PATH and L-OBL accept an
+    optional STRING argument, a library specification.  If it is defaulted,
+    they operate on the public library."
+
+    This was a gap.md entry, and the witness is the one that found it: point
+    the utilities at the era's OWN index -- tests/data/libmud-9006255.nlib --
+    and they used to print the nine names of the pymac catalog, the same nine
+    they print for every library on earth, because they never looked at the
+    argument at all.
+
+    Defaulted they still answer over the catalog, which is right: the public
+    library of THIS installation is its compiled-code base (the DBMAIN
+    doctrine).  Given a library, the answer comes from that library.
+    """
+    import io
+    import shutil
+    import pymdl
+    from pymdl.printer import unparse as up
+    (tmp_path / "mdllib").mkdir()
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "data", "libmud-9006255.nlib"),
+                tmp_path / "mdllib" / "libmud.nlib")
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip)), ip.out.getvalue()
+
+    LIB = '"MDLLIB;LIBMUD NLIB"'
+    default, _ = ev("<L-COUNTP>")
+    era, _ = ev("<L-COUNTP %s>" % LIB)
+    assert int(default) < int(era)                  # the catalog is the small one
+    assert int(era) > 200                           # a real era index
+    assert ev("<L-COUNTE %s>" % LIB)[0] != ev("<L-COUNTE>")[0]
+    # L-LISTP prints the LIBRARY's packages, not the catalog's nine
+    n, out = ev("<L-LISTP %s>" % LIB)
+    names = out.split()
+    assert n == era and len(names) == int(era)
+    assert "PP" in names                            # an era package, not a pymac one
+    # L-FILE and L-FIND reach the same database
+    assert ev('<L-FILE "PP" %s>' % LIB)[0] == '"DSK:MUDBUG;PPRINT FBIN"'
+    assert ev('<L-FIND "PPRINT" %s>' % LIB)[0] == '![["PP" "MDLLIB;LIBMUD NLIB"]!]'
+    # and a library that is not there says so rather than answering anyway
+    assert "FALSE" in ev('<L-COUNTP "NO;SUCH NLIB">')[0]
