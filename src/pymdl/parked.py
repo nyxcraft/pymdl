@@ -15,8 +15,8 @@ adopter's terminal; the adopting process just relays its lifetime.
 When the parked world is gone (reboot, killed), RESTORE falls back to
 the snapshot file -- today's top-level semantics, unchanged.
 
-No external tools: checkpoint/restore engines were surveyed first
-(docs/IDEA-mid-program-save.md) and CRIU is structurally impossible on
+No external tools: checkpoint/restore engines were surveyed first, and
+CRIU is structurally impossible on
 this host (WSL2's init wraps EVERY process, PID 1 included, in a seccomp
 filter, and the kernel refuses PTRACE_O_SUSPEND_SECCOMP from a filtered
 tracer); DMTCP works but drags a coordinator daemon and launcher

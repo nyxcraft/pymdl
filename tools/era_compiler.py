@@ -187,6 +187,17 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # this project has attempted, and vintage is what has bitten it -- MACROS from
 # the wrong one read 14/14 while quietly going 48/49 clean -- so the switch
 # exists to MEASURE the swap, not to assume it.
+#
+# MEASURED 2026-08-23: `EC_ITS=all` now reads **14/14 with 49/49 packages
+# clean** -- the whole compiler built from its ITS-side revisions.  When the
+# swap was first tried (2026-08-22) it read 0/14 with 12/49, and that is what
+# parked the idea of retiring the TOPS-20-side revisions altogether.  What
+# changed in between was not this switch: compil/ was re-imported from the
+# coherent 1980-81 xcompi snapshot, and the mixed vintages the swap had been
+# colliding with went with it.  So the ITS build is available, and the reason
+# for keeping the TOPS-20 revisions as the default is now habit rather than
+# evidence -- worth revisiting deliberately, with the four modules that have
+# no ITS source (backan, bitana, bitsgen, compdec) as the real remainder.
 _ITS_ROOTS = ("9006255", "7005458", "7005401")     # ITS tapes, newest first
 _ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
 

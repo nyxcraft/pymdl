@@ -48,8 +48,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # <G? ,MUDDLE 100> take their ITS branches, and the boot's library flows
     # reach the vendored ITS system LIBMUD.  A flow wanting the Tenex
     # personality SETGs its own MUDDLE.  (The oblist-identity blocker this
-    # flip once had is fixed in subrs/oblist.oblist_named_by -- see
-    # docs/IDEA-mdl55-default-personality.md.)
+    # flip once had is fixed in subrs/oblist.oblist_named_by.)
     interp.setg("MUDDLE", types.Fix(55))
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its

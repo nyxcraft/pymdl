@@ -1,6 +1,6 @@
 """ch19 -- era binaries run: the vendored helper NBINs and the compiled tools.
 
-The 2026-08-14 census (docs/IDEA-ch19-close.md) found the substitution
+The 2026-08-14 census found the substitution
 shims largely vestigial: the era helper binaries load and run on the
 in-process PDP-10.  These tests pin that -- the vendored mdl/nbin/ files
 serve through the CLR;/BTB;/MUDDLE; filespec fallback, and a real

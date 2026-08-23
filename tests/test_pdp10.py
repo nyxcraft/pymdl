@@ -1,5 +1,4 @@
-"""The in-process PDP-10: machine-code RSUBRs execute from MDL
-(docs/IDEA-inprocess-pdp10-rsubrs.md; ch7/ch19)."""
+"""The in-process PDP-10: machine-code RSUBRs execute from MDL (ch7/ch19)."""
 import io
 import os
 

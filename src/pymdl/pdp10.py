@@ -1,5 +1,5 @@
 """In-process PDP-10 emulator: RSUBR machine code executes against pymdl's
-heap (docs/IDEA-inprocess-pdp10-rsubrs.md).
+heap -- authentic era binaries, run rather than reimplemented.
 
 The emulated address space is virtual over pymdl: user space (code, stacks,
 argument blocks, rendered data) lives below the interpreter; addresses in
@@ -690,7 +690,7 @@ class _Marshal:
             # a PCODE is a CHTYPE'd word (its Python class is Fix): the Fix
             # branch below would marshal it as a bare number, and an RSUBR
             # vector's code slot round-trips back as Fix 0 -- eval's PCODE
-            # dispatch then cannot see it (round 86, the persistent-machine
+            # dispatch then cannot see it (round 86, the marshal/reflect
             # frontier).  A typed handle keeps identity: TPCODE (census 79)
             # over a registered heap word.
             key = id(obj)
@@ -2826,9 +2826,16 @@ def execute_pcode(interp, rsubr, args, pcode, entry=None):
 
 
 def _machine_for(interp):
-    """The interpreter's ONE persistent Machine (docs/persistent-machine.md):
-    heap, marshalled identity, services, and loaded code blocks live for the
-    session; execute_rsubr re-enters it per call.  Built lazily, once."""
+    """The interpreter's ONE persistent Machine: heap, marshalled identity,
+    services, and loaded code blocks live for the SESSION, and execute_rsubr
+    re-enters it per call rather than building a fresh one.  Built lazily.
+
+    The per-call model it replaced re-rendered every reachable object into a
+    fresh heap on each call, so identity, mutation and cross-call state
+    survived only as well as the reflection covered them -- nine engine bugs
+    fell in that seam.  Here an object marshals ONCE and its machine words
+    are its long-term representation; entry refreshes them from interp state,
+    exit reflects writes back."""
     _no_emulator('_machine_for -- a PDP-10 machine instance')
     m = getattr(interp, "_pdp10_m", None)
     if m is not None:
@@ -3200,8 +3207,9 @@ def _machine_for(interp):
 
         The interp PUT alone is not enough: compiled readers in the SAME
         machine run read the item's RENDERED cells, not interp state, and
-        list cells are rendered once (the persistent-machine doc's recorded
-        gap).  CUP's compiled PASS:1 did <PUT .MODEL 1 frame> and its
+        list cells are rendered once and never refreshed (see
+        `_refresh_registered`).  CUP's compiled PASS:1 did
+        <PUT .MODEL 1 frame> and its
         compiled PASS:2 read <1 .MODEL> from the untouched cell -- a
         pristine () where the frame belonged.  Write the element through
         to the machine image, preserving the cell's next link."""
@@ -4477,8 +4485,17 @@ def _load_block(m, code):
 def _boundary_refresh(interp, m, mar):
     """Outermost-entry coherence, interp -> machine: re-render the element
     words of registered vectors/uvectors and the GLOTOP cells from current
-    interp state.  (List cells are rendered read-only and not refreshed --
-    docs/persistent-machine.md records the gap.)"""
+    interp state.
+
+    LIST cells are NOT refreshed: they are rendered read-only, once.  An
+    interp-side <PUT> into a list is therefore invisible to compiled code
+    still running in the same machine entry -- CUP's compiled PASS:1/PASS:2
+    hit exactly that (see `_render_item`).  Vectors and uvectors are
+    refreshed here because their element words are addressable; making lists
+    coherent means a dirty-set with mutation hooks on the T objects, which is
+    the standing next step and has not been needed yet.
+
+    Cost is O(live marshalled set) per boundary, not O(object graph)."""
     for i, (base, size, orig) in enumerate(list(mar.vecs)):
         reach = mar.vec_gen[i]
         if not _FULL_BOUNDARY and \
