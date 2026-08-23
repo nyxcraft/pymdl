@@ -53,7 +53,8 @@ Proposed load order: `defs → rooms → dung → act1 → act2 → act3 → np 
 `/home/su-nkisseberth/zork-1` (read-only sibling; not vendored). The `tools/`
 scanners read from there. Note: this source is **~95% complete** — 7 game
 symbols are missing (`STARTER`, `ADD-MELEE`, `BLOW`, `SAVE-GAME`,
-`RESTORE-GAME`, `WINNING?`, `SAVE`); see [PHASE0.md §6](PHASE0.md).
+`RESTORE-GAME`, `WINNING?`, `SAVE`) -- the ToTS tape extraction lacks the
+driver, combat and save files.
 
 ## 3. MDL interpreter source archive — https://github.com/MITDDC/mdl-1971-1987
 
@@ -92,7 +93,7 @@ Record every file copied from a reference into this repo, so provenance is clear
 | `src/pymdl/mdl/inquire.mud` | **authentic** `MITDDC/mdl-1971-1987 mdl/9006255/mprog2/inquir.1` | 2026-06-30 | MUDINQ — the MDL-IPC device interface (env-manual ch8.3): the `INQUIRE` package formulates and sends an inquiry to a target MDL and prints its reply. Vendored **verbatim** (no NULs; MIT-licensed archive); loads and rides pymdl's IPC device (`tests/test_mudinq.py`). |
 
 The 8 original 1977 files are still read from the sibling clone; only these two
-genuinely-missing pieces are vendored (the "hybrid" strategy — see PHASE4.md).
+genuinely-missing pieces are vendored (the "hybrid" strategy).
 TELL/NEWSTRUC/FLAGWORD/prim helpers remain our Python prelude.
 
 ### Version verification against the MIT DSpace archive (MITDDC org) — 2026-06-27

@@ -1,9 +1,9 @@
 """Standard-library macros MDL programs rely on but that aren't in core MDL.
 
-These were resident in the version-104 environment (see docs/PHASE0.md §4):
+These were resident in the version-104 environment:
 NEWSTRUC, FLAGWORD, PSETG, MSETG, and TELL.  Implemented in Python here so the
 interpreter can load the world files; the faithful MDL definitions
-(81tell-repl.mud / 81prim.mud) can replace TELL in Phase 4.
+(81tell-repl.mud / 81prim.mud) can replace TELL.
 """
 from __future__ import annotations
 

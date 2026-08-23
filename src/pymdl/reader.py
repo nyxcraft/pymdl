@@ -11,7 +11,7 @@ manual / Primer:
     ;obj         comment (obj is read and discarded)
 
 Deferred to Phase 4 (the game installs its own read-table macros): the ``{ ... }``
-bracket used after ``#ROOM``/``#OBJECT``/etc. — see docs/PHASE0.md §3.
+bracket used after ``#ROOM``/``#OBJECT``/etc.
 """
 from __future__ import annotations
 
@@ -643,8 +643,8 @@ class Reader:
         """#TYPE obj  ->  CHTYPE obj to TYPE.
 
         Special game form  #TYPE { a b c }  ->  the constructor call <TYPE a b c>
-        (this is how a game's #ROOM{...}/#EXIT{...}/#FIND-OBJ{...} templates read;
-        see docs/PHASE0.md §3 and PHASE4.md).
+        (this is how a game's #ROOM{...}/#EXIT{...}/#FIND-OBJ{...} templates
+        read).
         """
         self._skip_ws()
         name = self._read_token()

@@ -78,35 +78,34 @@ Package `pymdl/`: `types`, `oblist`, `reader`, `printer`, `env`, `eval`,
 
 ## Immediate next action
 
-**Phase 0 is DONE** (2026-06-27) — gate PASSED, see [PHASE0.md](PHASE0.md).
+**Phase 0 is DONE** (2026-06-27) — gate PASSED,.
 Key results: source is interpreted MDL; ~120 ordinary MDL primitives needed
 (`~/zork-archive/tools/census.py`); LSRTNS dependency drops out (version-gated <100); load order
 `defs→makstr→rooms→dung→act1→act2→act3→np`; a tiny prelude (`TELL`/`NEWSTRUC`/
 `FLAGWORD`/`PSETG`/`MSETG`) must be supplied; and the cloned source is missing 7
 game symbols (driver/combat/save) to fill from the binary save in Phase 4–5.
 
-**Phases 1 & 2 are DONE** (2026-06-27) — see [PHASE1.md](PHASE1.md),
-[PHASE2.md](PHASE2.md). Phase 1: reader + types + printer + REPL (8/9 real Zork
+**Phases 1 & 2 are DONE** (2026-06-27). Phase 1: reader + types + printer + REPL (8/9 real Zork
 files round-trip). Phase 2: evaluator + ~82 builtins (recursion, MAPF, PROG/
 REPEAT, OPTIONAL/AUX, segments, 36-bit FIX). 103 tests green. Foundational
 semantics confirmed from the online manual: atoms self-evaluate; FORM head uses
 GVAL-then-LVAL.
 
-**Phase 3 is DONE** (2026-06-27) — see [PHASE3.md](PHASE3.md). Shared
+**Phase 3 is DONE** (2026-06-27). Shared
 substructures (REST views + TOP/BACK), associations, oblists+interning, the
 prelude macros (NEWSTRUC/FLAGWORD/PSETG/MSETG + OFFSET type), bitwise ops, real
 DEFMAC macro-expansion, system/interrupt stubs. ~120 builtins, 118 tests green.
 **defs/makstr/act1/act2/act3 load 100%; rooms/np ~99%** — remaining gaps are
 Phase-4 load-order matters.
 
-**Phase 4 is DONE** (2026-06-27) — see [PHASE4.md](PHASE4.md). **All 10 source
+**Phase 4 is DONE** (2026-06-27). **All 10 source
 files load and evaluate 100%**; the full world is in memory (145 rooms, 297
 objects, 273 words, 181 actions; WHOUS/"West of House" with 8 exits, PLAYER an
 ADV). Hybrid load via `python -m pymdl.zork`. Keys: the `{}` read-macro
 (`#TYPE{...}`→`<TYPE ...>`), OBLIST-keyed globals (name,oblist), FIX/OFFSET as
 NTH/PUT applicables, bootstrap oblists+associations. 121 tests green.
 
-**Phase 5 reached the goal line** (2026-06-27) — see [PHASE5.md](PHASE5.md).
+**Phase 5 reached the goal line** (2026-06-27).
 **Zork boots and is playable**: `python -m pymdl.zork`. Verified opening — open
 mailbox, read leaflet, navigate the house, enter kitchen/living room, take sword,
 move rug, open trap door — all with authentic output. 126 tests green. Crux fixes:
