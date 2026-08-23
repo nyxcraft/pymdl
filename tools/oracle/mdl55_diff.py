@@ -36,17 +36,56 @@ PYMDL = os.path.dirname(os.path.dirname(HERE))
 # notices.  PYMDL_MDL55 overrides.
 MDL55 = os.path.expanduser(os.environ.get("PYMDL_MDL55", "~/mdl/src/mdl55"))
 
+
+def _ask_dir(root):
+    """Where ask.py is, given the MDL 55 source tree.
+
+    It has moved twice: beside the tree, then hoisted to the enclosing
+    project's own tools/ when mdl54 and mdl56 arrived next to mdl55.  Rather
+    than encode the current answer and rot again, walk up from the tree --
+    the driver is a sibling of whichever level owns it.
+    """
+    d = os.path.abspath(root)
+    for _ in range(4):
+        cand = os.path.join(d, "tools")
+        if os.path.isfile(os.path.join(cand, "ask.py")):
+            return cand
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return os.path.join(root, "tools")          # for the error message
+
+
 sys.path.insert(0, os.path.join(PYMDL, "src"))
-sys.path.insert(0, os.path.join(MDL55, "tools"))
+sys.path.insert(0, _ask_dir(MDL55))
 
 
 def era_answers(exprs, build=None):
     try:
         import ask
     except ImportError:
-        raise SystemExit("%s: cannot find %s/tools/ask.py -- is the MDL 55\n"
-                         "  tree where this expects it?" % (sys.argv[0], MDL55))
-    return ask.Interpreter(build).ask(exprs)
+        raise SystemExit(
+            "%s: cannot find ask.py above %s -- is the MDL 55 tree where\n"
+            "  this expects it?  PYMDL_MDL55 overrides."
+            % (sys.argv[0], MDL55))
+    # No local build needed: ask.py takes any initialised MDL, and MIT's own
+    # release-55 image is vendored here for the tests (tests/data/era).  That
+    # is what makes this oracle runnable in a checkout -- apsim plus a 368 KB
+    # image off the 1981 tape, rather than "first assemble MUDDLE 55".
+    kw = {}
+    if build is None:
+        vendored = os.path.join(PYMDL, "tests", "data", "era", "mdl",
+                                "7005458", "mudsav", "ts.mud55")
+        try:
+            default = ask.paths.BUILD
+        except AttributeError:
+            default = None
+        built = (default and os.path.exists(
+            os.path.join(default, "mudsys", "muddle.dump")))
+        if not built and os.path.exists(vendored):
+            kw["image"] = vendored
+    return ask.Interpreter(build, **kw).ask(exprs)
 
 
 def pymdl_answers(exprs):
@@ -93,7 +132,7 @@ def show(s):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("-f", "--file", default=os.path.join(HERE, "corpus.mdl"))
+    ap.add_argument("-f", "--file", default=os.path.join(PYMDL, "tests", "data", "oracle", "corpus.mdl"))
     ap.add_argument("-e", "--expr", action="append", default=[],
                     help="evaluate this instead of a corpus")
     ap.add_argument("-b", "--build", help="the built MDL 55's disk")

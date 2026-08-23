@@ -20,8 +20,11 @@ pymdl, and prints what they disagree about.
     tools/oracle/mdl55_diff.py -v         # the agreements too
     tools/oracle/mdl55_diff.py -e '<FIX -3.7>'
 
-Requires the built interpreter (the built image under `~/mdl/build/mdl55`); it
-says so plainly if it is not there. A run of the whole corpus costs a
+Needs `pdp10-apsim` and an initialised MDL image.  It does NOT need you to
+assemble one: MIT's own release-55 image is vendored for the tests
+(`tests/data/era/mdl/7005458/mudsav/ts.mud55`) and the driver falls back to it
+when there is no local build, so a checkout with apsim can ask the era
+directly.  A local `build.sh` image is used in preference when present. A run of the whole corpus costs a
 couple of seconds, plus one interpreter boot for every expression that
 errors — an error abandons the rest of MDL's init file, so the era side
 restarts after each one.
