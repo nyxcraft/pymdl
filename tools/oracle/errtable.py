@@ -3,8 +3,8 @@
     bash runsweep.sh                       # 33 batches -> sweep-results.txt
     python3 tools/oracle/errtable.py sweep-results.txt
 
-Prints a markdown table ready to paste into
-the era's own banners, and a tally of how many
+Prints a markdown table of the era's own banners beside pymdl's, and a
+tally of how many
 forms in each batch could not be read -- a batch whose era side reports
 ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT, or whose pymdl listener died on a
 crash, has to be re-run rather than believed.
