@@ -1,9 +1,9 @@
 """Phase 1 — read + round-trip the real Zork sources (standard-syntax files).
 
-These exercise the reader/printer against ~13k lines of genuine 1977 MDL.
-Skipped automatically if the zork-1 clone is not present (see docs/REFERENCES.md).
-The game-specific ``{ }`` read-macro (only in dung.56) is a Phase-4 extension and
-is intentionally not covered here.
+These exercise the reader/printer against ~13k lines of genuine 1977 MDL,
+vendored under tests/zork -- so absence is a failure, not a skip (see below).
+The game-specific ``{ }`` read-macro (only in dung.56) is a reader extension
+and is intentionally not covered here.
 """
 import os
 import pytest
