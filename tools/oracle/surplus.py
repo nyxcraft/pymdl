@@ -9,7 +9,7 @@ set.
 
 The generator takes `valforms.CASES` -- calls already swept and already
 agreeing on both sides -- and appends one argument to each.  That matters
-for the reason `reports/2026-08-16-error-banner-reference.md` records: a
+for a reason the sweeps kept proving: a
 generated probe varies one thing from a baseline, and when the baseline is
 wrong the answer is about the baseline.  Here the baseline is known good, so
 any difference is about the surplus and nothing else.
@@ -45,8 +45,8 @@ EXTRA = "0"          # a FIX: never a legal trailing argument by TYPE alone,
 #
 # These are emitted WITH their surplus form, adjacent, so a run says whether
 # the baseline itself agreed.  A baseline that differs makes its surplus row
-# uninformative -- the trap `reports/2026-08-16-error-banner-reference.md`
-# records as "when the baseline is wrong, the answer is about the baseline".
+# uninformative -- the trap being that when the baseline is wrong, the
+# answer is about the baseline.
 BASELINES = [
     # transcendental: deterministic, and the FLOAT printer is round 23's
     "<SIN 0>", "<COS 0>", "<ATAN 0>", "<EXP 0>", "<LOG 1>", "<SQRT 4>",

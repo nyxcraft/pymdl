@@ -1,6 +1,5 @@
-"""Round 8 of the fix arc: the DECL subset and the ch11 channel semantics as
-the MDL 55 image has them (witnessed 2026-08-15/16, reports/2026-08-15-
-round8-decl-channels.md)."""
+"""The DECL subset and the ch11 channel semantics as the MDL 55 image has
+them (witnessed 2026-08-15/16)."""
 import io
 import os
 
@@ -128,7 +127,7 @@ def test_open_defaults_name1_to_input(tmp_path):
 
 
 def test_its_version_resolution(tmp_path):
-    # the ITS QLOOK rule (reports/2026-08-15-its-semantics-from-the-sweep.md):
+    # the ITS QLOOK rule:
     # numbered files win in both directions; a digit-less FN2 is the answer
     # only when nothing numbered exists
     ip = _ip(tmp_path)

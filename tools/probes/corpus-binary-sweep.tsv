@@ -1,0 +1,749 @@
+100067/clr/gcgdgl.nbin	LOAD-OK	57
+100068/muddle/subrfy.nbin	ERR	FILE-NOT-FOUND
+100260/compil/chkdcl.nbin	LOAD-OK	104
+100260/compil/codgen.nbin	ERR	undefined function / unassigned atom: DISPATCH
+100260/compil/newrep.nbin	LOAD-OK	91
+100260/compil/nnchkd.nbin	LOAD-OK	105
+100260/compil/nnewre.nbin	LOAD-OK	92
+7005372/librm3/jobs.fbin	LOAD-OK	85
+7005372/librm3/lsrhil.nbin	LOAD-OK	115
+7005372/librm3/lsrtns.fbin	LOAD-OK	56
+7005372/librm3/mdtabl.nbin	LOAD-OK	57
+7005372/librm3/mfd.nbin	LOAD-OK	64
+7005372/mbprog/jobs.nbin	LOAD-OK	85
+7005372/mbprog/lsrhil.nbin	LOAD-OK	114
+7005372/mbprog/lsrtns.nbin	LOAD-OK	56
+7005372/mprog2/mdtabl.nbin	LOAD-OK	57
+7005378/librm1/buf.fbin	LOAD-OK	122
+7005378/librm1/celest.nbin	ERR	PDP-10 opcode 000 not implemented (PC=40000)
+7005378/librm2/hosts.fbin	LOAD-OK	59
+7005378/librm3/lsrtns.fbin	LOAD-OK	58
+7005378/librm3/mail.fbin	ERR	GVAL of unassigned atom: SYMBOL-CHRS
+7005378/librm4/symbol.fbin	ERR	GVAL of unassigned atom: F
+7005378/madman/asylum.nbin	ERR	FILE-NOT-FOUND
+7005378/madman/madman.nbin	ERR	FILE-NOT-FOUND
+7005378/madman/mpprnt.nbin	LOAD-OK	53
+7005401/clr/nbyter.nbin	LOAD-OK	56
+7005401/commud/ap.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/ap.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/exputi.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/exputi.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/fields.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/fields.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-ack.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-ack.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-bug.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-bug.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-clea.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-comb.fbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-comb.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-conv.fbin	ERR	PACKAGE M-MSG NOT-FOUND!-ERRORS
+7005401/commud/m-conv.nbin	ERR	PACKAGE M-MSG NOT-FOUND!-ERRORS
+7005401/commud/m-dac.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-dac.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-data.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-data.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-db.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-db.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-defs.fbin	ERR	ENTRY MSETG ALREADY-USED-ELSEWHERE!-ERRORS
+7005401/commud/m-defs.nbin	ERR	ENTRY MSETG ALREADY-USED-ELSEWHERE!-ERRORS
+7005401/commud/m-dir.fbin	LOAD-OK	60
+7005401/commud/m-dir.nbin	LOAD-OK	61
+7005401/commud/m-dlv.fbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/m-dlv.nbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/m-dmn.fbin	ERR	PACKAGE M-PRCD NOT-FOUND!-ERRORS
+7005401/commud/m-dmn.nbin	ERR	PACKAGE M-PRCD NOT-FOUND!-ERRORS
+7005401/commud/m-dout.fbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-dout.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-err.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-err.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-exp.fbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-exp.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-fil.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-fil.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-form.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-form.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-hist.fbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-hist.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-hng.fbin	LOAD-OK	54
+7005401/commud/m-hng.nbin	LOAD-OK	54
+7005401/commud/m-inp.fbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/m-inp.nbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/m-mpr.fbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-mpr.nbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-msg.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-msg.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-msgs.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-msgs.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-pdo.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-pdo.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-per.fbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-per.nbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-prcd.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-prcd.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-prs.fbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-prs.nbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-read.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-read.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/m-rep.fbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-rep.nbin	ERR	PACKAGE FIELDS NOT-FOUND!-ERRORS
+7005401/commud/m-sum.fbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-sum.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/m-tai.fbin	ERR	PACKAGE M-DATA NOT-FOUND!-ERRORS
+7005401/commud/m-tai.nbin	ERR	PACKAGE M-DATA NOT-FOUND!-ERRORS
+7005401/commud/m-temp.nbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/m-time.fbin	LOAD-OK	64
+7005401/commud/m-time.nbin	LOAD-OK	64
+7005401/commud/m-tra.nbin	ERR	PACKAGE M-READ NOT-FOUND!-ERRORS
+7005401/commud/prtstr.fbin	ERR	PACKAGE PRTUTI NOT-FOUND!-ERRORS
+7005401/commud/prtstr.nbin	ERR	PACKAGE PRTUTI NOT-FOUND!-ERRORS
+7005401/commud/prtuti.fbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/prtuti.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005401/commud/rqfile.fbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/rqfile.nbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005401/commud/usruti.fbin	ERR	PACKAGE M-DATA NOT-FOUND!-ERRORS
+7005401/commud/usruti.nbin	ERR	PACKAGE M-DATA NOT-FOUND!-ERRORS
+7005401/compil/allr.nbin	LOAD-OK	54
+7005401/compil/bits.nbin	LOAD-OK	66
+7005401/compil/bittst.nbin	LOAD-OK	53
+7005401/compil/buildl.nbin	LOAD-OK	57
+7005401/compil/cacs.nbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A, wanted <PRIMTYPE 
+7005401/compil/carana.nbin	LOAD-OK	70
+7005401/compil/cargen.nbin	ERR	GVAL of unassigned atom: QUOTE-CODE
+7005401/compil/case.nbin	ERR	GVAL of unassigned atom: NUMPRI
+7005401/compil/cback.nbin	LOAD-OK	58
+7005401/compil/chkdcl.nbin	LOAD-OK	106
+7005401/compil/codgen.nbin	ERR	undefined function / unassigned atom: DISPATCH
+7005401/compil/comcod.nbin	ERR	CHTYPE: not a type
+7005401/compil/comsub.nbin	LOAD-OK	71
+7005401/compil/cprint.nbin	LOAD-OK	58
+7005401/compil/cup.nbin	LOAD-OK	86
+7005401/compil/getord.nbin	LOAD-OK	67
+7005401/compil/infcmp.nbin	LOAD-OK	67
+7005401/compil/istruc.nbin	LOAD-OK	59
+7005401/compil/lnqgen.nbin	LOAD-OK	53
+7005401/compil/mapana.nbin	ERR	GVAL of unassigned atom: SEG-CODE
+7005401/compil/mapgen.nbin	LOAD-OK	82
+7005401/compil/mapps1.nbin	LOAD-OK	54
+7005401/compil/newcmp.nbin	LOAD-OK	53
+7005401/compil/newrep.nbin	LOAD-OK	93
+7005401/compil/notana.nbin	LOAD-OK	55
+7005401/compil/notgen.nbin	LOAD-OK	57
+7005401/compil/nprint.nbin	ERR	GVAL of unassigned atom: LVAL-CODE
+7005401/compil/pass1.nbin	LOAD-OK	134
+7005401/compil/peeph.nbin	LOAD-OK	75
+7005401/compil/prcod.nbin	LOAD-OK	53
+7005401/compil/spcgen.nbin	LOAD-OK	54
+7005401/compil/strana.nbin	ERR	GVAL of unassigned atom: ABS-CODE
+7005401/compil/strgen.nbin	ERR	GVAL of unassigned atom: TEMPLATE-NTH
+7005401/compil/symana.nbin	ERR	undefined function / unassigned atom: DISPATCH
+7005401/compil/varana.nbin	LOAD-OK	67
+7005458/mudbug/cursor.fbin	LOAD-OK	151
+7005458/mudbug/cursor.nbin	LOAD-OK	151
+7005458/mudbug/debugr.fbin	ERR	READ-ERROR-IN-FLOAD debugr.fbin at 373: GVAL of unassigned atom: RELO
+7005458/mudbug/debugr.nbin	LOAD-OK	67
+7005458/mudbug/dfl.fbin	LOAD-OK	59
+7005458/mudbug/dfl.nbin	LOAD-OK	66
+7005458/mudbug/edit.fbin	LOAD-OK	85
+7005458/mudbug/edit.nbin	LOAD-OK	97
+7005458/mudbug/findat.fbin	LOAD-OK	53
+7005458/mudbug/findat.nbin	LOAD-OK	59
+7005458/mudbug/fr&.fbin	LOAD-OK	74
+7005458/mudbug/fr&.nbin	LOAD-OK	74
+7005458/mudbug/frmsp.fbin	LOAD-OK	60
+7005458/mudbug/frmsp.nbin	LOAD-OK	60
+7005458/mudbug/helpld.nbin	ERR	FILE-NOT-FOUND
+7005458/mudbug/im.nbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+7005458/mudbug/mend.fbin	LOAD-OK	176
+7005458/mudbug/mend.nbin	LOAD-OK	176
+7005458/mudbug/pprint.fbin	ERR	ENTRY NULL ALREADY-USED-ELSEWHERE!-ERRORS
+7005458/mudbug/pprint.nbin	ERR	ENTRY NULL ALREADY-USED-ELSEWHERE!-ERRORS
+7005458/mudbug/rdb.nbin	LOAD-OK	59
+7005458/mudbug/trace.fbin	LOAD-OK	56
+7005458/mudbug/trace.nbin	LOAD-OK	60
+7005458/mudbug/unassm.fbin	LOAD-OK	99
+7005458/mudbug/unassm.nbin	ERR	FILE-NOT-FOUND
+7005458/mudbug/unlink.fbin	ERR	ENTRY PURE? ALREADY-USED-ELSEWHERE!-ERRORS
+7005458/mudbug/unlink.nbin	ERR	ENTRY PURE? ALREADY-USED-ELSEWHERE!-ERRORS
+7005458/mudbug/unpure.nbin	LOAD-OK	54
+7005458/muddle/doctor.nbin	ERR	PDP-10 opcode 000 not implemented (PC=744362)
+7005458/muddle/elmer.fbin	LOAD-OK	59
+7005458/muddle/elmer.nbin	LOAD-OK	93
+7005458/muddle/env.fbin	LOAD-OK	55
+7005458/muddle/env.nbin	LOAD-OK	55
+7005458/muddle/esyass.fbin	LOAD-OK	107
+7005458/muddle/esyass.nbin	LOAD-OK	111
+7005458/muddle/glue.fbin	LOAD-OK	59
+7005458/muddle/gluer.nbin	LOAD-OK	101
+7005458/muddle/grload.fbin	LOAD-OK	145
+7005458/muddle/grload.nbin	LOAD-OK	146
+7005458/muddle/hasher.nbin	LOAD-OK	53
+7005458/muddle/loc.nbin	LOAD-OK	55
+7005458/muddle/newfsf.fbin	ERR	GVAL of unassigned atom: F
+7005458/muddle/newfsf.nbin	ERR	GVAL of unassigned atom: F
+7005458/muddle/newlf.fbin	BASE	SystemExit
+7005458/muddle/newlf.nbin	BASE	SystemExit
+7005458/muddle/pdump.fbin	LOAD-OK	54
+7005458/muddle/pdump.nbin	LOAD-OK	63
+7005458/muddle/pureq.nbin	LOAD-OK	53
+7005458/muddle/purity.nbin	LOAD-OK	62
+7005458/muddle/rand.nbin	LOAD-OK	53
+7005458/muddle/reput.nbin	LOAD-OK	53
+7005458/muddle/rglocs.nbin	LOAD-OK	53
+7005458/muddle/rotate.nbin	LOAD-OK	53
+7005458/muddle/subrfy.fbin	ERR	FILE-NOT-FOUND
+7005458/muddle/subrfy.nbin	ERR	FILE-NOT-FOUND
+7005458/muddle/templt.fbin	LOAD-OK	126
+7005458/muddle/tmplt.nbin	LOAD-OK	53
+7005458/ncompi/allr.fbin	LOAD-OK	54
+7005458/ncompi/assem.fbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/bits.fbin	LOAD-OK	66
+7005458/ncompi/bittst.fbin	LOAD-OK	53
+7005458/ncompi/buildl.fbin	LOAD-OK	57
+7005458/ncompi/cacs.fbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A, wanted <PRIMTYPE 
+7005458/ncompi/carana.fbin	LOAD-OK	70
+7005458/ncompi/cargen.fbin	ERR	GVAL of unassigned atom: QUOTE-CODE
+7005458/ncompi/case.fbin	ERR	GVAL of unassigned atom: NUMPRI
+7005458/ncompi/cback.fbin	LOAD-OK	58
+7005458/ncompi/chkdcl.fbin	LOAD-OK	106
+7005458/ncompi/codgen.fbin	ERR	undefined function / unassigned atom: DISPATCH
+7005458/ncompi/comcod.fbin	LOAD-OK	146
+7005458/ncompi/comfil.fbin	LOAD-OK	100
+7005458/ncompi/comsub.fbin	LOAD-OK	71
+7005458/ncompi/comtem.fbin	LOAD-OK	56
+7005458/ncompi/confor.fbin	LOAD-OK	56
+7005458/ncompi/cprint.fbin	LOAD-OK	58
+7005458/ncompi/cup.fbin	LOAD-OK	86
+7005458/ncompi/ecomfi.fbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/ecomfi.nbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/enprin.fbin	ERR	GVAL of unassigned atom: LVAL-CODE
+7005458/ncompi/enprin.nbin	ERR	GVAL of unassigned atom: LVAL-CODE
+7005458/ncompi/gdrive.fbin	LOAD-OK	59
+7005458/ncompi/gdrive.nbin	LOAD-OK	59
+7005458/ncompi/getord.fbin	LOAD-OK	67
+7005458/ncompi/infcmp.fbin	LOAD-OK	67
+7005458/ncompi/istruc.fbin	LOAD-OK	59
+7005458/ncompi/jobass.fbin	LOAD-OK	58
+7005458/ncompi/jobass.nbin	LOAD-OK	58
+7005458/ncompi/lnqgen.fbin	LOAD-OK	53
+7005458/ncompi/mapana.fbin	ERR	GVAL of unassigned atom: SEG-CODE
+7005458/ncompi/mapgen.fbin	LOAD-OK	82
+7005458/ncompi/mapps1.fbin	LOAD-OK	54
+7005458/ncompi/mmqgen.fbin	LOAD-OK	54
+7005458/ncompi/ncacs.fbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A, wanted <PRIMTYPE 
+7005458/ncompi/newrep.fbin	LOAD-OK	93
+7005458/ncompi/ninf.fbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/ninf.nbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/notana.fbin	LOAD-OK	55
+7005458/ncompi/notgen.fbin	LOAD-OK	57
+7005458/ncompi/nprint.fbin	ERR	GVAL of unassigned atom: LVAL-CODE
+7005458/ncompi/nsyman.fbin	ERR	undefined function / unassigned atom: DISPATCH
+7005458/ncompi/pass1.fbin	ERR	FILE-NOT-FOUND
+7005458/ncompi/peeph.fbin	LOAD-OK	75
+7005458/ncompi/popwr2.fbin	LOAD-OK	53
+7005458/ncompi/snmset.fbin	LOAD-OK	53
+7005458/ncompi/spcgen.fbin	LOAD-OK	54
+7005458/ncompi/strana.fbin	ERR	GVAL of unassigned atom: ABS-CODE
+7005458/ncompi/strgen.fbin	ERR	GVAL of unassigned atom: TEMPLATE-NTH
+7005458/ncompi/symana.fbin	ERR	undefined function / unassigned atom: DISPATCH
+7005458/ncompi/varana.fbin	LOAD-OK	67
+7005458/ncompi/wofch.fbin	LOAD-OK	53
+7005458/reader/r-defs.nbin	ERR	READ-ERROR-IN-FLOAD r-defs.nbin at 4062: undefined function / unassigned atom: INTERNAL-RSUBR
+7005458/reader/r-fold.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-gc.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-help.nbin	LOAD-OK	126
+7005458/reader/r-inp.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-io.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-mail.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-sear.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-show.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-util.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/r-whic.nbin	ERR	PACKAGE R-DEFS NOT-FOUND!-ERRORS
+7005458/reader/reader.nbin	ERR	PACKAGE M-DEFS NOT-FOUND!-ERRORS
+7005458/xcompi/compde.fbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A!-ICOMPDEC, wanted 
+7005458/xcompi/compde.nbin	ERR	PACKAGE NPRINT NOT-FOUND!-ERRORS
+7005458/xcompi/mapgen.nbin	ERR	PACKAGE CODGEN NOT-FOUND!-ERRORS
+7005458/xcompi/peeph.nbin	ERR	PACKAGE COMPDEC NOT-FOUND!-ERRORS
+7005458/xcompi/sbrnam.nbin	LOAD-OK	53
+9005143/librm2/ddtsty.nbin	ERR	PACKAGE USRUTI NOT-FOUND!-ERRORS
+9005143/librm3/libdat.fbin	ERR	ENTRY ITS? ALREADY-USED-ELSEWHERE!-ERRORS
+9005143/librm3/m_dlv.fbin	ERR	PACKAGE LOCKS NOT-FOUND!-ERRORS
+9005143/mprog2/m_dlv.nbin	ERR	PACKAGE LOCKS NOT-FOUND!-ERRORS
+9005143/ncompi/cacs.fbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A, wanted <PRIMTYPE 
+9005143/ncompi/nmapan.fbin	ERR	GVAL of unassigned atom: SEG-CODE
+9005143/ncompi/nnchkd.fbin	LOAD-OK	105
+9005143/ncompi/nnewre.fbin	LOAD-OK	93
+9005143/ncompi/nsyman.fbin	ERR	undefined function / unassigned atom: DISPATCH
+9005183/mudbug/pprint.nbin	ERR	ENTRY NULL ALREADY-USED-ELSEWHERE!-ERRORS
+9005183/ncompi/cargen.fbin	ERR	GVAL of unassigned atom: QUOTE-CODE
+9005183/ncompi/codgen.fbin	ERR	undefined function / unassigned atom: DISPATCH
+9005183/ncompi/comcod.fbin	ERR	undefined function / unassigned atom: DATUM
+9005183/ncompi/newrep.fbin	LOAD-OK	92
+9005183/ncompi/nvaran.fbin	LOAD-OK	67
+9005183/ncompi/peeph.fbin	LOAD-OK	75
+9005183/ncompi/strana.fbin	ERR	GVAL of unassigned atom: ABS-CODE
+9005183/ncompi/strgen.fbin	ERR	GVAL of unassigned atom: TEMPLATE-NTH
+9005183/ncompi/varana.fbin	LOAD-OK	67
+9005196/mbprog/lsrtns.nbin	LOAD-OK	56
+9005201/compil/ncodge.nbin	ERR	undefined function / unassigned atom: DISPATCH
+9005201/compil/nmapge.nbin	LOAD-OK	80
+9005201/compil/strana.nbin	ERR	GVAL of unassigned atom: ABS-CODE
+9005201/muddle/elmer.nbin	LOAD-OK	92
+9006231/libmud/nlup.fbin	LOAD-OK	80
+9006231/libmud/nlup.nbin	ERR	FILE-NOT-FOUND
+9006231/libmud/npck.fbin	ERR	READ-ERROR-IN-FLOAD npck.fbin at 1704: #INTERNAL: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.
+9006231/libmud/npck.nbin	LOAD-OK	57
+9006231/libmud/pcksbr.nbin	LOAD-OK	53
+9006231/librm1/append.fbin	LOAD-OK	53
+9006231/librm1/append.nbin	LOAD-OK	53
+9006231/librm1/buf.fbin	LOAD-OK	125
+9006231/librm1/celest.fbin	ERR	PURE-CODE-NOT-FOUND
+9006231/librm2/histor.nbin	ERR	PURE-CODE-NOT-FOUND
+9006231/librm2/hosts.fbin	LOAD-OK	60
+9006231/librm2/itime.fbin	LOAD-OK	59
+9006231/librm3/lsrhil.fbin	LOAD-OK	111
+9006231/librm3/lsrtns.fbin	LOAD-OK	58
+9006231/librm3/mail.fbin	ERR	PACKAGE DDT NOT-FOUND!-ERRORS
+9006231/librm3/mclean.nbin	LOAD-OK	100
+9006231/librm3/mload.nbin	ERR	PACKAGE DUMMY NOT-FOUND!-ERRORS
+9006231/librm3/netftp.fbin	LOAD-OK	62
+9006231/librm4/parsed.nbin	LOAD-OK	62
+9006231/librm4/timfcn.fbin	LOAD-OK	90
+9006231/librm4/tree.nbin	LOAD-OK	60
+9006231/librm4/usruti.fbin	ERR	PACKAGE LIBDAT NOT-FOUND!-ERRORS
+9006231/madman/madman.nbin	ERR	FILE-NOT-FOUND
+9006231/mbprog/buf.nbin	LOAD-OK	131
+9006231/mbprog/celest.nbin	ERR	PDP-10 opcode 000 not implemented (PC=40000)
+9006231/mbprog/hosts.nbin	LOAD-OK	60
+9006231/mbprog/itime.nbin	LOAD-OK	59
+9006231/mbprog/lsrtns.nbin	LOAD-OK	58
+9006231/mbprog/mail.nbin	ERR	PACKAGE DDT NOT-FOUND!-ERRORS
+9006231/mbprog/netftp.nbin	LOAD-OK	66
+9006231/mbprog/timfcn.nbin	LOAD-OK	90
+9006231/mprog2/lsrhil.nbin	LOAD-OK	111
+9006231/mudbug/debugr.nbin	LOAD-OK	67
+9006231/mudbug/edit.fbin	LOAD-OK	94
+9006231/mudbug/edit.nbin	LOAD-OK	94
+9006231/muddle/elmer.fbin	LOAD-OK	93
+9006231/muddle/elmer.nbin	LOAD-OK	93
+9006231/muddle/glue.fbin	LOAD-OK	59
+9006231/muddle/nelmer.nbin	LOAD-OK	93
+9006231/muddle/newfsf.fbin	ERR	GVAL of unassigned atom: F
+9006231/muddle/newfsf.nbin	ERR	GVAL of unassigned atom: F
+9006231/muddle/pdump.fbin	LOAD-OK	54
+9006231/muddle/pdump.nbin	LOAD-OK	63
+9006234/madman/aalloc.nbin	LOAD-OK	62
+9006234/madman/alock.nbin	ERR	ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE
+9006234/madman/asylum.fbin	LOAD-OK	93
+9006234/madman/asylum.nbin	LOAD-OK	83
+9006234/madman/madman.fbin	LOAD-OK	108
+9006234/madman/madman.nbin	LOAD-OK	75
+9006234/madman/mgc.nbin	LOAD-OK	56
+9006234/madman/mpfind.nbin	LOAD-OK	54
+9006234/madman/mrandm.nbin	LOAD-OK	58
+9006234/madman/mstruc.nbin	LOAD-OK	73
+9006234/mbprog/syntax.fbin	LOAD-OK	59
+9006234/muddle/subrfy.fbin	ERR	PDP-10 opcode 000 not implemented (PC=46345)
+9006234/muddle/subrfy.nbin	ERR	FILE-NOT-FOUND
+9006235/librm1/celest.fbin	ERR	PURE-CODE-NOT-FOUND
+9006235/librm2/hosts.fbin	LOAD-OK	60
+9006235/librm3/lsrtns.fbin	LOAD-OK	58
+9006235/mbprog/celest.nbin	ERR	PDP-10 opcode 000 not implemented (PC=40000)
+9006235/mbprog/skyfan.nbin	LOAD-OK	165
+9006255/libmud/l.nbin	LOAD-OK	59
+9006255/libmud/lup.fbin	LOAD-OK	71
+9006255/libmud/nl.nbin	LOAD-OK	59
+9006255/libmud/nlib.fbin	LOAD-OK	60
+9006255/libmud/nlup.fbin	LOAD-OK	78
+9006255/libmud/nlup.nbin	ERR	FILE-NOT-FOUND
+9006255/libmud/nlupcr.nbin	LOAD-OK	58
+9006255/libmud/npck.fbin	LOAD-OK	56
+9006255/libmud/npck.nbin	LOAD-OK	57
+9006255/libmud/pck.fbin	LOAD-OK	55
+9006255/libmud/pcksbr.nbin	LOAD-OK	53
+9006255/librm1/acchrs.nbin	LOAD-OK	53
+9006255/librm1/acheck.fbin	ERR	PACKAGE ACONST NOT-FOUND!-ERRORS
+9006255/librm1/aerror.nbin	LOAD-OK	55
+9006255/librm1/ahack.fbin	ERR	PACKAGE EHACK NOT-FOUND!-ERRORS
+9006255/librm1/alib.fbin	ERR	PACKAGE AMAKE NOT-FOUND!-ERRORS
+9006255/librm1/allgs.fbin	LOAD-OK	56
+9006255/librm1/aload.nbin	ERR	PACKAGE AHACK NOT-FOUND!-ERRORS
+9006255/librm1/amake.fbin	ERR	PACKAGE ADATA NOT-FOUND!-ERRORS
+9006255/librm1/amnesa.fbin	ERR	PACKAGE NMNEME NOT-FOUND!-ERRORS
+9006255/librm1/anotes.fbin	ERR	PACKAGE ADATA NOT-FOUND!-ERRORS
+9006255/librm1/ap.fbin	LOAD-OK	54
+9006255/librm1/append.fbin	LOAD-OK	53
+9006255/librm1/append.nbin	LOAD-OK	53
+9006255/librm1/apprin.fbin	ERR	PACKAGE ACONST NOT-FOUND!-ERRORS
+9006255/librm1/aprint.fbin	ERR	PACKAGE ACONST NOT-FOUND!-ERRORS
+9006255/librm1/ardsio.nbin	LOAD-OK	59
+9006255/librm1/asetup.nbin	ERR	PACKAGE ACONST NOT-FOUND!-ERRORS
+9006255/librm1/ask.nbin	LOAD-OK	58
+9006255/librm1/ast.nbin	ERR	READ-ERROR-IN-FLOAD ast.nbin at 2438: list index out of range
+9006255/librm1/asylum.fbin	LOAD-OK	126
+9006255/librm1/asystt.nbin	LOAD-OK	218
+9006255/librm1/b-ob.fbin	LOAD-OK	69
+9006255/librm1/banner.nbin	LOAD-OK	55
+9006255/librm1/bigpri.fbin	LOAD-OK	56
+9006255/librm1/blprin.nbin	ERR	READ-ERROR-IN-FLOAD blprin.nbin at 3372: list index out of range
+9006255/librm1/blt.nbin	LOAD-OK	53
+9006255/librm1/boot.nbin	LOAD-OK	55
+9006255/librm1/break.nbin	LOAD-OK	53
+9006255/librm1/buf.fbin	LOAD-OK	131
+9006255/librm1/bufch.nbin	ERR	GVAL of unassigned atom: FINIS
+9006255/librm1/bug.nbin	LOAD-OK	131
+9006255/librm1/bugsys.nbin	ERR	PACKAGE M.DAC NOT-FOUND!-ERRORS
+9006255/librm1/calcom.fbin	LOAD-OK	166
+9006255/librm1/caldes.fbin	ERR	GVAL of unassigned atom: TENEX
+9006255/librm1/calrdr.fbin	ERR	GVAL of unassigned atom: TENEX
+9006255/librm1/calsym.fbin	LOAD-OK	93
+9006255/librm1/caltop.fbin	ERR	PDP-10 opcode 000 not implemented (PC=755674)
+9006255/librm1/calutl.fbin	LOAD-OK	132
+9006255/librm1/cca.fbin	LOAD-OK	77
+9006255/librm1/ccafil.nbin	LOAD-OK	83
+9006255/librm1/cdm.nbin	LOAD-OK	116
+9006255/librm1/celest.fbin	ERR	PDP-10 opcode 000 not implemented (PC=42712)
+9006255/librm1/charap.fbin	LOAD-OK	53
+9006255/librm1/chkadr.fbin	LOAD-OK	73
+9006255/librm1/clock.nbin	LOAD-OK	65
+9006255/librm1/column.nbin	LOAD-OK	54
+9006255/librm1/comand.fbin	ERR	GVAL of unassigned atom: F
+9006255/librm1/complx.fbin	LOAD-OK	81
+9006255/librm1/confir.nbin	LOAD-OK	125
+9006255/librm1/cpyfil.fbin	LOAD-OK	53
+9006255/librm1/crime.nbin	LOAD-OK	63
+9006255/librm1/critic.fbin	LOAD-OK	55
+9006255/librm2/datime.fbin	LOAD-OK	57
+9006255/librm2/datred.nbin	ERR	READ-ERROR-IN-FLOAD datred.nbin at 2312: list index out of range
+9006255/librm2/datsav.nbin	LOAD-OK	55
+9006255/librm2/db.fbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+9006255/librm2/dcreat.nbin	ERR	PACKAGE RLSDICT NOT-FOUND!-ERRORS
+9006255/librm2/ddm.fbin	LOAD-OK	221
+9006255/librm2/ddma.fbin	LOAD-OK	217
+9006255/librm2/declm.nbin	LOAD-OK	56
+9006255/librm2/demcls.fbin	LOAD-OK	66
+9006255/librm2/dfl.fbin	LOAD-OK	59
+9006255/librm2/dir.fbin	LOAD-OK	62
+9006255/librm2/displa.fbin	ERR	START\.OVER!-IDISPLA
+9006255/librm2/dmx.nbin	LOAD-OK	60
+9006255/librm2/doops.nbin	LOAD-OK	54
+9006255/librm2/dout.nbin	LOAD-OK	53
+9006255/librm2/dow.fbin	LOAD-OK	53
+9006255/librm2/dragan.fbin	LOAD-OK	111
+9006255/librm2/dragit.fbin	ERR	PACKAGE FORMAT NOT-FOUND!-ERRORS
+9006255/librm2/dskgrp.nbin	LOAD-OK	97
+9006255/librm2/egroup.fbin	ERR	PACKAGE EHACK NOT-FOUND!-ERRORS
+9006255/librm2/ehack.fbin	ERR	PACKAGE EGROUP NOT-FOUND!-ERRORS
+9006255/librm2/emonit.nbin	LOAD-OK	151
+9006255/librm2/eutl.fbin	ERR	PACKAGE EHACK NOT-FOUND!-ERRORS
+9006255/librm2/evil.fbin	LOAD-OK	54
+9006255/librm2/exputi.fbin	ERR	PACKAGE LIBDAT NOT-FOUND!-ERRORS
+9006255/librm2/extern.nbin	LOAD-OK	55
+9006255/librm2/filapp.nbin	LOAD-OK	53
+9006255/librm2/filinf.nbin	LOAD-OK	54
+9006255/librm2/fint.nbin	LOAD-OK	54
+9006255/librm2/format.fbin	LOAD-OK	74
+9006255/librm2/fp.fbin	LOAD-OK	63
+9006255/librm2/ftp.nbin	ERR	PDP-10 opcode 000 not implemented (PC=0)
+9006255/librm2/fulnam.nbin	LOAD-OK	53
+9006255/librm2/gendir.nbin	LOAD-OK	53
+9006255/librm2/gl.nbin	ERR	PACKAGE GRPCHK NOT-FOUND!-ERRORS
+9006255/librm2/gnjfni.fbin	LOAD-OK	59
+9006255/librm2/gs.fbin	ERR	not applicable
+9006255/librm2/gshard.nbin	LOAD-OK	93
+9006255/librm2/gstard.nbin	LOAD-OK	111
+9006255/librm2/gstiml.fbin	LOAD-OK	111
+9006255/librm2/gsttyc.fbin	LOAD-OK	98
+9006255/librm2/haverf.nbin	ERR	READ-ERROR-IN-FLOAD haverf.nbin at 1423: list index out of range
+9006255/librm2/helpat.nbin	ERR	READ-ERROR-IN-FLOAD helpat.nbin at 8892: list index out of range
+9006255/librm2/hist.nbin	LOAD-OK	123
+9006255/librm2/histor.nbin	ERR	PDP-10 opcode 000 not implemented (PC=0)
+9006255/librm2/hosts.fbin	LOAD-OK	60
+9006255/librm2/hptek.fbin	LOAD-OK	54
+9006255/librm2/iot8.nbin	LOAD-OK	54
+9006255/librm2/itime.fbin	LOAD-OK	59
+9006255/librm2/kwic.fbin	LOAD-OK	60
+9006255/librm2/netrjs.fbin	LOAD-OK	173
+9006255/librm3/im_io.nbin	LOAD-OK	58
+9006255/librm3/imc.nbin	LOAD-OK	76
+9006255/librm3/imlac.nbin	LOAD-OK	56
+9006255/librm3/infass.nbin	LOAD-OK	59
+9006255/librm3/inferi.fbin	LOAD-OK	79
+9006255/librm3/inquir.nbin	LOAD-OK	54
+9006255/librm3/inv.fbin	LOAD-OK	83
+9006255/librm3/ipck.fbin	LOAD-OK	56
+9006255/librm3/irsbas.fbin	LOAD-OK	67
+9006255/librm3/irsbch.nbin	LOAD-OK	156
+9006255/librm3/irscom.nbin	ERR	GVAL of unassigned atom: F
+9006255/librm3/irsgrf.nbin	ERR	READ-ERROR-IN-FLOAD irsgrf.nbin at 2062: list index out of range
+9006255/librm3/irsmak.fbin	ERR	GVAL of unassigned atom: IRVDAS
+9006255/librm3/irsupd.fbin	LOAD-OK	153
+9006255/librm3/irsusr.fbin	LOAD-OK	142
+9006255/librm3/ist.nbin	ERR	READ-ERROR-IN-FLOAD ist.nbin at 2497: list index out of range
+9006255/librm3/its.fbin	LOAD-OK	68
+9006255/librm3/its.nbin	LOAD-OK	68
+9006255/librm3/jade.fbin	LOAD-OK	74
+9006255/librm3/jade.nbin	LOAD-OK	74
+9006255/librm3/jobass.fbin	LOAD-OK	74
+9006255/librm3/jobs.fbin	LOAD-OK	94
+9006255/librm3/l-m.nbin	LOAD-OK	63
+9006255/librm3/level.nbin	LOAD-OK	53
+9006255/librm3/lex.fbin	LOAD-OK	88
+9006255/librm3/lexer.nbin	LOAD-OK	53
+9006255/librm3/lines.fbin	LOAD-OK	56
+9006255/librm3/locks.nbin	LOAD-OK	76
+9006255/librm3/login.nbin	LOAD-OK	55
+9006255/librm3/lpicdm.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm3/lpictu.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm3/lsrhil.fbin	LOAD-OK	111
+9006255/librm3/lsrtns.fbin	LOAD-OK	58
+9006255/librm3/lsthck.nbin	LOAD-OK	55
+9006255/librm3/lup.fbin	LOAD-OK	139
+9006255/librm3/macros.fbin	LOAD-OK	68
+9006255/librm3/madman.fbin	LOAD-OK	128
+9006255/librm3/makduv.nbin	LOAD-OK	68
+9006255/librm3/maprim.fbin	LOAD-OK	98
+9006255/librm3/mclean.nbin	LOAD-OK	100
+9006255/librm3/mddata.nbin	LOAD-OK	61
+9006255/librm3/mddof.nbin	LOAD-OK	75
+9006255/librm3/mddump.nbin	LOAD-OK	80
+9006255/librm3/mdkill.nbin	LOAD-OK	67
+9006255/librm3/mdmake.nbin	LOAD-OK	67
+9006255/librm3/mdtype.nbin	LOAD-OK	63
+9006255/librm3/mfd.fbin	LOAD-OK	56
+9006255/librm3/mgprim.fbin	ERR	LVAL of unbound atom: TENEX
+9006255/librm3/migsmn.fbin	ERR	PACKAGES\.LOADED\.IN\.THE\.WRONG\.ORDER\.START\.OVER!-IMIGSMN
+9006255/librm3/mirbas.nbin	LOAD-OK	131
+9006255/librm3/mircom.nbin	ERR	PACKAGE MIRMAK NOT-FOUND!-ERRORS
+9006255/librm3/mirmak.nbin	ERR	PDP-10 bridge: cannot unmarshal type code 8191 yet
+9006255/librm3/misc01.nbin	LOAD-OK	68
+9006255/librm3/mlearn.fbin	LOAD-OK	145
+9006255/librm3/mlearn.nbin	ERR	PACKAGE NMNEME NOT-FOUND!-ERRORS
+9006255/librm3/mload.nbin	ERR	PACKAGE DUMMY NOT-FOUND!-ERRORS
+9006255/librm3/mneme.fbin	LOAD-OK	118
+9006255/librm3/mneme.nbin	LOAD-OK	118
+9006255/librm3/mnsalv.fbin	LOAD-OK	70
+9006255/librm3/monitr.nbin	LOAD-OK	71
+9006255/librm3/morph.fbin	ERR	PACKAGE MACROS NOT-FOUND!-ERRORS
+9006255/librm3/morph.nbin	LOAD-OK	116
+9006255/librm3/mparse.nbin	LOAD-OK	113
+9006255/librm3/mrkmak.nbin	LOAD-OK	62
+9006255/librm3/msdtp.fbin	ERR	MCALL NEWTYP: no bridge for this entry yet
+9006255/librm3/msgirs.nbin	ERR	PACKAGE M.DAC NOT-FOUND!-ERRORS
+9006255/librm3/msgsys.nbin	ERR	PACKAGE M.DAC NOT-FOUND!-ERRORS
+9006255/librm3/mtprim.fbin	LOAD-OK	97
+9006255/librm3/mudcal.fbin	LOAD-OK	178
+9006255/librm3/mudirs.nbin	ERR	GVAL of unassigned atom: F
+9006255/librm3/mudtec.fbin	LOAD-OK	84
+9006255/librm3/ndired.nbin	LOAD-OK	101
+9006255/librm3/netftp.fbin	LOAD-OK	74
+9006255/librm3/neticp.fbin	LOAD-OK	55
+9006255/librm3/netwrk.nbin	ERR	PACKAGE GSYS NOT-FOUND!-ERRORS
+9006255/librm3/newstr.nbin	LOAD-OK	54
+9006255/librm3/nirs.fbin	ERR	PACKAGE COMDAC NOT-FOUND!-ERRORS
+9006255/librm3/now.fbin	LOAD-OK	59
+9006255/librm3/nstr.nbin	LOAD-OK	57
+9006255/librm3/nunc.fbin	LOAD-OK	53
+9006255/librm3/oops.nbin	LOAD-OK	58
+9006255/librm4/p-item.fbin	LOAD-OK	66
+9006255/librm4/pages.fbin	LOAD-OK	55
+9006255/librm4/parsed.nbin	LOAD-OK	62
+9006255/librm4/parsej.nbin	ERR	READ-ERROR-IN-FLOAD parsej.nbin at 802: list index out of range
+9006255/librm4/pen.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm4/penup.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm4/period.nbin	LOAD-OK	95
+9006255/librm4/pic.nbin	ERR	ERROR
+9006255/librm4/pic_or.nbin	LOAD-OK	55
+9006255/librm4/pinfo.nbin	LOAD-OK	58
+9006255/librm4/piosub.fbin	LOAD-OK	60
+9006255/librm4/plotcl.nbin	LOAD-OK	125
+9006255/librm4/plotso.fbin	ERR	LOOKUP/INSERT need a STRING or ATOM
+9006255/librm4/pmfree.fbin	LOAD-OK	54
+9006255/librm4/ppmap.nbin	LOAD-OK	59
+9006255/librm4/prtuti.fbin	ERR	PACKAGE CHAN NOT-FOUND!-ERRORS
+9006255/librm4/psampl.nbin	LOAD-OK	55
+9006255/librm4/qput.fbin	LOAD-OK	57
+9006255/librm4/queue.fbin	LOAD-OK	60
+9006255/librm4/rb.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm4/rfc713.fbin	ERR	LOOKUP/INSERT need a STRING or ATOM
+9006255/librm4/rjschn.nbin	ERR	UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION!-ERRORS
+9006255/librm4/rjscmd.nbin	ERR	UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION!-ERRORS
+9006255/librm4/rjscrd.nbin	ERR	UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION!-ERRORS
+9006255/librm4/rjsdat.nbin	LOAD-OK	53
+9006255/librm4/rjsjob.nbin	LOAD-OK	72
+9006255/librm4/rjsret.nbin	ERR	UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION!-ERRORS
+9006255/librm4/rjstel.nbin	ERR	READ-ERROR-IN-FLOAD rjstel.nbin at 12007: list index out of range
+9006255/librm4/rjsuti.nbin	ERR	READ-ERROR-IN-FLOAD rjsuti.nbin at 7913: list index out of range
+9006255/librm4/rlsdic.nbin	LOAD-OK	82
+9006255/librm4/rlsloo.nbin	LOAD-OK	57
+9006255/librm4/rlsstr.nbin	LOAD-OK	53
+9006255/librm4/rqfile.fbin	ERR	PACKAGE LIBDAT NOT-FOUND!-ERRORS
+9006255/librm4/rspars.fbin	LOAD-OK	57
+9006255/librm4/s-to-6.nbin	LOAD-OK	54
+9006255/librm4/scope.nbin	ERR	READ-ERROR-IN-FLOAD scope.nbin at 1559: list index out of range
+9006255/librm4/scr.fbin	LOAD-OK	94
+9006255/librm4/script.nbin	LOAD-OK	57
+9006255/librm4/sdm.fbin	LOAD-OK	115
+9006255/librm4/sdmsym.fbin	LOAD-OK	94
+9006255/librm4/sendms.nbin	LOAD-OK	59
+9006255/librm4/skip.fbin	LOAD-OK	64
+9006255/librm4/smcod.nbin	LOAD-OK	69
+9006255/librm4/smms.nbin	ERR	USE-DEFER: entry undefined after load
+9006255/librm4/smp.fbin	LOAD-OK	126
+9006255/librm4/sortob.nbin	ERR	READ-ERROR-IN-FLOAD sortob.nbin at 1597: list index out of range
+9006255/librm4/squoze.nbin	ERR	ENTRY SQUOZE ALREADY-USED-ELSEWHERE!-ERRORS
+9006255/librm4/stdmst.nbin	LOAD-OK	53
+9006255/librm4/stink.fbin	LOAD-OK	58
+9006255/librm4/stk.nbin	LOAD-OK	61
+9006255/librm4/str.fbin	LOAD-OK	62
+9006255/librm4/swchar.fbin	LOAD-OK	91
+9006255/librm4/symbol.fbin	ERR	GVAL of unassigned atom: F
+9006255/librm4/systat.nbin	ERR	READ-ERROR-IN-FLOAD systat.nbin at 537: list index out of range
+9006255/librm4/tailor.fbin	ERR	GVAL of unassigned atom: F
+9006255/librm4/temhak.fbin	LOAD-OK	54
+9006255/librm4/temhlp.fbin	LOAD-OK	67
+9006255/librm4/tenxio.nbin	LOAD-OK	93
+9006255/librm4/timfcn.fbin	LOAD-OK	88
+9006255/librm4/tn.nbin	ERR	PDP-10 opcode 000 not implemented (PC=0)
+9006255/librm4/tokens.nbin	LOAD-OK	55
+9006255/librm4/tomem.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm4/tr.nbin	ERR	PACKAGE PEN NOT-FOUND!-ERRORS
+9006255/librm4/transl.fbin	ERR	ENTRY TRANSLATE ALREADY-USED-ELSEWHERE!-ERRORS
+9006255/librm4/tree.nbin	LOAD-OK	63
+9006255/librm4/tscrip.nbin	ERR	ENTRY TELL ALREADY-USED-ELSEWHERE!-ERRORS
+9006255/librm4/tstate.nbin	LOAD-OK	63
+9006255/librm4/tty.fbin	LOAD-OK	61
+9006255/librm4/txtuti.fbin	LOAD-OK	55
+9006255/librm4/ugrf.nbin	ERR	LOOKUP/INSERT need a STRING or ATOM
+9006255/librm4/ulist.fbin	LOAD-OK	67
+9006255/librm4/undecl.nbin	LOAD-OK	59
+9006255/librm4/update.nbin	ERR	PACKAGE PIC NOT-FOUND!-ERRORS
+9006255/librm4/uvbyte.fbin	LOAD-OK	53
+9006255/librm4/uvhack.fbin	LOAD-OK	54
+9006255/librm4/uvstc.nbin	ERR	READ-ERROR-IN-FLOAD uvstc.nbin at 6972: list index out of range
+9006255/librm4/vctman.fbin	LOAD-OK	57
+9006255/librm4/vctsrc.nbin	LOAD-OK	53
+9006255/librm4/vll-da.nbin	ERR	UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION!-ERRORS
+9006255/librm4/vsort.nbin	LOAD-OK	54
+9006255/librm4/when.nbin	LOAD-OK	89
+9006255/librm4/x_uti.nbin	LOAD-OK	63
+9006255/librm4/xgedit.fbin	LOAD-OK	109
+9006255/librm4/xuname.nbin	ERR	ENTRY XUNAME ALREADY-USED-ELSEWHERE!-ERRORS
+9006255/libtnx/datime.nbin	LOAD-OK	57
+9006255/libtnx/pages.fbin	LOAD-OK	55
+9006255/madman/agc.nbin	LOAD-OK	222
+9006255/madman/alist.nbin	LOAD-OK	229
+9006255/madman/alistc.nbin	LOAD-OK	55
+9006255/madman/asylum.nbin	ERR	FILE-NOT-FOUND
+9006255/madman/gfpage.nbin	LOAD-OK	53
+9006255/madman/index.nbin	LOAD-OK	53
+9006255/madman/lists.nbin	LOAD-OK	54
+9006255/madman/madman.nbin	ERR	FILE-NOT-FOUND
+9006255/madman/mchomp.nbin	LOAD-OK	223
+9006255/madman/mfixup.nbin	LOAD-OK	57
+9006255/madman/mgc.nbin	LOAD-OK	56
+9006255/madman/mpfind.nbin	LOAD-OK	57
+9006255/madman/mrandm.nbin	LOAD-OK	61
+9006255/madman/nmhack.nbin	LOAD-OK	221
+9006255/mbprog/assem.fbin	ERR	undefined function / unassigned atom: SQUOZE
+9006255/mbprog/assem.nbin	ERR	FILE-NOT-FOUND
+9006255/mbprog/bigpri.nbin	LOAD-OK	56
+9006255/mbprog/blt.nbin	LOAD-OK	53
+9006255/mbprog/buf.nbin	LOAD-OK	131
+9006255/mbprog/bufcrf.nbin	LOAD-OK	57
+9006255/mbprog/celest.nbin	ERR	PDP-10 opcode 000 not implemented (PC=40000)
+9006255/mbprog/chkadr.nbin	LOAD-OK	91
+9006255/mbprog/clean.nbin	LOAD-OK	77
+9006255/mbprog/coder.nbin	LOAD-OK	58
+9006255/mbprog/consol.nbin	LOAD-OK	54
+9006255/mbprog/corblk.nbin	LOAD-OK	55
+9006255/mbprog/count.nbin	LOAD-OK	53
+9006255/mbprog/cpyfil.fbin	LOAD-OK	53
+9006255/mbprog/critic.nbin	LOAD-OK	105
+9006255/mbprog/data.fbin	LOAD-OK	58
+9006255/mbprog/datime.nbin	LOAD-OK	57
+9006255/mbprog/ddt.nbin	LOAD-OK	57
+9006255/mbprog/demon.nbin	ERR	FILE-NOT-FOUND
+9006255/mbprog/dir.nbin	ERR	FILE-NOT-FOUND
+9006255/mbprog/dirhak.nbin	LOAD-OK	65
+9006255/mbprog/dow.nbin	LOAD-OK	53
+9006255/mbprog/dragan.nbin	LOAD-OK	111
+9006255/mbprog/dragit.nbin	ERR	PACKAGE FORMAT NOT-FOUND!-ERRORS
+9006255/mbprog/dummy.nbin	LOAD-OK	53
+9006255/mbprog/erorc2.nbin	LOAD-OK	55
+9006255/mbprog/fft.nbin	LOAD-OK	56
+9006255/mbprog/fixup.fbin	LOAD-OK	54
+9006255/mbprog/fmacro.fbin	LOAD-OK	55
+9006255/mbprog/fmacro.nbin	LOAD-OK	55
+9006255/mbprog/fold.fbin	LOAD-OK	53
+9006255/mbprog/format.nbin	LOAD-OK	74
+9006255/mbprog/ftpusr.fbin	LOAD-OK	68
+9006255/mbprog/gc.nbin	LOAD-OK	60
+9006255/mbprog/geom.nbin	ERR	READ-ERROR-IN-FLOAD geom.nbin at 6762: list index out of range
+9006255/mbprog/hash.fbin	LOAD-OK	53
+9006255/mbprog/hash.nbin	LOAD-OK	57
+9006255/mbprog/helpld.fbin	LOAD-OK	62
+9006255/mbprog/hosts.nbin	LOAD-OK	60
+9006255/mbprog/icp.fbin	LOAD-OK	55
+9006255/mbprog/itime.nbin	LOAD-OK	59
+9006255/mbprog/jcl.nbin	LOAD-OK	54
+9006255/mbprog/jobass.nbin	LOAD-OK	74
+9006255/mbprog/jobs.nbin	LOAD-OK	94
+9006255/mbprog/lines.nbin	LOAD-OK	56
+9006255/mbprog/lsrhil.nbin	LOAD-OK	111
+9006255/mbprog/lsrtns.nbin	LOAD-OK	58
+9006255/mbprog/macro.nbin	LOAD-OK	66
+9006255/mbprog/macros.nbin	LOAD-OK	68
+9006255/mbprog/mail.nbin	ERR	GVAL of unassigned atom: SYMBOL-CHRS
+9006255/mbprog/mfd.nbin	LOAD-OK	57
+9006255/mbprog/msub.fbin	ERR	GVAL of unassigned atom: F
+9006255/mbprog/netftp.nbin	LOAD-OK	74
+9006255/mbprog/now.nbin	LOAD-OK	59
+9006255/mbprog/pages.nbin	LOAD-OK	55
+9006255/mbprog/pck.fbin	ERR	not applicable
+9006255/mbprog/pcond.fbin	LOAD-OK	54
+9006255/mbprog/pmap.fbin	LOAD-OK	82
+9006255/mbprog/poster.nbin	LOAD-OK	60
+9006255/mbprog/releas.nbin	LOAD-OK	53
+9006255/mbprog/scr.nbin	ERR	FILE-NOT-FOUND
+9006255/mbprog/scrcrf.nbin	LOAD-OK	58
+9006255/mbprog/sdml.fbin	ERR	READ-ERROR-IN-FLOAD sdml.fbin at 5077: RSUBR needs a VECTOR [code name decl ...]
+9006255/mbprog/skyfan.nbin	LOAD-OK	167
+9006255/mbprog/sortx.nbin	LOAD-OK	53
+9006255/mbprog/symbol.nbin	ERR	GVAL of unassigned atom: F
+9006255/mbprog/temhak.fbin	ERR	FILE-NOT-FOUND
+9006255/mbprog/timfcn.nbin	LOAD-OK	90
+9006255/mbprog/transl.nbin	LOAD-OK	72
+9006255/mbprog/tty.nbin	LOAD-OK	61
+9006255/mbprog/uv-s.nbin	LOAD-OK	55
+9006255/mbprog/vctman.fbin	LOAD-OK	57
+9006255/mprog/assem.nbin	ERR	undefined function / unassigned atom: SQUOZE
+9006255/mprog1/demcls.nbin	ERR	READ-ERROR-IN-FLOAD demcls.nbin at 1647: list index out of range
+9006255/mprog2/histor.nbin	ERR	PDP-10 opcode 000 not implemented (PC=0)
+9006255/mprog2/uvhack.nbin	LOAD-OK	54
+9006255/mudbug/debugr.fbin	LOAD-OK	67
+9006255/mudbug/edit.fbin	LOAD-OK	87
+9006255/muddle/elmer.fbin	LOAD-OK	59
+9006255/muddle/elmer.nbin	LOAD-OK	93
+9006255/ncompi/bittst.fbin	LOAD-OK	53
+9006255/ncompi/buildl.fbin	LOAD-OK	57
+9006255/ncompi/cacs.fbin	ERR	DECL violation: CHTYPE to AC does not satisfy its NEWTYPE DECL -- element 1 is `A, wanted <PRIMTYPE 
+9006255/ncompi/chkdcl.fbin	LOAD-OK	106
+9006255/ncompi/codgen.fbin	ERR	undefined function / unassigned atom: DISPATCH
+9006255/ncompi/comsub.fbin	LOAD-OK	71
+9006255/ncompi/mapgen.fbin	LOAD-OK	82
+9006255/ncompi/newrep.fbin	LOAD-OK	93
+9006255/ncompi/spcgen.fbin	LOAD-OK	54
+9006255/ncompi/strgen.fbin	ERR	GVAL of unassigned atom: TEMPLATE-NTH
+9006255/ncompi/varana.fbin	LOAD-OK	67
+9006260/btb/mudref.nbin	LOAD-OK	56
+9006260/btb/nt.nbin	LOAD-OK	54
+9006260/btb/ophack.nbin	LOAD-OK	56
+9006260/btb/primhk.nbin	LOAD-OK	54
+9006260/btb/sqhack.nbin	LOAD-OK	53
+9006260/clr/atosq.nbin	LOAD-OK	53
+9006260/clr/byter.nbin	LOAD-OK	56
+9006260/clr/itsex.nbin	LOAD-OK	54
+9006260/clr/mudref.nbin	LOAD-OK	54
+9006260/clr/subrad.nbin	LOAD-OK	56
+9006260/combat/privat.nbin	LOAD-OK	66

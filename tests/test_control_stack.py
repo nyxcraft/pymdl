@@ -1,5 +1,5 @@
-"""The ch16 control stack, as the MDL 55 image has it (witnessed 2026-08-15,
-docs/reports/2026-08-15-fresh-gap-analysis.md): a FRAME per pending EVAL of
+"""The ch16 control stack, as the MDL 55 image has it (witnessed
+2026-08-15): a FRAME per pending EVAL of
 a structured object, per SUBR/FSUBR application and per ERROR/LISTEN level;
 no frame of its own for a FUNCTION application; internally-detected errors
 enter a level-2 LISTEN with the stack live, and ERRET's value becomes the

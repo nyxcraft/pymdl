@@ -1270,7 +1270,7 @@ def test_read_macro_repeat_and_splice():
 
 
 def test_read_table_fix_alias_keeps_original_char():
-    # Regression (docs/reports/2026-06-29-readtable-fix-entry-...): a read-table
+    # Regression: a read-table
     # built from FIX entries classifies characters but must keep each character's
     # identity.  A table of all <ASCII A> makes every char a constituent, so
     # ".INSERT" reads as the single ATOM .INSERT (not "AAAAAAA").

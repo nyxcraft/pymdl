@@ -19,7 +19,7 @@ something the docs mention requires it.
 
 `tests/pdp10census.py` wraps the emulator's production entry points and
 records which tests reach them.  Full output:
-`reports/2026-08-18-pdp10-dependency-census.txt`.
+a census of every emulator entry the suite reaches.
 
 **98 of 811 tests (12%), in 7 files, every one about era artifacts or the
 machine itself.**  `test_eval`, `test_phase*`, `test_corpus` and the Zork
@@ -99,8 +99,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
 - ~~A Python code slot for RSUBRs~~ -- **already exists.**  `<PYCODE>` and
   `<PYDEFINE>` (`subrs/embed.py`) install a Python callable as a genuine ch19
   RSUBR, and the engine needed no change: `eval.apply` already dispatches
-  through the code slot
-  (`reports/2026-08-18-round48-the-compiler-back-end-already-existed.md`).
+  through the code slot.
 - **The front end exists too, for a subset.**  `pymdl/pycomp.py` compiles
   constants, a self-evaluating ATOM, `.X`, `,X`, COND, calls, and (round 50)
   PROG/REPEAT/SET/RETURN/AGAIN with a scope-stack local model, and (round 51)
@@ -126,7 +125,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   forms, `FUNCTION` and `QUOTE` recognised as PURE FSUBRs and therefore
   compile-time constants, and `#DECL` **enforced** -- `enforce_decl` is True by
   default, so skipping DECLs would have silently given the era's CAREFUL-off
-  behaviour (`reports/2026-08-19-round52-era-parity-coverage.md`).
+  behaviour.
 - **Measured against a PROGRAM, not a bar: 61.7% of 1977 Zork.**  Round 53
   pointed the compiler at the game's 355 FUNCTIONs, which put the 14/14 sample
   result in proportion -- real code started at **11.3%**.  The refusal histogram
@@ -137,8 +136,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   whole-game differential playthrough BYTE-IDENTICAL to interpreted at 219
   FUNCTIONs compiled.  Two mis-compiles surfaced that the sample bar could not
   reach: a dropped OBLIST (`,LOOK!-WORDS` read as `,LOOK`) and the
-  UNSPECIAL-locals divergence biting a real FUNCTION
-  (`reports/2026-08-19-round53-real-code-coverage.md`).
+  UNSPECIAL-locals divergence biting a real FUNCTION.
 - **67.3% after round 55.**  A `#DECL` inside a PROG/REPEAT body had been
   compiled as a VALUE (refused as a "retyped LIST literal" -- a message naming
   the wrong thing); `,.X`, a GVAL whose ATOM is computed, now compiles; and the
@@ -147,8 +145,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   reimplemented.  A first attempt also DECL-checked a PROG's bindings at entry,
   which the interpreter does not do -- it checks later `<SET>`s -- and that
   broke Zork's LEX until the whole-game differential and
-  `probes/pycomp_bisect.py` named it
-  (`reports/2026-08-19-round55-special-is-not-the-unlock.md`).
+  `probes/pycomp_bisect.py` named it.
 - **A SECOND corpus, and 69.3% / 66.1%.**  Zork ran INTERPRETED, so measuring a
   compiler only against it flatters whatever the compiler already does.  MDLLIB
   SHIPPED compiled, and `tests/test_pycomp_mdllib.py` measures it: it started
@@ -158,8 +155,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   it is simply read at run time from the binding stack, as interpreted code does
   and as era-compiled code does for a SPECIAL.  131 mdllib refusals against 4 in
   Zork.  With free reads/writes and a computed `.<form>` LVAL, mdllib reached
-  **66.1%** and Zork **69.3%**
-  (`reports/2026-08-19-round56-the-second-corpus.md`).
+  **66.1%** and Zork **69.3%**.
 - **Compiled code is now RUN, not just accepted.**  `PYMDL_PYCOMPILE_ALL=1`
   makes DEFINE compile every FUNCTION, turning any suite that exercises MDL into
   a correctness bar; `PYMDL_PYCOMPILE_ONLY` and `PYMDL_PYCOMPILE_LOG` make a
@@ -177,10 +173,7 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   What remains is wiring into `<USE "COMPILE">` with a RECORD file, which is a
   design decision rather than a gap: that interface currently drives the era
   compiler and both bars depend on it, so the native and authentic paths have
-  to be given a way to coexist
-  (`reports/2026-08-18-round49-the-transpiler-front-end.md`,
-  `reports/2026-08-19-round50-prog-repeat-and-the-local-model.md`,
-  `reports/2026-08-19-round57-running-what-we-compiled.md`).
+  to be given a way to coexist.
 - **Known compiled-vs-interpreted divergences, era-correct and tested as
   decisions rather than left as surprises.**  None is a gap.md entry: they are
   what compiling means.

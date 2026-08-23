@@ -136,7 +136,7 @@ def s_rest(interp, args):
     if isinstance(o, _STRUCT):
         # MDL 55 lets REST reach exactly the end and refuses to go past it
         # (OUT-OF-BOUNDS); clamping instead let walkers run off quietly (the
-        # oracle's first run, docs/reports/2026-08-11-rest-past-the-end...).
+        # oracle's first run).
         # A circular LIST has every finite REST (ch7.8.1).
         if n < 0 or not _rest_in_bounds(o, n):
             raise MDLError(_E_RANGE, o)
@@ -241,7 +241,7 @@ def s_get(interp, args):
         from .assoc import getprop
         return getprop(interp, o, ind, args[2] if len(args) > 2 else None)
     # an out-of-range index into a REAL structure is OUT-OF-BOUNDS in MDL 55,
-    # not an association miss (docs/reports/2026-08-11-get-out-of-range...);
+    # not an association miss;
     # only a NON-structured first argument reads the association (above).
     i = _index(ind)
     if isinstance(o, T.String):
@@ -427,7 +427,7 @@ def s_substruc(interp, args):
     # would just come back short.  Reaching exactly the end is legal both
     # ways round -- <SUBSTRUC "AB" 0 2> and <SUBSTRUC "AB" 2 0> are "AB" and
     # "" -- and only going past it is the error.  Same missing check as REST
-    # and GET had (docs/reports/2026-08-11-rest-past-the-end...).
+    # and GET had.
     if rest < 0 or amount < 0 or rest + amount > _len(o):
         raise MDLError(_E_RANGE, o)
     # the destination must be the SAME PRIMTYPE as the source: MDL 55 refuses

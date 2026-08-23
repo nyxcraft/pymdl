@@ -96,6 +96,12 @@ def zork_1977():
 # one of these is an assembly instruction (part of a <TITLE>'d routine), not
 # game code -- skip it; the routine is supplied by a pymac.  Ambiguous heads
 # that are ALSO high-level MDL (OR/SETG/COND/STRING) are deliberately excluded.
+# NOTE: pymdl.loader.load_source is the blessed resilient loader now, and this
+# table plus _load_source_file could migrate onto it.  Deliberately not done:
+# it touches the heavily-tested game load, and the host-loader request that
+# produced load_source explicitly left this migration out of scope.  The
+# residual is here rather than in a report, because this is the file it is
+# about.
 ASM_OPS = frozenset("""
 TITLE DECLARE INTERNAL-ENTRY ENTRY MQUOTE PQUOTE RGLOC GLOC SIXBIT ASCII
 TYPE-WORD TYPE-CODE STIW MCALL DPUSH

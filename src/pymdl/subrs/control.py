@@ -870,7 +870,7 @@ def _do_map(interp, args, by_rest):
                     # SEGMENT over the argument, so an unsteppable one is
                     # ILLEGAL-SEGMENT.  MDL 55 (2026-08-16):
                     # <MAPF ,LIST ,LENGTH '(1) 0> is ILLEGAL-SEGMENT MAPF, and
-                    # MAPR the same (reports/...-round27-the-surplus-sweep.md)
+                    # MAPR the same
                     who = "MAPR" if by_rest else "MAPF"
                     e = MDLError("ILLEGAL-SEGMENT", T.Atom(who))
                     e._era_args = [T.Atom("ILLEGAL-SEGMENT", "ERRORS"),

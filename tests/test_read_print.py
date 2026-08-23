@@ -1,5 +1,5 @@
 """Round 6 of the fix arc: reader/printer forms as the MDL 55 image has them
-(witnessed 2026-08-15, reports/2026-08-15-round6-read-print.md)."""
+(witnessed 2026-08-15)."""
 import io
 
 import pytest

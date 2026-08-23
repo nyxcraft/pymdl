@@ -3,8 +3,7 @@
 `tests/data/oracle/corpus*.mdl` are 710 self-contained MDL expressions, one per
 line, written to be asked of MDL 55 under apsim and of pymdl, and compared.
 That comparison is what produced a lot of what the suite asserts elsewhere --
-error banners, argument arities, value shapes -- and the differences worth
-keeping are written up in `docs/reports/`.
+error banners, argument arities, value shapes.
 
 BE CLEAR ABOUT WHAT THIS IS.  The era answers were never recorded form by form,
 and the oracle machine is a separate project (`~/mdl/src/mdl55`), so this file

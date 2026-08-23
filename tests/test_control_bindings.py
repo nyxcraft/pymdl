@@ -1,7 +1,7 @@
 """Round 4 of the fix arc: the INTERRUPTS bindings, BIND, NOT-IN-PROG,
 THIS-PROCESS, cross-process transfers, CHTYPE among the stack types, the
 "GC" occurrence, OFF's NOT-HANDLED -- as the MDL 55 image has them
-(witnessed 2026-08-15, reports/2026-08-15-round4-control-bindings.md)."""
+(witnessed 2026-08-15)."""
 import io
 
 import pytest

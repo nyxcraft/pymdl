@@ -161,8 +161,7 @@ def s_fix(interp, args):
     ARITH MBD092's BFIX drops fraction bits with an ARITHMETIC right
     shift of the two's-complement float, which rounds toward negative
     infinity by construction (<FIX -3.7> is -4).  The differential
-    oracle's first run caught pymdl truncating toward zero
-    (docs/reports/2026-08-11-fix-truncates-toward-zero...)."""
+    oracle's first run caught pymdl truncating toward zero."""
     import math
     v, _ = _num(args[0])
     return T.Fix(wrap_fix(math.floor(v)))

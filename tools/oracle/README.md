@@ -56,7 +56,7 @@ interpreter after every error, and would silently lose it.
 ### What it found the first time it ran
 
 All four are fixed and verified; the reports carry the reasoning
-and the RESOLVED notes (`docs/reports/2026-08-11-*`).
+and the RESOLVED notes.
 
 105 expressions, 96 agreeing, 6 refused by both, and three real
 divergences — plus a fourth found by sweeping the neighbours afterwards:

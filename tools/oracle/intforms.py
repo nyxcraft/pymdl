@@ -3,8 +3,7 @@
 `errforms.py` asks what one SUBR rejects; `valforms.py` asks what one SUBR
 answers.  Both generate from appendix 2's signatures, so both are blind to
 the same thing: an answer that depends on TWO mechanisms meeting.  That is
-the boundary `reports/2026-08-16-how-the-84-were-closed.md` names as
-unprobed, and this is the first pass at it.
+the boundary the gap arc named as unprobed, and this is the first pass at it.
 
 Feed the output to `errsweep.py` as with the other two, in batches -- one
 form that drops a listener into level 2 answers that level to everything

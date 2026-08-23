@@ -10,7 +10,7 @@ so none of them can write down
 head that is not applicable at all.  Everything that happens BEFORE a SUBR is
 reached went unprobed for months, and when six such forms were finally tried
 by hand (2026-08-18) five of them differed, one by leaking a Python
-IndexError into MDL.  See reports/2026-08-18-round46-*.
+IndexError into MDL.
 
 The cross product is small, which is the point: three argument counts by a
 literal of each type is a few dozen forms and covers the whole dispatch

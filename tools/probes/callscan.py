@@ -1,6 +1,6 @@
 """Which ITS .CALL names the corpus binaries use, and which are reachable.
 
-The corpus sweep (reports/2026-08-14-corpus-binary-sweep.md) LOADED all 749
+The corpus sweep LOADED all 749
 unique binaries and none stopped on an unbridged .CALL -- but a load never
 runs the code, so that said nothing about the call sites themselves.  They
 are readable statically: an ITS .CALL site is
@@ -29,8 +29,15 @@ sys.path.insert(0, os.path.join(
 from pymdl import its36                                    # noqa: E402
 
 ROOT = os.path.expanduser("~/mdl-1971-1987/mdl")
-TSV = os.path.expanduser(
-    "~/pymdl/docs/reports/2026-08-14-corpus-binary-sweep.tsv")
+# The sweep's data, beside its consumer.  (It used to sit in docs/reports and
+# be reached by an absolute ~/pymdl path -- which is not a path a checkout can
+# rely on.)  It records the status of all 749 unique .nbin/.fbin in the
+# archive, deduplicated by content from 1619 files: 470 load clean, ~264 want
+# companion packages absent from their own tree, 2 QUIT at load as the era
+# does, 10 stop at machine level without their libraries, 1 names a diagnostic
+# -- and ZERO stop on an unbridged interpreter service or .CALL.
+TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                   "corpus-binary-sweep.tsv")
 SETZ = 0o400000000000
 W18 = (1 << 18) - 1
 

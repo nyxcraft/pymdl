@@ -1136,8 +1136,8 @@ def _qlook_versions(dirpath, fn1, want):
     its TRAILING DIGITS compared as a right-adjusted SIXBIT word, with the
     peeled alpha tail as tiebreak, and an FN2 with NO digits ranks LEAST for
     `>` and GREATEST for `<` -- so `UNLINK >` really does resolve to UNLINK
-    PLAN in a directory holding only that (reports/2026-08-15-its-semantics-
-    from-the-sweep.md).  Returns the chosen path, or None."""
+    PLAN in a directory holding only that.  Returns the chosen path, or
+    None."""
     import os
     import re as _re
     try:

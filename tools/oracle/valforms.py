@@ -1,8 +1,8 @@
 """Generate LEGAL calls, to compare VALUES rather than error banners.
 
 `errforms.py` probes what the 55 REJECTS.  This probes what it ANSWERS --
-the other half, and the half `reports/2026-08-16-how-the-84-were-closed.md`
-names as unprobed: a SUBR that returns the wrong value agrees with the 55 as
+the other half, and the half the gap arc named as unprobed: a SUBR that
+returns the wrong value agrees with the 55 as
 far as the error battery can tell.
 
 Feed the output to `errsweep.py` exactly as with the error battery; its

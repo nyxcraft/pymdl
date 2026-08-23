@@ -1,6 +1,5 @@
 """Round 7 of the fix arc: the MACRO shape and its expansion environment
-(ch17.2), as the MDL 55 image has them (witnessed 2026-08-15,
-reports/2026-08-15-round7-macros.md)."""
+(ch17.2), as the MDL 55 image has them (witnessed 2026-08-15)."""
 import io
 import pytest
 

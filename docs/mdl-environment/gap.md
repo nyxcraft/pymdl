@@ -1,7 +1,7 @@
 # Gaps — what is still functionally different
 
 Current differences only, one bullet each; everything else is in
-`docs/reports/` (start with `2026-08-16-how-the-84-were-closed.md`).
+the commit history.
 
 This file is one axis -- whether the OBSERVABLES match the era.  What still
 runs through the PDP-10 compatibility layer rather than natively is the other,
@@ -65,8 +65,7 @@ tracked in `native.md`.
   into a job's ADDRESS SPACE; this engine's address space is Python objects
   and it has no inferior jobs, so there is nothing for the image to be loaded
   into.  The other 24 ITS calls the corpus uses are bridged
-  (reports/2026-08-18-round45-the-iot-family.md,
-  `tools/probes/callscan.py`).
+  (`tools/probes/callscan.py`).
 - A SAVE taken with OPAQUE code active resumes in-boot through the parked
   world, but after a REBOOT restores the world without the program: `<SAVE>`
   never returns its second time, so a `<COND (<=? <SAVE .F> "SAVED"> ...)>`
@@ -76,6 +75,4 @@ tracked in `native.md`.
   such condition to imitate (ITS saved the address space, control stack
   included), erroring at save time would break callers harder than the
   degraded restore does and would break the in-boot case that works, and no
-  program in the archive saves from an opaque position
-  (reports/2026-08-15-save-usage-census.md,
-  reports/2026-08-18-round43-the-restore-that-says-so.md).
+  program in the archive saves from an opaque position.

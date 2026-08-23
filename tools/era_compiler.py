@@ -11,8 +11,7 @@ tree, loads it the way its own load file does, and hands it a function.
     python tools/era_compiler.py --stage-only    # just build the tree
     python tools/era_compiler.py --root DIR      # stage somewhere specific
 
-Everything it needs is outside the repo (see docs/reports/2026-08-07-era-
-compiler-recon.md); with those trees absent it exits 0 with a note.
+With the trees it needs absent it exits 0 with a note.
 
 What the staging has to reconcile, each learned the hard way:
 

@@ -7,9 +7,7 @@ argument POSITION while ``<SUBSTRUC "AB" "X">`` does not, BACK blames its
 SECOND argument even when the structure is what you got wrong, ``<EVAL>`` and
 ``<BYTE-SIZE>`` say WRONG-NUMBER-OF-ARGUMENTS where everything else says
 TOO-FEW-ARGUMENTS-SUPPLIED -- so the table is the record of what was seen.
-The battery that produced it comes from `tools/probes/errforms.py`, and the
-measurements are kept in
-`docs/reports/2026-08-16-error-banner-reference.md`.
+The battery that produced it comes from `tools/probes/errforms.py`.
 
 A SUBR named here is wrapped once at registration time, so SUBRs with no
 entry keep a call path with nothing added to it.
@@ -367,7 +365,6 @@ def _err(atom, who, obj=None):
 # `tools/probes/surplus.py` fills the gap: it takes valforms' already-agreeing
 # calls and appends one argument, so the baseline is known good and any
 # difference is about the COUNT alone.  Of 66 probes, 41 differed
-# (reports/2026-08-16-round27-the-surplus-sweep.md).
 #
 # The value is the greatest legal count, or (count, ATOM) where the 55 answers
 # something other than TOO-MANY-ARGUMENTS-SUPPLIED.  It does NOT follow from

@@ -1,6 +1,5 @@
 """Round 5 of the fix arc: argument validation and identity semantics as the
-MDL 55 image has them (witnessed 2026-08-15, reports/2026-08-15-round5-
-validation.md)."""
+MDL 55 image has them (witnessed 2026-08-15)."""
 import io
 
 import pytest

@@ -1,6 +1,6 @@
 """The association plumbing era code reaches through PUTPROP/GET (ch15.2.2,
 15.3, 21.5.1, appendix 5), as the MDL 55 image has it (witnessed
-2026-08-15, reports/2026-08-15-round3-associations.md)."""
+2026-08-15)."""
 import io
 
 import pytest
@@ -146,7 +146,6 @@ def test_a_boot_global_has_its_root_atom():
     # leave a global assigned with its atom in NO oblist -- which MDL has no
     # way to express, and which npck's DO-ENTRY reads as "interned somewhere
     # else": <USE "PP"> stopped with ENTRY NULL ALREADY-USED-ELSEWHERE.
-    # (reports/2026-08-16-round24-the-interaction-battery.md)
     ip = _ip()
     for name in ("INCHAN", "OUTCHAN", "NULL", "NULL-OBLIST", "SNM",
                  "THIS-PROCESS", "L-NOISY", "L-SEARCH-PATH"):

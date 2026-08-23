@@ -1,6 +1,6 @@
 """Round 9 of the fix arc: the environment manual's own packages, served
 from authentic era sources, and the two ch4 library rules (witnessed
-2026-08-16, reports/2026-08-16-round9-env-packages.md)."""
+2026-08-16)."""
 import io
 
 import pytest

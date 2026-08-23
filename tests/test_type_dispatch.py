@@ -1,6 +1,6 @@
 """EVALTYPE / APPLYTYPE / PRINTTYPE with a TYPE as *how* (ch6.4.4), as the
-MDL 55 image has them (witnessed 2026-08-15, reports/2026-08-15-round2-type-
-dispatch.md): "treat type just like the TYPE given as how"."""
+MDL 55 image has them (witnessed 2026-08-15): "treat type just like the
+TYPE given as how"."""
 import io
 
 import pytest
