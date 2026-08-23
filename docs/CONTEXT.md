@@ -12,7 +12,7 @@ Recreate MDL (MUDDLE) in Python and **run the original Zork**. "Be complete"
 
 1. Studied the archive at `/home/su-nkisseberth/muddle` — it's an MDL preservation
    repo (manuals + MDL-in-MDL interpreter + PDP-10 assembly + binaries).
-2. User chose: produce a **plan/spec first**, then build. → [PLAN.md](PLAN.md).
+2. User chose: produce a **plan/spec first**, then build.
 3. Goal sharpened to **"run Zork."**
 4. Key discovery: **no Zork source is in the muddle archive** — only
    `lcml/madadv.save`, a binary 36-bit MDL SAVE heap image.
@@ -51,7 +51,7 @@ Recreate MDL (MUDDLE) in Python and **run the original Zork**. "Be complete"
   pymdl's reader already treats CR/LF as whitespace, so preserving CR is safe for
   ordinary source loading.
 
-## Chosen approach (see PLAN.md for detail)
+## Chosen approach
 
 - **Route B (primary):** Python MDL interpreter + `FLOAD` the `zork-1` source.
 - **Route A (fallback):** decode the binary `madadv.save` — off the critical path.
@@ -62,7 +62,7 @@ Recreate MDL (MUDDLE) in Python and **run the original Zork**. "Be complete"
 
 Package `pymdl/`: `types`, `oblist`, `reader`, `printer`, `env`, `eval`,
 `subrs/`, `decl`, `gc`, `save` (fallback), `repl`, `zork`. Details in
-[PLAN.md §4](PLAN.md).
+the plan's route comparison (removed; see git history).
 
 ## Phases / milestones
 
