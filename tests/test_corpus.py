@@ -58,28 +58,22 @@ def test_dung_parses_with_brace_macro():
 
 
 def test_the_zork_slice_comes_from_the_repo_not_the_archive():
-    """`zork` must bind to tests/zork, not to whatever sits beside the repo.
+    """`zork` must be the vendored slice, never what sits beside the repo.
 
-    tools/_zorkpath searched ~/zork-archive BEFORE the vendored slice, so the
-    two tests that import it passed only when some earlier test had already
-    bound `zork` -- and when they lost that race they exercised the external
-    archive instead, or died on a version it happens not to carry
-    (zork-1977-12-15 has no py/load.py).  Run either file alone and it failed;
-    run the suite and it passed.  That is the worst kind of green.
+    This used to go through tools/_zorkpath, which searched ~/zork-archive
+    BEFORE tests/zork -- so the tests that imported it passed only when some
+    earlier test had already bound `zork`, and when they lost that race they
+    exercised the external archive, or died on a version it happens not to
+    carry.  Green by collection order.
 
-    PYMDL_ZORK still overrides, which is how a tool asks for the full matrix
-    that only the archive has.
+    The shim is gone: `tests/zork` is a package and `tests/` is on sys.path
+    under pytest and when a test is run as a script, so a plain `import zork`
+    finds the slice.  What is worth asserting is that it does.
     """
     import os
-    import subprocess
-    import sys
+    import zork
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    r = subprocess.run(
-        [sys.executable, "-c",
-         "import sys; sys.path.insert(0, %r); import _zorkpath; import zork;"
-         " print(zork.__file__)" % os.path.join(root, "tools")],
-        capture_output=True, text=True,
-        env=dict(os.environ, PYTHONPATH=os.path.join(root, "src")))
-    assert r.returncode == 0, r.stderr
-    where = r.stdout.strip()
+    where = os.path.abspath(zork.__file__)
     assert where.startswith(os.path.join(root, "tests", "zork")), where
+    # and the slice is complete enough to load a version
+    from zork.versions import import_version_module      # noqa: F401

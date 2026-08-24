@@ -79,7 +79,6 @@ def run(compiled):
     import io
     from pymdl import read
     from pymdl import eval as _ev
-    import _zorkpath                                  # noqa: F401
     from zork.versions import zork_1977
 
     from pymdl.subrs.builtins2 import pin_dskdate

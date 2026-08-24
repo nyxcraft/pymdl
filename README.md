@@ -63,7 +63,7 @@ PYTHONPATH=src python -m pytest -q          # the test suite
 # Zork is a program it runs.  Default location ~/zork-archive; set PYMDL_ZORK
 # to point elsewhere.  The suite carries only the slice it exercises, in
 # tests/zork (the 1977-12-15 game and one save image), so `pytest` needs
-# nothing external.  The dev tools reach the full corpus via tools/_zorkpath.
+# nothing external.  PYMDL_ZORK points the dev tools at the full corpus.
 
 # play the 1977-12-15 game (interactive: omit commands=)
 PYTHONPATH=src python -c "

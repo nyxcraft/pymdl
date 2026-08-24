@@ -25,7 +25,43 @@ from pymdl import eval as _ev                           # noqa: E402
 from pymdl import pycomp                                # noqa: E402
 from pymdl.env import MDLError                          # noqa: E402
 from pymdl.subrs.builtins2 import pin_dskdate           # noqa: E402
-import _zorkpath                                       # noqa: F401
+
+def _bind_zork():
+    """Bind the Zork corpus as `zork`.
+
+    This used to be tools/_zorkpath.py, imported by three tests as well.  The
+    tests never needed it: `tests/zork` is a package and `tests/` is on
+    sys.path both under pytest and when one of them is run as a script, so a
+    plain `import zork` finds the vendored slice.  A tool is the only caller
+    that is nowhere near it.
+
+    The archive directory is not NAMED zork, so putting its parent on
+    sys.path would not help; the package is bound to the name explicitly.
+    In-repo slice before the archive, because a bisector that silently used
+    whatever sits beside the repo would be bisecting the wrong program;
+    PYMDL_ZORK is how you ask for the full version matrix.
+    """
+    import importlib.util
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for d in (os.environ.get("PYMDL_ZORK"),
+              os.path.join(here, "tests", "zork"),
+              os.path.expanduser("~/zork-archive")):
+        if not d:
+            continue
+        init = os.path.join(d, "__init__.py")
+        if not (os.path.isfile(init)
+                and os.path.isfile(os.path.join(d, "versions.py"))):
+            continue
+        spec = importlib.util.spec_from_file_location(
+            "zork", init, submodule_search_locations=[d])
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["zork"] = mod
+        spec.loader.exec_module(mod)
+        return
+    raise SystemExit("no Zork corpus: set PYMDL_ZORK")
+
+
+_bind_zork()
 from zork.versions import zork_1977                     # noqa: E402
 
 CMDS = ["look", "S", "E", "open window", "enter", "take bottle", "take sack",

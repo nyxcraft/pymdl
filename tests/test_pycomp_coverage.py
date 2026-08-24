@@ -59,7 +59,6 @@ def _reason(exc):
 
 def main():
     verbose = "--verbose" in sys.argv
-    import _zorkpath                                  # noqa: F401
     from zork.versions import zork_1977
     sys.stderr.write("booting 1977 Zork...\n")
     interp, _report = zork_1977().load_zork(verbose=False)
@@ -119,7 +118,6 @@ def test_pycomp_accepts_zork_without_breaking():
     import pymdl
     from pymdl import pycomp
     from pymdl import types as T
-    import _zorkpath                                     # noqa: F401
     from zork.versions import zork_1977
     interp, _ = zork_1977().load_zork(verbose=False)
     ok = broke = refused = 0

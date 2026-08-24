@@ -22,7 +22,6 @@ held 154 files; with three left, the nesting said less than the word "tool".
 | `build_mdllib.py` | the setup step: runs the authentic LUP over the vendored packages to build the shipped system library | nothing |
 | `import_compiler_source.py` | imports a compiler module from the archive, recording where it came from | the archive |
 | `clean_mdl_environment.py` | regenerates the scanned manual's markdown from its OCR layer | nothing |
-| `_zorkpath.py` | binds `zork` for the tools that need the full version matrix.  In-repo slice first, `PYMDL_ZORK` overrides | nothing |
 | `corpus-binary-sweep.tsv` | callscan's dataset: every unique corpus binary and its load status, 1619 files deduplicated to 749 | -- |
 
     PYTHONPATH=src python3 tools/<name>.py
