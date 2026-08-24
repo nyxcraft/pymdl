@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # clusters: a boot gate in pkgsys testing for a Python type, a code slot that
 # could not be pickled, and a compiled call frozen against a pre-<ENTRY>
 # oblist.  Lower this number when it drops; a rise is a regression.
-COMPILED_BAR_FAILURES = 18
+COMPILED_BAR_FAILURES = 5
 
 
 @pytest.mark.comprehensive

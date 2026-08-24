@@ -151,6 +151,10 @@ def test_printtype_type_how_uses_the_builtin_printer():
     assert rep(ip, "<+ 2 2>") == "4"
 
 
+@pytest.mark.no_pycompile
+# EDIT installs the breakpoint by rewriting the FUNCTION's BODY.  A compiled
+# FF has no body to rewrite -- only a callable -- which is the same reason
+# the era could not step compiled code with DEBUGR or MEND.
 def test_edit_breakpoint_fires(monkeypatch):
     # env manual 3.2 BK: the breakpoint (a NEWTYPE BREAK of FORM with
     # <EVALTYPE BREAK FORM>, edit.mud) types **BREAK** and enters LISTEN;

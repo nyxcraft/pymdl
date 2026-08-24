@@ -1325,3 +1325,154 @@ def test_SET_yields_the_value_it_set_not_a_later_read():
     assert ev("<TWICE 1>") == "5"            # interpreted
     assert ev("<PYCOMPILE TWICE>") == "TWICE"
     assert ev("<TWICE 1>") == "5"            # ...and compiled
+
+
+def test_a_compiled_functions_arity_error_names_the_applier(monkeypatch):
+    """ch: an arity error blames the APPLIER, and compiling must not change it.
+
+    MDL 55 (2026-08-16) names only two: EVAL when a FORM was being evaluated,
+    APPLY for every path through the era's APPLY.  Interpreted, eval's
+    _dispatch_error does that.  Compiled, the check lives in the generated
+    prologue -- which cannot know which path reached it -- so it named the
+    FUNCTION and carried no era arguments at all.
+
+    The dispatcher refuses the call first now, as it always has for
+    interpreted FUNCTIONs.  Two things were wrong and both are fixed here: the
+    missing era arguments, and `apply` dropping `call_form` when it delegated
+    to an RSUBR's code slot, which made every compiled arity error say APPLY.
+    """
+    import io
+    import pytest
+    import pymdl
+    from pymdl.env import MDLError
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def blame(form):
+        with pytest.raises(MDLError) as e:
+            pymdl.evaluate_str(form, ip)
+        return e.value.message, [a.name for a in getattr(e.value, "_era_args", [])]
+
+    ip.out = io.StringIO()
+    assert up(pymdl.evaluate_str("<DEFINE ZA () 1>", ip)) == "ZA"
+    assert up(pymdl.evaluate_str("<TYPE ,ZA>", ip)) == "RSUBR"   # compiled
+    msg, args = blame("<ZA 5>")
+    assert msg == "TOO-MANY-ARGUMENTS-SUPPLIED"
+    assert args == ["TOO-MANY-ARGUMENTS-SUPPLIED", "EVAL"]
+    pymdl.evaluate_str("<DEFINE ZB (A) 1>", ip)
+    msg, args = blame("<ZB>")
+    assert args == ["TOO-FEW-ARGUMENTS-SUPPLIED", "EVAL"]
+    # ...and APPLY still says APPLY
+    msg, args = blame("<APPLY ,ZA 5>")
+    assert args == ["TOO-MANY-ARGUMENTS-SUPPLIED", "APPLY"]
+
+
+def test_a_compiled_SET_is_decl_checked_by_the_functions_own_decl(monkeypatch):
+    """The active FUNCTION's #DECL governs a SET, however the name is bound.
+
+    Two shapes compiled code let through, both TYPE-MISMATCH interpreted:
+
+      an inner PROG binds the name and has no #DECL of its own.  pycomp asked
+      the BINDING scope for a declaration, so the PROG hid the FUNCTION's.
+
+      the function does not bind the name at all -- a free SET of a declared
+      name.  That path went out through _setfree, which never consulted the
+      table.
+
+    The opposite direction is a different rule and still holds: a CALLER's
+    #DECL must not reach into a callee's own same-named local
+    (tests/test_spec_subrs.py).  That is across FRAMES; this is within one
+    function.
+    """
+    import io
+    import pytest
+    import pymdl
+    from pymdl.env import MDLError
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    ev("<DECL-CHECK T>")
+    ev('<DEFINE ZG () #DECL ((Y) FIX) <PROG ((Y 1)) <SET Y "bad"> .Y>>')
+    assert ev("<TYPE ,ZG>") == "RSUBR"
+    with pytest.raises(MDLError):
+        ev("<ZG>")                       # inner PROG binds it, outer declares it
+    ev('<DEFINE ZH () #DECL ((L) FIX) <SET L "x">>')
+    with pytest.raises(MDLError):
+        ev("<ZH>")                       # free SET of a declared name
+    ev("<DEFINE ZOK () #DECL ((Y) FIX) <PROG ((Y 1)) <SET Y 7> .Y>>")
+    assert ev("<ZOK>") == "7"            # and a legal one is untouched
+    # an undeclared local is never constrained
+    ev('<DEFINE ZU () <PROG ((Z 1)) <SET Z "any"> .Z>>')
+    assert ev("<ZU>") == '"any"'
+
+
+def test_a_caller_of_an_unevaluating_callee_is_refused(monkeypatch):
+    """A callee that wants its arguments UNEVALUATED cannot have a compiled
+    caller, for the reason an FSUBR cannot.
+
+    An `"ARGS"` parameter takes the caller's argument list ITSELF, sharing the
+    caller's FORM -- which is how `<PUT .A 1 99>` rewrites the call site, and
+    the era's own MEANINGLESS-PARAMETER-DECLARATION for `<APPLY <FUNCTION
+    ("ARGS" A) .A> 1 2>` says what happens when you hand one evaluated
+    arguments instead.  Compiled code has only evaluated arguments to give.
+
+    pycomp already refused to COMPILE such a function; it compiled its CALLERS
+    happily, and they then failed at run time on the era's own error.  A
+    refusal leaves the caller interpreted, which is the ch5.1.1 contract.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    ev('<DEFINE ZINC ("ARGS" A) <PUT .A 1 99> 0>')
+    ev('<DEFINE ZASH (X "AUX" B) <SET B 5> <ZINC B> .B>')
+    assert ev("<TYPE ,ZASH>") == "FUNCTION"      # refused, not compiled
+    assert ev("<ZASH 1>") == "5"
+    assert "<ZINC 99>" in ev(",ZASH")            # the caller's spine was shared
+    # the QUOTEd-parameter half -- which a missing import once hid entirely
+    ev("<DEFINE ZQP ('F) .F>")
+    ev("<DEFINE ZQC (N) <ZQP <+ .N 1>>>")
+    assert ev("<TYPE ,ZQC>") == "FUNCTION"
+    assert ev("<ZQC 1>") == "<+ .N 1>"           # the FORM, unevaluated
+
+
+def test_a_segment_argument_still_reaches_a_compiled_function(monkeypatch):
+    """A SEGMENT is ONE form and splices into MANY arguments.
+
+    The dispatcher's arity check for compiled FUNCTIONs first counted argument
+    FORMS, which refused `<F !.L>` outright -- one form, three arguments -- with
+    TOO-FEW-ARGUMENTS-SUPPLIED.  It counts the evaluated arguments now.  The
+    compiled bar caught this within one run of being introduced, on a test that
+    had never failed before.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    ev("<DEFINE ZSUM3 (A B C) <+ .A <+ .B .C>>>")
+    assert ev("<TYPE ,ZSUM3>") == "RSUBR"
+    ev("<SET L '(1 2 3)>")
+    assert ev("<ZSUM3 !.L>") == "6"          # one form, three arguments
+    assert ev("<ZSUM3 1 !'(2 3)>") == "6"    # mixed

@@ -761,6 +761,9 @@ def test_ch9_environment():
     assert ev("<Q>") == "[T T 0]"
 
 
+@pytest.mark.no_pycompile
+# reads a caller's local through its ACTIVATION, which a compiled frame does
+# not publish.
 def test_ch9_activation_type_and_tuple_legality():
     # §9.8: an ACTIVATION is its own TYPE (PRIMTYPE FRAME), not an ATOM.
     # §9.2.1: a TUPLE returned from its generating FUNCTION goes "illegal" (LEGAL? #FALSE).
@@ -1030,6 +1033,10 @@ def test_ch20_coroutines_resume():
     assert ev('<STATE ,S>') == 'DEAD'
 
 
+@pytest.mark.no_pycompile
+# single-stepping walks the frame per evaluated form.  Compiled code pushes
+# ONE opaque frame, which is round 50's documented divergence and why the
+# era could not step compiled code either.
 def test_ch20_single_step():
     # docs/mdl/20-coroutines.md 20.7.6-7 -- 1STEP makes a PROCESS stop before and
     # after every EVAL (handing the stepper an EVLIN/EVLOUT TUPLE); a DISMISS
@@ -2124,6 +2131,9 @@ def test_ch16_error_default_raises():
         evaluate(ip, read('<ERROR "boom">'))
 
 
+@pytest.mark.no_pycompile
+# a frame-aware LLOC reaches another invocation's LOCALS.  A compiled
+# function's locals are Python locals, not entries on the binding stack.
 def test_frame_aware_lloc_and_locative_equality():
     # ch12/ch16: <LLOC atom frame> gives the binding visible AT that frame; two
     # locatives to the same cell are ==? (used by FRLVAL to detect changes).
@@ -2142,6 +2152,9 @@ def test_frame_aware_lloc_and_locative_equality():
     assert res == "(40 4 T)"   # innermost X=40, caller X=4, same-cell locatives ==?
 
 
+@pytest.mark.no_pycompile
+# the frame CHAIN is what this reads, and a compiled function contributes one
+# opaque frame named for itself where the interpreter shows EVAL per form.
 def test_ch16_frame_over_error_levels():
     # docs/mdl/16-errors-frames-etc.md 16.3.3/16.3.4 -- inside an ERROR's LISTEN
     # loop, <FRAME> is the ERROR level (== .LERR), <FUNCT <FRAME>> is ERROR, and
@@ -2909,6 +2922,11 @@ def test_ch22_storage_primtype():
     assert ip._storages and ip._storages[0] is evaluate(ip, read('.ST'))
 
 
+@pytest.mark.no_pycompile
+# SPECIAL-CHECK exists to SIMULATE compiled-code binding access (14.7.2).
+# Compiled, pymdl does the real thing: an UNSPECIAL local is a Python local
+# and a callee's free .X cannot see it, checking on or off.  Compiling this
+# would measure the simulation against the reality it simulates.
 def test_ch14_special_check_enforcement():
     # docs/mdl/14-data-type-declarations.md 14.7.2 -- SPECIAL-CHECK simulates
     # compiled-code binding access: a dynamic reference (resolving to a binding

@@ -7,6 +7,7 @@ pending control stack as resumable-frame records (resume.py) and RESTORE
 rebuilds the recursion outside-in.
 """
 import os
+import pytest
 import signal
 import subprocess
 import sys
@@ -63,6 +64,12 @@ def _kill_park(root):
         time.sleep(0.3)
 
 
+@pytest.mark.no_pycompile
+# gap.md's accepted divergence: a SAVE with OPAQUE code active is honest
+# about not being resumable across a REBOOT, and compiled code IS opaque --
+# it pushes one frame with no per-form record.  With everything compiled the
+# save still says SAVED, and adds the warning; the un-compiled resume path is
+# what this test is about.
 def test_save_resumes_across_the_reboot(tmp_path):
     src = os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "src")

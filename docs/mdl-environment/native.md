@@ -236,6 +236,58 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   -- compiled RDB asked for ('RUNBREAK', 'IRDB') long after RUNBREAK had
   become ('RUNBREAK', 'RDB').  It carries the ATOM and reads `.oblist` at call
   time now, which is what interpreted code has always done.  Bar: 30 -> 26.
+- **A compiled FUNCTION's arity error blames the APPLIER, as the era does.**
+  MDL 55 names only EVAL (a FORM was being evaluated) or APPLY.  The check
+  lives in pycomp's generated prologue, which cannot know which path reached
+  it, so it named the FUNCTION and carried no era arguments; the dispatcher
+  refuses the call first now, as it always has for interpreted FUNCTIONs.
+  `apply` was also dropping `call_form` when it delegated to an RSUBR's code
+  slot, which made every compiled arity error say APPLY.
+- **A compiled `<SET>` is DECL-checked by the FUNCTION's own #DECL**, however
+  the name is bound.  pycomp asked the BINDING scope for a declaration, so an
+  inner PROG binding the name hid the function's; and a free SET of a declared
+  name went out through `_setfree`, which never consulted the table.  Both are
+  TYPE-MISMATCH interpreted.  Bar: 18 -> 16.
+- **A caller of a callee that wants UNEVALUATED arguments is refused.**  An
+  `"ARGS"` parameter takes the caller's argument list itself, sharing the
+  caller's FORM; a QUOTEd parameter takes its form.  Compiled code has only
+  evaluated arguments to give, and the era answers
+  MEANINGLESS-PARAMETER-DECLARATION for exactly that.  pycomp already refused
+  to COMPILE such a function and happily compiled its CALLERS, which then
+  failed at run time.  Bar: 16 -> 15.
+- **Nine tests measure the frame, not the compiler, and now say so.**  A
+  compiled function pushes ONE opaque frame and has no body: EDIT cannot
+  install a breakpoint into it, DEBUGR cannot step it, a frame walk sees the
+  function where the interpreter shows EVAL per form, and an ACTIVATION or a
+  frame-aware LLOC cannot reach locals that are Python locals.  ch14's
+  SPECIAL-CHECK is the sharpest of them -- it exists to SIMULATE compiled
+  binding access, and compiled pymdl does the real thing, so compiling it
+  would measure the simulation against what it simulates.  All nine carry
+  `@pytest.mark.no_pycompile` and their reason.  Bar: 15 -> 5.
+- **OPEN, characterised: compiling PPRINT's `FORMS` breaks `FILE-TEMPLATE`.**
+  `PYMDL_PYCOMPILE_ONLY=FORMS` alone reproduces it (bisected with
+  `tools/pycomp_bisect_test.sh`).  What is established:
+    - the failure is `<1 USE>` -- indexing an ATOM -- raised inside
+      `_eval_param_init`, evaluating NORMFORM's own `"EXTRA" (L1 <1 .L>)`.
+      So NORMFORM received the atom `USE` where it should have had the FORM
+      `<USE "TEMHLP">`.
+    - interpreted, FORMS recurses fifteen times over the form and its
+      elements; compiled it makes one call, computes FLATSIZE identically
+      (79), and then diverges.
+    - `FORM-PPRINT` is a DEFMAC with quoted parameters, so it is inlined into
+      compiled FORMS rather than called.  Its expansion binds an inner L and
+      `L1 <1 .L>` and dispatches on L1; the generated NORMFORM call sites pass
+      the inner L, which READS correctly.
+    - ruled out by direct comparison, each identical compiled and
+      interpreted: `==?` on ATOMs, the TYPE? chain, `<GET <TYPE x> PPRINT>`,
+      MONAD? of an ATOM, bare-ATOM arguments, SPECIAL propagation from a
+      compiled binder to an interpreted callee, the FITS? binding balance,
+      and FORMS itself on every input tried in isolation.
+    - disabling macro inlining does NOT fix it, but that is not conclusive:
+      without inlining the macro is compiled as a CALL, which is the older
+      wrong path.
+  It is a real mis-compile, not a divergence, so the test stays failing
+  rather than being marked.
 - **A MACRO call is EXPANDED at compile time (ch17.2), not compiled as a
   call.**  Compiled as an application a macro gets EVALUATED arguments and its
   expansion is never evaluated -- a different program, and a silent one.  LUP's

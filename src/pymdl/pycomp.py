@@ -49,9 +49,10 @@ class Source:
     DECL enforcement and inner-PROG DECLs arrived, and each time every caller's
     positional unpack broke at run time instead of at the edit."""
 
-    __slots__ = ("src", "consts", "params", "decls", "decl_tables")
+    __slots__ = ("src", "consts", "params", "decls", "decl_tables", "arity")
 
-    def __init__(self, src, consts, params, decls, decl_tables):
+    def __init__(self, src, consts, params, decls, decl_tables, arity=None):
+        self.arity = arity
         self.src, self.consts, self.params = src, consts, params
         self.decls, self.decl_tables = decls, decl_tables
 
@@ -369,10 +370,19 @@ class _Gen:
         return False
 
     def decl_for(self, name):
-        """The innermost #DECL Pattern covering *name*, or None."""
-        for i in range(len(self.scopes) - 1, -1, -1):
-            if name in self.scopes[i]:
-                return self.decl_scopes[i].get(name)
+        """The innermost #DECL Pattern covering *name*, or None.
+
+        Innermost DECL, not innermost BINDER.  This used to return the DECL
+        table of whichever scope BOUND the name, so an inner PROG that binds Y
+        without a #DECL of its own hid the FUNCTION's `#DECL ((Y) FIX)` and
+        the SET went unchecked -- where interpreted MDL answers TYPE-MISMATCH,
+        because the check consults the active FUNCTION's #DECL.  A nested
+        #DECL for the same name still wins, being found first.
+        """
+        for i in range(len(self.decl_scopes) - 1, -1, -1):
+            pat = self.decl_scopes[i].get(name)
+            if pat is not None:
+                return pat
         return None
 
     def lookup(self, name):
@@ -813,6 +823,15 @@ class _Gen:
             raise Unsupported("SET of a non-ATOM")
         py = self.lookup(rest[0].name)
         v = self.expr(rest[1], indent)
+        # A SET of a name this FUNCTION declares is checked against that
+        # #DECL whether or not the function BINDS it: `<DEFINE H ()
+        # #DECL ((L) FIX) <SET L "x">>` is TYPE-MISMATCH interpreted, and
+        # compiled it used to assign quietly -- the free paths below never
+        # consulted the table.
+        free_pat = self.decl_for(rest[0].name)
+        if (self.is_special(rest[0].name) or py is None) and free_pat is not None:
+            v = "_decl_set(interp, %s, %r, %s)" % (
+                self.k(free_pat), rest[0].name, v)
         if self.is_special(rest[0].name):
             return "_setfree(interp, %r, %s)" % (rest[0].name, v)
         if py is None:
@@ -963,6 +982,11 @@ class _Gen:
             except Exception as e:
                 raise Unsupported("expanding the MACRO %s: %s" % (op, e))
             return self.expr(expansion, indent)
+        if getattr(cur, "type_name", None) == "FUNCTION":
+            need = _wants_unevaluated(cur)
+            if need is not None:
+                raise Unsupported(
+                    "call to %s, which takes %s" % (op, need))
         if getattr(cur, "type_name", None) == "FSUBR":
             # ...unless the whole FORM is CLOSED over this function's locals,
             # in which case the interpreter can evaluate the original form in
@@ -1022,6 +1046,34 @@ class _ArgSpec:
         return (list(self.required) + [n for n, _ in self.optional]
                 + ([self.tuple_name] if self.tuple_name else [])
                 + [n for n, _ in self.aux])
+
+
+def _wants_unevaluated(fn):
+    """Does this callee need its arguments UNEVALUATED?
+
+    A `"ARGS"` parameter takes the caller's argument list itself -- sharing
+    the caller's FORM, which is how `<PUT .A 1 99>` rewrites the call site --
+    and a QUOTEd parameter takes its form.  Compiled code has neither to give:
+    it calls with evaluated arguments, and the era answers
+    MEANINGLESS-PARAMETER-DECLARATION for exactly that (measured: `<APPLY
+    <FUNCTION ("ARGS" A) .A> 1 2>`).
+
+    So a FUNCTION that calls one of these cannot be compiled, for the same
+    reason a call to an FSUBR cannot: the caller would have to hand over
+    something it no longer has.
+    """
+    from .eval import _param_parts          # module-local there, as in _params
+    spec = getattr(fn, "arglist", None)
+    for a in getattr(spec, "items", []):
+        if isinstance(a, T.String) and a.value in ("ARGS", "CALL"):
+            return a.value
+        try:
+            _n, _d, quoted = _param_parts(a)
+        except MDLError:
+            continue                        # not a parameter shape we know
+        if quoted:
+            return "a QUOTEd parameter"
+    return None
 
 
 def _params(arglist):
@@ -1126,6 +1178,13 @@ def python_source(interp, fn, name="PYCOMP"):
     else:
         g.emit(1, "if len(args) != %d:" % nreq)
     g.emit(2, "raise _arity(%r, len(args), %d)" % (name, nreq))
+    # ...and record it, so the dispatcher can refuse the call BEFORE entering
+    # the body.  It has to: the era blames the APPLIER for an arity error --
+    # EVAL when a FORM was being evaluated, APPLY otherwise -- and a compiled
+    # prologue cannot know which path reached it.  Interpreted, that naming
+    # comes from eval._dispatch_error; compiled, it used to name the function
+    # and carry no era arguments at all.
+    g.arity = (nreq, None if spec.tuple_name else nreq + nopt)
     # Bind IN ORDER, pushing each name as it is bound: an initialiser sees the
     # parameters to its left and not those to its right, exactly as the
     # interpreter's sequential `binds` loop does.
@@ -1198,7 +1257,8 @@ def python_source(interp, fn, name="PYCOMP"):
         for n in reversed(specials):         # unwind in reverse binding order
             g.emit(2, "_popb(interp, %r, _b_%s)" % (n, _pyname(n)))
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
-    return Source(src, g.consts, params, decls, g.decl_tables)
+    return Source(src, g.consts, params, decls, g.decl_tables,
+                  getattr(g, 'arity', None))
 
 
 def _arity(name, got, want):
@@ -1312,10 +1372,11 @@ def compile_function(interp, fn, name="PYCOMP"):
     output"."""
     r = python_source(interp, fn, name)
     return rsubr_from_source(interp, name, r.src, r.consts, r.decls,
-                             r.decl_tables)
+                             r.decl_tables, getattr(r, "arity", None))
 
 
-def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
+def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
+                      arity=None):
     """Build the ch19 RSUBR from generated Python plus its constant table.
 
     Split out of `compile_function` so an OBJECT FILE can rebuild one: the
@@ -1352,6 +1413,8 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=()):
     # travels as its recipe and is rebuilt on the way in.  This is the answer
     # for SAVE of the same question ch19 asks about GROUP-DUMP and PURIFY.
     code._pycomp_recipe = (name, src, consts, decls, decl_tables)
+    if arity is not None:
+        code._pycomp_arity = arity          # (min, max-or-None), see eval.apply
     rs = T.Vector([code, T.Atom(name), T.False_()]).chtype("RSUBR")
     rs._pycomp_source = src                      # inspectable, like a listing
     return rs

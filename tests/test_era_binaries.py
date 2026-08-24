@@ -51,6 +51,9 @@ def test_era_helpers_run_from_an_archive(tmp_path, monkeypatch):
     assert ev("<APPLICABLE? ,BYTER>") == "T"
 
 
+@pytest.mark.no_pycompile
+# the era frame printer renders the frame CHAIN; compiling the functions under
+# it changes the chain it renders, not whether it runs.
 def test_compiled_frame_printer_runs():
     # MUDBUG;FR& NBIN -- compiled MDL walking the frame chain and printing
     # through the channel machinery, over the CFRAME/CARGS/CFUNCT/CIFLTZ

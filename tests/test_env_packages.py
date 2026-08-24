@@ -65,6 +65,9 @@ def test_edit_help_summaries_are_served():
     assert out.strip()                       # the long summary is there too
 
 
+@pytest.mark.no_pycompile
+# EDIT again: the monitor is installed into the FUNCTION's body structure,
+# and a compiled function does not have one.
 def test_edit_rw_monitor_command_installs_a_monitor():
     # env manual 3.2.2.9: UM loads MONITOR+EMONIT and makes RW/R/W available;
     # RW installs a read-write monitor on the named LVAL

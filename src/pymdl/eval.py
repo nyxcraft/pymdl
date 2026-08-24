@@ -622,6 +622,11 @@ def apply(interp, app, arg_forms, call_form=None):
                 _pop_frame(interp, fr)
         if not interp.__dict__.get("_resumable"):
             vals = _eval_seq(interp, arg_forms)
+            # the EVALUATED arguments, never the forms: a SEGMENT (`!.L`) is
+            # one form and splices into many, so counting forms refused calls
+            # that are perfectly legal
+            if getattr(app, "_pycomp_arity", None) is not None:
+                _pycomp_arity_check(app, len(vals), call_form)
             fr = _push_frame(interp, _funct_atom(app), vals)   # ``+ [A 1]``
             try:
                 return _run_framed(interp, fr, app.fn, interp, vals,
@@ -734,7 +739,11 @@ def apply(interp, app, arg_forms, call_form=None):
             from .pdp10 import execute_pcode      # purified: code in the SAV
             return execute_pcode(interp, holder, _eval_seq(interp, arg_forms),
                                  target, entry=entry_off or None)
-        return apply(interp, target, arg_forms)
+        # call_form travels: the FORM is still what is being evaluated, so an
+        # arity error inside a compiled routine is blamed on EVAL, as the era
+        # blames it.  Dropping it here made every compiled FUNCTION's arity
+        # error say APPLY.
+        return apply(interp, target, arg_forms, call_form=call_form)
     raise _dispatch_error("NON-APPLICABLE-TYPE", call_form)
 
 
@@ -857,6 +866,8 @@ def apply_evaluated(interp, app, args):
         raise MDLError("APPLY-OR-STACKFORM-OF-FSUBR", app)
     if type(app) is T.Subr:
         vals = list(args)
+        if getattr(app, "_pycomp_arity", None) is not None:
+            _pycomp_arity_check(app, len(vals), None)
         fr = _push_frame(interp, _funct_atom(app), vals)
         try:
             if interp.__dict__.get("_resumable"):
@@ -926,6 +937,27 @@ _MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND",
             "NAME", "ACT")
 # argument-list string aliases (ch9): canonicalize before dispatch
 _MARKER_ALIAS = {"OPT": "OPTIONAL", "EXTRA": "AUX", "ACT": "NAME"}
+
+
+def _pycomp_arity_check(app, n, call_form):
+    """A compiled FUNCTION's arity error, blamed the way the era blames it.
+
+    The check itself lives in the generated prologue, but the prologue cannot
+    name the APPLIER -- EVAL when a FORM was being evaluated, APPLY otherwise
+    -- because it does not know which path reached it.  So the dispatcher,
+    which does, refuses the call first.  Interpreted FUNCTIONs have always
+    been refused here (_apply_function); this puts compiled ones on the same
+    footing instead of raising an error that named the function and carried no
+    era arguments at all.
+    """
+    ar = getattr(app, "_pycomp_arity", None)
+    if ar is None:
+        return
+    lo, hi = ar
+    if n < lo:
+        raise _dispatch_error("TOO-FEW-ARGUMENTS-SUPPLIED", call_form)
+    if hi is not None and n > hi:
+        raise _dispatch_error("TOO-MANY-ARGUMENTS-SUPPLIED", call_form)
 
 
 def _dispatch_error(kind, call_form):

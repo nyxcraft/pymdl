@@ -30,6 +30,10 @@ def test_lprog_is_bound_by_prog_and_repeat_not_by_bind():
     assert ev(ip, "<PROG () <BIND () <RETURN 5>> 10>") == "5"     # BIND is transparent
 
 
+@pytest.mark.no_pycompile
+# a compiled PROG does not bind LPROG, so a bare <RETURN> in an interpreted
+# callee cannot find it -- round 50's divergence, tested as a decision in
+# tests/test_pycomp.py.
 def test_bare_return_again_only_within_the_current_function():
     ip = _ip()
     for f in ("<RETURN 5>", "<AGAIN>"):
