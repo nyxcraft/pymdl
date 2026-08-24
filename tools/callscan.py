@@ -11,8 +11,8 @@ so the block's word 0 is SETZ (400000,,0) and word 1 is the SIXBIT name.
 That turns "an untried binary might need an unbridged call" from an
 open-ended worry into a finite list.
 
-    python3 tools/probes/callscan.py               # the names, by frequency
-    python3 tools/probes/callscan.py --blocks F    # dump F's blocks, decoded
+    python3 tools/callscan.py               # the names, by frequency
+    python3 tools/callscan.py --blocks F    # dump F's blocks, decoded
 
 Argument words decode per its/src/sysen2/name.559: bit 400000 in the left
 half is LAST, and the field at 7000 holds CIMM (1000: the right half IS the
@@ -25,7 +25,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "..", "src"))
+    os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 from pymdl import its36                                    # noqa: E402
 
 ROOT = os.path.expanduser("~/mdl-1971-1987/mdl")

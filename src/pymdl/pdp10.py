@@ -2335,7 +2335,7 @@ def _its_call(mach, block):
     failure path immediately after (timrts.42's SYSCAL RQDATE,[CRET A] / JSR
     SYSLOS, and MPROG;CORBLK's *CALL CORE / JRST FAIL).
 
-    Two calls are bridged, RQDATE and CORBLK.  `tools/probes/callscan.py`
+    Two calls are bridged, RQDATE and CORBLK.  `tools/callscan.py`
     reads the other 23 names the corpus uses out of the binaries themselves;
     each of those still stops with the call NAMED, which is the point -- an
     invented answer would be worse than a stop that says what is missing."""

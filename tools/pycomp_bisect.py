@@ -9,13 +9,13 @@ error and prints a generic apology, so the transcript names nothing.
 Compile a subset, play a short fixed session, compare with the
 nothing-compiled baseline; halve the subset that still differs.
 
-  PYTHONPATH=src python3 tools/probes/pycomp_bisect.py
+  PYTHONPATH=src python3 tools/pycomp_bisect.py
 """
 import io
 import os
 import sys
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)

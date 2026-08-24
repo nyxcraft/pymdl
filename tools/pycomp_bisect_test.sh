@@ -6,7 +6,7 @@
 # library failures get names: the symptom is normally far from the cause,
 # because the game and the package system both catch errors and carry on.
 #
-#   tools/probes/pycomp_bisect_test.sh tests/test_nlib.py::test_lup_writes_a_real_library
+#   tools/pycomp_bisect_test.sh tests/test_nlib.py::test_lup_writes_a_real_library
 #
 # A HANG counts as a failure (timeout 124) -- compiled code that loops forever
 # is a divergence too, and one a plain pass/fail bisector would miss.

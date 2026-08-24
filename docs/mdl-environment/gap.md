@@ -65,7 +65,7 @@ tracked in `native.md`.
   into a job's ADDRESS SPACE; this engine's address space is Python objects
   and it has no inferior jobs, so there is nothing for the image to be loaded
   into.  The other 24 ITS calls the corpus uses are bridged
-  (`tools/probes/callscan.py`).
+  (`tools/callscan.py`).
 - A SAVE taken with OPAQUE code active resumes in-boot through the parked
   world, but after a REBOOT restores the world without the program: `<SAVE>`
   never returns its second time, so a `<COND (<=? <SAVE .F> "SAVED"> ...)>`

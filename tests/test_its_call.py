@@ -193,7 +193,7 @@ def test_an_unbridged_job_source_names_itself():
 
 
 def test_an_unbridged_call_names_itself():
-    """The names tools/probes/callscan.py finds in the corpus that are not
+    """The names tools/callscan.py finds in the corpus that are not
     bridged still stop -- with the call named, which is the point."""
     from pymdl.pdp10 import _its_call, _ITS_CALLS
     # A Chaosnet call: documented by ITS, no referent on this machine ever,
