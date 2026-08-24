@@ -1476,3 +1476,122 @@ def test_a_segment_argument_still_reaches_a_compiled_function(monkeypatch):
     ev("<SET L '(1 2 3)>")
     assert ev("<ZSUM3 !.L>") == "6"          # one form, three arguments
     assert ev("<ZSUM3 1 !'(2 3)>") == "6"    # mixed
+
+
+def test_compiled_code_polls_interrupts_like_the_eras_INTGO(monkeypatch):
+    """Compiled code must reach a "well-defined point" (ch21.7.1) too.
+
+    The interpreter polls interrupts inside `evaluate`.  Compiled control flow
+    does not go through `evaluate`, so a compiled REPEAT is a Python `while`
+    that never yields: an armed timer or an arriving IPC message waits until
+    the loop ends, which for a busy computation is forever.  test_mudinq
+    caught it -- an inquiry aimed at a target running <BUSY 20000> was never
+    answered once BUSY was compiled.
+
+    The era had the same problem and the same answer.  Disassembling MIT's own
+    compiled UNRELATE (7005458/muddle/subrfy.nbin) shows `<INTGO>` immediately
+    after the prologue and again at the top of its loop.  pycomp emits it in
+    both places.
+    """
+    import io
+    import pymdl
+    from pymdl import eval as _ev
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev("<DEFINE ZBUSY (N) <REPEAT ((I 0)) <COND (<G? .I .N> <RETURN .I>)>"
+       " <SET I <+ .I 1>>>>")
+    assert ev("<TYPE ,ZBUSY>") == "RSUBR"
+    src = ip.gvals[("ZBUSY", None)]._pycomp_source
+    assert src.count("_intgo(interp)") == 2      # prologue and loop top
+
+    polled = []
+    monkeypatch.setattr(_ev, "_int_poll", lambda i: polled.append(1))
+    ip._int_armed = True
+    ip._int_tick = 0
+    assert ev("<ZBUSY 500>") == "501"
+    assert polled, "a compiled loop never reached a poll point"
+    # ...and nothing polls when no source is armed
+    polled.clear()
+    ip._int_armed = False
+    ev("<ZBUSY 500>")
+    assert not polled
+
+
+def test_COMPILE_sees_through_the_harness_transformation(monkeypatch):
+    """The PYMDL_PYCOMPILE_ALL harness must be transparent to the compiler.
+
+    Under the hook every DEFINE is compiled on the spot, so `<COMPILE FOO>` --
+    and FILE-COMPILE's walk over a group -- found an RSUBR where a FUNCTION
+    belonged, and both drivers refused their own input "not a FUNCTION".
+    Three seams, three fixes:
+
+      the DEFINE-hook RSUBR carries its source FUNCTION (`_pycomp_fn`), and
+      `python_source` and the era driver's type check unwrap it;
+
+      FILE-COMPILE's scratch interpreter opts out of the hook -- its whole
+      point is to hand the compiler genuine FUNCTIONs;
+
+      the era-compiler SESSION opts out at creation (tools/era_compiler.py),
+      because its boot is where its own source-staged DEFINEs run -- a flag
+      set after load() came too late, and the session died inside its own
+      compiled MDL.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    ev("<DEFINE ZSQ (X) <* .X .X>>")
+    rs = ip.gvals[("ZSQ", None)]
+    assert rs.type_name == "RSUBR"                       # the hook compiled it
+    kept = getattr(rs, "_pycomp_fn", None)
+    assert getattr(kept, "type_name", None) == "FUNCTION"
+    # python_source accepts the RSUBR by unwrapping to the kept FUNCTION
+    from pymdl import pycomp
+    r = pycomp.python_source(ip, rs, "ZSQ")
+    assert "def _compiled" in r.src
+    # and the scratch/session interpreters are exempt from the hook
+    j = pymdl.new_interpreter()
+    j.out = io.StringIO()
+    j._no_pycompile_hook = True
+    pymdl.evaluate_str("<DEFINE ZF (X) .X>", j)
+    assert j.gvals[("ZF", None)].type_name == "FUNCTION"
+
+
+def test_a_forward_referenced_macro_is_not_evaluated_twice(monkeypatch):
+    """A late-bound callee that turns out to be a MACRO runs its arguments once.
+
+    The known-at-compile-time macro is inlined (ch17.2).  This is the other
+    case: the callee is UNDEFINED when the caller compiles -- PPRINT defines
+    FORM-PPRINT five hundred lines after FORMS calls it -- so the call
+    compiles late-bound, and at run time the fetched value is a MACRO.
+
+    Handing it the already-evaluated arguments as its "raw" forms evaluates
+    them AGAIN when the expansion runs.  That is how FILE-TEMPLATE broke with
+    only FORMS compiled: FORM-PPRINT spliced the VALUE `<USE "TEMHLP">` into
+    a PROG binding init, the init re-ran the USE, and USE's return value --
+    the atom USE -- became NORMFORM's argument, dying `<1 USE>` three frames
+    away.  Each value now travels inside a QUOTE, so nothing runs twice.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ev = lambda s: up(pymdl.evaluate_str(s, ip))
+    # the caller compiles FIRST, while ZM is undefined
+    ev("<DEFINE ZCALLER (X) <ZM <ZBUMP .X>>>")
+    assert ev("<TYPE ,ZCALLER>") == "RSUBR"
+    # a side-effecting argument counts the evaluations
+    ev("<SET N 0>")
+    ev("<DEFINE ZBUMP (V) <SET N <+ .N 1>> .V>")
+    # ...and the callee arrives later, as a MACRO with a quoted parameter
+    ev("<DEFMAC ZM ('F) <FORM PROG ((Y .F)) '<+ .Y 100>>>")
+    assert ev("<ZCALLER 7>") == "107"
+    assert ev(".N") == "1"                       # evaluated exactly once

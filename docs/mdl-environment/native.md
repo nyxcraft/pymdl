@@ -264,6 +264,149 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   binding access, and compiled pymdl does the real thing, so compiling it
   would measure the simulation against what it simulates.  All nine carry
   `@pytest.mark.no_pycompile` and their reason.  Bar: 15 -> 5.
+- **Compiled code polls interrupts, as the era's `INTGO` does.**  MDL delivers
+  an interrupt at "well-defined points" (ch21.7.1), and the interpreter's are
+  inside `evaluate`.  Compiled control flow does not pass through it, so a
+  compiled REPEAT was a Python `while` that never yielded: an IPC inquiry
+  aimed at a target running `<BUSY 20000>` went unanswered for as long as the
+  loop ran.  MIT's own compiled UNRELATE has `<INTGO>` after the prologue and
+  at its loop top; pycomp emits it in both places, and it costs one attribute
+  read when nothing is armed.  Bar: 5 -> 3.
+- **The harness is transparent to the compiler itself.**  Under
+  PYMDL_PYCOMPILE_ALL every DEFINE is compiled on the spot, so `<COMPILE FOO>`
+  and FILE-COMPILE's group walk found RSUBRs where FUNCTIONs belonged and both
+  drivers refused their own input "not a FUNCTION".  Three seams: the hook's
+  RSUBR now carries its source FUNCTION and the drivers unwrap it; the
+  FILE-COMPILE scratch interpreter opts out of the hook; and the era-compiler
+  session opts out AT CREATION -- after load() was too late, its boot is where
+  its own source-staged DEFINEs run.  Bar: 3 -> 1.
+- **A forward-referenced MACRO evaluated its arguments twice.**  The
+  known-at-compile-time macro is inlined (ch17.2); this was the other case --
+  the callee UNDEFINED when the caller compiled, so the call is late bound and
+  the fetched value turns out to be a MACRO at run time.  Handing it the
+  already-evaluated arguments as its "raw" forms ran them AGAIN in the
+  expansion.  PPRINT is where it bit: FORMS calls FORM-PPRINT five hundred
+  lines before the DEFMAC exists, the expansion spliced the VALUE
+  `<USE "TEMHLP">` into a PROG binding init, that init re-ran the USE, and
+  USE's return value -- the ATOM USE -- became NORMFORM's argument, dying
+  `<1 USE>` three frames away.  Each value travels inside a QUOTE now.
+  **Bar: 1 -> 0.**
+
+**The compile-everything bar is at ZERO** (2026-08-24).  976 tests pass with
+every FUNCTION compiled, the same 976 that pass interpreted.  The arc ran
+51 -> 0.  What it cost is worth recording, because the shape repeated: three
+of the clusters were not compiler bugs at all but infrastructure assumptions
+about how compiled code is REPRESENTED, nine tests were measuring the frame
+rather than the compiler and needed a documented decision instead of a fix,
+and the six genuine mis-compiles were each found by comparing a compiled run
+against an interpreted one on the same input rather than by reading code.
+
+- **Known compiled-vs-interpreted divergences, era-correct and tested as
+  decisions rather than left as surprises.**  None is a gap.md entry: they are
+  what compiling means.
+  1. A compiled PROG does not bind LPROG, so a bare `<RETURN>` in an
+     INTERPRETED callee does not find it.  Compiled code pushes one opaque
+     frame and publishes no PROG activation -- which is also why compiled code
+     was never steppable by DEBUGR or MEND.
+  2. UNSPECIAL locals are the LARGEST remaining limit on native compilation,
+     and are now REFUSALS rather than silent divergences: a FUNCTION literal or
+     an FSUBR argument that names one of the compiled function's locals, and
+     `<ASSIGNED? X>`-style binding SUBRs naming one, are all refused.  **This is
+     the manual's DEFAULT, not a shortcut** -- ch5: "variables which aren't
+     declared SPECIAL aren't SPECIAL ... available only to the RSUBR in which
+     they are declared".  Round 55 measured what implementing the SPECIAL case
+     would buy: across Zork's 355 FUNCTIONs exactly ONE local is DECLed SPECIAL
+     and SPECIAL-MODE is unset, so those ~109 FUNCTIONs are not compilable under
+     the ERA's rules either.  Not built; pymdl already has the model
+     (`env._specialty_ok`, `<SPECIAL ...>` wrappers, `_special_mode`) if a
+     corpus ever needs it.  Round 56 re-tested that on mdllib, which HAS 60
+     SPECIAL-declaring FUNCTIONs: 29 compile without any SPECIAL work (they
+     needed free-variable ACCESS, not SPECIAL BINDING), and of the 31 still
+     refused only **13** are blocked by an unspecial-locals reason -- 10 of
+     them `<ASSIGNED? X>` of the function's own local.  So SPECIAL BINDING is
+     worth ~13 FUNCTIONs / 3.4% of mdllib: a bounded prize with a number
+     attached, not the unlock it was first billed as.
+  3. A MACRO redefined AFTER a caller was compiled is not seen by it: the
+     expansion is in the compiled code.  17.2.2's own example shows the
+     interpreted behaviour (redefining DOUBLE changes an existing
+     INC-AND-DOUBLE); compiled, it cannot, exactly as the era compiler could
+     not.  `tests/test_macros.py` runs that one interpreted, marked
+     `no_pycompile`.
+  4. Two-argument FIX arithmetic and comparisons are OPEN CODED, so a
+     redefined `+` or `L?` is not seen
+     by compiled code (999 interpreted against 3 compiled, measured).  The era
+     compiler emits an ADD instruction rather than a call and behaves the same.
+     Exact late-binding fidelity here would cost a GVAL lookup per operation
+     and most of the speedup; the era-faithful option was taken.
+- **The SUBR-vs-RSUBR asymmetry for pymac PACKAGES** is separate and open: a
+  pymac entry is bound as a `SUBR` (`pymaclib.define_entry`), where the era's
+  compiled package gives an `RSUBR`.  `embed.py` shows the shape that would
+  close it; migrating the nine packages is a decision, not a discovery, since
+  some of them (SORTX) stand in for era SUBRs and should stay SUBRs.
+- **A distinct type for a Python code slot.**  It reports `SUBR` where an era
+  RSUBR reports `CODE`, and CHTYPE cannot bridge them -- an era CODE is
+  PRIMTYPE UVECTOR of words.  A third code flavour beside `CODE` and `PCODE`
+  would be idiomatic.
+- **BLOAT-STAT storage accounting** in pure Python.
+- **SAVE of a compiled FUNCTION is answered: it travels as its RECIPE.**  A
+  SAVE pickles the world and pycomp's code slot is a function `exec`'d into a
+  private namespace, so a SAVE with any compiled FUNCTION alive used to die
+  "Can't pickle <function _compiled>" -- 8 failures on the compile-everything
+  bar.  It never needed pickling: the generated source plus its constant and
+  #DECL tables ARE the RSUBR (`rsubr_from_source`, which exists so an object
+  file can carry one), so the SUBR serialises as that pair and is rebuilt on
+  RESTORE.  Bar: 38 failures became 30.
+- **A compiled call now follows an `<ENTRY>` that re-homes its callee.**  A
+  package's ENTRY comes after the DEFINEs that use it, so a callee compiled
+  inside one is compiled against the package's INTERNAL oblist and moves a few
+  forms later.  pycomp froze the (name, oblist) pair and looked there forever
+  -- compiled RDB asked for ('RUNBREAK', 'IRDB') long after RUNBREAK had
+  become ('RUNBREAK', 'RDB').  It carries the ATOM and reads `.oblist` at call
+  time now, which is what interpreted code has always done.  Bar: 30 -> 26.
+- **A compiled FUNCTION's arity error blames the APPLIER, as the era does.**
+  MDL 55 names only EVAL (a FORM was being evaluated) or APPLY.  The check
+  lives in pycomp's generated prologue, which cannot know which path reached
+  it, so it named the FUNCTION and carried no era arguments; the dispatcher
+  refuses the call first now, as it always has for interpreted FUNCTIONs.
+  `apply` was also dropping `call_form` when it delegated to an RSUBR's code
+  slot, which made every compiled arity error say APPLY.
+- **A compiled `<SET>` is DECL-checked by the FUNCTION's own #DECL**, however
+  the name is bound.  pycomp asked the BINDING scope for a declaration, so an
+  inner PROG binding the name hid the function's; and a free SET of a declared
+  name went out through `_setfree`, which never consulted the table.  Both are
+  TYPE-MISMATCH interpreted.  Bar: 18 -> 16.
+- **A caller of a callee that wants UNEVALUATED arguments is refused.**  An
+  `"ARGS"` parameter takes the caller's argument list itself, sharing the
+  caller's FORM; a QUOTEd parameter takes its form.  Compiled code has only
+  evaluated arguments to give, and the era answers
+  MEANINGLESS-PARAMETER-DECLARATION for exactly that.  pycomp already refused
+  to COMPILE such a function and happily compiled its CALLERS, which then
+  failed at run time.  Bar: 16 -> 15.
+- **Nine tests measure the frame, not the compiler, and now say so.**  A
+  compiled function pushes ONE opaque frame and has no body: EDIT cannot
+  install a breakpoint into it, DEBUGR cannot step it, a frame walk sees the
+  function where the interpreter shows EVAL per form, and an ACTIVATION or a
+  frame-aware LLOC cannot reach locals that are Python locals.  ch14's
+  SPECIAL-CHECK is the sharpest of them -- it exists to SIMULATE compiled
+  binding access, and compiled pymdl does the real thing, so compiling it
+  would measure the simulation against what it simulates.  All nine carry
+  `@pytest.mark.no_pycompile` and their reason.  Bar: 15 -> 5.
+- **Compiled code polls interrupts, as the era's `INTGO` does.**  MDL delivers
+  an interrupt at "well-defined points" (ch21.7.1), and the interpreter's are
+  inside `evaluate`.  Compiled control flow does not pass through it, so a
+  compiled REPEAT was a Python `while` that never yielded: an IPC inquiry
+  aimed at a target running `<BUSY 20000>` went unanswered for as long as the
+  loop ran.  MIT's own compiled UNRELATE has `<INTGO>` after the prologue and
+  at its loop top; pycomp emits it in both places, and it costs one attribute
+  read when nothing is armed.  Bar: 5 -> 3.
+- **The harness is transparent to the compiler itself.**  Under
+  PYMDL_PYCOMPILE_ALL every DEFINE is compiled on the spot, so `<COMPILE FOO>`
+  and FILE-COMPILE's group walk found RSUBRs where FUNCTIONs belonged and both
+  drivers refused their own input "not a FUNCTION".  Three seams: the hook's
+  RSUBR now carries its source FUNCTION and the drivers unwrap it; the
+  FILE-COMPILE scratch interpreter opts out of the hook; and the era-compiler
+  session opts out AT CREATION -- after load() was too late, its boot is where
+  its own source-staged DEFINEs run.  Bar: 3 -> 1.
 - **OPEN, characterised: compiling PPRINT's `FORMS` breaks `FILE-TEMPLATE`.**
   `PYMDL_PYCOMPILE_ONLY=FORMS` alone reproduces it (bisected with
   `tools/pycomp_bisect_test.sh`).  What is established:

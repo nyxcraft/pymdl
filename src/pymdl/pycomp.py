@@ -91,6 +91,22 @@ def _gvat(interp, atom):
 
 def _call(interp, fn, args):
     from . import eval as _ev
+    if getattr(fn, "type_name", None) == "MACRO":
+        # A late-bound callee that turned out to be a MACRO.  The known-at-
+        # compile-time case is inlined (ch17.2); this one could not be,
+        # because the callee was UNDEFINED when the caller compiled -- PPRINT
+        # defines FORM-PPRINT five hundred lines after FORMS calls it.
+        #
+        # The arguments are already EVALUATED, and handing them to the macro
+        # as its "raw" forms evaluates them AGAIN when the expansion runs:
+        # FORM-PPRINT spliced the value `<USE "TEMHLP">` into a PROG binding
+        # init, the init re-ran the USE, and USE's return value -- the ATOM
+        # USE -- became NORMFORM's argument, dying `<1 USE>` far away.  So
+        # each value travels inside a QUOTE: a quoted macro parameter gets a
+        # form that evaluates to exactly the value, an unquoted one gets the
+        # value itself back from its first EVAL, and nothing runs twice.
+        raw = [T.Form([T.Atom("QUOTE"), a]) for a in args]
+        return _ev._apply_macro(interp, fn, raw, None)
     return _ev.apply_evaluated(interp, fn, args)
 
 
@@ -781,6 +797,7 @@ class _Gen:
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
         self.emit(indent + 1, "while True:")
+        self.emit(indent + 2, "_intgo(interp)")        # the era's INTGO
         self.emit(indent + 2, "try:")
         self.tags.append(tag)
         try:
@@ -1147,7 +1164,11 @@ def _typename(obj):
 def python_source(interp, fn, name="PYCOMP"):
     """A `Source` for FUNCTION *fn*, or raise Unsupported."""
     if not isinstance(fn, T.Function):
-        raise Unsupported("not a FUNCTION")
+        kept = getattr(fn, "_pycomp_fn", None)      # an RSUBR the DEFINE hook made
+        if isinstance(kept, T.Function):
+            fn = kept
+        else:
+            raise Unsupported("not a FUNCTION")
     spec = _params(fn.arglist)
     params = spec.names
     # a #DECL is a DECLARATION, not a body form to evaluate -- but it is
@@ -1178,6 +1199,7 @@ def python_source(interp, fn, name="PYCOMP"):
     else:
         g.emit(1, "if len(args) != %d:" % nreq)
     g.emit(2, "raise _arity(%r, len(args), %d)" % (name, nreq))
+    g.emit(1, "_intgo(interp)")             # INTGO after the prologue, as the era emits
     # ...and record it, so the dispatcher can refuse the call BEFORE entering
     # the body.  It has to: the era blames the APPLIER for an arity error --
     # EVAL when a FORM was being evaluated, APPLY otherwise -- and a compiled
@@ -1264,6 +1286,26 @@ def python_source(interp, fn, name="PYCOMP"):
 def _arity(name, got, want):
     return MDLError("TOO-FEW-ARGUMENTS-SUPPLIED" if got < want
                     else "TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom(name))
+
+
+def _intgo(interp):
+    """The era compiler's `INTGO`: poll interrupts at a well-defined point.
+
+    MDL delivers an interrupt "at well-defined points" (ch21.7.1), and the
+    interpreter's are inside `evaluate`.  Compiled code does not go through
+    `evaluate` for its own control flow, so a compiled REPEAT is a Python
+    `while` that never yields -- an armed timer or an IPC message waits until
+    the loop finishes, which for a busy computation is forever.
+
+    The era compiler had the same problem and the same answer: disassembling
+    MIT's own compiled UNRELATE shows `<INTGO>` immediately after the
+    prologue and again at the top of its loop.  This emits it in both places.
+    """
+    if getattr(interp, "_int_armed", False):
+        from . import eval as _ev
+        interp._int_tick = getattr(interp, "_int_tick", 0) + 1
+        if not (interp._int_tick & 63) and _ev._int_poll is not None:
+            _ev._int_poll(interp)
 
 
 def _evalform(interp, form):
@@ -1371,8 +1413,15 @@ def compile_function(interp, fn, name="PYCOMP"):
     the FUNCTION interpreted -- ch5.1.1's "failures stay unchanged in the
     output"."""
     r = python_source(interp, fn, name)
-    return rsubr_from_source(interp, name, r.src, r.consts, r.decls,
-                             r.decl_tables, getattr(r, "arity", None))
+    rs = rsubr_from_source(interp, name, r.src, r.consts, r.decls,
+                           r.decl_tables, getattr(r, "arity", None))
+    # keep the FUNCTION.  Under PYMDL_PYCOMPILE_ALL every DEFINE is compiled
+    # on the spot, so a later <COMPILE FOO> -- or FILE-COMPILE's walk -- finds
+    # an RSUBR where it needs the FUNCTION.  The harness must be transparent
+    # to the compiler: carrying the source FUNCTION lets a driver see through
+    # the transformation instead of refusing its own input "not a FUNCTION".
+    rs._pycomp_fn = fn
+    return rs
 
 
 def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
@@ -1390,7 +1439,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
           "_add2": _add2, "_sub2": _sub2, "_mul2": _mul2,
           "_lt2": _lt2, "_gt2": _gt2, "_le2": _le2, "_ge2": _ge2,
           "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
-          "_type_p_g": _type_p_g, "_gvat": _gvat,
+          "_type_p_g": _type_p_g, "_gvat": _gvat, "_intgo": _intgo,
           "_index": _index, "_mklist": _mklist, "_splice": _splice,
           "_decl_args": _decl_args, "_decl_value": _decl_value,
           "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,

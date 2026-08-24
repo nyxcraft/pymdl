@@ -259,6 +259,10 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     text = open(inpath, encoding="latin-1").read().replace("\x00", "")
 
     scratch = pymdl.new_interpreter()
+    # the scratch load exists to hand pycomp genuine FUNCTIONs; under the
+    # PYMDL_PYCOMPILE_ALL harness DEFINE would compile them first and this
+    # driver would refuse its own input "not a FUNCTION"
+    scratch._no_pycompile_hook = True
     import io as _io
     scratch.out = _io.StringIO()
     from pymdl.reader import Reader as _R
@@ -357,7 +361,11 @@ def register(interp):
             if not isinstance(name, T.Atom):
                 name = T.Atom(str(name))
             if getattr(f, "type_name", None) != "FUNCTION":
-                raise MDLError("COMPILE: not a FUNCTION", name)
+                kept = getattr(f, "_pycomp_fn", None)
+                if getattr(kept, "type_name", None) == "FUNCTION":
+                    f = kept        # the DEFINE hook's RSUBR carries its source
+                else:
+                    raise MDLError("COMPILE: not a FUNCTION", name)
             body = " ".join(unparse(it) for it in f.items)
             _in_session(sip, "<DEFINE %s %s>" % (name.name, body))
             out = _compile_in_session(sip, comp, name.name)

@@ -188,6 +188,15 @@ def _maybe_pycompile(interp, name, fn):
     import os
     if not os.environ.get("PYMDL_PYCOMPILE_ALL"):
         return
+    if getattr(interp, "_no_pycompile_hook", False):
+        # the COMPILER's own working interpreters -- FILE-COMPILE's scratch
+        # load and the era-compiler session -- opt out.  Hooking them compiles
+        # a DEFINE before the compiler under test ever sees it, so both
+        # drivers received RSUBRs and refused every function "not a FUNCTION".
+        # The harness exists to test compiled code in the OUTER world; inside
+        # the compiler's staging areas it measures nothing, the same
+        # self-referential trap that exempts test_pycomp_coverage.
+        return
     only = os.environ.get("PYMDL_PYCOMPILE_ONLY")
     if only is not None and name.name not in only.split(","):
         return                              # subset mode, for bisecting

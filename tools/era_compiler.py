@@ -783,6 +783,13 @@ def load(root, verbose=True):
     """Load the compiler; returns the interpreter."""
     signal.signal(signal.SIGALRM, _alarm)
     ip = pymdl.new_interpreter()
+    # This SESSION is the compiler.  Under the PYMDL_PYCOMPILE_ALL harness the
+    # DEFINE hook would compile the era compiler's own source-staged FUNCTIONs
+    # -- and every function fed to it -- before the compiler under test ever
+    # saw them.  Set at creation, because the boot below is where most of
+    # those DEFINEs run; a flag set after load() came too late and the session
+    # died inside its own compiled MDL ("LVAL of unbound atom: FCN").
+    ip._no_pycompile_hook = True
     if os.path.isfile(os.path.join(root, "ccmode")):
         # FBIN mode renders NEWTYPE vectors deep, and the choice must be
         # fixed BEFORE the persistent machine first builds

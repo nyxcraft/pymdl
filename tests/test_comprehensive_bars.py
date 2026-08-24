@@ -19,11 +19,16 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# The compile-everything bar, as of 2026-08-23.  It went 51 -> 18 over three
-# clusters: a boot gate in pkgsys testing for a Python type, a code slot that
-# could not be pickled, and a compiled call frozen against a pre-<ENTRY>
-# oblist.  Lower this number when it drops; a rise is a regression.
-COMPILED_BAR_FAILURES = 5
+# The compile-everything bar.  It went 51 -> 0: three clusters of
+# infrastructure assumptions (a boot gate testing for a Python type, a code
+# slot that could not be pickled, a call frozen against a pre-<ENTRY> oblist),
+# six real mis-compiles (arity blame, DECL scope, unevaluating callees,
+# segment arity, missing INTGO, double-evaluated macro arguments), nine tests
+# that measure the FRAME rather than the compiler, and one harness that was
+# not transparent to the compiler itself.
+#
+# ZERO is now the bar.  Every failure here is a regression.
+COMPILED_BAR_FAILURES = 0
 
 
 @pytest.mark.comprehensive
