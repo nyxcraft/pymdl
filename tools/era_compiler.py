@@ -1401,7 +1401,18 @@ def main():
         return 0
     staged, missing = stage(args.root)
     _check_its_resolved()
-    print("staged     : %d/%d modules into %s" % (staged, len(BUILD), args.root))
+    # EC_RAW's machinery is stage_fbins, and this driver never called it -- so
+    # EC_RAW=1 read the environment variable nowhere (it is read only INSIDE
+    # stage_fbins) and produced output byte-identical to the default once GC
+    # counts are normalised.  The gate advertised four configurations and ran
+    # two.  pymac/compile.py had it right all along: stage, then stage_fbins
+    # unless we are building from source.
+    wrapped = 0
+    if os.environ.get("EC_RAW") and not os.environ.get("EC_SOURCE"):
+        wrapped = stage_fbins(args.root)
+    print("staged     : %d/%d modules into %s%s"
+          % (staged, len(BUILD), args.root,
+             "" if not wrapped else "  (+%d fbins wrapped)" % wrapped))
     if missing:
         print("   no source: %s" % " ".join(missing))
     if args.stage_only:
@@ -1413,6 +1424,16 @@ def main():
              "" if not mis else "  " + " ".join(
                  "%s!-I%s" % (n, pk) for pk, n in mis[:6])
              + (" ..." if len(mis) > 6 else "")))
+    # Forms the RESILIENT loader skipped.  It is resilient on purpose -- an
+    # assembler header or an FLOAD of absent machinery should not stop a load
+    # -- but a skip is a loss, and these were visible only under
+    # PYMDL_LOAD_DEBUG, which nothing sets.  That is how comcod's <ENTRY ...>
+    # ALREADY-USED-ELSEWHERE stayed hidden for a round while this driver
+    # printed a clean load.  Counted here, and named, so a NEW one shows.
+    skips = ip.__dict__.get("_load_skips", [])
+    print("load-skips : %d" % len(skips))
+    for fn, at, head, msg in skips:
+        print("   %-12s @%-6d <%s ...> %s" % (fn, at, head, msg[:70]))
     for q in ("ALLACS", "LVARTBL", "ANALYZERS", "GENERATORS"):
         print("  %-11s %s" % (q, assigned(ip, q)))
     for name, src, call, want in SAMPLES:

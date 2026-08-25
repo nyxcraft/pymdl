@@ -19,12 +19,25 @@ differently:
                                  database at all
   EC_ITS=all                     every module from its ITS-side revision
 
-The last one needs sources this repo does NOT vendor -- only era binaries
-are, and the ITS-side revisions are text -- so in a self-contained checkout
-it SKIPS, and says so.  It used to fall back silently to the in-tree
-revisions and report the default build's 14/14 under another name: the two
-runs were byte-identical, measured.  A configuration that cannot run must
-not be counted as one that passed.
+TWO of the four were once the default build wearing another name, and both
+passed 14/14 while doing nothing.  The lesson is in the assertions now.
+
+EC_ITS=all needs sources this repo does NOT vendor -- only era binaries are,
+and the ITS-side revisions are text -- so in a self-contained checkout it
+SKIPS, and says so.  It used to fall back silently to the in-tree revisions;
+the two runs were byte-identical, measured.
+
+EC_RAW=1 was worse, because it looked like it worked.  EC_RAW is read only
+INSIDE stage_fbins, and the driver's main() called stage() alone -- so the
+variable reached nothing, `rawmode` was always False (it is read off a
+`ccmode` marker stage_fbins writes), and with it the whole FBIN/CC branch
+including the per-module FLOAD error reporting.  Output was identical to the
+default once GC counts were normalised, and 14/14 either way.  main() now
+calls stage_fbins as pymac/compile.py always did, and this test requires the
+COUNT of wrapped fbins in the output: 14/14 cannot distinguish a real run
+from a no-op, and evidence that the staging happened can.
+
+A configuration that cannot run must not be counted as one that passed.
 
 Marked `gate`, so `-m gate` is the quick pre-commit check.
 """
@@ -43,6 +56,44 @@ CONFIGS = [
     ("from-source", {"EC_SOURCE": "all", "EC_NO_MUDSAV": "1"}),
     ("its-revisions", {"EC_ITS": "all"}),
 ]
+
+
+# Forms the RESILIENT loader skipped.  It skips on purpose -- an assembler
+# header, an FLOAD of machinery a given configuration does not stage -- so the
+# bar cannot be zero.  It cannot be a COUNT either: whether cup.mud's FLOAD
+# resolves depends on the working directory, so the same config legitimately
+# reports 6 or 7.  A count assertion would have been brittle in a way that
+# teaches nothing.
+#
+# So the bar is the KIND.  Each expected skip is (file, head-form); anything
+# else is a loss that used to be invisible -- comcod's <ENTRY ...>
+# ALREADY-USED-ELSEWHERE hid in here for a whole round while the driver
+# printed a clean load, and only a mis-homed-entry count caught it.
+#
+# If this fires, READ the named form.  Do not add it here to make it pass
+# unless it is genuinely by-design resilient.
+ALLOWED_SKIPS = {
+    ("npck.26", "USE"),        # no on-disk binary library in a checkout
+    ("nl.2", "USE"),           #   "
+    ("pass1.mud", "FLOAD"),    # machinery the staging does not provide
+    ("case.mud", "FLOAD"),
+    ("fcompil.mud", "FLOAD"),
+    ("cup.mud", "FLOAD"),      # present only when cwd hides the staged copy
+    ("codgen.mud", "COND"),    # the first-pass <GASSIGNED? ARITH-GEN>
+                               # conditional; the driver compensates by
+                               # re-FLOADing SYMANA and CODGEN afterwards
+}
+
+
+def _skips(out):
+    """(file, head) for each skip the driver reported."""
+    import re
+    got = []
+    for line in out.splitlines():
+        m = re.match(r"\s+(\S+)\s+@\d+\s+<(\S*)\s*\.\.\.>", line)
+        if m:
+            got.append((m.group(1), m.group(2)))
+    return got
 
 
 def _run(env_extra, tmp_path):
@@ -80,13 +131,32 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     # what this measures: <USE> links a package the load file already
     # FLOADed, so an <ERROR> during that FLOAD never shows up here.  The
     # mis-homed assertion below is what covers it.
-    assert "packages   : 49/49 USE clean" in out, (
+    # raw mode FLOADs the era fbins directly and never USEs a package
+    # (`if rawmode: order = []`), so 0/0 there is correct BY CONSTRUCTION,
+    # not a degraded load.
+    want_pkgs = "0/0" if name == "raw-fbins" else "49/49"
+    assert "packages   : %s USE clean" % want_pkgs in out, (
         "%s: package load degraded\n%s" % (name, out[:1500]))
+    # ...and raw mode must actually STAGE the fbins.  EC_RAW is read only
+    # inside stage_fbins, which this driver did not call, so for a long time
+    # this configuration was the default build under another name -- output
+    # byte-identical once GC counts were normalised, and 14/14 either way.
+    # A count of wrapped fbins is the evidence that it ran at all.
+    if name == "raw-fbins":
+        assert "fbins wrapped" in out, (
+            "%s: EC_RAW staged no fbins -- this is the default build again\n%s"
+            % (name, out[:800]))
     # ...and "clean" is not enough on its own.  A package can declare an
     # ENTRY that lands on its INTERNAL oblist instead: the load reports no
     # error, and a caller finds an unassigned atom much later, somewhere
     # unrelated.  One added name in xcompi's comcod demotes 35 that way
     # while the line above still says 49/49.
+    unexpected = [x for x in _skips(out) if x not in ALLOWED_SKIPS]
+    assert not unexpected, (
+        "%s: the resilient loader skipped a form it is not known to skip: %s\n%s"
+        % (name, unexpected,
+           "\n".join(l for l in out.splitlines()
+                     if "load-skips" in l or l.startswith("   "))))
     assert "entries    : 0 mis-homed" in out, (
         "%s: entries mis-homed\n%s" % (
             name, "\n".join(l for l in out.splitlines()

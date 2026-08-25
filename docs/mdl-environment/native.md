@@ -213,6 +213,37 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
      Exact late-binding fidelity here would cost a GVAL lookup per operation
      and most of the speedup; the era-faithful option was taken.
 - **BLOAT-STAT storage accounting** in pure Python.
+- **EC_RAW was a no-op in the driver, and the gate counted it anyway.**
+  `EC_RAW` is read only INSIDE `stage_fbins`, and `tools/era_compiler.py`'s
+  `main()` called `stage()` alone -- so the variable reached nothing, and with
+  it `rawmode` (read off the `ccmode` marker `stage_fbins` writes) and the
+  whole FBIN/CC branch, including a per-module FLOAD error report that had
+  never once printed.  Output was byte-identical to the default with GC counts
+  normalised, and 14/14 either way, which is exactly why it survived: the
+  sample bar cannot tell a real run from a no-op.  Note the code was NOT dead
+  -- `pymac/compile.py` calls `stage_fbins`, so the branch was live via the
+  in-MDL `<COMPILE>` path; the defect was the driver's reach.  `main()` now
+  stages the fbins as that path always did, giving a genuinely distinct
+  configuration: 35 fbins wrapped, `packages 0/0` by construction
+  (`if rawmode: order = []`), 14/14 samples, and the per-module FLOAD report
+  finally speaking (`fload CODGEN ... PROG-REP-GEN`).  The gate now requires
+  the COUNT of wrapped fbins, because that is the only assertion that
+  separates the two.
+- **The resilient loader's skips are REPORTED, and the era-compiler gate
+  fails on a kind it does not expect.**  `pkgsys._load_resilient` reads a file
+  form by form and skips one that will not evaluate, which is deliberate -- an
+  assembler header, an FLOAD of machinery a configuration does not stage.  But
+  a skip is a LOSS, and it was visible only under `PYMDL_LOAD_DEBUG`, which
+  nothing sets.  That is where npck's `<ERROR ENTRY FUNNY-STACK
+  ALREADY-USED-ELSEWHERE>` went: DO-ENTRY had moved 43 of comcod's 88 entries,
+  signalled on the 44th, and the loader abandoned the form and carried on with
+  the file -- so 45 entries stayed internal while the driver printed a clean
+  load and `<USE>` returned no error, because `<USE>` only LINKS a package the
+  loader already read.  Skips now accumulate on `interp._load_skips` and the
+  driver prints them.  The gate asserts the KIND, not the count: whether
+  cup.mud's FLOAD resolves depends on the working directory, so the same
+  configuration legitimately reports 6 or 7 skips, and a count assertion would
+  have been brittle without teaching anything.
 - **A pymac ENTRY is an RSUBR, because that is what LOADED code was.**  This
   was recorded here for a long time as "a decision, not a discovery, since
   some of them (SORTX) stand in for era SUBRs" -- and that premise was wrong

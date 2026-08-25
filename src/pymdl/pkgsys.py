@@ -933,8 +933,17 @@ def _load_resilient(interp, path):
             _ev.evaluate(interp, obj)
         except Exception as exc:
             # by design resilient (assembler headers, file machinery) --
-            # but silent skips have hidden real losses (timfcn's DAYS);
-            # PYMDL_LOAD_DEBUG=1 names every skipped form
+            # but silent skips have hidden real losses (timfcn's DAYS), and an
+            # env var nobody sets is not a report.  RECORD every skip on the
+            # interpreter so a caller can count and inspect them without
+            # re-running under PYMDL_LOAD_DEBUG: an <ENTRY> that signalled
+            # ALREADY-USED-ELSEWHERE vanished here for a whole round, while
+            # the era-compiler driver called the load clean.
+            items = getattr(obj, "items", None)
+            interp.__dict__.setdefault("_load_skips", []).append(
+                (os.path.basename(path), start,
+                 (getattr(items[0], "name", "") if items else ""),
+                 str(exc)[:120]))
             if os.environ.get("PYMDL_LOAD_DEBUG"):
                 head = ""
                 items = getattr(obj, "items", None)
