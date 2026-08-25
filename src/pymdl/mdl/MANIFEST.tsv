@@ -72,7 +72,7 @@ mprog/itime.mud	9006255/mprog2/itime.udl037, part VERBATIM		03319cac8697	LTIME, 
 mprog/lsrtns.mud	pymdl STAND-IN		15dfa2a0d75a	no era source: the file's own header says what it stands in for
 mprog/now.mud	9006255/mprog/now.ujfh09	Mar 15  1979	86d76f561d56	the era source VERBATIM, with a pymdl provenance banner ahead of it
 mudbug/clean.mud	9006255/mprog1/clean.umsb06	May 20  1977	0e34144a2f31	
-mudbug/coding.mud	UNRECORDED		1d1ce3e2b498	no match in the MDL archive or ~/muddle -- provenance unrecorded
+mudbug/coding.mud	9006231/mprog/assem.undr88	Jan 30  1979	1d1ce3e2b498	
 mudbug/critic.mud	9006255/mprog2/critic.udl030	Mar 23  1979	477c783c2741	
 mudbug/cursor.mud	7005458/mudbug/cursor.utt005	Apr 17  1976	282cd8cd9cd2	
 mudbug/debugr.mud	7005458/mudbug/debugr.ubkd20	Aug 29  1980	04da632faa4a	
@@ -83,7 +83,7 @@ mudbug/env.mud	7005458/muddle/env.utaa06	May  1  1979	e8756e0382b7
 mudbug/findatom.mud	7005458/mudbug/findat.utaa05	Apr  8  1978	031d265d62ca	
 mudbug/frand.mud	7005458/mudbug/fr&.ugp030	Mar 14  1979	da70b1eaea19	
 mudbug/frmsp.mud	7005458/mudbug/frmsp.ujmb08	Nov 27  1979	07cd431f13b1	
-mudbug/glue.mud	UNRECORDED		e014656c166d	no match in the MDL archive or ~/muddle -- provenance unrecorded
+mudbug/glue.mud	7005458/muddle/elmer.ubt149	Mar 27  1981	e014656c166d	
 mudbug/gluer.mud	7005458/muddle/gluer.18	Jun 19  1979	482f0aeb18e6	
 mudbug/grload.mud	9000697/mdllib/grload.mud.2	Jun  5  1981	b9f39e7b2b0f	
 mudbug/help/edit_q	7005458/mudbug/edit?.4	Feb  5  1976	3d39c05dd3da	

@@ -52,8 +52,17 @@ def text_of(raw):
     return t
 
 
+# ITS terminates a text file with ^C, and whether the padding survived
+# depends on how a given copy was evacuated -- ours kept it, the archive's
+# did not.  That is a file-format artifact, not a difference in content, and
+# leaving it in reported two VERBATIM era files as UNRECORDED.  Stripped only
+# at the END, and only NUL/ETX/whitespace: a ^C in the middle of a file is
+# real data and must still separate two texts that differ.
+_PAD = "\x00\x03 \t\r\n\x0c"
+
+
 def norm(t):
-    return " ".join(t.split())
+    return " ".join(t.rstrip(_PAD).split())
 
 
 def index():
@@ -77,9 +86,45 @@ def index():
                     continue
                 rel = prefix + os.path.relpath(p, base)
                 n = norm(text_of(raw))
-                exact.setdefault(n, rel)
+                exact.setdefault(n, []).append(rel)
                 texts.append((rel, n))
     return exact, texts
+
+
+def _stamp_key(stamp):
+    """Sort key for a tree.txt timestamp: oldest first, undated last."""
+    import datetime
+    for fmt in ("%b %d %Y", "%b %d %H:%M"):
+        try:
+            return (0, datetime.datetime.strptime(" ".join(stamp.split()), fmt))
+        except (ValueError, TypeError):
+            pass
+    return (1, datetime.datetime.max)
+
+
+def pick(rels, dates, prior=None):
+    """Which tape to NAME when several carry byte-identical content.
+
+    PROVENANCE IS STICKY.  This used to be whichever os.walk reached first,
+    which is not a decision at all -- when an unrelated normalisation change
+    merged more files onto one key, eupdat and newop silently moved from
+    7005401 to 100332.  Provenance that shifts because you fixed something
+    else is not provenance.
+
+    So an attribution already in the manifest is KEPT as long as the file it
+    names still carries identical content.  Only a file with no recorded
+    attribution gets a fresh one, and that pick is deterministic: oldest tape
+    stamp first, ties broken on the path so directory order cannot decide.
+
+    Ordering alone is not enough to be stable, which is worth stating plainly
+    -- many tapes carry the same file with the SAME stamp, so "oldest" falls
+    through to a lexicographic tape id, which means nothing.  Choosing that
+    for 30-odd already-settled files would have been the same silent
+    reattribution in bulk.
+    """
+    if prior and prior in rels:
+        return prior
+    return sorted(rels, key=lambda r: (_stamp_key(dates.get(r, "")), r))[0]
 
 
 def ours():
@@ -97,6 +142,12 @@ def old_notes():
     for path in (MANIFEST, os.path.join(ROOT, "compil", "MANIFEST.tsv")):
         if not os.path.isfile(path):
             continue
+        # only the OLD per-directory manifest listed bare filenames meaning
+        # compil/<name>.  Applying that prefix to the main manifest too files
+        # every TOP-LEVEL entry under compil/, so inquire.mud was looked up as
+        # compil/inquire.mud, found nothing, and was reattributed as if it had
+        # never been recorded.
+        bare_means_compil = path != MANIFEST
         for line in open(path, encoding="latin-1"):
             f = line.rstrip("\n").split("\t")
             if len(f) >= 4 and f[0] != "file":
@@ -107,7 +158,8 @@ def old_notes():
                 # forward would make an unproven claim self-perpetuating.
                 if f[1] in ("pymdl's own", "UNRECORDED", "pymdl STAND-IN"):
                     continue
-                key = f[0] if "/" in f[0] else "compil/" + f[0]
+                key = f[0] if ("/" in f[0] or not bare_means_compil) \
+                    else "compil/" + f[0]
                 notes.setdefault(key, (f[1], f[3]))
     return notes
 
@@ -216,13 +268,16 @@ def main():
         raw = open(path, "rb").read()
         n = norm(text_of(raw))
         sha = hashlib.sha1(raw).hexdigest()[:12]
-        prov = exact.get(n)
+        cand = exact.get(n)
+        was = (notes.get(rel) or (None,))[0]
+        prov = pick(cand, dates, was) if cand else None
         note = ""
         if prov is None:
             inside = ([r for r, t in texts if n and n in t]
                       if len(n) >= MIN_SUBSTRING else [])
             if inside:
-                prov, note = inside[0], "EXTRACT: this text lives inside that file"
+                prov, note = (pick(inside, dates, was),
+                              "EXTRACT: this text lives inside that file")
         if prov is None:                      # ARCHIVE TEXT INSIDE OURS: a
             # vendored file may be the era source VERBATIM with a pymdl
             # provenance banner prepended -- mprog/now.mud is exactly that.
