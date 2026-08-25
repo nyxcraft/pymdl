@@ -85,6 +85,30 @@ ALLOWED_SKIPS = {
 }
 
 
+# Per-module FLOAD errors the driver reports.  This channel printed nothing
+# for as long as EC_RAW was inert, so it has exactly one known entry.
+#
+# CODGEN/PROG-REP-GEN: in raw mode the file FLOADed is codgen.fbin, whose
+# compiled <SETG GENERATORS <DISPATCH ...>> names ,PROG-REP-GEN -- which
+# NEWREP defines, and which is not assigned yet on the first pass.  The driver
+# repairs it by re-FLOADing SYMANA and CODGEN once everything is assigned, and
+# the samples prove the repair: CNTDN (a REPEAT), FACT, LSTSUM and VSUM all
+# compile and run, and those are the ones that need the PROG generator.
+ALLOWED_FLOAD_ERRORS = {("CODGEN", "PROG-REP-GEN")}
+
+
+def _fload_errors(out):
+    """(module, trailing-atom) for each per-module FLOAD error reported."""
+    import re
+    got = []
+    for line in out.splitlines():
+        m = re.match(r"\s+fload\s+(\S+)\s+(.*)", line)
+        if m:
+            tail = m.group(2).strip().split()[-1] if m.group(2).strip() else ""
+            got.append((m.group(1), tail))
+    return got
+
+
 def _skips(out):
     """(file, head) for each skip the driver reported."""
     import re
@@ -151,6 +175,11 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     # error, and a caller finds an unassigned atom much later, somewhere
     # unrelated.  One added name in xcompi's comcod demotes 35 that way
     # while the line above still says 49/49.
+    bad_flo = [x for x in _fload_errors(out) if x not in ALLOWED_FLOAD_ERRORS]
+    assert not bad_flo, (
+        "%s: a module FLOAD errored in a way not known to be recoverable: %s\n%s"
+        % (name, bad_flo,
+           "\n".join(l for l in out.splitlines() if " fload " in l)))
     unexpected = [x for x in _skips(out) if x not in ALLOWED_SKIPS]
     assert not unexpected, (
         "%s: the resilient loader skipped a form it is not known to skip: %s\n%s"
