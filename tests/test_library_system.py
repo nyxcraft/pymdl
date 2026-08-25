@@ -7,13 +7,14 @@ library-INdependent utilities -- L-OBL (an atom's home OBLIST, ch4.1.8) and
 L-PATH (the OBLISTs in the current path) -- work, resting on the OBLIST->name
 association (<GET oblist OBLIST>).
 """
+
 import io
 import os
 
 import pymdl
-from pymdl.reader import Reader
 from pymdl import eval as _ev
 from pymdl.printer import unparse
+from pymdl.reader import Reader
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
 
@@ -31,8 +32,7 @@ def ev(ip, s):
 def _define_package(ip):
     # a tiny PACKAGE with one ENTRY (PUB) and one internal atom (PRIV), loaded
     # form by form the way a real file load does.
-    for form in ('<PACKAGE "TP">', "<ENTRY PUB>", "<SETG PUB 1>",
-                 "<SETG PRIV 2>", "<ENDPACKAGE>"):
+    for form in ('<PACKAGE "TP">', "<ENTRY PUB>", "<SETG PUB 1>", "<SETG PRIV 2>", "<ENDPACKAGE>"):
         _ev.evaluate(ip, Reader(form, ip).read())
 
 
@@ -42,9 +42,10 @@ def test_use_exposes_entries_not_internals():
     ip = pymdl.new_interpreter()
     _define_package(ip)
     ev(ip, '<USE "TP">')
-    assert ev(ip, ",PUB") == "1"                       # entry visible
+    assert ev(ip, ",PUB") == "1"  # entry visible
     try:
-        ev(ip, ",PRIV"); assert False, "PRIV should be hidden after plain USE"
+        ev(ip, ",PRIV")
+        assert False, "PRIV should be hidden after plain USE"
     except Exception:
         pass
 
@@ -55,8 +56,8 @@ def test_use_total_also_exposes_internals():
     ip = pymdl.new_interpreter()
     _define_package(ip)
     ev(ip, '<USE-TOTAL "TP">')
-    assert ev(ip, ",PUB") == "1"                       # entry
-    assert ev(ip, ",PRIV") == "2"                      # internal, exposed by USE-TOTAL
+    assert ev(ip, ",PUB") == "1"  # entry
+    assert ev(ip, ",PRIV") == "2"  # internal, exposed by USE-TOTAL
 
 
 def test_translate_registry_and_listing():
@@ -76,7 +77,7 @@ def test_translate_redirects_use():
     _define_package(ip)
     ev(ip, '<TRANSLATE "ALIAS" "TP">')
     ev(ip, '<USE "ALIAS">')
-    assert ev(ip, ",PUB") == "1"                       # resolved through the translation
+    assert ev(ip, ",PUB") == "1"  # resolved through the translation
 
 
 def test_oblist_carries_its_name():
@@ -88,7 +89,7 @@ def test_oblist_carries_its_name():
     assert ev(ip, "<GET <OBLIST? MYV> OBLIST>") == "INITIAL"
     assert ev(ip, "<GET <1 .OBLIST> OBLIST>") == "INITIAL"
     assert ev(ip, "<GET <2 .OBLIST> OBLIST>") == "ROOT"
-    assert ev(ip, "<GET <MOBLIST FOO 1> OBLIST>") == "FOO"      # round-trips
+    assert ev(ip, "<GET <MOBLIST FOO 1> OBLIST>") == "FOO"  # round-trips
 
 
 def test_l_obl_reports_home_oblist():
@@ -105,7 +106,8 @@ def test_l_path_prints_current_oblist_path():
     # current OBLIST path; INITIAL and ROOT are always present.
     ip = _ip()
     assert ev(ip, "<APPLICABLE? ,L-PATH>") == "T"
-    buf = io.StringIO(); ip.out = buf
+    buf = io.StringIO()
+    ip.out = buf
     _ev.evaluate(ip, Reader("<L-PATH>", ip).read())
     ip.out = None
     out = buf.getvalue()
@@ -117,15 +119,16 @@ def test_insert_relocates_atom_preserving_value():
     # so <INSERT <REMOVE a> ob> moves it without losing its GVAL.
     ip = pymdl.new_interpreter()
     ev_ = lambda s: pymdl.evaluate_str(s, ip)
-    ev_("<SETG SRC <MOBLIST OSRC 1>>"); ev_("<SETG DST <MOBLIST ODST 1>>")
-    ev_('<SETG A <INSERT "FOO" ,SRC>>')          # fresh atom FOO in SRC
-    ev_("<SETG ,A 99>")                           # give it a value
+    ev_("<SETG SRC <MOBLIST OSRC 1>>")
+    ev_("<SETG DST <MOBLIST ODST 1>>")
+    ev_('<SETG A <INSERT "FOO" ,SRC>>')  # fresh atom FOO in SRC
+    ev_("<SETG ,A 99>")  # give it a value
     ev_("<SETG R <REMOVE ,A ,SRC>>")
-    assert ev(ip, "<==? ,R ,A>") == "T"          # REMOVE returns the atom
+    assert ev(ip, "<==? ,R ,A>") == "T"  # REMOVE returns the atom
     ev_("<SETG J <INSERT ,A ,DST>>")
-    assert ev(ip, "<==? ,J ,A>") == "T"          # same atom back
+    assert ev(ip, "<==? ,J ,A>") == "T"  # same atom back
     assert ev(ip, '<==? <LOOKUP "FOO" ,DST> ,A>') == "T"
-    assert ev(ip, "<GVAL ,A>") == "99"           # value preserved across the move
+    assert ev(ip, "<GVAL ,A>") == "99"  # value preserved across the move
     # a STRING argument still creates a fresh atom
     assert ev(ip, '<TYPE <INSERT "BAR" ,SRC>>') == "ATOM"
 
@@ -135,22 +138,24 @@ def test_ch15_endblock_insert_parse_lookup():
     # duplicate PNAME (find-or-create is <OR <LOOKUP> <INSERT>>); PARSE/LPARSE honor
     # the look-up OBLIST argument.
     import pytest
+
     ip = pymdl.new_interpreter()
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
-    ev('<SETG OB <MOBLIST MYOB 13>>')
+    ev("<SETG OB <MOBLIST MYOB 13>>")
     # ENDBLOCK -> the resultant LIST of OBLISTs (15.6)
-    ev('<SETG OBX <MOBLIST OBX 13>>'); ev('<BLOCK (,OBX <ROOT>)>')
-    assert ev('<TYPE <ENDBLOCK>>') == 'LIST'
+    ev("<SETG OBX <MOBLIST OBX 13>>")
+    ev("<BLOCK (,OBX <ROOT>)>")
+    assert ev("<TYPE <ENDBLOCK>>") == "LIST"
     # INSERT duplicate errors (15.7.6)
     ev('<INSERT "K" ,OB>')
     with pytest.raises(Exception):
         ev('<INSERT "K" ,OB>')
-    assert ev('<==? <OR <LOOKUP "K" ,OB> <INSERT "K" ,OB>> <LOOKUP "K" ,OB>>') == 'T'
+    assert ev('<==? <OR <LOOKUP "K" ,OB> <INSERT "K" ,OB>> <LOOKUP "K" ,OB>>') == "T"
     # PARSE/LPARSE look-up OBLIST arg (15.7.2) -- atoms intern there, not .OBLIST
-    assert ev('<==? <OBLIST? <PARSE "WW" 10 ,OB>> ,OB>') == 'T'
-    assert ev('<==? <OBLIST? <1 <LPARSE "XX" 10 ,OB>>> ,OB>') == 'T'
-    assert ev('<==? <OBLIST? <PARSE "ZZ" 10 (,OB)>> ,OB>') == 'T'  # LIST-of-oblists form
-    assert ev('<==? <OBLIST? <PARSE "YY">> <1 .OBLIST>>') == 'T'   # no arg -> default
+    assert ev('<==? <OBLIST? <PARSE "WW" 10 ,OB>> ,OB>') == "T"
+    assert ev('<==? <OBLIST? <1 <LPARSE "XX" 10 ,OB>>> ,OB>') == "T"
+    assert ev('<==? <OBLIST? <PARSE "ZZ" 10 (,OB)>> ,OB>') == "T"  # LIST-of-oblists form
+    assert ev('<==? <OBLIST? <PARSE "YY">> <1 .OBLIST>>') == "T"  # no arg -> default
 
 
 def test_dynamic_loading(tmp_path):
@@ -158,22 +163,25 @@ def test_dynamic_loading(tmp_path):
     # PNAME is an ENTRY of a not-yet-loaded PACKAGE auto-loads that PACKAGE and
     # continues with the entry's value (the source-derived ENTRY->PACKAGE index).
     import pytest
+
     (tmp_path / "greeter.mud").write_text(
         '<PACKAGE "GREETER"><ENTRY GREET GREETING>'
-        '<DEFINE GREET (N) <STRING "hi " .N>><SETG GREETING "yo"><ENDPACKAGE>\n')
+        '<DEFINE GREET (N) <STRING "hi " .N>><SETG GREETING "yo"><ENDPACKAGE>\n'
+    )
     ip = pymdl.new_interpreter()
-    ip._file_root = str(tmp_path)            # default L-SEARCH-PATH has [] (SNAME)
-    assert ev(ip, '<GASSIGNED? GREET>') == '#FALSE ()'
-    assert ev(ip, '<GREET "bob">') == '"hi bob"'    # undefined call -> auto-load + apply
-    assert ev(ip, ',GREETING') == '"yo"'            # undefined GVAL -> auto-load
+    ip._file_root = str(tmp_path)  # default L-SEARCH-PATH has [] (SNAME)
+    assert ev(ip, "<GASSIGNED? GREET>") == "#FALSE ()"
+    assert ev(ip, '<GREET "bob">') == '"hi bob"'  # undefined call -> auto-load + apply
+    assert ev(ip, ",GREETING") == '"yo"'  # undefined GVAL -> auto-load
     # L-NO-MAGIC disables it (ch4.1.2)
-    ip2 = pymdl.new_interpreter(); ip2._file_root = str(tmp_path)
-    ev(ip2, '<SETG L-NO-MAGIC T>')
+    ip2 = pymdl.new_interpreter()
+    ip2._file_root = str(tmp_path)
+    ev(ip2, "<SETG L-NO-MAGIC T>")
     with pytest.raises(Exception):
         ev(ip2, '<GREET "x">')
     # a name in no package still errors normally
     with pytest.raises(Exception):
-        ev(ip, '<NO-SUCH-FN 1>')
+        ev(ip, "<NO-SUCH-FN 1>")
 
 
 def test_pymac_library(tmp_path):
@@ -182,31 +190,33 @@ def test_pymac_library(tmp_path):
     # name, and the read-only L-* utilities (ch4.1.8) report on the catalog.
     (tmp_path / "mathx.py").write_text(
         'PACKAGE = "MATHX"\nENTRIES = ["SQUARE"]\n'
-        'def register(interp):\n'
-        '    from pymdl.pymaclib import define_entry\n'
-        '    from pymdl import types as T\n'
-        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value * a[0].value))\n')
+        "def register(interp):\n"
+        "    from pymdl.pymaclib import define_entry\n"
+        "    from pymdl import types as T\n"
+        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value * a[0].value))\n'
+    )
     (tmp_path / "greet.py").write_text(
         'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
-        'def register(interp):\n'
-        '    from pymdl.pymaclib import define_entry\n'
-        '    from pymdl import types as T\n'
-        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n')
+        "def register(interp):\n"
+        "    from pymdl.pymaclib import define_entry\n"
+        "    from pymdl import types as T\n"
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n'
+    )
     ip = pymdl.new_interpreter()
     ip._pymac_dirs = [str(tmp_path)]
     # explicit USE loads the pymac package; its ENTRY is then callable
-    assert ev(ip, '<USE "MATHX">') == 'USE'
-    assert ev(ip, '<SQUARE 7>') == '49'
+    assert ev(ip, '<USE "MATHX">') == "USE"
+    assert ev(ip, "<SQUARE 7>") == "49"
     # dynamic loading: an undefined ENTRY auto-loads its pymac package (ch4.1.2)
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '11'  # two pymacs + built-in LUP/DBMAIN/COMPILE/SQUOZE/SORTX
-                                         # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK
-    assert ev(ip, '<L-COUNTE>') == '31'  # their entries + LUP 7 + DBMAIN 8 + COMPILE 5
-                                         # + TEMPLATE 1 + TEMHLP 6 + TEMHAK 2
+    assert ev(ip, "<L-COUNTP>") == "11"  # two pymacs + built-in LUP/DBMAIN/COMPILE/SQUOZE/SORTX
+    # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK
+    assert ev(ip, "<L-COUNTE>") == "31"  # their entries + LUP 7 + DBMAIN 8 + COMPILE 5
+    # + TEMPLATE 1 + TEMHLP 6 + TEMHAK 2
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
-    assert 'greet.py' in ev(ip, '<L-FILE "GREET">')
+    assert "greet.py" in ev(ip, '<L-FILE "GREET">')
 
 
 def test_use_defer_pymac(tmp_path):
@@ -214,17 +224,19 @@ def test_use_defer_pymac(tmp_path):
     # its body; the first call to an entry loads the PACKAGE (thunk trampoline).
     (tmp_path / "greet.py").write_text(
         'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
-        'def register(interp):\n'
-        '    from pymdl.pymaclib import define_entry\n'
-        '    from pymdl import types as T\n'
+        "def register(interp):\n"
+        "    from pymdl.pymaclib import define_entry\n"
+        "    from pymdl import types as T\n"
         '    interp.setg("GREET-LOADED", T.Atom("T"), None)\n'
-        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n')
-    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
-    assert ev(ip, '<USE-DEFER "GREET">') == 'T'
-    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == '#FALSE ()'   # not loaded yet
-    assert ev(ip, '<HELLO "bob">') == '"hi bob"'                # first call -> load
-    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == 'T'           # now loaded
-    assert ev(ip, '<HELLO "sue">') == '"hi sue"'                # real entry, cached
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi " + a[0].value))\n'
+    )
+    ip = pymdl.new_interpreter()
+    ip._pymac_dirs = [str(tmp_path)]
+    assert ev(ip, '<USE-DEFER "GREET">') == "T"
+    assert ev(ip, "<GASSIGNED? GREET-LOADED>") == "#FALSE ()"  # not loaded yet
+    assert ev(ip, '<HELLO "bob">') == '"hi bob"'  # first call -> load
+    assert ev(ip, "<GASSIGNED? GREET-LOADED>") == "T"  # now loaded
+    assert ev(ip, '<HELLO "sue">') == '"hi sue"'  # real entry, cached
 
 
 def test_datfile_library():
@@ -232,22 +244,25 @@ def test_datfile_library():
     # USER library (not a system one), vendored under its own ITS sname; plain MDL
     # text) backs the catalog + USE-DATFILE.  USE-DATFILE applies a package's
     # compile-time side effects (NEWTYPE/data OFFSETs) and defers function bodies.
-    import os, pytest
+    import os
+
+    import pytest
+
     datfile = os.path.join(DATA, "libmud-commud-100332.dat")
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, '<L-COUNTP>') == '68'  # datfile packages + the built-in pymacs
+    assert ev(ip, "<L-COUNTP>") == "68"  # datfile packages + the built-in pymacs
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
-    assert ev(ip, '<VALID-TYPE? VIEW>') == '#FALSE ()'
+    assert ev(ip, "<VALID-TYPE? VIEW>") == "#FALSE ()"
     ev(ip, '<USE-DATFILE "V-DEFS">')
-    assert ev(ip, '<VALID-TYPE? VIEW>') != '#FALSE ()'          # NEWTYPE now defined
-    assert ev(ip, ',VWIDTHS') == "%<OFFSET 19 VIEW!-V-DEFS>"    # data entry (OFFSET) set
+    assert ev(ip, "<VALID-TYPE? VIEW>") != "#FALSE ()"  # NEWTYPE now defined
+    assert ev(ip, ",VWIDTHS") == "%<OFFSET 19 VIEW!-V-DEFS>"  # data entry (OFFSET) set
     # a function entry is deferred; with no pymac body, calling it errors
     ev(ip, '<USE-DATFILE "R-TAIL">')
     with pytest.raises(Exception):
-        ev(ip, '<SHOW-TAILOR>')
+        ev(ip, "<SHOW-TAILOR>")
 
 
 def test_one_library_under_both_names_and_the_era_database_as_era_material():
@@ -262,27 +277,29 @@ def test_one_library_under_both_names_and_the_era_database_as_era_material():
     # on the first call.  It is era material now, read as such.
     import io
     import os as _os
+
     from pymdl import types as T
     from pymdl.subrs.system import _candidate_paths
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     from pymdl.mudbug import load_tool
+
     load_tool(ip, "NLIB")
     ev(ip, '<USE "LIB">')
     # both names, one library: PP is ours, HOSTS was only ever the era's
-    for spec in ('LIBMUD;LIBMUD NLIB', 'MDLLIB;LIBMUD NLIB'):
-        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "%s">' % spec) != '#FALSE ()'
-        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "%s">' % spec) == '#FALSE ()'
+    for spec in ("LIBMUD;LIBMUD NLIB", "MDLLIB;LIBMUD NLIB"):
+        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "PP" "%s">' % spec) != "#FALSE ()"
+        assert ev(ip, '<PACKAGE-FIND!-LIB!-PACKAGE "HOSTS" "%s">' % spec) == "#FALSE ()"
     # and LIBMUD; still reaches the library system's own SOURCES, as the era
     # directory held them beside the database
-    assert any(_os.path.isfile(p) for p in
-               _candidate_paths(ip, [T.String("LIBMUD;NPCK 26")]))
+    assert any(_os.path.isfile(p) for p in _candidate_paths(ip, [T.String("LIBMUD;NPCK 26")]))
     # the era database is still READ -- by the authentic LIB package, from the
     # era-material directory, which is what it is good for
     era = _os.path.join(DATA, "libmud-9006255.dat")
     txt = open(era, "rb").read().decode("latin-1")
     assert txt.count('<PACKAGE "') == 257
-    assert '<PACKAGE "LSRTNS">' in txt      # the only record of that vintage
+    assert '<PACKAGE "LSRTNS">' in txt  # the only record of that vintage
 
 
 def test_lup_library_maintenance(tmp_path):
@@ -290,31 +307,31 @@ def test_lup_library_maintenance(tmp_path):
     # source-file pointers (like LIBMUD, it points at files, never contains
     # bodies).  Activation copies-and-locks; changes publish only at LUP-DCT.
     (tmp_path / "mypkg.mud").write_text(
-        '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN>\n'
-        '<DEFINE HELLO-FN () 123>\n<ENDPACKAGE>\n')
+        '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN>\n<DEFINE HELLO-FN () 123>\n<ENDPACKAGE>\n'
+    )
     lib = str(tmp_path / "testlib.cat")
     ip = pymdl.new_interpreter()
-    assert ev(ip, '<USE "LUP">') == 'USE'            # a built-in library package
-    assert ev(ip, '<LUP-ACT "%s">' % lib) == 'T'     # created + activated
-    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")) == 'T'
+    assert ev(ip, '<USE "LUP">') == "USE"  # a built-in library package
+    assert ev(ip, '<LUP-ACT "%s">' % lib) == "T"  # created + activated
+    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")) == "T"
     # re-adding without update? is refused ("not otherwise allowed")
-    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")).startswith('#FALSE')
-    assert ev(ip, '<LUP-ADD-PACK "%s" T>' % (tmp_path / "mypkg.mud")) == 'T'
+    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")).startswith("#FALSE")
+    assert ev(ip, '<LUP-ADD-PACK "%s" T>' % (tmp_path / "mypkg.mud")) == "T"
     # "PACKAGEs added to a library aren't available ... until it is deactivated"
-    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == '#FALSE ()'
-    assert ev(ip, '<LUP-DCT>') == 'T'                # publish (rename back)
-    assert 'mypkg.mud' in ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">')
+    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == "#FALSE ()"
+    assert ev(ip, "<LUP-DCT>") == "T"  # publish (rename back)
+    assert "mypkg.mud" in ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">')
     # USE resolves through the library: the catalog points at the source file
-    assert ev(ip, '<USE "MYPKG">') == 'USE'
-    assert ev(ip, '<HELLO-FN>') == '123'
+    assert ev(ip, '<USE "MYPKG">') == "USE"
+    assert ev(ip, "<HELLO-FN>") == "123"
     # LUP-DEL removes the pointer (the body file is untouched)
     ev(ip, '<LUP-ACT "%s">' % lib)
-    assert ev(ip, '<LUP-DEL "MYPKG">') == 'T'
-    ev(ip, '<LUP-DCT>')
-    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == '#FALSE ()'
+    assert ev(ip, '<LUP-DEL "MYPKG">') == "T"
+    ev(ip, "<LUP-DCT>")
+    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == "#FALSE ()"
     assert (tmp_path / "mypkg.mud").exists()
     # LIB-GC compacts the catalog file in place
-    assert ev(ip, '<LIB-GC "%s">' % lib) == 'T'
+    assert ev(ip, '<LIB-GC "%s">' % lib) == "T"
 
 
 def test_internal_library_finds(tmp_path):
@@ -322,20 +339,21 @@ def test_internal_library_finds(tmp_path):
     # catalog with the documented result shapes.
     (tmp_path / "mypkg.mud").write_text(
         '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN SHARED-FN>\n'
-        '<DEFINE HELLO-FN () 123>\n<DEFINE SHARED-FN () "a">\n<ENDPACKAGE>\n')
+        '<DEFINE HELLO-FN () 123>\n<DEFINE SHARED-FN () "a">\n<ENDPACKAGE>\n'
+    )
     lib = str(tmp_path / "lib.cat")
     ip = pymdl.new_interpreter()
     ev(ip, '<USE "LUP">')
     ev(ip, '<LUP-ACT "%s">' % lib)
     ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud"))
-    ev(ip, '<LUP-DCT>')
+    ev(ip, "<LUP-DCT>")
     # PACKAGE-FIND -> the file containing the package, or #FALSE
-    assert 'mypkg.mud' in ev(ip, '<PACKAGE-FIND "MYPKG" "lib.cat">')
-    assert ev(ip, '<PACKAGE-FIND "NOPE" "lib.cat">') == '#FALSE ()'
+    assert "mypkg.mud" in ev(ip, '<PACKAGE-FIND "MYPKG" "lib.cat">')
+    assert ev(ip, '<PACKAGE-FIND "NOPE" "lib.cat">') == "#FALSE ()"
     # ENTRY-FIND -> a LIST of [package file rpackage? rentry?] per provider
     r = ev(ip, '<ENTRY-FIND "HELLO-FN" "lib.cat">')
-    assert r.startswith('("MYPKG"') and 'mypkg.mud' in r and '#FALSE ()' in r
-    assert ev(ip, '<ENTRY-FIND "NOPE" "lib.cat">') == '#FALSE ()'
+    assert r.startswith('("MYPKG"') and "mypkg.mud" in r and "#FALSE ()" in r
+    assert ev(ip, '<ENTRY-FIND "NOPE" "lib.cat">') == "#FALSE ()"
     # DEFER-FIND -> [rpackage? name file entries rentries]
     r = ev(ip, '<DEFER-FIND "MYPKG" "lib.cat">')
     assert r.startswith('[#FALSE () "MYPKG"')
@@ -347,17 +365,19 @@ def test_dynamic_load_asks_on_ambiguity(tmp_path):
     # PACKAGE displays the choices and asks which to load (npck's DISP-CHOICE
     # dialog); the answer number picks the package, 0 means none/error.
     import io
+
     (tmp_path / "apkg.mud").write_text(
-        '<PACKAGE "APKG">\n<ENTRY SHARED-FN>\n'
-        '<DEFINE SHARED-FN () "from-a">\n<ENDPACKAGE>\n')
+        '<PACKAGE "APKG">\n<ENTRY SHARED-FN>\n<DEFINE SHARED-FN () "from-a">\n<ENDPACKAGE>\n'
+    )
     (tmp_path / "bpkg.mud").write_text(
-        '<PACKAGE "BPKG">\n<ENTRY SHARED-FN>\n'
-        '<DEFINE SHARED-FN () "from-b">\n<ENDPACKAGE>\n')
+        '<PACKAGE "BPKG">\n<ENTRY SHARED-FN>\n<DEFINE SHARED-FN () "from-b">\n<ENDPACKAGE>\n'
+    )
     ip = pymdl.new_interpreter()
     ip._package_dirs = [str(tmp_path)]
-    ip.input_lines = ["2"]                            # answer: the second package
-    buf = io.StringIO(); ip.out = buf
-    assert ev(ip, '<SHARED-FN>') == '"from-b"'
+    ip.input_lines = ["2"]  # answer: the second package
+    buf = io.StringIO()
+    ip.out = buf
+    assert ev(ip, "<SHARED-FN>") == '"from-b"'
     out = buf.getvalue()
     assert "To get SHARED-FN dynamically load" in out
     assert "0\tnone -- generate error" in out
@@ -370,37 +390,48 @@ def test_l_noisy_announces_loads(tmp_path):
     # whenever it is loaded -- npck's /NAME format, with =translation when a
     # TRANSLATE is in effect (ch4.1.5).
     import io
+
     (tmp_path / "grn.mud").write_text(
-        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
-    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
-    buf = io.StringIO(); ip.out = buf
-    assert ev(ip, '<USE "GRN">') == 'USE'
-    assert buf.getvalue() == '/GRN '
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n'
+    )
+    ip = pymdl.new_interpreter()
+    ip._package_dirs = [str(tmp_path)]
+    buf = io.StringIO()
+    ip.out = buf
+    assert ev(ip, '<USE "GRN">') == "USE"
+    assert buf.getvalue() == "/GRN "
     # a second USE does not reload -- and does not announce
-    buf2 = io.StringIO(); ip.out = buf2
+    buf2 = io.StringIO()
+    ip.out = buf2
     ev(ip, '<USE "GRN">')
-    assert buf2.getvalue() == ''
+    assert buf2.getvalue() == ""
     # quiet with L-NOISY off
-    ip2 = pymdl.new_interpreter(); ip2._package_dirs = [str(tmp_path)]
-    ev(ip2, '<SETG L-NOISY <>>')
-    buf3 = io.StringIO(); ip2.out = buf3
+    ip2 = pymdl.new_interpreter()
+    ip2._package_dirs = [str(tmp_path)]
+    ev(ip2, "<SETG L-NOISY <>>")
+    buf3 = io.StringIO()
+    ip2.out = buf3
     ev(ip2, '<USE "GRN">')
-    assert buf3.getvalue() == ''
+    assert buf3.getvalue() == ""
 
 
 def test_translate_loads_under_new_name(tmp_path):
     # ch4.1.5: <TRANSLATE old new> -- USE of old searches for old's file but the
     # package registers (OBLISTs and all) as new; the noisy note shows old=new.
     import io
+
     (tmp_path / "grn.mud").write_text(
-        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
-    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n'
+    )
+    ip = pymdl.new_interpreter()
+    ip._package_dirs = [str(tmp_path)]
     assert ev(ip, '<TRANSLATE "GRN" "GRN2">') == '"GRN2"'
-    buf = io.StringIO(); ip.out = buf
-    assert ev(ip, '<USE "GRN">') == 'USE'
-    assert buf.getvalue() == '/GRN=GRN2 '
+    buf = io.StringIO()
+    ip.out = buf
+    assert ev(ip, '<USE "GRN">') == "USE"
+    assert buf.getvalue() == "/GRN=GRN2 "
     ip.out = None
-    assert ev(ip, '<GRNF>') == '7'
+    assert ev(ip, "<GRNF>") == "7"
     assert ev(ip, '<UNTRANSLATE "GRN">') == '"GRN"'
 
 
@@ -409,26 +440,31 @@ def test_l_no_defer_makes_use_defer_load(tmp_path):
     # package loads immediately instead of thunking.
     (tmp_path / "greet.py").write_text(
         'PACKAGE = "GREET"\nENTRIES = ["HELLO"]\n'
-        'def register(interp):\n'
-        '    from pymdl.pymaclib import define_entry\n'
-        '    from pymdl import types as T\n'
+        "def register(interp):\n"
+        "    from pymdl.pymaclib import define_entry\n"
+        "    from pymdl import types as T\n"
         '    interp.setg("GREET-LOADED", T.Atom("T"), None)\n'
-        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi"))\n')
-    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
-    ev(ip, '<SETG L-NO-DEFER T>')
-    assert ev(ip, '<USE-DEFER "GREET">') == 'USE'      # behaved exactly like USE
-    assert ev(ip, '<GASSIGNED? GREET-LOADED>') == 'T'  # loaded NOW, not deferred
+        '    define_entry(interp, "HELLO", lambda i, a: T.String("hi"))\n'
+    )
+    ip = pymdl.new_interpreter()
+    ip._pymac_dirs = [str(tmp_path)]
+    ev(ip, "<SETG L-NO-DEFER T>")
+    assert ev(ip, '<USE-DEFER "GREET">') == "USE"  # behaved exactly like USE
+    assert ev(ip, "<GASSIGNED? GREET-LOADED>") == "T"  # loaded NOW, not deferred
 
 
 def test_l_load_loads_package_body(tmp_path):
     # ch4.1.8: <L-LOAD name> loads the named PACKAGE from the libraries.
     (tmp_path / "grn.mud").write_text(
-        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n')
+        '<PACKAGE "GRN">\n<ENTRY GRNF>\n<DEFINE GRNF () 7>\n<ENDPACKAGE>\n'
+    )
     import io
-    ip = pymdl.new_interpreter(); ip._package_dirs = [str(tmp_path)]
+
+    ip = pymdl.new_interpreter()
+    ip._package_dirs = [str(tmp_path)]
     ip.out = io.StringIO()
     assert ev(ip, '<L-LOAD "GRN">') == '"DONE"'
-    assert ev(ip, '<L-LOAD "NOSUCH">') == '#FALSE ()'
+    assert ev(ip, '<L-LOAD "NOSUCH">') == "#FALSE ()"
 
 
 def test_dbmain_over_the_pymac_library(tmp_path):
@@ -436,36 +472,39 @@ def test_dbmain_over_the_pymac_library(tmp_path):
     # compiled-code base): CLISTF/LISTF list the 'files', FIND-FILE/SPEC-FIND
     # locate them, GET-FILE copies one out, STATUS counts; the FIXUP base is
     # truthfully empty and free storage truthfully zero (no database file).
-    import io, os
+    import io
+
     (tmp_path / "mathx.py").write_text(
         'PACKAGE = "MATHX"\nENTRIES = ["SQUARE"]\n'
-        'def register(interp):\n'
-        '    from pymdl.pymaclib import define_entry\n'
-        '    from pymdl import types as T\n'
-        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value ** 2))\n')
-    ip = pymdl.new_interpreter(); ip._pymac_dirs = [str(tmp_path)]
+        "def register(interp):\n"
+        "    from pymdl.pymaclib import define_entry\n"
+        "    from pymdl import types as T\n"
+        '    define_entry(interp, "SQUARE", lambda i, a: T.Fix(a[0].value ** 2))\n'
+    )
+    ip = pymdl.new_interpreter()
+    ip._pymac_dirs = [str(tmp_path)]
     ip.out = io.StringIO()
-    assert ev(ip, '<USE "DBMAIN">') == 'USE'
+    assert ev(ip, '<USE "DBMAIN">') == "USE"
     ip.out = buf = io.StringIO()
-    ev(ip, '<CLISTF>')
-    assert "MATHX PYMAC" in buf.getvalue()             # fn1 fn2 size location
+    ev(ip, "<CLISTF>")
+    assert "MATHX PYMAC" in buf.getvalue()  # fn1 fn2 size location
     ip.out = buf = io.StringIO()
-    assert ev(ip, '<FIND-FILE "SAV MATHX">') == 'T'
+    assert ev(ip, '<FIND-FILE "SAV MATHX">') == "T"
     assert "mathx.py" in buf.getvalue()
-    assert ev(ip, '<FIND-FILE "SAV NOSUCH">') == '#FALSE ()'
+    assert ev(ip, '<FIND-FILE "SAV NOSUCH">') == "#FALSE ()"
     ip.out = buf = io.StringIO()
-    assert ev(ip, '<SPEC-FIND "MATHX">') == '1'
+    assert ev(ip, '<SPEC-FIND "MATHX">') == "1"
     ip.out = buf = io.StringIO()
-    ev(ip, '<STATUS>')
+    ev(ip, "<STATUS>")
     assert "FIXUP: 0 files, 0 free" in buf.getvalue()  # truthfully empty
     ip.out = buf = io.StringIO()
-    assert ev(ip, '<FLIST>') == '0'
+    assert ev(ip, "<FLIST>") == "0"
     assert "Total free storage: 0" in buf.getvalue()
     out = tmp_path / "copy.py"
-    assert ev(ip, '<GET-FILE "SAV MATHX" "%s">' % out) == 'T'
+    assert ev(ip, '<GET-FILE "SAV MATHX" "%s">' % out) == "T"
     assert out.read_text().startswith('PACKAGE = "MATHX"')
     ip.out = io.StringIO()
-    assert ev(ip, '<DELETE "SAV MATHX">') == 'T'       # immediate: no demon
+    assert ev(ip, '<DELETE "SAV MATHX">') == "T"  # immediate: no demon
     assert not (tmp_path / "mathx.py").exists()
 
 
@@ -482,42 +521,46 @@ def test_compile_package(tmp_path):
     # separately-loaded compiler MDL).
     import io
     import os as _os
+
     # the ERA compiler is now OPT-IN: the package must not reach into a
     # development tree, so it drives ncompi only when PYMDL_ERA_COMPILER names
     # the directory holding era_compiler.py.  A test may of course point at it.
     _os.environ["PYMDL_ERA_COMPILER"] = _os.path.join(
-        _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools")
+        _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools"
+    )
     (tmp_path / "prog.mud").write_text(
-        '<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n'
-        '<SETG K 9>\n')
-    ip = pymdl.new_interpreter(); ip._file_root = str(tmp_path)
-    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'
+        "<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n<SETG K 9>\n"
+    )
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == "#FALSE ()"
     ip.out = io.StringIO()
-    assert ev(ip, '<USE "COMPILE">') == 'USE'
-    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == '#FALSE ()'   # the gate holds
+    assert ev(ip, '<USE "COMPILE">') == "USE"
+    assert ev(ip, '<LOOKUP "COMPILE" <ROOT>>') == "#FALSE ()"  # the gate holds
     ip.out = io.StringIO()
     assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.nbin"'
     rec = (tmp_path / "prog.record").read_text()
     assert "compiled LEAF" in rec and "compiled MID" in rec
-    assert rec.index("compiled LEAF") < rec.index("compiled MID")   # leaves first
+    assert rec.index("compiled LEAF") < rec.index("compiled MID")  # leaves first
     raw = (tmp_path / "prog.nbin").read_bytes()
-    assert any(b >= 0o360 for b in raw)          # real binary portions on disk
+    assert any(b >= 0o360 for b in raw)  # real binary portions on disk
     # the compiled file loads into a FRESH interpreter and RUNS as machine code
-    j = pymdl.new_interpreter(); j._file_root = str(tmp_path)
+    j = pymdl.new_interpreter()
+    j._file_root = str(tmp_path)
     j.out = io.StringIO()
     assert ev(j, '<FLOAD "PROG NBIN">') == '"DONE"'
-    assert ev(j, '<TYPE ,MID>') == 'RSUBR'
-    assert ev(j, '<TYPE <1 ,MID>>') == 'CODE'    # REAL code in the code slot
-    assert ev(j, '<MID 5>') == '7'               # era machine code, executed
-    assert ev(j, ',K') == '9'                    # non-DEFINE forms unchanged
+    assert ev(j, "<TYPE ,MID>") == "RSUBR"
+    assert ev(j, "<TYPE <1 ,MID>>") == "CODE"  # REAL code in the code slot
+    assert ev(j, "<MID 5>") == "7"  # era machine code, executed
+    assert ev(j, ",K") == "9"  # non-DEFINE forms unchanged
     # STATUS reports the finished compilation
     ip.out = buf = io.StringIO()
-    assert ev(ip, '<STATUS>') == 'T'
+    assert ev(ip, "<STATUS>") == "T"
     assert "Group: PROG" in buf.getvalue() and "Compiled 2 of 2" in buf.getvalue()
     # COMPILE of one FUNCTION compiles it and prints the real RSUBR
-    ev(ip, '<DEFINE SQ2 (X) <* .X .X>>')
+    ev(ip, "<DEFINE SQ2 (X) <* .X .X>>")
     ip.out = buf = io.StringIO()
-    ev(ip, '<COMPILE SQ2>')
+    ev(ip, "<COMPILE SQ2>")
     assert buf.getvalue().startswith("#RSUBR [#CODE")
 
 
@@ -537,9 +580,11 @@ def test_prefer_source_reorders_l_second_names(tmp_path, monkeypatch):
     PYMDL_NO_PDP10 baseline, whose failures come through library lookups.
     """
     (tmp_path / "twoway.mud").write_text(
-        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-source">\n<ENDPACKAGE>\n')
+        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-source">\n<ENDPACKAGE>\n'
+    )
     (tmp_path / "twoway.fbin").write_text(
-        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-fbin">\n<ENDPACKAGE>\n')
+        '<PACKAGE "TWOWAY">\n<ENTRY WHICH>\n<DEFINE WHICH () "from-fbin">\n<ENDPACKAGE>\n'
+    )
 
     def which(prefer):
         # NO_PDP10 implies PREFER_SOURCE, so the "off" arm must clear both --
@@ -555,8 +600,8 @@ def test_prefer_source_reorders_l_second_names(tmp_path, monkeypatch):
         ev(ip, '<USE "TWOWAY">')
         return ev(ip, "<WHICH>")
 
-    assert which(False) == '"from-fbin"'        # the era's own preference
-    assert which(True) == '"from-source"'       # ours, when there is no emulator
+    assert which(False) == '"from-fbin"'  # the era's own preference
+    assert which(True) == '"from-source"'  # ours, when there is no emulator
 
 
 def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
@@ -573,11 +618,11 @@ def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
     The point of an object file is that it stands alone, so this loads it into
     a session that has never seen the MDL source."""
     import io
-    import os as _os
+
     monkeypatch.delenv("PYMDL_ERA_COMPILER", raising=False)
     (tmp_path / "prog.mud").write_text(
-        "<DEFINE LEAF (X) <+ .X 1>>\n"
-        "<DEFINE MID (X) <LEAF <* .X 2>>>\n")
+        "<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <* .X 2>>>\n"
+    )
     ip = pymdl.new_interpreter()
     ip._file_root = str(tmp_path)
     ip.out = io.StringIO()
@@ -590,18 +635,17 @@ def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
 
     rec = (tmp_path / "prog.record").read_text()
     assert "compiled LEAF" in rec and "compiled MID" in rec
-    assert rec.index("compiled LEAF") < rec.index("compiled MID")   # leaves first
+    assert rec.index("compiled LEAF") < rec.index("compiled MID")  # leaves first
     assert "done: 2 of 2" in rec
 
     # a FRESH session, no MDL source: the object file alone must suffice
     j = pymdl.new_interpreter()
     j.out = io.StringIO()
     ns = {}
-    exec(compile((tmp_path / "prog.mud.py").read_text(),
-                 "prog.mud.py", "exec"), ns)
+    exec(compile((tmp_path / "prog.mud.py").read_text(), "prog.mud.py", "exec"), ns)
     ns["install"](j)
-    assert ev(j, "<TYPE ,MID>") == "RSUBR"       # a genuine ch19 RSUBR
-    assert ev(j, "<MID 5>") == "11"              # and it RUNS -- 5*2 then +1
+    assert ev(j, "<TYPE ,MID>") == "RSUBR"  # a genuine ch19 RSUBR
+    assert ev(j, "<MID 5>") == "11"  # and it RUNS -- 5*2 then +1
     assert ev(j, "<LEAF 41>") == "42"
 
     # ...and the path a person actually takes: FLOAD the SOURCE, and the
@@ -624,6 +668,7 @@ def test_the_package_does_not_reach_into_tools_or_tests():
     The emulator itself stays; what must not happen is the package REQUIRING
     era material or a checkout layout to be present."""
     import pathlib
+
     pkg = pathlib.Path(pymdl.__file__).parent
     offenders = []
     for py in pkg.rglob("*.py"):
@@ -651,12 +696,15 @@ def test_ch418_utilities_honour_their_library_argument(tmp_path):
     """
     import io
     import shutil
+
     import pymdl
     from pymdl.printer import unparse as up
+
     (tmp_path / "mdllib").mkdir()
-    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                             "data", "libmud-9006255.nlib"),
-                tmp_path / "mdllib" / "libmud.nlib")
+    shutil.copy(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "libmud-9006255.nlib"),
+        tmp_path / "mdllib" / "libmud.nlib",
+    )
     ip = pymdl.new_interpreter()
     ip._file_root = str(tmp_path)
     ip.out = io.StringIO()
@@ -668,14 +716,14 @@ def test_ch418_utilities_honour_their_library_argument(tmp_path):
     LIB = '"MDLLIB;LIBMUD NLIB"'
     default, _ = ev("<L-COUNTP>")
     era, _ = ev("<L-COUNTP %s>" % LIB)
-    assert int(default) < int(era)                  # the catalog is the small one
-    assert int(era) > 200                           # a real era index
+    assert int(default) < int(era)  # the catalog is the small one
+    assert int(era) > 200  # a real era index
     assert ev("<L-COUNTE %s>" % LIB)[0] != ev("<L-COUNTE>")[0]
     # L-LISTP prints the LIBRARY's packages, not the catalog's nine
     n, out = ev("<L-LISTP %s>" % LIB)
     names = out.split()
     assert n == era and len(names) == int(era)
-    assert "PP" in names                            # an era package, not a pymac one
+    assert "PP" in names  # an era package, not a pymac one
     # L-FILE and L-FIND reach the same database
     assert ev('<L-FILE "PP" %s>' % LIB)[0] == '"DSK:MUDBUG;PPRINT FBIN"'
     assert ev('<L-FIND "PPRINT" %s>' % LIB)[0] == '![["PP" "MDLLIB;LIBMUD NLIB"]!]'
@@ -698,8 +746,10 @@ def test_the_boot_does_not_require_USE_to_be_interpreted(monkeypatch):
     means is "USE is applicable", so that is what it asks now.
     """
     import io
+
     import pymdl
     from pymdl.printer import unparse as up
+
     monkeypatch.setenv("PYMDL_PYCOMPILE_ALL", "1")
     monkeypatch.setenv("PYMDL_PYCOMPILE_ONLY", "USE")
     ip = pymdl.new_interpreter()
@@ -709,8 +759,8 @@ def test_the_boot_does_not_require_USE_to_be_interpreted(monkeypatch):
         ip.out = io.StringIO()
         return up(pymdl.evaluate_str(s, ip))
 
-    assert ev("<TYPE ,USE>") == "RSUBR"          # compiled, as asked
-    assert ev("<TYPE ,L-LISTP>") == "SUBR"       # ...and PACKAGE "L" still loaded
+    assert ev("<TYPE ,USE>") == "RSUBR"  # compiled, as asked
+    assert ev("<TYPE ,L-LISTP>") == "SUBR"  # ...and PACKAGE "L" still loaded
     assert ev("<APPLICABLE? ,L-COUNTP>") == "T"
 
 
@@ -728,9 +778,12 @@ def test_which_compiler_runs_is_a_switch(tmp_path, monkeypatch):
     so existing code says nothing and keeps working.
     """
     import io
+
     import pytest
+
     import pymdl
     from pymdl.env import MDLError
+
     monkeypatch.delenv("PYMDL_ERA_COMPILER", raising=False)
     (tmp_path / "prog.mud").write_text("<DEFINE LEAF (X) <+ .X 1>>\n")
     ip = pymdl.new_interpreter()
@@ -763,6 +816,7 @@ def test_which_compiler_runs_is_a_switch(tmp_path, monkeypatch):
 
 
 # --- a pymac ENTRY has the era's shape for LOADED code -----------------------
+
 
 def _fresh(pkg):
     ip = pymdl.new_interpreter()
@@ -803,9 +857,9 @@ def test_the_difference_is_one_an_era_program_can_see():
     ip = _fresh("DBMAIN")
     assert _pv(ip, "<PRIMTYPE ,LISTF>") == "VECTOR"
     assert _pv(ip, "<LENGTH ,LISTF>") == "3"
-    assert _pv(ip, "<2 ,LISTF>") == "LISTF"          # the name slot
+    assert _pv(ip, "<2 ,LISTF>") == "LISTF"  # the name slot
     assert _pv(ip, "<TYPE? ,LISTF RSUBR>") == "RSUBR"
-    assert _pv(ip, "<APPLICABLE? ,LISTF>") == "T"    # and still callable
+    assert _pv(ip, "<APPLICABLE? ,LISTF>") == "T"  # and still callable
 
 
 def test_sort_stays_a_subr_because_it_is_a_documented_primitive():
@@ -828,9 +882,9 @@ def test_an_explicit_subr_still_passes_through_define_entry():
     """
     from pymdl import pymaclib
     from pymdl import types as T
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
-    pymaclib.define_entry(ip, "MY-PRIMITIVE", T.Subr("MY-PRIMITIVE",
-                                                     lambda i, a: T.Fix(1)))
+    pymaclib.define_entry(ip, "MY-PRIMITIVE", T.Subr("MY-PRIMITIVE", lambda i, a: T.Fix(1)))
     assert _pv(ip, "<TYPE ,MY-PRIMITIVE>") == "SUBR"
     assert _pv(ip, "<MY-PRIMITIVE>") == "1"

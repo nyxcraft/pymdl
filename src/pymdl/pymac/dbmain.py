@@ -21,13 +21,13 @@ directories of pymac modules -- so DBMAIN's functions answer over that:
 Usable from MDL after <USE "DBMAIN">, or as the program:
   python -m pymdl.dbmain function arg ... ["output-file" function arg ...]
 """
+
 import os
 import re
 import shutil
 
 PACKAGE = "DBMAIN"
-ENTRIES = ["CLISTF", "LISTF", "FLIST", "FIND-FILE", "SPEC-FIND",
-           "DELETE", "GET-FILE", "STATUS"]
+ENTRIES = ["CLISTF", "LISTF", "FLIST", "FIND-FILE", "SPEC-FIND", "DELETE", "GET-FILE", "STATUS"]
 RENTRIES = []
 
 
@@ -36,9 +36,10 @@ def _era_dbs_present(interp):
     MUDSAV;FIXUP FILE -- resolves under the file root (ch4.2)."""
     import pymdl.types as T
     from pymdl.subrs.system import _candidate_paths
+
     def exists(spec):
-        return any(os.path.isfile(p)
-                   for p in _candidate_paths(interp, [T.String(spec)]))
+        return any(os.path.isfile(p) for p in _candidate_paths(interp, [T.String(spec)]))
+
     return exists("MUDSAV;SAV FILE") and exists("MUDSAV;FIXUP FILE")
 
 
@@ -53,8 +54,8 @@ def _era_register(interp):
     from pymdl.mudbug import load_tool
     from pymdl.pymaclib import define_entry
     from pymdl.subrs.oblist import get_oblist
-    interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"),
-                                  get_oblist(interp, "ROOT")]))
+
+    interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")]))
     try:
         load_tool(interp, "NEWLF")
     except Exception:
@@ -71,19 +72,22 @@ def _era_register(interp):
 
 def _catalog(interp):
     from pymdl.pymaclib import catalog
+
     return catalog(interp)
 
 
 def _dirs(interp):
     from pymdl.pymaclib import _libraries
+
     return _libraries(interp)
 
 
 def _db_of(args, idx):
     import pymdl.types as T
+
     if len(args) > idx and isinstance(args[idx], T.String):
         return args[idx].value.upper()
-    return "SAV"                                 # the documented default
+    return "SAV"  # the documented default
 
 
 def _w(interp, s):
@@ -102,9 +106,11 @@ def _blocks(path):
 def _files(interp, db):
     """[(fn1, fn2, size-in-blocks, path)] -- the 'files' of a data base."""
     if db != "SAV":
-        return []                                # FIXUP: truthfully empty
-    return [(name, "PYMAC", _blocks(info["path"]), info["path"])
-            for name, info in sorted(_catalog(interp).items())]
+        return []  # FIXUP: truthfully empty
+    return [
+        (name, "PYMAC", _blocks(info["path"]), info["path"])
+        for name, info in sorted(_catalog(interp).items())
+    ]
 
 
 def register(interp):
@@ -219,8 +225,15 @@ def register(interp):
         return T.Atom("T")
 
     from pymdl.pymaclib import define_entry
-    for nm, fn in (("CLISTF", clistf), ("LISTF", listf), ("FLIST", flist),
-                   ("FIND-FILE", find_file), ("SPEC-FIND", spec_find),
-                   ("DELETE", delete), ("GET-FILE", get_file),
-                   ("STATUS", status)):
+
+    for nm, fn in (
+        ("CLISTF", clistf),
+        ("LISTF", listf),
+        ("FLIST", flist),
+        ("FIND-FILE", find_file),
+        ("SPEC-FIND", spec_find),
+        ("DELETE", delete),
+        ("GET-FILE", get_file),
+        ("STATUS", status),
+    ):
         define_entry(interp, nm, fn)

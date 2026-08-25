@@ -13,12 +13,14 @@ has always been text here.  This module reads and renders; it used to hold the
 A site's own MUDSAV;SQUOZE TAB55 under the file root still wins over this one,
 as it should: a differently-linked interpreter needs ITS table, not ours.
 """
+
 import os
 
 from pymdl import its36
 
-_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                     "mdl", "mudsav", "squoze.tab55.txt")
+_DATA = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mdl", "mudsav", "squoze.tab55.txt"
+)
 
 
 def read():

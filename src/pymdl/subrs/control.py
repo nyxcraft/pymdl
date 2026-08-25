@@ -4,14 +4,23 @@ FSUBRs (raw args): QUOTE COND AND OR DEFINE FUNCTION PROG REPEAT BIND
 SUBRs:             SET SETG LVAL GVAL VALUE RETURN AGAIN EVAL APPLY
                    MAPF MAPR MAPLEAVE MAPSTOP
 """
+
 from __future__ import annotations
 
-from .. import types as T
-from ..env import (MDLError, Unbound, Activation, ReturnTransfer, AgainTransfer,
-                   GoTransfer, MapLeave, MapStop, MapRet)
-from .registry import subr, fsubr
-from .pred import mdl_bool
 from .. import eval as _ev
+from .. import types as T
+from ..env import (
+    Activation,
+    AgainTransfer,
+    GoTransfer,
+    MapLeave,
+    MapRet,
+    MapStop,
+    MDLError,
+    ReturnTransfer,
+    Unbound,
+)
+from .registry import fsubr, subr
 
 # How many values a program-driven loop may accumulate before pymdl signals
 # the era's storage error instead of exhausting the HOST's memory.  The era's
@@ -25,11 +34,13 @@ def _accum_limit(interp):
     lim = getattr(interp, "accum_limit", None)
     if lim is None:
         import os
+
         lim = int(os.environ.get("PYMDL_ACCUM_LIMIT", _ACCUM_LIMIT_DEFAULT))
     return lim
 
 
 # --- FSUBRs ----------------------------------------------------------------
+
 
 @fsubr("QUOTE")
 def f_quote(interp, forms):
@@ -41,6 +52,7 @@ def f_cond(interp, forms):
     rec = None
     if interp.__dict__.get("_resumable"):
         from .. import resume as _R
+
         rec = _R.push(interp, ["cond", list(forms), 0, -1])
     try:
         for _ci, clause in enumerate(forms):
@@ -68,16 +80,16 @@ def resume_cond(interp, rec, inner):
     _tag, clauses, ci, fi = rec
     val = inner()
     clause = clauses[ci]
-    if fi == -1:                             # pending was the clause TEST
+    if fi == -1:  # pending was the clause TEST
         if T.is_false(val):
-            rest = list(clauses[ci + 1:])
+            rest = list(clauses[ci + 1 :])
             return f_cond(interp, rest) if rest else T.False_()
         result = val
         for b in clause.items[1:]:
             result = _ev.evaluate(interp, b)
         return result
     result = val
-    for b in clause.items[fi + 1:]:
+    for b in clause.items[fi + 1 :]:
         result = _ev.evaluate(interp, b)
     return result
 
@@ -87,6 +99,7 @@ def f_and(interp, forms):
     rec = None
     if interp.__dict__.get("_resumable"):
         from .. import resume as _R
+
         rec = _R.push(interp, ["andor", list(forms), 0, True])
     try:
         result = T.Atom("T")
@@ -107,6 +120,7 @@ def f_or(interp, forms):
     rec = None
     if interp.__dict__.get("_resumable"):
         from .. import resume as _R
+
         rec = _R.push(interp, ["andor", list(forms), 0, False])
     try:
         result = T.False_()
@@ -116,7 +130,7 @@ def f_or(interp, forms):
             result = _ev.evaluate(interp, f)
             if not T.is_false(result):
                 return result
-        return result                        # 8.2.3: the LAST FALSE seen (the 55)
+        return result  # 8.2.3: the LAST FALSE seen (the 55)
     finally:
         if rec is not None:
             _R.pop(interp, rec)
@@ -142,6 +156,7 @@ def _define_name(interp, name):
     if isinstance(name, T.Atom):
         return name
     from .. import eval as _ev
+
     val = _ev.evaluate(interp, name)
     if not isinstance(val, T.Atom):
         raise MDLError("DEFINE needs an ATOM name", name)
@@ -156,10 +171,9 @@ def _redefine_gate(interp, name):
         _check_redefine(interp, name)
         return True
     except MDLError as e:
-        e._era_args = [name, T.Atom("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE",
-                                    "ERRORS")]
+        e._era_args = [name, T.Atom("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE", "ERRORS")]
         fr = interp._frames[-1] if getattr(interp, "_frames", None) else None
-        v = _ev._signal(interp, e, fr)          # the level's ERRET value (or raise)
+        v = _ev._signal(interp, e, fr)  # the level's ERRET value (or raise)
         return not T.is_false(v)
 
 
@@ -169,9 +183,9 @@ def f_define(interp, forms):
     if not _redefine_gate(interp, name):
         return T.False_()
     fn = _make_function(forms[1:])
-    fn._defname = name              # the ATOM applied — reported by FUNCT (ch16)
+    fn._defname = name  # the ATOM applied — reported by FUNCT (ch16)
     if interp.__dict__.get("_sys_load"):
-        fn._sysfn = True            # stands for compiled era code (pkgsys)
+        fn._sysfn = True  # stands for compiled era code (pkgsys)
     interp.setg(name.name, fn, name.oblist)
     _maybe_pycompile(interp, name, fn)
     return name
@@ -186,6 +200,7 @@ def _maybe_pycompile(interp, name, fn):
     bar.  A refusal leaves the FUNCTION interpreted, which is the normal
     contract (ch5.1.1)."""
     import os
+
     if not os.environ.get("PYMDL_PYCOMPILE_ALL"):
         return
     if getattr(interp, "_no_pycompile_hook", False):
@@ -199,20 +214,21 @@ def _maybe_pycompile(interp, name, fn):
         return
     only = os.environ.get("PYMDL_PYCOMPILE_ONLY")
     if only is not None and name.name not in only.split(","):
-        return                              # subset mode, for bisecting
+        return  # subset mode, for bisecting
     from .. import pycomp
+
     try:
         rs = pycomp.compile_function(interp, fn, name.name)
     except pycomp.Unsupported:
         return
     except Exception:
-        return                              # never let the harness break a load
+        return  # never let the harness break a load
     if getattr(fn, "_sysfn", False):
-        rs._sysfn = True                    # carry pkgsys's "compiled era code"
+        rs._sysfn = True  # carry pkgsys's "compiled era code"
     interp.setg(name.name, rs, name.oblist)
     log = os.environ.get("PYMDL_PYCOMPILE_LOG")
     if log:
-        with open(log, "a") as fh:          # what a run actually compiled
+        with open(log, "a") as fh:  # what a run actually compiled
             fh.write(name.name + "\n")
 
 
@@ -273,18 +289,20 @@ def _make_function(parts):
     return fn
 
 
-LPROG = "LPROG "         # the PNAME of LPROG\ !-INTERRUPTS (10.1.2)
-LMAP = "LMAP "           # the PNAME of LMAP\ !-INTERRUPTS (10.3.3)
+LPROG = "LPROG "  # the PNAME of LPROG\ !-INTERRUPTS (10.1.2)
+LMAP = "LMAP "  # the PNAME of LMAP\ !-INTERRUPTS (10.3.3)
 
 
 def _run_prog(interp, forms, loop, bind_lprog=True):
     idx = 0
     actname = None
     if forms and isinstance(forms[0], T.Atom):
-        actname = forms[0].name; idx = 1
+        actname = forms[0].name
+        idx = 1
     if idx >= len(forms) or not isinstance(forms[idx], T._Seq):
         raise MDLError("PROG/REPEAT needs a binding list")
-    bindspec = forms[idx]; body = forms[idx + 1:]
+    bindspec = forms[idx]
+    body = forms[idx + 1 :]
 
     act = Activation(actname)
     act._process = interp.__dict__.get("_current_process")
@@ -299,7 +317,7 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
     act._below = _fl[-1] if _fl else _ev.process_bottom(interp)
     bound = []
     pushed_decl = False
-    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
+    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)  # frame's TP mark (9.2.1)
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
@@ -307,8 +325,7 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 # a PROG/REPEAT binding list is an AUX list (ch10), so a
                 # top-level <TUPLE ...>/<ITUPLE ...> initialiser builds here
-                init = (_ev._eval_param_init(interp, b.items[1])
-                        if len(b.items) > 1 else T.False_())
+                init = _ev._eval_param_init(interp, b.items[1]) if len(b.items) > 1 else T.False_()
                 bound.append((b.items[0].name, interp.bind(b.items[0].name, init)))
             else:
                 raise MDLError("bad PROG binding", b)
@@ -320,23 +337,24 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
             bound.append((LPROG, interp.bind(LPROG, _act_atom(act))))
 
         prog_decls = {}
-        if interp.enforce_decl:     # track this PROG's #DECL, like a FUNCTION's, so
-            from ..decl import parse_decl   # mid-body <SET>s are checked and
-            for b in body:                 # <GET-DECL <LLOC local>> finds it (14.7.3)
+        if interp.enforce_decl:  # track this PROG's #DECL, like a FUNCTION's, so
+            from ..decl import parse_decl  # mid-body <SET>s are checked and
+
+            for b in body:  # <GET-DECL <LLOC local>> finds it (14.7.3)
                 if getattr(b, "type_name", None) == "DECL":
                     prog_decls = parse_decl(b)
                     interp.__dict__.setdefault("_decl_stack", []).append(prog_decls)
                     pushed_decl = True
                     break
 
-        act.is_prog = True          # for GO/TAG (ch10.4): the body is searchable
+        act.is_prog = True  # for GO/TAG (ch10.4): the body is searchable
         act.body = body
         interp.activations.append(act)
         _rec = None
         if interp.__dict__.get("_resumable"):
             from .. import resume as _R
-            _rec = _R.push(interp, ["prog", list(body), 0, loop,
-                                    actname, list(bound)])
+
+            _rec = _R.push(interp, ["prog", list(body), 0, loop, actname, list(bound)])
         try:
             start = 0
             while True:
@@ -345,24 +363,25 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
                     i = start
                     start = 0
                     while i < len(body):
-                        f = body[i]; i += 1
-                        if isinstance(f, T.Atom):       # a GO label -- but it
-                            result = f                  # still EVALUATES (to
-                            continue                    # itself): <PROG () .. T>
-                                                        # returns T (ch10)
+                        f = body[i]
+                        i += 1
+                        if isinstance(f, T.Atom):  # a GO label -- but it
+                            result = f  # still EVALUATES (to
+                            continue  # itself): <PROG () .. T>
+                            # returns T (ch10)
                         if _rec is not None:
-                            _rec[2] = i - 1             # the form being evaluated
+                            _rec[2] = i - 1  # the form being evaluated
                         result = _ev.evaluate(interp, f)
                     if loop:
                         continue
-                    if pushed_decl:                      # (VALUE) decl, 14.7.1
+                    if pushed_decl:  # (VALUE) decl, 14.7.1
                         from ..decl import check_value
-                        check_value(interp, prog_decls, result,
-                                    "REPEAT" if loop else "PROG")
+
+                        check_value(interp, prog_decls, result, "REPEAT" if loop else "PROG")
                     return result
                 except GoTransfer as g:
                     if g.activation is act:
-                        start = g.index                 # resume just after the label
+                        start = g.index  # resume just after the label
                         continue
                     raise
                 except AgainTransfer as ag:
@@ -371,19 +390,19 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
                     raise
                 except ReturnTransfer as rt:
                     if rt.activation is act:
-                        if pushed_decl:                  # (VALUE) decl, 14.7.1
+                        if pushed_decl:  # (VALUE) decl, 14.7.1
                             from ..decl import check_value
-                            check_value(interp, prog_decls, rt.value,
-                                        "REPEAT" if loop else "PROG")
+
+                            check_value(interp, prog_decls, rt.value, "REPEAT" if loop else "PROG")
                         return rt.value
                     raise
         finally:
             if _rec is not None:
                 _R.pop(interp, _rec)
-            act.dead = True                             # TAGs into here now illegal
+            act.dead = True  # TAGs into here now illegal
             interp.activations.pop()
     finally:
-        interp._tuple_sp = _tsp              # pop this frame's TUPLEs (9.2.1)
+        interp._tuple_sp = _tsp  # pop this frame's TUPLEs (9.2.1)
         if pushed_decl:
             interp._decl_stack.pop()
         for name, bid in reversed(bound):
@@ -414,24 +433,25 @@ def resume_prog(interp, rec, inner):
     stands in (the name, if any, is retargeted in place), the pending
     form's value arrives from the inner resume, and the construct's own
     GO/AGAIN/RETURN handling runs as normal."""
-    from ..env import Activation, AgainTransfer, ReturnTransfer, GoTransfer
+    from ..env import Activation, AgainTransfer, GoTransfer, ReturnTransfer
+
     _tag, body, cur, loop, actname, bound = rec
     act = Activation(actname)
     act._process = interp.__dict__.get("_current_process")
     act.funct = T.Atom("REPEAT" if loop else "PROG")
-    act.hidden = True                        # stands for the PROG's frame
+    act.hidden = True  # stands for the PROG's frame
     _fl = interp.__dict__.setdefault("_frames", [])
     act._below = _fl[-1] if _fl else _ev.process_bottom(interp)
     act.is_prog = True
     act.body = body
     if actname:
         try:
-            interp.set_lval(actname, _act_atom(act))    # retarget the name
+            interp.set_lval(actname, _act_atom(act))  # retarget the name
         except Exception:
             pass
-    if any(nm == LPROG for nm, _b in bound):            # PROG/REPEAT (not BIND)
+    if any(nm == LPROG for nm, _b in bound):  # PROG/REPEAT (not BIND)
         try:
-            interp.set_lval(LPROG, _act_atom(act))      # retarget LPROG too
+            interp.set_lval(LPROG, _act_atom(act))  # retarget LPROG too
         except Exception:
             pass
     interp.activations.append(act)
@@ -447,7 +467,8 @@ def resume_prog(interp, rec, inner):
                 i = start
                 start = 0
                 while i < len(body):
-                    f = body[i]; i += 1
+                    f = body[i]
+                    i += 1
                     if isinstance(f, T.Atom):
                         result = f
                         continue
@@ -494,8 +515,7 @@ def resume_mapf(interp, rec, inner):
             while True:
                 if any(_view_empty(v) for v in views):
                     break
-                elems = list(views) if by_rest \
-                    else [_view_first(v) for v in views]
+                elems = list(views) if by_rest else [_view_first(v) for v in views]
                 try:
                     results.append(_ev.apply_evaluated(interp, fn, elems))
                 except MapRet as mr:
@@ -522,13 +542,16 @@ def resume_mapf(interp, rec, inner):
 
 def _register_transparent():
     from .. import resume as _R
-    for fn in (f_cond, f_and, f_or, f_prog, f_bind, f_repeat,
-               s_mapf, s_mapr):
-        _R.mark_transparent(fn)     # ... and its argcheck wrapper, if any
+
+    for fn in (f_cond, f_and, f_or, f_prog, f_bind, f_repeat, s_mapf, s_mapr):
+        _R.mark_transparent(fn)  # ... and its argcheck wrapper, if any
+
+
 # (called at end-of-module: MAPF/MAPR are defined below)
 
 
 # --- assignment SUBRs ------------------------------------------------------
+
 
 def _atom_arg(o, who, err="NON-ATOMIC-ARGUMENT"):
     """The ATOM a value SUBR names.  MDL 55 (2026-08-16) is not uniform here:
@@ -551,11 +574,9 @@ def _env_ok(obj):
     bar in round 22."""
     if getattr(obj, "_env_threshold", None) is not None:
         return True
-    if getattr(obj, "_frame", None) is not None or \
-            getattr(obj, "_activation", None) is not None:
+    if getattr(obj, "_frame", None) is not None or getattr(obj, "_activation", None) is not None:
         return True
-    return getattr(obj, "type_name", None) in ("ENVIRONMENT", "FRAME",
-                                               "ACTIVATION", "PROCESS")
+    return getattr(obj, "type_name", None) in ("ENVIRONMENT", "FRAME", "ACTIVATION", "PROCESS")
 
 
 def _env_arg(interp, args, i, who):
@@ -579,10 +600,11 @@ def _env_arg(interp, args, i, who):
 def s_set(interp, args):
     a = _atom_arg(args[0], "SET", "FIRST-ARG-WRONG-TYPE")
     val = args[1]
-    if len(args) > 2:                             # 9.7.1: <SET atom value env>
+    if len(args) > 2:  # 9.7.1: <SET atom value env>
         _env_arg(interp, args, 2, "SET")
-    if interp.enforce_decl:                       # DECL-CHECK on: honor the active
-        from ..decl import matches                # FUNCTION's #DECL for this local
+    if interp.enforce_decl:  # DECL-CHECK on: honor the active
+        from ..decl import matches  # FUNCTION's #DECL for this local
+
         # A local's #DECL is the one declared by the function whose body is running
         # now -- the TOP decl frame only.  Do NOT fall through to ancestor frames:
         # a callee that binds its own same-named local must not inherit a caller's
@@ -592,11 +614,13 @@ def s_set(interp, args):
             frame = stack[-1]
             if a.name in frame and not matches(interp, val, frame[a.name]):
                 from ..decl import type_mismatch
+
                 raise type_mismatch(a, frame[a.name], val, "SET")
-    if getattr(interp, "_wmon_lval", False):     # ch21.8.9 WRITE monitor on an LVAL
+    if getattr(interp, "_wmon_lval", False):  # ch21.8.9 WRITE monitor on an LVAL
         from .interrupts import monitor_setlval
+
         monitor_setlval(interp, a.name, val)
-    if len(args) > 2:                             # 9.7.1: <SET atom val env>
+    if len(args) > 2:  # 9.7.1: <SET atom val env>
         t, ow = _ev._env_ref(interp, args[2])
         if t is not None:
             return interp.set_in_env(a.name, val, t, owner=ow)
@@ -633,19 +657,23 @@ def s_setg(interp, args):
     # old value is ==? the new, or .REDEFINE is non-FALSE.
     if (a.name, a.oblist) in getattr(interp, "_manifest", ()):
         from .pred import eq_exact
+
         redef = interp.lval("REDEFINE") if interp.assigned("REDEFINE") else None
         ok_redef = redef is not None and not T.is_false(redef)
         if not ok_redef and interp.gassigned(a.name, a.oblist):
             if not eq_exact(val, interp.gval(a.name, a.oblist)):
                 raise MDLError("ALREADY-MANIFEST", a)
-    if interp.enforce_decl:                       # DECL-CHECK on: honor the GDECL
+    if interp.enforce_decl:  # DECL-CHECK on: honor the GDECL
         from ..decl import matches
+
         pat = interp.gdecls.get((a.name, a.oblist))
         if pat is not None and not matches(interp, val, pat):
             from ..decl import type_mismatch
+
             raise type_mismatch(a, pat, val, "SETG")
-    if interp._wmon:                              # ch21.8.9 WRITE monitor
+    if interp._wmon:  # ch21.8.9 WRITE monitor
         from .interrupts import monitor_setg
+
         monitor_setg(interp, a.name, a.oblist, val)
     return interp.setg(a.name, val, a.oblist)
 
@@ -653,10 +681,11 @@ def s_setg(interp, args):
 @subr("LVAL")
 def s_lval(interp, args):
     a = _atom_arg(args[0], "LVAL")
-    if getattr(interp, "_rmon_lval", False):     # ch21.8.9 READ monitor on an LVAL
+    if getattr(interp, "_rmon_lval", False):  # ch21.8.9 READ monitor on an LVAL
         from .interrupts import monitor_lval
+
         monitor_lval(interp, a.name)
-    if len(args) > 1:                            # 9.7.1: <LVAL atom env>
+    if len(args) > 1:  # 9.7.1: <LVAL atom env>
         _env_arg(interp, args, 1, "LVAL")
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
@@ -667,8 +696,9 @@ def s_lval(interp, args):
 @subr("GVAL")
 def s_gval(interp, args):
     a = _atom_arg(args[0], "GVAL")
-    if interp._rmon:                              # ch21.8.9 READ monitor
+    if interp._rmon:  # ch21.8.9 READ monitor
         from .interrupts import monitor_gval
+
         monitor_gval(interp, a.name, a.oblist)
     try:
         return interp.gval(a.name, a.oblist)
@@ -706,11 +736,15 @@ def s_value(interp, args):
 
 # --- non-local exits -------------------------------------------------------
 
+
 def _target(interp, args, idx):
     if len(args) > idx and isinstance(args[idx], T.Atom) and hasattr(args[idx], "_activation"):
         return args[idx]._activation
-    if len(args) > idx and isinstance(args[idx], T.Fix) and \
-            getattr(args[idx], "type_name", None) in ("ACTIVATION", "FRAME"):
+    if (
+        len(args) > idx
+        and isinstance(args[idx], T.Fix)
+        and getattr(args[idx], "type_name", None) in ("ACTIVATION", "FRAME")
+    ):
         # a MACHINE activation (MAKACT's time,,TB stand-in): the transfer
         # targets a compiled frame, and the PDP-10 bridge's execute_rsubr
         # claims it by TB range.  Falling through to activations[-1] here
@@ -735,8 +769,12 @@ def _other_process(interp, act):
     running one (20.8's cross-process transfer); else None."""
     owner = getattr(act, "_process", None)
     cur = interp.__dict__.get("_current_process")
-    if owner is not None and cur is not None and owner is not cur \
-            and getattr(owner, "state", None) == "RESUMABLE":
+    if (
+        owner is not None
+        and cur is not None
+        and owner is not cur
+        and getattr(owner, "state", None) == "RESUMABLE"
+    ):
         return owner
     return None
 
@@ -748,6 +786,7 @@ def s_return(interp, args):
     owner = _other_process(interp, act)
     if owner is not None:
         from .process import transfer_into
+
         return transfer_into(interp, owner, ReturnTransfer(act, value))
     raise ReturnTransfer(act, value)
 
@@ -758,6 +797,7 @@ def s_again(interp, args):
     owner = _other_process(interp, act)
     if owner is not None:
         from .process import transfer_into
+
         return transfer_into(interp, owner, AgainTransfer(act))
     raise AgainTransfer(act)
 
@@ -787,6 +827,7 @@ def s_mapret(interp, args):
 
 # --- application -----------------------------------------------------------
 
+
 @subr("EVAL")
 def s_eval(interp, args):
     # 9.7: <EVAL obj env> evaluates obj in the given ENVIRONMENT -- LVALs resolve
@@ -796,8 +837,7 @@ def s_eval(interp, args):
     # WRONG-NUMBER-OF-ARGUMENTS EVAL to a bare <EVAL> (2026-08-16).
     if not args:
         e = MDLError("WRONG-NUMBER-OF-ARGUMENTS", T.Atom("EVAL"))
-        e._era_args = [T.Atom("WRONG-NUMBER-OF-ARGUMENTS", "ERRORS"),
-                       T.Atom("EVAL")]
+        e._era_args = [T.Atom("WRONG-NUMBER-OF-ARGUMENTS", "ERRORS"), T.Atom("EVAL")]
         raise e
     if len(args) > 1:
         t, ow = _ev._env_ref(interp, args[1])
@@ -806,8 +846,7 @@ def s_eval(interp, args):
             # ACTIVATION / PROCESS standing for one).  The 55 (2026-08-16):
             # <EVAL 1 2> is SECOND-ARG-WRONG-TYPE EVAL, where pymdl ignored it
             e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("EVAL"))
-            e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"),
-                           T.Atom("EVAL")]
+            e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("EVAL")]
             raise e
         if t is not None:
             interp._env_ctx.append((t, interp._now_seq(), ow))
@@ -832,10 +871,10 @@ def _elem(struct, i):
 def _slen(struct):
     if isinstance(struct, T.String):
         return len(struct.value)
-    items = getattr(struct, "items", None)        # _Seq, OBLIST, ... are mappable
+    items = getattr(struct, "items", None)  # _Seq, OBLIST, ... are mappable
     if items is not None:
         return len(items)
-    raise MDLError("ARG-WRONG-TYPE", struct)         # appendix-4 canonical name
+    raise MDLError("ARG-WRONG-TYPE", struct)  # appendix-4 canonical name
 
 
 def _do_map(interp, args, by_rest):
@@ -847,8 +886,8 @@ def _do_map(interp, args, by_rest):
     _rec = None
     if interp.__dict__.get("_resumable"):
         from .. import resume as _R
-        _rec = _R.push(interp, ["mapf", finalize, fn, None, results,
-                                by_rest, bool(structs)])
+
+        _rec = _R.push(interp, ["mapf", finalize, fn, None, results, by_rest, bool(structs)])
     # 10.3.3: MAPLEAVE "finds the MAPF/R that should return in the current
     # binding of the ATOM LMAP\ !-INTERRUPTS" -- bound to this MAPF's FRAME
     # (the 55: <TYPE .LMAP\ !-INTERRUPTS> inside the mapped function is FRAME)
@@ -864,7 +903,7 @@ def _do_map(interp, args, by_rest):
                     results.append(_ev.apply_evaluated(interp, fn, []))
                 except MapRet as mr:
                     results.extend(mr.values)
-                if len(results) > _accum_limit(interp):   # see f_stackform
+                if len(results) > _accum_limit(interp):  # see f_stackform
                     raise MDLError("PDL-OVERFLOW", T.Fix(len(results)))
         else:
             # era MAPF/MAPR walk POINTERS: apply, then advance each structure
@@ -882,32 +921,32 @@ def _do_map(interp, args, by_rest):
                     # MAPR the same
                     who = "MAPR" if by_rest else "MAPF"
                     e = MDLError("ILLEGAL-SEGMENT", T.Atom(who))
-                    e._era_args = [T.Atom("ILLEGAL-SEGMENT", "ERRORS"),
-                                   T.Atom(who)]
+                    e._era_args = [T.Atom("ILLEGAL-SEGMENT", "ERRORS"), T.Atom(who)]
                     raise e
             views = [s.view(0) if hasattr(s, "view") else s for s in structs]
             while True:
                 if any(_view_empty(v) for v in views):
                     break
                 if _rec is not None:
-                    _rec[3] = list(views)        # this cycle's positions
+                    _rec[3] = list(views)  # this cycle's positions
                 if by_rest:
                     elems = list(views)
                 else:
                     elems = [_view_first(v) for v in views]
                 try:
                     results.append(_ev.apply_evaluated(interp, fn, elems))
-                except MapRet as mr:             # contribute 0+ values, continue
+                except MapRet as mr:  # contribute 0+ values, continue
                     results.extend(mr.values)
                 views = [v.view(1) for v in views]
     except MapLeave as ml:
         return ml.value
     except MapStop as ms:
-        results.extend(ms.values)                # add, then force the finalizer
+        results.extend(ms.values)  # add, then force the finalizer
     finally:
         interp.unbind(LMAP, _lmap_bid)
         if _rec is not None:
             from .. import resume as _R
+
             _R.pop(interp, _rec)
     if T.is_applicable(finalize):
         return _ev.apply_evaluated(interp, finalize, results)
@@ -917,13 +956,13 @@ def _do_map(interp, args, by_rest):
 
 
 def _rest_view(struct, i):
-    return struct.view(i)               # shares storage (MAPR semantics)
+    return struct.view(i)  # shares storage (MAPR semantics)
 
 
 def _view_empty(v):
     if isinstance(v, T.String):
         return len(v.value) == 0
-    e = getattr(v, "_empty", None)      # cons LIST: O(1), mutation-aware
+    e = getattr(v, "_empty", None)  # cons LIST: O(1), mutation-aware
     if e is not None:
         return e()
     return v.length() == 0
@@ -936,6 +975,7 @@ def _view_first(v):
 
 
 # --- GO / TAG (ch10.4) ------------------------------------------------------
+
 
 def _innermost_prog(interp):
     for a in reversed(getattr(interp, "activations", [])):
@@ -962,10 +1002,10 @@ def s_go(interp, args):
         if target.activation.dead:
             raise MDLError("GO to a TAG whose PROG/REPEAT has returned")
         owner = _other_process(interp, target.activation)
-        if owner is not None:                    # 20.8: restarts that PROCESS
+        if owner is not None:  # 20.8: restarts that PROCESS
             from .process import transfer_into
-            return transfer_into(interp, owner,
-                                 GoTransfer(target.activation, target.index))
+
+            return transfer_into(interp, owner, GoTransfer(target.activation, target.index))
         raise GoTransfer(target.activation, target.index)
     if isinstance(target, T.Atom):
         act = _innermost_prog(interp)
@@ -1023,7 +1063,7 @@ def s_mapr(interp, args):
 def _act_atom(act):
     a = T.Atom("ACTIVATION")
     a._activation = act
-    a.type_name = "ACTIVATION"     # its own TYPE (ch9.8), though stored as an ATOM
+    a.type_name = "ACTIVATION"  # its own TYPE (ch9.8), though stored as an ATOM
     return a
 
 
@@ -1033,6 +1073,7 @@ def _act_atom(act):
 # ERROR/LISTEN level, plus each FUNCTION's Activation marked ``hidden`` (the
 # era gives a FUNCTION application no frame of its own; its calling form's
 # EVAL frame stands for it).  These expose that stack as MDL FRAME objects.
+
 
 def _visible(act):
     """The frame a (possibly hidden) Activation stands for."""
@@ -1082,8 +1123,8 @@ def _listen_frame(interp):
         act._process = interp.__dict__.get("_current_process")
         act.funct = T.Atom("LISTEN")
         act.args = T.Vector([]).chtype("TUPLE")
-        act._below = _toplevel_frame(interp)      # <FRAME <FRAME>> reaches it
-        act._seq = 0                              # see _toplevel_frame
+        act._below = _toplevel_frame(interp)  # <FRAME <FRAME>> reaches it
+        act._seq = 0  # see _toplevel_frame
         interp._listen_act = act
     return act
 
@@ -1132,8 +1173,7 @@ def _frame_arg(interp, args, idx, who="FRAME"):
             return _visible(a._env_frame)
         if isinstance(a, T.Process):
             for act in reversed(_ev.frames_of(interp, a)):
-                if getattr(act, "_process", None) is a and not act.dead \
-                        and not act.hidden:
+                if getattr(act, "_process", None) is a and not act.dead and not act.hidden:
                     return act
             return _toplevel_frame(interp)
         raise MDLError("FIRST-ARG-WRONG-TYPE", T.Atom(who))
@@ -1177,4 +1217,4 @@ def s_funct(interp, args):
     return act.funct if isinstance(act.funct, T.Atom) else T.False_()
 
 
-_register_transparent()          # noqa: E305 -- after every construct exists
+_register_transparent()

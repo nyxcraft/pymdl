@@ -5,13 +5,14 @@ NEWSTRUC, FLAGWORD, PSETG, MSETG, and TELL.  Implemented in Python here so the
 interpreter can load the world files; the faithful MDL definitions
 (81tell-repl.mud / 81prim.mud) can replace TELL.
 """
+
 from __future__ import annotations
 
+from .. import eval as _ev
 from .. import types as T
 from ..env import MDLError
 from ..printer import princ
-from .. import eval as _ev
-from .registry import subr, fsubr
+from .registry import fsubr, subr
 
 
 @fsubr("NEWSTRUC")
@@ -35,7 +36,7 @@ def f_newstruc(interp, forms):
         if isinstance(field, T.String):
             i += 1
             continue
-        i += 2                                  # skip the field's element DECL
+        i += 2  # skip the field's element DECL
         if not isinstance(field, T.Atom):
             continue
         slot += 1
@@ -52,7 +53,7 @@ def f_flagword(interp, forms):
     i = 0
     while i < len(forms):
         nm = forms[i]
-        i += 2                      # skip the tester that follows each name
+        i += 2  # skip the tester that follows each name
         if isinstance(nm, T.Atom):
             interp.setg(nm.name, T.Fix(1 << bit), nm.oblist)
             bit += 1
@@ -95,7 +96,7 @@ def f_tell(interp, forms):
         interp.out.write("\n")
     for v in vals:
         if isinstance(v, T.Fix):
-            continue                       # control bits, not printed
+            continue  # control bits, not printed
         if isinstance(v, T.Atom):
             if v.name in ("CR", "CRLF"):
                 interp.out.write("\n")
@@ -117,7 +118,7 @@ def _describe_current(interp):
     if interp.gassigned("PRSO"):
         obj = interp.gval("PRSO")
         if isinstance(obj, T._Seq) and obj.length() >= 3:
-            d = obj.nth(3)               # ODESC2 slot
+            d = obj.nth(3)  # ODESC2 slot
             if isinstance(d, T.String):
                 return d.value
     return "creature"

@@ -8,23 +8,24 @@ FORM, FIX) and exposes a ``primtype`` (the storage class the type is built on).
 Phase 1 only needs enough to round-trip the *standard* MDL surface syntax through
 reader and printer; the evaluator (Phase 2) builds on these same objects.
 """
-from __future__ import annotations
-from typing import List as _PyList
 
+from __future__ import annotations
+
+from typing import List as _PyList
 
 # ---------------------------------------------------------------------------
 # PRIMTYPE names (the storage classes).  Kept as bare strings for simplicity.
 # ---------------------------------------------------------------------------
 WORD = "WORD"
-FIX_PT = "WORD"      # FIX/CHARACTER are PRIMTYPE WORD
-FLOAT_PT = "WORD"    # FLOAT is also PRIMTYPE WORD in MDL
+FIX_PT = "WORD"  # FIX/CHARACTER are PRIMTYPE WORD
+FLOAT_PT = "WORD"  # FLOAT is also PRIMTYPE WORD in MDL
 LIST_PT = "LIST"
 VECTOR_PT = "VECTOR"
 UVECTOR_PT = "UVECTOR"
-BYTES_PT = "BYTES"   # a byte-string is its own PRIMTYPE (appendix 3)
+BYTES_PT = "BYTES"  # a byte-string is its own PRIMTYPE (appendix 3)
 STRING_PT = "STRING"
 ATOM_PT = "ATOM"
-TEMPLATE_PT = "TEMPLATE"   # PRIMTYPE TEMPLATE (env-manual ch6.6)
+TEMPLATE_PT = "TEMPLATE"  # PRIMTYPE TEMPLATE (env-manual ch6.6)
 
 
 class Object:
@@ -59,6 +60,7 @@ class Object:
             self.type_name = new_type
             return self
         import copy as _copy
+
         new = _copy.copy(self)
         new.type_name = new_type
         return new
@@ -77,12 +79,13 @@ _W36 = (1 << 36) - 1
 def float_to_word(v: float) -> int:
     """Encode a Python double as a PDP-10 36-bit float word (unsigned int)."""
     import math
+
     if v == 0.0:
         return 0
     neg = v < 0.0
-    m, e = math.frexp(abs(v))            # abs(v) = m * 2^e, m in [0.5, 1)
+    m, e = math.frexp(abs(v))  # abs(v) = m * 2^e, m in [0.5, 1)
     frac = int(round(m * (1 << 27)))
-    if frac == (1 << 27):                # rounding carried into the exponent
+    if frac == (1 << 27):  # rounding carried into the exponent
         frac >>= 1
         e += 1
     w = (((e + 128) & 0xFF) << 27) | (frac & ((1 << 27) - 1))
@@ -92,12 +95,13 @@ def float_to_word(v: float) -> int:
 def word_to_float(w: int) -> float:
     """Decode a PDP-10 36-bit float word (unsigned int) to a Python double."""
     import math
+
     w &= _W36
     if w == 0:
         return 0.0
-    neg = bool(w & (1 << 35))            # sign bit (bit 0 == the 2^35 place)
+    neg = bool(w & (1 << 35))  # sign bit (bit 0 == the 2^35 place)
     if neg:
-        w = (-w) & _W36                  # two's complement to the magnitude word
+        w = (-w) & _W36  # two's complement to the magnitude word
     exp = (w >> 27) & 0xFF
     frac = w & ((1 << 27) - 1)
     val = math.ldexp(frac / (1 << 27), exp - 128)
@@ -106,8 +110,10 @@ def word_to_float(w: int) -> float:
 
 # --- PRIMTYPE WORD scalars -------------------------------------------------
 
+
 class Fix(Object):
     """A 36-bit integer (overflow semantics handled in Phase 2 arithmetic)."""
+
     type_name = "FIX"
     primtype = WORD
 
@@ -115,7 +121,11 @@ class Fix(Object):
         self.value = int(value)
 
     def __eq__(self, other):
-        return isinstance(other, Fix) and other.value == self.value and other.type_name == self.type_name
+        return (
+            isinstance(other, Fix)
+            and other.value == self.value
+            and other.type_name == self.type_name
+        )
 
     def __hash__(self):
         return hash((self.type_name, self.value))
@@ -137,6 +147,7 @@ class Float(Object):
 
 class Character(Object):
     """A single character; PRIMTYPE WORD, read/printed as ``!\\c``."""
+
     type_name = "CHARACTER"
     primtype = WORD
 
@@ -153,11 +164,13 @@ class Character(Object):
 
 # --- PRIMTYPE STRING -------------------------------------------------------
 
+
 class String(Object):
     """A string, backed by a shared character list + offset (like _Seq) so that
     REST/BACK/TOP return views sharing storage -- the parser's input-buffer
     protocol (READSTRING fills a buffer; LEX walks it with REST/BACK) needs this.
     """
+
     type_name = "STRING"
     primtype = STRING_PT
 
@@ -167,7 +180,7 @@ class String(Object):
 
     @property
     def value(self) -> str:
-        return "".join(self.store[self.offset:])
+        return "".join(self.store[self.offset :])
 
     @value.setter
     def value(self, s: str) -> None:
@@ -186,7 +199,7 @@ class String(Object):
         if isinstance(ch, Character):
             v = ch.ch
         elif isinstance(ch, Fix):
-            v = chr(ch.value & 0x7f)        # a FIX is a character code
+            v = chr(ch.value & 0x7F)  # a FIX is a character code
         else:
             v = ch
         self.store[self.offset + i - 1] = v
@@ -215,7 +228,11 @@ class String(Object):
         return v
 
     def __eq__(self, other):
-        return isinstance(other, String) and other.value == self.value and other.type_name == self.type_name
+        return (
+            isinstance(other, String)
+            and other.value == self.value
+            and other.type_name == self.type_name
+        )
 
     def __hash__(self):
         return hash((self.type_name, self.value))
@@ -223,12 +240,14 @@ class String(Object):
 
 # --- PRIMTYPE ATOM ---------------------------------------------------------
 
+
 class Atom(Object):
     """An identifier.  ``oblist`` is the optional ``!-OBLIST`` trailer name.
 
     Phase 1 keeps atoms as plain (name, trailer) pairs; real interning into
     OBLISTs arrives with the evaluator/oblist module (Phase 2).
     """
+
     type_name = "ATOM"
     primtype = ATOM_PT
 
@@ -256,13 +275,14 @@ class Atom(Object):
 # the appendix-4 error, and the registry keeps a strong reference so pure objects
 # are "ignored by the garbage collector" (never reclaimed).  Keyed by store
 # identity so every view (REST/TOP/CHTYPE) of the same storage is guarded.
-_PURE_STORES: dict = {}     # PURE? truth: stores PURIFYed this session
-_LOCKED_STORES: dict = {}   # write-faulting: mapped-in pure pages, pnames
+_PURE_STORES: dict = {}  # PURE? truth: stores PURIFYed this session
+_LOCKED_STORES: dict = {}  # write-faulting: mapped-in pure pages, pnames
 
 
 def check_not_pure(store):
     if id(store) in _LOCKED_STORES:
         from .env import MDLError
+
         raise MDLError("ATTEMPT-TO-MUNG-PURE-STRUCTURE")
 
 
@@ -274,6 +294,7 @@ class _Seq(Object):
     original (MDL's structure-sharing semantics).  ``TOP``/``BACK`` move the
     offset back toward the start.
     """
+
     def __init__(self, items: _PyList[Object] | None = None):
         self.store: _PyList[Object] = list(items) if items else []
         self.offset: int = 0
@@ -285,13 +306,13 @@ class _Seq(Object):
     # (absent) means "runs to the end of the store".
     @property
     def items(self) -> _PyList[Object]:
-        return self.store[self.offset:getattr(self, "_end", None)]
+        return self.store[self.offset : getattr(self, "_end", None)]
 
     def length(self) -> int:
         end = getattr(self, "_end", None)
         return (len(self.store) if end is None else end) - self.offset
 
-    def nth(self, i: int) -> Object:        # 1-based
+    def nth(self, i: int) -> Object:  # 1-based
         return self.store[self.offset + i - 1]
 
     # In-place mutation hook (set by the PDP-10 bridge): the persistent
@@ -325,7 +346,7 @@ class _Seq(Object):
     def top(self) -> "_Seq":
         v = object.__new__(type(self))
         v.store = self.store
-        v.offset = getattr(self, "_start", 0)   # a stack TUPLE's own base
+        v.offset = getattr(self, "_start", 0)  # a stack TUPLE's own base
         v.type_name = self.type_name
         for cap in ("_end", "_start"):
             c = getattr(self, cap, None)
@@ -354,7 +375,7 @@ class _Seq(Object):
         the shared tail is visible from the head (e.g. NEWSTRUC building a DECL)."""
         check_not_pure(self.store)
         items = list(rest.items)
-        self.store[self.offset + 1:] = items
+        self.store[self.offset + 1 :] = items
         if isinstance(rest, _Seq):
             rest.store = self.store
             rest.offset = self.offset + 1
@@ -363,21 +384,23 @@ class _Seq(Object):
             h(self.store)
 
     def __eq__(self, other):
-        return (type(self) is type(other)
-                and self.type_name == other.type_name
-                and self.items == other.items)
+        return (
+            type(self) is type(other)
+            and self.type_name == other.type_name
+            and self.items == other.items
+        )
 
     def __hash__(self):
         return hash((self.type_name, tuple(self.items)))
 
 
-_CYCLE_CAP = 1 << 20         # bound for INTERNAL spine sweeps (SUBSTITUTE's heap
-                            # scan, GC-DUMP): pymdl machinery that must terminate.
-                            # User-level ch7.8 traversals (LENGTH/NTH/PRINT) run
-                            # forever on circular structures, as real MDL does.
-_CONS_GEN = [0]              # bumped only by a *relink* PUTREST (head/middle splice);
-                            # a tail append uses a per-node ._tailgen instead, so
-                            # appending one list doesn't invalidate every other's cache
+_CYCLE_CAP = 1 << 20  # bound for INTERNAL spine sweeps (SUBSTITUTE's heap
+# scan, GC-DUMP): pymdl machinery that must terminate.
+# User-level ch7.8 traversals (LENGTH/NTH/PRINT) run
+# forever on circular structures, as real MDL does.
+_CONS_GEN = [0]  # bumped only by a *relink* PUTREST (head/middle splice);
+# a tail append uses a per-node ._tailgen instead, so
+# appending one list doesn't invalidate every other's cache
 
 
 class _ConsList(_Seq):
@@ -391,6 +414,7 @@ class _ConsList(_Seq):
     semantics (ch7.6.1, 7.8), unlike mutating a shared array.  LISTs not touched by
     PUTREST keep ``_cdr`` unset and behave exactly like the old array view.
     """
+
     def _empty(self) -> bool:
         return self.offset >= len(self.store) and "_cdr" not in self.__dict__
 
@@ -445,8 +469,7 @@ class _ConsList(_Seq):
         c = self.__dict__.get("_flatcache")
         if c is not None:
             f, fgen, ftail, ftgen, _ = c
-            if fgen == gen and (ftail is None
-                                or ftail.__dict__.get("_tailgen", 0) == ftgen):
+            if fgen == gen and (ftail is None or ftail.__dict__.get("_tailgen", 0) == ftgen):
                 return f
         f = []
         slow = hare = self
@@ -458,15 +481,14 @@ class _ConsList(_Seq):
             if not hare._empty():
                 hare = hare._rest()
             if hare is slow and not slow._empty():
-                return None                       # spine cycle
+                return None  # spine cycle
         tail = f[-1] if f else None
         ftgen = tail.__dict__.get("_tailgen", 0) if tail is not None else 0
         # Contiguous spine (no PUTREST relink): every node is a consecutive slot in
         # this same store.  Then `items` can be a live store slice instead of a
         # per-node rebuild -- still PUT-safe, since the slice reads current values.
         store, off = self.store, self.offset
-        contig = all(n.store is store and n.offset == off + k
-                     for k, n in enumerate(f))
+        contig = all(n.store is store and n.offset == off + k for k, n in enumerate(f))
         self._flatcache = (f, gen, tail, ftgen, contig)
         return f
 
@@ -474,15 +496,15 @@ class _ConsList(_Seq):
     def items(self) -> _PyList[Object]:
         f = self._flat()
         if f is None:
-            self._spin()                            # circular: never terminates
-        if self.__dict__["_flatcache"][4]:          # contiguous: fast live slice
-            return self.store[self.offset:self.offset + len(f)]
+            self._spin()  # circular: never terminates
+        if self.__dict__["_flatcache"][4]:  # contiguous: fast live slice
+            return self.store[self.offset : self.offset + len(f)]
         return [n.store[n.offset] for n in f]
 
     def length(self) -> int:
         f = self._flat()
         if f is None:
-            self._spin()                            # circular: never terminates
+            self._spin()  # circular: never terminates
         return len(f)
 
     def nth(self, i: int) -> Object:
@@ -542,7 +564,7 @@ class _ConsList(_Seq):
                 if twin is not self:
                     twin._tailgen = twin.__dict__.get("_tailgen", 0) + 1
         else:
-            _CONS_GEN[0] += 1             # relink: invalidate all _flat caches
+            _CONS_GEN[0] += 1  # relink: invalidate all _flat caches
 
     def _share_as(self, new_type: str) -> "_ConsList":
         """CHTYPE (6.3.4): "a new object that has TYPE type and the same DATA
@@ -571,30 +593,35 @@ class _ConsList(_Seq):
 
 class List(_ConsList):
     """( ... ) — PRIMTYPE LIST."""
+
     type_name = "LIST"
     primtype = LIST_PT
 
 
 class Form(_ConsList):
     """< ... > — an applicable LIST, evaluated by the evaluator."""
+
     type_name = "FORM"
     primtype = LIST_PT
 
 
 class Segment(_ConsList):
     """!< ... !> / !.X / !,X — a SEGMENT (splices when evaluated)."""
+
     type_name = "SEGMENT"
     primtype = LIST_PT
 
 
 class Vector(_Seq):
     """[ ... ] — PRIMTYPE VECTOR."""
+
     type_name = "VECTOR"
     primtype = VECTOR_PT
 
 
 class Uvector(_Seq):
     """![ ... !] — PRIMTYPE UVECTOR (uniform vector)."""
+
     type_name = "UVECTOR"
     primtype = UVECTOR_PT
 
@@ -602,6 +629,7 @@ class Uvector(_Seq):
 class Bytes(_Seq):
     """A byte-string (ch18): a STRUCTURED uniform vector of FIX bytes, each
     ``byte_size`` bits wide.  Its own PRIMTYPE (appendix 3)."""
+
     type_name = "BYTES"
     primtype = BYTES_PT
 
@@ -610,11 +638,11 @@ class Bytes(_Seq):
         self.byte_size = byte_size
 
     def view(self, n: int):
-        v = super().view(n)               # _Seq.view doesn't copy custom attrs
+        v = super().view(n)  # _Seq.view doesn't copy custom attrs
         v.byte_size = self.byte_size
         return v
 
-    def set(self, i: int, val) -> None:   # PUT masks to the byte width
+    def set(self, i: int, val) -> None:  # PUT masks to the byte width
         if isinstance(val, Fix):
             val = Fix(val.value & ((1 << self.byte_size) - 1))
         super().set(i, val)
@@ -626,17 +654,20 @@ class Template(_Seq):
     element access is type-checked against the TYPE's field specs (kept in
     ``interp._templates``).  Each instance's ``type_name`` is its TEMPLATE TYPE
     (e.g. ``BAR``); ``primtype`` is TEMPLATE."""
+
     type_name = "TEMPLATE"
     primtype = TEMPLATE_PT
 
 
 # --- The canonical FALSE ---------------------------------------------------
 
+
 class False_(_Seq):
     """#FALSE ( ... ) — PRIMTYPE LIST, the only "false" value in MDL.
 
     The empty form ``<>`` evaluates to ``#FALSE ()``; everything else is true.
     """
+
     type_name = "FALSE"
     primtype = LIST_PT
 
@@ -647,12 +678,14 @@ EMPTY_FALSE = False_()
 
 # --- Applicables -----------------------------------------------------------
 
+
 class Subr(Object):
     """A built-in whose arguments are evaluated before the call.
 
     ``fn`` has signature ``fn(interp, args)`` where ``args`` is the list of
     already-evaluated argument objects.
     """
+
     type_name = "SUBR"
     primtype = WORD
 
@@ -679,9 +712,9 @@ class Subr(Object):
         recipe = getattr(self, "_pycomp_recipe", None)
         if recipe is not None:
             from .pycomp import _rebuild_pycomp_subr
+
             return (_rebuild_pycomp_subr, tuple(recipe))
         return (self.__class__, (self.name, self.fn))
-
 
 
 class PyCode(Subr):
@@ -699,6 +732,7 @@ class PyCode(Subr):
     PRIMTYPE WORD, like SUBR and PCODE: it is one opaque thing, not a
     structure to be indexed.  Still applicable, because it is still the code.
     """
+
     type_name = "PYCODE"
 
 
@@ -707,6 +741,7 @@ class Fsubr(Object):
 
     ``fn`` has signature ``fn(interp, arg_forms)`` — the raw argument objects.
     """
+
     type_name = "FSUBR"
     primtype = WORD
 
@@ -723,6 +758,7 @@ class Fsubr(Object):
 
 class Function(_Seq):
     """A user FUNCTION: PRIMTYPE LIST; items[0] is the arg-list, rest is body."""
+
     type_name = "FUNCTION"
     primtype = LIST_PT
 
@@ -738,6 +774,7 @@ class Function(_Seq):
 class Asoc(Object):
     """An ASSOCIATION (ch13): links (ITEM, INDICATOR) -> a value, and is a node
     in the global association chain walked by ASSOCIATIONS/NEXT."""
+
     type_name = "ASOC"
     primtype = "ASOC"
 
@@ -753,8 +790,9 @@ class Offset(Object):
     Applicable: ``<offset struct>`` reads the slot, ``<offset struct val>`` sets
     it.  Also accepted directly as the index argument to GET/PUT/NTH.
     """
+
     type_name = "OFFSET"
-    primtype = "OFFSET"        # OFFSET is its own PRIMTYPE (appendix 3)
+    primtype = "OFFSET"  # OFFSET is its own PRIMTYPE (appendix 3)
 
     def __init__(self, index: int, decl=None):
         self.index = index
@@ -778,7 +816,7 @@ class Locative(Object):
     """
 
     def __init__(self, kind, container, key, type_name="LOCD"):
-        self.kind = kind                 # 'list' | 'dict' | 'struct'
+        self.kind = kind  # 'list' | 'dict' | 'struct'
         self.container = container
         self.key = key
         self.type_name = type_name
@@ -801,15 +839,16 @@ class Locative(Object):
         return False
 
     @property
-    def primtype(self):                  # each locative TYPE is its own PRIMTYPE (appendix 3)
+    def primtype(self):  # each locative TYPE is its own PRIMTYPE (appendix 3)
         return self.type_name
 
     def read(self):
         from .env import MDLError
-        if self.kind == "asoc":                    # locative to an ASOC's value
+
+        if self.kind == "asoc":  # locative to an ASOC's value
             return self.container.value
         if self._frame is not None and getattr(self._frame, "dead", False):
-            raise MDLError("locative points to an unbound LVAL")   # frame returned
+            raise MDLError("locative points to an unbound LVAL")  # frame returned
         if self.kind == "dict":
             if self.key not in self.container:
                 raise MDLError("locative points to a vanished GVAL")
@@ -818,15 +857,16 @@ class Locative(Object):
             if not (0 <= self.key < len(self.container)):
                 raise MDLError("locative points to an unbound LVAL")
             return self.container[self.key]
-        return self.container.nth(self.key)        # struct
+        return self.container.nth(self.key)  # struct
 
     def write(self, val):
         from .env import MDLError
-        if self.kind == "asoc":                    # locative to an ASOC's value
+
+        if self.kind == "asoc":  # locative to an ASOC's value
             self.container.value = val
             return val
         if self._frame is not None and getattr(self._frame, "dead", False):
-            raise MDLError("locative points to an unbound LVAL")   # frame returned
+            raise MDLError("locative points to an unbound LVAL")  # frame returned
         if self.kind == "dict":
             self.container[self.key] = val
         elif self.kind == "list":
@@ -834,7 +874,7 @@ class Locative(Object):
                 raise MDLError("locative points to an unbound LVAL")
             self.container[self.key] = val
         else:
-            self.container.set(self.key, val)      # struct
+            self.container.set(self.key, val)  # struct
         return val
 
 
@@ -842,6 +882,7 @@ class Tag(Object):
     """<TAG atom> (ch10.4): a jumpable position -- the PROG/REPEAT ``activation``
     and the body ``index`` just after the label -- usable by GO from within
     nested calls.  Goes illegal once that PROG/REPEAT returns."""
+
     type_name = "TAG"
     primtype = "TAG"
 
@@ -854,12 +895,13 @@ class Closure(Object):
     """<CLOSURE function atom...> (ch9.11): an applicable that, when applied,
     first binds the captured ATOMs to the VALUEs they had when the CLOSURE was
     made, then applies ``fn`` -- a "poor man's funarg"."""
+
     type_name = "CLOSURE"
     primtype = "LIST"
 
     def __init__(self, fn, captures):
         self.fn = fn
-        self.captures = captures            # list of (atom-name, captured value)
+        self.captures = captures  # list of (atom-name, captured value)
 
 
 APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset, Closure)
@@ -876,10 +918,12 @@ SUBR_CLASSES = (Subr, PyCode)
 
 def is_applicable(obj: Object) -> bool:
     tn = getattr(obj, "type_name", None)
-    return (isinstance(obj, APPLICABLE_TYPES)
-            or tn in _RSUBR_TYPES
-            # a LIST CHTYPEd to FUNCTION/MACRO IS one (6.3.4: same data part)
-            or (tn in ("FUNCTION", "MACRO") and isinstance(obj, _Seq)))
+    return (
+        isinstance(obj, APPLICABLE_TYPES)
+        or tn in _RSUBR_TYPES
+        # a LIST CHTYPEd to FUNCTION/MACRO IS one (6.3.4: same data part)
+        or (tn in ("FUNCTION", "MACRO") and isinstance(obj, _Seq))
+    )
 
 
 def is_applicable_form(obj: Object) -> bool:
@@ -891,11 +935,11 @@ def is_applicable_form(obj: Object) -> bool:
     # is NOT applicable -- the era assembler's item dispatch RELIES on
     # <APPLICABLE? #OPCODE-word> being FALSE to tell instructions from
     # computed sub-forms
-    return is_applicable(obj) or (isinstance(obj, Fix)
-                                  and obj.type_name == "FIX")
+    return is_applicable(obj) or (isinstance(obj, Fix) and obj.type_name == "FIX")
 
 
 # --- Read-time constructs we cannot evaluate yet ---------------------------
+
 
 class ReadEval(Object):
     """``%obj`` (eval at read time) / ``%%obj`` (eval-and-discard).
@@ -903,6 +947,7 @@ class ReadEval(Object):
     Phase 1 has no evaluator, so we preserve these structurally for round-trip
     and resolve them in Phase 2.
     """
+
     type_name = "READ-EVAL"
     primtype = LIST_PT
 
@@ -911,8 +956,9 @@ class ReadEval(Object):
         self.discard = discard
 
     def __eq__(self, other):
-        return (isinstance(other, ReadEval)
-                and other.obj == self.obj and other.discard == self.discard)
+        return (
+            isinstance(other, ReadEval) and other.obj == self.obj and other.discard == self.discard
+        )
 
     def __hash__(self):
         return hash((self.type_name, self.obj, self.discard))
@@ -922,6 +968,7 @@ class Link(Object):
     """``<LINK exp string oblist>`` (ch17.1.2): an ATOM-like object with a PNAME
     that resides in an OBLIST and carries a "value".  When READ encounters its
     PNAME, it substitutes the value -- exactly as if the value had been read."""
+
     type_name = "LINK"
     primtype = ATOM_PT
 
@@ -931,8 +978,7 @@ class Link(Object):
         self.oblist = oblist
 
     def __eq__(self, other):
-        return (isinstance(other, Link) and other.name == self.name
-                and other.oblist == self.oblist)
+        return isinstance(other, Link) and other.name == self.name and other.oblist == self.oblist
 
     def __hash__(self):
         return hash((self.type_name, self.name, self.oblist))
@@ -942,22 +988,23 @@ class Process(Object):
     """A coroutine (ch20): a captured computation that can be RESUMEd.  pymdl runs
     each PROCESS on its own Python thread with cooperative hand-off (only one runs
     at a time), so symmetric RESUME works.  Opaque (PRIMTYPE PROCESS)."""
+
     type_name = "PROCESS"
     primtype = "PROCESS"
 
     def __init__(self, pid: int, starter=None):
         self.id = pid
-        self.starter = starter          # applicable of one arg (None for MAIN)
-        self.state = "RUNABLE"          # RUNABLE / RUNNING / RESUMABLE / DEAD
-        self.resumer = None             # last PROCESS to RESUME this one
+        self.starter = starter  # applicable of one arg (None for MAIN)
+        self.state = "RUNABLE"  # RUNABLE / RUNNING / RESUMABLE / DEAD
+        self.resumer = None  # last PROCESS to RESUME this one
         self.thread = None
         self.started = False
-        self.inbox = None               # value delivered by a RESUME
-        self.error = None               # exception to re-raise on return
-        self.breakseq = []              # BREAK-SEQ thunks, LIFO
-        self.stepping_by = None         # the PROCESS that 1STEP'd this one (ch20.7.6)
-        self.eval_depth = 0             # EVAL nesting while single-stepping
-        self.dismiss_floor = None       # depth below which a DISMISS suppresses breaks
+        self.inbox = None  # value delivered by a RESUME
+        self.error = None  # exception to re-raise on return
+        self.breakseq = []  # BREAK-SEQ thunks, LIFO
+        self.stepping_by = None  # the PROCESS that 1STEP'd this one (ch20.7.6)
+        self.eval_depth = 0  # EVAL nesting while single-stepping
+        self.dismiss_floor = None  # depth below which a DISMISS suppresses breaks
 
     def __getstate__(self):
         # a greenlet stack cannot serialize (SAVE/deepcopy): the copied

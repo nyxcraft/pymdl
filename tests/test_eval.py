@@ -1,8 +1,11 @@
 """Phase 2 — evaluator and core SUBR/FSUBRs."""
+
 import io
+
 import pytest
 
-from pymdl import new_interpreter, read, read_all, evaluate, unparse, types as T
+from pymdl import evaluate, new_interpreter, read, read_all, unparse
+from pymdl import types as T
 from pymdl.env import MDLError
 from pymdl.subrs.arith import wrap_fix
 
@@ -20,13 +23,25 @@ def s(src, interp=None):
 
 
 # --- arithmetic ------------------------------------------------------------
-@pytest.mark.parametrize("src,want", [
-    ("<+ 1 2 3>", "6"), ("<* 4 5>", "20"), ("<- 10 3 2>", "5"),
-    ("</ 17 5>", "3"), ("<MOD 17 5>", "2"), ("<MOD -17 5>", "3"),  # number-theoretic residue
-    ("</ 2>", "0"), ("</ 2.0>", "0.5"),                            # 1-arg / acts as </ 1 N> (3.5)
-    ("<MIN 3 1 2>", "1"), ("<MAX 3 1 2>", "3"), ("<ABS -4>", "4"),
-    ("<+ 1.0 2>", "3.0"), ("<+>", "0"), ("<* 2 3.0>", "6.0"),
-])
+@pytest.mark.parametrize(
+    "src,want",
+    [
+        ("<+ 1 2 3>", "6"),
+        ("<* 4 5>", "20"),
+        ("<- 10 3 2>", "5"),
+        ("</ 17 5>", "3"),
+        ("<MOD 17 5>", "2"),
+        ("<MOD -17 5>", "3"),  # number-theoretic residue
+        ("</ 2>", "0"),
+        ("</ 2.0>", "0.5"),  # 1-arg / acts as </ 1 N> (3.5)
+        ("<MIN 3 1 2>", "1"),
+        ("<MAX 3 1 2>", "3"),
+        ("<ABS -4>", "4"),
+        ("<+ 1.0 2>", "3.0"),
+        ("<+>", "0"),
+        ("<* 2 3.0>", "6.0"),
+    ],
+)
 def test_arith(src, want):
     assert s(src) == want
 
@@ -59,15 +74,15 @@ def test_compare():
 
 
 def test_eqeq_vs_eq():
-    assert s("<=? (1 2) (1 2)>") == "T"          # structural
-    assert T.is_false(ev("<==? (1 2) (1 2)>"))   # identity
-    assert s("<==? 5 5>") == "T"                  # scalars by value
+    assert s("<=? (1 2) (1 2)>") == "T"  # structural
+    assert T.is_false(ev("<==? (1 2) (1 2)>"))  # identity
+    assert s("<==? 5 5>") == "T"  # scalars by value
 
 
 # --- COND / AND / OR / NOT -------------------------------------------------
 def test_cond():
     assert s("<COND (<G? 1 2> A) (T B)>") == "B"
-    assert s("<COND (5 FOO)>") == "FOO"           # truthy test returns body
+    assert s("<COND (5 FOO)>") == "FOO"  # truthy test returns body
     assert T.is_false(ev("<COND (<>)>"))
 
 
@@ -104,9 +119,9 @@ def test_define_redefine_guarded():
     # unless .REDEFINE is non-FALSE (initially <UNASSIGN REDEFINE>).
     ip = new_interpreter()
     s("<DEFINE G () 1>", ip)
-    with pytest.raises(MDLError):                 # second DEFINE of G -> error
+    with pytest.raises(MDLError):  # second DEFINE of G -> error
         s("<DEFINE G () 2>", ip)
-    assert s("<G>", ip) == "1"                    # original definition intact
+    assert s("<G>", ip) == "1"  # original definition intact
     # the REDEFINE switch lets it through, then can be restored
     s("<SET REDEFINE T>", ip)
     s("<DEFINE G () 2>", ip)
@@ -123,7 +138,8 @@ def test_anonymous_function_apply():
 # --- SET / SETG / LVAL / GVAL / VALUE --------------------------------------
 def test_binding():
     ip = new_interpreter()
-    s("<SET X 5>", ip); s("<SETG Y 9>", ip)
+    s("<SET X 5>", ip)
+    s("<SETG Y 9>", ip)
     assert s("<+ .X ,Y>", ip) == "14"
     assert s("<VALUE X>", ip) == "5"
     assert s("<GASSIGNED? Y>", ip) == "T"
@@ -159,10 +175,11 @@ def test_eqeq_atom_respects_type():
     # CHTYPEd to a different TYPE is NOT ==? to the original or a differently-typed
     # copy -- ZILCH's PEEPH relies on this (MEMQ of a #LABEL vs an #INS).
     ip = new_interpreter()
-    s("<NEWTYPE INS ATOM>", ip); s("<NEWTYPE LABEL ATOM>", ip)
+    s("<NEWTYPE INS ATOM>", ip)
+    s("<NEWTYPE LABEL ATOM>", ip)
     assert s("<==? <CHTYPE FOO INS> <CHTYPE FOO LABEL>>", ip) == "#FALSE ()"
     assert s("<==? FOO <CHTYPE FOO INS>>", ip) == "#FALSE ()"
-    assert s("<==? <CHTYPE FOO INS> <CHTYPE FOO INS>>", ip) == "T"   # same atom+type
+    assert s("<==? <CHTYPE FOO INS> <CHTYPE FOO INS>>", ip) == "T"  # same atom+type
     assert s("<==? FOO FOO>", ip) == "T"
     assert T.is_false(ev("<MEMQ <CHTYPE FOO LABEL> (<CHTYPE FOO INS>)>", ip))
 
@@ -173,7 +190,7 @@ def test_member_bytes_substring():
     assert s("<MEMBER <BYTES 8 2 3> <BYTES 8 1 2 3 4>>") == "#8 {2 3 4}"
     assert s("<MEMQ <BYTES 8 2 3> <BYTES 8 1 2 3 4>>") == "#8 {2 3 4}"
     assert T.is_false(ev("<MEMBER <BYTES 8 9> <BYTES 8 1 2 3>>"))
-    assert s("<MEMBER 3 <BYTES 8 1 2 3 4>>") == "#8 {3 4}"   # FIX element search
+    assert s("<MEMBER 3 <BYTES 8 1 2 3 4>>") == "#8 {3 4}"  # FIX element search
 
 
 def test_constructors():
@@ -192,21 +209,28 @@ def test_mapf():
 
 
 def test_mapleave():
-    assert s("<MAPF ,LIST <FUNCTION (X) <COND (<G? .X 3> <MAPLEAVE STOP>) (T .X)>> (1 2 3 4 5)>") == "STOP"
+    assert (
+        s("<MAPF ,LIST <FUNCTION (X) <COND (<G? .X 3> <MAPLEAVE STOP>) (T .X)>> (1 2 3 4 5)>")
+        == "STOP"
+    )
 
 
 # --- PROG / REPEAT / RETURN / AGAIN ----------------------------------------
 def test_prog_repeat():
-    src = ("<PROG ((I 0) (S 0)) <REPEAT ()"
-           " <COND (<G? .I 5> <RETURN .S>)>"
-           " <SET S <+ .S .I>> <SET I <+ .I 1>>>>")
+    src = (
+        "<PROG ((I 0) (S 0)) <REPEAT ()"
+        " <COND (<G? .I 5> <RETURN .S>)>"
+        " <SET S <+ .S .I>> <SET I <+ .I 1>>>>"
+    )
     assert s(src) == "15"
 
 
 def test_named_activation_return():
-    src = ("<PROG OUT ((I 0)) <REPEAT ((J 0))"
-           " <COND (<==? .J 3> <RETURN .I .OUT>)>"
-           " <SET I <+ .I .J>> <SET J <+ .J 1>>>>")
+    src = (
+        "<PROG OUT ((I 0)) <REPEAT ((J 0))"
+        " <COND (<==? .J 3> <RETURN .I .OUT>)>"
+        " <SET I <+ .I .J>> <SET J <+ .J 1>>>>"
+    )
     assert s(src) == "3"
 
 
@@ -216,7 +240,8 @@ def test_type_ops():
     assert s("<TYPE 5>", ip) == "FIX"
     assert s("<PRIMTYPE [1 2]>", ip) == "VECTOR"
     # CHTYPE (6.3.4) needs the target to be a TYPE whose TYPEPRIM matches: NEWTYPE first
-    s("<NEWTYPE ROOM VECTOR>", ip); s("<NEWTYPE FOO VECTOR>", ip)
+    s("<NEWTYPE ROOM VECTOR>", ip)
+    s("<NEWTYPE FOO VECTOR>", ip)
     assert s("<CHTYPE [A B] ROOM>", ip) == "#ROOM [A B]"
     assert s("<TYPE <CHTYPE [1] FOO>>", ip) == "FOO"
 
@@ -230,12 +255,12 @@ def test_newtype():
 def test_chtype_enforces_primtype_and_valid_type():
     # 6.3.4: target must name a TYPE and <PRIMTYPE any> == <TYPEPRIM type>.
     ip = new_interpreter()
-    assert s("<CHTYPE (+ 2 2) FORM>", ip) == "<+ 2 2>"     # LIST -> FORM (both LIST)
-    assert s("<CHTYPE 65 CHARACTER>", ip) == "!\\A"        # FIX<->CHAR reinterpret (WORD)
+    assert s("<CHTYPE (+ 2 2) FORM>", ip) == "<+ 2 2>"  # LIST -> FORM (both LIST)
+    assert s("<CHTYPE 65 CHARACTER>", ip) == "!\\A"  # FIX<->CHAR reinterpret (WORD)
     with pytest.raises(MDLError):
-        ev("<CHTYPE [1 2] FORM>", ip)                      # VECTOR -> FORM: primtype clash
+        ev("<CHTYPE [1 2] FORM>", ip)  # VECTOR -> FORM: primtype clash
     with pytest.raises(MDLError):
-        ev("<CHTYPE 1 NOTATYPE>", ip)                      # unknown target type
+        ev("<CHTYPE 1 NOTATYPE>", ip)  # unknown target type
 
 
 def test_alltypes_is_full_set_plus_newtypes():
@@ -244,7 +269,7 @@ def test_alltypes_is_full_set_plus_newtypes():
     assert s("<MEMQ CHANNEL <ALLTYPES>>", ip) != "#FALSE ()"
     assert s("<MEMQ TEMPLATE <ALLTYPES>>", ip) != "#FALSE ()"
     s("<NEWTYPE GARGLE FIX>", ip)
-    assert s("<MEMQ GARGLE <ALLTYPES>>", ip) != "#FALSE ()"   # NEWTYPEs included
+    assert s("<MEMQ GARGLE <ALLTYPES>>", ip) != "#FALSE ()"  # NEWTYPEs included
     # 6.4.1 "the very TYPE vector": one persistent VECTOR -- stable identity, and a
     # PUT into it persists across calls (look, but don't touch).
     assert s("<==? <ALLTYPES> <ALLTYPES>>", ip) == "T"
@@ -264,7 +289,7 @@ def test_segment_splice():
     ip = new_interpreter()
     s("<SET L (2 3 4)>", ip)
     assert s("<LIST 1 !.L 5>", ip) == "(1 2 3 4 5)"
-    assert s("<+ 1 !.L>", ip) == "10"          # 1+2+3+4
+    assert s("<+ 1 !.L>", ip) == "10"  # 1+2+3+4
 
 
 def test_segment_splices_string_characters():
@@ -294,7 +319,8 @@ def test_quote_eval():
 # --- I/O -------------------------------------------------------------------
 def test_io():
     ip = new_interpreter()
-    buf = io.StringIO(); ip.out = buf
+    buf = io.StringIO()
+    ip.out = buf
     evaluate(ip, read('<PRINC "hello">'))
     evaluate(ip, read("<CRLF>"))
     evaluate(ip, read('<PRIN1 "x">'))

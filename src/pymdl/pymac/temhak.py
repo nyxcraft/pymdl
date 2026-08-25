@@ -15,9 +15,9 @@ RENTRIES = []
 
 def register(interp):
     import pymdl.types as T
-    from pymdl.env import MDLError
     from pymdl import eval as _ev
     from pymdl import pymaclib
+    from pymdl.env import MDLError
     from pymdl.pymaclib import define_entry
 
     def _temhlp_atom(interp, name):
@@ -43,8 +43,7 @@ def register(interp):
     def _transform(interp, group):
         build = _temhlp_atom(interp, "BUILD-TEMPLATE")
         for f in getattr(group, "items", []):
-            if not (isinstance(f, T.Form) and f.items
-                    and isinstance(f.items[0], T.Atom)):
+            if not (isinstance(f, T.Form) and f.items and isinstance(f.items[0], T.Atom)):
                 continue
             head = f.items[0].name
             if head == "USE":
@@ -59,8 +58,7 @@ def register(interp):
         <USE "TEMPLATE"> -> <USE "TEMHLP">, top-level <TEMPLATE ...> ->
         <BUILD-TEMPLATE ...> (ch6.6.2)."""
         if not args or not isinstance(args[0], T.Atom):
-            raise MDLError("TEMPLATE-DUMP needs a group ATOM",
-                           args[0] if args else None)
+            raise MDLError("TEMPLATE-DUMP needs a group ATOM", args[0] if args else None)
         g = args[0]
         group = interp.lval(g.name)
         _transform(interp, group)
@@ -71,8 +69,7 @@ def register(interp):
         file, TEMPLATE-DUMP the group, GROUP-DUMP the result (default
         output: same names with second name "NBIN") (ch6.6.2)."""
         if not args or not isinstance(args[0], T.String):
-            raise MDLError("FILE-TEMPLATE needs an input file STRING",
-                           args[0] if args else None)
+            raise MDLError("FILE-TEMPLATE needs an input file STRING", args[0] if args else None)
         instr = args[0].value
         if len(args) > 1 and isinstance(args[1], T.String):
             outstr = args[1].value
@@ -83,13 +80,13 @@ def register(interp):
             outstr = (d + ";" if d else "") + fn1 + " NBIN"
         gl = _grload_entry(interp, "GROUP-LOAD")
         gd = _grload_entry(interp, "GROUP-DUMP")
-        gname = _ev.apply_evaluated(interp, interp.gval(gl.name, gl.oblist),
-                                    [T.String(instr)])
+        gname = _ev.apply_evaluated(interp, interp.gval(gl.name, gl.oblist), [T.String(instr)])
         if isinstance(gname, T.False_):
             return gname
         template_dump(interp, [gname])
-        return _ev.apply_evaluated(interp, interp.gval(gd.name, gd.oblist),
-                                   [T.String(outstr), gname])
+        return _ev.apply_evaluated(
+            interp, interp.gval(gd.name, gd.oblist), [T.String(outstr), gname]
+        )
 
     define_entry(interp, "TEMPLATE-DUMP", template_dump)
     define_entry(interp, "FILE-TEMPLATE", file_template)

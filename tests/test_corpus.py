@@ -5,7 +5,9 @@ vendored under tests/zork -- so absence is a failure, not a skip (see below).
 The game-specific ``{ }`` read-macro (only in dung.56) is a reader extension
 and is intentionally not covered here.
 """
+
 import os
+
 import pytest
 
 from pymdl import read_all, unparse
@@ -21,9 +23,16 @@ STD_FILES = [
     # paths as the SUITE's tree has them (tests/zork/src): the version's own
     # files at the top, the lcf/ ones below.  The external clone nested them
     # differently, which is one more thing that broke when it moved.
-    "defs.63", "lcf/makstr.7", "lcf/act1.38", "lcf/act1.37",
-    "lcf/act3.13", "lcf/act2.27",
-    "lcf/rooms.98", "rooms.99", "lcf/np.92", "np.93",
+    "defs.63",
+    "lcf/makstr.7",
+    "lcf/act1.38",
+    "lcf/act1.37",
+    "lcf/act3.13",
+    "lcf/act2.27",
+    "lcf/rooms.98",
+    "rooms.99",
+    "lcf/np.92",
+    "np.93",
 ]
 
 # No skipif any more.  This used to skip when an external clone was absent,
@@ -50,6 +59,7 @@ def test_parse_and_roundtrip(rel):
 def test_dung_parses_with_brace_macro():
     """dung.56 fully parses now that #TYPE{...} -> <TYPE ...> is supported."""
     from pymdl import read_all, unparse
+
     text = open(os.path.join(ZORK, "dung.56"), encoding="latin-1").read()
     objs = read_all(text)
     assert len(objs) > 500
@@ -71,9 +81,11 @@ def test_the_zork_slice_comes_from_the_repo_not_the_archive():
     finds the slice.  What is worth asserting is that it does.
     """
     import os
+
     import zork
+
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     where = os.path.abspath(zork.__file__)
     assert where.startswith(os.path.join(root, "tests", "zork")), where
     # and the slice is complete enough to load a version
-    from zork.versions import import_version_module      # noqa: F401
+    from zork.versions import import_version_module

@@ -38,21 +38,23 @@ And the load order:
 * SBRNAM is an assembler source the load file never names (the era shipped a
   compiled SBRNAM.NBIN); it supplies HACK-NAME, and pymdl's assembler builds it.
 """
+
 import argparse
 import glob
 import io
 import os
 import re
-import signal
 import shutil
+import signal
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-import pymdl                                              # noqa: E402
-from pymdl.reader import Reader                           # noqa: E402
-from pymdl import eval as _ev                             # noqa: E402
-from pymdl.mudbug import load_tool                        # noqa: E402
+import pymdl
+from pymdl import eval as _ev
+from pymdl.mudbug import load_tool
+from pymdl.reader import Reader
+
 
 # ERA MATERIAL IS NOT VENDORED INTO THE PACKAGE.  src/ holds Python and MDL:
 # anything from the era is MDL source placed there, or a binary CONVERTED to a
@@ -75,8 +77,7 @@ def _corpus_root():
 
 def _muddle_root():
     here = os.path.dirname(os.path.abspath(__file__))
-    vendored = os.path.join(here, "..", "tests", "data", "era",
-                            "muddle", "<mdl.comp>")
+    vendored = os.path.join(here, "..", "tests", "data", "era", "muddle", "<mdl.comp>")
     if os.path.isdir(vendored):
         return os.path.normpath(vendored)
     return os.path.expanduser("~/muddle/<mdl.comp>")
@@ -104,29 +105,43 @@ ALIAS = {"bitsgen": ("bitsgen", "bitsge")}
 # ENDPACKAGE matters: the corpus body predates the package system and has none,
 # so without it SPCGEN never closes and every module loaded afterwards defines
 # into ISPCGEN.
-REBUILD = {"spcgen": (os.path.join(CORPUS, "7445/compil/spcgen.mud.2"),
-                      '<PACKAGE "SPCGEN">\n<ENTRY SPEC-GEN SPEC-PUT-GEN>\n'
-                      '<USE "CODGEN" "CACS" "CHKDCL" "COMCOD" "COMPDEC" "STRGEN">\n',
-                      '\n<ENDPACKAGE>\n')}
-TREES = [MUDDLE] + [os.path.join(CORPUS, t) for t in
-                    ("7005458/xcompi", "2100099/mdl/comp", "100159/mdl/comp",
-                     "7005401/compil", "7445/compil")]
+REBUILD = {
+    "spcgen": (
+        os.path.join(CORPUS, "7445/compil/spcgen.mud.2"),
+        '<PACKAGE "SPCGEN">\n<ENTRY SPEC-GEN SPEC-PUT-GEN>\n'
+        '<USE "CODGEN" "CACS" "CHKDCL" "COMCOD" "COMPDEC" "STRGEN">\n',
+        "\n<ENDPACKAGE>\n",
+    )
+}
+TREES = [MUDDLE] + [
+    os.path.join(CORPUS, t)
+    for t in (
+        "7005458/xcompi",
+        "2100099/mdl/comp",
+        "100159/mdl/comp",
+        "7005401/compil",
+        "7445/compil",
+    )
+]
 # binaries the sources FLOAD, and the paths the snapshots ask for them by
-BINARIES = (("assem.fbin", "compil/assem.fbin"),
-            ("atosq.nbin", "compil/atosq.nbin"),
-            # mdllib's coding.mud FLOADs it by the CLR; path (its line 96), the
-            # load file by PS:<COMPIL>; stage it under both or ATOSQ is created
-            # on CODING's internal OBLIST and never assigned
-            ("atosq.nbin", "clr/atosq.nbin"),
-            ("connect-dir.nbin", "compil/connect-dir.nbin"),
-            ("ops.vec", "compil/ops.vec"), ("ops.ovec", "compil/ops.ovec"),
-            ("nt.nbin", "compil/nt.nbin"),
-            ("mudref.nbin", "clr/mudref.nbin"),
-            ("mudref.nbin", "compil/mudref.nbin"),
-            ("wofch.fbin", "compil/wofch.fbin"),
-            ("popwr2.fbin", "compil/popwr2.fbin"),
-            ("primhk.nbin", "compil/primhk.nbin"),
-            ("pureq.nbin", "muddle/pureq.nbin"))
+BINARIES = (
+    ("assem.fbin", "compil/assem.fbin"),
+    ("atosq.nbin", "compil/atosq.nbin"),
+    # mdllib's coding.mud FLOADs it by the CLR; path (its line 96), the
+    # load file by PS:<COMPIL>; stage it under both or ATOSQ is created
+    # on CODING's internal OBLIST and never assigned
+    ("atosq.nbin", "clr/atosq.nbin"),
+    ("connect-dir.nbin", "compil/connect-dir.nbin"),
+    ("ops.vec", "compil/ops.vec"),
+    ("ops.ovec", "compil/ops.ovec"),
+    ("nt.nbin", "compil/nt.nbin"),
+    ("mudref.nbin", "clr/mudref.nbin"),
+    ("mudref.nbin", "compil/mudref.nbin"),
+    ("wofch.fbin", "compil/wofch.fbin"),
+    ("popwr2.fbin", "compil/popwr2.fbin"),
+    ("primhk.nbin", "compil/primhk.nbin"),
+    ("pureq.nbin", "muddle/pureq.nbin"),
+)
 LIBRARY = ("macros", "datime", "timfcn", "dow", "now", "itime", "sortx")
 
 
@@ -162,9 +177,9 @@ SOURCE = {"mapgen": os.path.join(CORPUS, "7005458/xcompi/mapgen.ucr069")}
 # the archive is only a fallback
 # for anything not imported.  This is the project rule applied to the compiler:
 # what we take from the era is MDL under src/, or a pymac.
-_IN_TREE = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..", "src", "pymdl", "mdl", "compil"))
+_IN_TREE = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "pymdl", "mdl", "compil")
+)
 # the LIBRARY packages pymdl carries as its own source live in mprog/ --
 # the era's home for MDL program sources, and on npck's default
 # L-SEARCH-PATH.  They were in mdllib/ until that turned out to be a
@@ -289,7 +304,7 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # the revision that works.  compdec, incidentally, DOES have an ITS source
 # (7005401/compil); only backan, bitana and bitsgen have none anywhere, so
 # the "four modules" figure above is three.
-_ITS_ROOTS = ("9006255", "7005458", "7005401")     # ITS tapes, newest first
+_ITS_ROOTS = ("9006255", "7005458", "7005401")  # ITS tapes, newest first
 _ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
 
 
@@ -306,22 +321,28 @@ def _its_source_for(module):
         # the tape: bitsgen is bitsge.ucr002 and compdec is compde.ucr029.
         # Searching by full name alone reports them absent, which is how both
         # came to be called "no ITS source anywhere".
-        hits = [h for h in sorted(glob.glob(
-                    os.path.join(CORPUS, pin, module + ".*")))
-                if not h.endswith(_ITS_BIN)]
+        hits = [
+            h
+            for h in sorted(glob.glob(os.path.join(CORPUS, pin, module + ".*")))
+            if not h.endswith(_ITS_BIN)
+        ]
         if not hits and len(module) > 6:
-            hits = [h for h in sorted(glob.glob(
-                        os.path.join(CORPUS, pin, module[:6] + ".*")))
-                    if not h.endswith(_ITS_BIN)]
+            hits = [
+                h
+                for h in sorted(glob.glob(os.path.join(CORPUS, pin, module[:6] + ".*")))
+                if not h.endswith(_ITS_BIN)
+            ]
         # NEWEST, not first: a directory carries several revisions of a file
         # (cdrive.ucr011 beside cdrive.ucr012) and the era's own ">" second
         # name means exactly this -- highest version wins.
         return hits[-1] if hits else None
     for r in _ITS_ROOTS:
         for d in ("compil", "ncompi", "clr", "btb"):
-            hits = [h for h in sorted(glob.glob(
-                        os.path.join(CORPUS, r, d, module + ".*")))
-                    if not h.endswith(_ITS_BIN)]
+            hits = [
+                h
+                for h in sorted(glob.glob(os.path.join(CORPUS, r, d, module + ".*")))
+                if not h.endswith(_ITS_BIN)
+            ]
             if hits:
                 return hits[0]
     return None
@@ -358,8 +379,8 @@ def _check_its_resolved():
         "EC_ITS is set but resolved an ITS source for 0 of %d modules, so "
         "this build is the DEFAULT one under another name.\n"
         "Only era BINARIES are vendored; the ITS-side SOURCES live outside "
-        "the repo. Point CORPUS at a tree that carries them, or drop EC_ITS."
-        % len(_ITS_SEEN))
+        "the repo. Point CORPUS at a tree that carries them, or drop EC_ITS." % len(_ITS_SEEN)
+    )
 
 
 def _its_wanted(module):
@@ -392,8 +413,7 @@ def _source_for(module):
         for nm in ALIAS.get(module, (module,)):
             for pat in (nm + ".mud*", nm + ".ucr*", nm + ".[0-9]*"):
                 hits += glob.glob(os.path.join(tree, pat))
-        hits = [h for h in hits
-                if not re.search(r"\.(nbin|fbin|gbin|record|unassm|label)", h)]
+        hits = [h for h in hits if not re.search(r"\.(nbin|fbin|gbin|record|unassm|label)", h)]
 
         if hits:
             best = max(hits)
@@ -411,15 +431,12 @@ def stage(root):
         os.makedirs(os.path.join(root, d), exist_ok=True)
     staged, missing = 0, []
     for module in BUILD:
-        if module in REBUILD and not os.path.isfile(
-                os.path.join(_IN_TREE, module + ".mud")):
+        if module in REBUILD and not os.path.isfile(os.path.join(_IN_TREE, module + ".mud")):
             src, header, trailer = REBUILD[module]
             if os.path.isfile(src):
-                body = header + open(src, encoding="latin-1",
-                                     errors="replace").read() + trailer
+                body = header + open(src, encoding="latin-1", errors="replace").read() + trailer
                 for leaf in (module + ".mud", module):
-                    open(os.path.join(root, "compil", leaf), "w",
-                         encoding="latin-1").write(body)
+                    open(os.path.join(root, "compil", leaf), "w", encoding="latin-1").write(body)
                 staged += 1
                 continue
         path = _source_for(module)
@@ -431,23 +448,25 @@ def stage(root):
         names = {module}
         if decl:
             names.add(decl.group(1).lower())
-        for nm in names:                       # under every name it is known by
-            text = (body.replace('<PACKAGE "%s"' % decl.group(1),
-                                 '<PACKAGE "%s"' % nm.upper(), 1)
-                    if decl else body)
+        for nm in names:  # under every name it is known by
+            text = (
+                body.replace('<PACKAGE "%s"' % decl.group(1), '<PACKAGE "%s"' % nm.upper(), 1)
+                if decl
+                else body
+            )
             for leaf in (nm + ".mud", nm):
-                open(os.path.join(root, "compil", leaf), "w",
-                     encoding="latin-1").write(text)
+                open(os.path.join(root, "compil", leaf), "w", encoding="latin-1").write(text)
         staged += 1
     for leaf, dest in BINARIES:
         _want = os.environ.get("EC_SOURCE", "")
         if _want and leaf in _NATIVE_HELPERS:
-            continue                         # pymdl has it natively
+            continue  # pymdl has it natively
         if leaf in ("ops.vec", "ops.ovec"):
             from pymdl.pymac import opstables
-            opstables.write(os.path.join(root, dest),
-                            opstables.OPT if leaf == "ops.vec"
-                            else opstables.OOPT)
+
+            opstables.write(
+                os.path.join(root, dest), opstables.OPT if leaf == "ops.vec" else opstables.OOPT
+            )
             continue
         if _want and (_want in ("1", "all") or leaf in _want.split(",")):
             # EC_SOURCE=1: stage the MDL SOURCE under the name the FLOAD asks
@@ -456,11 +475,11 @@ def stage(root):
             # extension, so a source file named ASSEM.FBIN loads as source.
             src = _helper_source(leaf)
             if src is not None:
-                open(os.path.join(root, dest), "w",
-                     encoding="latin-1").write(src)
+                open(os.path.join(root, dest), "w", encoding="latin-1").write(src)
                 continue
-        hits = (sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf))) +
-                sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf + ".*"))))
+        hits = sorted(glob.glob(os.path.join(CORPUS, "*", "*", leaf))) + sorted(
+            glob.glob(os.path.join(CORPUS, "*", "*", leaf + ".*"))
+        )
         if hits:
             shutil.copy(hits[0], os.path.join(root, dest))
     for lib in LIBRARY:
@@ -475,17 +494,20 @@ def stage(root):
             # npck.26 does provide.
             _ls = _library_source(lib)
             if _ls is not None:
-                with open(os.path.join(root, "mdllib", lib + ".fbin"), "w",
-                          encoding="latin-1") as _fh:
+                with open(
+                    os.path.join(root, "mdllib", lib + ".fbin"), "w", encoding="latin-1"
+                ) as _fh:
                     _fh.write(_ls)
                 continue
-        hits = (glob.glob(os.path.join(CORPUS, "9006255", "*", lib + ".fbin*")) +
-                glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".fbin.*")) +
-                glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".nbin.*")))
+        hits = (
+            glob.glob(os.path.join(CORPUS, "9006255", "*", lib + ".fbin*"))
+            + glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".fbin.*"))
+            + glob.glob(os.path.join(CORPUS, "*", "mdllib", lib + ".nbin.*"))
+        )
         if hits:
             ext = "fbin" if ".fbin" in hits[0] else "nbin"
             shutil.copy(hits[0], os.path.join(root, "mdllib", lib + "." + ext))
-    for leaf in ("ncomfi.mud", "prntyp.mud", "prntyp"):    # bare-name FLOADs
+    for leaf in ("ncomfi.mud", "prntyp.mud", "prntyp"):  # bare-name FLOADs
         src = os.path.join(root, "compil", leaf)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(root, leaf))
@@ -495,12 +517,12 @@ def stage(root):
     # PCODE reference left in the compiler's input is WOFCH.
     _mudsav = not os.environ.get("EC_NO_MUDSAV")
     fx = os.path.join(CORPUS, "9006255", "mudsav", "fixup.file")
-    if _mudsav and os.path.exists(fx):         # the blocks' ch19.9 fixup records
+    if _mudsav and os.path.exists(fx):  # the blocks' ch19.9 fixup records
         dfx = os.path.join(root, "mudsav", "fixup.file")
         if not os.path.exists(dfx):
             os.symlink(fx, dfx)
     sav = os.path.join(CORPUS, "9006255", "mudsav", "sav.file")
-    if _mudsav and os.path.exists(sav):        # the PCODE blocks live here
+    if _mudsav and os.path.exists(sav):  # the PCODE blocks live here
         dst = os.path.join(root, "mudsav", "sav.file")
         if not os.path.exists(dst):
             os.symlink(sav, dst)
@@ -519,14 +541,15 @@ def _alarm(sig, frame):
 # are already staged).  Modules absent here (backan, cdrive, bitsgen, advmes,
 # compdec) load from source in fbin mode too -- the era had COMPDE.FBIN and
 # BIGANA.FBIN, which no snapshot preserves.
-FBINS = {m: m + ".fbin" for m in
-         """pass1 codgen symana chkdcl mapps1 cup mapana mapgen varana carana
+FBINS = {
+    m: m + ".fbin"
+    for m in """pass1 codgen symana chkdcl mapps1 cup mapana mapgen varana carana
             cback comsub cargen confor cprint comtem notana notgen strana
             strgen allr lnqgen mmqgen istruc infcmp bittst buildl spcgen cacs
-            comcod nprint case peeph newrep""".split()}
-FBINS["bitana"] = "bits.fbin"          # bits.fbin SETGs BIT-ANA/GETBITS-ANA...
+            comcod nprint case peeph newrep""".split()
+}
+FBINS["bitana"] = "bits.fbin"  # bits.fbin SETGs BIT-ANA/GETBITS-ANA...
 _NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
-
 
 
 # --- EC_SOURCE: the compiler's binary helpers, from MDL source --------------
@@ -567,15 +590,14 @@ _ATOSQ_MDL = """<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
 # Each entry is (glob-relative-to-an-archive-root, extractor) -- or
 # (None, literal-MDL-text) for a native stand-in with no era source to read.
 _HELPER_SOURCES = {
-    "assem.fbin":       ("<mdl.int>/assem.all.*", None),
-    "atosq.nbin":       (None, _ATOSQ_MDL),
-    "wofch.fbin":       (None, None),        # in-tree only: see wofch.mud
-
-    "nt.nbin":          (None, _NT_MDL),
-    "mudref.nbin":      (None, _MUDREF_MDL),
+    "assem.fbin": ("<mdl.int>/assem.all.*", None),
+    "atosq.nbin": (None, _ATOSQ_MDL),
+    "wofch.fbin": (None, None),  # in-tree only: see wofch.mud
+    "nt.nbin": (None, _NT_MDL),
+    "mudref.nbin": (None, _MUDREF_MDL),
     "connect-dir.nbin": ("*/compil/connect-dir.mud.*", None),
-    "primhk.nbin":      ("*/compil/primhk.[0-9]*", None),
-    "popwr2.fbin":      ("mim/development/mim/mimc/cargen.mud", "POPWR2"),
+    "primhk.nbin": ("*/compil/primhk.[0-9]*", None),
+    "popwr2.fbin": ("mim/development/mim/mimc/cargen.mud", "POPWR2"),
 }
 # Helpers pymdl already provides as BUILTINS: staging the era binary is
 # pointless because the native SUBR is in force anyway.  Under EC_SOURCE they
@@ -619,7 +641,7 @@ def _extract_define(text, name):
         elif text[j] == ">":
             depth -= 1
             if depth == 0:
-                return text[i:j + 1] + "\n"
+                return text[i : j + 1] + "\n"
         j += 1
     return None
 
@@ -674,19 +696,29 @@ def _helper_source(leaf):
     spec = _HELPER_SOURCES.get(leaf)
     if spec is None:
         return None
-    stem = {"popwr2.fbin": "popwr2", "wofch.fbin": "wofch", "atosq.nbin": "atosq", "nt.nbin": "nt",
-            "mudref.nbin": "mudref", "assem.fbin": "assem",
-            "primhk.nbin": "primhk", "connect-dir.nbin": "connect-dir"}.get(leaf)
+    stem = {
+        "popwr2.fbin": "popwr2",
+        "wofch.fbin": "wofch",
+        "atosq.nbin": "atosq",
+        "nt.nbin": "nt",
+        "mudref.nbin": "mudref",
+        "assem.fbin": "assem",
+        "primhk.nbin": "primhk",
+        "connect-dir.nbin": "connect-dir",
+    }.get(leaf)
     if stem:
         intree = os.path.join(_IN_TREE, stem + ".mud")
         if os.path.isfile(intree):
             return open(intree, encoding="latin-1").read()
     pattern, extract = spec
-    if pattern is None:                      # a native stand-in, not a file
+    if pattern is None:  # a native stand-in, not a file
         return extract
-    roots = [os.path.dirname(MUDDLE), CORPUS,
-             os.path.expanduser("~/muddle"),
-             os.path.expanduser("~/mdl-1971-1987/mdl")]
+    roots = [
+        os.path.dirname(MUDDLE),
+        CORPUS,
+        os.path.expanduser("~/muddle"),
+        os.path.expanduser("~/mdl-1971-1987/mdl"),
+    ]
     for r in roots:
         hits = sorted(glob.glob(os.path.join(r, pattern)))
         if not hits:
@@ -735,8 +767,10 @@ def stage_fbins(root):
     # (fcompil's USE re-read all of pass1) -- while every internal still
     # unifies on ICC, the round-86 CC lesson.
     LIBUSE = '<USE "MACROS" "DOW" "DATIME" "TIMFCN">\n'
+
     def CCHDR(nm):
         return ('<PACKAGE "%s" "ICC" 13 157>\n' % nm) + LIBUSE
+
     # rawmode (the 2026-08-12 experiment): the era's 1comp MAPF LOADed the
     # fbins at TOP LEVEL -- npck PACKAGE paths are (IOBL OBL ROOT), never
     # PKG-OB -- so module atoms interned on INITIAL, and the fbins' bare
@@ -753,8 +787,7 @@ def stage_fbins(root):
         body = open(fb, encoding="latin-1", errors="replace").read()
         text = CC + body + ("" if raw else "\n<ENDPACKAGE>\n")
         for leaf2 in (mod + ".mud", mod):
-            open(os.path.join(root, "compil", leaf2), "w",
-                 encoding="latin-1").write(text)
+            open(os.path.join(root, "compil", leaf2), "w", encoding="latin-1").write(text)
         wrapped += 1
     # source-staged modules join the same package, package forms stripped
     cdir = os.path.join(root, "compil")
@@ -777,9 +810,8 @@ def stage_fbins(root):
             src = open(p, encoding="latin-1", errors="replace").read()
         except OSError:
             continue
-        if not re.match(r'\s*<PACKAGE\s+"', src) or "\"ICC\"" in src[:80]:
+        if not re.match(r'\s*<PACKAGE\s+"', src) or '"ICC"' in src[:80]:
             continue
-        mname = re.match(r'\s*<PACKAGE\s+"([A-Z0-9-]+)"', src).group(1)
         src = re.sub(r"<PACKAGE\s+\"[A-Z0-9-]+\"\s*>", "", src, count=1)
         # header ENTRY forms only -- column 0, plain atom lists.  The
         # <DEFINE <ENTRY COMPILE> ...> idiom nests an ENTRY form mid-line
@@ -792,8 +824,7 @@ def stage_fbins(root):
         # staged into compil/ under both names, and the autoload chain reads
         # those copies -- a surviving <BLOCK (<ROOT>)> prologue interns
         # COMPILE on ROOT and blocks cdrive's ENTRY
-        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src,
-                     count=1)
+        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src, count=1)
 
         # USE lists carry two kinds of names: staged compiler modules,
         # whose visibility one namespace makes moot, and LIBRARY packages
@@ -802,15 +833,14 @@ def stage_fbins(root):
         # USEs at CC level (1comp.load's <USE "DOW"> <USE "DATIME">
         # <USE "TIMFCN">); drop only the module names.
         def _use_fix(mm):
-            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0))
-                    if q not in mods]
+            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0)) if q not in mods]
             if keep:
                 return "<USE %s>" % " ".join('"%s"' % q for q in keep)
             return ""
+
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix, src, count=1)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
-        open(p, "w", encoding="latin-1").write(
-            CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
+        open(p, "w", encoding="latin-1").write(CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
     # the root drivers load LAST, and their <USE "COMPDEC"> under CC finds
     # no such package -- npck then RE-floads compdec.mud, whose interpreted
     # MESSAGE re-clobbers comcod.fbin's compiled one (the parent every
@@ -831,18 +861,17 @@ def stage_fbins(root):
         # and the ROOT intern it creates blocks cdrive's <DEFINE <ENTRY
         # COMPILE>> whenever the driver is read early (the deep-always
         # autoload exposed exactly that)
-        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src,
-                     count=1)
+        src = re.sub(r"<BLOCK \(<ROOT>\)>[\s\S]*?<ENDBLOCK>", "", src, count=1)
+
         def _use_fix2(mm):
-            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0))
-                    if q not in mods]
+            keep = [q for q in re.findall(r'"([A-Z0-9-]+)"', mm.group(0)) if q not in mods]
             if keep:
                 return "<USE %s>" % " ".join('"%s"' % q for q in keep)
             return ""
+
         src = re.sub(r"<USE\s+(?:\"[A-Z0-9-]+\"\s*)+>", _use_fix2, src)
         src = re.sub(r"<ENDPACKAGE\s*>", "", src)
-        open(p, "w", encoding="latin-1").write(
-            CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
+        open(p, "w", encoding="latin-1").write(CC + src + ("" if raw else "\n<ENDPACKAGE>\n"))
     # nested floads inside era binaries: case.fbin floads COMPIL;PRCOD NBIN;
     # fcompil.mud floads COMFIL.MUD, and ncompi carries comfil.fbin.  Both
     # reads happen INSIDE the CC package, exactly where the era read them,
@@ -860,22 +889,18 @@ def stage_fbins(root):
     # the actual reference sites.  Stage that one; fall back to the rotted
     # lineage only if 7005401 is absent.
     _corpus = os.path.dirname(_NCOMPI)
-    _prcod = os.path.join(os.path.dirname(_corpus), "7005401",
-                          "compil", "prcod.nbin")
+    _prcod = os.path.join(os.path.dirname(_corpus), "7005401", "compil", "prcod.nbin")
     if not os.path.isfile(_prcod):
-        _prcod = os.path.join(os.path.dirname(_corpus), "9000679",
-                              "compil", "prcod.nbin.1")
+        _prcod = os.path.join(os.path.dirname(_corpus), "9000679", "compil", "prcod.nbin.1")
     if os.path.isfile(_prcod):
-        with open(_prcod, "rb") as fsrc, \
-             open(os.path.join(cdir, "prcod.nbin"), "wb") as fdst:
+        with open(_prcod, "rb") as fsrc, open(os.path.join(cdir, "prcod.nbin"), "wb") as fdst:
             fdst.write(fsrc.read())
     _comfil = os.path.join(_NCOMPI, "comfil.fbin")
     if os.path.isfile(_comfil):
         _cf = open(_comfil, "rb").read()
         # fcompil's <FLOAD "COMFIL.MUD"> resolves in the CURRENT sname
         # (COMPIL;), root kept too for the encomf-at-root shape
-        for _dst in (os.path.join(root, "comfil.mud"),
-                     os.path.join(cdir, "comfil.mud")):
+        for _dst in (os.path.join(root, "comfil.mud"), os.path.join(cdir, "comfil.mud")):
             with open(_dst, "wb") as fdst:
                 fdst.write(_cf)
     # comfil.fbin in turn floads NCOMPI;GETORD FBIN and NCOMPI;SNMSET FBIN,
@@ -886,24 +911,20 @@ def stage_fbins(root):
     for _leaf in ("getord.fbin", "snmset.fbin"):
         _src = os.path.join(_NCOMPI, _leaf)
         if os.path.isfile(_src):
-            with open(_src, "rb") as fsrc, \
-                 open(os.path.join(_ncdir, _leaf), "wb") as fdst:
+            with open(_src, "rb") as fsrc, open(os.path.join(_ncdir, _leaf), "wb") as fdst:
                 fdst.write(fsrc.read())
     # pass1.fbin floads SBRNAM NBIN from COMPIL; -- same sibling snapshot,
     # byte-identical across the corpus copies checked.  Under EC_SOURCE it is
     # not staged at all: SBRNAM is HACK-NAME, and pymdl now serves that
     # natively, so the era binary has nothing left to contribute.
-    _sbrnam = os.path.join(os.path.dirname(_corpus), "9000679",
-                           "compil", "sbrnam.nbin.1")
+    _sbrnam = os.path.join(os.path.dirname(_corpus), "9000679", "compil", "sbrnam.nbin.1")
     if os.path.isfile(_sbrnam) and not os.environ.get("EC_SOURCE"):
-        with open(_sbrnam, "rb") as fsrc, \
-             open(os.path.join(cdir, "sbrnam.nbin"), "wb") as fdst:
+        with open(_sbrnam, "rb") as fsrc, open(os.path.join(cdir, "sbrnam.nbin"), "wb") as fdst:
             fdst.write(fsrc.read())
     # the mode marker: load() switches to the era's own 1comp/2comp order,
     # under which every compiled definition lands AFTER its interpreted
     # source-fallback shadow
-    open(os.path.join(root, "ccmode"), "w").write(
-        "RAW\n" if raw else "CC\n")
+    open(os.path.join(root, "ccmode"), "w").write("RAW\n" if raw else "CC\n")
     return wrapped
 
 
@@ -938,7 +959,7 @@ def load(root, verbose=True):
             signal.alarm(0)
 
     ev('<SETG L-SEARCH-PATH (["COMPIL"] ["MDLLIB"])>')
-    ev('<SET MESSAGE-CHANNEL <>>')
+    ev("<SET MESSAGE-CHANNEL <>>")
     _mk = os.path.join(root, "ccmode")
     rawmode = os.path.isfile(_mk) and open(_mk).read().startswith("RAW")
     if rawmode:
@@ -951,44 +972,45 @@ def load(root, verbose=True):
         # at the END of the ambient path it resolves existing names without
         # ever capturing fresh interns; raw mode has no per-file rebinds,
         # so one append covers every load.
-        ev('<SET OBLIST (!.OBLIST <GET PACKAGE OBLIST>)>')
+        ev("<SET OBLIST (!.OBLIST <GET PACKAGE OBLIST>)>")
     # pcomp.load.13's prologue settings.  These are not decoration: the era ran
     # its compiler in this configuration and its code reads them unguarded.
-    for _form in ('<OR <ASSIGNED? PURE!-> <SET PURE!- T>>',
-                  '<SETG EXPERIMENTAL T>',
-                  '<SET TEMPLATE-DATA T>',
-                  '<COND (<NOT <ASSIGNED? SILENT!->> <SET SILENT!- <>>)>',
-                  '<SETG L-NOISY <>>',
-                  '<SETG L-NO-DEFER T>',
-                  # SUBRTY's table names all 189 SUBRs by GVAL, and one of them
-                  # is ,MULTI-SECTION!- -- TOPS-20 extended addressing, which
-                  # does not exist on ITS.  The era's own comp105.load.21 line
-                  # 60 handles exactly this: <COND (<NOT <GASSIGNED?
-                  # MULTI-SECTION>> <SETG MULTI-SECTION ,TIME>)>, binding the
-                  # ATOM to another SUBR so the reference resolves.  Without it
-                  # subrty.mud stops mid-table and SUBRS/TEMPLATES never get
-                  # set, which is what a compiled <STRING .A .B> then trips on.
-                  '<COND (<NOT <GASSIGNED? MULTI-SECTION!->> '
-                  '<SETG MULTI-SECTION!- ,TIME>)>',
-                  # RECONSTRUCTION, not a replay: CODGEN, VARANA, COMCOD and
-                  # MAPGEN all compare against the marker ATOM FUNNY-STACK --
-                  # VARANA does <PUT .FCN ,ACS '(FUNNY-STACK)> and CODGEN then
-                  # tests <MEMBER .ACST '![(STACK) (FUNNY-STACK)!]> -- but no
-                  # <ENTRY> in any snapshot declares it and VARANA does not USE
-                  # CODGEN, so each package interns its own and the test can
-                  # never match.  ROOT is the only OBLIST on all four paths, so
-                  # the era's environment must have reached it there.  Its
-                  # sibling STACK *is* a COMPDEC entry, which is what the
-                  # comparison expects of both.
-                  '<INSERT "FUNNY-STACK" <ROOT>>',
-                  # Same pattern, same evidence: ASTATE (the arithmetic
-                  # analyzers' state table) is SETGd by CARANA and read by
-                  # MAPANA's analyzer at <NTH ,ASTATE .STATE>; neither USEs the
-                  # other, no <ENTRY> anywhere names it, and BOTH era fbins
-                  # (carana.fbin.3, mapana.fbin.2) reference it BARE -- so in
-                  # the era the two resolved to one atom, and ROOT is the only
-                  # OBLIST on both paths.
-                  '<INSERT "ASTATE" <ROOT>>'):
+    for _form in (
+        "<OR <ASSIGNED? PURE!-> <SET PURE!- T>>",
+        "<SETG EXPERIMENTAL T>",
+        "<SET TEMPLATE-DATA T>",
+        "<COND (<NOT <ASSIGNED? SILENT!->> <SET SILENT!- <>>)>",
+        "<SETG L-NOISY <>>",
+        "<SETG L-NO-DEFER T>",
+        # SUBRTY's table names all 189 SUBRs by GVAL, and one of them
+        # is ,MULTI-SECTION!- -- TOPS-20 extended addressing, which
+        # does not exist on ITS.  The era's own comp105.load.21 line
+        # 60 handles exactly this: <COND (<NOT <GASSIGNED?
+        # MULTI-SECTION>> <SETG MULTI-SECTION ,TIME>)>, binding the
+        # ATOM to another SUBR so the reference resolves.  Without it
+        # subrty.mud stops mid-table and SUBRS/TEMPLATES never get
+        # set, which is what a compiled <STRING .A .B> then trips on.
+        "<COND (<NOT <GASSIGNED? MULTI-SECTION!->> <SETG MULTI-SECTION!- ,TIME>)>",
+        # RECONSTRUCTION, not a replay: CODGEN, VARANA, COMCOD and
+        # MAPGEN all compare against the marker ATOM FUNNY-STACK --
+        # VARANA does <PUT .FCN ,ACS '(FUNNY-STACK)> and CODGEN then
+        # tests <MEMBER .ACST '![(STACK) (FUNNY-STACK)!]> -- but no
+        # <ENTRY> in any snapshot declares it and VARANA does not USE
+        # CODGEN, so each package interns its own and the test can
+        # never match.  ROOT is the only OBLIST on all four paths, so
+        # the era's environment must have reached it there.  Its
+        # sibling STACK *is* a COMPDEC entry, which is what the
+        # comparison expects of both.
+        '<INSERT "FUNNY-STACK" <ROOT>>',
+        # Same pattern, same evidence: ASTATE (the arithmetic
+        # analyzers' state table) is SETGd by CARANA and read by
+        # MAPANA's analyzer at <NTH ,ASTATE .STATE>; neither USEs the
+        # other, no <ENTRY> anywhere names it, and BOTH era fbins
+        # (carana.fbin.3, mapana.fbin.2) reference it BARE -- so in
+        # the era the two resolved to one atom, and ROOT is the only
+        # OBLIST on both paths.
+        '<INSERT "ASTATE" <ROOT>>',
+    ):
         ev(_form)
     for f in ("NEWOP", "BOPHAC", "MUDHAK"):
         ev('<FLOAD "PS:<COMPIL>%s.MUD">' % f)
@@ -998,15 +1020,15 @@ def load(root, verbose=True):
     # instruction read as a MUDREF the assembler resolves by fixup.  Without it
     # they read as ATOMs literally named "|FINIS", and every compiled function
     # ends in ASSEMBLY ERROR -- UNDEFINED SYMBOL |FINIS.
-    ev('<BEGIN-MHACK>')
+    ev("<BEGIN-MHACK>")
     # pymdl's backquote macro is a peer of NT.NBIN's compiled OPCS
     ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
     if verbose:
-        print("backquote  : %s %s" % (ev("<TYPE <QUOTE `A>>"),
-                                      ev("<CHTYPE <QUOTE `A> FIX>")))
+        print("backquote  : %s %s" % (ev("<TYPE <QUOTE `A>>"), ev("<CHTYPE <QUOTE `A> FIX>")))
     order = []
-    for m in re.finditer(r'<USE\s+((?:"[A-Z0-9-]+"\s*)+)>',
-                         open(LOADFILE, encoding="latin-1").read()):
+    for m in re.finditer(
+        r'<USE\s+((?:"[A-Z0-9-]+"\s*)+)>', open(LOADFILE, encoding="latin-1").read()
+    ):
         for nm in re.findall(r'"([A-Z0-9-]+)"', m.group(1)):
             if nm not in order:
                 order.append(nm)
@@ -1018,14 +1040,40 @@ def load(root, verbose=True):
         # definition then lands after any interpreted source shadow --
         # comcod's compiled MESSAGE must own the shared atom, because every
         # comcod RSUBR-ENTRY names it as parent.
-        era = ["COMPDEC", "PASS1", "CHKDCL", "MAPPS1", "MAPANA", "VARANA",
-               "CARANA", "SUBRTY", "CDRIVE", "CPRINT", "NOTANA", "STRANA",
-               "INFCMP", "BITANA", "SYMANA", "NPRINT",
-               "CUP", "MAPGEN", "CARGEN", "CONFOR", "COMTEM", "NOTGEN",
-               "STRGEN", "ALLR", "LNQGEN", "MMQGEN", "ISTRUC", "CODGEN",
-               "CACS", "COMCOD", "PEEPH"]
-        order = [nm for nm in era if nm in order] + \
-                [nm for nm in order if nm not in era]
+        era = [
+            "COMPDEC",
+            "PASS1",
+            "CHKDCL",
+            "MAPPS1",
+            "MAPANA",
+            "VARANA",
+            "CARANA",
+            "SUBRTY",
+            "CDRIVE",
+            "CPRINT",
+            "NOTANA",
+            "STRANA",
+            "INFCMP",
+            "BITANA",
+            "SYMANA",
+            "NPRINT",
+            "CUP",
+            "MAPGEN",
+            "CARGEN",
+            "CONFOR",
+            "COMTEM",
+            "NOTGEN",
+            "STRGEN",
+            "ALLR",
+            "LNQGEN",
+            "MMQGEN",
+            "ISTRUC",
+            "CODGEN",
+            "CACS",
+            "COMCOD",
+            "PEEPH",
+        ]
+        order = [nm for nm in era if nm in order] + [nm for nm in order if nm not in era]
         # every module name TRANSLATEs to CC: USE then finds the package
         # registered and SPLICES instead of wholesale-refloading the module
         # file (fcompil's USE re-read all of pass1, re-clobbering ownership);
@@ -1044,9 +1092,9 @@ def load(root, verbose=True):
         # package's own oblist, and every later <USE "TIMFCN"> is a no-op
         # splice -- cdrive carries timfcn source inline and its DAYS read
         # interned on ICC, shadowing DAYS!-TIMFCN for the whole compile.
-        staged = [nm for nm in order
-                  if os.path.isfile(os.path.join(root, "compil",
-                                                 nm.lower() + ".mud"))]
+        staged = [
+            nm for nm in order if os.path.isfile(os.path.join(root, "compil", nm.lower() + ".mud"))
+        ]
         # EC_ITS_LOAD: the ITS arrangement.  The ITS module sources are BARE
         # BODIES -- only 1 of the 46 declares a <PACKAGE> -- because on ITS
         # every module lives inside ONE package, opened by ncompi/pcomp.load
@@ -1083,21 +1131,29 @@ def load(root, verbose=True):
             # Refuse rather than produce a number.  The bare bodies are
             # 7005401/compil's .ucr files, outside this repo, and a pinned
             # build from them measures 0/14 on its own account.
-            _stub = [nm for nm in staged
-                     if open(os.path.join(root, "compil", nm.lower() + ".mud"),
-                             encoding="latin-1", errors="replace"
-                             ).read().lstrip().startswith("'<PCODE")]
+            _stub = [
+                nm
+                for nm in staged
+                if open(
+                    os.path.join(root, "compil", nm.lower() + ".mud"),
+                    encoding="latin-1",
+                    errors="replace",
+                )
+                .read()
+                .lstrip()
+                .startswith("'<PCODE")
+            ]
             if _stub:
                 raise SystemExit(
                     "EC_ITS_LOAD wants BARE-BODY module sources to load into "
-                    "<PACKAGE \"CC\" \"ICC\">, but %d of %d staged modules are "
+                    '<PACKAGE "CC" "ICC">, but %d of %d staged modules are '
                     "'<PCODE ...> stubs (%s...).\n"
                     "This switch sits behind the ccmode marker that only "
                     "stage_fbins writes, and stage_fbins is what replaced the "
                     "sources -- so the two cannot be combined as wired.  "
                     "Staging ITS bare bodies (7005401/compil's .ucr files) is "
-                    "what it would need."
-                    % (len(_stub), len(staged), " ".join(_stub[:4])))
+                    "what it would need." % (len(_stub), len(staged), " ".join(_stub[:4]))
+                )
             ev('<PACKAGE "CC" "ICC" 13 157>')
         elif not rawmode:
             for _nm in staged:
@@ -1109,21 +1165,20 @@ def load(root, verbose=True):
         # The era's 1comp MAPF never pre-loaded COMPDEC, so it never faced
         # the collision; REDEFINE is ch14.5.1's own escape, last-load wins
         # exactly as the era's fbin values were the only ones.
-        ev('<SET REDEFINE T>')
+        ev("<SET REDEFINE T>")
         for _nm in staged:
             _r = ev('<FLOAD "COMPIL;%s MUD">' % _nm, 600)
             if verbose and _r.startswith(("MDLError", "Unbound", "TimeoutE")):
                 print("   fload %-8s %s" % (_nm, _r[:60]))
             if os.environ.get("EC_CKPT"):
-                print("   ckpt  %-8s assigned=%s" % (_nm,
-                      ev("<GASSIGNED? %s>" % _nm)[:20]))
+                print("   ckpt  %-8s assigned=%s" % (_nm, ev("<GASSIGNED? %s>" % _nm)[:20]))
         if its_load:
-            ev('<ENDPACKAGE>')
-        ev('<SET REDEFINE <>>')
+            ev("<ENDPACKAGE>")
+        ev("<SET REDEFINE <>>")
         # bpcomp.load's own top-level library USE -- macros.fbin is the only
         # definer of IF-NOT/IF, and under CC nothing else pulls the chain in
         ev('<USE "MACROS" "DOW" "DATIME" "TIMFCN">')
-    elif "PASS1" in order:                     # COMPDEC first, analyzers before SYMANA
+    elif "PASS1" in order:  # COMPDEC first, analyzers before SYMANA
         at = order.index("PASS1")
         # CODGEN builds GENERATORS <COND (<GASSIGNED? ARITH-GEN> ...)> exactly
         # as SYMANA builds ANALYZERS from ARITH-ANA, so the generator modules
@@ -1133,11 +1188,32 @@ def load(root, verbose=True):
         # before PASS1.  Round 86 tried "correcting" it with reversed() and
         # source mode went 0/14: the inverted order is the one the source
         # route actually needs.  Left exactly as measured.
-        for early in ("COMPDEC", "CHKDCL", "SUBRTY", "CARANA", "VARANA",
-                      "MAPANA", "NOTANA", "STRANA", "CACS",
-                      "CARGEN", "STRGEN", "MAPGEN", "NOTGEN", "SPCGEN",
-                      "LNQGEN", "MMQGEN", "BITSGEN", "BUILDL", "COMCOD",
-                      "ISTRUC", "CASE", "COMSUB", "CBACK", "BACKAN"):
+        for early in (
+            "COMPDEC",
+            "CHKDCL",
+            "SUBRTY",
+            "CARANA",
+            "VARANA",
+            "MAPANA",
+            "NOTANA",
+            "STRANA",
+            "CACS",
+            "CARGEN",
+            "STRGEN",
+            "MAPGEN",
+            "NOTGEN",
+            "SPCGEN",
+            "LNQGEN",
+            "MMQGEN",
+            "BITSGEN",
+            "BUILDL",
+            "COMCOD",
+            "ISTRUC",
+            "CASE",
+            "COMSUB",
+            "CBACK",
+            "BACKAN",
+        ):
             if early in order and order.index(early) > at:
                 order.remove(early)
                 order.insert(at, early)
@@ -1153,7 +1229,7 @@ def load(root, verbose=True):
     bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
     if verbose:
         print("packages   : %d/%d USE clean" % (len(order) - len(bad), len(order)))
-        for nm, err in bad[:999 if os.environ.get("EC_VERBOSE") else 5]:
+        for nm, err in bad[: 999 if os.environ.get("EC_VERBOSE") else 5]:
             print("   %-9s %s" % (nm, err[:60]))
     # both era load shapes end module loading exactly this way (pcomp.load.13
     # and ncompi's 1comp/2comp.load): COMPILE and COMPILE-GROUP move to ROOT,
@@ -1171,15 +1247,14 @@ def load(root, verbose=True):
     # links a package's INTERNAL oblist as well as its entries, which is what
     # eupdat.mud needs -- the dispatch targets it names (SUBR-ANA on ISYMANA,
     # DEFAULT-GEN on ICODGEN) are internal, not entries.
-    m = re.search(r'<USE-TOTAL((?:\s+"[A-Z0-9-]+")+)', 
-                  open(LOADFILE, encoding="latin-1").read())
+    m = re.search(r'<USE-TOTAL((?:\s+"[A-Z0-9-]+")+)', open(LOADFILE, encoding="latin-1").read())
     if m:
         ev("<USE-TOTAL%s>" % m.group(1), 300)
     # eupdat.mud exists for exactly this: it SETGs ANALYZERS and GENERATORS
     # (and friends) once every analyzer and generator is loaded and visible.
     # CODGEN's own <COND (<GASSIGNED? ARITH-GEN> ...)> cannot fire on the first
     # pass, because CARGEN (which defines ARITH-GEN) USEs CODGEN.
-    ev('<SET REDEFINE T>')
+    ev("<SET REDEFINE T>")
     # Re-run the two files whose dispatch tables are conditional, now that
     # every analyzer and generator is loaded and USE-TOTAL has made the
     # internals visible.  Their OWN forms are the right ones for THIS
@@ -1191,7 +1266,7 @@ def load(root, verbose=True):
     # (and friends) once every analyzer and generator is loaded and visible.
     # CODGEN's own <COND (<GASSIGNED? ARITH-GEN> ...)> cannot fire on the first
     # pass, because CARGEN (which defines ARITH-GEN) USEs CODGEN.
-    ev('<SET REDEFINE T>')
+    ev("<SET REDEFINE T>")
     # Re-run the two files whose dispatch tables are conditional, now that
     # every analyzer and generator is loaded and USE-TOTAL has made the
     # internals visible.  Their OWN forms are the right ones for THIS
@@ -1212,7 +1287,7 @@ def load(root, verbose=True):
     # ,ONLY-FAST-OUTPUT <CER "BINARY FIXUPS BEING MISUSED">>, and every |FINIS
     # in compiled output arrives as a binary fixup, so an unset flag makes the
     # assembler reject its own compiler's code.
-    ev('<SETG ONLY-FAST-OUTPUT T>')
+    ev("<SETG ONLY-FAST-OUTPUT T>")
     # unconditionally: coding.mud opens with <OR <GASSIGNED? ONLY-FAST-OUTPUT>
     # <SETG ONLY-FAST-OUTPUT <>>>, so by the time CODING is loaded the flag is
     # already assigned FALSE.  The load file's SETG comes AFTER that load and
@@ -1222,9 +1297,8 @@ def load(root, verbose=True):
         if _a is not None:
             ip.setg(_a.name, pymdl.types.Atom("T"), _a.oblist)
     ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
-    hack = next((v for (nm, _ob), v in list(ip.gvals.items())
-                 if nm == "HACK-NAME"), None)
-    if hack is not None:                       # the assembly named it on one OBLIST
+    hack = next((v for (nm, _ob), v in list(ip.gvals.items()) if nm == "HACK-NAME"), None)
+    if hack is not None:  # the assembly named it on one OBLIST
         for _onm, ob in list(getattr(ip, "oblists", {}).items()):
             a = getattr(ob, "table", {}).get("HACK-NAME")
             if a is not None and not ip.gassigned(a.name, a.oblist):
@@ -1253,9 +1327,9 @@ def load(root, verbose=True):
     # names in COMPDEC's single <ENTRY> form, and an ENTRY for a name already
     # interned elsewhere is refused -- taking every entry after it down with it
     # (ADDRESS:C among them).
-    from pymdl.pymac import primhk as _primhk                # noqa: E402
-    for _nm, _impl in (("PRIM-CODE", _primhk.prim_code),
-                       ("CONVERT-SAT", _primhk.convert_sat)):
+    from pymdl.pymac import primhk as _primhk
+
+    for _nm, _impl in (("PRIM-CODE", _primhk.prim_code), ("CONVERT-SAT", _primhk.convert_sat)):
         for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
             _a = getattr(_ob, "table", {}).get(_nm)
             if _a is not None and not ip.gassigned(_a.name, _a.oblist):
@@ -1265,9 +1339,8 @@ def load(root, verbose=True):
     # sites reach the machine code without ever consulting the GVAL.  The
     # override map is what eval's RSUBR apply consults; the pymac peer IS
     # this machine's code for the era assembler file (see pymac/primhk.py).
-    ip._pymac_overrides = {"PRIM-CODE": _primhk.prim_code,
-                           "CONVERT-SAT": _primhk.convert_sat}
-    ev('<DECL-CHECK <>>')                      # the era ran its compiler this way
+    ip._pymac_overrides = {"PRIM-CODE": _primhk.prim_code, "CONVERT-SAT": _primhk.convert_sat}
+    ev("<DECL-CHECK <>>")  # the era ran its compiler this way
     # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
     # do not replay verbatim; without it the driver stops on an unassigned DEATH
     for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
@@ -1284,10 +1357,10 @@ def load(root, verbose=True):
     # before the <SETG GENERATORS <DISPATCH ...>> near the END of codgen,
     # leaving the first load's FALSE in place (the trap: compiled CODE-GEN
     # bounds-checks ,GENERATORS through its GLOTOP cell and reads 0).
-    ev('<SET REDEFINE T>')
+    ev("<SET REDEFINE T>")
     for again in ("SYMANA", "CODGEN"):
         ev('<FLOAD "COMPIL;%s MUD">' % again, 300)
-    ev('<SET REDEFINE <>>')
+    ev("<SET REDEFINE <>>")
     # pcomp.load.13 ends by ASKING the operator:
     #
     #     <PROG () <PRINC "Peep Hole optimizer enabled?">
@@ -1298,13 +1371,13 @@ def load(root, verbose=True):
     # Answer no: comcod's ASSEM? reads .PEEP unguarded (unlike .CSOURCE beside
     # it, which it guards with ASSIGNED?), so it must be bound either way, and
     # a peephole pass can only rewrite correct code, never supply it.
-    ev('<SET PEEP!-PEEPH!-PACKAGE <>>')
+    ev("<SET PEEP!-PEEPH!-PACKAGE <>>")
     # comcod's compiled ASSEM? reads bare .PEEP from its RVECTOR -- in raw
     # mode that atom is INITIAL's (in wrapped mode ICC's), NOT the
     # PEEPH-package one above; answer the operator's "no" on the atom the
     # reader actually resolves, or the peephole pass runs unbidden (the
     # 2PEEPH+3673 write in the circular-splice journal was exactly that)
-    ev('<SET PEEP <>>')
+    ev("<SET PEEP <>>")
     return ip, ev
 
 
@@ -1341,6 +1414,7 @@ def mishomed(ip, root):
     """
     import glob as _g
     import re as _re
+
     out = []
     for path in sorted(_g.glob(os.path.join(root, "*", "*.mud"))):
         src = open(path, encoding="latin-1", errors="replace").read()
@@ -1361,7 +1435,7 @@ def mishomed(ip, root):
             # order, which is not a decision -- the same trap the manifest's
             # provenance pick had.
             if on(pkg, name):
-                continue                      # where the ENTRY promised it
+                continue  # where the ENTRY promised it
             if on(internal, name):
                 out.append((pkg, name))
     return out
@@ -1370,7 +1444,7 @@ def mishomed(ip, root):
 def compile_function(ip, ev, name, source, verbose=True):
     """Define a FUNCTION and hand it to the era COMPILE; report what came back."""
     atom = _ev.evaluate(ip, Reader(source, ip).read())
-    fn = _ev.evaluate(ip, Reader(',COMPILE', ip).read())
+    fn = _ev.evaluate(ip, Reader(",COMPILE", ip).read())
     ip.out = io.StringIO()
     try:
         signal.alarm(300)
@@ -1382,48 +1456,89 @@ def compile_function(ip, ev, name, source, verbose=True):
     out = " ".join(ip.out.getvalue().split())
     value = ip.gval(atom.name, atom.oblist)
     if verbose:
-        print("  %-7s %-42s TYPE=%s" % (name, result[:42],
-                                        getattr(value, "type_name", "?")))
+        print("  %-7s %-42s TYPE=%s" % (name, result[:42], getattr(value, "type_name", "?")))
         if out:
             print("          %s" % out[:96])
     return result, value
 
 
-SAMPLES = (("ONE", '<DEFINE ONE () #DECL ((VALUE) FIX) 1>', '<ONE>', '1'),
-           ("IDFIX", '<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>',
-            '<IDFIX 5>', '5'),
-           ("ADD1", '<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>',
-            '<ADD1 5>', '6'),
-           ("SQ", '<DEFINE SQ (X) #DECL ((VALUE) FIX (X) FIX) <* .X .X>>',
-            '<SQ 7>', '49'),
-           ("MAX2", '<DEFINE MAX2 (X Y) #DECL ((VALUE) FIX (X Y) FIX) '
-            '<COND (<G? .X .Y> .X) (ELSE .Y)>>', '<MAX2 3 9>', '9'),
-           ("CNTDN", '<DEFINE CNTDN (N) #DECL ((VALUE) FIX (N) FIX) '
-            '<REPEAT ((I .N) (C 0)) <COND (<L? .I 1> <RETURN .C>)> '
-            '<SET C <+ .C .I>> <SET I <- .I 1>>>>', '<CNTDN 4>', '10'),
-           ("FACT", '<DEFINE FACT (N) #DECL ((VALUE) FIX (N) FIX) '
-            '<COND (<L? .N 2> 1) (ELSE <* .N <FACT <- .N 1>>>)>>',
-            '<FACT 5>', '120'),
-           ("STRLEN", '<DEFINE STRLEN (S) #DECL ((VALUE) FIX (S) STRING) '
-            '<LENGTH .S>>', '<STRLEN "hello">', '5'),
-           ("FIRST", '<DEFINE FIRST (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) '
-            '<1 .L>>', "<FIRST '(9 8)>", '9'),
-           ("LSTSUM", '<DEFINE LSTSUM (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) '
-            '<REPEAT ((P .L) (S 0)) <COND (<EMPTY? .P> <RETURN .S>)> '
-            '<SET S <+ .S <1 .P>>> <SET P <REST .P>>>>',
-            "<LSTSUM '(1 2 3 4)>", '10'),
-           ("VSUM", '<DEFINE VSUM (V) #DECL ((VALUE) FIX (V) <VECTOR [REST FIX]>) '
-            '<REPEAT ((I 1) (S 0) (N <LENGTH .V>)) '
-            '<COND (<G? .I .N> <RETURN .S>)> <SET S <+ .S <NTH .V .I>>> '
-            '<SET I <+ .I 1>>>>', '<VSUM [1 2 3]>', '6'),
-           ("KIND", '<DEFINE KIND (X) #DECL ((VALUE) STRING) '
-            '<COND (<TYPE? .X FIX> "fix") (<TYPE? .X STRING> "str") '
-            '(ELSE "other")>>', '<KIND "q">', '"str"'),
-           ("JOIN", '<DEFINE JOIN (A B) #DECL ((VALUE) STRING (A B) STRING) '
-            '<STRING .A .B>>', '<JOIN "ab" "cd">', '"abcd"'),
-           ("DBL", '<DEFINE DBL (L) #DECL ((VALUE) LIST (L) <LIST [REST FIX]>) '
-            '<MAPF ,LIST <FUNCTION (X) #DECL ((X) FIX) <* 2 .X>> .L>>',
-            "<DBL '(1 2 3)>", '(2 4 6)'))
+SAMPLES = (
+    ("ONE", "<DEFINE ONE () #DECL ((VALUE) FIX) 1>", "<ONE>", "1"),
+    ("IDFIX", "<DEFINE IDFIX (X) #DECL ((VALUE) FIX (X) FIX) .X>", "<IDFIX 5>", "5"),
+    ("ADD1", "<DEFINE ADD1 (X) #DECL ((VALUE) FIX (X) FIX) <+ .X 1>>", "<ADD1 5>", "6"),
+    ("SQ", "<DEFINE SQ (X) #DECL ((VALUE) FIX (X) FIX) <* .X .X>>", "<SQ 7>", "49"),
+    (
+        "MAX2",
+        "<DEFINE MAX2 (X Y) #DECL ((VALUE) FIX (X Y) FIX) <COND (<G? .X .Y> .X) (ELSE .Y)>>",
+        "<MAX2 3 9>",
+        "9",
+    ),
+    (
+        "CNTDN",
+        "<DEFINE CNTDN (N) #DECL ((VALUE) FIX (N) FIX) "
+        "<REPEAT ((I .N) (C 0)) <COND (<L? .I 1> <RETURN .C>)> "
+        "<SET C <+ .C .I>> <SET I <- .I 1>>>>",
+        "<CNTDN 4>",
+        "10",
+    ),
+    (
+        "FACT",
+        "<DEFINE FACT (N) #DECL ((VALUE) FIX (N) FIX) "
+        "<COND (<L? .N 2> 1) (ELSE <* .N <FACT <- .N 1>>>)>>",
+        "<FACT 5>",
+        "120",
+    ),
+    (
+        "STRLEN",
+        "<DEFINE STRLEN (S) #DECL ((VALUE) FIX (S) STRING) <LENGTH .S>>",
+        '<STRLEN "hello">',
+        "5",
+    ),
+    (
+        "FIRST",
+        "<DEFINE FIRST (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) <1 .L>>",
+        "<FIRST '(9 8)>",
+        "9",
+    ),
+    (
+        "LSTSUM",
+        "<DEFINE LSTSUM (L) #DECL ((VALUE) FIX (L) <LIST [REST FIX]>) "
+        "<REPEAT ((P .L) (S 0)) <COND (<EMPTY? .P> <RETURN .S>)> "
+        "<SET S <+ .S <1 .P>>> <SET P <REST .P>>>>",
+        "<LSTSUM '(1 2 3 4)>",
+        "10",
+    ),
+    (
+        "VSUM",
+        "<DEFINE VSUM (V) #DECL ((VALUE) FIX (V) <VECTOR [REST FIX]>) "
+        "<REPEAT ((I 1) (S 0) (N <LENGTH .V>)) "
+        "<COND (<G? .I .N> <RETURN .S>)> <SET S <+ .S <NTH .V .I>>> "
+        "<SET I <+ .I 1>>>>",
+        "<VSUM [1 2 3]>",
+        "6",
+    ),
+    (
+        "KIND",
+        "<DEFINE KIND (X) #DECL ((VALUE) STRING) "
+        '<COND (<TYPE? .X FIX> "fix") (<TYPE? .X STRING> "str") '
+        '(ELSE "other")>>',
+        '<KIND "q">',
+        '"str"',
+    ),
+    (
+        "JOIN",
+        "<DEFINE JOIN (A B) #DECL ((VALUE) STRING (A B) STRING) <STRING .A .B>>",
+        '<JOIN "ab" "cd">',
+        '"abcd"',
+    ),
+    (
+        "DBL",
+        "<DEFINE DBL (L) #DECL ((VALUE) LIST (L) <LIST [REST FIX]>) "
+        "<MAPF ,LIST <FUNCTION (X) #DECL ((X) FIX) <* 2 .X>> .L>>",
+        "<DBL '(1 2 3)>",
+        "(2 4 6)",
+    ),
+)
 
 
 def run_compiled(ip, name, call, want, verbose=True):
@@ -1439,8 +1554,7 @@ def run_compiled(ip, name, call, want, verbose=True):
     finally:
         signal.alarm(0)
     if verbose:
-        print("  %-7s %-30s -> %-24s %s"
-              % ("", call, got, "OK" if got == want else "want " + want))
+        print("  %-7s %-30s -> %-24s %s" % ("", call, got, "OK" if got == want else "want " + want))
     return got == want
 
 
@@ -1463,20 +1577,27 @@ def main():
     wrapped = 0
     if os.environ.get("EC_RAW") and not os.environ.get("EC_SOURCE"):
         wrapped = stage_fbins(args.root)
-    print("staged     : %d/%d modules into %s%s"
-          % (staged, len(BUILD), args.root,
-             "" if not wrapped else "  (+%d fbins wrapped)" % wrapped))
+    print(
+        "staged     : %d/%d modules into %s%s"
+        % (staged, len(BUILD), args.root, "" if not wrapped else "  (+%d fbins wrapped)" % wrapped)
+    )
     if missing:
         print("   no source: %s" % " ".join(missing))
     if args.stage_only:
         return 0
     ip, ev = load(args.root)
     mis = mishomed(ip, args.root)
-    print("entries    : %d mis-homed%s"
-          % (len(mis),
-             "" if not mis else "  " + " ".join(
-                 "%s!-I%s" % (n, pk) for pk, n in mis[:6])
-             + (" ..." if len(mis) > 6 else "")))
+    print(
+        "entries    : %d mis-homed%s"
+        % (
+            len(mis),
+            ""
+            if not mis
+            else "  "
+            + " ".join("%s!-I%s" % (n, pk) for pk, n in mis[:6])
+            + (" ..." if len(mis) > 6 else ""),
+        )
+    )
     # Forms the RESILIENT loader skipped.  It is resilient on purpose -- an
     # assembler header or an FLOAD of absent machinery should not stop a load
     # -- but a skip is a loss, and these were visible only under

@@ -13,6 +13,7 @@ manual / Primer:
 Deferred to Phase 4 (the game installs its own read-table macros): the ``{ ... }``
 bracket used after ``#ROOM``/``#OBJECT``/etc.
 """
+
 from __future__ import annotations
 
 import re
@@ -77,9 +78,9 @@ def _uniform(items):
         for it in items[1:]:
             if getattr(it, "type_name", None) != t0:
                 from .env import MDLError
+
                 e = MDLError("TYPES-DIFFER-IN-UNIFORM-VECTOR", it)
-                e._era_args = [T.Atom("TYPES-DIFFER-IN-UNIFORM-VECTOR", "ERRORS"),
-                               T.Atom("READ")]
+                e._era_args = [T.Atom("TYPES-DIFFER-IN-UNIFORM-VECTOR", "ERRORS"), T.Atom("READ")]
                 raise e
     return items
 
@@ -104,7 +105,7 @@ def _oblist_path(interp):
     if not stk:
         return None
     v = stk[-1]
-    if getattr(v, "type_name", None) == "OBLIST":     # 15.5: .OBLIST may be a single OBLIST
+    if getattr(v, "type_name", None) == "OBLIST":  # 15.5: .OBLIST may be a single OBLIST
         return [v]
     if isinstance(v, T._Seq):
         path = [o for o in v.items if getattr(o, "type_name", None) == "OBLIST"]
@@ -122,7 +123,7 @@ def _default_insert_oblist(interp, path):
         items = getattr(stk[-1], "items", None) or ()
         for k, o in enumerate(items):
             if isinstance(o, T.Atom) and o.name == "DEFAULT":
-                for nxt in items[k + 1:]:        # the OBLIST after DEFAULT
+                for nxt in items[k + 1 :]:  # the OBLIST after DEFAULT
                     if getattr(nxt, "type_name", None) == "OBLIST":
                         return nxt
                 break
@@ -130,9 +131,16 @@ def _default_insert_oblist(interp, path):
 
 
 class Reader:
-    def __init__(self, text: str, interp=None, eval_pct=True,
-                 table_atom="READ-TABLE", read_table=None, radix=10,
-                 eof_closes=False):
+    def __init__(
+        self,
+        text: str,
+        interp=None,
+        eval_pct=True,
+        table_atom="READ-TABLE",
+        read_table=None,
+        radix=10,
+        eof_closes=False,
+    ):
         self.s = text
         self.i = 0
         self.n = len(text)
@@ -141,7 +149,7 @@ class Reader:
         # (<PARSE "("> is ()); file loads keep the strict default until the
         # wider surface is oracle-checked.
         self.eof_closes = eof_closes
-        self.interp = interp        # when set, honor an active <BLOCK> read path
+        self.interp = interp  # when set, honor an active <BLOCK> read path
         # input radix for FIXes (manual 2.6.1 / PARSE radix arg); 10 by default.
         # FLOATs and *octal* are always their own radix.  NOT clamped to >= 2:
         # the era simply multiplies by whatever it was given, so <PARSE "123" 0>
@@ -208,7 +216,7 @@ class Reader:
         table = self._macro_table()
         if table is None:
             return None
-        idx = ord(c)                         # element = <NTH table <+ 1 <ASCII c>>>
+        idx = ord(c)  # element = <NTH table <+ 1 <ASCII c>>>
         items = table.items
         if idx >= len(items):
             return None
@@ -216,17 +224,17 @@ class Reader:
         if isinstance(e, T.Fix):
             if e.value == 0:
                 return None
-            return ('alias', chr(e.value & 0x7F), True)
+            return ("alias", chr(e.value & 0x7F), True)
         if isinstance(e, T.Character):
-            return ('xlate', e.ch)
+            return ("xlate", e.ch)
         if T.is_applicable(e):
-            return ('apply', e, True)
+            return ("apply", e, True)
         if isinstance(e, T._Seq) and e.type_name == "LIST" and e.items:
             inner = e.items[0]
             if isinstance(inner, T.Fix):
-                return ('alias', chr(inner.value & 0x7F), False)
+                return ("alias", chr(inner.value & 0x7F), False)
             if T.is_applicable(inner):
-                return ('apply', inner, False)
+                return ("apply", inner, False)
         return None
 
     def _run_read_macro(self, fn, c):
@@ -235,7 +243,8 @@ class Reader:
         its (PRIMTYPE LIST) elements in.  While it runs, <READ> continues from
         this reader (so a routine like <LIST COLON <READ>> works)."""
         from . import eval as _ev
-        self.i += 1                              # consume the macro character
+
+        self.i += 1  # consume the macro character
         prev = getattr(self.interp, "_active_reader", None)
         self.interp._active_reader = self
         try:
@@ -267,8 +276,7 @@ class Reader:
                 return a
         # default-namespace builtins/globals are reachable only through ROOT; if the
         # active path includes ROOT, a bare known name resolves to the default atom.
-        if any(getattr(ob, "name", None) == "ROOT" for ob in path) \
-                and interp.gassigned(name, None):
+        if any(getattr(ob, "name", None) == "ROOT" for ob in path) and interp.gassigned(name, None):
             return T.Atom(name, None)
         # new atom: first oblist of the path, or the one after a DEFAULT marker (15.3)
         return _intern(_default_insert_oblist(interp, path), name)
@@ -291,7 +299,8 @@ class Reader:
         if obls is None:
             tag = "!-".join(parts[:-1] + [oblist_name])
             return T.Atom(name, tag)
-        from .subrs.oblist import oblist_named_by, get_oblist
+        from .subrs.oblist import get_oblist, oblist_named_by
+
         if not parts[-1]:
             # the empty trailer IS ROOT, whatever .OBLIST is (op.mud's whole
             # body reads NEWTYPE!- / SETG!- / ENDBLOCK!- inside a <BLOCK
@@ -335,18 +344,20 @@ class Reader:
             c = self.s[self.i]
             if c in _WS:
                 if table is not None and self._macro_entry(c) is not None:
-                    break            # the read-table makes this whitespace significant
+                    break  # the read-table makes this whitespace significant
                 self.i += 1
-            elif (c == "\x03" and getattr(self, "_nbin_words", None) is not None
-                  and all(ch in "\x03\x00" for ch in self.s[self.i:])):
+            elif (
+                c == "\x03"
+                and getattr(self, "_nbin_words", None) is not None
+                and all(ch in "\x03\x00" for ch in self.s[self.i :])
+            ):
                 # ITS pads a text file's last word with ^C: pad at the tail is
                 # end-of-file, not the start of an NBIN binary portion (19.8)
                 self.i = self.n
             elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
                 # a lone '\' used as a page/section separator in the sources
                 self.i += 1
-            elif (table is not None and c not in _WS and c not in "<([{\">"
-                  and self._xlates_to_ws(c)):
+            elif table is not None and c not in _WS and c not in '<([{">' and self._xlates_to_ws(c):
                 # a read-table entry that TRANSLATES a non-whitespace character
                 # to whitespace makes it a separator -- e.g. the assembler's
                 # backquote (CODING sets slot 96+1 to CHARACTER space), a
@@ -360,7 +371,7 @@ class Reader:
                 if table is not None and self._macro_entry(";") is not None:
                     break
                 self.i += 1
-                cobj = self.read()   # the single object that is the comment (5.5)
+                cobj = self.read()  # the single object that is the comment (5.5)
                 # remember it: on the structure being read (at the current
                 # position -- it follows the len(items)-th element) or, at top
                 # level, as the channel comment (13).
@@ -394,12 +405,12 @@ class Reader:
         # read-table macro-characters (ch17.1.3): a no-op unless a table is set.
         me = self._macro_entry(c) if self.interp is not None else None
         if me is not None:
-            if me[0] == 'apply':                 # a reader-macro / break character
+            if me[0] == "apply":  # a reader-macro / break character
                 return self._run_read_macro(me[1], c)
-            c = me[1]                            # translate / alias: dispatch on it
+            c = me[1]  # translate / alias: dispatch on it
 
         if c == "\x03" and getattr(self, "_nbin_words", None) is not None:
-            return self._read_nbin_rsubr()   # NBIN binary portion (ch19.8)
+            return self._read_nbin_rsubr()  # NBIN binary portion (ch19.8)
         if c == "<":
             return self._read_seq("<", ">", T.Form)
         if c == "(":
@@ -409,10 +420,10 @@ class Reader:
         if c == '"':
             return self._read_string()
         if c == ".":
-            num = self._try_number()                 # .5 -> float
+            num = self._try_number()  # .5 -> float
             if num is not None:
                 return num
-            self.i += 1                              # .X -> <LVAL X> (incl. .1ST)
+            self.i += 1  # .X -> <LVAL X> (incl. .1ST)
             return T.Form([T.Atom("LVAL"), self.read()])
         if c == ",":
             self.i += 1
@@ -431,6 +442,7 @@ class Reader:
             # otherwise defer via a ReadEval node (file LOAD, pure parsing).
             if self.eval_pct and self.interp is not None:
                 from . import eval as _ev
+
                 val = _ev.evaluate(self.interp, inner)
                 return _SKIP if discard else val
             return T.ReadEval(inner, discard=discard)
@@ -442,8 +454,7 @@ class Reader:
         if c in ")]>}":
             raise ReadError(f"unbalanced '{c}' at {self.i}")
         if c in "{}":
-            raise ReadError(
-                f"'{c}' read-macro is a Phase-4 game extension, not yet supported")
+            raise ReadError(f"'{c}' read-macro is a Phase-4 game extension, not yet supported")
         # otherwise: a token (atom / number / octal / char-name)
         return self._read_token()
 
@@ -458,7 +469,7 @@ class Reader:
             while True:
                 self._skip_ws()
                 if self.i >= self.n:
-                    if self.eof_closes:      # MDL 55: EOF closes what is open
+                    if self.eof_closes:  # MDL 55: EOF closes what is open
                         struct = cls(items)
                         if comments:
                             self._attach_comments(struct, comments)
@@ -482,7 +493,8 @@ class Reader:
         if self.interp is None:
             return
         from .subrs.assoc import putprop
-        ind = _COMMENT_ATOM              # canonical, un-interned (see below)
+
+        ind = _COMMENT_ATOM  # canonical, un-interned (see below)
         for p, cobj in comments:
             view = struct.view(p - 1) if p >= 1 else struct.view(0)
             putprop(self.interp, view, ind, cobj)
@@ -496,7 +508,7 @@ class Reader:
         me = self._macro_entry(c0) if (c0 and self.interp is not None) else None
         from_macro = me is not None and me[0] == "apply"
         obj = self.read()
-        if obj is _SKIP:                         # %%form: evaluated, splices nothing
+        if obj is _SKIP:  # %%form: evaluated, splices nothing
             return
         if from_macro and getattr(obj, "type_name", None) == "SPLICE":
             items.extend(obj.items)
@@ -511,24 +523,28 @@ class Reader:
         # the CHARACTER and its value is what was read (a SPLICE splices)
         table = self._macro_table()
         if table is not None and nxt:
-            idx = 128 + ord(nxt)                 # 0-based: element 129+ASCII
+            idx = 128 + ord(nxt)  # 0-based: element 129+ASCII
             items = table.items
             if idx < len(items):
                 e = items[idx]
                 fn = None
                 if T.is_applicable(e):
                     fn = e
-                elif isinstance(e, T._Seq) and e.type_name == "LIST" and e.items \
-                        and T.is_applicable(e.items[0]):
+                elif (
+                    isinstance(e, T._Seq)
+                    and e.type_name == "LIST"
+                    and e.items
+                    and T.is_applicable(e.items[0])
+                ):
                     fn = e.items[0]
                 if fn is not None:
-                    self.i += 1                  # the '!'; the macro consumes c
+                    self.i += 1  # the '!'; the macro consumes c
                     return self._run_read_macro(fn, nxt)
         if nxt == "[":
-            self.i += 1                      # consume '!', leaving '['
+            self.i += 1  # consume '!', leaving '['
             return self._read_uvector()
         if nxt == "\\":
-            self.i += 2                      # consume '!\'
+            self.i += 2  # consume '!\'
             ch = self._next()
             if ch == "":
                 raise ReadError("EOF after !\\")
@@ -542,7 +558,7 @@ class Reader:
                 raise ReadError('EOF after !"')
             return T.Character(ch)
         if nxt == "<":
-            self.i += 1                      # consume '!', leaving '<'
+            self.i += 1  # consume '!', leaving '<'
             return self._read_segment_form()
         if nxt in ".,'":
             # ch7.7.1: "The pointed brackets can be implicit, as in the period
@@ -551,7 +567,7 @@ class Reader:
             # CHTYPEs the object that follows; it does not enclose it.  MDLLIB's
             # CASE depends on this: its segment clauses reach <1 .EXPR> for the
             # QUOTE and <2 .EXPR> for the structure behind it.
-            self.i += 1                      # consume '!', the macro reads next
+            self.i += 1  # consume '!', the macro reads next
             inner = self.read()
             if isinstance(inner, T.Form):
                 return T.Segment(list(inner.items))
@@ -565,18 +581,18 @@ class Reader:
         self.i += 1
         items = []
         comments = []
-        self._seq_stack.append((items, comments))     # capture ;comments by position
+        self._seq_stack.append((items, comments))  # capture ;comments by position
         try:
             while True:
                 self._skip_ws()
                 if self.i >= self.n:
-                    if self.eof_closes:      # MDL 55: EOF closes what is open
+                    if self.eof_closes:  # MDL 55: EOF closes what is open
                         struct = T.Uvector(items)
                         if comments:
                             self._attach_comments(struct, comments)
                         return struct
                     raise ReadError("missing '!]'")
-                closed = (self.s[self.i] == "!" and self._peek(1) == "]")
+                closed = self.s[self.i] == "!" and self._peek(1) == "]"
                 if not closed and self.s[self.i] == "!":
                     # the '!' of '!]' is decoration and the era reader let
                     # whitespace intervene: cargen.fbin's own 0SKPS table
@@ -590,7 +606,7 @@ class Reader:
                         if comments:
                             self._attach_comments(struct, comments)
                         return struct
-                if closed or self.s[self.i] == "]":   # tolerate a plain ']' close
+                if closed or self.s[self.i] == "]":  # tolerate a plain ']' close
                     self.i += 2 if closed else 1
                     struct = T.Uvector(_uniform(items))
                     if comments:
@@ -605,14 +621,14 @@ class Reader:
         self.i += 1
         items = []
         comments = []
-        self._seq_stack.append((items, comments))     # capture ;comments by position
+        self._seq_stack.append((items, comments))  # capture ;comments by position
         try:
             while True:
                 self._skip_ws()
                 if self.i >= self.n:
                     raise ReadError("missing '!>'")
-                closed = (self.s[self.i] == "!" and self._peek(1) == ">")
-                if closed or self.s[self.i] == ">":   # tolerate a plain '>' close
+                closed = self.s[self.i] == "!" and self._peek(1) == ">"
+                if closed or self.s[self.i] == ">":  # tolerate a plain '>' close
                     self.i += 2 if closed else 1
                     struct = T.Segment(items)
                     if comments:
@@ -629,11 +645,13 @@ class Reader:
         while True:
             if self.i >= self.n:
                 raise ReadError("unterminated string")
-            c = self.s[self.i]; self.i += 1
+            c = self.s[self.i]
+            self.i += 1
             if c == "\\":
                 if self.i >= self.n:
                     raise ReadError("EOF after backslash in string")
-                buf.append(self.s[self.i]); self.i += 1
+                buf.append(self.s[self.i])
+                self.i += 1
             elif c == '"':
                 return T.String("".join(buf))
             else:
@@ -686,21 +704,25 @@ class Reader:
         # a bare Reader with no type registry stays lenient.)
         if self.interp is not None:
             from .subrs.type_ops import _typeprim_of
+
             tp = _typeprim_of(self.interp, name.name)
             if tp is None:
                 raise ReadError(f"#{name.name}: not a TYPE (6.3.4)")
             if getattr(obj, "primtype", None) != tp:
                 raise ReadError(
-                    f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)")
+                    f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)"
+                )
             # 14.6: a #TYPE literal for a DECLed NEWTYPE is checked like CHTYPE
             # ("#COMPLEX-NUMBER [1.0 2]" is an error when checking is on)
             from .subrs.type_ops import check_newtype_decl
+
             check_newtype_decl(self.interp, obj, name)
         # CHTYPE semantics: a NEW object of the new TYPE -- never mutate what was
         # read, which may be a shared/interned object.  (#DISMISS T in DEBUGR's
         # source must not retype the interned atom T for everyone.)
         if isinstance(obj, T.Atom):
             from .subrs.type_ops import _shallow_copy
+
             obj = _shallow_copy(obj)
         return obj.chtype(name.name)
 
@@ -729,18 +751,18 @@ class Reader:
             w &= W36
             return T.Fix(w - (1 << 36) if w & (1 << 35) else w)
 
-        self.i += 1                          # past the ^C
-        wp = (self.i + 4) // 5               # next word boundary
+        self.i += 1  # past the ^C
+        wp = (self.i + 4) // 5  # next word boundary
         n = words[wp] & W36
-        code = T.Uvector([sfix(w) for w in words[wp + 1: wp + 1 + n]])
+        code = T.Uvector([sfix(w) for w in words[wp + 1 : wp + 1 + n]])
         code.type_name = "CODE"
         self.i = (wp + 1 + n) * 5
-        vec = self.read()                    # the textual [0 name decl refs...]
+        vec = self.read()  # the textual [0 name decl refs...]
         if isinstance(vec, T.Vector) and vec.length() >= 1:
-            vec.set(1, code)                 # the 0 placeholder -> the code
-        wq = (self.i + 4) // 5               # fixup block, word-aligned
+            vec.set(1, code)  # the 0 placeholder -> the code
+        wq = (self.i + 4) // 5  # fixup block, word-aligned
         L = words[wq] & W36
-        fixups = T.Uvector([sfix(w) for w in words[wq + 1: wq + 1 + L]])
+        fixups = T.Uvector([sfix(w) for w in words[wq + 1 : wq + 1 + L]])
         self.i = (wq + 1 + L) * 5
         rsubr = vec.chtype("RSUBR") if isinstance(vec, T.Vector) else vec
         ip = self.interp
@@ -749,17 +771,19 @@ class Reader:
             # mechanism that let a binary compiled for one MUDDLE run on the
             # next; KEEP-FIXUPS below only controls retention
             from .pdp10 import apply_fixups
+
             try:
                 apply_fixups(ip, code, fixups)
             except Exception:
-                pass                         # unresolvable: keep dumped words
+                pass  # unresolvable: keep dumped words
         if ip is not None:
             try:
-                keep = ip.assigned("KEEP-FIXUPS") and                     not T.is_false(ip.lval("KEEP-FIXUPS"))
+                keep = ip.assigned("KEEP-FIXUPS") and not T.is_false(ip.lval("KEEP-FIXUPS"))
             except Exception:
                 keep = False
-            if keep:                         # 19.9: (rsubr RSUBR) association
+            if keep:  # 19.9: (rsubr RSUBR) association
                 from .subrs.assoc import putprop
+
                 putprop(ip, rsubr, T.Atom("RSUBR"), fixups)
         return rsubr
 
@@ -788,10 +812,11 @@ class Reader:
         buf = []
         while self.i < self.n:
             c = self.s[self.i]
-            if c == "\\":                         # escape next char into atom
+            if c == "\\":  # escape next char into atom
                 self.i += 1
                 if self.i < self.n:
-                    buf.append(self.s[self.i]); self.i += 1
+                    buf.append(self.s[self.i])
+                    self.i += 1
                 continue
             if c == "!" and self._peek(1) == "-":  # OBLIST trailer
                 break
@@ -799,27 +824,35 @@ class Reader:
             me = self._macro_entry(c) if self.interp is not None else None
             if me is not None:
                 kind = me[0]
-                if kind == 'xlate':               # translate -> add the CHARACTER
-                    buf.append(me[1]); self.i += 1; continue
-                if kind == 'alias':               # borrow another char's treatment
+                if kind == "xlate":  # translate -> add the CHARACTER
+                    buf.append(me[1])
+                    self.i += 1
+                    continue
+                if kind == "alias":  # borrow another char's treatment
                     ch, brk = me[1], me[2]
                     if brk and not _is_constituent(ch):
-                        break                     # a break alias terminates the token
+                        break  # a break alias terminates the token
                     # the alias gives c a class (constituent here); keep ORIGINAL c
-                    buf.append(c); self.i += 1; continue
-                if kind == 'apply':               # non-break macro -> part of token
+                    buf.append(c)
+                    self.i += 1
+                    continue
+                if kind == "apply":  # non-break macro -> part of token
                     if not me[2]:
-                        buf.append(c); self.i += 1; continue
-                    break                         # a break macro terminates the token
+                        buf.append(c)
+                        self.i += 1
+                        continue
+                    break  # a break macro terminates the token
             if c == ".":
                 # '.' is the LVAL prefix only at token START (handled in read());
                 # mid-token it is part of the PNAME -- UNIQ.SIZE is one ATOM (the
                 # era sources depend on it, e.g. CLEAN's hash machinery).
-                buf.append(c); self.i += 1
+                buf.append(c)
+                self.i += 1
                 continue
             if not _is_constituent(c):
                 break
-            buf.append(c); self.i += 1
+            buf.append(c)
+            self.i += 1
         tok = "".join(buf)
         # optional OBLIST trailer  FOO!-OBL, recursively FOO!-A!-OBL (ch15.3)
         trailer = None
@@ -829,7 +862,8 @@ class Reader:
                 self.i += 2
                 tbuf = []
                 while self.i < self.n and _is_constituent(self.s[self.i]):
-                    tbuf.append(self.s[self.i]); self.i += 1
+                    tbuf.append(self.s[self.i])
+                    self.i += 1
                 trailer.append("".join(tbuf))
         if tok == "" and trailer is None:
             raise ReadError(f"empty token at {start}")
@@ -840,10 +874,13 @@ class Reader:
             v = _int_in_radix(tok, self.radix)
             if v is not None:
                 return T.Fix(v)
-        if self.interp is not None:               # intern via the OBLIST path
-            a = (self._intern_trailer(tok, trailer) if trailer is not None
-                 else self._intern_bare(tok))
-            if isinstance(a, T.Link):             # a LINK substitutes its value
+        if self.interp is not None:  # intern via the OBLIST path
+            a = (
+                self._intern_trailer(tok, trailer)
+                if trailer is not None
+                else self._intern_bare(tok)
+            )
+            if isinstance(a, T.Link):  # a LINK substitutes its value
                 return a.value
             return a
         return T.Atom(tok, "!-".join(trailer) if trailer is not None else None)
@@ -923,6 +960,7 @@ def _era_float(tok: str):
     caller keeps the double (the recorded floats-are-doubles extension)."""
     from . import f36
     from .types import word_to_float
+
     body = tok
     sign = 1
     if body and body[0] in "+-":
@@ -938,7 +976,7 @@ def _era_float(tok: str):
     if not digits.isdigit():
         return None
     dnum = int(digits)
-    if dnum >= (1 << 35):                    # the era accumulator's range
+    if dnum >= (1 << 35):  # the era accumulator's range
         return None
     w = f36.read_float(dnum, e - len(fp))
     if w is None:
@@ -1000,7 +1038,7 @@ def _parse_number(tok: str, radix: int = 10):
             except ValueError:
                 e = -1
             if mant.isdigit() and e > 0:
-                v = int(sign + mant) * (10 ** e)
+                v = int(sign + mant) * (10**e)
                 if -_FIXMAX - 1 <= v <= _FIXMAX:
                     return T.Fix(v)
         f = _era_float(tok)
@@ -1029,6 +1067,7 @@ def _parse_number(tok: str, radix: int = 10):
         # while 34359738367 and -34359738367 read as FIXes and 1e20 reads as
         # a FLOAT.  pymdl answered FLOAT 3.4359738E+10, following the manual.
         from .env import MDLError
+
         e = MDLError("NUMBER-OUT-OF-RANGE", T.Atom("READ"))
         e._era_args = [T.Atom("NUMBER-OUT-OF-RANGE", "ERRORS"), T.Atom("READ")]
         raise e

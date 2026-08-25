@@ -4,6 +4,7 @@ a structured object, per SUBR/FSUBR application and per ERROR/LISTEN level;
 no frame of its own for a FUNCTION application; internally-detected errors
 enter a level-2 LISTEN with the stack live, and ERRET's value becomes the
 erring call's value."""
+
 import io
 
 import pytest
@@ -25,8 +26,10 @@ def ev(ip, s):
     return unparse(evaluate(ip, Reader(s, ip).read()))
 
 
-WALK = ("<DEFINE WALK () <REPEAT ((F <FRAME>)) <PRINT <FUNCT .F>>"
-        " <PRIN1 <ARGS .F>> <SET F <FRAME .F>>>>")
+WALK = (
+    "<DEFINE WALK () <REPEAT ((F <FRAME>)) <PRINT <FUNCT .F>>"
+    " <PRIN1 <ARGS .F>> <SET F <FRAME .F>>>>"
+)
 
 
 def _walk_rows(ip):
@@ -35,8 +38,12 @@ def _walk_rows(ip):
     rows = []
     for line in text.splitlines():
         line = line.strip()
-        if line and not line.startswith(("*ERROR*", "LISTENING")) \
-                and " " in line and line.split(" ", 1)[1].startswith("["):
+        if (
+            line
+            and not line.startswith(("*ERROR*", "LISTENING"))
+            and " " in line
+            and line.split(" ", 1)[1].startswith("[")
+        ):
             rows.append(line)
     return rows
 
@@ -49,7 +56,7 @@ def test_frame_chain_at_an_internal_error_matches_the_55():
     ev(ip, WALK)
     ev(ip, "<DEFINE G (X) <* 3 <+ .X 1>>>")
     ip.input_lines = ["<WALK>", "<ERRET 1>", "<ERRET 4>"]
-    with pytest.raises(MDLError):          # the walk's own bottom error, unattended
+    with pytest.raises(MDLError):  # the walk's own bottom error, unattended
         ev(ip, "<G a>")
     rows = _walk_rows(ip)
     assert rows[:7] == [
@@ -74,8 +81,12 @@ def test_a_function_application_has_no_frame_of_its_own():
     with pytest.raises(MDLError):
         ev(ip, "<F 1>")
     assert _walk_rows(ip)[:5] == [
-        "ERROR [FOO]", "EVAL [<ERROR FOO>]", "EVAL [<F 1>]", "LISTEN []",
-        "TOPLEVEL []"]
+        "ERROR [FOO]",
+        "EVAL [<ERROR FOO>]",
+        "EVAL [<F 1>]",
+        "LISTEN []",
+        "TOPLEVEL []",
+    ]
 
 
 def test_fsubr_and_list_literal_frames():
@@ -85,23 +96,25 @@ def test_fsubr_and_list_literal_frames():
     ip.input_lines = ["<WALK>", "<ERRET 1>", "<ERRET 1>"]
     with pytest.raises(MDLError):
         ev(ip, "<COND (<+ 1 a> 2)>")
-    assert _walk_rows(ip)[1:4] == [
-        "+ [1 a]", "EVAL [<+ 1 a>]", "COND [((<+ 1 a> 2))]"]
+    assert _walk_rows(ip)[1:4] == ["+ [1 a]", "EVAL [<+ 1 a>]", "COND [((<+ 1 a> 2))]"]
     ip = _ip()
     ev(ip, WALK)
     ip.input_lines = ["<WALK>", "<ERRET 1>", "<ERRET 1>"]
     with pytest.raises(MDLError):
         ev(ip, "(1 <+ a 1>)")
-    assert _walk_rows(ip)[1:4] == [
-        "+ [a 1]", "EVAL [<+ a 1>]", "EVAL [(1 <+ a 1>)]"]
+    assert _walk_rows(ip)[1:4] == ["+ [a 1]", "EVAL [<+ a 1>]", "EVAL [(1 <+ a 1>)]"]
 
 
 def test_manual_16_4_transcript():
     # <* 3 <+ a 1>>$ -> *ERROR* ARG-WRONG-TYPE + LISTENING-AT-LEVEL 2 PROCESS 1
     # <ARGS <FRAME <FRAME>>>$ -> [a 1]; <ERRET 5>$ -> 15
     ip = _ip()
-    ip.input_lines = ["<FUNCT <FRAME>>", "<ARGS <FRAME <FRAME>>>",
-                      "<FUNCT <FRAME <FRAME>>>", "<ERRET 5>"]
+    ip.input_lines = [
+        "<FUNCT <FRAME>>",
+        "<ARGS <FRAME <FRAME>>>",
+        "<FUNCT <FRAME <FRAME>>>",
+        "<ERRET 5>",
+    ]
     assert ev(ip, "<* 3 <+ a 1>>") == "15"
     out = ip.out.getvalue()
     assert "\n*ERROR*\nARG-WRONG-TYPE\n+\nLISTENING-AT-LEVEL 2 PROCESS 1\n" in out
@@ -137,7 +150,8 @@ def test_error_banner_one_argument_per_line_errors_atoms_bare():
     ip.input_lines = ["<ERRET 1>"]
     ev(ip, '<ERROR ARG-WRONG-TYPE!-ERRORS FOO "bar" 3>')
     assert ip.out.getvalue().startswith(
-        '\n*ERROR*\nARG-WRONG-TYPE\nFOO\n"bar"\n3\nLISTENING-AT-LEVEL 2 PROCESS 1\n')
+        '\n*ERROR*\nARG-WRONG-TYPE\nFOO\n"bar"\n3\nLISTENING-AT-LEVEL 2 PROCESS 1\n'
+    )
 
 
 def test_int_level_suffix_on_the_banner():
@@ -178,8 +192,7 @@ def test_unbound_application_errs_at_the_eval_frame_with_value():
     # era: <PROG () <FOO 1>> -> UNBOUND-VARIABLE FOO VALUE; the frame below
     # ERROR is EVAL [<FOO 1>]
     ip = _ip()
-    ip.input_lines = ["<ARGS <FRAME <FRAME>>>", "<FUNCT <FRAME <FRAME>>>",
-                      "<ERRET 0>"]
+    ip.input_lines = ["<ARGS <FRAME <FRAME>>>", "<FUNCT <FRAME <FRAME>>>", "<ERRET 0>"]
     assert ev(ip, "<PROG () <FOO 1>>") == "0"
     out = ip.out.getvalue()
     assert "\n*ERROR*\nUNBOUND-VARIABLE\nFOO\nVALUE\n" in out

@@ -7,11 +7,11 @@ PFLOAT/FLOATB (the DDT float printer), both translated word-for-word in
 pymdl.f36, with the 10^k constant tables read VERBATIM out of the era
 image (their MIDAS truncation is itself an observable).
 """
+
 import io
 
 import pymdl
 from pymdl.printer import unparse
-
 
 ORACLE = [
     ("1.0", "1.0"),
@@ -41,8 +41,8 @@ ORACLE = [
     ("<CHTYPE 1000 FLOAT>", "#FLOAT *000000001750*"),
     ("0.0", "0.0000000"),
     # the second oracle session: the edges
-    ("1.7014118E38", "1.7014117E+38"),      # max FLOAT, truncating print
-    ("-2.5E-12", "-0.25E-11"),              # small-path E form
+    ("1.7014118E38", "1.7014117E+38"),  # max FLOAT, truncating print
+    ("-2.5E-12", "-0.25E-11"),  # small-path E form
     ("3.14159265", "3.1415926"),
     ("1.0E20", "1.0E+20"),
     ("1.2345", "1.2345000"),

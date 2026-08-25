@@ -11,13 +11,14 @@ ch3 documentation can be exercised against the real code.  ``load_tool`` loads a
 tool's package into an interpreter (form by form, resiliently); use it then
 ``<USE "NAME">`` to bring its ENTRYs into scope.
 """
+
 from __future__ import annotations
 
 import os
 
-from .reader import Reader, _SKIP
 from . import eval as _ev
 from . import types as T
+from .reader import _SKIP, Reader
 
 _MUDBUG = os.path.join(os.path.dirname(__file__), "mdl", "mudbug")
 
@@ -30,6 +31,7 @@ def _tool_path(fname):
     if "/" in fname:
         return os.path.join(os.path.dirname(__file__), *fname.split("/"))
     return os.path.join(_MUDBUG, fname)
+
 
 # vendored tool file -> the PACKAGE name it defines
 TOOLS = {
@@ -104,20 +106,24 @@ TOOLS = {
 }
 
 # tools that need another tool loaded first (LUP runs on the LIB package)
-_PRE_TOOLS = {"NLUP": ("NLIB",),
-              "CURSOR": ("PP", "EDIT"),      # <USE-TOTAL "EDIT">
-              "EMONIT": ("PP", "EDIT", "MONITOR"),
-              "SUBRFY": ("OP", "PURITY")}
+_PRE_TOOLS = {
+    "NLUP": ("NLIB",),
+    "CURSOR": ("PP", "EDIT"),  # <USE-TOTAL "EDIT">
+    "EMONIT": ("PP", "EDIT", "MONITOR"),
+    "SUBRFY": ("OP", "PURITY"),
+}
 
 # Atoms a tool RENTRYs to ROOT that pymdl pre-defines as placeholder builtins:
 # clear them (from ROOT and the GVAL table) before loading so the package's
 # ENTRY can re-home its own definition cleanly instead of hitting
 # ALREADY-USED-ELSEWHERE.  FR& supplies the real abbreviating &/&1 (ch3.1.3),
 # superseding the minimal builtins; <USE "PP"> means PP must be loaded first.
-_PRE_CLEAR = {"FR&": ("&", "&1"),
-              # the LIB package defines its own GET-NAME (a db-entry accessor);
-              # the ROOT host builtin of that name must not poison its ENTRY
-              "NLIB": ("GET-NAME",)}
+_PRE_CLEAR = {
+    "FR&": ("&", "&1"),
+    # the LIB package defines its own GET-NAME (a db-entry accessor);
+    # the ROOT host builtin of that name must not poison its ENTRY
+    "NLIB": ("GET-NAME",),
+}
 
 # MDL forms to evaluate before loading a tool, to provide environment state the
 # package expects to already exist.  DEBUGR reads <GET ,INCHAN INTERRUPT> -- the
@@ -127,68 +133,78 @@ _PRE_CLEAR = {"FR&": ("&", "&1"),
 # source that declares <ENTRY BEGIN-HACK BEGIN-MHACK> can own them; a tool that
 # has no era OPHACK/MUDHAK of its own gets them aliased here
 _HACK_ALIAS = tuple(
-    '<OR <GASSIGNED? %s> <SETG %s ,I%s>>' % (n, n, n)
-    for n in ("BEGIN-HACK", "END-HACK", "BEGIN-MHACK", "END-MHACK"))
+    "<OR <GASSIGNED? %s> <SETG %s ,I%s>>" % (n, n, n)
+    for n in ("BEGIN-HACK", "END-HACK", "BEGIN-MHACK", "END-MHACK")
+)
 
-_PRE_SETUP = {"DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
-              # the glue-bits flag/indicator is the ROOT atom GLUE (subrfy's
-              # own <BLOCK (<ROOT>)> <SET GLUE T> is the witness): intern it
-              # there BEFORE elmer loads, so the package's reads, the NBIN
-              # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
-              # all resolve to ONE atom
-              "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
-              # the assembler reads two interpreter internals off the MUDDLE
-              # oblist; the release-55 values from mudsav/squoze.tab55
-              # ($TLOSE = the type-table base 0o700000, NUMPRI = 82
-              # primitive types)
-              "CODING": ('<OR <GASSIGNED? $TLOSE!-MUDDLE> <SETG $TLOSE!-MUDDLE 229376>>',
-                         '<OR <GASSIGNED? NUMPRI!-MUDDLE> <SETG NUMPRI!-MUDDLE 82>>'),
-              # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
-              # the site SAV database -- the ITS-shaped pipeline (secret.34)
-              "PDUMP": ('<SETG MUDDLE 55>',) + _HACK_ALIAS,
-              "SUBRFY": _HACK_ALIAS,
-              "UNASSM": _HACK_ALIAS,
-              "PURITY": _HACK_ALIAS,
-              "GLUER": _HACK_ALIAS,
-              # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way.
-              #
-              # REOPEN is MEND's own: <SETG REOPEN %<FIXUP!-RSUBRS '[#CODE
-              # ![...]]>>, an ITS .CALL that reopens a channel in place with a
-              # new mode word (MEND puts the console in display output mode).
-              # That read-time construction cannot be built here, so the SETG
-              # fails and leaves whatever REOPEN is already bound -- which is
-              # the hook: bind the peer FIRST and the era file needs no edit.
-              # mend.mud USED to be edited to remove the #CODE block, and that
-              # is the wrong direction -- what is missing is ours to supply,
-              # not the corpus's to work around.  The peer keeps the contract
-              # its DECL states, return the CHANNEL, and leaves the mode to
-              # the host console.
-              "MEND": ('<EVENT "CHAR" 0 ,INCHAN>',
-                       '<OR <GASSIGNED? REOPEN> <SETG REOPEN <FUNCTION (CH "OPTIONAL" MODE) #DECL ((VALUE) <OR FALSE CHANNEL> (CH) <OR FALSE CHANNEL> (MODE) <PRIMTYPE WORD>) .CH>>>'),
-              # nlib expects the version FIX and the library second-name; don't
-              # clobber values a host already set
-              # the library-maintenance code is ITS-shaped (lock-file names,
-              # rename-while-open, the 0o4000000 not-found status).  The SETG
-              # is belt-and-braces now: boot's MUDDLE has been 55 since the
-              # ITS personality became the default, and this comment used to
-              # say it was the Tenex 105.
-              "NLUP": ('<SETG MUDDLE 55>',
-                       '<OR <GASSIGNED? L-DATFILE-NAME> <SETG L-DATFILE-NAME "DAT">>'),
-              # ITS personality: 1024-word directory pages, MUDSAV/MUDTMP dirs
-              "NEWLF": ('<SETG MUDDLE 55>',),
-              # same ITS personality as LUP: the library sources build and
-              # parse ITS "SNM;FN1 FN2" specs
-              "NLIB": ('<SETG MUDDLE 55>',
-                       '<OR <GASSIGNED? L-LIBRARY-NAME> <SETG L-LIBRARY-NAME "NLIB">>',
-                       # the DECL indicator must be the canonical ROOT atom, so
-                       # <PUT DEFINF DECL pattern> inside the package lands where
-                       # the named-DECL lookup (ch14) reads it
-                       '<OR <LOOKUP "DECL" <ROOT>> <INSERT "DECL" <ROOT>>>')}
+_PRE_SETUP = {
+    "DEBUGR": ('<EVENT "CHAR" 0 ,INCHAN>',),
+    # the glue-bits flag/indicator is the ROOT atom GLUE (subrfy's
+    # own <BLOCK (<ROOT>)> <SET GLUE T> is the witness): intern it
+    # there BEFORE elmer loads, so the package's reads, the NBIN
+    # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
+    # all resolve to ONE atom
+    "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
+    # the assembler reads two interpreter internals off the MUDDLE
+    # oblist; the release-55 values from mudsav/squoze.tab55
+    # ($TLOSE = the type-table base 0o700000, NUMPRI = 82
+    # primitive types)
+    "CODING": (
+        "<OR <GASSIGNED? $TLOSE!-MUDDLE> <SETG $TLOSE!-MUDDLE 229376>>",
+        "<OR <GASSIGNED? NUMPRI!-MUDDLE> <SETG NUMPRI!-MUDDLE 82>>",
+    ),
+    # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
+    # the site SAV database -- the ITS-shaped pipeline (secret.34)
+    "PDUMP": ("<SETG MUDDLE 55>",) + _HACK_ALIAS,
+    "SUBRFY": _HACK_ALIAS,
+    "UNASSM": _HACK_ALIAS,
+    "PURITY": _HACK_ALIAS,
+    "GLUER": _HACK_ALIAS,
+    # MEND2 hooks <GET <LVAL INCHAN proc> INTERRUPT> the same way.
+    #
+    # REOPEN is MEND's own: <SETG REOPEN %<FIXUP!-RSUBRS '[#CODE
+    # ![...]]>>, an ITS .CALL that reopens a channel in place with a
+    # new mode word (MEND puts the console in display output mode).
+    # That read-time construction cannot be built here, so the SETG
+    # fails and leaves whatever REOPEN is already bound -- which is
+    # the hook: bind the peer FIRST and the era file needs no edit.
+    # mend.mud USED to be edited to remove the #CODE block, and that
+    # is the wrong direction -- what is missing is ours to supply,
+    # not the corpus's to work around.  The peer keeps the contract
+    # its DECL states, return the CHANNEL, and leaves the mode to
+    # the host console.
+    "MEND": (
+        '<EVENT "CHAR" 0 ,INCHAN>',
+        '<OR <GASSIGNED? REOPEN> <SETG REOPEN <FUNCTION (CH "OPTIONAL" MODE) #DECL ((VALUE) <OR FALSE CHANNEL> (CH) <OR FALSE CHANNEL> (MODE) <PRIMTYPE WORD>) .CH>>>',  # noqa: E501
+    ),
+    # nlib expects the version FIX and the library second-name; don't
+    # clobber values a host already set
+    # the library-maintenance code is ITS-shaped (lock-file names,
+    # rename-while-open, the 0o4000000 not-found status).  The SETG
+    # is belt-and-braces now: boot's MUDDLE has been 55 since the
+    # ITS personality became the default, and this comment used to
+    # say it was the Tenex 105.
+    "NLUP": ("<SETG MUDDLE 55>", '<OR <GASSIGNED? L-DATFILE-NAME> <SETG L-DATFILE-NAME "DAT">>'),
+    # ITS personality: 1024-word directory pages, MUDSAV/MUDTMP dirs
+    "NEWLF": ("<SETG MUDDLE 55>",),
+    # same ITS personality as LUP: the library sources build and
+    # parse ITS "SNM;FN1 FN2" specs
+    "NLIB": (
+        "<SETG MUDDLE 55>",
+        '<OR <GASSIGNED? L-LIBRARY-NAME> <SETG L-LIBRARY-NAME "NLIB">>',
+        # the DECL indicator must be the canonical ROOT atom, so
+        # <PUT DEFINF DECL pattern> inside the package lands where
+        # the named-DECL lookup (ch14) reads it
+        '<OR <LOOKUP "DECL" <ROOT>> <INSERT "DECL" <ROOT>>>',
+    ),
+}
 
 # files a tool FLOADs from era directories, vendored: loaded (resiliently)
 # before the tool so its tables exist ('BTB;NEW VECS' -> UNASSM's opcode vectors)
-_PRE_FILES = {"UNASSM": ("newvecs.mud",),
-              "NLIB": ("nlibma.mud",)}      # the LIB package's DEFMACs load first
+_PRE_FILES = {
+    "UNASSM": ("newvecs.mud",),
+    "NLIB": ("nlibma.mud",),
+}  # the LIB package's DEFMACs load first
 
 # pymac OVERRIDES for helper FLOADs: evaluated INSTEAD of the era binary,
 # in the SAME reader context (the names intern on the package's own
@@ -208,10 +224,11 @@ _PRE_FILES = {"UNASSM": ("newvecs.mud",),
 # its byte-pointer answer shape predates what glue.mud expects -- and
 # GROUP-GLUE reaches BOTH packages' byters, so both override.  Everything
 # else era serves: RAND, ROTATE, RGLOCS, HASHER, PUREQ, REPUT run live.
-_FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
-                           "BTB;LOC NBIN": '<SETG LOC ,ILOC>'},
-                "GLUE": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'},
-                "PDUMP": {"CLR;NBYTER NBIN": '<SETG BYTER ,IBYTER>'}}
+_FLOAD_SHIMS = {
+    "SUBRFY": {"CLR;BYTER NBIN": "<SETG BYTER ,ISBYTER>", "BTB;LOC NBIN": "<SETG LOC ,ILOC>"},
+    "GLUE": {"CLR;NBYTER NBIN": "<SETG BYTER ,IBYTER>"},
+    "PDUMP": {"CLR;NBYTER NBIN": "<SETG BYTER ,IBYTER>"},
+}
 
 # MDL forms to evaluate AFTER loading a tool.  DFL's text source (dfl.mud) is only
 # the interpreted part of the package; the file comment "Contains READST" refers to
@@ -220,63 +237,71 @@ _FLOAD_SHIMS = {"SUBRFY": {"CLR;BYTER NBIN": '<SETG BYTER ,ISBYTER>',
 # supply it on DFL's own OBLIST (the !-IDFL trailer; <ENDPACKAGE> has run) so
 # DO-DFL/COPY-TO-CHR can call it, exactly as our pymac stand-ins cover other
 # compiled RSUBRs.
-_POST_SETUP = {"DFL": ('<OR <AND <GASSIGNED? READST!-IDFL>'
-                       ' <APPLICABLE? ,READST!-IDFL>>'
-                       ' <DEFINE READST!-IDFL (BUF CHN)'
-                       ' <READSTRING .BUF .CHN>>>',),
-               # SQUOTA was an interpreter SUBR (squoze -> symbol address);
-               # ours serves MUDSAV;SQUOZE TAB55 when reachable
-               "CODING": ('<SETG SQUOTA!-IC ,ISQUOTA>',),
-               # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
-               # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): the
-               # vendored era NBINs load and RUN on the in-process PDP-10,
-               # so each wiring is a FALLBACK -- the builtin serves only
-               # when the era load left the atom without an applicable
-               "GLUE": ('<OR <AND <GASSIGNED? RAND!-IGLUE>'
-                        ' <APPLICABLE? ,RAND!-IGLUE>>'
-                        ' <SETG RAND!-IGLUE ,RANDOM>>',
-                        '<OR <AND <GASSIGNED? HASHER> <APPLICABLE? ,HASHER>>'
-                        ' <SETG HASHER ,IHASHER>>',
-                        '<OR <AND <GASSIGNED? FIXMUNG!-IGLUE>'
-                        ' <APPLICABLE? ,FIXMUNG!-IGLUE>>'
-                        ' <SETG FIXMUNG!-IGLUE ,IFIXMUNG>>',
-                        '<OR <AND <GASSIGNED? MAKE-CODE!-IGLUE>'
-                        ' <APPLICABLE? ,MAKE-CODE!-IGLUE>>'
-                        ' <SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>>',
-                        '<OR <AND <GASSIGNED? ROTATE!-IGLUE>'
-                        ' <APPLICABLE? ,ROTATE!-IGLUE>>'
-                        ' <SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>>',
-                        '<OR <AND <GASSIGNED? RGLOC-CHTYPE!-IGLUE>'
-                        ' <APPLICABLE? ,RGLOC-CHTYPE!-IGLUE>>'
-                        ' <SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>>'),
-               "PDUMP": ('<OR <AND <GASSIGNED? BYTER!-IPDUMP>'
-                         ' <APPLICABLE? ,BYTER!-IPDUMP>>'
-                         ' <SETG BYTER!-IPDUMP ,IBYTER>>',
-                         '<OR <AND <GASSIGNED? SUBUV!-IPDUMP>'
-                         ' <APPLICABLE? ,SUBUV!-IPDUMP>>'
-                         ' <SETG SUBUV!-IPDUMP ,SUBUV>>'),
-               "SUBRFY": ('<OR <AND <GASSIGNED? BYTER!-ISUBRFY>'
-                          ' <APPLICABLE? ,BYTER!-ISUBRFY>>'
-                          ' <SETG BYTER!-ISUBRFY ,ISBYTER>>',),
-               # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
-               # MUDREF-PRINTER supplies the PRINTTYPE it installs.
-               "UNASSM": ('<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>',),
-               # RDB's two hand assemblies (ch7.2) are builtins over the
-               # persistent Machine: ADR = the loaded block base (what the
-               # executing PC agrees with), SYM-TO-DDT = symbol insertion
-               # into the mini-DDT (the era's .BREAK 0500 per pair)
-               "RDB": ('<SETG ADR!-RDB ,IADR>',
-                       '<SETG SYM-TO-DDT!-IRDB ,ISYMDDT>'),
-               # the LIB assembly crufties (CORBLK paging, byte-pointer string
-               # ops, the hash) are builtins under their INTERNAL-ENTRY names;
-               # wire the package's entry atoms to them
-               "NLIB": ('<SETG DB-BUF-INIT!-ILIB ,IDBINIT>',
-                        '<SETG DB-ACCESS!-LIB ,IACCESS>',
-                        '<SETG DB-BUF-FLUSH!-ILIB ,IFLUSH>',
-                        '<SETG MAKE-STRING!-LIB ,IMAKST>',
-                        '<SETG ATOM=?!-LIB ,IATM>',
-                        '<SETG HASH-NAME!-LIB ,IHASH>',
-                        '<SETG CRDATE!-LIB ,ICR>')}
+_POST_SETUP = {
+    "DFL": (
+        "<OR <AND <GASSIGNED? READST!-IDFL>"
+        " <APPLICABLE? ,READST!-IDFL>>"
+        " <DEFINE READST!-IDFL (BUF CHN)"
+        " <READSTRING .BUF .CHN>>>",
+    ),
+    # SQUOTA was an interpreter SUBR (squoze -> symbol address);
+    # ours serves MUDSAV;SQUOZE TAB55 when reachable
+    "CODING": ("<SETG SQUOTA!-IC ,ISQUOTA>",),
+    # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
+    # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): the
+    # vendored era NBINs load and RUN on the in-process PDP-10,
+    # so each wiring is a FALLBACK -- the builtin serves only
+    # when the era load left the atom without an applicable
+    "GLUE": (
+        "<OR <AND <GASSIGNED? RAND!-IGLUE> <APPLICABLE? ,RAND!-IGLUE>> <SETG RAND!-IGLUE ,RANDOM>>",
+        "<OR <AND <GASSIGNED? HASHER> <APPLICABLE? ,HASHER>> <SETG HASHER ,IHASHER>>",
+        "<OR <AND <GASSIGNED? FIXMUNG!-IGLUE>"
+        " <APPLICABLE? ,FIXMUNG!-IGLUE>>"
+        " <SETG FIXMUNG!-IGLUE ,IFIXMUNG>>",
+        "<OR <AND <GASSIGNED? MAKE-CODE!-IGLUE>"
+        " <APPLICABLE? ,MAKE-CODE!-IGLUE>>"
+        " <SETG MAKE-CODE!-IGLUE ,IMAKE-CODE>>",
+        "<OR <AND <GASSIGNED? ROTATE!-IGLUE>"
+        " <APPLICABLE? ,ROTATE!-IGLUE>>"
+        " <SETG ROTATE!-IGLUE <FUNCTION (W) <ROT .W 1>>>>",
+        "<OR <AND <GASSIGNED? RGLOC-CHTYPE!-IGLUE>"
+        " <APPLICABLE? ,RGLOC-CHTYPE!-IGLUE>>"
+        " <SETG RGLOC-CHTYPE!-IGLUE ,RGLOC-CHTYPE>>",
+    ),
+    "PDUMP": (
+        "<OR <AND <GASSIGNED? BYTER!-IPDUMP>"
+        " <APPLICABLE? ,BYTER!-IPDUMP>>"
+        " <SETG BYTER!-IPDUMP ,IBYTER>>",
+        "<OR <AND <GASSIGNED? SUBUV!-IPDUMP>"
+        " <APPLICABLE? ,SUBUV!-IPDUMP>>"
+        " <SETG SUBUV!-IPDUMP ,SUBUV>>",
+    ),
+    "SUBRFY": (
+        "<OR <AND <GASSIGNED? BYTER!-ISUBRFY>"
+        " <APPLICABLE? ,BYTER!-ISUBRFY>>"
+        " <SETG BYTER!-ISUBRFY ,ISBYTER>>",
+    ),
+    # UNASSM's OUTPUT-MUDREF came from an era FLOAD; the builtin
+    # MUDREF-PRINTER supplies the PRINTTYPE it installs.
+    "UNASSM": ("<PRINTTYPE MUDREF!-IUNASSM ,MUDREF-PRINTER>",),
+    # RDB's two hand assemblies (ch7.2) are builtins over the
+    # persistent Machine: ADR = the loaded block base (what the
+    # executing PC agrees with), SYM-TO-DDT = symbol insertion
+    # into the mini-DDT (the era's .BREAK 0500 per pair)
+    "RDB": ("<SETG ADR!-RDB ,IADR>", "<SETG SYM-TO-DDT!-IRDB ,ISYMDDT>"),
+    # the LIB assembly crufties (CORBLK paging, byte-pointer string
+    # ops, the hash) are builtins under their INTERNAL-ENTRY names;
+    # wire the package's entry atoms to them
+    "NLIB": (
+        "<SETG DB-BUF-INIT!-ILIB ,IDBINIT>",
+        "<SETG DB-ACCESS!-LIB ,IACCESS>",
+        "<SETG DB-BUF-FLUSH!-ILIB ,IFLUSH>",
+        "<SETG MAKE-STRING!-LIB ,IMAKST>",
+        "<SETG ATOM=?!-LIB ,IATM>",
+        "<SETG HASH-NAME!-LIB ,IHASH>",
+        "<SETG CRDATE!-LIB ,ICR>",
+    ),
+}
 
 
 def load_tool(interp, name: str) -> dict:
@@ -289,22 +314,23 @@ def load_tool(interp, name: str) -> dict:
     fname = TOOLS.get(name.upper())
     if fname is None:
         raise ValueError(f"unknown MUDBUG tool: {name}")
-    for pre in _PRE_TOOLS.get(name.upper(), ()):      # prerequisite packages
+    for pre in _PRE_TOOLS.get(name.upper(), ()):  # prerequisite packages
         if not interp.__dict__.setdefault("_tools_loaded", set()) >= {pre}:
             load_tool(interp, pre)
     interp.__dict__.setdefault("_tools_loaded", set()).add(name.upper())
-    for atom in _PRE_CLEAR.get(name.upper(), ()):     # let the package re-home its own
+    for atom in _PRE_CLEAR.get(name.upper(), ()):  # let the package re-home its own
         interp.gvals.pop((atom, None), None)
         root = getattr(interp, "oblists", {}).get("ROOT")
         if root is not None:
             root.table.pop(atom, None)
-    for pf in _PRE_FILES.get(name.upper(), ()):       # vendored era FLOADs
+    for pf in _PRE_FILES.get(name.upper(), ()):  # vendored era FLOADs
         from .pkgsys import _load_resilient
+
         try:
             _load_resilient(interp, _tool_path(pf))
         except Exception:
             pass
-    for form in _PRE_SETUP.get(name.upper(), ()):     # environment state the tool expects
+    for form in _PRE_SETUP.get(name.upper(), ()):  # environment state the tool expects
         try:
             _ev.evaluate(interp, Reader(form, interp).read())
         except Exception:
@@ -316,49 +342,53 @@ def load_tool(interp, name: str) -> dict:
     ok = total = 0
     first = None
     from .env import redefine_allowed
-    with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
-      while True:
-        try:
-            r._skip_ws()
-        except Exception:
-            break
-        if r.i >= n:
-            break
-        start = r.i
-        try:
-            obj = r.read()
-        except Exception:
-            nxt = text.find("\n<", start + 1)
-            if nxt < 0:
-                break
-            r.i = nxt + 1
-            continue
-        if obj is _SKIP:
-            continue
-        total += 1
-        shim = None
-        if (isinstance(obj, T.Form) and obj.items
-                and getattr(obj.items[0], "name", "") == "FLOAD"
-                and len(obj.items) > 1 and isinstance(obj.items[1], T.String)):
-            shim = _FLOAD_SHIMS.get(name.upper(), {}).get(obj.items[1].value)
-        if shim is not None:
-            # a pymac override: this tool's flow needs the builtin peer,
-            # not the on-disk era binary (see the per-entry diagnoses) --
-            # evaluate the substitute INSTEAD of the FLOAD
+
+    with redefine_allowed(interp):  # system load: .REDEFINE T (5.4)
+        while True:
             try:
-                _ev.evaluate(interp, Reader(shim, interp).read())
+                r._skip_ws()
+            except Exception:
+                break
+            if r.i >= n:
+                break
+            start = r.i
+            try:
+                obj = r.read()
+            except Exception:
+                nxt = text.find("\n<", start + 1)
+                if nxt < 0:
+                    break
+                r.i = nxt + 1
+                continue
+            if obj is _SKIP:
+                continue
+            total += 1
+            shim = None
+            if (
+                isinstance(obj, T.Form)
+                and obj.items
+                and getattr(obj.items[0], "name", "") == "FLOAD"
+                and len(obj.items) > 1
+                and isinstance(obj.items[1], T.String)
+            ):
+                shim = _FLOAD_SHIMS.get(name.upper(), {}).get(obj.items[1].value)
+            if shim is not None:
+                # a pymac override: this tool's flow needs the builtin peer,
+                # not the on-disk era binary (see the per-entry diagnoses) --
+                # evaluate the substitute INSTEAD of the FLOAD
+                try:
+                    _ev.evaluate(interp, Reader(shim, interp).read())
+                    ok += 1
+                except Exception as e:
+                    if first is None:
+                        first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+                continue
+            try:
+                _ev.evaluate(interp, obj)
                 ok += 1
             except Exception as e:
                 if first is None:
-                    first = f"{type(e).__name__}: " \
-                            f"{str(getattr(e, 'message', e))[:60]}"
-            continue
-        try:
-            _ev.evaluate(interp, obj)
-            ok += 1
-        except Exception as e:
-            if first is None:
-                first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+                    first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
     post = _POST_SETUP.get(name.upper(), ())
     if post:
         # supply compiled-only helpers.  These host forms name the tool's

@@ -32,6 +32,7 @@ archive's own relative path and re-run --build to pick up its manifest row.
 can drift or be quietly edited; the tape is the authority, and this is what
 asks it.  It needs the archive, so it is skipped when there is none.
 """
+
 import argparse
 import hashlib
 import os
@@ -45,9 +46,11 @@ DEST = os.path.normpath(os.path.join(HERE, "..", "tests", "data", "era"))
 MANIFEST = os.path.join(DEST, "MANIFEST.tsv")
 
 # vendored subtree -> where it came from
-ROOTS = [("mdl", os.path.expanduser("~/mdl-1971-1987/mdl")),
-         ("muddle", os.path.expanduser("~/muddle")),
-         ("zsystem", os.path.expanduser("~/zsystem/src/zsystem"))]
+ROOTS = [
+    ("mdl", os.path.expanduser("~/mdl-1971-1987/mdl")),
+    ("muddle", os.path.expanduser("~/muddle")),
+    ("zsystem", os.path.expanduser("~/zsystem/src/zsystem")),
+]
 
 # The pure-code blocks the era compiler's FBINs name.  Every FBIN begins
 # <PCODE "file"> (ch4.2.4) naming the SAV 'file' its code lives in, so this
@@ -58,14 +61,51 @@ ROOTS = [("mdl", os.path.expanduser("~/mdl-1971-1987/mdl")),
 # therefore wants all 44 of them.  Getting this list from one staging and
 # not the other is exactly how the first attempt failed.
 PCODE_NAMES = [
-    "11MAPG", "1ASSEM", "1CARGEN", "1CONFOR", "1CUP", "1DATIME",
-    "1ISTRUC", "1ITIME", "1MACROS", "1MMQGEN", "1NEWREP", "1NMAPAN",
-    "1NMAPPS", "1NOTANA", "1SPCGEN", "1STRANA", "2BITS", "2BITTST",
-    "2BUILDL", "2CARANA", "2CASE", "2CBACK", "2CHKDCL", "2COMTEM",
-    "2LNQGEN", "2NOTGEN", "2PASS1", "2PEEPH", "3ALLR", "3CACS",
-    "3COMFI", "3COMSUB", "3CPRINT", "3INFCMP", "3STRGEN", "5TIMFC",
-    "CODGEN", "COMCOD", "GETORD", "ITIME", "NPRINT", "SYMANA", "VARANA",
-    "WOFCH"]
+    "11MAPG",
+    "1ASSEM",
+    "1CARGEN",
+    "1CONFOR",
+    "1CUP",
+    "1DATIME",
+    "1ISTRUC",
+    "1ITIME",
+    "1MACROS",
+    "1MMQGEN",
+    "1NEWREP",
+    "1NMAPAN",
+    "1NMAPPS",
+    "1NOTANA",
+    "1SPCGEN",
+    "1STRANA",
+    "2BITS",
+    "2BITTST",
+    "2BUILDL",
+    "2CARANA",
+    "2CASE",
+    "2CBACK",
+    "2CHKDCL",
+    "2COMTEM",
+    "2LNQGEN",
+    "2NOTGEN",
+    "2PASS1",
+    "2PEEPH",
+    "3ALLR",
+    "3CACS",
+    "3COMFI",
+    "3COMSUB",
+    "3CPRINT",
+    "3INFCMP",
+    "3STRGEN",
+    "5TIMFC",
+    "CODGEN",
+    "COMCOD",
+    "GETORD",
+    "ITIME",
+    "NPRINT",
+    "SYMANA",
+    "VARANA",
+    "WOFCH",
+]
 
 # (vendored path, archive path, BLOCK SIZE).  The two databases do not use
 # the same one: ndem's SAV_BLOCK is 1024 words and FIX_BLOCK is 256, and a
@@ -79,12 +119,11 @@ PCODE_NAMES = [
 # DRAGIT, so that GET-FILE can still be shown reproducing it byte for byte
 # against the demon's own recovery copy in 9006231/mudrst (ch4.2.1) without
 # an 11 MB library to pull it out of.
-DBS = [("mdl/9006255/mudsav/sav.file", "9006255/mudsav/sav.file",
-        1024, PCODE_NAMES),
-       ("mdl/9006255/mudsav/fixup.file", "9006255/mudsav/fixup.file",
-        256, PCODE_NAMES),
-       ("mdl/9006231/mudsav/fixup.file", "9006231/mudsav/fixup.file",
-        256, ["DRAGIT"])]
+DBS = [
+    ("mdl/9006255/mudsav/sav.file", "9006255/mudsav/sav.file", 1024, PCODE_NAMES),
+    ("mdl/9006255/mudsav/fixup.file", "9006255/mudsav/fixup.file", 256, PCODE_NAMES),
+    ("mdl/9006231/mudsav/fixup.file", "9006231/mudsav/fixup.file", 256, ["DRAGIT"]),
+]
 
 
 def _sha(path):
@@ -95,13 +134,14 @@ def _archive_path(rel):
     top = rel.split("/")[0]
     for name, root in ROOTS:
         if top == name:
-            return os.path.join(root, rel[len(name) + 1:])
+            return os.path.join(root, rel[len(name) + 1 :])
     raise SystemExit("unmapped: " + rel)
 
 
 def _extract(src_db, names, dst, unit):
     """A database holding only *names*, written by the maintainer demon."""
     from pymdl import ndem
+
     src = ndem._Db(src_db, unit)
     if os.path.exists(dst):
         os.remove(dst)
@@ -118,7 +158,7 @@ def _extract(src_db, names, dst, unit):
         if hit is None:
             continue
         nblocks, version, block = hit
-        words = src.ws[block * unit:(block + nblocks) * unit]
+        words = src.ws[block * unit : (block + nblocks) * unit]
         at = out.alloc(nblocks)
         out.write_blocks(at, words)
         out.insert(nm, version, nblocks, at)
@@ -169,8 +209,7 @@ def write_manifest():
     with open(MANIFEST, "w") as fh:
         fh.write("# era artifacts vendored for the test suite.\n")
         fh.write("# source paths are relative to ~/mdl-1971-1987 (mdl/...),\n")
-        fh.write("# ~/muddle (muddle/...) and zsystem/src/zsystem"
-                 " (zsystem/...).\n")
+        fh.write("# ~/muddle (muddle/...) and zsystem/src/zsystem (zsystem/...).\n")
         fh.write("file\tsource\tsha1-12\tnote\n")
         for r in sorted(rows):
             fh.write("\t".join(r) + "\n")
@@ -180,21 +219,27 @@ def write_manifest():
 def verify():
     """Every vendored file is still what the archive says it is."""
     bad = []
-    db_rels = {rel: (arch, unit, names)
-               for rel, arch, unit, names in DBS}
+    db_rels = {rel: (arch, unit, names) for rel, arch, unit, names in DBS}
     for rel, full in _vendored_files():
         if rel in db_rels:
             # rebuild the extract and compare bytes
             import tempfile
+
             tmp = tempfile.NamedTemporaryFile(suffix=".file", delete=False)
             tmp.close()
-            _extract(os.path.join(ROOTS[0][1], db_rels[rel][0]),
-                     db_rels[rel][2], tmp.name, db_rels[rel][1])
+            _extract(
+                os.path.join(ROOTS[0][1], db_rels[rel][0]),
+                db_rels[rel][2],
+                tmp.name,
+                db_rels[rel][1],
+            )
             same = open(tmp.name, "rb").read() == open(full, "rb").read()
             os.unlink(tmp.name)
             if not same:
-                bad.append("%s does not match blocks %s of %s"
-                           % (rel, ",".join(db_rels[rel][2]), db_rels[rel][0]))
+                bad.append(
+                    "%s does not match blocks %s of %s"
+                    % (rel, ",".join(db_rels[rel][2]), db_rels[rel][0])
+                )
             continue
         src = _archive_path(rel)
         if not os.path.exists(src):
@@ -203,8 +248,7 @@ def verify():
             bad.append("%s differs from %s" % (rel, src))
     for b in bad:
         print("DRIFT: " + b)
-    print("%d files checked, %d drifted" % (len(list(_vendored_files())),
-                                            len(bad)))
+    print("%d files checked, %d drifted" % (len(list(_vendored_files())), len(bad)))
     return 1 if bad else 0
 
 

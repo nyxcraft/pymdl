@@ -43,6 +43,7 @@ against the database formats validated elsewhere (newlf/DBMAIN, ch4.2):
 
 SAVs are added before FIXUPs, as the demon's SPLAN ran before FPLAN.
 """
+
 from __future__ import annotations
 
 import os
@@ -97,13 +98,12 @@ class _Db:
 
     def _pairs(self, page: int):
         cnt = self.ws[page]
-        e = self.ws[page + 1:page + 1 + cnt]
+        e = self.ws[page + 1 : page + 1 + cnt]
         return [(e[i], e[i + 1]) for i in range(0, cnt, 2)]
 
     def _write_dir(self, page: int, pairs) -> None:
         flat = [w for pair in pairs for w in pair]
-        self.ws[page:page + 1024] = ([len(flat)] + flat
-                                     + [0] * (1023 - len(flat)))
+        self.ws[page : page + 1024] = [len(flat)] + flat + [0] * (1023 - len(flat))
 
     # -- free map (page 1) --------------------------------------------------
     def alloc(self, blocks: int) -> int:
@@ -116,7 +116,7 @@ class _Db:
             if length >= blocks:
                 self.ws[k] = ((length - blocks) << 18) | (block + blocks)
                 return block
-        total = -(-len(self.ws) // self.unit)          # extend at the high block
+        total = -(-len(self.ws) // self.unit)  # extend at the high block
         need = (total + blocks) * self.unit
         self.ws.extend([0] * (need - len(self.ws)))
         return total
@@ -131,10 +131,10 @@ class _Db:
         end = block + blocks
         for k in range(base + 1, base + 1 + cnt):
             length, start = self.ws[k] >> 18, self.ws[k] & 0o777777
-            if start == end:                           # tack onto this block
+            if start == end:  # tack onto this block
                 self.ws[k] = ((length + blocks) << 18) | block
                 return
-            if start + length == block:                # continue this slot
+            if start + length == block:  # continue this slot
                 self.ws[k] = ((length + blocks) << 18) | start
                 return
         if cnt + 1 > 1023:
@@ -150,14 +150,13 @@ class _Db:
             self.ws.extend([0] * (end - len(self.ws)))
         self.ws[base:end] = list(words)
 
-    def insert(self, name: str, version: int, blocks: int, block: int,
-               log=None) -> None:
+    def insert(self, name: str, version: int, blocks: int, block: int, log=None) -> None:
         while True:
             page = self._dir_page(name)
             cnt = self.ws[page]
             if cnt + 2 <= 1022:
                 break
-            self.add_directory(log)                    # ndem DIRFIL -> ADDIR
+            self.add_directory(log)  # ndem DIRFIL -> ADDIR
         info = (blocks << 28) | (version << 18) | block
         nm = _sixbit(name)
         pairs = self._pairs(page)
@@ -200,14 +199,14 @@ class _Db:
                     c = w & 0o77
                     w >>= 6
                 buckets[c % n].append((nm, info))
-        first = -(-len(self.ws) // 1024)               # extend at the file end
+        first = -(-len(self.ws) // 1024)  # extend at the file end
         self.ws.extend([0] * ((first + n) * 1024 - len(self.ws)))
         for i, b in enumerate(buckets):
             if 2 * len(b) > 1022:
                 raise OverflowError("DIRECTORY REHASHING FAILED")
             self.ws[1 + i] = first + i
             self._write_dir((first + i) * 1024, sorted(b))
-        for i in range(n, 1023):                       # stale header slots
+        for i in range(n, 1023):  # stale header slots
             if 1 + i < 1024:
                 self.ws[1 + i] = 0
 
@@ -216,7 +215,7 @@ class _Db:
         """Recompute the free map from directory truth: mark the header page,
         the free-map page, every directory page and every block covered by a
         directory entry; the unmarked runs become the free map."""
-        per_page = 1024 // self.unit                   # blocks per page
+        per_page = 1024 // self.unit  # blocks per page
         total = -(-len(self.ws) // self.unit)
         used = bytearray(total)
 
@@ -247,8 +246,7 @@ class _Db:
             entries.append((run_len << 18) | run_start)
         if len(entries) > 1023:
             raise OverflowError("FREE STORAGE BLOCK OVERFLOW")
-        self.ws[1024:2048] = ([len(entries)] + entries
-                              + [0] * (1023 - len(entries)))
+        self.ws[1024:2048] = [len(entries)] + entries + [0] * (1023 - len(entries))
 
     def save(self) -> None:
         open(self.path, "wb").write(its36.encode(self.ws))
@@ -273,8 +271,8 @@ def create(path: str, ndirs: int = 1) -> str:
     ws = [0] * (pages * 1024)
     ws[0] = ndirs
     for i in range(ndirs):
-        ws[1 + i] = 2 + i                    # the i'th 'directory' page
-    ws[1024] = 0                             # free map: no free areas yet
+        ws[1 + i] = 2 + i  # the i'th 'directory' page
+    ws[1024] = 0  # free map: no free areas yet
     with open(path, "wb") as fh:
         fh.write(its36.encode(ws))
     return path
@@ -320,9 +318,8 @@ def run(root: str, now=None) -> str:
     pending = {"sav": [], "fix": []}
     for f in sorted(os.listdir(workdir)):
         m = _EXT.search(f)
-        if m and len(f[:m.start()]) <= 6:
-            pending[m.group(1)].append((f, f[:m.start()].upper(),
-                                        int(m.group(2))))
+        if m and len(f[: m.start()]) <= 6:
+            pending[m.group(1)].append((f, f[: m.start()].upper(), int(m.group(2))))
     lines = ["%02d%02d%02d\t" % (t.tm_year % 100, t.tm_mon, t.tm_mday), ""]
     stamp = lambda: "%02d%02d%02d" % (t.tm_hour, t.tm_min, t.tm_sec)
     log = lambda msg: lines.append("%s\t%s" % (stamp(), msg))
@@ -362,11 +359,9 @@ def run(root: str, now=None) -> str:
             blocks = -(-len(words) // unit)
             block = db.alloc(blocks)
             db.write_blocks(block, words)
-            db.insert(nm, version, blocks, block,
-                      log=lambda m: log(m + "\t"))
+            db.insert(nm, version, blocks, block, log=lambda m: log(m + "\t"))
             plan.append((nm, block, version))
-            log("ADDING FILE\t%s\t%s%d\t"
-                % (nm, "SAV" if kind == "sav" else "FIX", version))
+            log("ADDING FILE\t%s\t%s%d\t" % (nm, "SAV" if kind == "sav" else "FIX", version))
             # §4.2.1: 'files' added between tape dumps are copied to MUDRST
             os.replace(src, os.path.join(rstdir, fname))
         db.save()
@@ -383,8 +378,7 @@ def run(root: str, now=None) -> str:
 
     log("DEMON FINISHED\t")
     text = "\r\n".join(lines) + "\r\n"
-    script = os.path.join(
-        workdir, "script.%02d%02d%02d" % (t.tm_year % 100, t.tm_mon, t.tm_mday))
+    script = os.path.join(workdir, "script.%02d%02d%02d" % (t.tm_year % 100, t.tm_mon, t.tm_mday))
     # itstar text convention: a plain LF byte decodes as CR+LF (its36)
     open(script, "wb").write(text.replace("\r\n", "\n").encode("latin-1"))
     return text
@@ -392,6 +386,7 @@ def run(root: str, now=None) -> str:
 
 def main(argv=None) -> int:
     import sys
+
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         print("usage: python -m pymdl.ndem <root with mudsav/ and mudtmp/>")
@@ -402,4 +397,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(main())

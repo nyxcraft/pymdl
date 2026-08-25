@@ -1,8 +1,8 @@
 """Phase 4 — load the full 1977 MDL Zork source into the interpreter."""
-import os
-import pytest
 
-from pymdl import read_all, evaluate, unparse, types as T
+import os
+
+from pymdl import evaluate, read_all, unparse
 
 # the suite carries its own Zork: tests/zork/src.  This used to hunt for
 # an external clone (~/zork-1-mdl), which made the tests depend on a
@@ -14,6 +14,7 @@ ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 
 def _load():
     from zork.versions import zork_1977
+
     return zork_1977().load_zork(verbose=False)
 
 
@@ -48,5 +49,5 @@ def test_starting_room_and_objects():
     # the famous mailbox
     assert _q(ip, '<ODESC2 <FIND-OBJ "MAILB">>') == '"mailbox"'
     # the player/adventurer starts West of House
-    assert _q(ip, '<TYPE ,PLAYER>') == "ADV"
-    assert _q(ip, '<RDESC2 <AROOM ,PLAYER>>') == '"West of House"'
+    assert _q(ip, "<TYPE ,PLAYER>") == "ADV"
+    assert _q(ip, "<RDESC2 <AROOM ,PLAYER>>") == '"West of House"'

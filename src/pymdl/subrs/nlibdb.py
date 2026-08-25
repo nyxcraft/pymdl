@@ -29,6 +29,7 @@ Field/slot layout follows nlib.17: header FILNAM/LASTUP/LASTGC/FREEPT/HLEN1/
 HLEN2 (words 0-5), package hash table, function hash table, then chained
 entries; pointers are <BITS 25 0>, lengths <BITS 10 25>, type <BITS 1 35>.
 """
+
 from __future__ import annotations
 
 from .. import types as T
@@ -67,6 +68,7 @@ def _db_words(ch):
             if data is None:
                 raise MDLError("DB-ACCESS: channel not open")
             from .. import its36
+
             words = its36.decode(data.encode("latin-1"))
         store = [_sfix(w) for w in words]
         ch._nlib_store = store
@@ -86,7 +88,7 @@ def s_db_buf_init(interp, args):
     """<DB-BUF-INIT data-base> — get buffer pages (nlib).  Nothing to map:
     mark the buffer slot non-zero and return the DATA-BASE."""
     db = args[0]
-    db.set(2, T.Fix(1))                     # DB-BUF: "a buffer exists"
+    db.set(2, T.Fix(1))  # DB-BUF: "a buffer exists"
     return db
 
 
@@ -101,8 +103,8 @@ def s_db_access(interp, args):
     if not 0 <= off < len(store):
         raise MDLError("DB-ACCESS: address past end of data base", addr)
     v = _view(store, off)
-    db.set(5, T.Fix(off >> 10))             # DB-CPAGE: something is mapped
-    db.set(6, v)                            # DB-DATA
+    db.set(5, T.Fix(off >> 10))  # DB-CPAGE: something is mapped
+    db.set(6, v)  # DB-DATA
     return v
 
 
@@ -110,10 +112,10 @@ def s_db_access(interp, args):
 def s_db_buf_flush(interp, args):
     """<DB-BUF-FLUSH data-base> — unmap and give back the buffer (nlib)."""
     db = args[0]
-    db.set(2, T.Fix(0))                     # no buffer
+    db.set(2, T.Fix(0))  # no buffer
     db.set(3, T.Fix(-1))
     db.set(4, T.Fix(-1))
-    db.set(5, T.Fix(-1))                    # nothing mapped
+    db.set(5, T.Fix(-1))  # nothing mapped
     db.set(6, T.Uvector([]))
     return db
 
@@ -124,6 +126,7 @@ def s_make_string(interp, args):
     per word starting at the front of *uv* (nlib)."""
     uv, n = args[0], args[1].value
     from .. import its36
+
     out = []
     got = 0
     i = 1
@@ -171,13 +174,13 @@ def s_hash_name(interp, args):
     acc = 0
     for k in range(0, len(name), 5):
         w = 0
-        for j, c in enumerate(name[k:k + 5]):
+        for j, c in enumerate(name[k : k + 5]):
             w |= (ord(c) & 0x7F) << (29 - 7 * j)
         acc ^= w
-    if acc & (1 << 35):                     # signed 36-bit dividend
+    if acc & (1 << 35):  # signed 36-bit dividend
         acc -= 1 << 36
     idx = acc % tablelen + _HDRLEN + 1
-    if o != 4:                              # function table: skip package table
+    if o != 4:  # function table: skip package table
         idx += uv.nth(o).value
     return T.Fix(idx)
 
@@ -188,10 +191,15 @@ def _era_date(t):
     in <BITS 18 0>.  Field order makes it chronologically monotonic, so the
     datfile freshness gate (DEF-CRDATE vs CRDATE) still just compares FIXes."""
     import time
+
     tm = time.localtime(t)
     secs = tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec
-    return (((tm.tm_year - 1900) & 0o177) << 27) | (tm.tm_mon << 23) \
-        | (tm.tm_mday << 18) | (2 * secs & 0o777777)
+    return (
+        (((tm.tm_year - 1900) & 0o177) << 27)
+        | (tm.tm_mon << 23)
+        | (tm.tm_mday << 18)
+        | (2 * secs & 0o777777)
+    )
 
 
 @subr("ICR")
@@ -201,6 +209,7 @@ def s_crdate(interp, args):
     same unit as TDSKDATE, so nlup's datfile freshness gate (DEF-CRDATE vs
     CRDATE of the reopened source) works on pymdl-written libraries."""
     import os
+
     ch = args[0] if args else None
     path = getattr(ch, "_rpath", None) or getattr(ch, "_wpath", None)
     if path and os.path.isfile(path):
@@ -221,9 +230,10 @@ def s_datfile_load(interp, args):
     skipped.  Returns the package name, or #FALSE if the library doesn't
     know the package."""
     from .. import eval as _ev
+    from .builtins2 import s_access
     from .io import s_read
     from .system import s_open
-    from .builtins2 import s_access
+
     pkg = args[0]
     lib = args[1] if len(args) > 1 else T.String("LIBMUD NLIB")
     dat = args[2] if len(args) > 2 else None
@@ -258,6 +268,7 @@ def s_datfile_load(interp, args):
     finally:
         interp.unbind("NO-LOAD")
         from .system import s_close
+
         s_close(interp, [ch])
     return pkg
 
@@ -267,6 +278,7 @@ def _sav_words(interp, path):
     ws = cache.get(path)
     if ws is None:
         from .. import its36
+
         ws = its36.decode(open(path, "rb").read())
         cache[path] = ws
     return ws
@@ -287,10 +299,17 @@ def fixup_record(interp, name):
     user types rests on deterministic NEWTYPE allocation, not on fixups.
     Returns a UVECTOR starting at the release word, or None."""
     import os
+
     from .system import _candidate_paths
-    path = next((pp for pp in _candidate_paths(interp,
-                    [T.String("MUDSAV;FIXUP FILE")]) if os.path.isfile(pp)),
-                None)
+
+    path = next(
+        (
+            pp
+            for pp in _candidate_paths(interp, [T.String("MUDSAV;FIXUP FILE")])
+            if os.path.isfile(pp)
+        ),
+        None,
+    )
     if path is None:
         return None
     ws = _sav_words(interp, path)
@@ -304,7 +323,7 @@ def fixup_record(interp, name):
                 info = ws[base + 2 + 2 * k]
                 st = (info & 0o777777) * 256
                 ln = ws[st] & 0o777777
-                return T.Uvector([T.Fix(w) for w in ws[st + 1: st + ln]])
+                return T.Uvector([T.Fix(w) for w in ws[st + 1 : st + ln]])
     return None
 
 
@@ -321,12 +340,12 @@ def s_sav_block(interp, args):
     concatenation of the package's code (ch6).  Returns the block as a
     #CODE UVECTOR for UNASSM, or #FALSE if the name is not there."""
     import os
+
     from .system import _candidate_paths
-    from .. import its36
+
     name = args[0].value if args and isinstance(args[0], T.String) else ""
     spec = [a for a in args[1:] if isinstance(a, T.String)]
-    path = next((p for p in _candidate_paths(interp, spec) if os.path.isfile(p)),
-                None)
+    path = next((p for p in _candidate_paths(interp, spec) if os.path.isfile(p)), None)
     if path is None:
         return T.False_()
     ws = _sav_words(interp, path)
@@ -336,18 +355,19 @@ def s_sav_block(interp, args):
     entry = None
     for d in range(1, (ws[0] & 0o777777) + 1):
         base = (ws[d] & 0o777777) * 1024
-        cnt = ws[base] & 0o777777            # words of (name, info) entries
+        cnt = ws[base] & 0o777777  # words of (name, info) entries
         for i in range(base + 1, min(base + 1 + cnt, len(ws) - 1), 2):
             if ws[i] == target:
-                entry = ws[i + 1]            # last entry wins: highest release
+                entry = ws[i + 1]  # last entry wins: highest release
     if entry is None:
         return T.False_()
     page = entry & 0o777777
     blocks = (entry >> 28) & 0x7F
     length = min(blocks * 1024, len(ws) - page * 1024)
     base = page * 1024
-    code = T.Uvector([T.Fix(w - (1 << 36) if w & (1 << 35) else w)
-                      for w in ws[base: base + length]])
+    code = T.Uvector(
+        [T.Fix(w - (1 << 36) if w & (1 << 35) else w) for w in ws[base : base + length]]
+    )
     code.type_name = "CODE"
     return code
 
@@ -373,14 +393,14 @@ def s_str_blt(interp, args):
     deposit the character count into the LENGET field (<BITS 10 25>) of the
     word at *lenfield-offset* (NLUPCRF: the ILDB/IDPB blit loop plus the
     closing DPB).  Returns the UVECTOR."""
-    from .. import its36
+
     uv, s = args[0], args[1]
     off = args[2].value
     lenoff = args[3].value
     text = s.value if isinstance(s, T.String) else str(s)
     nwords = (len(text) + 4) // 5
     for k in range(nwords):
-        chunk = text[k * 5: k * 5 + 5]
+        chunk = text[k * 5 : k * 5 + 5]
         w = 0
         for j, c in enumerate(chunk):
             w |= (ord(c) & 0x7F) << (29 - 7 * j)
@@ -400,12 +420,12 @@ def s_myiot(interp, args):
     channel, write *count* words from *buf*.  Word positions ride the char
     position at five characters per word (the evacuated-text rendering)."""
     from .. import its36
+
     buf, ch = args[0], args[1]
-    count = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) \
-        else buf.length()
+    count = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else buf.length()
     count = min(count, buf.length())
     store = getattr(ch, "_era_store", None)
-    if store is not None:                     # era write channel: words in place
+    if store is not None:  # era write channel: words in place
         pos = getattr(ch, "_wordpos", 0)
         for k in range(count):
             x = buf.nth(k + 1)
@@ -419,13 +439,13 @@ def s_myiot(interp, args):
         out = []
         for k in range(count):
             x = buf.nth(k + 1)
-            out.append(its36.ascii_word((x.value if isinstance(x, T.Fix) else 0)
-                                        & _W36))
+            out.append(its36.ascii_word((x.value if isinstance(x, T.Fix) else 0) & _W36))
         from .io import _emit
+
         _emit(interp, "".join(out), ch, display=True)
         return T.Fix(count)
-    words = getattr(ch, "_era_words", None)   # era read channel: the REAL words
-    if words is not None:                     # (the 5-char rendering drops bit 0)
+    words = getattr(ch, "_era_words", None)  # era read channel: the REAL words
+    if words is not None:  # (the 5-char rendering drops bit 0)
         pos = getattr(ch, "_filepos", 0)
         wp = pos // 5
         got = 0
@@ -435,15 +455,16 @@ def s_myiot(interp, args):
             wp += 1
         ch._filepos = wp * 5
         from .io import _sync_access
+
         _sync_access(ch)
         return T.Fix(got)
-    data = getattr(ch, "_filedata", None)     # text channel: pack the rendering
+    data = getattr(ch, "_filedata", None)  # text channel: pack the rendering
     if data is None:
         return T.Fix(0)
     pos = getattr(ch, "_filepos", 0)
     got = 0
     while got < count and pos < len(data):
-        chunk = data[pos:pos + 5]
+        chunk = data[pos : pos + 5]
         w = 0
         for j, c in enumerate(chunk):
             w |= (ord(c) & 0x7F) << (29 - 7 * j)
@@ -452,6 +473,7 @@ def s_myiot(interp, args):
         pos += 5
     ch._filepos = pos
     from .io import _sync_access
+
     _sync_access(ch)
     return T.Fix(got)
 
@@ -463,6 +485,7 @@ def s_dskdate(interp, args):
     the ITS compiled twin; nlup's DSKDATE dispatches on the version), in the
     ITS disk-date layout so LIB-STAT's PDSKDATE prints LASTUP/LASTGC right."""
     import time
+
     return T.Fix(_era_date(time.time()))
 
 
@@ -477,8 +500,8 @@ class _WordBytes(T.Bytes):
         self.uv = uv
         self.bits = bits
         self.per = 36 // bits
-        self.offset = byte_offset          # in bytes, view()-advanced
-        self.store = []                    # _Seq protocol; unused
+        self.offset = byte_offset  # in bytes, view()-advanced
+        self.store = []  # _Seq protocol; unused
         self.byte_size = bits
 
     def length(self):
@@ -492,6 +515,7 @@ class _WordBytes(T.Bytes):
 
     def set(self, i, val):
         from .arith import wrap_fix
+
         k = self.offset + i - 1
         wi = k // self.per + 1
         w = self.uv.nth(wi).value & 0o777777777777
@@ -537,7 +561,7 @@ def s_iloc(interp, args):
             extent = max(1, args[0].length())
         except Exception:
             extent = 1
-        free[0] += extent + 8                 # real extents: objects never overlap
+        free[0] += extent + 8  # real extents: objects never overlap
     return T.Fix(tab[key])
 
 
@@ -550,6 +574,7 @@ def s_subrad(interp, args):
     nm = getattr(o, "name", None)
     if nm:
         from .system import s_squota, s_squoze
+
         v = s_squota(interp, [s_squoze(interp, [T.String(nm)])])
         if isinstance(v, T.Fix):
             return v
@@ -591,21 +616,24 @@ def s_hasher(interp, args):
     PNAME word in by swapped-XOR then rotates by 1."""
     o = args[0]
     _W = (1 << 36) - 1
+
     def swap(w):
         return ((w & 0o777777) << 18) | ((w >> 18) & 0o777777)
+
     def rot(w, n):
-        n = ((n & 0o377) ^ 0o200) - 0o200          # hardware count, mod 256
+        n = ((n & 0o377) ^ 0o200) - 0o200  # hardware count, mod 256
         n %= 36
         return ((w << n) | (w >> (36 - n))) & _W
+
     c = T.float_to_word(3.1457)
     if getattr(o, "primtype", None) == "STRING" or isinstance(o, T.String):
         for ch in o.value:
             c = rot(c ^ swap(ord(ch)), ord(ch))
     elif isinstance(o, T.Atom):
         pn = o.name
-        for k in range(0, len(pn) + 1, 5):         # ASCIZ: the NUL word counts
+        for k in range(0, len(pn) + 1, 5):  # ASCIZ: the NUL word counts
             w = 0
-            for j, ch in enumerate(pn[k:k + 5]):
+            for j, ch in enumerate(pn[k : k + 5]):
                 w |= (ord(ch) & 0x7F) << (29 - 7 * j)
             c = rot(c ^ swap(w), 1)
     else:
@@ -625,15 +653,21 @@ def s_fixmung(interp, args):
     if not isinstance(uv, T._Seq):
         raise MDLError("FIXMUNG needs a UVECTOR", uv)
     _H = 0o777777
-    i = 2                                   # 1 = the release word
+    i = 2  # 1 = the release word
     n = uv.length()
     while i <= n:
-        i += 1                              # the squoze/flags word
+        i += 1  # the squoze/flags word
         if i > n:
             break
         w = uv.nth(i).value & 0o777777777777
-        uv.set(i, T.Fix(((w & ~_H) | ((w + delta) & _H)) - (1 << 36)
-                        if w & (1 << 35) else (w & ~_H) | ((w + delta) & _H)))
+        uv.set(
+            i,
+            T.Fix(
+                ((w & ~_H) | ((w + delta) & _H)) - (1 << 36)
+                if w & (1 << 35)
+                else (w & ~_H) | ((w + delta) & _H)
+            ),
+        )
         i += 1
         while i <= n:
             w = uv.nth(i).value & 0o777777777777
@@ -670,29 +704,34 @@ def s_make_code(interp, args):
         out.extend(T.Fix(0) for _ in range(size - len(out)))
     return T.Uvector(out[:size]).chtype("CODE")
 
+
 _SQTAB_CACHE = {}
 
 
 def _sq_pairs(ws):
     """(squoze -> address) from the table's raw words, plus the type-code
     family the export prunes.  Shared by the file and the pymac data."""
-    tab = {ws[k] & ((1 << 32) - 1): ws[k + 1]
-           for k in range(0, len(ws) - 1, 2)
-           if ws[k] & ((1 << 32) - 1)}
+    tab = {
+        ws[k] & ((1 << 32) - 1): ws[k + 1]
+        for k in range(0, len(ws) - 1, 2)
+        if ws[k] & ((1 << 32) - 1)
+    }
     # the type-code symbol family: interpreter MIDAS symbols pruned from
     # the export but present in the era in-core table.  Names and order
     # from muddle.mcr324's TYPMAK list (position = code); cross-checked
     # against mdlsave's validated codes (TUVEC 19, TOBLS 20, TVEC 21,
     # TCHSTR 38, TATOM 39) and the era-assembled hasher.nbin (TSTRING 46,
     # TWORD 70 octal).  TSTRING is the source alias for TCHSTR.
-    typmak = ("TLOSE TFIX TFLOAT TCHRS TENTRY TSUBR TFSUBR TUNBOU TBIND"
-              " TILLEG TTIME TLIST TFORM TSEG TEXPR TFUNAR TLOCL TFALSE"
-              " TDEFER TUVEC TOBLS TVEC TCHAN TLOCV TTVP TBVL TTAG TPVP"
-              " TLOCI TTP TSP TLOCS TPP TPLD TARGS TAB TTB TFRAME TCHSTR"
-              " TATOM TLOCD TBYTE TENV TACT TASOC TLOCU TLOCS TLOCA TENTS"
-              " TBS TPLDS TPC TINFO TNBS TBVLS TCSUBR TWORD TRSUBR TCODE"
-              " TCLIST TBITS TSTORA TPICTU TSKIP TLINK TINTH THAND TLOCN"
-              " TDECL TDISMI TDCLI TMENT TENTER TSPLIC TPCODE").split()
+    typmak = (
+        "TLOSE TFIX TFLOAT TCHRS TENTRY TSUBR TFSUBR TUNBOU TBIND"
+        " TILLEG TTIME TLIST TFORM TSEG TEXPR TFUNAR TLOCL TFALSE"
+        " TDEFER TUVEC TOBLS TVEC TCHAN TLOCV TTVP TBVL TTAG TPVP"
+        " TLOCI TTP TSP TLOCS TPP TPLD TARGS TAB TTB TFRAME TCHSTR"
+        " TATOM TLOCD TBYTE TENV TACT TASOC TLOCU TLOCS TLOCA TENTS"
+        " TBS TPLDS TPC TINFO TNBS TBVLS TCSUBR TWORD TRSUBR TCODE"
+        " TCLIST TBITS TSTORA TPICTU TSKIP TLINK TINTH THAND TLOCN"
+        " TDECL TDISMI TDCLI TMENT TENTER TSPLIC TPCODE"
+    ).split()
     for code, nm in list(enumerate(typmak)) + [(38, "TSTRING")]:
         v = 0
         for c in nm.ljust(6)[:6]:
@@ -709,12 +748,24 @@ def _squoze_table(interp):
     always had its SQUOZE TAB alongside -- SQUOTA answering from it is what
     lets UNASSM and the assembler resolve interpreter symbols)."""
     import os
+
     from .system import _candidate_paths
-    path = next((p for p in _candidate_paths(interp, [T.String("MUDSAV;SQUOZE TAB55")])
-                 if os.path.isfile(p)), None)
+
+    path = next(
+        (
+            p
+            for p in _candidate_paths(interp, [T.String("MUDSAV;SQUOZE TAB55")])
+            if os.path.isfile(p)
+        ),
+        None,
+    )
     if path is None:
-        shipped = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                               "mdl", "mudsav", "squoze.tab55")
+        shipped = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "mdl",
+            "mudsav",
+            "squoze.tab55",
+        )
         path = shipped if os.path.isfile(shipped) else None
     # No file anywhere: the installation's own copy is PYTHON now
     # (pymac/syms55.py), the last era binary converted rather than vendored.
@@ -724,6 +775,7 @@ def _squoze_table(interp):
         tab = _SQTAB_CACHE.get(key)
         if tab is None:
             from ..pymac import syms55
+
             ws = syms55.WORDS
             tab = _sq_pairs(ws)
             _SQTAB_CACHE[key] = tab
@@ -732,6 +784,7 @@ def _squoze_table(interp):
     tab = _SQTAB_CACHE.get(key)
     if tab is None:
         from .. import its36
+
         tab = _sq_pairs(its36.decode(open(path, "rb").read()))
         _SQTAB_CACHE[key] = tab
     return tab
@@ -754,8 +807,10 @@ def populate_subr_addresses(interp):
             name = CH[d] + name
         addrs[name.strip()] = addr & ((1 << 18) - 1)
     for (nm, _ob), val in list(interp.gvals.items()):
-        if getattr(val, "type_name", None) in ("SUBR", "FSUBR") \
-                and getattr(val, "word", None) is None:
+        if (
+            getattr(val, "type_name", None) in ("SUBR", "FSUBR")
+            and getattr(val, "word", None) is None
+        ):
             # SQUOZE holds SIX characters, so the symbol for a longer SUBR name
             # is its truncation -- MOBLIST is MOBLIS in the table -- and the era
             # assembler looks it up the same way, <SQUOZE <SPNAME .ITM> 0 T>.

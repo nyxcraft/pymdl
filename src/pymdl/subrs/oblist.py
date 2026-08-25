@@ -3,12 +3,12 @@
 An OBLIST maps print-names to ATOMs.  Phase 3 models it as a thin object over a
 dict; the reader/parser refinements (full trailer resolution) come in Phase 4.
 """
+
 from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
-from .registry import subr, fsubr, REGISTRY
-
+from .registry import REGISTRY, fsubr, subr
 
 # OBLISTs whose atoms carry the default (None) namespace tag -- preserving the
 # (name, None) global keying.  MDL's INITIAL (default user oblist) and ROOT
@@ -40,6 +40,7 @@ class _ObTable(dict):
     """The pname index of an OBLIST.  Every interning path in the interpreter
     assigns into this dict; each mutation is forwarded to the oblist so the
     REAL bucket LISTs (the oblist's UVECTOR store, ch15.1) stay coherent."""
+
     __slots__ = ("_ob",)
 
     def __init__(self, ob=None):
@@ -49,7 +50,7 @@ class _ObTable(dict):
     def __setitem__(self, k, v):
         old = dict.get(self, k)
         dict.__setitem__(self, k, v)
-        ob = getattr(self, "_ob", None)     # unset mid-unpickle: buckets ride in state
+        ob = getattr(self, "_ob", None)  # unset mid-unpickle: buckets ride in state
         if ob is not None and v is not old:
             ob._bucket_put(k, old, v)
 
@@ -91,6 +92,7 @@ class Oblist(T._Seq):
       order.
     The declared count is kept either way; the store presents the shape of
     the session personality, reshaping if it changes."""
+
     type_name = "OBLIST"
     primtype = "UVECTOR"
     # class-level defaults so a structural view made by _Seq.view() (which
@@ -105,9 +107,9 @@ class Oblist(T._Seq):
         super().__init__()
         self.name = name
         self.table = _ObTable(self)
-        self.nbuckets = nbuckets      # the declared count (MOBLIST/READ/boot)
-        self._interp = None           # for the personality check
-        self._shape = None            # bucket count the store is built for
+        self.nbuckets = nbuckets  # the declared count (MOBLIST/READ/boot)
+        self._interp = None  # for the personality check
+        self._shape = None  # bucket count the store is built for
 
     def __repr__(self):
         return f"<OBLIST {self.name} ({len(self.table or ())})>"
@@ -123,6 +125,7 @@ class Oblist(T._Seq):
         # controlled copy: rebuild the index WITHOUT notifications (the copied
         # store already holds the copied atoms; notifying would double-add)
         import copy as _copy
+
         new = object.__new__(Oblist)
         memo[id(self)] = new
         new.name = self.name
@@ -151,13 +154,13 @@ class Oblist(T._Seq):
     def _ensure(self):
         """Build (or reshape, after a personality switch) the real bucket
         store from the index, newest atoms at each bucket head."""
-        if self.table is None:                    # a structural view: as-is
+        if self.table is None:  # a structural view: as-is
             return
         n = self._bucket_count() or 1
         if self._shape == n:
             return
         groups = [[] for _ in range(n)]
-        for a in dict.values(self.table):         # interning order
+        for a in dict.values(self.table):  # interning order
             groups[oblist_hash(a.name) % n if n > 1 else 0].append(a)
         self.store[:] = [T.List(list(reversed(g))) for g in groups]
         self.offset = 0
@@ -167,13 +170,13 @@ class Oblist(T._Seq):
         return oblist_hash(pname) % self._shape if self._shape > 1 else 0
 
     def _bucket_put(self, pname, old, new):
-        if self._shape is None:                   # store not built yet
+        if self._shape is None:  # store not built yet
             return
         if old is not None:
             self._bucket_del(old)
         i = self._bucket_of(pname)
         head = T.List([new])
-        head._cdr = self.store[i]                 # cons onto the bucket head
+        head._cdr = self.store[i]  # cons onto the bucket head
         self.store[i] = head
 
     def _bucket_del(self, atom):
@@ -185,9 +188,9 @@ class Oblist(T._Seq):
             if node.store[node.offset] is atom:
                 rest = node._rest()
                 if prev is None:
-                    self.store[i] = rest          # drop the head node
+                    self.store[i] = rest  # drop the head node
                 else:
-                    prev.putrest(rest)            # era RPLACD splice
+                    prev.putrest(rest)  # era RPLACD splice
                 return
             prev, node = node, node._rest()
 
@@ -195,7 +198,7 @@ class Oblist(T._Seq):
     @property
     def items(self):
         self._ensure()
-        return self.store[self.offset:]
+        return self.store[self.offset :]
 
     def length(self):
         self._ensure()
@@ -217,7 +220,7 @@ class Oblist(T._Seq):
         (atomhk.mid.150) goes through the global HASHTB, an index OUTSIDE the
         structure -- the pname index here plays exactly that role.  Returns
         the ATOM (or LINK), or None."""
-        if self._bucket_count():                   # the ITS lineage: chain walk
+        if self._bucket_count():  # the ITS lineage: chain walk
             self._ensure()
             node = self.store[self._bucket_of(name)]
             while not node._empty():
@@ -236,9 +239,17 @@ class Oblist(T._Seq):
 # the ITS lineage has no bucketless oblist.
 # MDL 55, 2026-08-16 (walking <ROOT> for every ATOM with an OBLIST
 # property, and <LENGTH> of each):
-_BOOT_BUCKETS = {"ROOT": 317, "INITIAL": 151, "ERRORS": 151,
-                 "INTERRUPTS": 151, "PACKAGE": 29, "RPACKAGE": 7,
-                 "USE-DATUM": 17, "RSUBRS": 13, "MUDDLE": 13}
+_BOOT_BUCKETS = {
+    "ROOT": 317,
+    "INITIAL": 151,
+    "ERRORS": 151,
+    "INTERRUPTS": 151,
+    "PACKAGE": 29,
+    "RPACKAGE": 7,
+    "USE-DATUM": 17,
+    "RSUBRS": 13,
+    "MUDDLE": 13,
+}
 
 
 def get_oblist(interp, name: str) -> Oblist:
@@ -265,6 +276,7 @@ def oblist_named_by(interp, atom) -> Oblist:
     Absent one, find-or-create by qualified name -- READ creates trailer-named
     oblists of 13 buckets (ch15.3) -- and associate both ways."""
     from .assoc import getprop, putprop
+
     obl = T.Atom("OBLIST")
     ob = getprop(interp, atom, obl)
     if isinstance(ob, Oblist):
@@ -279,9 +291,12 @@ def oblist_named_by(interp, atom) -> Oblist:
         # yields only to a DIFFERENT name atom's prior claim.
         existing = interp.oblists.get(atom.name)
         claimant = None if existing is None else getprop(interp, existing, obl)
-        if not (isinstance(claimant, T.Atom) and not (
-                claimant is atom or (claimant.name == atom.name and
-                                     claimant.oblist == atom.oblist))):
+        if not (
+            isinstance(claimant, T.Atom)
+            and not (
+                claimant is atom or (claimant.name == atom.name and claimant.oblist == atom.oblist)
+            )
+        ):
             key = atom.name
     ob = interp.oblists.get(key)
     if ob is not None:
@@ -290,8 +305,8 @@ def oblist_named_by(interp, atom) -> Oblist:
         # level, ZOP not on the path, is a NEW oblist -- not ZOP!-PACKAGE's)
         claimant = getprop(interp, ob, obl)
         if isinstance(claimant, T.Atom) and not (
-                claimant is atom or (claimant.name == atom.name and
-                                     claimant.oblist == atom.oblist)):
+            claimant is atom or (claimant.name == atom.name and claimant.oblist == atom.oblist)
+        ):
             key = key + "!-" + (getattr(atom, "oblist", None) or "INITIAL")
             ob = interp.oblists.get(key)
     if ob is None:
@@ -315,6 +330,7 @@ def intern_builtins(interp) -> None:
     # resolves the SAME atom the interpreter answers with -- the assembler's
     # item validator does exactly that comparison
     from .spec_subrs import _BUILTIN_PRIMTYPE
+
     for nm in _BUILTIN_PRIMTYPE:
         if nm not in root.table:
             root.table[nm] = T.Atom(nm, _tag(root))
@@ -330,6 +346,7 @@ def intern_builtins(interp) -> None:
     # OBLIST association (ch15.2.2) -- npck itself does <GET <LOOKUP "INITIAL"
     # <ROOT>> OBLIST>, and CRITIC's bare INITIAL must resolve to this atom.
     from .assoc import putprop
+
     # MUDDLE is the interpreter-internals oblist of the era builds: not in the
     # manual, but era tools know it (CLEAN's IGNOBL is (<ROOT> <GET MUDDLE
     # OBLIST>), DECLed <LIST [REST OBLIST]>, so the association must yield a
@@ -406,14 +423,14 @@ def s_insert(interp, args):
         if isinstance(arg, T.Atom) and _home_oblist(interp, arg) is not None:
             raise MDLError("INSERT: ATOM is already on an OBLIST", arg)
         old_tag, new_tag = getattr(arg, "oblist", None), _tag(ob)
-        if old_tag != new_tag:                    # migrate value- and decl-cells
+        if old_tag != new_tag:  # migrate value- and decl-cells
             for table in (interp.gvals, getattr(interp, "gdecls", {})):
                 if (name, old_tag) in table:
                     table[(name, new_tag)] = table.pop((name, old_tag))
             arg.oblist = new_tag
-        if getattr(arg, "_homeless", False):      # re-homed: no longer oblist-less
+        if getattr(arg, "_homeless", False):  # re-homed: no longer oblist-less
             arg._homeless = False
-        if getattr(arg, "uninterned", False):     # an <ATOM ...> atom, now interned
+        if getattr(arg, "uninterned", False):  # an <ATOM ...> atom, now interned
             arg.uninterned = False
         ob.table[name] = arg
         return arg
@@ -441,6 +458,7 @@ def s_link(interp, args):
         ob = args[2]
     else:
         from ..reader import _oblist_path
+
         path = _oblist_path(interp)
         if not path:
             raise MDLError("LINK: no current OBLIST")
@@ -474,7 +492,7 @@ def s_remove(interp, args):
     if ob is None and isinstance(pn, T.Atom):
         ob = _home_oblist(interp, pn)
         if ob is None:
-            return T.False_()               # not on any OBLIST
+            return T.False_()  # not on any OBLIST
     if not isinstance(ob, Oblist):
         raise MDLError("REMOVE needs an OBLIST", ob)
     atom = ob.table.pop(name, None)
@@ -506,13 +524,14 @@ def s_moblist(interp, args):
         # (2026-08-16); pymdl indexed args[0] and errored
         n = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 13
         ob = Oblist(None, n)
-        ob._interp = interp          # the personality decides how it presents
+        ob._interp = interp  # the personality decides how it presents
         return ob
     nm = args[0]
     if not isinstance(nm, (T.Atom, T.Link)):
         # the 55: FIRST-ARG-WRONG-TYPE MOBLIST (2026-08-16)
         raise _obl_err("FIRST-ARG-WRONG-TYPE", "MOBLIST")
-    from .assoc import putprop, getprop
+    from .assoc import getprop, putprop
+
     obl = T.Atom("OBLIST")
     if isinstance(nm, T.Atom):
         # the association IS the era name->oblist map; a trailered name atom
@@ -529,27 +548,30 @@ def s_moblist(interp, args):
             # claims it -- then this atom's oblist keys by its trailered form
             claimant = getprop(interp, existing, obl)
             if isinstance(claimant, T.Atom) and not (
-                    claimant is nm or (claimant.name == nm.name and
-                                       claimant.oblist == nm.oblist)):
+                claimant is nm or (claimant.name == nm.name and claimant.oblist == nm.oblist)
+            ):
                 name = qualified_name(nm)
     else:
         name = _name_of(nm)
     ob = interp.oblists.get(name)
     if ob is None:
-        n = args[1].value if (len(args) > 1 and isinstance(args[1], T.Fix)
-                              and args[1].value > 0) else 13
+        n = (
+            args[1].value
+            if (len(args) > 1 and isinstance(args[1], T.Fix) and args[1].value > 0)
+            else 13
+        )
         ob = Oblist(name, n)
         ob._interp = interp
         interp.oblists[name] = ob
     if isinstance(nm, T.Atom):
-        putprop(interp, nm, obl, ob)   # name -> oblist (<GET atom OBLIST>)
-        putprop(interp, ob, obl, nm)   # oblist -> name (<GET oblist OBLIST>, L-OBL)
+        putprop(interp, nm, obl, ob)  # name -> oblist (<GET atom OBLIST>)
+        putprop(interp, ob, obl, nm)  # oblist -> name (<GET oblist OBLIST>, L-OBL)
     return ob
 
 
 @subr("ROOT")
 def s_root(interp, args):
-    if args:                                   # the 55 takes none
+    if args:  # the 55 takes none
         raise _obl_err("TOO-MANY-ARGUMENTS-SUPPLIED", "ROOT")
     return get_oblist(interp, "ROOT")
 
@@ -571,6 +593,7 @@ def populate_errors(interp):
     OBLIST, so <ERRORS> matches the manual and NAME!-ERRORS references resolve to
     one canonical atom."""
     from ..errnames import ERROR_NAMES
+
     ob = get_oblist(interp, "ERRORS")
     for nm in ERROR_NAMES:
         ob.table.setdefault(nm, T.Atom(nm, "ERRORS"))
@@ -612,10 +635,13 @@ def _home_oblist(interp, a):
     """The OBLIST whose table holds THIS atom, or None.  A default-oblist atom
     carries a None tag (no trailer printed), so INITIAL and ROOT are both
     candidates for it -- resolve by table identity, not by guessing INITIAL."""
-    if not isinstance(a, T.Atom) or getattr(a, "uninterned", False) \
-            or getattr(a, "_homeless", False):
+    if (
+        not isinstance(a, T.Atom)
+        or getattr(a, "uninterned", False)
+        or getattr(a, "_homeless", False)
+    ):
         return None
-    for nm in ([a.oblist] if a.oblist is not None else ["INITIAL", "ROOT"]):
+    for nm in [a.oblist] if a.oblist is not None else ["INITIAL", "ROOT"]:
         ob = interp.oblists.get(nm)
         if ob is not None:
             cur = ob.table.get(a.name)
@@ -650,7 +676,7 @@ def _decl_key(o):
     if isinstance(o, T.Atom):
         return (o.name, o.oblist)
     if isinstance(o, T.Locative) and o.kind == "dict" and isinstance(o.key, tuple):
-        return o.key                         # (name, oblist) of a GVAL slot
+        return o.key  # (name, oblist) of a GVAL slot
     return None
 
 
@@ -659,6 +685,7 @@ def s_gdecl(interp, forms):
     """<GDECL (atom...) decl (atom...) decl ...> — record the DECL of each atom's
     global value (advisory; retrievable with GET-DECL).  Not enforced (ch14)."""
     from ..env import gunbound
+
     for i in range(0, len(forms) - 1, 2):
         names, pat = forms[i], forms[i + 1]
         if isinstance(names, T._Seq):
@@ -699,7 +726,7 @@ def _binding_id(interp, o, make=False):
         return name, None
     ids = interp.lval_ids.setdefault(name, [])
     stk = interp.lvals.get(name) or []
-    if len(ids) < len(stk):                       # keep POSITIONALLY aligned
+    if len(ids) < len(stk):  # keep POSITIONALLY aligned
         ids[0:0] = [None] * (len(stk) - len(ids))
     bid = ids[idx] if 0 <= idx < len(ids) else None
     if bid is None and make and 0 <= idx < len(ids):
@@ -714,8 +741,7 @@ def _local_decl_name(interp, o):
     """The ATOM name behind an LLOC LOCD (its container is that ATOM's LVAL
     stack), or None if ``o`` isn't a locative to a local value slot."""
     if isinstance(o, T.Locative) and o.kind == "list":
-        return next((nm for nm, stk in interp.lvals.items()
-                     if stk is o.container), None)
+        return next((nm for nm, stk in interp.lvals.items() if stk is o.container), None)
     return None
 
 
@@ -730,14 +756,17 @@ def s_get_decl(interp, args):
     # 14.7.3: "If the slot being examined is the global slot and the value
     # is MANIFEST, then the ATOM MANIFEST is returned" (the 55)
     key = _decl_key(o)
-    if key is not None and getattr(o, "kind", None) == "dict" \
-            and key in getattr(interp, "_manifest", ()):
+    if (
+        key is not None
+        and getattr(o, "kind", None) == "dict"
+        and key in getattr(interp, "_manifest", ())
+    ):
         return T.Atom("MANIFEST")
     name, bid = _binding_id(interp, o)
     if name is not None:
         put = getattr(interp, "_binding_decls", None)
         if put and bid is not None and bid in put:
-            return put[bid]                       # a PUT-DECL on this binding
+            return put[bid]  # a PUT-DECL on this binding
         for frame in reversed(getattr(interp, "_decl_stack", [])):
             if name in frame:
                 return frame[name]
@@ -760,8 +789,9 @@ def s_put_decl(interp, args):
         return T.Offset(o.index, pat)
     name, bid = _binding_id(interp, o, make=True)
     if name is not None:
-        if interp.enforce_decl:                   # value must satisfy the new pattern
+        if interp.enforce_decl:  # value must satisfy the new pattern
             from ..decl import matches
+
             val = o.container[o.key]
             if not matches(interp, val, pat):
                 raise MDLError("DECL violation: PUT-DECL", val)
@@ -771,8 +801,8 @@ def s_put_decl(interp, args):
             target = stack[-1]
         if target is not None:
             target[name] = pat
-        if bid is not None:                       # remembered per BINDING, so a
-            if not hasattr(interp, "_binding_decls"):   # top-level SET works too
+        if bid is not None:  # remembered per BINDING, so a
+            if not hasattr(interp, "_binding_decls"):  # top-level SET works too
                 interp._binding_decls = {}
             interp._binding_decls[bid] = pat
         return o
@@ -785,6 +815,7 @@ def s_put_decl(interp, args):
 def _path_list(interp):
     """The current .OBLIST search path as a Python list of OBLISTs."""
     from ..reader import _oblist_path
+
     return list(_oblist_path(interp) or [])
 
 
@@ -839,13 +870,14 @@ def s_package(interp, args):
     iname = "I" + name
     if len(args) > 1 and isinstance(args[1], T.String):
         iname = args[1].value
-    pkg = get_oblist(interp, name)                       # external (entry) oblist
-    internal = get_oblist(interp, iname)                 # internal oblist
-    interp.bind("OBLIST", T.List([internal, pkg,
-                                  get_oblist(interp, "INITIAL"),
-                                  get_oblist(interp, "ROOT")]))
+    pkg = get_oblist(interp, name)  # external (entry) oblist
+    internal = get_oblist(interp, iname)  # internal oblist
+    interp.bind(
+        "OBLIST", T.List([internal, pkg, get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")])
+    )
     interp.__dict__.setdefault("_pkg_stack", []).append(
-        {"name": name, "pkg": pkg, "internal": internal})
+        {"name": name, "pkg": pkg, "internal": internal}
+    )
     return args[0]
 
 
@@ -860,7 +892,7 @@ def s_entry(interp, forms):
     for f in forms:
         if not isinstance(f, T.Atom):
             continue
-        internal.table.pop(f.name, None)                # drop the internal copy
+        internal.table.pop(f.name, None)  # drop the internal copy
         a = pkg.table.get(f.name)
         if a is None:
             a = T.Atom(f.name, pkg.name)
@@ -868,7 +900,7 @@ def s_entry(interp, forms):
     return T.Atom("T")
 
 
-REGISTRY["RENTRY"] = REGISTRY["ENTRY"]                   # read-only entry: same here
+REGISTRY["RENTRY"] = REGISTRY["ENTRY"]  # read-only entry: same here
 
 
 @subr("ENDPACKAGE")

@@ -14,6 +14,7 @@ marked with empty ``.orig`` files.  ``prim.1`` loads as high-level source on top
 of the Python prim shims (``register_all(core_only=False)``), which still supply
 the genuinely-assembly primitives; ``TELL`` -> pymac.
 """
+
 from __future__ import annotations
 
 import glob
@@ -28,14 +29,14 @@ for _p in (os.path.join(_REPO, "src"), os.path.dirname(os.path.abspath(__file__)
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from pymdl import types as T
+import pymac
+from zork.versions import _load_source_file, _new_core_interpreter, read_resilient
+
 from pymdl import eval as _ev
 from pymdl import read
+from pymdl import types as T
 from pymdl.env import MDLError
 from pymdl.subrs.registry import register_all
-from zork.versions import (_new_core_interpreter, _load_source_file,
-                           read_resilient)
-import pymac
 
 V_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 LCF = os.path.join(V_ROOT, "lcf")
@@ -67,13 +68,16 @@ def _resolve(spec):
     first = spec.split()[0]
     base = (first.split(";", 1)[1] if ";" in first else first).lower()
     for d in (V_ROOT, LCF, VENDOR):
-        hits = [h for h in glob.glob(os.path.join(d, base + ".*"))
-                if not h.endswith((".nbin", ".orig", ".gitkeep"))]
+        hits = [
+            h
+            for h in glob.glob(os.path.join(d, base + ".*"))
+            if not h.endswith((".nbin", ".orig", ".gitkeep"))
+        ]
         if os.path.exists(os.path.join(d, base)):
             hits.append(os.path.join(d, base))
         if hits:
             return base, sorted(hits)[0]
-    for cand in glob.glob(os.path.join(VENDOR, "*" + base + ".mud")):   # 78melee.mud
+    for cand in glob.glob(os.path.join(VENDOR, "*" + base + ".mud")):  # 78melee.mud
         return base, cand
     return base, None
 
@@ -82,7 +86,7 @@ def load_via_load7(interp=None, *, verbose=True):
     """Drive the load from the authentic ``load.7``.  Returns (interp, report)
     with per-file (name, forms_ok|status, total, asm, first_err)."""
     interp = interp or _new_core_interpreter()
-    register_all(interp, core_only=False)      # Python prim env + the pymac below
+    register_all(interp, core_only=False)  # Python prim env + the pymac below
     pymac.install(interp)
     for nm in ("SAVE-IT", "FAST-MACROS", "RSUBR-LINK", "GC-MON"):
         interp.gvals[(nm, None)] = T.Subr(nm, lambda i, a: T.Atom("T"))
@@ -100,16 +104,18 @@ def load_via_load7(interp=None, *, verbose=True):
         if base in loaded:
             return T.String("DONE")
         loaded.add(base)
-        if base == "tell":                     # assembly -> pymac
+        if base == "tell":  # assembly -> pymac
             report.append(("tell", "pymac", 0, 0, None))
-        elif path is None:                     # no source found
+        elif path is None:  # no source found
             report.append((base, "MISSING", 0, 0, None))
         else:
             ok, total, asm, first = _load_source_file(interp, path)
             report.append((os.path.basename(path), ok, total, asm, first))
             if verbose:
-                print(f"  FLOAD {os.path.basename(path):12} {ok:4d}/{total:<4d} "
-                      f"asm={asm:<3d} {'OK' if first is None else first}")
+                print(
+                    f"  FLOAD {os.path.basename(path):12} {ok:4d}/{total:<4d} "
+                    f"asm={asm:<3d} {'OK' if first is None else first}"
+                )
         return T.String("DONE")
 
     interp.gvals[("FLOAD", None)] = T.Subr("FLOAD", fload)
@@ -123,9 +129,9 @@ def load_via_load7(interp=None, *, verbose=True):
             continue
         try:
             _ev.evaluate(interp, val)
-        except SystemExit:                     # <QUIT> at the end
+        except SystemExit:  # <QUIT> at the end
             break
-        except Exception:                      # header tokens / <SAVE-IT> build step
+        except Exception:  # header tokens / <SAVE-IT> build step
             pass
     return interp, report
 
@@ -165,7 +171,7 @@ def _seed_version(interp):
     try:
         interp.setg("VERS", _ev.evaluate(interp, read("<REMARKABLY-DISGUSTING-CODE>")))
     except Exception:
-        pass                                  # never let cosmetics break the boot
+        pass  # never let cosmetics break the boot
 
 
 def _seed_monad_flags(interp):
@@ -207,13 +213,12 @@ def play(commands=None, interp=None, out=None):
     evaluate = _ev.evaluate
     evaluate(interp, read('<START "WHOUS">'))
     try:
-        evaluate(interp, read('<RDCOM>'))
+        evaluate(interp, read("<RDCOM>"))
     except SystemExit:
         pass
     except MDLError as e:
         irr = " ".join(str(getattr(i, "value", i)) for i in e.irritants)
-        interp.out.write(f"\n[pymdl: unfinished path: {e.message}"
-                         f"{(' ' + irr) if irr else ''}]\n")
+        interp.out.write(f"\n[pymdl: unfinished path: {e.message}{(' ' + irr) if irr else ''}]\n")
     interp._aborting = False
     interp._depth = 0
     return interp
@@ -224,5 +229,7 @@ if __name__ == "__main__":
     ok = sum(r[1] for r in rep if isinstance(r[1], int))
     tot = sum(r[2] for r in rep if isinstance(r[2], int))
     miss = [r[0] for r in rep if r[1] == "MISSING"]
-    print(f"\nzork-1977-12-15: {ok}/{tot} high-level forms from authentic source "
-          f"({100*ok//max(1,tot)}%); missing source: {miss}")
+    print(
+        f"\nzork-1977-12-15: {ok}/{tot} high-level forms from authentic source "
+        f"({100 * ok // max(1, tot)}%); missing source: {miss}"
+    )

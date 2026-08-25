@@ -10,8 +10,8 @@ Until 2026-08-18 this module was exercised only incidentally, through
 test_manual_examples.  These are its own tests, because it is load-bearing for
 the compilation path rather than a convenience.
 """
+
 import io
-import os
 
 import pytest
 
@@ -37,12 +37,14 @@ def err_atom(ip, s):
     is the raw internal text; appendix-4 canonicalisation happens where the
     banner is built (builtins2.canonical_args), so that is what to assert on."""
     from pymdl.subrs.builtins2 import canonical_args
+
     with pytest.raises(MDLError) as ei:
         ev(ip, s)
     return unparse(canonical_args(ip, ei.value)[0]).replace("!-ERRORS", "")
 
 
 # -- the RSUBR shape --------------------------------------------------------
+
 
 def test_pycode_yields_a_real_rsubr():
     ip = _ip()
@@ -62,7 +64,7 @@ def test_pydefine_defines_like_define():
     assert ev(ip, '<PYDEFINE CUBE (N) "return T.Fix(args[0].value ** 3)">') == "CUBE"
     assert ev(ip, "<CUBE 3>") == "27"
     assert ev(ip, "<TYPE ,CUBE>") == "RSUBR"
-    assert ev(ip, "<2 ,CUBE>") == "CUBE"          # slot 2 is the name
+    assert ev(ip, "<2 ,CUBE>") == "CUBE"  # slot 2 is the name
 
 
 def test_both_apply_paths_reach_the_code_slot():
@@ -70,8 +72,8 @@ def test_both_apply_paths_reach_the_code_slot():
     RSUBR branches, and a compiler's output has to work through both."""
     ip = _ip()
     ev(ip, '<PYDEFINE CUBE (N) "return T.Fix(args[0].value ** 3)">')
-    assert ev(ip, "<CUBE 4>") == "64"             # <FORM ...>
-    assert ev(ip, "<APPLY ,CUBE 4>") == "64"      # APPLY
+    assert ev(ip, "<CUBE 4>") == "64"  # <FORM ...>
+    assert ev(ip, "<APPLY ,CUBE 4>") == "64"  # APPLY
     assert ev(ip, "<MAPF ,LIST ,CUBE (1 2 3)>") == "(1 8 27)"
 
 
@@ -87,10 +89,14 @@ def test_an_rsubr_entry_over_a_python_code_slot_applies():
 
 # -- the disable switch -----------------------------------------------------
 
-@pytest.mark.parametrize("form", [
-    '<PYCODE "lambda interp, args: args[0]">',
-    '<PYDEFINE F (N) "return args[0]">',
-])
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        '<PYCODE "lambda interp, args: args[0]">',
+        '<PYDEFINE F (N) "return args[0]">',
+    ],
+)
 def test_allow_pycode_false_refuses(form):
     """A session loading untrusted source can refuse embedded Python; the
     error has its own name so the refusal is not confused with a compile
@@ -105,6 +111,7 @@ def test_allow_pycode_true_is_the_default():
 
 # -- the error names --------------------------------------------------------
 
+
 def test_bad_pycode_is_named_not_leaked():
     """A Python-level failure must arrive as an MDL error with a canonical
     name, not as a host traceback -- and not as a raw English STRING either.
@@ -116,38 +123,43 @@ def test_bad_pycode_is_named_not_leaked():
     the PYCODE-DISABLED that was already there."""
     ip = _ip()
     for form, want in (
-            ('<PYCODE 5>', "ARG-WRONG-TYPE"),                  # not a STRING
-            ('<PYCODE "this is not python">', "PYCODE-COMPILE-ERROR"),
-            ('<PYCODE "42">', "ARG-WRONG-TYPE"),               # not callable
-            ('<PYDEFINE F>', "ARG-WRONG-TYPE"),                # too few
+        ("<PYCODE 5>", "ARG-WRONG-TYPE"),  # not a STRING
+        ('<PYCODE "this is not python">', "PYCODE-COMPILE-ERROR"),
+        ('<PYCODE "42">', "ARG-WRONG-TYPE"),  # not callable
+        ("<PYDEFINE F>", "ARG-WRONG-TYPE"),  # too few
     ):
         assert err_atom(ip, form) == want, form
 
 
 # -- the sidecar ------------------------------------------------------------
 
+
 def test_a_sidecar_installs_subrs_for_its_mdl_file(tmp_path):
     """The per-file analog of the pymac side-load: <path>.py beside <path>,
     run AFTER the MDL file so it can override what the file defined."""
     from pymdl.subrs.embed import load_sidecar, sidecar_path
+
     src = tmp_path / "thing.99"
     src.write_text("<DEFINE FROMMDL () 1>")
     sidecar_path_ = sidecar_path(src)
     with open(sidecar_path_, "w") as f:
-        f.write("@subr('FROMPY')\n"
-                "def _fp(interp, args):\n"
-                "    return T.Fix(7)\n"
-                "def install(interp):\n"
-                "    interp.gvals[('INSTALLED', None)] = T.Fix(1)\n")
+        f.write(
+            "@subr('FROMPY')\n"
+            "def _fp(interp, args):\n"
+            "    return T.Fix(7)\n"
+            "def install(interp):\n"
+            "    interp.gvals[('INSTALLED', None)] = T.Fix(1)\n"
+        )
     ip = _ip()
     pymdl.evaluate_str('<FLOAD "%s">' % src, ip)
     assert load_sidecar(ip, str(src)) == str(sidecar_path_)
-    assert ev(ip, "<FROMPY>") == "7"              # module-level decorator ran
-    assert ev(ip, ",INSTALLED") == "1"            # install(interp) ran too
+    assert ev(ip, "<FROMPY>") == "7"  # module-level decorator ran
+    assert ev(ip, ",INSTALLED") == "1"  # install(interp) ran too
 
 
 def test_no_sidecar_is_not_an_error(tmp_path):
     from pymdl.subrs.embed import load_sidecar
+
     src = tmp_path / "plain.99"
     src.write_text("<DEFINE F () 1>")
     assert load_sidecar(_ip(), str(src)) is None
@@ -155,6 +167,7 @@ def test_no_sidecar_is_not_an_error(tmp_path):
 
 def test_a_sidecar_is_refused_when_pycode_is_disabled(tmp_path):
     from pymdl.subrs.embed import load_sidecar, sidecar_path
+
     src = tmp_path / "thing.99"
     src.write_text("<DEFINE F () 1>")
     with open(sidecar_path(src), "w") as f:

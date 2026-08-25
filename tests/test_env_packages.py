@@ -1,6 +1,7 @@
 """Round 9 of the fix arc: the environment manual's own packages, served
 from authentic era sources, and the two ch4 library rules (witnessed
 2026-08-16)."""
+
 import io
 
 import pytest
@@ -9,7 +10,6 @@ import pymdl
 from pymdl import unparse
 from pymdl.env import MDLError
 from pymdl.mudbug import load_tool
-
 from tests.test_mudbug import _string_channel
 
 
@@ -27,12 +27,15 @@ def _edit(ip, script, obj=",L"):
     """Run an EDIT session over a string channel; return its output."""
     tty = ip.gval("INCHAN")
     ch = _string_channel(script)
-    ip.setg("INCHAN", ch); ip.set_lval("INCHAN", ch)
-    buf = io.StringIO(); ip.out = buf
+    ip.setg("INCHAN", ch)
+    ip.set_lval("INCHAN", ch)
+    buf = io.StringIO()
+    ip.out = buf
     try:
         r = ev(ip, "<EDIT %s>" % obj)
     finally:
-        ip.setg("INCHAN", tty); ip.set_lval("INCHAN", tty)
+        ip.setg("INCHAN", tty)
+        ip.set_lval("INCHAN", tty)
     return r, buf.getvalue()
 
 
@@ -45,7 +48,8 @@ def test_the_three_era_packages_load_clean():
 
 def test_edit_uc_and_um_find_their_packages():
     ip = _ip()
-    load_tool(ip, "PP"); load_tool(ip, "EDIT")
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
     ev(ip, '<USE "EDIT">')
     ev(ip, "<SETG L (1 2 3)>")
     r, out = _edit(ip, "UC Q\n")
@@ -56,13 +60,14 @@ def test_edit_uc_and_um_find_their_packages():
 
 def test_edit_help_summaries_are_served():
     ip = _ip()
-    load_tool(ip, "PP"); load_tool(ip, "EDIT")
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
     ev(ip, '<USE "EDIT">')
     ev(ip, "<SETG L (1 2 3)>")
     _, out = _edit(ip, "? Q\n")
     assert "long summary" in out and "Movement commands" in out
     _, out = _edit(ip, "?? Q\n")
-    assert out.strip()                       # the long summary is there too
+    assert out.strip()  # the long summary is there too
 
 
 @pytest.mark.no_pycompile
@@ -72,7 +77,8 @@ def test_edit_rw_monitor_command_installs_a_monitor():
     # env manual 3.2.2.9: UM loads MONITOR+EMONIT and makes RW/R/W available;
     # RW installs a read-write monitor on the named LVAL
     ip = _ip()
-    load_tool(ip, "PP"); load_tool(ip, "EDIT")
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
     ev(ip, '<USE "EDIT">')
     ev(ip, "<DEFINE FM (X) <SET X 1> <+ .X 1>>")
     r, _ = _edit(ip, "UM R 1 RW X T \x1b Q\n", obj="FM")
@@ -96,11 +102,15 @@ def test_the_monitor_package_monitors():
 
 def test_use_defer_wants_a_library_package():
     ip = _ip()
-    with pytest.raises(MDLError) as ei:       # 4.1.3 (the 55's own error)
+    with pytest.raises(MDLError) as ei:  # 4.1.3 (the 55's own error)
         ev(ip, '<USE-DEFER "NOSUCHPKG">')
     assert ei.value.message == "NOT-FOUND"
-    assert [unparse(a) for a in ei.value._era_args] == \
-        ["PACKAGE", '"NOSUCHPKG"', "NOT-FOUND!-ERRORS", "USE-DEFER"]
+    assert [unparse(a) for a in ei.value._era_args] == [
+        "PACKAGE",
+        '"NOSUCHPKG"',
+        "NOT-FOUND!-ERRORS",
+        "USE-DEFER",
+    ]
     # a package the library knows defers and then works
     assert ev(ip, '<USE-DEFER "TRACE">') == "T"
     assert ev(ip, "<APPLICABLE? ,TRACE>") == "T"
@@ -110,9 +120,9 @@ def test_translate_to_false_loads_without_package_oblists(tmp_path):
     ip = _ip()
     ip._file_root = str(tmp_path)
     (tmp_path / "flpkg.mud").write_text(
-        '<PACKAGE "FLPKG">\n<ENTRY FLE>\n<DEFINE FLE () <FLI>>\n'
-        '<DEFINE FLI () 42>\n<ENDPACKAGE>\n')
+        '<PACKAGE "FLPKG">\n<ENTRY FLE>\n<DEFINE FLE () <FLI>>\n<DEFINE FLI () 42>\n<ENDPACKAGE>\n'
+    )
     ev(ip, '<TRANSLATE "FLPKG" <>>')
     ev(ip, '<USE "FLPKG">')
-    assert ev(ip, "<FLE>") == "42"            # 4.1.5: the body IS loaded
+    assert ev(ip, "<FLE>") == "42"  # 4.1.5: the body IS loaded
     assert ev(ip, "<GASSIGNED? FLI>") == "T"  # ... in the ambient environment

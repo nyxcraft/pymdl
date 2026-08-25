@@ -13,14 +13,15 @@ sizes; the 18-/36-bit widths carry their documented store semantics
 for an interpreter (so e.g. a `(FIX 18)` field is not overflow-checked; the length
 `count` of a `(STRING 36 n)` / `(UVECTOR 18 n)` field *is* enforced).
 """
+
 from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
 from .registry import subr
 
-
 # -- field-spec parsing -----------------------------------------------------
+
 
 def _parse_field(s, section):
     """One element spec -> {type, count, section}.  Accepts a bare TYPE atom, or a
@@ -46,9 +47,11 @@ def _parse_specs(spec_args):
         if isinstance(s, T.String):
             v = s.value.upper()
             if v == "OPTIONAL":
-                section = "optional"; continue
+                section = "optional"
+                continue
             if v == "REST":
-                section = "rest"; continue
+                section = "rest"
+                continue
         fields.append(_parse_field(s, section))
     return fields
 
@@ -62,16 +65,19 @@ def _sections(fields):
 
 # -- per-field value check --------------------------------------------------
 
+
 def _field_ok(interp, val, field):
     t = field["type"]
-    if t in ("ANY", "BOOLEAN"):          # ANY: anything; BOOLEAN: any truth value
+    if t in ("ANY", "BOOLEAN"):  # ANY: anything; BOOLEAN: any truth value
         ok = True
     else:
-        ok = (val.type_name == t
-              or getattr(val, "primtype", None) == t
-              or interp.newtypes.get(val.type_name) == t)
+        ok = (
+            val.type_name == t
+            or getattr(val, "primtype", None) == t
+            or interp.newtypes.get(val.type_name) == t
+        )
     if ok and field["count"] is not None and hasattr(val, "length"):
-        ok = (val.length() == field["count"])    # sized field: exact length
+        ok = val.length() == field["count"]  # sized field: exact length
     return ok
 
 
@@ -92,6 +98,7 @@ def _field_for_index(fields, idx):
 
 # -- construction -----------------------------------------------------------
 
+
 def _violation(name, obj):
     return MDLError("TEMPLATE-TYPE-VIOLATION", obj if obj is not None else T.Atom(name))
 
@@ -101,37 +108,39 @@ def _build(interp, name, args):
     req, opt, rest = _sections(fields)
     elems = list(args)
     if len(elems) < len(req):
-        raise _violation(name, T.Atom(name))         # too few required elements
+        raise _violation(name, T.Atom(name))  # too few required elements
     i = 0
     for f in req:
         if not _field_ok(interp, elems[i], f):
             raise _violation(name, elems[i])
         elems[i] = _field_store(interp, elems[i], f, name)
         i += 1
-    for f in opt:                                    # optionals: present ones must match
+    for f in opt:  # optionals: present ones must match
         if i >= len(elems):
             break
         if not _field_ok(interp, elems[i], f):
             raise _violation(name, elems[i])
         elems[i] = _field_store(interp, elems[i], f, name)
         i += 1
-    if i < len(elems):                               # remainder -> the rest pattern
+    if i < len(elems):  # remainder -> the rest pattern
         if not rest:
-            raise _violation(name, elems[i])         # too many elements
+            raise _violation(name, elems[i])  # too many elements
         k = 0
         while i < len(elems):
             if not _field_ok(interp, elems[i], rest[k % len(rest)]):
                 raise _violation(name, elems[i])
             elems[i] = _field_store(interp, elems[i], rest[k % len(rest)], name)
-            i += 1; k += 1
+            i += 1
+            k += 1
     t = T.Template(elems)
     t.type_name = name
     return t
 
 
 def _make_generator(name):
-    def gen(interp, args):                           # <name args...> -> instance
+    def gen(interp, args):  # <name args...> -> instance
         return _build(interp, name, args)
+
     return T.Subr(name, gen)
 
 
@@ -147,7 +156,7 @@ def _field_store(interp, val, f, name):
     if t == "FIX" and isinstance(val, T.Fix) and w is not None and w < 36:
         if w == 18:
             if not (-(1 << 17) <= val.value <= (1 << 17) - 1):
-                raise _violation(name, val)       # halfword: checked for overflow
+                raise _violation(name, val)  # halfword: checked for overflow
             return val
         return T.Fix(val.value & ((1 << w) - 1))  # n<18: positive field, unchecked
     if t == "FLOAT" and isinstance(val, T.Float) and w == 18:
@@ -177,6 +186,7 @@ def template_put_check(interp, tmpl, idx, val):
 
 
 # -- the TEMPLATE SUBR ------------------------------------------------------
+
 
 @subr("TEMPLATE")
 def s_template(interp, args):

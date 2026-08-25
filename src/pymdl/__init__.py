@@ -3,18 +3,18 @@
 Phases 1-2: reader, type system, printer (round-trip), the evaluator, and the
 core SUBR/FSUBR set.  Builtin breadth, DECL, and game loading come later.
 """
+
 from . import types
-from .reader import read, read_all, Reader, ReadError
-from .printer import unparse, princ, set_print_limit
 from .env import Interpreter, MDLError
-from .eval import evaluate, apply_evaluated
+from .eval import apply_evaluated, evaluate
+from .loader import LoadReport, load_source
+from .printer import princ, set_print_limit, unparse
+from .reader import Reader, ReadError, read, read_all
 from .subrs import register_all
 from .subrs.system import seed_random
-from .loader import load_source, LoadReport
 
 
-def new_interpreter(send_wait_timeout=None, daemons=None,
-                    demsig_strict=False) -> Interpreter:
+def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -> Interpreter:
     """A fresh interpreter with all built-in SUBR/FSUBRs installed.
 
     ``send_wait_timeout`` (seconds) is the host safety knob for <SEND-WAIT>:
@@ -32,6 +32,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     host wiring is caught.  Also settable via ``interp.demsig_strict``.
     """
     import sys as _sys
+
     # our evaluator uses ~7 Python frames per MDL call; give the eval depth
     # guard (eval._MAX_DEPTH) headroom to fire as a clean MDLError before
     # CPython's RecursionError.
@@ -54,14 +55,14 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
     # init/prelude, not in the game source).
     from .subrs.oblist import get_oblist, intern_builtins
+
     get_oblist(interp, "ROOT")
     get_oblist(interp, "INITIAL")
-    intern_builtins(interp)             # SUBRs/FSUBRs live in ROOT (the path's end)
+    intern_builtins(interp)  # SUBRs/FSUBRs live in ROOT (the path's end)
     # the reader's OBLIST path is the LVAL of OBLIST (.OBLIST): default user oblist
     # then ROOT; <BLOCK> rebinds it.  Bare atoms read during loading resolve along
     # this path (first match) or intern into its first oblist.
-    interp.bind("OBLIST", types.List([get_oblist(interp, "INITIAL"),
-                                      get_oblist(interp, "ROOT")]))
+    interp.bind("OBLIST", types.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")]))
     # NOT pre-created: the game's own source makes these, with ITS bucket
     # counts -- np.168 does <SETG WORDS <OR <GET WORDS OBLIST> <MOBLIST WORDS
     # 23>>> and mazer <MOBLIST FLAG 17>.  Handing it a 13-bucket oblist first
@@ -73,17 +74,20 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # Also the reverse, <GET oblist OBLIST> -> name ATOM, which L-OBL / L-PATH use
     # to report an atom's home OBLIST (ch15.2.2).
     from .subrs.assoc import putprop
+
     obl = types.Atom("OBLIST")
     # RSUBRS is one of the 55's own boot OBLISTs (ch19: where compiled RSUBRs
     # intern their names) -- walking <ROOT> on the 55 for every ATOM with an
     # OBLIST property lists it, 13 buckets, alongside PACKAGE/RPACKAGE/USE-DATUM
     from .reader import _intern
+
     root_ob = get_oblist(interp, "ROOT")
     for nm in ("INITIAL", "ROOT", "PACKAGE", "RSUBRS"):
         ob = get_oblist(interp, nm)
-        name_atom = _intern(root_ob, nm)       # the OBLIST's name lives on ROOT
+        name_atom = _intern(root_ob, nm)  # the OBLIST's name lives on ROOT
         putprop(interp, name_atom, obl, ob)
         putprop(interp, ob, obl, name_atom)
+
     # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
     # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
     # the era's shape (11.2.8): elements -1 (transcript LIST) and 0 (device
@@ -97,17 +101,17 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
         hidden cells are the transcript LIST (-1) and device info (0)."""
         st = [types.List([]), device_info] + [types.Fix(0) for _ in range(19)]
         ch = types.Vector(st).view(2).chtype("CHANNEL")
-        ch.set(1, types.Fix(number))            # 0 only for internal/closed
+        ch.set(1, types.Fix(number))  # 0 only for internal/closed
         ch.set(2, types.String(mode))
         for i, part in ((3, "INPUT"), (4, ">"), (5, "TTY"), (6, " ")):
-            ch.set(i, types.String(part))       # the name arguments ...
-            ch.set(i + 4, types.String(part))   # ... and the resolved names
-        ch.set(18, types.Fix(10))               # radix for FIX conversion
-        ch.set(19, types.String(""))            # buffer / internal sink
+            ch.set(i, types.String(part))  # the name arguments ...
+            ch.set(i + 4, types.String(part))  # ... and the resolved names
+        ch.set(18, types.Fix(10))  # radix for FIX conversion
+        ch.set(19, types.String(""))  # buffer / internal sink
         return ch
 
     def _lose(v=0):
-        return types.Fix(v).chtype("LOSE")      # an uninitialized era word
+        return types.Fix(v).chtype("LOSE")  # an uninitialized era word
 
     outchan = _tty_chan(1, "PRINT", _lose())
     # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
@@ -126,7 +130,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     inchan.set(16, types.List([]))
     interp.setg("OUTCHAN", outchan)
     interp.setg("INCHAN", inchan)
-    inchan._echopair = outchan          # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)
+    inchan._echopair = outchan  # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)
     # MDL's listener also binds OUTCHAN/INCHAN as LVALs (the current channels):
     # `.OUTCHAN` is read by tools (PPRINT/FINDATOM/...) and COLUMN's `<14 .OUTCHAN>`.
     # appendix 5: <SET OUTCHAN <SETG OUTCHAN ...>> -- the SAME channel object
@@ -146,17 +150,21 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # returns it -- the listener echoes an invisible character).  The atom is
     # made here; the assignment waits for the seam in _assign_null.
     from .subrs.oblist import get_oblist as _gob
+
     _root = _gob(interp, "ROOT")
     _null = _root.table.get("\x7f")
     if _null is None:
         _null = _root.table["\x7f"] = types.Atom("\x7f", None)
-    from .subrs.oblist import populate_errors, populate_decl_keywords
-    populate_errors(interp)              # appendix-4 names in the ERRORS oblist
-    populate_decl_keywords(interp)       # ANY/STRUCTURED/... shared from ROOT
+    from .subrs.oblist import populate_decl_keywords, populate_errors
+
+    populate_errors(interp)  # appendix-4 names in the ERRORS oblist
+    populate_decl_keywords(interp)  # ANY/STRUCTURED/... shared from ROOT
     from .subrs.nlibdb import populate_subr_addresses
-    populate_subr_addresses(interp)      # a SUBR's data part is its address
+
+    populate_subr_addresses(interp)  # a SUBR's data part is its address
     from .subrs.process import _init as _proc_init
-    _proc_init(interp)                   # THIS-PROCESS = <MAIN> (appendix-5)
+
+    _proc_init(interp)  # THIS-PROCESS = <MAIN> (appendix-5)
     # appendix-5 initial settings.  pymdl models a superset of the v55 (ITS) and
     # v105 (Tenex/TOPS-20) initial states, so we install the version-specific ones
     # from BOTH: SNM (the working sub-name; pymdl serves files under
@@ -167,8 +175,9 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # is already ^G^O^S from register_all.
     interp.setg("SNM", types.String(""))
     try:
-        from .reader import Reader as _Rdr
         from . import eval as _ev0
+        from .reader import Reader as _Rdr
+
         for _form in ('<ON "CHAR" ,QUITTER 8 0 ,INCHAN>', '<ON "IPC" ,IPC-HANDLER 1>'):
             _ev0.evaluate(interp, _Rdr(_form, interp).read())
     except Exception:
@@ -176,6 +185,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None,
     # load the authentic MDL package system (PACKAGE/ENTRY/USE/...) over the
     # bootstrap Python builtins; falls back to the builtins if it can't load
     from .pkgsys import install_package_system
+
     install_package_system(interp, after_npck=lambda ip: _assign_null(ip, _null))
     _intern_boot_globals(interp)
     _preload_environment(interp)
@@ -197,10 +207,11 @@ def _preload_environment(interp) -> None:
     working bare interpreter rather than no interpreter, and the on-demand
     autoload (pkgsys._dynamic_load) still covers PPRINT/EDIT if it does."""
     try:
+        from . import eval as _ev1
         from .mudbug import load_tool
         from .reader import Reader as _Rdr
-        from . import eval as _ev1
-        out, interp.out = getattr(interp, "out", None), None   # no /PP /FR& at boot
+
+        out, interp.out = getattr(interp, "out", None), None  # no /PP /FR& at boot
         try:
             for tool in ("PP", "EDIT"):
                 load_tool(interp, tool)
@@ -248,10 +259,19 @@ def _assign_null(interp, null_atom) -> None:
 # (which turns an error into a nested LISTEN rather than a Python exception the
 # resilient loader can skip) that left PPRINT undefined at level 2.
 _BOOT_ROOT_GLOBALS = (
-    "INCHAN", "OUTCHAN", "NULL", "NULL-OBLIST", "SNM", "THIS-PROCESS",
+    "INCHAN",
+    "OUTCHAN",
+    "NULL",
+    "NULL-OBLIST",
+    "SNM",
+    "THIS-PROCESS",
     # the §4.1 loader switches, set by pkgsys's scaffold
-    "L-ALWAYS-INQUIRE", "L-NO-DEFER", "L-NOISY", "L-SEARCH-PATH",
-    "L-TRANSLATIONS", "L-USE-DATFILE",
+    "L-ALWAYS-INQUIRE",
+    "L-NO-DEFER",
+    "L-NOISY",
+    "L-SEARCH-PATH",
+    "L-TRANSLATIONS",
+    "L-USE-DATFILE",
 )
 
 
@@ -268,14 +288,51 @@ _BOOT_ROOT_GLOBALS = (
 # vocabulary OBLISTs won an <OR> the game meant to win itself -- so the three
 # gates, not the list, are the argument that it is safe.
 _BOOT_ROOT_ATOMS = (
-    "AGC-FLAG", "BLOCKED", "BOOLEAN", "BREAKER", "BYTES1", "CALLER",
-    "COMMENT", "CORE-BLOCK", "DEAD", "DEV", "ELSE", "EVAL-WHEN", "EXPFLOAD",
-    "EXPSPLICE", "FEATURE?", "FEATURES", "GLUE", "GROUP-DUMP", "GROUP-LOAD",
-    "INTERNAL-RSUBR", "INTERNAL-RSUBR-TABLE", "INTERNAL-TYPE",
-    "INTERRUPT-HANDLER", "KEEP-FIXUPS", "L-INS", "L-OUTS", "LAST-OUT",
-    "NM1", "NM2", "OPT", "OPTIONAL", "PAGE-FIND", "PAGE-GIVE",
-    "PARSE-STRING", "PARSE-TABLE", "PGLUE", "PURE-PAGE-LOADER", "READ-TABLE",
-    "REDEFINE", "RESUMABLE", "RUNABLE", "RUNNING", "TENEX?", "TO", "Z",
+    "AGC-FLAG",
+    "BLOCKED",
+    "BOOLEAN",
+    "BREAKER",
+    "BYTES1",
+    "CALLER",
+    "COMMENT",
+    "CORE-BLOCK",
+    "DEAD",
+    "DEV",
+    "ELSE",
+    "EVAL-WHEN",
+    "EXPFLOAD",
+    "EXPSPLICE",
+    "FEATURE?",
+    "FEATURES",
+    "GLUE",
+    "GROUP-DUMP",
+    "GROUP-LOAD",
+    "INTERNAL-RSUBR",
+    "INTERNAL-RSUBR-TABLE",
+    "INTERNAL-TYPE",
+    "INTERRUPT-HANDLER",
+    "KEEP-FIXUPS",
+    "L-INS",
+    "L-OUTS",
+    "LAST-OUT",
+    "NM1",
+    "NM2",
+    "OPT",
+    "OPTIONAL",
+    "PAGE-FIND",
+    "PAGE-GIVE",
+    "PARSE-STRING",
+    "PARSE-TABLE",
+    "PGLUE",
+    "PURE-PAGE-LOADER",
+    "READ-TABLE",
+    "REDEFINE",
+    "RESUMABLE",
+    "RUNABLE",
+    "RUNNING",
+    "TENEX?",
+    "TO",
+    "Z",
 )
 
 
@@ -285,6 +342,7 @@ def _intern_boot_globals(interp) -> None:
     (pname, None) GVAL keeps resolving to it."""
     from .reader import _intern
     from .subrs.oblist import get_oblist
+
     root_ob = get_oblist(interp, "ROOT")
     for name in _BOOT_ROOT_GLOBALS + _BOOT_ROOT_ATOMS:
         _intern(root_ob, name)
@@ -296,15 +354,16 @@ def evaluate_str(text: str, interp: Interpreter | None = None):
     Reads interp-aware and one-form-at-a-time (read one, evaluate it, then read
     the next), so read-time ``%``/``%%`` see the globals an earlier form defined
     -- MDL's load order (ch17.1.1)."""
-    from .reader import _SKIP
-    from .env import RestoreTransfer
     from . import types as T
+    from .env import RestoreTransfer
+    from .reader import _SKIP
+
     interp = interp or new_interpreter()
     r = Reader(text, interp)
     result = None
     while not r.at_end():
         obj = r.read()
-        if obj is not _SKIP:                 # a top-level %%form contributes nothing
+        if obj is not _SKIP:  # a top-level %%form contributes nothing
             try:
                 result = evaluate(interp, obj)
             except RestoreTransfer:
@@ -318,9 +377,21 @@ def evaluate_str(text: str, interp: Interpreter | None = None):
 
 __all__ = [
     "types",
-    "read", "read_all", "Reader", "ReadError",
-    "unparse", "princ", "set_print_limit",
-    "Interpreter", "MDLError", "evaluate", "apply_evaluated",
-    "register_all", "new_interpreter", "evaluate_str", "seed_random",
-    "load_source", "LoadReport",
+    "read",
+    "read_all",
+    "Reader",
+    "ReadError",
+    "unparse",
+    "princ",
+    "set_print_limit",
+    "Interpreter",
+    "MDLError",
+    "evaluate",
+    "apply_evaluated",
+    "register_all",
+    "new_interpreter",
+    "evaluate_str",
+    "seed_random",
+    "load_source",
+    "LoadReport",
 ]

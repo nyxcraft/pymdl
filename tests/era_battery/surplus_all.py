@@ -25,23 +25,64 @@ transcript rather than answer it:
     somewhere else;
   * the session-enders errforms.SKIP already lists.
 """
+
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import errforms                                            # noqa: E402
+import errforms
 
 # a successful call would consume input, transfer control, or garble the
 # transcript -- the answer would be unreadable either way
 UNSAFE = {
-    "READ", "READB", "READCHR", "READSTRING", "TYI", "NEXTCHR", "PARSE-STRING",
-    "IMAGE", "PRINTB", "BUFOUT", "RESET", "ECHOPAIR", "TTYECHO",
-    "RETURN", "AGAIN", "GO", "ERRET", "RETRY", "UNWIND", "MAPLEAVE",
-    "MAPSTOP", "MAPRET", "LISTEN", "REP", "ERROR", "QUIT", "LOGOUT",
-    "OPEN", "OPEN-NR", "CLOSE", "RENAME", "FILECOPY", "FLOAD", "LOAD",
-    "SUBSTITUTE", "LINK", "BLOCK", "ENDBLOCK", "PACKAGE", "ENDPACKAGE",
-    "ON", "OFF", "ENABLE", "DISABLE", "RUNINT", "SLEEP", "HANG",
+    "READ",
+    "READB",
+    "READCHR",
+    "READSTRING",
+    "TYI",
+    "NEXTCHR",
+    "PARSE-STRING",
+    "IMAGE",
+    "PRINTB",
+    "BUFOUT",
+    "RESET",
+    "ECHOPAIR",
+    "TTYECHO",
+    "RETURN",
+    "AGAIN",
+    "GO",
+    "ERRET",
+    "RETRY",
+    "UNWIND",
+    "MAPLEAVE",
+    "MAPSTOP",
+    "MAPRET",
+    "LISTEN",
+    "REP",
+    "ERROR",
+    "QUIT",
+    "LOGOUT",
+    "OPEN",
+    "OPEN-NR",
+    "CLOSE",
+    "RENAME",
+    "FILECOPY",
+    "FLOAD",
+    "LOAD",
+    "SUBSTITUTE",
+    "LINK",
+    "BLOCK",
+    "ENDBLOCK",
+    "PACKAGE",
+    "ENDPACKAGE",
+    "ON",
+    "OFF",
+    "ENABLE",
+    "DISABLE",
+    "RUNINT",
+    "SLEEP",
+    "HANG",
 }
 
 _VARIADIC = ("TUPLE", "ARGS", "CALL")
@@ -72,7 +113,7 @@ def cases(doc=None):
             continue
         seen.add(name)
         n = max_arity(arglist.split())
-        if n is None:                     # variadic: nothing to exceed
+        if n is None:  # variadic: nothing to exceed
             continue
         yield "<%s%s>" % (name, "" * 0 + (" " + " ".join(["0"] * (n + 1))))
 

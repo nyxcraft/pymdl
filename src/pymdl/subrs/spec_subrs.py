@@ -6,15 +6,16 @@ binding mutators (UNASSIGN/MANIFEST/UNMANIFEST).
 
 Semantics follow docs/mdl/appendix-2-predefined-subroutines.md.
 """
+
 from __future__ import annotations
 
 import functools
 import math
 
+from .. import eval as _ev
 from .. import types as T
 from ..env import MDLError
 from ..printer import unparse
-from .. import eval as _ev
 from .registry import subr
 
 TRUE = T.Atom("T")
@@ -32,6 +33,7 @@ def _atom(args, who):
 
 
 # --- predicates ------------------------------------------------------------
+
 
 @subr("STRUCTURED?")
 def s_structuredp(interp, args):
@@ -71,9 +73,11 @@ def s_boundp(interp, args):
     a = _atom(args, "BOUND?")
     # 9.7.1: <BOUND? atom env> -- bound as of that ENVIRONMENT
     if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
-        return _bool(interp.bound_in_env(
-            a.name, args[1]._env_threshold,
-            owner=getattr(args[1], "_env_process", None)))
+        return _bool(
+            interp.bound_in_env(
+                a.name, args[1]._env_threshold, owner=getattr(args[1], "_env_process", None)
+            )
+        )
     # <BOUND? atom frame>: is the atom bound as seen from that FRAME (ch16/FRLVAL)
     if len(args) > 1 and _frame_act(args[1]) is not None:
         return _bool(_binding_index_at(interp, a.name, _frame_act(args[1])) is not None)
@@ -88,8 +92,9 @@ def s_boundp(interp, args):
     # 9.1: BOUND? is T if the atom has a binding frame (via an argument LIST or a
     # top-level SET) -- even if that binding is unassigned.  This is weaker than
     # ASSIGNED?, which also requires a value.
-    if getattr(interp, "_rmon_lval", False):     # ch21.8.9: BOUND? is a read reference
+    if getattr(interp, "_rmon_lval", False):  # ch21.8.9: BOUND? is a read reference
         from .interrupts import monitor_lval
+
         monitor_lval(interp, a.name, "BOUND?")
     return _bool(bool(interp.lvals.get(a.name)))
 
@@ -108,7 +113,7 @@ def s_legalp(interp, args):
     # into a PROG/REPEAT/FUNCTION that has returned (ch10.4).  Other pymdl values
     # never do (Python keeps them alive), so they are always legal.
     o = args[0] if args else None
-    if isinstance(o, T.Locative):                   # LOCD/LOCx: dead frame or gone slot
+    if isinstance(o, T.Locative):  # LOCD/LOCx: dead frame or gone slot
         return T.False_() if o.illegal() else TRUE
     act = getattr(o, "activation", None) or getattr(o, "_activation", None)
     if act is not None and getattr(act, "dead", False):
@@ -118,6 +123,7 @@ def s_legalp(interp, args):
 
 # --- binding mutators ------------------------------------------------------
 
+
 @subr("UNASSIGN")
 def s_unassign(interp, args):
     a = _atom(args, "UNASSIGN")
@@ -126,11 +132,15 @@ def s_unassign(interp, args):
         # (2026-08-17): <PROG ((ZD 1)) <UNASSIGN ZD 0>> is
         # SECOND-ARG-WRONG-TYPE UNASSIGN, where pymdl ignored it.
         from .control import _env_ok
+
         if not _env_ok(args[1]):
             raise _named_err("SECOND-ARG-WRONG-TYPE", "UNASSIGN")
     if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
-        interp.unbind_in_env(a.name, args[1]._env_threshold,   # 9.7.1: in that env
-                             owner=getattr(args[1], "_env_process", None))
+        interp.unbind_in_env(
+            a.name,
+            args[1]._env_threshold,  # 9.7.1: in that env
+            owner=getattr(args[1], "_env_process", None),
+        )
         return a
     stk = interp.lvals.get(a.name)
     if stk:
@@ -140,6 +150,7 @@ def s_unassign(interp, args):
         # parameter starts in (BOUND? stays true; a later SET refills the
         # same cell).  Popping the binding was pymdl-only behaviour.
         from ..env import UNASSIGNED
+
         stk[-1] = UNASSIGNED
     return a
 
@@ -177,6 +188,7 @@ def s_manifestp(interp, args):
 
 # --- structure ops ---------------------------------------------------------
 
+
 @subr("CONS")
 def s_cons(interp, args):
     new, lst = args[0], args[1]
@@ -212,7 +224,7 @@ def _sort_key(o):
     return (3, id(o))
 
 
-@subr("SORTX")      # the SUBR SORT calls the RSUBR SORTX (7.6.3.2); same behavior here
+@subr("SORTX")  # the SUBR SORT calls the RSUBR SORTX (7.6.3.2); same behavior here
 @subr("SORT")
 def s_sort(interp, args):
     """<SORT PRED KEY-STRUC [REC-LEN [KEY-OFFSET [OTHER-STRUC OTHER-LEN ...]]]>
@@ -230,19 +242,24 @@ def s_sort(interp, args):
     # omit its length (manual 7.6.3.2 example: <SORT <> ![..!] 1 0 .V>).
     pred = args[0]
     i = 1
-    key = args[i]; i += 1
+    key = args[i]
+    i += 1
     reclen = 1
     if i < len(args) and isinstance(args[i], T.Fix):
-        reclen = args[i].value; i += 1
+        reclen = args[i].value
+        i += 1
     keyoff = 0
     if i < len(args) and isinstance(args[i], T.Fix):
-        keyoff = args[i].value; i += 1
+        keyoff = args[i].value
+        i += 1
     others = []
     while i < len(args):
-        struc = args[i]; i += 1
+        struc = args[i]
+        i += 1
         rl = 1
         if i < len(args) and isinstance(args[i], T.Fix):
-            rl = args[i].value; i += 1
+            rl = args[i].value
+            i += 1
         others.append((struc, rl))
     # --- validation, faithful to the SLOSE* checks of authentic SORTX ---------
     # PRED must be TYPE FALSE (default radix sort) or applicable (shell sort).
@@ -254,17 +271,19 @@ def s_sort(interp, args):
     # KEY-OFFSET must lie within a record (0 <= off < REC-LEN).
     if keyoff < 0 or keyoff >= reclen:
         raise MDLError(_E_SORT_KEYOFF, T.Fix(keyoff))
+
     # Every structure must be PRIMTYPE VECTOR/UVECTOR/TUPLE (TUPLE is a VECTOR);
     # LISTs and non-structures are rejected, as in the WTYP path.
     def _check_struc(s):
         if not (isinstance(s, T._Seq) and s.primtype in ("VECTOR", "UVECTOR")):
             raise MDLError(_E_SORT_WRONGTYPE, s)
+
     _check_struc(key)
     for struc, _rl in others:
         _check_struc(struc)
 
     items = list(key.items)
-    if len(items) % reclen:                     # length not a whole # of records
+    if len(items) % reclen:  # length not a whole # of records
         raise MDLError(_E_SORT_NONINT, key)
     nrec = len(items) // reclen
     # All structures must hold the same number of records (rearranged in parallel).
@@ -313,14 +332,14 @@ def s_sort(interp, args):
         src = list(struc.items)
         out = []
         for r in recs:
-            out.extend(src[r * rl:(r + 1) * rl])
+            out.extend(src[r * rl : (r + 1) * rl])
         # tail (elements beyond whole records) stays put
-        out.extend(src[nrec * rl:])
+        out.extend(src[nrec * rl :])
         for idx, v in enumerate(out, start=1):
             struc.set(idx, v)
 
     reorder(key, reclen)
-    for struc, rl in others:           # all validated as sortable structures above
+    for struc, rl in others:  # all validated as sortable structures above
         reorder(struc, rl)
     return key
 
@@ -337,7 +356,8 @@ def s_rot(interp, args):
     (negative = right); returns a new WORD.  FROM is any PRIMTYPE WORD.  The
     rotation count is the low 8 bits of the amount, signed -- "(mod 256, says
     the hardware)"."""
-    from .builtins2 import word_val, make_word
+    from .builtins2 import make_word, word_val
+
     if getattr(args[0], "primtype", None) != "WORD":
         # the 55: FIRST-ARG-WRONG-TYPE ROT (2026-08-16), as for LSH
         e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("ROT"))
@@ -350,6 +370,7 @@ def s_rot(interp, args):
 
 
 # --- strings ---------------------------------------------------------------
+
 
 def _text(o):
     if isinstance(o, T.String):
@@ -373,29 +394,72 @@ def s_strcomp(interp, args):
 # VECTOR storage internally, so PRIMTYPE/TYPEPRIM/DECL key off its TYPE name
 # (see s_primtype and decl._obj_pt) to report TUPLE.
 _BUILTIN_PRIMTYPE = {
-    "FIX": "WORD", "FLOAT": "WORD", "CHARACTER": "WORD", "OFFSET": "OFFSET",
-    "SUBR": "WORD", "FSUBR": "WORD", "WORD": "WORD",
-    "BITS": "WORD", "TIME": "WORD", "TYPE-C": "WORD", "TYPE-W": "WORD",
-    "PCODE": "WORD", "PRIMTYPE-C": "WORD", "ILLEGAL": "WORD", "LOSE": "WORD",
-    "PYCODE": "WORD",           # a pycomp code slot -- the third code flavour
+    "FIX": "WORD",
+    "FLOAT": "WORD",
+    "CHARACTER": "WORD",
+    "OFFSET": "OFFSET",
+    "SUBR": "WORD",
+    "FSUBR": "WORD",
+    "WORD": "WORD",
+    "BITS": "WORD",
+    "TIME": "WORD",
+    "TYPE-C": "WORD",
+    "TYPE-W": "WORD",
+    "PCODE": "WORD",
+    "PRIMTYPE-C": "WORD",
+    "ILLEGAL": "WORD",
+    "LOSE": "WORD",
+    "PYCODE": "WORD",  # a pycomp code slot -- the third code flavour
     "UNBOUND": "WORD",
-    "LIST": "LIST", "FORM": "LIST", "FUNCTION": "LIST", "MACRO": "LIST",
-    "SEGMENT": "LIST", "FALSE": "LIST", "CLOSURE": "LIST", "DECL": "LIST",
+    "LIST": "LIST",
+    "FORM": "LIST",
+    "FUNCTION": "LIST",
+    "MACRO": "LIST",
+    "SEGMENT": "LIST",
+    "FALSE": "LIST",
+    "CLOSURE": "LIST",
+    "DECL": "LIST",
     "SPLICE": "LIST",
-    "VECTOR": "VECTOR", "TUPLE": "TUPLE", "CHANNEL": "VECTOR", "IHEADER": "VECTOR",
-    "HANDLER": "VECTOR", "RSUBR": "VECTOR", "RSUBR-ENTRY": "VECTOR", "TAG": "VECTOR",
-    "QUICK-RSUBR": "VECTOR", "QUICK-ENTRY": "VECTOR",
-    "UVECTOR": "UVECTOR", "OBLIST": "UVECTOR", "CODE": "UVECTOR",
-    "STRING": "STRING", "BYTES": "BYTES",
-    "ATOM": "ATOM", "LINK": "ATOM", "DISMISS": "ATOM",
-    "FRAME": "FRAME", "ACTIVATION": "FRAME", "ENVIRONMENT": "FRAME", "READA": "FRAME",
-    "ASOC": "ASOC", "PROCESS": "PROCESS", "STORAGE": "STORAGE", "TEMPLATE": "TEMPLATE",
+    "VECTOR": "VECTOR",
+    "TUPLE": "TUPLE",
+    "CHANNEL": "VECTOR",
+    "IHEADER": "VECTOR",
+    "HANDLER": "VECTOR",
+    "RSUBR": "VECTOR",
+    "RSUBR-ENTRY": "VECTOR",
+    "TAG": "VECTOR",
+    "QUICK-RSUBR": "VECTOR",
+    "QUICK-ENTRY": "VECTOR",
+    "UVECTOR": "UVECTOR",
+    "OBLIST": "UVECTOR",
+    "CODE": "UVECTOR",
+    "STRING": "STRING",
+    "BYTES": "BYTES",
+    "ATOM": "ATOM",
+    "LINK": "ATOM",
+    "DISMISS": "ATOM",
+    "FRAME": "FRAME",
+    "ACTIVATION": "FRAME",
+    "ENVIRONMENT": "FRAME",
+    "READA": "FRAME",
+    "ASOC": "ASOC",
+    "PROCESS": "PROCESS",
+    "STORAGE": "STORAGE",
+    "TEMPLATE": "TEMPLATE",
     # PICTURE is a release-55 built-in neither manual documents, but <ALLTYPES>
     # lists it and the 55 answers <TYPEPRIM PICTURE> = STORAGE (2026-08-16)
     "PICTURE": "STORAGE",
     "INTERNAL": "INTERNAL-TYPE",
-    "LOCD": "LOCD", "LOCL": "LOCL", "LOCV": "LOCV", "LOCU": "LOCU", "LOCS": "LOCS",
-    "LOCA": "LOCA", "LOCB": "LOCB", "LOCAS": "LOCAS", "LOCT": "LOCT", "LOCR": "LOCR",
+    "LOCD": "LOCD",
+    "LOCL": "LOCL",
+    "LOCV": "LOCV",
+    "LOCU": "LOCU",
+    "LOCS": "LOCS",
+    "LOCA": "LOCA",
+    "LOCB": "LOCB",
+    "LOCAS": "LOCAS",
+    "LOCT": "LOCT",
+    "LOCR": "LOCR",
 }
 
 
@@ -406,8 +470,7 @@ def s_typeprim(interp, args):
         # the 55: NON-ATOMIC-ARGUMENT, and it names the OBJECT as well as the
         # SUBR -- <TYPEPRIM 5> banners "NON-ATOMIC-ARGUMENT / 5 / TYPEPRIM"
         e = MDLError("NON-ATOMIC-ARGUMENT", a)
-        e._era_args = [T.Atom("NON-ATOMIC-ARGUMENT", "ERRORS"), a,
-                       T.Atom("TYPEPRIM")]
+        e._era_args = [T.Atom("NON-ATOMIC-ARGUMENT", "ERRORS"), a, T.Atom("TYPEPRIM")]
         raise e
     name = a.name
     if name in _BUILTIN_PRIMTYPE:
@@ -420,6 +483,7 @@ def s_typeprim(interp, args):
 
 
 # --- transcendental math (ch3; all return FLOAT) ---------------------------
+
 
 def _fnum(o, who):
     if isinstance(o, (T.Fix, T.Float)):
@@ -473,6 +537,7 @@ def s_rsubr_link(interp, args):
 # TYPE family (so TYPE?/APPLICABLE?/introspection and the manual examples work);
 # the pure/impure, CODE/PCODE, linking, and BINARY/NBIN/FBIN/fixup machinery has
 # no analog -- our host SUBRs already ARE the compiled form.
+
 
 @subr("RSUBR")
 def s_rsubr(interp, args):
@@ -543,12 +608,14 @@ def s_gc_mon(interp, args):
     down while one runs."""
     import gc as _pygc
     import time as _time
+
     prev = getattr(interp, "_gc_mon", T.False_())
     if not args:
         return prev
     interp._gc_mon = args[0]
     cb = getattr(interp, "_gc_mon_cb", None)
     if not T.is_false(args[0]) and cb is None:
+
         def _cb(phase, info):
             out = getattr(interp, "out", None)
             if out is None or getattr(interp, "_gc_explicit", False):
@@ -559,6 +626,7 @@ def s_gc_mon(interp, args):
             else:
                 dt = _time.monotonic() - getattr(interp, "_gc_t0", _time.monotonic())
                 out.write("MSGOUT %.3f\n" % dt)
+
         interp._gc_mon_cb = _cb
         _pygc.callbacks.append(_cb)
     elif T.is_false(args[0]) and cb is not None:
@@ -570,7 +638,8 @@ def s_gc_mon(interp, args):
     return prev
 
 
-from .registry import REGISTRY as _REG          # GC-MOND is the manual's (ch22.8) spelling
+from .registry import REGISTRY as _REG  # GC-MOND is the manual's (ch22.8) spelling
+
 _REG["GC-MOND"] = _REG["GC-MON"]
 
 
@@ -587,6 +656,7 @@ def s_freeze(interp, args):
     if pt not in ("VECTOR", "UVECTOR", "STRING", "BYTES"):
         raise MDLError("FREEZE needs a PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE", obj)
     from .type_ops import _shallow_copy
+
     return _shallow_copy(obj).chtype(pt)
 
 
@@ -601,10 +671,12 @@ def s_fload(interp, args):
     so in-source <FLOAD "PRIM NBIN"> etc. don't need it."""
     if getattr(interp, "_file_root", None) is None:
         return T.String("DONE")
-    from .system import _candidate_paths
     import os
+
     from .. import eval as _ev
     from ..reader import Reader
+    from .system import _candidate_paths
+
     paths = _candidate_paths(interp, args)
     path = next((p for p in paths if os.path.isfile(p)), None)
     if path is None:
@@ -619,6 +691,7 @@ def s_fload(interp, args):
     # under other names (MUDBUG;DFL CRUFT) are the same NBIN mechanism
     if path.lower().endswith(".nbin") or (raw and raw[0] >= 0o360):
         from .. import its36
+
         try:
             nbin_words = its36.decode(raw)
             data = "".join(its36.ascii_word(w) for w in nbin_words)
@@ -629,8 +702,9 @@ def s_fload(interp, args):
     # 11.7.2: FLOAD reads through a CHANNEL open on the file, bound as
     # .INCHAN while it loads -- so the file's own <PUT .INCHAN 18 8> makes
     # its later FIXes octal (the 55), and .INCHAN answers a CHANNEL there
-    from .system import _channel, _set_channel_names
     from .io import chan_radix
+    from .system import _channel, _set_channel_names
+
     ch = _channel()
     ch.set(1, T.Fix(1))
     ch.set(2, T.String("READ"))
@@ -658,17 +732,19 @@ def s_fload(interp, args):
                 # after a read error means the load would silently TRUNCATE --
                 # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
                 # lost this way, each costing a debugging round.  Fail loudly.
-                rest = data[r.i:]
+                rest = data[r.i :]
                 if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
                     raise MDLError(
                         "READ-ERROR-IN-FLOAD %s at %d: %s"
-                        % (os.path.basename(path), r.i, str(exc)[:80]))
+                        % (os.path.basename(path), r.i, str(exc)[:80])
+                    )
                 break
             ch._filepos = r.i
             _ev.evaluate(interp, obj)
     finally:
         interp.unbind("INCHAN", inbid)
-    from .embed import load_sidecar           # autodetect a <path>.py sidecar
+    from .embed import load_sidecar  # autodetect a <path>.py sidecar
+
     load_sidecar(interp, path)
     return T.String("DONE")
 
@@ -684,6 +760,7 @@ def s_printtype(interp, args):
     fresh GRITCH -> #FALSE)."""
     from .builtins2 import _register_how
     from .type_ops import _typeprim_of
+
     r = _register_how(interp, args, "_printtypes", ("PRINT",), "PRINTTYPE")
     if len(args) < 2 and T.is_false(r):
         tn = args[0].name
@@ -698,21 +775,35 @@ def s_valid_typep(interp, args):
     if not isinstance(a, T.Atom):
         # the 55: FIRST-ARG-WRONG-TYPE VALID-TYPE? (2026-08-16)
         e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("VALID-TYPE?"))
-        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"),
-                       T.Atom("VALID-TYPE?")]
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("VALID-TYPE?")]
         raise e
-    known = a.name in _BUILTIN_PRIMTYPE or a.name in interp.newtypes \
-        or a.name in ("SEGMENT", "TUPLE", "ASOC", "CHANNEL", "OBLIST",
-                      "ACTIVATION", "ENVIRONMENT", "FRAME", "PROCESS")
+    known = (
+        a.name in _BUILTIN_PRIMTYPE
+        or a.name in interp.newtypes
+        or a.name
+        in (
+            "SEGMENT",
+            "TUPLE",
+            "ASOC",
+            "CHANNEL",
+            "OBLIST",
+            "ACTIVATION",
+            "ENVIRONMENT",
+            "FRAME",
+            "PROCESS",
+        )
+    )
     # 6.4.2: #FALSE if not a type, else the same object <TYPE-C atom> returns.
-    return _make_type_c(interp, a.name, "TYPE-C", _type_code(interp, a.name)) \
-        if known else T.False_()
+    return (
+        _make_type_c(interp, a.name, "TYPE-C", _type_code(interp, a.name)) if known else T.False_()
+    )
 
 
 # --- TYPE-C / TYPE-W / PRIMTYPE-C (ch6.4.2 / ch19.5) -----------------------
 # Internal type codes for pure-program use.  All PRIMTYPE WORD; codes are
 # assigned per interpreter "run" (a fresh registry), which is the whole point --
 # NEWTYPE codes must be free to differ between runs.
+
 
 def _type_name_of(o):
     return o.name if isinstance(o, T.Atom) else getattr(o, "type_name", None)
@@ -736,12 +827,36 @@ def _primtype_of(interp, name):
 # handing out arbitrary codes instead, every type test in compiled code is
 # quietly false.  test_type_c_codes_match_the_marshaller pins the agreement.
 _TYPMAK_CODE = {
-    "LOSE": 0, "FIX": 1, "FLOAT": 2, "CHARACTER": 3, "SUBR": 5, "FSUBR": 6,
-    "TIME": 10, "LIST": 11, "FORM": 12, "SEGMENT": 13, "FUNCTION": 14,
-    "FALSE": 17, "DEFER": 18, "UVECTOR": 19, "OBLIST": 20, "VECTOR": 21,
-    "CHANNEL": 22, "TUPLE": 34, "FRAME": 37, "STRING": 38, "ATOM": 39,
-    "BYTES": 41, "ENVIRONMENT": 42, "ACTIVATION": 43, "ASOC": 44,
-    "WORD": 56, "RSUBR": 57, "CODE": 58, "BITS": 60, "DECL": 68,
+    "LOSE": 0,
+    "FIX": 1,
+    "FLOAT": 2,
+    "CHARACTER": 3,
+    "SUBR": 5,
+    "FSUBR": 6,
+    "TIME": 10,
+    "LIST": 11,
+    "FORM": 12,
+    "SEGMENT": 13,
+    "FUNCTION": 14,
+    "FALSE": 17,
+    "DEFER": 18,
+    "UVECTOR": 19,
+    "OBLIST": 20,
+    "VECTOR": 21,
+    "CHANNEL": 22,
+    "TUPLE": 34,
+    "FRAME": 37,
+    "STRING": 38,
+    "ATOM": 39,
+    "BYTES": 41,
+    "ENVIRONMENT": 42,
+    "ACTIVATION": 43,
+    "ASOC": 44,
+    "WORD": 56,
+    "RSUBR": 57,
+    "CODE": 58,
+    "BITS": 60,
+    "DECL": 68,
     # TENTER/TSPLIC/TPCODE were one too high here: mdlsave's census -- the one
     # that reads real era SAV images, and which agrees with every anchor above
     # (DEFER 18, VEC 21, ARGS 34, CHSTR 38, ATOM 39, WORD 56, CODE 58, DECL 68)
@@ -750,7 +865,9 @@ _TYPMAK_CODE = {
     # (72,,0), which this table used to read back as an RSUBR-ENTRY *vector*.
     # EXP-MAC's <TYPE? .ELE SPLICE> then missed, CUP PUTRESTed through the
     # non-list, and the code list went circular.
-    "RSUBR-ENTRY": 71, "SPLICE": 72, "PCODE": 73,      # TENTER/TSPLIC/TPCODE
+    "RSUBR-ENTRY": 71,
+    "SPLICE": 72,
+    "PCODE": 73,  # TENTER/TSPLIC/TPCODE
 }
 
 
@@ -851,9 +968,13 @@ def s_type_w(interp, args):
     name = _type_name_of(args[0])
     _maybe_newtype(interp, name, args, "TYPE-W")
     rh = args[2].value if len(args) > 2 and hasattr(args[2], "value") else 0
-    return _make_type_c(interp, name, "TYPE-W",
-                        (_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1)),
-                        right=rh & ((1 << 18) - 1))
+    return _make_type_c(
+        interp,
+        name,
+        "TYPE-W",
+        (_type_code(interp, name) << 18) | (rh & ((1 << 18) - 1)),
+        right=rh & ((1 << 18) - 1),
+    )
 
 
 @subr("PRIMTYPE-C")
@@ -876,15 +997,21 @@ def s_offset(interp, args):
     n = args[0]
     if not isinstance(n, T.Fix):
         raise MDLError("OFFSET needs a FIX index", n)
-    if len(args) < 2:                       # 14.8: <OFFSET fix pattern> -- both (the 55)
+    if len(args) < 2:  # 14.8: <OFFSET fix pattern> -- both (the 55)
         raise MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom("OFFSET"))
     return T.Offset(n.value, args[1])
 
 
 # --- locatives (chapter 12) ------------------------------------------------
 
-_AT_LOCTYPE = {"LIST": "LOCL", "VECTOR": "LOCV", "UVECTOR": "LOCU",
-               "STRING": "LOCS", "BYTES": "LOCB", "TUPLE": "LOCA"}
+_AT_LOCTYPE = {
+    "LIST": "LOCL",
+    "VECTOR": "LOCV",
+    "UVECTOR": "LOCU",
+    "STRING": "LOCS",
+    "BYTES": "LOCB",
+    "TUPLE": "LOCA",
+}
 
 
 @subr("LLOC")
@@ -897,6 +1024,7 @@ def s_lloc(interp, args):
         # The 55 checks it BEFORE the binding: <PROG ((ZE 1)) <LLOC ZE 0>> is
         # SECOND-ARG-WRONG-TYPE LLOC (2026-08-17).
         from .control import _env_ok
+
         if not _env_ok(args[1]):
             raise _named_err("SECOND-ARG-WRONG-TYPE", "LLOC")
     stk = interp.lvals.get(a.name)
@@ -911,19 +1039,18 @@ def s_lloc(interp, args):
         # 9.7/12.1.1: an ENVIRONMENT argument resolves the binding as of that
         # environment -- the same rule <LVAL atom env> uses, so the two agree
         from .. import eval as _ev
+
         t, ow = _ev._env_ref(interp, args[1])
         idx = interp._env_index(a.name, t, owner=ow) if t is not None else -1
         if idx < 0:
             e = MDLError("UNBOUND-VARIABLE", a)
-            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a,
-                           T.Atom("LLOC")]
+            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a, T.Atom("LLOC")]
             raise e
     elif len(args) > 1 and _frame_act(args[1]) is not None:
         idx = _binding_index_at(interp, a.name, _frame_act(args[1]))
         if idx is None:
             e = MDLError("UNBOUND-VARIABLE", a)
-            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a,
-                           T.Atom("LLOC")]
+            e._era_args = [T.Atom("UNBOUND-VARIABLE", "ERRORS"), a, T.Atom("LLOC")]
             raise e
     else:
         idx = len(stk) - 1
@@ -960,6 +1087,7 @@ def s_at(interp, args):
     if len(args) > 1:
         if isinstance(args[1], T.Offset):
             from ..decl import matches
+
             if args[1].decl is not None and not matches(interp, struc, args[1].decl):
                 raise MDLError("ARG-WRONG-TYPE", struc)
             n = args[1].index
@@ -971,7 +1099,7 @@ def s_at(interp, args):
         raise MDLError(f"AT index {n} out of range", struc)
     loctype = _AT_LOCTYPE.get(struc.primtype, "LOCV")
     if getattr(struc, "type_name", None) == "TUPLE":
-        loctype = "LOCA"                     # 12.1.1: a TUPLE's is a LOCA (the 55)
+        loctype = "LOCA"  # 12.1.1: a TUPLE's is a LOCA (the 55)
     return T.Locative("struct", struc, n, loctype)
 
 
@@ -996,6 +1124,7 @@ def s_setloc(interp, args):
         if isinstance(cont, T.String) and not isinstance(val, T.Character):
             raise MDLError("THIRD-ARG-WRONG-TYPE", val)
         from .struc import uniform_store_check
+
         uniform_store_check(cont, val)
     return loc.write(val)
 
@@ -1006,6 +1135,7 @@ def s_locativep(interp, args):
 
 
 # --- printing measure ------------------------------------------------------
+
 
 @subr("FLATSIZE")
 def s_flatsize(interp, args):
@@ -1026,15 +1156,14 @@ def s_flatsize(interp, args):
     radix = args[2].value if len(args) > 2 else 10
     if mx is not None:
         from ..printer import measure
-        n = measure(obj, radix, mx)          # never renders past mx
+
+        n = measure(obj, radix, mx)  # never renders past mx
         return T.False_() if n is None else T.Fix(n)
     return T.Fix(len(unparse(obj, radix)))
 
 
-
-
-
 # --- manual-fidelity additions (ch7/12/14) ---------------------------------
+
 
 @subr("MONAD?")
 def s_monadp(interp, args):
@@ -1044,7 +1173,7 @@ def s_monadp(interp, args):
         return T.False_() if len(o.value) > 0 else T.Atom("T")
     if isinstance(o, T._Seq):
         return T.False_() if o.length() > 0 else T.Atom("T")
-    return T.Atom("T")                       # FIX/FLOAT/ATOM/CHARACTER/... -> monad
+    return T.Atom("T")  # FIX/FLOAT/ATOM/CHARACTER/... -> monad
 
 
 @subr("UTYPE")
@@ -1054,11 +1183,11 @@ def s_utype(interp, args):
     if isinstance(uv, T.Uvector):
         if uv.length() > 0:
             return T.Atom(uv.nth(1).type_name)
-        ut = getattr(uv, "_utype", None)     # IUVECTOR-set type, if any
+        ut = getattr(uv, "_utype", None)  # IUVECTOR-set type, if any
         if ut:
             return T.Atom(ut)
     if getattr(uv, "type_name", None) == "OBLIST":
-        return T.Atom("LIST")                # 15.1: a UVECTOR of LISTs (the 55)
+        return T.Atom("LIST")  # 15.1: a UVECTOR of LISTs (the 55)
     raise MDLError("UTYPE needs a UVECTOR with a determinable element type", uv)
 
 
@@ -1083,6 +1212,7 @@ def s_declp(interp, args):
     unlike the interpreter's runtime SET/arg enforcement, which stays shallow for
     speed (the 14.2 "excessive checking time" note)."""
     from ..decl import matches
+
     # 14.1: a PATTERN is an ATOM, a FORM, or the SEGMENT form of one
     # (<DECL? '[1 2.0] '!<VECTOR FIX FLOAT>> is T).  A malformed one is an
     # ERROR, not
@@ -1090,17 +1220,20 @@ def s_declp(interp, args):
     # BAD-TYPE-SPECIFICATION / DECL-ELEMENT-NOT-FORM-OR-ATOM / (1 2) / DECL?,
     # where pymdl said #FALSE and hid the mistake.
     pat = args[1] if len(args) > 1 else None
-    if not (isinstance(pat, T.Atom)
-            or getattr(pat, "type_name", None) in ("FORM", "SEGMENT")):
+    if not (isinstance(pat, T.Atom) or getattr(pat, "type_name", None) in ("FORM", "SEGMENT")):
         # never put a Python None in a banner: PRINTing one is an
         # AttributeError inside the listener's error report, which killed the
         # session outright (2026-08-17).  argcheck answers the no-PATTERN case
         # first now, so this only guards the path.
-        e = MDLError("BAD-TYPE-SPECIFICATION", pat if pat is not None
-                     else T.False_())
-        e._era_args = [T.Atom("BAD-TYPE-SPECIFICATION", "ERRORS"),
-                       T.Atom("DECL-ELEMENT-NOT-FORM-OR-ATOM", "ERRORS")] + \
-                      ([pat] if pat is not None else []) + [T.Atom("DECL?")]
+        e = MDLError("BAD-TYPE-SPECIFICATION", pat if pat is not None else T.False_())
+        e._era_args = (
+            [
+                T.Atom("BAD-TYPE-SPECIFICATION", "ERRORS"),
+                T.Atom("DECL-ELEMENT-NOT-FORM-OR-ATOM", "ERRORS"),
+            ]
+            + ([pat] if pat is not None else [])
+            + [T.Atom("DECL?")]
+        )
         raise e
     saved = getattr(interp, "decl_deep", False)
     interp.decl_deep = True

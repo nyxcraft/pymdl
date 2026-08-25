@@ -4,6 +4,7 @@ Both sides run their real listener, so both print real banners; a PRINC
 marker between probes makes the output splittable even when a form succeeds.
 Usage:  python3 errsweep.py forms.txt
 """
+
 import os
 import pty
 import re
@@ -25,13 +26,16 @@ def _banners(text, n):
     for i in range(n):
         a = text.find(MARK % i)
         b = text.find(MARK % (i + 1))
-        chunk = text[a + len(MARK % i):(b if b > 0 else len(text))]
-        lines = [l.strip() for l in chunk.splitlines() if l.strip()]
-        lines = [l for l in lines if "LISTENING-AT-LEVEL" not in l
-                 and not l.startswith("<") and not l.startswith("@@")]
+        chunk = text[a + len(MARK % i) : (b if b > 0 else len(text))]
+        lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
+        lines = [
+            ln
+            for ln in lines
+            if "LISTENING-AT-LEVEL" not in ln and not ln.startswith("<") and not ln.startswith("@@")
+        ]
         if "*ERROR*" in lines:
             j = lines.index("*ERROR*")
-            out.append(" ".join(lines[j + 1:]))
+            out.append(" ".join(lines[j + 1 :]))
         else:
             out.append("VALUE " + " ".join(lines))
     return out
@@ -44,7 +48,9 @@ def era(forms):
     script += '<PRINC "%s">\033' % (MARK % len(forms))
     out = subprocess.run(
         [APSIM, "-u", "its", "-p", "u36", "-f", "pdump", IMAGE],
-        input=script.encode("latin-1"), capture_output=True, timeout=900,
+        input=script.encode("latin-1"),
+        capture_output=True,
+        timeout=900,
         env=dict(os.environ, APSIM_ITS_ROOT=ITS, APSIM_ILIMIT="4000000000"),
     ).stdout.decode("latin-1")
     return _banners(out, len(forms))
@@ -53,9 +59,15 @@ def era(forms):
 def pymdl(forms):
     master, slave = pty.openpty()
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), TERM="dumb")
-    p = subprocess.Popen([sys.executable, "-m", "pymdl.repl"], stdin=slave,
-                         stdout=slave, stderr=slave, cwd=ROOT, env=env,
-                         close_fds=True)
+    p = subprocess.Popen(
+        [sys.executable, "-m", "pymdl.repl"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        cwd=ROOT,
+        env=env,
+        close_fds=True,
+    )
     os.close(slave)
 
     def drain(t):
@@ -108,7 +120,7 @@ def _norm(banner):
 
 
 if __name__ == "__main__":
-    forms = [l.rstrip("\n") for l in open(sys.argv[1]) if l.strip()]
+    forms = [ln.rstrip("\n") for ln in open(sys.argv[1]) if ln.strip()]
     e, m = era(forms), pymdl(forms)
     bad = 0
     for f, x, y in zip(forms, e, m):

@@ -4,12 +4,8 @@ The interrupt subsystem (HANDLER/EVENT/ON/OFF/DISMISS/INT-LEVEL) and lexical
 blocking (BLOCK/ENDBLOCK) are stubbed enough to let the world files load and run;
 faithful interrupt semantics and a real search-path are later work.
 """
-from __future__ import annotations
 
-from .. import types as T
-from ..env import MDLError
-from .registry import subr
-from .oblist import get_oblist, Oblist
+from __future__ import annotations
 
 # the shipped system library.  ONE library under two names -- PS:<MDLLIB> on
 # Tenex, LIBMUD; on ITS, which is what npck's default L-SEARCH-PATH names --
@@ -23,14 +19,21 @@ from .oblist import get_oblist, Oblist
 # It is era material now, kept and read as such with the rest of the era
 # corpus rather than shipped as this installation's library.
 import os as _os
-_MDLLIB = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
-                        "mdl", "mdllib")
+
+from .. import types as T
+from ..env import MDLError
+from .oblist import Oblist, get_oblist
+from .registry import subr
+
+_MDLLIB = _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "mdl", "mdllib"
+)
 _LIBMUD = _os.path.join(_os.path.dirname(_MDLLIB), "libmud")
 # MPROG; -- where pymdl's own library-package SOURCES live (the era kept its
 # MDL programs there too, and npck's default L-SEARCH-PATH names it).  The
 # library directory holds only INSTALLED COPIES, which the build produces.
 _MPROG = _os.path.join(_os.path.dirname(_MDLLIB), "mprog")
-_MDL_ROOT = _os.path.dirname(_MDLLIB)          # the ITS "disk": snames live here
+_MDL_ROOT = _os.path.dirname(_MDLLIB)  # the ITS "disk": snames live here
 _MUDBUG_HELP = _os.path.join(_os.path.dirname(_MDLLIB), "mudbug", "help")
 
 
@@ -38,6 +41,7 @@ _MUDBUG_HELP = _os.path.join(_os.path.dirname(_MDLLIB), "mudbug", "help")
 
 
 # --- lexical blocking (search path) ----------------------------------------
+
 
 @subr("BLOCK")
 def s_block(interp, args):
@@ -51,8 +55,9 @@ def s_block(interp, args):
     path = args[0] if args else None
     # the 55 checks it: <BLOCK 5> is FIRST-ARG-WRONG-TYPE BLOCK (2026-08-16),
     # where pymdl fell back to the default path and carried on
-    if not (isinstance(path, Oblist)
-            or any(isinstance(o, Oblist) for o in getattr(path, "items", []))):
+    if not (
+        isinstance(path, Oblist) or any(isinstance(o, Oblist) for o in getattr(path, "items", []))
+    ):
         e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("BLOCK"))
         e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("BLOCK")]
         raise e
@@ -62,9 +67,8 @@ def s_block(interp, args):
         val = path
     else:
         obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
-        val = path if obs else T.List([get_oblist(interp, "INITIAL"),
-                                       get_oblist(interp, "ROOT")])
-    interp.bind("OBLIST", val)            # rebind .OBLIST (pushed; ENDBLOCK pops)
+        val = path if obs else T.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")])
+    interp.bind("OBLIST", val)  # rebind .OBLIST (pushed; ENDBLOCK pops)
     return val
 
 
@@ -72,10 +76,9 @@ def s_block(interp, args):
 def s_endblock(interp, args):
     """<ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK> and
     return the resultant (now-current) .OBLIST (15.6)."""
-    if args:                                   # the 55 takes none
+    if args:  # the 55 takes none
         e = MDLError("TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom("ENDBLOCK"))
-        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"),
-                       T.Atom("ENDBLOCK")]
+        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"), T.Atom("ENDBLOCK")]
         raise e
     interp.unbind("OBLIST")
     try:
@@ -85,6 +88,7 @@ def s_endblock(interp, args):
 
 
 # --- misc system -----------------------------------------------------------
+
 
 @subr("RESET")
 def s_reset(interp, args):
@@ -99,27 +103,40 @@ def s_reset(interp, args):
     if getattr(ch, "type_name", "") != "CHANNEL":
         return ch if ch is not None else T.False_()
     if getattr(ch, "_era_store", None) is not None:
-        ch._wordpos = 0                     # the word store stays live (nlup's
-        return ch                           # GROW-ALLOC RESETs around a PRINTB)
-    special = any(getattr(ch, a, None) is not None
-                  for a in ("_int_read", "_int_write", "_sty", "_net_sock"))
+        ch._wordpos = 0  # the word store stays live (nlup's
+        return ch  # GROW-ALLOC RESETs around a PRINTB)
+    special = any(
+        getattr(ch, a, None) is not None for a in ("_int_read", "_int_write", "_sty", "_net_sock")
+    )
     mode = ch.nth(2)
     fn1 = ch.nth(3)
-    names = [s if isinstance(s, T.String) else T.String("")
-             for s in (ch.nth(i) for i in (3, 4, 5, 6))]   # positional: keep ""s
-    if (not special and isinstance(mode, T.String)
-            and isinstance(fn1, T.String) and fn1.value):
+    names = [
+        s if isinstance(s, T.String) else T.String("") for s in (ch.nth(i) for i in (3, 4, 5, 6))
+    ]  # positional: keep ""s
+    if not special and isinstance(mode, T.String) and isinstance(fn1, T.String) and fn1.value:
         res = s_open(interp, [mode] + names)
         if isinstance(res, T.False_):
             return res
-        for a in ("_filedata", "_filepos", "_wbuf", "_wpos", "_wpath",
-                  "_binary", "_eof", "_era_store", "_era_words", "_wordpos",
-                  "_rpath", "_nbin_words", "_nlib_store"):
+        for a in (
+            "_filedata",
+            "_filepos",
+            "_wbuf",
+            "_wpos",
+            "_wpath",
+            "_binary",
+            "_eof",
+            "_era_store",
+            "_era_words",
+            "_wordpos",
+            "_rpath",
+            "_nbin_words",
+            "_nlib_store",
+        ):
             if a in ch.__dict__:
                 del ch.__dict__[a]
             if a in res.__dict__:
                 ch.__dict__[a] = res.__dict__[a]
-        for i in list(range(1, 3)) + list(range(7, 20)):   # all but the name slots
+        for i in list(range(1, 3)) + list(range(7, 20)):  # all but the name slots
             if i <= res.length():
                 ch.set(i, res.nth(i))
         chans = interp.__dict__.setdefault("_channels", [])
@@ -130,7 +147,7 @@ def s_reset(interp, args):
     if getattr(ch, "_filedata", None) is not None:
         ch._filepos = 0
     elif not special and getattr(ch, "_wbuf", None) is not None:
-        ch._wbuf[:] = []                    # nameless output: start over (11.7.7)
+        ch._wbuf[:] = []  # nameless output: start over (11.7.7)
         ch._wpos = 0
     return ch
 
@@ -140,6 +157,7 @@ def s_file_exists(interp, args):
     """<FILE-EXISTS? name1 name2 dev snm> — T if the named file exists under the
     file root, else #FALSE (reason status) (ch11.2.4)."""
     import os
+
     for c in _candidate_paths(interp, args):
         if os.path.isfile(c):
             return T.Atom("T")
@@ -158,8 +176,7 @@ def s_chanlist(interp, args):
             continue
         if getattr(c, "type_name", "") == "CHANNEL" and not any(x is c for x in tty):
             tty.append(c)
-    rest = [c for c in getattr(interp, "_channels", [])
-            if not any(x is c for x in tty)]
+    rest = [c for c in getattr(interp, "_channels", []) if not any(x is c for x in tty)]
     return T.List(tty + rest)
 
 
@@ -170,6 +187,7 @@ def s_rename(interp, args):
     (UN-DFL renames its scratch over the edited source); returns T or #FALSE
     (reason status) (ch11.7.9)."""
     import os
+
     parts = list(args)
     if parts and getattr(parts[0], "type_name", "") == "CHANNEL":
         ch = parts[0]
@@ -182,36 +200,36 @@ def s_rename(interp, args):
         # naming, replace the existing fn1.* file (UN-DFL's default filename)
         if any(s.value == ">" for s in strs) and not os.path.isfile(new):
             import glob
+
             base = strs[0].value if strs else ""
-            hits = sorted(glob.glob(os.path.join(os.path.dirname(new) or ".",
-                                                 base + ".*")))
+            hits = sorted(glob.glob(os.path.join(os.path.dirname(new) or ".", base + ".*")))
             if len(hits) == 1:
                 new = hits[0]
         os.makedirs(os.path.dirname(new) or ".", exist_ok=True)
         try:
             if os.path.isfile(old) and old != new:
-                os.replace(old, new)          # already-flushed content moves too
+                os.replace(old, new)  # already-flushed content moves too
         except OSError as e:
             return T.False_([T.String(str(e)), T.Fix(0)])
-        ch._wpath = new                       # CLOSE/BUFOUT now flush to the new name
-        _set_channel_names(interp, ch, [p for p in parts[1:]
-                                        if isinstance(p, T.String)], new)
+        ch._wpath = new  # CLOSE/BUFOUT now flush to the new name
+        _set_channel_names(interp, ch, [p for p in parts[1:] if isinstance(p, T.String)], new)
         return T.Atom("T")
-    to_i = next((i for i, a in enumerate(parts)
-                 if isinstance(a, T.Atom) and a.name == "TO"), None)
+    to_i = next((i for i, a in enumerate(parts) if isinstance(a, T.Atom) and a.name == "TO"), None)
+
     def resolve(specs):
         cands = _candidate_paths(interp, [p for p in specs if isinstance(p, T.String)])
         return cands[0] if cands else None
+
     fail = lambda why: T.False_([T.String(why), T.Fix(0)])
     try:
-        if to_i is not None:                              # (a) rename old -> new
-            old, new = resolve(parts[:to_i]), resolve(parts[to_i + 1:])
+        if to_i is not None:  # (a) rename old -> new
+            old, new = resolve(parts[:to_i]), resolve(parts[to_i + 1 :])
             if not (old and new and os.path.isfile(old)):
                 return fail("rename: source not found")
             os.makedirs(os.path.dirname(new) or ".", exist_ok=True)
             os.rename(old, new)
             return T.Atom("T")
-        path = resolve(parts)                             # (b) delete
+        path = resolve(parts)  # (b) delete
         if not (path and os.path.isfile(path)):
             return fail("rename: file not found")
         os.remove(path)
@@ -228,13 +246,15 @@ def s_bufout(interp, args):
     store = getattr(ch, "_era_store", None)
     if store is not None and getattr(ch, "_wpath", None):
         from .. import its36
+
         with open(ch._wpath, "wb") as f:
             f.write(its36.encode([x.value for x in store if isinstance(x, T.Fix)]))
         return ch
     wbuf = getattr(ch, "_wbuf", None)
     if wbuf is not None and getattr(ch, "_wpath", None):
         if any(isinstance(x, int) for x in wbuf):
-            from .. import its36            # NBIN mixed text/binary stream
+            from .. import its36  # NBIN mixed text/binary stream
+
             with open(ch._wpath, "wb") as f:
                 f.write(its36.encode(its36.pack_stream(wbuf)))
         else:
@@ -252,8 +272,7 @@ def s_xuname(interp, args):
     """<XUNAME> -> the job's ACCOUNTING name (ch23.2).  On ITS it is normally
     the same as the uname and is set alongside it by LOGIN, so it follows
     _xuname when a login set one, else the uname, else the default."""
-    return T.String(getattr(interp, "_xuname", None)
-                    or getattr(interp, "_uname", "player"))
+    return T.String(getattr(interp, "_xuname", None) or getattr(interp, "_uname", "player"))
 
 
 @subr("TTYECHO")
@@ -272,6 +291,7 @@ def s_ttyecho(interp, args):
     if fd is None and len(args) > 1:
         try:
             import sys
+
             if sys.stdin.isatty():
                 fd = sys.stdin.fileno()
         except Exception:
@@ -282,6 +302,7 @@ def s_ttyecho(interp, args):
     if fd is not None and len(args) > 1 and not getattr(interp, "_tty_session", False):
         try:
             import termios
+
             attrs = termios.tcgetattr(fd)
             if T.is_false(args[1]):
                 attrs[3] &= ~termios.ECHO
@@ -333,7 +354,7 @@ def s_squoze(interp, args):
             d = 0
         v = v * 40 + d
     if len(args) > 1 and isinstance(args[1], T.Fix):
-        v |= (args[1].value & 0xF) << 32       # DDT flag bits
+        v |= (args[1].value & 0xF) << 32  # DDT flag bits
     return T.Fix(v)
 
 
@@ -347,6 +368,7 @@ def s_squota(interp, args):
     non-special atom here first, and only a FALSE lets opcodes and registers
     fall through to their OP-package GVALs."""
     from .nlibdb import _squoze_table
+
     key = args[0] if args else T.False_()
     if isinstance(key, T.Atom):
         name = key.name
@@ -354,13 +376,13 @@ def s_squota(interp, args):
         name = key.value
     elif isinstance(key, T.Fix) or getattr(key, "primtype", None) == "WORD":
         w = getattr(key, "value", 0) & ((1 << 32) - 1)
-        v = _squoze_table(interp).get(w) if w else None    # 0 = the empty name
+        v = _squoze_table(interp).get(w) if w else None  # 0 = the empty name
         return T.Fix(v) if v is not None else T.False_()
     else:
         return T.False_()
     if not name:
         return T.False_()
-    w = 0                                       # encode the name to its squoze
+    w = 0  # encode the name to its squoze
     for c in name.upper().ljust(6)[:6]:
         d = _SQUOZE_CHARS.find(c)
         if d < 0:
@@ -466,7 +488,7 @@ def s_hack_name(interp, args):
     nm = getattr(a, "name", None)
     if nm is None and getattr(a, "type_name", None) in ("RSUBR", "RSUBR-ENTRY"):
         try:
-            slot = a.nth(1)                   # [code name decl]
+            slot = a.nth(1)  # [code name decl]
             return slot if isinstance(slot, T.Atom) else T.Atom(str(slot))
         except Exception:
             return T.False_()
@@ -481,6 +503,7 @@ def s_mudref_printer(interp, args):
     print a MUDREF word as its interpreter-symbol name when it matches a
     SQUOTA stand-in address, else as the octal word."""
     from .io import _emit
+
     w = args[0] if args else T.Fix(0)
     v = getattr(w, "value", 0)
     for name, addr in interp.__dict__.get("_squota_tab", {}).items():
@@ -501,21 +524,22 @@ def _opcs_table(interp):
     if tab is not None:
         return tab
     import os
+
     tab = {}
     paths = _candidate_paths(interp, [T.String("PS:<COMPIL>OPS.VEC")])
     path = next((p for p in paths if os.path.isfile(p)), None)
     if path is not None:
         from .. import its36
+
         try:
             ws = its36.decode(open(path, "rb").read())
         except Exception:
             ws = []
         for i in range(0, len(ws) - 1, 2):
-            nm = "".join(chr(((ws[i] >> (30 - 6 * k)) & 0o77) + 0o40)
-                         for k in range(6)).strip()
+            nm = "".join(chr(((ws[i] >> (30 - 6 * k)) & 0o77) + 0o40) for k in range(6)).strip()
             if nm:
                 tab.setdefault(nm, ws[i + 1])
-    if not tab:                                  # no OPS.VEC: use the OP oblist
+    if not tab:  # no OPS.VEC: use the OP oblist
         ob = getattr(interp, "oblists", {}).get("OP")
         for nm, atom in list(getattr(ob, "table", {}).items()) if ob else ():
             try:
@@ -607,6 +631,7 @@ def s_begin_mhack(interp, args):
     interp.set_lval("READ-TABLE", rt)
     rt.set(ord("|") + 1, interp.gval("MUDREFIN"))
     from .spec_subrs import s_printtype
+
     s_printtype(interp, [T.Atom("MUDREF"), interp.gval("MUDREF-PRINTER")])
     return T.Atom("T")
 
@@ -644,6 +669,7 @@ def s_xjname(interp, args):
 
 # --- exits (ch23.3): no superior process here, so these report failure ---------
 
+
 @subr("LOGOUT")
 def s_logout(interp, args):
     """<LOGOUT> -- only succeeds for a top-level/disowned process; pymdl is not,
@@ -674,21 +700,23 @@ def s_demsig(interp, args):
     name = args[0].value if args and isinstance(args[0], T.String) else None
     cb = (getattr(interp, "daemons", None) or {}).get(name)
     if cb is None:
-        if getattr(interp, "demsig_strict", False):    # dev: catch un-wired daemons
-            raise MDLError("DEMSIG: no daemon registered (interp.daemons)", args[0]
-                           if args else T.False_())
+        if getattr(interp, "demsig_strict", False):  # dev: catch un-wired daemons
+            raise MDLError(
+                "DEMSIG: no daemon registered (interp.daemons)", args[0] if args else T.False_()
+            )
         return T.False_()
-    if T.is_applicable(cb):                     # an MDL applicable registered as a daemon
+    if T.is_applicable(cb):  # an MDL applicable registered as a daemon
         from .. import eval as _ev
+
         _ev.apply_evaluated(interp, cb, [])
-    elif callable(cb):                          # a Python callback
+    elif callable(cb):  # a Python callback
         cb(interp, name)
     return T.Atom("T")
 
 
 @subr("GET-NAME")
 def s_get_name(interp, args):
-    return T.False_()           # fall back to XUNAME in START
+    return T.False_()  # fall back to XUNAME in START
 
 
 @subr("GETSYS")
@@ -699,6 +727,7 @@ def s_getsys(interp, args):
 # --- ch22 storage management ------------------------------------------------
 # pymdl's storage manager IS Python's collector, so these SUBRs act on it for
 # real.  The storage unit is a Python heap object/block, not a PDP-10 word.
+
 
 @subr("GC")
 def s_gc(interp, args):
@@ -713,6 +742,7 @@ def s_gc(interp, args):
     release 55 printed GOUT bare)."""
     import gc as _pygc
     import time as _time
+
     _gc_account(interp)
     if args and isinstance(args[0], T.Fix):
         interp._gc_min = args[0].value
@@ -721,7 +751,7 @@ def s_gc(interp, args):
     interp._gc_user_count = getattr(interp, "_gc_user_count", 0) + 1
     mon = not T.is_false(getattr(interp, "_gc_mon", T.False_()))
     out = getattr(interp, "out", None)
-    interp._gc_explicit = True          # the monitor callback stands down
+    interp._gc_explicit = True  # the monitor callback stands down
     try:
         if mon and out is not None:
             out.write("GIN USER CALLED- GC \n")
@@ -735,6 +765,7 @@ def s_gc(interp, args):
     # occurrence NOW (the 55 runs an <ON "GC" ...> handler before <GC>
     # returns), not at the next EVAL poll
     from .interrupts import _drain_gc
+
     _drain_gc(interp)
     return T.Fix(n)
 
@@ -747,8 +778,16 @@ def s_bloat(interp, args):
     second-line arguments permanently set the GC parameters.  Returns the free
     movable storage now guaranteed available."""
     vals = [a.value if isinstance(a, T.Fix) else 0 for a in args]
-    params = ("_gc_min", "_gc_plcl", "_gc_pglb", "_gc_ptyp",
-              "_gc_imp", "_gc_pur", "_gc_dpstk", "_gc_dstk")
+    params = (
+        "_gc_min",
+        "_gc_plcl",
+        "_gc_pglb",
+        "_gc_ptyp",
+        "_gc_imp",
+        "_gc_pur",
+        "_gc_dpstk",
+        "_gc_dstk",
+    )
     for name, v in zip(params, vals[7:]):
         setattr(interp, name, v)
     # NOTE `_gc_dpstk` is RECORDED and not reported: the era's internal stack
@@ -773,7 +812,7 @@ def _purify_mark(interp, obj):
         seen.add(id(v))
         if isinstance(v, (T._Seq, T.String)):
             T._PURE_STORES[id(v.store)] = v.store
-            if isinstance(v, T._ConsList):        # follow PUTREST-linked spines
+            if isinstance(v, T._ConsList):  # follow PUTREST-linked spines
                 node, hops = v, 0
                 while isinstance(node, T._ConsList) and not node._empty():
                     T._PURE_STORES[id(node.store)] = node.store
@@ -799,7 +838,7 @@ def s_purify(interp, args):
     for a in args:
         if isinstance(a, (T.Process, T.Locative, T.Asoc)):
             raise MDLError("PURIFY: argument of PRIMTYPE PROCESS/LOCD/ASOC", a)
-        if getattr(a, "_activation", None) is not None:   # a stack TUPLE
+        if getattr(a, "_activation", None) is not None:  # a stack TUPLE
             raise MDLError("PURIFY: argument lives on the control stack", a)
     for a in args:
         _purify_mark(interp, a)
@@ -841,8 +880,8 @@ def s_hasher(interp, args):
     c = T.float_to_word(3.1457)
     for ch in text:
         d = ord(ch) & 0x7F
-        c ^= d << 18                       # TSC: complement under the swapped char
-        r = (d & 0xFF) % 36                # ROT count from E, mod the word size
+        c ^= d << 18  # TSC: complement under the swapped char
+        r = (d & 0xFF) % 36  # ROT count from E, mod the word size
         if r:
             c = ((c << r) | (c >> (36 - r))) & w36
     w = T.Fix(c - (1 << 36) if c & (1 << 35) else c)
@@ -883,9 +922,10 @@ def _gc_account(interp):
 
         def _cb(phase, info):
             if phase == "stop":
-                interp._gc_reclaimed_total = (
-                    getattr(interp, "_gc_reclaimed_total", 0)
-                    + info.get("collected", 0))
+                interp._gc_reclaimed_total = getattr(interp, "_gc_reclaimed_total", 0) + info.get(
+                    "collected", 0
+                )
+
         interp._gc_acct_cb = _cb
         _pygc.callbacks.append(_cb)
 
@@ -903,6 +943,7 @@ def s_bloat_stat(interp, args):
     Machine's regions when built, else the era initial sizes."""
     import gc as _pygc
     import sys as _sys
+
     _gc_account(interp)
     blocks = _sys.getallocatedblocks()
     prev_blocks = getattr(interp, "_stat_blocks", blocks)
@@ -917,8 +958,7 @@ def s_bloat_stat(interp, args):
     if cumulative is None:
         cumulative = blocks
     else:
-        cumulative += max(0, (blocks - interp._stat_cum_blocks)
-                          + (r - interp._stat_cum_reclaimed))
+        cumulative += max(0, (blocks - interp._stat_cum_blocks) + (r - interp._stat_cum_reclaimed))
     interp._stat_cum = cumulative
     interp._stat_cum_blocks = blocks
     interp._stat_cum_reclaimed = r
@@ -929,6 +969,7 @@ def s_bloat_stat(interp, args):
     tphi = max(getattr(interp, "_stat_tp_hi", 0), tsp)
     interp._stat_tp_hi = tphi
     from .spec_subrs import _BUILTIN_PRIMTYPE
+
     ntypes = len(_BUILTIN_PRIMTYPE) + len(getattr(interp, "newtypes", {}))
     nlcl = sum(1 for s in interp.lvals.values() if s)
     plcl = getattr(interp, "_gc_plcl", 64)
@@ -938,6 +979,7 @@ def s_bloat_stat(interp, args):
     m = interp.__dict__.get("_pdp10_m")
     if m is not None:
         from .. import pdp10 as _P
+
         code_used = m._code_next - _P._CODE_BASE
         heap_used = m._marshal.free - _P._DATA_BASE
         sto_used = code_used + heap_used
@@ -975,27 +1017,27 @@ def s_bloat_stat(interp, args):
     ncoll = sum(s["collections"] for s in _pygc.get_stats())
     user = getattr(interp, "_gc_user_count", 0)
     stat = [0] * 27
-    stat[0] = max(0, ncoll - user)      # 1: movable-exhaustion collections
+    stat[0] = max(0, ncoll - user)  # 1: movable-exhaustion collections
     #    2-8: stack/vector overflow causes -- cannot occur here; honestly 0
-    stat[8] = blocks                    # 9: NOWFRE  movable storage words
-    stat[9] = max(0, blocks - prev_blocks)   # 10: CURFRE since last stat
-    stat[10] = hi                       # 11: MAXFRE max ever existing
-    stat[11] = cumulative               # 12: USEFRE used since MDL began
-    stat[12] = tlen                     # 13: NOWTP  control-stack size
-    stat[13] = tsp                      # 14: CURTP  in use
-    stat[14] = tphi                     # 15: CTPMX  max ever reached
-    stat[15] = nlcl + plcl              # 16: NOWLVL top-level LVAL slots
-    stat[16] = nlcl                     # 17: CURLVL existing
+    stat[8] = blocks  # 9: NOWFRE  movable storage words
+    stat[9] = max(0, blocks - prev_blocks)  # 10: CURFRE since last stat
+    stat[10] = hi  # 11: MAXFRE max ever existing
+    stat[11] = cumulative  # 12: USEFRE used since MDL began
+    stat[12] = tlen  # 13: NOWTP  control-stack size
+    stat[13] = tsp  # 14: CURTP  in use
+    stat[14] = tphi  # 15: CTPMX  max ever reached
+    stat[15] = nlcl + plcl  # 16: NOWLVL top-level LVAL slots
+    stat[16] = nlcl  # 17: CURLVL existing
     stat[17] = len(interp.gvals) + pglb  # 18: NOWGVL global-vector slots
-    stat[18] = len(interp.gvals)        # 19: CURGVL GVALs existing
-    stat[19] = ntypes + ptyp            # 20: NOWTYP TYPE-vector slots
-    stat[20] = ntypes                   # 21: CURTYP TYPEs existing
-    stat[21] = sto_total                # 22: NOWSTO immovable storage words
-    stat[22] = sto_free                 # 23: CURSTO unused
-    stat[23] = sto_free                 # 24: CURMAX largest contiguous block
-    stat[24] = pstk                     # 25: NOWP   internal-stack capacity
-    stat[25] = pdepth                   # 26: CURP   in use, right now
-    stat[26] = getattr(interp, "_stat_p_hi", 0)   # 27: CPMX max ever
+    stat[18] = len(interp.gvals)  # 19: CURGVL GVALs existing
+    stat[19] = ntypes + ptyp  # 20: NOWTYP TYPE-vector slots
+    stat[20] = ntypes  # 21: CURTYP TYPEs existing
+    stat[21] = sto_total  # 22: NOWSTO immovable storage words
+    stat[22] = sto_free  # 23: CURSTO unused
+    stat[23] = sto_free  # 24: CURMAX largest contiguous block
+    stat[24] = pstk  # 25: NOWP   internal-stack capacity
+    stat[25] = pdepth  # 26: CURP   in use, right now
+    stat[26] = getattr(interp, "_stat_p_hi", 0)  # 27: CPMX max ever
     vec = args[0] if args and isinstance(args[0], T._Seq) else None
     cells = [T.Fix(v) for v in stat]
     if vec is not None and vec.length() >= 27:
@@ -1019,7 +1061,7 @@ def s_quit(interp, args):
 # sequence bit-for-bit; <RANDOM s1 s2> resets the seeds (s1->RHI, s2->RLOW), and
 # <RANDOM s1> resets RHI only, both matching the arg dispatch in the SUBR.
 _RAND_MASK = (1 << 36) - 1
-_RAND_DEFAULT = (0o267762113337, 0o155256071112)      # RHI, RLOW (arith.mbd092:848-849)
+_RAND_DEFAULT = (0o267762113337, 0o155256071112)  # RHI, RLOW (arith.mbd092:848-849)
 
 
 def _rand_state(interp):
@@ -1037,6 +1079,7 @@ def seed_random(interp, seed=None):
     vary play across runs.  ``seed`` None draws real entropy; an int gives a
     chosen, reproducible stream."""
     import os
+
     s = int(seed) if seed is not None else int.from_bytes(os.urandom(9), "big")
     hi, lo = s & _RAND_MASK, (s >> 36) & _RAND_MASK
     interp._rand = [hi or 0o1234567, lo]
@@ -1048,19 +1091,19 @@ def s_random(interp, args):
     (manual 3.5).  MDL's exact two-word shift-XOR generator (arith.mbd092); a fresh
     interpreter reproduces MDL's default sequence, and seed_random() varies it."""
     st = _rand_state(interp)
-    if args and isinstance(args[0], T.Fix):               # seed1 -> RHI
+    if args and isinstance(args[0], T.Fix):  # seed1 -> RHI
         st[0] = args[0].value & _RAND_MASK
         if len(args) > 1 and isinstance(args[1], T.Fix):  # seed2 -> RLOW
             st[1] = args[1].value & _RAND_MASK
     a, b = st[0], st[1]
-    st[1] = a                                             # RLOW := old RHI
+    st[1] = a  # RLOW := old RHI
     b_shifted = ((b >> 1) | ((a & 1) << 35)) & _RAND_MASK  # LSHC (RHI,RLOW) >> 1, low word
-    out = (b_shifted ^ a) & _RAND_MASK                    # XOR old RHI -> output = new RHI
+    out = (b_shifted ^ a) & _RAND_MASK  # XOR old RHI -> output = new RHI
     st[0] = out
-    return T.Fix(out - (1 << 36) if out & (1 << 35) else out)   # sign-extend to a FIX
+    return T.Fix(out - (1 << 36) if out & (1 << 35) else out)  # sign-extend to a FIX
 
 
-_CHAN_SEQ = [2]                        # 1 and 2 are the terminal's (appendix 5)
+_CHAN_SEQ = [2]  # 1 and 2 are the terminal's (appendix 5)
 
 
 def _next_channel_number():
@@ -1084,10 +1127,10 @@ def _channel(status=196691):
     store = [T.List([]), T.Fix(0)] + [T.Fix(0) for _ in range(19)]
     v = T.Vector(store).view(2)
     v.set(3, T.Fix(status))
-    v.set(13, T.Fix(80))               # line length (rightmost column) -- PP reads <13 ch>
-    v.set(14, T.Fix(0))                # current output column -- PP reads <14 ch>
-    v.set(18, T.Fix(10))               # radix for FIX conversion (11.2.8)
-    v.set(19, T.String(""))            # buffer / internal source-sink
+    v.set(13, T.Fix(80))  # line length (rightmost column) -- PP reads <13 ch>
+    v.set(14, T.Fix(0))  # current output column -- PP reads <14 ch>
+    v.set(18, T.Fix(10))  # radix for FIX conversion (11.2.8)
+    v.set(19, T.String(""))  # buffer / internal source-sink
     return v.chtype("CHANNEL")
 
 
@@ -1126,24 +1169,24 @@ def _parse_filespec(parts):
     NPCK do -- re-parses to the same (sname, fn1, fn2), hence the same file."""
     strs = [p.value for p in parts if isinstance(p, T.String)]
     if not strs:
-        return "", "", "", ""            # all four names default (11.2.1)
-    if len(strs) >= 2:                                   # name1 name2 [dev] [snm]
+        return "", "", "", ""  # all four names default (11.2.1)
+    if len(strs) >= 2:  # name1 name2 [dev] [snm]
         dev = strs[2] if len(strs) > 2 else ""
         sname = strs[3] if len(strs) > 3 else ""
         return dev, sname, strs[0], strs[1]
     s = strs[0].strip()
     dev = sname = ""
-    if ":" in s:                                         # device prefix
+    if ":" in s:  # device prefix
         dev, _, s = s.partition(":")
-    if s.startswith("<") and ">" in s:                   # TOPS-20 <DIR>
+    if s.startswith("<") and ">" in s:  # TOPS-20 <DIR>
         sname, _, s = s[1:].partition(">")
-    elif ";" in s:                                       # ITS SNAME;
+    elif ";" in s:  # ITS SNAME;
         sname, _, s = s.partition(";")
     s = s.strip()
-    if " " in s:                                         # ITS FN1 FN2
+    if " " in s:  # ITS FN1 FN2
         fn1, _, fn2 = s.partition(" ")
         fn2 = fn2.strip()
-    elif "." in s:                                       # TOPS-20 FN1.FN2
+    elif "." in s:  # TOPS-20 FN1.FN2
         fn1, _, fn2 = s.rpartition(".")
     else:
         fn1, fn2 = s, ""
@@ -1168,31 +1211,31 @@ def _qlook_versions(dirpath, fn1, want):
     None."""
     import os
     import re as _re
+
     try:
         names = os.listdir(dirpath)
     except OSError:
         return None
     pre = fn1.lower() + "."
-    cands = [n for n in names if n.lower().startswith(pre)
-             and os.path.isfile(os.path.join(dirpath, n))]
+    cands = [
+        n for n in names if n.lower().startswith(pre) and os.path.isfile(os.path.join(dirpath, n))
+    ]
     if not cands:
         return None
 
     def key(name):
-        fn2 = name[len(pre):]
+        fn2 = name[len(pre) :]
         m = _re.match(r"^(.*?)(\d+)([^\d]*)$", fn2)
         if not m:
             # no digits: LEAST for '>' and GREATEST for '<' -- avoided in
             # favour of any numbered file, but a legitimate answer alone
-            return ((0, 0, fn2.upper()) if want == ">"
-                    else (1, 0, fn2.upper()))
+            return (0, 0, fn2.upper()) if want == ">" else (1, 0, fn2.upper())
         head, digits, tail = m.groups()
         # right-adjusted SIXBIT of the name through its digits
         word = 0
         for ch in (head + digits).upper()[-6:].rjust(6):
             word = (word << 6) | ((ord(ch) - 0o40) & 0o77)
-        return ((1, word, tail.upper()) if want == ">"
-                else (0, word, tail.upper()))
+        return (1, word, tail.upper()) if want == ">" else (0, word, tail.upper())
 
     cands.sort(key=key)
     return os.path.join(dirpath, cands[-1 if want == ">" else 0])
@@ -1213,6 +1256,7 @@ def _candidate_paths(interp, parts):
     ``mdl/libmud/``, which holds the library system's own sources, as the era
     LIBMUD; directory did beside its database."""
     import os
+
     root = getattr(interp, "_file_root", None)
     p = _parse_filespec(parts)
     if p is None:
@@ -1222,7 +1266,7 @@ def _candidate_paths(interp, parts):
     # lexical bindings first) -- nlup binds NM2 so "SNM;_LIBMUD" resolves to
     # _libmud.nlib, and its OPEN-DAT-FILE gets " DAT" the same way
     if not fn1:
-        fn1 = _value_str(interp, "NM1") or "INPUT"   # 11.2.1's own fallback
+        fn1 = _value_str(interp, "NM1") or "INPUT"  # 11.2.1's own fallback
     if not fn2:
         fn2 = _value_str(interp, "NM2")
     snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
@@ -1284,7 +1328,7 @@ def _candidate_paths(interp, parts):
         # and nothing in the tree carries them, so a caller points at whichever
         # archives it has.
         data = _os.environ.get("PYMDL_PDP10_DATA")
-        for root_dir in (data.split(_os.pathsep) if data else ()):
+        for root_dir in data.split(_os.pathsep) if data else ():
             seen = []
             for d in (snm.lower(), "muddle", "clr", "btb"):
                 if d not in seen:
@@ -1307,6 +1351,7 @@ def _set_channel_names(interp, ch, parts, path=None):
     real directory is the subdir actually used under the file root (so the rebuilt
     filespec reopens the *same* file); the real device defaults to the ITS "DSK"."""
     import os
+
     p = _parse_filespec(parts)
     if p is None:
         return
@@ -1332,9 +1377,17 @@ def _set_channel_names(interp, ch, parts, path=None):
     if path and fn2 in (">", "<"):
         base = os.path.basename(path)
         stem, _, ext = base.partition(".")
-        rfn1, rfn2 = (fn1 or stem), ext        # as the file is named on disk
-    for slot, val in ((3, fn1), (4, fn2), (5, dev), (6, sname),
-                      (7, rfn1), (8, rfn2), (9, dev or "DSK"), (10, real_dir)):
+        rfn1, rfn2 = (fn1 or stem), ext  # as the file is named on disk
+    for slot, val in (
+        (3, fn1),
+        (4, fn2),
+        (5, dev),
+        (6, sname),
+        (7, rfn1),
+        (8, rfn2),
+        (9, dev or "DSK"),
+        (10, real_dir),
+    ):
         ch.set(slot, S(val))
 
 
@@ -1346,32 +1399,36 @@ def _net_spec(args):
     for i, a in enumerate(args):
         if isinstance(a, T.String) and a.value.upper().startswith("NET"):
             v = a.value
-            if len(v) > 3 and v[3] == ":":                 # "NET:host:port"
+            if len(v) > 3 and v[3] == ":":  # "NET:host:port"
                 bits = v[4:].split(":")
                 host = bits[0]
                 port = int(bits[1]) if len(bits) > 1 and bits[1].lstrip("-").isdigit() else 0
                 return (host, port, host in ("", "*"))
             local = args[i - 1].value if i > 0 and isinstance(args[i - 1], T.Fix) else 0
-            foreign = args[i + 1].value if i + 1 < len(args) and isinstance(args[i + 1], T.Fix) else -1
+            foreign = (
+                args[i + 1].value if i + 1 < len(args) and isinstance(args[i + 1], T.Fix) else -1
+            )
             return ("", local, True) if foreign == -1 else (None, 0, False)
     return None
 
 
 def _net_open(interp, mode, spec):
     import socket
+
     host, port, listen = spec
-    ch = _channel(); ch.set(1, T.Fix(_next_channel_number()))
+    ch = _channel()
+    ch.set(1, T.Fix(_next_channel_number()))
     ch._net_mode = "READ" if mode.startswith("READ") else "PRINT"
     try:
         if listen:
             srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            srv.bind(("127.0.0.1", port)); srv.listen(1)
+            srv.bind(("127.0.0.1", port))
+            srv.listen(1)
             ch._net_listen = srv
-            ch.set(2, T.Fix(srv.getsockname()[1]))         # the actual local port
+            ch.set(2, T.Fix(srv.getsockname()[1]))  # the actual local port
         elif host is None:
-            return T.False_([T.String("NET: use NET:host:port to connect"),
-                             T.Fix(0), T.Fix(0)])
+            return T.False_([T.String("NET: use NET:host:port to connect"), T.Fix(0), T.Fix(0)])
         else:
             ch._net_sock = socket.create_connection((host or "127.0.0.1", port))
     except OSError as e:
@@ -1384,7 +1441,9 @@ def _net_open(interp, mode, spec):
 def s_netstate(interp, args):
     """<NETSTATE channel> -> [state close-code bits-available] (ch11.10.1).
     state: 1 connected, 2 listening, 0 closed; bits = available input * 8."""
-    import select, socket as _s
+    import select
+    import socket as _s
+
     ch = args[0] if args else None
     sock = getattr(ch, "_net_sock", None)
     state = 1 if sock is not None else (2 if getattr(ch, "_net_listen", None) else 0)
@@ -1445,14 +1504,14 @@ def _maybe_nbin(ch, path):
     # names (MUDBUG;DFL CRUFT is ordinary NBIN-mechanism binary) load the
     # same way.
     import re
+
     # ".nbin" sniffs too, rather than being forced: a real NBIN always starts
     # with a word marker, so nothing changes for one -- but it lets a source
     # file stand in for an object file under the name its FLOAD asks for, which
     # is how the era compiler is loaded from MDL sources instead of binaries.
     # ".dat"/".nlib"/".file" stay forced: those are era databases whose decoded
     # form IS text, so a leading "<" says nothing about them.
-    if not (low.endswith((".dat", ".nlib", ".file"))
-            or re.search(r"\.(sav|fix)\d+$", low)):
+    if not (low.endswith((".dat", ".nlib", ".file")) or re.search(r"\.(sav|fix)\d+$", low)):
         try:
             with open(path, "rb") as f:
                 lead = f.read(1)
@@ -1461,26 +1520,28 @@ def _maybe_nbin(ch, path):
         if not lead or lead[0] < 0o360:
             return
     from .. import its36
+
     try:
         import os
+
         st = os.stat(path)
         key = (path, st.st_mtime_ns, st.st_size)
         hit = _era_cache.get(key)
         if hit is None:
             words = its36.decode(open(path, "rb").read())
             hit = (words, "".join(its36.ascii_word(w) for w in words))
-            if len(_era_cache) >= 4:            # the databases are megawords;
-                _era_cache.pop(next(iter(_era_cache)))   # keep a small LRU
+            if len(_era_cache) >= 4:  # the databases are megawords;
+                _era_cache.pop(next(iter(_era_cache)))  # keep a small LRU
             _era_cache[key] = hit
     except Exception:
         return
     words, rendering = hit
     if low.endswith(".nbin") or not (
-            low.endswith((".dat", ".nlib", ".file"))
-            or re.search(r"\.(sav|fix)\d+$", low)):
-        ch._nbin_words = words        # code sections: the ^C handler reads
-    ch._era_words = words             # the raw words (content-sniffed files
-    ch._filedata = rendering          # are code, not database, formats)
+        low.endswith((".dat", ".nlib", ".file")) or re.search(r"\.(sav|fix)\d+$", low)
+    ):
+        ch._nbin_words = words  # code sections: the ^C handler reads
+    ch._era_words = words  # the raw words (content-sniffed files
+    ch._filedata = rendering  # are code, not database, formats)
 
 
 _era_cache = {}
@@ -1492,8 +1553,7 @@ def _open_fail(parts, reason="FILE NOT FOUND"):
     ITS-specific error codes and must fall through on this generic one."""
     parsed = _parse_filespec(parts) or ("", "", "", "")
     dev, snm, fn1, fn2 = parsed
-    spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "",
-                          fn1, " " + fn2 if fn2 else "")
+    spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "", fn1, " " + fn2 if fn2 else "")
     # status 0o4000000 is the ITS "file not found" code -- era code tests it
     # (nlup's HARD-LOCK creates the lock file when it sees exactly this)
     return T.False_([T.String(reason), T.String(spec), T.Fix(0o4000000)])
@@ -1507,7 +1567,9 @@ def s_open(interp, args):
     file (append/update, for RECORD's cumulative log).  Buffer flushes on CLOSE.
     A missing read file -> FALSE (callers print "File not found.")."""
     import os
+
     mode = (args[0].value if args and isinstance(args[0], T.String) else "").upper()
+
     # INT device (ch11.9): an internal CHANNEL backed by a function -- for READ
     # the function yields a CHARACTER per call; for PRINT it is handed each
     # CHARACTER.  No external device, so this works without a file root.
@@ -1520,11 +1582,14 @@ def s_open(interp, args):
             return False
         v = a.value.upper()
         return v.rstrip(":") == "INT" or v.startswith("INT:")
+
     if any(_is_int_spec(a) for a in args):
         fn = next((a for a in args if T.is_applicable(a)), None)
-        ch = _channel(); ch.set(1, T.Fix(0))       # "0 for internal or closed"
+        ch = _channel()
+        ch.set(1, T.Fix(0))  # "0 for internal or closed"
         ch.set(2, T.String(mode or "READ"))
-        ch.set(5, T.String("INT")); ch.set(9, T.String("INT"))
+        ch.set(5, T.String("INT"))
+        ch.set(9, T.String("INT"))
         # <OPEN "READ" "INT:EDIT;MACRO CHAN" ,RDR> on the 55 fills the name
         # slots from the spec -- 3/7 "MACRO", 4/8 "CHAN", 6/10 "EDIT" -- and
         # puts the function itself in slot 19 ("sink for an internal CHANNEL")
@@ -1534,12 +1599,13 @@ def s_open(interp, args):
                 n1, _, n2 = names.partition(" ")
                 for i, part in ((3, n1), (4, n2), (6, sname)):
                     if part:
-                        ch.set(i, T.String(part)); ch.set(i + 4, T.String(part))
+                        ch.set(i, T.String(part))
+                        ch.set(i + 4, T.String(part))
                 break
         if fn is not None:
             ch.set(19, fn)
-        ch.set(13, T.Fix(0))          # no line geometry on an internal CHANNEL
-        ch.set(11, T.Fix(-1))         # the 55's status word for one
+        ch.set(13, T.Fix(0))  # no line geometry on an internal CHANNEL
+        ch.set(11, T.Fix(-1))  # the 55's status word for one
         if mode.startswith("READ"):
             ch._int_read = fn
         else:
@@ -1552,15 +1618,17 @@ def s_open(interp, args):
     # STYI-DRY <REPEAT () <AND <==? -1 <READCHR .C>> <RETURN>>> relies on, and where
     # READSTRING stops.  There is no inferior on the other side here, so the input
     # queue (ch._sty) is fed externally; PRINT STY captures output like a file.
-    if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "STY"
-           for a in args):
-        ch = _channel(); ch.set(1, T.Fix(_next_channel_number()))
+    if any(isinstance(a, T.String) and a.value.upper().rstrip(":") == "STY" for a in args):
+        ch = _channel()
+        ch.set(1, T.Fix(_next_channel_number()))
         ch.set(2, T.String(mode or "READ"))
-        ch.set(5, T.String("STY")); ch.set(9, T.String("STY"))
+        ch.set(5, T.String("STY"))
+        ch.set(9, T.String("STY"))
         if mode.startswith("READ"):
-            ch._sty = []                               # queued input CHARACTERs
+            ch._sty = []  # queued input CHARACTERs
         else:
-            ch._wbuf = []; ch._wpos = 0                # PRINT STY: output captured
+            ch._wbuf = []
+            ch._wpos = 0  # PRINT STY: output captured
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
     # NET device (ch11.10): the 1970s ARPAnet/NCP is gone, so this is a modern
@@ -1570,7 +1638,7 @@ def s_open(interp, args):
     # meaning; the classic <... local "NET" -1 ...> form listens on `local`.
     netspec = _net_spec(args)
     if netspec is not None:
-        if not getattr(interp, "allow_net", True):     # on by default; opt OUT
+        if not getattr(interp, "allow_net", True):  # on by default; opt OUT
             return T.False_([T.String("NET disabled"), T.Fix(0), T.Fix(0)])
         return _net_open(interp, mode, netspec)
     if getattr(interp, "_file_root", None) is None:
@@ -1592,15 +1660,17 @@ def s_open(interp, args):
         if path is None:
             return _open_fail(args[1:])
         ch = _channel()
-        ch.set(1, T.Fix(_next_channel_number()))       # slot 1: its channel number
-        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)                      # slot 2: the mode (11.2.8)
+        ch.set(1, T.Fix(_next_channel_number()))  # slot 1: its channel number
+        ch.set(
+            2, T.String(mode)
+        )  # slot 2: the mode (11.2.8)                      # slot 2: the mode (11.2.8)
         # an INPUT channel's slot 13 is the end-of-file routine -- "the value
         # used by default is a call to ERROR" (11.3; the 55 shows
         # <ERROR END-OF-FILE!-ERRORS> there) -- and slot 18 its input radix
         from ..reader import _intern
         from .oblist import get_oblist
-        ch.set(13, T.Form([T.Atom("ERROR"),
-                           _intern(get_oblist(interp, "ERRORS"), "END-OF-FILE")]))
+
+        ch.set(13, T.Form([T.Atom("ERROR"), _intern(get_oblist(interp, "ERRORS"), "END-OF-FILE")]))
         ch.set(18, T.Fix(10))
         # newline="" disables universal-newline translation: an MDL program reads
         # the file as a raw character stream and CR (ASCII 13) is significant -- e.g.
@@ -1608,9 +1678,9 @@ def s_open(interp, args):
         # the CRLF-terminated .ZAP source would loop forever.
         ch._filedata = open(path, encoding="latin-1", newline="").read()
         ch._filepos = 0
-        ch._rpath = path                               # CRDATE reads its mtime
+        ch._rpath = path  # CRDATE reads its mtime
         _maybe_nbin(ch, path)
-        if mode == "READB":                            # binary input (READB/GC-READ)
+        if mode == "READB":  # binary input (READB/GC-READ)
             ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
@@ -1618,7 +1688,7 @@ def s_open(interp, args):
     if mode.startswith("PRINT"):
         if not cands:
             return _open_fail(args[1:], "NO FILE NAME")
-        path = cands[0]                                # write to the sname subdir
+        path = cands[0]  # write to the sname subdir
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # "PRINTB" is a BINARY output channel (ch11.2): GC-DUMP/PRINTB write raw
         # bytes to it.  "PRINTO"/"PRINTI" update a file in place (seed with its
@@ -1626,14 +1696,16 @@ def s_open(interp, args):
         binary = mode == "PRINTB"
         seed = mode in ("PRINTO", "PRINTI") and os.path.isfile(path)
         ch = _channel()
-        ch.set(1, T.Fix(_next_channel_number()))       # slot 1: its channel number
-        ch.set(2, T.String(mode))                      # slot 2: the mode (11.2.8)
+        ch.set(1, T.Fix(_next_channel_number()))  # slot 1: its channel number
+        ch.set(2, T.String(mode))  # slot 2: the mode (11.2.8)
         ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
         import re as _re
-        if (path.lower().endswith((".nlib", ".nbin", ".file"))
-                or _re.search(r"\.(sav|fix)\d+$", path.lower())):
+
+        if path.lower().endswith((".nlib", ".nbin", ".file")) or _re.search(
+            r"\.(sav|fix)\d+$", path.lower()
+        ):
             # an era-binary write channel: a 36-bit WORD store is the live
             # content (PRINTB/MYIOT/DB-ACCESS operate on words; CLOSE/BUFOUT
             # encode it back to the evacuated format).  PRINTO seeds from the
@@ -1641,10 +1713,9 @@ def s_open(interp, args):
             # SAVnn/FIXnn names are the pure-mapping databases and their
             # per-'file' recovery copies (ch4.2 -- newlf's GET-FILE output).
             from .. import its36
-            words = its36.decode(open(path, "rb").read()) \
-                if seed and os.path.isfile(path) else []
-            ch._era_store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w)
-                             for w in words]
+
+            words = its36.decode(open(path, "rb").read()) if seed and os.path.isfile(path) else []
+            ch._era_store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w) for w in words]
             ch._wordpos = 0
             ch._wbuf = []
         if binary:
@@ -1652,7 +1723,7 @@ def s_open(interp, args):
         _set_channel_names(interp, ch, args[1:], path)
         interp.__dict__.setdefault("_channels", []).append(ch)
         return ch
-    return _channel()                                  # other modes: idle channel
+    return _channel()  # other modes: idle channel
 
 
 @subr("OPEN-NR")
@@ -1669,25 +1740,26 @@ def s_close(interp, args):
     # by IDENTITY with the process's ,INCHAN/,OUTCHAN GVALs (precise, unlike a
     # device-class test).  Not the LVALs: a program may rebind .OUTCHAN to a file
     # channel (MAT, MUDINQ) and must be able to CLOSE that.
-    tty = {id(interp.gval(nm)) for nm in ("INCHAN", "OUTCHAN")
-           if interp.gassigned(nm, None)}
+    tty = {id(interp.gval(nm)) for nm in ("INCHAN", "OUTCHAN") if interp.gassigned(nm, None)}
     if ch is not None and id(ch) in tty:
         raise MDLError("ATTEMPT-TO-CLOSE-TTY-CHANNEL", ch)
     store = getattr(ch, "_era_store", None)
     wbuf = getattr(ch, "_wbuf", None)
     mixed = wbuf is not None and any(isinstance(x, int) for x in wbuf)
-    if mixed and getattr(ch, "_wpath", None):          # NBIN mixed stream: an
-        from .. import its36                           # RSUBR was printed here
+    if mixed and getattr(ch, "_wpath", None):  # NBIN mixed stream: an
+        from .. import its36  # RSUBR was printed here
+
         with open(ch._wpath, "wb") as f:
             f.write(its36.encode(its36.pack_stream(wbuf)))
     elif store is not None and getattr(ch, "_wpath", None):
-        from .. import its36                           # era-binary write channel:
-        with open(ch._wpath, "wb") as f:               # encode the word store
+        from .. import its36  # era-binary write channel:
+
+        with open(ch._wpath, "wb") as f:  # encode the word store
             f.write(its36.encode([x.value for x in store if isinstance(x, T.Fix)]))
-    elif wbuf is not None:                             # flush a write channel to disk
+    elif wbuf is not None:  # flush a write channel to disk
         with open(ch._wpath, "w", encoding="latin-1") as f:
             f.write("".join(wbuf))
-    for attr in ("_net_sock", "_net_listen"):          # close any NET sockets
+    for attr in ("_net_sock", "_net_listen"):  # close any NET sockets
         s = getattr(ch, attr, None)
         if s is not None:
             try:
@@ -1696,10 +1768,10 @@ def s_close(interp, args):
                 pass
     chans = getattr(interp, "_channels", None)
     if chans and ch in chans:
-        chans.remove(ch)                               # no longer open (CHANLIST)
+        chans.remove(ch)  # no longer open (CHANLIST)
     if ch is not None and hasattr(ch, "set"):
         try:
-            ch.set(1, T.Fix(0))                        # mark closed
+            ch.set(1, T.Fix(0))  # mark closed
         except Exception:
             pass
     return ch if ch is not None else T.False_()
@@ -1710,4 +1782,5 @@ def s_time(interp, args):
     """<TIME ...> — elapsed execution (CPU) time in seconds, as a FLOAT (ch23).
     Arguments are evaluated by the caller but ignored."""
     import time
+
     return T.Float(time.process_time())

@@ -17,6 +17,7 @@ they are delivered to handlers on the main thread at the next interrupt poll
 
 Rendezvous dir: $PYMDL_IPC_DIR, else <tmpdir>/pymdl-ipc.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -47,11 +48,11 @@ def _ipc_path(n1, n2):
 
 
 def _uname(interp):
-    return getattr(interp, "_uname", "player")     # == <UNAME> (ch23.2)
+    return getattr(interp, "_uname", "player")  # == <UNAME> (ch23.2)
 
 
 def _jname(interp):
-    return getattr(interp, "_jname", "mdl")         # == <JNAME> (ch23.2)
+    return getattr(interp, "_jname", "mdl")  # == <JNAME> (ch23.2)
 
 
 def _body_text(body):
@@ -61,10 +62,11 @@ def _body_text(body):
 @subr("IPC-ON")
 def s_ipc_on(interp, args):
     """<IPC-ON n1 n2> -- listen for IPC messages as (n1, n2) (ch23.4.4)."""
-    from .interrupts import _name_atom, _assoc_item, getprop, _ind, s_event, _arm
+    from .interrupts import _arm, s_event
+
     n1 = args[0].value if args and isinstance(args[0], T.String) else _uname(interp)
     n2 = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else _jname(interp)
-    _ipc_off(interp)                                   # one listener at a time
+    _ipc_off(interp)  # one listener at a time
     path = _ipc_path(n1, n2)
     try:
         os.unlink(path)
@@ -98,16 +100,24 @@ def s_ipc_on(interp, args):
                 inbox.append(msg)
 
     th = threading.Thread(target=_reader, daemon=True)
-    interp._ipc = {"sock": sock, "thread": th, "path": path, "names": (n1, n2),
-                   "inbox": inbox, "lock": lock, "stop": stop}
+    interp._ipc = {
+        "sock": sock,
+        "thread": th,
+        "path": path,
+        "names": (n1, n2),
+        "inbox": inbox,
+        "lock": lock,
+        "stop": stop,
+    }
     # ensure an enabled "IPC" IHEADER exists with the built-in handler at
     # priority 1 (ch23.4.4), unless the program has already added its own
-    from .interrupts import s_handler, _handlers
+    from .interrupts import _handlers, s_handler
+
     ih = s_event(interp, [T.String("IPC"), T.Fix(1)])
     if not _handlers(ih):
         s_handler(interp, [ih, interp.gval("IPC-HANDLER")])
     th.start()
-    _arm(interp)                                        # so the EVAL poll delivers
+    _arm(interp)  # so the EVAL poll delivers
     return T.Atom("T")
 
 
@@ -127,6 +137,7 @@ def _ipc_off(interp):
             pass
     interp._ipc = None
     from .interrupts import _arm
+
     _arm(interp)
 
 
@@ -146,8 +157,9 @@ def _do_send(interp, args):
     mn2 = args[5].value if len(args) > 5 and isinstance(args[5], T.String) else _jname(interp)
     # carry the addressee (on1,on2) too: the receiver passes it to the handler as a
     # second name pair when it differs from its own UNAME/JNAME (ch23.4.2, 6-arg form)
-    frame = json.dumps({"n1": mn1, "n2": mn2, "type": typ, "body": _body_text(body),
-                        "on1": on1, "on2": on2})
+    frame = json.dumps(
+        {"n1": mn1, "n2": mn2, "type": typ, "body": _body_text(body), "on1": on1, "on2": on2}
+    )
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
         s.sendto(frame.encode("utf-8"), _ipc_path(on1, on2))
@@ -184,14 +196,15 @@ def s_send_wait(interp, args):
     if len(args) < 2:
         raise MDLError("SEND-WAIT needs: othern1 othern2 [body type myn1 myn2]", *args)
     from .interrupts import _poll
+
     timeout = getattr(interp, "send_wait_timeout", None)
     deadline = None if timeout is None else time.monotonic() + float(timeout)
     while True:
         if _do_send(interp, args):
             return T.Atom("T")
         if deadline is not None and time.monotonic() >= deadline:
-            return T.False_()            # host-configured give-up (not faithful default)
-        _poll(interp)                    # let armed interrupts fire during the wait
+            return T.False_()  # host-configured give-up (not faithful default)
+        _poll(interp)  # let armed interrupts fire during the wait
         time.sleep(0.02)
 
 
@@ -211,16 +224,23 @@ def s_ipc_handler(interp, args):
         t2 = args[5].value if isinstance(args[5], T.String) else ""
         to = " to %s %s" % (t1, t2)
     from ..printer import princ
+
     msg = "\n[IPC from %s %s%s%s] %s\n" % (
-        f1, f2, ("" if typ == 0 else " type %d" % typ), to, princ(body))
+        f1,
+        f2,
+        ("" if typ == 0 else " type %d" % typ),
+        to,
+        princ(body),
+    )
     interp.out.write(msg)
     # ch23.4.2: a type-1 STRING body is PARSEd and EVALed.  The MDL-to-MDL
     # protocol bit (*400000000000*, bit 35 -- what MUDINQ's INQUIRE sends its
     # shielded inquiry with, env-manual ch8.3) marks the same request.
     if (typ == 1 or typ & (1 << 35)) and isinstance(body, T.String):
-        from ..reader import Reader
         from .. import eval as _ev
         from ..env import Activation
+        from ..reader import Reader
+
         # the real IPC-HANDLER is an applied RSUBR, so its application has a
         # FRAME -- MUDINQ's protective shield counts on it (<FRAME <FRAME
         # <FRAME>>> from inside the message, env-manual ch8.3)
@@ -268,12 +288,12 @@ def whom_listing():
             continue
         s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         try:
-            s.sendto(b"", sockpath)             # liveness probe: refused => stale
+            s.sendto(b"", sockpath)  # liveness probe: refused => stale
             jobs.append((pair[0], pair[1]))
         except OSError:
             for p in (sockpath, os.path.join(d, fn)):
                 try:
-                    os.unlink(p)                # tidy a dead listener's leavings
+                    os.unlink(p)  # tidy a dead listener's leavings
                 except OSError:
                     pass
         finally:
@@ -293,16 +313,21 @@ def drain_ipc(interp):
         st["inbox"].clear()
     if not msgs:
         return
-    from .interrupts import _find_ih, _fire
     from ..reader import Reader
+    from .interrupts import _find_ih, _fire
+
     ih = _find_ih(interp, T.String("IPC"))
     for m in msgs:
         try:
             body = Reader(m.get("body", '""'), interp).read()
         except Exception:
             body = T.String(str(m.get("body", "")))
-        hargs = [body, T.Fix(int(m.get("type", 0))),
-                 T.String(m.get("n1", "")), T.String(m.get("n2", ""))]
+        hargs = [
+            body,
+            T.Fix(int(m.get("type", 0))),
+            T.String(m.get("n1", "")),
+            T.String(m.get("n2", "")),
+        ]
         # 6-arg form: append the addressee pair when the message was sent to a name
         # other than this process's UNAME/JNAME (ch23.4.2)
         on1, on2 = m.get("on1", ""), m.get("on2", "")

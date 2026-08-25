@@ -2,6 +2,7 @@
 through a real pseudo-terminal: the listener's input editing (rubout, ^@,
 ^D, ESC activation), <TYI> single-character reads, and a program's console
 line reads going through the era editor."""
+
 import os
 import pty
 import select
@@ -22,8 +23,13 @@ def _spawn(args=(), cwd=None):
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), TERM="dumb")
     proc = subprocess.Popen(
         [sys.executable, "-m", "pymdl.repl", *args],
-        stdin=slave, stdout=slave, stderr=slave,
-        cwd=cwd or ROOT, env=env, close_fds=True)
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        cwd=cwd or ROOT,
+        env=env,
+        close_fds=True,
+    )
     os.close(slave)
     return proc, master
 
@@ -66,7 +72,7 @@ def test_listener_editing_and_tyi():
     proc, fd = _spawn()
     try:
         _read_until(fd, b"LISTENING-AT-LEVEL 1")
-        time.sleep(0.8)          # let the child enter cbreak
+        time.sleep(0.8)  # let the child enter cbreak
         # plain evaluation, ESC-activated (echoed as $)
         os.write(fd, b"<+ 1 2>\x1b")
         _read_until(fd, b"$")
@@ -95,7 +101,7 @@ def test_listener_editing_and_tyi():
         os.write(fd, b"<+ 5\x07")
         got = _read_until(fd, b"LISTENING-AT-LEVEL 1")
         assert b"CONTROL-G!-ERRORS" in got, got
-        os.write(fd, b"<+ 2 2>\x1b")           # the listener continues clean
+        os.write(fd, b"<+ 2 2>\x1b")  # the listener continues clean
         _read_until(fd, b"4")
         # <TYI> returns a character as soon as it is typed -- no ESC needed
         os.write(fd, b"<ASCII <TYI .INCHAN>>\x1b")
@@ -109,21 +115,18 @@ def test_listener_editing_and_tyi():
 def test_program_console_read_uses_era_editor(tmp_path):
     # a PROGRAM's console line read (Zork's command line) goes through the
     # era editor when run at a terminal: rubout works mid-line, CR activates
-    (tmp_path / "echoer.mud").write_text(
-        '<PRINC "READY> ">\n'
-        '<PRINC <READ>>\n'
-        '<PRINC " DONE">\n')
+    (tmp_path / "echoer.mud").write_text('<PRINC "READY> ">\n<PRINC <READ>>\n<PRINC " DONE">\n')
     proc, fd = _spawn(args=("echoer.mud",), cwd=str(tmp_path))
     try:
         _read_until(fd, b"READY>")
         time.sleep(0.3)
         os.write(fd, b"FOX")
         _read_until(fd, b"FOX")
-        os.write(fd, b"\x7f\x7f")            # rub out X, then O
+        os.write(fd, b"\x7f\x7f")  # rub out X, then O
         _read_until(fd, b"\b \b\b \b")
-        os.write(fd, b"OO\r")                # FOO, CR activates
+        os.write(fd, b"OO\r")  # FOO, CR activates
         got = _read_until(fd, b" DONE")
-        assert b"FOO" in got                 # the READ saw the edited line
+        assert b"FOO" in got  # the READ saw the edited line
     finally:
         _cleanup(proc, fd)
 
@@ -134,6 +137,7 @@ def test_printing_terminal_rubout_echo():
     # convention): typing ABC<rub><rub>DE echoes ABC\CB\DE and the buffer
     # holds ADE.
     from pymdl.repl import LineEditor
+
     ed = LineEditor(printing=True)
     out = []
     for c in "ABC" + "\x7f\x7f" + "DE":
@@ -151,12 +155,14 @@ def test_printing_terminal_rubout_echo():
 def test_tyi_on_pipe_delivers_partial_writes():
     # ch11.8.3: TYI returns the character "as soon as it is typed" -- on a
     # pipe, as soon as the writer sends it, newline or not.
+    import io as _io
     import os
     import sys
-    import io as _io
+
     import pymdl
+
     r, w = os.pipe()
-    os.write(w, b"XY")                     # no newline
+    os.write(w, b"XY")  # no newline
     ip = pymdl.new_interpreter()
     ip.out = _io.StringIO()
     saved = sys.stdin
@@ -180,13 +186,13 @@ def test_control_s_at_an_error_level_returns_t_to_lerr():
     proc, master = _spawn()
     try:
         _read_until(master, b"LISTENING-AT-LEVEL 1")
-        time.sleep(0.8)          # let the child enter cbreak
+        time.sleep(0.8)  # let the child enter cbreak
         os.write(master, b'<PROG () <PRINC "B2"> <PRINC .A> <PRINC "A2"> 7>\x1b')
         _read_until(master, b"LISTENING-AT-LEVEL 2")
-        os.write(master, b"\x13")                       # a typed ^S
-        got = _read_until(master, b"A27")               # PRINC T, "A2", then 7
+        os.write(master, b"\x13")  # a typed ^S
+        got = _read_until(master, b"A27")  # PRINC T, "A2", then 7
         assert b"\r\nTA27" in got
-        os.write(master, b"<+ 6 6>\x1b")                # and the listener lives on
+        os.write(master, b"<+ 6 6>\x1b")  # and the listener lives on
         assert b"12" in _read_until(master, b"12")
     finally:
         _cleanup(proc, master)

@@ -1,7 +1,6 @@
 """Arithmetic SUBRs: + - * / MOD MIN MAX ABS, and FIX/FLOAT coercion."""
-from __future__ import annotations
 
-import sys as _sys
+from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
@@ -41,8 +40,7 @@ def _checked(interp, val, is_float):
     """Result for + - * / : when OVERFLOW is enabled (default; ch16.9), signal an
     error if a FIX result leaves the 36-bit signed range, instead of wrapping
     silently.  (Bit ops and MIN/MAX/ABS keep plain wrapping -- not in scope.)"""
-    if (not is_float and getattr(interp, "_overflow", True)
-            and not (-_HALF <= val < _HALF)):
+    if not is_float and getattr(interp, "_overflow", True) and not (-_HALF <= val < _HALF):
         raise MDLError("ARITHMETIC-OVERFLOW", T.Fix(wrap_fix(val)))
     return _result(val, is_float)
 
@@ -81,7 +79,7 @@ def s_div(interp, args):
     if not args:
         return T.Fix(1)
     vals = [_num(a) for a in args]
-    if len(vals) == 1:                  # <// N> acts as <// 1 N> (manual 3.5)
+    if len(vals) == 1:  # <// N> acts as <// 1 N> (manual 3.5)
         vals = [(1, False)] + vals
     acc, isf = vals[0]
     for v, f in vals[1:]:
@@ -91,7 +89,7 @@ def s_div(interp, args):
         else:
             if v == 0:
                 raise MDLError("division by zero")
-            acc = int(acc / v)          # truncate toward zero
+            acc = int(acc / v)  # truncate toward zero
     return _checked(interp, acc, isf)
 
 
@@ -104,7 +102,8 @@ def s_mod(interp, args):
         raise MDLError("FIRST-ARG-WRONG-TYPE", args[0])
     if not (isinstance(args[1], T.Fix) and args[1].type_name == "FIX"):
         raise MDLError("SECOND-ARG-WRONG-TYPE", args[1])
-    a, _ = _num(args[0]); b, _ = _num(args[1])
+    a, _ = _num(args[0])
+    b, _ = _num(args[1])
     if b == 0:
         raise MDLError("MOD by zero")
     # ARITH MBD092's own rule (verified at :213): IDIV's remainder takes the
@@ -131,7 +130,7 @@ _MAX_FLOAT = T.word_to_float(0o400000000001)
 
 @subr("MIN")
 def s_min(interp, args):
-    if not args:                       # manual 3.5 / arith.mbd092: the greatest FLOAT
+    if not args:  # manual 3.5 / arith.mbd092: the greatest FLOAT
         return T.Float(_MIN_FLOAT)
     vals = [_num(a) for a in args]
     best = min(v for v, _ in vals)
@@ -140,7 +139,7 @@ def s_min(interp, args):
 
 @subr("MAX")
 def s_max(interp, args):
-    if not args:                       # manual 3.5 / arith.mbd092: the least FLOAT
+    if not args:  # manual 3.5 / arith.mbd092: the least FLOAT
         return T.Float(_MAX_FLOAT)
     vals = [_num(a) for a in args]
     best = max(v for v, _ in vals)
@@ -163,6 +162,7 @@ def s_fix(interp, args):
     infinity by construction (<FIX -3.7> is -4).  The differential
     oracle's first run caught pymdl truncating toward zero."""
     import math
+
     v, _ = _num(args[0])
     return T.Fix(wrap_fix(math.floor(v)))
 
@@ -182,8 +182,8 @@ _MASK36 = _MOD - 1
 def _ubits(o, err=None):
     if isinstance(o, T.Character):
         return ord(o.ch) & _MASK36
-    if isinstance(o, T.Float):                # a FLOAT is PRIMTYPE WORD too (18.1):
-        w = getattr(o, "_word", None)         # its bits, as the 55's <ANDB 1.0 3>
+    if isinstance(o, T.Float):  # a FLOAT is PRIMTYPE WORD too (18.1):
+        w = getattr(o, "_word", None)  # its bits, as the 55's <ANDB 1.0 3>
         return (w if w is not None else T.float_to_word(o.value)) & _MASK36
     v = getattr(o, "value", None)
     if isinstance(v, int):

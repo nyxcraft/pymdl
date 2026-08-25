@@ -13,18 +13,16 @@ This module holds the shared pieces (ASM_OPS, read_resilient, _load_source_file,
 _new_core_interpreter) and a bootstrap that imports each version's own Python
 from ``src/zork/<version>/py/`` (load.py, pymac/, bible.py, scrmbl.py).
 """
+
 from __future__ import annotations
 
 import os
+import sys
 
+from pymdl import eval as _ev
 from pymdl import types as T
 from pymdl.reader import Reader, ReadError
-from pymdl.env import MDLError
-from pymdl import eval as _ev
 from pymdl.subrs.registry import register_all
-
-import importlib
-import sys
 
 # the version dirs (archive) or the single flat tree (suite) sit beside this file
 ZORK_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +43,7 @@ def version_py_dir(version=DEFAULT_VERSION):
     flat = os.path.join(ZORK_ROOT, "py")
     if os.path.isdir(flat):
         return flat
-    return versioned                       # let the caller fail with the real path
+    return versioned  # let the caller fail with the real path
 
 
 def import_version_module(modname, version=DEFAULT_VERSION):
@@ -61,6 +59,7 @@ def import_version_module(modname, version=DEFAULT_VERSION):
     if qual in sys.modules:
         return sys.modules[qual]
     import importlib.util
+
     spec = importlib.util.spec_from_file_location(qual, os.path.join(pydir, modname + ".py"))
     mod = importlib.util.module_from_spec(spec)
     sys.modules[qual] = mod
@@ -102,7 +101,8 @@ def zork_1977():
 # produced load_source explicitly left this migration out of scope.  The
 # residual is here rather than in a report, because this is the file it is
 # about.
-ASM_OPS = frozenset("""
+ASM_OPS = frozenset(
+    """
 TITLE DECLARE INTERNAL-ENTRY ENTRY MQUOTE PQUOTE RGLOC GLOC SIXBIT ASCII
 TYPE-WORD TYPE-CODE STIW MCALL DPUSH
 MOVE MOVEM MOVEI MOVES MOVSI MOVNI MOVNS MOVN HRLI HRRI HRRZ HRLZ HRRZS HLRZ
@@ -118,7 +118,8 @@ AOJA AOJN AOJG AOJL AOJE AOJGE AOJLE SOJA SOJN SOJL SOJG SOJE SOJGE SOJLE
 GETYP PUTYP GTYP MAKNUM HRLM HRRM HLLM HLRM DMOVE DMOVEM SETCM SETCA SETCB
 EQVI ORCAI TDZA TDO TDNN TDNE TLC TLCN ANDCAM ANDCB IORB XORB HRLOI GETUO
 HRR HRL HLL HLR SUB-ENTRY HRRE HRLE PUTUO HLRE MOVM MOVMS HRLZI HRRZI TSC TDC ANDCA END BLKI BLKO CONO CONI DATAI DATAO
-""".split())
+""".split()
+)
 
 
 def read_resilient(text, interp=None):
@@ -158,78 +159,98 @@ def _load_source_file(interp, path):
     ok = total = asm = 0
     first = None
     from pymdl.env import redefine_allowed
-    with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
-      for kind, val in read_resilient(text, interp):
-        if kind == "skipped":
-            continue
-        head = (val.items[0].name if isinstance(val, T.Form) and val.items
-                and isinstance(val.items[0], T.Atom) else None)
-        if head in ASM_OPS:                           # an assembly instruction
-            asm += 1
-            if head == "TITLE" and len(val.items) > 1 \
-                    and isinstance(val.items[1], T.Atom):
-                rname = val.items[1].name
-                have = isinstance(interp.gvals.get((rname, None)),
-                                  (T.Subr, T.Fsubr))
-                interp.__dict__.setdefault("_asm_routines", {})[rname] = have
-            continue                                  # skip; supplied by a pymac
-        total += 1
-        try:
-            _ev.evaluate(interp, val)
-            ok += 1
-        except Exception as e:
-            if first is None:
-                first = f"{type(e).__name__}: {str(getattr(e,'message',e))[:50]}"
+
+    with redefine_allowed(interp):  # system load: .REDEFINE T (5.4)
+        for kind, val in read_resilient(text, interp):
+            if kind == "skipped":
+                continue
+            head = (
+                val.items[0].name
+                if isinstance(val, T.Form) and val.items and isinstance(val.items[0], T.Atom)
+                else None
+            )
+            if head in ASM_OPS:  # an assembly instruction
+                asm += 1
+                if head == "TITLE" and len(val.items) > 1 and isinstance(val.items[1], T.Atom):
+                    rname = val.items[1].name
+                    have = isinstance(interp.gvals.get((rname, None)), (T.Subr, T.Fsubr))
+                    interp.__dict__.setdefault("_asm_routines", {})[rname] = have
+                continue  # skip; supplied by a pymac
+            total += 1
+            try:
+                _ev.evaluate(interp, val)
+                ok += 1
+            except Exception as e:
+                if first is None:
+                    first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:50]}"
     # autodetect a Python sidecar (<path>.py) for new code; no-op for authentic
     # game files, which have none (mirrors the per-version pymac side-load)
     from pymdl.subrs.embed import load_sidecar
+
     load_sidecar(interp, path)
     return ok, total, asm, first
+
 
 def _new_core_interpreter():
     """A fresh interpreter with ONLY core MDL SUBRs (no prim shims) + the same
     runtime oblists/globals new_interpreter sets up."""
     import sys as _sys
+
     if _sys.getrecursionlimit() < 12000:
         _sys.setrecursionlimit(12000)
     from pymdl.env import Interpreter
-    from pymdl.subrs.oblist import get_oblist
     from pymdl.subrs.assoc import putprop
+    from pymdl.subrs.oblist import get_oblist
+
     interp = Interpreter()
     register_all(interp, core_only=True)
     interp.setg("MUDDLE", T.Fix(105))
     get_oblist(interp, "ROOT")
     get_oblist(interp, "INITIAL")
     from pymdl.subrs.oblist import intern_builtins
-    intern_builtins(interp)             # SUBRs/FSUBRs live in ROOT (the path's end)
+
+    intern_builtins(interp)  # SUBRs/FSUBRs live in ROOT (the path's end)
     # the reader's OBLIST path is the LVAL of OBLIST (.OBLIST); <BLOCK> rebinds it
-    interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"),
-                                  get_oblist(interp, "ROOT")]))
-    for name in ("WORDS", "ACTIONS", "FLAG", "DIRECTIONS", "BUZZ",
-                 "PREPOSITIONS", "PREPS", "ADJECTIVES"):
+    interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")]))
+    for name in (
+        "WORDS",
+        "ACTIONS",
+        "FLAG",
+        "DIRECTIONS",
+        "BUZZ",
+        "PREPOSITIONS",
+        "PREPS",
+        "ADJECTIVES",
+    ):
         interp.setg(name, get_oblist(interp, name))
     interp.setg("ROOM-OBL", get_oblist(interp, "ROOMS"))
     interp.setg("OBJECT-OBL", get_oblist(interp, "OBJECTS"))
     obl = T.Atom("OBLIST")
-    for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE",
-               "ROOMS", "OBJECTS"):
+    for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE", "ROOMS", "OBJECTS"):
         putprop(interp, T.Atom(nm), obl, get_oblist(interp, nm))
     interp.setg("OUTCHAN", T.Vector([T.Fix(0) for _ in range(30)]).chtype("CHANNEL"))
     # MDL's listener also binds OUTCHAN as an LVAL (the current output channel);
     # debug tools like b.1 (BIBLE) capture `(OUTCHAN .OUTCHAN)`, and COLUMN reads
     # `<14 .OUTCHAN>`, so give it a real CHANNEL with enough slots.
     from pymdl.subrs.system import _channel
+
     interp.set_lval("OUTCHAN", _channel())
-    interp.setg("INCHAN", T.Vector([T.Vector([T.Fix(0) for _ in range(40)])
-                                    for _ in range(30)]).view(3).chtype("CHANNEL"))
+    interp.setg(
+        "INCHAN",
+        T.Vector([T.Vector([T.Fix(0) for _ in range(40)]) for _ in range(30)])
+        .view(3)
+        .chtype("CHANNEL"),
+    )
     interp.setg("INBUF", T.String(" " * 200))
     interp.setg("READER-STRING", T.String(""))
     for g in ("NULL", "TELL-FLAG", "PARSE-WON", "ALT-FLAG"):
         interp.setg(g, T.False_())
     from pymdl.subrs.oblist import populate_errors
-    populate_errors(interp)             # appendix-4 names in the ERRORS oblist
+
+    populate_errors(interp)  # appendix-4 names in the ERRORS oblist
     from pymdl.subrs.process import _init as _proc_init
-    _proc_init(interp)                  # THIS-PROCESS = <MAIN> (appendix-5)
+
+    _proc_init(interp)  # THIS-PROCESS = <MAIN> (appendix-5)
     return interp
 
 
@@ -238,12 +259,13 @@ if __name__ == "__main__":
     tot_ok = sum(r[1] for r in rep)
     tot = sum(r[2] for r in rep)
     tot_asm = sum(r[3] for r in rep)
-    print(f"\n1978-04: {tot_ok}/{tot} high-level forms loaded from authentic "
-          f"source ({100*tot_ok//max(1,tot)}%); {tot_asm} assembly forms skipped")
+    print(
+        f"\n1978-04: {tot_ok}/{tot} high-level forms loaded from authentic "
+        f"source ({100 * tot_ok // max(1, tot)}%); {tot_asm} assembly forms skipped"
+    )
     routines = getattr(interp, "_asm_routines", {})
     have = [n for n, h in routines.items() if h]
     miss = [n for n, h in routines.items() if not h]
-    print(f"assembly routines named by <TITLE>: {len(routines)} "
-          f"-- pymac present: {sorted(have)}")
+    print(f"assembly routines named by <TITLE>: {len(routines)} -- pymac present: {sorted(have)}")
     if miss:
         print(f"  *** MISSING pymac for: {sorted(miss)}")

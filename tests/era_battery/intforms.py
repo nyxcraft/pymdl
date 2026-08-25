@@ -21,6 +21,7 @@ because the two listeners must be comparable in any order.
 Every case is UPPERCASE: the apsim terminal upcases its input, so a
 lowercase literal never reaches the 55 as typed.
 """
+
 import sys
 
 # (topic, form) -- the topic is only for command-line filtering
@@ -40,51 +41,53 @@ CASES = [
     ("DECL", "<DECL? '[1 \"A\"] '<VECTOR FIX STRING>>"),
     # DECL-CHECK is global, so this case must put it back before it answers
     # -- otherwise every later form in the batch runs unchecked.
-    ("DECL", "<PROG ((R <>)) <DECL-CHECK <>> "
-             "<SET R <PROG ((N 1)) #DECL ((N) FIX) <SET N \"A\"> <TYPE .N>>> "
-             "<DECL-CHECK T> .R>"),
+    (
+        "DECL",
+        "<PROG ((R <>)) <DECL-CHECK <>> "
+        '<SET R <PROG ((N 1)) #DECL ((N) FIX) <SET N "A"> <TYPE .N>>> '
+        "<DECL-CHECK T> .R>",
+    ),
     # --- LOCATIVE: a locative meets mutation of what it points at ---------
     ("LOCATIVE", "<PROG ((L '(1 2))) <PUT .L 1 9> <1 .L>>"),
     ("LOCATIVE", "<PROG ((L '(1 2)) (P <>)) <SET P <AT .L 2>> <IN .P>>"),
-    ("LOCATIVE", "<PROG ((L '(1 2)) (P <>)) <SET P <AT .L 2>> <SETLOC .P 9> "
-                 "<2 .L>>"),
+    ("LOCATIVE", "<PROG ((L '(1 2)) (P <>)) <SET P <AT .L 2>> <SETLOC .P 9> <2 .L>>"),
     ("LOCATIVE", "<PROG ((N 1)) <SETLOC <LLOC N> 7> .N>"),
     ("LOCATIVE", "<PROG ((L '(1 2))) <LEGAL? <AT .L 1>>>"),
     # --- CLOSURE and ENVIRONMENT ------------------------------------------
     ("CLOSURE", "<PROG ((A 1)) <PROG ((A 2)) <<CLOSURE <FUNCTION () .A> A> >>>"),
-    ("CLOSURE", '<PROG ((A 1)) <SET F <CLOSURE <FUNCTION () .A> A>> '
-                "<SET A 9> <.F>>"),
+    ("CLOSURE", "<PROG ((A 1)) <SET F <CLOSURE <FUNCTION () .A> A>> <SET A 9> <.F>>"),
     # "BIND" meets LVAL-in-an-environment: the inner Q must not be the one seen
-    ("CLOSURE", '<PROG ((Q 3)) <<FUNCTION ("BIND" E) '
-                "<PROG ((Q 9)) <LVAL Q .E>>>>>"),
+    ("CLOSURE", '<PROG ((Q 3)) <<FUNCTION ("BIND" E) <PROG ((Q 9)) <LVAL Q .E>>>>>'),
     ("CLOSURE", "<PROG ((A 1)) <TYPE <FRAME <FRAME>>>>"),
     # --- MAPF: the mapper meets RETURN, MAPLEAVE, MAPSTOP and a finalizer -
-    ("MAPF", "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPLEAVE 99>) "
-             "(T .X)>> '(1 2 3)>"),
-    ("MAPF", "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPSTOP>) "
-             "(T .X)>> '(1 2 3)>"),
+    ("MAPF", "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPLEAVE 99>) (T .X)>> '(1 2 3)>"),
+    ("MAPF", "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPSTOP>) (T .X)>> '(1 2 3)>"),
     ("MAPF", "<MAPF ,LIST <FUNCTION (X) <MAPRET .X .X>> '(1 2)>"),
     ("MAPF", "<MAPF <> <FUNCTION (X) .X> '(1 2 3)>"),
     ("MAPF", "<MAPR ,LIST <FUNCTION (X) <LENGTH .X>> '(1 2 3)>"),
     ("MAPF", "<MAPF ,LIST ,+ '(1 2) '(10 20)>"),
     # --- TYPE dispatch: EVALTYPE / APPLYTYPE / PRINTTYPE meet EVAL --------
     ("TYPEDISP", "<PROG () <NEWTYPE GX LIST> <TYPE <CHTYPE '(1) GX>>>"),
-    ("TYPEDISP", "<PROG () <NEWTYPE GY LIST> <EVALTYPE GY LIST> "
-                 "<EVAL <CHTYPE '(1) GY>>>"),
-    ("TYPEDISP", "<PROG () <NEWTYPE GZ LIST> <PRINTTYPE GZ ,PRINC> "
-                 "<UNPARSE <CHTYPE '(1) GZ>>>"),
+    ("TYPEDISP", "<PROG () <NEWTYPE GY LIST> <EVALTYPE GY LIST> <EVAL <CHTYPE '(1) GY>>>"),
+    ("TYPEDISP", "<PROG () <NEWTYPE GZ LIST> <PRINTTYPE GZ ,PRINC> <UNPARSE <CHTYPE '(1) GZ>>>"),
     ("TYPEDISP", "<PROG () <NEWTYPE GW VECTOR> <TYPEPRIM GW>>"),
     # --- OBLIST path: BLOCK/ENDBLOCK meet READ and the trailer rule -------
     # BLOCK/ENDBLOCK must nest and must restore -- a form that read input
     # instead would not be stable across the two listeners (see the
     # error-banner reference), so this asks what the OBLIST *is* either side.
-    ("OBLIST", "<PROG ((R <>)) <BLOCK (<MOBLIST ZQ 13> <ROOT>)> "
-               "<SET R <LENGTH .OBLIST>> <ENDBLOCK> "
-               "(.R <LENGTH .OBLIST>)>"),
+    (
+        "OBLIST",
+        "<PROG ((R <>)) <BLOCK (<MOBLIST ZQ 13> <ROOT>)> "
+        "<SET R <LENGTH .OBLIST>> <ENDBLOCK> "
+        "(.R <LENGTH .OBLIST>)>",
+    ),
     ("OBLIST", "<LENGTH <MOBLIST ZR 17>>"),
-    ("OBLIST", "<PROG () <SET A2 <INSERT <ATOM \"ZS\"> <MOBLIST ZT 13>>> "
-               "<==? <OBLIST? .A2> <GET ZT OBLIST>>>"),
-    ("OBLIST", "<PROG () <SET A3 <ATOM \"ZU\">> <SPNAME .A3>>"),
+    (
+        "OBLIST",
+        '<PROG () <SET A2 <INSERT <ATOM "ZS"> <MOBLIST ZT 13>>> '
+        "<==? <OBLIST? .A2> <GET ZT OBLIST>>>",
+    ),
+    ("OBLIST", '<PROG () <SET A3 <ATOM "ZU">> <SPNAME .A3>>'),
     # --- association: PUTPROP meets GET, the chain and removal ------------
     ("ASSOC", "<PROG () <PUTPROP ZV ZW 7> <GETPROP ZV ZW>>"),
     ("ASSOC", "<PROG () <PUTPROP ZX ZY 7> <PUTPROP ZX ZY> <GETPROP ZX ZY>>"),
@@ -99,16 +102,12 @@ CASES = [
     ("CONTROL", "<PROG AC () <RETURN 5 .AC> 9>"),
     ("CONTROL", "<PROG () <REPEAT () <RETURN 7>> 9>"),
     ("CONTROL", "<PROG AC () <REPEAT () <RETURN 7 .AC>> 9>"),
-    ("CONTROL", "<PROG ((N 0)) <REPEAT () <SET N <+ .N 1>> "
-                "<COND (<==? .N 3> <RETURN .N>)>>>"),
-    ("CONTROL", "<PROG AC () <MAPF ,LIST <FUNCTION (X) <RETURN .X .AC>> "
-                "'(4 5)>>"),
-    ("CONTROL", "<PROG ((N 0)) <PROG () <SET N <+ .N 1>> "
-                "<COND (<L? .N 3> <AGAIN>)>> .N>"),
+    ("CONTROL", "<PROG ((N 0)) <REPEAT () <SET N <+ .N 1>> <COND (<==? .N 3> <RETURN .N>)>>>"),
+    ("CONTROL", "<PROG AC () <MAPF ,LIST <FUNCTION (X) <RETURN .X .AC>> '(4 5)>>"),
+    ("CONTROL", "<PROG ((N 0)) <PROG () <SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN>)>> .N>"),
     ("CONTROL", "<PROG () <BIND ((A 1)) .A>>"),
     ("CONTROL", "<PROG () <UNWIND 1 2>>"),
-    ("CONTROL", "<PROG ((N 0)) <PROG AC () <UNWIND <RETURN 1 .AC> <SET N 2>>> "
-                ".N>"),
+    ("CONTROL", "<PROG ((N 0)) <PROG AC () <UNWIND <RETURN 1 .AC> <SET N 2>>> .N>"),
     # --- TUPLE / ARGS: the binder meets the applied FUNCTION --------------
     ("TUPLE", '<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>'),
     ("TUPLE", '<<FUNCTION ("TUPLE" T) <TYPE .T>> 1 2>'),
@@ -120,11 +119,9 @@ CASES = [
     ("SHARING", "<PROG ((V '[1 2 3])) <PUT <REST .V> 1 9> <2 .V>>"),
     ("SHARING", "<PROG ((L '(1 2 3))) <==? <REST .L> <REST .L>>>"),
     ("SHARING", "<PROG ((L '(1 2 3))) <=? <REST .L> <REST .L>>>"),
-    ("SHARING", "<PROG ((S \"ABC\")) <PUT .S 1 !\\Z> .S>"),
+    ("SHARING", '<PROG ((S "ABC")) <PUT .S 1 !\\Z> .S>'),
     ("SHARING", "<PROG ((V '[1 2 3])) <==? <TOP <REST .V>> .V>>"),
-
     # ==== wave 2: the topics wave 1 did not reach =========================
-
     # --- MACRO: expansion meets EVAL, and the expansion's own environment -
     ("MACRO", "<PROG () <DEFMAC ZM1 (X) <FORM + .X 1>> <ZM1 5>>"),
     ("MACRO", "<PROG () <DEFMAC ZM2 (X) <FORM + .X 1>> <TYPE <EXPAND '<ZM2 5>>>>"),
@@ -141,17 +138,14 @@ CASES = [
     ("LOCG", "<PROG () <SETG ZL1 1> <SETLOC <GLOC ZL1> 9> ,ZL1>"),
     ("LOCG", "<PROG () <SETG ZL2 1> <TYPE <GLOC ZL2>>>"),
     ("LOCG", "<PROG ((N 1)) #DECL ((N) FIX) <GET-DECL <LLOC N>>>"),
-    ("LOCG", "<PROG ((N 1)) <PUT-DECL <LLOC N> '<OR FIX FLOAT>> "
-             "<GET-DECL <LLOC N>>>"),
+    ("LOCG", "<PROG ((N 1)) <PUT-DECL <LLOC N> '<OR FIX FLOAT>> <GET-DECL <LLOC N>>>"),
     # --- PROCESS: a second process meets RESUME and the resumer ----------
     ("PROCESS", "<TYPE <MAIN>>"),
     ("PROCESS", "<STATE <MAIN>>"),
     ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () 5>>> <STATE .P>>"),
     ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () 5>>> <RESUME 0 .P>>"),
-    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUMER>>>> "
-                "<==? <RESUME 0 .P> <MAIN>>>"),
-    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUME 1>>>> "
-                "<RESUME 0 .P> <STATE .P>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUMER>>>> <==? <RESUME 0 .P> <MAIN>>>"),
+    ("PROCESS", "<PROG () <SET P <PROCESS <FUNCTION () <RESUME 1>>>> <RESUME 0 .P> <STATE .P>>"),
     # --- EVENT / HANDLER shapes (nothing armed -- an armed interrupt is
     #     not comparable across two listeners) ------------------------------
     ("EVENT", '<TYPE <EVENT "ZE1" 1>>'),
@@ -164,11 +158,9 @@ CASES = [
     ("OFFSET", "<PROG () <SET O <OFFSET 2 '<VECTOR FIX FIX>>> <.O '[7 8]>>"),
     ("OFFSET", "<PROG () <SET O <OFFSET 1 '<LIST FIX>>> <GET-DECL .O>>"),
     # --- NEWTYPE with a DECL, and CHTYPE through it -----------------------
-    ("NEWTYPE", "<PROG () <NEWTYPE ZN1 LIST '<LIST FIX>> "
-                "<TYPE <CHTYPE '(1) ZN1>>>"),
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN1 LIST '<LIST FIX>> <TYPE <CHTYPE '(1) ZN1>>>"),
     ("NEWTYPE", "<PROG () <NEWTYPE ZN2 LIST '<LIST FIX>> <GET-DECL ZN2>>"),
-    ("NEWTYPE", "<PROG () <NEWTYPE ZN3 VECTOR> <CHTYPE <CHTYPE '[1] ZN3> "
-                "VECTOR>>"),
+    ("NEWTYPE", "<PROG () <NEWTYPE ZN3 VECTOR> <CHTYPE <CHTYPE '[1] ZN3> VECTOR>>"),
     ("NEWTYPE", "<CHTYPE <CHTYPE 1 WORD> FIX>"),
     ("NEWTYPE", "<PROG () <NEWTYPE ZN4 LIST> <VALID-TYPE? ZN4>>"),
     # --- BYTES / UVECTOR: the sized store meets PUT and CHTYPE ------------
@@ -180,7 +172,7 @@ CASES = [
     # --- PARSE / UNPARSE round trip meets EVAL ---------------------------
     ("PARSE", '<EVAL <PARSE "<+ 1 2>">>'),
     ("PARSE", '<LENGTH <LPARSE "1 2 3">>'),
-    ("PARSE", '<PARSE <UNPARSE 255>>'),
+    ("PARSE", "<PARSE <UNPARSE 255>>"),
     ("PARSE", "<UNPARSE 255 16>"),
     ("PARSE", '<PARSE "377" 8>'),
     ("PARSE", "<FLATSIZE '(1 2) 100>"),

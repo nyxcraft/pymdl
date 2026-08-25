@@ -31,6 +31,7 @@ Records (mutable lists; slot 0 the tag):
   ["cond", clauses, ci, fi]                  COND at clause ci, form fi
   ["andor", items, i, is_and]                AND/OR at argument i
 """
+
 from __future__ import annotations
 
 from . import types as T
@@ -50,6 +51,7 @@ def mark_transparent(fn):
     (test_save_inside_mapf_resumes_across_the_reboot)."""
     TRANSPARENT.add(fn)
     from .subrs.registry import REGISTRY
+
     for app in REGISTRY.values():
         w = getattr(app, "fn", None)
         if w is not None and getattr(w, "_unchecked", None) is fn:
@@ -74,7 +76,7 @@ def pop(interp, rec):
     st = interp._rstack
     if st and st[-1] is rec:
         st.pop()
-    else:                                    # unwound past us (a transfer)
+    else:  # unwound past us (a transfer)
         while st and st[-1] is not rec:
             st.pop()
         if st:
@@ -83,6 +85,7 @@ def pop(interp, rec):
 
 class opaque:
     """Dynamic extent of an un-instrumented applicable."""
+
     def __init__(self, interp):
         self.interp = interp
 
@@ -98,10 +101,9 @@ def unsafe_reason(interp):
     A SUSPENDED coroutine PROCESS is as opaque as compiled code: its
     continuation lives in a greenlet stack, which no record describes."""
     for p in list(interp.__dict__.get("_procs", ())):
-        if getattr(p, "state", None) == "RESUMABLE" \
-                and getattr(p, "_greenlet", None) is not None:
-            return "SUSPENDED PROCESS"      # (its parked stack is usually
-    if getattr(interp, "_opaque", 0):       # also opaque -- name the cause)
+        if getattr(p, "state", None) == "RESUMABLE" and getattr(p, "_greenlet", None) is not None:
+            return "SUSPENDED PROCESS"  # (its parked stack is usually
+    if getattr(interp, "_opaque", 0):  # also opaque -- name the cause)
         return "OPAQUE CODE ACTIVE"
     if not getattr(interp, "_rstack", None):
         return "NO PENDING PROGRAM"
@@ -124,7 +126,7 @@ def resume(interp, records):
 
     def resume_from(k):
         if k >= len(records):
-            return T.String("RESTORED")      # the SAVE call, returning again
+            return T.String("RESTORED")  # the SAVE call, returning again
         rec = records[k]
         inner = lambda: resume_from(k + 1)
         return _RESUMERS[rec[0]](interp, rec, inner)
@@ -136,23 +138,26 @@ def resume(interp, records):
 
 # --- per-construct resumers (each re-enters the construct's own code) -----
 
+
 def _resume_call(interp, rec, inner):
     from . import eval as _ev
+
     _tag, app, arg_forms, vals, i, phase = rec
     if phase == "applied":
         # the applied thing itself is pending (deeper records describe it);
         # for the innermost SAVE call the inner() IS the return value
         return inner()
     vals = list(vals)
-    vals.append(inner())                     # the arg being evaluated
-    if arg_forms[i + 1:]:
-        vals.extend(_ev._eval_seq(interp, arg_forms[i + 1:]))
+    vals.append(inner())  # the arg being evaluated
+    if arg_forms[i + 1 :]:
+        vals.extend(_ev._eval_seq(interp, arg_forms[i + 1 :]))
     return _ev.apply_evaluated(interp, app, vals)
 
 
 def _resume_fbody(interp, rec, inner):
     from . import eval as _ev
     from .env import Activation, AgainTransfer, ReturnTransfer
+
     _tag, func, body, i, bound = rec
     act = Activation(getattr(func, "actname", None))
     interp.activations.append(act)
@@ -189,40 +194,49 @@ def _resume_fbody(interp, rec, inner):
 
 def _resume_prog(interp, rec, inner):
     from .subrs.control import resume_prog
+
     return resume_prog(interp, rec, inner)
 
 
 def _resume_cond(interp, rec, inner):
     from .subrs.control import resume_cond
+
     return resume_cond(interp, rec, inner)
 
 
 def _resume_mapf(interp, rec, inner):
     from .subrs.control import resume_mapf
+
     return resume_mapf(interp, rec, inner)
 
 
 def _resume_andor(interp, rec, inner):
     from . import eval as _ev
+
     _tag, items, i, is_and = rec
     val = inner()
     if is_and:
         if T.is_false(val):
             return val
-        for f in items[i + 1:]:
+        for f in items[i + 1 :]:
             val = _ev.evaluate(interp, f)
             if T.is_false(val):
                 return val
         return val
     if not T.is_false(val):
         return val
-    for f in items[i + 1:]:
+    for f in items[i + 1 :]:
         val = _ev.evaluate(interp, f)
         if not T.is_false(val):
             return val
     return T.False_()
 
 
-_RESUMERS = {"call": _resume_call, "fbody": _resume_fbody,
-             "prog": _resume_prog, "cond": _resume_cond,
-             "andor": _resume_andor, "mapf": _resume_mapf}
+_RESUMERS = {
+    "call": _resume_call,
+    "fbody": _resume_fbody,
+    "prog": _resume_prog,
+    "cond": _resume_cond,
+    "andor": _resume_andor,
+    "mapf": _resume_mapf,
+}

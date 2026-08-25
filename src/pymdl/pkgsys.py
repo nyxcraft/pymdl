@@ -19,12 +19,13 @@ verbatim (kept in-tree so pymdl is self-contained).  The tree mirrors the ITS
 SNAME layout: on the era tape npck.26 and nl.2 live in ``LIBMUD;`` beside
 libmud.dat and libmud.nlib, so they live together here too.
 """
+
 from __future__ import annotations
 
 import os
 
 from . import types as T
-from .subrs.registry import subr  # noqa: F401  (kept for parity / future use)
+from .subrs.registry import subr
 
 _NPCK = os.path.join(os.path.dirname(__file__), "mdl", "libmud", "npck.26")
 # PACKAGE "L", the library-utility package (Lebling ch4.1.8): library listing
@@ -63,7 +64,7 @@ def _pkg_atom(interp, name):
     """The ATOM naming package ``name`` on PKG-OB if it is currently defined
     (its GVAL is the entry OBLIST), else None."""
     try:
-        pkgob = interp.gval("PKG-OB")             # the source sets this up itself
+        pkgob = interp.gval("PKG-OB")  # the source sets this up itself
     except Exception:
         return None
     atom = getattr(pkgob, "table", {}).get(name)
@@ -92,8 +93,8 @@ def _prefer_source(interp):
     asked.  Measured effect: GLUE, PURITY, CLEAN and PDUMP load every form from
     source with no emulator at all."""
     import os
-    if not (os.environ.get("PYMDL_PREFER_SOURCE")
-            or os.environ.get("PYMDL_NO_PDP10")):
+
+    if not (os.environ.get("PYMDL_PREFER_SOURCE") or os.environ.get("PYMDL_NO_PDP10")):
         return
     try:
         v = interp.gval("L-SECOND-NAMES")
@@ -141,10 +142,10 @@ def _search_dirs(interp):
         elems = []
     for el in elems:
         if isinstance(el, T.String):
-            continue                              # library file: binary LIBMUD, deferred
-        if isinstance(el, T._Seq):                # a VECTOR directory spec
+            continue  # library file: binary LIBMUD, deferred
+        if isinstance(el, T._Seq):  # a VECTOR directory spec
             items = list(getattr(el, "items", []))
-            if not items:                         # [] -> <SNAME> = the file root
+            if not items:  # [] -> <SNAME> = the file root
                 yield fr, default_secs
                 continue
             d0 = items[0]
@@ -166,8 +167,8 @@ def _library_load(interp, libname, pkg, check=None):
     around the tool load and the finds (the NLIB pre-setup personality),
     without disturbing the session's own personality."""
     if getattr(interp, "_in_library_load", False):
-        return False          # loading the LIB reader itself USEs packages:
-    interp._in_library_load = True    # those resolve the ordinary ways
+        return False  # loading the LIB reader itself USEs packages:
+    interp._in_library_load = True  # those resolve the ordinary ways
     try:
         return _library_load_1(interp, libname, pkg, check)
     finally:
@@ -193,6 +194,7 @@ def _era_lib_find(interp, which):
     the pymac library, not the era databases).  None when unavailable."""
     if interp.gvals.get(("DB-OPEN", "LIB")) is None:
         from . import mudbug
+
         try:
             _with_its(interp, lambda: mudbug.load_tool(interp, "NLIB"))
         except Exception:
@@ -224,6 +226,7 @@ def _element_specs(interp, libname):
     administered library is served as its own spec after the era one (the
     Tenex path names it directly as PS:<MDLLIB>LIBMUD)."""
     from .subrs.system import _parse_filespec
+
     second = _library_second_name(interp)
     spec = T.String(_era_libname(libname) + " " + second)
     yield spec
@@ -236,6 +239,7 @@ def _path_library_specs(interp):
     """(libname, spec) for each library file an L-SEARCH-PATH STRING element
     denotes ("<libname> <L-LIBRARY-NAME>") that exists under the file root."""
     from .subrs.system import _candidate_paths
+
     try:
         elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
     except Exception:
@@ -243,8 +247,7 @@ def _path_library_specs(interp):
     for el in elems:
         if isinstance(el, T.String):
             for spec in _element_specs(interp, el.value):
-                if any(os.path.isfile(p)
-                       for p in _candidate_paths(interp, [spec])):
+                if any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
                     yield el.value, spec
 
 
@@ -256,22 +259,22 @@ def _library_load_1(interp, libname, pkg, check):
 
 
 def _library_load_spec(interp, spec, pkg, check):
-    from .subrs.system import _candidate_paths
     from . import eval as _ev
+    from .subrs.system import _candidate_paths
+
     if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
         return False
     if _shipped_only(interp, spec) and pkg.upper() not in _shipped_manifest()[0]:
-        return False                    # manifest miss-probe: not in the shipped lib
+        return False  # manifest miss-probe: not in the shipped lib
     pf = _era_lib_find(interp, "PACKAGE-FIND")
     if pf is None:
         return False
     try:
-        fstr = _with_its(interp, lambda: _ev.apply_evaluated(
-            interp, pf, [T.String(pkg), spec]))
+        fstr = _with_its(interp, lambda: _ev.apply_evaluated(interp, pf, [T.String(pkg), spec]))
     except Exception:
         return False
     if not isinstance(fstr, T.String):
-        return False                              # not in this library
+        return False  # not in this library
 
     def from_file():
         for p in _candidate_paths(interp, [fstr]):
@@ -283,7 +286,7 @@ def _library_load_spec(interp, spec, pkg, check):
         prefer_dat = not _T_false(interp.gval("L-USE-DATFILE"))
     except Exception:
         prefer_dat = False
-    if prefer_dat:                      # explicit §4.1.6 preference: datfile first
+    if prefer_dat:  # explicit §4.1.6 preference: datfile first
         return _datfile_fallback(interp, pkg, spec, check) or from_file()
     if from_file():
         return True
@@ -301,6 +304,7 @@ def _datfile_fallback(interp, pkg, spec, check):
     """Load *pkg* from the library's datfile record (entry stubs carrying the
     era DECLs) -- §4.1.6's interface file, used when no real source serves."""
     from .subrs.nlibdb import s_datfile_load
+
     try:
         _with_its(interp, lambda: s_datfile_load(interp, [T.String(pkg), spec]))
     except Exception:
@@ -318,6 +322,7 @@ def _shipped_manifest():
     global _MANIFEST
     if _MANIFEST is None:
         from .subrs.system import _MDLLIB
+
         pkgs, entries = set(), set()
         try:
             for line in open(os.path.join(_MDLLIB, "libmud.list")):
@@ -336,10 +341,10 @@ def _shipped_only(interp, spec):
     """True when *spec* resolves ONLY to the shipped system library -- the
     case the manifest may answer for, sparing the era-reader load on misses.
     A file-root library (a real site library) is never short-circuited."""
-    from .subrs.system import _candidate_paths, _MDLLIB
+    from .subrs.system import _MDLLIB, _candidate_paths
+
     existing = [p for p in _candidate_paths(interp, [spec]) if os.path.isfile(p)]
-    return bool(existing) and all(
-        os.path.dirname(os.path.abspath(p)) == _MDLLIB for p in existing)
+    return bool(existing) and all(os.path.dirname(os.path.abspath(p)) == _MDLLIB for p in existing)
 
 
 def _tool_for_file(path):
@@ -349,6 +354,7 @@ def _tool_for_file(path):
     the tool would."""
     from . import mudbug
     from .subrs.system import _MDLLIB
+
     d = os.path.dirname(os.path.abspath(path))
     if d not in (os.path.abspath(_MDLLIB), os.path.abspath(mudbug._MUDBUG)):
         return None
@@ -368,6 +374,7 @@ def _try_load(interp, name, path, check=None):
         # a pymac 'binary': Python is this machine's compiled code, the peer
         # of an era FBIN -- the library records it, the pymac loader maps it in
         from . import pymaclib
+
         try:
             pymaclib.load(interp, name)
         except Exception:
@@ -376,6 +383,7 @@ def _try_load(interp, name, path, check=None):
     tool = _tool_for_file(path)
     if tool is not None:
         from . import mudbug
+
         try:
             mudbug.load_tool(interp, tool)
         except Exception:
@@ -393,15 +401,24 @@ def _try_load(interp, name, path, check=None):
     return _pkg_atom(interp, check or name) is not None
 
 
-_PKG_FRAMING = ("PACKAGE", "RPACKAGE", "ENTRY", "RENTRY", "ENDPACKAGE",
-                "USE-TOTAL", "IN-COLLECTION", "END-COLLECTION")
+_PKG_FRAMING = (
+    "PACKAGE",
+    "RPACKAGE",
+    "ENTRY",
+    "RENTRY",
+    "ENDPACKAGE",
+    "USE-TOTAL",
+    "IN-COLLECTION",
+    "END-COLLECTION",
+)
 
 
 def _load_without_package_framing(interp, path):
     """FLOAD *path*, skipping its <PACKAGE>/<ENTRY>/<ENDPACKAGE> forms: the
     file's definitions land in the ambient environment (4.1.5)."""
     from . import eval as _ev
-    from .reader import Reader, _SKIP
+    from .reader import _SKIP, Reader
+
     with open(path, encoding="latin-1") as f:
         text = f.read().replace("\x00", "")
     r = Reader(text, interp)
@@ -454,6 +471,7 @@ def _autoload_1(interp, name, check=None):
     their deps/pre-setup), the pymac (compiled) catalog, the LUP text
     catalog, and finally explicit ``_package_dirs`` / the vendored tree."""
     from . import mudbug, pymaclib
+
     # PREFER THE PYMAC.  A pymac is this machine's COMPILED code -- the peer of
     # an era FBIN, not a shim (the pymac peer doctrine) -- so preferring it is
     # the same instinct that puts "FBIN" first in L-SECOND-NAMES: take the
@@ -482,16 +500,16 @@ def _autoload_1(interp, name, check=None):
             if _library_load(interp, el.value, name, check):
                 return
             continue
-        if isinstance(el, T._Seq) and fr:         # a VECTOR directory spec
+        if isinstance(el, T._Seq) and fr:  # a VECTOR directory spec
             items = list(getattr(el, "items", []))
             if not items:
-                d, secs = fr, default_secs        # [] -> <SNAME> = the file root
+                d, secs = fr, default_secs  # [] -> <SNAME> = the file root
             else:
                 d0 = items[0]
-                d = (os.path.join(fr, d0.value.lower())
-                     if isinstance(d0, T.String) else fr)
-                secs = [s.value.lower() for s in items[1:]
-                        if isinstance(s, T.String)] or default_secs
+                d = os.path.join(fr, d0.value.lower()) if isinstance(d0, T.String) else fr
+                secs = [
+                    s.value.lower() for s in items[1:] if isinstance(s, T.String)
+                ] or default_secs
             for base in bases:
                 for ext in secs:
                     if ext == ">":
@@ -500,32 +518,35 @@ def _autoload_1(interp, name, check=None):
                         # era "LSRTNS >" found "lsrtns 20"; here it finds
                         # lsrtns.mud/lsrtns.20 alike
                         import glob as _g
+
                         def _vkey(pp):
                             e = pp.rsplit(".", 1)[-1]
                             return (1, int(e)) if e.isdigit() else (0, 0)
-                        for pp in sorted(_g.glob(os.path.join(d, base + ".*")),
-                                         key=_vkey, reverse=True):
+
+                        for pp in sorted(
+                            _g.glob(os.path.join(d, base + ".*")), key=_vkey, reverse=True
+                        ):
                             if _try_load(interp, name, pp, check):
                                 return
                         continue
-                    if _try_load(interp, name, os.path.join(d, base + "." + ext),
-                                 check):
+                    if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
                         return
-    if name.upper() in mudbug.TOOLS:              # documented dev tools (deps/pre-setup)
+    if name.upper() in mudbug.TOOLS:  # documented dev tools (deps/pre-setup)
         try:
             mudbug.load_tool(interp, name)
         except Exception:
             pass
         return
-    if name in pymaclib.catalog(interp):          # a pymac (compiled) PACKAGE
+    if name in pymaclib.catalog(interp):  # a pymac (compiled) PACKAGE
         try:
             pymaclib.load(interp, name)
         except Exception:
             pass
         if _pkg_atom(interp, name) is not None:
             return
-    from . import pymaclib as _pl                 # library catalogs (LUP, §4.1.10):
-    cat = _pl.library_catalog(interp).get(name)   # the library points at the file
+    from . import pymaclib as _pl  # library catalogs (LUP, §4.1.10):
+
+    cat = _pl.library_catalog(interp).get(name)  # the library points at the file
     if cat and cat.get("file") and _try_load(interp, name, cat["file"]):
         return
     # ... and the SHIPPED SYSTEM LIBRARY's own sources, beside the MUDBUG tree.
@@ -547,8 +568,8 @@ def _autoload_1(interp, name, check=None):
     # L-SEARCH-PATH, as ["DSK" "MPROG" ">"].  Searching it means a checkout
     # with no library BUILT still finds them.
     from .subrs.system import _MDLLIB, _MPROG
-    for d in (list(getattr(interp, "_package_dirs", None) or [])
-              + [mudbug._MUDBUG, _MDLLIB, _MPROG]):
+
+    for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG, _MDLLIB, _MPROG]:
         for base in bases:
             for ext in _PKG_EXTS:
                 if _try_load(interp, name, os.path.join(d, base + "." + ext), check):
@@ -565,7 +586,7 @@ def _autoload_1(interp, name, check=None):
 import re as _re
 
 _PKG_RE = _re.compile(r'<(R?)PACKAGE\s+"([^"]+)"')
-_ENTRY_RE = _re.compile(r'<(R?)ENTRY\s+([^>]*)>')
+_ENTRY_RE = _re.compile(r"<(R?)ENTRY\s+([^>]*)>")
 
 
 def _entry_index(interp):
@@ -580,6 +601,7 @@ def _entry_index(interp):
     idx = {}
     sources = {}
     from .mudbug import _MUDBUG, TOOLS
+
     files = set()
     for d, secs in _search_dirs(interp):
         exts = tuple("." + e for e in list(secs) + list(_PKG_EXTS))
@@ -612,17 +634,28 @@ def _entry_index(interp):
             (rent if em.group(1) == "R" else ent).extend(names)
             for atom in names:
                 idx.setdefault(atom, set()).add(pkg)
-        sources[pkg] = {"file": path, "rpackage": m.group(1) == "R",
-                        "entries": ent, "rentries": rent}
+        sources[pkg] = {
+            "file": path,
+            "rpackage": m.group(1) == "R",
+            "entries": ent,
+            "rentries": rent,
+        }
     # the vendored MUDBUG tools advertise their PACKAGE name as an entry too,
     # so a bare <TRACE ...> etc. dynamically loads the tool
     for tool, fname in TOOLS.items():
         idx.setdefault(tool, set()).add(tool)
-        sources.setdefault(tool, {"file": os.path.join(_MUDBUG, fname),
-                                  "rpackage": False, "entries": [tool],
-                                  "rentries": []})
+        sources.setdefault(
+            tool,
+            {
+                "file": os.path.join(_MUDBUG, fname),
+                "rpackage": False,
+                "entries": [tool],
+                "rentries": [],
+            },
+        )
     # pymac (compiled) packages and LUP library catalogs contribute theirs too
     from . import pymaclib
+
     for entry, pkgs in pymaclib.entry_index(interp).items():
         idx.setdefault(entry, set()).update(pkgs)
     for name, info in pymaclib.library_catalog(interp).items():
@@ -637,6 +670,7 @@ def _resolve_on_path(interp, pname):
     """The value of the ATOM named *pname* reachable on the current .OBLIST path
     (after a USE has spliced a package in), or None."""
     from .reader import _oblist_path
+
     for ob in _oblist_path(interp):
         a = getattr(ob, "table", {}).get(pname)
         if a is not None:
@@ -654,6 +688,7 @@ def _pkg_file_of(interp, pkg):
     if src:
         return src["file"]
     from . import pymaclib
+
     info = pymaclib.all_packages(interp).get(pkg)
     if info:
         return info.get("path") or info.get("library") or "LIBMUD"
@@ -674,12 +709,12 @@ def _disp_choice(interp, pname, pkgs):
         try:
             line = interp._read_line().strip()
         except SystemExit:
-            return None                       # input exhausted: none
+            return None  # input exhausted: none
         try:
             n = int(line)
         except ValueError:
             w("\n")
-            continue                          # a non-FIX answer re-asks, as npck does
+            continue  # a non-FIX answer re-asks, as npck does
         if n == 0:
             return None
         if 1 <= n <= len(pkgs):
@@ -697,26 +732,25 @@ def _era_entry_find(interp, pname):
     interp._in_library_load = True
     try:
         from . import eval as _ev
+
         for libname, spec in _path_library_specs(interp):
-            if (_shipped_only(interp, spec)
-                    and pname.upper() not in _shipped_manifest()[1]):
-                continue                # manifest miss-probe
+            if _shipped_only(interp, spec) and pname.upper() not in _shipped_manifest()[1]:
+                continue  # manifest miss-probe
             ef = _era_lib_find(interp, "ENTRY-FIND")
             if ef is None:
                 return []
             try:
-                r = _with_its(interp, lambda: _ev.apply_evaluated(
-                    interp, ef, [T.String(pname), spec]))
+                r = _with_its(
+                    interp, lambda: _ev.apply_evaluated(interp, ef, [T.String(pname), spec])
+                )
             except Exception:
                 continue
-            items = list(getattr(r, "items", []))     # groups of four (§4.1.9)
+            items = list(getattr(r, "items", []))  # groups of four (§4.1.9)
             for k in range(0, len(items) - 3, 4):
                 pkg, fname = items[k], items[k + 1]
                 if isinstance(pkg, T.String) and pkg.value not in seen:
                     seen.add(pkg.value)
-                    out.append((pkg.value,
-                                fname.value if isinstance(fname, T.String)
-                                else None))
+                    out.append((pkg.value, fname.value if isinstance(fname, T.String) else None))
     finally:
         interp._in_library_load = False
     return out
@@ -731,16 +765,17 @@ def _era_defer_find(interp, pkg):
     interp._in_library_load = True
     try:
         from . import eval as _ev
+
         for libname, spec in _path_library_specs(interp):
-            if (_shipped_only(interp, spec)
-                    and pkg.upper() not in _shipped_manifest()[0]):
-                continue                # manifest miss-probe
+            if _shipped_only(interp, spec) and pkg.upper() not in _shipped_manifest()[0]:
+                continue  # manifest miss-probe
             df = _era_lib_find(interp, "DEFER-FIND")
             if df is None:
                 return None
             try:
-                r = _with_its(interp, lambda: _ev.apply_evaluated(
-                    interp, df, [T.String(pkg), spec]))
+                r = _with_its(
+                    interp, lambda: _ev.apply_evaluated(interp, df, [T.String(pkg), spec])
+                )
             except Exception:
                 continue
             items = list(getattr(r, "items", []))
@@ -748,10 +783,12 @@ def _era_defer_find(interp, pkg):
                 # [rpackage? name file entries rentries] per §4.1.9 -- but the
                 # authentic nlib fills the two lists in the opposite order for
                 # plain-ENTRY packages, so take both as the deferable names
-                ents = [s.value for s in
-                        list(getattr(items[3], "items", []))
-                        + list(getattr(items[4], "items", []))
-                        if isinstance(s, T.String)]
+                ents = [
+                    s.value
+                    for s in list(getattr(items[3], "items", []))
+                    + list(getattr(items[4], "items", []))
+                    if isinstance(s, T.String)
+                ]
                 return ents, []
     finally:
         interp._in_library_load = False
@@ -772,13 +809,17 @@ def _dynamic_load(interp, pname):
         if not _T_false(interp.gval("L-NO-MAGIC")):
             return None
     except Exception:
-        pass                                          # unset => magic on (default)
+        pass  # unset => magic on (default)
     era = _era_entry_find(interp, pname)
     if era:
         pkgs = [p for p, _ in era]
         interp.__dict__.setdefault("_pkg_sources", {}).update(
-            {p: {"file": f, "rpackage": False, "entries": [pname],
-                 "rentries": []} for p, f in era if f})
+            {
+                p: {"file": f, "rpackage": False, "entries": [pname], "rentries": []}
+                for p, f in era
+                if f
+            }
+        )
     else:
         pkgs = sorted(_entry_index(interp).get(pname) or ())
     if not pkgs:
@@ -791,11 +832,12 @@ def _dynamic_load(interp, pname):
     if len(pkgs) > 1 or inquire:
         pkg = _disp_choice(interp, pname, pkgs)
         if pkg is None:
-            return None                                # "0  none -- generate error"
+            return None  # "0  none -- generate error"
     else:
         pkg = pkgs[0]
     from . import eval as _ev
     from .reader import Reader
+
     try:
         _ev.evaluate(interp, Reader('<USE "%s">' % pkg, interp).read())
     except Exception:
@@ -805,6 +847,7 @@ def _dynamic_load(interp, pname):
     # package's entry atom (ch22.9.1), so every existing reference -- the
     # erring FORM included -- and every later READ resolve to the entry.
     from .reader import _oblist_path
+
     new_atom = None
     for ob in _oblist_path(interp) or []:
         if getattr(ob, "name", None) == "INITIAL":
@@ -817,9 +860,10 @@ def _dynamic_load(interp, pname):
         ini = interp.oblists.get("INITIAL")
         old = ini.table.get(pname) if ini is not None else None
         if isinstance(old, T.Atom) and old is not new_atom:
-            ini.table.pop(pname, None)                # <REMOVE atm>
+            ini.table.pop(pname, None)  # <REMOVE atm>
             old._homeless = True
             from .subrs.builtins2 import s_substitute
+
             try:
                 s_substitute(interp, [new_atom, old])
             except Exception:
@@ -855,7 +899,7 @@ def _find_load(interp, args):
     _autoload(interp, requested, check=name)
     a = _pkg_atom(interp, name)
     if a is not None:
-        _noisy(interp, requested, name)           # §4.1.7 L-NOISY: announce the load
+        _noisy(interp, requested, name)  # §4.1.7 L-NOISY: announce the load
     # faithful: a package that can't be found is FALSE, so USE signals
     # PACKAGE name NOT-FOUND (npck USE) rather than silently doing nothing.
     return a if a is not None else T.False_()
@@ -898,8 +942,9 @@ def _load_resilient(interp, path):
     parse or evaluate (the compiled/assembler header, or forms that need the
     absent file-loading machinery)."""
     from . import eval as _ev
-    from .reader import Reader, _SKIP
     from .env import redefine_allowed
+    from .reader import _SKIP, Reader
+
     with open(path, encoding="latin-1") as f:
         text = f.read().replace("\x00", "")
     r = Reader(text, interp)
@@ -910,48 +955,53 @@ def _load_resilient(interp, path):
     # them -- compiled code carries no EVAL dispatch (pymac-peer doctrine)
     interp._sys_load = getattr(interp, "_sys_load", 0) + 1
     try:
-     with redefine_allowed(interp):                    # system load: .REDEFINE T (5.4)
-      while True:
-        try:
-            r._skip_ws()
-        except Exception:
-            break
-        if r.i >= n:
-            break
-        start = r.i
-        try:
-            obj = r.read()
-        except Exception:
-            nxt = text.find("\n<", start + 1)
-            if nxt < 0:
-                break
-            r.i = nxt + 1
-            continue
-        if obj is _SKIP:
-            continue
-        try:
-            _ev.evaluate(interp, obj)
-        except Exception as exc:
-            # by design resilient (assembler headers, file machinery) --
-            # but silent skips have hidden real losses (timfcn's DAYS), and an
-            # env var nobody sets is not a report.  RECORD every skip on the
-            # interpreter so a caller can count and inspect them without
-            # re-running under PYMDL_LOAD_DEBUG: an <ENTRY> that signalled
-            # ALREADY-USED-ELSEWHERE vanished here for a whole round, while
-            # the era-compiler driver called the load clean.
-            items = getattr(obj, "items", None)
-            interp.__dict__.setdefault("_load_skips", []).append(
-                (os.path.basename(path), start,
-                 (getattr(items[0], "name", "") if items else ""),
-                 str(exc)[:120]))
-            if os.environ.get("PYMDL_LOAD_DEBUG"):
-                head = ""
-                items = getattr(obj, "items", None)
-                if items:
-                    head = getattr(items[0], "name", "")
-                print("  [load-skip] %s @%d <%s ...>: %s"
-                      % (os.path.basename(path), start, head,
-                         str(exc)[:80]))
+        with redefine_allowed(interp):  # system load: .REDEFINE T (5.4)
+            while True:
+                try:
+                    r._skip_ws()
+                except Exception:
+                    break
+                if r.i >= n:
+                    break
+                start = r.i
+                try:
+                    obj = r.read()
+                except Exception:
+                    nxt = text.find("\n<", start + 1)
+                    if nxt < 0:
+                        break
+                    r.i = nxt + 1
+                    continue
+                if obj is _SKIP:
+                    continue
+                try:
+                    _ev.evaluate(interp, obj)
+                except Exception as exc:
+                    # by design resilient (assembler headers, file machinery) --
+                    # but silent skips have hidden real losses (timfcn's DAYS), and an
+                    # env var nobody sets is not a report.  RECORD every skip on the
+                    # interpreter so a caller can count and inspect them without
+                    # re-running under PYMDL_LOAD_DEBUG: an <ENTRY> that signalled
+                    # ALREADY-USED-ELSEWHERE vanished here for a whole round, while
+                    # the era-compiler driver called the load clean.
+                    items = getattr(obj, "items", None)
+                    interp.__dict__.setdefault("_load_skips", []).append(
+                        (
+                            os.path.basename(path),
+                            start,
+                            (getattr(items[0], "name", "") if items else ""),
+                            str(exc)[:120],
+                        )
+                    )
+                    if os.environ.get("PYMDL_LOAD_DEBUG"):
+                        head = ""
+                        items = getattr(obj, "items", None)
+                        if items:
+                            head = getattr(items[0], "name", "")
+                        print(
+                            "  [load-skip] %s @%d <%s ...>: %s"
+                            % (os.path.basename(path), start, head, str(exc)[:80])
+                        )
     finally:
         interp._sys_load -= 1
 
@@ -967,8 +1017,9 @@ def install_package_system(interp, after_npck=None) -> bool:
         from . import eval as _ev
         from . import read_all
         from .env import redefine_allowed
+
         # scaffolding the source references
-        with redefine_allowed(interp):                # system load: .REDEFINE T (5.4)
+        with redefine_allowed(interp):  # system load: .REDEFINE T (5.4)
             for form in read_all(_SCAFFOLD):
                 _ev.evaluate(interp, form)
         # load the real package definitions
@@ -1002,6 +1053,7 @@ def install_package_system(interp, after_npck=None) -> bool:
             # back the read-only L-* utilities with the pymac-library catalog
             # (ch4.1.8), replacing the binary-library-dependent versions
             from . import pymaclib
+
             pymaclib.install_library_api(interp)
             # nl's <USE "LIB" "PKG" "SORTX"> can pull the ERA library world in
             # (under the ITS personality the path reaches the vendored system

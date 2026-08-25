@@ -9,6 +9,7 @@ naming an output file routes the listing there:
 
     python -m pymdl.dbmain '"LISTOF SAVS"' CLISTF
 """
+
 from __future__ import annotations
 
 import io
@@ -22,13 +23,14 @@ def main(argv=None, out=None):
     if args and args[0].startswith('"') and args[0].endswith('"'):
         outfile = args.pop(0)[1:-1]
     if not args:
-        out.write("usage: dbmain [\"output file\"] function [args...]\n")
+        out.write('usage: dbmain ["output file"] function [args...]\n')
         return 2
     func, fargs = args[0].upper(), args[1:]
 
     import pymdl
+
     interp = pymdl.new_interpreter()
-    interp.out = io.StringIO()                   # swallow the USE's L-NOISY note
+    interp.out = io.StringIO()  # swallow the USE's L-NOISY note
     pymdl.evaluate_str('<USE "DBMAIN">', interp)
     buf = io.StringIO()
     interp.out = buf

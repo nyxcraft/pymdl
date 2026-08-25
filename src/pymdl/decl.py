@@ -15,6 +15,7 @@ Patterns (an MDL object):
   <VECTOR [REST p]>         -> a VECTOR all of whose elements match p
   <type ... [REST p]>       -> fixed prefix patterns, then p repeats
 """
+
 from __future__ import annotations
 
 from . import types as T
@@ -46,6 +47,7 @@ def _named_decl(interp, atom):
     atom's own OBLIST -- a named DECL defined inside a PACKAGE (e.g. APPTRACE in
     the TRACE package) lives on that package's OBLIST, not the default one."""
     from .subrs.assoc import getprop
+
     if not isinstance(atom, T.Atom):
         atom = T.Atom(atom)
     # The DECL indicator is interned in the same lexical context as the named-DECL
@@ -129,14 +131,14 @@ def matches(interp, obj, pattern, exact=False, seen=None) -> bool:
             return _obj_pt(obj) == want
         if head == "ANY":
             return True
-        if head in ("SPECIAL", "UNSPECIAL"):      # specialty wrapper: match inner
+        if head in ("SPECIAL", "UNSPECIAL"):  # specialty wrapper: match inner
             return matches(interp, obj, rest[0], seen=seen) if rest else True
         # <BYTES n>: a leading FIX is the byte-SIZE (bit width), not an element
         # pattern (ch18 / IBYTES size length).  Check it against the BYTES'
         # byte_size; any further patterns are real element patterns.
         if head == "BYTES":
             if not matches(interp, obj, pattern.items[0]):
-                return False                      # not a BYTES at all
+                return False  # not a BYTES at all
             return _match_bytes(obj, rest, exact)
         # opaque "system" types whose internal layout we don't model element-wise
         # (CHANNEL/ACTIVATION/FRAME/...): a <TYPE elt...> decl matches on type alone
@@ -213,8 +215,8 @@ class _Elems:
                 return
             if len(self._elems) > _DECL_WALK_CAP:
                 from .env import MDLError
-                raise MDLError(
-                    "circular structure: traversal would not terminate (ch7.8)")
+
+                raise MDLError("circular structure: traversal would not terminate (ch7.8)")
             self._elems.append(self._node.store[self._node.offset])
             self._node = self._node._rest()
 
@@ -255,12 +257,12 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
                 reps = pat.items[1:]
                 for rp in reps:
                     if not cur.has(i):
-                        break                     # remaining optionals absent -- OK
+                        break  # remaining optionals absent -- OK
                     if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
-                        return False              # a present optional must match
+                        return False  # a present optional must match
                     i += 1
                 if pi == len(elt_patterns) - 1:
-                    return not cur.has(i)         # last group: no extra allowed
+                    return not cur.has(i)  # last group: no extra allowed
                 continue
             # [REST p...] : remaining elements match p... (cyclically).  Shallow
             # by default -- one full period suffices for a uniform tail.
@@ -274,9 +276,9 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
                     i += 1
                     k += 1
                     if not deep and reps and k >= len(reps):
-                        return True   # shallow: first period checked, accept tail
+                        return True  # shallow: first period checked, accept tail
                     if not deep and not reps:
-                        return True   # [REST] with no pattern constrains nothing
+                        return True  # [REST] with no pattern constrains nothing
                 return True
             # [N p...] : exactly N elements match p... (cyclically); a trailing
             # REST after the count means "N or more" (e.g. [3 ANY], [1 REST FIX])
@@ -290,11 +292,10 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
                 rest = bool(tail) and _atom_name(tail[0]) == "REST"
                 reps = tail[1:] if rest else tail
                 for _r in range(count):
-                    for rp in (reps or [None]):
+                    for rp in reps or [None]:
                         if not cur.has(i):
                             return False
-                        if rp is not None and not _scalar_or_match(
-                                interp, cur.get(i), rp, seen):
+                        if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                             return False
                         i += 1
                 if rest:
@@ -303,9 +304,10 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
                         rp = reps[k % len(reps)] if reps else None
                         if rp is not None and not _scalar_or_match(interp, cur.get(i), rp, seen):
                             return False
-                        i += 1; k += 1
+                        i += 1
+                        k += 1
                         if not deep and reps and k >= len(reps):
-                            return True   # shallow: first period checked
+                            return True  # shallow: first period checked
                     return True
                 continue
         if not cur.has(i):
@@ -341,7 +343,7 @@ def parse_decl(declobj):
     i = 0
     while i + 1 < len(items) + 1 and i < len(items):
         names = items[i]
-        if isinstance(names, T.String):          # "VALUE"/"OPTIONAL" marker
+        if isinstance(names, T.String):  # "VALUE"/"OPTIONAL" marker
             i += 2
             continue
         if not isinstance(names, T._Seq):
@@ -364,10 +366,15 @@ def type_mismatch(atom, pattern, val, who):
     <SET X "A">> -> *ERROR* TYPE-MISMATCH X FIX "A" SET) -- the ATOM, its
     Pattern, the offending value, and the SUBR that complained."""
     from .env import MDLError
+
     e = MDLError("TYPE-MISMATCH", val)
-    e._era_args = [T.Atom("TYPE-MISMATCH", "ERRORS"),
-                   atom if isinstance(atom, T.Atom) else T.Atom(str(atom)),
-                   pattern, val, T.Atom(who)]
+    e._era_args = [
+        T.Atom("TYPE-MISMATCH", "ERRORS"),
+        atom if isinstance(atom, T.Atom) else T.Atom(str(atom)),
+        pattern,
+        val,
+        T.Atom(who),
+    ]
     return e
 
 
@@ -383,7 +390,7 @@ def check_value(interp, decls, val, where):
 def check_args(interp, body, bound_names):
     """Optional: if body starts with a #DECL, verify each bound param matches.
     Returns None or raises MDLError on the first violation."""
-    from .env import MDLError
+
     for b in body:
         if getattr(b, "type_name", None) == "DECL":
             decls = parse_decl(b)

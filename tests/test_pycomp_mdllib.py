@@ -20,6 +20,7 @@ a real compile would, and the FSUBR count below is a LOWER bound.
 
   PYTHONPATH=src python3 tests/test_pycomp_mdllib.py [--special]
 """
+
 import collections
 import os
 import re
@@ -28,10 +29,10 @@ import sys
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 
-import pymdl                                          # noqa: E402
-from pymdl import pycomp                              # noqa: E402
-from pymdl import types as T                          # noqa: E402
-from pymdl.reader import Reader                       # noqa: E402
+import pymdl
+from pymdl import pycomp
+from pymdl import types as T
+from pymdl.reader import Reader
 
 LIB = os.path.join(_ROOT, "src", "pymdl", "mdl", "mdllib")
 
@@ -61,6 +62,7 @@ def _forms(text, interp):
 def _defines(interp):
     """(file, name, FUNCTION) for every top-level <DEFINE> in the library."""
     from pymdl.subrs.control import _make_function
+
     out = []
     for fn in sorted(os.listdir(LIB)):
         if not fn.endswith(".mud"):
@@ -69,10 +71,13 @@ def _defines(interp):
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         for form in _forms(text, interp):
-            if not (isinstance(form, T.Form) and len(form.items) >= 3
-                    and isinstance(form.items[0], T.Atom)
-                    and form.items[0].name in ("DEFINE", "DEFINE20")
-                    and isinstance(form.items[1], T.Atom)):
+            if not (
+                isinstance(form, T.Form)
+                and len(form.items) >= 3
+                and isinstance(form.items[0], T.Atom)
+                and form.items[0].name in ("DEFINE", "DEFINE20")
+                and isinstance(form.items[1], T.Atom)
+            ):
                 continue
             try:
                 f = _make_function(list(form.items[2:]))
@@ -85,6 +90,7 @@ def _defines(interp):
 def _has_special(f):
     """True if any of this FUNCTION's #DECLs wraps a name in <SPECIAL ...>."""
     from pymdl.decl import parse_decl
+
     for b in f.body:
         if getattr(b, "type_name", None) != "DECL":
             continue
@@ -93,9 +99,12 @@ def _has_special(f):
         except Exception:
             continue
         for pat in decls.values():
-            if (isinstance(pat, T.Form) and pat.items
-                    and isinstance(pat.items[0], T.Atom)
-                    and pat.items[0].name == "SPECIAL"):
+            if (
+                isinstance(pat, T.Form)
+                and pat.items
+                and isinstance(pat.items[0], T.Atom)
+                and pat.items[0].name == "SPECIAL"
+            ):
                 return True
     return False
 
@@ -107,7 +116,7 @@ def _reason(msg):
         (r"^a QUOTEd form .*", "a QUOTEd form reading our locals"),
         (r"^LVAL of .*", "LVAL of a local not bound here"),
         (r"^SET of .*", "SET of a local not bound here"),
-        (r'^argument-list marker .*', "an argument-list marker"),
+        (r"^argument-list marker .*", "an argument-list marker"),
         (r"^.* of a local this function binds", "a binding SUBR on our local"),
         (r"^retyped .*", "a retyped structure literal"),
         (r"^head is a .*", "a computed head"),
@@ -144,15 +153,16 @@ def main():
     print("\n%d top-level DEFINEs parsed from %s" % (n, os.path.relpath(LIB, _ROOT)))
     if n:
         print("  compiled : %4d  (%.1f%%)" % (ok, 100.0 * ok / n))
-        print("  refused  : %4d  (%.1f%%)" % (sum(refused.values()),
-                                              100.0 * sum(refused.values()) / n))
+        print(
+            "  refused  : %4d  (%.1f%%)"
+            % (sum(refused.values()), 100.0 * sum(refused.values()) / n)
+        )
         print("  BROKE    : %4d   <- neither compiled nor cleanly refused" % broke)
     print("\nrefusals, most common first:")
     for reason, c in refused.most_common():
         print("  %4d  %s" % (c, reason))
 
-    print("\nSPECIAL-declaring FUNCTIONs: %d of %d (%d compile anyway)"
-          % (sp_total, n, sp_ok))
+    print("\nSPECIAL-declaring FUNCTIONs: %d of %d (%d compile anyway)" % (sp_total, n, sp_ok))
     if sp_blocked:
         print("  refused DESPITE declaring SPECIAL -- these are what a SPECIAL")
         print("  implementation would have to win back:")
@@ -173,16 +183,19 @@ def test_pycomp_over_mdllib_without_breaking():
     The library is a BUILD output (tools/build_mdllib.py), so this needs it
     built; the session fixture in conftest does that when it is missing."""
     import io
+
     import pymdl
     from pymdl import pycomp
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     fns = _defines(ip)
     if not fns:
         import pytest
+
         pytest.skip("no mdllib sources found to read")
     broke = ok = 0
-    for _file, name, fn in fns:   # (file, name, FUNCTION)
+    for _file, name, fn in fns:  # (file, name, FUNCTION)
         try:
             pycomp.compile_function(ip, fn, name)
             ok += 1

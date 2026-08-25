@@ -23,26 +23,27 @@ Every head below is a form that EVALUATES to a value of the named type, so
 what is being probed is "apply a THAT", not "look up a name".  `'FOO` rather
 than `FOO`, because a bare atom head would test GVAL instead.
 """
+
 import sys
 
 # (type, a form evaluating to a value of that type)
 HEADS = [
-    ("FIX",       "5"),
-    ("FLOAT",     "1.5"),
-    ("STRING",    '"AB"'),
+    ("FIX", "5"),
+    ("FLOAT", "1.5"),
+    ("STRING", '"AB"'),
     ("CHARACTER", "!\\A"),
-    ("LIST",      "(1 2 3)"),
-    ("VECTOR",    "[1 2 3]"),
-    ("UVECTOR",   "![1 2 3!]"),
-    ("FALSE",     "<>"),
-    ("ATOM",      "'FOO"),
-    ("FORM",      "'<+ 1 2>"),
-    ("OFFSET",    "%<OFFSET 1 ANY>"),
-    ("WORD",      "<CHTYPE 5 WORD>"),
-    ("CHANNEL",   ",OUTCHAN"),
-    ("SUBR",      ",+"),
-    ("FSUBR",     ",COND"),
-    ("NEWTYPE",   "<CHTYPE (1 2) ZQDIS>"),
+    ("LIST", "(1 2 3)"),
+    ("VECTOR", "[1 2 3]"),
+    ("UVECTOR", "![1 2 3!]"),
+    ("FALSE", "<>"),
+    ("ATOM", "'FOO"),
+    ("FORM", "'<+ 1 2>"),
+    ("OFFSET", "%<OFFSET 1 ANY>"),
+    ("WORD", "<CHTYPE 5 WORD>"),
+    ("CHANNEL", ",OUTCHAN"),
+    ("SUBR", ",+"),
+    ("FSUBR", ",COND"),
+    ("NEWTYPE", "<CHTYPE (1 2) ZQDIS>"),
 ]
 
 # Arguments to apply them to.  A bare 0 is the "not a structure" case for an
@@ -52,7 +53,7 @@ ARGS = [[], ["0"], ["0", "1"], ["(1 2 3)"], ["(1 2 3)", "9"]]
 
 
 def forms():
-    out = ["<NEWTYPE ZQDIS LIST>"]                 # for the NEWTYPE head
+    out = ["<NEWTYPE ZQDIS LIST>"]  # for the NEWTYPE head
     for _tn, head in HEADS:
         for args in ARGS:
             out.append("<%s%s>" % (head, "".join(" " + a for a in args)))

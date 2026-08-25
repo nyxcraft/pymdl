@@ -1,4 +1,5 @@
 """Type machinery: TYPE PRIMTYPE CHTYPE CHUTYPE NEWTYPE ALLTYPES."""
+
 from __future__ import annotations
 
 from .. import types as T
@@ -24,7 +25,8 @@ def s_primtype(interp, args):
 def _typeprim_of(interp, name):
     """The PRIMTYPE of a TYPE name, or None if it is not a known TYPE (mirrors
     TYPEPRIM without raising)."""
-    from .spec_subrs import _BUILTIN_PRIMTYPE      # lazy: avoid import cycle
+    from .spec_subrs import _BUILTIN_PRIMTYPE  # lazy: avoid import cycle
+
     if name in _BUILTIN_PRIMTYPE:
         return _BUILTIN_PRIMTYPE[name]
     if name in interp.newtypes:
@@ -54,21 +56,20 @@ def s_chtype(interp, args):
     # FLOAT and FIX are both PRIMTYPE WORD; CHTYPE reinterprets the 36-bit PDP-10
     # word (ch6), so <CHTYPE <MIN> FIX> (greatest FLOAT) => 2^35-1, not a relabel.
     if name == "FIX" and isinstance(obj, T.Float):
-        w = getattr(obj, "_word", None)      # a CHTYPEd word round-trips
+        w = getattr(obj, "_word", None)  # a CHTYPEd word round-trips
         if w is None:
             w = T.float_to_word(obj.value)
-        return T.Fix(w - (1 << 36) if w & (1 << 35) else w)   # sign-extend
+        return T.Fix(w - (1 << 36) if w & (1 << 35) else w)  # sign-extend
     if name == "FLOAT" and isinstance(obj, T.Fix):
         w = obj.value & ((1 << 36) - 1)
         fl = T.Float(T.word_to_float(w))
-        fl._word = w             # the era CHTYPE is bit identity: the word
-        return fl                # rides along (the printer's octal punt)
+        fl._word = w  # the era CHTYPE is bit identity: the word
+        return fl  # rides along (the printer's octal punt)
     # 6.3.4: target must name a TYPE, and <PRIMTYPE any> must equal <TYPEPRIM type>.
     target_prim = _typeprim_of(interp, name)
     if target_prim is None:
         raise MDLError("CHTYPE: not a type", ty)
-    if target_prim == "FRAME" and _typeprim_of(
-            interp, getattr(obj, "type_name", None)) == "FRAME":
+    if target_prim == "FRAME" and _typeprim_of(interp, getattr(obj, "type_name", None)) == "FRAME":
         # the stack types (20.8): a FRAME or ACTIVATION may become an
         # ENVIRONMENT, an ACTIVATION a FRAME; nothing becomes an ACTIVATION
         # (the 55: <CHTYPE <FRAME> ACTIVATION> is CANT-CHTYPE-INTO)
@@ -76,11 +77,15 @@ def s_chtype(interp, args):
             e = MDLError("CANT-CHTYPE-INTO", ty)
             e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHTYPE")]
             raise e
-        act = getattr(obj, "_frame", None) or getattr(obj, "_activation", None) \
+        act = (
+            getattr(obj, "_frame", None)
+            or getattr(obj, "_activation", None)
             or getattr(obj, "_env_frame", None)
+        )
         if act is not None:
             if name == "FRAME":
                 from .control import _frame_obj
+
                 return _frame_obj(act)
             if name == "ENVIRONMENT":
                 e = T.Atom("ENVIRONMENT")
@@ -101,8 +106,7 @@ def s_chtype(interp, args):
     # plain word cannot become interpreter code by relabeling; appendix 3's
     # X flag: nothing may be CHTYPEd to ILLEGAL (the 55: CANT-CHTYPE-INTO
     # ILLEGAL CHTYPE)
-    if (name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr))) \
-            or name == "ILLEGAL":
+    if (name in ("SUBR", "FSUBR") and not isinstance(obj, (T.Subr, T.Fsubr))) or name == "ILLEGAL":
         e = MDLError("CANT-CHTYPE-INTO", ty)
         e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHTYPE")]
         raise e
@@ -121,11 +125,14 @@ def check_newtype_decl(interp, obj, ty):
     if name not in getattr(interp, "newtypes", {}):
         return
     from ..decl import _named_decl, matches
+
     pat = _named_decl(interp, ty if isinstance(ty, T.Atom) else T.Atom(name))
     if pat is not None and not matches(interp, obj, pat):
         raise MDLError(
             "DECL violation: CHTYPE to %s does not satisfy its NEWTYPE DECL%s"
-            % (name, _decl_blame(interp, obj, pat)), obj)
+            % (name, _decl_blame(interp, obj, pat)),
+            obj,
+        )
 
 
 def _decl_blame(interp, obj, pat):
@@ -134,14 +141,14 @@ def _decl_blame(interp, obj, pat):
     value (and what it holds) turns a wall into a lead."""
     from ..decl import matches
     from ..printer import unparse
+
     items = getattr(pat, "items", None)
     vals = getattr(obj, "items", None)
     if not items or vals is None or len(items) < 2:
         return ""
     for k, el in enumerate(items[1:]):
         if k >= len(vals):
-            return " (fewer elements than the pattern: %d vs %d)" % (
-                len(vals), len(items) - 1)
+            return " (fewer elements than the pattern: %d vs %d)" % (len(vals), len(items) - 1)
         try:
             if matches(interp, vals[k], el):
                 continue
@@ -149,12 +156,14 @@ def _decl_blame(interp, obj, pat):
             continue
         try:
             return " -- element %d is %s, wanted %s" % (
-                k + 1, unparse(vals[k])[:40], unparse(el)[:50])
+                k + 1,
+                unparse(vals[k])[:40],
+                unparse(el)[:50],
+            )
         except Exception:
             return " -- element %d" % (k + 1)
     if len(vals) != len(items) - 1:
-        return " (element count %d, pattern wants %d)" % (
-            len(vals), len(items) - 1)
+        return " (element count %d, pattern wants %d)" % (len(vals), len(items) - 1)
     return ""
 
 
@@ -183,7 +192,7 @@ def s_chutype(interp, args):
         # backing slice and return the same object.
         end = getattr(obj, "_end", None)
         T.check_not_pure(obj.store)
-        obj.store[obj.offset:end] = [_empty_element(interp, new_ty) for _ in obj.items]
+        obj.store[obj.offset : end] = [_empty_element(interp, new_ty) for _ in obj.items]
         obj._utype = new_ty
         return obj
     # era CHUTYPE mutates IN PLACE ("all references reflect the change") and
@@ -206,9 +215,9 @@ def s_chutype(interp, args):
             raise e
         T.check_not_pure(obj.store)
         end = getattr(obj, "_end", None)
-        obj.store[obj.offset:end] = [
-            el.chtype(new_ty) if hasattr(el, "chtype") else el
-            for el in obj.items]
+        obj.store[obj.offset : end] = [
+            el.chtype(new_ty) if hasattr(el, "chtype") else el for el in obj.items
+        ]
         obj._utype = new_ty
         return obj
     new = _shallow_copy(obj)
@@ -220,6 +229,7 @@ def _empty_element(interp, type_name):
     """An "empty" object of TYPE *type_name* (§7.6.4): a zero WORD, or an empty
     structure of the right PRIMTYPE, CHTYPEd to *type_name*."""
     from .spec_subrs import _primtype_of
+
     pt = _primtype_of(interp, type_name)
     if pt == "LIST":
         base = T.Form([]) if type_name == "FORM" else T.List([])
@@ -231,7 +241,7 @@ def _empty_element(interp, type_name):
         base = T.String("")
     elif pt == "BYTES":
         base = T.Bytes([], 8)
-    else:                                   # WORD (and any fallback): a zero word
+    else:  # WORD (and any fallback): a zero word
         base = T.Fix(0)
     return base if base.type_name == type_name else base.chtype(type_name)
 
@@ -252,6 +262,7 @@ def s_newtype(interp, args):
         # the TYPE's ATOM, indicator = DECL) and checked on every CHTYPE to the
         # NEWTYPE; a later NEWTYPE or a PUT into the association replaces it.
         from .assoc import putprop
+
         putprop(interp, name, T.Atom("DECL"), args[2])
     return name
 
@@ -265,26 +276,41 @@ def s_alltypes(interp, args):
     # then NEWTYPEs).  The lead order is fixed because the game indexes slots
     # (<PUT <ALLTYPES> 6 <7 <ALLTYPES>>>).  (pymdl resolves TYPEs by name, so PUTting
     # this VECTOR does not reconfigure the type system -- but the manual forbids it.)
-    from .spec_subrs import _BUILTIN_PRIMTYPE      # lazy: avoid import cycle
+    from .spec_subrs import _BUILTIN_PRIMTYPE  # lazy: avoid import cycle
+
     st = interp.__dict__.get("_alltypes")
     if st is None:
-        lead = ["FIX", "FLOAT", "ATOM", "LIST", "FORM", "VECTOR", "UVECTOR",
-                "STRING", "CHARACTER", "FUNCTION", "SUBR", "FSUBR", "FALSE",
-                "SEGMENT", "TUPLE"]
+        lead = [
+            "FIX",
+            "FLOAT",
+            "ATOM",
+            "LIST",
+            "FORM",
+            "VECTOR",
+            "UVECTOR",
+            "STRING",
+            "CHARACTER",
+            "FUNCTION",
+            "SUBR",
+            "FSUBR",
+            "FALSE",
+            "SEGMENT",
+            "TUPLE",
+        ]
         seen, names = set(lead), list(lead)
         for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
             if n not in seen:
-                seen.add(n); names.append(n)
+                seen.add(n)
+                names.append(n)
         na = interp.__dict__.get("_newtype_atoms", {})
         vec = T.Vector([na.get(n) or T.Atom(n) for n in names])
         interp._alltypes = (vec, seen)
         return vec
     vec, seen = st
     for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
-        if n not in seen:                          # a TYPE NEWTYPE'd since last call
+        if n not in seen:  # a TYPE NEWTYPE'd since last call
             seen.add(n)
-            vec.store.append(interp.__dict__.get("_newtype_atoms", {}).get(n)
-                             or T.Atom(n))
+            vec.store.append(interp.__dict__.get("_newtype_atoms", {}).get(n) or T.Atom(n))
     return vec
 
 
@@ -303,12 +329,13 @@ def _share_data_part(obj):
 
 
 def _shallow_copy(obj):
-    if isinstance(obj, T.Bytes):                  # carry the byte-size (CHTYPE keeps it)
+    if isinstance(obj, T.Bytes):  # carry the byte-size (CHTYPE keeps it)
         new = T.Bytes(list(obj.items), getattr(obj, "byte_size", 8))
         new.type_name = obj.type_name
         return new
     if isinstance(obj, T._Seq):
-        new = type(obj)(list(obj.items)); new.type_name = obj.type_name
+        new = type(obj)(list(obj.items))
+        new.type_name = obj.type_name
         return new
     if isinstance(obj, T.Fix):
         return T.Fix(obj.value)

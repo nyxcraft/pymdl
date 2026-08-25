@@ -19,6 +19,7 @@ Read this as a reach measurement, not a correctness one.
 
   PYTHONPATH=src python3 tests/test_pycomp_coverage.py [--verbose]
 """
+
 import collections
 import os
 import re
@@ -28,8 +29,8 @@ _R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_R, "src"))
 sys.path.insert(0, os.path.join(_R, "tools"))
 
-from pymdl import pycomp                        # noqa: E402
-from pymdl import types as T                    # noqa: E402
+from pymdl import pycomp
+from pymdl import types as T
 
 
 def _reason(exc):
@@ -60,6 +61,7 @@ def _reason(exc):
 def main():
     verbose = "--verbose" in sys.argv
     from zork.versions import zork_1977
+
     sys.stderr.write("booting 1977 Zork...\n")
     interp, _report = zork_1977().load_zork(verbose=False)
 
@@ -82,15 +84,17 @@ def main():
             r = _reason(e)
             refused[r] += 1
             examples.setdefault(r, (name, str(e)))
-        except Exception as e:                    # a BUG, not a refusal
+        except Exception as e:  # a BUG, not a refusal
             broken.append((name, "%s: %s" % (type(e).__name__, e)))
 
     total = len(fns)
     print("\n%d FUNCTIONs defined by 1977 Zork" % total)
     if total:
         print("  compiled : %4d  (%.1f%%)" % (ok, 100.0 * ok / total))
-        print("  refused  : %4d  (%.1f%%)" % (sum(refused.values()),
-                                              100.0 * sum(refused.values()) / total))
+        print(
+            "  refused  : %4d  (%.1f%%)"
+            % (sum(refused.values()), 100.0 * sum(refused.values()) / total)
+        )
         print("  BROKE    : %4d   <- neither compiled nor cleanly refused" % len(broken))
     print("\nrefusals, most common first:")
     for reason, n in refused.most_common():
@@ -115,15 +119,15 @@ def test_pycomp_accepts_zork_without_breaking():
     BROKE must be zero: a refusal is ch5.1.1's contract and leaves the
     FUNCTION interpreted, but an exception that is neither a compile nor a
     clean refusal is a compiler bug."""
-    import pymdl
+    from zork.versions import zork_1977
+
     from pymdl import pycomp
     from pymdl import types as T
-    from zork.versions import zork_1977
+
     interp, _ = zork_1977().load_zork(verbose=False)
     ok = broke = refused = 0
     for key, val in list(interp.gvals.items()):
-        if not (isinstance(val, T.Function)
-                or getattr(val, "typename", None) == "FUNCTION"):
+        if not (isinstance(val, T.Function) or getattr(val, "typename", None) == "FUNCTION"):
             continue
         name = key[0] if isinstance(key, tuple) else key
         try:
@@ -131,7 +135,7 @@ def test_pycomp_accepts_zork_without_breaking():
             ok += 1
         except pycomp.Unsupported:
             refused += 1
-        except Exception as e:                            # a BUG, not a refusal
+        except Exception as e:  # a BUG, not a refusal
             broke += 1
             print("BROKE %s: %s" % (name, e))
     assert broke == 0, "%d FUNCTIONs neither compiled nor cleanly refused" % broke

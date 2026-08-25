@@ -13,6 +13,7 @@ The symbol table is seeded from the release's own exports (the machine's
 squoze.tab55 addresses), so interpreter locations render as FINIS, MPOPJ,
 STACKF+3 from the first stop.
 """
+
 from __future__ import annotations
 
 import re
@@ -46,10 +47,10 @@ _CMD_DEFSYM = re.compile(r"([0-7]+)/\s*([A-Za-z0-9$%.]+)::")
 class MiniDDT:
     def __init__(self, interp):
         self.interp = interp
-        self.syms = {}                  # name -> address (globals win)
-        self.breaks = set()             # absolute breakpoint addresses
-        self._render = []               # (addr, prio, name); prio 0 = global
-        self._by_addr = None            # sorted [(addr, name)] cache
+        self.syms = {}  # name -> address (globals win)
+        self.breaks = set()  # absolute breakpoint addresses
+        self._render = []  # (addr, prio, name); prio 0 = global
+        self._by_addr = None  # sorted [(addr, name)] cache
 
     # -- symbols -----------------------------------------------------------
     def defsym(self, name, addr, local=False):
@@ -75,6 +76,7 @@ class MiniDDT:
                     best[a] = (prio, name)
             self._by_addr = sorted((a, nm) for a, (_p, nm) in best.items())
         import bisect
+
         i = bisect.bisect_right(self._by_addr, (addr, "\x7f")) - 1
         if i >= 0:
             base, name = self._by_addr[i]
@@ -104,6 +106,7 @@ class MiniDDT:
     def _read_line(self):
         """One command line from the session's input channel; None at EOF."""
         from .subrs.io import s_readchr
+
         interp = self.interp
         ch = None
         for get in (interp.lval, interp.gval):
@@ -121,7 +124,7 @@ class MiniDDT:
             except Exception:
                 return None
             if not isinstance(c, T.Character):
-                return "".join(buf) if buf else None      # EOF
+                return "".join(buf) if buf else None  # EOF
             if c.ch in ("\n", "\r"):
                 return "".join(buf)
             buf.append(c.ch)
@@ -130,13 +133,12 @@ class MiniDDT:
         """The stop: announce the breakpoint DDT-style, then a small command
         loop -- <octal>/ examine (an octal value after deposits), ^N step,
         $P (or EOF) proceed."""
-        self._emit("\n$B  %s>>   %o\n"
-                   % (self.render(mach.pc), mach.rd(mach.pc)))
+        self._emit("\n$B  %s>>   %o\n" % (self.render(mach.pc), mach.rd(mach.pc)))
         empties = 0
         while True:
             line = self._read_line()
             if line is None:
-                return                              # EOF: proceed
+                return  # EOF: proceed
             line = line.strip()
             if not line:
                 # the TTY path serves line-terminator stubs (io._read_char):
@@ -149,15 +151,14 @@ class MiniDDT:
             empties = 0
             if line in ("\x1bP", "$P", ":CONTIN"):
                 return
-            if line in ("\x0e", "^N"):              # step one instruction
+            if line in ("\x0e", "^N"):  # step one instruction
                 mach.step()
-                self._emit("%s/   %o\n"
-                           % (self.render(mach.pc), mach.rd(mach.pc)))
+                self._emit("%s/   %o\n" % (self.render(mach.pc), mach.rd(mach.pc)))
                 continue
             m = re.match(r"^([0-7]+)/\s*([0-7]+)?$", line)
             if m:
                 a = int(m.group(1), 8)
-                if m.group(2) is not None:          # deposit
+                if m.group(2) is not None:  # deposit
                     mach.wr(a, int(m.group(2), 8))
                 self._emit("%s/   %o\n" % (self.render(a), mach.rd(a)))
                 continue
@@ -174,14 +175,15 @@ def ensure_ddt(interp):
     d = getattr(interp, "_ddt", None)
     if d is None:
         import os
+
         from . import pdp10
+
         d = MiniDDT(interp)
         interp._ddt = d
         m = pdp10._machine_for(interp)
         for n, a in m._syms.items():
             d.defsym(n, a)
-        path = os.path.join(os.path.dirname(__file__),
-                            "mdl", "mudsav", "ddt.syms55")
+        path = os.path.join(os.path.dirname(__file__), "mdl", "mudsav", "ddt.syms55")
         try:
             with open(path) as f:
                 for line in f:
@@ -189,8 +191,7 @@ def ensure_ddt(interp):
                         continue
                     parts = line.split()
                     if len(parts) >= 3:
-                        d.defsym(parts[0], int(parts[1], 8),
-                                 local=parts[2] == "L")
+                        d.defsym(parts[0], int(parts[1], 8), local=parts[2] == "L")
         except (OSError, ValueError):
             pass
         m.breaks = d.breaks

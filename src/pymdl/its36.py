@@ -48,11 +48,11 @@ def _seven_bit(b):
 def decode(data):
     """Decode evacuated-format bytes to a list of 36-bit words (ints)."""
     words = []
-    acc = []                       # pending 7-bit bytes of the current word
+    acc = []  # pending 7-bit bytes of the current word
     i, n = 0, len(data)
     while i < n:
         b = data[i]
-        if b >= 0o360:             # escaped full word: 4+8+8+8+8 bits
+        if b >= 0o360:  # escaped full word: 4+8+8+8+8 bits
             if acc:
                 # a partial 7-bit word is not legal here; era encoders pad
                 # with ^C -- tolerate by padding the same way
@@ -61,9 +61,14 @@ def decode(data):
                 words.append(_asm(acc))
                 acc = []
             if i + 4 >= n:
-                break              # truncated trailing escape
-            words.append(((b & 0xF) << 32) | (data[i+1] << 24)
-                         | (data[i+2] << 16) | (data[i+3] << 8) | data[i+4])
+                break  # truncated trailing escape
+            words.append(
+                ((b & 0xF) << 32)
+                | (data[i + 1] << 24)
+                | (data[i + 2] << 16)
+                | (data[i + 3] << 8)
+                | data[i + 4]
+            )
             i += 5
             continue
         for c in _seven_bit(b):
@@ -72,7 +77,7 @@ def decode(data):
                 words.append(_asm(acc))
                 acc = []
         i += 1
-    if acc:                        # trailing partial word: pad with ^C
+    if acc:  # trailing partial word: pad with ^C
         while len(acc) < 5:
             acc.append(3)
         words.append(_asm(acc))
@@ -115,8 +120,7 @@ def pack_stream(items):
             return
         while len(acc) < 5:
             acc.append(pad)
-        words.append(sum((b & 0x7F) << s for b, s in
-                         zip(acc, (29, 22, 15, 8, 1))))
+        words.append(sum((b & 0x7F) << s for b, s in zip(acc, (29, 22, 15, 8, 1))))
         del acc[:]
 
     for it in items:

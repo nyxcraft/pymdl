@@ -9,6 +9,7 @@ forms in each batch could not be read -- a batch whose era side reports
 ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT, or whose pymdl listener died on a
 crash, has to be re-run rather than believed.
 """
+
 import re
 import sys
 
@@ -32,7 +33,7 @@ def rows(text):
         if m and form is not None:
             yield form, era, m.group(1)
             form = era = None
-    if form is not None:                       # pymdl side missing: it died
+    if form is not None:  # pymdl side missing: it died
         yield form, era, "(no answer -- listener died?)"
 
 
@@ -60,7 +61,7 @@ if __name__ == "__main__":
         if "UNDEFERABLE-INTERRUPT" in batch:
             bad_batches.append(name)
         for form, era, pym in rows(batch):
-            if same_value(era, pym):           # both answered, and the same
+            if same_value(era, pym):  # both answered, and the same
                 continue
             seen.setdefault(subr_of(form), []).append((form, era, pym))
     print("| form | MDL 55 | pymdl |")
@@ -70,8 +71,6 @@ if __name__ == "__main__":
             era = (era or "?").replace("|", "\\|")[:70]
             pym = (pym or "?").replace("|", "\\|")[:70]
             print("| `%s` | `%s` | `%s` |" % (form, era, pym))
-    print("\n%d SUBRs, %d differing forms" %
-          (len(seen), sum(len(v) for v in seen.values())))
+    print("\n%d SUBRs, %d differing forms" % (len(seen), sum(len(v) for v in seen.values())))
     if bad_batches:
-        print("RE-RUN (era went into the undeferable-interrupt state): %s"
-              % ", ".join(bad_batches))
+        print("RE-RUN (era went into the undeferable-interrupt state): %s" % ", ".join(bad_batches))

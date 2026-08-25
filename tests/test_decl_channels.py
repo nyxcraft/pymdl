@@ -1,7 +1,7 @@
 """The DECL subset and the ch11 channel semantics as the MDL 55 image has
 them (witnessed 2026-08-15/16)."""
+
 import io
-import os
 
 import pytest
 
@@ -26,7 +26,7 @@ def ev(ip, s):
 
 def test_quoted_object_patterns_use_equal_not_identical():
     ip = _ip()
-    assert ev(ip, "<DECL? '(1 2) ''(1 2)>") == "T"          # 14.1: "=?, not ==?"
+    assert ev(ip, "<DECL? '(1 2) ''(1 2)>") == "T"  # 14.1: "=?, not ==?"
     assert ev(ip, "<DECL? '(1 2) ''(1 3)>") == "#FALSE ()"
     assert ev(ip, "<DECL? T ''T>") == "T"
 
@@ -46,7 +46,7 @@ def test_get_and_put_decl_on_slots_and_offsets():
     ip = _ip()
     ev(ip, "<SETG MV 7>")
     ev(ip, "<MANIFEST MV>")
-    assert ev(ip, "<GET-DECL <GLOC MV>>") == "MANIFEST"      # 14.7.3
+    assert ev(ip, "<GET-DECL <GLOC MV>>") == "MANIFEST"  # 14.7.3
     ev(ip, "<SETG GV 5>")
     ev(ip, "<GDECL (GV) FIX>")
     assert ev(ip, "<GBOUND? GV>") == "T"
@@ -62,15 +62,20 @@ def test_decl_violations_are_type_mismatch_with_the_era_arguments():
     with pytest.raises(MDLError) as ei:
         ev(ip, '<PROG (X) #DECL ((X) FIX) <SET X "A">>')
     assert ei.value.message == "TYPE-MISMATCH"
-    assert [unparse(a) for a in ei.value._era_args] == \
-        ["TYPE-MISMATCH!-ERRORS", "X", "FIX", '"A"', "SET"]
+    assert [unparse(a) for a in ei.value._era_args] == [
+        "TYPE-MISMATCH!-ERRORS",
+        "X",
+        "FIX",
+        '"A"',
+        "SET",
+    ]
 
 
 def test_boot_channels_and_sname():
     ip = _ip()
-    assert ev(ip, "<==? .OUTCHAN ,OUTCHAN>") == "T"          # appendix 5
+    assert ev(ip, "<==? .OUTCHAN ,OUTCHAN>") == "T"  # appendix 5
     assert ev(ip, "<==? .INCHAN ,INCHAN>") == "T"
-    assert ev(ip, '<SNAME "SUB">') == '"SUB"'                # 11.1.1: SETGs SNM
+    assert ev(ip, '<SNAME "SUB">') == '"SUB"'  # 11.1.1: SETGs SNM
     assert ev(ip, ",SNM") == '"SUB"'
     assert ev(ip, "<SNAME>") == '"SUB"'
 
@@ -78,12 +83,12 @@ def test_boot_channels_and_sname():
 def test_conversion_io_follows_the_lval_channels(tmp_path):
     ip = _ip(tmp_path)
     (tmp_path / "src.mud").write_text("(A B)\n42\n")
-    assert ev(ip, '<PROG ((OUTCHAN <OPEN "PRINT" "OUT TXT">)) <PRINC "hello">'
-                  " <CLOSE .OUTCHAN>>").startswith("#CHANNEL")
+    assert ev(
+        ip, '<PROG ((OUTCHAN <OPEN "PRINT" "OUT TXT">)) <PRINC "hello"> <CLOSE .OUTCHAN>>'
+    ).startswith("#CHANNEL")
     assert (tmp_path / "out.txt").read_text() == "hello"
-    assert ip.out.getvalue() == ""                           # not the terminal
-    assert ev(ip, '<PROG ((INCHAN <OPEN "READ" "SRC MUD">)) <LIST <READ> <READ>>>') \
-        == "((A B) 42)"
+    assert ip.out.getvalue() == ""  # not the terminal
+    assert ev(ip, '<PROG ((INCHAN <OPEN "READ" "SRC MUD">)) <LIST <READ> <READ>>>') == "((A B) 42)"
     assert ev(ip, '<PROG ((INCHAN <OPEN "READ" "SRC MUD">)) <READCHR>>') == "!\\("
 
 
@@ -91,21 +96,21 @@ def test_eof_default_is_a_call_to_error(tmp_path):
     ip = _ip(tmp_path)
     (tmp_path / "one.mud").write_text("1\n")
     ev(ip, '<SET C <OPEN "READ" "ONE MUD">>')
-    assert ev(ip, "<13 .C>") == "<ERROR END-OF-FILE!-ERRORS>"    # 11.2.8 slot 13
-    assert ev(ip, "<18 .C>") == "10"                             # 17.1 radix slot
+    assert ev(ip, "<13 .C>") == "<ERROR END-OF-FILE!-ERRORS>"  # 11.2.8 slot 13
+    assert ev(ip, "<18 .C>") == "10"  # 17.1 radix slot
     assert ev(ip, "<READ .C>") == "1"
-    with pytest.raises(MDLError):                                # 11.3's default
+    with pytest.raises(MDLError):  # 11.3's default
         ev(ip, "<READ .C>")
     ev(ip, '<SET D <OPEN "READ" "ONE MUD">>')
     assert ev(ip, "<READ .D>") == "1"
-    assert ev(ip, '<READ .D "DONE">') == '"DONE"'                # explicit routine
+    assert ev(ip, '<READ .D "DONE">') == '"DONE"'  # explicit routine
 
 
 def test_file_length_rounds_to_a_multiple_of_five(tmp_path):
     ip = _ip(tmp_path)
     (tmp_path / "seven.txt").write_text("1234567")
     ev(ip, '<SET C <OPEN "READ" "SEVEN TXT">>')
-    assert ev(ip, "<FILE-LENGTH .C>") == "10"                    # 11.7.5
+    assert ev(ip, "<FILE-LENGTH .C>") == "10"  # 11.7.5
 
 
 def test_image_writes_to_its_channel_and_flatsize_bounds_itself(tmp_path):
@@ -115,15 +120,15 @@ def test_image_writes_to_its_channel_and_flatsize_bounds_itself(tmp_path):
     ev(ip, "<SET L (1 2)>")
     # circular -- PRINTing it would never terminate (ch7.8), so don't echo
     evaluate(ip, Reader("<PUTREST <REST .L> .L>", ip).read())
-    assert ev(ip, "<FLATSIZE .L 100>") == "#FALSE ()"            # never loops
+    assert ev(ip, "<FLATSIZE .L 100>") == "#FALSE ()"  # never loops
     assert ev(ip, "<FLATSIZE '(1 2) 100>") == "5"
 
 
 def test_open_defaults_name1_to_input(tmp_path):
     ip = _ip(tmp_path)
     (tmp_path / "input").write_text("99\n")
-    assert ev(ip, '<3 <OPEN "READ">>') == '"input"'              # 11.2.1
-    assert ev(ip, "<READ <OPEN \"READ\">>") == "99"
+    assert ev(ip, '<3 <OPEN "READ">>') == '"input"'  # 11.2.1
+    assert ev(ip, '<READ <OPEN "READ">>') == "99"
 
 
 def test_its_version_resolution(tmp_path):
@@ -218,7 +223,7 @@ def test_gc_dump_refuses_the_control_stack(tmp_path):
     # and so is a LIST that merely CONTAINS one.
     ip = _ip(tmp_path)
     ev(ip, '<SET C <OPEN "PRINTB" "GCD TEST">>')
-    assert ev(ip, "<GC-DUMP '(1 2 3) .C>") == "(1 2 3)"       # ordinary data: fine
+    assert ev(ip, "<GC-DUMP '(1 2 3) .C>") == "(1 2 3)"  # ordinary data: fine
     ev(ip, "<SET Q 5>")
     for bad in ("<FRAME>", "<LLOC Q>", "(1 <FRAME> 3)", "<PROG AC () .AC>"):
         with pytest.raises(MDLError) as e:
@@ -245,12 +250,12 @@ def test_channel_contents_match_the_era(tmp_path):
     assert ev(ip, "<LENGTH ,INCHAN>") == "19"
     for i, part in ((3, '"INPUT"'), (4, '">"'), (5, '"TTY"'), (6, '" "')):
         assert ev(ip, "<%d ,OUTCHAN>" % i) == part
-        assert ev(ip, "<%d ,OUTCHAN>" % (i + 4)) == part       # the real names
-    assert ev(ip, "<13 ,OUTCHAN>") == "80"                     # chars per line
-    assert ev(ip, "<15 ,OUTCHAN>") == "24"                     # lines per page
-    assert ev(ip, "<18 ,OUTCHAN>") == "10"                     # radix
+        assert ev(ip, "<%d ,OUTCHAN>" % (i + 4)) == part  # the real names
+    assert ev(ip, "<13 ,OUTCHAN>") == "80"  # chars per line
+    assert ev(ip, "<15 ,OUTCHAN>") == "24"  # lines per page
+    assert ev(ip, "<18 ,OUTCHAN>") == "10"  # radix
     assert ev(ip, "<19 ,OUTCHAN>") == '""'
-    assert ev(ip, "<18 <OPEN \"PRINT\" \"F TXT\">>") == "10"   # a file channel too
+    assert ev(ip, '<18 <OPEN "PRINT" "F TXT">>') == "10"  # a file channel too
 
 
 def test_channel_numbers_are_handed_out_by_open(tmp_path):
@@ -262,10 +267,10 @@ def test_channel_numbers_are_handed_out_by_open(tmp_path):
     a = ev(ip, '<1 <OPEN "PRINT" "A TXT">>')
     b = ev(ip, '<1 <OPEN "PRINT" "B TXT">>')
     assert a != "0" and b != "0" and a != b
-    assert ev(ip, '<1 <CHANNEL "READ" "C" "IN">>') == "0"      # never opened
-    assert ev(ip, '<1 <OPEN "READ" "INT:" ,ASCII>>') == "0"    # internal
+    assert ev(ip, '<1 <CHANNEL "READ" "C" "IN">>') == "0"  # never opened
+    assert ev(ip, '<1 <OPEN "READ" "INT:" ,ASCII>>') == "0"  # internal
     ev(ip, '<SET C <OPEN "PRINT" "D TXT">>')
-    assert ev(ip, "<1 <CLOSE .C>>") == "0"                     # closed
+    assert ev(ip, "<1 <CLOSE .C>>") == "0"  # closed
     assert ev(ip, "<1 ,OUTCHAN>") == "1" and ev(ip, "<1 ,INCHAN>") == "2"
 
 
@@ -280,15 +285,18 @@ def test_internal_channel_names_and_live_source_slot(tmp_path):
     ip = _ip(tmp_path)
     ev(ip, '<SET S "AB">')
     ev(ip, "<SET P 0>")
-    ev(ip, "<DEFINE R1 () <SET P <+ .P 1>> <COND (<G? .P 2> "
-           "<CHTYPE *777777000003* CHARACTER>) (<NTH .S .P>)>>")
+    ev(
+        ip,
+        "<DEFINE R1 () <SET P <+ .P 1>> <COND (<G? .P 2> "
+        "<CHTYPE *777777000003* CHARACTER>) (<NTH .S .P>)>>",
+    )
     ev(ip, '<SET C <OPEN "READ" "INT:EDIT;MACRO CHAN" ,R1>>')
     assert ev(ip, "<3 .C>") == '"MACRO"' and ev(ip, "<7 .C>") == '"MACRO"'
     assert ev(ip, "<4 .C>") == '"CHAN"' and ev(ip, "<6 .C>") == '"EDIT"'
-    assert ev(ip, "<13 .C>") == "0"                  # no line geometry
-    assert ev(ip, "<==? <19 .C> ,R1>") == "T"        # the source function
+    assert ev(ip, "<13 .C>") == "0"  # no line geometry
+    assert ev(ip, "<==? <19 .C> ,R1>") == "T"  # the source function
     assert ev(ip, "<READCHR .C>") == "!\\A"
-    ev(ip, "<PUT .C 19 ,ASCII>")                     # swap the source live
+    ev(ip, "<PUT .C 19 ,ASCII>")  # swap the source live
     assert ev(ip, "<==? <19 .C> ,ASCII>") == "T"
 
 
@@ -299,9 +307,9 @@ def test_output_position_is_tracked_on_the_channel(tmp_path):
     ev(ip, '<PRINC "abc">')
     assert ev(ip, "<14 ,OUTCHAN>") == "3"
     ev(ip, "<CRLF>")
-    assert ev(ip, "<14 ,OUTCHAN>") == "0"            # a newline resets the column
-    assert ev(ip, "<16 ,OUTCHAN>") == "1"            # ... and advances the line
-    assert ev(ip, "<G? <17 ,OUTCHAN> 0>") == "T"     # characters written so far
+    assert ev(ip, "<14 ,OUTCHAN>") == "0"  # a newline resets the column
+    assert ev(ip, "<16 ,OUTCHAN>") == "1"  # ... and advances the line
+    assert ev(ip, "<G? <17 ,OUTCHAN> 0>") == "T"  # characters written so far
 
 
 def test_the_terminal_input_channels_hidden_cells(tmp_path):

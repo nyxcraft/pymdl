@@ -18,6 +18,7 @@ function at a time.
 
   PYTHONPATH=src python3 tests/test_pycomp_playthrough.py
 """
+
 import difflib
 import os
 import sys
@@ -27,8 +28,8 @@ sys.path.insert(0, os.path.join(_ROOT, "src"))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)
 
-from pymdl import types as T                   # noqa: E402
-from pymdl import pycomp                       # noqa: E402
+from pymdl import pycomp
+from pymdl import types as T
 
 
 def compile_everything(interp):
@@ -61,27 +62,60 @@ COMMANDS = [
     # ("version" is deliberately absent: it reads ,VERS, which this build
     # leaves unassigned -- a PRE-EXISTING breakage, and one that would make
     # both runs fail identically and the comparison vacuous)
-    "look", "S", "E", "open window", "enter",
-    "take bottle", "take sack", "open sack", "inventory",
-    "W", "take sword", "take lamp", "look",
-    "move rug", "open trap door", "turn on lamp", "down",
-    "look", "east", "kill troll with sword", "kill troll with sword",
-    "kill troll with sword", "kill troll with sword", "kill troll with sword",
-    "inventory", "score", "diagnose",
-    "drop sword", "take sword", "read sack", "xyzzy",
-    "north", "look", "south", "west", "up",
-    "put sword in case", "open case", "put sword in case", "score",
-    "quit", "yes",
+    "look",
+    "S",
+    "E",
+    "open window",
+    "enter",
+    "take bottle",
+    "take sack",
+    "open sack",
+    "inventory",
+    "W",
+    "take sword",
+    "take lamp",
+    "look",
+    "move rug",
+    "open trap door",
+    "turn on lamp",
+    "down",
+    "look",
+    "east",
+    "kill troll with sword",
+    "kill troll with sword",
+    "kill troll with sword",
+    "kill troll with sword",
+    "kill troll with sword",
+    "inventory",
+    "score",
+    "diagnose",
+    "drop sword",
+    "take sword",
+    "read sack",
+    "xyzzy",
+    "north",
+    "look",
+    "south",
+    "west",
+    "up",
+    "put sword in case",
+    "open case",
+    "put sword in case",
+    "score",
+    "quit",
+    "yes",
 ]
 
 
 def run(compiled):
     import io
-    from pymdl import read
-    from pymdl import eval as _ev
+
     from zork.versions import zork_1977
 
+    from pymdl import eval as _ev
+    from pymdl import read
     from pymdl.subrs.builtins2 import pin_dskdate
+
     loader = zork_1977()
     interp, _ = loader.load_zork(None, verbose=False)
     # Zork seeds its RNG from <DSKDATE> in START, so without pinning the clock
@@ -99,6 +133,7 @@ def run(compiled):
     interp.out = buf
     interp.input_lines = list(COMMANDS)
     from pymdl.env import MDLError
+
     try:
         _ev.evaluate(interp, read('<START "WHOUS">'))
         _ev.evaluate(interp, read("<RDCOM>"))
@@ -117,18 +152,24 @@ def main():
     sys.stderr.write("compiled playthrough...\n")
     s1, e1, st = run(True)
 
-    print("\ncompiled %s FUNCTIONs, left %s interpreted"
-          % (st.get("compiled", "?"), st.get("refused", "?")))
-    print("transcript %d chars, %d lines (a real session, not two identical failures)"
-          % (len(e0), e0.count(chr(10))))
+    print(
+        "\ncompiled %s FUNCTIONs, left %s interpreted"
+        % (st.get("compiled", "?"), st.get("refused", "?"))
+    )
+    print(
+        "transcript %d chars, %d lines (a real session, not two identical failures)"
+        % (len(e0), e0.count(chr(10)))
+    )
     print("score   interpreted=%s  compiled=%s" % (s0, s1))
     same = (e0 == e1) and (s0 == s1)
     print("ending  %s" % ("IDENTICAL" if e0 == e1 else "DIFFERS"))
     if not same:
         print("\n--- first differing lines ---")
-        for i, line in enumerate(difflib.unified_diff(
-                e0.splitlines(), e1.splitlines(),
-                "interpreted", "compiled", lineterm="")):
+        for i, line in enumerate(
+            difflib.unified_diff(
+                e0.splitlines(), e1.splitlines(), "interpreted", "compiled", lineterm=""
+            )
+        ):
             print(line)
             if i > 40:
                 print("...")
@@ -152,4 +193,4 @@ def test_compiled_zork_plays_the_same_game():
     assert e0 == e1, "compiled and interpreted transcripts differ"
     assert s0 == s1
     assert len(e0) > 2000, "the session must be a real one, not two failures"
-    assert st["compiled"] >= 200, st          # 246 at the time of writing
+    assert st["compiled"] >= 200, st  # 246 at the time of writing

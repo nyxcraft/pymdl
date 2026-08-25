@@ -9,9 +9,7 @@ reader-friendly chapter split that matches the style of docs/mdl.
 from __future__ import annotations
 
 import re
-import textwrap
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC_DIR = ROOT / "docs" / "mdl-environment"
@@ -234,7 +232,6 @@ def basic_cleanup(line: str) -> str:
         "\u00a9": "",
         "\u00b0": "'",
         "\u00e9": "e",
-        "\u00a7": "$",
         "\ufb01": "fi",
         "\ufb02": "fl",
     }
@@ -252,9 +249,34 @@ def basic_cleanup(line: str) -> str:
 
     # OCR variants of MDL. Keep this deliberately targeted.
     mdl_variants = [
-        "MIDI", "MID!", "MIDL", "MDI", "MD1", "M1DL", "M11", "M1", "M101",
-        "M191", "MOO", "MUL", "MIL", "MII", "MIOL", "MOL", "Mbt", "Mbl",
-        "MbI", "Mii", "Mi", "Mit", "Min", "Mpt", "MpI", "Mp1", "Mp", "Mdl",
+        "MIDI",
+        "MID!",
+        "MIDL",
+        "MDI",
+        "MD1",
+        "M1DL",
+        "M11",
+        "M1",
+        "M101",
+        "M191",
+        "MOO",
+        "MUL",
+        "MIL",
+        "MII",
+        "MIOL",
+        "MOL",
+        "Mbt",
+        "Mbl",
+        "MbI",
+        "Mii",
+        "Mi",
+        "Mit",
+        "Min",
+        "Mpt",
+        "MpI",
+        "Mp1",
+        "Mp",
+        "Mdl",
     ]
     for token in mdl_variants:
         line = re.sub(rf"\b{re.escape(token)}\b\.?", "MDL", line)
@@ -607,15 +629,56 @@ def basic_cleanup(line: str) -> str:
     line = line.replace("<<TATUS", "<STATUS")
     known_forms = [
         "PACKAGE",
-        "ENTRY", "DEFINE", "USE", "ENDPACKAGE", "EDIT", "ERRET", "RETRY",
-        "FRAMES", "FR&", "FRATM", "FRLVAL", "FREVAL", "FRTYPE", "GROUP-LOAD",
-        "GROUP-DUMP", "DEBUG", "HELP", "REPAIR", "TRACE", "UNTRACE",
-        "PCK-USES", "DFL", "RDFL", "UN-DFL", "CRITIC-NOTES", "EVAL-WHEN",
-        "PACKAGE-FIND", "ENTRY-FIND", "DEFER-FIND", "LIB-GC", "SPEC-FIND",
-        "DELETE", "GET-FILE", "STATUS", "GROUP-GLUE", "PDUMP", "SUBRFY",
-        "KILL-SUBRFY", "GROUP-PURIFY", "CLEANUP", "PRINT-CLEANUP",
-        "KILL:PURITY", "TEMPLATE", "ASSEMBLE", "FIELD", "STACK", "DMOVE",
-        "IF-NEEDED", "FREEZE", "UNASSEMBLE",
+        "ENTRY",
+        "DEFINE",
+        "USE",
+        "ENDPACKAGE",
+        "EDIT",
+        "ERRET",
+        "RETRY",
+        "FRAMES",
+        "FR&",
+        "FRATM",
+        "FRLVAL",
+        "FREVAL",
+        "FRTYPE",
+        "GROUP-LOAD",
+        "GROUP-DUMP",
+        "DEBUG",
+        "HELP",
+        "REPAIR",
+        "TRACE",
+        "UNTRACE",
+        "PCK-USES",
+        "DFL",
+        "RDFL",
+        "UN-DFL",
+        "CRITIC-NOTES",
+        "EVAL-WHEN",
+        "PACKAGE-FIND",
+        "ENTRY-FIND",
+        "DEFER-FIND",
+        "LIB-GC",
+        "SPEC-FIND",
+        "DELETE",
+        "GET-FILE",
+        "STATUS",
+        "GROUP-GLUE",
+        "PDUMP",
+        "SUBRFY",
+        "KILL-SUBRFY",
+        "GROUP-PURIFY",
+        "CLEANUP",
+        "PRINT-CLEANUP",
+        "KILL:PURITY",
+        "TEMPLATE",
+        "ASSEMBLE",
+        "FIELD",
+        "STACK",
+        "DMOVE",
+        "IF-NEEDED",
+        "FREEZE",
+        "UNASSEMBLE",
     ]
     for atom in known_forms:
         line = re.sub(rf"^[CS]({re.escape(atom)}\b.*)$", r"<\1>", line)
@@ -637,9 +700,14 @@ def is_noise(line: str) -> bool:
     stripped = line.strip()
     if not stripped:
         return False
-    if re.search(r"Programming (?:Environment|environment|nvironment|Fnvironment|Favironment|kavironment|knvirgunent|linvironment|l:nvironment|\[nvironment|\[environment)", stripped) and not re.match(r"^\d+\.", stripped):
+    if re.search(
+        r"Programming (?:Environment|environment|nvironment|Fnvironment|Favironment|kavironment|knvirgunent|linvironment|l:nvironment|\[nvironment|\[environment)",  # noqa: E501
+        stripped,
+    ) and not re.match(r"^\d+\.", stripped):
         return True
-    if re.search(r"Progran\w* (?:Environment|environment|nvironment|\[nvironment)", stripped) and not re.match(r"^\d+\.", stripped):
+    if re.search(
+        r"Progran\w* (?:Environment|environment|nvironment|\[nvironment)", stripped
+    ) and not re.match(r"^\d+\.", stripped):
         return True
     if stripped.startswith(("<", "#", ";", '"', ":", "(", ".", ",")):
         return False
@@ -656,7 +724,9 @@ def is_noise(line: str) -> bool:
     if re.fullmatch(r"(INTRODUCTION|ACK NOWLEDGMENTS|ACKNOWLEDGMENTS|NOTATION)", stripped):
         return True
     # Running headers/footers such as "3.2 The MDL Editor" or "The MDL Editor 3.2".
-    if re.match(r"^\d+(?:\.\d+)+\s+['\"]?[A-Z]", stripped) and not re.match(r"^\d+(?:\.\d+)+\.\s+", stripped):
+    if re.match(r"^\d+(?:\.\d+)+\s+['\"]?[A-Z]", stripped) and not re.match(
+        r"^\d+(?:\.\d+)+\.\s+", stripped
+    ):
         return True
     if re.match(r"^[A-Z][A-Za-z0-9 \"'(),/-]+ \d+(?:\.\d+)?\s*$", stripped):
         return True
@@ -834,13 +904,22 @@ def front_matter(pages: dict[int, list[str]]) -> list[str]:
     # These few pages are short enough to repair more directly than by piling
     # on global OCR rules.
     intro = [
-        line.replace("The MDL language is described in \"The MDL Programming |_anguage\" [3]", "The MDL language is described in \"The MDL Programming Language\" [3]")
-        .replace("The MDL language is described in \"The MDL Programming |_anguage' [3]", "The MDL language is described in \"The MDL Programming Language\" [3]")
+        line.replace(
+            'The MDL language is described in "The MDL Programming |_anguage" [3]',
+            'The MDL language is described in "The MDL Programming Language" [3]',
+        )
+        .replace(
+            "The MDL language is described in \"The MDL Programming |_anguage' [3]",
+            'The MDL language is described in "The MDL Programming Language" [3]',
+        )
         .replace("in addition w the language", "in addition to the language")
-        .replace("software written in the language which facilitates", "software written in the language which facilitates")
-        .replace("\"Ihe MDL Programming language.\"", "\"The MDL Programming Language,\"")
-        .replace("Programming language.\"", "Programming Language,\"")
-        .replace("\"Nhe MDL Programming |.anguage,\"", "\"The MDL Programming Language,\"")
+        .replace(
+            "software written in the language which facilitates",
+            "software written in the language which facilitates",
+        )
+        .replace('"Ihe MDL Programming language."', '"The MDL Programming Language,"')
+        .replace('Programming language."', 'Programming Language,"')
+        .replace('"Nhe MDL Programming |.anguage,"', '"The MDL Programming Language,"')
         .replace("'The imagined reader", "The imagined reader")
         .replace("programs in MDL 'The", "programs in MDL. The")
         .replace("(at least to some degree).and", "(at least to some degree), and")
@@ -853,7 +932,7 @@ def front_matter(pages: dict[int, list[str]]) -> list[str]:
         for line in intro
     ]
     acknowledgments = [
-        line.replace("Must have been \"touched\"", "Most have been \"touched\"")
+        line.replace('Must have been "touched"', 'Most have been "touched"')
         .replace("'The programs", "The programs")
         .replace("(Must of the documentation", "(Most of the documentation")
         .replace("peuple", "people")
@@ -922,7 +1001,9 @@ def front_matter(pages: dict[int, list[str]]) -> list[str]:
     ]
 
 
-def chapter_file(pages: dict[int, list[str]], chapter_num: int, title: str, page_range: range) -> list[str]:
+def chapter_file(
+    pages: dict[int, list[str]], chapter_num: int, title: str, page_range: range
+) -> list[str]:
     raw_lines = strip_page_furniture(lines_for_pages(pages, page_range))
     body: list[str] = []
     skipping_chapter_heading = True
@@ -956,7 +1037,7 @@ def landing_index() -> list[str]:
         "",
         "P. David Lebling, MIT Laboratory for Computer Science, May 1980.",
         "",
-        "This directory contains a cleaned Markdown split of the scanned manual, plus the original PDF and raw OCR layer.",
+        "This directory contains a cleaned Markdown split of the scanned manual, plus the original PDF and raw OCR layer.",  # noqa: E501
         "",
         "## Chapters",
         "",
@@ -970,14 +1051,14 @@ def readme() -> list[str]:
     return [
         "# The MDL Programming Environment (Lebling, 1980)",
         "",
-        "The **second** MDL manual -- the companion to `docs/mdl/` (*The MDL Programming Language*, Galley & Pfister). It documents what the language manual omits and defers to \"Lebling (1979)\": the package system (`PACKAGE`/`ENTRY`/`USE`/...), the `EDIT`or, pretty-printer (`PPRINT`/`PP`), `TRACE`, monitors, `CRITIC`, the library system (`USE-DEFER`/`USE-TOTAL`/`DBMAIN`), the compiler interface (`COMBAT`/`COMPILE`), and `GLUE`/`PDUMP`/`SUBRFY`.",
+        'The **second** MDL manual -- the companion to `docs/mdl/` (*The MDL Programming Language*, Galley & Pfister). It documents what the language manual omits and defers to "Lebling (1979)": the package system (`PACKAGE`/`ENTRY`/`USE`/...), the `EDIT`or, pretty-printer (`PPRINT`/`PP`), `TRACE`, monitors, `CRITIC`, the library system (`USE-DEFER`/`USE-TOTAL`/`DBMAIN`), the compiler interface (`COMBAT`/`COMPILE`), and `GLUE`/`PDUMP`/`SUBRFY`.',  # noqa: E501
         "",
         "- Start at [`index.md`](index.md) for the cleaned chapter split.",
-        "- `MDL_Programming_Environment.pdf` is the original scanned PDF (P. David Lebling, MIT LCS, May 1980; 142 pp).",
-        "- `MDL_Programming_Environment.md` is the raw OCR text layer (tesseract 5.3.4), one block per scanned page with `<!-- page N -->` markers.",
+        "- `MDL_Programming_Environment.pdf` is the original scanned PDF (P. David Lebling, MIT LCS, May 1980; 142 pp).",  # noqa: E501
+        "- `MDL_Programming_Environment.md` is the raw OCR text layer (tesseract 5.3.4), one block per scanned page with `<!-- page N -->` markers.",  # noqa: E501
         "- `tools/clean_mdl_environment.py` regenerates the cleaned Markdown from the raw OCR.",
         "",
-        "The cleaned files are still OCR-derived. The PDF is authoritative whenever a word, form, or page layout looks suspect.",
+        "The cleaned files are still OCR-derived. The PDF is authoritative whenever a word, form, or page layout looks suspect.",  # noqa: E501
     ]
 
 

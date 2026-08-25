@@ -13,6 +13,7 @@ The target PARSEs and EVALs the message inside its protective shield and mails
 the result back; MUDINQ prints it when it appears.  The reply arrives as a file
 under the shared file root (the current directory, or $PYMDL_FILE_ROOT).
 """
+
 from __future__ import annotations
 
 import io
@@ -23,6 +24,7 @@ import time
 
 def _whom(out):
     from .subrs.ipc import whom_listing
+
     jobs = whom_listing()
     for n1, n2 in jobs:
         out.write("%s %s\n" % (n1, n2))
@@ -41,35 +43,33 @@ def main(argv=None, out=None, timeout=10.0):
     if status_alias:
         args = args[1:]
     if len(args) < 2:
-        out.write("usage: mudinq uname jname <expr...> | --status uname jname"
-                  " | --whom\n")
+        out.write("usage: mudinq uname jname <expr...> | --status uname jname | --whom\n")
         return 2
     uname, jname = args[0], args[1]
     expr = " ".join(args[2:]) if len(args) > 2 else ""
     if status_alias or not expr:
-        expr = "<STATUS>"                        # the STATUS alias's inquiry
+        expr = "<STATUS>"  # the STATUS alias's inquiry
 
     import pymdl
+
     from .loader import load_source
+
     interp = pymdl.new_interpreter()
     interp._file_root = os.environ.get("PYMDL_FILE_ROOT") or os.getcwd()
     interp._uname = "mudinq"
     interp._jname = str(os.getpid())
     buf = io.StringIO()
     interp.out = _Tee(buf, out)
-    load_source(interp, path=os.path.join(os.path.dirname(__file__),
-                                          "mdl", "inquire.mud"))
+    load_source(interp, path=os.path.join(os.path.dirname(__file__), "mdl", "inquire.mud"))
     pymdl.evaluate_str('<USE "INQUIRE">', interp)
-    pymdl.evaluate_str('<IPC-ON "%s" "%s">' % (interp._uname, interp._jname),
-                       interp)
+    pymdl.evaluate_str('<IPC-ON "%s" "%s">' % (interp._uname, interp._jname), interp)
     try:
-        r = pymdl.evaluate_str(
-            "<INQUIRE \"%s\" \"%s\" %s>" % (uname, jname, expr), interp)
+        r = pymdl.evaluate_str('<INQUIRE "%s" "%s" %s>' % (uname, jname, expr), interp)
         if isinstance(r, pymdl.types.False_):
             out.write("MUDINQ: no MDL listening as %s %s\n" % (uname, jname))
             return 1
         deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:       # wait for the acknowledgement
+        while time.monotonic() < deadline:  # wait for the acknowledgement
             pymdl.evaluate_str("<SLEEP 0>", interp)
             if "ACKNOWLEDGEMENT" in buf.getvalue():
                 return 0
@@ -95,8 +95,7 @@ class _Tee:
 
 
 def main_status(argv=None, out=None, timeout=10.0):
-    return main(["--status"] + list(sys.argv[1:] if argv is None else argv),
-                out, timeout)
+    return main(["--status"] + list(sys.argv[1:] if argv is None else argv), out, timeout)
 
 
 def main_whom(argv=None, out=None):

@@ -12,16 +12,25 @@ Application: SUBR (args pre-evaluated), FSUBR (args raw), FUNCTION (bind the
 arg-list, run the body).  ``"OPTIONAL"``/``"AUX"``/``"ARGS"``/``"TUPLE"`` and
 quoted params are supported; ``#DECL`` in a body is skipped (Phase 3 enforces it).
 """
+
 from __future__ import annotations
 
 from . import types as T
-from .env import (Interpreter, MDLError, Unbound, Activation, Frame,
-                  ReturnTransfer, AgainTransfer, ErretTransfer, RetryTransfer,
-                  UNASSIGNED)
+from .env import (
+    UNASSIGNED,
+    Activation,
+    AgainTransfer,
+    ErretTransfer,
+    Frame,
+    Interpreter,
+    MDLError,
+    RetryTransfer,
+    ReturnTransfer,
+    Unbound,
+)
 
-
-_MAX_DEPTH = 1200          # MDL-call depth; runaway loops -> catchable MDLError
-                           # (new_interpreter raises sys recursionlimit to suit)
+_MAX_DEPTH = 1200  # MDL-call depth; runaway loops -> catchable MDLError
+# (new_interpreter raises sys recursionlimit to suit)
 
 # --- the control stack (ch16) ----------------------------------------------
 # The era pushes a FRAME for every MCALL: each pending EVAL of a structured
@@ -53,7 +62,7 @@ def _push_frame(interp, funct, argvals):
     if frames:
         fr._below = frames[-1]
     else:
-        fr._below = process_bottom(interp)   # ... > f > LISTEN > TOPLEVEL
+        fr._below = process_bottom(interp)  # ... > f > LISTEN > TOPLEVEL
     fr._process = d.get("_current_process")
     frames.append(fr)
     return fr
@@ -66,6 +75,7 @@ def process_bottom(interp):
     proc = interp.__dict__.get("_current_process")
     if proc is None or proc is interp.__dict__.get("_main_process"):
         from .subrs.control import _listen_frame
+
         return _listen_frame(interp)
     bot = proc.__dict__.get("_bottom")
     if bot is None:
@@ -81,8 +91,7 @@ def process_bottom(interp):
 def is_bottom(act):
     """A control stack's bottom frame (FUNCT TOPLEVEL, nothing below):
     <FRAME bottom> is the era's TOP-LEVEL-FRAME error."""
-    return act is not None and act._below is None \
-        and getattr(act.funct, "name", None) == "TOPLEVEL"
+    return act is not None and act._below is None and getattr(act.funct, "name", None) == "TOPLEVEL"
 
 
 def frames_of(interp, proc):
@@ -96,12 +105,12 @@ def _pop_frame(interp, fr):
     frames = interp._frames
     if frames and frames[-1] is fr:
         frames.pop()
-    else:                                    # a coroutine may sit above us
+    else:  # a coroutine may sit above us
         try:
             frames.remove(fr)
         except ValueError:
             pass
-    fr.dead = True                           # FRAME-NO-LONGER-EXISTS from now
+    fr.dead = True  # FRAME-NO-LONGER-EXISTS from now
 
 
 def _signal(interp, e, fr):
@@ -114,8 +123,8 @@ def _signal(interp, e, fr):
     if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
         raise e
     e._offered = True
-    from .subrs.builtins2 import (canonical_args, _fire_error_interrupt,
-                                  _NO_HANDLE, _error_level)
+    from .subrs.builtins2 import _NO_HANDLE, _error_level, _fire_error_interrupt, canonical_args
+
     args = canonical_args(interp, e, fr)
     v = _fire_error_interrupt(interp, args)
     if v is not _NO_HANDLE:
@@ -123,6 +132,7 @@ def _signal(interp, e, fr):
     if getattr(interp, "interactive_errors", False):
         return _error_level(interp, args, is_error=True, unattended=e)
     raise e
+
 
 # set by subrs.process when a PROCESS is in single-step mode (ch20.7.6); a no-op
 # slot otherwise, so the EVAL hot path stays a single truthy check
@@ -146,9 +156,9 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             interp._aborting = True
             raise MDLError("evaluation too deep (runaway recursion)")
         if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
-            return _step_hook(interp, obj)        # 1STEP single-step break (ch20.7.6)
+            return _step_hook(interp, obj)  # 1STEP single-step break (ch20.7.6)
         if interp._int_armed and _int_poll is not None:
-            interp._int_tick += 1                 # throttle: poll every 64 evals
+            interp._int_tick += 1  # throttle: poll every 64 evals
             if interp._int_tick >= 64:
                 interp._int_tick = 0
                 _int_poll(interp)
@@ -162,6 +172,7 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             # return is the EVLOUT of the <MEND> form's own EVAL).
             if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
                 from .subrs.process import _late_evlout
+
                 _late_evlout(interp, result)
             return result
         except MDLError as e:
@@ -172,12 +183,13 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
                 raise
             e._offered = True
-            from .subrs.builtins2 import offer_internal_error, _NO_HANDLE
+            from .subrs.builtins2 import _NO_HANDLE, offer_internal_error
+
             v = offer_internal_error(interp, e)
             if v is not _NO_HANDLE:
                 return v
             raise
-        except RetryTransfer as tr:
+        except RetryTransfer:
             # a RETRY whose frame no Python frame above us owns any more
             if d > 1:
                 raise
@@ -191,8 +203,7 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             # is a refusal.
             if d > 1:
                 raise
-            raise MDLError("TOP-LEVEL-CONTROL-TRANSFER",
-                           getattr(tr, "value", None) or T.False_())
+            raise MDLError("TOP-LEVEL-CONTROL-TRANSFER", getattr(tr, "value", None) or T.False_())
         except ErretTransfer as te:
             # ERRET stripping past everything (16.4: unwind-then-return; the
             # default frame is the REP's LISTEN).  An interactive error level
@@ -225,12 +236,11 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
                 return _eval_as(interp, obj, how.name)
             return apply_evaluated(interp, how, [obj])
 
-    if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr,
-             T.Function, T.False_):
+    if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr, T.Function, T.False_):
         return obj
 
     if t is T.Atom:
-        return obj                      # ATOMs are self-evaluating (use .X/,X)
+        return obj  # ATOMs are self-evaluating (use .X/,X)
 
     # type declarations are data, not code: a #DECL must not have its type
     # patterns (e.g. <<PRIMTYPE VECTOR> ATOM CEXIT>) evaluated/applied
@@ -276,6 +286,7 @@ def _eval_as(interp, obj, tn, t=None):
 
 # --- helpers ---------------------------------------------------------------
 
+
 def _eval_seq(interp, items):
     """Evaluate a sequence, splicing any SEGMENT elements.
 
@@ -289,7 +300,7 @@ def _eval_seq(interp, items):
             spliced = _segment_value(interp, it)
             out.extend(_as_items(spliced))
         elif type(it) is T.ReadEval and it.discard:
-            evaluate(interp, it.obj)      # %%form: eval for side effect, splice nothing
+            evaluate(interp, it.obj)  # %%form: eval for side effect, splice nothing
         else:
             out.append(evaluate(interp, it))
     return out
@@ -309,9 +320,9 @@ def _stack_tuple(interp, vals):
     for k, v in enumerate(vals):
         stk[base + k] = v
     interp._tuple_sp = need
-    t = T.Vector().chtype("TUPLE")         # exact TUPLE typing (own PRIMTYPE)
+    t = T.Vector().chtype("TUPLE")  # exact TUPLE typing (own PRIMTYPE)
     t.store, t.offset, t._end = stk, base, need
-    t._start = base                        # TOP/BACK stop at the TUPLE's base
+    t._start = base  # TOP/BACK stop at the TUPLE's base
     return t
 
 
@@ -325,12 +336,16 @@ def _eval_param_init(interp, form):
     ``(C <REST <TUPLE !.A>>)`` as invalid, the nested call reaching the
     dummy SUBR.  Segments splice (``<TUPLE !.A 1 2 3>`` is the manual's
     own example), and ITUPLE keeps IVECTOR's per-element init EVAL."""
-    if isinstance(form, T.Form) and form.items and \
-            isinstance(form.items[0], T.Atom) and \
-            form.items[0].name in ("TUPLE", "ITUPLE"):
+    if (
+        isinstance(form, T.Form)
+        and form.items
+        and isinstance(form.items[0], T.Atom)
+        and form.items[0].name in ("TUPLE", "ITUPLE")
+    ):
         try:
-            gv = interp.gvals.get((form.items[0].name, form.items[0].oblist)) \
-                or interp.gval(form.items[0].name)
+            gv = interp.gvals.get((form.items[0].name, form.items[0].oblist)) or interp.gval(
+                form.items[0].name
+            )
         except Exception:
             gv = None
         if isinstance(gv, T.Subr) and gv.name in ("TUPLE", "ITUPLE"):
@@ -338,6 +353,7 @@ def _eval_param_init(interp, form):
             if gv.name == "TUPLE":
                 return _stack_tuple(interp, list(vals))
             from .subrs.struc import _ielems
+
             return _stack_tuple(interp, _ielems(interp, vals))
     return evaluate(interp, form)
 
@@ -393,13 +409,13 @@ def list_from_parts(parts):
     why the rule lives HERE and is shared with pycomp rather than reimplemented
     there: getting it nearly right would break the era compiler's own idiom."""
     if parts and parts[-1][0]:
-        head = splice_parts(parts[:-1])               # left to right, as MDL
+        head = splice_parts(parts[:-1])  # left to right, as MDL
         tail = parts[-1][1]
         if type(tail) is T.List and tail.type_name == "LIST":
             if not head:
-                return tail                           # (!.L) is .L, uncopied
+                return tail  # (!.L) is .L, uncopied
             new = T.List(head)
-            new.view(len(head) - 1).putrest(tail)     # last node's cdr := .L
+            new.view(len(head) - 1).putrest(tail)  # last node's cdr := .L
             return new
         return T.List(head + _as_items(tail))
     return T.List(splice_parts(parts))
@@ -412,16 +428,16 @@ def _eval_list_literal(interp, items):
         if getattr(it, "type_name", None) == "SEGMENT":
             parts.append((True, _segment_value(interp, it)))
         elif type(it) is T.ReadEval and it.discard:
-            evaluate(interp, it.obj)   # %%form: side effect only, splices nothing
+            evaluate(interp, it.obj)  # %%form: side effect only, splices nothing
         else:
             parts.append((False, evaluate(interp, it)))
     return list_from_parts(parts)
 
 
 def _as_items(obj):
-    if isinstance(obj, T._Seq):                       # LIST/VECTOR/UVECTOR/BYTES
+    if isinstance(obj, T._Seq):  # LIST/VECTOR/UVECTOR/BYTES
         return list(obj.items)
-    if isinstance(obj, T.String):                     # 7.7.3: splice its CHARACTERs
+    if isinstance(obj, T.String):  # 7.7.3: splice its CHARACTERs
         return [obj.nth(i) for i in range(1, obj.length() + 1)]
     raise MDLError("SEGMENT did not evaluate to a structure", obj)
 
@@ -456,8 +472,7 @@ def _run_framed(interp, fr, fn, *a, subr=False):
                     raise
                 who = getattr(fr.funct, "name", None) or "SUBR"
                 e = MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom(who))
-                e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"),
-                               T.Atom(who)]
+                e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"), T.Atom(who)]
                 raise e from None
         except ErretTransfer as t:
             if t.target is fr:
@@ -469,7 +484,7 @@ def _run_framed(interp, fr, fn, *a, subr=False):
             raise
         except MDLError as e:
             if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
-                raise                        # signalled deeper (or unwinding)
+                raise  # signalled deeper (or unwinding)
             pending = e
 
 
@@ -477,6 +492,7 @@ def _opaque_call(interp, fn, args):
     """fn(interp, args) with its dynamic extent marked opaque to the
     resumable-frame protocol (un-instrumented applicable)."""
     from . import resume as _R
+
     with _R.opaque(interp):
         return fn(interp, args)
 
@@ -497,8 +513,7 @@ def eval_frame_for(interp, obj):
     frames = interp.__dict__.get("_frames")
     if frames:
         top = frames[-1]
-        if top.funct is _EVAL_ATOM and top._argvals \
-                and top._argvals[0] is obj and not top.hidden:
+        if top.funct is _EVAL_ATOM and top._argvals and top._argvals[0] is obj and not top.hidden:
             return top
     return None
 
@@ -518,13 +533,12 @@ def _eval_framed(interp, obj, fn, *a):
     if frames is None:
         frames = interp._frames = []
     if hf is None and frames:
-        top = frames[-1]                     # <EVAL obj>: the SUBR's own frame
-        if top.funct is _EVAL_ATOM and top._argvals \
-                and top._argvals[0] is obj and not top.hidden:
+        top = frames[-1]  # <EVAL obj>: the SUBR's own frame
+        if top.funct is _EVAL_ATOM and top._argvals and top._argvals[0] is obj and not top.hidden:
             hf = top
     if hf is not None:
         return _run_framed(interp, hf, fn, *a)
-    fr = Frame()                             # (_push_frame, inlined: hot path)
+    fr = Frame()  # (_push_frame, inlined: hot path)
     fr.funct = _EVAL_ATOM
     fr._argvals = [obj]
     fr._below = frames[-1] if frames else process_bottom(interp)
@@ -585,9 +599,8 @@ def apply(interp, app, arg_forms, call_form=None):
     if at:
         how = at.get(getattr(app, "type_name", None))
         if how is not None:
-            if isinstance(how, T.Atom):          # "applied just like TYPE how"
-                return _apply_as_type(interp, app, how.name,
-                                      _eval_seq(interp, arg_forms))
+            if isinstance(how, T.Atom):  # "applied just like TYPE how"
+                return _apply_as_type(interp, app, how.name, _eval_seq(interp, arg_forms))
             return apply_evaluated(interp, how, [app] + _eval_seq(interp, arg_forms))
     if type(app) is T.Fsubr:
         # the FSUBR's frame: FUNCT its name, ARGS the one LIST of raw forms
@@ -595,19 +608,16 @@ def apply(interp, app, arg_forms, call_form=None):
         fr = _push_frame(interp, _funct_atom(app), [T.List(list(arg_forms))])
         try:
             if not interp.__dict__.get("_resumable"):
-                return _run_framed(interp, fr, app.fn, interp, arg_forms,
-                                   subr=True)
+                return _run_framed(interp, fr, app.fn, interp, arg_forms, subr=True)
             from . import resume as _R
-            if app.fn in _R.TRANSPARENT:     # records its own construct frame
-                return _run_framed(interp, fr, app.fn, interp, arg_forms,
-                                   subr=True)
-            return _run_framed(interp, fr, _opaque_call, interp, app.fn,
-                               arg_forms, subr=True)
+
+            if app.fn in _R.TRANSPARENT:  # records its own construct frame
+                return _run_framed(interp, fr, app.fn, interp, arg_forms, subr=True)
+            return _run_framed(interp, fr, _opaque_call, interp, app.fn, arg_forms, subr=True)
         finally:
             _pop_frame(interp, fr)
     if type(app) in T.SUBR_CLASSES:
-        if len(arg_forms) == 1 and type(arg_forms[0]) is T.Atom \
-                and app.name in _ATOM_ARG_FAST:
+        if len(arg_forms) == 1 and type(arg_forms[0]) is T.Atom and app.name in _ATOM_ARG_FAST:
             # the era EVAL's fast path for <LVAL atom> / <GVAL atom> (what
             # .X and ,X read as): the ATOM is pushed unevaluated -- so the
             # manual's <EVALTYPE 'ATOM ,EVAL> undo works with ,EVAL bare
@@ -616,8 +626,7 @@ def apply(interp, app, arg_forms, call_form=None):
             vals = [arg_forms[0]]
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals,
-                                   subr=True)
+                return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
         if not interp.__dict__.get("_resumable"):
@@ -627,19 +636,18 @@ def apply(interp, app, arg_forms, call_form=None):
             # that are perfectly legal
             if getattr(app, "_pycomp_arity", None) is not None:
                 _pycomp_arity_check(app, len(vals), call_form)
-            fr = _push_frame(interp, _funct_atom(app), vals)   # ``+ [A 1]``
+            fr = _push_frame(interp, _funct_atom(app), vals)  # ``+ [A 1]``
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals,
-                                   subr=True)
+                return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
         from . import resume as _R
+
         if app.fn in _R.TRANSPARENT:
             vals = _eval_seq(interp, arg_forms)
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals,
-                                   subr=True)
+                return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
         # the resumable-frame call record: arg position while evaluating,
@@ -649,16 +657,14 @@ def apply(interp, app, arg_forms, call_form=None):
         try:
             for _ai, f in enumerate(arg_forms):
                 rec[4] = _ai
-                if getattr(f, "type_name", None) == "SEGMENT" or \
-                        type(f) is T.ReadEval:
-                    vals.extend(_eval_seq(interp, [f]))    # splice as _eval_seq
+                if getattr(f, "type_name", None) == "SEGMENT" or type(f) is T.ReadEval:
+                    vals.extend(_eval_seq(interp, [f]))  # splice as _eval_seq
                 else:
                     vals.append(evaluate(interp, f))
             rec[5] = "applied"
             fr = _push_frame(interp, _funct_atom(app), vals)
             try:
-                return _run_framed(interp, fr, _opaque_call, interp, app.fn,
-                                   vals, subr=True)
+                return _run_framed(interp, fr, _opaque_call, interp, app.fn, vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
         finally:
@@ -670,7 +676,7 @@ def apply(interp, app, arg_forms, call_form=None):
     if type(app) is T.Closure:
         bound = []
         try:
-            for name, val in app.captures:        # restore captured VALUEs (ch9.11)
+            for name, val in app.captures:  # restore captured VALUEs (ch9.11)
                 bound.append((name, interp.bind(name, val)))
             return apply(interp, app.fn, arg_forms)
         finally:
@@ -682,18 +688,17 @@ def apply(interp, app, arg_forms, call_form=None):
         # a LIST CHTYPEd to FUNCTION (6.3.4): the same data, applied
         return apply(interp, _as_function(app), arg_forms, call_form=call_form)
     if type(app) is T.Offset:
-        return _apply_index(interp, app.index, _eval_seq(interp, arg_forms), app.decl,
-                            call_form=call_form)
+        return _apply_index(
+            interp, app.index, _eval_seq(interp, arg_forms), app.decl, call_form=call_form
+        )
     if type(app) is T.Fix and app.type_name == "FIX":
         # a FIX is applicable: <N struct> = NTH, <N struct val> = PUT
         # (only TYPE FIX: a retyped WORD/OPCODE is not applicable)
-        return _apply_index(interp, app.value, _eval_seq(interp, arg_forms),
-                            call_form=call_form)
+        return _apply_index(interp, app.value, _eval_seq(interp, arg_forms), call_form=call_form)
     # ch19 compiled subroutines: an RSUBR/RSUBR-ENTRY is a VECTOR whose first
     # element is the code (the real machine code on the PDP-10; in pymdl, the
     # applicable host/interpreted routine).  Apply by delegating to that slot.
-    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
-            and app.items:
+    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) and app.items:
         # pymac override: when the session names a Python peer for a compiled
         # routine (era_compiler's PRIMHK), that peer IS this machine's code
         # for it -- the era NBIN's words index interpreter internals (TYPVEC
@@ -715,30 +720,41 @@ def apply(interp, app, arg_forms, call_form=None):
         # its offset into the same block -- entering the parent instead runs
         # the wrong function.
         entry_off = getattr(app, "_entry_offset", 0)
-        holder = app          # whose vector the code's M/R-relative refs mean
+        holder = app  # whose vector the code's M/R-relative refs mean
         if isinstance(target, T.Atom):
-            target = interp.gvals.get((target.name, target.oblist)) or \
-                interp.gval(target.name)
-            if entry_off and getattr(target, "type_name", None) in T._RSUBR_TYPES \
-                    and isinstance(target, T._Seq) and target.items:
+            target = interp.gvals.get((target.name, target.oblist)) or interp.gval(target.name)
+            if (
+                entry_off
+                and getattr(target, "type_name", None) in T._RSUBR_TYPES
+                and isinstance(target, T._Seq)
+                and target.items
+            ):
                 # An RSUBR-ENTRY shares its PARENT's code block -- and its
                 # parent's REFERENCE VECTOR.  Compiled type tests are CAIE
                 # @n(R) through that vector's %<TYPE-C ...> items (cacs.fbin's
                 # REACS), so R built from the entry's own 3-item vector reads
                 # garbage past it.
                 holder = target
-                target = target.items[0]          # the parent's code slot
+                target = target.items[0]  # the parent's code slot
         if getattr(target, "type_name", None) == "CODE":
             # real machine code (e.g. the assembler's own output): execute it
             # on the in-process PDP-10 under the MDL calling convention
             from .pdp10 import execute_rsubr
-            return execute_rsubr(interp, holder, _eval_seq(interp, arg_forms),
-                                 code=target, entry=entry_off,
-                                 m_base=0 if entry_off else None)
+
+            return execute_rsubr(
+                interp,
+                holder,
+                _eval_seq(interp, arg_forms),
+                code=target,
+                entry=entry_off,
+                m_base=0 if entry_off else None,
+            )
         if getattr(target, "type_name", None) == "PCODE":
-            from .pdp10 import execute_pcode      # purified: code in the SAV
-            return execute_pcode(interp, holder, _eval_seq(interp, arg_forms),
-                                 target, entry=entry_off or None)
+            from .pdp10 import execute_pcode  # purified: code in the SAV
+
+            return execute_pcode(
+                interp, holder, _eval_seq(interp, arg_forms), target, entry=entry_off or None
+            )
         # call_form travels: the FORM is still what is being evaluated, so an
         # arity error inside a compiled routine is blamed on EVAL, as the era
         # blames it.  Dropping it here made every compiled FUNCTION's arity
@@ -752,15 +768,24 @@ def _check_evaluated_apply(fn):
     cannot want them unevaluated: a QUOTEd parameter, "ARGS" or "CALL" is
     MEANINGLESS-PARAMETER-DECLARATION (the 55, for APPLY and MAPF alike)."""
     spec = fn.arglist
-    for p in (spec.items if isinstance(spec, T._Seq) else ()):
+    for p in spec.items if isinstance(spec, T._Seq) else ():
         if isinstance(p, T.String) and p.value in ("ARGS", "CALL"):
             raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
-        if isinstance(p, T.Form) and p.items and isinstance(p.items[0], T.Atom) \
-                and p.items[0].name == "QUOTE":
+        if (
+            isinstance(p, T.Form)
+            and p.items
+            and isinstance(p.items[0], T.Atom)
+            and p.items[0].name == "QUOTE"
+        ):
             raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
-        if isinstance(p, T._Seq) and not isinstance(p, T.Form) and p.items \
-                and isinstance(p.items[0], T.Form) and p.items[0].items \
-                and getattr(p.items[0].items[0], "name", None) == "QUOTE":
+        if (
+            isinstance(p, T._Seq)
+            and not isinstance(p, T.Form)
+            and p.items
+            and isinstance(p.items[0], T.Form)
+            and p.items[0].items
+            and getattr(p.items[0].items[0], "name", None) == "QUOTE"
+        ):
             raise MDLError("MEANINGLESS-PARAMETER-DECLARATION", p)
 
 
@@ -813,15 +838,17 @@ def _apply_index(interp, idx, args, decl=None, call_form=None):
     # SUBRTY's raw AC-assignment lists, and says so: #DECL ((W) <OR DATUM LIST>).
     if decl is not None and getattr(interp, "enforce_decl", False):
         from .decl import matches
+
         if not matches(interp, struct, decl):
             raise MDLError("ARG-WRONG-TYPE", struct)
     if getattr(struct, "type_name", None) == "OBLIST" and len(args) < 2:
-        buckets = struct.items                    # PRIMTYPE UVECTOR of buckets
+        buckets = struct.items  # PRIMTYPE UVECTOR of buckets
         if not (1 <= idx <= len(buckets)):
             raise _index_out_of_bounds(struct, args)
         return buckets[idx - 1]
     if isinstance(struct, (T._Seq, T.String)):
-        from .subrs.struc import _in_range        # circular-LIST-safe (ch7.8)
+        from .subrs.struc import _in_range  # circular-LIST-safe (ch7.8)
+
         if not _in_range(struct, idx):
             raise _index_out_of_bounds(struct, args)  # the 55's name
     elif not isinstance(struct, T._Seq):
@@ -842,21 +869,23 @@ def _apply_index(interp, idx, args, decl=None, call_form=None):
         # (STRING wants a CHARACTER, uniform vectors want their UTYPE, the
         # WRITE monitor) applies here too.  Delegating gets all of that.
         from .subrs.struc import s_put
+
         return s_put(interp, [struct, T.Fix(idx), args[1]])
     if isinstance(struct, T.String):
         return T.Character(struct.value[idx - 1])
-    if interp._rmon:                              # ch21.8.9 READ monitor
+    if interp._rmon:  # ch21.8.9 READ monitor
         from .subrs.interrupts import monitor_read
+
         monitor_read(interp, struct, idx)
     return struct.nth(idx)
 
 
 def apply_evaluated(interp, app, args):
     """APPLY/MAPF entry point: args are already evaluated objects."""
-    at = interp.__dict__.get("_applytypes")       # APPLYTYPE dispatch (ch6.4.4)
+    at = interp.__dict__.get("_applytypes")  # APPLYTYPE dispatch (ch6.4.4)
     if at:
         how = at.get(getattr(app, "type_name", None))
-        if how is not None and how is not app:    # guard self-reference
+        if how is not None and how is not app:  # guard self-reference
             if isinstance(how, T.Atom):
                 return _apply_as_type(interp, app, how.name, list(args))
             return apply_evaluated(interp, how, [app] + list(args))
@@ -872,11 +901,10 @@ def apply_evaluated(interp, app, args):
         try:
             if interp.__dict__.get("_resumable"):
                 from . import resume as _R
+
                 if app.fn not in _R.TRANSPARENT:
-                    return _run_framed(interp, fr, _opaque_call, interp,
-                                       app.fn, vals, subr=True)
-            return _run_framed(interp, fr, app.fn, interp, vals,
-                               subr=True)
+                    return _run_framed(interp, fr, _opaque_call, interp, app.fn, vals, subr=True)
+            return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
         finally:
             _pop_frame(interp, fr)
     if type(app) is T.Function:
@@ -884,7 +912,7 @@ def apply_evaluated(interp, app, args):
             return _apply_macro(interp, app, args)
         _check_evaluated_apply(app)
         return _apply_function(interp, app, list(args), raw=False)
-    if type(app) is T.Closure:                     # ch9.11: rebind captures, then apply
+    if type(app) is T.Closure:  # ch9.11: rebind captures, then apply
         bound = []
         try:
             for name, val in app.captures:
@@ -901,40 +929,47 @@ def apply_evaluated(interp, app, args):
         return _apply_index(interp, app.index, list(args), app.decl)
     if type(app) is T.Fix:
         return _apply_index(interp, app.value, list(args))
-    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) \
-            and app.items:
-        _ovr = interp.__dict__.get("_pymac_overrides")    # see apply() above
+    if getattr(app, "type_name", None) in T._RSUBR_TYPES and isinstance(app, T._Seq) and app.items:
+        _ovr = interp.__dict__.get("_pymac_overrides")  # see apply() above
         if _ovr and len(app.items) > 1 and isinstance(app.items[1], T.Atom):
             _fn = _ovr.get(app.items[1].name)
             if _fn is not None:
                 return _fn(interp, list(args))
         target = app.items[0]
-        entry_off = getattr(app, "_entry_offset", 0)      # ch19.7 ENTRY-LOC
-        holder = app          # whose vector the code's M/R-relative refs mean
+        entry_off = getattr(app, "_entry_offset", 0)  # ch19.7 ENTRY-LOC
+        holder = app  # whose vector the code's M/R-relative refs mean
         if isinstance(target, T.Atom):
-            target = interp.gvals.get((target.name, target.oblist)) or \
-                interp.gval(target.name)
-            if entry_off and getattr(target, "type_name", None) in T._RSUBR_TYPES \
-                    and isinstance(target, T._Seq) and target.items:
-                holder = target       # the entry shares the PARENT's vector
-                target = target.items[0]          # ... and its code slot
+            target = interp.gvals.get((target.name, target.oblist)) or interp.gval(target.name)
+            if (
+                entry_off
+                and getattr(target, "type_name", None) in T._RSUBR_TYPES
+                and isinstance(target, T._Seq)
+                and target.items
+            ):
+                holder = target  # the entry shares the PARENT's vector
+                target = target.items[0]  # ... and its code slot
         if getattr(target, "type_name", None) == "CODE":
             from .pdp10 import execute_rsubr
-            return execute_rsubr(interp, holder, list(args), code=target,
-                                 entry=entry_off,
-                                 m_base=0 if entry_off else None)
+
+            return execute_rsubr(
+                interp,
+                holder,
+                list(args),
+                code=target,
+                entry=entry_off,
+                m_base=0 if entry_off else None,
+            )
         if getattr(target, "type_name", None) == "PCODE":
-            from .pdp10 import execute_pcode          # purified: code in the SAV
-            return execute_pcode(interp, holder, list(args), target,
-                                 entry=entry_off or None)
-        return apply_evaluated(interp, target, args)         # ch19: via code slot
+            from .pdp10 import execute_pcode  # purified: code in the SAV
+
+            return execute_pcode(interp, holder, list(args), target, entry=entry_off or None)
+        return apply_evaluated(interp, target, args)  # ch19: via code slot
     raise _dispatch_error("NON-APPLICABLE-TYPE", None)
 
 
 # --- FUNCTION application --------------------------------------------------
 
-_MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND",
-            "NAME", "ACT")
+_MARKERS = ("OPTIONAL", "OPT", "AUX", "EXTRA", "ARGS", "TUPLE", "CALL", "BIND", "NAME", "ACT")
 # argument-list string aliases (ch9): canonicalize before dispatch
 _MARKER_ALIAS = {"OPT": "OPTIONAL", "EXTRA": "AUX", "ACT": "NAME"}
 
@@ -995,7 +1030,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     if getattr(spec, "type_name", None) != "LIST" or not fn.body:
         raise MDLError("apply: FUNCTION needs an argument LIST and a body", fn)
     params = spec.items if isinstance(spec, T._Seq) else []
-    bound = []           # names we pushed, to unbind in finally
+    bound = []  # names we pushed, to unbind in finally
     _opa = False
     if interp.__dict__.get("_resumable"):
         # the BINDER phase (argument evaluation, defaults) has no record
@@ -1021,7 +1056,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         return pay if kind == "val" else evaluate(interp, pay)
 
     def as_raw(item):
-        return item[1]                       # the form (or value, for spliced)
+        return item[1]  # the form (or value, for spliced)
 
     def is_seg(item):
         return item[0] == "raw" and getattr(item[1], "type_name", None) == "SEGMENT"
@@ -1031,16 +1066,16 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         place with its EVALuated, spliced elements (0+ values)."""
         while ai < len(items) and is_seg(items[ai]):
             vals = _as_items(_segment_value(interp, items[ai][1]))
-            items[ai:ai + 1] = [("val", v) for v in vals]
+            items[ai : ai + 1] = [("val", v) for v in vals]
             if vals:
-                break                        # items[ai] is now the first spliced value
+                break  # items[ai] is now the first spliced value
 
     def push(name, value):
         bound.append((name, interp.bind(name, value)))
 
-    argvals = []                             # the call's arguments (for the FRAME)
+    argvals = []  # the call's arguments (for the FRAME)
     pushed_frame = False
-    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)   # frame's TP mark (9.2.1)
+    _tsp = interp.__dict__.setdefault("_tuple_sp", 0)  # frame's TP mark (9.2.1)
     _sys = None
     if interp.__dict__.get("_evaltypes"):
         # a FUNCTION standing for compiled era code (pkgsys marks the boot
@@ -1055,15 +1090,16 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # name, e.g. nlup's <HASH-HACK <REST .HUV ,HDRLEN> <NTH .HUV ..> ..>.
         # So: compute values with no pushes, then bind in order; OPTIONAL/AUX
         # defaults evaluate at bind time and see the earlier parameters.
-        binds = []                           # (name, "val" value | "default" form)
-        if act.name:                         # <DEFINE F ACT (..) ..> activation
+        binds = []  # (name, "val" value | "default" form)
+        if act.name:  # <DEFINE F ACT (..) ..> activation
             binds.append((act.name, "val", _act_obj(act)))
         mode = "required"
         saw_call = False
         ai = 0
         i = 0
         while i < len(params):
-            p = params[i]; i += 1
+            p = params[i]
+            i += 1
             # mode markers are STRINGs
             if isinstance(p, T.String) and p.value in _MARKERS:
                 m = _MARKER_ALIAS.get(p.value, p.value)
@@ -1075,19 +1111,22 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         if cf is None:
                             head = getattr(fn, "_defname", None) or T.Atom("APPLY")
                             cf = T.Form([head] + list(args))
-                        binds.append((params[i].name, "val", cf)); i += 1
+                        binds.append((params[i].name, "val", cf))
+                        i += 1
                     saw_call = True
                     mode = "required"
                 elif m == "BIND":
                     # 9.7: bind the ENVIRONMENT that existed at call time (before any
                     # of this FUNCTION's own binding), for <EVAL form E> / <LVAL a E>
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        binds.append((params[i].name, "val", _env_obj(interp))); i += 1
+                        binds.append((params[i].name, "val", _env_obj(interp)))
+                        i += 1
                     mode = "required"
                 elif m == "NAME":
                     # next param names the activation (9.8)
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        binds.append((params[i].name, "val", _act_obj(act))); i += 1
+                        binds.append((params[i].name, "val", _act_obj(act)))
+                        i += 1
                     mode = "required"
                 else:
                     mode = m
@@ -1097,11 +1136,13 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
 
             if mode in ("required", "OPTIONAL"):
                 if not quoted:
-                    seg_splice(ai)           # a value param splices a SEGMENT arg
+                    seg_splice(ai)  # a value param splices a SEGMENT arg
                 if ai < len(items):
-                    it = items[ai]; ai += 1
+                    it = items[ai]
+                    ai += 1
                     v = as_raw(it) if quoted else as_val(it)
-                    binds.append((name, "val", v)); argvals.append(v)
+                    binds.append((name, "val", v))
+                    argvals.append(v)
                 elif mode == "OPTIONAL":
                     binds.append((name, "default", default))
                 else:
@@ -1113,27 +1154,33 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 # 9.5: "the LIST is a REST of the invoking FORM" -- shared,
                 # not copied: a PUT into it changes the caller's code (the
                 # 55: <ASH 99 BBB> after the callee's PUT)
-                if raw and call_form is not None and isinstance(call_form, T._Seq) \
-                        and not any(is_seg(it) or it[0] == "val" for it in items[ai:]):
+                if (
+                    raw
+                    and call_form is not None
+                    and isinstance(call_form, T._Seq)
+                    and not any(is_seg(it) or it[0] == "val" for it in items[ai:])
+                ):
                     rest = call_form.view(ai + 1)
-                    rest = rest._share_as("LIST") if isinstance(rest, T._ConsList) \
-                        else T.List(forms)
+                    rest = (
+                        rest._share_as("LIST") if isinstance(rest, T._ConsList) else T.List(forms)
+                    )
                     binds.append((name, "val", rest))
                 else:
                     binds.append((name, "val", T.List(forms)))
-                argvals.extend(forms); ai = len(items)
+                argvals.extend(forms)
+                ai = len(items)
             elif mode == "TUPLE":
-                vals = []                    # evaluated rest; SEGMENTs splice in
+                vals = []  # evaluated rest; SEGMENTs splice in
                 for it in items[ai:]:
                     if is_seg(it):
                         vals.extend(_as_items(_segment_value(interp, it[1])))
                     else:
                         vals.append(as_val(it))
                 tup = _stack_tuple(interp, vals)
-                tup._activation = act        # a "TUPLE" lives on this frame's stack:
-                tup._param_tuple = True      # LEGAL? -> #FALSE once it dies, and
-                binds.append((name, "val", tup))   # PRIN1 of a dead one refuses
-                argvals.extend(vals)               # ILLEGAL-ARGUMENT-BLOCK (9.2.1)
+                tup._activation = act  # a "TUPLE" lives on this frame's stack:
+                tup._param_tuple = True  # LEGAL? -> #FALSE once it dies, and
+                binds.append((name, "val", tup))  # PRIN1 of a dead one refuses
+                argvals.extend(vals)  # ILLEGAL-ARGUMENT-BLOCK (9.2.1)
                 ai = len(items)
 
         # primit.mcr310's TMA (:2779): arguments left over once the whole
@@ -1153,9 +1200,9 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # inside a FUNCTION called from a PROG is #FALSE)
         push("LPROG ", UNASSIGNED)
 
-        act.funct = getattr(fn, "_defname", None)        # (the DEFINEd name)
+        act.funct = getattr(fn, "_defname", None)  # (the DEFINEd name)
         act.args = T.Vector(argvals).chtype("TUPLE")
-        act.args._activation = act                       # frame's arg TUPLE (§9.2.1)
+        act.args._activation = act  # frame's arg TUPLE (§9.2.1)
         # A FUNCTION application has NO frame of its own on the era's control
         # stack -- EVAL applies it inline, so the frame that stands for it is
         # its calling form's ``EVAL [<F 1>]`` (witnessed on the 55, 2026-08-15:
@@ -1165,7 +1212,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         act.hidden = True
         _frames = interp.__dict__.setdefault("_frames", [])
         act._below = _frames[-1] if _frames else process_bottom(interp)
-        act._process = interp.__dict__.get("_current_process")   # its stack (ch20.8)
+        act._process = interp.__dict__.get("_current_process")  # its stack (ch20.8)
         _frames.append(act)
         pushed_frame = True
         # the parameters were bound before this frame was pushed, so bind() tagged
@@ -1179,6 +1226,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         pushed_decl = False
         if interp.enforce_decl:
             from . import decl as _decl
+
             _decl.check_args(interp, fn.body, [nm for nm, _ in bound])
             # track this FUNCTION's #DECL so mid-body <SET>s can be checked too
             fn_decls = {}
@@ -1187,15 +1235,15 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     fn_decls = _decl.parse_decl(b)
                     break
             interp.__dict__.setdefault("_decl_stack", []).append(fn_decls)
-            act._decls = fn_decls            # binder's #DECL (SPECIAL-CHECK, 14.7.2)
+            act._decls = fn_decls  # binder's #DECL (SPECIAL-CHECK, 14.7.2)
             pushed_decl = True
         interp.activations.append(act)
         _rec = None
-        if interp.__dict__.get("_resumable"):    # the resumable-frame record
+        if interp.__dict__.get("_resumable"):  # the resumable-frame record
             from . import resume as _R
-            _rec = _R.push(interp, ["fbody", fn, list(fn.body), 0,
-                                    list(bound)])
-            if _opa:                             # binder done: transparent now
+
+            _rec = _R.push(interp, ["fbody", fn, list(fn.body), 0, list(bound)])
+            if _opa:  # binder done: transparent now
                 interp._opaque -= 1
                 _opa = False
         try:
@@ -1208,7 +1256,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         if _rec is not None:
                             _rec[3] = _bi
                         result = evaluate(interp, b)
-                    if pushed_decl:                      # (VALUE) decl, 14.7.1
+                    if pushed_decl:  # (VALUE) decl, 14.7.1
                         _decl.check_value(interp, fn_decls, result, "FUNCTION")
                     return result
                 except AgainTransfer as ag:
@@ -1217,7 +1265,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     raise
                 except ReturnTransfer as rt:
                     if rt.activation is act:
-                        if pushed_decl:                  # (VALUE) decl, 14.7.1
+                        if pushed_decl:  # (VALUE) decl, 14.7.1
                             _decl.check_value(interp, fn_decls, rt.value, "FUNCTION")
                         return rt.value
                     raise
@@ -1230,10 +1278,10 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     finally:
         if _sys is not None:
             interp._in_sysfn = _sys
-        if _opa:                             # binder never reached the record
+        if _opa:  # binder never reached the record
             interp._opaque -= 1
-        interp._tuple_sp = _tsp              # pop the frame's TUPLEs (9.2.1):
-                                             # their stack words are now reusable
+        interp._tuple_sp = _tsp  # pop the frame's TUPLEs (9.2.1):
+        # their stack words are now reusable
         if pushed_frame:
             # remove by identity: with coroutines (ch20) another PROCESS may have
             # pushed frames onto the shared list and be suspended above us, so a
@@ -1246,7 +1294,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     _fl.remove(act)
                 except ValueError:
                     pass
-            act.dead = True            # the call has returned: ACTIVATIONs / TAGs /
+            act.dead = True  # the call has returned: ACTIVATIONs / TAGs /
             # LOCDs into this frame's bindings are now illegal (ch10.4 / ch12.1.1),
             # exactly as a PROG/REPEAT marks itself dead on exit.
         for name, bid in reversed(bound):
@@ -1280,15 +1328,14 @@ def _decl_args_split(app):
         items = list(getattr(it, "items", ()))
         if not any(isinstance(d, T.String) and d.value == "ARGS" for d in items):
             continue
-        i = 2 if (items and isinstance(items[0], T.String)
-                  and items[0].value == "VALUE") else 0
+        i = 2 if (items and isinstance(items[0], T.String) and items[0].value == "VALUE") else 0
         n = 0
         while i < len(items):
             d = items[i]
             if isinstance(d, T.String):
                 if d.value == "ARGS":
                     return n
-                i += 1                      # QUOTE / OPTIONAL: marks the next
+                i += 1  # QUOTE / OPTIONAL: marks the next
                 continue
             n += 1
             i += 1
@@ -1300,8 +1347,7 @@ def _top_level_env(interp):
     """The environment a MACRO's first EVAL runs in (17.2.2): only top-level
     bindings are visible (threshold 0), plus whatever the expansion itself
     binds (frames newer than now).  Same machinery as ``<EVAL form env>``."""
-    interp._env_ctx.append((0, interp._now_seq(),
-                            interp.__dict__.get("_current_process")))
+    interp._env_ctx.append((0, interp._now_seq(), interp.__dict__.get("_current_process")))
 
 
 def _expand_macro(interp, mac, raw_args, call_form=None):
@@ -1317,13 +1363,11 @@ def _expand_macro(interp, mac, raw_args, call_form=None):
     _top_level_env(interp)
     try:
         if type(app) is T.Function and app.type_name != "MACRO":
-            return _apply_function(interp, app, list(raw_args), raw=True,
-                                   call_form=call_form)
+            return _apply_function(interp, app, list(raw_args), raw=True, call_form=call_form)
         # a compiled macro: its DECL says how many arguments precede the
         # "ARGS" LIST; the era's own MACROS package hands them unevaluated
         n = _decl_args_split(app)
-        args = (list(raw_args) if n is None
-                else list(raw_args[:n]) + [T.List(list(raw_args[n:]))])
+        args = list(raw_args) if n is None else list(raw_args[:n]) + [T.List(list(raw_args[n:]))]
         return apply_evaluated(interp, app, args)
     finally:
         interp._env_ctx.pop()
@@ -1333,7 +1377,8 @@ def _apply_macro(interp, mac, raw_args, call_form=None):
     """Apply a MACRO: expand it (first EVAL) then EVAL the expansion (ch17)."""
     if interp.__dict__.get("_resumable"):
         from . import resume as _R
-        with _R.opaque(interp):              # expansion state is unrecorded
+
+        with _R.opaque(interp):  # expansion state is unrecorded
             expansion = _expand_macro(interp, mac, raw_args, call_form)
         return evaluate(interp, expansion)
     return evaluate(interp, _expand_macro(interp, mac, raw_args, call_form))
@@ -1343,27 +1388,34 @@ def _param_parts(p):
     """Return (name, default_or_None, quoted_bool) for a FUNCTION parameter."""
     if type(p) is T.Atom:
         return p.name, None, False
-    if type(p) is T.Form:               # 'X  ->  <QUOTE X>
-        if (len(p.items) == 2 and isinstance(p.items[0], T.Atom)
-                and p.items[0].name == "QUOTE" and isinstance(p.items[1], T.Atom)):
+    if type(p) is T.Form:  # 'X  ->  <QUOTE X>
+        if (
+            len(p.items) == 2
+            and isinstance(p.items[0], T.Atom)
+            and p.items[0].name == "QUOTE"
+            and isinstance(p.items[1], T.Atom)
+        ):
             return p.items[1].name, None, True
-    if isinstance(p, T._Seq) and p.items:   # (ATOM default) or ('ATOM default)
+    if isinstance(p, T._Seq) and p.items:  # (ATOM default) or ('ATOM default)
         head = p.items[0]
         default = p.items[1] if len(p.items) > 1 else None
         if isinstance(head, T.Atom):
             return head.name, default, False
-        if (isinstance(head, T.Form) and len(head.items) == 2
-                and isinstance(head.items[0], T.Atom)
-                and head.items[0].name == "QUOTE"
-                and isinstance(head.items[1], T.Atom)):
-            return head.items[1].name, default, True   # ('NAME default)
+        if (
+            isinstance(head, T.Form)
+            and len(head.items) == 2
+            and isinstance(head.items[0], T.Atom)
+            and head.items[0].name == "QUOTE"
+            and isinstance(head.items[1], T.Atom)
+        ):
+            return head.items[1].name, default, True  # ('NAME default)
     raise MDLError("unsupported FUNCTION parameter", p)
 
 
 def _act_obj(act):
     a = T.Atom("ACTIVATION")
     a._activation = act
-    a.type_name = "ACTIVATION"     # its own TYPE (ch9.8), though stored as an ATOM
+    a.type_name = "ACTIVATION"  # its own TYPE (ch9.8), though stored as an ATOM
     return a
 
 
@@ -1372,7 +1424,7 @@ def _env_obj(interp):
     the caller's frame, so this FUNCTION's own (later) bindings are excluded from it.
     Stored as a magic ATOM of TYPE ENVIRONMENT (PRIMTYPE FRAME)."""
     frames = interp.__dict__.get("_frames")
-    caller = frames[-1] if frames else None      # this frame isn't pushed yet
+    caller = frames[-1] if frames else None  # this frame isn't pushed yet
     a = T.Atom("ENVIRONMENT")
     a._env_threshold = caller._seq if caller is not None else 0
     a._env_process = getattr(caller, "_process", None) if caller is not None else None
@@ -1390,7 +1442,7 @@ def _env_threshold(env):
     act = getattr(env, "_activation", None)
     if act is not None:
         return act._seq
-    fr = getattr(env, "activation", None)        # a FRAME object wraps an activation
+    fr = getattr(env, "activation", None)  # a FRAME object wraps an activation
     if fr is not None and hasattr(fr, "_seq"):
         return fr._seq
     return None
@@ -1405,7 +1457,7 @@ def _env_ref(interp, env):
         for fr in reversed(frames_of(interp, env)):
             if getattr(fr, "_process", None) is env and not fr.dead:
                 return fr._seq, env
-        return 0, env                            # no frames yet: only its own cells
+        return 0, env  # no frames yet: only its own cells
     t = getattr(env, "_env_threshold", None)
     if t is not None:
         return t, getattr(env, "_env_process", None)

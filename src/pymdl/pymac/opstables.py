@@ -14,12 +14,12 @@ Python holding 1676 numbers; data belongs in a data file.
 `write()` renders a table back into the itstar form, which is what a staged
 root needs: BOPHAC opens a FILE, not a Python list.
 """
+
 import os
 
 from pymdl import its36
 
-_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                     "mdl", "compil")
+_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mdl", "compil")
 
 
 def read(name):
@@ -40,7 +40,7 @@ def write(path, table):
     return path
 
 
-def __getattr__(name):                      # OPT / OOPT, read on first use
+def __getattr__(name):  # OPT / OOPT, read on first use
     if name == "OPT":
         return read("ops.vec")
     if name == "OOPT":

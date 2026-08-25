@@ -26,6 +26,7 @@ wrapper: `resume.TRANSPARENT` is such a set, and a wrapped MAPF silently left
 it, which stopped a SAVE taken inside a MAPF from resuming.  Register through
 `resume.mark_transparent`, which adds the wrapper too.
 """
+
 from .. import types as T
 from ..env import MDLError
 
@@ -34,8 +35,10 @@ _SHAPES = {
     "STRUCTURED": lambda o: isinstance(o, T._Seq) or isinstance(o, T.String),
     "ATOM": lambda o: isinstance(o, T.Atom),
     "FIX": lambda o: isinstance(o, T.Fix) and o.type_name in ("FIX", "OFFSET"),
-    "NUMBER": lambda o: (isinstance(o, T.Fix) and o.type_name == "FIX")
-                        or (isinstance(o, T.Float) and o.type_name == "FLOAT"),
+    "NUMBER": lambda o: (
+        (isinstance(o, T.Fix) and o.type_name == "FIX")
+        or (isinstance(o, T.Float) and o.type_name == "FLOAT")
+    ),
     "CHANNEL": lambda o: getattr(o, "type_name", None) == "CHANNEL",
     "OBLIST": lambda o: getattr(o, "type_name", None) == "OBLIST",
     "ASOC": lambda o: getattr(o, "type_name", None) == "ASOC",
@@ -46,23 +49,24 @@ _SHAPES = {
     # appendix 2 gives its parameter.  MDL 55 (2026-08-16) accepts an IHEADER
     # for <OFF .E>, <EVENT .E> and <INTERRUPT .E> as readily as the STRING the
     # appendix documents, so the check has to admit both.
-    "EVENT-NAME": lambda o: (isinstance(o, T.String)
-                             or getattr(o, "type_name", None) == "IHEADER"),
-    "OFF-ARG": lambda o: (isinstance(o, T.String)
-                          or getattr(o, "type_name", None) in ("IHEADER",
-                                                               "HANDLER")),
+    "EVENT-NAME": lambda o: isinstance(o, T.String) or getattr(o, "type_name", None) == "IHEADER",
+    "OFF-ARG": lambda o: (
+        isinstance(o, T.String) or getattr(o, "type_name", None) in ("IHEADER", "HANDLER")
+    ),
     "NAME": lambda o: isinstance(o, (T.String, T.Atom)),
-    "TAG-OR-ATOM": lambda o: (isinstance(o, T.Atom)
-                              or getattr(o, "type_name", None) == "TAG"),
+    "TAG-OR-ATOM": lambda o: isinstance(o, T.Atom) or getattr(o, "type_name", None) == "TAG",
     # READB/PRINTB take the BUFFER first -- a UVECTOR, STORAGE, BYTES or
     # STRING, but never the CHANNEL (which is a VECTOR view, so a plain
     # STRUCTURED test would let the reversed call through)
     # a DECL Pattern is an ATOM or a FORM (14.1); the 55 rejects anything
     # else, in <OFFSET 1 5> as in <DECL? 1 (1 2)>
-    "PATTERN": lambda o: (isinstance(o, T.Atom)
-                          or getattr(o, "type_name", None) in ("FORM", "SEGMENT")),
-    "BUFFER": lambda o: ((isinstance(o, T._Seq) or isinstance(o, T.String))
-                         and getattr(o, "type_name", None) != "CHANNEL"),
+    "PATTERN": lambda o: (
+        isinstance(o, T.Atom) or getattr(o, "type_name", None) in ("FORM", "SEGMENT")
+    ),
+    "BUFFER": lambda o: (
+        (isinstance(o, T._Seq) or isinstance(o, T.String))
+        and getattr(o, "type_name", None) != "CHANNEL"
+    ),
     # what GROW can actually grow: a VECTOR or UVECTOR, not any STRUCTURED --
     # a STRING passes the wider test and then GROW's own body rejects it with
     # a non-era message, where the 55 says SECOND-ARG-WRONG-TYPE (2026-08-17)
@@ -83,88 +87,65 @@ CHECKS = {
     # dropped as unsafe to guess -- see the module docstring.
     # ACCESS 1 really is the access pointer, a FIX (<ACCESS ,OUTCHAN "A">
     # is SECOND-ARG-WRONG-TYPE ACCESS on the 55)
-    "ACCESS": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE"),
-         (1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "APPLYTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "ASSIGNED?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "AT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
-    "ATAN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "AVALUE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "BLOCK": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "BOUND?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "BYTE-SIZE": (1, "WRONG-NUMBER-OF-ARGUMENTS",
-        [], None),
+    "ACCESS": (
+        2,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE"), (1, "FIX", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "APPLYTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "ASSIGNED?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "AT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
+    "ATAN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "AVALUE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "BLOCK": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "BOUND?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "BYTE-SIZE": (1, "WRONG-NUMBER-OF-ARGUMENTS", [], None),
     # BYTES 0 is the byte SIZE, a FIX (<BYTES "A"> FIRST-ARG-WRONG-TYPE)
-    "BYTES": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "FIX", "FIRST-ARG-WRONG-TYPE")], None),
-    "CHTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
-    "CHUTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
-    "CLOSE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
-    "CLOSURE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "BYTES": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "FIX", "FIRST-ARG-WRONG-TYPE")], None),
+    "CHTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
+    "CHUTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
+    "CLOSE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
+    "CLOSURE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # <DECL? 1> is TOO-FEW-ARGUMENTS-SUPPLIED DECL? on the 55 (2026-08-17).
     # pymdl reached the body with no PATTERN, built a banner around a Python
     # None, and PRINTING it killed the listener.
-    "DECL?": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "DECL?": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # CONS 1 is the LIST being consed onto (<CONS 1 5>
     # SECOND-ARG-WRONG-TYPE CONS)
-    "CONS": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "LIST", "SECOND-ARG-WRONG-TYPE")], None),
-    "COS": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "DISABLE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "ECHOPAIR": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "CHANNEL", "ARG-WRONG-TYPE")], None),
-    "EMPTY?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
-    "ENABLE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "EVALTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "CONS": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "LIST", "SECOND-ARG-WRONG-TYPE")], None),
+    "COS": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "DISABLE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "ECHOPAIR": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "CHANNEL", "ARG-WRONG-TYPE")], None),
+    "EMPTY?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
+    "ENABLE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "EVALTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # EVENT 0 is a STRING *or* an IHEADER (the 55 answers <EVENT .E>)
-    "EVENT": (2, {0: "SECOND-ARG-WRONG-TYPE",
-                  None: "TOO-FEW-ARGUMENTS-SUPPLIED"},
-        [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE"),
-         (1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "EXP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "FILE-LENGTH": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
-    "FIX": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "FLATSIZE": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [], None),
-    "FLOAT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "FUNCT": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "GASSIGNED?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "GBOUND?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "GLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "EVENT": (
+        2,
+        {0: "SECOND-ARG-WRONG-TYPE", None: "TOO-FEW-ARGUMENTS-SUPPLIED"},
+        [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE"), (1, "FIX", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "EXP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "FILE-LENGTH": (
+        1,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "FIX": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "FLATSIZE": (2, "WRONG-NUMBER-OF-ARGUMENTS", [], None),
+    "FLOAT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "FUNCT": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "GASSIGNED?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "GBOUND?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "GLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
     # GO 0 is a TAG or the ATOM naming one (ch10)
-    "GO": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "TAG-OR-ATOM", "FIRST-ARG-WRONG-TYPE")], None),
+    "GO": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "TAG-OR-ATOM", "FIRST-ARG-WRONG-TYPE")], None),
     # GROW: type check(s) on FIX left for a hand entry
-    "GUNASSIGN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "HANDLER": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "GUNASSIGN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "HANDLER": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # IFORM: type check(s) on FIX left for a hand entry
     # GROW blames its SECOND argument for a bad FIRST one -- the quirk BACK
     # also has -- and checks that before the third.  MDL 55 (2026-08-17):
@@ -172,165 +153,150 @@ CHECKS = {
     #   <GROW '[1] "A" 1>   SECOND-ARG-WRONG-TYPE
     #   <GROW '[1] 1 "A">   THIRD-ARG-WRONG-TYPE
     #   <GROW 1 1 "A">      SECOND-ARG-WRONG-TYPE   (arg 0 wins over arg 2)
-    "GROW": (3, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "GROWABLE", "SECOND-ARG-WRONG-TYPE"),
-         (1, "FIX", "SECOND-ARG-WRONG-TYPE"),
-         (2, "FIX", "THIRD-ARG-WRONG-TYPE")], None),
-    "IFORM": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "ILIST": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "INDICATOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "GROW": (
+        3,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [
+            (0, "GROWABLE", "SECOND-ARG-WRONG-TYPE"),
+            (1, "FIX", "SECOND-ARG-WRONG-TYPE"),
+            (2, "FIX", "THIRD-ARG-WRONG-TYPE"),
+        ],
+        None,
+    ),
+    "IFORM": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "ILIST": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "INDICATOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # INTERRUPT 0 likewise takes an IHEADER (<INTERRUPT .E> is T there)
-    "INTERRUPT": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE")], None),
+    "INTERRUPT": (
+        1,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE")],
+        None,
+    ),
     # ISTORAGE: type check(s) on FIX left for a hand entry
-    "ISTORAGE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "ISTRING": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "ITEM": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "ISTORAGE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "ISTRING": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "ITEM": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # ITUPLE: type check(s) on FIX left for a hand entry
-    "ITUPLE": (1, "NOT-IN-ARG-LIST",
-        [], None),
-    "IUVECTOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "IVECTOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "LEGAL?": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "LENGTH?": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
+    "ITUPLE": (1, "NOT-IN-ARG-LIST", [], None),
+    "IUVECTOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "IVECTOR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "LEGAL?": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "LENGTH?": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
     # LINK 1 is the NAME to link under, a STRING or an ATOM -- and the 55
     # blames its FIRST argument for it (<LINK 1 5> is FIRST-ARG-WRONG-TYPE
     # LINK, while <LINK 1 "B"> and <LINK 1 "A" <ROOT>> both answer 1)
-    "LINK": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(1, "NAME", "FIRST-ARG-WRONG-TYPE")], None),
-    "LLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "LOAD": (1, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
-    "LOG": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "LOOKUP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "OBLIST", "ARG-WRONG-TYPE")], None),
+    "LINK": (2, "WRONG-NUMBER-OF-ARGUMENTS", [(1, "NAME", "FIRST-ARG-WRONG-TYPE")], None),
+    "LLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "LOAD": (1, "WRONG-NUMBER-OF-ARGUMENTS", [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
+    "LOG": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "LOOKUP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "OBLIST", "ARG-WRONG-TYPE")], None),
     # LSH/ROT take the shift count in the low 8 bits of arg 1: a non-FIX there
     # reached `args[1].value & 0o377` and raised TypeError THROUGH the
     # listener (2026-08-17).  The 55 answers SECOND-ARG-WRONG-TYPE.
-    "LSH": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "LVAL": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "MANIFEST?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "FIRST-ARG-WRONG-TYPE")], None),
-    "MAPF": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "MAPR": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-
-    "MOD": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "NEWTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
-    "NEXT": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "LSH": (2, "WRONG-NUMBER-OF-ARGUMENTS", [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
+    "LVAL": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "MANIFEST?": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "FIRST-ARG-WRONG-TYPE")], None),
+    "MAPF": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "MAPR": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "MOD": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "NEWTYPE": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(1, "ATOM", "NON-ATOMIC-ARGUMENT", True)], None),
+    "NEXT": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # OFF 0 is a STRING, an IHEADER or a HANDLER (21.6: <OFF handler>)
-    "OFF": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "OFF-ARG", "FIRST-ARG-WRONG-TYPE")], None),
+    "OFF": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "OFF-ARG", "FIRST-ARG-WRONG-TYPE")], None),
     # OFFSET 0 is the INDEX, a FIX (14.8); its second argument is a DECL
     # Pattern -- a FORM as often as an ATOM -- so it stays unasserted
-    "OFFSET": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "FIX", "FIRST-ARG-WRONG-TYPE"),
-         (1, "PATTERN", "SECOND-ARG-WRONG-TYPE")], None),
+    "OFFSET": (
+        0,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "FIX", "FIRST-ARG-WRONG-TYPE"), (1, "PATTERN", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
     # ON 0 is the event NAME, a STRING or an IHEADER; 2 is its priority
-    "ON": (3, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE")], None),
+    "ON": (3, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "EVENT-NAME", "FIRST-ARG-WRONG-TYPE")], None),
     # PCODE takes a STRING name and a FIX offset, and the 55 names each
     # position (<PCODE "AB" 0> is accepted)
-    "PCODE": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRING", "FIRST-ARG-WRONG-TYPE"),
-         (1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "PRIMTYPE-C": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "FIRST-ARG-WRONG-TYPE")], None),
+    "PCODE": (
+        2,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "STRING", "FIRST-ARG-WRONG-TYPE"), (1, "FIX", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "PRIMTYPE-C": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "FIRST-ARG-WRONG-TYPE")], None),
     # PRINTB takes the BUFFER first: MDL 55 (2026-08-16) answers
     # <PRINTB .C .U> with FIRST-ARG-WRONG-TYPE PRINTB, and every era caller
     # writes it the documented way (sr.mud <PRINTB <TOP .V> .CH>,
     # newlf.mud <READB ,RCL .CH>)
-    "PRINTB": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "BUFFER", "FIRST-ARG-WRONG-TYPE"),
-         (1, "CHANNEL", "SECOND-ARG-WRONG-TYPE")], None),
+    "PRINTB": (
+        2,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "BUFFER", "FIRST-ARG-WRONG-TYPE"), (1, "CHANNEL", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
     # PRINTSTRING/READSTRING 0 is the buffer, which 11.4 spells
     # "buffer:string" outright
-    "PRINTSTRING": (1, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(0, "STRING", "FIRST-ARG-WRONG-TYPE")], None),
-    "PRINTTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "PROCESS": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "PUT-DECL": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "PRINTSTRING": (1, "WRONG-NUMBER-OF-ARGUMENTS", [(0, "STRING", "FIRST-ARG-WRONG-TYPE")], None),
+    "PRINTTYPE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "PROCESS": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "PUT-DECL": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # READB takes the BUFFER first: MDL 55 (2026-08-16) answers
     # <READB .C .U> with FIRST-ARG-WRONG-TYPE READB, and every era caller
     # writes it the documented way (sr.mud <PRINTB <TOP .V> .CH>,
     # newlf.mud <READB ,RCL .CH>)
-    "READB": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(0, "BUFFER", "FIRST-ARG-WRONG-TYPE"),
-         (1, "CHANNEL", "SECOND-ARG-WRONG-TYPE")], None),
-    "READSTRING": (1, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(0, "STRING", "FIRST-ARG-WRONG-TYPE")], None),
+    "READB": (
+        2,
+        "WRONG-NUMBER-OF-ARGUMENTS",
+        [(0, "BUFFER", "FIRST-ARG-WRONG-TYPE"), (1, "CHANNEL", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "READSTRING": (1, "WRONG-NUMBER-OF-ARGUMENTS", [(0, "STRING", "FIRST-ARG-WRONG-TYPE")], None),
     # REMOVE: type check(s) on STRING left for a hand entry
-    "REMOVE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "RESET": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
+    "REMOVE": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "RESET": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
     # RGLOC 0 is the ATOM whose global cell it locates
-    "RGLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "ROT": (2, "WRONG-NUMBER-OF-ARGUMENTS",
-        [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "RSUBR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "RGLOC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "ROT": (2, "WRONG-NUMBER-OF-ARGUMENTS", [(1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
+    "RSUBR": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # RSUBR-ENTRY's candidate is a VECTOR and its offset a FIX.  The first
     # battery made a bad OFFSET look like FIRST-ARG-WRONG-TYPE, but that
     # was the baseline: <RSUBR-ENTRY FOO "A"> fails on FOO, an ATOM where
     # a VECTOR belongs.  With a proper candidate the 55 says SECOND.
-    "RSUBR-ENTRY": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE"),
-         (1, "FIX", "SECOND-ARG-WRONG-TYPE")], None),
-    "SETLOC": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
-    "SIN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "SQRT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
-    "SQUOTA": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "RSUBR-ENTRY": (
+        2,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE"), (1, "FIX", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "SETLOC": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
+    "SIN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "SQRT": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "NUMBER", "FIRST-ARG-WRONG-TYPE")], None),
+    "SQUOTA": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # STRCOMP takes two STRINGs *or* two ATOMs -- <STRCOMP FOO BAR> is 1 on
     # the 55 (2026-08-16), and the era compiler sorts atom names with it.
     # The kinds must MATCH there (<STRCOMP "A" FOO> is SECOND-ARG-WRONG-TYPE),
     # which this per-position model cannot say, so it admits either kind in
     # either position and leaves the mixed case unchecked.
-    "STRCOMP": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "NAME", "FIRST-ARG-WRONG-TYPE"),
-         (1, "NAME", "SECOND-ARG-WRONG-TYPE")], None),
-    "SUBSTITUTE": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "STRCOMP": (
+        0,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "NAME", "FIRST-ARG-WRONG-TYPE"), (1, "NAME", "SECOND-ARG-WRONG-TYPE")],
+        None,
+    ),
+    "SUBSTITUTE": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
     # SUBSTRUC 0 is the structure it copies from (7.6.4)
-    "SUBSTRUC": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")], None),
+    "SUBSTRUC": (
+        0,
+        "TOO-FEW-ARGUMENTS-SUPPLIED",
+        [(0, "STRUCTURED", "FIRST-ARG-WRONG-TYPE")],
+        None,
+    ),
     # TAG's label is an ATOM, and the 55 answers a non-ATOM with
     # WRONG-NUMBER-OF-ARGUMENTS -- <TAG 5> (2026-08-16), while
     # <PROG () <TAG FOO>> is NON-EXISTENT-TAG, about the label itself
-    "TAG": (1, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "WRONG-NUMBER-OF-ARGUMENTS")], None),
-    "TTYECHO": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
-    "UNASSIGN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
-    "UNWIND": (2, "TOO-FEW-ARGUMENTS-SUPPLIED",
-        [], None),
+    "TAG": (1, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "WRONG-NUMBER-OF-ARGUMENTS")], None),
+    "TTYECHO": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "CHANNEL", "FIRST-ARG-WRONG-TYPE")], None),
+    "UNASSIGN": (0, "TOO-FEW-ARGUMENTS-SUPPLIED", [(0, "ATOM", "NON-ATOMIC-ARGUMENT")], None),
+    "UNWIND": (2, "TOO-FEW-ARGUMENTS-SUPPLIED", [], None),
 }
 
 
@@ -341,9 +307,10 @@ CROSS = {
     # (2026-08-16) answers both <STRCOMP "A" FOO> and <STRCOMP FOO "A"> with
     # SECOND-ARG-WRONG-TYPE, while <STRCOMP FOO BAR> is 1 and
     # <STRCOMP "A" "B"> is -1.
-    "STRCOMP": (lambda a: len(a) < 2
-                or isinstance(a[0], T.String) == isinstance(a[1], T.String),
-                "SECOND-ARG-WRONG-TYPE"),
+    "STRCOMP": (
+        lambda a: len(a) < 2 or isinstance(a[0], T.String) == isinstance(a[1], T.String),
+        "SECOND-ARG-WRONG-TYPE",
+    ),
 }
 
 
@@ -395,37 +362,86 @@ def _err(atom, who, obj=None):
 # asked.
 MOST = {
     # arithmetic
-    "ABS": 1, "FIX": 1, "FLOAT": 1, "MOD": 2,
+    "ABS": 1,
+    "FIX": 1,
+    "FLOAT": 1,
+    "MOD": 2,
     "LSH": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
     "ROT": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
     # predicates
-    "0?": 1, "1?": 1, "G?": 2, "L=?": 2, "==?": 2, "=?": 2, "NOT": 1,
-    "EMPTY?": 1, "MONAD?": 1, "STRUCTURED?": 1, "APPLICABLE?": 1,
-    "LENGTH?": 2, "DECL?": 2, "VALID-TYPE?": 1,
+    "0?": 1,
+    "1?": 1,
+    "G?": 2,
+    "L=?": 2,
+    "==?": 2,
+    "=?": 2,
+    "NOT": 1,
+    "EMPTY?": 1,
+    "MONAD?": 1,
+    "STRUCTURED?": 1,
+    "APPLICABLE?": 1,
+    "LENGTH?": 2,
+    "DECL?": 2,
+    "VALID-TYPE?": 1,
     # strings and characters
-    "ASCII": 1, "STRCOMP": 2, "ISTRING": 2,
+    "ASCII": 1,
+    "STRCOMP": 2,
+    "ISTRING": 2,
     # structures
-    "LENGTH": 1, "NTH": 2, "TOP": 1, "PUTREST": 2, "CONS": 2,
-    "MEMBER": 2, "MEMQ": 2, "ILIST": 2, "IVECTOR": 2, "GROW": 3,
+    "LENGTH": 1,
+    "NTH": 2,
+    "TOP": 1,
+    "PUTREST": 2,
+    "CONS": 2,
+    "MEMBER": 2,
+    "MEMQ": 2,
+    "ILIST": 2,
+    "IVECTOR": 2,
+    "GROW": 3,
     # types
-    "TYPE": 1, "PRIMTYPE": 1, "TYPEPRIM": 1, "CHTYPE": 2,
-
+    "TYPE": 1,
+    "PRIMTYPE": 1,
+    "TYPEPRIM": 1,
+    "CHTYPE": 2,
     # --- round 28, from surplus.BASELINES (53 more heads, paired with their
     # baselines so a failing baseline marks its surplus row uninformative) ---
     # transcendental
-    "SIN": 1, "COS": 1, "ATAN": 1, "EXP": 1, "LOG": 1, "SQRT": 1,
+    "SIN": 1,
+    "COS": 1,
+    "ATAN": 1,
+    "EXP": 1,
+    "LOG": 1,
+    "SQRT": 1,
     # types
-    "UTYPE": 1, "CHUTYPE": 2, "PRIMTYPE-C": 1,
+    "UTYPE": 1,
+    "CHUTYPE": 2,
+    "PRIMTYPE-C": 1,
     # locatives and structure accessors
-    "AT": 2, "IN": 1, "SETLOC": 2, "INDEX": 1, "OFFSET": 2, "GET-DECL": 1,
+    "AT": 2,
+    "IN": 1,
+    "SETLOC": 2,
+    "INDEX": 1,
+    "OFFSET": 2,
+    "GET-DECL": 1,
     "BYTE-SIZE": (1, "WRONG-NUMBER-OF-ARGUMENTS"),
     # bits
-    "BITS": 2, "GETBITS": 2, "PUTBITS": 3,
+    "BITS": 2,
+    "GETBITS": 2,
+    "PUTBITS": 3,
     # atoms
-    "SPNAME": 1, "PNAME": 1, "ATOM": 1, "LOOKUP": 2,
+    "SPNAME": 1,
+    "PNAME": 1,
+    "ATOM": 1,
+    "LOOKUP": 2,
     # comparisons and predicates
-    "N==?": 2, "N=?": 2, "G=?": 2, "L?": 2,
-    "GASSIGNED?": 1, "GBOUND?": 1, "MANIFEST?": 1, "LOCATIVE?": 1,
+    "N==?": 2,
+    "N=?": 2,
+    "G=?": 2,
+    "L?": 2,
+    "GASSIGNED?": 1,
+    "GBOUND?": 1,
+    "MANIFEST?": 1,
+    "LOCATIVE?": 1,
     "LEGAL?": 1,
     # NOT here, and each for a reason the sweep showed:
     #   ASSIGNED? / BOUND? / TYPE-C / TYPE-W take a legal SECOND argument, so
@@ -439,11 +455,18 @@ MOST = {
     #     as a builtin, which is the pymac substrate boundary, not a gap
     #   SQUOZE / HASHER / ZERO / ASSOCIATED? are not in the 55 image at all
     #     (UNBOUND-VARIABLE there) -- pymdl's superset, nothing to measure
-
     # --- round 30, a third wave of BASELINES ------------------------------
-    "PUT": 3, "STATE": 1, "ME": 0, "INSERT": 2, "REMOVE": 2,
-    "GLOC": 2, "SETG": 2, "GUNASSIGN": 1,
-    "ISTORAGE": 2, "IBYTES": 3, "IFORM": 2,
+    "PUT": 3,
+    "STATE": 1,
+    "ME": 0,
+    "INSERT": 2,
+    "REMOVE": 2,
+    "GLOC": 2,
+    "SETG": 2,
+    "GUNASSIGN": 1,
+    "ISTORAGE": 2,
+    "IBYTES": 3,
+    "IFORM": 2,
     # again NOT here:
     #   MANIFEST / UNMANIFEST are variadic over ATOMs, so a FIX is
     #     ARG-WRONG-TYPE -- a shape, now enforced in their own bodies
@@ -453,10 +476,13 @@ MOST = {
     #     it, whatever it is (see builtins2._register_how)
     #   SPECIAL / UNSPECIAL / SUBUV are not in the 55 image
     #   TUPLE answers NOT-IN-ARG-LIST on both sides, at any count
-
     # --- round 33 ---------------------------------------------------------
-    "GVAL": 1, "PUTPROP": 3, "IUVECTOR": 2, "MOBLIST": 2,
-    "ARGS": 1, "FUNCT": 1,
+    "GVAL": 1,
+    "PUTPROP": 3,
+    "IUVECTOR": 2,
+    "MOBLIST": 2,
+    "ARGS": 1,
+    "FUNCT": 1,
     # and again NOT here:
     #   SET / LVAL / VALUE / UNASSIGN / LLOC take an optional ENVIRONMENT
     #     (9.7.1), so a FIX there is SECOND-ARG-WRONG-TYPE -- enforced in
@@ -465,7 +491,6 @@ MOST = {
     #   EVENT's third argument is the object it watches, so <EVENT "X" 1 0> is
     #     ARG-WRONG-TYPE -- a shape whose legal set is not yet measured
     #   ILOC is not in the 55 image
-
     # --- round 36: the heads a VALUE battery cannot reach ------------------
     # Their answers are the clock, the job, an oblist, or output -- so the
     # paired baseline+surplus comparison does not apply.  Arity does not need
@@ -473,15 +498,29 @@ MOST = {
     # (2026-08-17), and pymdl is held to that by test rather than by diff.
     # An oblist-returning head was wrapped (<TYPE <ROOT 0>>) so a legal
     # surplus could not flood the transcript.
-    "UNAME": 0, "JNAME": 0, "XUNAME": 0, "XJNAME": 0,
-    "ROOT": 0, "ERRORS": 0, "INTERRUPTS": 0, "ALLTYPES": 0,
-    "CHANLIST": 0, "ASSOCIATIONS": 0, "MAIN": 0,
-    "TERPRI": 1, "CRLF": 1, "OVERFLOW": 1, "DECL-CHECK": 1, "FRAME": 1,
-    "PRINC": 2, "PRIN1": 2, "PRINT": 2, "RANDOM": 2,
+    "UNAME": 0,
+    "JNAME": 0,
+    "XUNAME": 0,
+    "XJNAME": 0,
+    "ROOT": 0,
+    "ERRORS": 0,
+    "INTERRUPTS": 0,
+    "ALLTYPES": 0,
+    "CHANLIST": 0,
+    "ASSOCIATIONS": 0,
+    "MAIN": 0,
+    "TERPRI": 1,
+    "CRLF": 1,
+    "OVERFLOW": 1,
+    "DECL-CHECK": 1,
+    "FRAME": 1,
+    "PRINC": 2,
+    "PRIN1": 2,
+    "PRINT": 2,
+    "RANDOM": 2,
     "PRINTSTRING": (3, "WRONG-NUMBER-OF-ARGUMENTS"),
     # <TIME 0> is LEGAL (0.69212000 there) -- TIME takes an optional argument,
     # so it gets no entry.
-
     # --- round 38: arity WITHOUT a baseline at all ------------------------
     # `tests/era_battery/surplus_all.py`.  Round 28 measured that the 55 checks the
     # COUNT before the TYPES, so an arity probe needs no well-typed arguments:
@@ -494,14 +533,45 @@ MOST = {
     # would have REJECTED legal calls, the over-strictness that dropped the
     # compiler bar in round 22.  The eight were narrowed until the count below
     # answers something other than TOO-MANY.
-    "ACCESS": 2, "APPLYTYPE": 2, "ASSIGNED?": 2, "AVALUE": 1, "BACK": 2,
-    "BOUND?": 2, "ENTRY-LOC": 1, "EVALTYPE": 2, "FILE-LENGTH": 1,
-    "GET": 3, "GETL": 3, "GETPL": 3, "GETPROP": 3, "INDICATOR": 1,
-    "ITEM": 1, "LLOC": 2, "LVAL": 2, "NEWTYPE": 3, "NEXT": 1, "OBLIST?": 1,
-    "PRINTTYPE": 2, "PROCESS": 1, "PUT-DECL": 2, "REALTIMER": 1, "REST": 2,
-    "RGLOC": 2, "RSUBR": 1, "RSUBR-ENTRY": 2, "RSUBR-LINK": 1, "RUNTIMER": 1,
-    "SET": 3, "SNAME": 1, "SPECIAL-CHECK": 1, "SPECIAL-MODE": 1, "SQUOTA": 1,
-    "SUBSTRUC": 4, "UNASSIGN": 2, "UNPARSE": 2, "VALUE": 2,
+    "ACCESS": 2,
+    "APPLYTYPE": 2,
+    "ASSIGNED?": 2,
+    "AVALUE": 1,
+    "BACK": 2,
+    "BOUND?": 2,
+    "ENTRY-LOC": 1,
+    "EVALTYPE": 2,
+    "FILE-LENGTH": 1,
+    "GET": 3,
+    "GETL": 3,
+    "GETPL": 3,
+    "GETPROP": 3,
+    "INDICATOR": 1,
+    "ITEM": 1,
+    "LLOC": 2,
+    "LVAL": 2,
+    "NEWTYPE": 3,
+    "NEXT": 1,
+    "OBLIST?": 1,
+    "PRINTTYPE": 2,
+    "PROCESS": 1,
+    "PUT-DECL": 2,
+    "REALTIMER": 1,
+    "REST": 2,
+    "RGLOC": 2,
+    "RSUBR": 1,
+    "RSUBR-ENTRY": 2,
+    "RSUBR-LINK": 1,
+    "RUNTIMER": 1,
+    "SET": 3,
+    "SNAME": 1,
+    "SPECIAL-CHECK": 1,
+    "SPECIAL-MODE": 1,
+    "SQUOTA": 1,
+    "SUBSTRUC": 4,
+    "UNASSIGN": 2,
+    "UNPARSE": 2,
+    "VALUE": 2,
     "EVAL": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
     "FLATSIZE": (3, "WRONG-NUMBER-OF-ARGUMENTS"),
     # --- round 39: the six the appendix under-describes --------------------
@@ -522,7 +592,11 @@ MOST = {
     #                                answers THIRD-ARG-WRONG-TYPE, 4 TOO-MANY)
     # The appendix gives EVENT 2, HANDLER 2, PCODE 1, TAG 1, TYPE-C 1 and
     # TYPE-W 1 -- every one of the six is under-described there.
-    "TYPE-C": 2, "TYPE-W": 3, "EVENT": 3, "HANDLER": 3, "PCODE": 2,
+    "TYPE-C": 2,
+    "TYPE-W": 3,
+    "EVENT": 3,
+    "HANDLER": 3,
+    "PCODE": 2,
     "TAG": (2, "WRONG-NUMBER-OF-ARGUMENTS"),
     # Still no entry: <INT-LEVEL 0 0> answers 0, ITUPLE answers
     # NOT-IN-ARG-LIST, and ACTIVATE-CHARS is not in the 55 image.

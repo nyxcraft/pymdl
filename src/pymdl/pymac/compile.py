@@ -34,6 +34,7 @@ corpus's compile-vs-interpret gate <LOOKUP "COMPILE" <ROOT>> stays FALSE
 even then.  The companion session is one per process and accumulates
 code-region and heap use across compilations, as one PCOMP job did.
 """
+
 import os
 import re
 import sys
@@ -42,12 +43,12 @@ import time
 PACKAGE = "COMPILE"
 ENTRIES = ["COMPILE", "COMPILE-GROUP", "FILE-COMPILE", "FCOMP", "STATUS"]
 RENTRIES = []
-AUTOLOAD = False        # explicit <USE "COMPILE"> only -- the real compiler was a
-                        # separately-loaded MDL, never reachable by dynamic loading
+AUTOLOAD = False  # explicit <USE "COMPILE"> only -- the real compiler was a
+# separately-loaded MDL, never reachable by dynamic loading
 
 
 def _fn_names(text):
-    return re.findall(r'<DEFINE\s+([A-Z0-9?!\-\.]+)', text)
+    return re.findall(r"<DEFINE\s+([A-Z0-9?!\-\.]+)", text)
 
 
 def _calls(body_text, names):
@@ -59,6 +60,7 @@ def _pcomp():
     """The one era-compiler session of this process, booted on first use.
     Returns (interp, era_compiler_module, COMPILE-applicable, staged-root)."""
     import pymdl
+
     s = getattr(pymdl, "_pcomp_session", None)
     if s is not None:
         return s
@@ -72,12 +74,15 @@ def _pcomp():
         raise RuntimeError(
             "the era compiler is not available (set PYMDL_ERA_COMPILER to a "
             "directory holding era_compiler.py); the native compiler is used "
-            "by default")
+            "by default"
+        )
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import era_compiler as EC
+
     from pymdl import eval as _ev
     from pymdl.reader import Reader
+
     root = os.environ.get("PYMDL_PCOMP_ROOT", "/tmp/pymdl-pcomp")
     # TWO MODES.
     #
@@ -100,8 +105,11 @@ def _pcomp():
     # roots across sessions; it produced FOUR false measurements in one day,
     # each looking exactly like the change under test, and it was saving
     # 0.14 seconds.  Staging is cheap; correctness is not.
-    src = (os.environ.get("PYMDL_ERA_SOURCE") or os.environ.get("EC_SOURCE")
-           or ("all" if os.environ.get("PYMDL_NO_PDP10") else ""))
+    src = (
+        os.environ.get("PYMDL_ERA_SOURCE")
+        or os.environ.get("EC_SOURCE")
+        or ("all" if os.environ.get("PYMDL_NO_PDP10") else "")
+    )
     if src == "1":
         src = "all"
     # The mode has to be in the ENVIRONMENT for staging AND loading alike:
@@ -115,9 +123,8 @@ def _pcomp():
     try:
         EC.stage(root)
         if not src:
-            EC.stage_fbins(root)       # SOURCE mode wants the MDL left alone
-        ip, _ev_fn = EC.load(
-            root, verbose=bool(os.environ.get("PYMDL_ERA_VERBOSE")))
+            EC.stage_fbins(root)  # SOURCE mode wants the MDL left alone
+        ip, _ev_fn = EC.load(root, verbose=bool(os.environ.get("PYMDL_ERA_VERBOSE")))
     finally:
         for k, v in _prev.items():
             if v is None:
@@ -140,12 +147,15 @@ def _pcomp():
             where = ", ".join(
                 "%s=%s" % (nm, ip.gassigned(a.name, a.oblist))
                 for nm, ob in ip.oblists.items()
-                for a in [getattr(ob, "table", {}).get("COMPILE")] if a)
+                for a in [getattr(ob, "table", {}).get("COMPILE")]
+                if a
+            )
             raise RuntimeError(
                 "the era compiler session loaded but COMPILE is not assigned "
                 "(found on: %s) -- the load did not get far enough to define "
-                "the driver" % (where or "no oblist"))
-    for form in ('<SET REDEFINE T>', '<USE "GRLOAD">'):
+                "the driver" % (where or "no oblist")
+            )
+    for form in ("<SET REDEFINE T>", '<USE "GRLOAD">'):
         try:
             _ev.evaluate(ip, Reader(form, ip).read())
         except Exception:
@@ -158,9 +168,11 @@ def _in_session(sip, text, secs=600):
     """Evaluate one form (text) in the compiler session; unparse the value."""
     import io
     import signal
+
     from pymdl import eval as _ev
-    from pymdl.reader import Reader
     from pymdl.printer import unparse
+    from pymdl.reader import Reader
+
     sip.out = io.StringIO()
     signal.alarm(secs)
     try:
@@ -179,6 +191,7 @@ def _session_atom(sip, name):
     the compiler session" on a FUNCTION that is plainly there."""
     import pymdl.types as T
     from pymdl.reader import Reader
+
     read = None
     try:
         read = Reader(name, sip).read()
@@ -198,7 +211,9 @@ def _compile_in_session(sip, comp, name, secs=900):
     becomes the real RSUBR.  Raises on a failed compilation."""
     import io
     import signal
+
     from pymdl import eval as _ev
+
     atom = _session_atom(sip, name)
     if atom is None:
         raise LookupError("no such FUNCTION in the compiler session: " + name)
@@ -209,8 +224,6 @@ def _compile_in_session(sip, comp, name, secs=900):
     finally:
         signal.alarm(0)
     return sip.gval(atom.name, atom.oblist)
-
-
 
 
 # --- the NATIVE compiler ----------------------------------------------------
@@ -246,14 +259,14 @@ def _obj_entry(name, src, consts, decls, unparse):
         out.append("        %r: _r(%r)," % (k, unparse(v)))
     out.append("    }")
     out.append("    _src = %r" % src)
-    out.append("    interp.setg(%r, pycomp.rsubr_from_source("
-               "interp, %r, _src, _k, _d))" % (name, name))
+    out.append(
+        "    interp.setg(%r, pycomp.rsubr_from_source(interp, %r, _src, _k, _d))" % (name, name)
+    )
     out.append("")
     return "\n".join(out)
 
 
-def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
-                         inpath, inname, base, root, args):
+def _file_compile_native(interp, T, MDLError, unparse, _ev, _st, inpath, inname, base, root, args):
     """<FILE-COMPILE> with the NATIVE compiler (ch5.1.1's flow, Python output).
 
     The source is loaded into a SCRATCH interpreter -- the era compiled in a
@@ -263,6 +276,7 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     """
     import pymdl
     from pymdl import pycomp
+
     # The default output is the SIDECAR name for this source -- <source>.py,
     # full extension and all (embed.sidecar_path), not <stem>.py.  Those are
     # different files, and the difference cost the whole point of the object
@@ -271,8 +285,12 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     # compiled object file sat beside the source, never read.  The header this
     # file writes has always said "reading %(src)s runs this automatically".
     from pymdl.subrs.embed import sidecar_path
-    outname = (args[1].value if len(args) > 1 and isinstance(args[1], T.String)
-               else os.path.basename(sidecar_path(inpath)))
+
+    outname = (
+        args[1].value
+        if len(args) > 1 and isinstance(args[1], T.String)
+        else os.path.basename(sidecar_path(inpath))
+    )
     outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
     recpath = os.path.join(os.path.dirname(outpath) or ".", base + ".record")
     text = open(inpath, encoding="latin-1").read().replace("\x00", "")
@@ -283,8 +301,10 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     # driver would refuse its own input "not a FUNCTION"
     scratch._no_pycompile_hook = True
     import io as _io
+
     scratch.out = _io.StringIO()
     from pymdl.reader import Reader as _R
+
     r = _R(text, scratch)
     while True:
         try:
@@ -296,17 +316,23 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
         try:
             _ev.evaluate(scratch, form)
         except Exception:
-            pass                                  # a form we cannot evaluate
+            pass  # a form we cannot evaluate
 
     names = _fn_names(text)
     bodies = {}
-    for m in re.finditer(r'<DEFINE\s+([A-Z0-9?!\-\.]+)', text):
+    for m in re.finditer(r"<DEFINE\s+([A-Z0-9?!\-\.]+)", text):
         nxt = text.find("<DEFINE ", m.end())
-        bodies[m.group(1)] = text[m.start():nxt if nxt > 0 else len(text)]
+        bodies[m.group(1)] = text[m.start() : nxt if nxt > 0 else len(text)]
     st = _st(interp)
     group = re.sub(r"[^A-Z0-9-]", "-", base.upper()) or "GROUP"
-    st.update(group=group, current=None, done=0, total=len(names),
-              t0=time.monotonic(), cpu0=time.process_time())
+    st.update(
+        group=group,
+        current=None,
+        done=0,
+        total=len(names),
+        t0=time.monotonic(),
+        cpu0=time.process_time(),
+    )
 
     order, placed = [], set()
     while len(order) < len(names):
@@ -315,10 +341,13 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
             if nm in placed:
                 continue
             if _calls(bodies.get(nm, ""), set(names) - placed - {nm}) == set():
-                order.append(nm); placed.add(nm); progressed = True
+                order.append(nm)
+                placed.add(nm)
+                progressed = True
         if not progressed:
             rest = [nm for nm in names if nm not in placed]
-            order.extend(rest); placed.update(rest)
+            order.extend(rest)
+            placed.update(rest)
             break
 
     rec = open(recpath, "w", encoding="latin-1")
@@ -384,20 +413,22 @@ def _pick_compiler(interp, T, args, at):
     # switch that silently changed the default would have been a regression
     # dressed as a feature.
     import os as _os
+
     return "ERA" if _os.environ.get("PYMDL_ERA_COMPILER") else "NATIVE"
 
 
 def register(interp):
     import pymdl.types as T
-    from pymdl.env import MDLError
     from pymdl import eval as _ev
+    from pymdl.env import MDLError
     from pymdl.printer import unparse
     from pymdl.pymaclib import define_entry
 
     def _st(interp):
         return interp.__dict__.setdefault(
-            "_compile_status", {"group": None, "current": None, "done": 0,
-                                "total": 0, "t0": None, "cpu0": None})
+            "_compile_status",
+            {"group": None, "current": None, "done": 0, "total": 0, "t0": None, "cpu0": None},
+        )
 
     def compile_(interp, args):
         """<COMPILE source [output-chan]> -- compile one FUNCTION (or a LIST
@@ -406,11 +437,11 @@ def register(interp):
         if not args:
             raise MDLError("COMPILE needs a FUNCTION or LIST", *args)
         src, chan = args[0], (args[1] if len(args) > 1 else None)
-        fns = (list(src.items) if getattr(src, "primtype", None) == "LIST"
-               else [src])
+        fns = list(src.items) if getattr(src, "primtype", None) == "LIST" else [src]
         # `<COMPILE FOO <> NATIVE>` -- same switch, same order as FILE-COMPILE
         if _pick_compiler(interp, T, args, 2) == "NATIVE":
             from pymdl import pycomp
+
             out = None
             for f in fns:
                 if isinstance(f, T.Atom):
@@ -427,6 +458,7 @@ def register(interp):
                 if isinstance(f, T.Atom):
                     interp.setg(f.name, out, f.oblist)
                 from pymdl.subrs.io import _emit
+
                 _emit(interp, unparse(out) + "\n", chan)
             return out if out is not None else T.False_()
         sip, _EC, comp, _root = _pcomp()
@@ -435,21 +467,24 @@ def register(interp):
             if isinstance(f, T.Atom):
                 name, f = f, interp.gval(f.name, f.oblist)
             else:
-                name = next((b for b in getattr(f, "items", [])
-                             if isinstance(b, T.Atom)), T.Atom("ANONYMOUS"))
+                name = next(
+                    (b for b in getattr(f, "items", []) if isinstance(b, T.Atom)),
+                    T.Atom("ANONYMOUS"),
+                )
                 name = getattr(f, "_defname", None) or name
             if not isinstance(name, T.Atom):
                 name = T.Atom(str(name))
             if getattr(f, "type_name", None) != "FUNCTION":
                 kept = getattr(f, "_pycomp_fn", None)
                 if getattr(kept, "type_name", None) == "FUNCTION":
-                    f = kept        # the DEFINE hook's RSUBR carries its source
+                    f = kept  # the DEFINE hook's RSUBR carries its source
                 else:
                     raise MDLError("COMPILE: not a FUNCTION", name)
             body = " ".join(unparse(it) for it in f.items)
             _in_session(sip, "<DEFINE %s %s>" % (name.name, body))
             out = _compile_in_session(sip, comp, name.name)
             from pymdl.subrs.io import _emit
+
             _emit(interp, unparse(out) + "\n", chan)
         return out if out is not None else T.False_()
 
@@ -468,8 +503,9 @@ def register(interp):
         text = open(inpath, encoding="latin-1").read().replace("\x00", "")
         base = os.path.splitext(os.path.basename(inpath))[0]
         group = re.sub(r"[^A-Z0-9-]", "-", base.upper()) or "GROUP"
-        outname = (args[1].value if len(args) > 1 and isinstance(args[1], T.String)
-                   else base + ".nbin")
+        outname = (
+            args[1].value if len(args) > 1 and isinstance(args[1], T.String) else base + ".nbin"
+        )
         outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
         recpath = os.path.join(os.path.dirname(outpath), base + ".record")
 
@@ -481,30 +517,32 @@ def register(interp):
             raise MDLError(
                 "COMPILER is ERA but the era compiler is not available "
                 "(set PYMDL_ERA_COMPILER to a directory holding "
-                "era_compiler.py)", args[0])
+                "era_compiler.py)",
+                args[0],
+            )
         if not era:
-            return _file_compile_native(interp, T, MDLError, unparse, _ev,
-                                        _st, inpath, inname, base, root,
-                                        args)
+            return _file_compile_native(
+                interp, T, MDLError, unparse, _ev, _st, inpath, inname, base, root, args
+            )
         sip, _EC, comp, sroot = _pcomp()
         st = _st(interp)
-        st.update(group=group, current=None, done=0, t0=time.monotonic(),
-                  cpu0=time.process_time())
+        st.update(group=group, current=None, done=0, t0=time.monotonic(), cpu0=time.process_time())
         rec = open(recpath, "w", encoding="latin-1")
         rec.write("FILE-COMPILE %s\n" % inname)
 
         os.makedirs(os.path.join(sroot, "work"), exist_ok=True)
-        with open(os.path.join(sroot, "work", group.lower() + ".mud"), "w",
-                  encoding="latin-1") as f:
+        with open(
+            os.path.join(sroot, "work", group.lower() + ".mud"), "w", encoding="latin-1"
+        ) as f:
             f.write(text)
         _in_session(sip, '<GROUP-LOAD "WORK;%s MUD">' % group)
 
         # the documented ordering: FUNCTIONs calling no others first (ch5.1.1)
         names = _fn_names(text)
         bodies = {}
-        for m in re.finditer(r'<DEFINE\s+([A-Z0-9?!\-\.]+)', text):
+        for m in re.finditer(r"<DEFINE\s+([A-Z0-9?!\-\.]+)", text):
             nxt = text.find("<DEFINE ", m.end())
-            bodies[m.group(1)] = text[m.start():nxt if nxt > 0 else len(text)]
+            bodies[m.group(1)] = text[m.start() : nxt if nxt > 0 else len(text)]
         st["total"] = len(names)
         order, placed = [], set()
         while len(order) < len(names):
@@ -513,10 +551,13 @@ def register(interp):
                 if nm in placed:
                     continue
                 if _calls(bodies.get(nm, ""), set(names) - placed - {nm}) == set():
-                    order.append(nm); placed.add(nm); progressed = True
-            if not progressed:                 # mutual recursion: group the rest
+                    order.append(nm)
+                    placed.add(nm)
+                    progressed = True
+            if not progressed:  # mutual recursion: group the rest
                 rest = [nm for nm in names if nm not in placed]
-                order.extend(rest); placed.update(rest)
+                order.extend(rest)
+                placed.update(rest)
                 rec.write("mutually recursive: %s\n" % " ".join(rest))
                 break
 
@@ -531,8 +572,7 @@ def register(interp):
                 else:
                     rec.write("failed %s: no RSUBR came back\n" % nm)
             except Exception as e:
-                rec.write("failed %s: %s\n"
-                          % (nm, str(getattr(e, "message", e))[:60]))
+                rec.write("failed %s: %s\n" % (nm, str(getattr(e, "message", e))[:60]))
             st["done"] += 1
         st["current"] = None
 
@@ -566,8 +606,7 @@ def register(interp):
         cpu = time.process_time() - st["cpu0"]
         w("Group: %s\n" % st["group"])
         if st["current"]:
-            w("Compiling: %s (%d of %d)\n"
-              % (st["current"], st["done"] + 1, st["total"]))
+            w("Compiling: %s (%d of %d)\n" % (st["current"], st["done"] + 1, st["total"]))
         else:
             w("Compiled %d of %d\n" % (st["done"], st["total"]))
         w("Real time: %.1f  CPU time: %.1f\n" % (real, cpu))

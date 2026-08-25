@@ -11,6 +11,7 @@ nothing-compiled baseline; halve the subset that still differs.
 
   PYTHONPATH=src python3 tools/pycomp_bisect.py
 """
+
 import io
 import os
 import sys
@@ -20,11 +21,15 @@ sys.path.insert(0, os.path.join(_ROOT, "src"))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 sys.path.insert(0, _ROOT)
 
-from pymdl import types as T, read                      # noqa: E402
-from pymdl import eval as _ev                           # noqa: E402
-from pymdl import pycomp                                # noqa: E402
-from pymdl.env import MDLError                          # noqa: E402
-from pymdl.subrs.builtins2 import pin_dskdate           # noqa: E402
+from pymdl import eval as _ev
+from pymdl import (
+    pycomp,
+    read,
+)
+from pymdl import types as T
+from pymdl.env import MDLError
+from pymdl.subrs.builtins2 import pin_dskdate
+
 
 def _bind_zork():
     """Bind the Zork corpus as `zork`.
@@ -42,18 +47,19 @@ def _bind_zork():
     PYMDL_ZORK is how you ask for the full version matrix.
     """
     import importlib.util
+
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for d in (os.environ.get("PYMDL_ZORK"),
-              os.path.join(here, "tests", "zork"),
-              os.path.expanduser("~/zork-archive")):
+    for d in (
+        os.environ.get("PYMDL_ZORK"),
+        os.path.join(here, "tests", "zork"),
+        os.path.expanduser("~/zork-archive"),
+    ):
         if not d:
             continue
         init = os.path.join(d, "__init__.py")
-        if not (os.path.isfile(init)
-                and os.path.isfile(os.path.join(d, "versions.py"))):
+        if not (os.path.isfile(init) and os.path.isfile(os.path.join(d, "versions.py"))):
             continue
-        spec = importlib.util.spec_from_file_location(
-            "zork", init, submodule_search_locations=[d])
+        spec = importlib.util.spec_from_file_location("zork", init, submodule_search_locations=[d])
         mod = importlib.util.module_from_spec(spec)
         sys.modules["zork"] = mod
         spec.loader.exec_module(mod)
@@ -62,17 +68,33 @@ def _bind_zork():
 
 
 _bind_zork()
-from zork.versions import zork_1977                     # noqa: E402
+from zork.versions import zork_1977
 
-CMDS = ["look", "S", "E", "open window", "enter", "take bottle", "take sack",
-        "open sack", "inventory", "W", "take sword", "move rug",
-        "open trap door", "turn on lamp", "down", "east", "score"]
+CMDS = [
+    "look",
+    "S",
+    "E",
+    "open window",
+    "enter",
+    "take bottle",
+    "take sack",
+    "open sack",
+    "inventory",
+    "W",
+    "take sword",
+    "move rug",
+    "open trap door",
+    "turn on lamp",
+    "down",
+    "east",
+    "score",
+]
 
 
 def session(names):
     """Boot, compile only `names`, run CMDS, return the transcript."""
     interp, _ = zork_1977().load_zork(None, verbose=False)
-    pin_dskdate(interp)               # START seeds RNG from the clock
+    pin_dskdate(interp)  # START seeds RNG from the clock
     for n in names or ():
         fn = interp.gvals.get((n, None))
         if isinstance(fn, T.Function):

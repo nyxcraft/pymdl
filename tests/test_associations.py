@@ -1,6 +1,7 @@
 """The association plumbing era code reaches through PUTPROP/GET (ch15.2.2,
 15.3, 21.5.1, appendix 5), as the MDL 55 image has it (witnessed
 2026-08-15)."""
+
 import io
 
 import pytest
@@ -110,7 +111,7 @@ def test_getl_range_checks_a_fix_indicator_but_getpl_does_not():
     # association lookup simply finds nothing.  MDL 55 (2026-08-16):
     # <GETL '(1 2) 5> -> *ERROR* OUT-OF-BOUNDS GETL, <GETPL '(1 2) 5> -> #FALSE
     ip = _ip()
-    assert ev(ip, "<GETL '(1 2) 1>") == "#LOCL 1"          # the era prints this
+    assert ev(ip, "<GETL '(1 2) 1>") == "#LOCL 1"  # the era prints this
     assert ev(ip, "<GETPL '(1 2) 5>") == "#FALSE ()"
     with pytest.raises(MDLError) as e:
         ev(ip, "<GETL '(1 2) 5>")
@@ -127,15 +128,26 @@ def test_the_boot_oblists_are_the_eras():
     # <MOBLIST FLAG 17>), so a boot that pre-made them would win that <OR>
     # and silently change their bucket counts.
     import re
+
     ip = _ip()
-    walk = ('<MAPF ,LIST <FUNCTION (B) <MAPF ,LIST <FUNCTION (A) '
-            '<COND (<==? <TYPE <GETPROP .A OBLIST>> OBLIST> '
-            '(.A <LENGTH <GETPROP .A OBLIST>>)) (T <MAPRET>)>> .B>> <ROOT>>')
+    walk = (
+        "<MAPF ,LIST <FUNCTION (B) <MAPF ,LIST <FUNCTION (A) "
+        "<COND (<==? <TYPE <GETPROP .A OBLIST>> OBLIST> "
+        "(.A <LENGTH <GETPROP .A OBLIST>>)) (T <MAPRET>)>> .B>> <ROOT>>"
+    )
     got = dict(re.findall(r"\((\w[\w-]*) (\d+)\)", ev(ip, walk)))
-    assert got == {"ROOT": "317", "INITIAL": "151", "ERRORS": "151",
-                   "INTERRUPTS": "151", "PACKAGE": "29", "RPACKAGE": "7",
-                   "USE-DATUM": "17", "RSUBRS": "13", "MUDDLE": "13"}
-    assert ev(ip, "<GASSIGNED? WORDS>") == "#FALSE ()"       # the game's, not ours
+    assert got == {
+        "ROOT": "317",
+        "INITIAL": "151",
+        "ERRORS": "151",
+        "INTERRUPTS": "151",
+        "PACKAGE": "29",
+        "RPACKAGE": "7",
+        "USE-DATUM": "17",
+        "RSUBRS": "13",
+        "MUDDLE": "13",
+    }
+    assert ev(ip, "<GASSIGNED? WORDS>") == "#FALSE ()"  # the game's, not ours
     assert ev(ip, "<GASSIGNED? ROOM-OBL>") == "#FALSE ()"
 
 
@@ -147,8 +159,16 @@ def test_a_boot_global_has_its_root_atom():
     # way to express, and which npck's DO-ENTRY reads as "interned somewhere
     # else": <USE "PP"> stopped with ENTRY NULL ALREADY-USED-ELSEWHERE.
     ip = _ip()
-    for name in ("INCHAN", "OUTCHAN", "NULL", "NULL-OBLIST", "SNM",
-                 "THIS-PROCESS", "L-NOISY", "L-SEARCH-PATH"):
+    for name in (
+        "INCHAN",
+        "OUTCHAN",
+        "NULL",
+        "NULL-OBLIST",
+        "SNM",
+        "THIS-PROCESS",
+        "L-NOISY",
+        "L-SEARCH-PATH",
+    ):
         assert ev(ip, "<GET <OBLIST? %s> OBLIST>" % name) == "ROOT", name
 
 
@@ -172,10 +192,9 @@ def test_boot_does_not_assign_the_games_globals():
     # answers T to a program asking whether this is the first time through.
     # Same reasoning as the game-vocabulary OBLISTs above.
     ip = _ip()
-    for name in ("INBUF", "READER-STRING", "TELL-FLAG", "PARSE-WON",
-                 "ALT-FLAG"):
+    for name in ("INBUF", "READER-STRING", "TELL-FLAG", "PARSE-WON", "ALT-FLAG"):
         assert ev(ip, "<GASSIGNED? %s>" % name) == "#FALSE ()", name
-    assert ev(ip, "<GASSIGNED? NULL>") == "T"      # this one the 55 has
+    assert ev(ip, "<GASSIGNED? NULL>") == "T"  # this one the 55 has
 
 
 def test_the_eras_root_atoms_are_interned():
@@ -187,10 +206,26 @@ def test_the_eras_root_atoms_are_interned():
     # all 45 -- the process states STATE answers, the DECL keywords, the
     # reader's tables, the loader/GLUE names, and COMMENT/TENEX?/Z.
     ip = _ip()
-    for name in ("RUNNING", "RUNABLE", "RESUMABLE", "BLOCKED", "DEAD",
-                 "BOOLEAN", "OPT", "OPTIONAL", "TO", "ELSE",
-                 "READ-TABLE", "PARSE-TABLE", "PARSE-STRING",
-                 "COMMENT", "TENEX?", "Z", "GLUE", "FEATURES"):
+    for name in (
+        "RUNNING",
+        "RUNABLE",
+        "RESUMABLE",
+        "BLOCKED",
+        "DEAD",
+        "BOOLEAN",
+        "OPT",
+        "OPTIONAL",
+        "TO",
+        "ELSE",
+        "READ-TABLE",
+        "PARSE-TABLE",
+        "PARSE-STRING",
+        "COMMENT",
+        "TENEX?",
+        "Z",
+        "GLUE",
+        "FEATURES",
+    ):
         assert ev(ip, "<GET <OBLIST? %s> OBLIST>" % name) == "ROOT", name
     # a name the era does NOT have there still interns where READ puts it
     assert ev(ip, "<GET <OBLIST? ZZNOSUCHATOM> OBLIST>") == "INITIAL"

@@ -15,21 +15,22 @@ TYPE, <PROCESS>, STATE, ME, MAIN, RESUMER) work with pure stdlib.  Only the
 stack-swapping SUBRs (RESUME/SUICIDE/BREAK-SEQ) need greenlet; without it they
 raise a clear error rather than crashing.
 """
+
 from __future__ import annotations
 
-from .. import types as T
-from ..env import MDLError, ErretTransfer
-from .registry import subr
 from .. import eval as _ev
+from .. import types as T
+from ..env import ErretTransfer, MDLError
+from .registry import subr
 
 
 def _greenlet():
     try:
         import greenlet
-    except ImportError:                      # pragma: no cover - optional dep
+    except ImportError:  # pragma: no cover - optional dep
         raise MDLError(
-            "coroutine RESUME needs the optional 'greenlet' package "
-            "(pip install greenlet)")
+            "coroutine RESUME needs the optional 'greenlet' package (pip install greenlet)"
+        )
     return greenlet
 
 
@@ -52,13 +53,13 @@ def _init(interp):
     main = T.Process(1)
     main.state = "RUNNING"
     main.started = True
-    main._greenlet = None                    # captured lazily on first RESUME
+    main._greenlet = None  # captured lazily on first RESUME
     interp._main_process = main
-    main._frames = interp.__dict__.setdefault("_frames", [])   # MAIN's stack
+    main._frames = interp.__dict__.setdefault("_frames", [])  # MAIN's stack
     enter(interp, main)
     interp._proc_counter = 1
     interp.setg("THIS-PROCESS", main)
-    interp.set_lval("THIS-PROCESS", main)    # appendix-5: <SET THIS-PROCESS <SETG ...>>
+    interp.set_lval("THIS-PROCESS", main)  # appendix-5: <SET THIS-PROCESS <SETG ...>>
 
 
 def _current(interp):
@@ -69,6 +70,7 @@ def _current(interp):
 class _HandlerCall:
     """Switched into a suspended PROCESS to run an interrupt handler on top of
     its stack (ch21.5.2); the result is switched back to the requester."""
+
     __slots__ = ("requester", "fn", "args")
 
     def __init__(self, requester, fn, args):
@@ -79,6 +81,7 @@ class _XferReq:
     """Delivered to a suspended PROCESS instead of a RESUME value: raise this
     transfer there (20.8: GO/RETURN/AGAIN/ERRET "given arguments which lie in
     another PROCESS ... effectively restart the PROCESS of its argument")."""
+
     __slots__ = ("exc",)
 
     def __init__(self, exc):
@@ -123,7 +126,7 @@ def _run_breakseq(interp, proc):
         try:
             _ev.evaluate(interp, proc.breakseq.pop())
         except _AbandonBreakseq:
-            proc.dismiss_floor = floor    # the abandoned eval's DISMISS floor dies with it
+            proc.dismiss_floor = floor  # the abandoned eval's DISMISS floor dies with it
 
 
 def _proc_body(interp, proc, first_value):
@@ -139,14 +142,14 @@ def _proc_body(interp, proc, first_value):
             raise first_value.exc
         result = _ev.apply_evaluated(interp, proc.starter, [first_value])
         err = None
-    except BaseException as e:                # propagate to the resumer
+    except BaseException as e:  # propagate to the resumer
         result, err = None, e
     back = proc.resumer or interp._main_process
     proc.state = "DEAD"
     back.state = "RUNNING"
     back.error = err
     enter(interp, back)
-    back._greenlet.switch(result)            # hand control back; never returns
+    back._greenlet.switch(result)  # hand control back; never returns
 
 
 def _switch(interp, target, value):
@@ -155,7 +158,7 @@ def _switch(interp, target, value):
     g = _greenlet()
     _init(interp)
     cur = interp._current_process
-    if cur._greenlet is None:                # capture the running greenlet lazily
+    if cur._greenlet is None:  # capture the running greenlet lazily
         cur._greenlet = g.getcurrent()
     if target._greenlet is None and target is not interp._main_process:
         gl = g.greenlet(lambda v: _proc_body(interp, target, v))
@@ -165,10 +168,10 @@ def _switch(interp, target, value):
     if cur.state == "RUNNING":
         cur.state = "RESUMABLE"
     target.state = "RUNNING"
-    if target is not interp._main_process:       # <MAIN> never has a resumer (ch20.7.2/.4)
+    if target is not interp._main_process:  # <MAIN> never has a resumer (ch20.7.2/.4)
         target.resumer = cur
     enter(interp, target)
-    back = target._greenlet.switch(value)    # -> target; returns when resumed
+    back = target._greenlet.switch(value)  # -> target; returns when resumed
     if cur.error is not None:
         e = cur.error
         cur.error = None
@@ -178,16 +181,17 @@ def _switch(interp, target, value):
     # back, and wait again for our real resumption.  A nonlocal exit from the
     # handler (DISMISS with an activation, ch21.7.3) propagates DOWN OUR stack --
     # the requester's interrupted computation is flagged abandoned.
-    if type(back) is _XferReq:               # restarted by a transfer (20.8)
+    if type(back) is _XferReq:  # restarted by a transfer (20.8)
         raise back.exc
     while type(back) is _HandlerCall:
         hc = back
         from ..env import DismissTransfer
+
         interp._in_handler = getattr(interp, "_in_handler", 0) + 1
         try:
             res = _ev.apply_evaluated(interp, hc.fn, hc.args)
         except DismissTransfer as dt:
-            res = dt.value                   # <DISMISS val> ended the handler
+            res = dt.value  # <DISMISS val> ended the handler
         except BaseException:
             hc.requester.abandon_handler = True
             raise
@@ -200,6 +204,7 @@ def _switch(interp, target, value):
 
 # --- the SUBRs -------------------------------------------------------------
 
+
 @subr("PROCESS")
 def s_process(interp, args):
     """<PROCESS starter> -> a new RUNABLE PROCESS (not yet run); starter is
@@ -211,6 +216,7 @@ def s_process(interp, args):
     p = T.Process(interp._proc_counter, args[0])
     p._greenlet = None
     import weakref
+
     interp.__dict__.setdefault("_procs", weakref.WeakSet()).add(p)
     # ch20: from now on binding visibility is per-PROCESS (one process's LVALs
     # are invisible to another except via the 20.8 env-arg SUBRs)
@@ -285,7 +291,7 @@ def s_suicide(interp, args):
     if target.state == "DEAD":
         raise MDLError("SUICIDE into a DEAD process", target)
     cur.state = "DEAD"
-    return _switch(interp, target, retval)   # cur is dead; this never returns
+    return _switch(interp, target, retval)  # cur is dead; this never returns
 
 
 def _stepped_evaluate(interp, obj):
@@ -296,15 +302,16 @@ def _stepped_evaluate(interp, obj):
     stepper still sees its EVLOUT)."""
     proc = getattr(interp, "_current_process", None)
     if proc is None or proc.stepping_by is None:
-        return _ev._evaluate(interp, obj)        # not actually being stepped
+        return _ev._evaluate(interp, obj)  # not actually being stepped
     proc.eval_depth += 1
     d = proc.eval_depth
     # push a real EVAL frame (ch16): real MDL pushes one per EVAL recursion, and
     # steppers count them -- DEBUGR's FRAME-COUNT walks <FRAME <RESUMER>> tallying
     # frames whose FUNCT is EVAL to derive the display depth.  Only while stepped.
     from ..env import Activation
+
     frames = interp.__dict__.setdefault("_frames", [])
-    act = _ev.eval_frame_for(interp, obj)    # <EVAL obj>'s own frame stands
+    act = _ev.eval_frame_for(interp, obj)  # <EVAL obj>'s own frame stands
     own = act is None
     if own:
         act = Activation(None)
@@ -321,8 +328,7 @@ def _stepped_evaluate(interp, obj):
             # object.  Both era steppers read it so: MEND takes <1 <2 tup>>
             # unconditionally, and DEBUGR unwraps <1 .ARG> whenever the payload
             # is a non-empty TUPLE (i.e. always).  EVLOUT hands the bare result.
-            tup = T.Vector([T.Atom("EVLIN"),
-                            T.Vector([obj]).chtype("TUPLE")]).chtype("TUPLE")
+            tup = T.Vector([T.Atom("EVLIN"), T.Vector([obj]).chtype("TUPLE")]).chtype("TUPLE")
             r = _switch(interp, proc.stepping_by, tup)
             if proc.stepping_by is not None and getattr(r, "type_name", None) == "DISMISS":
                 proc.dismiss_floor = d
@@ -334,7 +340,8 @@ def _stepped_evaluate(interp, obj):
         finally:
             interp._hookframe = None
         if proc.stepping_by is not None and not (
-                proc.dismiss_floor is not None and d > proc.dismiss_floor):
+            proc.dismiss_floor is not None and d > proc.dismiss_floor
+        ):
             tup = T.Vector([T.Atom("EVLOUT"), result]).chtype("TUPLE")
             _switch(interp, proc.stepping_by, tup)
             if proc.dismiss_floor == d:
@@ -362,7 +369,7 @@ def _late_evlout(interp, result):
     proc = getattr(interp, "_current_process", None)
     if proc is None or proc.stepping_by is None:
         return
-    if proc.dismiss_floor is not None:       # inside a DISMISSed subtree
+    if proc.dismiss_floor is not None:  # inside a DISMISSed subtree
         return
     tup = T.Vector([T.Atom("EVLOUT"), result]).chtype("TUPLE")
     _switch(interp, proc.stepping_by, tup)

@@ -3,6 +3,7 @@ themselves to the "ERROR" interrupt with canonical error-naming ATOMs, the
 way an explicit <ERROR ...> does -- so <ON "ERROR"> handlers catch them and
 dispatch on the documented names (era handler convention: the ERROR's
 arguments spread, collected by a ("TUPLE" JUNK) parameter)."""
+
 import io
 
 import pytest
@@ -24,10 +25,13 @@ def ev(ip, s):
 
 def test_internal_error_fires_error_interrupt():
     ip = _ip()
-    ev(ip, '''<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
+    ev(
+        ip,
+        """<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
         <COND (<==? <1 .JUNK> ARG-WRONG-TYPE!-ERRORS>
                <INT-LEVEL 0>
-               <ERRET 42 .FRM>)>> 100>''')
+               <ERRET 42 .FRM>)>> 100>""",
+    )
     # the handler supplies the failing subexpression's value
     assert ev(ip, '<+ 1 "a">') == "42"
     assert ev(ip, '<* 10 <+ 1 "a">>') == "420"
@@ -42,16 +46,16 @@ def test_unbound_variable_era_irritant_shapes():
     # atom (the 55 image's word; later releases say CALLER, and npck takes
     # both), (UNBOUND-VARIABLE atom LVAL) for .X
     ip = _ip()
-    ev(ip, '''<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
+    ev(
+        ip,
+        """<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
         <COND (<==? <LENGTH .JUNK> 3>
                <INT-LEVEL 0>
-               <ERRET (<1 .JUNK> <SPNAME <2 .JUNK>> <3 .JUNK>) .FRM>)>> 100>''')
-    assert ev(ip, ",NOSUCHG") == \
-        '(UNASSIGNED-VARIABLE!-ERRORS "NOSUCHG" GVAL)'
-    assert ev(ip, ".NOSUCHL") == \
-        '(UNBOUND-VARIABLE!-ERRORS "NOSUCHL" LVAL)'
-    assert ev(ip, "<NOSUCHF 1>") == \
-        '(UNBOUND-VARIABLE!-ERRORS "NOSUCHF" VALUE)'
+               <ERRET (<1 .JUNK> <SPNAME <2 .JUNK>> <3 .JUNK>) .FRM>)>> 100>""",
+    )
+    assert ev(ip, ",NOSUCHG") == '(UNASSIGNED-VARIABLE!-ERRORS "NOSUCHG" GVAL)'
+    assert ev(ip, ".NOSUCHL") == '(UNBOUND-VARIABLE!-ERRORS "NOSUCHL" LVAL)'
+    assert ev(ip, "<NOSUCHF 1>") == '(UNBOUND-VARIABLE!-ERRORS "NOSUCHF" VALUE)'
 
 
 def test_unhandled_internal_errors_unchanged():
@@ -69,8 +73,11 @@ def test_explicit_error_not_double_offered():
     # not offer the same error a second time on the way out
     ip = _ip()
     ev(ip, "<SETG COUNT 0>")
-    ev(ip, '''<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
-        <SETG COUNT <+ ,COUNT 1>>> 100>''')
+    ev(
+        ip,
+        """<ON "ERROR" <FUNCTION (FRM "TUPLE" JUNK)
+        <SETG COUNT <+ ,COUNT 1>>> 100>""",
+    )
     with pytest.raises(MDLError):
         ev(ip, "<ERROR MY-ERROR!-ERRORS 1>")
     assert ev(ip, ",COUNT") == "1"

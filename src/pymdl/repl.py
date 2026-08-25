@@ -10,15 +10,16 @@ buffer, ``!``+ESC auto-pairs unclosed brackets first, rubout/Backspace deletes,
 ``^@`` clears the line, ``^D`` retypes it, ``^L`` clears the screen and retypes.
 Piped/redirected input falls back to the batch reader.
 """
+
 from __future__ import annotations
 
 import sys
 
-from .reader import Reader, ReadError, _SKIP
+from . import evaluate, new_interpreter
+from .env import MDLError
+from .env import RestoreTransfer as _RestoreTransfer
 from .printer import unparse
-from .env import MDLError, RestoreTransfer as _RestoreTransfer
-from . import new_interpreter, evaluate
-
+from .reader import _SKIP, Reader, ReadError
 
 # --- input editing (manual 1.2) --------------------------------------------
 
@@ -56,18 +57,18 @@ class LineEditor:
     perform -- ``("echo", str)`` to print, ``("eval", src)`` to interpret.  No
     I/O, so it is unit-testable; the tty driver just wraps it."""
 
-    DEL = ("\x7f", "\x08")        # rubout / Backspace
-    NUL = "\x00"                  # ^@  delete line
-    CTRL_D = "\x04"               # retype line
-    CTRL_G = "\x07"               # act as if an error occurred (manual 1.2)
-    CTRL_L = "\x0c"               # clear screen + retype
-    ESC = "\x1b"                  # evaluate (shown as $)
-    ABORT = ("\x13", "\x0f")      # ^S / ^O  abort current input
+    DEL = ("\x7f", "\x08")  # rubout / Backspace
+    NUL = "\x00"  # ^@  delete line
+    CTRL_D = "\x04"  # retype line
+    CTRL_G = "\x07"  # act as if an error occurred (manual 1.2)
+    CTRL_L = "\x0c"  # clear screen + retype
+    ESC = "\x1b"  # evaluate (shown as $)
+    ABORT = ("\x13", "\x0f")  # ^S / ^O  abort current input
 
     def __init__(self, printing=False):
         self.buf: list[str] = []
-        self.printing = printing      # hardcopy terminal: rubout echoes the
-        self._rub_open = False        # deleted chars between backslashes
+        self.printing = printing  # hardcopy terminal: rubout echoes the
+        self._rub_open = False  # deleted chars between backslashes
 
     def _close_rub(self):
         if self._rub_open:
@@ -80,16 +81,16 @@ class LineEditor:
         if ch == self.ESC:
             autopair = bool(buf) and buf[-1] == "!"
             if autopair:
-                buf.pop()                                  # the ! is the pair signal
+                buf.pop()  # the ! is the pair signal
             src = "".join(buf)
             closers, in_str = _scan(src)
             if autopair:
                 self.buf = []
                 return [("echo", "$\n"), ("eval", src + closers)]
-            if not closers and not in_str:                 # balanced -> evaluate
+            if not closers and not in_str:  # balanced -> evaluate
                 self.buf = []
                 return [("echo", "$\n"), ("eval", src)]
-            return [("echo", "$")]                          # unclosed: wait for more
+            return [("echo", "$")]  # unclosed: wait for more
         if ch in self.DEL:
             if buf:
                 gone = buf.pop()
@@ -100,12 +101,12 @@ class LineEditor:
                     pre = "" if self._rub_open else "\\"
                     self._rub_open = True
                     return [("echo", pre + gone)]
-                return [("echo", "\b \b")]                  # erase on a display terminal
+                return [("echo", "\b \b")]  # erase on a display terminal
             return [("echo", "\n")]
-        if ch == self.NUL:                                  # ^@
+        if ch == self.NUL:  # ^@
             self.buf = []
             return [("echo", "\n")]
-        if ch in self.ABORT:                                # ^S / ^O (ch16.8)
+        if ch in self.ABORT:  # ^S / ^O (ch16.8)
             # not merely "flush the typed line": 16.8 says ^S "causes it to stop
             # what is happening and return to the FRAME .LERR!-INTERRUPTS,
             # returning the ATOM T" -- the driver fires the "CHAR" interrupt so
@@ -135,6 +136,7 @@ def prin1_text(interp, obj) -> str:
     TYPE's PRINTTYPE how applies (the era REP prints 5000 for a TIME whose
     PRINTTYPE is FIX; ch6.4.4)."""
     from .subrs.io import _render
+
     return _render(interp, unparse, obj)
 
 
@@ -166,6 +168,7 @@ def _fload_init(interp, out=sys.stdout) -> None:
     as ``muddle.init`` under the file root.  Reports but does not propagate an
     error in the init file, so the listener still comes up."""
     from .reader import Reader
+
     try:
         evaluate(interp, Reader('<FLOAD "MUDDLE" "INIT">', interp).read())
     except MDLError as e:
@@ -179,8 +182,9 @@ def _fload_init(interp, out=sys.stdout) -> None:
 def _eval_print(interp, src, out) -> None:
     """Interpret the objects in ``src`` and print each result (PRIN1), MDL-style;
     errors are reported and the rest of the buffer is abandoned."""
-    from .env import RestoreTransfer
     from . import types as T
+    from .env import RestoreTransfer
+
     r = Reader(src, interp)
     try:
         while not r.at_end():
@@ -207,7 +211,8 @@ def _eval_print(interp, src, out) -> None:
             # ATOM PRINCed without its trailer, and a NEW level (MDL 55,
             # 2026-08-16: 34359738368 answers NUMBER-OUT-OF-RANGE / READ and
             # leaves you at LISTENING-AT-LEVEL 2).
-            from .subrs.builtins2 import canonical_args, _error_level
+            from .subrs.builtins2 import _error_level, canonical_args
+
             try:
                 args = list(canonical_args(interp, e))
             except Exception:
@@ -220,6 +225,7 @@ def _eval_print(interp, src, out) -> None:
                     interp.out = saved
             else:
                 from .subrs.builtins2 import _level_banner
+
                 saved, interp.out = interp.out, out
                 try:
                     _level_banner(interp, args, True)
@@ -243,9 +249,11 @@ def _echo(interp, out, data):
             break
     if pair is not None and getattr(pair, "_wbuf", None) is not None:
         from .subrs.io import _emit
-        _emit(interp, data, pair)                # redirected to a file/capture channel
+
+        _emit(interp, data, pair)  # redirected to a file/capture channel
     else:
-        out.write(data); out.flush()
+        out.write(data)
+        out.flush()
 
 
 import contextlib
@@ -257,7 +265,9 @@ def tty_session(interp):
     cbreak with flow control off, ``interp._tty_fd`` set so <TYI>/<TTYECHO> and
     the era line editor read and manage it directly (ch11.8), and the EVAL poll
     armed so typed interrupt characters reach a running program (ch1.2)."""
-    import termios, tty
+    import termios
+    import tty
+
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     try:
@@ -269,13 +279,15 @@ def tty_session(interp):
         attrs[0] &= ~termios.IXON
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
         interp._tty_fd = fd
-        interp._tty_session = True       # the session owns the terminal modes
+        interp._tty_session = True  # the session owns the terminal modes
         # ch11.2.8.1: the console CHANNEL's geometry slots reflect the real
         # terminal -- 13 chars-per-line, 15 lines-per-page (MEND and PP size
         # their displays from these)
         try:
             import os as _os
+
             from . import types as _T
+
             sz = _os.get_terminal_size(fd)
             ch = interp.gval("OUTCHAN")
             # a pty with no size set reports 0 columns, and columns-1 = -1
@@ -286,6 +298,7 @@ def tty_session(interp):
         except Exception:
             pass
         from .subrs.interrupts import _arm
+
         _arm(interp)
         yield fd
     finally:
@@ -298,6 +311,7 @@ def is_printing_terminal(interp=None) -> bool:
     """A hardcopy-class terminal: rubout must echo deleted characters (ink
     cannot be erased).  Chosen by TERM, or forced via interp._printing_terminal."""
     import os
+
     if interp is not None and interp.__dict__.get("_printing_terminal") is not None:
         return bool(interp._printing_terminal)
     # NOTE: modern TERM=dumb means "no ANSI", not hardcopy -- only explicit
@@ -313,6 +327,7 @@ def tty_readline(interp, out=None) -> str:
     line is activated by CR, returned without its terminator; echo goes through
     the INCHAN ECHOPAIRing and honors <TTYECHO> (the terminal ECHO bit)."""
     import os
+
     fd = interp._tty_fd
     out = out or sys.stdout
     buf: list[str] = []
@@ -322,7 +337,7 @@ def tty_readline(interp, out=None) -> str:
         b = os.read(fd, 1)
         if not b:
             raise EOFError
-        c = chr(b[0] & 0x7f)
+        c = chr(b[0] & 0x7F)
         # in character mode the session owns the terminal's ECHO bit (off);
         # <TTYECHO channel pred> state lives on the input CHANNEL (ch11.8.2)
         echo_on = True
@@ -346,14 +361,14 @@ def tty_readline(interp, out=None) -> str:
             else:
                 _echo(interp, out, "\r\n")
             continue
-        if c == LineEditor.NUL:                     # ^@: kill the line
+        if c == LineEditor.NUL:  # ^@: kill the line
             buf = []
             _echo(interp, out, "\r\n")
             continue
-        if c == LineEditor.CTRL_D:                  # retype
+        if c == LineEditor.CTRL_D:  # retype
             _echo(interp, out, "\r\n" + "".join(buf))
             continue
-        if c == LineEditor.CTRL_L:                  # clear screen + retype
+        if c == LineEditor.CTRL_L:  # clear screen + retype
             _echo(interp, out, "\x1b[2J\x1b[H" + "".join(buf))
             continue
         buf.append(c)
@@ -368,6 +383,7 @@ def tty_read_form(interp, out=None) -> str:
     rubout/^@/^D/^L editing, ESC (echoed as $) evaluates once the brackets
     balance -- reading interp._tty_fd directly."""
     import os
+
     fd = interp._tty_fd
     out = out or sys.stdout
     ed = LineEditor(printing=is_printing_terminal(interp))
@@ -375,11 +391,11 @@ def tty_read_form(interp, out=None) -> str:
         b = os.read(fd, 1)
         if not b:
             raise EOFError
-        for kind, data in ed.feed(chr(b[0] & 0x7f)):
+        for kind, data in ed.feed(chr(b[0] & 0x7F)):
             if kind == "echo":
                 _echo(interp, out, data)
             elif kind == "quit":
-                _fire_quit(interp, data)        # ^S: <ERRET T .LERR> (16.8)
+                _fire_quit(interp, data)  # ^S: <ERRET T .LERR> (16.8)
             elif kind == "eval":
                 return data
 
@@ -391,6 +407,7 @@ def _fire_quit(interp, ch):
     from . import types as _T
     from .subrs import interrupts as _int
     from .subrs.assoc import getprop
+
     try:
         chan = interp.gval("INCHAN")
         ih = getprop(interp, chan, _T.Atom("INTERRUPT"))
@@ -409,15 +426,19 @@ def interactive(interp, out=sys.stdout) -> None:
     and returns to listening.  Errors enter nested LISTEN levels (ch16) that
     read the console the same way."""
     ed = LineEditor()
-    interp.interactive_errors = True     # ERROR -> LISTENING-AT-LEVEL 2 (16.2)
-    out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n"); out.flush()
+    interp.interactive_errors = True  # ERROR -> LISTENING-AT-LEVEL 2 (16.2)
+    out.write("LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+    out.flush()
     with tty_session(interp):
         while True:
             try:
                 ch = sys.stdin.read(1)
-            except KeyboardInterrupt:                       # ^C while typing
-                ed.buf = []; out.write("\r\n"); out.flush(); continue
-            if not ch:                                      # EOF (^D at a true EOF)
+            except KeyboardInterrupt:  # ^C while typing
+                ed.buf = []
+                out.write("\r\n")
+                out.flush()
+                continue
+            if not ch:  # EOF (^D at a true EOF)
                 break
             for kind, data in ed.feed(ch):
                 if kind == "echo":
@@ -430,13 +451,12 @@ def interactive(interp, out=sys.stdout) -> None:
                     except BaseException:
                         pass
                 elif kind == "control-g":
-                    out.write("*ERROR*\r\nCONTROL-G!-ERRORS\r\n"
-                              "LISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+                    out.write("*ERROR*\r\nCONTROL-G!-ERRORS\r\nLISTENING-AT-LEVEL 1 PROCESS 1\r\n")
                     out.flush()
                 elif kind == "eval":
                     try:
                         _eval_print(interp, data, out)
-                    except KeyboardInterrupt:               # ^C during evaluation
+                    except KeyboardInterrupt:  # ^C during evaluation
                         out.write("\r\n;ABORTED\r\nLISTENING-AT-LEVEL 1 PROCESS 1\r\n")
                         out.flush()
     out.write("\n")
@@ -444,6 +464,7 @@ def interactive(interp, out=sys.stdout) -> None:
 
 def main(argv=None) -> int:
     import os
+
     argv = list(argv if argv is not None else sys.argv[1:])
     interp = new_interpreter()
     # an interactive session gets full ch11.6.2 SAVE semantics: a
@@ -461,6 +482,7 @@ def main(argv=None) -> int:
     for a in rnd:
         argv.remove(a)
         from .subrs.system import seed_random
+
         _, _, s = a.partition("=")
         seed_random(interp, int(s) if s.strip() else None)
     # An interactive MDL session loads from the current directory; enable that
@@ -481,14 +503,16 @@ def main(argv=None) -> int:
             istty = False
         if istty:
             try:
-                import termios  # noqa: F401  (POSIX only)
+                import termios
             except ImportError:
                 istty = False
         if argv:
+
             def _run_files():
                 for path in argv:
                     with open(path, encoding="latin-1") as f:
                         run(f.read(), interp=interp)
+
             if istty:
                 with tty_session(interp):
                     _run_files()

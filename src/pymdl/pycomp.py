@@ -34,11 +34,13 @@ Two semantics worth stating, because they are choices and not accidents:
   compiled -- on the era too.  Nothing here pretends otherwise; the harness
   compares functions that do not depend on it.
 """
+
 from __future__ import annotations
 
 from . import types as T
-from .env import MDLError, UNASSIGNED
-from .subrs.arith import _HALF, wrap_fix as _wrap
+from .env import UNASSIGNED, MDLError
+from .subrs.arith import _HALF
+from .subrs.arith import wrap_fix as _wrap
 from .subrs.pred import TRUE as _TRUE
 
 
@@ -62,6 +64,7 @@ class Unsupported(Exception):
 
 
 # --- the runtime the generated code calls -----------------------------------
+
 
 def _gv(interp, name, oblist=None):
     """A late-bound callee: looked up when the call runs (the era's unlinked
@@ -91,6 +94,7 @@ def _gvat(interp, atom):
 
 def _call(interp, fn, args):
     from . import eval as _ev
+
     if getattr(fn, "type_name", None) == "MACRO":
         # A late-bound callee that turned out to be a MACRO.  The known-at-
         # compile-time case is inlined (ch17.2); this one could not be,
@@ -131,6 +135,7 @@ def _decl_args(interp, decls, pairs):
     if not decls or not getattr(interp, "enforce_decl", False):
         return
     from .decl import matches, type_mismatch
+
     for nm, val in pairs:
         if val is UNASSIGNED:
             continue
@@ -145,6 +150,7 @@ def _decl_set(interp, pat, name, val):
     if not getattr(interp, "enforce_decl", False):
         return val
     from .decl import matches, type_mismatch
+
     if not matches(interp, val, pat):
         raise type_mismatch(T.Atom(name), pat, val, "SET")
     return val
@@ -156,6 +162,7 @@ def _decl_value(interp, decls, val):
     if not decls or not getattr(interp, "enforce_decl", False):
         return val
     from .decl import check_value
+
     return check_value(interp, decls, val, "FUNCTION")
 
 
@@ -166,6 +173,7 @@ def _index(interp, idx, args, form):
     the compiled code IS evaluating a form, so it blames EVAL, matching what
     the interpreter says for the same source."""
     from .eval import _apply_index
+
     return _apply_index(interp, idx, args, call_form=form)
 
 
@@ -173,11 +181,13 @@ def _mklist(parts):
     """A LIST literal's parts, through the interpreter's own
     `eval.list_from_parts` -- 7.6's trailing-SEGMENT sharing included."""
     from .eval import list_from_parts
+
     return list_from_parts(parts)
 
 
 def _splice(parts):
     from .eval import splice_parts
+
     return splice_parts(parts)
 
 
@@ -185,6 +195,7 @@ def _mkuv(vals):
     """A UVECTOR literal's elements, through the engine's own uniformity check
     so compiled and interpreted cannot disagree about it."""
     from .eval import uvector_from_values
+
     return uvector_from_values(vals)
 
 
@@ -192,6 +203,7 @@ class _Return(Exception):
     """A compiled <RETURN>.  Tagged with the activation it belongs to, and a
     class of our own so a transfer aimed at an INTERPRETED enclosing PROG
     passes straight through us."""
+
     def __init__(self, value, tag):
         self.value, self.tag = value, tag
 
@@ -214,6 +226,7 @@ class _Again(Exception):
 # the real SUBR, which raises with its own frame and honours interp._overflow.
 # That is what keeps it from becoming a second, subtly different arithmetic.
 
+
 def _fix2(a, b):
     """Both operands as plain 36-bit FIX values, or None.
 
@@ -221,8 +234,12 @@ def _fix2(a, b):
     a retyped T.Fix and is NOT one (ch18.1) -- and the stored value is read
     through `wrap_fix`, because a FIX made by CHTYPE can carry the reader's
     unsigned octal (#OPCODE *550000000000* is negative on the PDP-10)."""
-    if (isinstance(a, T.Fix) and a.type_name == "FIX"
-            and isinstance(b, T.Fix) and b.type_name == "FIX"):
+    if (
+        isinstance(a, T.Fix)
+        and a.type_name == "FIX"
+        and isinstance(b, T.Fix)
+        and b.type_name == "FIX"
+    ):
         return _wrap(a.value), _wrap(b.value)
     return None
 
@@ -231,7 +248,7 @@ def _arith2(interp, name, a, b, f):
     p = _fix2(a, b)
     if p is not None:
         v = f(p[0], p[1])
-        if -_HALF <= v < _HALF:            # in range: no error path to lose
+        if -_HALF <= v < _HALF:  # in range: no error path to lose
             return T.Fix(v)
     return _call(interp, _gv(interp, name), [a, b])
 
@@ -262,6 +279,7 @@ def _mul2(interp, a, b):
 #                            values -- so a WORD is never ==? to a FIX of the
 #                            same value (the code cites CUP's ADDIT for why)
 
+
 def _ordered2(interp, name, a, b, f):
     """L? G? L=? G=? -- pred._nv's rule: any Fix or Float, raw value."""
     if isinstance(a, (T.Fix, T.Float)) and isinstance(b, (T.Fix, T.Float)):
@@ -290,8 +308,7 @@ def _same2(interp, name, a, b, want):
 
     Only T.Fix is fast-pathed: FLOAT equality, CHARACTERs, ATOMs and structures
     all go to the SUBR, where the rest of eq_exact's cases live."""
-    if (type(a) is T.Fix and type(b) is T.Fix
-            and a.type_name == b.type_name):
+    if type(a) is T.Fix and type(b) is T.Fix and a.type_name == b.type_name:
         return _TRUE if ((a.value == b.value) is want) else T.False_()
     return _call(interp, _gv(interp, name), [a, b])
 
@@ -331,9 +348,17 @@ def _type_p_g(interp, name, oblist, types):
     return T.False_()
 
 
-_INLINE2 = {"+": "_add2", "-": "_sub2", "*": "_mul2",
-            "L?": "_lt2", "G?": "_gt2", "L=?": "_le2", "G=?": "_ge2",
-            "==?": "_eqeq2", "N==?": "_neqeq2"}
+_INLINE2 = {
+    "+": "_add2",
+    "-": "_sub2",
+    "*": "_mul2",
+    "L?": "_lt2",
+    "G?": "_gt2",
+    "L=?": "_le2",
+    "G=?": "_ge2",
+    "==?": "_eqeq2",
+    "N==?": "_neqeq2",
+}
 
 
 def _ret(value, tag):
@@ -361,11 +386,11 @@ class _Gen:
         # the PROG -- MDL unbinds it there, so reading .X afterwards must not
         # silently find the Python variable that still exists.
         self.scopes = [{p: "L_%s" % _pyname(p) for p in params}]
-        self.consts = []                  # MDL objects the code references
+        self.consts = []  # MDL objects the code references
         self.lines = []
         self.tmp = 0
-        self.tags = []                    # enclosing PROG/REPEAT activations
-        self.decl_tables = []             # parsed #DECLs of inner PROG/REPEATs
+        self.tags = []  # enclosing PROG/REPEAT activations
+        self.decl_tables = []  # parsed #DECLs of inner PROG/REPEATs
         # #DECL scopes parallel to `scopes`.  A PROG's bindings are NOT checked
         # when bound -- <PROG (SLEN) #DECL ((SLEN) FIX) 1> is fine interpreted --
         # but a mid-body <SET> IS (control.py: "DECL-CHECK on: honor the active
@@ -442,7 +467,7 @@ class _Gen:
             raise Unsupported("SEGMENT outside a splicing context")
         if isinstance(obj, (T.List, T.Vector, T.Uvector)):
             return self.structure(obj, indent)
-        return self.k(obj)                # self-evaluating: FIX, STRING, ...
+        return self.k(obj)  # self-evaluating: FIX, STRING, ...
 
     def andor(self, rest, indent, is_and):
         """AND / OR.  They are FSUBRs and they SHORT CIRCUIT, so they cannot go
@@ -462,8 +487,7 @@ class _Gen:
             self.emit(indent + depth, "%s = %s" % (out, self.expr(a, indent + depth)))
             if i < len(rest) - 1:
                 # AND keeps going while true; OR keeps going while false
-                self.emit(indent + depth,
-                          "if %s_true(%s):" % ("" if is_and else "not ", out))
+                self.emit(indent + depth, "if %s_true(%s):" % ("" if is_and else "not ", out))
                 depth += 1
         return out
 
@@ -535,11 +559,11 @@ class _Gen:
             if not items[1:]:
                 raise Unsupported("index applied to nothing")
             argexpr, _n = self.arglist(items[1:], indent)
-            return "_index(interp, %d, %s, %s)" % (
-                head.value, argexpr, self.k(form))
+            return "_index(interp, %d, %s, %s)" % (head.value, argexpr, self.k(form))
         if not isinstance(head, T.Atom):
-            raise Unsupported("head is a %s, not an ATOM"
-                              % getattr(head, "type_name", type(head).__name__))
+            raise Unsupported(
+                "head is a %s, not an ATOM" % getattr(head, "type_name", type(head).__name__)
+            )
         op, rest = head.name, items[1:]
         if op == "LVAL":
             return self.lval(rest, indent)
@@ -579,9 +603,9 @@ class _Gen:
             # it would be the UNSPECIAL-locals divergence turned into a wrong
             # answer instead of an honest refusal.
             from .subrs.control import _make_function
+
             if not self._closed(T.Form(list(rest))):
-                raise Unsupported("a FUNCTION literal that reads this "
-                                  "function's locals")
+                raise Unsupported("a FUNCTION literal that reads this function's locals")
             return self.k(_make_function(list(rest)))
         if op == "QUOTE":
             # also an FSUBR and also pure: <QUOTE x> IS x, unevaluated
@@ -591,8 +615,7 @@ class _Gen:
             # resolve our locals dynamically (ordinary quoted DATA has no LVAL
             # forms in it, so this costs those nothing)
             if not self._closed(rest[0]):
-                raise Unsupported("a QUOTEd form that reads this "
-                                  "function's locals")
+                raise Unsupported("a QUOTEd form that reads this function's locals")
             return self.k(rest[0])
         if op in ("AND", "OR"):
             return self.andor(rest, indent, is_and=(op == "AND"))
@@ -666,15 +689,18 @@ class _Gen:
         if len(rest) < 2 or not isinstance(rest[0], T.Form):
             return None
         it = list(rest[0].items)
-        if (len(it) != 2 or not isinstance(it[0], T.Atom)
-                or it[0].name != "GVAL" or not isinstance(it[1], T.Atom)):
+        if (
+            len(it) != 2
+            or not isinstance(it[0], T.Atom)
+            or it[0].name != "GVAL"
+            or not isinstance(it[1], T.Atom)
+        ):
             return None
         if not all(isinstance(t, T.Atom) for t in rest[1:]):
             return None
         a = it[1]
         types = ", ".join(self.k(t) for t in rest[1:])
-        return "_type_p_g(interp, %r, %r, (%s,))" % (
-            a.name, getattr(a, "oblist", None), types)
+        return "_type_p_g(interp, %r, %r, (%s,))" % (a.name, getattr(a, "oblist", None), types)
 
     def cond(self, clauses, indent):
         """COND as NESTED if/else, not an if/elif chain.
@@ -689,7 +715,7 @@ class _Gen:
         if not clauses:
             raise Unsupported("COND with no clauses")
         out = self.name()
-        self.emit(indent, "%s = FALSE" % out)      # no clause wins -> #FALSE ()
+        self.emit(indent, "%s = FALSE" % out)  # no clause wins -> #FALSE ()
         self._cond_clauses(list(clauses), out, indent)
         return out
 
@@ -704,7 +730,7 @@ class _Gen:
         self.emit(indent, "%s = %s" % (c, self.expr(test, indent)))
         self.emit(indent, "if _true(%s):" % c)
         if not body:
-            self.emit(indent + 1, "%s = %s" % (out, c))     # the test's own value
+            self.emit(indent + 1, "%s = %s" % (out, c))  # the test's own value
         else:
             for b in body[:-1]:
                 self.emit(indent + 1, "_ = %s" % self.expr(b, indent + 1))
@@ -718,18 +744,17 @@ class _Gen:
         initialisers that follow it."""
         for b in bindspec.items:
             if isinstance(b, T.Atom):
-                nm, init = b.name, "FALSE"          # bare ATOM: bound to #FALSE ()
+                nm, init = b.name, "FALSE"  # bare ATOM: bound to #FALSE ()
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 nm = b.items[0].name
                 if len(b.items) > 2:
                     raise Unsupported("binding with more than an initialiser")
-                init = (self.expr(b.items[1], indent) if len(b.items) > 1
-                        else "FALSE")
+                init = self.expr(b.items[1], indent) if len(b.items) > 1 else "FALSE"
             else:
                 raise Unsupported("binding %r" % (b,))
             py = "L_%s__%d" % (_pyname(nm), len(self.scopes))
             self.emit(indent, "%s = %s" % (py, init))
-            scope[nm] = py                          # visible to LATER initialisers
+            scope[nm] = py  # visible to LATER initialisers
 
     def prog(self, rest, indent, loop):
         """PROG / REPEAT.
@@ -761,6 +786,7 @@ class _Gen:
         for b in body:
             if getattr(b, "type_name", None) == "DECL":
                 from .decl import parse_decl
+
                 prog_decls.update(parse_decl(b) or {})
             else:
                 kept.append(b)
@@ -779,7 +805,7 @@ class _Gen:
         try:
             self._bindings(bindspec, scope, indent)
         except Exception:
-            self.scopes.pop()             # every refusal path unwinds the scope
+            self.scopes.pop()  # every refusal path unwinds the scope
             self.decl_scopes.pop()
             self.special_scopes.pop()
             raise
@@ -791,13 +817,15 @@ class _Gen:
         # interpreter's OBLIST untouched.
         prog_specials = [n for n in scope if _is_special(prog_decls.get(n))]
         for n in prog_specials:
-            self.emit(indent, "_pb_%s_%d = _pushb(interp, %r, %s)"
-                      % (_pyname(n), len(self.scopes), n, scope[n]))
+            self.emit(
+                indent,
+                "_pb_%s_%d = _pushb(interp, %r, %s)" % (_pyname(n), len(self.scopes), n, scope[n]),
+            )
             self.special_scopes[-1].add(n)
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
         self.emit(indent + 1, "while True:")
-        self.emit(indent + 2, "_intgo(interp)")        # the era's INTGO
+        self.emit(indent + 2, "_intgo(interp)")  # the era's INTGO
         self.emit(indent + 2, "try:")
         self.tags.append(tag)
         try:
@@ -805,7 +833,7 @@ class _Gen:
                 self.emit(indent + 3, "_ = %s" % self.expr(b, indent + 3))
             last = self.expr(body[-1], indent + 3)
             if loop:
-                self.emit(indent + 3, "_ = %s" % last)      # REPEAT: loop again
+                self.emit(indent + 3, "_ = %s" % last)  # REPEAT: loop again
             else:
                 self.emit(indent + 3, "%s = %s" % (out, last))
                 self.emit(indent + 3, "break")
@@ -828,8 +856,7 @@ class _Gen:
             # through us -- and in reverse binding order, BY ID
             self.emit(indent, "finally:")
             for n in reversed(prog_specials):
-                self.emit(indent + 1, "_popb(interp, %r, _pb_%s_%d)"
-                          % (n, _pyname(n), depth))
+                self.emit(indent + 1, "_popb(interp, %r, _pb_%s_%d)" % (n, _pyname(n), depth))
         return out
 
     def set_(self, rest, indent):
@@ -847,8 +874,7 @@ class _Gen:
         # consulted the table.
         free_pat = self.decl_for(rest[0].name)
         if (self.is_special(rest[0].name) or py is None) and free_pat is not None:
-            v = "_decl_set(interp, %s, %r, %s)" % (
-                self.k(free_pat), rest[0].name, v)
+            v = "_decl_set(interp, %s, %r, %s)" % (self.k(free_pat), rest[0].name, v)
         if self.is_special(rest[0].name):
             return "_setfree(interp, %r, %s)" % (rest[0].name, v)
         if py is None:
@@ -928,8 +954,17 @@ class _Gen:
     # handing one of these the ATOM of a local we bind answers about the wrong
     # binding (or none): <ASSIGNED? X> says #FALSE where interpreted it says T.
     # Same doctrine as the FUNCTION-literal rule -- refuse, do not diverge.
-    _BINDING_SUBRS = ("ASSIGNED?", "BOUND?", "UNASSIGN", "LLOC", "SETLOC",
-                      "VALUE", "GDECL", "SPECIAL", "UNSPECIAL")
+    _BINDING_SUBRS = (
+        "ASSIGNED?",
+        "BOUND?",
+        "UNASSIGN",
+        "LLOC",
+        "SETLOC",
+        "VALUE",
+        "GDECL",
+        "SPECIAL",
+        "UNSPECIAL",
+    )
 
     def _closed(self, obj):
         """True if evaluating *obj* interpreted, here, would see everything it
@@ -952,13 +987,15 @@ class _Gen:
             op = items[0].name
             if op in ("RETURN", "AGAIN", "GO"):
                 return False
-            if op in ("LVAL", "SET", "SETLOC", "UNASSIGN") and len(items) > 1 \
-                    and isinstance(items[1], T.Atom):
+            if (
+                op in ("LVAL", "SET", "SETLOC", "UNASSIGN")
+                and len(items) > 1
+                and isinstance(items[1], T.Atom)
+            ):
                 # a SPECIAL local IS on the control stack, so an interpreted
                 # sub-form or a FUNCTION literal can see it -- that is what
                 # declaring it SPECIAL is FOR
-                if (not self.is_special(items[1].name)
-                        and self.lookup(items[1].name) is not None):
+                if not self.is_special(items[1].name) and self.lookup(items[1].name) is not None:
                     return False
         return all(self._closed(it) for it in items)
 
@@ -976,8 +1013,11 @@ class _Gen:
         # the same one open-coded arithmetic has for a redefined +.
         if op in self._BINDING_SUBRS:
             for a in rest:
-                if (isinstance(a, T.Atom) and not self.is_special(a.name)
-                        and self.lookup(a.name) is not None):
+                if (
+                    isinstance(a, T.Atom)
+                    and not self.is_special(a.name)
+                    and self.lookup(a.name) is not None
+                ):
                     raise Unsupported("%s of a local this function binds" % op)
         cur = self.interp.gvals.get((op, oblist)) if self.interp else None
         if getattr(cur, "type_name", None) == "MACRO":
@@ -994,6 +1034,7 @@ class _Gen:
             # So expand here and compile the expansion, which is what the era
             # compiler does with a macro too.
             from . import eval as _ev
+
             try:
                 expansion = _ev._expand_macro(self.interp, cur, list(rest), form)
             except Exception as e:
@@ -1002,8 +1043,7 @@ class _Gen:
         if getattr(cur, "type_name", None) == "FUNCTION":
             need = _wants_unevaluated(cur)
             if need is not None:
-                raise Unsupported(
-                    "call to %s, which takes %s" % (op, need))
+                raise Unsupported("call to %s, which takes %s" % (op, need))
         if getattr(cur, "type_name", None) == "FSUBR":
             # ...unless the whole FORM is CLOSED over this function's locals,
             # in which case the interpreter can evaluate the original form in
@@ -1021,7 +1061,7 @@ class _Gen:
                 return "_evalform(interp, %s)" % self.k(form)
             raise Unsupported("call to the FSUBR %s" % op)
         argexpr, args = self.arglist(rest, indent)
-        if args is None:                     # a spliced argument list
+        if args is None:  # a spliced argument list
             return "_call(interp, _gv(interp, %r, %r), %s)" % (op, oblist, argexpr)
         if len(args) == 2 and op in _INLINE2 and oblist is None:
             # OPEN CODED, and therefore NOT late bound for the case it answers
@@ -1034,8 +1074,7 @@ class _Gen:
         head_atom = form.items[0] if form is not None and form.items else None
         if isinstance(head_atom, T.Atom) and head_atom.name == op:
             # carry the ATOM, so a later <ENTRY> that re-homes it is followed
-            return "_call(interp, _gvat(interp, %s), [%s])" % (
-                self.k(head_atom), ", ".join(args))
+            return "_call(interp, _gvat(interp, %s), [%s])" % (self.k(head_atom), ", ".join(args))
         return "_call(interp, _gv(interp, %r, %r), [%s])" % (op, oblist, ", ".join(args))
 
 
@@ -1056,13 +1095,16 @@ class _ArgSpec:
 
     def __init__(self):
         self.required, self.optional, self.aux = [], [], []
-        self.tuple_name = None            # "TUPLE": the rest, as a TUPLE
+        self.tuple_name = None  # "TUPLE": the rest, as a TUPLE
 
     @property
     def names(self):
-        return (list(self.required) + [n for n, _ in self.optional]
-                + ([self.tuple_name] if self.tuple_name else [])
-                + [n for n, _ in self.aux])
+        return (
+            list(self.required)
+            + [n for n, _ in self.optional]
+            + ([self.tuple_name] if self.tuple_name else [])
+            + [n for n, _ in self.aux]
+        )
 
 
 def _wants_unevaluated(fn):
@@ -1079,7 +1121,8 @@ def _wants_unevaluated(fn):
     reason a call to an FSUBR cannot: the caller would have to hand over
     something it no longer has.
     """
-    from .eval import _param_parts          # module-local there, as in _params
+    from .eval import _param_parts  # module-local there, as in _params
+
     spec = getattr(fn, "arglist", None)
     for a in getattr(spec, "items", []):
         if isinstance(a, T.String) and a.value in ("ARGS", "CALL"):
@@ -1087,7 +1130,7 @@ def _wants_unevaluated(fn):
         try:
             _n, _d, quoted = _param_parts(a)
         except MDLError:
-            continue                        # not a parameter shape we know
+            continue  # not a parameter shape we know
         if quoted:
             return "a QUOTEd parameter"
     return None
@@ -1105,7 +1148,8 @@ def _params(arglist):
     arguments ARRIVE, or hand out an ENVIRONMENT that a Python local cannot be
     a member of) and QUOTEd parameters (they need the unevaluated form, which a
     compiled caller no longer has)."""
-    from .eval import _MARKERS, _MARKER_ALIAS, _param_parts
+    from .eval import _MARKER_ALIAS, _MARKERS, _param_parts
+
     spec = _ArgSpec()
     mode = "required"
     for a in getattr(arglist, "items", []):
@@ -1133,7 +1177,7 @@ def _params(arglist):
             if default is not None or spec.tuple_name is not None:
                 raise Unsupported('a "TUPLE" parameter with an initialiser')
             spec.tuple_name = name
-            mode = "required"             # 9.2: only AUX may follow
+            mode = "required"  # 9.2: only AUX may follow
             continue
         if mode == "required":
             if default is not None:
@@ -1147,9 +1191,12 @@ def _params(arglist):
 
 
 def _is_tuple_init(form):
-    return (isinstance(form, T.Form) and form.items
-            and isinstance(form.items[0], T.Atom)
-            and form.items[0].name in ("TUPLE", "ITUPLE"))
+    return (
+        isinstance(form, T.Form)
+        and form.items
+        and isinstance(form.items[0], T.Atom)
+        and form.items[0].name in ("TUPLE", "ITUPLE")
+    )
 
 
 def _typename(obj):
@@ -1164,7 +1211,7 @@ def _typename(obj):
 def python_source(interp, fn, name="PYCOMP"):
     """A `Source` for FUNCTION *fn*, or raise Unsupported."""
     if not isinstance(fn, T.Function):
-        kept = getattr(fn, "_pycomp_fn", None)      # an RSUBR the DEFINE hook made
+        kept = getattr(fn, "_pycomp_fn", None)  # an RSUBR the DEFINE hook made
         if isinstance(kept, T.Function):
             fn = kept
         else:
@@ -1180,13 +1227,14 @@ def python_source(interp, fn, name="PYCOMP"):
     for b in fn.body:
         if getattr(b, "type_name", None) == "DECL":
             from .decl import parse_decl
+
             decls.update(parse_decl(b))
         else:
             body.append(b)
     if not body:
         raise Unsupported("empty body")
     g = _Gen([], interp)
-    g.decl_scopes[0] = decls          # the FUNCTION's own #DECL, outermost
+    g.decl_scopes[0] = decls  # the FUNCTION's own #DECL, outermost
     nreq, nopt = len(spec.required), len(spec.optional)
     # 9.2: too few is an error; too many is an error too (primit.mcr310's TMA
     # -- surplus arguments are NOT silently dropped) once OPTIONAL has absorbed
@@ -1199,7 +1247,7 @@ def python_source(interp, fn, name="PYCOMP"):
     else:
         g.emit(1, "if len(args) != %d:" % nreq)
     g.emit(2, "raise _arity(%r, len(args), %d)" % (name, nreq))
-    g.emit(1, "_intgo(interp)")             # INTGO after the prologue, as the era emits
+    g.emit(1, "_intgo(interp)")  # INTGO after the prologue, as the era emits
     # ...and record it, so the dispatcher can refuse the call BEFORE entering
     # the body.  It has to: the era blames the APPLIER for an arity error --
     # EVAL when a FORM was being evaluated, APPLY otherwise -- and a compiled
@@ -1246,16 +1294,16 @@ def python_source(interp, fn, name="PYCOMP"):
     # initialiser still reads the ones to its left as plain locals.
     specials = [n for n in spec.names if _is_special(decls.get(n))]
     for n in specials:
-        g.emit(1, "_b_%s = _pushb(interp, %r, L_%s)"
-               % (_pyname(n), n, _pyname(n)))
+        g.emit(1, "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(n), n, _pyname(n)))
         g.special_scopes[0].add(n)
     if decls:
         # every BOUND name is checked, not just the arguments -- decl.check_args
         # walks `bound_names`, which includes AUX -- and an UNASSIGNED one is
         # skipped there (`interp.assigned(name)`), so it is skipped here too.
         pairs = ", ".join("(%r, L_%s)" % (p, _pyname(p)) for p in spec.names)
-        g.emit(1, "_decl_args(interp, DECLS, (%s%s))"
-               % (pairs, "," if len(spec.names) == 1 else ""))
+        g.emit(
+            1, "_decl_args(interp, DECLS, (%s%s))" % (pairs, "," if len(spec.names) == 1 else "")
+        )
     # A "TUPLE" parameter is a view of tuple-stack words, so the body runs
     # under a try/finally that pops the stack pointer and marks the TUPLE's
     # activation dead -- 9.2.1's lifetime, which is what makes <LEGAL? .T>
@@ -1276,16 +1324,16 @@ def python_source(interp, fn, name="PYCOMP"):
         if spec.tuple_name:
             g.emit(2, "_act.dead = True")
             g.emit(2, "interp._tuple_sp = _tsp")
-        for n in reversed(specials):         # unwind in reverse binding order
+        for n in reversed(specials):  # unwind in reverse binding order
             g.emit(2, "_popb(interp, %r, _b_%s)" % (n, _pyname(n)))
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
-    return Source(src, g.consts, params, decls, g.decl_tables,
-                  getattr(g, 'arity', None))
+    return Source(src, g.consts, params, decls, g.decl_tables, getattr(g, "arity", None))
 
 
 def _arity(name, got, want):
-    return MDLError("TOO-FEW-ARGUMENTS-SUPPLIED" if got < want
-                    else "TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom(name))
+    return MDLError(
+        "TOO-FEW-ARGUMENTS-SUPPLIED" if got < want else "TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom(name)
+    )
 
 
 def _intgo(interp):
@@ -1303,6 +1351,7 @@ def _intgo(interp):
     """
     if getattr(interp, "_int_armed", False):
         from . import eval as _ev
+
         interp._int_tick = getattr(interp, "_int_tick", 0) + 1
         if not (interp._int_tick & 63) and _ev._int_poll is not None:
             _ev._int_poll(interp)
@@ -1312,6 +1361,7 @@ def _evalform(interp, form):
     """Interpret one FORM in place -- the compiler's fallback for a sub-form it
     cannot compile but has PROVEN independent of this function's locals."""
     from . import eval as _ev
+
     return _ev.evaluate(interp, form)
 
 
@@ -1324,6 +1374,7 @@ def _mktuple(interp, vals, act):
     `act` is the Activation the TUPLE belongs to; marking it dead on exit is
     what makes <LEGAL? .T> answer #FALSE afterwards, as it does interpreted."""
     from .eval import _stack_tuple
+
     t = _stack_tuple(interp, list(vals))
     t._activation = act
     t._param_tuple = True
@@ -1335,14 +1386,18 @@ def _activation():
     with.  Compiled code publishes no PROG activation (round 50), and this one
     is not published either -- it is a lifetime marker, not a transfer target."""
     from .eval import Activation
+
     return Activation(None)
 
 
 def _is_special(pat):
     """True if a #DECL Pattern wraps its type in <SPECIAL ...>."""
-    return (isinstance(pat, T.Form) and pat.items
-            and isinstance(pat.items[0], T.Atom)
-            and pat.items[0].name == "SPECIAL")
+    return (
+        isinstance(pat, T.Form)
+        and pat.items
+        and isinstance(pat.items[0], T.Atom)
+        and pat.items[0].name == "SPECIAL"
+    )
 
 
 def _pushb(interp, name, value):
@@ -1361,13 +1416,14 @@ def _pushb(interp, name, value):
 
 
 def _popb(interp, name, bid):
-    interp.unbind(name, bid)                 # by ID: see env.bind's docstring
+    interp.unbind(name, bid)  # by ID: see env.bind's docstring
 
 
 def _lvatom(interp, atom):
     """<LVAL <form>> -- the ATOM is computed, so the lookup is at run time.
     Through the SUBR, so a non-ATOM gets the era's banner."""
     from .subrs.control import s_lval
+
     return s_lval(interp, [atom])
 
 
@@ -1376,6 +1432,7 @@ def _lvfree(interp, name):
     the interpreter's binding stack, through the SUBR so the ch21.8.9 READ
     monitor and the era's UNBOUND/UNASSIGNED banners are the interpreter's."""
     from .subrs.control import s_lval
+
     return s_lval(interp, [T.Atom(name)])
 
 
@@ -1383,6 +1440,7 @@ def _setfree(interp, name, val):
     """Assign a FREE variable, through the SUBR so the active #DECL, the
     SPECIAL-CHECK path and the error banners are all the interpreter's."""
     from .subrs.control import s_set
+
     return s_set(interp, [T.Atom(name), val])
 
 
@@ -1391,6 +1449,7 @@ def _gvatom(interp, atom):
     Goes through the SUBR's own argument check so a non-ATOM gets the banner
     the interpreter gives, rather than a Python AttributeError."""
     from .subrs.control import s_gval
+
     return s_gval(interp, [atom])
 
 
@@ -1413,8 +1472,9 @@ def compile_function(interp, fn, name="PYCOMP"):
     the FUNCTION interpreted -- ch5.1.1's "failures stay unchanged in the
     output"."""
     r = python_source(interp, fn, name)
-    rs = rsubr_from_source(interp, name, r.src, r.consts, r.decls,
-                           r.decl_tables, getattr(r, "arity", None))
+    rs = rsubr_from_source(
+        interp, name, r.src, r.consts, r.decls, r.decl_tables, getattr(r, "arity", None)
+    )
     # keep the FUNCTION.  Under PYMDL_PYCOMPILE_ALL every DEFINE is compiled
     # on the spot, so a later <COMPILE FOO> -- or FILE-COMPILE's walk -- finds
     # an RSUBR where it needs the FUNCTION.  The harness must be transparent
@@ -1424,8 +1484,7 @@ def compile_function(interp, fn, name="PYCOMP"):
     return rs
 
 
-def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
-                      arity=None):
+def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=None):
     """Build the ch19 RSUBR from generated Python plus its constant table.
 
     Split out of `compile_function` so an OBJECT FILE can rebuild one: the
@@ -1433,25 +1492,56 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
     objects that round-trip through `unparse`/read, so the pair is all a
     compiled FUNCTION needs to be reconstituted in another session."""
     decl_tables = list(decl_tables)
-    ns = {"T": T, "K": consts, "_call": _call, "_gv": _gv, "_true": _true,
-          "_arity": _arity, "FALSE": T.False_(), "MDLError": MDLError,
-          "_ret": _ret, "_again": _again, "_Return": _Return, "_Again": _Again,
-          "_add2": _add2, "_sub2": _sub2, "_mul2": _mul2,
-          "_lt2": _lt2, "_gt2": _gt2, "_le2": _le2, "_ge2": _ge2,
-          "_eqeq2": _eqeq2, "_neqeq2": _neqeq2, "_mkuv": _mkuv,
-          "_type_p_g": _type_p_g, "_gvat": _gvat, "_intgo": _intgo,
-          "_index": _index, "_mklist": _mklist, "_splice": _splice,
-          "_decl_args": _decl_args, "_decl_value": _decl_value,
-          "UNASSIGNED": UNASSIGNED, "_ckasn": _ckasn,
-          "_evalform": _evalform,
-          "DECLS": decls, "DT": decl_tables, "_gvatom": _gvatom,
-          "_mktuple": _mktuple, "_activation": _activation,
-          "_decl_set": _decl_set, "_lvfree": _lvfree, "_setfree": _setfree,
-          "_lvatom": _lvatom, "_pushb": _pushb, "_popb": _popb,
-          "TRUE": _TRUE}
+    ns = {
+        "T": T,
+        "K": consts,
+        "_call": _call,
+        "_gv": _gv,
+        "_true": _true,
+        "_arity": _arity,
+        "FALSE": T.False_(),
+        "MDLError": MDLError,
+        "_ret": _ret,
+        "_again": _again,
+        "_Return": _Return,
+        "_Again": _Again,
+        "_add2": _add2,
+        "_sub2": _sub2,
+        "_mul2": _mul2,
+        "_lt2": _lt2,
+        "_gt2": _gt2,
+        "_le2": _le2,
+        "_ge2": _ge2,
+        "_eqeq2": _eqeq2,
+        "_neqeq2": _neqeq2,
+        "_mkuv": _mkuv,
+        "_type_p_g": _type_p_g,
+        "_gvat": _gvat,
+        "_intgo": _intgo,
+        "_index": _index,
+        "_mklist": _mklist,
+        "_splice": _splice,
+        "_decl_args": _decl_args,
+        "_decl_value": _decl_value,
+        "UNASSIGNED": UNASSIGNED,
+        "_ckasn": _ckasn,
+        "_evalform": _evalform,
+        "DECLS": decls,
+        "DT": decl_tables,
+        "_gvatom": _gvatom,
+        "_mktuple": _mktuple,
+        "_activation": _activation,
+        "_decl_set": _decl_set,
+        "_lvfree": _lvfree,
+        "_setfree": _setfree,
+        "_lvatom": _lvatom,
+        "_pushb": _pushb,
+        "_popb": _popb,
+        "TRUE": _TRUE,
+    }
     try:
-        exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)   # noqa: S102
-    except SyntaxError as e:                     # a generator bug, not a user's
+        exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)
+    except SyntaxError as e:  # a generator bug, not a user's
         raise Unsupported("generated source did not compile: %s" % e)
     code = T.PyCode(name, ns["_compiled"])
     # A SAVE pickles the world, and `_compiled` is a function this call just
@@ -1463,9 +1553,9 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
     # for SAVE of the same question ch19 asks about GROUP-DUMP and PURIFY.
     code._pycomp_recipe = (name, src, consts, decls, decl_tables)
     if arity is not None:
-        code._pycomp_arity = arity          # (min, max-or-None), see eval.apply
+        code._pycomp_arity = arity  # (min, max-or-None), see eval.apply
     rs = T.Vector([code, T.Atom(name), T.False_()]).chtype("RSUBR")
-    rs._pycomp_source = src                      # inspectable, like a listing
+    rs._pycomp_source = src  # inspectable, like a listing
     return rs
 
 

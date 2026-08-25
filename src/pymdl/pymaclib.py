@@ -18,6 +18,7 @@ is actually loaded.  This backs the library API (``L-FILE``/``L-FIND``/``L-LISTE
 /...) and lets ``USE`` / the dynamic loader bring in a *compiled* (pymac) package
 by name.  Libraries are the directories on ``interp._pymac_dirs``.
 """
+
 from __future__ import annotations
 
 import ast
@@ -37,9 +38,12 @@ def _read_meta(path):
         return None
     meta = {}
     for node in tree.body:
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and node.targets[0].id in _META_NAMES):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id in _META_NAMES
+        ):
             try:
                 meta[node.targets[0].id] = ast.literal_eval(node.value)
             except Exception:
@@ -78,13 +82,16 @@ def catalog(interp, refresh=False):
             meta = _read_meta(os.path.join(d, fn))
             if not meta:
                 continue
-            cat.setdefault(meta["PACKAGE"], {
-                "entries": [str(e) for e in meta.get("ENTRIES", [])],
-                "rentries": [str(e) for e in meta.get("RENTRIES", [])],
-                "path": os.path.join(d, fn),
-                "library": os.path.basename(d.rstrip(os.sep)) or d,
-                "autoload": bool(meta.get("AUTOLOAD", True)),
-            })
+            cat.setdefault(
+                meta["PACKAGE"],
+                {
+                    "entries": [str(e) for e in meta.get("ENTRIES", [])],
+                    "rentries": [str(e) for e in meta.get("RENTRIES", [])],
+                    "path": os.path.join(d, fn),
+                    "library": os.path.basename(d.rstrip(os.sep)) or d,
+                    "autoload": bool(meta.get("AUTOLOAD", True)),
+                },
+            )
     interp._pymac_catalog = (list(dirs), cat)
     return cat
 
@@ -95,8 +102,8 @@ def entry_index(interp):
     idx = {}
     for pkg, info in catalog(interp).items():
         if not info.get("autoload", True):
-            continue          # explicit <USE> only (e.g. "COMPILE", like the
-        for e in info["entries"] + info["rentries"]:      # real compiler MDL)
+            continue  # explicit <USE> only (e.g. "COMPILE", like the
+        for e in info["entries"] + info["rentries"]:  # real compiler MDL)
             idx.setdefault(e, set()).add(pkg)
     return idx
 
@@ -109,7 +116,7 @@ def entry_index(interp):
 import re as _re
 
 _DAT_BLOCK = _re.compile(r'<PACKAGE\s+"([^"]+)"\s*>(.*?)<ENDPACKAGE>', _re.S)
-_DAT_ENTRY = _re.compile(r'<(R?ENTRY)\s+([^>]*)>')
+_DAT_ENTRY = _re.compile(r"<(R?ENTRY)\s+([^>]*)>")
 
 
 def datfile_packages(interp):
@@ -142,8 +149,7 @@ def datfile_packages(interp):
 # -- like LIBMUD, it does not contain package bodies, it points at the files
 # that do.  Active catalogs are the paths on ``interp._lib_cats``.
 
-_CAT_BLOCK = _re.compile(
-    r'<(R?)PACKAGE\s+"([^"]+)"\s*>(.*?)<ENDPACKAGE>', _re.S)
+_CAT_BLOCK = _re.compile(r'<(R?)PACKAGE\s+"([^"]+)"\s*>(.*?)<ENDPACKAGE>', _re.S)
 _CAT_FILE = _re.compile(r'<FILE\s+"([^"]+)"\s*>')
 _CAT_DATUM = _re.compile(r'<DATUM\s+"([^"]+)"\s+"([^"]+)"\s*>')
 
@@ -169,13 +175,23 @@ def library_catalog(interp):
             ent, rent = [], []
             for em in _DAT_ENTRY.finditer(m.group(3)):
                 (rent if em.group(1) == "RENTRY" else ent).extend(em.group(2).split())
-            out[m.group(2)] = {"file": fm.group(1) if fm else None,
-                               "entries": ent, "rentries": rent,
-                               "rpackage": m.group(1) == "R",
-                               "datum": False, "library": path}
+            out[m.group(2)] = {
+                "file": fm.group(1) if fm else None,
+                "entries": ent,
+                "rentries": rent,
+                "rpackage": m.group(1) == "R",
+                "datum": False,
+                "library": path,
+            }
         for m in _CAT_DATUM.finditer(text):
-            out[m.group(1)] = {"file": m.group(2), "entries": [], "rentries": [],
-                               "rpackage": False, "datum": True, "library": path}
+            out[m.group(1)] = {
+                "file": m.group(2),
+                "entries": [],
+                "rentries": [],
+                "rpackage": False,
+                "datum": True,
+                "library": path,
+            }
     interp._lib_cat_cache = (key, out)
     return out
 
@@ -187,14 +203,22 @@ def all_packages(interp):
     over a same-named datfile entry."""
     out = {}
     for name, info in datfile_packages(interp).items():
-        out[name] = {"entries": info["entries"], "rentries": info["rentries"],
-                     "kind": "datfile", "path": None,
-                     "library": "LIBMUD"}
-    for name, info in library_catalog(interp).items():    # LUP catalogs
-        out[name] = {"entries": info["entries"], "rentries": info["rentries"],
-                     "kind": "library", "path": info["file"],
-                     "library": info["library"]}
-    for name, info in catalog(interp).items():            # pymac overrides
+        out[name] = {
+            "entries": info["entries"],
+            "rentries": info["rentries"],
+            "kind": "datfile",
+            "path": None,
+            "library": "LIBMUD",
+        }
+    for name, info in library_catalog(interp).items():  # LUP catalogs
+        out[name] = {
+            "entries": info["entries"],
+            "rentries": info["rentries"],
+            "kind": "library",
+            "path": info["file"],
+            "library": info["library"],
+        }
+    for name, info in catalog(interp).items():  # pymac overrides
         out[name] = dict(info, kind="pymac")
     return out
 
@@ -221,8 +245,10 @@ def define_entry(interp, name, value):
     primitive among their names and no package declares it as an entry.
     """
     from .reader import _oblist_path
+
     if not isinstance(value, T.Object):
         from .subrs.embed import _as_rsubr
+
         value = _as_rsubr(value, str(name), interp)
     tag = None
     for ob in _oblist_path(interp):
@@ -236,7 +262,8 @@ def define_entry(interp, name, value):
 
 def _import(path):
     spec = importlib.util.spec_from_file_location(
-        "_pymac_" + os.path.splitext(os.path.basename(path))[0], path)
+        "_pymac_" + os.path.splitext(os.path.basename(path))[0], path
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -250,18 +277,21 @@ def load(interp, pkgname):
     if info is None:
         return False
     from . import eval as _ev
-    from .reader import Reader
     from .env import redefine_allowed
+    from .reader import Reader
+
     mod = _import(info["path"])
     with redefine_allowed(interp):
         _ev.evaluate(interp, Reader('<PACKAGE "%s">' % pkgname, interp).read())
         try:
             if info["entries"]:
-                _ev.evaluate(interp, Reader(
-                    "<ENTRY %s>" % " ".join(info["entries"]), interp).read())
+                _ev.evaluate(
+                    interp, Reader("<ENTRY %s>" % " ".join(info["entries"]), interp).read()
+                )
             if info["rentries"]:
-                _ev.evaluate(interp, Reader(
-                    "<RENTRY %s>" % " ".join(info["rentries"]), interp).read())
+                _ev.evaluate(
+                    interp, Reader("<RENTRY %s>" % " ".join(info["rentries"]), interp).read()
+                )
             reg = getattr(mod, "register", None)
             if reg is not None:
                 reg(interp)
@@ -272,27 +302,34 @@ def load(interp, pkgname):
 
 # --- USE-DEFER (ch4.1.3): load a pymac PACKAGE only on first reference -------
 
+
 def _pkg_defined(interp, name):
     from .pkgsys import _pkg_atom
+
     return _pkg_atom(interp, name) is not None
 
 
 def _make_defer_thunk(pkgname, entry):
     """A stand-in bound to a deferred ENTRY: on first call it loads the real
     PACKAGE (whose register() rebinds the entries) and dispatches to it."""
+
     def _thunk(interp, args):
-        load(interp, pkgname)                      # register() rebinds the entries
+        load(interp, pkgname)  # register() rebinds the entries
         real = _resolve(interp, entry)
         if real is None or getattr(real, "fn", None) is _thunk:
             from .env import MDLError
+
             raise MDLError("USE-DEFER: entry undefined after load", T.String(entry))
         from . import eval as _ev
+
         return _ev.apply_evaluated(interp, real, list(args))
+
     return _thunk
 
 
 def _resolve(interp, pname):
     from .reader import _oblist_path
+
     for ob in _oblist_path(interp):
         a = getattr(ob, "table", {}).get(pname)
         if a is not None:
@@ -309,8 +346,9 @@ def use_defer(interp, args):
     call.  A name not in a pymac library (or already loaded) falls back to USE.
     With ,L-NO-DEFER true, works exactly like USE (§4.1.7)."""
     from . import eval as _ev
-    from .reader import Reader
     from .env import redefine_allowed
+    from .reader import Reader
+
     try:
         no_defer = not isinstance(interp.gval("L-NO-DEFER"), T.False_)
     except Exception:
@@ -327,6 +365,7 @@ def use_defer(interp, args):
         entries = None
         if not no_defer and not _pkg_defined(interp, name):
             from .pkgsys import _era_defer_find
+
             era = _era_defer_find(interp, name)
             if era is not None:
                 entries = era[0]
@@ -341,10 +380,14 @@ def use_defer(interp, args):
                 from .env import MDLError
                 from .reader import _intern
                 from .subrs.oblist import get_oblist
+
                 e = MDLError("NOT-FOUND", arg)
-                e._era_args = [T.Atom("PACKAGE"), arg,
-                               _intern(get_oblist(interp, "ERRORS"), "NOT-FOUND"),
-                               T.Atom("USE-DEFER")]
+                e._era_args = [
+                    T.Atom("PACKAGE"),
+                    arg,
+                    _intern(get_oblist(interp, "ERRORS"), "NOT-FOUND"),
+                    T.Atom("USE-DEFER"),
+                ]
                 raise e
             result = _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
@@ -356,50 +399,63 @@ def use_defer(interp, args):
             _ev.evaluate(interp, Reader('<PACKAGE "%s">' % name, interp).read())
             try:
                 if entries:
-                    _ev.evaluate(interp, Reader(
-                        "<ENTRY %s>" % " ".join(entries), interp).read())
+                    _ev.evaluate(interp, Reader("<ENTRY %s>" % " ".join(entries), interp).read())
                 for e in entries:
                     define_entry(interp, e, _make_defer_thunk(name, e))
             finally:
                 _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())
-        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())   # splice
+        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())  # splice
     return result if no_defer else T.Atom("T")
 
 
 # --- USE-DATFILE (ch4.1.6): load a package's interface/side-effects only ----
 
+
 def _form_head(f):
-    return f.items[0].name if (isinstance(f, T.Form) and f.items
-                               and isinstance(f.items[0], T.Atom)) else None
+    return (
+        f.items[0].name
+        if (isinstance(f, T.Form) and f.items and isinstance(f.items[0], T.Atom))
+        else None
+    )
 
 
 def _setg_target(f):
-    return (f.items[1].name if (len(getattr(f, "items", ())) > 1
-                                and isinstance(f.items[1], T.Atom)) else None)
+    return (
+        f.items[1].name
+        if (len(getattr(f, "items", ())) > 1 and isinstance(f.items[1], T.Atom))
+        else None
+    )
 
 
 def _is_deferred_body(f):
     """True if a <SETG entry %<RSUBR-ENTRY ...>> form sets a *function* body (the
     deferred, machine-code part).  Data entries (OFFSET/constant SETGs) are not."""
     val = f.items[2] if len(getattr(f, "items", ())) > 2 else None
-    return (isinstance(val, T.ReadEval) and isinstance(val.obj, T.Form)
-            and val.obj.items and isinstance(val.obj.items[0], T.Atom)
-            and val.obj.items[0].name in ("RSUBR-ENTRY", "RSUBR"))
+    return (
+        isinstance(val, T.ReadEval)
+        and isinstance(val.obj, T.Form)
+        and val.obj.items
+        and isinstance(val.obj.items[0], T.Atom)
+        and val.obj.items[0].name in ("RSUBR-ENTRY", "RSUBR")
+    )
 
 
 def _make_datfile_thunk(pkgname, entry):
     """A deferred datfile entry: its compiled body isn't runnable, so on call it
     loads a pymac implementation of the package if one exists, else errors."""
+
     def _thunk(interp, args):
-        if catalog(interp).get(pkgname):               # a pymac body exists
+        if catalog(interp).get(pkgname):  # a pymac body exists
             load(interp, pkgname)
             real = _resolve(interp, entry)
             if real is not None and getattr(real, "fn", None) is not _thunk:
                 from . import eval as _ev
+
                 return _ev.apply_evaluated(interp, real, list(args))
         from .env import MDLError
-        raise MDLError("datfile entry has no pymac implementation",
-                       T.String(entry))
+
+        raise MDLError("datfile entry has no pymac implementation", T.String(entry))
+
     return _thunk
 
 
@@ -410,17 +466,18 @@ def use_datfile(interp, args):
     on first call).  A pymac package is just USE-DEFERed; an unknown name falls
     back to USE."""
     from . import eval as _ev
-    from .reader import Reader
     from .env import redefine_allowed
+    from .reader import Reader
+
     for arg in args:
         if not isinstance(arg, T.String):
             continue
         name = arg.value
-        if name in catalog(interp):                    # has a pymac body -> defer it
+        if name in catalog(interp):  # has a pymac body -> defer it
             use_defer(interp, [arg])
             continue
         dat = datfile_packages(interp).get(name)
-        if dat is None:                                # not in a datfile -> plain USE
+        if dat is None:  # not in a datfile -> plain USE
             _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())
             continue
         entries = set(dat["entries"]) | set(dat["rentries"])
@@ -433,26 +490,29 @@ def use_datfile(interp, args):
                 for f in Reader(dat["inner"], interp, eval_pct=False).read_all():
                     head = _form_head(f)
                     if head in ("ENTRY", "RENTRY"):
-                        _ev.evaluate(interp, f)        # declare the entries
+                        _ev.evaluate(interp, f)  # declare the entries
                     elif head == "USE":
-                        pass                           # deps: not auto-pulled (v1)
-                    elif head == "SETG" and _setg_target(f) in entries \
-                            and _is_deferred_body(f):
-                        define_entry(interp, _setg_target(f),     # function -> defer
-                                     _make_datfile_thunk(name, _setg_target(f)))
+                        pass  # deps: not auto-pulled (v1)
+                    elif head == "SETG" and _setg_target(f) in entries and _is_deferred_body(f):
+                        define_entry(
+                            interp,
+                            _setg_target(f),  # function -> defer
+                            _make_datfile_thunk(name, _setg_target(f)),
+                        )
                     else:
                         try:
-                            _ev.evaluate(interp, f)    # NEWTYPE/MANIFEST/GDECL/const
+                            _ev.evaluate(interp, f)  # NEWTYPE/MANIFEST/GDECL/const
                         except Exception:
                             pass
             finally:
                 _ev.evaluate(interp, Reader("<ENDPACKAGE>", interp).read())
-        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())   # splice
+        _ev.evaluate(interp, Reader('<USE "%s">' % name, interp).read())  # splice
     return T.Atom("T")
 
 
 # --- the read-only library API (ch4.1.8) over the catalog ------------------
 # These override the PACKAGE "L" / "PKG" versions, which need the binary library.
+
 
 def _libname(interp):
     # the host-configured library's name; the built-in system dir (always
@@ -485,8 +545,9 @@ def _l_where(interp, args):
 def _l_find(interp, args):
     name = args[0].value if args else ""
     lib = _libname(interp)
-    pkgs = {p for p, i in all_packages(interp).items()
-            if name in i["entries"] or name in i["rentries"]}
+    pkgs = {
+        p for p, i in all_packages(interp).items() if name in i["entries"] or name in i["rentries"]
+    }
     rows = [T.Vector([T.String(p), T.String(lib)]) for p in sorted(pkgs)]
     return T.Uvector(rows)
 
@@ -538,21 +599,22 @@ def _l_load(interp, args):
         return T.False_()
     name = args[0].value
     from . import pkgsys
+
     if pkgsys._pkg_atom(interp, name) is not None:
-        return T.String("DONE")                   # already loaded
+        return T.String("DONE")  # already loaded
     info = library_catalog(interp).get(name)
     if info and info.get("datum") and info.get("file"):
         try:
-            pkgsys._load_resilient(interp, info["file"])   # a DATUM: load the body
+            pkgsys._load_resilient(interp, info["file"])  # a DATUM: load the body
             return T.String("DONE")
         except Exception:
             return T.False_()
     pkgsys._autoload(interp, name)
-    return (T.String("DONE") if pkgsys._pkg_atom(interp, name) is not None
-            else T.False_())
+    return T.String("DONE") if pkgsys._pkg_atom(interp, name) is not None else T.False_()
 
 
 # --- the internal library search functions (ch4.1.9), catalog-backed --------
+
 
 def _find_view(interp, library):
     """The packages the *library* argument selects: a specific LUP catalog when
@@ -561,20 +623,36 @@ def _find_view(interp, library):
     if library:
         for path in list(getattr(interp, "_lib_cats", None) or []):
             if library in (path, os.path.basename(path)):
-                return {n: {"entries": i["entries"], "rentries": i["rentries"],
-                            "kind": "library", "path": i["file"],
-                            "library": path, "rpackage": i["rpackage"]}
-                        for n, i in library_catalog(interp).items()
-                        if i["library"] == path}
+                return {
+                    n: {
+                        "entries": i["entries"],
+                        "rentries": i["rentries"],
+                        "kind": "library",
+                        "path": i["file"],
+                        "library": path,
+                        "rpackage": i["rpackage"],
+                    }
+                    for n, i in library_catalog(interp).items()
+                    if i["library"] == path
+                }
     out = {}
     for n, i in all_packages(interp).items():
         out[n] = dict(i, rpackage=i.get("rpackage", False))
     from . import pkgsys
-    pkgsys._entry_index(interp)                   # ensure _pkg_sources is built
+
+    pkgsys._entry_index(interp)  # ensure _pkg_sources is built
     for n, s in interp.__dict__.get("_pkg_sources", {}).items():
-        out.setdefault(n, {"entries": s["entries"], "rentries": s["rentries"],
-                           "kind": "source", "path": s["file"],
-                           "library": "LIBMUD", "rpackage": s["rpackage"]})
+        out.setdefault(
+            n,
+            {
+                "entries": s["entries"],
+                "rentries": s["rentries"],
+                "kind": "source",
+                "path": s["file"],
+                "library": "LIBMUD",
+                "rpackage": s["rpackage"],
+            },
+        )
     return out
 
 
@@ -602,9 +680,12 @@ def _entry_find(interp, args):
     for pkg, info in sorted(_find_view(interp, lib).items()):
         rent = name in info["rentries"]
         if name in info["entries"] or rent:
-            rows += [T.String(pkg), T.String(_file_of(info)),
-                     T.Atom("T") if info.get("rpackage") else T.False_(),
-                     T.Atom("T") if rent else T.False_()]
+            rows += [
+                T.String(pkg),
+                T.String(_file_of(info)),
+                T.Atom("T") if info.get("rpackage") else T.False_(),
+                T.Atom("T") if rent else T.False_(),
+            ]
     return T.List(rows) if rows else T.False_()
 
 
@@ -617,11 +698,15 @@ def _defer_find(interp, args):
     info = _find_view(interp, lib).get(name)
     if not info:
         return T.False_()
-    return T.Vector([
-        T.Atom("T") if info.get("rpackage") else T.False_(),
-        T.String(name), T.String(_file_of(info)),
-        T.List([T.String(e) for e in info["entries"]]),
-        T.List([T.String(e) for e in info["rentries"]])])
+    return T.Vector(
+        [
+            T.Atom("T") if info.get("rpackage") else T.False_(),
+            T.String(name),
+            T.String(_file_of(info)),
+            T.List([T.String(e) for e in info["entries"]]),
+            T.List([T.String(e) for e in info["rentries"]]),
+        ]
+    )
 
 
 def _era_bridged(fn, era):
@@ -630,18 +715,19 @@ def _era_bridged(fn, era):
     era LIB Function *era* answers for anything else -- a named library
     file (a real .nlib database), or no library at all (the era reader's
     currently-open db, which lup's duplicate checks depend on)."""
+
     def bridge(interp, args):
-        lib = (args[1].value
-               if len(args) > 1 and isinstance(args[1], T.String) else "")
-        cats = [(p, os.path.basename(p))
-                for p in list(getattr(interp, "_lib_cats", None) or [])]
+        lib = args[1].value if len(args) > 1 and isinstance(args[1], T.String) else ""
+        cats = [(p, os.path.basename(p)) for p in list(getattr(interp, "_lib_cats", None) or [])]
         if lib and any(lib in pair for pair in cats):
             return fn(interp, args)
         from . import eval as _ev
+
         try:
             return _ev.apply_evaluated(interp, era, list(args))
         except Exception:
             return T.False_()
+
     return bridge
 
 
@@ -651,8 +737,15 @@ def _era_bridged(fn, era):
 # L-WHERE is NOT here: its optional argument is a search PATH (nl.2 defaults it
 # to ,L-SEARCH-PATH), not a library spec.  L-LOAD is not here either -- it
 # LOADS, and which library it loads from is L-SEARCH-PATH's business.
-_LIB_ARG_INDEX = {"L-LISTE": 0, "L-COUNTE": 0, "L-LISTP": 0, "L-COUNTP": 0,
-                  "L-LISTPE": 1, "L-FILE": 1, "L-FIND": 1}
+_LIB_ARG_INDEX = {
+    "L-LISTE": 0,
+    "L-COUNTE": 0,
+    "L-LISTP": 0,
+    "L-COUNTP": 0,
+    "L-LISTPE": 1,
+    "L-FILE": 1,
+    "L-FIND": 1,
+}
 
 
 def _era_db_names(interp, lib, which):
@@ -669,9 +762,10 @@ def _era_db_names(interp, lib, which):
     DB-OPEN!-LIB, NEXT-PACKAGE!-IL, NEXT-ENTRY!-IL are all there -- so this
     calls the reader and skips the wrapper.
     """
-    from .pkgsys import _era_lib_find
     from . import eval as _ev
-    _era_lib_find(interp, "PACKAGE-FIND")       # loads the LIB reader on demand
+    from .pkgsys import _era_lib_find
+
+    _era_lib_find(interp, "PACKAGE-FIND")  # loads the LIB reader on demand
     # nl.2 opens `<USE "LIB" "PKG" "SORTX">`, but it is loaded during boot,
     # BEFORE the reader exists, so that USE binds nothing and its own helpers
     # (NEXT-PACKAGE!-IL, which calls DB-FLEN) are left referring to atoms with
@@ -683,8 +777,7 @@ def _era_db_names(interp, lib, which):
             for target in ("L", "IL"):
                 interp.gvals.setdefault((nm, target), v)
     g = interp.gvals.get
-    dbopen, dbclose, step = (g(("DB-OPEN", "LIB")), g(("DB-CLOSE", "LIB")),
-                             g((which, "IL")))
+    dbopen, dbclose, step = (g(("DB-OPEN", "LIB")), g(("DB-CLOSE", "LIB")), g((which, "IL")))
     if not (dbopen and dbclose and step):
         return None
     try:
@@ -718,6 +811,7 @@ def _era_find(interp, name):
     a library argument reach a real database.
     """
     from .pkgsys import _era_lib_find
+
     return _era_lib_find(interp, name)
 
 
@@ -735,18 +829,16 @@ def _era_lib_bridged(fn, name, idx):
     A registered LUP catalog still answers from the catalog, since that IS
     its library.
     """
+
     def bridge(interp, args):
-        lib = (args[idx].value
-               if len(args) > idx and isinstance(args[idx], T.String) else "")
+        lib = args[idx].value if len(args) > idx and isinstance(args[idx], T.String) else ""
         if not lib:
             return fn(interp, args)
-        cats = [(p, os.path.basename(p))
-                for p in list(getattr(interp, "_lib_cats", None) or [])]
+        cats = [(p, os.path.basename(p)) for p in list(getattr(interp, "_lib_cats", None) or [])]
         if any(lib in pair for pair in cats):
             return fn(interp, args)
         if name in ("L-LISTP", "L-COUNTP", "L-LISTE", "L-COUNTE"):
-            which = ("NEXT-PACKAGE" if name in ("L-LISTP", "L-COUNTP")
-                     else "NEXT-ENTRY")
+            which = "NEXT-PACKAGE" if name in ("L-LISTP", "L-COUNTP") else "NEXT-ENTRY"
             names = _era_db_names(interp, lib, which)
             if names is None:
                 return T.False_([T.String("cannot read library")])
@@ -759,6 +851,7 @@ def _era_lib_bridged(fn, name, idx):
         if name == "L-FIND":
             ef = _era_find(interp, "ENTRY-FIND")
             from . import eval as _ev
+
             r = _ev.apply_evaluated(interp, ef, list(args)) if ef else None
             if r is None or isinstance(r, T.False_):
                 return T.Uvector([])
@@ -766,9 +859,9 @@ def _era_lib_bridged(fn, name, idx):
             if pkg is None and getattr(r, "items", None):
                 pkg = getattr(r.items[0], "value", None)
             return T.Uvector([T.Vector([T.String(pkg or ""), T.String(lib)])])
-        pf = _era_find(interp, "PACKAGE-FIND" if name == "L-FILE"
-                       else "DEFER-FIND")
+        pf = _era_find(interp, "PACKAGE-FIND" if name == "L-FILE" else "DEFER-FIND")
         from . import eval as _ev
+
         r = _ev.apply_evaluated(interp, pf, list(args)) if pf else None
         if r is None or isinstance(r, T.False_):
             return T.False_([T.String("not in library")])
@@ -779,22 +872,27 @@ def _era_lib_bridged(fn, name, idx):
             if items and len(items) > k and getattr(items[k], "items", None):
                 _w(interp, label + "\n")
                 for e in items[k].items:
-                    _w(interp, "%s\n" % getattr(e, "name",
-                                                getattr(e, "value", e)))
+                    _w(interp, "%s\n" % getattr(e, "name", getattr(e, "value", e)))
         return T.Atom("T")
+
     return bridge
 
 
 _LIBRARY_API = {
-    "L-FILE": _l_file, "L-WHERE": _l_where, "L-FIND": _l_find,
-    "L-LISTP": _l_listp, "L-LISTE": _l_liste, "L-LISTPE": _l_listpe,
-    "L-COUNTP": _l_countp, "L-COUNTE": _l_counte,
-    "USE-DEFER": use_defer,                       # ch4.1.3 (catalog-backed, thunked)
-    "USE-DATFILE": use_datfile,                   # ch4.1.6 (datfile interface + defer)
-    "PACKAGE-FIND": _package_find,                # ch4.1.9 (catalog-backed)
-    "ENTRY-FIND": _entry_find,                    # ch4.1.9
-    "DEFER-FIND": _defer_find,                    # ch4.1.9
-    "L-LOAD": _l_load,                            # ch4.1.8 (catalog-backed)
+    "L-FILE": _l_file,
+    "L-WHERE": _l_where,
+    "L-FIND": _l_find,
+    "L-LISTP": _l_listp,
+    "L-LISTE": _l_liste,
+    "L-LISTPE": _l_listpe,
+    "L-COUNTP": _l_countp,
+    "L-COUNTE": _l_counte,
+    "USE-DEFER": use_defer,  # ch4.1.3 (catalog-backed, thunked)
+    "USE-DATFILE": use_datfile,  # ch4.1.6 (datfile interface + defer)
+    "PACKAGE-FIND": _package_find,  # ch4.1.9 (catalog-backed)
+    "ENTRY-FIND": _entry_find,  # ch4.1.9
+    "DEFER-FIND": _defer_find,  # ch4.1.9
+    "L-LOAD": _l_load,  # ch4.1.8 (catalog-backed)
 }
 
 
@@ -811,8 +909,10 @@ def install_library_api(interp):
             # database, so bridge: a registered LUP catalog answers from
             # the catalogs, anything else (a library file, or none = the
             # reader's currently-open db) goes to the era reader.
-            era = next((v for k, v in interp.gvals.items()
-                        if k[0] == name and isinstance(v, T.Function)), None)
+            era = next(
+                (v for k, v in interp.gvals.items() if k[0] == name and isinstance(v, T.Function)),
+                None,
+            )
             if era is not None:
                 fn = _era_bridged(fn, era)
         elif name in _LIB_ARG_INDEX:

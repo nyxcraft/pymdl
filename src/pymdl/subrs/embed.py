@@ -22,6 +22,7 @@ A callable takes ``(interp, args)`` (args already EVAL'd) and returns an MDL
 object.  Disabled unless ``interp.allow_pycode`` is true (default true); set it
 false to refuse embedded Python (e.g. when loading untrusted source).
 """
+
 from __future__ import annotations
 
 import os
@@ -84,20 +85,29 @@ def load_sidecar(interp, mdl_path):
         def deco(fn):
             interp.gvals[(name, None)] = T.Subr(name, fn)
             return fn
+
         return deco
 
     def _fsubr(name):
         def deco(fn):
             interp.gvals[(name, None)] = T.Fsubr(name, fn)
             return fn
+
         return deco
 
-    ns = {"interp": interp, "T": T, "MDLError": MDLError,
-          "subr": _subr, "fsubr": _fsubr, "__builtins__": __builtins__,
-          "__file__": sidecar, "__name__": "_sidecar"}
+    ns = {
+        "interp": interp,
+        "T": T,
+        "MDLError": MDLError,
+        "subr": _subr,
+        "fsubr": _fsubr,
+        "__builtins__": __builtins__,
+        "__file__": sidecar,
+        "__name__": "_sidecar",
+    }
     with open(sidecar, encoding="utf-8") as f:
         src = f.read()
-    exec(compile(src, sidecar, "exec"), ns)        # noqa: S102 -- intentional embed
+    exec(compile(src, sidecar, "exec"), ns)
     inst = ns.get("install")
     if callable(inst):
         inst(interp)
@@ -113,7 +123,7 @@ def s_pycode(interp, args):
         raise MDLError("PYCODE needs a STRING of Python source", *args)
     src = args[0].value
     try:
-        fn = eval(src, _ns(interp))            # noqa: S307 -- intentional embed
+        fn = eval(src, _ns(interp))
     except Exception as e:
         raise MDLError(f"PYCODE compile error: {e}", args[0])
     if not callable(fn):
@@ -129,9 +139,8 @@ def s_pydefine(interp, args):
     ``MDLError`` in scope, and returns an MDL object.  SETGs *name* to the RSUBR
     and returns *name* (DEFINE semantics)."""
     _guard(interp)
-    if len(args) < 3 or not isinstance(args[0], T.Atom) \
-            or not isinstance(args[-1], T.String):
-        raise MDLError("PYDEFINE needs: name (params) \"python body\"", *args)
+    if len(args) < 3 or not isinstance(args[0], T.Atom) or not isinstance(args[-1], T.String):
+        raise MDLError('PYDEFINE needs: name (params) "python body"', *args)
     name = args[0]
     body = args[-1].value
     # compile the body into a function f(interp, args)
@@ -140,7 +149,7 @@ def s_pydefine(interp, args):
         src += "    " + line + "\n"
     ns = _ns(interp)
     try:
-        exec(src, ns)                          # noqa: S102 -- intentional embed
+        exec(src, ns)
     except Exception as e:
         raise MDLError(f"PYDEFINE compile error: {e}", args[-1])
     rsubr = _as_rsubr(ns["_f"], name.name, interp)
@@ -178,6 +187,7 @@ def s_pycompile(interp, args):
     """
     _guard(interp)
     from .. import pycomp
+
     if not args:
         raise MDLError("PYCOMPILE needs an ATOM or a FUNCTION")
     target = args[0]
@@ -208,6 +218,7 @@ def s_pycompile_source(interp, args):
     """
     _guard(interp)
     from .. import pycomp
+
     if not args:
         raise MDLError("PYCOMPILE-SOURCE needs an ATOM or a FUNCTION")
     target = args[0]

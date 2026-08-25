@@ -14,16 +14,17 @@ Data model (both PRIMTYPE VECTOR, ch21.5):
   HANDLER [next  prev-or-IHEADER  applicable  process]
 A zero-length HANDLER ([] chtyped HANDLER) terminates the doubly-linked list.
 """
+
 from __future__ import annotations
 
 import time
 
+from .. import eval as _ev
 from .. import types as T
 from ..env import MDLError
-from .registry import subr
-from .. import eval as _ev
-from .assoc import putprop, getprop
+from .assoc import getprop, putprop
 from .oblist import get_oblist
+from .registry import subr
 
 
 def _is(o, tn):
@@ -52,7 +53,7 @@ def _empty_handler():
 
 
 def _process0():
-    return T.Process(0)                       # "whatever PROCESS was running" (ch21.5.2)
+    return T.Process(0)  # "whatever PROCESS was running" (ch21.5.2)
 
 
 def _proc_arg(p):
@@ -95,6 +96,7 @@ def _assoc_item(interp, name_atom, which):
 # .set(i, val) (1-based).  Layout: IHEADER [1 name, 2 disabled?, 3 first-HANDLER,
 # 4 priority]; HANDLER [1 next, 2 prev/IHEADER, 3 applicable, 4 process].
 
+
 def _handlers(ih):
     """The IHEADER's HANDLERs, front to back."""
     out = []
@@ -127,6 +129,7 @@ def _remove_handler(h):
 
 # --- create / associate ----------------------------------------------------
 
+
 @subr("EVENT")
 def s_event(interp, args):
     """<EVENT name priority which> -> an enabled IHEADER (created+associated, or
@@ -147,18 +150,21 @@ def s_event(interp, args):
     if _is(existing, "IHEADER"):
         return existing
     ih = make_iheader(item, pri)
-    ih._aind = ind                       # remember the indicator (for <EVENT iheader>)
+    ih._aind = ind  # remember the indicator (for <EVENT iheader>)
     putprop(interp, item, ind, ih)
     if isinstance(natom, T.Atom) and natom.name == "CLOCK":
-        _add_timer(interp, "CLOCK", 0.5, repeat=True)   # ITS slow-clock (ch21.8.6)
+        _add_timer(interp, "CLOCK", 0.5, repeat=True)  # ITS slow-clock (ch21.8.6)
     if isinstance(natom, T.Atom) and natom.name == "GC":
-        _arm_gc(interp); _arm(interp)                   # Python gc -> "GC" (ch21.8.4)
+        _arm_gc(interp)
+        _arm(interp)  # Python gc -> "GC" (ch21.8.4)
     if isinstance(natom, T.Atom) and natom.name in ("BLOCKED", "UNBLOCKED"):
-        interp._block_armed = True; _arm(interp)        # input wait -> ch21.8.7-8
+        interp._block_armed = True
+        _arm(interp)  # input wait -> ch21.8.7-8
     if isinstance(natom, T.Atom) and natom.name in ("READ", "WRITE"):
-        _register_monitor(interp, natom.name, which, ih)   # ch21.8.9 monitors
+        _register_monitor(interp, natom.name, which, ih)  # ch21.8.9 monitors
     if isinstance(natom, T.Atom) and natom.name == "CHAR":
-        interp._char_armed = True; _arm(interp)            # input chars -> ch21.8.1
+        interp._char_armed = True
+        _arm(interp)  # input chars -> ch21.8.1
     return ih
 
 
@@ -173,7 +179,7 @@ def s_handler(interp, args):
         h = args[1]
         first = ih.nth(3)
         if first is h:
-            return h                 # already at the front: re-adding is a no-op
+            return h  # already at the front: re-adding is a no-op
         # a handler must never become its own successor -- a self-cycle in the
         # linked list hangs _handlers.  DEBUG re-adds its (still-installed) front
         # CHAR-HANDLER on every <DEBUG>; the guard above makes that idempotent.
@@ -222,8 +228,10 @@ def s_off(interp, args):
         putprop(interp, a.nth(1), getattr(a, "_aind", None) or _ind())  # remove assoc
         a.set(2, T.Fix(-1))
         return a
-    pre = not isinstance(a, T.String) or \
-        get_oblist(interp, "INTERRUPTS").table.get(a.value) is not None
+    pre = (
+        not isinstance(a, T.String)
+        or get_oblist(interp, "INTERRUPTS").table.get(a.value) is not None
+    )
     natom = _name_atom(interp, a)
     which = args[1] if len(args) > 1 else None
     item = _assoc_item(interp, natom, which)
@@ -233,9 +241,10 @@ def s_off(interp, args):
         putprop(interp, item, ind)
         ih.set(2, T.Fix(-1))
         if isinstance(natom, T.Atom) and natom.name in ("CLOCK", "REALT", "RUNT"):
-            _add_timer(interp, natom.name, None, repeat=False)   # disarm its timer
+            _add_timer(interp, natom.name, None, repeat=False)  # disarm its timer
         if isinstance(natom, T.Atom) and natom.name == "GC":
-            _disarm_gc(interp); _arm(interp)
+            _disarm_gc(interp)
+            _arm(interp)
         if isinstance(natom, T.Atom) and natom.name in ("READ", "WRITE"):
             reg = getattr(interp, "_rmon" if natom.name == "READ" else "_wmon", None)
             if reg is not None:
@@ -244,8 +253,11 @@ def s_off(interp, args):
     # nothing to turn off is an error (21.4; the 55: <OFF "QUUX"> -> *ERROR*
     # "QUUX" NOT-HANDLED OFF; a name atom that exists precedes the string)
     e = MDLError("NOT-HANDLED", a)
-    e._era_args = ([natom] if pre and isinstance(natom, T.Atom) else []) + \
-        [a, T.Atom("NOT-HANDLED", "ERRORS"), T.Atom("OFF")]
+    e._era_args = ([natom] if pre and isinstance(natom, T.Atom) else []) + [
+        a,
+        T.Atom("NOT-HANDLED", "ERRORS"),
+        T.Atom("OFF"),
+    ]
     raise e
 
 
@@ -264,6 +276,7 @@ def s_disable(interp, args):
 
 
 # --- levels / firing -------------------------------------------------------
+
 
 @subr("INT-LEVEL")
 def s_int_level(interp, args):
@@ -301,27 +314,33 @@ def _run_handlers(interp, ih, hargs):
             # DISMISS-with-activation unwinds THAT process (DEBUGR's ^N).  A
             # never-started PROCESS falls back to a context flip for <ME>.
             proc = h.nth(4)
-            run_in = (proc if isinstance(proc, T.Process) and proc.id != 0
-                      and proc.state == "RESUMABLE" else None)
+            run_in = (
+                proc
+                if isinstance(proc, T.Process) and proc.id != 0 and proc.state == "RESUMABLE"
+                else None
+            )
             if run_in is not None and getattr(run_in, "_greenlet", None) is not None:
                 from .process import run_handler_in
+
                 r = run_handler_in(interp, run_in, h.nth(3), list(hargs))
             else:
                 from ..env import DismissTransfer
+
                 saved = getattr(interp, "_current_process", None)
                 if run_in is not None:
                     from .process import enter
+
                     enter(interp, run_in)
                 interp._in_handler = getattr(interp, "_in_handler", 0) + 1
                 try:
                     r = _ev.apply_evaluated(interp, h.nth(3), list(hargs))
                 except DismissTransfer as dt:
-                    r = dt.value                 # <DISMISS val> ended the handler
+                    r = dt.value  # <DISMISS val> ended the handler
                 finally:
                     interp._in_handler -= 1
                     if run_in is not None and saved is not None:
                         enter(interp, saved)
-            if _is(r, "DISMISS"):                # a handler dismissed the rest
+            if _is(r, "DISMISS"):  # a handler dismissed the rest
                 break
     finally:
         interp._int_level = prev
@@ -343,7 +362,7 @@ def _fire(interp, ih, hargs):
         return T.False_()
     if ih.nth(4).value <= getattr(interp, "_int_level", 0):
         interp.__dict__.setdefault("_int_queue", []).append((ih, hargs))
-        return T.Atom("T")                       # queued; runs when level drops
+        return T.Atom("T")  # queued; runs when level drops
     _run_handlers(interp, ih, hargs)
     return T.Atom("T")
 
@@ -363,37 +382,49 @@ def s_interrupt(interp, args):
 # defined points" -- here, at the EVAL poll below and during SLEEP/HANG waits.
 # A timer is {name, interval, next, repeat}; when due it enqueues an occurrence.
 
+
 def _arm(interp):
     # _int_armed gates the throttled EVAL poll, which delivers only the
     # poll-driven sources (timers, IPC, GC, input BLOCK).  "CHAR" is NOT
     # poll-delivered -- it is handled in env._after_input off _char_armed -- so it
     # must not arm the poll (else the appendix-5 init CHAR handler would leave the
     # poll on for every program, for a source the poll never services).
-    interp._int_armed = (len(getattr(interp, "_int_timers", ()))
-                         + (1 if getattr(interp, "_ipc", None) else 0)
-                         + (1 if getattr(interp, "_gc_cb", None) else 0)
-                         + (1 if getattr(interp, "_block_armed", False) else 0)
-                         # a live terminal: the poll checks it for typed interrupt
-                         # characters (^S/^O/^G) during a running eval (ch1.2).  Only
-                         # interactive sessions set _tty_fd, so batch/tests pay nothing.
-                         + (1 if getattr(interp, "_tty_fd", None) is not None else 0))
+    interp._int_armed = (
+        len(getattr(interp, "_int_timers", ()))
+        + (1 if getattr(interp, "_ipc", None) else 0)
+        + (1 if getattr(interp, "_gc_cb", None) else 0)
+        + (1 if getattr(interp, "_block_armed", False) else 0)
+        # a live terminal: the poll checks it for typed interrupt
+        # characters (^S/^O/^G) during a running eval (ch1.2).  Only
+        # interactive sessions set _tty_fd, so batch/tests pay nothing.
+        + (1 if getattr(interp, "_tty_fd", None) is not None else 0)
+    )
 
 
 def _add_timer(interp, name, interval, repeat):
     import time
+
     timers = interp.__dict__.setdefault("_int_timers", [])
-    timers[:] = [t for t in timers if t["name"] != name]      # one per name
+    timers[:] = [t for t in timers if t["name"] != name]  # one per name
     if interval is not None:
-        timers.append({"name": name, "interval": float(interval),
-                       "next": time.monotonic() + float(interval), "repeat": repeat})
+        timers.append(
+            {
+                "name": name,
+                "interval": float(interval),
+                "next": time.monotonic() + float(interval),
+                "repeat": repeat,
+            }
+        )
     _arm(interp)
 
 
 def _poll(interp):
     """Check timers/IPC and deliver any due/queued interrupts (a safe poll point)."""
     import time
+
     if getattr(interp, "_ipc", None):
         from . import ipc
+
         ipc.drain_ipc(interp)
     if getattr(interp, "_gc_pending", None):
         _drain_gc(interp)
@@ -423,8 +454,9 @@ def _drain_tty(interp):
     fd = getattr(interp, "_tty_fd", None)
     if fd is None:
         return
-    import select
     import os
+    import select
+
     try:
         if not select.select([fd], [], [], 0)[0]:
             return
@@ -441,7 +473,7 @@ def _drain_tty(interp):
     pushback = interp.__dict__.setdefault("_tty_pushback", [])
     for c in data.decode("latin-1"):
         if c in active and _is(ih, "IHEADER") and ih.nth(2).value == 0:
-            _fire(interp, ih, [T.Character(c), ch])     # may abort (QUITTER)
+            _fire(interp, ih, [T.Character(c), ch])  # may abort (QUITTER)
         else:
             pushback.append(c)
 
@@ -451,7 +483,7 @@ def poll_hook(interp):
     _poll(interp)
 
 
-_ev._int_poll = poll_hook        # install the EVAL poll hook (no-op until armed)
+_ev._int_poll = poll_hook  # install the EVAL poll hook (no-op until armed)
 
 
 @subr("REALTIMER")
@@ -474,6 +506,7 @@ def s_runtimer(interp, args):
     returns the seconds left or #FALSE () (ch21.8.14).  pymdl approximates run
     time with elapsed wall time."""
     import time
+
     if not args:
         for t in getattr(interp, "_int_timers", ()):
             if t["name"] == "RUNT":
@@ -486,6 +519,7 @@ def s_runtimer(interp, args):
 # --- READ/WRITE monitors (ch21.8.9): fire when a monitored slot is used --------
 # A monitor is set via a locative `which`; we key the slot so the read/write hooks
 # (eval._apply_index and the NTH/PUT subrs) can find it.  These cannot be queued.
+
 
 def _loc_key(loc):
     if not isinstance(loc, T.Locative):
@@ -505,7 +539,7 @@ def _register_monitor(interp, name, which, ih):
         return
     reg = "_rmon" if name == "READ" else "_wmon"
     interp.__dict__.setdefault(reg, {})[key] = ih
-    if key[0] == "l":            # an LVAL-stack monitor: arm the cheap SET/LVAL hook
+    if key[0] == "l":  # an LVAL-stack monitor: arm the cheap SET/LVAL hook
         interp.__dict__[reg + "_lval"] = True
 
 
@@ -521,7 +555,7 @@ def _fire_unqueued(interp, ih, hargs):
 
 def _frame_obj(interp, opname):
     f = T.Atom(opname)
-    f.type_name = "FRAME"                         # a stand-in #FRAME naming the op
+    f.type_name = "FRAME"  # a stand-in #FRAME naming the op
     return f
 
 
@@ -596,10 +630,12 @@ def monitor_setlval(interp, name, newval):
 # --- input-driven sources: BLOCKED / UNBLOCKED (ch21.8.7-8) ----------------
 # Called from env._read_line around a real (blocking) terminal read.
 
+
 def on_input_block(interp):
     ih = _find_ih(interp, T.String("BLOCKED"))
     if _is(ih, "IHEADER") and ih.nth(2).value == 0:
         from .process import _current
+
         _fire(interp, ih, [_current(interp)])
 
 
@@ -615,7 +651,7 @@ def on_input_unblock(interp):
 # fire "CHAR" (char, channel) for each, and omit them from the stream (the
 # manual: the interrupting character "is omitted from the input stream").
 
-_DEFAULT_ACTIVE = "\x07\x13\x0f"                 # ^G ^S ^O (ch21.8.1 initial set)
+_DEFAULT_ACTIVE = "\x07\x13\x0f"  # ^G ^S ^O (ch21.8.1 initial set)
 
 
 @subr("ACTIVATE-CHARS")
@@ -642,14 +678,16 @@ def s_quitter(interp, args):
     the current error/LISTEN level, not an abort to level 1.  ^G is the
     *error-like* interrupt: it enters a nested LISTEN level (ch16.7)."""
     c = args[0].ch if args and isinstance(args[0], T.Character) else ""
-    if c in ("\x13", "\x0f"):                     # ^S / ^O: <ERRET T .LERR>
+    if c in ("\x13", "\x0f"):  # ^S / ^O: <ERRET T .LERR>
         from .builtins2 import s_erret
-        from .control import _top_frame, _frame_obj
+        from .control import _frame_obj, _top_frame
+
         return s_erret(interp, [T.Atom("T"), _frame_obj(_top_frame(interp))])
-    if c == "\x07":                               # ^G: recoverable interrupt (ch1.2)
+    if c == "\x07":  # ^G: recoverable interrupt (ch1.2)
         # enter a nested LISTEN level; when <ERRET value> (or end of input) exits it,
         # this handler returns and the interrupted evaluation RESUMES from here.
         from .builtins2 import _error_level
+
         _error_level(interp, [], is_error=False)
     return T.False_()
 
@@ -675,15 +713,18 @@ def on_input_chars(interp, line):
 
 # --- GC source (ch21.8.4): Python's gc, surfaced as the MDL "GC" interrupt ----
 
+
 def _gc_callback_factory(interp):
     def _cb(phase, info):
-        if phase == "stop":                      # just after a Python collection
+        if phase == "stop":  # just after a Python collection
             interp.__dict__.setdefault("_gc_pending", []).append(info)
+
     return _cb
 
 
 def _arm_gc(interp):
     import gc
+
     if getattr(interp, "_gc_cb", None) is None:
         cb = _gc_callback_factory(interp)
         interp._gc_cb = cb
@@ -692,6 +733,7 @@ def _arm_gc(interp):
 
 def _disarm_gc(interp):
     import gc
+
     cb = getattr(interp, "_gc_cb", None)
     if cb is not None:
         try:
@@ -709,7 +751,7 @@ def _drain_gc(interp):
     pend.clear()
     ih = _find_ih(interp, T.String("GC"))
     if _is(ih, "IHEADER"):
-        for _ in range(n):                       # (seconds, cause, initiator) ch21.8.4
+        for _ in range(n):  # (seconds, cause, initiator) ch21.8.4
             _fire(interp, ih, [T.Float(0.0), T.Fix(0), T.Atom("GC")])
 
 
@@ -732,8 +774,9 @@ def s_dismiss(interp, args):
     which stops the rest of the handler action list (ch21.3)."""
     val = args[0] if args else T.False_()
     if len(args) > 1 and args[1] is not None and not T.is_false(args[1]):
-        from .builtins2 import _resolve_frame, _error_frames
         from ..env import ErretTransfer, ReturnTransfer
+        from .builtins2 import _error_frames, _resolve_frame
+
         act = _resolve_frame(interp, args[1])
         if act is not None:
             if len(args) > 2 and isinstance(args[2], T.Fix):
@@ -742,14 +785,19 @@ def s_dismiss(interp, args):
             raise (ErretTransfer if act in errs else ReturnTransfer)(act, val)
     from ..env import DismissTransfer
     from .type_ops import _shallow_copy
-    dval = _shallow_copy(val).chtype("DISMISS") if hasattr(val, "chtype") \
+
+    dval = (
+        _shallow_copy(val).chtype("DISMISS")
+        if hasattr(val, "chtype")
         else T.Atom("DISMISS").chtype("DISMISS")
+    )
     if getattr(interp, "_in_handler", 0):
-        raise DismissTransfer(dval)     # exits the handler application (ch21.7.3)
+        raise DismissTransfer(dval)  # exits the handler application (ch21.7.3)
     return dval
 
 
 # --- waiting (ch21.10) -----------------------------------------------------
+
 
 def _wait(interp, deadline, pred):
     """Wait until *deadline* (monotonic, or None=forever), polling emulated

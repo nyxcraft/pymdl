@@ -18,6 +18,7 @@ and is skipped like any other un-runnable form.  Hosts that used to carry an
 ``ASM_OPS`` mnemonic table and a ``TITLE``/``END`` state machine can delete both
 and call this instead.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -47,8 +48,10 @@ class LoadReport:
         self.last = None
 
     def __repr__(self) -> str:
-        return (f"<LoadReport ok={self.ok}/{self.total} asm={self.asm} "
-                f"parse_skipped={self.parse_skipped} routines={self.routines}>")
+        return (
+            f"<LoadReport ok={self.ok}/{self.total} asm={self.asm} "
+            f"parse_skipped={self.parse_skipped} routines={self.routines}>"
+        )
 
 
 def _head(form):
@@ -59,8 +62,16 @@ def _head(form):
     return None
 
 
-def load_source(interp, text=None, *, path=None, fload=True, skip_assembly=True,
-                skip_heads=frozenset(), redefine=True) -> LoadReport:
+def load_source(
+    interp,
+    text=None,
+    *,
+    path=None,
+    fload=True,
+    skip_assembly=True,
+    skip_heads=frozenset(),
+    redefine=True,
+) -> LoadReport:
     """Load MDL source ``text`` (or the file at ``path``) into ``interp`` resiliently.
 
     ``fload`` selects how ``%`` (read-eval) and in-source ``<FLOAD>`` are timed:
@@ -92,36 +103,38 @@ def load_source(interp, text=None, *, path=None, fload=True, skip_assembly=True,
 
     def handle(form):
         head = _head(form)
-        if skip_assembly and head == "TITLE":     # (re)start an assembly routine
-            in_asm[0] = True                      # a block may hold several <TITLE>s
-            report.asm += 1                       # before a single closing <END>
+        if skip_assembly and head == "TITLE":  # (re)start an assembly routine
+            in_asm[0] = True  # a block may hold several <TITLE>s
+            report.asm += 1  # before a single closing <END>
             items = getattr(form, "items", None)
             if items and len(items) > 1 and isinstance(items[1], T.Atom):
                 report.routines.append(items[1].name)
             return
-        if skip_assembly and in_asm[0]:           # inside a <TITLE>..<END> block
+        if skip_assembly and in_asm[0]:  # inside a <TITLE>..<END> block
             report.asm += 1
             if head == "END":
                 in_asm[0] = False
             return
-        if head in skip_heads:                    # host policy: drop, don't count
+        if head in skip_heads:  # host policy: drop, don't count
             return
         report.total += 1
         try:
             report.last = _ev.evaluate(interp, form)
             report.ok += 1
         except Exception:
-            pass                                  # resilient: skip, keep loading
+            pass  # resilient: skip, keep loading
 
     ctx = redefine_allowed(interp) if redefine else _nullctx()
     with ctx:
         if not fload:
             from . import read_all
+
             for form in read_all(text):
                 handle(form)
             return report
         # fload: interleave read + eval so read-time % sees prior forms' effects
         from .reader import Reader
+
         r = Reader(text, interp)
         n = len(text)
         while True:
@@ -134,14 +147,14 @@ def load_source(interp, text=None, *, path=None, fload=True, skip_assembly=True,
             start = r.i
             try:
                 form = r.read()
-            except Exception:                     # unparseable -> resync to next form
+            except Exception:  # unparseable -> resync to next form
                 nxt = text.find("\n<", start + 1)
                 if nxt < 0:
                     break
                 r.i = nxt + 1
                 report.parse_skipped += 1
                 continue
-            if not hasattr(form, "type_name"):    # read-time %%form side effect
+            if not hasattr(form, "type_name"):  # read-time %%form side effect
                 continue
             handle(form)
     return report

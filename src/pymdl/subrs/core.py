@@ -3,12 +3,12 @@
 Full OBLIST machinery (LOOKUP/INSERT/MOBLIST) arrives in Phase 3; these are the
 pieces the manual examples and basic programs need now.
 """
+
 from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
 from .registry import subr
-
 
 
 def _argerr(err, who):

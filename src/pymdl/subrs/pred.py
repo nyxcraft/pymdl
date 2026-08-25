@@ -4,6 +4,7 @@ NOT TYPE? APPLICABLE? ASSIGNED? GASSIGNED?.
 MDL truth: only FALSE-typed values are false.  Predicates return the atom T for
 true and ``#FALSE ()`` for false.
 """
+
 from __future__ import annotations
 
 from .. import types as T
@@ -38,8 +39,7 @@ def eq_exact(a, b):
         # CUP's ADDIT walks compiled instructions replacing every <==? <1 .X>
         # .SC> with the slot's offset, and if a literal 1 matched the SCL *1*
         # it was replacing, it rewrote the instruction's base expression.
-        return (type(a) is type(b) and a.type_name == b.type_name
-                and _value(a) == _value(b))
+        return type(a) is type(b) and a.type_name == b.type_name and _value(a) == _value(b)
     if isinstance(a, T.Atom) and isinstance(b, T.Atom):
         # ==? compares the whole pair (TYPE + value), so an atom CHTYPEd to a
         # different TYPE is NOT ==? to the original or to a differently-typed copy
@@ -56,21 +56,23 @@ def eq_exact(a, b):
     # same backing container, same key/index -- so e.g. <LLOC X F1> and
     # <LLOC X F2> compare equal when they reference the same binding (FRLVAL).
     if isinstance(a, T.Locative) and isinstance(b, T.Locative):
-        return (a.kind == b.kind and a.container is b.container and a.key == b.key)
+        return a.kind == b.kind and a.container is b.container and a.key == b.key
     # structures are ==? when they are the same pointer: same backing store at
     # the same offset (two REST/BACK views of one structure compare equal)
-    if (isinstance(a, (T._Seq, T.String)) and type(a) is type(b)):
-        if (a.store is b.store and a.offset == b.offset
-                and a.type_name == b.type_name):
+    if isinstance(a, (T._Seq, T.String)) and type(a) is type(b):
+        if a.store is b.store and a.offset == b.offset and a.type_name == b.type_name:
             return True
         # 8.2.2 / appendix-1: empty objects of PRIMTYPE LIST (and no other
         # structured PRIMTYPE) are ==? if their TYPEs match -- an empty LIST's
         # pointer is 0, so the bit patterns are identical.  Empty arrays
         # (VECTOR/UVECTOR/STRING/BYTES) each have a distinct header, so two
         # separately-created empty ones are NOT ==?.
-        return (a.primtype == T.LIST_PT
-                and a.type_name == b.type_name
-                and _struc_len(a) == 0 and _struc_len(b) == 0)
+        return (
+            a.primtype == T.LIST_PT
+            and a.type_name == b.type_name
+            and _struc_len(a) == 0
+            and _struc_len(b) == 0
+        )
     return False
 
 
@@ -162,7 +164,7 @@ def s_orp(interp, args):
         result = a
         if not T.is_false(a):
             return a
-    return result                            # the last FALSE seen (the 55)
+    return result  # the last FALSE seen (the 55)
 
 
 @subr("TYPE?")
@@ -176,7 +178,7 @@ def s_typep(interp, args):
 
 @subr("APPLICABLE?")
 def s_applicablep(interp, args):
-    return mdl_bool(T.is_applicable_form(args[0]))      # a FIX is applicable (8.2.4)
+    return mdl_bool(T.is_applicable_form(args[0]))  # a FIX is applicable (8.2.4)
 
 
 @subr("ASSIGNED?")
@@ -184,11 +186,13 @@ def s_assignedp(interp, args):
     a = args[0]
     if not isinstance(a, T.Atom):
         raise MDLError("ASSIGNED? needs an ATOM", a)
-    if getattr(interp, "_rmon_lval", False):     # ch21.8.9: ASSIGNED? is a read reference
+    if getattr(interp, "_rmon_lval", False):  # ch21.8.9: ASSIGNED? is a read reference
         from .interrupts import monitor_lval
+
         monitor_lval(interp, a.name, "ASSIGNED?")
-    if len(args) > 1:                            # 9.7.1: <ASSIGNED? atom env>
+    if len(args) > 1:  # 9.7.1: <ASSIGNED? atom env>
         from .. import eval as _ev
+
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
             return mdl_bool(interp.assigned_in_env(a.name, t, owner=ow))
@@ -198,8 +202,7 @@ def s_assignedp(interp, args):
         # SECOND-ARG-WRONG-TYPE ASSIGNED?, where pymdl answered T.  The same
         # rule EVAL already had (control.py).
         e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("ASSIGNED?"))
-        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"),
-                       T.Atom("ASSIGNED?")]
+        e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("ASSIGNED?")]
         raise e
     return mdl_bool(interp.assigned(a.name))
 

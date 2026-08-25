@@ -7,14 +7,15 @@ serve through the CLR;/BTB;/MUDDLE; filespec fallback, and a real
 compiled tool (MUDBUG;FR& NBIN, the 1975 frame printer) runs end to end
 over the bridged FRAME/ARGS/FUNCT/FLATSIZE internals.
 """
+
 import io
 import os
 
 import pytest
+from eradata import ARCHIVE
 
 import pymdl
 from pymdl.printer import unparse
-from eradata import ARCHIVE
 
 _CORPUS = os.path.join(ARCHIVE, "7005458")
 
@@ -22,8 +23,8 @@ _CORPUS = os.path.join(ARCHIVE, "7005458")
 def _session(tmp_path):
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
-    ip._file_root = str(tmp_path)         # an EMPTY root: PYMDL_PDP10_DATA
-    return ip, lambda s: unparse(pymdl.evaluate_str(s, ip))   # supplies them
+    ip._file_root = str(tmp_path)  # an EMPTY root: PYMDL_PDP10_DATA
+    return ip, lambda s: unparse(pymdl.evaluate_str(s, ip))  # supplies them
 
 
 # The helpers are spread over several tapes -- MUDDLE; on 9006255, CLR; on
@@ -31,8 +32,7 @@ def _session(tmp_path):
 # to be vendored into the package, which made the test unconditional; era
 # material is no longer copied into the tree at all (a Python MDL ships Python
 # and MDL), so the test asks an archive for them and skips when there is none.
-_HELPER_ROOTS = [os.path.join(ARCHIVE, t)
-                 for t in ("9006255", "9006260", "7005401")]
+_HELPER_ROOTS = [os.path.join(ARCHIVE, t) for t in ("9006255", "9006260", "7005401")]
 
 
 def test_era_helpers_run_from_an_archive(tmp_path, monkeypatch):
@@ -80,8 +80,8 @@ def test_compiled_frame_printer_runs():
     ip.out = buf = io.StringIO()
     ip.input_lines = ["<FR&>", "<ERRET 7>"]
     ev("<DEFINE G (X) <* 3 <+ .X 1>>>")
-    assert ev("<G a>") == "21"                  # the + returns 7, * 3
-    rows = [l for l in buf.getvalue().splitlines() if l[:1].isdigit()]
+    assert ev("<G a>") == "21"  # the + returns 7, * 3
+    rows = [ln for ln in buf.getvalue().splitlines() if ln[:1].isdigit()]
     # TWO tabs where the name is short enough that the first lands ON column
     # 8, one where it does not -- the binary's own <CAIL AC2, 15> rule.  The
     # 55 prints exactly this (cat -A on the live image, 2026-08-17):
@@ -126,6 +126,7 @@ def test_sweep_named_services_registered():
     # which now loads through its code and comes up live) and CCHUTY
     # (LIBRM1;CALTOP FBIN, now past the machine level)
     import pymdl.pdp10 as P
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     m = P._machine_for(ip)
@@ -139,6 +140,7 @@ def test_caltop_stops_mdl_level_not_machine_level():
     # logic (an out-of-range structure op in its environment), NOT an
     # unimplemented instruction/service
     from pymdl.env import MDLError
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = os.path.join(ARCHIVE, "9006255")
@@ -182,8 +184,10 @@ def test_compiled_debugr_loads():
 # material).  mdl/mdllib is the library the setup step builds -- gitignored,
 # every file in it a copy of a source that lives elsewhere -- so it has no
 # provenance to record and tools/mdl_manifest.py skips it for the same reason.
-_MANIFESTS = [("src/pymdl/mdl", "MANIFEST.tsv", ("mdllib",)),
-              ("tests/data/era", "MANIFEST.tsv", ())]
+_MANIFESTS = [
+    ("src/pymdl/mdl", "MANIFEST.tsv", ("mdllib",)),
+    ("tests/data/era", "MANIFEST.tsv", ()),
+]
 
 
 def _rows(root, name):
@@ -205,8 +209,7 @@ def _rows(root, name):
 
 
 @pytest.mark.parametrize("rel,name,built", _MANIFESTS)
-def test_manifest_describes_every_file_and_every_file_matches(
-        rel, name, built):
+def test_manifest_describes_every_file_and_every_file_matches(rel, name, built):
     """No file drifts from its row, and no file is missing a row.
 
     Both directions matter.  A changed file with a stale sha is a quiet edit
@@ -215,8 +218,8 @@ def test_manifest_describes_every_file_and_every_file_matches(
     from.
     """
     import hashlib
-    root = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), rel)
+
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), rel)
     rows = _rows(root, name)
     assert rows, "%s/%s is empty" % (rel, name)
     listed = {}
@@ -227,7 +230,7 @@ def test_manifest_describes_every_file_and_every_file_matches(
             bad.append("%s: in the manifest, not in the tree" % f)
             continue
         listed[os.path.normpath(full)] = True
-        got = hashlib.sha1(open(full, "rb").read()).hexdigest()[:len(sha)]
+        got = hashlib.sha1(open(full, "rb").read()).hexdigest()[: len(sha)]
         if got != sha:
             bad.append("%s: sha %s, manifest says %s" % (f, got, sha))
     for dirpath, dirs, files in os.walk(root):
@@ -237,6 +240,5 @@ def test_manifest_describes_every_file_and_every_file_matches(
                 continue
             full = os.path.normpath(os.path.join(dirpath, fn))
             if full not in listed:
-                bad.append("%s: in the tree, no manifest row"
-                           % os.path.relpath(full, root))
+                bad.append("%s: in the tree, no manifest row" % os.path.relpath(full, root))
     assert not bad, "\n".join(sorted(bad))

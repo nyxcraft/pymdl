@@ -21,18 +21,19 @@ What lands here is what LOADS, not the raw tape file:
 
 Run from the repo root:  PYTHONPATH=src python tools/import_compiler_source.py
 """
+
 import hashlib
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import era_compiler as EC
 
-DEST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "src", "pymdl", "mdl", "compil")
+DEST = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "pymdl", "mdl", "compil"
+)
 
 
 def main():
@@ -44,8 +45,7 @@ def main():
             if not os.path.isfile(src):
                 print("  MISSING (rebuild) %s" % module)
                 continue
-            text = header + open(src, encoding="latin-1",
-                                 errors="replace").read() + trailer
+            text = header + open(src, encoding="latin-1", errors="replace").read() + trailer
             note = "composed: header + %s + trailer" % os.path.basename(src)
         else:
             src = EC._source_for(module)
@@ -57,24 +57,40 @@ def main():
         out = os.path.join(DEST, module + ".mud")
         with open(out, "w", encoding="latin-1") as fh:
             fh.write(text)
-        rows.append((module + ".mud", src.replace(os.path.expanduser("~"), "~"),
-                     hashlib.sha1(text.encode("latin-1")).hexdigest()[:12], note))
+        rows.append(
+            (
+                module + ".mud",
+                src.replace(os.path.expanduser("~"), "~"),
+                hashlib.sha1(text.encode("latin-1")).hexdigest()[:12],
+                note,
+            )
+        )
         n += 1
 
     # the converted helpers: MDL that stands in for a binary (see era_compiler)
-    for leaf, name in (("popwr2.fbin", "popwr2"), ("atosq.nbin", "atosq"),
-                       ("nt.nbin", "nt"), ("mudref.nbin", "mudref"),
-                       ("assem.fbin", "assem"), ("primhk.nbin", "primhk"),
-                       ("connect-dir.nbin", "connect-dir")):
+    for leaf, name in (
+        ("popwr2.fbin", "popwr2"),
+        ("atosq.nbin", "atosq"),
+        ("nt.nbin", "nt"),
+        ("mudref.nbin", "mudref"),
+        ("assem.fbin", "assem"),
+        ("primhk.nbin", "primhk"),
+        ("connect-dir.nbin", "connect-dir"),
+    ):
         text = EC._helper_source(leaf)
         if not text:
             continue
         out = os.path.join(DEST, name + ".mud")
         with open(out, "w", encoding="latin-1") as fh:
             fh.write(text)
-        rows.append((name + ".mud", "helper for " + leaf,
-                     hashlib.sha1(text.encode("latin-1")).hexdigest()[:12],
-                     "stands in for the era binary"))
+        rows.append(
+            (
+                name + ".mud",
+                "helper for " + leaf,
+                hashlib.sha1(text.encode("latin-1")).hexdigest()[:12],
+                "stands in for the era binary",
+            )
+        )
         n += 1
 
     # (the manifest is no longer written here: run tools/mdl_manifest.py,

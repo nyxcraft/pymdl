@@ -27,19 +27,37 @@ ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT for every later form, and a form that
 crashes pymdl kills its listener for the rest of the batch.  Eight forms per
 run is comfortable.
 """
+
 import os
 import re
 import sys
 
-DOC = os.path.join(os.path.dirname(__file__), "..", "..",
-                   "docs", "mdl", "appendix-2-predefined-subroutines.md")
+DOC = os.path.join(
+    os.path.dirname(__file__), "..", "..", "docs", "mdl", "appendix-2-predefined-subroutines.md"
+)
 
 # a value of each broad shape, to stand in the argument slots
-GOOD = {"STRUCTURED": "'(1 2)", "STRING": '"AB"', "FIX": "1", "ATOM": "FOO",
-        "CHANNEL": ",OUTCHAN", "OBLIST": "<ROOT>", "ANY": "1", "LIST": "'(1)"}
+GOOD = {
+    "STRUCTURED": "'(1 2)",
+    "STRING": '"AB"',
+    "FIX": "1",
+    "ATOM": "FOO",
+    "CHANNEL": ",OUTCHAN",
+    "OBLIST": "<ROOT>",
+    "ANY": "1",
+    "LIST": "'(1)",
+}
 # ... and one of the WRONG shape for each
-BAD = {"STRUCTURED": "5", "STRING": "5", "FIX": '"A"', "ATOM": "5",
-       "CHANNEL": "5", "OBLIST": "5", "ANY": None, "LIST": "5"}
+BAD = {
+    "STRUCTURED": "5",
+    "STRING": "5",
+    "FIX": '"A"',
+    "ATOM": "5",
+    "CHANNEL": "5",
+    "OBLIST": "5",
+    "ANY": None,
+    "LIST": "5",
+}
 
 _SIG = re.compile(r"^([A-Z][A-Z0-9?!*/+=<>&-]*) \((.*)\)$", re.M)
 # the #DECL that follows a signature carries the REAL types:
@@ -54,8 +72,7 @@ def _decl_kinds(block):
     out = {}
     for name, ty in _DECL.findall(block):
         t = ty.upper()
-        for key in ("STRUCTURED", "STRING", "CHANNEL", "OBLIST", "ATOM",
-                    "LIST", "FIX"):
+        for key in ("STRUCTURED", "STRING", "CHANNEL", "OBLIST", "ATOM", "LIST", "FIX"):
             if key in t:
                 out[name.upper()] = key
                 break
@@ -80,13 +97,12 @@ def _kind(name, decls=None):
 def signatures(text):
     for m in _SIG.finditer(text):
         name, arglist = m.group(1), m.group(2)
-        block = text[m.end():text.find("```", m.end())]   # the #DECL, if any
+        block = text[m.end() : text.find("```", m.end())]  # the #DECL, if any
         decls = _decl_kinds(block)
         req, seen_opt = [], False
         for tok in arglist.split():
             tok = tok.strip('()"')
-            if tok in ("OPTIONAL", "TUPLE", "ARGS", "AUX", "EXTRA", "CALL",
-                       "BIND", "VALUE"):
+            if tok in ("OPTIONAL", "TUPLE", "ARGS", "AUX", "EXTRA", "CALL", "BIND", "VALUE"):
                 seen_opt = True
                 continue
             if not seen_opt and tok:
@@ -98,18 +114,15 @@ def forms(name, req, decls=None):
     """[(form, kind)] -- kind is "arity:N" (N = the arity the 55 must want) or
     "pos:I:SHAPE" (argument I should be SHAPE)."""
     out = []
-    if req:                                   # arity: one argument short
+    if req:  # arity: one argument short
         args = " ".join(GOOD[_kind(a, decls)] for a in req[:-1])
-        out.append(("<%s%s>" % (name, (" " + args) if args else ""),
-                    "arity:%d" % len(req)))
-    for i, a in enumerate(req):               # one wrong type per position
+        out.append(("<%s%s>" % (name, (" " + args) if args else ""), "arity:%d" % len(req)))
+    for i, a in enumerate(req):  # one wrong type per position
         shape = _kind(a, decls)
         if BAD[shape] is None:
             continue
-        parts = [BAD[shape] if j == i else GOOD[_kind(b, decls)]
-                 for j, b in enumerate(req)]
-        out.append(("<%s %s>" % (name, " ".join(parts)),
-                    "pos:%d:%s" % (i, shape)))
+        parts = [BAD[shape] if j == i else GOOD[_kind(b, decls)] for j, b in enumerate(req)]
+        out.append(("<%s %s>" % (name, " ".join(parts)), "pos:%d:%s" % (i, shape)))
     return out
 
 
@@ -117,21 +130,59 @@ def forms(name, req, decls=None):
 # collect, purify, touch the network, or step the interpreter.  A single one
 # of these mid-battery costs the whole run, so the generator skips them and
 # they must be probed by hand if they are ever wanted.
-SKIP = {"QUIT", "LOGOUT", "SAVE", "RESTORE", "HANG", "SLEEP", "GC", "SUICIDE",
-        "VALRET", "FREEZE", "PURIFY", "BLOAT", "BLOAT-STAT", "GC-DUMP",
-        "GC-READ", "GC-MON", "GC-MOND", "NETACC", "NETS", "NETSTATE", "SEND",
-        "SEND-WAIT", "IPC-ON", "IPC-OFF", "DEMSIG", "MAIN", "RESUME", "FSAVE",
-        "DISMISS", "QUITTER", "1STEP", "BREAK-SEQ", "FREE-RUN", "UNPURIFY",
-        "REPURE", "SET-PUR", "NOPURE", "IN-COLLECTION", "EXPAND", "MUDOBJ",
-        "IDBINIT", "SAV-BLOCK", "RESUMER",
-        # <SORT 1> leaves the 55 reporting ATTEMPT-TO-DEFER-UNDEFERABLE-
-        # INTERRUPT for every form after it, which costs the rest of the batch
-        "SORT"}
+SKIP = {
+    "QUIT",
+    "LOGOUT",
+    "SAVE",
+    "RESTORE",
+    "HANG",
+    "SLEEP",
+    "GC",
+    "SUICIDE",
+    "VALRET",
+    "FREEZE",
+    "PURIFY",
+    "BLOAT",
+    "BLOAT-STAT",
+    "GC-DUMP",
+    "GC-READ",
+    "GC-MON",
+    "GC-MOND",
+    "NETACC",
+    "NETS",
+    "NETSTATE",
+    "SEND",
+    "SEND-WAIT",
+    "IPC-ON",
+    "IPC-OFF",
+    "DEMSIG",
+    "MAIN",
+    "RESUME",
+    "FSAVE",
+    "DISMISS",
+    "QUITTER",
+    "1STEP",
+    "BREAK-SEQ",
+    "FREE-RUN",
+    "UNPURIFY",
+    "REPURE",
+    "SET-PUR",
+    "NOPURE",
+    "IN-COLLECTION",
+    "EXPAND",
+    "MUDOBJ",
+    "IDBINIT",
+    "SAV-BLOCK",
+    "RESUMER",
+    # <SORT 1> leaves the 55 reporting ATTEMPT-TO-DEFER-UNDEFERABLE-
+    # INTERRUPT for every form after it, which costs the rest of the batch
+    "SORT",
+}
 
 
 if __name__ == "__main__":
     argv = [a for a in sys.argv[1:] if a != "--meta"]
-    META = len(argv) != len(sys.argv[1:])     # --meta: also print subr and kind
+    META = len(argv) != len(sys.argv[1:])  # --meta: also print subr and kind
     want = {a.upper() for a in argv}
     text = open(DOC, encoding="utf-8").read()
     for name, req, decls in signatures(text):

@@ -6,11 +6,12 @@ one; when that channel is an OPENed write-file (see subrs/system.OPEN) the text
 is captured into the file's buffer and flushed on CLOSE.  This is what makes
 LOG-OUT / RECORD logging write real files.
 """
+
 from __future__ import annotations
 
 from .. import types as T
-from ..printer import unparse, princ
 from ..env import MDLError
+from ..printer import princ, unparse
 from .registry import subr
 
 
@@ -20,6 +21,7 @@ def eof_action(interp, ch, args, i):
     "the value ... used by default is a call to ERROR"; the CHANNEL has been
     CLOSEd by the time it is evaluated."""
     from .. import eval as _ev
+
     if len(args) > i:
         return _ev.evaluate(interp, args[i])
     routine = None
@@ -29,6 +31,7 @@ def eof_action(interp, ch, args, i):
         except Exception:
             routine = None
     from .system import s_close
+
     if ch is not None:
         try:
             s_close(interp, [ch])
@@ -103,7 +106,7 @@ def _track_column(ch, text):
         pass
 
 
-_CARET_KEEP = "\t\n\f\r"                    # format effectors pass through raw (11.4.2.3)
+_CARET_KEEP = "\t\n\f\r"  # format effectors pass through raw (11.4.2.3)
 
 
 def _caretize(text):
@@ -115,7 +118,7 @@ def _caretize(text):
     out = []
     for c in text:
         o = ord(c)
-        if o == 0x7f:
+        if o == 0x7F:
             out.append("^?")
         elif o < 0x20 and c not in _CARET_KEEP:
             out.append("^" + chr(o + 0x40))
@@ -157,35 +160,40 @@ def _transcripts(ch):
     items = getattr(slot, "items", None)
     if not items or getattr(slot, "type_name", None) != "LIST":
         return ()
-    return [c for c in items
-            if getattr(c, "type_name", None) == "CHANNEL" and c is not ch]
+    return [c for c in items if getattr(c, "type_name", None) == "CHANNEL" and c is not ch]
 
 
 def _emit(interp, text, explicit=None, display=False):
     out = _emit1(interp, text, explicit, display)
     for t in _transcripts(explicit if explicit is not None else _outchan(interp)):
-        _emit1(interp, text, t, display)      # the transcript copy
+        _emit1(interp, text, t, display)  # the transcript copy
     return out
 
 
 def _emit1(interp, text, explicit=None, display=False):
     # keep the output column current for PPRINT/COLUMN (the channel actually
     # written to; an explicit CHANNEL arg wins, else the active OUTCHAN)
-    _track_column(explicit if (explicit is not None
-                  and getattr(explicit, "type_name", "") == "CHANNEL")
-                  else _outchan(interp), text)
-    if explicit is not None and getattr(explicit, "_net_sock", None) is not None \
-            and getattr(explicit, "_net_mode", "") == "PRINT":
+    _track_column(
+        explicit
+        if (explicit is not None and getattr(explicit, "type_name", "") == "CHANNEL")
+        else _outchan(interp),
+        text,
+    )
+    if (
+        explicit is not None
+        and getattr(explicit, "_net_sock", None) is not None
+        and getattr(explicit, "_net_mode", "") == "PRINT"
+    ):
         try:
             explicit._net_sock.sendall(text.encode("latin-1"))
         except OSError:
             pass
         return
     if explicit is not None and getattr(explicit, "_int_write", None) is not None:
-        from .. import eval as _ev          # INT channel: hand each char to its fn
+        from .. import eval as _ev  # INT channel: hand each char to its fn
+
         for c in text:
-            _ev.apply_evaluated(interp, _int_fn(explicit, "_int_write"),
-                                [T.Character(c)])
+            _ev.apply_evaluated(interp, _int_fn(explicit, "_int_write"), [T.Character(c)])
         return
     ch = _write_chan(interp, explicit)
     if ch is None:
@@ -195,9 +203,9 @@ def _emit1(interp, text, explicit=None, display=False):
         # PRIN1-to-file round-trip unchanged.
         interp.out.write(text if display else _caretize(text))
         return
-    buf, pos = ch._wbuf, ch._wpos          # write at the channel's position
+    buf, pos = ch._wbuf, ch._wpos  # write at the channel's position
     if getattr(ch, "_binary", False) and "\n" in text:
-        text = text.replace("\n", "\r\n")   # era files are CRLF in-word
+        text = text.replace("\n", "\r\n")  # era files are CRLF in-word
     for c in text:
         if pos < len(buf):
             buf[pos] = c
@@ -213,8 +221,7 @@ def _sync_access(ch):
     (ch11's channel table) -- current with the read/write position.  DFL/UN-DFL
     record <17 chn> to remember where a function's text begins and ends."""
     try:
-        pos = ch._wpos if getattr(ch, "_wbuf", None) is not None \
-            else getattr(ch, "_filepos", 0)
+        pos = ch._wpos if getattr(ch, "_wbuf", None) is not None else getattr(ch, "_filepos", 0)
         if ch.length() >= 17:
             ch.set(17, T.Fix(pos))
     except Exception:
@@ -242,6 +249,7 @@ def _render(interp, fn, obj):
     """Render obj to text via fn (princ/unparse) with PRINTTYPE dispatch enabled --
     so a TYPE's custom print ``how`` runs (ch6.4.4).  Reentrant (saves/restores)."""
     from .. import printer as _P
+
     prev = _P._PRINT_INTERP
     _P._PRINT_INTERP = interp
     try:
@@ -263,9 +271,12 @@ _W36 = (1 << 36) - 1
 
 
 def _rsubr_with_code(obj):
-    return (getattr(obj, "type_name", None) in T._RSUBR_TYPES
-            and isinstance(obj, T._Seq) and obj.items
-            and getattr(obj.items[0], "type_name", None) == "CODE")
+    return (
+        getattr(obj, "type_name", None) in T._RSUBR_TYPES
+        and isinstance(obj, T._Seq)
+        and obj.items
+        and getattr(obj.items[0], "type_name", None) == "CODE"
+    )
 
 
 def _contains_rsubr_code(obj, depth=0):
@@ -273,8 +284,7 @@ def _contains_rsubr_code(obj, depth=0):
         return False
     if _rsubr_with_code(obj):
         return True
-    if isinstance(obj, T._Seq) and \
-            getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
+    if isinstance(obj, T._Seq) and getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
         return any(_contains_rsubr_code(x, depth + 1) for x in obj.items)
     return False
 
@@ -299,11 +309,9 @@ def _emit_nbin_obj(interp, obj, ch):
         # pad text to a fresh word, then one raw word of ^C + four spaces
         # with the flag bit.
         _nbin_pad(ch, " ")
-        ch._wbuf.append((3 << 29) | (0o40 << 22) | (0o40 << 15)
-                        | (0o40 << 8) | (0o40 << 1) | 1)
+        ch._wbuf.append((3 << 29) | (0o40 << 22) | (0o40 << 15) | (0o40 << 8) | (0o40 << 1) | 1)
         ch._wbuf.append(code.length())
-        ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36
-                        for x in code.items)
+        ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36 for x in code.items)
         ch._wpos = len(ch._wbuf)
         # the textual vector tail, code slot a 0 placeholder; reference-vector
         # items (%<TYPE-C ...> and kin) re-evaluate on READ, as in the era
@@ -311,25 +319,27 @@ def _emit_nbin_obj(interp, obj, ch):
         _emit(interp, _render(interp, unparse, tail), ch)
         _nbin_pad(ch, " ")
         from .assoc import getprop
+
         fx = getprop(interp, obj, T.Atom("RSUBR"))
         if fx is not None and isinstance(fx, T._Seq) and fx.items:
             ch._wbuf.append(fx.length() & _W36)
-            ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36
-                            for x in fx.items)
+            ch._wbuf.extend((x.value if isinstance(x, T.Fix) else 0) & _W36 for x in fx.items)
         else:
-            ch._wbuf.extend((1, 55))          # no fixups: length + release
+            ch._wbuf.extend((1, 55))  # no fixups: length + release
         ch._wpos = len(ch._wbuf)
         return
     tn = getattr(obj, "type_name", None)
-    if tn == "FORM" and isinstance(obj, T._Seq) and len(obj.items) == 2 \
-            and getattr(obj.items[0], "name", None) == "QUOTE":
+    if (
+        tn == "FORM"
+        and isinstance(obj, T._Seq)
+        and len(obj.items) == 2
+        and getattr(obj.items[0], "name", None) == "QUOTE"
+    ):
         _emit(interp, "'", ch)
         _emit_nbin_obj(interp, obj.items[1], ch)
         return
-    if isinstance(obj, T._Seq) and tn in ("FORM", "LIST", "VECTOR") \
-            and _contains_rsubr_code(obj):
-        op, cl = {"FORM": ("<", ">"), "LIST": ("(", ")"),
-                  "VECTOR": ("[", "]")}[tn]
+    if isinstance(obj, T._Seq) and tn in ("FORM", "LIST", "VECTOR") and _contains_rsubr_code(obj):
+        op, cl = {"FORM": ("<", ">"), "LIST": ("(", ")"), "VECTOR": ("[", "]")}[tn]
         _emit(interp, op, ch)
         for k, it in enumerate(obj.items):
             if k:
@@ -357,13 +367,11 @@ def _native_code_slot(obj, depth=0):
     # looked for the RSUBR wrapper never fired on the dump path
     if getattr(obj, "type_name", None) == "PYCODE":
         return getattr(obj, "name", "?")
-    if getattr(obj, "type_name", None) in T._RSUBR_TYPES \
-            and isinstance(obj, T._Seq) and obj.items:
+    if getattr(obj, "type_name", None) in T._RSUBR_TYPES and isinstance(obj, T._Seq) and obj.items:
         code = obj.items[0]
         if getattr(code, "type_name", None) == "PYCODE":
             return getattr(code, "name", "?")
-    if isinstance(obj, T._Seq) and \
-            getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
+    if isinstance(obj, T._Seq) and getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
         for x in obj.items:
             got = _native_code_slot(x, depth + 1)
             if got:
@@ -388,14 +396,16 @@ def _refuse_native_dump(interp, args):
     if ch is None:
         ch = _outchan(interp)
     if ch is None or getattr(ch, "_wbuf", None) is None:
-        return None                     # not a file write channel
+        return None  # not a file write channel
     name = _native_code_slot(args[0])
     if name is None:
         return None
     raise MDLError(
         "GROUP-DUMP: %s is compiled NATIVELY -- its code is a Python "
         "callable, not the code WORDS an NBIN carries.  Use FILE-COMPILE, "
-        "whose object file reloads into a working RSUBR." % name, args[0])
+        "whose object file reloads into a working RSUBR." % name,
+        args[0],
+    )
 
 
 def _nbin_print(interp, args, lead, trail):
@@ -403,9 +413,12 @@ def _nbin_print(interp, args, lead, trail):
     carries a compiled RSUBR and the channel is a binary write channel."""
     _refuse_native_dump(interp, args)
     ch = _chan_arg(args, 1)
-    if ch is not None and getattr(ch, "_binary", False) \
-            and getattr(ch, "_wbuf", None) is not None \
-            and _contains_rsubr_code(args[0]):
+    if (
+        ch is not None
+        and getattr(ch, "_binary", False)
+        and getattr(ch, "_wbuf", None) is not None
+        and _contains_rsubr_code(args[0])
+    ):
         if lead:
             _emit(interp, lead, ch)
         _emit_nbin_obj(interp, args[0], ch)
@@ -420,8 +433,7 @@ def s_princ(interp, args):
     # PRINC of a STRING is "display mode" (raw control chars, ch11.8); PRINC of a
     # CHARACTER or other object is non-display -> its control chars caret-note.
     display = getattr(args[0], "primtype", None) == T.STRING_PT
-    _emit(interp, _render(interp, princ, args[0]),
-          _chan_arg(args, 1, "PRINC"), display=display)
+    _emit(interp, _render(interp, princ, args[0]), _chan_arg(args, 1, "PRINC"), display=display)
     return args[0]
 
 
@@ -439,8 +451,7 @@ def s_print(interp, args):
     r = _nbin_print(interp, args, "\n", " ")
     if r is not None:
         return r
-    _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ",
-          _chan_arg(args, 1, "PRINT"))
+    _emit(interp, "\n" + _render(interp, unparse, args[0]) + " ", _chan_arg(args, 1, "PRINT"))
     return args[0]
 
 
@@ -470,7 +481,7 @@ def s_printstring(interp, args):
         s = T.String(princ(s))
     n = args[2].value if len(args) > 2 and isinstance(args[2], T.Fix) else len(s.value)
     out = s.value[:n]
-    _emit(interp, out, _chan_arg(args, 1), display=True)   # a STRING: display/raw
+    _emit(interp, out, _chan_arg(args, 1), display=True)  # a STRING: display/raw
     return T.Fix(len(out))
 
 
@@ -497,8 +508,8 @@ def _readstring_file(buf, ch, data, arg):
         return T.Fix(0)
     if isinstance(arg, T.Fix):
         take = min(arg.value, buflen, n - pos)
-        chunk = data[pos:pos + take]
-        ch._eof = take < arg.value          # ran out before the requested count
+        chunk = data[pos : pos + take]
+        ch._eof = take < arg.value  # ran out before the requested count
     elif isinstance(arg, T.String):
         breaks = set(arg.value)
         end = pos
@@ -506,12 +517,12 @@ def _readstring_file(buf, ch, data, arg):
         while end < n and (end - pos) < buflen:
             if data[end] in breaks:
                 found = True
-                break                        # stop AT the break char -- leave it in
-            end += 1                         # the input, and don't store it (ch11.4.1.2)
-        chunk = data[pos:end]                # excludes the break char
-        ch._eof = not found and end >= n     # EOF reached before a break char
+                break  # stop AT the break char -- leave it in
+            end += 1  # the input, and don't store it (ch11.4.1.2)
+        chunk = data[pos:end]  # excludes the break char
+        ch._eof = not found and end >= n  # EOF reached before a break char
     else:
-        chunk = data[pos:pos + min(buflen, n - pos)]
+        chunk = data[pos : pos + min(buflen, n - pos)]
         ch._eof = pos + len(chunk) >= n
     ch._filepos = pos + len(chunk)
     _sync_access(ch)
@@ -530,7 +541,7 @@ def _readstring_sty(buf, sty, arg):
         breaks = set(arg.value)
         take = 0
         while take < buflen and take < len(sty) and sty[take] not in breaks:
-            take += 1                        # stop AT the break char (left in input)
+            take += 1  # stop AT the break char (left in input)
     else:
         take = min(buflen, len(sty))
     chunk = "".join(sty[:take])
@@ -561,10 +572,11 @@ def s_readstring(interp, args):
     data = getattr(ch, "_filedata", None)
     if data is not None:
         eof_routine = args[3] if len(args) > 3 else None
-        if ch._filepos >= len(data):            # already at EOF: nothing to read
+        if ch._filepos >= len(data):  # already at EOF: nothing to read
             ch._eof = True
-            if eof_routine is not None:         # side effect / possible non-local exit
+            if eof_routine is not None:  # side effect / possible non-local exit
                 from .. import eval as _ev
+
                 _ev.evaluate(interp, eof_routine)
             return T.Fix(0)
         return _readstring_file(buf, ch, data, args[2] if len(args) > 2 else None)
@@ -572,9 +584,12 @@ def s_readstring(interp, args):
         # INT channel (ch11.9): pull characters from the source function until
         # the buffer fills, a break character arrives, or the EOF signal.
         from .. import eval as _ev
+
         arg = args[2] if len(args) > 2 else None
-        buflen = min(len(buf.value) if isinstance(buf, T.String) else 200,
-                     arg.value if isinstance(arg, T.Fix) else 10 ** 9)
+        buflen = min(
+            len(buf.value) if isinstance(buf, T.String) else 200,
+            arg.value if isinstance(arg, T.Fix) else 10**9,
+        )
         breaks = set(arg.value) if isinstance(arg, T.String) else set()
         got = []
         while len(got) < buflen:
@@ -606,7 +621,8 @@ def s_read(interp, args):
     OPENed file channel, parse the next object and advance past it; at EOF apply
     the eof-routine if given, else return #FALSE.  Otherwise read one object from
     the next line of TTY/scripted input."""
-    from ..reader import Reader, read as _read1
+    from ..reader import Reader
+
     # inside a read-table macro-character routine, <READ> continues from the
     # active reader's stream (ch17.1.3.1) -- e.g. <LIST COLON <READ>>
     ar = getattr(interp, "_active_reader", None)
@@ -620,23 +636,29 @@ def s_read(interp, args):
             cur = interp.lval("INCHAN") if interp.assigned("INCHAN") else None
         except Exception:
             cur = None
-        if getattr(cur, "_filedata", None) is not None \
-                or getattr(cur, "_int_read", None) is not None:
+        if (
+            getattr(cur, "_filedata", None) is not None
+            or getattr(cur, "_int_read", None) is not None
+        ):
             ch = cur
     # fullest call <READ channel eof-routine look-up read-table:vector> (ch11.3):
     # the 3rd arg is the OBLIST (or LIST of OBLISTs) to read against, the 4th a
     # VECTOR read-table to use for this call (ch17.1.3.1).
     rt = args[3] if len(args) > 3 and isinstance(args[3], T._Seq) else None
     lookup = args[2] if len(args) > 2 else None
-    path = None                                 # an explicit OBLIST path for this read
+    path = None  # an explicit OBLIST path for this read
     if lookup is not None and getattr(lookup, "type_name", "") == "OBLIST":
         path = T.List([lookup])
-    elif (isinstance(lookup, T._Seq) and getattr(lookup, "type_name", "") == "LIST"
-          and getattr(lookup, "items", None)):
+    elif (
+        isinstance(lookup, T._Seq)
+        and getattr(lookup, "type_name", "") == "LIST"
+        and getattr(lookup, "items", None)
+    ):
         path = lookup
     bound = False
-    if path is not None:                        # bind .OBLIST so atoms read intern there
-        interp.bind("OBLIST", path); bound = True
+    if path is not None:  # bind .OBLIST so atoms read intern there
+        interp.bind("OBLIST", path)
+        bound = True
     try:
         data = getattr(ch, "_filedata", None)
         if data is not None:
@@ -662,8 +684,8 @@ def s_read(interp, args):
                 obj = r.read()
                 if from_macro and getattr(obj, "type_name", None) == "SPLICE":
                     if not obj.items:
-                        continue                  # empty splice: read the next object
-                    obj = obj.items[0]            # non-empty: the first spliced object
+                        continue  # empty splice: read the next object
+                    obj = obj.items[0]  # non-empty: the first spliced object
                 # ch13: a top-level comment FOLLOWING the object is PUT on the
                 # CHANNEL (removed if none), so a reader can look for it after each
                 # READ.  Look ahead past trailing whitespace -- which consumes and
@@ -680,8 +702,9 @@ def s_read(interp, args):
                     r.i = after_obj
                 ch._filepos = r.i
                 _sync_access(ch)
+                from ..reader import _COMMENT_ATOM  # canonical, un-interned indicator
                 from .assoc import putprop
-                from ..reader import _COMMENT_ATOM   # canonical, un-interned indicator
+
                 putprop(interp, ch, _COMMENT_ATOM, r.top_comment)
                 return obj
         fn = _int_fn(ch, "_int_read")
@@ -690,11 +713,14 @@ def s_read(interp, args):
             # "several times per call", assembling text until one object parses
             # (attempted at whitespace boundaries) or the EOF signal arrives.
             from .. import eval as _ev
+
             acc = []
             if getattr(ch, "_int_peek", None) is not None:
-                acc.append(_int_char_str(ch._int_peek)); ch._int_peek = None
-            if getattr(ch, "_int_push", ""):     # text an earlier READ over-pulled
-                acc.append(ch._int_push); ch._int_push = ""
+                acc.append(_int_char_str(ch._int_peek))
+                ch._int_peek = None
+            if getattr(ch, "_int_push", ""):  # text an earlier READ over-pulled
+                acc.append(ch._int_push)
+                ch._int_push = ""
             while True:
                 c = _ev.apply_evaluated(interp, fn, [])
                 at_eof = _int_eof_char(c)
@@ -703,18 +729,17 @@ def s_read(interp, args):
                 text = "".join(acc)
                 if (at_eof or (acc and acc[-1] in " \t\n\r\x1b>)]}")) and text.strip():
                     try:
-                        r = Reader(text, interp, read_table=rt,
-                                   radix=chan_radix(ch))
+                        r = Reader(text, interp, read_table=rt, radix=chan_radix(ch))
                         obj = r.read()
                     except Exception:
                         if not at_eof:
-                            continue        # object still incomplete: keep pulling
+                            continue  # object still incomplete: keep pulling
                     else:
                         # whatever the parse did not consume belongs to the NEXT
                         # read -- "1<ESC>C 99" is 1, then C, then 99 on the 55,
                         # so the tail cannot be thrown away with the object
                         if r.i < len(text):
-                            ch._int_push = text[r.i:] + getattr(ch, "_int_push", "")
+                            ch._int_push = text[r.i :] + getattr(ch, "_int_push", "")
                         return obj
                 if at_eof:
                     return eof_action(interp, ch, args, 1)
@@ -722,8 +747,9 @@ def s_read(interp, args):
         if not line:
             return T.False_()
         # the console: .INCHAN's slot 18 is the input radix too (17.1)
-        tty = ch if ch is not None else (
-            interp.lval("INCHAN") if interp.assigned("INCHAN") else None)
+        tty = (
+            ch if ch is not None else (interp.lval("INCHAN") if interp.assigned("INCHAN") else None)
+        )
         return Reader(line, interp, read_table=rt, radix=chan_radix(tty)).read()
     finally:
         if bound:
@@ -767,15 +793,19 @@ def _read_char(interp, args, peek):
     # reader IS the channel, so .INCHAN during a read macro is the object being
     # read.  MUDHAK's `|` reader (CLR;MUDREF) does exactly this -- CILVAL of
     # INCHAN, then CNXTC1/CREDC1 on that channel pair.
-    if ch is not None and getattr(interp, "_active_reader", None) is not None \
-            and ch is _bound_chan(interp, "INCHAN"):
+    if (
+        ch is not None
+        and getattr(interp, "_active_reader", None) is not None
+        and ch is _bound_chan(interp, "INCHAN")
+    ):
         ch = None
     if ch is None:
         ar = getattr(interp, "_active_reader", None)
         if ar is not None:
-            if ar.i >= ar.n:                 # EOF: eof-routine if given, else #FALSE
+            if ar.i >= ar.n:  # EOF: eof-routine if given, else #FALSE
                 if len(args) > 1:
                     from .. import eval as _ev
+
                     return _ev.evaluate(interp, args[1])
                 return T.False_()
             c = ar.s[ar.i]
@@ -785,8 +815,10 @@ def _read_char(interp, args, peek):
         # 11.1.1.2: with no channel the input is .INCHAN -- a program that
         # binds it to a file reads characters from there
         cur = _bound_chan(interp, "INCHAN")
-        if any(getattr(cur, a, None) is not None
-               for a in ("_filedata", "_int_read", "_net_sock", "_sty")):
+        if any(
+            getattr(cur, a, None) is not None
+            for a in ("_filedata", "_int_read", "_net_sock", "_sty")
+        ):
             ch = cur
     sock = getattr(ch, "_net_sock", None)
     if sock is not None and getattr(ch, "_net_mode", "") == "READ":
@@ -796,38 +828,43 @@ def _read_char(interp, args, peek):
                 data = sock.recv(4096)
             except OSError:
                 data = b""
-            if not data:                     # connection closed -> EOF
+            if not data:  # connection closed -> EOF
                 if len(args) > 1:
                     from .. import eval as _ev
+
                     return _ev.evaluate(interp, args[1])
                 return T.False_()
-            buf = buf + data.decode("latin-1"); ch._netbuf = buf
+            buf = buf + data.decode("latin-1")
+            ch._netbuf = buf
         if not peek:
             ch._netpos = pos + 1
         return T.Character(buf[pos])
     fn = _int_fn(ch, "_int_read")
-    if fn is not None:                       # INT channel: a function yields chars
+    if fn is not None:  # INT channel: a function yields chars
         from .. import eval as _ev
+
         if peek and getattr(ch, "_int_peek", None) is not None:
             return ch._int_peek
         if not peek and getattr(ch, "_int_peek", None) is not None:
-            c = ch._int_peek; ch._int_peek = None; return c
+            c = ch._int_peek
+            ch._int_peek = None
+            return c
         push = getattr(ch, "_int_push", "")
-        if push:                             # text a previous READ over-pulled
+        if push:  # text a previous READ over-pulled
             if not peek:
                 ch._int_push = push[1:]
             return T.Character(push[0])
         c = _ev.apply_evaluated(interp, fn, [])
-        if _int_eof_char(c):                 # ch11.9: -1||^C (ITS) or -1||^Z (Tenex)
-            if len(args) > 1:                # end-of-file: the eof routine, if any
+        if _int_eof_char(c):  # ch11.9: -1||^C (ITS) or -1||^Z (Tenex)
+            if len(args) > 1:  # end-of-file: the eof routine, if any
                 return _ev.evaluate(interp, args[1])
             return T.False_()
         if peek:
             ch._int_peek = c
         return c
     sty = getattr(ch, "_sty", None)
-    if sty is not None:                      # STY pseudo-terminal (ch11.8)
-        if not sty:                          # no input queued -> FIX -1, not eof/block
+    if sty is not None:  # STY pseudo-terminal (ch11.8)
+        if not sty:  # no input queued -> FIX -1, not eof/block
             return T.Fix(-1)
         return T.Character(sty[0] if peek else sty.pop(0))
     data = getattr(ch, "_filedata", None)
@@ -870,8 +907,9 @@ def _is_terminal_chan(ch):
     """True if ch is the terminal input channel (no file/INT/NET backing) or None."""
     if ch is None:
         return True
-    return not any(getattr(ch, a, None) is not None
-                   for a in ("_filedata", "_int_read", "_net_sock"))
+    return not any(
+        getattr(ch, a, None) is not None for a in ("_filedata", "_int_read", "_net_sock")
+    )
 
 
 @subr("TYI")
@@ -882,30 +920,35 @@ def s_tyi(interp, args):
     explicit non-terminal channel, or inside a read-macro) fall back to READCHR."""
     fd = getattr(interp, "_tty_fd", None)
     ch = args[0] if args else None
-    if (fd is not None and _is_terminal_chan(ch)
-            and getattr(interp, "_active_reader", None) is None):
+    if fd is not None and _is_terminal_chan(ch) and getattr(interp, "_active_reader", None) is None:
         pb = interp.__dict__.get("_tty_pushback")
-        if pb:                                   # a char the eval-poll read ahead
-            return T.Character(chr(ord(pb.pop(0)) & 0x7f))
+        if pb:  # a char the eval-poll read ahead
+            return T.Character(chr(ord(pb.pop(0)) & 0x7F))
         import os
+
         try:
             b = os.read(fd, 1)
         except OSError:
             b = b""
-        if not b:                                # EOF on the tty
+        if not b:  # EOF on the tty
             if len(args) > 1:
                 from .. import eval as _ev
+
                 return _ev.evaluate(interp, args[1])
             return T.False_()
-        return T.Character(chr(b[0] & 0x7f))
+        return T.Character(chr(b[0] & 0x7F))
     # piped/redirected stdin: TYI's "as soon as it is typed" means as soon
     # as the writer sends it -- read the pipe unbuffered, byte by byte,
     # without waiting for a newline
     import sys as _sys
-    if (fd is None and _is_terminal_chan(ch)
-            and getattr(interp, "_active_reader", None) is None
-            and not getattr(interp, "input_lines", None)
-            and getattr(interp, "input_reader", None) is None):
+
+    if (
+        fd is None
+        and _is_terminal_chan(ch)
+        and getattr(interp, "_active_reader", None) is None
+        and not getattr(interp, "input_lines", None)
+        and getattr(interp, "input_reader", None) is None
+    ):
         try:
             stdin_fd = _sys.stdin.fileno()
             tty = _sys.stdin.isatty()
@@ -913,6 +956,7 @@ def s_tyi(interp, args):
             stdin_fd, tty = None, True
         if stdin_fd is not None and not tty:
             import os
+
             try:
                 b = os.read(stdin_fd, 1)
             except OSError:
@@ -920,9 +964,10 @@ def s_tyi(interp, args):
             if not b:
                 if len(args) > 1:
                     from .. import eval as _ev
+
                     return _ev.evaluate(interp, args[1])
                 return T.False_()
-            return T.Character(chr(b[0] & 0x7f))
+            return T.Character(chr(b[0] & 0x7F))
     return _read_char(interp, args, peek=False)
 
 
@@ -934,9 +979,11 @@ def s_load(interp, args):
     data = getattr(ch, "_filedata", None)
     if data is None:
         return T.String("DONE")
-    from ..reader import Reader
     from .. import eval as _ev
-    r = Reader(data, interp); r.i = ch._filepos
+    from ..reader import Reader
+
+    r = Reader(data, interp)
+    r.i = ch._filepos
     r._nbin_words = getattr(ch, "_nbin_words", None)
     while True:
         try:
@@ -976,12 +1023,12 @@ def s_filecopy(interp, args):
     data = getattr(inp, "_filedata", None)
     if data is None:
         return T.Fix(0)
-    chunk = data[inp._filepos:]
+    chunk = data[inp._filepos :]
     inp._filepos = len(data)
     # FILECOPY reproduces file bytes verbatim -> raw, even to the terminal
-    _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None,
-          display=True)
+    _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None, display=True)
     from .system import s_close
+
     s_close(interp, [inp])
     return T.Fix(len(chunk))
 
@@ -1000,16 +1047,16 @@ def s_gc_dump(interp, args):
     PRINTBed anywhere.  On a text channel the dump is textual UNPARSE (legible,
     but sharing collapses on re-read).  PROCESS/LOCD/ASOC can't be dumped."""
     from .. import gcdump
+
     obj = args[0] if args else T.False_()
     ch = args[1] if len(args) > 1 else None
-    if ch is None or isinstance(ch, T.False_):     # FALSE: dump into a UVECTOR
+    if ch is None or isinstance(ch, T.False_):  # FALSE: dump into a UVECTOR
         payload = gcdump.MAGIC + gcdump.encode(obj)
         return T.Uvector([T.Fix(ord(c)) for c in payload])
     target = ch if getattr(ch, "_wbuf", None) is not None else None
     if getattr(ch, "_binary", False):
         if isinstance(obj, T.Bytes) and obj.byte_size == 8:
-            raw = "".join(chr(x.value & 0xff) for x in obj.items
-                          if isinstance(x, T.Fix))
+            raw = "".join(chr(x.value & 0xFF) for x in obj.items if isinstance(x, T.Fix))
             _emit(interp, raw, target)
         else:
             _emit(interp, gcdump.MAGIC + gcdump.encode(obj), target)
@@ -1028,21 +1075,22 @@ def s_gc_read(interp, args):
     the .ZIP image ZAP wrote).  On a text channel it reads one object with
     textual READ, round-tripping GC-DUMP's UNPARSE."""
     from .. import gcdump
+
     ch = args[0] if args else None
     data = getattr(ch, "_filedata", None)
     if data is not None and data.startswith(gcdump.MAGIC, ch._filepos):
-        obj, ch._filepos = gcdump.decode(interp, data,
-                                         ch._filepos + len(gcdump.MAGIC))
+        obj, ch._filepos = gcdump.decode(interp, data, ch._filepos + len(gcdump.MAGIC))
         _sync_access(ch)
         return obj
     if getattr(ch, "_binary", False) and data is not None:
-        raw = data[ch._filepos:]
+        raw = data[ch._filepos :]
         ch._filepos = len(data)
         _sync_access(ch)
-        if not raw and len(args) > 1:              # nothing left: apply the eof arg
+        if not raw and len(args) > 1:  # nothing left: apply the eof arg
             from .. import eval as _ev
+
             return _ev.evaluate(interp, args[1])
-        return T.Bytes([T.Fix(ord(c) & 0xff) for c in raw], byte_size=8)
+        return T.Bytes([T.Fix(ord(c) & 0xFF) for c in raw], byte_size=8)
     return s_read(interp, args)
 
 
@@ -1071,8 +1119,9 @@ def s_readb(interp, args):
         # position (_filepos stays in rendering characters, 5 per word --
         # newlf's <ACCESS ch dir> <READB ,DIRBUF ch> directory paging)
         wp = ch._filepos // 5
-        if wp >= len(words) and len(args) > 2:       # at EOF already
+        if wp >= len(words) and len(args) > 2:  # at EOF already
             from .. import eval as _ev
+
             return _ev.evaluate(interp, args[2])
         got = 0
         for i in range(1, uv.length() + 1):
@@ -1080,18 +1129,22 @@ def s_readb(interp, args):
                 break
             w = words[wp] & ((1 << 36) - 1)
             uv.set(i, T.Fix(w - (1 << 36) if w & (1 << 35) else w))
-            wp += 1; got += 1
+            wp += 1
+            got += 1
         ch._filepos = wp * 5
         _sync_access(ch)
         return T.Fix(got)
-    if ch._filepos >= len(data) and len(args) > 2:   # at EOF already
+    if ch._filepos >= len(data) and len(args) > 2:  # at EOF already
         from .. import eval as _ev
+
         return _ev.evaluate(interp, args[2])
     pos, got = ch._filepos, 0
     for i in range(1, uv.length() + 1):
         if pos >= len(data):
             break
-        uv.set(i, T.Fix(ord(data[pos]))); pos += 1; got += 1
+        uv.set(i, T.Fix(ord(data[pos])))
+        pos += 1
+        got += 1
     ch._filepos = pos
     _sync_access(ch)
     return T.Fix(got)
@@ -1117,18 +1170,18 @@ def s_printb(interp, args):
         return uv
     target = ch if getattr(ch, "_wbuf", None) is not None else None
     if isinstance(uv, T._Seq):
-        s = "".join(chr(x.value & 0xff) for x in uv.items if isinstance(x, T.Fix))
+        s = "".join(chr(x.value & 0xFF) for x in uv.items if isinstance(x, T.Fix))
         _emit(interp, s, target)
     return uv if uv is not None else T.False_()
 
 
 @subr("CRLF")
 def s_crlf(interp, args):
-    _emit(interp, "\n", _chan_arg(args, 0, "CRLF"))   # <CRLF [channel]>
+    _emit(interp, "\n", _chan_arg(args, 0, "CRLF"))  # <CRLF [channel]>
     return T.Atom("T")
 
 
 @subr("TERPRI")
 def s_terpri(interp, args):
     _emit(interp, "\n", _chan_arg(args, 0, "TERPRI"))
-    return T.False_()                  # 11.1.2.4: TERPRI returns #FALSE () (CRLF returns T)
+    return T.False_()  # 11.1.2.4: TERPRI returns #FALSE () (CRLF returns T)

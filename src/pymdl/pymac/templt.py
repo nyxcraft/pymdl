@@ -22,8 +22,7 @@ def register(interp):
         the generator; remember the raw specs for TEMPLATE-DATA/dumping."""
         r = s_template(interp, args)
         if not isinstance(r, T.False_) and args and isinstance(args[0], T.Atom):
-            interp.__dict__.setdefault("_template_specs", {})[args[0].name] = \
-                list(args[1:])
+            interp.__dict__.setdefault("_template_specs", {})[args[0].name] = list(args[1:])
         return r
 
     define_entry(interp, "TEMPLATE", template)

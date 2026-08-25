@@ -5,31 +5,41 @@ used.  Run:
 
     PYTHONPATH=src:<this dir> python -m pytest -q -p pdp10census
 """
+
 import collections
 import os
 
-_HITS = collections.defaultdict(set)      # test nodeid -> {door}
+_HITS = collections.defaultdict(set)  # test nodeid -> {door}
 _CUR = [None]
-_COUNT = collections.Counter()            # door -> calls
+_COUNT = collections.Counter()  # door -> calls
 
 
 def _wrap(mod, name):
     orig = getattr(mod, name, None)
     if orig is None:
         return
+
     def wrapper(*a, **k):
         _COUNT[name] += 1
         if _CUR[0]:
             _HITS[_CUR[0]].add(name)
         return orig(*a, **k)
+
     wrapper.__name__ = name
     setattr(mod, name, wrapper)
 
 
 def pytest_configure(config):
     from pymdl import pdp10
-    for door in ("execute_rsubr", "execute_pcode", "apply_fixups",
-                 "_machine_for", "_its_call", "_load_block"):
+
+    for door in (
+        "execute_rsubr",
+        "execute_pcode",
+        "apply_fixups",
+        "_machine_for",
+        "_its_call",
+        "_load_block",
+    ):
         _wrap(pdp10, door)
 
 
@@ -38,8 +48,7 @@ def pytest_runtest_setup(item):
 
 
 def pytest_sessionfinish(session, exitstatus):
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                       "pdp10-census.txt")
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdp10-census.txt")
     byfile = collections.defaultdict(set)
     for nodeid, doors in _HITS.items():
         byfile[nodeid.split("::")[0]] |= doors

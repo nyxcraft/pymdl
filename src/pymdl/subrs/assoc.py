@@ -3,6 +3,7 @@
 An association links (item, indicator) -> value.  Matching uses ==? semantics:
 scalars by value, ATOMs by name/oblist, other structures by identity.
 """
+
 from __future__ import annotations
 
 from .. import types as T
@@ -31,20 +32,20 @@ def assoc_key(o):
         if o.length() == 0 and getattr(o, "primtype", None) == T.LIST_PT:
             return ("EMPTYLIST", o.type_name)
         return ("STRUC", id(o.store), o.offset, o.type_name)
-    return ("ID", id(o))                 # everything else: identity
+    return ("ID", id(o))  # everything else: identity
 
 
 def putprop(interp, item, indicator, value=None):
     key = (assoc_key(item), assoc_key(indicator))
-    if value is None:                    # 2-arg PUTPROP removes the association,
-        old = interp.assocs.pop(key, None)          # returning the old value
+    if value is None:  # 2-arg PUTPROP removes the association,
+        old = interp.assocs.pop(key, None)  # returning the old value
         return old.value if old is not None else T.False_()
     a = interp.assocs.get(key)
     if a is not None:
-        a.value = value                  # update keeps its place in the chain
+        a.value = value  # update keeps its place in the chain
     else:
         interp.assocs[key] = T.Asoc(item, indicator, value)
-    return item                          # PUTPROP/PUT return the ITEM (ch.13)
+    return item  # PUTPROP/PUT return the ITEM (ch.13)
 
 
 def getprop(interp, item, indicator, default=None):
@@ -57,6 +58,7 @@ def getprop(interp, item, indicator, default=None):
         # evaluated both at call time and again here (the '<...> idiom: CRITIC's
         # <GET <2 .X> VALUE '<2 .X>> yields the ATOM on a miss).
         from .. import eval as _ev
+
         return _ev.evaluate(interp, default)
     return T.False_()
 
@@ -87,6 +89,7 @@ def s_getpl(interp, args):
         # 13.2.1: with no association the if-none expression is EVALuated --
         # once per call (the 55: a counting default counts up each time)
         from .. import eval as _ev
+
         return _ev.evaluate(interp, args[2])
     return T.False_()
 
@@ -101,6 +104,7 @@ def s_getl(interp, args):
         n = ind.value if isinstance(ind, T.Fix) else ind.index
         if 1 <= n <= item.length():
             from .spec_subrs import s_at
+
             return s_at(interp, [item, T.Fix(n)])
         # 13.3: a FIX indicator into a structure is NTH's, so it is
         # range-checked (the 55: OUT-OF-BOUNDS GETL, as GET)
@@ -128,8 +132,7 @@ def s_associations(interp, args):
     if args:
         # the 55 takes NO argument here: TOO-MANY-ARGUMENTS-SUPPLIED
         e = MDLError("TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom("ASSOCIATIONS"))
-        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"),
-                       T.Atom("ASSOCIATIONS")]
+        e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"), T.Atom("ASSOCIATIONS")]
         raise e
     for a in reversed(interp.assocs.values()):
         return a
@@ -168,5 +171,6 @@ def s_avalue(interp, args):
 @subr("ASSOCIATED?")
 def s_associatedp(interp, args):
     from .pred import mdl_bool
+
     key = (assoc_key(args[0]), assoc_key(args[1]))
     return mdl_bool(key in interp.assocs)

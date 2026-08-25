@@ -50,7 +50,7 @@ def _ask_dir(root):
         if parent == d:
             break
         d = parent
-    return os.path.join(root, "tools")          # for the error message
+    return os.path.join(root, "tools")  # for the error message
 
 
 sys.path.insert(0, os.path.join(PYMDL, "src"))
@@ -63,22 +63,20 @@ def era_answers(exprs, build=None):
     except ImportError:
         raise SystemExit(
             "%s: cannot find ask.py above %s -- is the MDL 55 tree where\n"
-            "  this expects it?  PYMDL_MDL55 overrides."
-            % (sys.argv[0], MDL55))
+            "  this expects it?  PYMDL_MDL55 overrides." % (sys.argv[0], MDL55)
+        )
     # No local build needed: ask.py takes any initialised MDL, and MIT's own
     # release-55 image is vendored here for the tests (tests/data/era).  That
     # is what makes this oracle runnable in a checkout -- apsim plus a 368 KB
     # image off the 1981 tape, rather than "first assemble MUDDLE 55".
     kw = {}
     if build is None:
-        vendored = os.path.join(HERE, "data", "era", "mdl",
-                                "7005458", "mudsav", "ts.mud55")
+        vendored = os.path.join(HERE, "data", "era", "mdl", "7005458", "mudsav", "ts.mud55")
         try:
             default = ask.paths.BUILD
         except AttributeError:
             default = None
-        built = (default and os.path.exists(
-            os.path.join(default, "mudsys", "muddle.dump")))
+        built = default and os.path.exists(os.path.join(default, "mudsys", "muddle.dump"))
         if not built and os.path.exists(vendored):
             kw["image"] = vendored
     return ask.Interpreter(build, **kw).ask(exprs)
@@ -88,7 +86,7 @@ def pymdl_answers(exprs):
     """Evaluate the same expressions in pymdl.  One interpreter for the
     whole run, matching what the era side does within a pass -- which is
     why a corpus should be self-contained."""
-    from pymdl import new_interpreter, read_all, evaluate, unparse
+    from pymdl import evaluate, new_interpreter, read_all, unparse
     from pymdl.env import MDLError
 
     interp = new_interpreter()
@@ -105,7 +103,7 @@ def pymdl_answers(exprs):
             out.append((None, "%s" % e))
         except RecursionError:
             out.append((None, "recursion"))
-        except Exception as e:                  # a bug, not a refusal
+        except Exception as e:  # a bug, not a refusal
             out.append((None, "%s: %s" % (type(e).__name__, e)))
     return out
 
@@ -129,19 +127,18 @@ def show(s):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-f", "--file", default=os.path.join(HERE, "data", "oracle", "corpus.mdl"))
-    ap.add_argument("-e", "--expr", action="append", default=[],
-                    help="evaluate this instead of a corpus")
+    ap.add_argument(
+        "-e", "--expr", action="append", default=[], help="evaluate this instead of a corpus"
+    )
     ap.add_argument("-b", "--build", help="the built MDL 55's disk")
-    ap.add_argument("-v", "--verbose", action="store_true",
-                    help="show the agreements too")
+    ap.add_argument("-v", "--verbose", action="store_true", help="show the agreements too")
     a = ap.parse_args(argv)
 
     if a.expr:
         exprs = a.expr
     else:
         with open(a.file) as f:
-            exprs = [l.strip() for l in f
-                     if l.strip() and not l.lstrip().startswith(";")]
+            exprs = [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith(";")]
 
     era = era_answers(exprs, a.build)
     mine = pymdl_answers(exprs)
@@ -163,13 +160,15 @@ def main(argv=None):
             continue
         differ += 1
         print("DISAGREE  %s" % src)
-        print("   MDL 55  %s" % (show(ev) if not eerr
-                                 else "refused: " + eerr.replace("\n", " ")[:90]))
+        print(
+            "   MDL 55  %s" % (show(ev) if not eerr else "refused: " + eerr.replace("\n", " ")[:90])
+        )
         print("   pymdl   %s" % (show(mv) if not merr else "refused: " + merr))
 
     n = len(exprs)
-    print("\n%d expressions: %d agree, %d both refuse, %d DISAGREE"
-          % (n, agree, both_refused, differ))
+    print(
+        "\n%d expressions: %d agree, %d both refuse, %d DISAGREE" % (n, agree, both_refused, differ)
+    )
     return 1 if differ else 0
 
 
@@ -192,8 +191,7 @@ def _why_not():
 def read_corpus(path):
     """One expression per line; blanks and `;' comments skipped."""
     with open(path) as f:
-        return [l.strip() for l in f
-                if l.strip() and not l.lstrip().startswith(";")]
+        return [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith(";")]
 
 
 @pytest.mark.gate
@@ -206,6 +204,7 @@ def test_pymdl_answers_what_mdl55_answers():
     era on something 122 real expressions cover.
     """
     import pytest
+
     why = _why_not()
     if why:
         pytest.skip("oracle unavailable: " + why)
@@ -216,10 +215,9 @@ def test_pymdl_answers_what_mdl55_answers():
     bad = []
     for src, e, (mv, merr) in zip(exprs, era, ours):
         if e.error and merr:
-            continue                       # both refuse: agreement
+            continue  # both refuse: agreement
         if bool(e.error) != bool(merr) or (not e.error and e.value != mv):
-            bad.append("%s\n    MDL 55  %s\n    pymdl   %s"
-                       % (src, e.error or e.value, merr or mv))
+            bad.append("%s\n    MDL 55  %s\n    pymdl   %s" % (src, e.error or e.value, merr or mv))
     assert not bad, "%d disagreements:\n  %s" % (len(bad), "\n  ".join(bad))
 
 

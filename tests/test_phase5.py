@@ -1,7 +1,7 @@
 """Phase 5 — the game actually runs: boot, parse, and play opening commands."""
+
 import io
 import os
-import pytest
 
 # the suite carries its own Zork: tests/zork/src.  This used to hunt for
 # an external clone (~/zork-1-mdl), which made the tests depend on a
@@ -20,11 +20,13 @@ def _run(cmds, pin=False):
     # _pinned.  Anything whose outcome the RNG decides needs it; the transcript
     # is then byte-identical run to run (measured over five runs).
     from zork.versions import zork_1977
+
     m = zork_1977()
     buf = io.StringIO()
     interp = None
     if pin:
         from pymdl.subrs.builtins2 import pin_dskdate
+
         interp, _ = m.load_zork(None, verbose=False)
         pin_dskdate(interp)
     try:
@@ -65,17 +67,38 @@ def test_enter_house_and_see_living_room():
 
 
 def test_open_trap_door():
-    out = _run(["South", "East", "Open the window", "Enter the house", "West",
-                "Take the sword", "Take the lamp",
-                "Move the rug", "Open the trap door"])
+    out = _run(
+        [
+            "South",
+            "East",
+            "Open the window",
+            "Enter the house",
+            "West",
+            "Take the sword",
+            "Take the lamp",
+            "Move the rug",
+            "Open the trap door",
+        ]
+    )
     assert "trap-door appears" in out or "trap door" in out.lower()
     assert "staircase descending" in out
 
 
 def test_treasure_scoring():
     # depositing the sword in the trophy case scores 10 points
-    out = _run(["S", "E", "open window", "enter", "W", "open case",
-                "take sword", "put sword in case", "score"])
+    out = _run(
+        [
+            "S",
+            "E",
+            "open window",
+            "enter",
+            "W",
+            "open case",
+            "take sword",
+            "put sword in case",
+            "score",
+        ]
+    )
     assert "Your score would be 10" in out
     assert "rank of Beginner" in out
 
@@ -92,10 +115,25 @@ def test_kill_troll_and_descend():
     With the seed pinned the transcript is byte-identical across runs -- five
     measured -- and the outcome is a fact about this seed, not a coin toss.
     """
-    out = _run(["S", "E", "open window", "enter", "W", "take sword", "take lamp",
-                "move rug", "open trap door", "turn on lamp", "down", "east"]
-               + ["kill troll with sword"] * 8, pin=True)
-    assert "nasty-looking troll" in out          # reached the troll room
+    out = _run(
+        [
+            "S",
+            "E",
+            "open window",
+            "enter",
+            "W",
+            "take sword",
+            "take lamp",
+            "move rug",
+            "open trap door",
+            "turn on lamp",
+            "down",
+            "east",
+        ]
+        + ["kill troll with sword"] * 8,
+        pin=True,
+    )
+    assert "nasty-looking troll" in out  # reached the troll room
     assert "He dies" in out or "breathes his last" in out
     assert "you are dead" not in out
 
@@ -112,4 +150,4 @@ def test_reaches_end_of_game():
     assert "total of 500 points" in out
     assert "rank of" in out
     assert "Do you wish to leave the game?" in out
-    assert "Quit." in out                         # RECORD line after confirming
+    assert "Quit." in out  # RECORD line after confirming

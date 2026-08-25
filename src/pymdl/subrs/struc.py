@@ -5,12 +5,13 @@ Phase 2 uses copy semantics for REST/MEMQ (they return a fresh structure of the
 same type rather than a shared view); true shared substructures and TOP/BACK
 arrive with the storage model in a later phase.
 """
+
 from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
+from .pred import eq_exact, mdl_bool
 from .registry import subr
-from .pred import mdl_bool, eq_exact
 
 # canonical ERRORS-oblist condition names (appendix-4)
 _E_NONSTRUC = "NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK"
@@ -23,7 +24,9 @@ def _argerr(err, who):
     e = MDLError(err, T.Atom(who))
     e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
     return e
-_E_RANGE = "OUT-OF-BOUNDS"        # the 55's name (NTH-REST-PUT-OUT-OF-RANGE is a later release's)
+
+
+_E_RANGE = "OUT-OF-BOUNDS"  # the 55's name (NTH-REST-PUT-OUT-OF-RANGE is a later release's)
 
 _SEQ = (T.List, T.Form, T.Vector, T.Uvector, T.Segment, T.False_, T.Function)
 
@@ -32,8 +35,8 @@ def _same(struct, items):
     """A new structure of struct's class+type holding items."""
     new = type(struct)(items)
     new.type_name = struct.type_name
-    if isinstance(struct, T.Bytes):        # byte-size is part of a BYTES's nature;
-        new.byte_size = struct.byte_size   # carry it over, exactly as REST/view do
+    if isinstance(struct, T.Bytes):  # byte-size is part of a BYTES's nature;
+        new.byte_size = struct.byte_size  # carry it over, exactly as REST/view do
     return new
 
 
@@ -50,9 +53,9 @@ def _len(o, err="ARG-WRONG-TYPE"):
     if isinstance(o, T.String):
         return len(o.value)
     if isinstance(o, T._Seq):
-        return o.length()          # O(1) via the flat cache; .items would rebuild O(n)
+        return o.length()  # O(1) via the flat cache; .items would rebuild O(n)
     if getattr(o, "type_name", None) == "OBLIST":
-        return len(o.items)        # PRIMTYPE UVECTOR of buckets: the bucket count
+        return len(o.items)  # PRIMTYPE UVECTOR of buckets: the bucket count
     raise MDLError(err, o)
 
 
@@ -90,8 +93,13 @@ _STRUCT = (T._Seq, T.String)
 
 
 # the canonical Python class for each PRIMTYPE (used by REST's CHTYPE-to-PRIMTYPE)
-_PRIM_CLASS = {"LIST": T.List, "VECTOR": T.Vector, "UVECTOR": T.Uvector,
-               "STRING": T.String, "BYTES": T.Bytes}
+_PRIM_CLASS = {
+    "LIST": T.List,
+    "VECTOR": T.Vector,
+    "UVECTOR": T.Uvector,
+    "STRING": T.String,
+    "BYTES": T.Bytes,
+}
 
 
 def _to_primtype(v, prim):
@@ -145,6 +153,7 @@ def s_rest(interp, args):
         # Use the MDL-level PRIMTYPE (TYPEPRIM), not the Python storage class: a
         # TUPLE's PRIMTYPE is TUPLE (appendix-3), so REST of a TUPLE stays a TUPLE.
         from .spec_subrs import _primtype_of
+
         return _to_primtype(o.view(n), _primtype_of(interp, o.type_name))
     raise _argerr("FIRST-ARG-WRONG-TYPE", "REST")
 
@@ -155,7 +164,7 @@ def _rest_in_bounds(o, n):
         return True
     if hasattr(o, "_flat"):
         f = o._flat()
-        if f is None:                    # circular spine: every REST lands
+        if f is None:  # circular spine: every REST lands
             return True
         return n <= len(f)
     return n <= o.length()
@@ -201,7 +210,7 @@ def s_back(interp, args):
 @subr("NTH")
 def s_nth(interp, args):
     o = args[0]
-    i = _index(args[1]) if len(args) > 1 else 1      # 7.1.2: fix defaults to 1
+    i = _index(args[1]) if len(args) > 1 else 1  # 7.1.2: fix defaults to 1
     if isinstance(o, T.String):
         if not (1 <= i <= len(o.value)):
             raise MDLError(_E_RANGE, o)
@@ -209,8 +218,9 @@ def s_nth(interp, args):
     if isinstance(o, T._Seq):
         if not _in_range(o, i):
             raise MDLError(_E_RANGE, o)
-        if interp._rmon:                          # ch21.8.9 READ monitor
+        if interp._rmon:  # ch21.8.9 READ monitor
             from .interrupts import monitor_read
+
             monitor_read(interp, o, i)
         return o.nth(i)
     raise _argerr("FIRST-ARG-WRONG-TYPE", "NTH")
@@ -224,7 +234,7 @@ def _in_range(o, i):
         return False
     if hasattr(o, "_flat"):
         f = o._flat()
-        return True if f is None else i <= len(f)   # None: circular spine
+        return True if f is None else i <= len(f)  # None: circular spine
     return i <= o.length()
 
 
@@ -239,6 +249,7 @@ def s_get(interp, args):
     o, ind = args[0], args[1]
     if not (isinstance(o, (T._Seq, T.String)) and _is_index(ind)):
         from .assoc import getprop
+
         return getprop(interp, o, ind, args[2] if len(args) > 2 else None)
     # an out-of-range index into a REAL structure is OUT-OF-BOUNDS in MDL 55,
     # not an association miss;
@@ -261,6 +272,7 @@ def s_put(interp, args):
     o, ind = args[0], args[1]
     if not (isinstance(o, (T._Seq, T.String)) and _is_index(ind)):
         from .assoc import putprop
+
         return putprop(interp, o, ind, args[2] if len(args) > 2 else None)
     i, val = _index(ind), args[2]
     if isinstance(o, T.String):
@@ -275,19 +287,20 @@ def s_put(interp, args):
             # into such a STRING will cause an error" (the 55:
             # ATTEMPT-TO-MUNG-ATOMS-PNAME "FOO2" PUT)
             e = MDLError("ATTEMPT-TO-MUNG-ATOMS-PNAME", o)
-            e._era_args = [T.Atom("ATTEMPT-TO-MUNG-ATOMS-PNAME", "ERRORS"), o,
-                           T.Atom("PUT")]
+            e._era_args = [T.Atom("ATTEMPT-TO-MUNG-ATOMS-PNAME", "ERRORS"), o, T.Atom("PUT")]
             raise e
-        o.set(i, val)                    # in place: preserves shared views
+        o.set(i, val)  # in place: preserves shared views
         return o
     if not _in_range(o, i):
         raise MDLError(_E_RANGE, o)
-    uniform_store_check(o, val)                   # USTUF's UTYPE compare
-    if isinstance(o, T.Template):                 # ch6.6: element type/width check
+    uniform_store_check(o, val)  # USTUF's UTYPE compare
+    if isinstance(o, T.Template):  # ch6.6: element type/width check
         from .template import template_store_value
+
         val = template_store_value(interp, o, i, val)
-    if interp._wmon:                              # ch21.8.9 WRITE monitor
+    if interp._wmon:  # ch21.8.9 WRITE monitor
         from .interrupts import monitor_write
+
         monitor_write(interp, o, i, val)
     o.set(i, val)
     return o
@@ -305,8 +318,7 @@ def s_putrest(interp, args):
     # LIST, and a VECTOR there is SECOND-ARG-WRONG-TYPE (MDL 55 oracle,
     # 2026-08-12).  We accepted it and built a list whose rest was a vector,
     # a structure the era cannot represent.
-    if getattr(o, "primtype", None) == "LIST" and \
-            getattr(rest, "primtype", None) != "LIST":
+    if getattr(o, "primtype", None) == "LIST" and getattr(rest, "primtype", None) != "LIST":
         raise MDLError("SECOND-ARG-WRONG-TYPE", rest)
     o.putrest(rest)
     return o
@@ -356,7 +368,7 @@ def _bytes_member(x, o):
     if not xs:
         return o.view(0)
     for pos in range(len(ys) - len(xs) + 1):
-        if ys[pos:pos + len(xs)] == xs:
+        if ys[pos : pos + len(xs)] == xs:
             return o.view(pos)
     return T.False_()
 
@@ -364,7 +376,7 @@ def _bytes_member(x, o):
 @subr("MEMQ")
 def s_memq(interp, args):
     x, o = args[0], args[1]
-    if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
+    if not isinstance(o, _STRUCT):  # ch7: 2nd arg must be STRUCTURED
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
     if isinstance(x, T.String) and isinstance(o, T.String):
         return _string_member(x, o)
@@ -389,7 +401,7 @@ def s_memq(interp, args):
 @subr("MEMBER")
 def s_member(interp, args):
     x, o = args[0], args[1]
-    if not isinstance(o, _STRUCT):                # ch7: 2nd arg must be STRUCTURED
+    if not isinstance(o, _STRUCT):  # ch7: 2nd arg must be STRUCTURED
         raise MDLError("SECOND-ARG-WRONG-TYPE", o)
     # PRIMTYPE STRING (or BYTES) args do a SUBSTRING search (ch8.2.2), e.g.
     # <MEMBER "PART" "SUM OF PARTS"> => "PARTS" -- the REST at the match.
@@ -397,7 +409,7 @@ def s_member(interp, args):
         return _string_member(x, o)
     if isinstance(x, T.Bytes) and isinstance(o, T.Bytes):
         return _bytes_member(x, o)
-    if hasattr(o, "_rest"):                       # see MEMQ: circular-safe walk
+    if hasattr(o, "_rest"):  # see MEMQ: circular-safe walk
         node, idx = o, 0
         while not node._empty():
             if x == node.store[node.offset]:
@@ -433,27 +445,27 @@ def s_substruc(interp, args):
     # the destination must be the SAME PRIMTYPE as the source: MDL 55 refuses
     # <SUBSTRUC "AB" 0 2 [1 2]> with ARG-WRONG-TYPE (oracle, 2026-08-12) --
     # the copy is a word/byte BLT, so a string cannot land in a vector.
-    if dest is not None and \
-            getattr(dest, "primtype", None) != getattr(o, "primtype", None):
+    if dest is not None and getattr(dest, "primtype", None) != getattr(o, "primtype", None):
         raise MDLError("ARG-WRONG-TYPE", dest)
     if isinstance(o, T.String):
-        chunk = o.value[rest:rest + amount]
+        chunk = o.value[rest : rest + amount]
         if dest is not None and isinstance(dest, T.String):
             for i, ch in enumerate(chunk):
                 dest.set(i + 1, ch)
             return dest
         return T.String(chunk)
-    chunk = o.items[rest:rest + amount]
+    chunk = o.items[rest : rest + amount]
     if dest is not None and isinstance(dest, T._Seq):
         for i, v in enumerate(chunk):
             dest.set(i + 1, v)
         return dest
     if getattr(o, "type_name", None) == "TUPLE":
-        return T.Vector(list(chunk))          # 7.6.4: a TUPLE's copy is a VECTOR (the 55)
+        return T.Vector(list(chunk))  # 7.6.4: a TUPLE's copy is a VECTOR (the 55)
     return _same(o, chunk)
 
 
 # --- constructors ----------------------------------------------------------
+
 
 @subr("LIST")
 def s_list(interp, args):
@@ -517,6 +529,7 @@ def _ielems(interp, args, who="ILIST"):
     init = args[1]
     if isinstance(init, T.Form) or T.is_applicable(init):
         from .. import eval as _ev
+
         return [_ev.evaluate(interp, init) for _ in range(n)]
     return [init] * n
 
@@ -589,8 +602,7 @@ def s_grow(interp, args):
     original elements, now embedded in the grown storage (ch7.6.3.1)."""
     if len(args) < 3:
         e = MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom("GROW"))
-        e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"),
-                       T.Atom("GROW")]
+        e._era_args = [T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"), T.Atom("GROW")]
         raise e
     vu = args[0]
     # the 55 checks the amounts: <GROW (1 2) "A" 0> is SECOND-ARG-WRONG-TYPE
@@ -602,7 +614,7 @@ def s_grow(interp, args):
     beg = _count_arg(args, 2, "GROW", "THIRD-ARG-WRONG-TYPE", 0)
     if not isinstance(vu, T._Seq) or isinstance(vu, (T.String,)):
         raise MDLError("GROW needs a VECTOR or UVECTOR", vu)
-    T.check_not_pure(vu.store)               # a PURIFYed structure is read-only
+    T.check_not_pure(vu.store)  # a PURIFYed structure is read-only
     # 7.6.3.1: a count to ADD is rounded UP to a multiple of 32 (PRIMTYPE VECTOR)
     # or 64 (PRIMTYPE UVECTOR) -- 1 produces 32/64, -1 (removal) produces 0 added.
     x = 64 if vu.primtype == T.UVECTOR_PT else 32
@@ -612,10 +624,12 @@ def s_grow(interp, args):
     # -1 removes nothing (the 55: <GROW [1 2 3] -1 0> is [1 2 3]) and only
     # a whole -X removes X
     beg, end = roundup(beg), roundup(end)
-    if beg < 0:                              # remove from the beginning
-        elems = elems[min(-beg, len(elems)):]; beg = 0
-    if end < 0:                              # remove from the end
-        elems = elems[:max(0, len(elems) + end)]; end = 0
+    if beg < 0:  # remove from the beginning
+        elems = elems[min(-beg, len(elems)) :]
+        beg = 0
+    if end < 0:  # remove from the end
+        elems = elems[: max(0, len(elems) + end)]
+        end = 0
     # (7.6.3.1 says GROW always forces a GC; pymdl has no relocating collector,
     # so there is nothing to force -- the rounding above is the observable part.)
     # 7.6.3.1: "The elements added will be LOSEs if vu is of PRIMTYPE
@@ -626,8 +640,8 @@ def s_grow(interp, args):
     else:
         fill = lambda k: [T.Fix(0).chtype("LOSE") for _ in range(k)]
     vu.store = fill(beg) + elems + fill(end)
-    vu.offset = beg                          # vu still spans its original elements
-    vu._end = beg + len(elems)               # ...excluding any appended END fill
-    top = vu.top()                           # the whole grown object (no _end cap)
+    vu.offset = beg  # vu still spans its original elements
+    vu._end = beg + len(elems)  # ...excluding any appended END fill
+    top = vu.top()  # the whole grown object (no _end cap)
     top._end = None
     return top

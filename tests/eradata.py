@@ -22,9 +22,10 @@ The full tape comparison still exists as a tool, for anyone holding an
 archive: tools/vendor_era_data.py --verify and tools/mdl_manifest.py
 --check.  It runs when material is vendored, not on every test run.
 """
+
 import os
 
 ERA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "era")
-ARCHIVE = os.path.join(ERA, "mdl")                  # ~/mdl-1971-1987/mdl
+ARCHIVE = os.path.join(ERA, "mdl")  # ~/mdl-1971-1987/mdl
 MUDDLE = os.path.join(ERA, "muddle", "<mdl.comp>")  # ~/muddle/<mdl.comp>
-ZSYSTEM = os.path.join(ERA, "zsystem")              # zsystem/src/zsystem
+ZSYSTEM = os.path.join(ERA, "zsystem")  # zsystem/src/zsystem

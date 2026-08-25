@@ -20,13 +20,13 @@ value), CRET (2000: deliver the result here), CERR (3000: the error code).
 Anything else is an ordinary effective-address spec -- index field, indirect
 bit, address -- which is the shape `pymdl.pdp10._CallArg` has to resolve.
 """
+
 import collections
 import os
 import sys
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from pymdl import its36                                    # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+from pymdl import its36
 
 ROOT = os.path.expanduser("~/mdl-1971-1987/mdl")
 # The sweep's data, beside its consumer.  (It used to sit in docs/reports and
@@ -36,8 +36,7 @@ ROOT = os.path.expanduser("~/mdl-1971-1987/mdl")
 # companion packages absent from their own tree, 2 QUIT at load as the era
 # does, 10 stop at machine level without their libraries, 1 names a diagnostic
 # -- and ZERO stop on an unbridged interpreter service or .CALL.
-TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                   "corpus-binary-sweep.tsv")
+TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "corpus-binary-sweep.tsv")
 SETZ = 0o400000000000
 W18 = (1 << 18) - 1
 
@@ -49,8 +48,12 @@ def sixbit(w):
 def plausible(s):
     """A SIXBIT system-call name: alphanumeric, then trailing blanks only."""
     t = s.rstrip()
-    return (2 <= len(t) <= 6 and t == s[:len(t)] and t[0].isalpha()
-            and all(c.isalnum() or c == "." for c in t))
+    return (
+        2 <= len(t) <= 6
+        and t == s[: len(t)]
+        and t[0].isalpha()
+        and all(c.isalnum() or c == "." for c in t)
+    )
 
 
 def blocks(words):
@@ -73,8 +76,11 @@ def flags(w):
     lh, out = w >> 18, []
     if lh & 0o400000:
         out.append("LAST")
-    out.append({0o1000: "CIMM", 0o2000: "CRET", 0o3000: "CERR",
-                0o4000: "CTL", 0o5000: "CTLI"}.get(lh & 0o7000, "addr"))
+    out.append(
+        {0o1000: "CIMM", 0o2000: "CRET", 0o3000: "CERR", 0o4000: "CTL", 0o5000: "CTLI"}.get(
+            lh & 0o7000, "addr"
+        )
+    )
     if lh & 0o17:
         out.append("X=%o" % (lh & 0o17))
     if lh & 0o20:
@@ -101,8 +107,8 @@ def main(argv):
             for a in args:
                 print("    %06o,,%06o   %s" % (a >> 18, a & W18, flags(a)))
         return
-    holders = collections.defaultdict(set)     # name -> binaries holding it
-    reachable = collections.defaultdict(set)   # name -> LOAD-OK ones of those
+    holders = collections.defaultdict(set)  # name -> binaries holding it
+    reachable = collections.defaultdict(set)  # name -> LOAD-OK ones of those
     sites, withsites = 0, set()
     for rel, status in corpus():
         w = its36.decode(open(os.path.join(ROOT, rel), "rb").read())
@@ -116,16 +122,14 @@ def main(argv):
             if status == "LOAD-OK":
                 reachable[name].add(rel)
     named = {r for s in holders.values() for r in s}
-    print("%d .CALL sites in %d binaries; %d distinct names, named in %d of "
-          "them" % (sites, len(withsites), len(holders), len(named)))
-    print("%d binaries hold a site whose block this scan did not decode"
-          % len(withsites - named))
-    print("\n%-10s %8s %8s   %s"
-          % ("name", "binaries", "LOAD-OK", "example"))
-    for name, who in sorted(holders.items(),
-                            key=lambda kv: (-len(kv[1]), kv[0])):
-        print("%-10s %8d %8d   %s"
-              % (name, len(who), len(reachable[name]), sorted(who)[0]))
+    print(
+        "%d .CALL sites in %d binaries; %d distinct names, named in %d of "
+        "them" % (sites, len(withsites), len(holders), len(named))
+    )
+    print("%d binaries hold a site whose block this scan did not decode" % len(withsites - named))
+    print("\n%-10s %8s %8s   %s" % ("name", "binaries", "LOAD-OK", "example"))
+    for name, who in sorted(holders.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        print("%-10s %8d %8d   %s" % (name, len(who), len(reachable[name]), sorted(who)[0]))
 
 
 if __name__ == "__main__":

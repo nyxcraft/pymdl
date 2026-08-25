@@ -6,11 +6,11 @@ string/system primitives that can't be interpreted, so the multi-version loader
 installs these instead of the assembly source.  Where pymdl already has a core
 implementation (TELL, DSKDATE, GXUNAME, GET-NAME, GETSYS) we reuse it.
 """
+
 from __future__ import annotations
 
 from pymdl import types as T
 from pymdl.subrs.registry import REGISTRY
-from pymdl.env import MDLError
 
 
 def _sub(name, fn):
@@ -59,14 +59,16 @@ def install(interp):
         ch = args[1] if len(args) > 1 else None
         if getattr(ch, "_filedata", None) is not None:
             from pymdl.subrs.io import _readstring_file
+
             eof_routine = args[3] if len(args) > 3 else None
             if eof_routine is not None and ch._filepos >= len(ch._filedata):
                 from pymdl import eval as _ev
+
                 return _ev.evaluate(interp, eof_routine)
-            res = _readstring_file(args[0], ch, ch._filedata,
-                                   args[2] if len(args) > 2 else None)
+            res = _readstring_file(args[0], ch, ch._filedata, args[2] if len(args) > 2 else None)
             if eof_routine is not None and getattr(ch, "_eof", False):
-                from pymdl import eval as _ev        # hit EOF before the break char
+                from pymdl import eval as _ev  # hit EOF before the break char
+
                 return _ev.evaluate(interp, eof_routine)
             return res
         # classic READSTRING convention (1977-12-15 RDCOM, defs.63): fill the
@@ -75,6 +77,7 @@ def install(interp):
         # _read_line raises SystemExit when scripted input is exhausted, ending
         # the RDCOM loop (rather than spinning on empty lines forever).
         from pymdl.subrs.io import _fill_buf
+
         line = interp._read_line()
         _fill_buf(args[0], line)
         return T.Fix(len(line))
@@ -110,7 +113,7 @@ def install(interp):
             return o.name
         return str(getattr(o, "value", o))
 
-    def pinsert(interp, args):           # <PINSERT string poblist value>
+    def pinsert(interp, args):  # <PINSERT string poblist value>
         s, pobl = args[0], args[1]
         val = args[2] if len(args) > 2 else T.False_()
         name = _pkey(s)
@@ -132,19 +135,20 @@ def install(interp):
             interp.setg(name, val, "WORDS")
         return val
 
-    def plookup(interp, args):           # <PLOOKUP string poblist>
+    def plookup(interp, args):  # <PLOOKUP string poblist>
         s, pobl = args[0], args[1]
         d = getattr(pobl, "_pdict", None) or {}
         return d.get(_pkey(s), T.False_())
 
-    def oget(interp, args):              # <OGET ...> object get -- stub
+    def oget(interp, args):  # <OGET ...> object get -- stub
         return T.False_()
 
-    def excruciating(interp, args):     # EXCRUCIATINGLY-UNTASTEFUL-CODE -- stub
+    def excruciating(interp, args):  # EXCRUCIATINGLY-UNTASTEFUL-CODE -- stub
         return T.False_()
 
-    def dispatch(interp, args):         # the MDL apply primitive for non-ATOMs
+    def dispatch(interp, args):  # the MDL apply primitive for non-ATOMs
         from pymdl.eval import _apply_index, apply_evaluated
+
         head = args[0]
         rest = list(args[1:])
         if isinstance(head, T.Offset):  # OFFSET: <DISPATCH off struct [val]> GET/PUT
@@ -155,13 +159,22 @@ def install(interp):
             rest.pop()
         return apply_evaluated(interp, head, rest)
 
-    for name, fn in [("STARTER", starter), ("STRINGP", stringp),
-                     ("DISPATCH", dispatch),
-                     ("PSTRING", pstring), ("READST", readst),
-                     ("READSTRING", readst), ("TTY-INIT", noop_t),
-                     ("TTY-UNINIT", noop_t), ("CTRL-S", noop_t),
-                     ("CLEAR-UV", clear_uv), ("ATMFIX", atmfix),
-                     ("FIXSTR", fixstr), ("PINSERT", pinsert),
-                     ("PLOOKUP", plookup), ("OGET", oget),
-                     ("EXCRUCIATINGLY-UNTASTEFUL-CODE", excruciating)]:
+    for name, fn in [
+        ("STARTER", starter),
+        ("STRINGP", stringp),
+        ("DISPATCH", dispatch),
+        ("PSTRING", pstring),
+        ("READST", readst),
+        ("READSTRING", readst),
+        ("TTY-INIT", noop_t),
+        ("TTY-UNINIT", noop_t),
+        ("CTRL-S", noop_t),
+        ("CLEAR-UV", clear_uv),
+        ("ATMFIX", atmfix),
+        ("FIXSTR", fixstr),
+        ("PINSERT", pinsert),
+        ("PLOOKUP", plookup),
+        ("OGET", oget),
+        ("EXCRUCIATINGLY-UNTASTEFUL-CODE", excruciating),
+    ]:
         g[(name, None)] = T.Subr(name, fn)

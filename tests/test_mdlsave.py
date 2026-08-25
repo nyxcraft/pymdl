@@ -7,12 +7,12 @@ the last MITDDC dump ("This version created December 12." = December
 atoms, ADV-type era) -> 9005143 July 1977 (1,220) -> this one (1,608,
 the ROOM-type rework, volcano, balloon)), recovered via
 github.com/MITDDC/zork (zork/madman/madadv.save)."""
+
 import os
 
-import pytest
+from eradata import ARCHIVE
 
 from pymdl.mdlsave import Image
-from eradata import ARCHIVE
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
 _CORPUS = ARCHIVE
@@ -20,21 +20,28 @@ _CORPUS = ARCHIVE
 
 def test_madadv_save_world():
     img = Image(os.path.join(DATA, "madadv-1977.save"))
-    assert img.version == "54"                     # the interpreter release
-    assert img.purtop == 0o502000                  # purified game structure
+    assert img.version == "54"  # the interpreter release
+    assert img.purtop == 0o502000  # purified game structure
     obls = img.oblists()
-    assert len(obls) == 16                         # package-system oblists
+    assert len(obls) == 16  # package-system oblists
     atoms = img.atoms()
     assert len(atoms) >= 1800
     names = {nm for nm, _ in atoms}
-    for nm in ("LIVING-ROOM", "DISPATCH-HACK", "UNCONSCIOUS", "DIAGNOSE",
-               "CAROUSEL-OUT", "BLOC", "WALL"):
+    for nm in (
+        "LIVING-ROOM",
+        "DISPATCH-HACK",
+        "UNCONSCIOUS",
+        "DIAGNOSE",
+        "CAROUSEL-OUT",
+        "BLOC",
+        "WALL",
+    ):
         assert nm in names, nm
     # the game's NEWTYPEs, straight from the live TYPVEC
     tv = img.typevec()
     assert tv[89][0] == "ROOM" and tv[90][0] == "OBJECT"
     assert tv[101][0] == "SYNTAX" and tv[105][0] == "VERB"
-    assert tv[11][0] == "LIST" and tv[39][0] == "ATOM"     # calibration
+    assert tv[11][0] == "LIST" and tv[39][0] == "ATOM"  # calibration
     # a room reads out: BLOC is the Volcano Bottom (December 1976 region)
     a = img.atom("BLOC")
     t0, v = img.val(a)
@@ -61,9 +68,11 @@ def test_madadv_world_to_live_pymdl_objects():
     # MACRO bodies as list structure (unparse gives source back), compiled
     # functions as RSUBRs that the authentic UNASSM disassembles
     import io
+
     import pymdl
     from pymdl.mudbug import load_tool
     from pymdl.printer import unparse
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     img = Image(os.path.join(DATA, "madadv-1977.save"))
@@ -94,10 +103,10 @@ def test_madadv_world_to_live_pymdl_objects():
     try:
         pymdl.evaluate_str("<UNASSEMBLE ,RECOVERED ,OUTCHAN <>>", ip)
     except Exception:
-        pass          # the ref vector reaches the cyclic world graph
+        pass  # the ref vector reaches the cyclic world graph
     out = buf.getvalue()
     assert "<TITLE OBJ-PRINT>" in out
-    assert '<MQUOTE "#OBJECT [">' in out          # the printer's literal
+    assert '<MQUOTE "#OBJECT [">' in out  # the printer's literal
     assert len(out.splitlines()) > 100
 
 
@@ -122,6 +131,7 @@ def test_era_oblist_hash_against_real_1977_buckets():
     # words, sign cleared) -- validated bucket-for-bucket against the REAL
     # oblists inside the 1977 game image
     from pymdl.subrs.oblist import oblist_hash
+
     img = Image(os.path.join(DATA, "madadv-1977.save"))
     checked = 0
     for base, cnt in img.oblists():
@@ -151,23 +161,32 @@ def test_oblist_personalities():
     # enumeration runs in reverse interning order (1984 ZILCH's "reversed"
     # object numbering)
     import io
+
     import pymdl
     from pymdl.printer import unparse
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ev = lambda s: unparse(pymdl.evaluate_str(s, ip))
     ev("<SETG MUDDLE 105>")
-    ev('<PROG ((OB <MOBLIST T20 17>)) <INSERT "BOARD" .OB>'
-       ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>')
+    ev(
+        '<PROG ((OB <MOBLIST T20 17>)) <INSERT "BOARD" .OB>'
+        ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>'
+    )
     assert ev("<LENGTH <GET T20 OBLIST>>") == "1"
     assert ev("<1 <GET T20 OBLIST>>") == "(FOREST!-T20 TEETH!-T20 BOARD!-T20)"
     ev("<SETG MUDDLE 55>")
-    ev('<PROG ((OB <MOBLIST ITS55 17>)) <INSERT "BOARD" .OB>'
-       ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>')
+    ev(
+        '<PROG ((OB <MOBLIST ITS55 17>)) <INSERT "BOARD" .OB>'
+        ' <INSERT "TEETH" .OB> <INSERT "FOREST" .OB>>'
+    )
     assert ev("<LENGTH <GET ITS55 OBLIST>>") == "17"
     from pymdl.subrs.oblist import oblist_hash
-    got = ev("<MAPF ,LIST <FUNCTION (B) <COND (<NOT <EMPTY? .B>>"
-             " <MAPRET !.B>) (<MAPRET>)>> <GET ITS55 OBLIST>>")
+
+    got = ev(
+        "<MAPF ,LIST <FUNCTION (B) <COND (<NOT <EMPTY? .B>>"
+        " <MAPRET !.B>) (<MAPRET>)>> <GET ITS55 OBLIST>>"
+    )
     order = sorted(["BOARD", "TEETH", "FOREST"], key=lambda n: oblist_hash(n) % 17)
     assert got == "(%s)" % " ".join("%s!-ITS55" % n for n in order)
     ev("<SETG MUDDLE 105>")
@@ -183,9 +202,11 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
     # removed from MUDTMP, and the era-format script log is written.
     import io
     import shutil
+
     import pymdl
     from pymdl import its36, ndem
     from pymdl.mudbug import load_tool
+
     D = os.path.join(_CORPUS, "7005458")
     (tmp_path / "mudsav").mkdir()
     (tmp_path / "mudtmp").mkdir()
@@ -221,12 +242,14 @@ def test_ndem_completes_the_1981_pending_add(tmp_path):
     assert "TOTAL FREE SPACE= 0" in out
     assert "4EDIT\tSAV55" in ev('<SPEC-FIND "EDIT">')
     assert "4EDIT\tFIX55" in ev('<SPEC-FIND "EDIT" "FIXUP">')
-    for spec, out_f, orig in (("FIXUP;4EDIT FIX55", "c.fix55", "4edit.fix55"),
-                              ("SAV;4EDIT SAV55", "c.sav55", "4edit.sav55")):
+    for spec, out_f, orig in (
+        ("FIXUP;4EDIT FIX55", "c.fix55", "4edit.fix55"),
+        ("SAV;4EDIT SAV55", "c.sav55", "4edit.sav55"),
+    ):
         ev('<GET-FILE "%s" "%s">' % (spec, out_f))
         got = its36.decode((tmp_path / out_f).read_bytes())
         want = its36.decode(open(os.path.join(D, "mudtmp", orig), "rb").read())
-        assert got[:len(want)] == want
+        assert got[: len(want)] == want
 
 
 def test_interp_pdump_names_the_high_segment():
@@ -238,10 +261,9 @@ def test_interp_pdump_names_the_high_segment():
     D = os.path.join(_CORPUS, "7005458", "mudsav")
     bare = Image(os.path.join(D, "newmud.save"))
     assert bare.rd(0o772104) is None
-    img = Image(os.path.join(D, "newmud.save"),
-                interp=os.path.join(D, "ts.mud55"))
+    img = Image(os.path.join(D, "newmud.save"), interp=os.path.join(D, "ts.mud55"))
     assert img.pname(0o772104) == "BAD-PNAME"
-    assert img.typevec()[1][0] == "FIX"   # save-resident names still right
+    assert img.typevec()[1][0] == "FIX"  # save-resident names still right
 
 
 def test_ndem_delete_pass_and_salvage(tmp_path):
@@ -253,10 +275,12 @@ def test_ndem_delete_pass_and_salvage(tmp_path):
     # from directory truth and is idempotent on a consistent database.
     import io
     import shutil
+
     import pymdl
     from pymdl import ndem
-    from pymdl.ndem import _Db, SAV_BLOCK
     from pymdl.mudbug import load_tool
+    from pymdl.ndem import SAV_BLOCK, _Db
+
     D = os.path.join(_CORPUS, "7005458")
     (tmp_path / "mudsav").mkdir()
     (tmp_path / "mudtmp").mkdir()
@@ -287,27 +311,28 @@ def test_ndem_delete_pass_and_salvage(tmp_path):
     before = free_total(sav)
     nblocks = blocks_of(sav, "4EDIT")
     assert nblocks > 0
-    (tmp_path / "mudtmp" / "delete.savs").write_text(
-        "4EDIT SAV55\nNOSUCH SAV99\n")
+    (tmp_path / "mudtmp" / "delete.savs").write_text("4EDIT SAV55\nNOSUCH SAV99\n")
     log = ndem.run(str(tmp_path))
     assert "DELETING FILE\t4EDIT\tSAV55" in log
-    assert "NOSUCH" not in log                       # ignored, per the manual
+    assert "NOSUCH" not in log  # ignored, per the manual
     assert not (tmp_path / "mudtmp" / "delete.savs").exists()
 
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = str(tmp_path)
     load_tool(ip, "NEWLF")
+
     def ev(s):
         ip.out = io.StringIO()
         pymdl.evaluate_str(s, ip)
         return ip.out.getvalue()
+
     out = ev("<STATUS>")
-    assert "SAV FILE\n\nDIRECTORY #1\t\t0\tFILES" in out    # SAV emptied
-    assert "TOTAL NUMBER OF FILES= 1" in out                  # FIXUP untouched
+    assert "SAV FILE\n\nDIRECTORY #1\t\t0\tFILES" in out  # SAV emptied
+    assert "TOTAL NUMBER OF FILES= 1" in out  # FIXUP untouched
     assert "4EDIT" not in ev('<FIND-FILE "SAV;4EDIT SAV55">')
     after = free_total(sav)
-    assert after >= before + nblocks                 # the blocks came back
+    assert after >= before + nblocks  # the blocks came back
 
     # salvage is idempotent: a second pass changes nothing
     db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
@@ -324,16 +349,17 @@ def test_ndem_directory_overflow_rehash(tmp_path):
     # era reader (newlf/DBMAIN) still finds every 'file', and the salvager
     # reclaims the orphaned old directory page.
     import io
+
     import pymdl
     from pymdl import its36
-    from pymdl.ndem import _Db, SAV_BLOCK
     from pymdl.mudbug import load_tool
+    from pymdl.ndem import SAV_BLOCK, _Db
 
     def synth(path, unit_pages_free):
         ws = [0] * (3 * 1024)
-        ws[0] = 1                                   # one directory,
-        ws[1] = 2                                   # at page 2
-        ws[1024] = 1                                # free map: one area
+        ws[0] = 1  # one directory,
+        ws[1] = 2  # at page 2
+        ws[1024] = 1  # free map: one area
         ws[1024 + 1] = (unit_pages_free << 18) | 3  # from block 3
         open(path, "wb").write(its36.encode(ws))
 
@@ -349,23 +375,24 @@ def test_ndem_directory_overflow_rehash(tmp_path):
         db.insert("F%04d" % i, 55, 1, block, log=msgs.append)
     assert "ADDING DIRECTORY" in msgs
     assert db.ndirs == 2
-    db.salvage()                                    # reclaim the old dir page
+    db.salvage()  # reclaim the old dir page
     db.save()
 
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     ip._file_root = str(tmp_path)
     load_tool(ip, "NEWLF")
+
     def ev(s):
         ip.out = io.StringIO()
         pymdl.evaluate_str(s, ip)
         return ip.out.getvalue()
+
     assert "TOTAL NUMBER OF FILES= 512" in ev("<STATUS>")
     for nm in ("F0000", "F0007", "F0510", "F0511"):
         assert nm in ev('<FIND-FILE "SAV;%s SAV55">' % nm)
     # the orphaned old directory (page 2 = 1 block) is free again
     db = _Db(str(tmp_path / "mudsav" / "sav.file"), SAV_BLOCK)
     cnt = db.ws[1024]
-    frees = [(db.ws[1024 + 1 + k] >> 18, db.ws[1024 + 1 + k] & 0o777777)
-             for k in range(cnt)]
+    frees = [(db.ws[1024 + 1 + k] >> 18, db.ws[1024 + 1 + k] & 0o777777) for k in range(cnt)]
     assert any(start <= 2 < start + ln for ln, start in frees)

@@ -27,6 +27,7 @@ adopter, not the parked program, comes with the terminal handoff.
 Parking is OPT-IN (interp._park_saves, set by the repl): a batch/test
 session forking a child per SAVE would leak parked worlds.
 """
+
 from __future__ import annotations
 
 import array
@@ -57,7 +58,7 @@ def park_after_save(interp, path):
         srv.bind(sp)
     except OSError:
         srv.close()
-        return "SAVED"                       # unsocketable path: no park
+        return "SAVED"  # unsocketable path: no park
     srv.listen(1)
 
     pid = os.fork()
@@ -82,7 +83,7 @@ def park_after_save(interp, path):
         os.dup2(devnull, fd)
     os.close(devnull)
 
-    conn, _ = srv.accept()                   # THE PARK: blocks, maybe for days
+    conn, _ = srv.accept()  # THE PARK: blocks, maybe for days
     srv.close()
     try:
         os.unlink(sp)
@@ -93,7 +94,7 @@ def park_after_save(interp, path):
     except OSError:
         pass
     fds = _recv_fds(conn, 3)
-    interp._park_conn = conn                 # keeps the adopter's wait alive
+    interp._park_conn = conn  # keeps the adopter's wait alive
     if len(fds) == 3:
         sys.stdout.flush()
         sys.stderr.flush()
@@ -116,7 +117,7 @@ def adopt(path):
         conn.connect(sp)
     except OSError:
         try:
-            os.unlink(sp)                    # a dead park's leftover socket
+            os.unlink(sp)  # a dead park's leftover socket
         except OSError:
             pass
         return False
@@ -136,6 +137,7 @@ def adopt(path):
 def _kill_stale(path):
     """A re-SAVE under the same name supersedes any earlier parked world."""
     import signal
+
     try:
         pid = int(open(_pid_path(path)).read().strip())
     except (OSError, ValueError):
@@ -151,8 +153,7 @@ def _kill_stale(path):
 
 
 def _send_fds(sock, fds):
-    sock.sendmsg([b"\x01"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
-                              array.array("i", fds))])
+    sock.sendmsg([b"\x01"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))])
 
 
 def _recv_fds(sock, n):
@@ -160,5 +161,5 @@ def _recv_fds(sock, n):
     msg, ancdata, _flags, _addr = sock.recvmsg(1, socket.CMSG_LEN(n * 4))
     for level, ctype, data in ancdata:
         if level == socket.SOL_SOCKET and ctype == socket.SCM_RIGHTS:
-            fds.frombytes(data[:len(data) - (len(data) % 4)])
+            fds.frombytes(data[: len(data) - (len(data) % 4)])
     return list(fds)

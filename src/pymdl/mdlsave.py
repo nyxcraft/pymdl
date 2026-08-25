@@ -37,6 +37,7 @@ atomhk.mcr131):
   string      [TCHSTR,,count][byte pointer]; the pointer's P field selects
               the starting 7-bit byte, strings share GC words
 """
+
 from __future__ import annotations
 
 from . import its36
@@ -48,7 +49,8 @@ for _i, _nm in enumerate(
     "LOCI TP SP LOCS MACRO PDL ARGS AB TB FRAME CHSTR ATOM LOCD BYTE ENV ACT "
     "ASOC LOCU LOCSTR LOCA CBLK TMPLT LOCT LOCR INFO QRSUBR QENT RDTB WORD "
     "RSUBR CODE SATC BITS STORAGE PICTURE SKIP LINK INTH HAND LOCN DECL "
-    "DISMISS DCLI ENTER SPLICE PCODE TYPEW TYPEC GATOM READA UNWIN".split()):
+    "DISMISS DCLI ENTER SPLICE PCODE TYPEW TYPEC GATOM READA UNWIN".split()
+):
     TYPE_NAMES[_i] = _nm
 
 TFIX, TSUBR, TLIST, TFORM, TSEG, TEXPR, TFALSE = 1, 5, 11, 12, 13, 14, 17
@@ -74,10 +76,10 @@ def load_pdump(path):
     at = 257
     for i in range(256):
         info = ws[1 + i]
-        if info == 0 or info & 0o500000000000:      # absent / ABS / SHARE
+        if info == 0 or info & 0o500000000000:  # absent / ABS / SHARE
             continue
-        if info & 0o600000:                          # READ or WRITE
-            pages[i] = ws[at:at + 1024]
+        if info & 0o600000:  # READ or WRITE
+            pages[i] = ws[at : at + 1024]
             at += 1024
     return pages
 
@@ -98,7 +100,7 @@ class Image:
         self.vectop = ws[3]
         self.gcw = min((ws[3] + 0o1777) & ~0o1777, len(ws))
         self.purtop = 0
-        for c in (0o122, 0o123):               # release 54 / release 55 cells
+        for c in (0o122, 0o123):  # release 54 / release 55 cells
             if ws[c] and ws[c] == ws[c + 1] and not ws[c] >> 18:
                 self.purtop = ws[c]
                 break
@@ -148,8 +150,11 @@ class Image:
                 v = self.ws[a + 1]
                 cnt = (1 << 18) - (v >> 18)
                 ptr = v & 0o777777
-                if (0 < cnt <= 1024 and self.rd(ptr) is not None
-                        and self.rd(ptr + cnt - 1) is not None):
+                if (
+                    0 < cnt <= 1024
+                    and self.rd(ptr) is not None
+                    and self.rd(ptr + cnt - 1) is not None
+                ):
                     seen[(ptr, cnt)] = True
         return sorted(seen)
 
@@ -205,8 +210,11 @@ class Image:
                     a += 2
                 n = (a - s) // 2
                 # the live vector names FIX at entry 1 and ATOM at entry 39
-                if (n >= 60 and self.pname((self.rd(s + 3) or 0) & 0o777777) == "FIX"
-                        and self.pname((self.rd(s + 79) or 0) & 0o777777) == "ATOM"):
+                if (
+                    n >= 60
+                    and self.pname((self.rd(s + 3) or 0) & 0o777777) == "FIX"
+                    and self.pname((self.rd(s + 79) or 0) & 0o777777) == "ATOM"
+                ):
                     best = (s, n)
             else:
                 a += 1
@@ -261,10 +269,10 @@ class Image:
             return pre + str(_sgn(v))
         if t == 2:
             return pre + "%.6g" % _float(v)
-        if sat == 0o15 or t == TATOM:                     # an atom
+        if sat == 0o15 or t == TATOM:  # an atom
             nm = self.pname(v & 0o777777)
             return (pre + nm) if nm else pre + "?hiseg-atom"
-        if sat == 0o20 or t == TCHSTR:                    # a string
+        if sat == 0o20 or t == TCHSTR:  # a string
             return pre + '"%s"' % self.string(t0 & 0o777777, v)
         if t == TUNBOU:
             return "#UNBOUND"
@@ -286,11 +294,11 @@ class Image:
             if t == TEXPR:
                 return "#FUNCTION (%s)" % body
             return pre + "(%s)" % body
-        if sat in (4, 5) or t in (TVEC, TUVEC):           # vectors
+        if sat in (4, 5) or t in (TVEC, TUVEC):  # vectors
             cnt = (1 << 18) - (v >> 18) if v >> 18 else 0
             ptr = v & 0o777777
             out = []
-            if sat == 5 or t == TVEC:                     # [type][value] pairs
+            if sat == 5 or t == TVEC:  # [type][value] pairs
                 if ptr in seen:
                     w0, w1 = self.rd(ptr), self.rd(ptr + 1)
                     nm = None
@@ -307,7 +315,7 @@ class Image:
                 if cnt > 2 * width:
                     out.append("...")
                 return pre + "[%s]" % " ".join(out)
-            for k in range(min(cnt, width)):              # uniform: raw words
+            for k in range(min(cnt, width)):  # uniform: raw words
                 w = self.rd(ptr + k)
                 out.append("*%o*" % w if w is not None else "?hiseg")
             if cnt > width:
@@ -321,7 +329,6 @@ class Image:
             return "#%s ?hiseg" % ("SUBR" if t == TSUBR else "FSUBR")
         return "#%s *%o*" % (self.type_name(t), v)
 
-
     # -- conversion to live pymdl objects -----------------------------------
     def to_pymdl(self, interp, t0, v, memo=None, depth=0):
         """The value pair as a live pymdl object.
@@ -333,6 +340,7 @@ class Image:
         the world graph converts once."""
         from . import types as T
         from .reader import _intern
+
         if memo is None:
             memo = {}
         if depth > 200:
@@ -346,8 +354,7 @@ class Image:
             ob = None
             if path:
                 items = getattr(path[-1], "items", None) or ()
-                ob = next((o for o in items
-                           if getattr(o, "type_name", "") == "OBLIST"), None)
+                ob = next((o for o in items if getattr(o, "type_name", "") == "OBLIST"), None)
             if ob is None:
                 return T.Atom(name)
             return _intern(ob, name)
@@ -383,7 +390,7 @@ class Image:
                 return T.False_(items)
             lst = T.List(items)
             return lst if t == TLIST else lst.chtype(tname)
-        if sat == 5 or t == TVEC:                      # vector: [type][value]
+        if sat == 5 or t == TVEC:  # vector: [type][value]
             cnt = (1 << 18) - (v >> 18) if v >> 18 else 0
             ptr = v & 0o777777
             if ptr in memo:
@@ -399,7 +406,7 @@ class Image:
                     break
                 vec.store.append(self.to_pymdl(interp, w0, w1, memo, depth + 1))
             return vec
-        if sat == 4 or t in (TUVEC, TCODE):            # uniform vector
+        if sat == 4 or t in (TUVEC, TCODE):  # uniform vector
             cnt = (1 << 18) - (v >> 18) if v >> 18 else 0
             ptr = v & 0o777777
             dope = self.rd(ptr + cnt)
@@ -416,7 +423,7 @@ class Image:
                     items.append(T.Fix(_sgn(w)))
             uv = T.Uvector(items)
             if t != TUVEC:
-                uv.type_name = tname               # e.g. CODE
+                uv.type_name = tname  # e.g. CODE
             return uv
         if t == TRSUBR or t == TENTER:
             cnt = (1 << 18) - (v >> 18) if v >> 18 else 0
@@ -432,7 +439,7 @@ class Image:
                     break
                 vec.store.append(self.to_pymdl(interp, w0, w1, memo, depth + 1))
             return vec
-        w = T.Fix(_sgn(v))                             # FIX and word-like
+        w = T.Fix(_sgn(v))  # FIX and word-like
         if t != TFIX and tname not in ("WORD",):
             try:
                 return w.chtype(tname)
@@ -445,12 +452,13 @@ def _float(w):
     exp = ((w >> 27) & 0o377) - 0o200
     frac = (w & ((1 << 27) - 1)) / float(1 << 27)
     if w & (1 << 35):
-        return -( _float(((~w) + 1) & ((1 << 36) - 1)))
-    return frac * (2.0 ** exp)
+        return -(_float(((~w) + 1) & ((1 << 36) - 1)))
+    return frac * (2.0**exp)
 
 
 def main(argv=None):
     import sys
+
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         print("usage: python -m pymdl.mdlsave save-file [atom...]")
@@ -458,9 +466,11 @@ def main(argv=None):
     img = Image(args[0])
     atoms = img.atoms()
     if len(args) == 1:
-        print("MDL release %s image: %d words GC, pure %o..%o, %d oblists, "
-              "%d atoms" % (img.version, img.gcw, img.purtop, img.puretop,
-                            len(img.oblists()), len(atoms)))
+        print(
+            "MDL release %s image: %d words GC, pure %o..%o, %d oblists, "
+            "%d atoms"
+            % (img.version, img.gcw, img.purtop, img.puretop, len(img.oblists()), len(atoms))
+        )
         return 0
     index = {}
     for nm, a in atoms:
@@ -480,4 +490,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(main())

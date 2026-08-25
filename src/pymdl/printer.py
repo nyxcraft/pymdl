@@ -4,6 +4,7 @@
 (round-trip faithful).  ``princ`` is the human form: strings and characters are
 emitted without their quoting syntax.
 """
+
 from __future__ import annotations
 
 import re
@@ -57,7 +58,7 @@ def _atom_name(a: T.Atom, princ: bool = False) -> str:
         # *77* bare)
         name = "\\" + name
     if getattr(a, "uninterned", False) or getattr(a, "_homeless", False):
-        name += "!-#FALSE ()"            # an ATOM on no OBLIST (ch15.7.4/.5)
+        name += "!-#FALSE ()"  # an ATOM on no OBLIST (ch15.7.4/.5)
     elif a.oblist is not None:
         # 15.4: PRINT emits "as little of the trailer as is necessary" -- none
         # at all if this atom is the first of its PNAME on the current .OBLIST
@@ -84,6 +85,7 @@ def _trailer_name(a):
         if ob is not None:
             try:
                 from .subrs.assoc import getprop
+
                 nm = getprop(ip, ob, T.Atom("OBLIST"))
             except Exception:
                 nm = None
@@ -97,6 +99,7 @@ def _first_on_path(ip, a):
     find this very atom (15.4's no-trailer condition)."""
     try:
         from .reader import _oblist_path
+
         for ob in _oblist_path(ip):
             hit = ob.table.get(a.name)
             if hit is not None:
@@ -139,7 +142,7 @@ _RADIX = 10
 _DIGITS = "".join(chr(ord("0") + d) for d in range(36))
 
 
-_FIX_MIN = -(1 << 35)              # -2^35: representable, but not READable
+_FIX_MIN = -(1 << 35)  # -2^35: representable, but not READable
 
 
 def _fix_str(v: int) -> str:
@@ -165,8 +168,8 @@ def _fix_str(v: int) -> str:
     return ("-" + s) if neg else s
 
 
-_SINGLE_MIN = 2.0 ** -129                    # smallest normalized PDP-10 single
-_SINGLE_MAX = (2 ** 27 - 1) * 2.0 ** 100     # greatest (frac max, exp 127)
+_SINGLE_MIN = 2.0**-129  # smallest normalized PDP-10 single
+_SINGLE_MAX = (2**27 - 1) * 2.0**100  # greatest (frac max, exp 127)
 
 
 def _float_str(v: float, word=None) -> str:
@@ -179,11 +182,14 @@ def _float_str(v: float, word=None) -> str:
     the single range (never producible on the era) keep the double
     rendering."""
     from . import f36
+
     if word is None:
-        if v != v or v in (float("inf"), float("-inf")) or \
-                (v != 0.0 and not (_SINGLE_MIN <= abs(v) <= _SINGLE_MAX)):
-            r = repr(float("%.7e" % v) if v == v and
-                     v not in (float("inf"), float("-inf")) else v)
+        if (
+            v != v
+            or v in (float("inf"), float("-inf"))
+            or (v != 0.0 and not (_SINGLE_MIN <= abs(v) <= _SINGLE_MAX))
+        ):
+            r = repr(float("%.7e" % v) if v == v and v not in (float("inf"), float("-inf")) else v)
             if "e" not in r:
                 return r
             mant, exp = r.split("e")
@@ -193,7 +199,7 @@ def _float_str(v: float, word=None) -> str:
             return mant + "E" + ("+" if e >= 0 else "-") + str(abs(e))
         word = T.float_to_word(v)
     era = f36.print_float(word)
-    if era is None:                          # unnormalized: the octal punt
+    if era is None:  # unnormalized: the octal punt
         return "#FLOAT *%012o*" % (word & f36.W36)
     return era
 
@@ -219,7 +225,7 @@ def _custom_print(obj: T.Object, princ: bool = False):
     if how is None:
         return None
     guard = ip.__dict__.setdefault("_printing", set())
-    if tn in guard:                               # how PRIN1s its own TYPE: avoid loop
+    if tn in guard:  # how PRIN1s its own TYPE: avoid loop
         return None
     if isinstance(how, T.Atom):
         # a TYPE how: "treat type just like the TYPE given as how" -- the
@@ -236,7 +242,9 @@ def _custom_print(obj: T.Object, princ: bool = False):
         finally:
             guard.discard(how.name)
     import io as _io
+
     from . import eval as _ev
+
     guard.add(tn)
     saved_out = ip.out
     ip.out = _io.StringIO()
@@ -244,7 +252,7 @@ def _custom_print(obj: T.Object, princ: bool = False):
         _ev.apply_evaluated(ip, how, [obj])
         return ip.out.getvalue()
     except Exception:
-        return None                               # broken how -> default structural print
+        return None  # broken how -> default structural print
     finally:
         ip.out = saved_out
         guard.discard(tn)
@@ -254,7 +262,7 @@ class _TooLong(Exception):
     """The bounded-measure abort (FLATSIZE's max, 11.1.2.5)."""
 
 
-_MAX_CHARS = None            # when set, _emit aborts past this many characters
+_MAX_CHARS = None  # when set, _emit aborts past this many characters
 _CHARS = 0
 
 
@@ -266,17 +274,21 @@ def _emit(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if _MAX_CHARS is None:
         return _emit1(obj, princ, depth)
     global _CHARS
-    if isinstance(obj, T._ConsList) and obj.type_name in ("LIST", "FORM", "SEGMENT") \
-            and not obj._empty():
-        open_c, close_c = {"LIST": ("(", ")"), "FORM": ("<", ">"),
-                           "SEGMENT": ("!<", "!>")}[obj.type_name]
+    if (
+        isinstance(obj, T._ConsList)
+        and obj.type_name in ("LIST", "FORM", "SEGMENT")
+        and not obj._empty()
+    ):
+        open_c, close_c = {"LIST": ("(", ")"), "FORM": ("<", ">"), "SEGMENT": ("!<", "!>")}[
+            obj.type_name
+        ]
         _CHARS += len(open_c) + len(close_c)
         if _CHARS > _MAX_CHARS:
             raise _TooLong()
         parts = []
-        for node in obj._nodes():             # yields forever when circular
+        for node in obj._nodes():  # yields forever when circular
             if parts:
-                _CHARS += 1                   # the separating space
+                _CHARS += 1  # the separating space
                 if _CHARS > _MAX_CHARS:
                     raise _TooLong()
             parts.append(_emit(node.store[node.offset], princ, depth + 1))
@@ -313,8 +325,8 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     if _MAX_DEPTH is not None and depth > _MAX_DEPTH:
         if _DEPTH_ERRORS:
             from .env import MDLError
-            raise MDLError(
-                "PDL overflow: structure too deep or self-referencing (ch7.8)")
+
+            raise MDLError("PDL overflow: structure too deep or self-referencing (ch7.8)")
         return "..."
     # A TUPLE is stack storage: once its frame has returned the words are
     # gone, and the era's PRIN1 refuses ILLEGAL-ARGUMENT-BLOCK when handed
@@ -326,6 +338,7 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
         act = getattr(obj, "_activation", None)
         if act is not None and getattr(act, "dead", False):
             from .env import MDLError
+
             raise MDLError("ILLEGAL-ARGUMENT-BLOCK")
 
     # FALSE prints as #FALSE ( ... )
@@ -342,13 +355,17 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
         if tn == "SEGMENT":
             return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
         if tn in ("FUNCTION", "MACRO"):
-            return ("#" + tn + " ("
-                    + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")")
+            return "#" + tn + " (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
 
     # a TEMPLATE instance prints as #name {elements} (env-manual ch6.6)
     if isinstance(obj, T._Seq) and getattr(obj, "primtype", None) == T.TEMPLATE_PT:
-        return ("#" + obj.type_name + " {"
-                + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "}")
+        return (
+            "#"
+            + obj.type_name
+            + " {"
+            + " ".join(_emit(x, princ, depth + 1) for x in obj.items)
+            + "}"
+        )
 
     # a WORD (or BITS, a byte-pointer) always PRINTs in # format, octal, as 12
     # digits between *...* (ch18). FIX has PRIMTYPE WORD but prints decimal --
@@ -359,15 +376,17 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # a PCODE (pure-code pointer, ch19.4) PRINTs as a round-trippable read-eval
     # form %<PCODE name:string offset:fix> -- its name/offset, not its raw WORD.
     if getattr(obj, "type_name", None) == "PCODE" and hasattr(obj, "_pcode_name"):
-        return '%<PCODE "' + obj._pcode_name + '" ' + str(obj._pcode_offset) + '>'
+        return '%<PCODE "' + obj._pcode_name + '" ' + str(obj._pcode_offset) + ">"
 
     # a LOCR (an RGLOC into a purified RSUBR's globals, ch19.4) PRINTs as the
     # round-trippable read-eval form %<RGLOC atom> -- the same shape NBIN
     # textual tails carry, and what GLUE reparses to recover the ATOM
     # (elmer: <2 <PARSE <REST <UNPARSE locr>>>>)
-    if (getattr(obj, "type_name", None) == "LOCR"
-            and getattr(obj, "kind", None) == "dict"
-            and isinstance(getattr(obj, "key", None), tuple)):
+    if (
+        getattr(obj, "type_name", None) == "LOCR"
+        and getattr(obj, "kind", None) == "dict"
+        and isinstance(getattr(obj, "key", None), tuple)
+    ):
         nm, tag = obj.key
         return "%<RGLOC " + nm + ("!-" + tag if tag else "") + ">"
 
@@ -375,8 +394,11 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
         # appendix 3's B flag: a LOCATIVE prints as #TYPE followed by the object
         # it points to (the 55: #LOCD 10, #LOCV 2, #LOCS !\B, #LOCAS 5); a
         # GLOC as the read-eval form %<GLOC atom T> (its printed identity)
-        if obj.type_name == "LOCD" and obj.kind == "dict" \
-                and isinstance(getattr(obj, "key", None), tuple):
+        if (
+            obj.type_name == "LOCD"
+            and obj.kind == "dict"
+            and isinstance(getattr(obj, "key", None), tuple)
+        ):
             nm, tag = obj.key
             return "%<GLOC " + nm + ("!-" + tag if tag else "") + " T>"
         try:
@@ -404,16 +426,20 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # and with captures #CLOSURE (#FUNCTION (() .A) ((A 1) (B 2))).  pymdl
     # printed a bare #CLOSURE, showing neither the function nor what it caught.
     if isinstance(obj, T.Closure):
-        caps = " ".join("(%s %s)" % (nm, _emit(v, princ, depth + 1))
-                        for nm, v in obj.captures)
-        return ("#CLOSURE (" + _emit(obj.fn, princ, depth + 1)
-                + " (" + caps + "))")
+        caps = " ".join("(%s %s)" % (nm, _emit(v, princ, depth + 1)) for nm, v in obj.captures)
+        return "#CLOSURE (" + _emit(obj.fn, princ, depth + 1) + " (" + caps + "))"
 
     # an ASOC prints as #ASOC (item indicator value) (ch13.4)
     if isinstance(obj, T.Asoc):
-        return ("#ASOC (" + _emit(obj.item, princ, depth + 1) + " "
-                + _emit(obj.indicator, princ, depth + 1) + " "
-                + _emit(obj.value, princ, depth + 1) + ")")
+        return (
+            "#ASOC ("
+            + _emit(obj.item, princ, depth + 1)
+            + " "
+            + _emit(obj.indicator, princ, depth + 1)
+            + " "
+            + _emit(obj.value, princ, depth + 1)
+            + ")"
+        )
 
     # a PROCESS prints as #PROCESS p, where p is its unique PROCESS number (ch20.1)
     if getattr(obj, "type_name", None) == "PROCESS" and hasattr(obj, "id"):
@@ -434,11 +460,11 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # IHEADER/HANDLER are self-referencing (ch21.5): print only the most
     # interesting component to avoid infinite recursion on the doubly-linked list
     if getattr(obj, "type_name", None) == "IHEADER" and getattr(obj, "items", None):
-        return f"#IHEADER {_emit(obj.items[0], princ, depth + 1)}"   # the name
+        return f"#IHEADER {_emit(obj.items[0], princ, depth + 1)}"  # the name
     if getattr(obj, "type_name", None) == "HANDLER":
         its = getattr(obj, "items", None)
         if its and len(its) >= 3:
-            return f"#HANDLER {_emit(its[2], princ, depth + 1)}"     # the applicable
+            return f"#HANDLER {_emit(its[2], princ, depth + 1)}"  # the applicable
         return "#HANDLER []"
 
     # under PRINC, anything whose PRIMTYPE is STRING (e.g. a PSTRING) prints as
@@ -452,8 +478,11 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # decimal and CHARACTER prints !\c (excluded: their natural TYPE isn't FIX with
     # a different name).  TYPE-C/TYPE-W keep their own form; PCODE and WORD/BITS are
     # already handled above, so this runs only for the remaining CHTYPEd-FIX cases.
-    if (_natural_type(obj) == "FIX" and obj.type_name not in ("FIX", "TYPE-C", "TYPE-W")
-            and hasattr(obj, "value")):
+    if (
+        _natural_type(obj) == "FIX"
+        and obj.type_name not in ("FIX", "TYPE-C", "TYPE-W")
+        and hasattr(obj, "value")
+    ):
         return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
     # a CHTYPEd object: #TYPE <primtype representation> -- except a TUPLE,
@@ -524,8 +553,7 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # large, exactly as real MDL.
     if getattr(obj, "type_name", None) == "OBLIST" and hasattr(obj, "table"):
         buckets = getattr(obj, "items", None) or []
-        return "#OBLIST ![" + " ".join(
-            _emit(b, princ, depth + 1) for b in buckets) + "!]"
+        return "#OBLIST ![" + " ".join(_emit(b, princ, depth + 1) for b in buckets) + "!]"
     # higher-level objects (channels, ...) without dedicated syntax
     if isinstance(obj, T.Object):
         return f"#{obj.type_name}"
@@ -550,8 +578,8 @@ def _guard(fn):
         return fn()
     except RecursionError:
         from .env import MDLError
-        raise MDLError(
-            "PDL overflow: structure too deep or self-referencing (ch7.8)")
+
+        raise MDLError("PDL overflow: structure too deep or self-referencing (ch7.8)")
     except (AttributeError, TypeError) as exc:
         # Something that is not an MDL object reached the printer -- a Python
         # None leaking into an error's banner arguments is how this was found
@@ -560,17 +588,18 @@ def _guard(fn):
         # the exception escapes and ends the session.  An MDLError keeps the
         # session alive and still makes the leak visible.
         from .env import MDLError
+
         raise MDLError("cannot PRINT a non-MDL value: %s" % (exc,))
 
 
 def unparse(obj: T.Object, radix: int = 10) -> str:
     """Readable, round-trippable text (PRINT / PRIN1).  FIXes print in ``radix``
     (UNPARSE/FLATSIZE radix arg, manual 2.6.1); FLOATs are always decimal."""
-    return _guard(lambda: _emit(obj, princ=False) if radix == 10
-                  else _with_radix(obj, False, radix))
+    return _guard(
+        lambda: _emit(obj, princ=False) if radix == 10 else _with_radix(obj, False, radix)
+    )
 
 
 def princ(obj: T.Object, radix: int = 10) -> str:
     """Human text — strings/characters without quoting (PRINC)."""
-    return _guard(lambda: _emit(obj, princ=True) if radix == 10
-                  else _with_radix(obj, True, radix))
+    return _guard(lambda: _emit(obj, princ=True) if radix == 10 else _with_radix(obj, True, radix))

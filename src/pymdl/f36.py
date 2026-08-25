@@ -24,6 +24,7 @@ All comparisons are word comparisons (CAM on positive normalized
 singles is monotonic), all rounding is the KA's round-half-up on the
 bits shifted out (the *R in FMPR/FDVR/FADR).
 """
+
 from __future__ import annotations
 
 W36 = (1 << 36) - 1
@@ -43,16 +44,16 @@ def _join_round(exp, frac, bits):
         return 0
     sh = frac.bit_length() - 27
     if sh > 0:
-        f = (frac + (1 << (sh - 1))) >> sh   # round half up
-        if f >> 27:                          # rounding carried a bit
+        f = (frac + (1 << (sh - 1))) >> sh  # round half up
+        if f >> 27:  # rounding carried a bit
             f >>= 1
             sh += 1
     else:
         f = frac << (-sh)
-    e_out = exp - bits + 27 + sh             # f * 2^(e_out-27) == the value
+    e_out = exp - bits + 27 + sh  # f * 2^(e_out-27) == the value
     if e_out < -128:
-        return 0                             # underflow (era traps; callers
-    if e_out > 127:                          # keep constants in range)
+        return 0  # underflow (era traps; callers
+    if e_out > 127:  # keep constants in range)
         raise OverflowError("PDP-10 single overflow")
     return (((e_out + 128) & 0o377) << 27) | (f & _M27)
 
@@ -86,7 +87,7 @@ def fdvr(w1, w2):
     # quotient to 29 bits, then round in _join_round
     q, r = divmod(f1 << 29, f2)
     if r:
-        q |= 1                               # sticky bit keeps rounding honest
+        q |= 1  # sticky bit keeps rounding honest
     w = _join_round(e1 - e2, q, 29)
     return _neg(w) if neg and w else w
 
@@ -116,8 +117,8 @@ def from_int(n):
     neg = n < 0
     n = abs(n)
     hi, lo = n >> 17, n & ((1 << 17) - 1)
-    a = _join_round(17 + 27, hi, 27) if hi else 0     # hi * 2^17, exact
-    b = _join_round(27, lo, 27) if lo else 0          # lo, exact
+    a = _join_round(17 + 27, hi, 27) if hi else 0  # hi * 2^17, exact
+    b = _join_round(27, lo, 27) if lo else 0  # lo, exact
     w = fadr(a, b)
     return _neg(w) if neg else w
 
@@ -129,22 +130,63 @@ def from_int(n):
 # exactly-read 1E8 prints 0.99999998E+8).
 # reader.mcr342 TENTAB (720360): 10^0 .. 10^38
 _TENTAB = [
-    0o201400000000, 0o204500000000, 0o207620000000, 0o212764000000,
-    0o216470400000, 0o221606500000, 0o224750220000, 0o230461132000,
-    0o233575360400, 0o236734654500, 0o242452013710, 0o245564416672,
-    0o250721522451, 0o254443023471, 0o257553630410, 0o262706576512,
-    0o266434157116, 0o271543212741, 0o274674055532, 0o300425434430,
-    0o303532743536, 0o306661534466, 0o312417031702, 0o315522640262,
-    0o320647410336, 0o324410545213, 0o327512676456, 0o332635456171,
-    0o336402374714, 0o341503074077, 0o344623713116, 0o347770675742,
-    0o353473426555, 0o356612334311, 0o361755023373, 0o365464114135,
-    0o370601137164, 0o373741367021, 0o377454732313,
+    0o201400000000,
+    0o204500000000,
+    0o207620000000,
+    0o212764000000,
+    0o216470400000,
+    0o221606500000,
+    0o224750220000,
+    0o230461132000,
+    0o233575360400,
+    0o236734654500,
+    0o242452013710,
+    0o245564416672,
+    0o250721522451,
+    0o254443023471,
+    0o257553630410,
+    0o262706576512,
+    0o266434157116,
+    0o271543212741,
+    0o274674055532,
+    0o300425434430,
+    0o303532743536,
+    0o306661534466,
+    0o312417031702,
+    0o315522640262,
+    0o320647410336,
+    0o324410545213,
+    0o327512676456,
+    0o332635456171,
+    0o336402374714,
+    0o341503074077,
+    0o344623713116,
+    0o347770675742,
+    0o353473426555,
+    0o356612334311,
+    0o361755023373,
+    0o365464114135,
+    0o370601137164,
+    0o373741367021,
+    0o377454732313,
 ]
 # print.mcr334 FT tables (727175/727204): 10^{32,16,8,4,2,1} and inverses
-_FT_POS = [0o353473426555, 0o266434157116, 0o233575360400,
-           0o216470400000, 0o207620000000, 0o204500000000]
-_FT_NEG = [0o026637304365, 0o113715126246, 0o146527461670,
-           0o163643334273, 0o172507534122, 0o175631463146]
+_FT_POS = [
+    0o353473426555,
+    0o266434157116,
+    0o233575360400,
+    0o216470400000,
+    0o207620000000,
+    0o204500000000,
+]
+_FT_NEG = [
+    0o026637304365,
+    0o113715126246,
+    0o146527461670,
+    0o163643334273,
+    0o172507534122,
+    0o175631463146,
+]
 _FT8 = 0o233575360400
 _FT01 = 0o175631463146
 
@@ -177,7 +219,7 @@ def print_float(w):
     w &= W36
     if w == 0:
         return "0.0000000"
-    if not (_mag(w) & (1 << 26)):            # TLNN E,400: unnormalized
+    if not (_mag(w) & (1 << 26)):  # TLNN E,400: unnormalized
         return None
     out = []
     if w & (1 << 35):
@@ -188,7 +230,7 @@ def print_float(w):
         """Fixed-point: integer digits, '.', truncating fraction digits;
         8 significant digits total, early stop on an exhausted fraction."""
         exp, frac = _split(v)
-        full = frac << (exp + 8)             # value * 2^35 (exp >= -3 here)
+        full = frac << (exp + 8)  # value * 2^35 (exp >= -3 here)
         ipart = full >> 35
         f35 = full & ((1 << 35) - 1)
         digs = str(ipart)
@@ -196,7 +238,7 @@ def print_float(w):
         out.append(digs)
         out.append(".")
         budget = 8 - sig
-        while True:                          # do-while: always one digit
+        while True:  # do-while: always one digit
             f35 *= 10
             out.append(chr(ord("0") + (f35 >> 35)))
             f35 &= (1 << 35) - 1
@@ -204,7 +246,7 @@ def print_float(w):
             if f35 == 0 or budget <= 0:
                 break
 
-    if _FT01 <= w < _FT8:                    # word compares ARE float compares
+    if _FT01 <= w < _FT8:  # word compares ARE float compares
         fp3(w)
     else:
         big = w >= _FT8

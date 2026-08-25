@@ -21,19 +21,26 @@ Top-level structures understood (ch8.1): <DEFINE> FUNCTIONs, <DEFMAC> MACROs,
 <SETG> GVALs, <SET> LVALs, MANIFEST, ENDPACKAGE, and <MSETG X v> as
 <SETG X v> + <MANIFEST X>.
 """
+
 from __future__ import annotations
 
 import re
 import sys
 
 from . import types as T
-from .reader import Reader
 from .printer import unparse
+from .reader import Reader
 
 # top-level FORM head -> reported structure kind
-_KINDS = {"DEFINE": "FUNCTION", "DEFMAC": "MACRO", "SETG": "GVAL",
-          "SET": "LVAL", "MSETG": "GVAL", "MANIFEST": "MANIFEST",
-          "ENDPACKAGE": "ENDPACKAGE"}
+_KINDS = {
+    "DEFINE": "FUNCTION",
+    "DEFMAC": "MACRO",
+    "SETG": "GVAL",
+    "SET": "LVAL",
+    "MSETG": "GVAL",
+    "MANIFEST": "MANIFEST",
+    "ENDPACKAGE": "ENDPACKAGE",
+}
 
 
 def scan(text):
@@ -53,15 +60,13 @@ def scan(text):
         try:
             obj = r.read()
         except Exception as e:
-            errors.append((text.count("\n", 0, start) + 1,
-                           str(getattr(e, "message", e) or e)))
+            errors.append((text.count("\n", 0, start) + 1, str(getattr(e, "message", e) or e)))
             nxt = text.find("\n<", start + 1)
             if nxt < 0:
                 break
             r.i = nxt + 1
             continue
-        if not (isinstance(obj, T.Form) and obj.length() >= 1
-                and isinstance(obj.nth(1), T.Atom)):
+        if not (isinstance(obj, T.Form) and obj.length() >= 1 and isinstance(obj.nth(1), T.Atom)):
             continue
         head = obj.nth(1).name
         kind = _KINDS.get(head)
@@ -70,14 +75,14 @@ def scan(text):
         printed = unparse(obj)
         if head == "ENDPACKAGE":
             structs.append((kind, "", printed))
-        elif head == "MANIFEST":                 # <MANIFEST A B ...>: one per atom
+        elif head == "MANIFEST":  # <MANIFEST A B ...>: one per atom
             for k in range(2, obj.length() + 1):
                 if isinstance(obj.nth(k), T.Atom):
                     structs.append(("MANIFEST", obj.nth(k).name, printed))
         elif obj.length() >= 2 and isinstance(obj.nth(2), T.Atom):
             name = obj.nth(2).name
             structs.append((kind, name, printed))
-            if head == "MSETG":                  # <MSETG X v> = SETG + MANIFEST
+            if head == "MSETG":  # <MSETG X v> = SETG + MANIFEST
                 structs.append(("MANIFEST", name, printed))
     return structs, errors
 
@@ -92,9 +97,8 @@ def compare(structs1, structs2, forced=()):
     t1, t2 = _table(structs1), _table(structs2)
     removed = sorted(k for k in t1 if k not in t2)
     inserted = sorted(k for k in t2 if k not in t1)
-    changed = sorted(k for k in t1
-                     if k in t2 and (t1[k] != t2[k] or k[1] in forced))
-    for name in forced:                          # forced but identical/absent pairs
+    changed = sorted(k for k in t1 if k in t2 and (t1[k] != t2[k] or k[1] in forced))
+    for name in forced:  # forced but identical/absent pairs
         for k in t1:
             if k[1] == name and k in t2 and k not in changed:
                 changed.append(k)
@@ -125,7 +129,7 @@ def _parse_jcl(args):
             more = _read(m.group(1))
         except OSError:
             more = ""
-        text = text[:m.start()] + " " + more.replace("\n", " ") + " " + text[m.end():]
+        text = text[: m.start()] + " " + more.replace("\n", " ") + " " + text[m.end() :]
     for m in re.finditer(r"\(([^)]*)\)", text):
         forced += m.group(1).split()
     text = re.sub(r"\([^)]*\)", " ", text)
@@ -134,7 +138,7 @@ def _parse_jcl(args):
     text = re.sub(r"\{[^}]*\}", " ", text)
     files = []
     for tok in text.split():
-        if re.fullmatch(r"/[A-Za-z]{1,3}", tok):   # a /switch (not an absolute path)
+        if re.fullmatch(r"/[A-Za-z]{1,3}", tok):  # a /switch (not an absolute path)
             sw.update(c.upper() for c in tok[1:])
         else:
             files.append(tok)
@@ -148,7 +152,7 @@ def main(argv=None, out=None):
     out = out or sys.stdout
     sw, forced, search, files = _parse_jcl(args)
 
-    if forced and search:                        # MUDFND: find atoms in the files
+    if forced and search:  # MUDFND: find atoms in the files
         status = 1
         for path in search:
             structs, _ = scan(_read(path))
@@ -160,7 +164,7 @@ def main(argv=None, out=None):
             out.write("nothing found\n")
         return status
 
-    if "C" in sw:                                # MUDCHK: syntax check one file
+    if "C" in sw:  # MUDCHK: syntax check one file
         if not files:
             out.write("MUDCOM: /C needs a file\n")
             return 2
@@ -171,7 +175,7 @@ def main(argv=None, out=None):
             out.write("%s: no syntax errors\n" % files[0])
         return 1 if errors else 0
 
-    if "L" in sw:                                # MUDLST: list FUNCTIONs and GVALs
+    if "L" in sw:  # MUDLST: list FUNCTIONs and GVALs
         if not files:
             out.write("MUDCOM: /L needs a file\n")
             return 2
@@ -182,8 +186,7 @@ def main(argv=None, out=None):
         return 0
 
     if len(files) < 2:
-        out.write("MUDCOM: usage: file1 file2 | /C file | /L file"
-                  " | (atoms) {files}\n")
+        out.write("MUDCOM: usage: file1 file2 | /C file | /L file | (atoms) {files}\n")
         return 2
     s1, _ = scan(_read(files[0]))
     s2, _ = scan(_read(files[1]))
@@ -191,7 +194,7 @@ def main(argv=None, out=None):
     changed_names = {n for _k, n in changed}
 
     explained = set()
-    if "M" in sw:                                # propagate changed MACRO/MANIFEST
+    if "M" in sw:  # propagate changed MACRO/MANIFEST
         culprit_names = {n for k, n in changed if k in ("MACRO", "MANIFEST")}
         if culprit_names:
             for kind, name, printed in s1:
@@ -201,8 +204,7 @@ def main(argv=None, out=None):
                 if hit:
                     changed.append(("FUNCTION", name))
                     explained.add(("FUNCTION", name))
-                    out.write("FUNCTION %s changed (calls changed %s)\n"
-                              % (name, " ".join(hit)))
+                    out.write("FUNCTION %s changed (calls changed %s)\n" % (name, " ".join(hit)))
             changed = sorted(set(changed))
 
     for kind, name in removed:
@@ -213,8 +215,10 @@ def main(argv=None, out=None):
     for kind, name in inserted:
         out.write("%s %s inserted\n" % (kind, name))
     if "T" in sw:
-        out.write("Totals: %d removed, %d changed, %d inserted\n"
-                  % (len(removed), len(changed), len(inserted)))
+        out.write(
+            "Totals: %d removed, %d changed, %d inserted\n"
+            % (len(removed), len(changed), len(inserted))
+        )
     return 0
 
 
@@ -229,8 +233,7 @@ def main_mudlst(argv=None, out=None):
 def main_mudfnd(argv=None, out=None):
     """MUDFND atom... {file file}: the atoms need no parens on this alias."""
     args = list(sys.argv[1:] if argv is None else argv)
-    atoms = [a for a in args if not (a.startswith("{") or a.endswith("}")
-                                     or a.startswith('"'))]
+    atoms = [a for a in args if not (a.startswith("{") or a.endswith("}") or a.startswith('"'))]
     rest = [a for a in args if a not in atoms]
     return main(["(" + " ".join(atoms) + ")"] + rest, out)
 

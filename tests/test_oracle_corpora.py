@@ -19,15 +19,16 @@ To re-bless after an intended change:
 
     PYTHONPATH=src python tests/test_oracle_corpora.py --bless
 """
+
 import glob
 import io
 import os
 import sys
 
 import pymdl
-from pymdl.reader import Reader
 from pymdl import eval as _ev
 from pymdl.printer import unparse
+from pymdl.reader import Reader
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "oracle")
 GOLDEN = os.path.join(DATA, "answers.golden")
@@ -52,7 +53,7 @@ def _answers():
             ip.out = io.StringIO()
             try:
                 answer = unparse(_ev.evaluate(ip, Reader(form, ip).read()))
-            except Exception as e:                 # the banner IS the answer
+            except Exception as e:  # the banner IS the answer
                 answer = "%s: %s" % (type(e).__name__, str(e).split("\n")[0])
             out.append((name, n, form, answer))
     return out
@@ -74,7 +75,8 @@ def test_the_oracle_corpora_still_answer_the_same():
         detail = "\n".join("  was %s\n  now %s" % d for d in diff)
         raise AssertionError(
             "%d of %d answers changed; first few:\n%s"
-            % (sum(1 for w, g in zip(wl, gl) if w != g), len(wl), detail))
+            % (sum(1 for w, g in zip(wl, gl) if w != g), len(wl), detail)
+        )
 
 
 def test_the_run_is_deterministic():
@@ -105,10 +107,11 @@ def test_the_oracle_driver_can_still_find_its_pieces():
     repo, so they are checked here, unconditionally.
     """
     import os
+
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     assert os.path.isfile(os.path.join(DATA, "corpus.mdl"))
-    assert os.path.isfile(os.path.join(root, "tests", "data", "era", "mdl",
-                                       "7005458", "mudsav", "ts.mud55"))
+    assert os.path.isfile(
+        os.path.join(root, "tests", "data", "era", "mdl", "7005458", "mudsav", "ts.mud55")
+    )
     # and the driver is where the suite thinks
-    assert os.path.isfile(os.path.join(root, "tests",
-                                       "test_mdl55_oracle.py"))
+    assert os.path.isfile(os.path.join(root, "tests", "test_mdl55_oracle.py"))

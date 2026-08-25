@@ -23,6 +23,7 @@ ENTRIES is deliberately empty.  PRIM-CODE and CONVERT-SAT are COMPDEC's
 somewhere else first, and COMPDEC's <ENTRY> -- one form naming 320 ATOMs --
 would refuse the name and lose every entry after it.
 """
+
 PACKAGE = "PRIMHK"
 ENTRIES = []
 RENTRIES = []
@@ -37,27 +38,27 @@ def _type_of_code(interp, obj):
         return name
     code = getattr(obj, "value", None)
     reg = interp.__dict__.setdefault("_type_codes", {})
-    return next((k for k, v in reg.items()
-                 if v == code and not k.startswith("PRIM:")), None)
+    return next((k for k, v in reg.items() if v == code and not k.startswith("PRIM:")), None)
 
 
 def prim_code(interp, args):
     """<PRIM-CODE type-code> -> the storage-allocation code of that TYPE."""
+    from .. import types as T
     from ..env import MDLError
     from ..subrs.spec_subrs import _primtype_of, _type_code
-    from .. import types as T
+
     name = _type_of_code(interp, args[0])
     if name is None:
         raise MDLError("PRIM-CODE: not a TYPE code", args[0])
-    return T.Fix(_type_code(interp, "PRIM:" + _primtype_of(interp, name))
-                 ).chtype("PRIMTYPE-C")
+    return T.Fix(_type_code(interp, "PRIM:" + _primtype_of(interp, name))).chtype("PRIMTYPE-C")
 
 
 def convert_sat(interp, args):
     """<CONVERT-SAT sat> -> the TYPE ATOM with that storage-allocation code,
     or FALSE.  TEMPLATE is skipped, as ICONV skips it."""
-    from ..subrs.spec_subrs import _BUILTIN_PRIMTYPE, _primtype_of, _type_code
     from .. import types as T
+    from ..subrs.spec_subrs import _BUILTIN_PRIMTYPE, _primtype_of, _type_code
+
     want = getattr(args[0], "value", None)
     for nm in _BUILTIN_PRIMTYPE:
         if nm == "TEMPLATE":
@@ -69,5 +70,6 @@ def convert_sat(interp, args):
 
 def register(interp):
     from pymdl.pymaclib import define_entry
+
     define_entry(interp, "PRIM-CODE", prim_code)
     define_entry(interp, "CONVERT-SAT", convert_sat)

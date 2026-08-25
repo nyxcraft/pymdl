@@ -8,6 +8,7 @@ stack of values.
 Form-head resolution uses GVAL-then-LVAL (manual ch.4); evaluating a bare ATOM
 elsewhere uses LVAL only.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -31,6 +32,7 @@ def redefine_allowed(interp):
 
 class MDLError(Exception):
     """An MDL-level ERROR (Phase 2: surfaced to the REPL, no LISTEN levels yet)."""
+
     def __init__(self, message, *irritants):
         super().__init__(message)
         self.message = message
@@ -52,10 +54,19 @@ class Unbound(MDLError):
 # site, giving a clear diagnostic without ever putting the name where LOOKUP
 # would find it.  Everything *under* a compile (switches, passes, GLUE, ...) is
 # unreachable once the top directive errors, so it needs no stub.
-_COMPILER_DIRECTIVES = frozenset((
-    "COMPILE", "FILE-COMPILE", "FCOMP", "PCOMP", "NPCOMP", "COMBAT",   # ch5 drivers
-    "FILE-ASSEMBLE", "ASSEMBLE", "ASSEM",                              # ch7 drivers
-))
+_COMPILER_DIRECTIVES = frozenset(
+    (
+        "COMPILE",
+        "FILE-COMPILE",
+        "FCOMP",
+        "PCOMP",
+        "NPCOMP",
+        "COMBAT",  # ch5 drivers
+        "FILE-ASSEMBLE",
+        "ASSEMBLE",
+        "ASSEM",  # ch7 drivers
+    )
+)
 # The machinery *under* a compile -- the switches of §5.1.2 (DEBUG-COMPILE,
 # HAIRY-ANALYSIS, GLUE, ...) and the internal passes -- are the compiler's own
 # SPECIAL variables and functions, read as LVALs inside the compiler source
@@ -75,7 +86,7 @@ _BINDER_FRAMES = frozenset(("PROG", "REPEAT", "BIND"))
 # atom is BOUND but UNASSIGNED: <ASSIGNED? X> is false and .X errors until SET.
 UNASSIGNED = object()
 
-_MISSING = object()                  # "no entry", distinct from an UNBOUND cell
+_MISSING = object()  # "no entry", distinct from an UNBOUND cell
 
 
 def gunbound() -> T.Object:
@@ -91,8 +102,10 @@ def is_gunbound(v) -> bool:
 
 # --- non-local control transfers -------------------------------------------
 
+
 class _Transfer(Exception):
     """Base for RETURN/AGAIN/MAPLEAVE etc., matched to an activation."""
+
     def __init__(self, activation, value=None):
         self.activation = activation
         self.value = value
@@ -109,6 +122,7 @@ class AgainTransfer(_Transfer):
 class GoTransfer(Exception):
     """<GO atom|tag> -- resume the PROG/REPEAT with ``activation`` at body
     position ``index`` (ch10.4)."""
+
     def __init__(self, activation, index):
         self.activation = activation
         self.index = index
@@ -118,6 +132,7 @@ class ErretTransfer(Exception):
     """<ERRET value [frame]> -- strip the control stack to ``target`` (the
     Activation of an ERROR/LISTEN level) and make that level return ``value``
     (ch16.4)."""
+
     def __init__(self, target, value):
         self.target = target
         self.value = value
@@ -133,6 +148,7 @@ class RestoreTransfer(Exception):
 class RetryTransfer(Exception):
     """<RETRY [frame]> -- strip the stack to ``target`` and re-run that level
     (ch16.5)."""
+
     def __init__(self, target):
         self.target = target
 
@@ -141,6 +157,7 @@ class DismissTransfer(Exception):
     """<DISMISS value> (no activation) inside an interrupt handler: terminate the
     handler application NOW, yielding ``value`` (DISMISS-typed) as its result
     (ch21.7.3) -- it does not fall through to the rest of the handler body."""
+
     def __init__(self, value):
         self.value = value
 
@@ -159,6 +176,7 @@ class MapRet(Exception):
     """<MAPRET v ...> -- this MAPF/MAPR iteration contributes these values
     (zero or more) to the result instead of the loop-fn's single return, then
     the loop continues (ch.10.3.1)."""
+
     def __init__(self, values):
         self.values = values
 
@@ -175,8 +193,8 @@ _SEQ = [0]
 class Frame:
     """A control-stack FRAME record (ch16) -- the hot-path base of Activation
     (every SUBR/FSUBR application and pending EVAL pushes one)."""
-    __slots__ = ("funct", "_args", "_argvals", "dead", "hidden", "_below",
-                 "_seq", "_process")
+
+    __slots__ = ("funct", "_args", "_argvals", "dead", "hidden", "_below", "_seq", "_process")
 
     def __init__(self):
         self.funct = None
@@ -184,8 +202,8 @@ class Frame:
         self._argvals = None
         self.dead = False
         self.hidden = False
-        self._below = None      # caller's frame (FRAME control-stack chain)
-        self._process = None    # the PROCESS whose stack this frame is on (ch20.8)
+        self._below = None  # caller's frame (FRAME control-stack chain)
+        self._process = None  # the PROCESS whose stack this frame is on (ch20.8)
         _SEQ[0] += 1
         self._seq = _SEQ[0]
 
@@ -194,7 +212,8 @@ class Frame:
         a = self._args
         if a is None and self._argvals is not None:
             from . import types as T
-            a = T.Vector().chtype("TUPLE")     # a TUPLE VIEW of the live list
+
+            a = T.Vector().chtype("TUPLE")  # a TUPLE VIEW of the live list
             a.store = self._argvals
             self._args = a
         return a
@@ -222,6 +241,7 @@ class Activation(Frame):
     what a RETRY re-applies).  PROG/REPEAT entries set ``is_prog`` and keep
     their ``body`` (GO/TAG, ch10.4); ``dead`` marks a frame whose call has
     returned (TAGs/ACTIVATIONs/FRAMEs into it go illegal)."""
+
     __slots__ = ("name", "is_prog", "body", "_decls")
 
     def __init__(self, name=None):
@@ -229,34 +249,34 @@ class Activation(Frame):
         self.name = name
         self.is_prog = False
         self.body = None
-        self._decls = None      # the call's parsed #DECL (SPECIAL-CHECK, 14.7.2)
+        self._decls = None  # the call's parsed #DECL (SPECIAL-CHECK, 14.7.2)
 
 
 class Interpreter:
     def __init__(self):
         self.gvals: dict[str, T.Object] = {}
-        self.lvals: dict[str, list] = {}     # name -> stack of values
+        self.lvals: dict[str, list] = {}  # name -> stack of values
         # parallel to lvals: the FUNCTION Activation that created each binding,
         # so <BOUND? atom frame> / <LLOC atom frame> can ask which binding is
         # visible at a given FRAME (ch16 / FRLVAL).  Best-effort (debug only).
         self.lval_frames: dict[str, list] = {}
-        self.lval_ids: dict[str, list] = {}   # per-binding ids for precise unbind
+        self.lval_ids: dict[str, list] = {}  # per-binding ids for precise unbind
         # parallel to lvals: the PROCESS that made each binding (ch20).  Consulted
         # only once a second PROCESS exists (_multiproc) -- one process's bindings
         # are invisible to another except via the 20.8 env-arg SUBRs.
         self.lval_procs: dict[str, list] = {}
-        self._multiproc = False              # True once a non-MAIN PROCESS exists
-        self.activations: list = []          # PROG/REPEAT/FUNCTION targets
-        self._env_ctx: list = []             # active <EVAL form env> contexts (ch9.7)
-        self.newtypes: dict[str, str] = {}   # NEWTYPE name -> primtype
-        self._templates: dict = {}           # TEMPLATE TYPE name -> parsed field specs (ch6.6)
-        self.assocs: dict = {}               # (item-key, indicator-key) -> value
-        self.gdecls: dict = {}               # (atom-name, oblist) -> global DECL pattern
-        self.oblists: dict = {}              # oblist name -> {atom-name: Atom}
-        self.out = sys.stdout                # current output channel (TTY)
-        self.input_lines: list = []          # queued input lines (scripted play)
-        self.input_reader = None             # or a callable () -> str for stdin
-        self.scripted = False                # scripted play ends when queue empties
+        self._multiproc = False  # True once a non-MAIN PROCESS exists
+        self.activations: list = []  # PROG/REPEAT/FUNCTION targets
+        self._env_ctx: list = []  # active <EVAL form env> contexts (ch9.7)
+        self.newtypes: dict[str, str] = {}  # NEWTYPE name -> primtype
+        self._templates: dict = {}  # TEMPLATE TYPE name -> parsed field specs (ch6.6)
+        self.assocs: dict = {}  # (item-key, indicator-key) -> value
+        self.gdecls: dict = {}  # (atom-name, oblist) -> global DECL pattern
+        self.oblists: dict = {}  # oblist name -> {atom-name: Atom}
+        self.out = sys.stdout  # current output channel (TTY)
+        self.input_lines: list = []  # queued input lines (scripted play)
+        self.input_reader = None  # or a callable () -> str for stdin
+        self.scripted = False  # scripted play ends when queue empties
         # DOCUMENTED EXCEPTION (ch14.7.1): the manual starts with DECL-CHECK ON.
         # DECL checking is ON by default, matching MDL's documented initial state
         # ("In an initial MDL DECL checking is on" -- ch14.7.1).  The checker now
@@ -267,11 +287,11 @@ class Interpreter:
         # into first-period-only (shallow) REST checking.
         self.enforce_decl = True
         self.decl_deep = True
-        self._any_stepping = 0               # >0 when a PROCESS is 1STEP'd (ch20.7.6)
-        self._int_armed = 0                  # >0 when interrupt timers are armed (ch21.8)
-        self._int_tick = 0                   # eval-poll throttle counter
-        self._rmon = {}                      # ch21.8.9 READ monitors (slot-key -> IHEADER)
-        self._wmon = {}                      # ch21.8.9 WRITE monitors
+        self._any_stepping = 0  # >0 when a PROCESS is 1STEP'd (ch20.7.6)
+        self._int_armed = 0  # >0 when interrupt timers are armed (ch21.8)
+        self._int_tick = 0  # eval-poll throttle counter
+        self._rmon = {}  # ch21.8.9 READ monitors (slot-key -> IHEADER)
+        self._wmon = {}  # ch21.8.9 WRITE monitors
         # host safety knob: max seconds <SEND-WAIT> blocks before giving up
         # (#FALSE).  None = faithful (ch23.4.1 "hangs until someone wants it").
         self.send_wait_timeout = None
@@ -292,14 +312,21 @@ class Interpreter:
     # shared/cyclic structure (rooms<->exits, object lists) is preserved.
     def snapshot(self):
         import copy
+
         from . import types as T
-        gv = {k: v for k, v in self.gvals.items()
-              if not isinstance(v, (T.Subr, T.Fsubr))}
+
+        gv = {k: v for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
         # capture the RANDOM generator state (RHI,RLOW) so a restored world resumes
         # the same sequence -- ch11.6: RESTORE replaces the *entire* state (§3.5).
-        state = (gv, self.lvals, dict(self.assocs), oblists,
-                 getattr(self, "_rand", None), dict(self.gdecls))
+        state = (
+            gv,
+            self.lvals,
+            dict(self.assocs),
+            oblists,
+            getattr(self, "_rand", None),
+            dict(self.gdecls),
+        )
         return copy.deepcopy(state)
 
     def snapshot_with_records(self, records):
@@ -307,27 +334,35 @@ class Interpreter:
         control-stack records, deepcopied as ONE graph so the records'
         forms/values share identity with the snapshot's."""
         import copy
+
         from . import types as T
-        gv = {k: v for k, v in self.gvals.items()
-              if not isinstance(v, (T.Subr, T.Fsubr))}
+
+        gv = {k: v for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
-        state = (gv, self.lvals, dict(self.assocs), oblists,
-                 getattr(self, "_rand", None), dict(self.gdecls))
+        state = (
+            gv,
+            self.lvals,
+            dict(self.assocs),
+            oblists,
+            getattr(self, "_rand", None),
+            dict(self.gdecls),
+        )
         return copy.deepcopy((state, records))
 
     def restore(self, snap):
         import copy
+
         gv, lvals, assocs, oblists, rand, gdecls = copy.deepcopy(snap)
         self.gdecls = gdecls
         # keep builtins, replace the game GVALs
         from . import types as T
-        for k in [k for k, v in self.gvals.items()
-                  if not isinstance(v, (T.Subr, T.Fsubr))]:
+
+        for k in [k for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))]:
             del self.gvals[k]
         self.gvals.update(gv)
         self.lvals = lvals
-        self.lval_procs = {}                 # re-tagged lazily; missing = MAIN
-        self.lval_ids = {}                   # snapshot ids are dead; top-pop
+        self.lval_procs = {}  # re-tagged lazily; missing = MAIN
+        self.lval_ids = {}  # snapshot ids are dead; top-pop
         self.assocs = assocs
         for nm, table in oblists.items():
             self.oblists[nm].table = table
@@ -346,7 +381,8 @@ class Interpreter:
             # through MDL's own editing -- rubout/^@/^D/^L, TTYECHO-honoring
             # echo via the ECHOPAIRing (manual 1.2, ch11.8).  A nested
             # LISTEN/ERROR level reads ESC-activated forms instead (16.1).
-            from .repl import tty_readline, tty_read_form
+            from .repl import tty_read_form, tty_readline
+
             if self.__dict__.get("_reading_level"):
                 try:
                     return self._after_input(tty_read_form(self))
@@ -354,6 +390,7 @@ class Interpreter:
                     raise SystemExit(0)
             if self._int_armed:
                 from .subrs.interrupts import on_input_block, on_input_unblock
+
                 on_input_block(self)
                 try:
                     line = tty_readline(self)
@@ -370,6 +407,7 @@ class Interpreter:
             # a real blocking terminal read -> "BLOCKED"/"UNBLOCKED" (ch21.8.7-8)
             if self._int_armed:
                 from .subrs.interrupts import on_input_block, on_input_unblock
+
                 on_input_block(self)
                 try:
                     line = self.input_reader()
@@ -382,12 +420,13 @@ class Interpreter:
                 return self.input_reader()
             except EOFError:
                 raise SystemExit(0)
-        raise SystemExit(0)                  # end of scripted input
+        raise SystemExit(0)  # end of scripted input
 
     def _after_input(self, line):
         # fire "CHAR" for active characters and strip them from the stream (ch21.8.1)
         if getattr(self, "_char_armed", False):
             from .subrs.interrupts import on_input_chars
+
             return on_input_chars(self, line)
         return line
 
@@ -439,8 +478,10 @@ class Interpreter:
         for i in range(len(stk) - 1, -1, -1):
             fs = self._fseq(frames[i] if frames and i < len(frames) else None)
             in_env = fs <= threshold and (
-                owner is ANY_OWNER or not self._multiproc
-                or self._owner_ok(self._binding_owner(name, i), owner))
+                owner is ANY_OWNER
+                or not self._multiproc
+                or self._owner_ok(self._binding_owner(name, i), owner)
+            )
             if in_env or (eval_start is not None and fs > eval_start):
                 return i
         return -1
@@ -479,7 +520,7 @@ class Interpreter:
     def _push_owner(self, name, proc):
         owners = self.lval_procs.setdefault(name, [])
         stk = self.lvals.get(name) or []
-        while len(owners) < len(stk) - 1:    # pad legacy entries: None = MAIN
+        while len(owners) < len(stk) - 1:  # pad legacy entries: None = MAIN
             owners.append(None)
         owners.append(proc)
 
@@ -509,7 +550,7 @@ class Interpreter:
         F = frames[i] if frames and i < len(frames) else None
         cur = self._binder_frame()
         if F is cur:
-            return True             # same invocation (or both top level): lexical
+            return True  # same invocation (or both top level): lexical
         pat = None
         decls = getattr(F, "_decls", None) if F is not None else None
         if decls:
@@ -534,32 +575,28 @@ class Interpreter:
         not UNBOUND-VARIABLE; MAPGEN's PUSH-STRUCS reaches exactly that state."""
         kind = "unassigned" if bound else "unbound"
         e = Unbound(f"LVAL of {kind} atom: {name}")
-        e.era = ("UNASSIGNED-VARIABLE" if bound else "UNBOUND-VARIABLE",
-                 name, None, "LVAL")
+        e.era = ("UNASSIGNED-VARIABLE" if bound else "UNBOUND-VARIABLE", name, None, "LVAL")
         return e
 
     def lval(self, name: str) -> T.Object:
-        if self._env_ctx:                        # inside <EVAL form env>
+        if self._env_ctx:  # inside <EVAL form env>
             t, es, ow = self._env_ctx[-1]
             i = self._env_index(name, t, es, owner=ow)
             if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
                 return self.lvals[name][i]
             raise self._no_lval(name, i >= 0)
         stk = self.lvals.get(name)
-        if self._multiproc:                  # ch20: only our own bindings visible
+        if self._multiproc:  # ch20: only our own bindings visible
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
                 raise self._no_lval(name, i >= 0)
             if self.__dict__.get("_special_check") and not self._specialty_ok(name, i):
-                raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
-                               f"UNSPECIAL {name} (14.7.2)")
+                raise MDLError(f"SPECIAL-CHECK: dynamic reference to UNSPECIAL {name} (14.7.2)")
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
             raise self._no_lval(name, bool(stk))
-        if self.__dict__.get("_special_check") \
-                and not self._specialty_ok(name, len(stk) - 1):
-            raise MDLError(f"SPECIAL-CHECK: dynamic reference to "
-                           f"UNSPECIAL {name} (14.7.2)")
+        if self.__dict__.get("_special_check") and not self._specialty_ok(name, len(stk) - 1):
+            raise MDLError(f"SPECIAL-CHECK: dynamic reference to UNSPECIAL {name} (14.7.2)")
         return stk[-1]
 
     def assigned_dynamic(self, name: str) -> bool:
@@ -617,7 +654,7 @@ class Interpreter:
                 self._push_owner(name, owner)
                 self._push_lval_id(name, len(stk), None)
                 return value
-            return self.set_lval(name, value)    # not bound in E: lenient top-level SET
+            return self.set_lval(name, value)  # not bound in E: lenient top-level SET
         self.lvals[name][i] = value
         return value
 
@@ -640,16 +677,16 @@ class Interpreter:
                 proc = self._cur_proc()
                 i = self._proc_index(name, proc)
                 if i >= 0:
-                    stk[i] = value           # our own binding
-                else:                        # none of ours: a process-local cell
+                    stk[i] = value  # our own binding
+                else:  # none of ours: a process-local cell
                     stk.append(value)
                     self.lval_frames.setdefault(name, []).append(None)
                     self._push_owner(name, proc)
                     self._push_lval_id(name, len(stk), None)
                 return value
-            stk[-1] = value                  # replace in place; binding frame unchanged
+            stk[-1] = value  # replace in place; binding frame unchanged
         else:
-            self.lvals[name] = [value]       # lenient top-level SET (no frame)
+            self.lvals[name] = [value]  # lenient top-level SET (no frame)
             self.lval_frames[name] = [None]
             self.lval_procs[name] = [self._cur_proc()]
             self.lval_ids[name] = [None]
@@ -708,7 +745,7 @@ class Interpreter:
             return self.gvals[key]
         stk = self.lvals.get(name)
         if stk:
-            if self._env_ctx:                    # form evaluated in an ENVIRONMENT
+            if self._env_ctx:  # form evaluated in an ENVIRONMENT
                 t, es, ow = self._env_ctx[-1]
                 i = self._env_index(name, t, es, owner=ow)
                 if i >= 0:
@@ -723,8 +760,9 @@ class Interpreter:
             raise Unbound(
                 f"{name}: pymdl has no code-generating compiler/assembler -- it "
                 f"interprets MDL source directly (MDL-environment manual ch5/ch7). "
-                f"<USE \"COMPILE\"> loads the ch5.1.1 interface (COMPILE / "
+                f'<USE "COMPILE"> loads the ch5.1.1 interface (COMPILE / '
                 f"FILE-COMPILE / FCOMP / STATUS) producing RSUBRs whose code is "
                 f"the interpreted FUNCTION.  Either way the corpus's `<LOOKUP "
-                f"\"COMPILE\" <ROOT>>` compile-mode gate correctly stays #FALSE.")
+                f'"COMPILE" <ROOT>>` compile-mode gate correctly stays #FALSE.'
+            )
         raise Unbound(f"undefined function / unassigned atom: {name}")

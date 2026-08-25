@@ -6,12 +6,14 @@ still continues from inside the SAVE call, because the save carries the
 pending control stack as resumable-frame records (resume.py) and RESTORE
 rebuilds the recursion outside-in.
 """
+
 import os
-import pytest
 import signal
 import subprocess
 import sys
 import time
+
+import pytest
 
 _A = r"""
 import sys
@@ -72,17 +74,18 @@ def _kill_park(root):
 # save still says SAVED, and adds the warning; the un-compiled resume path is
 # what this test is about.
 def test_save_resumes_across_the_reboot(tmp_path):
-    src = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), "src")
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
     subst = {"src": src, "root": str(tmp_path)}
-    a = subprocess.run([sys.executable, "-c", _A % subst],
-                       capture_output=True, text=True, timeout=300)
+    a = subprocess.run(
+        [sys.executable, "-c", _A % subst], capture_output=True, text=True, timeout=300
+    )
     # session A: through the FUNCTION body, the PROG, the COND, and the
     # PRINC argument position -- "SAVED" -- then the program continues
     assert "turn 42 [SAVED] score=100" in a.stdout, a.stdout + a.stderr
-    _kill_park(str(tmp_path))                # the reboot: no parked world
-    b = subprocess.run([sys.executable, "-c", _B % subst],
-                       capture_output=True, text=True, timeout=300)
+    _kill_park(str(tmp_path))  # the reboot: no parked world
+    b = subprocess.run(
+        [sys.executable, "-c", _B % subst], capture_output=True, text=True, timeout=300
+    )
     # session B: the FILE alone rebuilds the recursion; the SAVE returns
     # "RESTORED" inside COND inside PROG inside GAME, and the program
     # finishes on B's stdout with the restored binding .N intact.  (The
@@ -116,17 +119,17 @@ def test_save_inside_mapf_resumes_across_the_reboot(tmp_path):
     # the walk itself is recorded: a SAVE fired from the mapped FUNCTION
     # on element 3 of "amapb" resumes mid-walk -- the remaining elements
     # map in session B and the finalizer builds the whole STRING there
-    src = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), "src")
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
     subst = {"src": src, "root": str(tmp_path)}
-    a = subprocess.run([sys.executable, "-c", _A_MAPF % subst],
-                       capture_output=True, text=True, timeout=300)
+    a = subprocess.run(
+        [sys.executable, "-c", _A_MAPF % subst], capture_output=True, text=True, timeout=300
+    )
     assert "SAVED" in a.stdout and "aMapb" in a.stdout, a.stdout + a.stderr
     _kill_park(str(tmp_path))
-    b = subprocess.run([sys.executable, "-c", _B % subst],
-                       capture_output=True, text=True, timeout=300)
-    assert "RESTORED" in b.stdout and "aMapb" in b.stdout, \
-        b.stdout + b.stderr
+    b = subprocess.run(
+        [sys.executable, "-c", _B % subst], capture_output=True, text=True, timeout=300
+    )
+    assert "RESTORED" in b.stdout and "aMapb" in b.stdout, b.stdout + b.stderr
 
 
 def test_suspended_process_makes_save_honestly_unresumable(tmp_path):
@@ -136,11 +139,14 @@ def test_suspended_process_makes_save_honestly_unresumable(tmp_path):
     # plain (non-R1) file, and the parked world remains the same-boot
     # cover.
     import pytest
+
     pytest.importorskip("greenlet")
     import io as _io
     import pickle
+
     import pymdl as _p
     from pymdl.printer import unparse as _u
+
     ip = _p.new_interpreter()
     ip.out = buf = _io.StringIO()
     ip._file_root = str(tmp_path)
@@ -170,7 +176,9 @@ def test_a_reboot_restore_that_cannot_resume_says_so(tmp_path):
     """
     import io as _io
     import pickle
+
     import pytest
+
     pytest.importorskip("greenlet")
     import pymdl as _p
     from pymdl.printer import unparse as _u
@@ -192,7 +200,7 @@ def test_a_reboot_restore_that_cannot_resume_says_so(tmp_path):
     with open(tmp_path / "reboot.save", "rb") as f:
         f.readline()
         payload = pickle.load(f)
-    assert payload[1][0] == "T1"                  # the reason rode along
+    assert payload[1][0] == "T1"  # the reason rode along
     assert payload[1][2] == "SUSPENDED PROCESS"
 
     # a fresh interpreter with no parked world is the reboot.  RESTORE
@@ -200,15 +208,14 @@ def test_a_reboot_restore_that_cannot_resume_says_so(tmp_path):
     # (pymdl/__init__.py), so the observable is the output, not an exception.
     ip2, ev2 = session(False)
     ev2('<RESTORE "REBOOT SAVE">')
-    assert ("RESTORE: PROGRAM NOT RESUMED (SUSPENDED PROCESS); AT TOP LEVEL"
-            in ip2.out.getvalue())
+    assert "RESTORE: PROGRAM NOT RESUMED (SUSPENDED PROCESS); AT TOP LEVEL" in ip2.out.getvalue()
 
 
 def test_a_top_level_save_restores_quietly(tmp_path):
     """The other half of the same rule: restoring to top level is what a
     top-level save MEANS, and must not be announced as a divergence."""
     import io as _io
-    import pytest
+
     import pymdl as _p
     from pymdl.printer import unparse as _u
 

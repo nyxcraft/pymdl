@@ -16,8 +16,14 @@ from . import types as T
 MAGIC = "\x01GCD1"
 
 # seq kinds (tag 6)
-_KINDS = [("VECTOR", T.Vector), ("UVECTOR", T.Uvector), ("FALSE", T.False_),
-          ("FUNCTION", T.Function), ("BYTES", T.Bytes), ("TEMPLATE", T.Template)]
+_KINDS = [
+    ("VECTOR", T.Vector),
+    ("UVECTOR", T.Uvector),
+    ("FALSE", T.False_),
+    ("FUNCTION", T.Function),
+    ("BYTES", T.Bytes),
+    ("TEMPLATE", T.Template),
+]
 _CONS_KINDS = [("LIST", T.List), ("FORM", T.Form), ("SEGMENT", T.Segment)]
 
 
@@ -28,21 +34,27 @@ _CONS_KINDS = [("LIST", T.List), ("FORM", T.Form), ("SEGMENT", T.Segment)]
 #   <GC-DUMP <LLOC Q> .C>      ... LOCD ;  <TT 1 2> of a "TUPLE" ... TUPLE
 #   <PROG AC () <GC-DUMP .AC .C>>  ... FRAME  (an ACTIVATION IS a FRAME, app-3)
 #   <GC-DUMP (1 <FRAME> 3) .C> ... FRAME     (nested, hence "STRUCTURE-CONTAINS")
-_UNDUMPABLE = {"FRAME": "FRAME", "ACTIVATION": "FRAME", "ENVIRONMENT": "FRAME",
-               "PROCESS": "PROCESS", "TUPLE": "TUPLE", "ARGS": "TUPLE"}
+_UNDUMPABLE = {
+    "FRAME": "FRAME",
+    "ACTIVATION": "FRAME",
+    "ENVIRONMENT": "FRAME",
+    "PROCESS": "PROCESS",
+    "TUPLE": "TUPLE",
+    "ARGS": "TUPLE",
+}
 
 
 def _undumpable(obj):
     from .env import MDLError
+
     tn = getattr(obj, "type_name", type(obj).__name__)
-    raise MDLError("STRUCTURE-CONTAINS-UNDUMPABLE-TYPE",
-                   T.String(_UNDUMPABLE.get(tn, tn)))
+    raise MDLError("STRUCTURE-CONTAINS-UNDUMPABLE-TYPE", T.String(_UNDUMPABLE.get(tn, tn)))
 
 
 class _Enc:
     def __init__(self):
         self.out = []
-        self.memo = {}          # store/node key -> table index
+        self.memo = {}  # store/node key -> table index
         self.n = 0
 
     def byte(self, b):
@@ -58,7 +70,7 @@ class _Enc:
                 self.byte(b)
                 return
 
-    def zz(self, v):            # signed -> zigzag varint
+    def zz(self, v):  # signed -> zigzag varint
         self.varint((v << 1) if v >= 0 else ((-v) << 1) - 1)
 
     def string(self, s):
@@ -71,41 +83,50 @@ class _Enc:
 
     def obj(self, o):
         from .printer import unparse
+
         tname = getattr(o, "type_name", "")
-        if tname in _UNDUMPABLE:                    # the control stack (11.5.1)
+        if tname in _UNDUMPABLE:  # the control stack (11.5.1)
             _undumpable(o)
-        if isinstance(o, T.Fix):                    # FIX and every WORD chtype
-            self.byte(1); self.zz(o.value); self.string("" if tname == "FIX" else tname)
+        if isinstance(o, T.Fix):  # FIX and every WORD chtype
+            self.byte(1)
+            self.zz(o.value)
+            self.string("" if tname == "FIX" else tname)
         elif isinstance(o, T.Float):
-            self.byte(2); self.string(repr(o.value))
+            self.byte(2)
+            self.string(repr(o.value))
             self.string("" if tname == "FLOAT" else tname)
         elif isinstance(o, T.Character):
             w = getattr(o, "word", None)
-            self.byte(3); self.varint(ord(o.ch) if w is None else w)
+            self.byte(3)
+            self.varint(ord(o.ch) if w is None else w)
             self.string("" if tname == "CHARACTER" else tname)
         elif isinstance(o, T.Atom):
-            self.byte(4); self.string(unparse(o))
-        elif isinstance(o, (T.Subr, T.Fsubr)):      # by name; re-linked on read
+            self.byte(4)
+            self.string(unparse(o))
+        elif isinstance(o, (T.Subr, T.Fsubr)):  # by name; re-linked on read
             self.byte(8 if isinstance(o, T.Subr) else 9)
             self.string(getattr(o, "name", ""))
         elif isinstance(o, T.String):
-            self.byte(5); self._cstore(o.store)
+            self.byte(5)
+            self._cstore(o.store)
             self.varint(o.offset)
             self.string("" if tname == "STRING" else tname)
         elif isinstance(o, T._ConsList):
             self.byte(7)
-            self.byte(next((i for i, (nm, cls) in enumerate(_CONS_KINDS)
-                            if isinstance(o, cls)), 0))
+            self.byte(next((i for i, (nm, cls) in enumerate(_CONS_KINDS) if isinstance(o, cls)), 0))
             self._node(o)
             self.string(tname)
         elif isinstance(o, (T.Process, T.Locative, T.Asoc)):
             _undumpable(o)
         elif isinstance(o, T._Seq):
-            kind = next((i for i, (nm, cls) in enumerate(_KINDS)
-                         if type(o) is cls or isinstance(o, cls)), None)
+            kind = next(
+                (i for i, (nm, cls) in enumerate(_KINDS) if type(o) is cls or isinstance(o, cls)),
+                None,
+            )
             if kind is None:
                 _undumpable(o)
-            self.byte(6); self.byte(kind)
+            self.byte(6)
+            self.byte(kind)
             self._ostore(o.store)
             self.varint(o.offset)
             end = getattr(o, "_end", None)
@@ -118,38 +139,48 @@ class _Enc:
 
     # -- shared backings ----------------------------------------------------
 
-    def _cstore(self, store):                       # STRING char store
+    def _cstore(self, store):  # STRING char store
         k = id(store)
         if k in self.memo:
-            self.byte(1); self.varint(self.memo[k])
+            self.byte(1)
+            self.varint(self.memo[k])
             return
-        self.memo[k] = self.n; self.n += 1
-        self.byte(0); self.string("".join(store))
+        self.memo[k] = self.n
+        self.n += 1
+        self.byte(0)
+        self.string("".join(store))
 
-    def _ostore(self, store):                       # seq object store
+    def _ostore(self, store):  # seq object store
         k = id(store)
         if k in self.memo:
-            self.byte(1); self.varint(self.memo[k])
+            self.byte(1)
+            self.varint(self.memo[k])
             return
-        self.memo[k] = self.n; self.n += 1          # registered BEFORE contents,
-        self.byte(0); self.varint(len(store))       # so cycles hit the memo
+        self.memo[k] = self.n
+        self.n += 1  # registered BEFORE contents,
+        self.byte(0)
+        self.varint(len(store))  # so cycles hit the memo
         for el in store:
             self.obj(el)
 
-    def _node(self, node):                          # cons chain, memoized tails
+    def _node(self, node):  # cons chain, memoized tails
         while True:
             if node is None or node._empty():
                 self.byte(0)
                 return
-            k = (id(node) if "_cdr" in node.__dict__
-                 else (id(node.store), node.offset))
+            k = id(node) if "_cdr" in node.__dict__ else (id(node.store), node.offset)
             if k in self.memo:
-                self.byte(2); self.varint(self.memo[k])
+                self.byte(2)
+                self.varint(self.memo[k])
                 return
-            self.memo[k] = self.n; self.n += 1
+            self.memo[k] = self.n
+            self.n += 1
             self.byte(1)
-            self.obj(node.store[node.offset] if "_cdr" in node.__dict__
-                     or node.offset < len(node.store) else T.False_())
+            self.obj(
+                node.store[node.offset]
+                if "_cdr" in node.__dict__ or node.offset < len(node.store)
+                else T.False_()
+            )
             node = node._rest() if not node._empty() else None
 
 
@@ -162,12 +193,14 @@ def encode(obj):
 
 class _Dec:
     def __init__(self, data, pos, interp):
-        self.d = data; self.i = pos
+        self.d = data
+        self.i = pos
         self.interp = interp
-        self.table = []         # index -> store list / char store / cons node
+        self.table = []  # index -> store list / char store / cons node
 
     def byte(self):
-        b = ord(self.d[self.i]); self.i += 1
+        b = ord(self.d[self.i])
+        self.i += 1
         return b
 
     def varint(self):
@@ -207,8 +240,9 @@ class _Dec:
             if v & ~0x7F:
                 c.word = v
             return self._retype(c, self.string())
-        if tag == 4:                                 # ATOM: re-intern via the reader
+        if tag == 4:  # ATOM: re-intern via the reader
             from .reader import Reader
+
             return Reader(self.string(), self.interp).read()
         if tag in (8, 9):
             name = self.string()
@@ -221,7 +255,8 @@ class _Dec:
             off = self.varint()
             tname = self.string()
             s = object.__new__(T.String)
-            s.store = store; s.offset = off
+            s.store = store
+            s.offset = off
             s.type_name = tname or "STRING"
             return s
         if tag == 7:
@@ -231,7 +266,8 @@ class _Dec:
             cls = _CONS_KINDS[kind][1]
             if head is None:
                 head = object.__new__(cls)
-                head.store = []; head.offset = 0
+                head.store = []
+                head.offset = 0
             elif type(head) is not cls:
                 head.__class__ = cls
             head.type_name = tname or cls.type_name
@@ -243,7 +279,8 @@ class _Dec:
             off = self.varint()
             end = self.varint()
             o = object.__new__(cls)
-            o.store = store; o.offset = off
+            o.store = store
+            o.offset = off
             if end:
                 o._end = end - 1
             if cls is T.Bytes:
@@ -264,7 +301,7 @@ class _Dec:
             return self.table[self.varint()]
         n = self.varint()
         store = [None] * n
-        self.table.append(store)                     # registered before contents
+        self.table.append(store)  # registered before contents
         for j in range(n):
             store[j] = self.obj()
         return store
@@ -273,10 +310,10 @@ class _Dec:
         first = prev = None
         while True:
             sub = self.byte()
-            if sub == 1:                             # a new cons node
+            if sub == 1:  # a new cons node
                 node = object.__new__(T.List)
                 node.type_name = "LIST"
-                self.table.append(node)              # before its car (cycles)
+                self.table.append(node)  # before its car (cycles)
                 node.store = [self.obj()]
                 node.offset = 0
                 if prev is not None:
@@ -291,7 +328,8 @@ class _Dec:
                 if nxt is None:
                     tail = object.__new__(T.List)
                     tail.type_name = "LIST"
-                    tail.store = prev.store; tail.offset = 1
+                    tail.store = prev.store
+                    tail.offset = 1
                     prev._cdrmemo = tail
                 else:
                     prev._cdr = nxt

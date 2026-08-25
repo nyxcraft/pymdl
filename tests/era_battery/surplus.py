@@ -25,16 +25,17 @@ both sides and `<STRING "A" "B" 0>` is a type error on both.  Those rows are
 evidence, not noise: they say the surplus was rejected or absorbed the same
 way.
 """
+
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import errforms                                            # noqa: E402
-import valforms                                            # noqa: E402
+import errforms
+import valforms
 
-EXTRA = "0"          # a FIX: never a legal trailing argument by TYPE alone,
-                     # so a difference is about the COUNT, not the shape
+EXTRA = "0"  # a FIX: never a legal trailing argument by TYPE alone,
+# so a difference is about the COUNT, not the shape
 
 # Round 28: baselines for SUBRs `valforms` does not call, so the sweep reaches
 # past the 37 heads round 27 measured.  Each must be callable AT TOP LEVEL
@@ -49,47 +50,99 @@ EXTRA = "0"          # a FIX: never a legal trailing argument by TYPE alone,
 # answer is about the baseline.
 BASELINES = [
     # transcendental: deterministic, and the FLOAT printer is round 23's
-    "<SIN 0>", "<COS 0>", "<ATAN 0>", "<EXP 0>", "<LOG 1>", "<SQRT 4>",
+    "<SIN 0>",
+    "<COS 0>",
+    "<ATAN 0>",
+    "<EXP 0>",
+    "<LOG 1>",
+    "<SQRT 4>",
     # types
-    "<UTYPE '![1 2!]>", "<CHUTYPE '![1 2!] FIX>", "<TYPE-C FIX>",
-    "<PRIMTYPE-C WORD>", "<TYPE-W FIX>",
+    "<UTYPE '![1 2!]>",
+    "<CHUTYPE '![1 2!] FIX>",
+    "<TYPE-C FIX>",
+    "<PRIMTYPE-C WORD>",
+    "<TYPE-W FIX>",
     # constructors and structure accessors
-    "<LIST 1 2>", "<VECTOR 1 2>", "<UVECTOR 1 2>", "<FORM + 1 2>",
-    "<ITUPLE 2 0>", "<BYTES 7 1 2>", "<BYTE-SIZE <BYTES 7 1>>",
-    "<INDEX <REST '(1 2 3) 1>>", "<OFFSET 1 '<LIST FIX>>",
-    "<AT '(1 2) 1>", "<IN <AT '(1 2) 1>>", "<SETLOC <AT '(1 2) 1> 9>",
-    "<GETL '(1 2) 1>", "<GETPL '(1 2) 5>",
+    "<LIST 1 2>",
+    "<VECTOR 1 2>",
+    "<UVECTOR 1 2>",
+    "<FORM + 1 2>",
+    "<ITUPLE 2 0>",
+    "<BYTES 7 1 2>",
+    "<BYTE-SIZE <BYTES 7 1>>",
+    "<INDEX <REST '(1 2 3) 1>>",
+    "<OFFSET 1 '<LIST FIX>>",
+    "<AT '(1 2) 1>",
+    "<IN <AT '(1 2) 1>>",
+    "<SETLOC <AT '(1 2) 1> 9>",
+    "<GETL '(1 2) 1>",
+    "<GETPL '(1 2) 5>",
     "<GET-DECL <OFFSET 1 '<LIST FIX>>>",
     # bits
-    "<BITS 3 0>", "<GETBITS 255 <BITS 3 0>>", "<PUTBITS 255 <BITS 3 0> 1>",
+    "<BITS 3 0>",
+    "<GETBITS 255 <BITS 3 0>>",
+    "<PUTBITS 255 <BITS 3 0> 1>",
     # atoms
-    "<SPNAME FOO>", "<PNAME FOO>", '<ATOM "ZQA">', '<LOOKUP "REST" <ROOT>>',
-    '<SQUOZE "ABC">', '<HASHER "ABC" 13>',
+    "<SPNAME FOO>",
+    "<PNAME FOO>",
+    '<ATOM "ZQA">',
+    '<LOOKUP "REST" <ROOT>>',
+    '<SQUOZE "ABC">',
+    '<HASHER "ABC" 13>',
     # comparisons and predicates
-    "<N==? 1 1>", "<N=? 1 1>", "<G=? 2 1>", "<L? 1 2>",
-    "<AND? 1 2>", "<OR? <> 2>", "<ZERO 5>",
-    "<GASSIGNED? ZQB>", "<GBOUND? ZQC>", "<ASSIGNED? ZQD>", "<BOUND? ZQE>",
-    "<MANIFEST? ZQF>", "<ASSOCIATED? ZQG>", "<LOCATIVE? 1>",
-    "<LEGAL? 1>", "<PURE? 1>",
+    "<N==? 1 1>",
+    "<N=? 1 1>",
+    "<G=? 2 1>",
+    "<L? 1 2>",
+    "<AND? 1 2>",
+    "<OR? <> 2>",
+    "<ZERO 5>",
+    "<GASSIGNED? ZQB>",
+    "<GBOUND? ZQC>",
+    "<ASSIGNED? ZQD>",
+    "<BOUND? ZQE>",
+    "<MANIFEST? ZQF>",
+    "<ASSOCIATED? ZQG>",
+    "<LOCATIVE? 1>",
+    "<LEGAL? 1>",
+    "<PURE? 1>",
     # associations, read-only
-    "<GETPROP ZQH ZQI>", "<GET ZQJ ZQK>",
-
+    "<GETPROP ZQH ZQI>",
+    "<GET ZQJ ZQK>",
     # --- round 30: heads the first wave did not reach.  Side effects are fine
     #     where they land on FRESH atoms or on a literal built in the form
     #     itself -- what a value sweep cannot have is a dependence on what ran
     #     BEFORE it, and none of these has one.
-    "<PUT '(1 2) 1 9>", "<PUTREST '(1 2) '(9)>",
-    "<EVALTYPE LIST>", "<APPLYTYPE FIX>", "<PRINTTYPE FIX>",
-    "<IMAGE 65>", "<TUPLE 1 2>", "<CLOSURE <FUNCTION () 1>>",
-    "<STATE <MAIN>>", "<MAIN>", "<ME>",
-    "<NEWTYPE ZNT1 LIST>", "<DEFINE ZDF1 () 1>", "<DEFMAC ZDM1 () 1>",
-    '<INSERT "ZIN1" <MOBLIST ZOB1 7>>', '<REMOVE "ZIN2" <MOBLIST ZOB2 7>>',
-    "<GLOC ZQG1 T>", "<SETG ZSG1 5>", "<GUNASSIGN ZGU1>",
-    "<MANIFEST ZMN1>", "<UNMANIFEST ZMN2>",
-    "<SPECIAL ZSP1>", "<UNSPECIAL ZSP2>",
-    "<ISTORAGE 2 1>", "<IBYTES 7 2 1>", "<IFORM 2 1>", "<ITUPLE 2 1>",
-    "<SUBUV '![1 2 3!] 1 2>", "<TYPE? 1 FIX>", "<PRIMTYPE-C FIX>",
-
+    "<PUT '(1 2) 1 9>",
+    "<PUTREST '(1 2) '(9)>",
+    "<EVALTYPE LIST>",
+    "<APPLYTYPE FIX>",
+    "<PRINTTYPE FIX>",
+    "<IMAGE 65>",
+    "<TUPLE 1 2>",
+    "<CLOSURE <FUNCTION () 1>>",
+    "<STATE <MAIN>>",
+    "<MAIN>",
+    "<ME>",
+    "<NEWTYPE ZNT1 LIST>",
+    "<DEFINE ZDF1 () 1>",
+    "<DEFMAC ZDM1 () 1>",
+    '<INSERT "ZIN1" <MOBLIST ZOB1 7>>',
+    '<REMOVE "ZIN2" <MOBLIST ZOB2 7>>',
+    "<GLOC ZQG1 T>",
+    "<SETG ZSG1 5>",
+    "<GUNASSIGN ZGU1>",
+    "<MANIFEST ZMN1>",
+    "<UNMANIFEST ZMN2>",
+    "<SPECIAL ZSP1>",
+    "<UNSPECIAL ZSP2>",
+    "<ISTORAGE 2 1>",
+    "<IBYTES 7 2 1>",
+    "<IFORM 2 1>",
+    "<ITUPLE 2 1>",
+    "<SUBUV '![1 2 3!] 1 2>",
+    "<TYPE? 1 FIX>",
+    "<PRIMTYPE-C FIX>",
     # --- round 33.  Of the 166 heads still unswept, most are unusable in a
     #     VALUE battery for reasons valforms' docstring already gives: I/O
     #     (READ PRINT PRINC OPEN CLOSE TYI READB PRINTB TERPRI CRLF BUFOUT --
@@ -102,11 +155,21 @@ BASELINES = [
     #     object (ROOT ERRORS INTERRUPTS OBLIST? CHANLIST ALLTYPES CHANNEL),
     #     and pymdl's own hooks.  These are what is left that a value sweep
     #     can actually ask.
-    "<SET ZR1 5>", "<LVAL ZR1>", "<VALUE ZR1>", "<GVAL MUDDLE>",
-    "<UNASSIGN ZR1>", "<LLOC ZR1>", "<ILOC ZR1>",
-    "<PUTPROP ZP1 ZP2 7>", '<LPARSE "1 2">', "<IUVECTOR 2 1>",
-    "<MOBLIST ZOB9 1>", '<EVENT "ZE9" 1>', "<INT-LEVEL>",
-    "<ARGS <FRAME>>", "<FUNCT <FRAME>>",
+    "<SET ZR1 5>",
+    "<LVAL ZR1>",
+    "<VALUE ZR1>",
+    "<GVAL MUDDLE>",
+    "<UNASSIGN ZR1>",
+    "<LLOC ZR1>",
+    "<ILOC ZR1>",
+    "<PUTPROP ZP1 ZP2 7>",
+    '<LPARSE "1 2">',
+    "<IUVECTOR 2 1>",
+    "<MOBLIST ZOB9 1>",
+    '<EVENT "ZE9" 1>',
+    "<INT-LEVEL>",
+    "<ARGS <FRAME>>",
+    "<FUNCT <FRAME>>",
 ]
 
 

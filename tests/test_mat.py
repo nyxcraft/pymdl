@@ -9,6 +9,7 @@ exercises a lot of the I/O and structure machinery -- file CHANNELs, READSTRING
 with an end-of-file routine, the CHANNEL name slots (MAKE-FILENAME rebuilds
 "DEV:<DIR>NAME.EXT" from them), MAPF/MAPR, and the STRING-BUFFER jcl parser.
 """
+
 import os
 
 import pymdl
@@ -57,8 +58,12 @@ def test_mat_cross_reference_listing(tmp_path):
 
     # symbol table with each symbol's definition location and type
     assert "Symbol Table" in out
-    for sym, typ in (("AREA", "Function"), ("SQUARE", "Function"),
-                     ("TWICE", "Function"), ("PI", "Gval")):
+    for sym, typ in (
+        ("AREA", "Function"),
+        ("SQUARE", "Function"),
+        ("TWICE", "Function"),
+        ("PI", "Gval"),
+    ):
         assert sym in out and typ in out
 
     # the /C cross-reference listing: SQUARE is referenced from AREA
@@ -88,7 +93,9 @@ def test_mat_rejects_the_xgp_switches_this_revision_never_had(tmp_path):
     # had, and it hides the fact.  The file is the tape's now; the difference
     # is written down in matxgp.mud's own header instead.
     import io
+
     from pymdl.env import MDLError
+
     for jcl in ('<MAT "test.mud/X/C">', '<MAT "test.mud/F[20FG,25FG,20FG]/C">'):
         (tmp_path / "test.mud").write_text(SAMPLE)
         ip = pymdl.new_interpreter()
@@ -167,7 +174,7 @@ def test_f_switch_records_fonts_and_performs_an_x(tmp_path):
     """8.2.1: /F names text, header and comment fonts, and implies /X."""
     ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F[BIG,SMALL,ITAL]">')
     assert _g(ip, ",XGP-FONTS") == '("BIG" "SMALL" "ITAL")'
-    assert _g(ip, ",XGP?") == "T"                    # /F causes a /X
+    assert _g(ip, ",XGP?") == "T"  # /F causes a /X
     assert (tmp_path / "foo.xgp").exists()
 
 
@@ -175,7 +182,7 @@ def test_f_defaults_each_missing_font_to_20fg(tmp_path):
     """8.2.1 gives 20FG as THE default font, so a short list fills with it."""
     ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F[BIG]">')
     assert _g(ip, ",XGP-FONTS") == '("BIG" "20FG" "20FG")'
-    ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F">')   # bare /F, no [..]
+    ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F">')  # bare /F, no [..]
     assert _g(ip, ",XGP-FONTS") == '("20FG" "20FG" "20FG")'
     assert _g(ip, ",XGP?") == "T"
 

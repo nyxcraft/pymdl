@@ -20,25 +20,29 @@ every file in it a copy of a source that lives elsewhere.
 
 --check exits non-zero if the manifest is out of date, without writing.
 """
+
 import hashlib
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from pymdl import its36                                        # noqa: E402
+from pymdl import its36
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                     "..", "src", "pymdl", "mdl"))
+ROOT = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "pymdl", "mdl")
+)
 MANIFEST = os.path.join(ROOT, "MANIFEST.tsv")
-ARCHIVES = [("", os.path.expanduser("~/mdl-1971-1987/mdl")),
-            ("~/muddle/", os.path.expanduser("~/muddle"))]
-SKIP_DIRS = {"mdllib"}                       # the library build output
+ARCHIVES = [
+    ("", os.path.expanduser("~/mdl-1971-1987/mdl")),
+    ("~/muddle/", os.path.expanduser("~/muddle")),
+]
+SKIP_DIRS = {"mdllib"}  # the library build output
 BIN = (".nbin", ".fbin", ".gbin", ".xbin", ".record", ".sav54", ".fix54")
 # ITS and TOPS-20 both append a version, so a binary can be "mudref.nbin.2".
 # Matching on the bare extension alone lets those through -- and a 27-byte
 # stand-in then "matches" inside one, which is a false provenance.
 _VER = __import__("re").compile(r"\.\d+$")
-MIN_SUBSTRING = 200        # below this, a substring match means nothing
+MIN_SUBSTRING = 200  # below this, a substring match means nothing
 
 
 def text_of(raw):
@@ -94,6 +98,7 @@ def index():
 def _stamp_key(stamp):
     """Sort key for a tree.txt timestamp: oldest first, undated last."""
     import datetime
+
     for fmt in ("%b %d %Y", "%b %d %H:%M"):
         try:
             return (0, datetime.datetime.strptime(" ".join(stamp.split()), fmt))
@@ -151,18 +156,16 @@ def old_notes():
         for line in open(path, encoding="latin-1"):
             f = line.rstrip("\n").split("\t")
             if len(f) >= 4 and f[0] != "file":
-                if len(f) >= 5:                  # new layout: prov, date, sha, note
+                if len(f) >= 5:  # new layout: prov, date, sha, note
                     f = [f[0], f[1], f[3], f[4]]
                 # Never inherit a NON-provenance from an earlier run: this
                 # tool reads its own output, so carrying "pymdl's own"
                 # forward would make an unproven claim self-perpetuating.
                 if f[1] in ("pymdl's own", "UNRECORDED", "pymdl STAND-IN"):
                     continue
-                key = f[0] if ("/" in f[0] or not bare_means_compil) \
-                    else "compil/" + f[0]
+                key = f[0] if ("/" in f[0] or not bare_means_compil) else "compil/" + f[0]
                 notes.setdefault(key, (f[1], f[3]))
     return notes
-
 
 
 # Files whose origin is known but NOT derivable by matching: each is pymdl's
@@ -171,46 +174,67 @@ def old_notes():
 # matched stays UNRECORDED, which is a truthful state and a piece of work to
 # do, not a blank to fill.
 CURATED = {
-    "matxgp.mud": ("pymdl's own, for ch8.2.1's /X and /F",
+    "matxgp.mud": (
+        "pymdl's own, for ch8.2.1's /X and /F",
         "the vendored mat.mud is the ONLY mat source in the archive and has "
         "neither switch -- nor /D /R /W, and it has an undocumented /N where "
         "the manual gives /W -- so the manual describes a later revision; "
-        "these are added beside it, never inside it"),
-    "compil/wofch.mud": ("pymdl's own, over 9006255/ncompi/wofch.fbin",
+        "these are added beside it, never inside it",
+    ),
+    "compil/wofch.mud": (
+        "pymdl's own, over 9006255/ncompi/wofch.fbin",
         "MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the "
-        "PCODE block behind it has no source on any tape"),
-    "mprog/itime.mud": ("9006255/mprog2/itime.udl037, part VERBATIM",
+        "PCODE block behind it has no source on any tape",
+    ),
+    "mprog/itime.mud": (
+        "9006255/mprog2/itime.udl037, part VERBATIM",
         "LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one "
-        "<TITLE ITIME> assembly block is rewritten in MDL"),
-    "compil/atosq.mud": ("pymdl's own, for PS:<COMPIL>ATOSQ.NBIN",
+        "<TITLE ITIME> assembly block is rewritten in MDL",
+    ),
+    "compil/atosq.mud": (
+        "pymdl's own, for PS:<COMPIL>ATOSQ.NBIN",
         "the surviving atosq source is PDP-10 ASSEMBLY, so this is MDL over "
-        "the native primitives instead: <SQUOZE <SPNAME .X> 0 T>"),
-    "compil/mudref.mud": ("pymdl's own, for PS:<COMPIL>MUDREF.NBIN",
+        "the native primitives instead: <SQUOZE <SPNAME .X> 0 T>",
+    ),
+    "compil/mudref.mud": (
+        "pymdl's own, for PS:<COMPIL>MUDREF.NBIN",
         "the era file is a NEWTYPE plus a reader for it (<TITLE MUDREFIN>); "
         "pymdl supplies the printing side natively, so only the NEWTYPE is "
-        "needed for the compiler's FLOAD to succeed"),
-    "compil/nt.mud": ("pymdl's own, for PS:<COMPIL>NT.NBIN",
+        "needed for the compiler's FLOAD to succeed",
+    ),
+    "compil/nt.mud": (
+        "pymdl's own, for PS:<COMPIL>NT.NBIN",
         "exists so BOPHAC's first FLOAD succeeds; its compiled OPCS is "
         "immediately replaced by pymdl's native IOPCS, so all it must "
-        "contribute is the <NEWTYPE OPCODE!-OP WORD> its source opens with"),
-    "compil/ops.vec.txt": ("7005401/btb/ops.vec",
+        "contribute is the <NEWTYPE OPCODE!-OP WORD> its source opens with",
+    ),
+    "compil/ops.vec.txt": (
+        "7005401/btb/ops.vec",
         "that binary's WORDS, transcribed to octal and verified word-identical "
-        "to it.  Its ITS home is BTB; -- what BOPHAC's <BEGIN-HACK \"BTB\"> "
+        'to it.  Its ITS home is BTB; -- what BOPHAC\'s <BEGIN-HACK "BTB"> '
         "reads -- and PS:<COMPIL>OPS.VEC on the TOPS-20 side, which is the "
         "recipe we build from, so the text sits in compil/.  pymdl keeps no "
         "binaries; pymac/opstables.py renders the itstar form back when BOPHAC "
-        "must open a file"),
-    "compil/ops.ovec.txt": ("7005401/btb/ops.ovec",
-        "the companion table, word-identical, same treatment"),
-    "mudsav/squoze.tab55.txt": ("7005458/mudsav/squoze.tab55",
+        "must open a file",
+    ),
+    "compil/ops.ovec.txt": (
+        "7005401/btb/ops.ovec",
+        "the companion table, word-identical, same treatment",
+    ),
+    "mudsav/squoze.tab55.txt": (
+        "7005458/mudsav/squoze.tab55",
         "that binary's words in octal, word-identical (9006255's copy is the "
         "same file).  It sits beside ddt.syms55, which describes the same link "
         "and has always been text here; pymac/syms55.py reads it and renders "
-        "the era form"),
-    "mudsav/ddt.syms55": ("MIT's dumped release-55 image",
+        "the era form",
+    ),
+    "mudsav/ddt.syms55": (
+        "MIT's dumped release-55 image",
         "extracted with pdp10-das from mdl55/dsk/mudsav/ts.mud55, per the "
-        "file's own header; not a tape file"),
+        "file's own header; not a tape file",
+    ),
 }
+
 
 def era_dates():
     """{archive-relative path: original tape timestamp}, from the archive's
@@ -220,6 +244,7 @@ def era_dates():
     one fact the filesystem cannot tell you: every file here carries its
     checkout date, not its 1980 one."""
     import re
+
     path = os.path.expanduser("~/mdl-1971-1987/tree.txt")
     out = {}
     if not os.path.isfile(path):
@@ -230,11 +255,11 @@ def era_dates():
         m = re.search(r"[\u251c\u2514]\u2500\u2500 ", line)
         if not m:
             continue
-        depth = len(line[:m.start()]) // 4       # nesting is 4 chars per level
-        rest = line[m.end():]
+        depth = len(line[: m.start()]) // 4  # nesting is 4 chars per level
+        rest = line[m.end() :]
         dt = re.match(r"\[([^\]]+)\]\s+(.*)$", rest)
         stamp, name = (dt.group(1).strip(), dt.group(2)) if dt else ("", rest)
-        del stack[depth:]                        # any depth, not just tape/dir
+        del stack[depth:]  # any depth, not just tape/dir
         stack.append(name)
         out["/".join(stack)] = stamp
     return out
@@ -248,9 +273,11 @@ def near(rel, n, texts):
     for those would be a FALSE claim -- they are era-derived and the manifest
     has to say so, with the difference stated rather than hidden."""
     import difflib
+
     stem = os.path.splitext(os.path.basename(rel))[0].lower()
-    cands = [(r, t) for r, t in texts
-             if os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])]
+    cands = [
+        (r, t) for r, t in texts if os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])
+    ]
     best, ratio = None, 0.0
     for r, t in cands:
         q = difflib.SequenceMatcher(None, n, t).quick_ratio()
@@ -278,24 +305,26 @@ def main():
         prov = pick(cand, dates, was) if cand else None
         note = ""
         if prov is None:
-            inside = ([r for r, t in texts if n and n in t]
-                      if len(n) >= MIN_SUBSTRING else [])
+            inside = [r for r, t in texts if n and n in t] if len(n) >= MIN_SUBSTRING else []
             if inside:
-                prov, note = (pick(inside, dates, was),
-                              "EXTRACT: this text lives inside that file")
-        if prov is None:                      # ARCHIVE TEXT INSIDE OURS: a
+                prov, note = (pick(inside, dates, was), "EXTRACT: this text lives inside that file")
+        if prov is None:  # ARCHIVE TEXT INSIDE OURS: a
             # vendored file may be the era source VERBATIM with a pymdl
             # provenance banner prepended -- mprog/now.mud is exactly that.
             stem = os.path.splitext(os.path.basename(rel))[0].lower()
-            holds = [(r, t) for r, t in texts
-                     if t and len(t) >= MIN_SUBSTRING and t in n
-                     and os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])]
+            holds = [
+                (r, t)
+                for r, t in texts
+                if t
+                and len(t) >= MIN_SUBSTRING
+                and t in n
+                and os.path.basename(r).lower().split(".")[0] in (stem, stem[:6])
+            ]
             if holds:
                 holds.sort(key=lambda rt: -len(rt[1]))
                 prov = holds[0][0]
-                note = ("the era source VERBATIM, with a pymdl provenance "
-                        "banner ahead of it")
-        if prov is None:                      # NEAR match, by name then content
+                note = "the era source VERBATIM, with a pymdl provenance banner ahead of it"
+        if prov is None:  # NEAR match, by name then content
             prov, note = near(rel, n, texts)
         old = notes.get(rel)
         if prov is None and rel in CURATED:
@@ -311,13 +340,20 @@ def main():
                 note = note or "no era source: the file's own header says what it stands in for"
             else:
                 prov = old[0] if old else "UNRECORDED"
-                note = note or (old[1] if old else
-                                "no match in the MDL archive or ~/muddle -- provenance unrecorded")
+                note = note or (
+                    old[1]
+                    if old
+                    else "no match in the MDL archive or ~/muddle -- provenance unrecorded"
+                )
         elif old and old[1] and not note:
             note = old[1]
         rows.append("\t".join([rel, prov, dates.get(prov, ""), sha, note]))
-    out = "\t".join(["file", "provenance", "era-date", "sha1-12", "note"]) + "\n" + \
-          "\n".join(sorted(rows)) + "\n"
+    out = (
+        "\t".join(["file", "provenance", "era-date", "sha1-12", "note"])
+        + "\n"
+        + "\n".join(sorted(rows))
+        + "\n"
+    )
     if check:
         cur = open(MANIFEST, encoding="latin-1").read() if os.path.isfile(MANIFEST) else ""
         if cur != out:

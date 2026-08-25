@@ -1,9 +1,11 @@
 """Round 7 of the fix arc: the MACRO shape and its expansion environment
 (ch17.2), as the MDL 55 image has them (witnessed 2026-08-15)."""
+
 import io
+
 import pytest
 
-from pymdl import new_interpreter, unparse
+from pymdl import new_interpreter
 from pymdl.eval import evaluate
 from pymdl.reader import Reader
 from pymdl.repl import prin1_text
@@ -38,7 +40,7 @@ def test_the_first_eval_is_in_a_top_level_environment():
     ev(ip, "<SET Z 100>")
     ev(ip, "<DEFMAC MZ () <FORM QUOTE .Z>>")
     ev(ip, "<DEFINE FZ (Z) <MZ>>")
-    assert ev(ip, "<FZ 5>") == "100"                 # not the caller's 5
+    assert ev(ip, "<FZ 5>") == "100"  # not the caller's 5
     ev(ip, "<SETG YY 200>")
     ev(ip, "<DEFMAC MG () <FORM QUOTE ,YY>>")
     ev(ip, "<DEFINE FG (YY) <MG>>")
@@ -53,7 +55,7 @@ def test_the_first_eval_is_in_a_top_level_environment():
 def test_unquoted_macro_parameters_are_evaluated():
     ip = _ip()
     ev(ip, "<DEFMAC MT (V) <FORM QUOTE <TYPE .V>>>")
-    assert ev(ip, "<MT <+ 1 2>>") == "FIX"           # .V is the FIX 3
+    assert ev(ip, "<MT <+ 1 2>>") == "FIX"  # .V is the FIX 3
 
 
 def test_expand_at_top_level_sees_top_level_bindings():

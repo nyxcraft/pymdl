@@ -1,6 +1,7 @@
 """EVALTYPE / APPLYTYPE / PRINTTYPE with a TYPE as *how* (ch6.4.4), as the
 MDL 55 image has them (witnessed 2026-08-15): "treat type just like the
 TYPE given as how"."""
+
 import io
 
 import pytest
@@ -56,7 +57,7 @@ def test_evaltype_as_form_and_the_lisp_example():
     assert ev(ip, "(+ 1 2)") == "3"
     assert ev(ip, "(SET 'A 5)") == "5"
     assert ev(ip, "A") == "5"
-    with pytest.raises(MDLError):               # the 55: UNBOUND-VARIABLE Q LVAL
+    with pytest.raises(MDLError):  # the 55: UNBOUND-VARIABLE Q LVAL
         ev(ip, "<SET Q 7>")
     # ... and the undo, with ,EVAL bare (the LVAL/GVAL atom fast path)
     assert ev(ip, "<EVALTYPE 'ATOM ,EVAL>") == "ATOM"
@@ -85,7 +86,7 @@ def test_how_must_be_a_type_of_the_same_typeprim():
         ev(ip, "<PRINTTYPE GRITCH VECTOR>")
     assert ei.value.message == "STORAGE-TYPES-DIFFER"
     with pytest.raises(MDLError) as ei:
-        ev(ip, "<EVALTYPE GRITCH EVAL>")        # bare EVAL is the ATOM, not a TYPE
+        ev(ip, "<EVALTYPE GRITCH EVAL>")  # bare EVAL is the ATOM, not a TYPE
     assert ei.value.message == "BAD-TYPE-NAME"
 
 
@@ -120,7 +121,7 @@ def test_printtype_as_a_type_and_the_listener_echo():
     # query answers FIX; UNPARSE agrees; ,PRINT undoes (#TIME *...*)
     ip = _ip()
     ev(ip, "<NEWTYPE TIME FIX>")
-    assert ev(ip, "<PRINTTYPE TIME>") == "TIME"          # a WORD newtype answers itself
+    assert ev(ip, "<PRINTTYPE TIME>") == "TIME"  # a WORD newtype answers itself
     assert ev(ip, "<PRINTTYPE TIME FIX>") == "TIME"
     assert rep(ip, "<CHTYPE 5000 TIME>") == "5000"
     assert ev(ip, "<PRINTTYPE TIME>") == "FIX"
@@ -134,7 +135,7 @@ def test_printtype_as_a_type_and_the_listener_echo():
     ev(ip, "<NEWTYPE FF FORM>")
     ev(ip, "<PRINTTYPE FF FORM>")
     assert rep(ip, "<CHTYPE (+ 1 2) FF>") == "<+ 1 2>"
-    assert ev(ip, "<PRINTTYPE FIX>") == "FIX"            # built-ins answer themselves
+    assert ev(ip, "<PRINTTYPE FIX>") == "FIX"  # built-ins answer themselves
 
 
 def test_printtype_type_how_uses_the_builtin_printer():
@@ -159,17 +160,21 @@ def test_edit_breakpoint_fires(monkeypatch):
     # env manual 3.2 BK: the breakpoint (a NEWTYPE BREAK of FORM with
     # <EVALTYPE BREAK FORM>, edit.mud) types **BREAK** and enters LISTEN;
     # ERRET lets the object be evaluated
-    from tests.test_mudbug import load_tool, _string_channel
+    from tests.test_mudbug import _string_channel, load_tool
+
     ip = new_interpreter()
-    load_tool(ip, "PP"); load_tool(ip, "EDIT")
+    load_tool(ip, "PP")
+    load_tool(ip, "EDIT")
     ev(ip, '<USE "EDIT">')
     ev(ip, "<DEFINE FF (X) <COND (<0? .X> 0) (T <+ .X 1>)>>")
     tty = ip.gval("INCHAN")
     ch = _string_channel("R 1 BK T \x1b\nQ\n")
-    ip.setg("INCHAN", ch); ip.set_lval("INCHAN", ch)
+    ip.setg("INCHAN", ch)
+    ip.set_lval("INCHAN", ch)
     ip.out = io.StringIO()
     ev(ip, "<EDIT FF>")
-    ip.setg("INCHAN", tty); ip.set_lval("INCHAN", tty)
+    ip.setg("INCHAN", tty)
+    ip.set_lval("INCHAN", tty)
     assert "#BREAK (BREAKR!-IEDIT" in ev(ip, ",FF")
     ip.interactive_errors = True
     ip.out = io.StringIO()
@@ -196,5 +201,5 @@ def test_picture_is_a_built_in_type():
     assert "PICTURE" in ev(ip, "<ALLTYPES>")
     for gone in ("DISPLAY", "ERASE", "STORAGE"):
         assert ev(ip, "<GASSIGNED? %s>" % gone) == "#FALSE ()"
-    with pytest.raises(MDLError):                  # the 55: STORAGE-TYPES-DIFFER
+    with pytest.raises(MDLError):  # the 55: STORAGE-TYPES-DIFFER
         ev(ip, "<CHTYPE <IUVECTOR 3 0> PICTURE>")

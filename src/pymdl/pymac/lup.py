@@ -19,23 +19,22 @@ the working copy back -- "PACKAGEs added to a library aren't available, even to
 the person adding them, until the library is deactivated" -- and the working
 copy existing IS the lock against concurrent activation.
 """
+
 import os
 import re
 import shutil
 
 PACKAGE = "LUP"
-ENTRIES = ["LUP-ACT", "LUP-DCT", "LUP-ADD-PACK", "LUP-ADD-DATUM",
-           "LUP-DEL", "LUP-MOVE", "LIB-GC"]
+ENTRIES = ["LUP-ACT", "LUP-DCT", "LUP-ADD-PACK", "LUP-ADD-DATUM", "LUP-DEL", "LUP-MOVE", "LIB-GC"]
 RENTRIES = []
 
 _PKG_RE = re.compile(r'<(R?)PACKAGE\s+"([^"]+)"')
-_ENTRY_RE = re.compile(r'<(R?)ENTRY\s+([^>]*)>')
+_ENTRY_RE = re.compile(r"<(R?)ENTRY\s+([^>]*)>")
 _DATUM_RE = re.compile(r'<DATUM\s+"([^"]+)"\s+"([^"]+)"\s*>\n?')
 
 
 def _block_re(name):
-    return re.compile(r'<R?PACKAGE\s+"%s"\s*>.*?<ENDPACKAGE>\n?' % re.escape(name),
-                      re.S)
+    return re.compile(r'<R?PACKAGE\s+"%s"\s*>.*?<ENDPACKAGE>\n?' % re.escape(name), re.S)
 
 
 def _datum_re(name):
@@ -44,6 +43,7 @@ def _datum_re(name):
 
 def _err(msg, *irritants):
     from pymdl.env import MDLError
+
     raise MDLError(msg, *irritants)
 
 
@@ -65,18 +65,19 @@ def _active(interp, create=True):
 
 def _activate(interp, path):
     import pymdl.types as T
+
     work = path + ".act"
     if os.path.exists(work):
         _err("LUP: library is locked (activated elsewhere)", T.String(path))
     if os.path.isfile(path):
-        shutil.copyfile(path, work)          # modify a copy; original stays live
+        shutil.copyfile(path, work)  # modify a copy; original stays live
     else:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        open(path, "w").close()              # "If the library doesn't exist, it
-        open(work, "w").close()              #  is created."
+        open(path, "w").close()  # "If the library doesn't exist, it
+        open(work, "w").close()  #  is created."
     cats = interp.__dict__.setdefault("_lib_cats", [])
     if path not in cats:
-        cats.append(path)                    # readers see the published original
+        cats.append(path)  # readers see the published original
     st = {"orig": path, "work": work}
     interp._lup = st
     return st
@@ -102,7 +103,7 @@ def register(interp):
         st = getattr(interp, "_lup", None)
         if st is None:
             return T.False_()
-        os.replace(st["work"], st["orig"])   # publish: rename back over original
+        os.replace(st["work"], st["orig"])  # publish: rename back over original
         interp._lup = None
         _invalidate(interp)
         return T.Atom("T")
@@ -117,7 +118,7 @@ def register(interp):
         except OSError:
             _err("LUP-ADD-PACK: cannot read file", args[0])
         m = _PKG_RE.search(text)
-        if not m:                            # "or complain if it can't"
+        if not m:  # "or complain if it can't"
             _err("LUP-ADD-PACK: no PACKAGE statement in file", args[0])
         rpkg, name = m.group(1), m.group(2)
         ent, rent = [], []
@@ -126,22 +127,21 @@ def register(interp):
         st = _active(interp)
         cat = open(st["work"], encoding="latin-1").read()
         if _block_re(name).search(cat) or _datum_re(name).search(cat):
-            if not update:                   # updating "is not otherwise allowed"
+            if not update:  # updating "is not otherwise allowed"
                 return T.False_([T.String("already in library"), T.String(name)])
             cat = _block_re(name).sub("", cat)
             cat = _datum_re(name).sub("", cat)
         block = '<%sPACKAGE "%s"> <FILE "%s">' % (rpkg, name, path)
         if ent:
-            block += ' <ENTRY %s>' % " ".join(ent)
+            block += " <ENTRY %s>" % " ".join(ent)
         if rent:
-            block += ' <RENTRY %s>' % " ".join(rent)
-        block += ' <ENDPACKAGE>\n'
+            block += " <RENTRY %s>" % " ".join(rent)
+        block += " <ENDPACKAGE>\n"
         open(st["work"], "w", encoding="latin-1").write(cat + block)
         return T.Atom("T")
 
     def lup_add_datum(interp, args):
-        if len(args) < 2 or not isinstance(args[0], T.String) \
-                or not isinstance(args[1], T.String):
+        if len(args) < 2 or not isinstance(args[0], T.String) or not isinstance(args[1], T.String):
             _err("LUP-ADD-DATUM needs: name file")
         name, path = args[0].value, os.path.abspath(args[1].value)
         update = len(args) > 2 and not T.is_false(args[2])
@@ -152,8 +152,7 @@ def register(interp):
                 return T.False_([T.String("already in library"), T.String(name)])
             cat = _block_re(name).sub("", cat)
             cat = _datum_re(name).sub("", cat)
-        open(st["work"], "w", encoding="latin-1").write(
-            cat + '<DATUM "%s" "%s">\n' % (name, path))
+        open(st["work"], "w", encoding="latin-1").write(cat + '<DATUM "%s" "%s">\n' % (name, path))
         return T.Atom("T")
 
     def lup_del(interp, args):
@@ -167,11 +166,10 @@ def register(interp):
         if new == cat:
             return T.False_([T.String("not in library"), args[0]])
         open(st["work"], "w", encoding="latin-1").write(new)
-        return T.Atom("T")                   # file body untouched, per the manual
+        return T.Atom("T")  # file body untouched, per the manual
 
     def lup_move(interp, args):
-        if len(args) < 2 or not isinstance(args[0], T.String) \
-                or not isinstance(args[1], T.String):
+        if len(args) < 2 or not isinstance(args[0], T.String) or not isinstance(args[1], T.String):
             _err("LUP-MOVE needs: name file")
         name, path = args[0].value, os.path.abspath(args[1].value)
         st = _active(interp)
@@ -180,20 +178,20 @@ def register(interp):
         if bm:
             blk = re.sub(r'<FILE\s+"[^"]+"\s*>', '<FILE "%s">' % path, bm.group(0))
             open(st["work"], "w", encoding="latin-1").write(
-                cat[:bm.start()] + blk + cat[bm.end():])
+                cat[: bm.start()] + blk + cat[bm.end() :]
+            )
             return T.Atom("T")
         dm = _datum_re(name).search(cat)
         if dm:
             open(st["work"], "w", encoding="latin-1").write(
-                cat[:dm.start()] + '<DATUM "%s" "%s">\n' % (name, path)
-                + cat[dm.end():])
+                cat[: dm.start()] + '<DATUM "%s" "%s">\n' % (name, path) + cat[dm.end() :]
+            )
             return T.Atom("T")
         return T.False_([T.String("not in library"), args[0]])
 
     def lib_gc(interp, args):
         """Compact a library file: one block per name (last wins), sorted."""
-        path = (args[0].value if args and isinstance(args[0], T.String)
-                else _default_lib(interp))
+        path = args[0].value if args and isinstance(args[0], T.String) else _default_lib(interp)
         if not os.path.isfile(path):
             return T.False_([T.String("no such library"), T.String(path)])
         text = open(path, encoding="latin-1").read()
@@ -203,12 +201,18 @@ def register(interp):
         for m in _DATUM_RE.finditer(text):
             blocks[m.group(1)] = m.group(0).rstrip("\n")
         open(path, "w", encoding="latin-1").write(
-            "".join(blocks[k].rstrip("\n") + "\n" for k in sorted(blocks)))
+            "".join(blocks[k].rstrip("\n") + "\n" for k in sorted(blocks))
+        )
         _invalidate(interp)
         return T.Atom("T")
 
-    for nm, fn in (("LUP-ACT", lup_act), ("LUP-DCT", lup_dct),
-                   ("LUP-ADD-PACK", lup_add_pack), ("LUP-ADD-DATUM", lup_add_datum),
-                   ("LUP-DEL", lup_del), ("LUP-MOVE", lup_move),
-                   ("LIB-GC", lib_gc)):
+    for nm, fn in (
+        ("LUP-ACT", lup_act),
+        ("LUP-DCT", lup_dct),
+        ("LUP-ADD-PACK", lup_add_pack),
+        ("LUP-ADD-DATUM", lup_add_datum),
+        ("LUP-DEL", lup_del),
+        ("LUP-MOVE", lup_move),
+        ("LIB-GC", lib_gc),
+    ):
         define_entry(interp, nm, fn)

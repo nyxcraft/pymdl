@@ -13,24 +13,28 @@ PACKAGE = "TEMHLP"
 # the era's librm4/temhlp.fbin is <RPACKAGE "TEMHLP">: its entries live in
 # ROOT, so a dumped file's <BUILD-TEMPLATE ...> reads bare anywhere
 ENTRIES = []
-RENTRIES = ["BUILD-TEMPLATE", "TEMPLATE?", "TEMPLATE-DATA",
-            "TEMPLATE-LENGTH", "TEMPLATE-GET", "TEMPLATE-PUT"]
+RENTRIES = [
+    "BUILD-TEMPLATE",
+    "TEMPLATE?",
+    "TEMPLATE-DATA",
+    "TEMPLATE-LENGTH",
+    "TEMPLATE-GET",
+    "TEMPLATE-PUT",
+]
 
 
 def register(interp):
     import pymdl.types as T
     from pymdl.env import MDLError
     from pymdl.pymaclib import define_entry
-    from pymdl.subrs.template import (_parse_specs, _make_generator,
-                                      template_store_value)
+    from pymdl.subrs.template import _make_generator, _parse_specs, template_store_value
 
     def build_template(interp, args):
         """<BUILD-TEMPLATE name spec...> -- (re)build the TEMPLATE TYPE from
         its dumped description: the TYPE, its field checking, and the
         generator, exactly as loading the era NBIN left them."""
         if not args or not isinstance(args[0], T.Atom):
-            raise MDLError("BUILD-TEMPLATE needs a TYPE-name ATOM",
-                           args[0] if args else None)
+            raise MDLError("BUILD-TEMPLATE needs a TYPE-name ATOM", args[0] if args else None)
         name = args[0].name
         specs = list(args[1:])
         interp.newtypes[name] = "TEMPLATE"

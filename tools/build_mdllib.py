@@ -16,6 +16,7 @@ machine's compiled code, the peer of era assembly.
 
 Run from the repo root:  PYTHONPATH=src python tools/build_mdllib.py
 """
+
 import io
 import os
 import re
@@ -26,8 +27,7 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import pymdl
-from pymdl import types as T
-from pymdl.mudbug import load_tool, TOOLS, _MUDBUG, _PRE_CLEAR
+from pymdl.mudbug import _MUDBUG, _PRE_CLEAR, TOOLS, load_tool
 from pymdl.subrs.system import _MPROG
 
 # the library system itself never goes in its own library: NLIB/NLUP load
@@ -47,7 +47,7 @@ def _declared(path):
     if not m:
         return None, []
     e = []
-    for em in re.finditer(r'<R?ENTRY\s+([^>]*)>', text):
+    for em in re.finditer(r"<R?ENTRY\s+([^>]*)>", text):
         e.extend(em.group(1).split())
     return m.group(1), e
 
@@ -140,15 +140,15 @@ def do_adds(staging, records):
         return pymdl.unparse(pymdl.evaluate_str(s, ip))
 
     ev("<SETG L-NOISY <>>")
-    ev('<USE "LUP">')                        # CUR-UPD is on the entry OBLIST
+    ev('<USE "LUP">')  # CUR-UPD is on the entry OBLIST
     assert ev('<LUP-ACT "MDLLIB;LIBMUD">') == "T"
     # session state DO-ADD reads, normally set by LOAD-PACKAGE's INIT-LUP-PS
-    ev("<SETG CUR-TYPE <>>")                 # a PACKAGE add, not a DATUM
+    ev("<SETG CUR-TYPE <>>")  # a PACKAGE add, not a DATUM
     for pkg, entries, rentries, filespec in records:
-        r = ev('<DO-ADD "%s" (%s) (%s) () () <CRDATE <OPEN "READ" "%s">> '
-               '"%s" ,CUR-UPD <>>'
-               % (pkg, " ".join(entries), " ".join(rentries),
-                  filespec, filespec))
+        r = ev(
+            '<DO-ADD "%s" (%s) (%s) () () <CRDATE <OPEN "READ" "%s">> '
+            '"%s" ,CUR-UPD <>>' % (pkg, " ".join(entries), " ".join(rentries), filespec, filespec)
+        )
         if r.startswith(("RAISED", "#FALSE")):
             raise SystemExit("DO-ADD %s failed: %s" % (pkg, r))
     assert ev("<LUP-DCT>") == '"DONE"'
@@ -158,6 +158,7 @@ def pymac_records(staging):
     """(pkg, entries, rentries, filespec) for every pymac package, with its
     Python source shipped beside the library as the ``.pym`` 'binary'."""
     from pymdl import pymaclib
+
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     lib = os.path.join(staging, "mdllib")
@@ -165,8 +166,7 @@ def pymac_records(staging):
     for name, info in sorted(pymaclib.catalog(ip).items()):
         base = os.path.splitext(os.path.basename(info["path"]))[0]
         shutil.copy(info["path"], os.path.join(lib, base + ".pym"))
-        out.append((name, info["entries"], info["rentries"],
-                    "MDLLIB;%s PYM" % base.upper()))
+        out.append((name, info["entries"], info["rentries"], "MDLLIB;%s PYM" % base.upper()))
     return out
 
 
@@ -176,6 +176,7 @@ def main():
     # system-library directory IS the staging one, so the resolver can't
     # see (or touch) a previously shipped artifact
     from pymdl.subrs import system as _system
+
     _system._MDLLIB = os.path.join(staging, "mdllib")
     lib, added, refused, ents = build(staging)
     # the pymac packages: compiled-substrate peers, administered via DO-ADD
@@ -183,21 +184,30 @@ def main():
     do_adds(staging, pyms)
     # the tool files the authentic LUP refuses to load-bless: administered
     # via DO-ADD too, their sources served from the system directory
-    do_adds(staging, [(pkg, [e for e in ents[pkg]
-                             if e.isprintable() and " " not in e], [],
-                       "MDLLIB;%s %s" % tuple(fname.upper().split(".", 1)))
-                      for pkg, fname, _ in refused])
-    dest = os.path.join(os.path.dirname(__file__), "..",
-                        "src", "pymdl", "mdl", "mdllib")
+    do_adds(
+        staging,
+        [
+            (
+                pkg,
+                [e for e in ents[pkg] if e.isprintable() and " " not in e],
+                [],
+                "MDLLIB;%s %s" % tuple(fname.upper().split(".", 1)),
+            )
+            for pkg, fname, _ in refused
+        ],
+    )
+    dest = os.path.join(os.path.dirname(__file__), "..", "src", "pymdl", "mdl", "mdllib")
     dest = os.path.abspath(dest)
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(dest)
     for f in ("libmud.nlib", "libmud.dat"):
         shutil.copy(os.path.join(lib, f), os.path.join(dest, f))
     manifest = []
-    all_pkgs = ([(pkg, fname, ents[pkg]) for pkg, fname in added]
-                + [(pkg, fname, ents[pkg]) for pkg, fname, _ in refused]
-                + [(pkg, None, e) for pkg, e, _r, _f in pyms])
+    all_pkgs = (
+        [(pkg, fname, ents[pkg]) for pkg, fname in added]
+        + [(pkg, fname, ents[pkg]) for pkg, fname, _ in refused]
+        + [(pkg, None, e) for pkg, e, _r, _f in pyms]
+    )
     for base in sorted(os.listdir(lib)):
         if base.endswith((".mud", ".pym")):
             shutil.copy(os.path.join(lib, base), os.path.join(dest, base))
@@ -206,8 +216,7 @@ def main():
         for e in entries:
             if e.isprintable() and " " not in e:
                 manifest.append("E %s %s" % (e, pkg))
-    open(os.path.join(dest, "libmud.list"), "w").write(
-        "\n".join(manifest) + "\n")
+    open(os.path.join(dest, "libmud.list"), "w").write("\n".join(manifest) + "\n")
     print("administered:", " ".join(sorted(p for p, _, _ in all_pkgs)))
     for pkg, fname, why in refused:
         print("via DO-ADD %-8s (%s): %s" % (pkg, fname, why))

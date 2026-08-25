@@ -13,6 +13,7 @@ post-setup:
   superior's table at offset+base -- the era's `.BREAK 0500 [400004,,C]`
   per pair, without needing the UUO: the builtin IS the superior's ear.
 """
+
 from __future__ import annotations
 
 from .. import types as T
@@ -26,14 +27,18 @@ def s_iadr(interp, args):
     start of every RDB flow."""
     from .. import pdp10
     from ..ddt import ensure_ddt
+
     ensure_ddt(interp)
     if not args:
         return T.False_()
     obj = args[0]
     m = pdp10._machine_for(interp)
     items = getattr(obj, "items", None)
-    if getattr(obj, "primtype", None) == "UVECTOR" and items is not None \
-            and all(isinstance(x, T.Fix) for x in items):
+    if (
+        getattr(obj, "primtype", None) == "UVECTOR"
+        and items is not None
+        and all(isinstance(x, T.Fix) for x in items)
+    ):
         return T.Fix(pdp10._load_block(m, obj))
     _tw, vw = m._marshal.pair(obj)
     return T.Fix(vw & 0o777777)
@@ -44,6 +49,7 @@ def s_isymddt(interp, args):
     """<SYM-TO-DDT symtab:uvector nwords:fix base:fix> -- insert each
     (squoze, offset) pair as a symbol at offset+base."""
     from ..ddt import ensure_ddt, squoze_name
+
     d = ensure_ddt(interp)
     uv = args[0] if args else None
     num = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0

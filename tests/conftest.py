@@ -6,11 +6,11 @@ pytest wrote a __pycache__ beside README.md for one file; it does the same job
 here, where the tests are.  Running with ``PYTHONPATH=src`` also works and is
 what the gates do.
 """
+
 import os
 import sys
 
-_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "src")
+_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
@@ -18,8 +18,7 @@ import os
 
 # a fixed epoch, so the seed -- and therefore every combat roll, maze shuffle
 # and thief move -- is the same on every run
-os.environ.setdefault("PYMDL_DSKDATE", str(
-    ((2017 - 1900) << 27) | (7 << 23) | (14 << 18) | 0))
+os.environ.setdefault("PYMDL_DSKDATE", str(((2017 - 1900) << 27) | (7 << 23) | (14 << 18) | 0))
 
 
 import pytest
@@ -48,9 +47,14 @@ from eradata import ARCHIVE
 #     compiled, and demands identical transcripts.  With the global hook on,
 #     the "interpreted" side is compiled too and the differential compares
 #     compiled with compiled -- it would pass while measuring nothing.
-_NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
-                 "test_control_stack.py", "test_pycomp_coverage.py",
-                 "test_pycomp_playthrough.py")
+_NO_PYCOMPILE = (
+    "test_pycomp.py",
+    "test_embed.py",
+    "test_mudbug.py",
+    "test_control_stack.py",
+    "test_pycomp_coverage.py",
+    "test_pycomp_playthrough.py",
+)
 
 
 #   A single test can exempt itself with @pytest.mark.no_pycompile, for the
@@ -60,8 +64,7 @@ _NO_PYCOMPILE = ("test_pycomp.py", "test_embed.py", "test_mudbug.py",
 
 @pytest.fixture(autouse=True)
 def _pycompile_exemptions(request, monkeypatch):
-    if (request.node.path.name in _NO_PYCOMPILE
-            or request.node.get_closest_marker("no_pycompile")):
+    if request.node.path.name in _NO_PYCOMPILE or request.node.get_closest_marker("no_pycompile"):
         monkeypatch.delenv("PYMDL_PYCOMPILE_ALL", raising=False)
 
 
@@ -92,11 +95,17 @@ if os.path.isdir(_corpus):
 def _system_library():
     import subprocess
     import sys
+
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     nlib = os.path.join(root, "src", "pymdl", "mdl", "mdllib", "libmud.nlib")
     if os.path.isfile(nlib):
         return
     env = dict(os.environ, PYTHONPATH=os.path.join(root, "src"))
-    subprocess.run([sys.executable, os.path.join(root, "tools", "build_mdllib.py")],
-                   cwd=root, env=env, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    subprocess.run(
+        [sys.executable, os.path.join(root, "tools", "build_mdllib.py")],
+        cwd=root,
+        env=env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
+    )

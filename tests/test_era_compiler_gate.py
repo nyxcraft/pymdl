@@ -41,6 +41,7 @@ A configuration that cannot run must not be counted as one that passed.
 
 Marked `gate`, so `-m gate` is the quick pre-commit check.
 """
+
 import os
 import subprocess
 import sys
@@ -73,15 +74,15 @@ CONFIGS = [
 # If this fires, READ the named form.  Do not add it here to make it pass
 # unless it is genuinely by-design resilient.
 ALLOWED_SKIPS = {
-    ("npck.26", "USE"),        # no on-disk binary library in a checkout
-    ("nl.2", "USE"),           #   "
-    ("pass1.mud", "FLOAD"),    # machinery the staging does not provide
+    ("npck.26", "USE"),  # no on-disk binary library in a checkout
+    ("nl.2", "USE"),  #   "
+    ("pass1.mud", "FLOAD"),  # machinery the staging does not provide
     ("case.mud", "FLOAD"),
     ("fcompil.mud", "FLOAD"),
-    ("cup.mud", "FLOAD"),      # present only when cwd hides the staged copy
-    ("codgen.mud", "COND"),    # the first-pass <GASSIGNED? ARITH-GEN>
-                               # conditional; the driver compensates by
-                               # re-FLOADing SYMANA and CODGEN afterwards
+    ("cup.mud", "FLOAD"),  # present only when cwd hides the staged copy
+    ("codgen.mud", "COND"),  # the first-pass <GASSIGNED? ARITH-GEN>
+    # conditional; the driver compensates by
+    # re-FLOADing SYMANA and CODGEN afterwards
 }
 
 
@@ -100,6 +101,7 @@ ALLOWED_FLOAD_ERRORS = {("CODGEN", "PROG-REP-GEN")}
 def _fload_errors(out):
     """(module, trailing-atom) for each per-module FLOAD error reported."""
     import re
+
     got = []
     for line in out.splitlines():
         m = re.match(r"\s+fload\s+(\S+)\s+(.*)", line)
@@ -112,6 +114,7 @@ def _fload_errors(out):
 def _skips(out):
     """(file, head) for each skip the driver reported."""
     import re
+
     got = []
     for line in out.splitlines():
         m = re.match(r"\s+(\S+)\s+@\d+\s+<(\S*)\s*\.\.\.>", line)
@@ -132,24 +135,27 @@ def _run(env_extra, tmp_path):
     # and four configs sharing one would each load the last one's leavings.
     r = subprocess.run(
         [sys.executable, DRIVER, "--root", str(tmp_path / "staged")],
-        cwd=str(tmp_path), capture_output=True, text=True, env=env,
-        timeout=900)
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=900,
+    )
     # the driver refuses a swap that resolved nothing rather than quietly
     # building the default; that is an unavailable config, not a failure
     if "resolved an ITS source for 0 of" in (r.stderr or ""):
-        pytest.skip("ITS-side sources are not vendored: " +
-                    " ".join((r.stderr or "").split())[:160])
+        pytest.skip(
+            "ITS-side sources are not vendored: " + " ".join((r.stderr or "").split())[:160]
+        )
     return r.stdout
 
 
 @pytest.mark.gate
 @pytest.mark.parametrize("name,env_extra", CONFIGS, ids=[c[0] for c in CONFIGS])
-def test_the_era_compiler_still_compiles_and_runs_its_samples(
-        name, env_extra, tmp_path):
+def test_the_era_compiler_still_compiles_and_runs_its_samples(name, env_extra, tmp_path):
     out = _run(env_extra, tmp_path)
     ok = sum(1 for line in out.splitlines() if line.rstrip().endswith("OK"))
-    assert ok == 14, (
-        "%s: %d/14 samples compiled and ran\n%s" % (name, ok, out[-3000:]))
+    assert ok == 14, "%s: %d/14 samples compiled and ran\n%s" % (name, ok, out[-3000:])
     # the packages must LINK clean too -- 14/14 has been seen beside a
     # quietly degraded package load more than once in this project.  Note
     # what this measures: <USE> links a package the load file already
@@ -159,8 +165,10 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     # (`if rawmode: order = []`), so 0/0 there is correct BY CONSTRUCTION,
     # not a degraded load.
     want_pkgs = "0/0" if name == "raw-fbins" else "49/49"
-    assert "packages   : %s USE clean" % want_pkgs in out, (
-        "%s: package load degraded\n%s" % (name, out[:1500]))
+    assert "packages   : %s USE clean" % want_pkgs in out, "%s: package load degraded\n%s" % (
+        name,
+        out[:1500],
+    )
     # ...and raw mode must actually STAGE the fbins.  EC_RAW is read only
     # inside stage_fbins, which this driver did not call, so for a long time
     # this configuration was the default build under another name -- output
@@ -168,8 +176,8 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     # A count of wrapped fbins is the evidence that it ran at all.
     if name == "raw-fbins":
         assert "fbins wrapped" in out, (
-            "%s: EC_RAW staged no fbins -- this is the default build again\n%s"
-            % (name, out[:800]))
+            "%s: EC_RAW staged no fbins -- this is the default build again\n%s" % (name, out[:800])
+        )
     # ...and "clean" is not enough on its own.  A package can declare an
     # ENTRY that lands on its INTERNAL oblist instead: the load reports no
     # error, and a caller finds an unassigned atom much later, somewhere
@@ -178,18 +186,21 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     bad_flo = [x for x in _fload_errors(out) if x not in ALLOWED_FLOAD_ERRORS]
     assert not bad_flo, (
         "%s: a module FLOAD errored in a way not known to be recoverable: %s\n%s"
-        % (name, bad_flo,
-           "\n".join(l for l in out.splitlines() if " fload " in l)))
+        % (name, bad_flo, "\n".join(ln for ln in out.splitlines() if " fload " in ln))
+    )
     unexpected = [x for x in _skips(out) if x not in ALLOWED_SKIPS]
     assert not unexpected, (
         "%s: the resilient loader skipped a form it is not known to skip: %s\n%s"
-        % (name, unexpected,
-           "\n".join(l for l in out.splitlines()
-                     if "load-skips" in l or l.startswith("   "))))
-    assert "entries    : 0 mis-homed" in out, (
-        "%s: entries mis-homed\n%s" % (
-            name, "\n".join(l for l in out.splitlines()
-                            if "mis-homed" in l) or out[:1500]))
+        % (
+            name,
+            unexpected,
+            "\n".join(ln for ln in out.splitlines() if "load-skips" in ln or ln.startswith("   ")),
+        )
+    )
+    assert "entries    : 0 mis-homed" in out, "%s: entries mis-homed\n%s" % (
+        name,
+        "\n".join(ln for ln in out.splitlines() if "mis-homed" in ln) or out[:1500],
+    )
 
 
 @pytest.mark.gate
@@ -211,12 +222,18 @@ def test_ec_its_refuses_rather_than_building_the_default(tmp_path):
         env.pop(k, None)
     r = subprocess.run(
         [sys.executable, DRIVER, "--root", str(tmp_path / "staged")],
-        cwd=str(tmp_path), capture_output=True, text=True, env=env, timeout=900)
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=900,
+    )
     assert r.returncode != 0, (
         "EC_ITS=all did NOT refuse -- it built something.  If ITS sources are "
-        "now vendored this test needs rewriting; if not, the refusal broke.\n"
-        + r.stdout[-1500:])
+        "now vendored this test needs rewriting; if not, the refusal broke.\n" + r.stdout[-1500:]
+    )
     assert "resolved an ITS source for 0 of" in r.stderr, (
-        "refused, but not for the reason expected:\n" + r.stderr[-800:])
+        "refused, but not for the reason expected:\n" + r.stderr[-800:]
+    )
     # and it must say what to do about it, not just complain
     assert "BINARIES" in r.stderr and "SOURCES" in r.stderr

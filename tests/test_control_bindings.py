@@ -2,6 +2,7 @@
 THIS-PROCESS, cross-process transfers, CHTYPE among the stack types, the
 "GC" occurrence, OFF's NOT-HANDLED -- as the MDL 55 image has them
 (witnessed 2026-08-15)."""
+
 import io
 
 import pytest
@@ -27,7 +28,7 @@ def test_lprog_is_bound_by_prog_and_repeat_not_by_bind():
     assert ev(ip, "<PROG () <TYPE .LPROG\\ !-INTERRUPTS>>") == "ACTIVATION"
     assert ev(ip, "<REPEAT () <RETURN <TYPE .LPROG\\ !-INTERRUPTS>>>") == "ACTIVATION"
     assert ev(ip, "<PROG () <BIND () <TYPE .LPROG\\ !-INTERRUPTS>>>") == "ACTIVATION"
-    assert ev(ip, "<PROG () <BIND () <RETURN 5>> 10>") == "5"     # BIND is transparent
+    assert ev(ip, "<PROG () <BIND () <RETURN 5>> 10>") == "5"  # BIND is transparent
 
 
 @pytest.mark.no_pycompile
@@ -41,24 +42,26 @@ def test_bare_return_again_only_within_the_current_function():
             ev(ip, f)
         assert ei.value.message == "NOT-IN-PROG"
     ev(ip, "<DEFINE F () <RETURN 3>>")
-    with pytest.raises(MDLError):                  # the 55: NOT-IN-PROG RETURN
+    with pytest.raises(MDLError):  # the 55: NOT-IN-PROG RETURN
         ev(ip, "<F>")
     ev(ip, "<DEFINE F3 ACT () <RETURN 3>>")
-    with pytest.raises(MDLError):                  # a named activation is not implicit
+    with pytest.raises(MDLError):  # a named activation is not implicit
         ev(ip, "<F3>")
     ev(ip, "<DEFINE F4 ACT () <RETURN 3 .ACT>>")
     assert ev(ip, "<F4>") == "3"
-    with pytest.raises(MDLError):                  # not the outer PROG's, either
+    with pytest.raises(MDLError):  # not the outer PROG's, either
         ev(ip, "<PROG () <MAPF <> <FUNCTION (X) <RETURN 7>> (1)> 8>")
     ev(ip, "<DEFINE F2 () <ASSIGNED? LPROG\\ !-INTERRUPTS>>")
-    assert ev(ip, "<PROG () <F2>>") == "#FALSE ()"      # the binder unassigns it
+    assert ev(ip, "<PROG () <F2>>") == "#FALSE ()"  # the binder unassigns it
     assert ev(ip, "<PROG () <REPEAT () <RETURN 1>> <RETURN 2>>") == "2"
 
 
 def test_lmap_is_the_mapf_frame_and_mapleave_needs_it():
     ip = _ip()
     assert ev(ip, "<MAPF ,LIST <FUNCTION (X) <TYPE .LMAP\\ !-INTERRUPTS>> (1)>") == "(FRAME)"
-    assert ev(ip, "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPLEAVE .X>) (.X)>> (1 2 3)>") == "2"
+    assert (
+        ev(ip, "<MAPF ,LIST <FUNCTION (X) <COND (<==? .X 2> <MAPLEAVE .X>) (.X)>> (1 2 3)>") == "2"
+    )
     with pytest.raises(MDLError) as ei:
         ev(ip, "<MAPLEAVE 3>")
     assert ei.value.message == "NOT-IN-MAP-FUNCTION"
@@ -74,11 +77,23 @@ def test_transfers_into_another_process_restart_it():
     # the 55: <RETURN 99 .A2> with .A2 P2's PROG activation restarts P2,
     # whose <RESUME 77 <MAIN>> is the RETURN's value; ERRET alike (78)
     ip = _ip()
-    assert ev(ip, "<PROG () <SETG P3 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>>"
-                  " <RESUME 77 <MAIN>>>>> <SET A2 <RESUME 0 ,P3>> <RETURN 99 .A2>>") == "77"
+    assert (
+        ev(
+            ip,
+            "<PROG () <SETG P3 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>>"
+            " <RESUME 77 <MAIN>>>>> <SET A2 <RESUME 0 ,P3>> <RETURN 99 .A2>>",
+        )
+        == "77"
+    )
     assert ev(ip, "<STATE ,P3>") == "RESUMABLE"
-    assert ev(ip, "<PROG () <SETG P4 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>>"
-                  " <RESUME 78 <MAIN>>>>> <SET A3 <RESUME 0 ,P4>> <ERRET 99 .A3>>") == "78"
+    assert (
+        ev(
+            ip,
+            "<PROG () <SETG P4 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>>"
+            " <RESUME 78 <MAIN>>>>> <SET A3 <RESUME 0 ,P4>> <ERRET 99 .A3>>",
+        )
+        == "78"
+    )
 
 
 def test_chtype_among_the_stack_types():
@@ -86,7 +101,7 @@ def test_chtype_among_the_stack_types():
     assert ev(ip, "<TYPE <CHTYPE <FRAME> ENVIRONMENT>>") == "ENVIRONMENT"
     assert ev(ip, "<PROG A () <TYPE <CHTYPE .A FRAME>>>") == "FRAME"
     assert ev(ip, "<PROG A () <TYPE <CHTYPE .A ENVIRONMENT>>>") == "ENVIRONMENT"
-    with pytest.raises(MDLError) as ei:                # the 55: CANT-CHTYPE-INTO
+    with pytest.raises(MDLError) as ei:  # the 55: CANT-CHTYPE-INTO
         ev(ip, "<CHTYPE <FRAME> ACTIVATION>")
     assert ei.value.message == "CANT-CHTYPE-INTO"
 
@@ -99,15 +114,19 @@ def test_gc_occurs_just_after_a_garbage_collection():
     # but not what this test is asking.  Automatic collection is off for the
     # window so the only collection is the explicit one.
     import gc as _gc
+
     ip = _ip()
     ev(ip, "<SETG GCFLAG 0>")
     was_enabled = _gc.isenabled()
-    _gc.disable()                       # BEFORE the handler goes on: a
-    try:                                # collection between <ON> and disable
-        ev(ip, '<ON "GC" #FUNCTION (("TUPLE" TT) '        # would be counted,
-           '<SETG GCFLAG <+ ,GCFLAG 1>>) 1>')            # and under a full
-        ev(ip, "<SETG GCFLAG 0>")       # suite it sometimes was -- this test
-        ev(ip, "<GC>")                  # passed alone and failed in company
+    _gc.disable()  # BEFORE the handler goes on: a
+    try:  # collection between <ON> and disable
+        ev(
+            ip,
+            '<ON "GC" #FUNCTION (("TUPLE" TT) '  # would be counted,
+            "<SETG GCFLAG <+ ,GCFLAG 1>>) 1>",
+        )  # and under a full
+        ev(ip, "<SETG GCFLAG 0>")  # suite it sometimes was -- this test
+        ev(ip, "<GC>")  # passed alone and failed in company
         assert ev(ip, ",GCFLAG") == "1"
     finally:
         if was_enabled:
