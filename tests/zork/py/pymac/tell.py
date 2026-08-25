@@ -9,8 +9,9 @@ implementation (TELL, DSKDATE, GXUNAME, GET-NAME, GETSYS) we reuse it.
 
 from __future__ import annotations
 
+from pymdl import eval as _ev
 from pymdl import types as T
-from pymdl.subrs.registry import REGISTRY
+from pymdl.printer import princ
 
 
 def _sub(name, fn):
@@ -20,10 +21,20 @@ def _sub(name, fn):
 def install(interp):
     g = interp.gvals
 
-    # TELL: the headline assembly routine -- reuse the single Python impl
-    # (registered by subrs.prelude even under core_only).
-    if "TELL" in REGISTRY:
-        g[("TELL", None)] = REGISTRY["TELL"]
+    # TELL: the headline assembly routine.  DEFINED HERE, not borrowed from
+    # the engine.  It was an engine builtin (subrs/prelude.py, and listed in
+    # registry._PRELUDE_SHIMS) until 2026-08-25 -- which made an MDL
+    # interpreter carry a Zork output routine.  No corpus MDL calls TELL; only
+    # the game does.
+    #
+    # It stays PYTHON here only because THIS tree's TELL cannot be assembled:
+    # the December generation needs symbols and constructs the assembler does
+    # not yet resolve.  That is not true of every tree -- the complete June
+    # 1977 build (~/zork-mdl/src/zork-06-12-1977) assembles its own tell.3 to
+    # a real RSUBR with 82 words of CODE and plays on it, verified.  Making
+    # Zork run authentically is that project's job, not this repo's; here the
+    # game is a frozen test CORPUS.
+    g[("TELL", None)] = T.Fsubr("TELL", _tell)
 
     # GXUNAME / GET-NAME / GETSYS are tell.mud routines too, and they belong
     # HERE rather than in the engine.  They are not MDL primitives: none is in
@@ -231,3 +242,52 @@ def install(interp):
         ("EXCRUCIATINGLY-UNTASTEFUL-CODE", excruciating),
     ]:
         g[(name, None)] = T.Subr(name, fn)
+
+
+_POST_CRLF = 1
+_PRE_CRLF = 2
+
+
+def _tell(interp, forms):
+    """TELL: print STRING/value args in order; FIX args are CRLF control bits
+    (1=POST-CRLF, 2=PRE-CRLF, 0=none); default is POST-CRLF if no bits given.
+    Atoms D/CR are handled (D prints the current object's short description,
+    as used by message tables); other atoms print via PRINC.
+    """
+    vals = [_ev.evaluate(interp, f) for f in forms]
+    bits = None
+    for v in vals:
+        if isinstance(v, T.Fix):
+            bits = (bits or 0) | v.value
+    if bits is None:
+        bits = _POST_CRLF
+    if bits & _PRE_CRLF:
+        interp.out.write("\n")
+    for v in vals:
+        if isinstance(v, T.Fix):
+            continue  # control bits, not printed
+        if isinstance(v, T.Atom):
+            if v.name in ("CR", "CRLF"):
+                interp.out.write("\n")
+            elif v.name == "D":
+                interp.out.write(_describe_current(interp))
+            else:
+                interp.out.write(princ(v))
+        else:
+            interp.out.write(princ(v))
+    if bits & _POST_CRLF:
+        interp.out.write("\n")
+    interp.setg("TELL-FLAG", T.Atom("T"))
+    return T.Atom("T")
+
+
+def _describe_current(interp):
+    """The 'D' token: short description of the object being talked about
+    (the parser direct object ,PRSO), used by message tables."""
+    if interp.gassigned("PRSO"):
+        obj = interp.gval("PRSO")
+        if isinstance(obj, T._Seq) and obj.length() >= 3:
+            d = obj.nth(3)  # ODESC2 slot
+            if isinstance(d, T.String):
+                return d.value
+    return "creature"

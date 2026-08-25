@@ -42,9 +42,14 @@ def fsubr(name):
 # The "prim" environment: high-level MDL in the real sources (prim.mud/defs.mud)
 # that we ALSO provide as Python for the hybrid 1977 load.  The multi-version
 # loader sets core_only=True to skip these and load them from authentic MDL
-# source instead (see zork/versions.py).  TELL is assembly in every version, so
-# it is supplied by a pymac (src/zork/<version>/py/pymac/) rather than from source.
-_PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG", "TELL"}
+# source instead (see zork/versions.py).
+#
+# TELL is NOT here any more.  It is assembly in every Zork version and no
+# corpus MDL calls it -- it is the GAME's routine, so the game's pymac defines
+# it.  The engine used to, which made an MDL interpreter carry a Zork output
+# routine; getting Zork to run is a separate project now (~/zork-mdl), and the
+# game is a frozen test CORPUS here rather than something this repo maintains.
+_PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG"}
 
 
 def register_all(interp, core_only: bool = False) -> None:
@@ -67,6 +72,8 @@ def register_all(interp, core_only: bool = False) -> None:
         prelude,
         process,
         spec_subrs,
+        squoze,
+        storage,
         struc,
         system,
         template,
