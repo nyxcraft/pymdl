@@ -268,6 +268,22 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 #   PYMDL_ERA_CORPUS=~/mdl-1971-1987/mdl EC_ITS=comcod \
 #       EC_ITS_FROM=7005458/xcompi python tools/era_compiler.py
 #
+# AND THE RECIPE IS ALREADY THE ITS ONE, measured 2026-08-25.  The ITS tape
+# carries its own 7005458/xcompi/pcomp.load, and against the ~/muddle
+# pcomp.load.13 this file follows it is structurally IDENTICAL: same
+# <LINK '<ERRET T> "" <ROOT>>, same <PACKAGE "COMPDEC">, same
+# <OR <ASSIGNED? PURE!-> <SET PURE!- T>>, same <ENTRY BEGIN-HACK BEGIN-MHACK>,
+# same <LINK OP!-PACKAGE!- "OP" <2 .OBLIST>>, same <BEGIN-HACK "BTB">.  Only
+# <SNAME "XCOMPIL"> vs <SNAME "MDL.COMP"> and "COMPIL;NEWOP >" vs
+# "PS:<COMPIL>NEWOP.MUD" differ, and the staging already serves files under
+# every path a snapshot asks for.  So "build it the ITS way" is COSMETIC here:
+# ITS sources, ITS recipe structure, already.
+#
+# A TRAP, kept because it cost a false start: the compiler modules carry no
+# OS conditionals, and the obvious grep for them LIES -- `ITS-CODE`, `ITS-GEN`
+# and `ITS-ANA` are substrings of `GETBITS-CODE`, `PUTBITS-GEN` and
+# `GETBITS-ANA`.  They are not the operating system.
+#
 # So: keep the in-tree revisions as the default.  Not habit -- they are the
 # xcompi snapshot already, with the two files that break the build held at
 # the revision that works.  compdec, incidentally, DOES have an ITS source
@@ -1045,6 +1061,43 @@ def load(root, verbose=True):
         # gives us, which is the part still to be earned.
         its_load = bool(os.environ.get("EC_ITS_LOAD"))
         if its_load:
+            # MEASURED 2026-08-25, the first time this switch was reachable
+            # (it sat behind the ccmode branch EC_RAW never armed): 0/14 with
+            # the sources this tree carries, and the reason is structural, not
+            # a bug to chase.  All four dispatch tables DO build, on ICC,
+            # which is the authentic ITS shape -- but COMPILE lands on ICC
+            # too, so `,COMPILE` reads a different atom and answers #FALSE.
+            #
+            # The CC arrangement wants BARE BODIES: on ITS every module lives
+            # inside the one package the load file opens, and cdrive's
+            # <ENTRY COMPILE> then puts COMPILE on CC where a caller reaches
+            # it.  AND IT CANNOT GET THEM HERE.  This branch is behind the
+            # `ccmode` marker, which only stage_fbins writes -- and
+            # stage_fbins replaces each module source with a `'<PCODE "NAME">`
+            # stub pointing into the pure-code database.  So in the only mode
+            # that reaches this switch there are no MDL bodies to load into
+            # the package at all, which is why it read 0/14 with all four
+            # dispatch tables built (on ICC, the authentic shape) and COMPILE
+            # stranded on ICC where `,COMPILE` answers #FALSE.
+            #
+            # Refuse rather than produce a number.  The bare bodies are
+            # 7005401/compil's .ucr files, outside this repo, and a pinned
+            # build from them measures 0/14 on its own account.
+            _stub = [nm for nm in staged
+                     if open(os.path.join(root, "compil", nm.lower() + ".mud"),
+                             encoding="latin-1", errors="replace"
+                             ).read().lstrip().startswith("'<PCODE")]
+            if _stub:
+                raise SystemExit(
+                    "EC_ITS_LOAD wants BARE-BODY module sources to load into "
+                    "<PACKAGE \"CC\" \"ICC\">, but %d of %d staged modules are "
+                    "'<PCODE ...> stubs (%s...).\n"
+                    "This switch sits behind the ccmode marker that only "
+                    "stage_fbins writes, and stage_fbins is what replaced the "
+                    "sources -- so the two cannot be combined as wired.  "
+                    "Staging ITS bare bodies (7005401/compil's .ucr files) is "
+                    "what it would need."
+                    % (len(_stub), len(staged), " ".join(_stub[:4])))
             ev('<PACKAGE "CC" "ICC" 13 157>')
         elif not rawmode:
             for _nm in staged:
