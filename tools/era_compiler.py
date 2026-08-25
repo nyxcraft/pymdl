@@ -221,10 +221,38 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 #   EC_ITS=comcod,pass1   ->  0/14
 #
 # comcod differs by ONE TOKEN: xcompi's ENTRY line carries FUNNY-STACK, an
-# unassigned compiler-internal atom that the in-tree revision keeps internal
-# to the package rather than exporting.  Promoting it to an entry is enough
-# to stop COMPILE binding.  Why that follows is NOT yet diagnosed -- the
-# packages still load 49/49 clean -- and it is the one thread left here.
+# atom the in-tree revision keeps internal to the package rather than
+# exporting.  DIAGNOSED 2026-08-25, and it is not about COMPILE at all --
+# that atom resolves identically in both builds.  The failure is
+#
+#   Unbound: undefined function / unassigned atom: FCN:INT:INITIAL
+#
+# and FCN:INT:INITIAL is assigned in both builds -- on a DIFFERENT OBLIST:
+#
+#   default     T (on COMCOD)     the package's ENTRY oblist
+#   ITS comcod  T (on ICOMCOD)    the package's INTERNAL oblist
+#
+# cdrive calls <FCN:INT:INITIAL .NAME> through COMCOD's entries and finds an
+# unassigned atom there.  Counting where every entry lands shows a clean
+# cut at the added token:
+#
+#   default     87 entries -> COMCOD 79, unassigned 8          none internal
+#   ITS comcod  88 entries -> COMCOD 43, ICOMCOD 35, ICUP 1, unassigned 9
+#
+# and in the second, everything from FUNNY-STACK (index 46 of 88) onward is
+# the mis-homed part.  One extra name demotes half a package's entries to
+# its internal oblist -- and the loader still reports "packages: 49/49
+# clean", which is the part that should not be true whatever the cause.
+#
+# NOT FIXED, deliberately.  Whether MDL 55 signals here (it has
+# ALREADY-USED-ELSEWHERE for an entry it cannot claim) or mis-homes the same
+# way is unverified, and this project fixes engine behaviour against era
+# evidence, not against a plausible story.  What is certain is the silent
+# part: pymdl degrades a package load and calls it clean.  Repro is one
+# environment variable:
+#
+#   PYMDL_ERA_CORPUS=~/mdl-1971-1987/mdl EC_ITS=comcod \
+#       EC_ITS_FROM=7005458/xcompi python tools/era_compiler.py
 #
 # So: keep the in-tree revisions as the default.  Not habit -- they are the
 # xcompi snapshot already, with the two files that break the build held at
