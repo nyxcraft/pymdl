@@ -1595,3 +1595,47 @@ def test_a_forward_referenced_macro_is_not_evaluated_twice(monkeypatch):
     ev("<DEFMAC ZM ('F) <FORM PROG ((Y .F)) '<+ .Y 100>>>")
     assert ev("<ZCALLER 7>") == "107"
     assert ev(".N") == "1"                       # evaluated exactly once
+
+
+def test_group_dump_refuses_a_natively_compiled_rsubr(tmp_path):
+    """ch19.8's dump carries code WORDS; a Python callable has none.
+
+    GROUP-DUMP used to write the file anyway.  The code slot printed as
+    `#SUBR SQ` -- a NAME -- and a fresh interpreter FLOADing it died
+    `READ-ERROR-IN-FLOAD ... #SUBR: PRIMTYPE of object`, at load time, far
+    from the dump that caused it.  Silent corruption discovered by whoever
+    tried to use the file.
+
+    It refuses at the dump now, where the cause is, and names the path that
+    works: FILE-COMPILE's object file carries the generated source and its
+    constants and reloads into a working RSUBR.
+
+    Printing one to a terminal is untouched -- `,SQ` is still readable, which
+    is what a person wants.  What is refused is writing it to a FILE.
+    """
+    import io
+    import pytest
+    import pymdl
+    from pymdl.env import MDLError
+    from pymdl.printer import unparse as up
+    from pymdl.mudbug import load_tool
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    load_tool(ip, "GRLOAD")
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    ev('<USE "GRLOAD">')
+    (tmp_path / "g.mud").write_text("<DEFINE SQ (X) <* .X .X>>\n")
+    ev('<GROUP-LOAD "G MUD" GG>')
+    ev("<PYCOMPILE SQ>")
+    assert ev("<TYPE ,SQ>") == "RSUBR"
+    assert "#RSUBR" in ev(",SQ")                 # the terminal is fine
+    with pytest.raises(MDLError) as e:
+        ev('<GROUP-DUMP "G NBIN" GG>')
+    assert "NATIVELY" in str(e.value) and "FILE-COMPILE" in str(e.value)
+    assert not (tmp_path / "g.nbin").exists() or \
+        "#SUBR" not in (tmp_path / "g.nbin").read_text(errors="replace")

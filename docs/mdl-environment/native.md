@@ -302,12 +302,25 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   VARIABLE, which reads it again later: the manual's own 17.2.2 example,
   `<+ <SET Y <+ 1 .Y>> <SET Y <+ 1 .Y>>>`, answered 6 where MDL answers 5.
   Bar: 26 -> 20.
-- **Still undecided:** what `GROUP-DUMP` and `PURIFY` mean for the same RSUBR.
-  The era operations write and map CODE WORDS; a callable has none.  SAVE now
-  shows the shape an answer can take -- carry the recipe, not the words -- but
-  GROUP-DUMP writes an era-format NBIN that another MDL is supposed to read,
-  which a Python recipe is not.  Needs a decision before a native compiler can
-  claim ch19 parity.
+- **`GROUP-DUMP` of a natively compiled RSUBR REFUSES, and says why.**  This
+  was the undecided one, and it was not merely undecided: GROUP-DUMP wrote the
+  file.  The code slot printed as `#SUBR SQ` -- a NAME -- and a fresh
+  interpreter FLOADing it died `READ-ERROR-IN-FLOAD ... #SUBR: PRIMTYPE of
+  object`, at LOAD time, far from the dump that caused it.
+  The decision: ch19.8's NBIN carries code WORDS for another MDL to read, and
+  a Python callable has none, so there is nothing honest to write.  It refuses
+  at the dump, where the cause is, and names the path that works --
+  FILE-COMPILE's object file already carries the generated source and its
+  constants and reloads into a working RSUBR.  SAVE answers the same question
+  the same way (carry the recipe), and the difference is the audience: a SAVE
+  is read back by THIS engine, an NBIN by any MDL.
+  Printing to a TERMINAL is untouched: `,SQ` still shows
+  `#RSUBR [#SUBR SQ ...]`, which is what a person wants.  What is refused is
+  writing it to a FILE.
+- **`PURIFY` of one is a no-op and does not pretend otherwise:** `<PURE? <1
+  ,SQ>>` is FALSE before and after.  There are no words to map into a pure
+  page.  Left as it is -- it makes no false claim -- rather than given an
+  error the era never had.
 - **Not native, by nature:** DDT/RDB.
 
 **The compile-everything bar is at ZERO** (2026-08-24).  976 tests pass with

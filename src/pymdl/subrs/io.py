@@ -340,9 +340,68 @@ def _emit_nbin_obj(interp, obj, ch):
     _emit(interp, _render(interp, unparse, obj), ch)
 
 
+def _native_code_slot(obj, depth=0):
+    """The name of a NATIVELY compiled RSUBR inside obj, or None.
+
+    ch19.8's dump writes an RSUBR's code as WORDS -- `_rsubr_with_code` above
+    is that case.  pycomp's code slot is a Python callable, which has no
+    words, so it fell through to the text path and printed as `#SUBR NAME`.
+    That reads back as nothing: a fresh interpreter FLOADing the file dies
+    `READ-ERROR-IN-FLOAD ... #SUBR: PRIMTYPE of object`, at load time, far
+    from the dump that caused it.
+    """
+    if depth > 6:
+        return None
+    # the bare code SUBR, which is how it actually arrives: PPRINT walks the
+    # RSUBR's structure and PRIN1s the slot as a LEAF, so a guard that only
+    # looked for the RSUBR wrapper never fired on the dump path
+    if getattr(obj, "_pycomp_recipe", None) is not None:
+        return getattr(obj, "name", "?")
+    if getattr(obj, "type_name", None) in T._RSUBR_TYPES \
+            and isinstance(obj, T._Seq) and obj.items:
+        code = obj.items[0]
+        if getattr(code, "_pycomp_recipe", None) is not None:
+            return getattr(code, "name", "?")
+    if isinstance(obj, T._Seq) and \
+            getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):
+        for x in obj.items:
+            got = _native_code_slot(x, depth + 1)
+            if got:
+                return got
+    return None
+
+
+def _refuse_native_dump(interp, args):
+    """Refuse to write a natively compiled RSUBR to a FILE.
+
+    Printing one to a terminal is fine and stays fine -- `,SQ` shows
+    `#RSUBR [#SUBR SQ ...]`, which is what you want to read.  What cannot be
+    done is DUMPING it: the era's NBIN carries code words for another MDL to
+    read, and a Python callable has none.  GROUP-DUMP used to write the file
+    anyway; this refuses at the dump, where the cause is, and names the path
+    that does work -- FILE-COMPILE's object file, which carries the generated
+    source and its constants and reloads into a working RSUBR.
+    """
+    # GROUP-DUMP BINDS OUTCHAN rather than passing a channel argument, so the
+    # effective channel is what matters, not just an explicit one.
+    ch = _chan_arg(args, 1)
+    if ch is None:
+        ch = _outchan(interp)
+    if ch is None or getattr(ch, "_wbuf", None) is None:
+        return None                     # not a file write channel
+    name = _native_code_slot(args[0])
+    if name is None:
+        return None
+    raise MDLError(
+        "GROUP-DUMP: %s is compiled NATIVELY -- its code is a Python "
+        "callable, not the code WORDS an NBIN carries.  Use FILE-COMPILE, "
+        "whose object file reloads into a working RSUBR." % name, args[0])
+
+
 def _nbin_print(interp, args, lead, trail):
     """The binary-channel interception for PRIN1/PRINT: real when the object
     carries a compiled RSUBR and the channel is a binary write channel."""
+    _refuse_native_dump(interp, args)
     ch = _chan_arg(args, 1)
     if ch is not None and getattr(ch, "_binary", False) \
             and getattr(ch, "_wbuf", None) is not None \
