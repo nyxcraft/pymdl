@@ -66,6 +66,7 @@ libmud/nlupcr.8	9006255/libmud/nlupcr.8	Aug 11  1979	fd41704e8426
 libmud/npck.26	9006255/libmud/npck.26	Mar 24  1981	a23de8d8ed08	
 libmud/pcksbr.2	9006255/libmud/pcksbr.2	Oct 24  1980	1da7c3d184a3	
 mat.mud	5609/mdllib/mat.mud.1	Jun 24  1982	46e6485965de	
+matxgp.mud	pymdl's own, for ch8.2.1's /X and /F		408c0fd9d0a6	the vendored mat.mud is the ONLY mat source in the archive and has neither switch -- nor /D /R /W, and it has an undocumented /N where the manual gives /W -- so the manual describes a later revision; these are added beside it, never inside it
 mprog/datime.mud	pymdl STAND-IN		8dbe545903b6	no era source: the file's own header says what it stands in for
 mprog/dow.mud	pymdl STAND-IN		78a4ee102ca7	no era source: the file's own header says what it stands in for
 mprog/itime.mud	9006255/mprog2/itime.udl037, part VERBATIM		03319cac8697	LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one <TITLE ITIME> assembly block is rewritten in MDL

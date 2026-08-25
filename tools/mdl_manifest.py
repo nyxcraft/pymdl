@@ -171,6 +171,11 @@ def old_notes():
 # matched stays UNRECORDED, which is a truthful state and a piece of work to
 # do, not a blank to fill.
 CURATED = {
+    "matxgp.mud": ("pymdl's own, for ch8.2.1's /X and /F",
+        "the vendored mat.mud is the ONLY mat source in the archive and has "
+        "neither switch -- nor /D /R /W, and it has an undocumented /N where "
+        "the manual gives /W -- so the manual describes a later revision; "
+        "these are added beside it, never inside it"),
     "compil/wofch.mud": ("pymdl's own, over 9006255/ncompi/wofch.fbin",
         "MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the "
         "PCODE block behind it has no source on any tape"),

@@ -111,3 +111,113 @@ def test_mat_rejects_the_xgp_switches_this_revision_never_had(tmp_path):
     ip.out = io.StringIO()
     assert pymdl.unparse(pymdl.evaluate_str('<MAT "test.mud/C">', ip)) == '"DONE"'
     assert "Muddle Atsign Listing for" in (tmp_path / "foo.mat").read_text()
+
+
+# --- pymdl's own /X and /F (ch8.2.1) -----------------------------------------
+
+MATXGP = os.path.join(os.path.dirname(pymdl.__file__), "mdl", "matxgp.mud")
+
+
+def _run_mat_xgp(tmp_path, jcl):
+    """As _run_mat, but with pymdl's MAT extension loaded over the era MAT.
+
+    A FRESH interpreter per run, deliberately: the vendored MAT is
+    single-run per session -- a second <MAT> in one interpreter signals
+    OUT-OF-BOUNDS, with the corpus file untouched and no extension loaded.
+    That is the era program's own state, kept as it is.
+    """
+    (tmp_path / "test.mud").write_text(SAMPLE)
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    assert load_source(ip, path=MAT).ok
+    rep = load_source(ip, path=MATXGP)
+    assert rep.ok == rep.total, rep
+    pymdl.evaluate_str('<USE "MAT">', ip)
+    pymdl.evaluate_str('<USE "MATXGP">', ip)
+    return ip, pymdl.evaluate_str(jcl, ip)
+
+
+def _g(ip, form):
+    return pymdl.unparse(pymdl.evaluate_str(form, ip))
+
+
+def test_x_switch_names_the_output_file_xgp(tmp_path):
+    """8.2: the output second name depends on whether /X was used.
+
+    The era MAT signals `Unrecognized Switch /X`; this revision predates the
+    manual's.  In it the output second name is ,TITLE2 (MY-OPEN opens
+    <OPEN "PRINT" fn1 ,TITLE2>), defaulting to "MAT", so /X sets it "XGP".
+    """
+    ip, result = _run_mat_xgp(tmp_path, '<MAT "test.mud/X">')
+    assert pymdl.unparse(result) == '"DONE"'
+    assert _g(ip, ",XGP?") == "T"
+    assert (tmp_path / "foo.xgp").exists()
+    assert not (tmp_path / "foo.mat").exists()
+
+
+def test_without_x_the_output_is_unchanged(tmp_path):
+    ip, result = _run_mat_xgp(tmp_path, '<MAT "test.mud">')
+    assert pymdl.unparse(result) == '"DONE"'
+    assert _g(ip, ",XGP?") == "#FALSE ()"
+    assert (tmp_path / "foo.mat").exists()
+    assert not (tmp_path / "foo.xgp").exists()
+
+
+def test_f_switch_records_fonts_and_performs_an_x(tmp_path):
+    """8.2.1: /F names text, header and comment fonts, and implies /X."""
+    ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F[BIG,SMALL,ITAL]">')
+    assert _g(ip, ",XGP-FONTS") == '("BIG" "SMALL" "ITAL")'
+    assert _g(ip, ",XGP?") == "T"                    # /F causes a /X
+    assert (tmp_path / "foo.xgp").exists()
+
+
+def test_f_defaults_each_missing_font_to_20fg(tmp_path):
+    """8.2.1 gives 20FG as THE default font, so a short list fills with it."""
+    ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F[BIG]">')
+    assert _g(ip, ",XGP-FONTS") == '("BIG" "20FG" "20FG")'
+    ip, _ = _run_mat_xgp(tmp_path, '<MAT "test.mud/F">')   # bare /F, no [..]
+    assert _g(ip, ",XGP-FONTS") == '("20FG" "20FG" "20FG")'
+    assert _g(ip, ",XGP?") == "T"
+
+
+def test_the_xgp_switches_change_no_output_byte(tmp_path):
+    """The listing is IDENTICAL with and without /X and /F.
+
+    This is the whole claim of the naming-only reading: pymdl has no XGP, no
+    KST font survives anywhere in the corpus, and the fonts are recorded
+    rather than rendered.  If this test ever fails, someone has started
+    inventing a raster format.
+    """
+    _run_mat_xgp(tmp_path, '<MAT "test.mud">')
+    plain = (tmp_path / "foo.mat").read_text()
+    (tmp_path / "foo.mat").unlink()
+    _run_mat_xgp(tmp_path, '<MAT "test.mud/F[BIG,SMALL,ITAL]">')
+    assert (tmp_path / "foo.xgp").read_text() == plain
+
+
+def test_other_switches_still_reach_the_era_mat(tmp_path):
+    """Stripping /X and /F must leave the rest of the jcl alone."""
+    ip, result = _run_mat_xgp(tmp_path, '<MAT "test.mud/C/X">')
+    assert pymdl.unparse(result) == '"DONE"'
+    out = (tmp_path / "foo.xgp").read_text()
+    assert "Cross Reference" in out or "SQUARE" in out
+
+
+def test_loading_the_extension_twice_does_not_recurse(tmp_path):
+    """MAT-ERA is captured once.
+
+    The wrapper SETGs the same atom the era package exported, so a second
+    load would capture the WRAPPER as the original and recurse until the
+    stack went.
+    """
+    (tmp_path / "test.mud").write_text(SAMPLE)
+    ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
+    load_source(ip, path=MAT)
+    load_source(ip, path=MATXGP)
+    rep = load_source(ip, path=MATXGP)
+    assert rep.ok == rep.total, rep
+    pymdl.evaluate_str('<USE "MAT">', ip)
+    pymdl.evaluate_str('<USE "MATXGP">', ip)
+    assert pymdl.unparse(pymdl.evaluate_str('<MAT "test.mud/X">', ip)) == '"DONE"'
+    assert (tmp_path / "foo.xgp").exists()

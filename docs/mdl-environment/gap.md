@@ -9,24 +9,26 @@ tracked in `native.md`.
 
 ## Witnessed
 
-- **MAT rejects `/X` and `/F`, which ch8.2.1 documents.**  The manual gives MAT
-  switches for XGP output (`/X`) and XGP fonts (`/F[text,header,comment]`,
-  which "also causes a /X to be performed"), and says the output file defaults
-  to `input @` or `@XGP` depending on whether X was used.  The MAT we run
-  implements neither: `<MAT "f.mud/X">` signals `Unrecognized Switch /X`.  It
-  is not a porting loss -- `5609/mdllib/mat.mud.1` is the ONLY mat source in
-  the archive, and the string "XGP" does not occur in it, so the manual
-  describes a later revision than any tape preserved.  pymdl briefly added the
-  switches to the vendored file; that edit is reverted, because implementing a
-  documented feature by editing the corpus hides which is which.  Closing it
-  means writing the switches as pymdl's own MAT extension, plus something for
-  the XGP to be.
+- *(none)*
 
 ## Latent — no difference witnessed, but a place one could appear
 
 - *(none)*
 
 ## Accepted divergences — real, understood, and not going to be closed
+
+- **MAT's `/X` and `/F` are accepted and RECORDED, not rendered.**  ch8.2.1's
+  two XGP switches now work (`src/pymdl/mdl/matxgp.mud`, pymdl's own, beside
+  the verbatim mat.mud rather than inside it): `/X` sets the output file's
+  second name, `/F[t,h,c]` names the three fonts and performs a `/X`, and the
+  fonts default to 20FG.  What is NOT closed is the device.  The XGP was a
+  raster printer driven by `FONTS;name KST` fonts, and nothing of it survives
+  in anything we hold -- no KST font, no FONTS directory, no `.XGP` output,
+  not even the default 20FG -- so there is no format to reproduce and no
+  oracle to check a reproduction against.  The fonts therefore change no
+  output byte, which a test pins.  Inventing a raster stream, or quietly
+  substituting PostScript, would be a different program wearing the manual's
+  name.
 
 - **SUBRFY is broken, because its surviving SOURCE is -- and the era's own
   binary is not.**  `UNRELATE`'s glue pass consumes a SECOND glue bit at each
