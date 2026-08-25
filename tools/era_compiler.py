@@ -187,16 +187,26 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # the wrong one read 14/14 while quietly going 48/49 clean -- so the switch
 # exists to MEASURE the swap, not to assume it.
 #
-# MEASURED 2026-08-23: `EC_ITS=all` now reads **14/14 with 49/49 packages
-# clean** -- the whole compiler built from its ITS-side revisions.  When the
-# swap was first tried (2026-08-22) it read 0/14 with 12/49, and that is what
-# parked the idea of retiring the TOPS-20-side revisions altogether.  What
-# changed in between was not this switch: compil/ was re-imported from the
-# coherent 1980-81 xcompi snapshot, and the mixed vintages the swap had been
-# colliding with went with it.  So the ITS build is available, and the reason
-# for keeping the TOPS-20 revisions as the default is now habit rather than
-# evidence -- worth revisiting deliberately, with the four modules that have
-# no ITS source (backan, bitana, bitsgen, compdec) as the real remainder.
+# MEASURED 2026-08-23, AGAINST A CORPUS THIS REPO NO LONGER REACHES:
+# `EC_ITS=all` read 14/14 with 49/49 packages clean.  When the swap was first
+# tried (2026-08-22) it read 0/14 with 12/49; what changed in between was not
+# this switch but compil/ being re-imported from the coherent 1980-81 xcompi
+# snapshot, taking the mixed vintages the swap had collided with along.
+#
+# RE-MEASURED 2026-08-24: that number cannot be reproduced from a checkout.
+# Making the tests self-contained vendored the era BINARIES only -- the
+# ITS-side revisions are SOURCE -- so `_its_source_for` resolves none of the
+# 50 modules and every one falls back to the in-tree TOPS-20 revision.  The
+# EC_ITS=all run and the default run were byte-identical, and it still
+# printed 14/14.  `_check_its_resolved` now refuses that build outright.
+#
+# So whether the ITS revisions should become the default is UNDECIDED and
+# currently unmeasurable here.  Note also that without EC_ITS_FROM the
+# default order searches three tapes and therefore MIXES vintages, which
+# this file already calls wrong for building a compiler -- so a future
+# measurement wants a pinned tape, not just EC_ITS=all.  The four modules
+# with no ITS source (backan, bitana, bitsgen, compdec) remain the real
+# remainder.
 _ITS_ROOTS = ("9006255", "7005458", "7005401")     # ITS tapes, newest first
 _ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
 
@@ -235,6 +245,41 @@ def _its_source_for(module):
     return None
 
 
+# which modules EC_ITS actually resolved, filled in by `_source_for`.  A
+# requested swap that silently resolves NOTHING falls back to the very
+# revisions it was meant to replace and still reads 14/14 -- see
+# `_check_its_resolved`.
+_ITS_SEEN = {}
+
+# the four with no ITS-side source anywhere; they keep the tree's revision
+# and their absence is not a broken configuration
+_ITS_ABSENT = ("backan", "bitana", "bitsgen", "compdec")
+
+
+def _check_its_resolved():
+    """Refuse to report on an EC_ITS build that never happened.
+
+    Only BINARIES (.fbin/.nbin) are vendored under `tests/data/era/mdl`, and
+    `_its_source_for` excludes those, so in a self-contained checkout EC_ITS
+    resolves nothing at all and every module quietly falls back to the
+    in-tree TOPS-20 revision.  The run then prints the same 14/14 the default
+    prints -- byte-identical output, measured -- which reads as "the ITS
+    build works" when it means "the ITS build never ran".  Fail loudly
+    instead: a switch that cannot do anything must not report success.
+    """
+    if not os.environ.get("EC_ITS") or not _ITS_SEEN:
+        return
+    got = [m for m, v in _ITS_SEEN.items() if v]
+    if got:
+        return
+    raise SystemExit(
+        "EC_ITS is set but resolved an ITS source for 0 of %d modules, so "
+        "this build is the DEFAULT one under another name.\n"
+        "Only era BINARIES are vendored; the ITS-side SOURCES live outside "
+        "the repo. Point CORPUS at a tree that carries them, or drop EC_ITS."
+        % len(_ITS_SEEN))
+
+
 def _its_wanted(module):
     want = os.environ.get("EC_ITS", "")
     if not want:
@@ -250,6 +295,7 @@ def _source_for(module):
     asks for the ITS-side revision of this module (see above)."""
     if _its_wanted(module):
         its = _its_source_for(module)
+        _ITS_SEEN[module] = its
         if its:
             return its
     intree = os.path.join(_IN_TREE, module + ".mud")
@@ -1236,6 +1282,7 @@ def main():
         print("era compiler sources not present (%s); nothing to do" % MUDDLE)
         return 0
     staged, missing = stage(args.root)
+    _check_its_resolved()
     print("staged     : %d/%d modules into %s" % (staged, len(BUILD), args.root))
     if missing:
         print("   no source: %s" % " ".join(missing))

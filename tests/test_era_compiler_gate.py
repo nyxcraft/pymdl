@@ -19,6 +19,13 @@ differently:
                                  database at all
   EC_ITS=all                     every module from its ITS-side revision
 
+The last one needs sources this repo does NOT vendor -- only era binaries
+are, and the ITS-side revisions are text -- so in a self-contained checkout
+it SKIPS, and says so.  It used to fall back silently to the in-tree
+revisions and report the default build's 14/14 under another name: the two
+runs were byte-identical, measured.  A configuration that cannot run must
+not be counted as one that passed.
+
 Marked `gate`, so `-m gate` is the quick pre-commit check.
 """
 import os
@@ -52,6 +59,11 @@ def _run(env_extra, tmp_path):
         [sys.executable, DRIVER, "--root", str(tmp_path / "staged")],
         cwd=str(tmp_path), capture_output=True, text=True, env=env,
         timeout=900)
+    # the driver refuses a swap that resolved nothing rather than quietly
+    # building the default; that is an unavailable config, not a failure
+    if "resolved an ITS source for 0 of" in (r.stderr or ""):
+        pytest.skip("ITS-side sources are not vendored: " +
+                    " ".join((r.stderr or "").split())[:160])
     return r.stdout
 
 

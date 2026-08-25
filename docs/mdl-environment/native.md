@@ -217,11 +217,22 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   compiled package gives an `RSUBR`.  `embed.py` shows the shape that would
   close it; migrating the nine packages is a decision, not a discovery, since
   some of them (SORTX) stand in for era SUBRs and should stay SUBRs.
-- **A distinct type for a Python code slot.**  It reports `SUBR` where an era
-  RSUBR reports `CODE`, and CHTYPE cannot bridge them -- an era CODE is
-  PRIMTYPE UVECTOR of words.  A third code flavour beside `CODE` and `PCODE`
-  would be idiomatic.
 - **BLOAT-STAT storage accounting** in pure Python.
+- **A Python code slot has its own TYPE: `PYCODE`.**  It used to report
+  `SUBR`, the same answer `,PRINT` gives, so code was indistinguishable from
+  a builtin and the dump path sniffed a private `_pycomp_recipe` attribute
+  instead of asking the type.  PRIMTYPE WORD -- opaque like `SUBR` and
+  `PCODE`, not indexable like an era `CODE`, which is a UVECTOR of words --
+  and still APPLICABLE.  Note that a `Subr` SUBCLASS fails
+  `type(app) is T.Subr`: two exact-type checks in `eval.py` had to become
+  membership tests (`T.SUBR_CLASSES`) or every compiled function raised
+  NON-APPLICABLE-TYPE.  `__reduce__` rebuilds through the compile path, so
+  SAVE round-trips the type.  `<ALLTYPES>` gains it, which the oracle corpora
+  caught; MDL 55 asked directly answers a different order entirely, threaded
+  with INTERNAL slots, so pymdl's ALLTYPES was never era-faithful and that
+  row is a change detector against pymdl's own answers, not an era
+  observable.
+
 - **SAVE of a compiled FUNCTION is answered: it travels as its RECIPE.**  A
   SAVE pickles the world and pycomp's code slot is a function `exec`'d into a
   private namespace, so a SAVE with any compiled FUNCTION alive used to die

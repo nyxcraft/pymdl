@@ -9,6 +9,25 @@ tracked in `native.md`.
 
 ## Witnessed
 
+- **MAT rejects `/X` and `/F`, which ch8.2.1 documents.**  The manual gives MAT
+  switches for XGP output (`/X`) and XGP fonts (`/F[text,header,comment]`,
+  which "also causes a /X to be performed"), and says the output file defaults
+  to `input @` or `@XGP` depending on whether X was used.  The MAT we run
+  implements neither: `<MAT "f.mud/X">` signals `Unrecognized Switch /X`.  It
+  is not a porting loss -- `5609/mdllib/mat.mud.1` is the ONLY mat source in
+  the archive, and the string "XGP" does not occur in it, so the manual
+  describes a later revision than any tape preserved.  pymdl briefly added the
+  switches to the vendored file; that edit is reverted, because implementing a
+  documented feature by editing the corpus hides which is which.  Closing it
+  means writing the switches as pymdl's own MAT extension, plus something for
+  the XGP to be.
+
+## Latent — no difference witnessed, but a place one could appear
+
+- *(none)*
+
+## Accepted divergences — real, understood, and not going to be closed
+
 - **SUBRFY is broken, because its surviving SOURCE is -- and the era's own
   binary is not.**  `UNRELATE`'s glue pass consumes a SECOND glue bit at each
   internal entry (`<SET GLUE-BITS <REST .GLUE-BITS>>` inside the
@@ -41,25 +60,6 @@ tracked in `native.md`.
   test that cannot signal.  Here compilation could not have helped -- a `REST`
   compiles to a `REST` -- and it did not need to: the binary came from a
   revision that did not survive.
-
-- **MAT rejects `/X` and `/F`, which ch8.2.1 documents.**  The manual gives MAT
-  switches for XGP output (`/X`) and XGP fonts (`/F[text,header,comment]`,
-  which "also causes a /X to be performed"), and says the output file defaults
-  to `input @` or `@XGP` depending on whether X was used.  The MAT we run
-  implements neither: `<MAT "f.mud/X">` signals `Unrecognized Switch /X`.  It
-  is not a porting loss -- `5609/mdllib/mat.mud.1` is the ONLY mat source in
-  the archive, and the string "XGP" does not occur in it, so the manual
-  describes a later revision than any tape preserved.  pymdl briefly added the
-  switches to the vendored file; that edit is reverted, because implementing a
-  documented feature by editing the corpus hides which is which.  Closing it
-  means writing the switches as pymdl's own MAT extension, plus something for
-  the XGP to be.
-
-## Latent — no difference witnessed, but a place one could appear
-
-- *(none)*
-
-## Accepted divergences — real, understood, and not going to be closed
 
 - `.CALL LOAD` stops with the call NAMED.  It reads an SBLK or PDUMP image
   into a job's ADDRESS SPACE; this engine's address space is Python objects
