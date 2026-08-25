@@ -11,13 +11,24 @@ ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 # reason to go quiet
 
 
-def _run(cmds):
+def _run(cmds, pin=False):
     # capture the transcript up to end-of-input or the first unhandled error
     # (some post-turn demon/clock paths are still incomplete — Phase 5 tail)
+    #
+    # pin=True pins DSKDATE before START runs, which pins the seed START feeds
+    # to RANDOM -- see test_zork_boot's test_the_rng_is_clock_seeded_and_can_be
+    # _pinned.  Anything whose outcome the RNG decides needs it; the transcript
+    # is then byte-identical run to run (measured over five runs).
     from zork.versions import zork_1977
+    m = zork_1977()
     buf = io.StringIO()
+    interp = None
+    if pin:
+        from pymdl.subrs.builtins2 import pin_dskdate
+        interp, _ = m.load_zork(None, verbose=False)
+        pin_dskdate(interp)
     try:
-        zork_1977().play(commands=list(cmds), out=buf)
+        m.play(commands=list(cmds), interp=interp, out=buf)
     except (SystemExit, Exception):
         pass
     return buf.getvalue()
@@ -69,20 +80,21 @@ def test_treasure_scoring():
     assert "rank of Beginner" in out
 
 
-@pytest.mark.xfail(reason="combat mechanics are correct (STAGGERED?/TRO/TRZ "
-                   "round-trip and all melee messages verified), but the WIN/LOSE "
-                   "outcome is RNG-determined: RANDOM now uses MDL's own generator, "
-                   "but the game seeds it from <DSKDATE>, which pymdl doesn't "
-                   "reproduce, so the seeded troll fight need not match a specific "
-                   "real playthrough; validating a specific outcome needs the oracle.",
-                   strict=False)
 def test_kill_troll_and_descend():
-    # full combat: descend to the troll room and fight the troll.  The mechanics
-    # are exercised; the specific kill/survival outcome is RNG-dependent (see the
-    # xfail reason) and not asserted as version-stable.
+    """Full combat: descend to the troll room and fight the troll.
+
+    This was a non-strict xfail for being RNG-determined -- 1977 Zork's START
+    does `<RANDOM <CHTYPE <DSKDATE> FIX>>`, so the fight varied run to run and
+    the test asserted an outcome anyway.  A non-strict xfail over a random
+    outcome reports nothing either way: it XPASSed as often as not.
+
+    Determinism is something a harness ASKS for (pin_dskdate), so it asks.
+    With the seed pinned the transcript is byte-identical across runs -- five
+    measured -- and the outcome is a fact about this seed, not a coin toss.
+    """
     out = _run(["S", "E", "open window", "enter", "W", "take sword", "take lamp",
                 "move rug", "open trap door", "turn on lamp", "down", "east"]
-               + ["kill troll with sword"] * 8)
+               + ["kill troll with sword"] * 8, pin=True)
     assert "nasty-looking troll" in out          # reached the troll room
     assert "He dies" in out or "breathes his last" in out
     assert "you are dead" not in out

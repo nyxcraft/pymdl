@@ -190,3 +190,33 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
         "%s: entries mis-homed\n%s" % (
             name, "\n".join(l for l in out.splitlines()
                             if "mis-homed" in l) or out[:1500]))
+
+
+@pytest.mark.gate
+def test_ec_its_refuses_rather_than_building_the_default(tmp_path):
+    """EC_ITS must REFUSE when it resolves no ITS source -- not build silently.
+
+    The its-revisions configuration above SKIPS in this repo, and a skip says
+    "not verified here", which is honest.  But it guards nothing: if
+    `_check_its_resolved` were removed or broken, EC_ITS would quietly build
+    the DEFAULT tree again, the skip would not happen, and the configuration
+    would report 14/14 on merit it does not have.  That is exactly how EC_ITS
+    passed for weeks before 2026-08-25.
+
+    So the invariant gets its own test: the refusal happens, and it names the
+    count.  Costs one staging pass, because the driver exits before the load.
+    """
+    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), EC_ITS="all")
+    for k in ("EC_RAW", "EC_SOURCE", "EC_NO_MUDSAV", "EC_ITS_FROM"):
+        env.pop(k, None)
+    r = subprocess.run(
+        [sys.executable, DRIVER, "--root", str(tmp_path / "staged")],
+        cwd=str(tmp_path), capture_output=True, text=True, env=env, timeout=900)
+    assert r.returncode != 0, (
+        "EC_ITS=all did NOT refuse -- it built something.  If ITS sources are "
+        "now vendored this test needs rewriting; if not, the refusal broke.\n"
+        + r.stdout[-1500:])
+    assert "resolved an ITS source for 0 of" in r.stderr, (
+        "refused, but not for the reason expected:\n" + r.stderr[-800:])
+    # and it must say what to do about it, not just complain
+    assert "BINARIES" in r.stderr and "SOURCES" in r.stderr
