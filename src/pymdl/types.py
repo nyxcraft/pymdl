@@ -683,6 +683,25 @@ class Subr(Object):
         return (self.__class__, (self.name, self.fn))
 
 
+
+class PyCode(Subr):
+    """A ch19 RSUBR's code slot when the compiler was pycomp: TYPE `PYCODE`.
+
+    The era has two code flavours and pymdl needed a third.  `CODE` is a
+    UVECTOR of PDP-10 words; `PCODE` is a WORD pointing into a purified SAV
+    file; this is a Python callable.  It was a plain SUBR before, which made
+    it indistinguishable from `,PRINT` -- `<TYPE <1 ,SQ>>` answered SUBR where
+    an era RSUBR answers CODE -- so the dump path, which must refuse to write
+    a code slot no reader could read back, sniffed a `_pycomp_recipe`
+    attribute instead of asking the type.  The recipe stays, but as what it
+    is: the data `__reduce__` rebuilds from, not a badge saying what this is.
+
+    PRIMTYPE WORD, like SUBR and PCODE: it is one opaque thing, not a
+    structure to be indexed.  Still applicable, because it is still the code.
+    """
+    type_name = "PYCODE"
+
+
 class Fsubr(Object):
     """A built-in whose arguments are passed UNevaluated (a special form).
 
@@ -848,6 +867,11 @@ APPLICABLE_TYPES = (Subr, Fsubr, Function, Offset, Closure)
 # compiled-subroutine TYPEs (ch19): structurally PRIMTYPE VECTOR, applied via
 # their code slot.  pymdl has no machine code, so these are our analog wrappers.
 _RSUBR_TYPES = ("RSUBR", "RSUBR-ENTRY", "QUICK-RSUBR", "QUICK-ENTRY")
+
+# the classes applied like a SUBR: args evaluated, then fn(interp, args).
+# PYCODE is one of these -- a pycomp code slot is still code -- so dispatch
+# must test membership, not `type(x) is Subr`, which a subclass fails.
+SUBR_CLASSES = (Subr, PyCode)
 
 
 def is_applicable(obj: Object) -> bool:

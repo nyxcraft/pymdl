@@ -1453,7 +1453,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(),
         exec(compile(src, "<pycomp:%s>" % name, "exec"), ns)   # noqa: S102
     except SyntaxError as e:                     # a generator bug, not a user's
         raise Unsupported("generated source did not compile: %s" % e)
-    code = T.Subr(name, ns["_compiled"])
+    code = T.PyCode(name, ns["_compiled"])
     # A SAVE pickles the world, and `_compiled` is a function this call just
     # exec'd -- pickle cannot reach it by module lookup, so a SAVE taken with
     # any compiled FUNCTION alive died "Can't pickle <function _compiled>".

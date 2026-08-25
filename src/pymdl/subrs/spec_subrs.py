@@ -377,6 +377,7 @@ _BUILTIN_PRIMTYPE = {
     "SUBR": "WORD", "FSUBR": "WORD", "WORD": "WORD",
     "BITS": "WORD", "TIME": "WORD", "TYPE-C": "WORD", "TYPE-W": "WORD",
     "PCODE": "WORD", "PRIMTYPE-C": "WORD", "ILLEGAL": "WORD", "LOSE": "WORD",
+    "PYCODE": "WORD",           # a pycomp code slot -- the third code flavour
     "UNBOUND": "WORD",
     "LIST": "LIST", "FORM": "LIST", "FUNCTION": "LIST", "MACRO": "LIST",
     "SEGMENT": "LIST", "FALSE": "LIST", "CLOSURE": "LIST", "DECL": "LIST",

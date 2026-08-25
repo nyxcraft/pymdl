@@ -605,7 +605,7 @@ def apply(interp, app, arg_forms, call_form=None):
                                arg_forms, subr=True)
         finally:
             _pop_frame(interp, fr)
-    if type(app) is T.Subr:
+    if type(app) in T.SUBR_CLASSES:
         if len(arg_forms) == 1 and type(arg_forms[0]) is T.Atom \
                 and app.name in _ATOM_ARG_FAST:
             # the era EVAL's fast path for <LVAL atom> / <GVAL atom> (what
@@ -864,7 +864,7 @@ def apply_evaluated(interp, app, args):
         # 9.5 / appendix 4: an FSUBR cannot be APPLYed to evaluated arguments
         # (the 55: <APPLY ,QUOTE 1> is APPLY-OR-STACKFORM-OF-FSUBR APPLY)
         raise MDLError("APPLY-OR-STACKFORM-OF-FSUBR", app)
-    if type(app) is T.Subr:
+    if type(app) in T.SUBR_CLASSES:
         vals = list(args)
         if getattr(app, "_pycomp_arity", None) is not None:
             _pycomp_arity_check(app, len(vals), None)

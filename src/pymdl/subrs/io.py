@@ -355,12 +355,12 @@ def _native_code_slot(obj, depth=0):
     # the bare code SUBR, which is how it actually arrives: PPRINT walks the
     # RSUBR's structure and PRIN1s the slot as a LEAF, so a guard that only
     # looked for the RSUBR wrapper never fired on the dump path
-    if getattr(obj, "_pycomp_recipe", None) is not None:
+    if getattr(obj, "type_name", None) == "PYCODE":
         return getattr(obj, "name", "?")
     if getattr(obj, "type_name", None) in T._RSUBR_TYPES \
             and isinstance(obj, T._Seq) and obj.items:
         code = obj.items[0]
-        if getattr(code, "_pycomp_recipe", None) is not None:
+        if getattr(code, "type_name", None) == "PYCODE":
             return getattr(code, "name", "?")
     if isinstance(obj, T._Seq) and \
             getattr(obj, "type_name", None) in ("FORM", "LIST", "VECTOR"):

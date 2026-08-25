@@ -1237,7 +1237,9 @@ def test_a_compiled_function_survives_a_save():
     rs = ip.gvals[("ADD1C", None)]
     back = pickle.loads(pickle.dumps(rs))         # what SAVE does
     assert back.type_name == "RSUBR"
-    assert back.items[0].type_name == "SUBR"      # the code slot came back
+    # the code slot came back AS ITSELF: a PYCODE, not a bare SUBR.  SAVE
+    # rebuilds it from the recipe, and the rebuild must restore the type too
+    assert back.items[0].type_name == "PYCODE"
     ip.gvals[("ROUNDTRIP", None)] = back
     assert ev("<ROUNDTRIP 41>") == "42"           # ...and it RUNS
     assert ev("<ADD1C 41>") == "42"               # original still fine
@@ -1639,3 +1641,35 @@ def test_group_dump_refuses_a_natively_compiled_rsubr(tmp_path):
     assert "NATIVELY" in str(e.value) and "FILE-COMPILE" in str(e.value)
     assert not (tmp_path / "g.nbin").exists() or \
         "#SUBR" not in (tmp_path / "g.nbin").read_text(errors="replace")
+
+
+def test_a_pycomp_code_slot_has_its_own_type():
+    """The code slot is PYCODE, not SUBR -- pymdl's third code flavour.
+
+    The era has two: CODE, a UVECTOR of PDP-10 words, and PCODE, an opaque
+    WORD into a purified SAV.  A pycomp slot is a Python callable, so it is
+    neither, and calling it SUBR made `<1 ,SQ>` indistinguishable from
+    `,PRINT` -- which is why the dump path used to sniff a private attribute
+    to tell them apart.  PRIMTYPE WORD, like SUBR and PCODE: opaque, not
+    indexable.  Still APPLICABLE, because it is still the code.
+    """
+    import io
+    import pymdl
+    from pymdl.printer import unparse as up
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+
+    def ev(s):
+        ip.out = io.StringIO()
+        return up(pymdl.evaluate_str(s, ip))
+
+    ev("<DEFINE SQ (X) <* .X .X>>")
+    ev("<PYCOMPILE SQ>")
+    assert ev("<TYPE ,SQ>") == "RSUBR"
+    assert ev("<TYPE <1 ,SQ>>") == "PYCODE"
+    assert ev("<TYPE ,PRINT>") == "SUBR"          # no longer the same answer
+    assert ev("<PRIMTYPE <1 ,SQ>>") == "WORD"
+    assert ev("<TYPEPRIM PYCODE>") == "WORD"
+    assert ev("<APPLICABLE? <1 ,SQ>>") == "T"
+    assert ev("<<1 ,SQ> 7>") == "49"              # applying the slot works
+    assert ev("<SQ 6>") == "36"
