@@ -1,0 +1,64 @@
+# Python formatting and lint, mirroring ~/forterp's setup.
+#
+# Standalone rather than [tool.ruff] in pyproject.toml because pymdl has no
+# pyproject.toml: it ships no packaging metadata, and its pytest config lives
+# in pytest.ini for the same reason.  Adding one just to hold this would imply
+# a distributable package that does not exist.
+#
+# Formatting follows `ruff format` (the Black-compatible standard); the
+# .githooks/pre-commit hook runs it on staged files.
+
+line-length = 100
+
+[lint]
+# pyflakes (F) catches real defects; pycodestyle E/W catch genuine issues;
+# isort (I) keeps imports ordered; RUF100 flags stale `# noqa`.  The same set
+# forterp selects.
+select = ["E", "F", "W", "I", "RUF100"]
+
+# Two deliberate patterns of this codebase, ignored rather than fought:
+#
+# E731 (lambda-assignment) -- the tests are written around `ev = lambda s:
+#   ...`, a one-line evaluator per test.  48 occurrences, and rewriting each
+#   as a def makes the tests longer without making them clearer.
+# E402 (import-not-at-top) -- the engine imports late ON PURPOSE, to break
+#   import cycles between eval/types/subrs and to keep optional machinery
+#   (pdp10, greenlet, pycomp) out of the boot path.  Hoisting them would
+#   reintroduce the cycles.
+ignore = ["E731", "E402"]
+
+[lint.per-file-ignores]
+# SIDE-EFFECT IMPORTS.  These import a module FOR ITS DECORATORS, so the name
+# is genuinely unused and F401 is genuinely right -- and removing it silently
+# destroys the thing being built.
+#
+# This is not hypothetical.  registry.py's `from . import (arith, pred, ... )`
+# carried one `# noqa: F401` on the FIRST line of a parenthesised list.
+# `ruff format` re-wrapped it one-name-per-line, which left the noqa applying
+# to `core` alone, and `ruff check --fix` then deleted the other nineteen
+# modules -- every SUBR with them.  `<+ 30 12>` answered "undefined function
+# / unassigned atom: +".  The suite caught it in under four seconds, which is
+# the only reason this reads as a story rather than a bug.
+#
+# A per-FILE ignore cannot be detached from what it protects by a re-wrap, so
+# that is what these are.
+"src/pymdl/subrs/registry.py" = ["F401"]   # the SUBR module imports
+"src/pymdl/repl.py" = ["F401"]             # readline, imported to install it
+"src/pymdl/pkgsys.py" = ["F401"]
+"tests/test_corpus.py" = ["F401"]
+
+# E101 in era_compiler.py: the "mixed spaces and tabs" are INSIDE a
+# triple-quoted MDL source string (_ATOSQ_MDL and friends), where the tabs are
+# part of the era code being embedded.  Retabbing them would edit MDL, and a
+# `# noqa` cannot live inside a string literal, so the ignore is per-file.
+"tools/era_compiler.py" = ["E101", "W191"]
+
+# E501 where the long line is INSIDE a string literal or a docstring, so no
+# `# noqa` can reach it -- appending one edits the DATA.  Learned the hard
+# way: the first attempt appended "# noqa: E501" inside versions.py's
+# triple-quoted ASM_OPS list and added `#` to the PDP-10 opcode table (185
+# entries where there should be 182), and inside test_mudinq's embedded
+# target_script and test_embed's module docstring.  All three reverted.
+"tests/zork/versions.py" = ["E501"]        # the ASM_OPS opcode block
+"tests/test_mudinq.py" = ["E501"]          # an embedded Python script
+"tests/test_embed.py" = ["E501"]           # module docstring prose

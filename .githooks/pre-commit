@@ -1,0 +1,36 @@
+#!/bin/sh
+# Keep Python formatting and lint clean, mirroring ~/forterp's hook.
+#
+# Format + apply safe fixes (import order, dead `# noqa`, unused imports) to
+# the STAGED Python files, re-stage them, then block the commit if any
+# unfixable lint remains.  Re-staging adds whole files, so a partially staged
+# .py file will be committed in full.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+#
+# WHY --fix IS RUN HERE AND NOT TRUSTED BLINDLY.  When this was first applied
+# to the whole tree, `ruff format` re-wrapped registry.py's parenthesised
+# `from . import (arith, pred, ...)` one-name-per-line, which left its single
+# `# noqa: F401` applying to the first name only -- and `--fix` then deleted
+# the other nineteen SUBR modules as unused.  Every builtin went with them.
+# ruff.toml now carries per-FILE ignores for the side-effect imports, because
+# a per-file ignore cannot be detached from what it protects by a re-wrap.
+# Run the tests after a commit that touches imports.
+
+set -e
+
+py_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.py$' || true)
+if [ -n "$py_files" ]; then
+    if command -v ruff >/dev/null 2>&1; then
+        echo "pre-commit: ruff format + check --fix on staged Python ..." >&2
+        ruff format $py_files >/dev/null
+        ruff check --fix $py_files >/dev/null 2>&1 || true
+        git add $py_files
+        if ! ruff check $py_files; then
+            echo "pre-commit: ruff found unfixable issues above -- commit aborted." >&2
+            exit 1
+        fi
+    else
+        echo "pre-commit: ruff not installed -- skipping (pip install ruff)." >&2
+    fi
+fi
