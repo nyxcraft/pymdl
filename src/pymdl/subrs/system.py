@@ -139,7 +139,7 @@ def s_reset(interp, args):
         for i in list(range(1, 3)) + list(range(7, 20)):  # all but the name slots
             if i <= res.length():
                 ch.set(i, res.nth(i))
-        chans = interp.__dict__.setdefault("_channels", [])
+        chans = interp._channels
         chans[:] = [c for c in chans if c is not res]
         if not any(c is ch for c in chans):
             chans.append(ch)
@@ -272,7 +272,7 @@ def s_xuname(interp, args):
     """<XUNAME> -> the job's ACCOUNTING name (ch23.2).  On ITS it is normally
     the same as the uname and is set alongside it by LOGIN, so it follows
     _xuname when a login set one, else the uname, else the default."""
-    return T.String(getattr(interp, "_xuname", None) or getattr(interp, "_uname", "player"))
+    return T.String(getattr(interp, "_xuname", None) or interp._uname)
 
 
 @subr("TTYECHO")
@@ -651,20 +651,20 @@ def s_end_mhack(interp, args):
 @subr("UNAME")
 def s_uname(interp, args):
     """<UNAME> -> the process's user name (ch23.2); pymdl's IPC identity name1."""
-    return T.String(getattr(interp, "_uname", "player"))
+    return T.String(interp._uname)
 
 
 @subr("JNAME")
 def s_jname(interp, args):
     """<JNAME> -> the process's job name (ch23.2); pymdl's IPC identity name2."""
     # 23.2: a job name is SIXBIT -- <ASCII *40*>..<ASCII *137*>, no lowercase
-    return T.String(getattr(interp, "_jname", "MDL").upper())
+    return T.String(interp._jname.upper())
 
 
 @subr("XJNAME")
 def s_xjname(interp, args):
     """<XJNAME> -> intended job name; == <JNAME> off ITS (ch23.2)."""
-    return T.String(getattr(interp, "_jname", "MDL").upper())
+    return T.String(interp._jname.upper())
 
 
 # --- exits (ch23.3): no superior process here, so these report failure ---------
@@ -748,7 +748,7 @@ def s_gc(interp, args):
         interp._gc_min = args[0].value
     if len(args) > 2 and isinstance(args[2], T.Fix):
         interp._gc_msfreq = args[2].value
-    interp._gc_user_count = getattr(interp, "_gc_user_count", 0) + 1
+    interp._gc_user_count = interp._gc_user_count + 1
     mon = not T.is_false(getattr(interp, "_gc_mon", T.False_()))
     out = getattr(interp, "out", None)
     interp._gc_explicit = True  # the monitor callback stands down
@@ -796,7 +796,7 @@ def s_bloat(interp, args):
     # reported, because "immovable storage" has no pymdl referent at all and
     # a program's own request is the only meaningful number available.
     fre = vals[0] if vals else 0
-    return T.Fix(max(fre, getattr(interp, "_gc_min", 8192)))
+    return T.Fix(max(fre, interp._gc_min))
 
 
 def _purify_mark(interp, obj):
@@ -917,14 +917,12 @@ def _gc_account(interp):
     """The cumulative-reclaim accumulator: a lightweight gc callback that
     sums what the REAL collector reclaims, so BLOAT-STAT's "used since
     start" is genuinely cumulative (current + everything ever freed)."""
-    if getattr(interp, "_gc_acct_cb", None) is None:
+    if interp._gc_acct_cb is None:
         import gc as _pygc
 
         def _cb(phase, info):
             if phase == "stop":
-                interp._gc_reclaimed_total = getattr(interp, "_gc_reclaimed_total", 0) + info.get(
-                    "collected", 0
-                )
+                interp._gc_reclaimed_total = interp._gc_reclaimed_total + info.get("collected", 0)
 
         interp._gc_acct_cb = _cb
         _pygc.callbacks.append(_cb)
@@ -946,15 +944,17 @@ def s_bloat_stat(interp, args):
 
     _gc_account(interp)
     blocks = _sys.getallocatedblocks()
-    prev_blocks = getattr(interp, "_stat_blocks", blocks)
+    # no previous reading yet -> call the current one previous, so the
+    # first delta is 0 rather than the whole heap
+    prev_blocks = blocks if interp._stat_blocks is None else interp._stat_blocks
     interp._stat_blocks = blocks
-    hi = max(getattr(interp, "_stat_hiwater", blocks), blocks)
+    hi = blocks if interp._stat_hiwater is None else max(interp._stat_hiwater, blocks)
     interp._stat_hiwater = hi
     # cumulative allocation, observed: each BLOAT-STAT adds the growth plus
     # what the collector reclaimed since the last look (freed words were
     # allocated words) -- monotone by construction, era USEFRE semantics
-    r = getattr(interp, "_gc_reclaimed_total", 0)
-    cumulative = interp.__dict__.get("_stat_cum")
+    r = interp._gc_reclaimed_total
+    cumulative = interp._stat_cum
     if cumulative is None:
         cumulative = blocks
     else:
@@ -965,16 +965,16 @@ def s_bloat_stat(interp, args):
     # the control stack = the ch9 tuple stack, in real words
     ts = interp.__dict__.get("_tuple_stack")
     tsp = getattr(interp, "_tuple_sp", 0)
-    tlen = len(ts) if ts is not None else getattr(interp, "_gc_dstk", 4096)
-    tphi = max(getattr(interp, "_stat_tp_hi", 0), tsp)
+    tlen = len(ts) if ts is not None else interp._gc_dstk
+    tphi = max(interp._stat_tp_hi, tsp)
     interp._stat_tp_hi = tphi
     from .spec_subrs import _BUILTIN_PRIMTYPE
 
     ntypes = len(_BUILTIN_PRIMTYPE) + len(getattr(interp, "newtypes", {}))
     nlcl = sum(1 for s in interp.lvals.values() if s)
-    plcl = getattr(interp, "_gc_plcl", 64)
-    pglb = getattr(interp, "_gc_pglb", 64)
-    ptyp = getattr(interp, "_gc_ptyp", 32)
+    plcl = interp._gc_plcl
+    pglb = interp._gc_pglb
+    ptyp = interp._gc_ptyp
     # immovable + internal: the Machine's regions when it exists
     m = interp.__dict__.get("_pdp10_m")
     if m is not None:
@@ -997,7 +997,7 @@ def s_bloat_stat(interp, args):
         # ch22.6's BLOAT can REQUEST an immovable size; honour that if a
         # program set one, so the BLOAT -> BLOAT-STAT connection survives.
         # Absent a request the figure is 0, not the era's initial 1024.
-        sto_total = sto_free = getattr(interp, "_gc_imp", 0)
+        sto_total = sto_free = interp._gc_imp
     # The era's "internal stack" is the PDP-10 pushdown stack (P).  pymdl HAS
     # an analog and it is measurable, so measure it rather than repeat the
     # era's initial 512: Python's own stack, whose capacity is the recursion
@@ -1011,11 +1011,11 @@ def s_bloat_stat(interp, args):
             _f = _f.f_back
     except Exception:
         pdepth = 0
-    interp._stat_p_hi = max(getattr(interp, "_stat_p_hi", 0), pdepth)
+    interp._stat_p_hi = max(interp._stat_p_hi, pdepth)
     # pressure-cause GCs: the REAL collector's cycles minus explicit <GC>
     # calls (the era excludes USER CALLED from these counters)
     ncoll = sum(s["collections"] for s in _pygc.get_stats())
-    user = getattr(interp, "_gc_user_count", 0)
+    user = interp._gc_user_count
     stat = [0] * 27
     stat[0] = max(0, ncoll - user)  # 1: movable-exhaustion collections
     #    2-8: stack/vector overflow causes -- cannot occur here; honestly 0
@@ -1037,7 +1037,7 @@ def s_bloat_stat(interp, args):
     stat[23] = sto_free  # 24: CURMAX largest contiguous block
     stat[24] = pstk  # 25: NOWP   internal-stack capacity
     stat[25] = pdepth  # 26: CURP   in use, right now
-    stat[26] = getattr(interp, "_stat_p_hi", 0)  # 27: CPMX max ever
+    stat[26] = interp._stat_p_hi  # 27: CPMX max ever
     vec = args[0] if args and isinstance(args[0], T._Seq) else None
     cells = [T.Fix(v) for v in stat]
     if vec is not None and vec.length() >= 27:
@@ -1433,7 +1433,7 @@ def _net_open(interp, mode, spec):
             ch._net_sock = socket.create_connection((host or "127.0.0.1", port))
     except OSError as e:
         return T.False_([T.String(str(e)), T.Fix(0), T.Fix(0)])
-    interp.__dict__.setdefault("_channels", []).append(ch)
+    interp._channels.append(ch)
     return ch
 
 
@@ -1610,7 +1610,7 @@ def s_open(interp, args):
             ch._int_read = fn
         else:
             ch._int_write = fn
-        interp.__dict__.setdefault("_channels", []).append(ch)
+        interp._channels.append(ch)
         return ch
     # STY device (ch11.8): an ITS/Tenex pseudo-terminal, used to drive an inferior
     # job.  Its defining behavior is non-blocking input: a READ STY channel returns
@@ -1629,7 +1629,7 @@ def s_open(interp, args):
         else:
             ch._wbuf = []
             ch._wpos = 0  # PRINT STY: output captured
-        interp.__dict__.setdefault("_channels", []).append(ch)
+        interp._channels.append(ch)
         return ch
     # NET device (ch11.10): the 1970s ARPAnet/NCP is gone, so this is a modern
     # TCP substitute, OFF by default (interp.allow_net) -> #FALSE = device
@@ -1668,7 +1668,6 @@ def s_open(interp, args):
         # used by default is a call to ERROR" (11.3; the 55 shows
         # <ERROR END-OF-FILE!-ERRORS> there) -- and slot 18 its input radix
         from ..reader import _intern
-        from .oblist import get_oblist
 
         ch.set(13, T.Form([T.Atom("ERROR"), _intern(get_oblist(interp, "ERRORS"), "END-OF-FILE")]))
         ch.set(18, T.Fix(10))
@@ -1683,7 +1682,7 @@ def s_open(interp, args):
         if mode == "READB":  # binary input (READB/GC-READ)
             ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
-        interp.__dict__.setdefault("_channels", []).append(ch)
+        interp._channels.append(ch)
         return ch
     if mode.startswith("PRINT"):
         if not cands:
@@ -1721,7 +1720,7 @@ def s_open(interp, args):
         if binary:
             ch._binary = True
         _set_channel_names(interp, ch, args[1:], path)
-        interp.__dict__.setdefault("_channels", []).append(ch)
+        interp._channels.append(ch)
         return ch
     return _channel()  # other modes: idle channel
 

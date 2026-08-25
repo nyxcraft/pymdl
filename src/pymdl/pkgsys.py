@@ -92,7 +92,6 @@ def _prefer_source(interp):
     era file is untouched; only its VALUE is reordered afterwards, and only when
     asked.  Measured effect: GLUE, PURITY, CLEAN and PDUMP load every form from
     source with no emulator at all."""
-    import os
 
     if not (os.environ.get("PYMDL_PREFER_SOURCE") or os.environ.get("PYMDL_NO_PDP10")):
         return

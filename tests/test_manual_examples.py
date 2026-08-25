@@ -786,9 +786,24 @@ def test_ch22_bloat_stat_release55_layout():
     def slot(n):
         return evaluate(ip, read("<%d <BLOAT-STAT>>" % n)).value
 
-    before_user = slot(1)
-    evaluate(ip, read("<GC>"))  # a USER CALLED collection...
-    assert slot(1) == before_user  # ...does NOT bump the cause count
+    # Slot 1 is (Python collections - explicit <GC> calls), so an AUTOMATIC
+    # Python collection landing between the two reads moves it and has nothing
+    # to do with what is being tested.  That made this assertion order
+    # dependent: it passed in the full suite's ordering and failed under a
+    # `-k` subset, which is latent flakiness rather than a stable pass.
+    # Disabling automatic collection for the two reads makes the only possible
+    # collection the explicit one.
+    import gc as _pygc
+
+    _was = _pygc.isenabled()
+    _pygc.disable()
+    try:
+        before_user = slot(1)
+        evaluate(ip, read("<GC>"))  # a USER CALLED collection...
+        assert slot(1) == before_user  # ...does NOT bump the cause count
+    finally:
+        if _was:
+            _pygc.enable()
     assert slot(16) > slot(17) >= 0  # LVAL slots > existing (headroom)
     assert slot(18) > slot(19) > 0  # GVAL slots > existing
     assert slot(20) > slot(21) > 0  # TYPE slots > existing

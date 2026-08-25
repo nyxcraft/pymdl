@@ -613,18 +613,19 @@ def s_gc_mon(interp, args):
     if not args:
         return prev
     interp._gc_mon = args[0]
-    cb = getattr(interp, "_gc_mon_cb", None)
+    cb = interp._gc_mon_cb
     if not T.is_false(args[0]) and cb is None:
 
         def _cb(phase, info):
             out = getattr(interp, "out", None)
-            if out is None or getattr(interp, "_gc_explicit", False):
+            if out is None or interp._gc_explicit:
                 return
             if phase == "start":
                 interp._gc_t0 = _time.monotonic()
                 out.write("MSGIN FREE STORAGE- \n")
             else:
-                dt = _time.monotonic() - getattr(interp, "_gc_t0", _time.monotonic())
+                # no start phase recorded -> nothing elapsed
+                dt = 0.0 if interp._gc_t0 is None else _time.monotonic() - interp._gc_t0
                 out.write("MSGOUT %.3f\n" % dt)
 
         interp._gc_mon_cb = _cb
@@ -673,7 +674,6 @@ def s_fload(interp, args):
         return T.String("DONE")
     import os
 
-    from .. import eval as _ev
     from ..reader import Reader
     from .system import _candidate_paths
 
@@ -1038,7 +1038,6 @@ def s_lloc(interp, args):
     if len(args) > 1 and getattr(args[1], "_env_threshold", None) is not None:
         # 9.7/12.1.1: an ENVIRONMENT argument resolves the binding as of that
         # environment -- the same rule <LVAL atom env> uses, so the two agree
-        from .. import eval as _ev
 
         t, ow = _ev._env_ref(interp, args[1])
         idx = interp._env_index(a.name, t, owner=ow) if t is not None else -1

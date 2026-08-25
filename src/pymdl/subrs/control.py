@@ -155,7 +155,6 @@ def _define_name(interp, name):
     a FORM here is EVALUATED and must yield the ATOM to define."""
     if isinstance(name, T.Atom):
         return name
-    from .. import eval as _ev
 
     val = _ev.evaluate(interp, name)
     if not isinstance(val, T.Atom):
@@ -343,7 +342,7 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
             for b in body:  # <GET-DECL <LLOC local>> finds it (14.7.3)
                 if getattr(b, "type_name", None) == "DECL":
                     prog_decls = parse_decl(b)
-                    interp.__dict__.setdefault("_decl_stack", []).append(prog_decls)
+                    interp._decl_stack.append(prog_decls)
                     pushed_decl = True
                     break
 
@@ -433,7 +432,6 @@ def resume_prog(interp, rec, inner):
     stands in (the name, if any, is retargeted in place), the pending
     form's value arrives from the inner resume, and the construct's own
     GO/AGAIN/RETURN handling runs as normal."""
-    from ..env import Activation, AgainTransfer, GoTransfer, ReturnTransfer
 
     _tag, body, cur, loop, actname, bound = rec
     act = Activation(actname)

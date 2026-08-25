@@ -211,8 +211,6 @@ class Frame:
     def args(self):
         a = self._args
         if a is None and self._argvals is not None:
-            from . import types as T
-
             a = T.Vector().chtype("TUPLE")  # a TUPLE VIEW of the live list
             a.store = self._argvals
             self._args = a
@@ -291,6 +289,139 @@ class Interpreter:
         self._int_armed = 0  # >0 when interrupt timers are armed (ch21.8)
         self._int_tick = 0  # eval-poll throttle counter
         self._rmon = {}  # ch21.8.9 READ monitors (slot-key -> IHEADER)
+        # --- state that was read with getattr(interp, ..., default) only ---
+        #
+        # Declaring it here is the point: an attribute that exists ONLY as a
+        # `getattr(interp, "_x", D)` default is invisible -- you cannot learn
+        # what an interpreter holds without grepping the tree -- and nothing
+        # stops two call sites choosing DIFFERENT defaults for the same name.
+        #
+        # Which is not hypothetical.  `_jname` was read as "MDL" by <JNAME>
+        # and <XJNAME> (system.py, uppercased) and as "mdl" by IPC (ipc.py,
+        # not uppercased), so a default IPC channel could not match a channel
+        # named by <JNAME> -- `<JNAME>` said "MDL" and IPC used "mdl".  MDL 55
+        # answers "MAIN" for both JNAME and XJNAME, i.e. the era's job name is
+        # one uppercase string, not two spellings.  One declaration, one value.
+        self._jname = "MDL"  # <JNAME>/<XJNAME> and IPC's job name
+        # NOT "MDL": <UNAME> reads this with a "player" default, and declaring
+        # it as MDL silently changed <UNAME> from "player" to "MDL" when this
+        # block was first written.  Declaring state must not move an
+        # observable -- whether "player" is the era-faithful answer is a
+        # separate question, asked separately.
+        self._uname = "player"  # <UNAME>/<XUNAME>
+        # A LIST.  The reads default to () but a write does
+        # __dict__.setdefault("_int_timers", []) and then assigns into it, so
+        # the effective default was mutable.  Declaring the READ default broke
+        # timer arming with "'tuple' object does not support item assignment"
+        # -- the same mistake as _gc_pending, made first and caught later.
+        self._int_timers = []  # armed interrupt timers (ch21.8)
+        self._channels = []  # open CHANNELs, for <CHANNELS>/cleanup
+        self._decl_stack = []  # active #DECL scopes, for the checker
+
+        # --- ch22 garbage-collector parameters and accounting ---------------
+        # BLOAT (22.6) sets the first six; BLOAT-STAT (22.7) reports them.
+        # They were read as getattr(interp, "_gc_min", 8192) and the like, so
+        # the real GC configuration of this interpreter existed only as
+        # literals scattered across system.py.  (This comment was itself
+        # mangled by the regex that did the replacing -- a sed over source
+        # edits comments too, which is worth remembering for the next batch.)
+        self._gc_min = 8192  # words BLOAT guarantees free
+        self._gc_plcl = 64  # spare top-level LVAL slots
+        self._gc_pglb = 64  # spare global-vector slots
+        self._gc_ptyp = 32  # spare TYPE-vector slots
+        self._gc_dstk = 4096  # control-stack words
+        self._gc_imp = 0  # IMMOVABLE storage: pymdl has none, and
+        # BLOAT-STAT says 0 rather than inventing
+        # the era's initial size
+        self._gc_user_count = 0  # explicit <GC> calls, excluded from the
+        # pressure-cause counters as the era does
+        self._gc_reclaimed_total = 0  # words the real collector has reclaimed
+        self._gc_explicit = False  # inside an explicit <GC>
+        # A LIST, not None: the READERS use getattr(..., None) but a WRITER
+        # does __dict__.setdefault("_gc_pending", []).append(...), so the
+        # effective default was always a list.  Declaring it None from the
+        # read side alone broke that append immediately -- the inventory has
+        # to look at the WRITES too.
+        self._gc_pending = []  # deferred collections
+        self._gc_cb = None  # <GC-MON> callback
+        self._gc_mon_cb = None
+        self._gc_acct_cb = None
+        # None until a collection's "start" phase fires.  It was read as
+        # getattr(interp, "_gc_t0", _time.monotonic()) -- a COMPUTED default
+        # meaning "if no start was recorded, elapsed is ~0".  Said plainly at
+        # the read site instead, which is the last getattr-invented default in
+        # the engine.
+        self._gc_t0 = None  # monotonic clock at the last GC start
+
+        # --- BLOAT-STAT's own running figures (ch22.7) ----------------------
+        # Two of these had COMPUTED defaults -- getattr(interp,
+        # "_stat_blocks", blocks) means "if there is no previous reading, call
+        # the current one previous, so the first delta is 0".  A constant
+        # cannot express that, so they are None and the reader asks.  Written
+        # out, the first-call case is now visible instead of hiding inside a
+        # getattr argument.
+        self._stat_blocks = None  # allocated blocks at the last BLOAT-STAT
+        self._stat_hiwater = None  # high-water mark of the same
+        self._stat_cum = None  # words used since MDL began (USEFRE)
+        self._stat_cum_blocks = 0  # the pair _stat_cum is differenced from
+        self._stat_cum_reclaimed = 0
+        self._stat_tp_hi = 0  # deepest the control stack has gone
+        self._stat_p_hi = 0  # deepest the internal (Python) stack has
+
+        # --- the rest of what an interpreter holds --------------------------
+        # Declared from each attribute's OBSERVED default, and where a writer
+        # MUTATES the value, from what the writer needs.  Getting that backwards
+        # broke two earlier batches: _int_timers and _gc_pending were declared
+        # () and None from the read side while a setdefault(name, []) writer
+        # mutated them.
+        #
+        # host / job identity and I/O
+        self._xuname = None  # <XUNAME> when set apart from <UNAME>
+        self._file_root = None  # None = the process cwd
+        self._tty_fd = None  # the pty when one is attached
+        self._tty_session = False
+        self._active_reader = None  # the reader driving a nested READ
+        self._active_chars = None  # ACTIVATE-CHARS set, if any
+        self._ipc = None  # the IPC endpoint (ch23)
+        self._aborting = False  # unwinding after an abort
+        self._in_handler = 0  # >0 inside an interrupt handler
+        self._int_queue = []  # queued interrupts (a WRITER appends)
+        self._overflow = True  # arithmetic overflow reported (ch18)
+        # DECL / type machinery
+        self._binding_decls = {}  # per-BINDING #DECL patterns.  A writer
+        # lazily made this with hasattr(); the
+        # declaration makes that branch dead, and
+        # the dict is there either way
+        self._deep_newtypes = False
+        self._type_codes = {}  # NEWTYPE -> era type code (a WRITER sets)
+        self._loc_objs = {}  # LOCD/LOCL targets (a WRITER sets)
+        self._special_check = False  # 14.7.2 compiled-binding simulation
+        self._special_mode = None  # <SPECIAL-MODE>
+        self._rsubr_link = T.Atom("T")  # <RSUBR-LINK>, on by default
+        self._gc_mon = T.False_()  # <GC-MON>
+        # library / package loading
+        self._lib_cats = []  # library catalogues (a WRITER appends)
+        self._package_dirs = None
+        self._pymac_dirs = None
+        self._pkg_stack = []  # open PACKAGEs (a WRITER appends)
+        self._nonpackage_load = 0  # >0 while loading outside any package
+        self._datfiles = None
+        self._lup = None  # the library-update package
+        self._ddt = None  # the superior DDT (ch7.2)
+        # SAVE / RESTORE and the resumable evaluator
+        self._resumable = False
+        self._rstack = []  # resumable call records (a WRITER appends)
+        self._opaque = 0  # >0 inside code a SAVE cannot resume
+        self._park_saves = False
+        self._saves = {}  # parked worlds by name (a WRITER sets)
+        # the PDP-10 compatibility layer
+        self._pdp10_m = None  # the one persistent Machine, built lazily
+        self._pdp10_budget = 5_000_000  # instruction budget per entry
+        # the compile-everything harness
+        self._no_pycompile_hook = False
+        # interrupt-monitor LVAL flags (ch21.8.9)
+        self._rmon_lval = False
+        self._wmon_lval = False
         self._wmon = {}  # ch21.8.9 WRITE monitors
         # host safety knob: max seconds <SEND-WAIT> blocks before giving up
         # (#FALSE).  None = faithful (ch23.4.1 "hangs until someone wants it").
@@ -313,8 +444,6 @@ class Interpreter:
     def snapshot(self):
         import copy
 
-        from . import types as T
-
         gv = {k: v for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
         # capture the RANDOM generator state (RHI,RLOW) so a restored world resumes
@@ -335,8 +464,6 @@ class Interpreter:
         forms/values share identity with the snapshot's."""
         import copy
 
-        from . import types as T
-
         gv = {k: v for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))}
         oblists = {nm: dict(ob.table) for nm, ob in self.oblists.items()}
         state = (
@@ -355,7 +482,6 @@ class Interpreter:
         gv, lvals, assocs, oblists, rand, gdecls = copy.deepcopy(snap)
         self.gdecls = gdecls
         # keep builtins, replace the game GVALs
-        from . import types as T
 
         for k in [k for k, v in self.gvals.items() if not isinstance(v, (T.Subr, T.Fsubr))]:
             del self.gvals[k]

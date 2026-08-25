@@ -48,11 +48,11 @@ def _ipc_path(n1, n2):
 
 
 def _uname(interp):
-    return getattr(interp, "_uname", "player")  # == <UNAME> (ch23.2)
+    return interp._uname  # == <UNAME> (ch23.2); declared in env.Interpreter
 
 
 def _jname(interp):
-    return getattr(interp, "_jname", "mdl")  # == <JNAME> (ch23.2)
+    return interp._jname  # == <JNAME> (ch23.2); declared in env.Interpreter
 
 
 def _body_text(body):

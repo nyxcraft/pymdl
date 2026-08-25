@@ -392,7 +392,7 @@ def _arm(interp):
     interp._int_armed = (
         len(getattr(interp, "_int_timers", ()))
         + (1 if getattr(interp, "_ipc", None) else 0)
-        + (1 if getattr(interp, "_gc_cb", None) else 0)
+        + (1 if interp._gc_cb else 0)
         + (1 if getattr(interp, "_block_armed", False) else 0)
         # a live terminal: the poll checks it for typed interrupt
         # characters (^S/^O/^G) during a running eval (ch1.2).  Only
@@ -402,9 +402,8 @@ def _arm(interp):
 
 
 def _add_timer(interp, name, interval, repeat):
-    import time
 
-    timers = interp.__dict__.setdefault("_int_timers", [])
+    timers = interp._int_timers
     timers[:] = [t for t in timers if t["name"] != name]  # one per name
     if interval is not None:
         timers.append(
@@ -420,13 +419,12 @@ def _add_timer(interp, name, interval, repeat):
 
 def _poll(interp):
     """Check timers/IPC and deliver any due/queued interrupts (a safe poll point)."""
-    import time
 
     if getattr(interp, "_ipc", None):
         from . import ipc
 
         ipc.drain_ipc(interp)
-    if getattr(interp, "_gc_pending", None):
+    if interp._gc_pending:
         _drain_gc(interp)
     timers = getattr(interp, "_int_timers", None)
     if timers:
@@ -505,7 +503,6 @@ def s_runtimer(interp, args):
     """<RUNTIMER N> -- "RUNT" occurs once, N seconds of run time later; <RUNTIMER>
     returns the seconds left or #FALSE () (ch21.8.14).  pymdl approximates run
     time with elapsed wall time."""
-    import time
 
     if not args:
         for t in getattr(interp, "_int_timers", ()):
@@ -717,7 +714,7 @@ def on_input_chars(interp, line):
 def _gc_callback_factory(interp):
     def _cb(phase, info):
         if phase == "stop":  # just after a Python collection
-            interp.__dict__.setdefault("_gc_pending", []).append(info)
+            interp._gc_pending.append(info)
 
     return _cb
 
@@ -725,7 +722,7 @@ def _gc_callback_factory(interp):
 def _arm_gc(interp):
     import gc
 
-    if getattr(interp, "_gc_cb", None) is None:
+    if interp._gc_cb is None:
         cb = _gc_callback_factory(interp)
         interp._gc_cb = cb
         gc.callbacks.append(cb)
@@ -734,7 +731,7 @@ def _arm_gc(interp):
 def _disarm_gc(interp):
     import gc
 
-    cb = getattr(interp, "_gc_cb", None)
+    cb = interp._gc_cb
     if cb is not None:
         try:
             gc.callbacks.remove(cb)
@@ -744,7 +741,7 @@ def _disarm_gc(interp):
 
 
 def _drain_gc(interp):
-    pend = getattr(interp, "_gc_pending", None)
+    pend = interp._gc_pending
     if not pend:
         return
     n = len(pend)

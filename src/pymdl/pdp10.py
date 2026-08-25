@@ -2408,7 +2408,6 @@ class NoEmulator(Exception):
 
 
 def _no_emulator(door):
-    import os
 
     if os.environ.get("PYMDL_NO_PDP10"):
         raise NoEmulator("PDP-10 emulator disabled (PYMDL_NO_PDP10): " + door)

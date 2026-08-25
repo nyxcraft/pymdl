@@ -167,7 +167,6 @@ def _fload_init(interp, out=sys.stdout) -> None:
     INIT`` / ``MUDDLE.INIT`` at startup).  A no-op when absent; FLOAD resolves it
     as ``muddle.init`` under the file root.  Reports but does not propagate an
     error in the init file, so the listener still comes up."""
-    from .reader import Reader
 
     try:
         evaluate(interp, Reader('<FLOAD "MUDDLE" "INIT">', interp).read())
