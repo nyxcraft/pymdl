@@ -1019,7 +1019,7 @@ def _parse_number(tok: str, radix: int = 10):
         # READ takes the digits first and 2^35 is already past the largest
         if int(digits) <= _FIXMAX:
             return T.Fix(v)
-        # MANUAL vs ERA, and the era wins (gap.md's standard).  2.6.1 says
+        # MANUAL vs ERA, and the era wins -- this project's standard.  2.6.1 says
         # "if you attempt to type in a FIX outside that range, READ converts
         # it to a FLOAT" -- but MDL 55 (2026-08-16) refuses to read it:
         #   34359738368     *ERROR* NUMBER-OUT-OF-RANGE READ

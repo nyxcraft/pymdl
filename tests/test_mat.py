@@ -86,7 +86,7 @@ def test_mat_rejects_the_xgp_switches_this_revision_never_had(tmp_path):
     # pymdl used to ADD the switches to the vendored file.  That is the wrong
     # direction: it edits the corpus to implement something the corpus never
     # had, and it hides the fact.  The file is the tape's now; the difference
-    # is written down in docs/mdl-environment/gap.md instead.
+    # is written down in matxgp.mud's own header instead.
     import io
     from pymdl.env import MDLError
     for jcl in ('<MAT "test.mud/X/C">', '<MAT "test.mud/F[20FG,25FG,20FG]/C">'):

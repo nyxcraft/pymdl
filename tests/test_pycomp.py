@@ -215,7 +215,7 @@ def test_inlined_arithmetic_is_open_coded_not_late_bound():
 
     That is era-correct: the era compiler emits an ADD instruction rather than
     a call, so open-coded arithmetic there does not see a redefinition either.
-    It is recorded here (and in native.md) so it stays a decision rather than
+    It is recorded here so it stays a decision rather than
     becoming a surprise."""
     ip = _ip()
     pymdl.evaluate_str("<DEFINE A2 (X Y) <+ .X .Y>>", ip)
@@ -1175,7 +1175,7 @@ def test_a_special_prog_binding_is_on_the_control_stack():
 def test_type_p_of_an_unassigned_global_does_not_signal_compiled():
     """`<TYPE? ,X t>` compiled reads the type word, as the era's did.
 
-    This was a gap.md entry.  Disassembling the era's PPRINT with the era's
+    This was once a witnessed gap.  Disassembling the era's PPRINT with the era's
     own UNASSM showed `MOVE A,[RGLOC]` / `GETYP O,(A)` / `CAIN O,<type>`:
     the value cell's TYPE is read and the value never materialises, so an
     unassigned global cannot signal -- it reads as "not that type".  pycomp

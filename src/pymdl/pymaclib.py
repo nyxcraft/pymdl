@@ -727,7 +727,7 @@ def _era_lib_bridged(fn, name, idx):
     DEFAULTED, it stays the catalog: the public library of THIS installation
     is its compiled-code base, which is the DBMAIN doctrine and the right
     default.  GIVEN a library, the answer has to come from that library --
-    these used to ignore the argument entirely, which was a gap.md entry:
+    these used to ignore the argument entirely, once a witnessed gap:
     pointed at the era's own 257-package index, L-LISTP printed the same nine
     names it prints for every other library, because it was reading the pymac
     catalog either way.

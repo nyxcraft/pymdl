@@ -1000,7 +1000,7 @@ def test_frames_interpreted_still_signals_as_the_era_did():
 def test_subrfy_the_one_step_that_breaks_it(tmp_path, monkeypatch):
     """WHICH step of SUBRFY's surviving source breaks it, demonstrated.
 
-    gap.md said the glue pass "skips one glue code per internal entry",
+    The glue pass "skips one glue code per internal entry",
     compensating for a code-removal pass the era itself retired.  That was a
     reading of the source.  This runs the experiment: the same end-to-end
     flow twice, once with the era text and once with that single extra
@@ -1025,7 +1025,7 @@ def test_subrfy_the_one_step_that_breaks_it(tmp_path, monkeypatch):
     src = open(MB._tool_path("subrfy.mud"), encoding="latin-1").read()
     SKIP = ("\t\t  <SET GLUE-BITS <REST .GLUE-BITS>>\n"
             "\t\t  <SET BIT <CHTYPE <1 .GLUE-BITS> FIX>>)>")
-    assert SKIP in src, "subrfy.mud's glue skip is not where gap.md says"
+    assert SKIP in src, "subrfy.mud's glue skip moved: see this test's docstring"
     patched = tmp_path / "subrfy-noskip.mud"
     patched.write_text(src.replace(SKIP, "\t\t  T)>", 1), encoding="latin-1")
 
@@ -1159,7 +1159,7 @@ def test_the_era_compiled_subrfy_does_not_carry_the_glue_skip(tmp_path):
 
       the surviving SOURCE  moves with IENTS.  Each internal entry consumes a
         second glue bit and the relocation shifts from there on, differently
-        for every list -- the fault gap.md describes.
+        for every list -- the fault this test pins down.
       the era BINARY (7005458/muddle/subrfy.nbin) is INVARIANT.  Same correct
         answer for every list, including one with two entries.
 

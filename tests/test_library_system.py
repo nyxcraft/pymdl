@@ -639,7 +639,7 @@ def test_ch418_utilities_honour_their_library_argument(tmp_path):
     optional STRING argument, a library specification.  If it is defaulted,
     they operate on the public library."
 
-    This was a gap.md entry, and the witness is the one that found it: point
+    This was once a witnessed gap, and the witness is the one that found it: point
     the utilities at the era's OWN index -- tests/data/libmud-9006255.nlib --
     and they used to print the nine names of the pymac catalog, the same nine
     they print for every library on earth, because they never looked at the

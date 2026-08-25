@@ -2314,7 +2314,7 @@ class NoEmulator(Exception):
     """PYMDL_NO_PDP10=1: the PDP-10 emulator is switched off.
 
     The project's destination is a PURE PYTHON MDL -- the emulator is backward
-    compatibility for era-authored artifacts (`native.md`), not the goal.  This
+    compatibility for era-authored artifacts, not the goal.  This
     switch measures how far off that destination we are: with it set, every
     door into the emulator refuses, and whatever still fails is exactly the
     work left.  Off by default; nothing in an ordinary run sets it."""
@@ -4228,7 +4228,9 @@ def _machine_for(interp):
             mach.ac[AC_TP] = _word(mach.ac[AC_TP] - mach.ac[AC_C])
         # else: execute_rsubr does not build a compiled frame (TB stays 0), so
         # there is nothing to unwind -- take just the return, and leave TP where
-        # the callee left it.  Modelling the frame is the open item in gap.md.
+        # the callee left it.  Modelling the compiled frame here is UNDONE, and
+        # no era difference has been witnessed from its absence -- the
+        # unwind above covers the case that has.
         top = mach._pop(AC_P)
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 

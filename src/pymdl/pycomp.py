@@ -1,4 +1,4 @@
-"""A NATIVE compiler: MDL FUNCTION -> Python source (docs/mdl-environment/native.md).
+"""A NATIVE compiler: MDL FUNCTION -> Python source.
 
 The era toolchain compiled FUNCTIONs to PDP-10 assembler and assembled them
 into RSUBRs.  pymdl already runs that authentic path -- the era compiler in a

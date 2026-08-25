@@ -2,8 +2,7 @@
 
 `PYCODE`/`PYDEFINE` install a Python callable as a genuine ch19 RSUBR -- a
 VECTOR [code name decl] CHTYPEd to RSUBR whose code slot is a host SUBR.  That
-representation is the back end a NATIVE compiler needs (docs/mdl-environment/
-native.md): `eval.apply` ends its RSUBR branch with `apply_evaluated(interp,
+representation is the back end a NATIVE compiler needs: `eval.apply` ends its RSUBR branch with `apply_evaluated(interp,
 target, args)`, "ch19: via code slot", so nothing in ch19 requires the slot to
 hold PDP-10 words.
 

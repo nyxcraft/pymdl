@@ -26,9 +26,12 @@ We use it as the spec to check pymdl's fidelity against. Most useful files:
 are facilities pymdl models differently rather than omits (see below).
 
 The full manual — chapters 1–24 and all nine appendices — has since been audited
-chapter by chapter. Residual differences (where pymdl is faithful-but-not-identical,
-or deliberately deviates) are tracked in
-[`../mdl-environment/gap.md`](../mdl-environment/gap.md), the living gap list.
+chapter by chapter. No witnessed difference remains open. The divergences that
+are accepted rather than closed are documented where each lives -- `matxgp.mud`
+for MAT's XGP switches, `test_mudbug.py` for SUBRFY's surviving source,
+`test_its_call.py` for `.CALL LOAD`, `builtins2.py` for a SAVE taken under
+opaque code -- because a tracker listing only closed and accepted items is a
+tracker with nothing to track.
 
 ## Correctness audit (manual's worked examples)
 
@@ -43,7 +46,7 @@ in Direct Representation of a `LIST` is non-copying, so the rebuilt list shares
 storage. pymdl copies, so it returns `#FALSE ()`. Subtle representation detail,
 not exercised by Zork.
 
-## What's deliberately different (see gap.md for specifics)
+## What's deliberately different
 
 These are modelled differently rather than implemented identically, because they
 don't map onto a pure-Python host:

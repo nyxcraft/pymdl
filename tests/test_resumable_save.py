@@ -65,7 +65,8 @@ def _kill_park(root):
 
 
 @pytest.mark.no_pycompile
-# gap.md's accepted divergence: a SAVE with OPAQUE code active is honest
+# An ACCEPTED DIVERGENCE (recorded at both message sites in builtins2.py):
+# a SAVE with OPAQUE code active is honest
 # about not being resumable across a REBOOT, and compiled code IS opaque --
 # it pushes one frame with no per-form record.  With everything compiled the
 # save still says SAVED, and adds the warning; the un-compiled resume path is

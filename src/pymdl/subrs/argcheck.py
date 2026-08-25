@@ -373,7 +373,26 @@ def _err(atom, who, obj=None):
 # rounds 13-22 found in the wrong-type atoms.
 #
 # Only SUBRs whose surplus call was actually measured are here.  A SUBR absent
-# from this table is UNSWEPT, not known-variadic -- see gap.md.
+# from this table is UNSWEPT, not known-variadic: its surplus call has
+# simply never been measured against the era, so absence proves nothing.
+#
+# SWEPT TO EXHAUSTION 2026-08-25.  `tests/era_battery/surplus_all.py` generates
+# a probe for every SUBR appendix 2 gives a BOUNDED arity -- 151 of them -- and
+# 148 were already here.  The remaining three, measured against MDL 55:
+#
+#   <INT-LEVEL 0 0>        era VALUE 0            pymdl VALUE 0
+#   <ITUPLE 0 0 0 0 0>     era NOT-IN-ARG-LIST    pymdl NOT-IN-ARG-LIST
+#   <ACTIVATE-CHARS 0 0>   era UNBOUND-VARIABLE   pymdl VALUE ""
+#
+# None yields an entry.  INT-LEVEL ACCEPTS the surplus on both sides, so it is
+# genuinely not arity-limited.  ITUPLE errors NOT-IN-ARG-LIST before arity is
+# reached, so this probe shape cannot ask the question.  And ACTIVATE-CHARS does
+# not EXIST in release 55 -- pymdl is a superset of v55 and Tenex v105, so
+# providing it is by design, not an arity divergence.
+#
+# So the caveat above stays true in principle while nothing measurable remains:
+# a variadic SUBR has no maximum to probe, and everything with one has been
+# asked.
 MOST = {
     # arithmetic
     "ABS": 1, "FIX": 1, "FLOAT": 1, "MOD": 2,

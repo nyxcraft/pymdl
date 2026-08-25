@@ -746,7 +746,7 @@ def test_a_subr_carries_its_routine_address():
     assert ev('<PUTBITS <CHTYPE 0 WORD> <BITS 18> ,APPLY>') == '#WORD *000000742535*'
     # the six-character truncation is honoured
     assert getattr(ip.gval("MOBLIST"), "word", None) is not None
-    # a SUBR the exported table does not name simply has no word (gap.md)
+    # a SUBR the exported table does not name simply has no word
     assert getattr(ip.gval("READSTRING"), "word", None) is None
 
 

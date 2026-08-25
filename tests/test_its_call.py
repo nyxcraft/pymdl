@@ -585,7 +585,7 @@ _IOT8_NBIN = os.path.join(ARCHIVE, "9006255", "librm2", "iot8.nbin")
 
 
 def test_iot8_writes_a_character_to_the_channel():
-    """The gap.md WITNESSED line: <IOT8 ,OUTCHAN> used to stop with "ITS
+    """Once a WITNESSED gap: <IOT8 ,OUTCHAN> used to stop with "ITS
     .CALL IOT: no OS bridge for this call yet".
 
     LIBRM2;IOT8 pushes its whole argument block onto TP, takes the CHANNEL's
