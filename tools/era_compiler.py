@@ -178,8 +178,9 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # seven <OR <==? ,MUDDLE 105> <==? ,MUDDLE 55>> in infcmp.mud, which accept
 # BOTH -- so "ITS vs TOPS-20" here is a question about which REVISION of each
 # file to read, not about different code.  46 of the 50 BUILD modules have an
-# ITS-side source; backan, bitana, bitsgen and compdec do not, and keep the
-# revision the tree already carries.
+# ITS-side source; backan, bitana and bitsgen do not, and keep the revision
+# the tree already carries.  (compdec was long counted a fourth: it is on
+# 7005401/compil, truncated to compde.ucr029 by ITS's six-character FN1.)
 #
 # EC_ITS names how many to switch, so the set can be BISECTED: "all", or a
 # comma list of module names.  A wholesale swap is the largest vintage change
@@ -200,13 +201,36 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # EC_ITS=all run and the default run were byte-identical, and it still
 # printed 14/14.  `_check_its_resolved` now refuses that build outright.
 #
-# So whether the ITS revisions should become the default is UNDECIDED and
-# currently unmeasurable here.  Note also that without EC_ITS_FROM the
-# default order searches three tapes and therefore MIXES vintages, which
-# this file already calls wrong for building a compiler -- so a future
-# measurement wants a pinned tape, not just EC_ITS=all.  The four modules
-# with no ITS source (backan, bitana, bitsgen, compdec) remain the real
-# remainder.
+# SETTLED 2026-08-24, with PYMDL_ERA_CORPUS pointed at ~/mdl-1971-1987/mdl
+# and EC_ITS_FROM pinned so one COHERENT tape supplies every module (without
+# the pin the search spans three tapes and mixes vintages, which this file
+# already calls wrong for building a compiler).  Two tapes carry a compiler:
+#
+#   EC_ITS_FROM=7005401/compil   47/50 modules   ->  0/14, 12/49 packages
+#   EC_ITS_FROM=7005458/xcompi   43/50 modules   ->  0/14, 49/49 packages
+#
+# THE FRAMING WAS WRONG.  "ITS vs TOPS-20" implied two rival source sets; in
+# fact 41 of the 43 in-tree sources are BYTE-IDENTICAL to 7005458/xcompi.
+# The default IS the ITS xcompi snapshot.  Only comcod and pass1 differ, and
+# the seven modules xcompi lacks fall back to the tree anyway -- so the whole
+# 14/14-to-0/14 collapse rides on two files.  Bisected with EC_ITS naming
+# them individually:
+#
+#   EC_ITS=comcod         ->  0/14   COMPILE never becomes assigned
+#   EC_ITS=pass1          -> 13/14   loses DBL, the anonymous-FUNCTION sample
+#   EC_ITS=comcod,pass1   ->  0/14
+#
+# comcod differs by ONE TOKEN: xcompi's ENTRY line carries FUNNY-STACK, an
+# unassigned compiler-internal atom that the in-tree revision keeps internal
+# to the package rather than exporting.  Promoting it to an entry is enough
+# to stop COMPILE binding.  Why that follows is NOT yet diagnosed -- the
+# packages still load 49/49 clean -- and it is the one thread left here.
+#
+# So: keep the in-tree revisions as the default.  Not habit -- they are the
+# xcompi snapshot already, with the two files that break the build held at
+# the revision that works.  compdec, incidentally, DOES have an ITS source
+# (7005401/compil); only backan, bitana and bitsgen have none anywhere, so
+# the "four modules" figure above is three.
 _ITS_ROOTS = ("9006255", "7005458", "7005401")     # ITS tapes, newest first
 _ITS_BIN = (".nbin", ".fbin", ".gbin", ".record", ".xbin", ".unassm", ".label")
 
