@@ -751,6 +751,11 @@ def s_bloat(interp, args):
               "_gc_imp", "_gc_pur", "_gc_dpstk", "_gc_dstk")
     for name, v in zip(params, vals[7:]):
         setattr(interp, name, v)
+    # NOTE `_gc_dpstk` is RECORDED and not reported: the era's internal stack
+    # is the PDP-10 pushdown stack, and pymdl's analog is Python's own, whose
+    # capacity BLOAT-STAT reads live from the recursion limit.  `_gc_imp` IS
+    # reported, because "immovable storage" has no pymdl referent at all and
+    # a program's own request is the only meaningful number available.
     fre = vals[0] if vals else 0
     return T.Fix(max(fre, getattr(interp, "_gc_min", 8192)))
 
@@ -939,9 +944,32 @@ def s_bloat_stat(interp, args):
         sto_free = max(0, _P._DATA_BASE - m._code_next)
         sto_total = sto_used + sto_free
     else:
-        sto_total = getattr(interp, "_gc_imp", 1024)  # the era initial size
-        sto_free = sto_total
-    pstk = getattr(interp, "_gc_dpstk", 512)          # era initial 512
+        # NO MACHINE: pymdl has no immovable region at all.  Every object is a
+        # Python object on one heap, and "immovable storage" is a PDP-10
+        # notion -- code and STORAGE pages the collector could not move.
+        # This used to answer the era's initial 1024, which reports storage
+        # that does not exist; 0 is the truthful figure, and it is the same
+        # answer dbmain gives for the FIXUP data base ("truthfully empty")
+        # and for free-storage figures ("truthfully zero: a directory-backed
+        # base has no internal storage to fragment").
+        # ch22.6's BLOAT can REQUEST an immovable size; honour that if a
+        # program set one, so the BLOAT -> BLOAT-STAT connection survives.
+        # Absent a request the figure is 0, not the era's initial 1024.
+        sto_total = sto_free = getattr(interp, "_gc_imp", 0)
+    # The era's "internal stack" is the PDP-10 pushdown stack (P).  pymdl HAS
+    # an analog and it is measurable, so measure it rather than repeat the
+    # era's initial 512: Python's own stack, whose capacity is the recursion
+    # limit and whose use is the current frame depth.
+    pstk = _sys.getrecursionlimit()
+    pdepth = 0
+    try:
+        _f = _sys._getframe()
+        while _f is not None and pdepth < pstk:
+            pdepth += 1
+            _f = _f.f_back
+    except Exception:
+        pdepth = 0
+    interp._stat_p_hi = max(getattr(interp, "_stat_p_hi", 0), pdepth)
     # pressure-cause GCs: the REAL collector's cycles minus explicit <GC>
     # calls (the era excludes USER CALLED from these counters)
     ncoll = sum(s["collections"] for s in _pygc.get_stats())
@@ -965,8 +993,8 @@ def s_bloat_stat(interp, args):
     stat[21] = sto_total                # 22: NOWSTO immovable storage words
     stat[22] = sto_free                 # 23: CURSTO unused
     stat[23] = sto_free                 # 24: CURMAX largest contiguous block
-    stat[24] = pstk                     # 25: NOWP   internal-stack words
-    stat[25] = 0                        # 26: CURP   in use (idle between runs)
+    stat[24] = pstk                     # 25: NOWP   internal-stack capacity
+    stat[25] = pdepth                   # 26: CURP   in use, right now
     stat[26] = getattr(interp, "_stat_p_hi", 0)   # 27: CPMX max ever
     vec = args[0] if args and isinstance(args[0], T._Seq) else None
     cells = [T.Fix(v) for v in stat]

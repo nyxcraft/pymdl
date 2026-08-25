@@ -709,8 +709,16 @@ def test_ch22_bloat_stat_release55_layout():
     assert slot(16) > slot(17) >= 0         # LVAL slots > existing (headroom)
     assert slot(18) > slot(19) > 0          # GVAL slots > existing
     assert slot(20) > slot(21) > 0          # TYPE slots > existing
-    assert slot(22) >= slot(23) >= 0        # immovable total >= unused
-    assert slot(25) > 0                     # internal stack has era size
+    # immovable storage is 0 without a Machine, and truthfully so: pymdl has
+    # no immovable region, every object being a Python object on one heap.
+    # It answered the era's initial 1024 until 2026-08-25, which reported
+    # storage that does not exist.
+    assert slot(22) == slot(23) == 0
+    # the era's internal stack is the PDP-10 pushdown stack; pymdl's analog is
+    # Python's own, so these are live -- capacity is the recursion limit and
+    # CURP is the frame depth at the call, not the era's initial 512 and 0
+    assert slot(25) > 0 and slot(26) > 0 and slot(25) > slot(26)
+    assert slot(27) >= slot(26)              # CPMX is a high-water mark
     # slot 12 is cumulative: monotone nondecreasing across a collection
     c1 = slot(12)
     evaluate(ip, read('<GC>'))
