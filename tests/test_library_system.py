@@ -712,3 +712,51 @@ def test_the_boot_does_not_require_USE_to_be_interpreted(monkeypatch):
     assert ev("<TYPE ,USE>") == "RSUBR"          # compiled, as asked
     assert ev("<TYPE ,L-LISTP>") == "SUBR"       # ...and PACKAGE "L" still loaded
     assert ev("<APPLICABLE? ,L-COUNTP>") == "T"
+
+
+def test_which_compiler_runs_is_a_switch(tmp_path, monkeypatch):
+    """COMPILE and FILE-COMPILE choose, in GROUP-DUMP's own idiom.
+
+    COMPILE began as the ERA path only -- real PDP-10 code -- and was made
+    native by default when the package had to stand alone, since the era path
+    needs material a package does not ship.  That left `PYCOMPILE`'s docstring
+    asserting the old split and the package asserting the new one.
+
+    It is a switch now, not a fact: an OPTIONAL argument, else the `COMPILER`
+    GVAL, else what PYMDL_ERA_COMPILER has always meant.  The era's own shape
+    -- GROUP-DUMP is `(PRINTER ,PPRINT)`, an optional defaulted from a GVAL --
+    so existing code says nothing and keeps working.
+    """
+    import io
+    import pytest
+    import pymdl
+    from pymdl.env import MDLError
+    monkeypatch.delenv("PYMDL_ERA_COMPILER", raising=False)
+    (tmp_path / "prog.mud").write_text("<DEFINE LEAF (X) <+ .X 1>>\n")
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    assert ev(ip, '<USE "COMPILE">') == "USE"
+
+    # nothing said, no era available -> native, the sidecar name
+    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.mud.py"'
+    # said explicitly, per call
+    assert ev(ip, '<FILE-COMPILE "prog.mud" "a.py" NATIVE>') == '"a.py"'
+    # asking for ERA when it is unreachable SAYS so rather than silently
+    # compiling something else
+    with pytest.raises(MDLError) as e:
+        ev(ip, '<FILE-COMPILE "prog.mud" "b.nbin" ERA>')
+    assert "ERA" in str(e.value) and "PYMDL_ERA_COMPILER" in str(e.value)
+    # ...and the GVAL sets it for every call after
+    ev(ip, "<SETG COMPILER ERA>")
+    with pytest.raises(MDLError):
+        ev(ip, '<FILE-COMPILE "prog.mud">')
+    ev(ip, "<SETG COMPILER NATIVE>")
+    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.mud.py"'
+
+    # COMPILE takes the same switch in the same position
+    ev(ip, "<DEFINE SQ (X) <* .X .X>>")
+    ip.out = io.StringIO()
+    assert ev(ip, "<COMPILE SQ <> NATIVE>").startswith("#RSUBR")
+    assert ev(ip, "<TYPE ,SQ>") == "RSUBR"
+    assert ev(ip, "<SQ 6>") == "36"

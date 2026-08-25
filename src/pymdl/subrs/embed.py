@@ -147,10 +147,19 @@ def s_pydefine(interp, args):
 def s_pycompile(interp, args):
     """<PYCOMPILE atom-or-function> -- compile to PYTHON (pymdl/pycomp.py).
 
-    Deliberately a SEPARATE entry point from `<USE "COMPILE">`, which drives the
-    ERA compiler: that path emits real PDP-10 code for the in-process emulator
-    and is what the era-compiler bars measure, so it is not something to
-    reroute.  The two compilers coexist, and a caller chooses.
+    A SEPARATE entry point from `<USE "COMPILE">`, and the one that is always
+    native: PYCOMPILE never drives the era compiler, so a caller who wants
+    Python can say so in one word without touching any switch.
+
+    COMPILE chooses.  It began as the ERA path only -- real PDP-10 code for
+    the in-process emulator, which is what the era-compiler bars measure --
+    and was made native BY DEFAULT when the package had to stand alone, since
+    the era path needs material a package does not ship.  Which one runs is
+    now a switch rather than a fact: an OPTIONAL argument to COMPILE and
+    FILE-COMPILE, else the `COMPILER` GVAL (ERA or NATIVE), else ERA when
+    PYMDL_ERA_COMPILER points at a checkout's tools/ and NATIVE otherwise.
+    That is GROUP-DUMP's own idiom -- `(PRINTER ,PPRINT)`, an optional
+    defaulted from a GVAL.
 
     An ATOM compiles its GVAL and replaces it in place, answering the ATOM --
     DEFINE's shape, and what makes the compiled definition reachable by the

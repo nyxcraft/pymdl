@@ -11,11 +11,22 @@ ch5.1.1's flow is kept whichever compiler runs: call-graph ordering (leaves
 first), a RECORD file, failures left unchanged in the output, STATUS reporting
 progress.
 
-The ERA compiler remains available and is opt-in.  With PYMDL_ERA_COMPILER
-pointing at a checkout's `tools/` directory, COMPILE drives the authentic
-ncompi binaries in a companion session and GROUP-DUMPs a real NBIN, exactly as
-before -- that is what `tools/era_compiler.py` and both compiler gates use.  It
-is not the default because it requires era material the package does not ship.
+WHICH COMPILER RUNS IS A SWITCH, in GROUP-DUMP's own idiom -- an OPTIONAL
+argument, else a GVAL:
+
+    <FILE-COMPILE "prog.mud">                 the default
+    <FILE-COMPILE "prog.mud" "out.nbin" ERA>  this call only
+    <COMPILE FOO <> ERA>                      likewise, for one FUNCTION
+    <SETG COMPILER ERA>                       every call after it
+
+and with nothing said, ERA when PYMDL_ERA_COMPILER points at a checkout's
+`tools/` directory and NATIVE otherwise -- which is what that variable meant
+before the switch existed, so the compiler gates and test_compile_package are
+unaffected.  The era path drives the authentic ncompi binaries in a companion
+session and GROUP-DUMPs a real NBIN.  It is not the unconditional default
+because it requires era material this package does not ship.
+
+`<PYCOMPILE FOO>` is always native and never consults the switch.
 
 Like the real compiler (a separately-loaded MDL), none of this exists
 until <USE "COMPILE">; and since ENTRYs live on the package OBLIST, the
@@ -336,6 +347,46 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     return T.String(outname)
 
 
+def _pick_compiler(interp, T, args, at):
+    """Which compiler: an OPTIONAL argument, else the `COMPILER` GVAL.
+
+    The era's own idiom -- GROUP-DUMP is `(PRINTER ,PPRINT)`, an optional
+    defaulted from a GVAL -- so a caller may say which, and code that says
+    nothing keeps working:
+
+        <FILE-COMPILE "prog.mud">              the default
+        <FILE-COMPILE "prog.mud" "out.nbin" ERA>   this call, era
+        <SETG COMPILER ERA>                    every call after it
+
+    Returns "ERA" or "NATIVE".  The env var PYMDL_ERA_COMPILER still says
+    whether the era path is REACHABLE at all -- it names the directory holding
+    era_compiler.py -- which is a different question from which is wanted.
+    """
+    want = None
+    if len(args) > at and isinstance(args[at], T.Atom):
+        want = args[at].name.upper()
+    if want is None:
+        try:
+            g = interp.gval("COMPILER")
+            if getattr(g, "type_name", None) == "ATOM":
+                want = g.name.upper()
+        except Exception:
+            pass
+    if want in ("ERA", "PDP10", "PDP-10"):
+        return "ERA"
+    if want in ("NATIVE", "PYCOMP", "PYTHON"):
+        return "NATIVE"
+    if want is not None:
+        return want
+    # Nothing asked.  PYMDL_ERA_COMPILER keeps meaning what it meant before
+    # the switch existed: a session that points at the era compiler gets it.
+    # Both compiler gates and test_compile_package depend on that, and a
+    # switch that silently changed the default would have been a regression
+    # dressed as a feature.
+    import os as _os
+    return "ERA" if _os.environ.get("PYMDL_ERA_COMPILER") else "NATIVE"
+
+
 def register(interp):
     import pymdl.types as T
     from pymdl.env import MDLError
@@ -357,6 +408,27 @@ def register(interp):
         src, chan = args[0], (args[1] if len(args) > 1 else None)
         fns = (list(src.items) if getattr(src, "primtype", None) == "LIST"
                else [src])
+        # `<COMPILE FOO <> NATIVE>` -- same switch, same order as FILE-COMPILE
+        if _pick_compiler(interp, T, args, 2) == "NATIVE":
+            from pymdl import pycomp
+            out = None
+            for f in fns:
+                if isinstance(f, T.Atom):
+                    nm, fn = f, interp.gval(f.name, f.oblist)
+                else:
+                    nm, fn = T.Atom("ANONYMOUS"), f
+                if getattr(fn, "type_name", None) != "FUNCTION":
+                    kept = getattr(fn, "_pycomp_fn", None)
+                    if getattr(kept, "type_name", None) == "FUNCTION":
+                        fn = kept
+                    else:
+                        raise MDLError("COMPILE: not a FUNCTION", nm)
+                out = pycomp.compile_function(interp, fn, nm.name)
+                if isinstance(f, T.Atom):
+                    interp.setg(f.name, out, f.oblist)
+                from pymdl.subrs.io import _emit
+                _emit(interp, unparse(out) + "\n", chan)
+            return out if out is not None else T.False_()
         sip, _EC, comp, _root = _pcomp()
         out = None
         for f in fns:
@@ -401,7 +473,15 @@ def register(interp):
         outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
         recpath = os.path.join(os.path.dirname(outpath), base + ".record")
 
-        era = bool(os.environ.get("PYMDL_ERA_COMPILER"))
+        # an ATOM in the third position, or ,COMPILER, chooses; the env var
+        # only says whether the era path is REACHABLE
+        want = _pick_compiler(interp, T, args, 2)
+        era = want == "ERA" and bool(os.environ.get("PYMDL_ERA_COMPILER"))
+        if want == "ERA" and not era:
+            raise MDLError(
+                "COMPILER is ERA but the era compiler is not available "
+                "(set PYMDL_ERA_COMPILER to a directory holding "
+                "era_compiler.py)", args[0])
         if not era:
             return _file_compile_native(interp, T, MDLError, unparse, _ev,
                                         _st, inpath, inname, base, root,
