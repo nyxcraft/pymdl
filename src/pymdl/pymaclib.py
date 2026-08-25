@@ -201,11 +201,29 @@ def all_packages(interp):
 
 def define_entry(interp, name, value):
     """Bind ``name`` (resolved on the active PACKAGE's path) to ``value`` -- the
-    pymac analog of defining an ENTRY.  A plain Python callable becomes a SUBR;
-    a `types` object is bound as-is (e.g. a datum entry).  For use in register()."""
+    pymac analog of defining an ENTRY.
+
+    A plain Python callable becomes an RSUBR, because that is what the era
+    made of code it ASSEMBLED and loaded.  coding.mud, the era's own
+    assembler, ends by building
+
+        <RSUBR [<CHTYPE <UVECTOR ...> CODE> !.IMPS !.MCS !.PQS]>
+
+    and gives sub-entries as RSUBR-ENTRY.  A SUBR was something else
+    entirely: a primitive MIDAS-assembled INTO the interpreter, not loadable
+    and not a package.  pymac is the analog of the first, so it was the wrong
+    shape -- an era program could tell, since an RSUBR is PRIMTYPE VECTOR and
+    answers LENGTH, NTH and <TYPE? x RSUBR> where a SUBR refuses.
+
+    A `types` object is bound AS-IS, which is also how a genuine primitive
+    stand-in keeps its SUBR: pass `T.Subr(...)` explicitly.  None of the nine
+    pymac packages currently needs that -- SORT is the only documented
+    primitive among their names and no package declares it as an entry.
+    """
     from .reader import _oblist_path
     if not isinstance(value, T.Object):
-        value = T.Subr(str(name), value)
+        from .subrs.embed import _as_rsubr
+        value = _as_rsubr(value, str(name), interp)
     tag = None
     for ob in _oblist_path(interp):
         a = getattr(ob, "table", {}).get(name)

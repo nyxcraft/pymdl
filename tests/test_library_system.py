@@ -760,3 +760,77 @@ def test_which_compiler_runs_is_a_switch(tmp_path, monkeypatch):
     assert ev(ip, "<COMPILE SQ <> NATIVE>").startswith("#RSUBR")
     assert ev(ip, "<TYPE ,SQ>") == "RSUBR"
     assert ev(ip, "<SQ 6>") == "36"
+
+
+# --- a pymac ENTRY has the era's shape for LOADED code -----------------------
+
+def _fresh(pkg):
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    pymdl.evaluate_str('<USE "%s">' % pkg, ip)
+    return ip
+
+
+def _pv(ip, form):
+    ip.out = io.StringIO()
+    return unparse(pymdl.evaluate_str(form, ip))
+
+
+def test_a_pymac_entry_is_an_rsubr_not_a_subr():
+    """What the era made of code it ASSEMBLED and loaded was an RSUBR.
+
+    coding.mud -- the era's own assembler -- ends by building
+
+        <RSUBR [<CHTYPE <UVECTOR ...> CODE> !.IMPS !.MCS !.PQS]>
+
+    and hands sub-entries out as RSUBR-ENTRY.  A SUBR was a different thing:
+    a primitive MIDAS-assembled INTO the interpreter, neither loadable nor a
+    package.  pymac is the analog of the first, so its entries are RSUBRs,
+    with PYCODE where the era had CODE because this machine's code is Python.
+    """
+    ip = _fresh("DBMAIN")
+    assert _pv(ip, "<TYPE ,LISTF>") == "RSUBR"
+    assert _pv(ip, "<TYPE <1 ,LISTF>>") == "PYCODE"
+
+
+def test_the_difference_is_one_an_era_program_can_see():
+    """An RSUBR is PRIMTYPE VECTOR [code name decl]; a SUBR is PRIMTYPE WORD.
+
+    This is why the shape mattered rather than being cosmetic: everything
+    that walks an RSUBR's structure -- PURIFY, GROUP-DUMP's NBIN writer,
+    RSUBR-LINK, the glue machinery, the DECL in slot 3 -- met a wall.
+    """
+    ip = _fresh("DBMAIN")
+    assert _pv(ip, "<PRIMTYPE ,LISTF>") == "VECTOR"
+    assert _pv(ip, "<LENGTH ,LISTF>") == "3"
+    assert _pv(ip, "<2 ,LISTF>") == "LISTF"          # the name slot
+    assert _pv(ip, "<TYPE? ,LISTF RSUBR>") == "RSUBR"
+    assert _pv(ip, "<APPLICABLE? ,LISTF>") == "T"    # and still callable
+
+
+def test_sort_stays_a_subr_because_it_is_a_documented_primitive():
+    """SORT is in appendix 2; SORTX is not, and is documented an RSUBR.
+
+    ch7.6.3.2: "the SUBR SORT calls the RSUBR (chapter 19) SORTX".  So the
+    boundary is not per-package taste -- a primitive stand-in stays a SUBR, a
+    loaded-code stand-in does not, and no pymac package declares SORT.
+    """
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    assert _pv(ip, "<TYPE ,SORT>") == "SUBR"
+
+
+def test_an_explicit_subr_still_passes_through_define_entry():
+    """The escape hatch for a genuine primitive stand-in.
+
+    define_entry binds a `types` object as-is, so a package that really is
+    standing in for an interpreter primitive keeps its SUBR by passing one.
+    """
+    from pymdl import pymaclib
+    from pymdl import types as T
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    pymaclib.define_entry(ip, "MY-PRIMITIVE", T.Subr("MY-PRIMITIVE",
+                                                     lambda i, a: T.Fix(1)))
+    assert _pv(ip, "<TYPE ,MY-PRIMITIVE>") == "SUBR"
+    assert _pv(ip, "<MY-PRIMITIVE>") == "1"

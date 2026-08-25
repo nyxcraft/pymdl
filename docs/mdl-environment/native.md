@@ -212,12 +212,32 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
      compiler emits an ADD instruction rather than a call and behaves the same.
      Exact late-binding fidelity here would cost a GVAL lookup per operation
      and most of the speedup; the era-faithful option was taken.
-- **The SUBR-vs-RSUBR asymmetry for pymac PACKAGES** is separate and open: a
-  pymac entry is bound as a `SUBR` (`pymaclib.define_entry`), where the era's
-  compiled package gives an `RSUBR`.  `embed.py` shows the shape that would
-  close it; migrating the nine packages is a decision, not a discovery, since
-  some of them (SORTX) stand in for era SUBRs and should stay SUBRs.
 - **BLOAT-STAT storage accounting** in pure Python.
+- **A pymac ENTRY is an RSUBR, because that is what LOADED code was.**  This
+  was recorded here for a long time as "a decision, not a discovery, since
+  some of them (SORTX) stand in for era SUBRs" -- and that premise was wrong
+  in both halves.
+
+  The era's own assembler settles the general case.  coding.mud ends by
+  building `<RSUBR [<CHTYPE <UVECTOR ...> CODE> !.IMPS !.MCS !.PQS]>` and
+  hands sub-entries out as `RSUBR-ENTRY`.  A `SUBR` was a different thing
+  entirely: a primitive MIDAS-assembled INTO the interpreter (`ts.midas`,
+  `dem.mid`, `subsys.mid`), neither loadable nor a package.  pymac is the
+  analog of the first, so `SUBR` was simply the wrong shape -- and one an era
+  program can see, an RSUBR being PRIMTYPE VECTOR `[code name decl]` that
+  answers LENGTH, NTH and `<TYPE? x RSUBR>` where a SUBR refuses, and
+  carrying a DECL in slot 3 that a SUBR has nowhere to put.
+
+  And SORTX, the named counter-example, is documented the other way:
+  ch7.6.3.2 says "the `SUBR` `SORT` calls the `RSUBR` (chapter 19) `SORTX`",
+  and its source is `<RPACKAGE "SORTX">` with `<ENTRY SORTX>`.  Checking every
+  pymac entry against appendix 2, `SORT` is the only documented primitive
+  among these names and NO package declares it as an entry.  So there were
+  never nine judgment calls -- one rule, with a boundary the manual draws.
+
+  `define_entry` builds the RSUBR shape for a plain callable and still binds a
+  `types` object as-is, which is how a genuine primitive stand-in keeps its
+  SUBR: pass `T.Subr(...)`.  Nothing currently needs to.
 - **A Python code slot has its own TYPE: `PYCODE`.**  It used to report
   `SUBR`, the same answer `,PRINT` gives, so code was indistinguishable from
   a builtin and the dump path sniffed a private `_pycomp_recipe` attribute

@@ -38,8 +38,13 @@ def _ns(interp):
 
 def _as_rsubr(callable_, name, interp):
     """Wrap a Python ``f(interp, args)`` as an RSUBR (ch19): a VECTOR
-    [code name decl] CHTYPEd to RSUBR, whose code slot is a host SUBR."""
-    code = T.Subr(name, lambda i, a: callable_(i, a))
+    [code name decl] CHTYPEd to RSUBR, whose code slot is a PYCODE.
+
+    PYCODE, not SUBR: this is code, and an era RSUBR's code slot answers
+    CODE rather than the type a builtin answers.  It was a plain SUBR until
+    pycomp's slots got their own type, which left the two Python code paths
+    reporting differently for the same kind of thing."""
+    code = T.PyCode(name, lambda i, a: callable_(i, a))
     decl = T.False_()
     return T.Vector([code, T.Atom(name), decl]).chtype("RSUBR")
 
