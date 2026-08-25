@@ -621,7 +621,7 @@ def s_read(interp, args):
     OPENed file channel, parse the next object and advance past it; at EOF apply
     the eof-routine if given, else return #FALSE.  Otherwise read one object from
     the next line of TTY/scripted input."""
-    from ..reader import Reader
+    from ..reader import _SKIP, Reader
 
     # inside a read-table macro-character routine, <READ> continues from the
     # active reader's stream (ch17.1.3.1) -- e.g. <LIST COLON <READ>>
@@ -682,6 +682,17 @@ def s_read(interp, args):
                 me = r._macro_entry(c0)
                 from_macro = me is not None and me[0] == "apply"
                 obj = r.read()
+                # `%%<form>` is read-eval-and-DISCARD (ch17.1.3): the reader
+                # answers its _SKIP sentinel, which is a bare Python object and
+                # must never reach MDL.  It used to be RETURNED -- <READ> over
+                # a file whose first form was `%%<...>` handed that object
+                # straight back, and the next <TYPE? ...> died with
+                # "'object' object has no attribute 'type_name'".  Found while
+                # assembling the era's own tell.dec12, whose fourth line is
+                # `%%<SETG ASSEMBLY-OPSYS!-CODING!-PACKAGE ITS>`.  Discard and
+                # read the next object, exactly as the empty SPLICE below does.
+                if obj is _SKIP:
+                    continue
                 if from_macro and getattr(obj, "type_name", None) == "SPLICE":
                     if not obj.items:
                         continue  # empty splice: read the next object

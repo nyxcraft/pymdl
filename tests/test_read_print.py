@@ -102,3 +102,31 @@ def test_trailers_print_through_the_name_atom():
     # atom is on the path), not the registry key
     assert rep(ip, "<OBLIST? QQQ!-ZOP>").startswith("#OBLIST")
     assert rep(ip, "QQQ!-ZOP") == "QQQ!-ZOP"
+
+
+def test_read_discards_a_read_eval_discard_form(tmp_path):
+    """`%%<form>` is read-eval-and-DISCARD (ch17.1.3), and <READ> must not hand
+    back the reader's skip sentinel.
+
+    It used to.  The sentinel is a bare Python object(), so <READ> over a file
+    whose next form was `%%<...>` returned it INTO MDL, and the following
+    <TYPE? ...> died with "'object' object has no attribute 'type_name'".
+    Found while assembling Zork's own December tell.mud, whose fourth line is
+    `%%<SETG ASSEMBLY-OPSYS!-CODING!-PACKAGE ITS>`.
+
+    Both halves matter: the form is EVALUATED (its SETG takes effect) and
+    DISCARDED (READ answers the object after it).
+    """
+    import io as _io
+
+    import pymdl
+    from pymdl.printer import unparse as up
+
+    ip = pymdl.new_interpreter()
+    ip.out = _io.StringIO()
+    ip._file_root = str(tmp_path)
+    (tmp_path / "pp.mud").write_text("%%<SETG SKIPPED-SIDE-EFFECT 1>\n<SETG NEXT-ONE 2>\n")
+    ch = pymdl.evaluate_str('<OPEN "READ" "pp.mud">', ip)
+    ip.gvals[("C", None)] = ch
+    assert up(pymdl.evaluate_str("<READ ,C>", ip)) == "<SETG NEXT-ONE 2>"
+    assert up(pymdl.evaluate_str(",SKIPPED-SIDE-EFFECT", ip)) == "1"

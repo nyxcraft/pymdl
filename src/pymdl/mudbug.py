@@ -145,13 +145,19 @@ _PRE_SETUP = {
     # loader's <PUT rsubr GLUE bits>, and a user's <SET GLUE T>
     # all resolve to ONE atom
     "GLUE": ('<OR <LOOKUP "GLUE" <ROOT>> <INSERT "GLUE" <ROOT>>>',),
-    # the assembler reads two interpreter internals off the MUDDLE
-    # oblist; the release-55 values from mudsav/squoze.tab55
-    # ($TLOSE = the type-table base 0o700000, NUMPRI = 82
-    # primitive types)
+    # the assembler reads interpreter internals off the MUDDLE oblist; the
+    # release-55 values from mudsav/squoze.tab55 ($TLOSE = the type-table base
+    # 0o700000, NUMPRI = 82 primitive types, GLOTOP = 890 the top of the
+    # global vector).  Each is <SQUOTA <SQUOZE name 0 T>> from that table.
+    #
+    # GLOTOP was added when Zork's DECEMBER tell.mud would not assemble:
+    # it walks to ,OUTCHAN's cell as <ADD C* GLOTOP 1>, and without the
+    # symbol the assembly stops with "expected a PRIMTYPE WORD".  June's
+    # tell.3 never reaches for it, which is why the assembler looked complete.
     "CODING": (
         "<OR <GASSIGNED? $TLOSE!-MUDDLE> <SETG $TLOSE!-MUDDLE 229376>>",
         "<OR <GASSIGNED? NUMPRI!-MUDDLE> <SETG NUMPRI!-MUDDLE 82>>",
+        "<OR <GASSIGNED? GLOTOP!-MUDDLE> <SETG GLOTOP!-MUDDLE 890>>",
     ),
     # PDUMP writes SAVnn/FIXnn onto MUDTMP and checks names against
     # the site SAV database -- the ITS-shaped pipeline (secret.34)
