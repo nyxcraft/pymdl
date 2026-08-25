@@ -44,24 +44,42 @@ def install(interp):
     # GETSYS is FALSE, as the engine's stub was: no host referent.
     g[("GETSYS", None)] = T.Subr("GETSYS", lambda interp, args: T.False_())
 
-    # GET-NAME is CONTESTED, and both claimants are real.  The GAME needs a
-    # ROOT one -- START calls <GET-NAME> and falls back to <XUNAME> when it
-    # answers FALSE, and with it absent all nine phase-5 tests fail on an
-    # Unbound.  The LIBRARY needs its own: it is the LIB package's db-entry
-    # accessor, used by the era's libmud/nlibma.1 as <FORM GET-NAME .DBDATA>,
-    # which is why mudbug's _PRE_CLEAR clears the ROOT one before NLIB loads
-    # ("the ROOT host builtin of that name must not poison its ENTRY").
+    # GET-NAME is CONTESTED, and both claimants are real -- now on era
+    # evidence rather than inference.  ~/zork-mdl/src/zork-12-12-1977/
+    # tell.dec12, three days before this game's own date, is the MIDAS source
+    # and it defines GET-NAME outright, beside TELL, DSKDATE, GXUNAME, GETSYS,
+    # READST, STARTER, STRINGP, PSTRING and the rest.  So it IS a tell.mud
+    # routine and belongs here.
     #
-    # So it belongs to the GAME, not the engine -- Zork's own routine of this
-    # shape is ITS-GET-NAME (mprog/lsrtns.mud), which calls <LSR-ENTRY .UNAME>
-    # -- and the library keeps its ENTRY untouched because _PRE_CLEAR still
-    # runs.  Removing it from the engine and NOT providing it here was tried:
-    # the game stops booting.
+    # The LIBRARY has its own: the LIB package's db-entry accessor, used by
+    # libmud/nlibma.1 as <FORM GET-NAME .DBDATA>, which is why mudbug's
+    # _PRE_CLEAR clears the ROOT one before NLIB loads ("the ROOT host builtin
+    # of that name must not poison its ENTRY").  Both survive because
+    # _PRE_CLEAR still runs.
+    #
+    # Removing it from the engine and NOT providing it here was tried first:
+    # the game stops booting, since START calls <GET-NAME> and falls back to
+    # <XUNAME> only when it answers FALSE.  (An earlier note here guessed the
+    # game's routine was ITS-GET-NAME in mprog/lsrtns.mud; that one exists too,
+    # in MDL, and calls <LSR-ENTRY .UNAME>, but it is not this.)
     g[("GET-NAME", None)] = T.Subr("GET-NAME", lambda interp, args: T.False_())
 
-    # DSKDATE stays an engine builtin: unlike these three it is called from
-    # library code in the archive (libmud/nlupcr.8, mdllib/lister.mud.24), so
-    # it is not Zork's alone.
+    # DSKDATE stays an engine builtin, and the reasoning that put it there was
+    # RIGHT BY ACCIDENT.  The note used to cite "libmud/nlupcr.8,
+    # mdllib/lister.mud.24" -- but those are TDSKDATE, IDSKDATE and PDSKDATE,
+    # matched as SUBSTRINGS.  (era_compiler.py warns about exactly this trap
+    # with ITS-CODE inside GETBITS-CODE; I walked into it anyway.)
+    #
+    # The real evidence is better and says the same thing.  tell.dec12 defines
+    # DSKDATE in MIDAS, so it IS Zork's -- and libmud/nlup.72:1199 defines it
+    # too, in MDL:
+    #
+    #     <DEFINE DSKDATE () <COND (<G? ,MUDDLE 100> <TDSKDATE>) (<IDSKDATE>)>>
+    #
+    # so it is contested exactly as GET-NAME is.  Worth noting for later: in
+    # the era DSKDATE is LIBRARY MDL over the TDSKDATE/IDSKDATE primitives,
+    # not a primitive itself, and pymdl supplies all three as builtins.  The
+    # era-faithful shape would let the library define it.
 
     # STARTER: number of the starting room batch -- the game uses <STARTER> as 1.
     def starter(interp, args):
