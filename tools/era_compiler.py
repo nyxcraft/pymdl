@@ -244,12 +244,26 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 # its internal oblist -- and the loader still reports "packages: 49/49
 # clean", which is the part that should not be true whatever the cause.
 #
-# NOT FIXED, deliberately.  Whether MDL 55 signals here (it has
-# ALREADY-USED-ELSEWHERE for an entry it cannot claim) or mis-homes the same
-# way is unverified, and this project fixes engine behaviour against era
-# evidence, not against a plausible story.  What is certain is the silent
-# part: pymdl degrades a package load and calls it clean.  Repro is one
-# environment variable:
+# RULED 2026-08-25: pymdl is FAITHFUL here, and there is no engine bug.
+# This build runs the era's OWN package system -- <TYPE ,ENTRY> is FUNCTION,
+# not a pymdl FSUBR, because libmud/npck.26 is loaded -- and npck's DO-ENTRY
+# reads:
+#
+#   <COND (<==? <OBLIST? .NAME> <1 .OBLIS>>     ; on the INTERNAL oblist
+#          <INSERT <REMOVE .NAME> .OBL>)        ; -> move to the package one
+#         (<NOT <==? <OBLIST? .NAME> .OBL>>     ; owned by neither
+#          <ERROR ENTRY .NAME ALREADY-USED-ELSEWHERE!-ERRORS>)>
+#
+# The <ERROR> aborts the <REPEAT>, so every name AFTER the offending one is
+# never moved and stays internal.  That is precisely the observed cut.
+# FUNNY-STACK is already a ROOT atom by the time comcod loads, so the era's
+# own rule fires.  pymdl's builtin ENTRY enforces the same rule and signals
+# the same error when npck is absent, verified directly.
+#
+# So xcompi's comcod is incompatible with this tree's load order, and the
+# earlier miniatures that "failed to reproduce" were testing a fresh atom,
+# which lives on the internal oblist and moves correctly -- nothing was
+# owned elsewhere.  Repro is one environment variable:
 #
 #   PYMDL_ERA_CORPUS=~/mdl-1971-1987/mdl EC_ITS=comcod \
 #       EC_ITS_FROM=7005458/xcompi python tools/era_compiler.py
@@ -1076,10 +1090,16 @@ def load(root, verbose=True):
                 order.insert(at, early)
     if rawmode:
         order = []
+    # <USE> LINKS a package that the load file already FLOADed, so this
+    # measures the linking step and nothing else.  It used to print "N/N
+    # clean", which reads as a verdict on the load: an <ERROR> raised while
+    # FLOADing a module -- npck's DO-ENTRY signalling ALREADY-USED-ELSEWHERE,
+    # say -- never reaches here, and the line said clean anyway.  The
+    # mis-homed count below is what covers that phase.
     bad = [(nm, ev('<USE "%s">' % nm)) for nm in order]
     bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
     if verbose:
-        print("packages   : %d/%d clean" % (len(order) - len(bad), len(order)))
+        print("packages   : %d/%d USE clean" % (len(order) - len(bad), len(order)))
         for nm, err in bad[:999 if os.environ.get("EC_VERBOSE") else 5]:
             print("   %-9s %s" % (nm, err[:60]))
     # both era load shapes end module loading exactly this way (pcomp.load.13
@@ -1248,6 +1268,52 @@ def assigned(ip, name):
     return "#FALSE ()"
 
 
+def mishomed(ip, root):
+    """Entries a package DECLARED but that ended up on its INTERNAL oblist.
+
+    A package's `<ENTRY a b c>` promises those atoms live on the package
+    oblist, where a USEr can reach them.  When one lands on the INTERNAL
+    oblist instead, the package still loads without error and the loader
+    still calls it clean -- the caller just finds an unassigned atom much
+    later, in code that has nothing to do with the package.
+
+    That is not hypothetical: xcompi's comcod adds one name to an 88-entry
+    list and 36 of them are demoted, while the load reports 49/49 clean.
+    So this is reported beside that count, and 0 is part of the bar.
+
+    An entry that is simply UNASSIGNED is NOT counted: eight of comcod's are,
+    in the build that works, and the era's own sources declare entries they
+    never define.  Only an entry that IS assigned, on the internal oblist, is
+    the failure -- that is the one a USEr cannot see.
+    """
+    import glob as _g
+    import re as _re
+    out = []
+    for path in sorted(_g.glob(os.path.join(root, "*", "*.mud"))):
+        src = open(path, encoding="latin-1", errors="replace").read()
+        pk = _re.search(r'<R?PACKAGE\s+"([^"]+)"', src)
+        en = _re.search(r"<R?ENTRY\b(.*?)>", src, _re.S)
+        if not pk or not en:
+            continue
+        pkg, internal = pk.group(1), "I" + pk.group(1)
+
+        def on(obname, name):
+            ob = getattr(ip, "oblists", {}).get(obname)
+            a = getattr(ob, "table", {}).get(name) if ob is not None else None
+            return a is not None and ip.gassigned(a.name, a.oblist)
+
+        for name in en.group(1).split():
+            # ASK THE TWO OBLISTS THAT MATTER, in that order.  Walking every
+            # oblist and taking the first hit makes the answer depend on dict
+            # order, which is not a decision -- the same trap the manifest's
+            # provenance pick had.
+            if on(pkg, name):
+                continue                      # where the ENTRY promised it
+            if on(internal, name):
+                out.append((pkg, name))
+    return out
+
+
 def compile_function(ip, ev, name, source, verbose=True):
     """Define a FUNCTION and hand it to the era COMPILE; report what came back."""
     atom = _ev.evaluate(ip, Reader(source, ip).read())
@@ -1341,6 +1407,12 @@ def main():
     if args.stage_only:
         return 0
     ip, ev = load(args.root)
+    mis = mishomed(ip, args.root)
+    print("entries    : %d mis-homed%s"
+          % (len(mis),
+             "" if not mis else "  " + " ".join(
+                 "%s!-I%s" % (n, pk) for pk, n in mis[:6])
+             + (" ..." if len(mis) > 6 else "")))
     for q in ("ALLACS", "LVARTBL", "ANALYZERS", "GENERATORS"):
         print("  %-11s %s" % (q, assigned(ip, q)))
     for name, src, call, want in SAMPLES:

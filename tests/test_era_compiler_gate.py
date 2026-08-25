@@ -75,7 +75,19 @@ def test_the_era_compiler_still_compiles_and_runs_its_samples(
     ok = sum(1 for line in out.splitlines() if line.rstrip().endswith("OK"))
     assert ok == 14, (
         "%s: %d/14 samples compiled and ran\n%s" % (name, ok, out[-3000:]))
-    # the packages must load clean too -- 14/14 has been seen beside a
-    # quietly degraded package load more than once in this project
-    assert "packages   : 49/49 clean" in out, (
+    # the packages must LINK clean too -- 14/14 has been seen beside a
+    # quietly degraded package load more than once in this project.  Note
+    # what this measures: <USE> links a package the load file already
+    # FLOADed, so an <ERROR> during that FLOAD never shows up here.  The
+    # mis-homed assertion below is what covers it.
+    assert "packages   : 49/49 USE clean" in out, (
         "%s: package load degraded\n%s" % (name, out[:1500]))
+    # ...and "clean" is not enough on its own.  A package can declare an
+    # ENTRY that lands on its INTERNAL oblist instead: the load reports no
+    # error, and a caller finds an unassigned atom much later, somewhere
+    # unrelated.  One added name in xcompi's comcod demotes 35 that way
+    # while the line above still says 49/49.
+    assert "entries    : 0 mis-homed" in out, (
+        "%s: entries mis-homed\n%s" % (
+            name, "\n".join(l for l in out.splitlines()
+                            if "mis-homed" in l) or out[:1500]))
