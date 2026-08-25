@@ -25,8 +25,43 @@ def install(interp):
     if "TELL" in REGISTRY:
         g[("TELL", None)] = REGISTRY["TELL"]
 
-    # DSKDATE / GXUNAME / GET-NAME / GETSYS are tell.mud routines too, but pymdl
-    # already registers them as builtins; leave those in place if present.
+    # GXUNAME / GET-NAME / GETSYS are tell.mud routines too, and they belong
+    # HERE rather than in the engine.  They are not MDL primitives: none is in
+    # appendix 2, and MDL 55 answers UNBOUND-VARIABLE for <GXUNAME> and
+    # <GETSYS>.  The engine used to define all three -- with <GXUNAME>
+    # returning a hardcoded "player", which is a Zork notion of a user, and
+    # which did NOT follow `.CALL LOGIN`: after logging in as KISSEB, <UNAME>
+    # and <XUNAME> answered "KISSEB" while <GXUNAME> still said "player".
+    #
+    # GXUNAME reads the interpreter's uname state, so it tracks LOGIN as the
+    # era's did (the game trims NULs itself on MUDDLE > 100 -- see nrooms'
+    # <MAPF ,STRING ... <GXUNAME>>).
+    def gxuname(interp, args):
+        return T.String(interp._xuname or interp._uname)
+
+    g[("GXUNAME", None)] = T.Subr("GXUNAME", gxuname)
+
+    # GETSYS is FALSE, as the engine's stub was: no host referent.
+    g[("GETSYS", None)] = T.Subr("GETSYS", lambda interp, args: T.False_())
+
+    # GET-NAME is CONTESTED, and both claimants are real.  The GAME needs a
+    # ROOT one -- START calls <GET-NAME> and falls back to <XUNAME> when it
+    # answers FALSE, and with it absent all nine phase-5 tests fail on an
+    # Unbound.  The LIBRARY needs its own: it is the LIB package's db-entry
+    # accessor, used by the era's libmud/nlibma.1 as <FORM GET-NAME .DBDATA>,
+    # which is why mudbug's _PRE_CLEAR clears the ROOT one before NLIB loads
+    # ("the ROOT host builtin of that name must not poison its ENTRY").
+    #
+    # So it belongs to the GAME, not the engine -- Zork's own routine of this
+    # shape is ITS-GET-NAME (mprog/lsrtns.mud), which calls <LSR-ENTRY .UNAME>
+    # -- and the library keeps its ENTRY untouched because _PRE_CLEAR still
+    # runs.  Removing it from the engine and NOT providing it here was tried:
+    # the game stops booting.
+    g[("GET-NAME", None)] = T.Subr("GET-NAME", lambda interp, args: T.False_())
+
+    # DSKDATE stays an engine builtin: unlike these three it is called from
+    # library code in the archive (libmud/nlupcr.8, mdllib/lister.mud.24), so
+    # it is not Zork's alone.
 
     # STARTER: number of the starting room batch -- the game uses <STARTER> as 1.
     def starter(interp, args):

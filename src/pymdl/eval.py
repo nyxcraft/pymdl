@@ -123,7 +123,8 @@ def _signal(interp, e, fr):
     if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
         raise e
     e._offered = True
-    from .subrs.builtins2 import _NO_HANDLE, _error_level, _fire_error_interrupt, canonical_args
+    from .subrs.builtins2 import canonical_args
+    from .subrs.errctl import _NO_HANDLE, _error_level, _fire_error_interrupt
 
     args = canonical_args(interp, e, fr)
     v = _fire_error_interrupt(interp, args)
@@ -183,7 +184,8 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             if getattr(e, "_offered", False) or getattr(interp, "_aborting", False):
                 raise
             e._offered = True
-            from .subrs.builtins2 import _NO_HANDLE, offer_internal_error
+            from .subrs.builtins2 import offer_internal_error
+            from .subrs.errctl import _NO_HANDLE
 
             v = offer_internal_error(interp, e)
             if v is not _NO_HANDLE:

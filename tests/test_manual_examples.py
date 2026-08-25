@@ -504,8 +504,17 @@ def test_ch23_names_and_exits():
     _seq(
         [
             ("<TYPE <TIME>>", "FLOAT"),  # CPU seconds
-            ("<UNAME>", '"player"'),
-            ("<XUNAME>", '"player"'),  # == UNAME on Tenex/TOPS-20
+            # "___0", not "player": ITS gives a job that has not logged in
+            # the uname `___nnn`, and `.CALL LOGIN` replaces it (see
+            # test_its_call's test_login_changes_uname_and_xuname, which
+            # quotes the ITS doc).  Under apsim the era answers "APSIM"
+            # because that job IS logged in, so the faithful answer is
+            # environmental and this is the pre-login form.  It read "player"
+            # until 2026-08-25 -- a ZORK notion of a user that the engine had
+            # adopted, along with the game's own <GXUNAME> hardcoded to the
+            # same string; both live in the game's pymac now.
+            ("<UNAME>", '"___0"'),
+            ("<XUNAME>", '"___0"'),  # == UNAME until LOGIN separates them
             ("<JNAME>", '"MDL"'),  # 23.2: SIXBIT -- uppercase (the 55: "MAIN")
             ("<XJNAME>", '"MDL"'),
             ("<LOGOUT>", "#FALSE ()"),  # not top-level

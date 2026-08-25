@@ -210,7 +210,8 @@ def _eval_print(interp, src, out) -> None:
             # ATOM PRINCed without its trailer, and a NEW level (MDL 55,
             # 2026-08-16: 34359738368 answers NUMBER-OUT-OF-RANGE / READ and
             # leaves you at LISTENING-AT-LEVEL 2).
-            from .subrs.builtins2 import _error_level, canonical_args
+            from .subrs.builtins2 import canonical_args
+            from .subrs.errctl import _error_level
 
             try:
                 args = list(canonical_args(interp, e))
@@ -223,7 +224,7 @@ def _eval_print(interp, src, out) -> None:
                 finally:
                     interp.out = saved
             else:
-                from .subrs.builtins2 import _level_banner
+                from .subrs.errctl import _level_banner
 
                 saved, interp.out = interp.out, out
                 try:

@@ -303,12 +303,19 @@ class Interpreter:
         # answers "MAIN" for both JNAME and XJNAME, i.e. the era's job name is
         # one uppercase string, not two spellings.  One declaration, one value.
         self._jname = "MDL"  # <JNAME>/<XJNAME> and IPC's job name
-        # NOT "MDL": <UNAME> reads this with a "player" default, and declaring
-        # it as MDL silently changed <UNAME> from "player" to "MDL" when this
-        # block was first written.  Declaring state must not move an
-        # observable -- whether "player" is the era-faithful answer is a
-        # separate question, asked separately.
-        self._uname = "player"  # <UNAME>/<XUNAME>
+        # "___0", the ITS form for a job that has NOT LOGGED IN.  ITS gives
+        # such a job the uname `___nnn` (nnn its number) and `.CALL LOGIN`
+        # replaces it -- which pymdl models, and which its own LOGIN test
+        # quotes: "The uname for the job tree is changed from ___nnn".  Under
+        # apsim the era answers "APSIM" because that job IS logged in, so the
+        # faithful answer is environmental, and this is the pre-login value.
+        #
+        # It used to be "player", which is a ZORK notion of a user: the engine
+        # had adopted it to suit the game, along with the game's own <GXUNAME>
+        # (a tell.mud assembler routine, in neither appendix 2 nor release 55)
+        # hardcoded to the same string.  Those live in the game's pymac now,
+        # so this is the interpreter's own answer again.
+        self._uname = "___0"  # <UNAME>/<XUNAME>, pre-LOGIN
         # A LIST.  The reads default to () but a write does
         # __dict__.setdefault("_int_timers", []) and then assigns into it, so
         # the effective default was mutable.  Declaring the READ default broke

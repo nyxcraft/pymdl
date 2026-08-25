@@ -57,6 +57,7 @@ def register_all(interp, core_only: bool = False) -> None:
         core,
         ddtsubs,
         embed,
+        errctl,
         interrupts,
         io,
         ipc,

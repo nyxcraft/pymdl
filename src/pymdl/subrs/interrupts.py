@@ -676,14 +676,14 @@ def s_quitter(interp, args):
     *error-like* interrupt: it enters a nested LISTEN level (ch16.7)."""
     c = args[0].ch if args and isinstance(args[0], T.Character) else ""
     if c in ("\x13", "\x0f"):  # ^S / ^O: <ERRET T .LERR>
-        from .builtins2 import s_erret
         from .control import _frame_obj, _top_frame
+        from .errctl import s_erret
 
         return s_erret(interp, [T.Atom("T"), _frame_obj(_top_frame(interp))])
     if c == "\x07":  # ^G: recoverable interrupt (ch1.2)
         # enter a nested LISTEN level; when <ERRET value> (or end of input) exits it,
         # this handler returns and the interrupted evaluation RESUMES from here.
-        from .builtins2 import _error_level
+        from .errctl import _error_level
 
         _error_level(interp, [], is_error=False)
     return T.False_()
@@ -772,7 +772,7 @@ def s_dismiss(interp, args):
     val = args[0] if args else T.False_()
     if len(args) > 1 and args[1] is not None and not T.is_false(args[1]):
         from ..env import ErretTransfer, ReturnTransfer
-        from .builtins2 import _error_frames, _resolve_frame
+        from .errctl import _error_frames, _resolve_frame
 
         act = _resolve_frame(interp, args[1])
         if act is not None:

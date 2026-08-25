@@ -714,16 +714,6 @@ def s_demsig(interp, args):
     return T.Atom("T")
 
 
-@subr("GET-NAME")
-def s_get_name(interp, args):
-    return T.False_()  # fall back to XUNAME in START
-
-
-@subr("GETSYS")
-def s_getsys(interp, args):
-    return T.False_()
-
-
 # --- ch22 storage management ------------------------------------------------
 # pymdl's storage manager IS Python's collector, so these SUBRs act on it for
 # real.  The storage unit is a Python heap object/block, not a PDP-10 word.
