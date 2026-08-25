@@ -170,10 +170,11 @@ branch with `apply_evaluated(interp, target, args)`, "ch19: via code slot".
   USE (an RSUBR) failed it and nl.2 was skipped in silence.  The gate means
   "USE is applicable" and now asks that.  **51 failures on the bar became 38**
   (`tests/test_library_system.py` pins it).
-  What remains is wiring into `<USE "COMPILE">` with a RECORD file, which is a
-  design decision rather than a gap: that interface currently drives the era
-  compiler and both bars depend on it, so the native and authentic paths have
-  to be given a way to coexist.
+  The wiring into `<USE "COMPILE">` happened: FILE-COMPILE is NATIVE by
+  default, keeps ch5.1.1's flow (leaves-first call-graph order, a RECORD file,
+  failures left out of the object file, STATUS reporting), and the era
+  compiler is opt-in behind PYMDL_ERA_COMPILER.  The two coexist.  This note
+  said "what remains is wiring" for weeks after it was done.
 - **Known compiled-vs-interpreted divergences, era-correct and tested as
   decisions rather than left as surprises.**  None is a gap.md entry: they are
   what compiling means.

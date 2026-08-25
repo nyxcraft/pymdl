@@ -582,7 +582,11 @@ def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
     ip._file_root = str(tmp_path)
     ip.out = io.StringIO()
     assert ev(ip, '<USE "COMPILE">') == "USE"
-    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.py"'
+    # the SIDECAR name for this source -- <source>.py, full extension and all.
+    # It was <stem>.py, which no loader looks for: the object file was written
+    # beside the source and never read, and this test did not notice because
+    # it exec'd the file directly instead of asking MDL to load it.
+    assert ev(ip, '<FILE-COMPILE "prog.mud">') == '"prog.mud.py"'
 
     rec = (tmp_path / "prog.record").read_text()
     assert "compiled LEAF" in rec and "compiled MID" in rec
@@ -593,11 +597,22 @@ def test_file_compile_is_native_by_default(tmp_path, monkeypatch):
     j = pymdl.new_interpreter()
     j.out = io.StringIO()
     ns = {}
-    exec(compile((tmp_path / "prog.py").read_text(), "prog.py", "exec"), ns)
+    exec(compile((tmp_path / "prog.mud.py").read_text(),
+                 "prog.mud.py", "exec"), ns)
     ns["install"](j)
     assert ev(j, "<TYPE ,MID>") == "RSUBR"       # a genuine ch19 RSUBR
     assert ev(j, "<MID 5>") == "11"              # and it RUNS -- 5*2 then +1
     assert ev(j, "<LEAF 41>") == "42"
+
+    # ...and the path a person actually takes: FLOAD the SOURCE, and the
+    # object file beside it is picked up as its sidecar, so what loads is
+    # COMPILED.  Without this the object file can be perfect and unreachable.
+    k = pymdl.new_interpreter()
+    k.out = io.StringIO()
+    k._file_root = str(tmp_path)
+    assert ev(k, '<FLOAD "PROG MUD">') == '"DONE"'
+    assert ev(k, "<TYPE ,MID>") == "RSUBR"
+    assert ev(k, "<MID 5>") == "11"
 
 
 def test_the_package_does_not_reach_into_tools_or_tests():

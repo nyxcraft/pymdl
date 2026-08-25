@@ -252,8 +252,16 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st,
     """
     import pymdl
     from pymdl import pycomp
+    # The default output is the SIDECAR name for this source -- <source>.py,
+    # full extension and all (embed.sidecar_path), not <stem>.py.  Those are
+    # different files, and the difference cost the whole point of the object
+    # file: FILE-COMPILE wrote prog.py, the loader looked for prog.mud.py, and
+    # <FLOAD "PROG MUD"> quietly produced interpreted FUNCTIONs while a
+    # compiled object file sat beside the source, never read.  The header this
+    # file writes has always said "reading %(src)s runs this automatically".
+    from pymdl.subrs.embed import sidecar_path
     outname = (args[1].value if len(args) > 1 and isinstance(args[1], T.String)
-               else base + ".py")
+               else os.path.basename(sidecar_path(inpath)))
     outpath = outname if os.path.isabs(outname) else os.path.join(root, outname)
     recpath = os.path.join(os.path.dirname(outpath) or ".", base + ".record")
     text = open(inpath, encoding="latin-1").read().replace("\x00", "")
