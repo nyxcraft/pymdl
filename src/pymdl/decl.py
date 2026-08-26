@@ -18,6 +18,8 @@ Patterns (an MDL object):
 
 from __future__ import annotations
 
+import operator as _operator
+
 from . import types as T
 
 _CATEGORY = {
@@ -36,6 +38,9 @@ _OPAQUE = {"CHANNEL", "ACTIVATION", "FRAME", "OBLIST", "PROCESS", "TUPLE"}
 # bare-atom pattern names that `matches` answers BEFORE its plain TYPE test, so
 # a tail of them cannot be bulk-checked by comparing type_name (see _REST below).
 _ATOM_SPECIAL = frozenset(("FALSE", "ACTIVATION", "FRAME"))
+
+# the bulk tail check's per-element operation, hoisted so it is built once
+_TYPE_NAME = _operator.attrgetter("type_name")
 
 
 def _atom_name(p):
@@ -291,18 +296,37 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
                 # 4,389 times -- 83 million trips through has/get/_fill/
                 # _scalar_or_match/matches/_atom_name for what is one attribute
                 # compare per element.  When the pattern is a single bare ATOM
-                # naming a plain TYPE, `matches` answers each element at its
-                # `obj.type_name == name` test, so an all-match tail is exactly
-                # this generator.  A element that fails is NOT a failure -- it
-                # falls through to the loop below, which still consults NEWTYPEs
-                # and named DECLs.  So this only ever skips work, never verdicts.
+                # naming a plain TYPE, `matches` answers every element at its
+                # `obj.type_name == name` test, so scanning the type names IS
+                # the check.  An element that fails is NOT a failure -- it falls
+                # through to the loop below, which still consults NEWTYPEs and
+                # named DECLs.  So this only ever skips work, never verdicts.
+                #
+                # This scan is what DECL checking now costs (115M element visits
+                # across the suite, all of them faithful: ch14 checks a DECL on
+                # every SET, which is where they come from).  So it does the one
+                # unavoidable operation and does it in C.  `type_name` is a plain
+                # class attribute on every MDL object -- never a property -- so
+                # there is nothing cheaper to read.  An element that carries none
+                # (a STRING's characters are raw `str`) raises, and raising falls
+                # through to the loop, which handles those via _scalar_or_match.
                 if deep and cur._node is None and len(reps) == 1:
                     _nm = reps[0].name if isinstance(reps[0], T.Atom) else None
                     if _nm is not None and _nm not in _CATEGORY and _nm not in _ATOM_SPECIAL:
-                        if all(
-                            not isinstance(e, str) and getattr(e, "type_name", None) == _nm
-                            for e in cur._elems[i:]
-                        ):
+                        try:
+                            # set(map(...)) does the whole scan in C -- no Python
+                            # frame per element -- which is 14ns/element against
+                            # 23 for the equivalent generator.  Two differences,
+                            # both of which only ever cost a fall-through to the
+                            # loop below and never change its verdict: it cannot
+                            # short-circuit on a mismatch (rare -- a failing DECL
+                            # raises), and on an EMPTY tail it yields False where
+                            # `all` yields True (the loop then returns True at
+                            # once, having nothing to walk).
+                            _ok = set(map(_TYPE_NAME, cur._elems[i:])) == {_nm}
+                        except AttributeError:
+                            _ok = False
+                        if _ok:
                             return True
                 k = 0
                 while cur.has(i):
