@@ -310,6 +310,57 @@ _POST_SETUP = {
 }
 
 
+def _record_skip(interp, fname, start, obj, exc):
+    """Record a skipped form where the rest of the engine already looks for them.
+
+    load_tool is resilient on purpose, but resilience DISPLACES a diagnosis: a
+    missing SUBR is skipped here and surfaces a thousand lines later as
+    somebody else's type error.  That is what happened with the core-only
+    assembler -- coding.mud's compiler-absent branch does two REMOVEs and then
+    <EXTERNAL "OP">, EXTERNAL was unbound without the package system, the form
+    raised AFTER the REMOVEs had committed, so OP never loaded and the failure
+    finally appeared as <CHTYPE .WORD OPCODE> -> "CHTYPE: not a type" around
+    line 1078 (diagnosed by the zork-player session, which had to read the
+    `first_err` in a report nothing surfaces).
+
+    The returned report is still there, but a skip now also lands in
+    interp._tool_skips, and PYMDL_LOAD_DEBUG names them as they happen -- so a
+    missing SUBR is visible where it happens instead of only in a report that
+    nothing surfaces.
+
+    A SEPARATE list from _load_skips, on purpose.  The first version of this
+    appended to _load_skips and broke the era-compiler gate, which asserts
+    against an ALLOWED_SKIPS allowlist that "the resilient loader skipped a
+    form it is not known to skip".  That assertion is strong precisely because
+    a skip there is a SIGNAL; a tool load skipping an assembly body is by
+    design (this module's own docstring says so -- TITLE, DPUSH, PUSHJ, JRST,
+    INTERNAL-ENTRY in nlib.mud).  Pouring the second kind into the first would
+    have meant adding a whole expected category to the allowlist and making
+    the check weaker, which is the opposite of what surfacing these is for.
+    """
+    import os as _os
+
+    items = getattr(obj, "items", None)
+    interp.__dict__.setdefault("_tool_skips", []).append(
+        (
+            _os.path.basename(str(fname)),
+            start,
+            (getattr(items[0], "name", "") if items else ""),
+            str(getattr(exc, "message", exc))[:120],
+        )
+    )
+    if _os.environ.get("PYMDL_LOAD_DEBUG"):
+        print(
+            "  [tool-skip] %s @%d <%s ...>: %s"
+            % (
+                _os.path.basename(str(fname)),
+                start,
+                (getattr(items[0], "name", "") if items else ""),
+                str(getattr(exc, "message", exc))[:90],
+            )
+        )
+
+
 def load_tool(interp, name: str) -> dict:
     """Load the vendored MUDBUG tool ``name`` (a PACKAGE) into ``interp``.
 
@@ -388,6 +439,7 @@ def load_tool(interp, name: str) -> dict:
                 except Exception as e:
                     if first is None:
                         first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+                    _record_skip(interp, fname, start, obj, e)
                 continue
             try:
                 _ev.evaluate(interp, obj)
@@ -395,6 +447,7 @@ def load_tool(interp, name: str) -> dict:
             except Exception as e:
                 if first is None:
                     first = f"{type(e).__name__}: {str(getattr(e, 'message', e))[:60]}"
+                _record_skip(interp, fname, start, obj, e)
     post = _POST_SETUP.get(name.upper(), ())
     if post:
         # supply compiled-only helpers.  These host forms name the tool's

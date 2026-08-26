@@ -193,4 +193,10 @@ def test_compiled_zork_plays_the_same_game():
     assert e0 == e1, "compiled and interpreted transcripts differ"
     assert s0 == s1
     assert len(e0) > 2000, "the session must be a real one, not two failures"
-    assert st["compiled"] >= 200, st  # 246 at the time of writing
+    # zork-1977-06-12 has fewer FUNCTIONs than 1977-12-15 did, so the absolute
+    # count fell with the corpus: 185 compiled / 48 refused here against 246 for
+    # December.  The RATIO went UP (79% against ~69%), and the invariants that
+    # matter are asserted above and unchanged -- the compiled and interpreted
+    # transcripts are identical, and nothing neither compiles nor cleanly
+    # refuses.
+    assert st["compiled"] >= 180, st

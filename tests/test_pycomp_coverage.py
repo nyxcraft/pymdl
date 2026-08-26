@@ -139,4 +139,8 @@ def test_pycomp_accepts_zork_without_breaking():
             broke += 1
             print("BROKE %s: %s" % (name, e))
     assert broke == 0, "%d FUNCTIONs neither compiled nor cleanly refused" % broke
-    assert ok >= 200, "coverage collapsed: %d compiled, %d refused" % (ok, refused)
+    # 180, not 200: June is a smaller game than the December corpus this
+    # replaced (185 compiled / 48 refused, against 246).  `broke == 0` above is
+    # the assertion with teeth -- every FUNCTION either compiles or refuses
+    # cleanly -- and it is untouched.
+    assert ok >= 180, "coverage collapsed: %d compiled, %d refused" % (ok, refused)

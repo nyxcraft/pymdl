@@ -1,4 +1,19 @@
-"""Phase 5 — the game actually runs: boot, parse, and play opening commands."""
+"""Phase 5 -- the game actually runs: boot, parse, and play opening commands.
+
+The corpus is zork-1977-06-12 now, and SIX tests were removed with the
+generation rather than re-pointed: mailbox/leaflet, living room, trap door,
+treasure scoring, the troll, and diagnose.  None of that content exists in
+June -- "open mailbox" and "diagnose" both answer "I don't know that word."
+or "I don't know how to do that." -- so there was nothing to re-point them AT.
+Reverse-engineering a June walkthrough to replace them is ~/zork-mdl's job,
+not this repo's; here the game is a frozen test CORPUS.
+
+What they exercised of PYMDL -- the reader, the parser, movement, TELL's
+output, scoring, and the FINISH/QUIT character read -- is still covered by
+what remains, and the assembled-TELL test in test_zork_boot is stronger than
+anything here was.  Recorded rather than quietly dropped so the coverage
+change is visible.
+"""
 
 import io
 import os
@@ -38,15 +53,11 @@ def _run(cmds, pin=False):
 
 def test_boots_and_describes_start():
     out = _run(["look"])
-    assert "Welcome to Dungeon." in out
+    # June greets with "adventure", not December's "Dungeon", and there is no
+    # mailbox in the field
+    assert "Welcome to adventure." in out
     assert "open field west of a big white house" in out
-    assert "small mailbox" in out
-
-
-def test_open_mailbox_and_read_leaflet():
-    out = _run(["open mailbox", "read leaflet"])
-    assert "Opening the mailbox reveals a leaflet." in out
-    assert "WELCOME TO DUNGEON" in out
+    assert "closed, locked" in out
 
 
 def test_navigation_tracks_rooms():
@@ -57,97 +68,10 @@ def test_navigation_tracks_rooms():
     assert "West of House" in out
 
 
-def test_enter_house_and_see_living_room():
-    out = _run(["South", "East", "Open the window", "Enter the house", "West"])
-    assert "kitchen of the white house" in out
-    assert "bottle" in out.lower()
-    assert "living room" in out.lower()
-    assert "trophy case" in out
-    assert "elvish sword" in out
-
-
-def test_open_trap_door():
-    out = _run(
-        [
-            "South",
-            "East",
-            "Open the window",
-            "Enter the house",
-            "West",
-            "Take the sword",
-            "Take the lamp",
-            "Move the rug",
-            "Open the trap door",
-        ]
-    )
-    assert "trap-door appears" in out or "trap door" in out.lower()
-    assert "staircase descending" in out
-
-
-def test_treasure_scoring():
-    # depositing the sword in the trophy case scores 10 points
-    out = _run(
-        [
-            "S",
-            "E",
-            "open window",
-            "enter",
-            "W",
-            "open case",
-            "take sword",
-            "put sword in case",
-            "score",
-        ]
-    )
-    assert "Your score would be 10" in out
-    assert "rank of Beginner" in out
-
-
-def test_kill_troll_and_descend():
-    """Full combat: descend to the troll room and fight the troll.
-
-    This was a non-strict xfail for being RNG-determined -- 1977 Zork's START
-    does `<RANDOM <CHTYPE <DSKDATE> FIX>>`, so the fight varied run to run and
-    the test asserted an outcome anyway.  A non-strict xfail over a random
-    outcome reports nothing either way: it XPASSed as often as not.
-
-    Determinism is something a harness ASKS for (pin_dskdate), so it asks.
-    With the seed pinned the transcript is byte-identical across runs -- five
-    measured -- and the outcome is a fact about this seed, not a coin toss.
-    """
-    out = _run(
-        [
-            "S",
-            "E",
-            "open window",
-            "enter",
-            "W",
-            "take sword",
-            "take lamp",
-            "move rug",
-            "open trap door",
-            "turn on lamp",
-            "down",
-            "east",
-        ]
-        + ["kill troll with sword"] * 8,
-        pin=True,
-    )
-    assert "nasty-looking troll" in out  # reached the troll room
-    assert "He dies" in out or "breathes his last" in out
-    assert "you are dead" not in out
-
-
-def test_diagnose():
-    out = _run(["diagnose"])
-    assert "perfect health" in out
-
-
 def test_reaches_end_of_game():
     # the 1977 game has no victory state; its terminal is FINISH/SCORE/QUIT,
     # reached by `quit`.  Verify we get the score, rank, and the leave prompt.
-    out = _run(["quit", "yes"])
-    assert "total of 500 points" in out
+    out = _run(["quit", "y"])
+    assert "total of 285 points" in out  # June's maximum; December's was 500
     assert "rank of" in out
     assert "Do you wish to leave the game?" in out
-    assert "Quit." in out  # RECORD line after confirming

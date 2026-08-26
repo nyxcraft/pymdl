@@ -1,27 +1,65 @@
-# The ONE Zork the suite carries: 1977-12-15, flat, no version directories.
+# The ONE Zork the suite carries: 1977-06-12, flat, no version directories.
 # Self-contained: no test reads a Zork file from outside the repo.
+#
+# WHY THIS GENERATION.  Its TELL is MIDAS that the era's own MDL assembler can
+# assemble here (py/load.py step 2), so the suite needs no Python stand-in for
+# it.  1977-12-15, which this replaced, has a different TELL -- slot 2 a FIX bit
+# mask over ~294 call sites -- whose MIDAS does not assemble yet, so it could
+# only be played with a stand-in, and a stand-in that happens to be right is
+# where a generational mismatch hides.
+#
+# PROVENANCE IS A SNAPSHOT of an actively-reconstructed tree (~/zork-mdl), not
+# a fixed tape image: aact.mud went 65921 -> 68642 -> 68644 bytes during the
+# afternoon this was vendored, and the last 2 bytes were a CODE change that
+# EXISTS IN NO COMMIT of the upstream tree.  aact.mud line 659 read
+# <SYNTAX OPEN!-WORDS GRATE!-WORDS> in the copy taken at ~15:37 and
+# GRATE!-OBJECTS in every committed state; that is vocabulary, and decides what
+# "open grate" resolves to.  The arithmetic is conclusive: GRATE!-OBJECTS is 14
+# characters, GRATE!-WORDS is 12, and 68644 - 2 = 68642, which is the size that
+# was vendored and is absent from the committed sizes (65921, 67029, 67031,
+# 67968, 68644).  So an uncommitted working-tree edit was captured -- and a
+# history sweep for the string finds nothing, correctly, which is how it came to
+# be reported here twice as comment prose.
+#
+# WHY THAT STATE EXISTED, from upstream's own commit bed74c1 (15:39): they
+# "confirmed by reproducing the era's bug from our own source: changing the one
+# token to GRATE!-WORDS, compiling and running gives the image's fault verbatim,
+# same error and same atom", then reverted it.  So the vendored copy was taken
+# ~15:37, inside a thirteen-minute deliberate experiment.
+#
+# THE LESSON IS ABOUT VENDORING FROM A WORKING TREE: it can capture a state that
+# exists in no commit, is reproducible from no revision, and is invisible to
+# every git-based check the upstream can run -- "I checked every commit" is not
+# a sufficient answer to "what did you copy".  The fix is to vendor from a
+# REVISION (`git show <rev>:path`) rather than from a checkout.  Hence the rule,
+# which upstream now states too (~/zork-mdl/SOURCES.md):
+#
+#   A MISMATCH MEANS RE-VENDOR AND RE-RUN.  IT DOES NOT MEAN BUMP THE SHA.
+#
+# KNOWN UPSTREAM DEVIATION CARRIED BY THIS SNAPSHOT: defs.mud:178 says
+# <SETG LOAD-MAX 100> where both June tape images say 8, so THE CARRY LIMIT IS
+# INERT -- a route played against this corpus can hold more than 1977 allowed.
+# It is not pymdl's: ,LOAD-MAX is read faithfully (rooms.mud:399) and a limit of
+# 100 can never fire.  The mechanism is inheritance -- July's LOAD-MAX genuinely
+# is 100, and the June trees were derived from July.  Reported upstream and
+# queued; when the constant changes this copy is re-vendored and re-run, per the
+# rule above.  Recorded because a reader of this suite would otherwise have no
+# way to know the limit does not work.
+#
+# Bumping to clear a mismatch makes this suite silently test a different June
+# than it reports.  Cross-checked against SOURCES.md at its commit 7d04b31: all
+# eight files agree by sha256 as well as by the sha1-12 below.  Upstream's
+# CHANGES.md is deliberately NOT vendored -- it is the reconstruction's own
+# changelog, not game source, and nothing in the load reads it.
 file	provenance	sha1-12	note
+src/README	~/zork-mdl@7d04b31:src/zork-06-12-1977/README	60454df5b053	byte-identical to the corpus copy
+src/aact.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/aact.mud	533db555f420	byte-identical to the corpus copy
+src/defs.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/defs.mud	a553ce0fb249	byte-identical to the corpus copy
+src/foo.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/foo.mud	4f95d39e1f8d	byte-identical to the corpus copy
+src/mazer.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/mazer.mud	db5bd9032a89	byte-identical to the corpus copy
+src/rooms.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/rooms.mud	e7f74dbe8d59	byte-identical to the corpus copy
+src/tell.3	~/zork-mdl@7d04b31:src/zork-06-12-1977/tell.3	8f5d472ee8e3	byte-identical to the corpus copy
+src/zork.3	~/zork-mdl@7d04b31:src/zork-06-12-1977/zork.3	6e6e566f3c4f	byte-identical to the corpus copy
 __init__.py	pymdl's own	7fb5efaa051f	host loader, not corpus
-py/load.py	pymdl's own	db562a7728e7	host loader, not corpus
-py/pymac/__init__.py	pymdl's own	4c007773fda4	host loader, not corpus  [empty .orig: the marker for "not originally present in this version"]
-py/pymac/tell.py	pymdl's own	42470f671bd4	host loader, not corpus  [empty .orig: the marker for "not originally present in this version"]
-src/77patch.mud	~/zork-archive/zork-1977-12-15/src/77patch.mud	ef004cc71119	byte-identical to the corpus copy
-src/78melee.mud	~/zork-archive/zork-1977-12-15/src/78melee.mud	582065f2062b	byte-identical to the corpus copy
-src/defs.63	~/zork-archive/zork-1977-12-15/src/defs.63	7a64692b4855	byte-identical to the corpus copy
-src/dung.56	~/zork-archive/zork-1977-12-15/src/dung.56	019793bf26e3	byte-identical to the corpus copy
-src/lcf/act1.37	~/zork-1-mdl/zork/lcf/act1.37	f22df13e665b	byte-identical to the corpus copy
-src/lcf/act1.38	~/zork-archive/zork-1977-12-15/src/lcf/act1.38	44ed3a62835a	byte-identical to the corpus copy
-src/lcf/act2.27	~/zork-archive/zork-1977-12-15/src/lcf/act2.27	8a2340220feb	byte-identical to the corpus copy
-src/lcf/act3.13	~/zork-archive/zork-1977-12-15/src/lcf/act3.13	bfecbb178988	byte-identical to the corpus copy
-src/lcf/makstr.7	~/zork-archive/zork-1977-12-15/src/lcf/makstr.7	4cb57a2e82c9	byte-identical to the corpus copy
-src/lcf/np.92	~/zork-1-mdl/zork/lcf/np.92	175dbde5a8ee	byte-identical to the corpus copy
-src/lcf/rooms.98	~/zork-1-mdl/zork/lcf/rooms.98	102c2682d003	byte-identical to the corpus copy
-src/load.7	~/zork-archive/zork-1978-01-28/src/load.7	856ff12820bf	the build is driven by load.7, copied from the byte-identical 01-28
-src/mdl/madadv.help	~/zork-archive/zork-1977-12-15/src/mdl/madadv.help	a3b21c358c2b	byte-identical to the corpus copy
-src/melee.105	~/zork-archive/zork-1978-01-28/src/melee.105	582065f2062b	byte-identical; 1977-12-15 has no melee source  [empty .orig: the marker for "not originally present in this version"]
-src/np.93	~/zork-archive/zork-1977-12-15/src/np.93	897e201bc411	byte-identical to the corpus copy
-src/prim.1	~/zork-archive/zork-1978-01-28/src/prim.1 (EDITED)	28b6e187e540	two hops and an edit: 1977-12-15 kept prim only as a compiled .nbin, and 01-28's own prim came from 1978-04-02 with a FLAGWORD bit-count fix  [empty .orig: the marker for "not originally present in this version"]
-src/rooms.99	~/zork-archive/zork-1977-12-15/src/rooms.99	0f343f87ce79	byte-identical to the corpus copy
-src/sr.1	~/zork-archive/zork-1978-01-28/src/sr.1	8251c301321a	byte-identical; kept here only as a compiled .nbin  [empty .orig: the marker for "not originally present in this version"]
-src/typhak.1	~/zork-archive/zork-1978-01-28/src/typhak.1	517016a76056	byte-identical; kept here only as a compiled .nbin  [empty .orig: the marker for "not originally present in this version"]
-versions.py	pymdl's own	8853b06f6fa4	host loader, not corpus
+versions.py	pymdl's own	87b7b6affe50	host loader, not corpus
+py/load.py	pymdl's own	68a615974f81	host loader, not corpus

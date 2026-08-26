@@ -2,8 +2,8 @@
 
 These exercise the reader/printer against ~13k lines of genuine 1977 MDL,
 vendored under tests/zork -- so absence is a failure, not a skip (see below).
-The game-specific ``{ }`` read-macro (only in dung.56) is a reader extension
-and is intentionally not covered here.
+The ``{ }`` read-macro has its own test below, synthetically: the file that
+used it (dung.56) belonged to 1977-12-15 and is no longer carried.
 """
 
 import os
@@ -20,19 +20,14 @@ ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 # files that use only standard MDL surface syntax (decrypted/plain only —
 # the *z.* variants like act2z.27/dungz.56 are encrypted)
 STD_FILES = [
-    # paths as the SUITE's tree has them (tests/zork/src): the version's own
-    # files at the top, the lcf/ ones below.  The external clone nested them
-    # differently, which is one more thing that broke when it moved.
-    "defs.63",
-    "lcf/makstr.7",
-    "lcf/act1.38",
-    "lcf/act1.37",
-    "lcf/act3.13",
-    "lcf/act2.27",
-    "lcf/rooms.98",
-    "rooms.99",
-    "lcf/np.92",
-    "np.93",
+    # zork-1977-06-12's own four MDL units plus foo.  The tree is flat: this
+    # generation has no lcf/ subdir and no version-numbered extensions, which
+    # is why the December list (defs.63, lcf/act1.37, rooms.99 ...) is gone.
+    "defs.mud",
+    "rooms.mud",
+    "mazer.mud",
+    "aact.mud",
+    "foo.mud",
 ]
 
 # No skipif any more.  This used to skip when an external clone was absent,
@@ -46,25 +41,41 @@ def test_parse_and_roundtrip(rel):
     text = open(os.path.join(ZORK, rel), encoding="latin-1").read()
     objs = read_all(text)
     assert objs, f"{rel}: parsed nothing"
-    # every top-level object must survive print -> read with STABLE text.
-    # (Value identity is too strict for FLOATs since the era printer landed:
-    # the era's own truncating print means read(".8") and read("0.79999998")
-    # differ by an ulp, on the real MDL 55 too.  The era-meaningful
-    # invariant is that the printed text is a fixed point.)
+    # Every top-level object must survive print -> read with STABLE text --
+    # measured from the ERA'S OWN printed form, not from the source literal.
+    #
+    # The distinction is a FLOAT one and June's rooms.mud is where it bites.
+    # The era's print algorithm truncates to 8 significant digits (print.mcr334
+    # PFLOAT, oracle-verified against MDL 55), so a source `0.8` prints as
+    # `0.79999999`, and the nearest 36-bit float to THAT text is one ulp below
+    # 0.8 -- which prints `0.79999998`.  The real MDL 55 does the same thing:
+    # truncating output is lossy, so the era did not round-trip floats either.
+    # An arbitrary source literal is therefore not a fixed point, and asserting
+    # that it is would be asserting something the era never did.  What IS a
+    # fixed point is the era's printed form: print once to get there, and from
+    # then on the text never moves again.  Structure, ATOMs and STRINGs are
+    # exact from the first print, so this loses nothing for them.
     for o in objs:
-        t = unparse(o)
-        assert unparse(read_all(t)[0]) == t
+        era_form = unparse(read_all(unparse(o))[0])
+        assert unparse(read_all(era_form)[0]) == era_form
 
 
-def test_dung_parses_with_brace_macro():
-    """dung.56 fully parses now that #TYPE{...} -> <TYPE ...> is supported."""
+def test_the_brace_read_macro_still_reads():
+    """``#TYPE{...}`` -> ``<TYPE ...>``, a reader extension the game used.
+
+    This used to read dung.56, which was 1977-12-15's and is not in the tree
+    any more -- 1977-06-12 uses the brace form nowhere (checked: no file has
+    a `#TYPE{`).  The READER FEATURE is pymdl's either way, so it keeps a test;
+    what it loses is the 500-object corpus file behind it, and pretending
+    otherwise by pointing this at a June file would have tested nothing.
+    """
     from pymdl import read_all, unparse
 
-    text = open(os.path.join(ZORK, "dung.56"), encoding="latin-1").read()
-    objs = read_all(text)
-    assert len(objs) > 500
-    # #ROOM {"WHOUS" ...} reads as the constructor call <ROOM "WHOUS" ...>
-    assert any(unparse(o).startswith('<ROOM "WHOUS"') for o in objs)
+    objs = read_all('#ROOM{"WHOUS" "West of House" 5} #EXIT{"NORTH" "NHOUS"}')
+    assert [unparse(o) for o in objs] == [
+        '<ROOM "WHOUS" "West of House" 5>',
+        '<EXIT "NORTH" "NHOUS">',
+    ]
 
 
 def test_the_zork_slice_comes_from_the_repo_not_the_archive():

@@ -198,7 +198,9 @@ def _new_core_interpreter():
 
     if _sys.getrecursionlimit() < 12000:
         _sys.setrecursionlimit(12000)
+    from pymdl import install_tty_channels
     from pymdl.env import Interpreter
+    from pymdl.pkgsys import install_package_system
     from pymdl.subrs.assoc import putprop
     from pymdl.subrs.oblist import get_oblist
 
@@ -228,19 +230,30 @@ def _new_core_interpreter():
     obl = T.Atom("OBLIST")
     for nm in ("INITIAL", "ROOT", "WORDS", "ACTIONS", "FLAG", "PACKAGE", "ROOMS", "OBJECTS"):
         putprop(interp, T.Atom(nm), obl, get_oblist(interp, nm))
-    interp.setg("OUTCHAN", T.Vector([T.Fix(0) for _ in range(30)]).chtype("CHANNEL"))
-    # MDL's listener also binds OUTCHAN as an LVAL (the current output channel);
-    # debug tools like b.1 (BIBLE) capture `(OUTCHAN .OUTCHAN)`, and COLUMN reads
-    # `<14 .OUTCHAN>`, so give it a real CHANNEL with enough slots.
-    from pymdl.subrs.channels import _channel
-
-    interp.set_lval("OUTCHAN", _channel())
-    interp.setg(
-        "INCHAN",
-        T.Vector([T.Vector([T.Fix(0) for _ in range(40)]) for _ in range(30)])
-        .view(3)
-        .chtype("CHANNEL"),
-    )
+    # The REAL console channels, the same ones new_interpreter builds.  These
+    # used to be stand-ins -- OUTCHAN a 30-slot zero VECTOR, INCHAN a vector of
+    # vectors -- which satisfied slot pokes and <14 .OUTCHAN> and nothing else.
+    # An assembled era routine writes with <*CALL SIOT>, which wrote into the
+    # stand-in and vanished: June 1977's tell.3 assembled to a working RSUBR
+    # and printed absolutely nothing.  A CHANNEL is not a shape to approximate.
+    install_tty_channels(interp)
+    # The AUTHENTIC package system, AFTER ,MUDDLE and the channels -- which is
+    # the order new_interpreter uses, and it matters: npck reads both while it
+    # loads, and installing it first cost three skipped forms ("GVAL of
+    # unassigned atom: MUDDLE", "... OUTCHAN").  Without this the primitive
+    # <USE> from subrs/oblist is what runs, and its docstring says what that
+    # means: "an unknown package name yields a fresh empty OBLIST".  So
+    # <USE "OP"> fabricated an empty oblist instead of loading op.mud, none of
+    # op.mud's NEWTYPEs (MUDREF/ADDRESS/OPCODE) ever ran, and the era assembler
+    # died on <CHTYPE ... OPCODE> -- which is why a core-only interpreter could
+    # not FILE-ASSEMBLE anything.  The precise chain: coding.mud's
+    # compiler-absent branch does two REMOVEs and then <EXTERNAL "OP">, and
+    # EXTERNAL is one of the SUBRs the package system supplies.
+    _o, interp.out = getattr(interp, "out", None), None
+    try:
+        install_package_system(interp)
+    finally:
+        interp.out = _o
     interp.setg("INBUF", T.String(" " * 200))
     interp.setg("READER-STRING", T.String(""))
     for g in ("NULL", "TELL-FLAG", "PARSE-WON", "ALT-FLAG"):

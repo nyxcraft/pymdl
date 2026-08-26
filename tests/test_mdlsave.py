@@ -396,3 +396,38 @@ def test_ndem_directory_overflow_rehash(tmp_path):
     cnt = db.ws[1024]
     frees = [(db.ws[1024 + 1 + k] >> 18, db.ws[1024 + 1 + k] & 0o777777) for k in range(cnt)]
     assert any(start <= 2 < start + ln for ln, start in frees)
+
+
+def test_val_answers_none_for_an_unassigned_atom():
+    """A null value pointer means UNASSIGNED, not "read address 0".
+
+    Image.val follows the LOCI at atom+1 to the real (type, value) pair, which
+    is right -- but with no guard a ptr of 0 read addresses 0 and 1 and handed
+    that back as a value.  Every unassigned global in an image reported the
+    same fictitious pair as a result.  Reported by the zork-player session
+    against tape 9006255's MADMAN;MADADV SAVE (GRATE!-WORDS, word 5150, typed
+    as DECL); reproduced on this image, which the suite carries.
+
+    The danger was a TOOL and the INTERPRETER disagreeing about the same bytes:
+    val() calling an atom assigned while the interpreter correctly answered
+    UNASSIGNED-VARIABLE, with nothing to indicate which was confused.
+    """
+    import os
+
+    from eradata import ARCHIVE
+
+    from pymdl.mdlsave import Image
+
+    img = Image(os.path.join(ARCHIVE, "7005458", "mudsav", "newmud.save"))
+    nulls = [
+        a for a in range(2, 20000, 2) if (w := img.rd(a + 1)) is not None and (w & 0o777777) == 0
+    ]
+    assert nulls, "this image should contain unassigned atoms to check"
+    assert all(img.val(a) is None for a in nulls)
+    # and the guard is specific: a REAL pointer still resolves
+    live = next(
+        a
+        for a in range(2, 20000, 2)
+        if (w := img.rd(a + 1)) is not None and (w & 0o777777) and img.val(a) is not None
+    )
+    assert img.val(live) is not None

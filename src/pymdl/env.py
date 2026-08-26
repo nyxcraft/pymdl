@@ -516,6 +516,17 @@ class Interpreter:
         # A remainder that is ONLY the terminator is not a line -- the CR that
         # activated a character read is not itself input -- so that falls
         # through to a fresh line, which is what a terminal would do.
+        #
+        # A MULTI-character remainder does survive, so a driver answering a
+        # character prompt with "no" leaves "o" for the next read.  Measured
+        # against the era rather than argued about: it does not bite, because
+        # 1977 Zork's RDCOM does <RESET ,INCHAN> every turn and discards
+        # exactly that remainder -- the same input discipline that makes the
+        # June image refuse a piped script.  Verified across the 06-12, 06-14,
+        # 07-01 and 12-15 trees, every answer form, by the zork-player session.
+        # The interlock is worth knowing about: a generation whose RDCOM did
+        # NOT reset would expose the leftover, and this is where it would come
+        # from.
         # _after_input already fired when the line was opened; do not re-fire.
         if self._tyi_chars:
             rest, self._tyi_chars = self._tyi_chars, ""

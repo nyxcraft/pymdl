@@ -14,6 +14,69 @@ from .subrs import register_all
 from .subrs.system import seed_random
 
 
+def install_tty_channels(interp) -> None:
+    """Give ``interp`` the era's console CHANNELs, as ,OUTCHAN/,INCHAN and
+    as the matching LVALs.
+
+    Extracted from new_interpreter so that OTHER constructors can have real
+    channels too.  tests/zork/versions._new_core_interpreter used a dummy
+    30-slot zero VECTOR here, and an assembled era routine that writes with
+    <*CALL SIOT> wrote into it and vanished -- June 1977 TELL assembled to a
+    working RSUBR and printed nothing at all.  A CHANNEL is not a shape to
+    approximate; the contents below are the 55's own.
+    """
+
+    # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
+    # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
+    # the era's shape (11.2.8): elements -1 (transcript LIST) and 0 (device
+    # info) sit below the visible 1..19, so the object is a view at offset 2
+    def _tty_chan(number, mode, device_info):
+        """A terminal CHANNEL with the 55's own contents (11.2.8).  MDL 55,
+        2026-08-16: ,OUTCHAN is
+        [1 "PRINT" "INPUT" ">" "TTY" " " "INPUT" ">" "TTY" " " 65 <instr>
+         80 3 24 17 967 10 ""] and ,INCHAN the same through element 10 with
+        channel number 2 -- 19 elements, over a 21-element store whose two
+        hidden cells are the transcript LIST (-1) and device info (0)."""
+        st = [types.List([]), device_info] + [types.Fix(0) for _ in range(19)]
+        ch = types.Vector(st).view(2).chtype("CHANNEL")
+        ch.set(1, types.Fix(number))  # 0 only for internal/closed
+        ch.set(2, types.String(mode))
+        for i, part in ((3, "INPUT"), (4, ">"), (5, "TTY"), (6, " ")):
+            ch.set(i, types.String(part))  # the name arguments ...
+            ch.set(i + 4, types.String(part))  # ... and the resolved names
+        ch.set(18, types.Fix(10))  # radix for FIX conversion
+        ch.set(19, types.String(""))  # buffer / internal sink
+        return ch
+
+    def _lose(v=0):
+        return types.Fix(v).chtype("LOSE")  # an uninitialized era word
+
+    outchan = _tty_chan(1, "PRINT", _lose())
+    # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
+    # slot 13 chars-per-line, slot 15 lines-per-page (MEND sizes its display
+    # from ,OUTCHAN's; PP/DEBUGR wrap on 13).  Headless default: a glass tty.
+    outchan.set(13, types.Fix(80))
+    outchan.set(15, types.Fix(24))
+    # INCHAN's element 0 is the device-information cell (11.2.8): on the 55 a
+    # 31-element UVECTOR of LOSE words whose element 6 is #LOSE *33* -- which
+    # is the 27 Zork's nrooms writes there, <PUT <1 <BACK ,INCHAN>> 6 #LOSE 27>
+    _devinfo = types.Uvector([_lose() for _ in range(31)])
+    _devinfo.set(6, _lose(27))
+    inchan = _tty_chan(2, "READ", _devinfo)
+    # slot 16 of an INPUT channel is the "queue of buffers for input from a
+    # terminal" -- a LIST (empty at rest on the 55), not a FIX
+    inchan.set(16, types.List([]))
+    interp.setg("OUTCHAN", outchan)
+    interp.setg("INCHAN", inchan)
+    inchan._echopair = outchan  # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)
+    # MDL's listener also binds OUTCHAN/INCHAN as LVALs (the current channels):
+    # `.OUTCHAN` is read by tools (PPRINT/FINDATOM/...) and COLUMN's `<14 .OUTCHAN>`.
+    # appendix 5: <SET OUTCHAN <SETG OUTCHAN ...>> -- the SAME channel object
+    # in both cells (the 55: <==? .OUTCHAN ,OUTCHAN> is T), INCHAN alike
+    interp.set_lval("OUTCHAN", outchan)
+    interp.set_lval("INCHAN", inchan)
+
+
 def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -> Interpreter:
     """A fresh interpreter with all built-in SUBR/FSUBRs installed.
 
@@ -88,55 +151,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -
         putprop(interp, name_atom, obl, ob)
         putprop(interp, ob, obl, name_atom)
 
-    # TTY channels + I/O buffers (minimal structures; the primitives use stdio).
-    # INCHAN is offset so <BACK ,INCHAN> works; both have room for field pokes.
-    # the era's shape (11.2.8): elements -1 (transcript LIST) and 0 (device
-    # info) sit below the visible 1..19, so the object is a view at offset 2
-    def _tty_chan(number, mode, device_info):
-        """A terminal CHANNEL with the 55's own contents (11.2.8).  MDL 55,
-        2026-08-16: ,OUTCHAN is
-        [1 "PRINT" "INPUT" ">" "TTY" " " "INPUT" ">" "TTY" " " 65 <instr>
-         80 3 24 17 967 10 ""] and ,INCHAN the same through element 10 with
-        channel number 2 -- 19 elements, over a 21-element store whose two
-        hidden cells are the transcript LIST (-1) and device info (0)."""
-        st = [types.List([]), device_info] + [types.Fix(0) for _ in range(19)]
-        ch = types.Vector(st).view(2).chtype("CHANNEL")
-        ch.set(1, types.Fix(number))  # 0 only for internal/closed
-        ch.set(2, types.String(mode))
-        for i, part in ((3, "INPUT"), (4, ">"), (5, "TTY"), (6, " ")):
-            ch.set(i, types.String(part))  # the name arguments ...
-            ch.set(i + 4, types.String(part))  # ... and the resolved names
-        ch.set(18, types.Fix(10))  # radix for FIX conversion
-        ch.set(19, types.String(""))  # buffer / internal sink
-        return ch
-
-    def _lose(v=0):
-        return types.Fix(v).chtype("LOSE")  # an uninitialized era word
-
-    outchan = _tty_chan(1, "PRINT", _lose())
-    # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
-    # slot 13 chars-per-line, slot 15 lines-per-page (MEND sizes its display
-    # from ,OUTCHAN's; PP/DEBUGR wrap on 13).  Headless default: a glass tty.
-    outchan.set(13, types.Fix(80))
-    outchan.set(15, types.Fix(24))
-    # INCHAN's element 0 is the device-information cell (11.2.8): on the 55 a
-    # 31-element UVECTOR of LOSE words whose element 6 is #LOSE *33* -- which
-    # is the 27 Zork's nrooms writes there, <PUT <1 <BACK ,INCHAN>> 6 #LOSE 27>
-    _devinfo = types.Uvector([_lose() for _ in range(31)])
-    _devinfo.set(6, _lose(27))
-    inchan = _tty_chan(2, "READ", _devinfo)
-    # slot 16 of an INPUT channel is the "queue of buffers for input from a
-    # terminal" -- a LIST (empty at rest on the 55), not a FIX
-    inchan.set(16, types.List([]))
-    interp.setg("OUTCHAN", outchan)
-    interp.setg("INCHAN", inchan)
-    inchan._echopair = outchan  # ch11.8.1: INCHAN echoes to OUTCHAN (as LISTEN does)
-    # MDL's listener also binds OUTCHAN/INCHAN as LVALs (the current channels):
-    # `.OUTCHAN` is read by tools (PPRINT/FINDATOM/...) and COLUMN's `<14 .OUTCHAN>`.
-    # appendix 5: <SET OUTCHAN <SETG OUTCHAN ...>> -- the SAME channel object
-    # in both cells (the 55: <==? .OUTCHAN ,OUTCHAN> is T), INCHAN alike
-    interp.set_lval("OUTCHAN", outchan)
-    interp.set_lval("INCHAN", inchan)
+    install_tty_channels(interp)
     # NOT pre-assigned: INBUF, READER-STRING, TELL-FLAG, PARSE-WON, ALT-FLAG.
     # The 55 answers <GASSIGNED? INBUF> #FALSE (2026-08-16) -- these are the
     # GAME's globals and the game's own load sets them

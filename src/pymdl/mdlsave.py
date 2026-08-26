@@ -186,11 +186,38 @@ class Image:
         return None
 
     def val(self, atom):
-        """The (type-word, value-word) pair of an atom's value slot."""
+        """The (type-word, value-word) pair of an atom's value slot, or None.
+
+        The inline pair at atom+0/atom+1 is a LOCI -- a locative -- so the real
+        (type, value) lives at what its right half points to, and following the
+        pointer is correct.  (Checked on the tape: GRATE, NORTH and OPEN all
+        have inline=(000034000000, 77...) typed LOCI, and the pointed-to pair
+        types as OBJECT / DIRECTION / VERB.)
+
+        A NULL pointer means the atom is UNASSIGNED, and it is guarded here
+        because it used not to be: ptr 0 read addresses 0 and 1 and returned
+        whatever was there as if it were a value.  Every unassigned global in
+        an image therefore reported the SAME fictitious value -- on
+        7005458/mudsav/newmud.save, ('325524020101', '000000060000'), which
+        types as DECL.  Reported by the zork-player session against tape
+        9006255's MADMAN;MADADV SAVE (GRATE!-WORDS at 5150) and reproduced here
+        on a different image.
+
+        This mattered more than a wrong number: it made a TOOL and the
+        INTERPRETER disagree about the same bytes.  Someone patching an image
+        could have val() call an atom assigned while the interpreter still
+        correctly answered UNASSIGNED-VARIABLE, with nothing to say which was
+        confused.
+
+        None means "no value readable here" and does not distinguish unassigned
+        from out-of-range; no caller needs that distinction today.
+        """
         w1 = self.rd(atom + 1)
         if w1 is None:
             return None
         ptr = w1 & 0o777777
+        if not ptr:
+            return None  # unassigned: do NOT read address 0
         t0, v = self.rd(ptr), self.rd(ptr + 1)
         if t0 is None or v is None:
             return None
