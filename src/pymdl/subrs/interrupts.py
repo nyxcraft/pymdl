@@ -18,6 +18,7 @@ A zero-length HANDLER ([] chtyped HANDLER) terminates the doubly-linked list.
 from __future__ import annotations
 
 import time
+import weakref
 
 from .. import eval as _ev
 from .. import types as T
@@ -712,17 +713,52 @@ def on_input_chars(interp, line):
 
 
 def _gc_callback_factory(interp):
+    # A WEAK reference, because `gc.callbacks` is a global list that outlives
+    # any one Interpreter.  Closing over `interp` directly made the callback
+    # pin its interpreter -- and everything the interpreter reached -- for the
+    # life of the process: a run of three test files ended with ten of these
+    # installed, ten whole interpreters unreachable but uncollectable, and
+    # every Python collection calling all ten to append a dict to a
+    # _gc_pending list that nothing would ever drain.  Those dicts are
+    # themselves GC-tracked, so each collection had more to trace than the
+    # last.  Found by sampling the suite: this trivial callback held 1.77s.
+    ref = weakref.ref(interp)
+
     def _cb(phase, info):
         if phase == "stop":  # just after a Python collection
-            interp._gc_pending.append(info)
+            ip = ref()
+            if ip is not None:
+                ip._gc_pending.append(info)
 
+    _cb._interp_ref = ref
     return _cb
+
+
+def _forget_dead_gc_callbacks():
+    """Drop callbacks whose interpreter is gone.
+
+    Deliberately NOT done from a finalizer: a finalizer runs during a
+    collection, and `gc.callbacks` is being iterated by index at that moment,
+    so removing from it there can make CPython skip the next callback.  Here
+    it runs while arming, which is never inside a collection."""
+    import gc
+
+    for cb in [
+        c
+        for c in gc.callbacks
+        if getattr(c, "_interp_ref", None) is not None and c._interp_ref() is None
+    ]:
+        try:
+            gc.callbacks.remove(cb)
+        except ValueError:
+            pass
 
 
 def _arm_gc(interp):
     import gc
 
     if interp._gc_cb is None:
+        _forget_dead_gc_callbacks()
         cb = _gc_callback_factory(interp)
         interp._gc_cb = cb
         gc.callbacks.append(cb)

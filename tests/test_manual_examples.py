@@ -453,6 +453,31 @@ def test_ch21_gc_interrupt():
     ev('<OFF "GC">')
 
 
+def test_ch21_gc_interrupt_does_not_pin_its_interpreter():
+    # Not a manual example -- a regression guard for the plumbing behind one.
+    # `gc.callbacks` is a GLOBAL list that outlives any one Interpreter, so a
+    # callback closing over `interp` kept its whole interpreter alive for the
+    # life of the process.  Three test files left ten of them installed, each
+    # pinning an interpreter and appending to a _gc_pending list nothing would
+    # ever drain.  The callback holds a weakref now; this checks that it does.
+    import gc
+    import weakref
+
+    from pymdl.reader import Reader
+
+    ip = new_interpreter()
+    # no `ev` closure here: it would hold the interpreter itself, which is the
+    # very thing being tested for, and deleting it out from under a closure is
+    # something ruff is right to refuse.
+    for src in ("<DEFINE GH (S C I) <>>", '<ON "GC" ,GH 11>'):
+        evaluate(ip, Reader(src, ip).read())
+    ref = weakref.ref(ip)
+    del ip
+    gc.collect()
+    gc.collect()
+    assert ref() is None, "an armed GC interrupt still pins its interpreter"
+
+
 def test_ch21_blocked_interrupt():
     # docs/mdl/21-interrupts.md 21.8.7 -- "BLOCKED" fires when a real terminal
     # read would wait.
