@@ -90,6 +90,7 @@ def plan(path, seeds):
     for f in outside:
         outside_reads |= _reads(fns[f])
     still_needed = sorted(group & outside_reads)
+    external = _external_users(path, group)
     lines = sum(fns[f].end_lineno - fns[f].lineno + 1 for f in group)
     total = len(open(path, encoding="utf-8").read().splitlines())
     print(
@@ -100,7 +101,55 @@ def plan(path, seeds):
     print("  constants     : %s" % (" ".join(needs_const) or "(none)"))
     print("  imports needed: %s" % (" ".join(needs_import) or "(none)"))
     print("  still needed  : %s" % (" ".join(still_needed) or "(none)"))
+    if external:
+        print("  IMPORTED ELSEWHERE -- repoint these after the cut:")
+        for f, names in sorted(external.items()):
+            print("     %-34s %s" % (f, " ".join(sorted(names))))
+    else:
+        print("  imported elsewhere: (none)")
     return group, needs_const, needs_import, still_needed
+
+
+def _external_users(path, group):
+    """Which OTHER files import the moving names.
+
+    The second gap in this tool, and the same class as the first: it looked
+    only INSIDE the module.  The errctl split had six external import sites in
+    three modules and the file/channel split has eight, all found by hand.  A
+    cut that repoints none of them leaves an ImportError at the first call --
+    which the suite catches, but only after the work is done wrongly.
+
+    It matches on word boundaries, so it OVER-reports: a mention in a
+    docstring counts, and so would a local variable that happens to share a
+    name.  Over-reporting is the right way to be wrong here -- a name listed
+    and checked costs a glance, a name missed costs an ImportError -- but read
+    each hit before repointing it rather than editing the list blind.
+    """
+    import re
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    top = os.path.dirname(root) if os.path.basename(root) == "pymdl" else root
+    here = os.path.abspath(path)
+    hits = {}
+    for base in ("src", "tools", "tests"):
+        d = os.path.join(os.path.dirname(top), base)
+        if not os.path.isdir(d):
+            d = os.path.join(top, base)
+        for dirpath, _, files in os.walk(d) if os.path.isdir(d) else []:
+            for fn in files:
+                if not fn.endswith(".py"):
+                    continue
+                full = os.path.join(dirpath, fn)
+                if os.path.abspath(full) == here:
+                    continue
+                try:
+                    text = open(full, encoding="utf-8").read()
+                except OSError:
+                    continue
+                found = {g for g in group if re.search(r"\b%s\b" % re.escape(g), text)}
+                if found:
+                    hits[os.path.relpath(full, os.path.dirname(top))] = found
+    return hits
 
 
 if __name__ == "__main__":
