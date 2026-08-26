@@ -273,6 +273,9 @@ class Interpreter:
         self.oblists: dict = {}  # oblist name -> {atom-name: Atom}
         self.out = sys.stdout  # current output channel (TTY)
         self.input_lines: list = []  # queued input lines (scripted play)
+        # characters <TYI> opened from a line source and has not served yet
+        # (11.7.7's "input buffer" for a console: RESET empties it)
+        self._tyi_chars = ""
         self.input_reader = None  # or a callable () -> str for stdin
         self.scripted = False  # scripted play ends when queue empties
         # DOCUMENTED EXCEPTION (ch14.7.1): the manual starts with DECL-CHECK ON.
@@ -507,6 +510,17 @@ class Interpreter:
             self.__dict__.pop("_rand", None)
 
     def _read_line(self) -> str:
+        # Whatever <TYI> opened and did not finish belongs to this read: TYI
+        # serves one CHARACTER at a time out of a source that hands out lines
+        # (see subrs/io.s_tyi), so the rest of that line is still owed here.
+        # A remainder that is ONLY the terminator is not a line -- the CR that
+        # activated a character read is not itself input -- so that falls
+        # through to a fresh line, which is what a terminal would do.
+        # _after_input already fired when the line was opened; do not re-fire.
+        if self._tyi_chars:
+            rest, self._tyi_chars = self._tyi_chars, ""
+            if rest.rstrip("\n"):
+                return rest[:-1] if rest.endswith("\n") else rest
         if self.input_lines:
             return self._after_input(self.input_lines.pop(0))
         if getattr(self, "_tty_fd", None) is not None:

@@ -979,6 +979,36 @@ def s_tyi(interp, args):
                     return _ev.evaluate(interp, args[1])
                 return T.False_()
             return T.Character(chr(b[0] & 0x7F))
+    # A PROGRAMMATIC line source (input_lines / input_reader).  TYI used to
+    # exclude this case and fall through to _read_char, which for a terminal
+    # channel answers the line-terminator stub -- so <TYI> returned a newline
+    # for ever and <MEMQ <TYI> "TtYy"> could never match.  1977 Zork asks both
+    # of its yes/no questions that way, so a scripted player always answered
+    # "no": FINISH's "do you wish to leave the game?" and, worse, JIGS-UP's
+    # "do you want me to try to patch you?", which made every death final
+    # (reported by the zork-player session, whose harness had to wrap TYI).
+    #
+    # TYI is a CHARACTER read (ch11.8.3, "as soon as it is typed") and the
+    # source hands out LINES, so the line is opened here and its characters
+    # served one at a time.  _read_line returns whatever is left of it, so a
+    # partly-consumed line is not lost -- see Interpreter._read_line.
+    if (
+        fd is None
+        and _is_terminal_chan(ch)
+        and getattr(interp, "_active_reader", None) is None
+        and (getattr(interp, "input_lines", None) or getattr(interp, "input_reader", None))
+    ):
+        if not interp._tyi_chars:
+            try:
+                interp._tyi_chars = interp._read_line() + "\n"
+            except SystemExit:  # the scripted input ran out
+                if len(args) > 1:
+                    from .. import eval as _ev
+
+                    return _ev.evaluate(interp, args[1])
+                return T.False_()
+        c, interp._tyi_chars = interp._tyi_chars[0], interp._tyi_chars[1:]
+        return T.Character(c)
     return _read_char(interp, args, peek=False)
 
 

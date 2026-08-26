@@ -19,6 +19,7 @@ import os as _os
 
 from .. import types as T
 from ..env import MDLError
+from .io import _is_terminal_chan
 from .oblist import get_oblist
 from .registry import subr
 
@@ -52,13 +53,16 @@ def s_reset(interp, args):
     reset channel's first one -- and for an INT/STY/NET channel this SUBR
     returned before touching anything at all.
 
-    The terminal is the other half of that sentence and pymdl does not
-    implement it.  The era read ahead: at interrupt level INCHAR built each
-    finished line and appended it to the channel's EXBUFR, so a queue of
-    typed-ahead lines existed for DRESET to throw away (it SETZMs the slot).
-    pymdl reads on demand, a character at a time, and never holds a completed
-    line it was not asked for -- so there is no queue here and RESET has
-    nothing to discard.  The divergence that leaves is real and worth naming:
+    The terminal is the other half of that sentence, and it is now HALF
+    closed.  <TYI> under a programmatic line source opens a line and serves it
+    one character at a time, so a partly-consumed line IS a console input
+    buffer, and this SUBR empties it above.  What is still missing is the
+    era's read-AHEAD: at interrupt level INCHAR built each finished line and
+    appended it to the channel's EXBUFR, so a queue of typed-ahead lines
+    existed for DRESET to throw away (it SETZMs the slot).  pymdl reads on
+    demand and never holds a completed line it was not asked for -- so there
+    is no queue of whole lines here for RESET to discard.  The divergence THAT
+    leaves is real and worth naming:
     a program driven from a pipe or a script will run commands the era would
     have dropped, because the era discarded what had ALREADY ARRIVED and
     pymdl never took it off the terminal in the first place.  1977 Zork
@@ -72,6 +76,13 @@ def s_reset(interp, args):
     # "emptying all input buffers" (11.7.7), before any early return below
     if getattr(ch, "_int_peek", None) is not None:
         ch._int_peek = None
+    # the console's buffer, now that there is one: <TYI> opens a line from a
+    # programmatic source and serves it a character at a time, so a partly
+    # consumed line is exactly the queue this sentence is about.  Still not
+    # the era's EXBUFR of whole typed-ahead LINES -- pymdl does not read
+    # ahead, so that half stays open (see the note below).
+    if _is_terminal_chan(ch) and getattr(interp, "_tyi_chars", ""):
+        interp._tyi_chars = ""
     if getattr(ch, "_era_store", None) is not None:
         ch._wordpos = 0  # the word store stays live (nlup's
         return ch  # GROW-ALLOC RESETs around a PRINTB)

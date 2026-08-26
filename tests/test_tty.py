@@ -196,3 +196,74 @@ def test_control_s_at_an_error_level_returns_t_to_lerr():
         assert b"12" in _read_until(master, b"12")
     finally:
         _cleanup(proc, master)
+
+
+def test_tyi_reads_a_character_from_a_programmatic_line_source():
+    """<TYI> is a CHARACTER read (ch11.8.3) and must work when the input comes
+    from a driver rather than a terminal.
+
+    It did not.  s_tyi's guard excluded input_lines/input_reader outright, so
+    it fell through to _read_char, which for a terminal channel answers the
+    line-terminator stub -- <TYI> returned a newline for ever, and
+
+        <MEMQ <TYI> "TtYy">
+
+    could never match.  1977 Zork asks both of its yes/no questions that way,
+    so a scripted player always answered "no": FINISH's "do you wish to leave
+    the game?" and JIGS-UP's "do you want me to try to patch you?", the second
+    of which made every death final.  Reported by the zork-player session,
+    whose harness had to wrap TYI to get around it.
+
+    The source hands out LINES and TYI wants CHARACTERS, so the line is opened
+    and served one character at a time; what is left of it is still owed to
+    the next line read, and RESET empties it (11.7.7).
+    """
+    import io as _io2
+
+    import pymdl
+    from pymdl.printer import unparse
+
+    # the game's own yes/no test, which is the case that motivated this
+    ip = pymdl.new_interpreter()
+    ip.out = _io2.StringIO()
+    lines = iter(["y", "look", "n"])
+    ip.input_reader = lambda: next(lines)
+    assert unparse(pymdl.evaluate_str('<MEMQ <TYI> "TtYy">', ip)) == '"y"'
+    # the remainder was only the terminator, so the NEXT line is read whole
+    assert unparse(pymdl.evaluate_str("<READSTRING <ISTRING 10>>", ip)) == "4"
+    assert unparse(pymdl.evaluate_str('<MEMQ <TYI> "TtYy">', ip)) == "#FALSE ()"
+
+    # a multi-character line: TYI takes one, the rest is owed to the next read
+    ip2 = pymdl.new_interpreter()
+    ip2.out = _io2.StringIO()
+    ip2.input_lines = ["yes", "second"]
+    assert unparse(pymdl.evaluate_str("<TYI>", ip2)) == "!\\y"
+    assert unparse(pymdl.evaluate_str("<READSTRING <ISTRING 10>>", ip2)) == "2"  # "es"
+
+    # and RESET empties it -- the console buffer 11.7.7 asks about
+    ip3 = pymdl.new_interpreter()
+    ip3.out = _io2.StringIO()
+    ip3.input_lines = ["yes", "next"]
+    pymdl.evaluate_str("<TYI>", ip3)
+    assert ip3._tyi_chars == "es\n"
+    pymdl.evaluate_str("<RESET ,INCHAN>", ip3)
+    assert ip3._tyi_chars == ""
+
+
+def test_tyi_honours_its_eof_argument_when_the_script_runs_out():
+    """Scripted input ending is EOF, and <TYI channel eof> says what to do
+    about it -- previously unreachable here, since TYI never consumed at all."""
+    import io as _io2
+
+    import pymdl
+    from pymdl.printer import unparse
+
+    ip = pymdl.new_interpreter()
+    ip.out = _io2.StringIO()
+    ip.input_lines = []
+
+    def _done():
+        raise EOFError
+
+    ip.input_reader = _done
+    assert unparse(pymdl.evaluate_str("<TYI ,INCHAN '<+ 7 0>>", ip)) == "7"
