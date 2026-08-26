@@ -1777,13 +1777,13 @@ def _its_open(mach, args):
         mode += "B"
     old = _its_channel(mach, num)
     if old is not None:
-        from .subrs.system import s_close
+        from .subrs.channels import s_close
 
         try:
             s_close(interp, [old])
         except MDLError:
             return False  # the TTY is not ours to reopen
-    from .subrs.system import s_open
+    from .subrs.channels import s_open
 
     try:
         ch = s_open(
@@ -1806,7 +1806,7 @@ def _its_close(mach, args):
     ch = _its_channel(mach, plain[0].signed(mach) & W18)
     if ch is None:
         return False  # error 14, BAD CHANNEL NUMBER
-    from .subrs.system import s_close
+    from .subrs.channels import s_close
 
     try:
         s_close(getattr(mach, "_interp", None), [ch])

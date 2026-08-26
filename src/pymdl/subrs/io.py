@@ -30,7 +30,7 @@ def eof_action(interp, ch, args, i):
             routine = ch.nth(13)
         except Exception:
             routine = None
-    from .system import s_close
+    from .channels import s_close
 
     if ch is not None:
         try:
@@ -1038,7 +1038,7 @@ def s_filecopy(interp, args):
     inp._filepos = len(data)
     # FILECOPY reproduces file bytes verbatim -> raw, even to the terminal
     _emit(interp, chunk, out if getattr(out, "_wbuf", None) is not None else None, display=True)
-    from .system import s_close
+    from .channels import s_close
 
     s_close(interp, [inp])
     return T.Fix(len(chunk))

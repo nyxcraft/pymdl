@@ -35,7 +35,7 @@ def _era_dbs_present(interp):
     """True when the REAL pure-mapping-library pair -- MUDSAV;SAV FILE and
     MUDSAV;FIXUP FILE -- resolves under the file root (ch4.2)."""
     import pymdl.types as T
-    from pymdl.subrs.system import _candidate_paths
+    from pymdl.subrs.channels import _candidate_paths
 
     def exists(spec):
         return any(os.path.isfile(p) for p in _candidate_paths(interp, [T.String(spec)]))

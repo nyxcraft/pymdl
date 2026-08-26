@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from .. import types as T
 from ..env import MDLError
+from .channels import _candidate_paths
 from .registry import subr
-from .system import _candidate_paths
 
 # the SQUOZE alphabet: index 0 is a space, then digits, letters, . $ %.  Moved
 # here with the group -- system.py had no other use for it.  NOTE ddt.py keeps

@@ -58,6 +58,7 @@ def register_all(interp, core_only: bool = False) -> None:
         arith,
         assoc,
         builtins2,
+        channels,
         control,
         core,
         ddtsubs,

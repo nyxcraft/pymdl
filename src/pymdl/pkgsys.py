@@ -224,7 +224,7 @@ def _element_specs(interp, libname):
     in the same candidate list -- era DB-OPEN reads ONE file, so the
     administered library is served as its own spec after the era one (the
     Tenex path names it directly as PS:<MDLLIB>LIBMUD)."""
-    from .subrs.system import _parse_filespec
+    from .subrs.channels import _parse_filespec
 
     second = _library_second_name(interp)
     spec = T.String(_era_libname(libname) + " " + second)
@@ -237,7 +237,7 @@ def _element_specs(interp, libname):
 def _path_library_specs(interp):
     """(libname, spec) for each library file an L-SEARCH-PATH STRING element
     denotes ("<libname> <L-LIBRARY-NAME>") that exists under the file root."""
-    from .subrs.system import _candidate_paths
+    from .subrs.channels import _candidate_paths
 
     try:
         elems = list(getattr(interp.gval("L-SEARCH-PATH"), "items", []))
@@ -259,7 +259,7 @@ def _library_load_1(interp, libname, pkg, check):
 
 def _library_load_spec(interp, spec, pkg, check):
     from . import eval as _ev
-    from .subrs.system import _candidate_paths
+    from .subrs.channels import _candidate_paths
 
     if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
         return False
@@ -320,7 +320,7 @@ def _shipped_manifest():
     miss-probe only: hits go through the authentic LIB reader."""
     global _MANIFEST
     if _MANIFEST is None:
-        from .subrs.system import _MDLLIB
+        from .subrs.channels import _MDLLIB
 
         pkgs, entries = set(), set()
         try:
@@ -340,7 +340,7 @@ def _shipped_only(interp, spec):
     """True when *spec* resolves ONLY to the shipped system library -- the
     case the manifest may answer for, sparing the era-reader load on misses.
     A file-root library (a real site library) is never short-circuited."""
-    from .subrs.system import _MDLLIB, _candidate_paths
+    from .subrs.channels import _MDLLIB, _candidate_paths
 
     existing = [p for p in _candidate_paths(interp, [spec]) if os.path.isfile(p)]
     return bool(existing) and all(os.path.dirname(os.path.abspath(p)) == _MDLLIB for p in existing)
@@ -352,7 +352,7 @@ def _tool_for_file(path):
     load_tool so their pre-setup/pre-clear runs, exactly as a direct USE of
     the tool would."""
     from . import mudbug
-    from .subrs.system import _MDLLIB
+    from .subrs.channels import _MDLLIB
 
     d = os.path.dirname(os.path.abspath(path))
     if d not in (os.path.abspath(_MDLLIB), os.path.abspath(mudbug._MUDBUG)):
@@ -566,7 +566,7 @@ def _autoload_1(interp, name, check=None):
     # is the era's home for them too -- MPROG; is on npck's default
     # L-SEARCH-PATH, as ["DSK" "MPROG" ">"].  Searching it means a checkout
     # with no library BUILT still finds them.
-    from .subrs.system import _MDLLIB, _MPROG
+    from .subrs.channels import _MDLLIB, _MPROG
 
     for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG, _MDLLIB, _MPROG]:
         for base in bases:

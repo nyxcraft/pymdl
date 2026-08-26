@@ -867,7 +867,7 @@ def s_channel(interp, args):
     group name and output spec this way) -- but no file is touched."""
     import os
 
-    from .system import _candidate_paths, _channel, _set_channel_names
+    from .channels import _candidate_paths, _channel, _set_channel_names
 
     ch = _channel(0)
     if args and isinstance(args[0], T.String):
@@ -886,7 +886,7 @@ def _save_path(interp, args):
     extension; pymdl-native pickle, not a PDP-10 address-space image (ch11.6)."""
     if getattr(interp, "_file_root", None) is None:
         return None
-    from .system import _candidate_paths
+    from .channels import _candidate_paths
 
     cands = _candidate_paths(interp, args)
     if not cands:

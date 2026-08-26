@@ -1050,8 +1050,8 @@ def test_nbin_write_round_trip(tmp_path):
     # MOVEI B,42 / JRST FINIS -- executed by the in-process machine on call.
     import io as _io
 
+    from pymdl.subrs.channels import s_close
     from pymdl.subrs.io import s_print
-    from pymdl.subrs.system import s_close
 
     ip = pymdl.new_interpreter()
     ip.out = _io.StringIO()

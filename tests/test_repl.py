@@ -136,7 +136,7 @@ def test_echopair_routes_line_editing_echo():
     import io as _io
 
     from pymdl.repl import _echo
-    from pymdl.subrs.system import _channel
+    from pymdl.subrs.channels import _channel
 
     i = pymdl.new_interpreter()
     assert unparse(pymdl.evaluate_str("<==? <ECHOPAIR ,INCHAN ,OUTCHAN> ,INCHAN>", i)) == "T"

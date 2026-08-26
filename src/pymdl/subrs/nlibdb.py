@@ -231,8 +231,8 @@ def s_datfile_load(interp, args):
     know the package."""
     from .. import eval as _ev
     from .builtins2 import s_access
+    from .channels import s_open
     from .io import s_read
-    from .system import s_open
 
     pkg = args[0]
     lib = args[1] if len(args) > 1 else T.String("LIBMUD NLIB")
@@ -267,7 +267,7 @@ def s_datfile_load(interp, args):
                 pass
     finally:
         interp.unbind("NO-LOAD")
-        from .system import s_close
+        from .channels import s_close
 
         s_close(interp, [ch])
     return pkg
@@ -300,7 +300,7 @@ def fixup_record(interp, name):
     Returns a UVECTOR starting at the release word, or None."""
     import os
 
-    from .system import _candidate_paths
+    from .channels import _candidate_paths
 
     path = next(
         (
@@ -341,7 +341,7 @@ def s_sav_block(interp, args):
     #CODE UVECTOR for UNASSM, or #FALSE if the name is not there."""
     import os
 
-    from .system import _candidate_paths
+    from .channels import _candidate_paths
 
     name = args[0].value if args and isinstance(args[0], T.String) else ""
     spec = [a for a in args[1:] if isinstance(a, T.String)]
@@ -749,7 +749,7 @@ def _squoze_table(interp):
     lets UNASSM and the assembler resolve interpreter symbols)."""
     import os
 
-    from .system import _candidate_paths
+    from .channels import _candidate_paths
 
     path = next(
         (

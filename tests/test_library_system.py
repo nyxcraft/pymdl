@@ -279,7 +279,7 @@ def test_one_library_under_both_names_and_the_era_database_as_era_material():
     import os as _os
 
     from pymdl import types as T
-    from pymdl.subrs.system import _candidate_paths
+    from pymdl.subrs.channels import _candidate_paths
 
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()

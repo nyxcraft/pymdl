@@ -558,7 +558,7 @@ def s_fload(interp, args):
     import os
 
     from ..reader import Reader
-    from .system import _candidate_paths
+    from .channels import _candidate_paths
 
     paths = _candidate_paths(interp, args)
     path = next((p for p in paths if os.path.isfile(p)), None)
@@ -585,8 +585,8 @@ def s_fload(interp, args):
     # 11.7.2: FLOAD reads through a CHANNEL open on the file, bound as
     # .INCHAN while it loads -- so the file's own <PUT .INCHAN 18 8> makes
     # its later FIXes octal (the 55), and .INCHAN answers a CHANNEL there
+    from .channels import _channel, _set_channel_names
     from .io import chan_radix
-    from .system import _channel, _set_channel_names
 
     ch = _channel()
     ch.set(1, T.Fix(1))

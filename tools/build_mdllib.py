@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import pymdl
 from pymdl.mudbug import _MUDBUG, _PRE_CLEAR, TOOLS, load_tool
-from pymdl.subrs.system import _MPROG
+from pymdl.subrs.channels import _MPROG
 
 # the library system itself never goes in its own library: NLIB/NLUP load
 # through the careful tool loader (personality pre-setup), NEWLF declares no

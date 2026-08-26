@@ -232,7 +232,7 @@ def _new_core_interpreter():
     # MDL's listener also binds OUTCHAN as an LVAL (the current output channel);
     # debug tools like b.1 (BIBLE) capture `(OUTCHAN .OUTCHAN)`, and COLUMN reads
     # `<14 .OUTCHAN>`, so give it a real CHANNEL with enough slots.
-    from pymdl.subrs.system import _channel
+    from pymdl.subrs.channels import _channel
 
     interp.set_lval("OUTCHAN", _channel())
     interp.setg(
