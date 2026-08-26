@@ -3154,6 +3154,33 @@ def test_ch18_octal_sign_extension_and_overflow():
         ev("<* 1000000 1000000>")  # 10^12 > 2^35-1
 
 
+def test_ch11_reset_empties_the_peeked_character():
+    # docs/mdl/11-input-output.md 11.7.7: for an input CHANNEL, resetting means
+    # "emptying all input buffers".  pymdl keeps exactly one such buffer -- the
+    # character <NEXTCHR> peeked and did not consume -- and it used to survive
+    # a RESET, so <NEXTCHR> <RESET> <READCHR> replayed the peeked character
+    # instead of reading the reset channel.  An INT channel was worse: RESET
+    # returned before touching anything at all.
+    #
+    # The terminal half of that same sentence is NOT implemented and cannot be
+    # tested here: the era queued whole typed-ahead lines in the channel's
+    # EXBUFR for DRESET to discard, while pymdl reads on demand and never
+    # holds a line it was not asked for.  See s_reset's docstring.
+    ip = new_interpreter()
+
+    def ev(s):
+        return unparse(evaluate(ip, read(s)))
+
+    ev("<SET CS (!\\A !\\B)>")
+    ev("""<DEFINE FEED ()
+            <COND (<EMPTY? .CS> <CHTYPE *777777000003* CHARACTER>)
+                  (T <1 <PROG ((C .CS)) <SET CS <REST .CS>> .C>>)>>""")
+    ev('<SET IC <OPEN "READ" "INT" ,FEED>>')
+    assert ev("<NEXTCHR .IC>") == "!\\A"  # peeked, not consumed
+    ev("<RESET .IC>")
+    assert ev("<READCHR .IC>") == "!\\B"  # discarded, not replayed
+
+
 def test_ch11_int_channels_binary_order_reset(tmp_path):
     # docs/mdl/11-io.md -- 11.9 INT channels (char-source/sink functions and the
     # -1||^C EOF signal), 11.4 buffer-first READB/PRINTB (Zork's sr.mud does

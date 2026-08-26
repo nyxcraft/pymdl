@@ -43,10 +43,35 @@ def s_reset(interp, args):
     prior output unless the mode is "PRINTO" (which re-seeds from the file); an
     unopened CHANNEL (from the CHANNEL SUBR) opens for the first time.  A
     failed opening returns OPEN's #FALSE (reason file-spec status).  The TTY
-    and INT/STY/NET channels have nothing to re-open and just rewind."""
+    and INT/STY/NET channels have nothing to re-open and just rewind.
+
+    11.7.7 also says that for an INPUT channel resetting means "emptying all
+    input buffers", and pymdl has one such buffer: the character <NEXTCHR>
+    peeked and did not consume.  It survived a RESET, so <NEXTCHR> then
+    <RESET> then <READCHR> handed back the peeked character instead of the
+    reset channel's first one -- and for an INT/STY/NET channel this SUBR
+    returned before touching anything at all.
+
+    The terminal is the other half of that sentence and pymdl does not
+    implement it.  The era read ahead: at interrupt level INCHAR built each
+    finished line and appended it to the channel's EXBUFR, so a queue of
+    typed-ahead lines existed for DRESET to throw away (it SETZMs the slot).
+    pymdl reads on demand, a character at a time, and never holds a completed
+    line it was not asked for -- so there is no queue here and RESET has
+    nothing to discard.  The divergence that leaves is real and worth naming:
+    a program driven from a pipe or a script will run commands the era would
+    have dropped, because the era discarded what had ALREADY ARRIVED and
+    pymdl never took it off the terminal in the first place.  1977 Zork
+    relies on this -- it RESETs before every prompt precisely so that moves
+    typed blind are not queued.  Closing it means deciding that RESET may
+    discard input that is merely readable, which is a change to how pymdl
+    treats its input as a whole, not a change to this SUBR."""
     ch = args[0] if args else None
     if getattr(ch, "type_name", "") != "CHANNEL":
         return ch if ch is not None else T.False_()
+    # "emptying all input buffers" (11.7.7), before any early return below
+    if getattr(ch, "_int_peek", None) is not None:
+        ch._int_peek = None
     if getattr(ch, "_era_store", None) is not None:
         ch._wordpos = 0  # the word store stays live (nlup's
         return ch  # GROW-ALLOC RESETs around a PRINTB)
