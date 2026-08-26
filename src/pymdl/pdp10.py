@@ -225,322 +225,385 @@ class Machine:
 
     # -- instruction dispatch -------------------------------------------------
     def exec_op(self, op, ac, e):
+        """Dispatch one instruction to its family handler.
+
+        This was a 317-line if/elif chain of 83 comparisons, so every
+        instruction averaged ~40 tests to find its handler.  The families are
+        DISJOINT -- 35 handlers claiming 309 of the 512 opcodes with zero
+        overlap, verified by evaluating each test over the whole opcode space
+        -- so a table is exactly equivalent to the chain and cannot reorder
+        anything.  The win is readability first: each family is now a named
+        method you can find by octal opcode, the way a PDP-10 reference is
+        indexed.
+        """
+        # the UUO trap is the one test that is NOT pure opcode dispatch: it
+        # depends on whether a UUO handler is installed, so it stays a guard.
+        if 1 <= op <= 63 and self.uuo is not None:
+            return self._op_uuo(op, ac, e)
+        h = _OP_DISPATCH.get(op)
+        if h is not None:
+            return h(self, op, ac, e)
+        raise UnimplementedInstruction("opcode %03o not implemented" % op)
+
+    # full-word move class: 200-217 (MOVE/MOVS/MOVN/MOVM x -/I/M/S).
+    # Basic/immediate transform C(E)/0,,E into AC; to-memory (M) writes
+    # the transform of C(AC); self (S) transforms C(E) in place.
+    def _op_200_217(self, op, ac, e):
         A = self.ac
+        fam, var = (op >> 2) & 3, op & 3
 
-        # full-word move class: 200-217 (MOVE/MOVS/MOVN/MOVM x -/I/M/S).
-        # Basic/immediate transform C(E)/0,,E into AC; to-memory (M) writes
-        # the transform of C(AC); self (S) transforms C(E) in place.
-        if 0o200 <= op <= 0o217:
-            fam, var = (op >> 2) & 3, op & 3
+        def _xf(w):
+            if fam == 1:
+                return _swap(w)
+            if fam == 2:
+                return _word(-_sgn(w))
+            if fam == 3:
+                return _word(abs(_sgn(w)))
+            return w
 
-            def _xf(w):
-                if fam == 1:
-                    return _swap(w)
-                if fam == 2:
-                    return _word(-_sgn(w))
-                if fam == 3:
-                    return _word(abs(_sgn(w)))
-                return w
+        if var == 0:
+            A[ac] = _xf(self.rd(e))
+        elif var == 1:
+            A[ac] = _xf(e & W18)
+        elif var == 2:
+            self.wr(e, _xf(A[ac]))
+        else:
+            w = _xf(self.rd(e))
+            self.wr(e, w)
+            if ac:
+                A[ac] = w
+        return
 
-            if var == 0:
-                A[ac] = _xf(self.rd(e))
-            elif var == 1:
-                A[ac] = _xf(e & W18)
-            elif var == 2:
-                self.wr(e, _xf(A[ac]))
-            else:
-                w = _xf(self.rd(e))
-                self.wr(e, w)
-                if ac:
-                    A[ac] = w
-            return
-
-        # halfword class: 500-577
-        if 0o500 <= op <= 0o577:
-            n = op - 0o500
-            dest_right = bool(n & 0o40)
-            src_right = dest_right ^ bool(n & 0o04)
-            mode = (n >> 3) & 3
-            var = n & 3
-            if var == 2:  # to-memory: source is AC
-                srcw, dst = A[ac], self.rd(e)
-            elif var == 1:  # immediate: source word 0,,E
-                srcw, dst = e & W18, A[ac]
-            else:
-                srcw, dst = self.rd(e), A[ac]
-            half = (srcw & W18) if src_right else (srcw >> 18)
-            if mode == 1:
-                other = 0
-            elif mode == 2:
-                other = W18
-            elif mode == 3:
-                other = W18 if half & 0o400000 else 0
-            else:
-                other = (dst >> 18) if dest_right else (dst & W18)
-            new = ((other << 18) | half) if dest_right else ((half << 18) | other)
-            if var == 2:
-                self.wr(e, new)
-            elif var == 3:
-                self.wr(e, new)
-                if ac:
-                    A[ac] = new
-            else:
+    # halfword class: 500-577
+    def _op_500_577(self, op, ac, e):
+        A = self.ac
+        n = op - 0o500
+        dest_right = bool(n & 0o40)
+        src_right = dest_right ^ bool(n & 0o04)
+        mode = (n >> 3) & 3
+        var = n & 3
+        if var == 2:  # to-memory: source is AC
+            srcw, dst = A[ac], self.rd(e)
+        elif var == 1:  # immediate: source word 0,,E
+            srcw, dst = e & W18, A[ac]
+        else:
+            srcw, dst = self.rd(e), A[ac]
+        half = (srcw & W18) if src_right else (srcw >> 18)
+        if mode == 1:
+            other = 0
+        elif mode == 2:
+            other = W18
+        elif mode == 3:
+            other = W18 if half & 0o400000 else 0
+        else:
+            other = (dst >> 18) if dest_right else (dst & W18)
+        new = ((other << 18) | half) if dest_right else ((half << 18) | other)
+        if var == 2:
+            self.wr(e, new)
+        elif var == 3:
+            self.wr(e, new)
+            if ac:
                 A[ac] = new
-            return
+        else:
+            A[ac] = new
+        return
 
-        # boolean class: 400-477 (16 functions x -/I/M/B).  fn bit k is the
-        # output for inputs (a,m) = (k>>1, k&1), so the word-level result is
-        # the OR of the four input-pattern masks the function selects.
-        if 0o400 <= op <= 0o477:
-            fn, var = (op - 0o400) >> 2, op & 3
-            a = A[ac]
-            m = (e & W18) if var == 1 else self.rd(e)
-            na, nm = ~a & W36, ~m & W36
-            r = 0
-            if fn & 1:
-                r |= a & m  # AND is fn 1
-            if fn & 2:
-                r |= na & m  # ANDCA is fn 2
-            if fn & 4:
-                r |= a & nm  # ANDCM is fn 4
-            if fn & 8:
-                r |= na & nm  # ANDCB is fn 8
-            if var in (0, 1):
-                A[ac] = r
-            elif var == 2:
-                self.wr(e, r)
-            else:
-                self.wr(e, r)
-                if ac:
-                    A[ac] = r
-            return
-
-        # test class: 600-677
-        if 0o600 <= op <= 0o677:
-            n = op - 0o600
-            left = bool(n & 1)
-            memsrc = bool(n & 0o10)
-            skipmode = (n >> 1) & 3
-            modify = (n >> 4) & 3
-            if memsrc:
-                mask = self.rd(e)
-                if left:  # S: swapped
-                    mask = _swap(mask)
-            else:
-                mask = (e & W18) << 18 if left else (e & W18)
-            a = A[ac]
-            masked = a & mask
-            if modify == 1:
-                A[ac] = a & ~mask & W36
-            elif modify == 2:
-                A[ac] = a ^ mask
-            elif modify == 3:
-                A[ac] = a | mask
-            if (skipmode == 1 and masked == 0) or skipmode == 2 or (skipmode == 3 and masked != 0):
-                self.pc = (self.pc + 1) & W18
-            return
-
-        # arithmetic
-        if 0o270 <= op <= 0o273:  # ADD/ADDI/ADDM/ADDB
-            m = (e & W18) if op == 0o271 else self.rd(e)
-            r = _word(A[ac] + m)
-            if op in (0o270, 0o271):
-                A[ac] = r
-            elif op == 0o272:
-                self.wr(e, r)
-            else:
-                self.wr(e, r)
-                A[ac] = r
-            return
-        if 0o274 <= op <= 0o277:  # SUB/SUBI/SUBM/SUBB
-            m = (e & W18) if op == 0o275 else self.rd(e)
-            if op == 0o276:  # SUBM: C(E) <- C(AC) - C(E)
-                self.wr(e, _word(A[ac] - self.rd(e)))
-                return
-            r = _word(A[ac] - m)
-            if op == 0o277:
-                self.wr(e, r)
+    # boolean class: 400-477 (16 functions x -/I/M/B).  fn bit k is the
+    # output for inputs (a,m) = (k>>1, k&1), so the word-level result is
+    # the OR of the four input-pattern masks the function selects.
+    def _op_400_477(self, op, ac, e):
+        A = self.ac
+        fn, var = (op - 0o400) >> 2, op & 3
+        a = A[ac]
+        m = (e & W18) if var == 1 else self.rd(e)
+        na, nm = ~a & W36, ~m & W36
+        r = 0
+        if fn & 1:
+            r |= a & m  # AND is fn 1
+        if fn & 2:
+            r |= na & m  # ANDCA is fn 2
+        if fn & 4:
+            r |= a & nm  # ANDCM is fn 4
+        if fn & 8:
+            r |= na & nm  # ANDCB is fn 8
+        if var in (0, 1):
             A[ac] = r
-            return
-        if 0o220 <= op <= 0o223:  # IMUL/IMULI/IMULM/IMULB
-            m = _sgn(e & W18) if op == 0o221 else _sgn(self.rd(e))
-            r = _word(_sgn(A[ac]) * m)
-            if op in (0o220, 0o221):
+        elif var == 2:
+            self.wr(e, r)
+        else:
+            self.wr(e, r)
+            if ac:
                 A[ac] = r
-            elif op == 0o222:
-                self.wr(e, r)
-            else:
-                self.wr(e, r)
-                A[ac] = r
-            return
-        if 0o230 <= op <= 0o233:  # IDIV/IDIVI/IDIVM/IDIVB
-            m = _sgn(e & W18) if op == 0o231 else _sgn(self.rd(e))
-            if m == 0:
-                raise MDLError("PDP-10 division by zero (PC=%o)" % self.pc)
-            a = _sgn(A[ac])
-            q = abs(a) // abs(m)  # truncate toward zero
-            if (a < 0) != (m < 0):
-                q = -q
-            r = a - q * m
-            if op in (0o230, 0o231):
-                A[ac] = _word(q)
-                A[(ac + 1) & 0o17] = _word(r)
-            elif op == 0o232:
-                self.wr(e, _word(q))
-            else:
-                self.wr(e, _word(q))
-                A[ac] = _word(q)
-                A[(ac + 1) & 0o17] = _word(r)
-            return
+        return
 
-        if op == 0o243:  # JFFO
-            a = A[ac]
-            if a == 0:
-                A[(ac + 1) & 0o17] = 0
-            else:
-                A[(ac + 1) & 0o17] = 35 - a.bit_length() + 1
-                self.jump(e)
-            return
+    # test class: 600-677
+    def _op_600_677(self, op, ac, e):
+        A = self.ac
+        n = op - 0o600
+        left = bool(n & 1)
+        memsrc = bool(n & 0o10)
+        skipmode = (n >> 1) & 3
+        modify = (n >> 4) & 3
+        if memsrc:
+            mask = self.rd(e)
+            if left:  # S: swapped
+                mask = _swap(mask)
+        else:
+            mask = (e & W18) << 18 if left else (e & W18)
+        a = A[ac]
+        masked = a & mask
+        if modify == 1:
+            A[ac] = a & ~mask & W36
+        elif modify == 2:
+            A[ac] = a ^ mask
+        elif modify == 3:
+            A[ac] = a | mask
+        if (skipmode == 1 and masked == 0) or skipmode == 2 or (skipmode == 3 and masked != 0):
+            self.pc = (self.pc + 1) & W18
+        return
 
-        # shifts / rotates (E is a signed 18-bit count, mod 256 like the KA)
-        if op in (0o240, 0o241, 0o242):
-            cnt = e - (1 << 18) if e & 0o400000 else e
-            a = A[ac]
-            if op == 0o241:  # ROT (cyclic: count mod 36)
-                c = cnt % 36
-                A[ac] = ((a << c) | (a >> (36 - c))) & W36 if c else a
-            elif op == 0o242:  # LSH
-                cnt = max(-72, min(72, cnt))
-                A[ac] = _word(a << cnt) if cnt >= 0 else (a >> -cnt)
-            else:  # ASH (arithmetic, sign held)
-                cnt = max(-72, min(72, cnt))
-                s = _sgn(a)
-                A[ac] = _word(s * (1 << cnt)) if cnt >= 0 else _word(s >> -cnt)
-            return
+    # arithmetic
+    def _op_270_273(self, op, ac, e):
+        A = self.ac
+        m = (e & W18) if op == 0o271 else self.rd(e)
+        r = _word(A[ac] + m)
+        if op in (0o270, 0o271):
+            A[ac] = r
+        elif op == 0o272:
+            self.wr(e, r)
+        else:
+            self.wr(e, r)
+            A[ac] = r
+        return
 
-        # compares / skips / jumps-with-count
-        if 0o300 <= op <= 0o317:  # CAI-- / CAM--
-            m = (e & W18) if op <= 0o307 else self.rd(e)
-            self._skip_if(op & 7, _sgn(A[ac]) - _sgn(m))
+    def _op_274_277(self, op, ac, e):
+        A = self.ac
+        m = (e & W18) if op == 0o275 else self.rd(e)
+        if op == 0o276:  # SUBM: C(E) <- C(AC) - C(E)
+            self.wr(e, _word(A[ac] - self.rd(e)))
             return
-        if 0o330 <= op <= 0o337:  # SKIP--
-            m = self.rd(e)
-            if ac:
-                A[ac] = m
-            self._skip_if(op & 7, _sgn(m))
-            return
-        if 0o340 <= op <= 0o347:  # AOJ--
-            A[ac] = _word(A[ac] + 1)
-            self._jump_if(op & 7, _sgn(A[ac]), e)
-            return
-        if 0o360 <= op <= 0o367:  # SOJ--
-            A[ac] = _word(A[ac] - 1)
-            self._jump_if(op & 7, _sgn(A[ac]), e)
-            return
-        if 0o350 <= op <= 0o357:  # AOS--
-            m = _word(self.rd(e) + 1)
-            self.wr(e, m)
-            if ac:
-                A[ac] = m
-            self._skip_if(op & 7, _sgn(m))
-            return
-        if 0o370 <= op <= 0o377:  # SOS--
-            m = _word(self.rd(e) - 1)
-            self.wr(e, m)
-            if ac:
-                A[ac] = m
-            self._skip_if(op & 7, _sgn(m))
-            return
-        if 0o320 <= op <= 0o327:  # JUMP--
-            self._jump_if(op & 7, _sgn(A[ac]), e)
-            return
+        r = _word(A[ac] - m)
+        if op == 0o277:
+            self.wr(e, r)
+        A[ac] = r
+        return
 
-        if op == 0o252:  # AOBJP
-            A[ac] = _word(A[ac] + 0o000001000001)
-            if not A[ac] & (1 << 35):
-                self.jump(e)
-            return
-        if op == 0o253:  # AOBJN
-            A[ac] = _word(A[ac] + 0o000001000001)
-            if A[ac] & (1 << 35):
-                self.jump(e)
-            return
+    def _op_220_223(self, op, ac, e):
+        A = self.ac
+        m = _sgn(e & W18) if op == 0o221 else _sgn(self.rd(e))
+        r = _word(_sgn(A[ac]) * m)
+        if op in (0o220, 0o221):
+            A[ac] = r
+        elif op == 0o222:
+            self.wr(e, r)
+        else:
+            self.wr(e, r)
+            A[ac] = r
+        return
 
-        if op == 0o254:  # JRST (AC bits: 4 = HALT)
-            if ac & 4:
-                raise Halt("HALT")
+    def _op_230_233(self, op, ac, e):
+        A = self.ac
+        m = _sgn(e & W18) if op == 0o231 else _sgn(self.rd(e))
+        if m == 0:
+            raise MDLError("PDP-10 division by zero (PC=%o)" % self.pc)
+        a = _sgn(A[ac])
+        q = abs(a) // abs(m)  # truncate toward zero
+        if (a < 0) != (m < 0):
+            q = -q
+        r = a - q * m
+        if op in (0o230, 0o231):
+            A[ac] = _word(q)
+            A[(ac + 1) & 0o17] = _word(r)
+        elif op == 0o232:
+            self.wr(e, _word(q))
+        else:
+            self.wr(e, _word(q))
+            A[ac] = _word(q)
+            A[(ac + 1) & 0o17] = _word(r)
+        return
+
+    def _op_243(self, op, ac, e):
+        A = self.ac
+        a = A[ac]
+        if a == 0:
+            A[(ac + 1) & 0o17] = 0
+        else:
+            A[(ac + 1) & 0o17] = 35 - a.bit_length() + 1
             self.jump(e)
-            return
-        if op == 0o255:  # JFCL: no flags here -> no-op
-            return
-        if op == 0o256:  # XCT
-            save = self.pc
-            w = self.rd(e)
-            self.pc = save
-            self.exec_op(
-                (w >> 27) & 0o777,
-                (w >> 23) & 0o17,
-                self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18),
-            )
-            return
-        if op == 0o260:  # PUSHJ
-            self._push(ac, self.pc & W18)
+        return
+
+    # shifts / rotates (E is a signed 18-bit count, mod 256 like the KA)
+    def _op_240_242(self, op, ac, e):
+        A = self.ac
+        cnt = e - (1 << 18) if e & 0o400000 else e
+        a = A[ac]
+        if op == 0o241:  # ROT (cyclic: count mod 36)
+            c = cnt % 36
+            A[ac] = ((a << c) | (a >> (36 - c))) & W36 if c else a
+        elif op == 0o242:  # LSH
+            cnt = max(-72, min(72, cnt))
+            A[ac] = _word(a << cnt) if cnt >= 0 else (a >> -cnt)
+        else:  # ASH (arithmetic, sign held)
+            cnt = max(-72, min(72, cnt))
+            s = _sgn(a)
+            A[ac] = _word(s * (1 << cnt)) if cnt >= 0 else _word(s >> -cnt)
+        return
+
+    # compares / skips / jumps-with-count
+    def _op_300_317(self, op, ac, e):
+        A = self.ac
+        m = (e & W18) if op <= 0o307 else self.rd(e)
+        self._skip_if(op & 7, _sgn(A[ac]) - _sgn(m))
+        return
+
+    def _op_330_337(self, op, ac, e):
+        A = self.ac
+        m = self.rd(e)
+        if ac:
+            A[ac] = m
+        self._skip_if(op & 7, _sgn(m))
+        return
+
+    def _op_340_347(self, op, ac, e):
+        A = self.ac
+        A[ac] = _word(A[ac] + 1)
+        self._jump_if(op & 7, _sgn(A[ac]), e)
+        return
+
+    def _op_360_367(self, op, ac, e):
+        A = self.ac
+        A[ac] = _word(A[ac] - 1)
+        self._jump_if(op & 7, _sgn(A[ac]), e)
+        return
+
+    def _op_350_357(self, op, ac, e):
+        A = self.ac
+        m = _word(self.rd(e) + 1)
+        self.wr(e, m)
+        if ac:
+            A[ac] = m
+        self._skip_if(op & 7, _sgn(m))
+        return
+
+    def _op_370_377(self, op, ac, e):
+        A = self.ac
+        m = _word(self.rd(e) - 1)
+        self.wr(e, m)
+        if ac:
+            A[ac] = m
+        self._skip_if(op & 7, _sgn(m))
+        return
+
+    def _op_320_327(self, op, ac, e):
+        A = self.ac
+        self._jump_if(op & 7, _sgn(A[ac]), e)
+        return
+
+    def _op_252(self, op, ac, e):
+        A = self.ac
+        A[ac] = _word(A[ac] + 0o000001000001)
+        if not A[ac] & (1 << 35):
             self.jump(e)
-            return
-        if op == 0o261:  # PUSH
-            self._push(ac, self.rd(e))
-            return
-        if op == 0o262:  # POP
-            self.wr(e, self._pop(ac))
-            return
-        if op == 0o263:  # POPJ
-            self.jump(self._pop(ac) & W18)
-            return
-        if op == 0o265:  # JSP
-            A[ac] = self.pc & W18
+        return
+
+    def _op_253(self, op, ac, e):
+        A = self.ac
+        A[ac] = _word(A[ac] + 0o000001000001)
+        if A[ac] & (1 << 35):
             self.jump(e)
-            return
+        return
 
-        # byte instructions
-        if op == 0o133:  # IBP
-            self.wr(e, self._bp_incr(self.rd(e)))
-            return
-        if op == 0o134:  # ILDB
-            bp = self._bp_incr(self.rd(e))
-            self.wr(e, bp)
-            A[ac] = self._bp_load(bp)
-            return
-        if op == 0o135:  # LDB
-            A[ac] = self._bp_load(self.rd(e))
-            return
-        if op == 0o136:  # IDPB
-            bp = self._bp_incr(self.rd(e))
-            self.wr(e, bp)
-            self._bp_deposit(bp, A[ac])
-            return
-        if op == 0o137:  # DPB
-            self._bp_deposit(self.rd(e), A[ac])
-            return
+    def _op_254(self, op, ac, e):
+        if ac & 4:
+            raise Halt("HALT")
+        self.jump(e)
+        return
 
-        if op == 0o250:  # EXCH
-            A[ac], m = self.rd(e), A[ac]
-            self.wr(e, m)
-            return
-        if op == 0o251:  # BLT
-            src, dst = A[ac] >> 18, A[ac] & W18
-            while True:
-                self.wr(dst, self.rd(src))
-                if dst >= e:
-                    break
-                src, dst = (src + 1) & W18, (dst + 1) & W18
-            return
+    def _op_255(self, op, ac, e):
+        return
 
-        if 0o001 <= op <= 0o077 and self.uuo is not None:
-            # the MDL UUOs (MCALL and friends) -- dispatched by the bridge
-            self.uuo(self, op, ac, e)
-            return
+    def _op_256(self, op, ac, e):
+        save = self.pc
+        w = self.rd(e)
+        self.pc = save
+        self.exec_op(
+            (w >> 27) & 0o777,
+            (w >> 23) & 0o17,
+            self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18),
+        )
+        return
 
-        raise UnimplementedInstruction(op, (self.pc - 1) & W18)
+    def _op_260(self, op, ac, e):
+        self._push(ac, self.pc & W18)
+        self.jump(e)
+        return
+
+    def _op_261(self, op, ac, e):
+        self._push(ac, self.rd(e))
+        return
+
+    def _op_262(self, op, ac, e):
+        self.wr(e, self._pop(ac))
+        return
+
+    def _op_263(self, op, ac, e):
+        self.jump(self._pop(ac) & W18)
+        return
+
+    def _op_265(self, op, ac, e):
+        A = self.ac
+        A[ac] = self.pc & W18
+        self.jump(e)
+        return
+
+    # byte instructions
+    def _op_133(self, op, ac, e):
+        self.wr(e, self._bp_incr(self.rd(e)))
+        return
+
+    def _op_134(self, op, ac, e):
+        A = self.ac
+        bp = self._bp_incr(self.rd(e))
+        self.wr(e, bp)
+        A[ac] = self._bp_load(bp)
+        return
+
+    def _op_135(self, op, ac, e):
+        A = self.ac
+        A[ac] = self._bp_load(self.rd(e))
+        return
+
+    def _op_136(self, op, ac, e):
+        A = self.ac
+        bp = self._bp_incr(self.rd(e))
+        self.wr(e, bp)
+        self._bp_deposit(bp, A[ac])
+        return
+
+    def _op_137(self, op, ac, e):
+        A = self.ac
+        self._bp_deposit(self.rd(e), A[ac])
+        return
+
+    def _op_250(self, op, ac, e):
+        A = self.ac
+        A[ac], m = self.rd(e), A[ac]
+        self.wr(e, m)
+        return
+
+    def _op_251(self, op, ac, e):
+        A = self.ac
+        src, dst = A[ac] >> 18, A[ac] & W18
+        while True:
+            self.wr(dst, self.rd(src))
+            if dst >= e:
+                break
+            src, dst = (src + 1) & W18, (dst + 1) & W18
+        return
+
+    def _op_uuo(self, op, ac, e):
+        self.uuo(self, op, ac, e)
+        return
 
     def _skip_if(self, cond, diff):
         # cond: 0 never, 1 <, 2 =, 3 <=, 4 always, 5 >=, 6 !=, 7 >
@@ -566,6 +629,49 @@ class Machine:
             or (cond == 7 and val > 0)
         ):
             self.jump(e)
+
+
+# opcode -> family handler, built from the disjoint families above.
+_OP_DISPATCH = {}
+for _ops, _nm in (
+    (range(0o200, 0o220), "_op_200_217"),
+    (range(0o500, 0o600), "_op_500_577"),
+    (range(0o400, 0o500), "_op_400_477"),
+    (range(0o600, 0o700), "_op_600_677"),
+    (range(0o270, 0o274), "_op_270_273"),
+    (range(0o274, 0o300), "_op_274_277"),
+    (range(0o220, 0o224), "_op_220_223"),
+    (range(0o230, 0o234), "_op_230_233"),
+    ((0o243,), "_op_243"),
+    (range(0o240, 0o243), "_op_240_242"),
+    (range(0o300, 0o320), "_op_300_317"),
+    (range(0o330, 0o340), "_op_330_337"),
+    (range(0o340, 0o350), "_op_340_347"),
+    (range(0o360, 0o370), "_op_360_367"),
+    (range(0o350, 0o360), "_op_350_357"),
+    (range(0o370, 0o400), "_op_370_377"),
+    (range(0o320, 0o330), "_op_320_327"),
+    ((0o252,), "_op_252"),
+    ((0o253,), "_op_253"),
+    ((0o254,), "_op_254"),
+    ((0o255,), "_op_255"),
+    ((0o256,), "_op_256"),
+    ((0o260,), "_op_260"),
+    ((0o261,), "_op_261"),
+    ((0o262,), "_op_262"),
+    ((0o263,), "_op_263"),
+    ((0o265,), "_op_265"),
+    ((0o133,), "_op_133"),
+    ((0o134,), "_op_134"),
+    ((0o135,), "_op_135"),
+    ((0o136,), "_op_136"),
+    ((0o137,), "_op_137"),
+    ((0o250,), "_op_250"),
+    ((0o251,), "_op_251"),
+):
+    for _o in _ops:
+        _OP_DISPATCH[_o] = getattr(Machine, _nm)
+del _ops, _nm, _o
 
 
 # ---------------------------------------------------------------------------
