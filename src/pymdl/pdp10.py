@@ -823,384 +823,49 @@ class _Marshal:
         """The (type-word, value-word) pair for an MDL object.  Objects the
         machine has no word rendering for become HANDLES: an allocated
         address memoized both ways, so a value that merely flows through
-        registers/stack and back into interpreter services keeps identity."""
+        registers/stack and back into interpreter services keeps identity.
+
+        One test per TYPE, in order, each handing off to the ``_pair_*`` method
+        that renders it; the tail below is the fallback that makes a handle.
+        The tests stay HERE rather than moving with their bodies -- the order
+        is load-bearing (a CHANNEL must be caught by the VECTOR test before
+        the generic tail, a PCODE before the FIX test) and reading them as one
+        list is how you can see that."""
         if getattr(obj, "type_name", None) == "PCODE":
-            # a PCODE is a CHTYPE'd word (its Python class is Fix): the Fix
-            # branch below would marshal it as a bare number, and an RSUBR
-            # vector's code slot round-trips back as Fix 0 -- eval's PCODE
-            # dispatch then cannot see it (round 86, the marshal/reflect
-            # frontier).  A typed handle keeps identity: TPCODE (census 79)
-            # over a registered heap word.
-            key = id(obj)
-            addr = self.handles.get(key)
-            if addr is None:
-                addr = self.alloc(1)
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-                self.m.wr(addr, obj.value & W36)
-            return (79 << 18), addr
+            return self._pair_pcode(obj)
         if isinstance(obj, T.String):
-            # cached by identity: an MDL STRING's length never changes (PUT
-            # replaces characters), so the words are rebuilt in place on a
-            # re-marshal.  Allocating fresh per pair() call let the boundary
-            # refresh burn the heap linearly across a compile run.
-            s = obj.value
-            nw = (len(s) + 4) // 5 or 1
-            key = id(obj)
-            addr = self.handles.get(key)
-            if addr is None:
-                addr = self.alloc(nw)
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-            for k in range(nw):
-                w = 0
-                for j, ch in enumerate(s[5 * k : 5 * k + 5]):
-                    w |= (ord(ch) & 0x7F) << _SH[j]
-                self.m.wr(addr + k, w)
-            # 440700,,addr: "before the first byte of word addr" -- the first
-            # ILDB steps P to 29 and reads char 0 from addr itself (mdlsave's
-            # decode convention, run in reverse)
-            bp = (0o44 << 30) | (0o07 << 24) | (addr & W18)
-            return (TCHSTR << 18) | len(s), bp
+            return self._pair_string(obj)
         if isinstance(obj, T.Atom) and (
             getattr(obj, "_frame", None) is not None
             or getattr(obj, "_activation", None) is not None
             or getattr(obj, "_env_frame", None) is not None
         ):
-            # a FRAME / ACTIVATION / ENVIRONMENT object (an ATOM in Python
-            # only): its identity is the frame it names, so it crosses as
-            # an identity handle under its own type code -- keyed by the
-            # atom's NAME it would come back as the bare atom, and the
-            # compiled frame printer's CFUNCT/CARGS (MUDBUG;FR&) would
-            # then be handed EVAL the atom for #FRAME EVAL.
-            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC6
-
-            key = id(obj)
-            addr = self.handles.get(key)
-            if addr is None:
-                addr = self.alloc(1)
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-            return _TMC6.get(obj.type_name, 37) << 18, addr
+            return self._pair_atom_interned(obj)
         if isinstance(obj, T.Atom):
-            # a real atom block: [value cell: 2][oblist link: 1][ASCIZ pname
-            # words] -- the TATOM value word is an AOBJN -(len),,addr, which
-            # is exactly what the era HASHER's <ADD A [3,,3]> then AOBJN
-            # over the pname counts on.
-            # keyed by VALUE (name, oblist), not id: an ATOM is one identity
-            # per oblist, and services minting transient T.Atom results
-            # (_skip_return paths) burned a fresh block per call -- 85% of
-            # the compile's heap went to duplicate atom renders.
-            key = ("ATOM", obj.name, getattr(obj, "oblist", None))
-            addr = self.handles.get(key)
-            npn = len(obj.name) // 5 + 1
-            blocklen = 3 + npn
-            if addr is None:
-                addr = self.alloc(blocklen)
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-                for k in range(0, npn):
-                    w = 0
-                    for j, ch in enumerate(obj.name[5 * k : 5 * k + 5]):
-                        w |= (ord(ch) & 0x7F) << _SH[j]
-                    self.m.wr(addr + 3 + k, w)
-            # word 2 is the OBLIST link: compiled <OBLIST? atm> reads it
-            # directly -- cup's compiled body is SKIPN B,2(atom) / JRST
-            # no-oblist / JUMPL B,direct / ADD B,C(7) / MOVE B,(B): a ZERO
-            # link answers FALSE, a NEGATIVE link is the oblist pointer
-            # ITSELF, and a POSITIVE link is an offset dereferenced through
-            # location 7.  Write a negative-left-half link over the OBLIST's
-            # handle so the JUMPL path takes it whole.  Repaired on every
-            # marshal: an atom is often rendered before its OBLIST object
-            # exists (DECLARE!-OP's first render precedes the CODING loads
-            # that create OP).
-            if self.m.rd(addr + 2) == 0:
-                interp5 = getattr(self.m, "_interp", None)
-                obls = getattr(interp5, "oblists", None) if interp5 else None
-                obname = getattr(obj, "oblist", None) or "ROOT"
-                oblobj = obls.get(obname) if obls else None
-                if oblobj is not None:
-                    vw5 = self.pair(oblobj)[1] & W18
-                    self.m.wr(addr + 2, ((-1 << 18) & W36) | vw5)
-                    self.pending_links.pop(key, None)
-                else:
-                    # still unresolvable: the boundary sweeps THIS list, not
-                    # every handle (10k+ probes per entry was measurable)
-                    self.pending_links[key] = addr
-            return (TATOM << 18), _word((-blocklen) << 18) | addr
+            return self._pair_atom(obj)
         if isinstance(obj, T.Vector) and (
             obj.type_name in ("VECTOR", "TUPLE", "CHANNEL")
             or (getattr(obj, "primtype", None) == "VECTOR" and getattr(self.m, "_deep", False))
         ):
-            # NEWTYPE vectors get the real layout only under _deep_newtypes
-            # (the fbin configuration, where compiled code reads their slots
-            # directly -- round 82).  Rendering every node graph per call is
-            # prohibitive for configurations that never read the slots; the
-            # durable answer is a persistent machine with a shared heap, the
-            # era's own model, recorded as the next architectural step.
-            # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
-            # element writes reflect back after the run, and a returned
-            # mid-vector AOBJN unmarshals as a view of the original.
-            #
-            # A TUPLE gets the same layout, and must: a TUPLE *is* an argument
-            # block of pairs, and compiled code walks it inline.  Rendered as a
-            # one-word handle instead, COMCOD's <DEFINE ADDRESS:C ("TUPLE" T)
-            # <CHTYPE (!.T) ADDRESS:C>> splices nothing and every instruction
-            # the assembler builds through it loses its address part.
-            key = id(obj)
-            addr = self.handles.get(key)
-            items = list(obj.items)
-            n = len(items)
-            if addr is None:
-                # era vector = elements + TWO DOPE WORDS (appendix 1):
-                # [400000(vector)|40000(bit),,grow][length-incl-dope,,gc].
-                # They are load-bearing: CUP threads its entry-relocation
-                # list through an EMPTY #RSUBR-ENTRY []'s dope words (writes
-                # a next link into word 0 and reads word pairs as cells) --
-                # without them the walk ran into the next heap object and
-                # the code list went circular.
-                addr = self.alloc(2 * n + 2)
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-                for k, el in enumerate(items):
-                    tw, vw = self.pair(el)
-                    self.m.wr(addr + 2 * k, tw)
-                    self.m.wr(addr + 2 * k + 1, vw)
-                self.m.wr(addr + 2 * n, _word(0o440000 << 18))
-                self.m.wr(addr + 2 * n + 1, _word((2 * n + 2) << 18))
-                self.vecs.append((addr, n, obj))
-                self.vec_gen.append(_vec_reach(obj))
-                vi = len(self.vecs) - 1
-                for a in range(addr, addr + 2 * n):
-                    self.owner[a] = ("vec", vi)
-            # the census's own codes: TVEC for a plain VECTOR, TARGS for a
-            # TUPLE, and the SESSION code for a vector-primtype NEWTYPE --
-            # era-compiled code reads such objects' slots DIRECTLY (PASS1's
-            # NODE-TYPE fetch is MOVE C,1(A) on the NODE's AOBJN), so an
-            # opaque handle puts garbage where a slot belongs.  Round 50's
-            # TUPLE lesson, generalized.
-            tn3 = obj.type_name
-            if tn3 == "VECTOR":
-                tcode = 21
-            elif tn3 == "TUPLE":
-                tcode = 34
-            else:
-                interp3 = getattr(self.m, "_interp", None)
-                sess3 = getattr(interp3, "_type_codes", {}) if interp3 else {}
-                from .subrs.spec_subrs import _TYPMAK_CODE as _TMC3
-
-                tcode = sess3.get(tn3) or _TMC3.get(tn3) or _TYPE_CODES.get(tn3) or 21
-            return (tcode << 18), _word((-2 * n) << 18) | addr
+            return self._pair_vector(obj)
         if isinstance(obj, T._Seq) and obj.primtype == "LIST":
-            # real list cells: [eltype,,next][value] per node, TDEFER
-            # indirection for elements whose type word carries data in its
-            # right half (strings) -- compiled code walks these inline
-            # (HRRZ next / MOVE 1(cell)).  Read-only rendering: identity is
-            # preserved on the way back through the cell map.
-            key = id(obj)
-            addr = self.handles.get(key)
-            # the SESSION code first: a LIST-primtype NEWTYPE (the
-            # compiler's DATUM, ADDRESS:C, OFFPTR...) must keep its own
-            # code or every compiled TYPE? dispatch on it falls through
-            # (round 86: comcod's ADDR:VALUE1 "BAD ADDRESS" on a
-            # round-tripped address object) -- same chain the
-            # uvector branch above uses
-            interp2 = getattr(self.m, "_interp", None)
-            sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
-            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC2
-
-            code = (
-                sess2.get(obj.type_name)
-                or _TMC2.get(obj.type_name)
-                or _TYPE_CODES.get(obj.type_name)
-                or 11
-            )  # TLIST
-            if isinstance(obj, T.False_):
-                code = TFALSE
-            elif obj.type_name == "FORM":
-                code = 12
-            if addr is not None:
-                return (code << 18), addr
-            items = list(obj.items)
-            n = len(items)
-            if n == 0:
-                return (code << 18), 0
-            # per-NODE cells: every cons cell of the chain gets ONE machine
-            # image, keyed by node identity, so a REST tail marshals to the
-            # SAME address the parent chain's walk reaches -- compiled CAME
-            # on list tails is address equality, the era's own semantics
-            # (CODGEN's STACK:L walks .STK toward a tail stored in ADDR-SYM;
-            # a separately-rendered tail never compares equal and the walk
-            # RESTs off the end into CERR2).  Rendering node-by-node also
-            # unifies chains shared through PUTREST in either render order.
-            node = obj
-            head_addr = 0
-            prev = None
-            for k in range(n):
-                naddr = (
-                    self.handles.get(id(node)) if (node is not None and node is not obj) else None
-                )
-                if naddr is not None:  # tail already rendered: link it
-                    if prev is not None:
-                        self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | naddr)
-                        self.m._cell_w0[prev] = self.m.rd(prev)
-                    else:
-                        head_addr = naddr
-                    break
-                here = self.alloc(2)
-                if node is not None:
-                    self.handles[id(node)] = here
-                    self.m._objects[here] = node
-                if prev is None:
-                    head_addr = here
-                else:
-                    self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | here)
-                    self.m._cell_w0[prev] = self.m.rd(prev)
-                tw, vw = self.pair(items[k])
-                if tw & W18:
-                    blk = self.alloc(2)
-                    self.m.wr(blk, tw)
-                    self.m.wr(blk + 1, vw)
-                    self.m.wr(here, (18 << 18))  # TDEFER
-                    self.m.wr(here + 1, blk)
-                else:
-                    self.m.wr(here, (tw & ~W18 & W36))
-                    self.m.wr(here + 1, vw)
-                self.m._list_cells[here] = (obj, k)
-                self.m._cell_w0[here] = self.m.rd(here)  # to detect splices
-                prev = here
-                nxt_node = node._rest() if hasattr(node, "_rest") else None
-                node = nxt_node
-            self.handles[key] = head_addr
-            return (code << 18), head_addr
+            return self._pair_list(obj)
         if isinstance(obj, T.Uvector) and obj.type_name == "UVECTOR":
-            # a uniform vector: AOBJN pointer -(n),,addr, ONE WORD per element.
-            # For words the element word is the value itself (written back
-            # after the run; a returned AOBJN into the region unmarshals as a
-            # VIEW).  For structured elements the word is the element's VALUE
-            # WORD -- its pointer -- with the type carried by the UTYPE, which
-            # is how the era stores ![...!] of NEWTYPE vectors: COMPDEC's
-            # ALLACS is a UVECTOR of ACs, and CACS's REACS walks it doing
-            # MOVE 1,(2) / SETZM 17(1) on each AC's fields.  Writing zeros for
-            # such elements sent AC1=0 and the SETZM cleared address 17 -- the
-            # P register.
-            items = obj.items
-            n = len(items)
-            # cached by identity (a UVECTOR's length is fixed); elements are
-            # rewritten in place on every marshal so the machine view stays
-            # current.  Fresh-per-call allocation burned the heap: a compile
-            # run's boundary refreshes re-marshalled ALLACS and the template
-            # tables until the bump pointer walked into the $T region.
-            key = id(obj)
-            addr = self.handles.get(key)
-            fresh = addr is None
-            if fresh:
-                addr = self.alloc(max(1, n) + 1)  # +1: the UTYPE dope word
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-            allfix = all(isinstance(x, T.Fix) for x in items)
-            for k, x in enumerate(items):
-                if isinstance(x, T.Fix):
-                    self.m.wr(addr + k, x.value & W36)
-                else:
-                    self.m.wr(addr + k, self.pair(x)[1] & W36)
-            # the dope word one past the elements: its GETYP field is the
-            # uniform type -- eval.mcr111:1833's UTYPE does HLRE A,D / SUBM
-            # D,A / GETYP A,(A), i.e. reads exactly this word.  The element
-            # type resolves through the same tables the marshaller uses.
-            ut = 1 if allfix else 0
-            if items and not allfix:
-                tn2 = getattr(items[0], "type_name", None)
-                interp2 = getattr(self.m, "_interp", None)
-                sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
-                from .subrs.spec_subrs import _TYPMAK_CODE as _TMC
-
-                ut = sess2.get(tn2) or _TMC.get(tn2) or _TYPE_CODES.get(tn2, 0)
-            self.m.wr(addr + n, _word((ut & 0o17777) << 18))
-            if allfix and fresh:
-                self.uvecs.append((addr, n, obj))  # write-back only for words
-                ui = len(self.uvecs) - 1
-                for a in range(addr, addr + n):
-                    self.owner[a] = ("uvec", ui)
-            return (19 << 18), _word((-n << 18)) | addr  # TUVEC
+            return self._pair_uvector(obj)
         if isinstance(obj, T.Fix) and (
             obj.type_name in ("FIX", "WORD")
             or _BUILTIN_PRIMTYPE.get(obj.type_name) == "WORD"
             or obj.type_name in _newtype_words(self.m)
         ):
-            # ANY object of PRIMTYPE WORD marshals as its own word, never as a
-            # handle: compiled code reads such a constant for its VALUE.
-            # BOPHAC's OPCS ends MOVSI A,@13(R) -- indirect through its
-            # %<TYPE-C OPCODE WORD> reference item -- so that item's value word
-            # has to BE the type code, not the address of a handle.
-            if obj.type_name == "FIX":
-                code = TFIX
-            else:
-                code = (
-                    _TYPE_CODES.get(obj.type_name)
-                    or _newtype_words(self.m).get(obj.type_name)
-                    or TWORD
-                )
-            return code << 18, _word(obj.value)
+            return self._pair_fix(obj)
         if isinstance(obj, T.Float):
-            return TFLOAT << 18, T.float_to_word(obj.value)
+            return self._pair_float(obj)
         if isinstance(obj, T.Character):
-            # TCHRS: the character's own code in the value word.  Compiled code
-            # compares it against literals -- BOPHAC's OPCS classifies what
-            # CNXTC1 hands back with CAIN B,50 / CAIG B,132 and only consumes
-            # (CREDC1) when it is a name character.  A handle here makes every
-            # such test read an address.
-            return (3 << 18), _word(ord(obj.ch) if hasattr(obj, "ch") else ord(str(obj)[-1]))
+            return self._pair_character(obj)
         if isinstance(obj, T.Locative) and obj.type_name == "LOCR" and obj.kind == "dict":
-            # %<RGLOC atom T> (ch19.4): in the era a global value lives in a
-            # two-word cell of the GLOTOP table, and the RGLOC vector item's
-            # VALUE IS the slot offset -- compiled code does
-            #     MOVE 1,55(R) / ADD 1,GLOTOP+1 / PUSH TP,1(1)
-            # (PASS1's (VARTBL ,LVARTBL) binding), and compiled SETG stores
-            # through the same cell.  Back it with a real region: allocate the
-            # table on first use, point C(GLOTOP)/C(GLOTOP+1) at it, give each
-            # atom a cell initialized from its GVAL, and let execute_rsubr
-            # reflect writes back after the run.
-            key = obj.key
-            off = self.glotop.get(key)
-            if off is None:
-                if self.glotop_base is None:
-                    self.glotop_base = self.alloc(1024)
-                    ga = getattr(self.m, "_glotop_addr", None)
-                    if ga:
-                        self.m.wr(ga, self.glotop_base)
-                        self.m.wr(ga + 1, self.glotop_base)
-                off = 2 * len(self.glotop) + 2
-                self.glotop[key] = off
-                self.owner[self.glotop_base + off] = ("glo", key)
-                self.owner[self.glotop_base + off + 1] = ("glo", key)
-                cur = obj.container.get(key)
-                tw, vw = self.pair(cur) if cur is not None else (0, 0)
-                self.m.wr(self.glotop_base + off, tw)
-                self.m.wr(self.glotop_base + off + 1, vw)
-            return (40 << 18), off  # TLOCD,,slot-offset
+            return self._pair_locr(obj)
         if isinstance(obj, (T.Subr, T.Fsubr)):
-            # A SUBR carries its name below its block.  COMPIL;SBRNAM's
-            # IHACK-NAME is the whole protocol:
-            #
-            #     MOVSI A,<TYPE-CODE ATOM> / HRRZ B,(TP) / MOVE B,@-1(B)
-            #
-            # -- the word at (subr)-1 points at a cell holding the ATOM, and
-            # the pair returned is (TATOM, that word).  PASS1's SUBR-NAME asks
-            # every SUBR call node its name this way, so a bare handle leaves
-            # the compiler analysing a nameless ATOM: CARANA's <MEMQ .S '![MAX
-            # MIN * / - +!]> then misses and its GET-DF indexes with 0.
-            key = id(obj)
-            addr = self.handles.get(key)
-            if addr is None:
-                block = self.alloc(2)  # [name-link][the SUBR itself]
-                addr = block + 1
-                self.handles[key] = addr
-                self.m._objects[addr] = obj
-                cell = self.alloc(1)
-                self.m.wr(cell, self.pair(T.Atom(obj.name, None))[1])
-                self.m.wr(block, cell)
-            return (5 if isinstance(obj, T.Subr) else 6) << 18, addr
+            return self._pair_subr(obj)
         # the object's OWN type first, its PRIMTYPE only as a fallback: a
         # CHANNEL is TCHAN (22), not the TVEC (21) of its PRIMTYPE, and
         # compiled code dispatches on the type word it is handed (BOPHAC's
@@ -1232,6 +897,380 @@ class _Marshal:
             self.handles[key] = addr
             self.m._objects[addr] = obj
         return code << 18, addr
+
+    def _pair_pcode(self, obj):
+        # a PCODE is a CHTYPE'd word (its Python class is Fix): the Fix
+        # branch below would marshal it as a bare number, and an RSUBR
+        # vector's code slot round-trips back as Fix 0 -- eval's PCODE
+        # dispatch then cannot see it (round 86, the marshal/reflect
+        # frontier).  A typed handle keeps identity: TPCODE (census 79)
+        # over a registered heap word.
+        key = id(obj)
+        addr = self.handles.get(key)
+        if addr is None:
+            addr = self.alloc(1)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+            self.m.wr(addr, obj.value & W36)
+        return (79 << 18), addr
+
+    def _pair_string(self, obj):
+        # cached by identity: an MDL STRING's length never changes (PUT
+        # replaces characters), so the words are rebuilt in place on a
+        # re-marshal.  Allocating fresh per pair() call let the boundary
+        # refresh burn the heap linearly across a compile run.
+        s = obj.value
+        nw = (len(s) + 4) // 5 or 1
+        key = id(obj)
+        addr = self.handles.get(key)
+        if addr is None:
+            addr = self.alloc(nw)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+        for k in range(nw):
+            w = 0
+            for j, ch in enumerate(s[5 * k : 5 * k + 5]):
+                w |= (ord(ch) & 0x7F) << _SH[j]
+            self.m.wr(addr + k, w)
+        # 440700,,addr: "before the first byte of word addr" -- the first
+        # ILDB steps P to 29 and reads char 0 from addr itself (mdlsave's
+        # decode convention, run in reverse)
+        bp = (0o44 << 30) | (0o07 << 24) | (addr & W18)
+        return (TCHSTR << 18) | len(s), bp
+
+    def _pair_atom_interned(self, obj):
+        # a FRAME / ACTIVATION / ENVIRONMENT object (an ATOM in Python
+        # only): its identity is the frame it names, so it crosses as
+        # an identity handle under its own type code -- keyed by the
+        # atom's NAME it would come back as the bare atom, and the
+        # compiled frame printer's CFUNCT/CARGS (MUDBUG;FR&) would
+        # then be handed EVAL the atom for #FRAME EVAL.
+        from .subrs.spec_subrs import _TYPMAK_CODE as _TMC6
+
+        key = id(obj)
+        addr = self.handles.get(key)
+        if addr is None:
+            addr = self.alloc(1)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+        return _TMC6.get(obj.type_name, 37) << 18, addr
+
+    def _pair_atom(self, obj):
+        # a real atom block: [value cell: 2][oblist link: 1][ASCIZ pname
+        # words] -- the TATOM value word is an AOBJN -(len),,addr, which
+        # is exactly what the era HASHER's <ADD A [3,,3]> then AOBJN
+        # over the pname counts on.
+        # keyed by VALUE (name, oblist), not id: an ATOM is one identity
+        # per oblist, and services minting transient T.Atom results
+        # (_skip_return paths) burned a fresh block per call -- 85% of
+        # the compile's heap went to duplicate atom renders.
+        key = ("ATOM", obj.name, getattr(obj, "oblist", None))
+        addr = self.handles.get(key)
+        npn = len(obj.name) // 5 + 1
+        blocklen = 3 + npn
+        if addr is None:
+            addr = self.alloc(blocklen)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+            for k in range(0, npn):
+                w = 0
+                for j, ch in enumerate(obj.name[5 * k : 5 * k + 5]):
+                    w |= (ord(ch) & 0x7F) << _SH[j]
+                self.m.wr(addr + 3 + k, w)
+        # word 2 is the OBLIST link: compiled <OBLIST? atm> reads it
+        # directly -- cup's compiled body is SKIPN B,2(atom) / JRST
+        # no-oblist / JUMPL B,direct / ADD B,C(7) / MOVE B,(B): a ZERO
+        # link answers FALSE, a NEGATIVE link is the oblist pointer
+        # ITSELF, and a POSITIVE link is an offset dereferenced through
+        # location 7.  Write a negative-left-half link over the OBLIST's
+        # handle so the JUMPL path takes it whole.  Repaired on every
+        # marshal: an atom is often rendered before its OBLIST object
+        # exists (DECLARE!-OP's first render precedes the CODING loads
+        # that create OP).
+        if self.m.rd(addr + 2) == 0:
+            interp5 = getattr(self.m, "_interp", None)
+            obls = getattr(interp5, "oblists", None) if interp5 else None
+            obname = getattr(obj, "oblist", None) or "ROOT"
+            oblobj = obls.get(obname) if obls else None
+            if oblobj is not None:
+                vw5 = self.pair(oblobj)[1] & W18
+                self.m.wr(addr + 2, ((-1 << 18) & W36) | vw5)
+                self.pending_links.pop(key, None)
+            else:
+                # still unresolvable: the boundary sweeps THIS list, not
+                # every handle (10k+ probes per entry was measurable)
+                self.pending_links[key] = addr
+        return (TATOM << 18), _word((-blocklen) << 18) | addr
+
+    def _pair_vector(self, obj):
+        # NEWTYPE vectors get the real layout only under _deep_newtypes
+        # (the fbin configuration, where compiled code reads their slots
+        # directly -- round 82).  Rendering every node graph per call is
+        # prohibitive for configurations that never read the slots; the
+        # durable answer is a persistent machine with a shared heap, the
+        # era's own model, recorded as the next architectural step.
+        # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
+        # element writes reflect back after the run, and a returned
+        # mid-vector AOBJN unmarshals as a view of the original.
+        #
+        # A TUPLE gets the same layout, and must: a TUPLE *is* an argument
+        # block of pairs, and compiled code walks it inline.  Rendered as a
+        # one-word handle instead, COMCOD's <DEFINE ADDRESS:C ("TUPLE" T)
+        # <CHTYPE (!.T) ADDRESS:C>> splices nothing and every instruction
+        # the assembler builds through it loses its address part.
+        key = id(obj)
+        addr = self.handles.get(key)
+        items = list(obj.items)
+        n = len(items)
+        if addr is None:
+            # era vector = elements + TWO DOPE WORDS (appendix 1):
+            # [400000(vector)|40000(bit),,grow][length-incl-dope,,gc].
+            # They are load-bearing: CUP threads its entry-relocation
+            # list through an EMPTY #RSUBR-ENTRY []'s dope words (writes
+            # a next link into word 0 and reads word pairs as cells) --
+            # without them the walk ran into the next heap object and
+            # the code list went circular.
+            addr = self.alloc(2 * n + 2)
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+            for k, el in enumerate(items):
+                tw, vw = self.pair(el)
+                self.m.wr(addr + 2 * k, tw)
+                self.m.wr(addr + 2 * k + 1, vw)
+            self.m.wr(addr + 2 * n, _word(0o440000 << 18))
+            self.m.wr(addr + 2 * n + 1, _word((2 * n + 2) << 18))
+            self.vecs.append((addr, n, obj))
+            self.vec_gen.append(_vec_reach(obj))
+            vi = len(self.vecs) - 1
+            for a in range(addr, addr + 2 * n):
+                self.owner[a] = ("vec", vi)
+        # the census's own codes: TVEC for a plain VECTOR, TARGS for a
+        # TUPLE, and the SESSION code for a vector-primtype NEWTYPE --
+        # era-compiled code reads such objects' slots DIRECTLY (PASS1's
+        # NODE-TYPE fetch is MOVE C,1(A) on the NODE's AOBJN), so an
+        # opaque handle puts garbage where a slot belongs.  Round 50's
+        # TUPLE lesson, generalized.
+        tn3 = obj.type_name
+        if tn3 == "VECTOR":
+            tcode = 21
+        elif tn3 == "TUPLE":
+            tcode = 34
+        else:
+            interp3 = getattr(self.m, "_interp", None)
+            sess3 = getattr(interp3, "_type_codes", {}) if interp3 else {}
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC3
+
+            tcode = sess3.get(tn3) or _TMC3.get(tn3) or _TYPE_CODES.get(tn3) or 21
+        return (tcode << 18), _word((-2 * n) << 18) | addr
+
+    def _pair_list(self, obj):
+        # real list cells: [eltype,,next][value] per node, TDEFER
+        # indirection for elements whose type word carries data in its
+        # right half (strings) -- compiled code walks these inline
+        # (HRRZ next / MOVE 1(cell)).  Read-only rendering: identity is
+        # preserved on the way back through the cell map.
+        key = id(obj)
+        addr = self.handles.get(key)
+        # the SESSION code first: a LIST-primtype NEWTYPE (the
+        # compiler's DATUM, ADDRESS:C, OFFPTR...) must keep its own
+        # code or every compiled TYPE? dispatch on it falls through
+        # (round 86: comcod's ADDR:VALUE1 "BAD ADDRESS" on a
+        # round-tripped address object) -- same chain the
+        # uvector branch above uses
+        interp2 = getattr(self.m, "_interp", None)
+        sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
+        from .subrs.spec_subrs import _TYPMAK_CODE as _TMC2
+
+        code = (
+            sess2.get(obj.type_name)
+            or _TMC2.get(obj.type_name)
+            or _TYPE_CODES.get(obj.type_name)
+            or 11
+        )  # TLIST
+        if isinstance(obj, T.False_):
+            code = TFALSE
+        elif obj.type_name == "FORM":
+            code = 12
+        if addr is not None:
+            return (code << 18), addr
+        items = list(obj.items)
+        n = len(items)
+        if n == 0:
+            return (code << 18), 0
+        # per-NODE cells: every cons cell of the chain gets ONE machine
+        # image, keyed by node identity, so a REST tail marshals to the
+        # SAME address the parent chain's walk reaches -- compiled CAME
+        # on list tails is address equality, the era's own semantics
+        # (CODGEN's STACK:L walks .STK toward a tail stored in ADDR-SYM;
+        # a separately-rendered tail never compares equal and the walk
+        # RESTs off the end into CERR2).  Rendering node-by-node also
+        # unifies chains shared through PUTREST in either render order.
+        node = obj
+        head_addr = 0
+        prev = None
+        for k in range(n):
+            naddr = self.handles.get(id(node)) if (node is not None and node is not obj) else None
+            if naddr is not None:  # tail already rendered: link it
+                if prev is not None:
+                    self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | naddr)
+                    self.m._cell_w0[prev] = self.m.rd(prev)
+                else:
+                    head_addr = naddr
+                break
+            here = self.alloc(2)
+            if node is not None:
+                self.handles[id(node)] = here
+                self.m._objects[here] = node
+            if prev is None:
+                head_addr = here
+            else:
+                self.m.wr(prev, (self.m.rd(prev) & ~W18 & W36) | here)
+                self.m._cell_w0[prev] = self.m.rd(prev)
+            tw, vw = self.pair(items[k])
+            if tw & W18:
+                blk = self.alloc(2)
+                self.m.wr(blk, tw)
+                self.m.wr(blk + 1, vw)
+                self.m.wr(here, (18 << 18))  # TDEFER
+                self.m.wr(here + 1, blk)
+            else:
+                self.m.wr(here, (tw & ~W18 & W36))
+                self.m.wr(here + 1, vw)
+            self.m._list_cells[here] = (obj, k)
+            self.m._cell_w0[here] = self.m.rd(here)  # to detect splices
+            prev = here
+            nxt_node = node._rest() if hasattr(node, "_rest") else None
+            node = nxt_node
+        self.handles[key] = head_addr
+        return (code << 18), head_addr
+
+    def _pair_uvector(self, obj):
+        # a uniform vector: AOBJN pointer -(n),,addr, ONE WORD per element.
+        # For words the element word is the value itself (written back
+        # after the run; a returned AOBJN into the region unmarshals as a
+        # VIEW).  For structured elements the word is the element's VALUE
+        # WORD -- its pointer -- with the type carried by the UTYPE, which
+        # is how the era stores ![...!] of NEWTYPE vectors: COMPDEC's
+        # ALLACS is a UVECTOR of ACs, and CACS's REACS walks it doing
+        # MOVE 1,(2) / SETZM 17(1) on each AC's fields.  Writing zeros for
+        # such elements sent AC1=0 and the SETZM cleared address 17 -- the
+        # P register.
+        items = obj.items
+        n = len(items)
+        # cached by identity (a UVECTOR's length is fixed); elements are
+        # rewritten in place on every marshal so the machine view stays
+        # current.  Fresh-per-call allocation burned the heap: a compile
+        # run's boundary refreshes re-marshalled ALLACS and the template
+        # tables until the bump pointer walked into the $T region.
+        key = id(obj)
+        addr = self.handles.get(key)
+        fresh = addr is None
+        if fresh:
+            addr = self.alloc(max(1, n) + 1)  # +1: the UTYPE dope word
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+        allfix = all(isinstance(x, T.Fix) for x in items)
+        for k, x in enumerate(items):
+            if isinstance(x, T.Fix):
+                self.m.wr(addr + k, x.value & W36)
+            else:
+                self.m.wr(addr + k, self.pair(x)[1] & W36)
+        # the dope word one past the elements: its GETYP field is the
+        # uniform type -- eval.mcr111:1833's UTYPE does HLRE A,D / SUBM
+        # D,A / GETYP A,(A), i.e. reads exactly this word.  The element
+        # type resolves through the same tables the marshaller uses.
+        ut = 1 if allfix else 0
+        if items and not allfix:
+            tn2 = getattr(items[0], "type_name", None)
+            interp2 = getattr(self.m, "_interp", None)
+            sess2 = getattr(interp2, "_type_codes", {}) if interp2 else {}
+            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC
+
+            ut = sess2.get(tn2) or _TMC.get(tn2) or _TYPE_CODES.get(tn2, 0)
+        self.m.wr(addr + n, _word((ut & 0o17777) << 18))
+        if allfix and fresh:
+            self.uvecs.append((addr, n, obj))  # write-back only for words
+            ui = len(self.uvecs) - 1
+            for a in range(addr, addr + n):
+                self.owner[a] = ("uvec", ui)
+        return (19 << 18), _word((-n << 18)) | addr  # TUVEC
+
+    def _pair_fix(self, obj):
+        # ANY object of PRIMTYPE WORD marshals as its own word, never as a
+        # handle: compiled code reads such a constant for its VALUE.
+        # BOPHAC's OPCS ends MOVSI A,@13(R) -- indirect through its
+        # %<TYPE-C OPCODE WORD> reference item -- so that item's value word
+        # has to BE the type code, not the address of a handle.
+        if obj.type_name == "FIX":
+            code = TFIX
+        else:
+            code = (
+                _TYPE_CODES.get(obj.type_name) or _newtype_words(self.m).get(obj.type_name) or TWORD
+            )
+        return code << 18, _word(obj.value)
+
+    def _pair_float(self, obj):
+        return TFLOAT << 18, T.float_to_word(obj.value)
+
+    def _pair_character(self, obj):
+        # TCHRS: the character's own code in the value word.  Compiled code
+        # compares it against literals -- BOPHAC's OPCS classifies what
+        # CNXTC1 hands back with CAIN B,50 / CAIG B,132 and only consumes
+        # (CREDC1) when it is a name character.  A handle here makes every
+        # such test read an address.
+        return (3 << 18), _word(ord(obj.ch) if hasattr(obj, "ch") else ord(str(obj)[-1]))
+
+    def _pair_locr(self, obj):
+        # %<RGLOC atom T> (ch19.4): in the era a global value lives in a
+        # two-word cell of the GLOTOP table, and the RGLOC vector item's
+        # VALUE IS the slot offset -- compiled code does
+        #     MOVE 1,55(R) / ADD 1,GLOTOP+1 / PUSH TP,1(1)
+        # (PASS1's (VARTBL ,LVARTBL) binding), and compiled SETG stores
+        # through the same cell.  Back it with a real region: allocate the
+        # table on first use, point C(GLOTOP)/C(GLOTOP+1) at it, give each
+        # atom a cell initialized from its GVAL, and let execute_rsubr
+        # reflect writes back after the run.
+        key = obj.key
+        off = self.glotop.get(key)
+        if off is None:
+            if self.glotop_base is None:
+                self.glotop_base = self.alloc(1024)
+                ga = getattr(self.m, "_glotop_addr", None)
+                if ga:
+                    self.m.wr(ga, self.glotop_base)
+                    self.m.wr(ga + 1, self.glotop_base)
+            off = 2 * len(self.glotop) + 2
+            self.glotop[key] = off
+            self.owner[self.glotop_base + off] = ("glo", key)
+            self.owner[self.glotop_base + off + 1] = ("glo", key)
+            cur = obj.container.get(key)
+            tw, vw = self.pair(cur) if cur is not None else (0, 0)
+            self.m.wr(self.glotop_base + off, tw)
+            self.m.wr(self.glotop_base + off + 1, vw)
+        return (40 << 18), off  # TLOCD,,slot-offset
+
+    def _pair_subr(self, obj):
+        # A SUBR carries its name below its block.  COMPIL;SBRNAM's
+        # IHACK-NAME is the whole protocol:
+        #
+        #     MOVSI A,<TYPE-CODE ATOM> / HRRZ B,(TP) / MOVE B,@-1(B)
+        #
+        # -- the word at (subr)-1 points at a cell holding the ATOM, and
+        # the pair returned is (TATOM, that word).  PASS1's SUBR-NAME asks
+        # every SUBR call node its name this way, so a bare handle leaves
+        # the compiler analysing a nameless ATOM: CARANA's <MEMQ .S '![MAX
+        # MIN * / - +!]> then misses and its GET-DF indexes with 0.
+        key = id(obj)
+        addr = self.handles.get(key)
+        if addr is None:
+            block = self.alloc(2)  # [name-link][the SUBR itself]
+            addr = block + 1
+            self.handles[key] = addr
+            self.m._objects[addr] = obj
+            cell = self.alloc(1)
+            self.m.wr(cell, self.pair(T.Atom(obj.name, None))[1])
+            self.m.wr(block, cell)
+        return (5 if isinstance(obj, T.Subr) else 6) << 18, addr
 
 
 # MCALL entry-name -> the pymdl SUBR it is (witnessed in era code:
@@ -1474,6 +1513,199 @@ def _code_type_name(m, code):
     return None
 
 
+def _unmarshal_list_family(m, code, value):
+    # 68 is TDECL -- a DECL's PRIMTYPE is LIST (the census's own comment),
+    # and PASS1 hands the function's #DECL across the bridge
+    cell = value & W18
+    hit = getattr(m, "_list_cells", {}).get(cell)
+    if hit is not None and not _chain_intact(m, cell):
+        rb = _rebuild_list_in_place(m, hit[0], hit[1], cell)
+        if rb is not None:
+            # the TYPE WORD of THIS read still governs -- FOSE's
+            # <CHTYPE (...) FORM> came back a LIST through this exact
+            # hole and chkdcl rejected the "LIST pattern" as
+            # BAD-SYNTAX.  Only the DELIBERATE-CHTYPE codes retype
+            # (FORM/FUNCTION/DECL): 11 is the neutral code compiled
+            # cell walks use over any owner, and 13/17 are already
+            # exempt in _family_view (the CDR encoding; FALSE truth
+            # tests).
+            return rb if code == 11 else _family_view(rb, code)
+        hit = None
+    if hit is not None:
+        obj, k = hit
+        return _family_view(obj.view(k) if k else obj, code)
+    items = []
+    addrs = []
+    seen = 0
+    while cell and seen < 100000:
+        w0 = m.rd(cell)
+        w1 = m.rd(cell + 1)
+        ec = (w0 >> 18) & 0o17777
+        addrs.append((cell, w0))
+        if ec == 18:  # TDEFER: real pair elsewhere
+            items.append(_unmarshal(m, m.rd(w1 & W18), m.rd((w1 & W18) + 1)))
+        else:
+            items.append(_unmarshal(m, (ec << 18), w1))
+        cell = w0 & W18
+        seen += 1
+    if code == 12:
+        out = T.Form(items)
+    elif code == 17:
+        out = T.False_(items)
+    else:
+        out = T.List(items)
+        if code in (13, 14, 68):
+            out.type_name = {13: "SEGMENT", 14: "FUNCTION", 68: "DECL"}[code]
+    # close the identity circle for a machine-born chain: remember these
+    # CELLS as this object's own render, per node, both directions --
+    # the next unmarshal of any tail returns the same object, and a
+    # re-marshal reuses the same addresses.  Without this, every
+    # boundary crossing re-rendered the chain and a stored tail address
+    # (CODGEN's ADDR-SYM keeps tails of the .STK stack model; STACK:L's
+    # walk compares addresses) never matched the fresh cells.
+    mar = getattr(m, "_marshal", None)
+    if mar is not None and items:
+        node = out
+        for k, (ca, w0) in enumerate(addrs):
+            m._list_cells.setdefault(ca, (out, k))
+            m._cell_w0.setdefault(ca, w0)
+            if node is not None:
+                # register the id ONLY when _objects actually takes the
+                # node (holding it alive): a transient node registered
+                # by id but not held dies, its id gets reused by an
+                # unrelated object, and that object then marshals to a
+                # stale list cell -- nondeterministic corruption.
+                if ca not in m._objects:
+                    m._objects[ca] = node
+                    mar.handles[id(node)] = ca
+                node = node._rest() if hasattr(node, "_rest") else None
+    return out
+
+
+def _unmarshal_atom(m, code, value):
+    addr = value & W18
+    obj = getattr(m, "_objects", {}).get(addr)
+    if obj is not None:
+        return obj
+    out = []  # rebuild from the ASCIZ pname
+    a = addr + 3
+    for _ in range(40):
+        w = m.rd(a)
+        done = False
+        for sh in _SH:
+            c = (w >> sh) & 0x7F
+            if c == 0:
+                done = True
+                break
+            out.append(chr(c))
+        if done or not w:
+            break
+        a += 1
+    return T.Atom("".join(out))
+
+
+def _unmarshal_vector(m, code, value):
+    n2 = ((1 << 18) - (value >> 18)) & W18
+    addr = value & W18
+    mar = getattr(m, "_marshal", None)
+    if mar is not None:
+        for base, size, orig in mar.vecs:
+            if base <= addr <= base + 2 * size and addr - base + n2 <= 2 * size:
+                off = (addr - base) // 2
+                return orig.view(off) if off else orig
+    # MACHINE-BORN vector: compiled code IBLOCKs it zeroed, constructs
+    # an object from it, and fills the slots by MOVEMs AFTERWARDS
+    # (construct-then-fill; codgen's RSUBR-ENTRY outputs work this
+    # way).  The interp-side copy must stay LIVE: register it once,
+    # and on every later unmarshal hit refresh its items in place
+    # from memory, so machine stores since the last read are visible.
+    # Registering in mar.vecs also gives it boundary refresh/reflect.
+    born = m.__dict__.setdefault("_machine_born", {})
+    npairs = n2 // 2
+    hit = born.get(addr)
+    if hit is not None and len(hit.items) == npairs:
+        for k in range(npairs):
+            try:
+                hit.set(k + 1, _unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1)))
+            except MDLError:
+                pass
+        return hit
+    v = T.Vector([_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1)) for k in range(npairs)])
+    born[addr] = v
+    if mar is not None:
+        mar.vecs.append((addr, npairs, v))
+        mar.vec_gen.append(_vec_reach(v))
+        vi = len(mar.vecs) - 1
+        for a in range(addr, addr + 2 * npairs):
+            mar.owner[a] = ("vec", vi)
+        m._objects.setdefault(addr, v)
+    return v
+
+
+def _unmarshal_uvector(m, code, value):
+    n = ((1 << 18) - (value >> 18)) & W18
+    addr = value & W18
+    mar = getattr(m, "_marshal", None)
+    if mar is not None:
+        for base, size, orig in mar.uvecs:
+            if base <= addr <= base + size and addr - base + n <= size:
+                off = addr - base
+                v = object.__new__(T.Uvector)
+                v.store = orig.store
+                v.offset = orig.offset + off
+                v.type_name = "UVECTOR"
+                return v
+    # elements by the DOPE word's uniform type, not blindly as FIXes:
+    # a uvector of structured objects carries their VALUE WORDS (handle
+    # addresses), and rebuilding those as FIXes is how ALLACS -- a
+    # uvector of #AC vectors with an RGLOC cell -- came back from
+    # GLOTOP reflection as ![66782 66783 ...!] and the register
+    # allocator lost every AC (round 86's BAD ADDRESS root).
+    dope = ((m.rd(addr + n) >> 18) & 0o17777) if n else 0
+    objs = getattr(m, "_objects", {})
+    els = []
+    for k in range(n):
+        w = m.rd(addr + k) & W36
+        hit = objs.get(w) if (w >> 18) == 0 and w else None
+        if hit is not None:
+            els.append(hit)
+        elif 1 < dope < 0o200 and dope != 56:  # plausible structured
+            # uniform type code -- an in-machine AOBJN or stack word in
+            # the dope slot (left half -2 etc.) must NOT be treated as
+            # a type
+            els.append(_unmarshal(m, (dope << 18), w & W18))
+        else:
+            els.append(T.Fix(_sgn(w)))
+    return T.Uvector(els)
+
+
+def _unmarshal_newtype(m, code, value, typeword, interp):
+    key = None
+    if interp is not None:
+        for k2, c in interp.__dict__.get("_type_codes", {}).items():
+            if c == code and not k2.startswith("PRIM:"):
+                key = k2
+                break
+    if key is None:
+        from .subrs.spec_subrs import _TYPMAK_CODE as _TMC4
+
+        for k2, c in _TMC4.items():
+            if c == code:
+                key = k2
+                break
+    if key is not None:
+        from .subrs.spec_subrs import _BUILTIN_PRIMTYPE, _primtype_of
+
+        prim = _BUILTIN_PRIMTYPE.get(key) if interp is None else _primtype_of(interp, key)
+        if prim in ("WORD", "FIX"):
+            return T.Fix(value & W36).chtype(key)
+        inner = _unmarshal(m, (_TYPE_CODES.get(prim, 0) << 18) | (typeword & W18), value)
+        if getattr(inner, "type_name", None) == key:
+            return inner  # identity preserved (e.g. an
+            # RSUBR-ENTRY's _entry_offset)
+        return inner.chtype(key)
+
+
 def _unmarshal(m, typeword, value):
     obj = getattr(m, "_objects", {}).get(value)
     if obj is not None:
@@ -1519,167 +1751,15 @@ def _unmarshal(m, typeword, value):
         els = [_unmarshal(m, m.rd(addr2 + 2 * k), m.rd(addr2 + 2 * k + 1)) for k in range(cnt // 2)]
         return T.Vector(els).chtype("TUPLE")
     if code in (11, 12, 13, 14, 68) or (code == 17 and value):  # list-family: walk the cells
-        # 68 is TDECL -- a DECL's PRIMTYPE is LIST (the census's own comment),
-        # and PASS1 hands the function's #DECL across the bridge
-        cell = value & W18
-        hit = getattr(m, "_list_cells", {}).get(cell)
-        if hit is not None and not _chain_intact(m, cell):
-            rb = _rebuild_list_in_place(m, hit[0], hit[1], cell)
-            if rb is not None:
-                # the TYPE WORD of THIS read still governs -- FOSE's
-                # <CHTYPE (...) FORM> came back a LIST through this exact
-                # hole and chkdcl rejected the "LIST pattern" as
-                # BAD-SYNTAX.  Only the DELIBERATE-CHTYPE codes retype
-                # (FORM/FUNCTION/DECL): 11 is the neutral code compiled
-                # cell walks use over any owner, and 13/17 are already
-                # exempt in _family_view (the CDR encoding; FALSE truth
-                # tests).
-                return rb if code == 11 else _family_view(rb, code)
-            hit = None
-        if hit is not None:
-            obj, k = hit
-            return _family_view(obj.view(k) if k else obj, code)
-        items = []
-        addrs = []
-        seen = 0
-        while cell and seen < 100000:
-            w0 = m.rd(cell)
-            w1 = m.rd(cell + 1)
-            ec = (w0 >> 18) & 0o17777
-            addrs.append((cell, w0))
-            if ec == 18:  # TDEFER: real pair elsewhere
-                items.append(_unmarshal(m, m.rd(w1 & W18), m.rd((w1 & W18) + 1)))
-            else:
-                items.append(_unmarshal(m, (ec << 18), w1))
-            cell = w0 & W18
-            seen += 1
-        if code == 12:
-            out = T.Form(items)
-        elif code == 17:
-            out = T.False_(items)
-        else:
-            out = T.List(items)
-            if code in (13, 14, 68):
-                out.type_name = {13: "SEGMENT", 14: "FUNCTION", 68: "DECL"}[code]
-        # close the identity circle for a machine-born chain: remember these
-        # CELLS as this object's own render, per node, both directions --
-        # the next unmarshal of any tail returns the same object, and a
-        # re-marshal reuses the same addresses.  Without this, every
-        # boundary crossing re-rendered the chain and a stored tail address
-        # (CODGEN's ADDR-SYM keeps tails of the .STK stack model; STACK:L's
-        # walk compares addresses) never matched the fresh cells.
-        mar = getattr(m, "_marshal", None)
-        if mar is not None and items:
-            node = out
-            for k, (ca, w0) in enumerate(addrs):
-                m._list_cells.setdefault(ca, (out, k))
-                m._cell_w0.setdefault(ca, w0)
-                if node is not None:
-                    # register the id ONLY when _objects actually takes the
-                    # node (holding it alive): a transient node registered
-                    # by id but not held dies, its id gets reused by an
-                    # unrelated object, and that object then marshals to a
-                    # stale list cell -- nondeterministic corruption.
-                    if ca not in m._objects:
-                        m._objects[ca] = node
-                        mar.handles[id(node)] = ca
-                    node = node._rest() if hasattr(node, "_rest") else None
-        return out
+        return _unmarshal_list_family(m, code, value)
     if code == 17:
         return T.False_()
     if code == TATOM:  # value = AOBJN -(len),,addr
-        addr = value & W18
-        obj = getattr(m, "_objects", {}).get(addr)
-        if obj is not None:
-            return obj
-        out = []  # rebuild from the ASCIZ pname
-        a = addr + 3
-        for _ in range(40):
-            w = m.rd(a)
-            done = False
-            for sh in _SH:
-                c = (w >> sh) & 0x7F
-                if c == 0:
-                    done = True
-                    break
-                out.append(chr(c))
-            if done or not w:
-                break
-            a += 1
-        return T.Atom("".join(out))
+        return _unmarshal_atom(m, code, value)
     if code == 21:  # TVEC: AOBJN -(2n),,addr
-        n2 = ((1 << 18) - (value >> 18)) & W18
-        addr = value & W18
-        mar = getattr(m, "_marshal", None)
-        if mar is not None:
-            for base, size, orig in mar.vecs:
-                if base <= addr <= base + 2 * size and addr - base + n2 <= 2 * size:
-                    off = (addr - base) // 2
-                    return orig.view(off) if off else orig
-        # MACHINE-BORN vector: compiled code IBLOCKs it zeroed, constructs
-        # an object from it, and fills the slots by MOVEMs AFTERWARDS
-        # (construct-then-fill; codgen's RSUBR-ENTRY outputs work this
-        # way).  The interp-side copy must stay LIVE: register it once,
-        # and on every later unmarshal hit refresh its items in place
-        # from memory, so machine stores since the last read are visible.
-        # Registering in mar.vecs also gives it boundary refresh/reflect.
-        born = m.__dict__.setdefault("_machine_born", {})
-        npairs = n2 // 2
-        hit = born.get(addr)
-        if hit is not None and len(hit.items) == npairs:
-            for k in range(npairs):
-                try:
-                    hit.set(k + 1, _unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1)))
-                except MDLError:
-                    pass
-            return hit
-        v = T.Vector(
-            [_unmarshal(m, m.rd(addr + 2 * k), m.rd(addr + 2 * k + 1)) for k in range(npairs)]
-        )
-        born[addr] = v
-        if mar is not None:
-            mar.vecs.append((addr, npairs, v))
-            mar.vec_gen.append(_vec_reach(v))
-            vi = len(mar.vecs) - 1
-            for a in range(addr, addr + 2 * npairs):
-                mar.owner[a] = ("vec", vi)
-            m._objects.setdefault(addr, v)
-        return v
+        return _unmarshal_vector(m, code, value)
     if code == 19:  # TUVEC: AOBJN -(n),,addr
-        n = ((1 << 18) - (value >> 18)) & W18
-        addr = value & W18
-        mar = getattr(m, "_marshal", None)
-        if mar is not None:
-            for base, size, orig in mar.uvecs:
-                if base <= addr <= base + size and addr - base + n <= size:
-                    off = addr - base
-                    v = object.__new__(T.Uvector)
-                    v.store = orig.store
-                    v.offset = orig.offset + off
-                    v.type_name = "UVECTOR"
-                    return v
-        # elements by the DOPE word's uniform type, not blindly as FIXes:
-        # a uvector of structured objects carries their VALUE WORDS (handle
-        # addresses), and rebuilding those as FIXes is how ALLACS -- a
-        # uvector of #AC vectors with an RGLOC cell -- came back from
-        # GLOTOP reflection as ![66782 66783 ...!] and the register
-        # allocator lost every AC (round 86's BAD ADDRESS root).
-        dope = ((m.rd(addr + n) >> 18) & 0o17777) if n else 0
-        objs = getattr(m, "_objects", {})
-        els = []
-        for k in range(n):
-            w = m.rd(addr + k) & W36
-            hit = objs.get(w) if (w >> 18) == 0 and w else None
-            if hit is not None:
-                els.append(hit)
-            elif 1 < dope < 0o200 and dope != 56:  # plausible structured
-                # uniform type code -- an in-machine AOBJN or stack word in
-                # the dope slot (left half -2 etc.) must NOT be treated as
-                # a type
-                els.append(_unmarshal(m, (dope << 18), w & W18))
-            else:
-                els.append(T.Fix(_sgn(w)))
-        return T.Uvector(els)
+        return _unmarshal_uvector(m, code, value)
     if code == 0:
         # TLOSE with a payload: a #LOSE word, the census's type 0 -- what an
         # <IUVECTOR n> element is before anything is stored in it (they print
@@ -1718,31 +1798,9 @@ def _unmarshal(m, typeword, value):
     # a NEWTYPE's code: assembled code carries it from <TYPE-CODE type>, which
     # answers the very code pymdl allocated, so the type word maps straight back
     interp = getattr(m, "_interp", None)
-    if True:
-        key = None
-        if interp is not None:
-            for k2, c in interp.__dict__.get("_type_codes", {}).items():
-                if c == code and not k2.startswith("PRIM:"):
-                    key = k2
-                    break
-        if key is None:
-            from .subrs.spec_subrs import _TYPMAK_CODE as _TMC4
-
-            for k2, c in _TMC4.items():
-                if c == code:
-                    key = k2
-                    break
-        if key is not None:
-            from .subrs.spec_subrs import _BUILTIN_PRIMTYPE, _primtype_of
-
-            prim = _BUILTIN_PRIMTYPE.get(key) if interp is None else _primtype_of(interp, key)
-            if prim in ("WORD", "FIX"):
-                return T.Fix(value & W36).chtype(key)
-            inner = _unmarshal(m, (_TYPE_CODES.get(prim, 0) << 18) | (typeword & W18), value)
-            if getattr(inner, "type_name", None) == key:
-                return inner  # identity preserved (e.g. an
-                # RSUBR-ENTRY's _entry_offset)
-            return inner.chtype(key)
+    nt = _unmarshal_newtype(m, code, value, typeword, interp)
+    if nt is not None:
+        return nt
     if code == 40:
         # TLOCD: pair() renders a GVAL locative as (TLOCD,,GLOTOP-slot-offset)
         # -- rebuild the locative to that atom's global slot.  The compiler
