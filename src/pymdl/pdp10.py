@@ -227,14 +227,29 @@ class Machine:
     def exec_op(self, op, ac, e):
         """Dispatch one instruction to its family handler.
 
-        This was a 317-line if/elif chain of 83 comparisons, so every
-        instruction averaged ~40 tests to find its handler.  The families are
+        This was a 317-line if/elif chain of 83 comparisons.  The families are
         DISJOINT -- 35 handlers claiming 309 of the 512 opcodes with zero
         overlap, verified by evaluating each test over the whole opcode space
         -- so a table is exactly equivalent to the chain and cannot reorder
-        anything.  The win is readability first: each family is now a named
-        method you can find by octal opcode, the way a PDP-10 reference is
-        indexed.
+        anything.  The win is readability: each family is a named method you
+        can find by octal opcode, the way a PDP-10 reference is indexed.
+
+        The win is ONLY readability, and two earlier claims about the speed
+        were both wrong.  The chain was frequency-ordered (the full-word MOVE
+        class first), so "every instruction averaged ~40 tests" -- which this
+        docstring used to say -- was never true.  Nor is the table 25% slower,
+        which the commit that introduced it reported from two samples.
+        Measured properly, interleaved A/B over the era compiles, n=16 each:
+
+          median +0.2%, mean +1.4%, permutation p = 0.43
+
+        i.e. nothing.  The reason nothing was ever going to show up here is
+        the shape of the workload, not the tightness of the dispatch: across
+        those compiles the emulator runs 1,860,240 instructions, and exec_op
+        plus every handler is 5.8% of total time (1.25s chain vs 1.21s table).
+        A dispatch change cannot move the total by more than about 1.5% even
+        if it were dramatically worse, so this is not a place to optimise --
+        it is a place to be readable.  Measure before believing either claim.
         """
         # the UUO trap is the one test that is NOT pure opcode dispatch: it
         # depends on whether a UUO handler is installed, so it stays a guard.
@@ -3023,49 +3038,25 @@ def execute_pcode(interp, rsubr, args, pcode, entry=None):
     )
 
 
-def _machine_for(interp):
-    """The interpreter's ONE persistent Machine: heap, marshalled identity,
-    services, and loaded code blocks live for the SESSION, and execute_rsubr
-    re-enters it per call rather than building a fresh one.  Built lazily.
+class _Services:
+    """The service routines compiled code calls back into.
 
-    The per-call model it replaced re-rendered every reachable object into a
-    fresh heap on each call, so identity, mutation and cross-call state
-    survived only as well as the reflection covered them -- nine engine bugs
-    fell in that seam.  Here an object marshals ONCE and its machine words
-    are its long-term representation; entry refreshes them from interp state,
-    exit reflects writes back."""
-    _no_emulator("_machine_for -- a PDP-10 machine instance")
-    m = getattr(interp, "_pdp10_m", None)
-    if m is not None:
-        return m
-    m = Machine(budget=0)
-    m._interp = interp  # the bridge resolves NEWTYPE codes here
-    m._bindings = []
-    m._bind_marks = []
-    m._depth = 0
-    m._blocks = {}  # id(code uvector) -> stable base
-    m._block_objs = {}  # keep those objects alive (id reuse)
-    m._code_next = _CODE_BASE
-    m._refareas = {}  # (id(rsubr), id(code)) -> ref-area addr
-    m._refobjs = {}
-    refbase = [None]  # the RUNNING rsubr's reference area
-    m._refbase = refbase
-    m._cur_rsubr = None
-    m._deep = bool(getattr(interp, "_deep_newtypes", False))
-    # the render discipline is FIXED at machine build: flipping the flag
-    # mid-session mixed shallow one-word handles with deep vector renders
-    # over one handles map (the PDEFAULT corruption).  fbin mode sets the
-    # flag BEFORE load (era_compiler ccmode); the standard config stays
-    # shallow, where the full boundary loops stay affordable.
+    These were 82 closures nested inside `_machine_for`, which made that
+    function 1,683 lines long and every one of them invisible to a grep for
+    `def`.  They close over the same six things -- the Machine, the
+    interpreter, the marshaller, the symbol table, the running RSUBR's
+    reference-area cell, and the reverse symbol map -- so they are that
+    object's methods, and `_machine_for` is once again just the wiring."""
 
-    # interpreter space: every release symbol is a potential service address
-    syms = _symbol_addresses(interp)
-    m._syms = syms
-    m._glotop_addr = syms.get("GLOTOP")
-    mar = _Marshal(m)
-    m._marshal = mar
+    def __init__(self, m, interp, mar, syms, refbase):
+        self.m = m
+        self.interp = interp
+        self.mar = mar
+        self.syms = syms
+        self.refbase = refbase
+        self.rev = {}  # addr -> name; filled by _machine_for once built
 
-    def finis(mach):
+    def finis(self, mach):
         """FINIS (uuoh.mcr147 CNTIN1/CONTIN): pop the current frame and
         resume at the popped-to frame's saved PC.  A funny frame built by
         BFRAME ends its activated PROG/REPEAT here mid-run -- control
@@ -3091,7 +3082,7 @@ def _machine_for(interp):
                         st = getattr(mach, "_spec_cells", {}).get(_e[1])
                         if st and _e[0] in st:
                             st.remove(_e[0])
-                    interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
+                    self.interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
                 except Exception:
                     pass
         mach.ac[AC_TB] = _word((mach.rd(tb + OTBSAV) & ~W18) | prev)
@@ -3101,7 +3092,7 @@ def _machine_for(interp):
         mach.ac[AC_P] = mach.rd(tb + PSAV)
         mach.ac[AC_AB] = mach.rd(tb + ABSAV)
         pc = mach.rd(tb + PCSAV)
-        if (pc & W18) == syms.get("FINIS", -1):
+        if (pc & W18) == self.syms.get("FINIS", -1):
             raise Halt("FINIS")  # the bottom frame's sentinel
         tgt = pc & W18
         idx = (pc >> 18) & 0o17  # 400000+M: index through M
@@ -3109,11 +3100,11 @@ def _machine_for(interp):
             tgt = (tgt + mach.ac[idx]) & W18
         mach.jump(tgt)
 
-    def mpopj(mach):
+    def mpopj(self, mach):
         top = mach._pop(AC_P)
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 
-    def rmcall(mach):
+    def rmcall(self, mach):
         """RMCALL/NSPOPJ-family: the SUBR-tier return.  The SUBRFYed
         prologue rewrote SUBM M,(P) to either JFCL (raw return address on
         P) or MOVNS (P) (NEGATED return address, the SKIP-RET convention);
@@ -3123,14 +3114,14 @@ def _machine_for(interp):
             top = (-top) & W36
         mach.jump(top & W18)
 
-    def _popj_return(mach, result):
+    def _popj_return(self, mach, result):
         """A PUSHJ-called service returning an MDL value in A/B."""
-        tw, vw = mar.pair(result)
+        tw, vw = self.mar.pair(result)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cframe(mach):
+    def cframe(self, mach):
         """CFRAME (main.mcr342 FRM1): the FRAME SUBR's internal.  A=0 is
         the no-argument call -- the LERR level's frame, <FRAME> -- else
         (A,B) carries a FRAME/PROCESS/ACTIVATION pair.  Same python as
@@ -3140,25 +3131,25 @@ def _machine_for(interp):
 
         a = _word(mach.ac[AC_A])
         args = [] if not a else [_unmarshal(mach, a, mach.ac[AC_B] & W18)]
-        _popj_return(mach, s_frame(interp, args))
+        self._popj_return(mach, s_frame(self.interp, args))
 
-    def cargs(mach):
+    def cargs(self, mach):
         """CARGS (main.mcr342): the ARGS SUBR's internal -- (A,B) a
         FRAME pair, answer its argument TUPLE."""
         from .subrs.control import s_args
 
         arg = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
-        _popj_return(mach, s_args(interp, [arg]))
+        self._popj_return(mach, s_args(self.interp, [arg]))
 
-    def cfunct(mach):
+    def cfunct(self, mach):
         """CFUNCT (main.mcr342): the FUNCT SUBR's internal -- (A,B) a
         FRAME pair, answer the ATOM whose application built the frame."""
         from .subrs.control import s_funct
 
         arg = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
-        _popj_return(mach, s_funct(interp, [arg]))
+        self._popj_return(mach, s_funct(self.interp, [arg]))
 
-    def cifltz(mach):
+    def cifltz(self, mach):
         """CIFLTZ (print.mcr334): compiled FLATSIZE -- C the radix, D the
         maximum, (A,B) the object.  Skip-return with the TFIX count when
         the object flattens within the maximum; plain return (the
@@ -3170,7 +3161,7 @@ def _machine_for(interp):
         obj = _unmarshal(mach, _word(mach.ac[AC_A]), mach.ac[AC_B] & W18)
         mx = _sgn(mach.ac[AC_D])
         radix = _sgn(mach.ac[AC_C]) or 10
-        res = s_flatsize(interp, [obj, T.Fix(mx), T.Fix(radix)])
+        res = s_flatsize(self.interp, [obj, T.Fix(mx), T.Fix(radix)])
         if isinstance(res, T.Fix):
             mach.ac[AC_A] = _word(TFIX << 18)
             mach.ac[AC_B] = _word(res.value)
@@ -3178,7 +3169,7 @@ def _machine_for(interp):
         else:
             mach.jump(ret)
 
-    def cilval(mach):
+    def cilval(self, mach):
         """CILVAL: B holds the ATOM; return its local value in A/B
         (the compiled .VAR -- the census's most-demanded call service).
         A SPECBOUND atom's value lives in its binding CELL on TP: era
@@ -3195,11 +3186,11 @@ def _machine_for(interp):
             b = cells[-1]
             tw = mach.rd(b + 2)
             if ((tw >> 18) & 0o17777) != 7 and tw:
-                _popj_return(mach, _unmarshal(mach, tw, mach.rd(b + 3)))
+                self._popj_return(mach, _unmarshal(mach, tw, mach.rd(b + 3)))
                 return
-        _popj_return(mach, interp.lval_dynamic(atom.name))
+        self._popj_return(mach, self.interp.lval_dynamic(atom.name))
 
-    def cimemq(mach):
+    def cimemq(self, mach):
         """CIMEMQ: item pair in (A,B), structure pair in (C,D); skip-return
         (return address + 1) when the item is in the structure (compiled
         MEMQ -- witnessed in STRSRC's character-set search)."""
@@ -3218,12 +3209,12 @@ def _machine_for(interp):
         else:
             item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
             struct = _unmarshal(mach, tw_s, vw_s)
-            r = _apply_subr("MEMQ", [item, struct])
+            r = self._apply_subr("MEMQ", [item, struct])
             if not isinstance(r, T.False_):
                 found = True
                 # the VALUE -- the rest-tail from the match -- goes back
                 # in (A,B), exactly as CIMEMB's callers require
-                tw2, vw2 = mar.pair(r)
+                tw2, vw2 = self.mar.pair(r)
                 mach.ac[AC_A] = _word(tw2)
                 mach.ac[AC_B] = _word(vw2)
         if not found:
@@ -3232,14 +3223,14 @@ def _machine_for(interp):
             mach.ac[AC_B] = 0
         mach.jump(ret + (1 if found else 0))
 
-    def rtfals(mach):
+    def rtfals(self, mach):
         """RTFALS: load #FALSE () into A/B and return (PUSHJ'd right after
         a skip-return service's not-found path)."""
         mach.ac[AC_A] = TFALSE << 18
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
 
-    def _cerr(name):
+    def _cerr(self, name):
         """The compiled error traps (mudits.mcr130), reached by JUMPcc from an
         inline bounds or type check.  Each carries its OWN error ATOM:
 
@@ -3256,7 +3247,7 @@ def _machine_for(interp):
 
         return fn
 
-    def ciequa(mach):
+    def ciequa(self, mach):
         """CIEQUA: pairs in (A,B) and (C,D); skip-return when =?.
         primit.mcr310:1092 -- "COMPILER'S ENTRY TO =? AND N=?" -- PUSHJes
         IEQUAL, the STRUCTURAL comparison (CINEQU shares the tail).  Identity
@@ -3267,9 +3258,9 @@ def _machine_for(interp):
         (STACK)-called function (zero x=14 words in all of 2PASS1/3CACS)."""
         x = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         y = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        _skip_return(mach, _apply_subr("=?", [x, y]))
+        self._skip_return(mach, self._apply_subr("=?", [x, y]))
 
-    def _channel_of(mach):
+    def _channel_of(self, mach):
         ch = None
         try:
             ch = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
@@ -3277,17 +3268,17 @@ def _machine_for(interp):
             pass
         if getattr(ch, "type_name", None) != "CHANNEL":
             try:
-                ch = interp.gval("OUTCHAN")
+                ch = self.interp.gval("OUTCHAN")
             except Exception:
                 ch = None
         return ch
 
-    def _apply_subr(name, args):
+    def _apply_subr(self, name, args):
         from . import eval as _ev
 
-        return _ev.apply_evaluated(interp, interp.gval(name), args)
+        return _ev.apply_evaluated(self.interp, self.interp.gval(name), args)
 
-    def _resync(obj):
+    def _resync(self, obj):
         """Re-render ONE registered vector into machine memory.
 
         `_boundary_refresh` is outermost-ENTRY coherence (`m._depth == 1`), so
@@ -3301,7 +3292,7 @@ def _machine_for(interp):
 
         One vector, not a sweep: the full boundary sweep was 95% of a
         compile's wall-clock (see the module comment)."""
-        mar2 = getattr(m, "_marshal", None)
+        mar2 = getattr(self.m, "_marshal", None)
         if mar2 is None or obj is None:
             return
         for i, (base, size, orig) in enumerate(mar2.vecs):
@@ -3310,37 +3301,37 @@ def _machine_for(interp):
             try:
                 for k in range(size):
                     tw, vw = mar2.pair(orig.nth(k + 1))
-                    m.wr(base + 2 * k, tw)
-                    m.wr(base + 2 * k + 1, vw)
+                    self.m.wr(base + 2 * k, tw)
+                    self.m.wr(base + 2 * k + 1, vw)
                 mar2.vec_gen[i] = _vec_reach(orig)
             except Exception:
                 pass
             return
 
-    def cicrlf(mach):
+    def cicrlf(self, mach):
         """CICRLF: channel pair in (A,B); print a CRLF on it."""
-        ch = _channel_of(mach)
-        _apply_subr("CRLF", [ch] if ch is not None else [])
-        _resync(ch)
+        ch = self._channel_of(mach)
+        self._apply_subr("CRLF", [ch] if ch is not None else [])
+        self._resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cpch(mach):
+    def cpch(self, mach):
         """CPCH: channel pair in (A,B), character CODE in D; print it."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         c = T.Character(chr(mach.ac[AC_D] & 0x7F))
-        _apply_subr("PRINC", [c] + ([ch] if ch is not None else []))
-        _resync(ch)
+        self._apply_subr("PRINC", [c] + ([ch] if ch is not None else []))
+        self._resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cpcstr(mach):
+    def cpcstr(self, mach):
         """CPCSTR: channel pair in (A,B), string pair in (C,D); PRINC it."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         st = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        _apply_subr("PRINC", [st] + ([ch] if ch is not None else []))
-        _resync(ch)
+        self._apply_subr("PRINC", [st] + ([ch] if ch is not None else []))
+        self._resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cassq(mach):
+    def cassq(self, mach):
         """CASSQ: the compiled ASSIGNED? -- SUBRTY: (,ASSIGNED?!- '(1 2)
         '<OR ATOM FALSE> () ((ATOM ,AC-B)) T |CASSQ): the ATOM's value word
         in B, skip-return with the LVAL in (A,B) when assigned."""
@@ -3364,48 +3355,48 @@ def _machine_for(interp):
                     return
                 mach.jump(ret)  # bound but TUNBOU: not assigned
                 return
-            if interp.assigned_dynamic(atom.name):
-                tw, vw = mar.pair(interp.lval_dynamic(atom.name))
+            if self.interp.assigned_dynamic(atom.name):
+                tw, vw = self.mar.pair(self.interp.lval_dynamic(atom.name))
                 mach.ac[AC_A] = _word(tw)
                 mach.ac[AC_B] = _word(vw)
                 mach.jump(ret + 1)
                 return
         mach.jump(ret)
 
-    def cgassq(mach):
+    def cgassq(self, mach):
         """CGASSQ: ATOM in B; skip-return with its GVAL in (A,B) when
         globally assigned, plain return when not."""
         ret = mach._pop(AC_P) & W18
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
-        v = interp.gvals.get((atom.name, atom.oblist)) if isinstance(atom, T.Atom) else None
+        v = self.interp.gvals.get((atom.name, atom.oblist)) if isinstance(atom, T.Atom) else None
         if v is None and isinstance(atom, T.Atom):
-            v = interp.gvals.get((atom.name, None))
+            v = self.interp.gvals.get((atom.name, None))
         if v is None:
             mach.jump(ret)
             return
-        tw, vw = mar.pair(v)
+        tw, vw = self.mar.pair(v)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
-    def ciget(mach):
+    def ciget(self, mach):
         """CIGET: item pair (A,B), indicator pair (C,D) -> <GET item ind>
         in (A,B); skip-return on found, FALSE without skip otherwise."""
         ret = mach._pop(AC_P) & W18
         item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        r = _apply_subr("GET", [item, ind])
+        r = self._apply_subr("GET", [item, ind])
         if isinstance(r, T.False_):
             mach.ac[AC_A] = TFALSE << 18
             mach.ac[AC_B] = 0
             mach.jump(ret)
             return
-        tw, vw = mar.pair(r)
+        tw, vw = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
-    def ciput(mach):
+    def ciput(self, mach):
         """CIPUT: item pair (A,B), indicator pair (C,D), the VALUE pair on
         top of TP (popped) -> <PUT item ind value>; item stays in (A,B).
 
@@ -3422,7 +3413,7 @@ def _machine_for(interp):
         item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
         val = _unmarshal(mach, tw, vw)
-        _apply_subr("PUT", [item, ind, val])
+        self._apply_subr("PUT", [item, ind, val])
         i = getattr(ind, "index", None) or getattr(ind, "value", None)
         if isinstance(i, int) and i >= 1 and isinstance(item, T._Seq):
             if getattr(item, "primtype", None) == "LIST" and hasattr(item, "_rest"):
@@ -3432,12 +3423,12 @@ def _machine_for(interp):
                         node = node._rest()
                 except Exception:
                     node = None
-                ca = mar.handles.get(id(node)) if node is not None else None
+                ca = self.mar.handles.get(id(node)) if node is not None else None
                 if ca:
-                    etw, evw = mar.pair(val)
+                    etw, evw = self.mar.pair(val)
                     w0 = mach.rd(ca)
                     if etw & W18:  # TDEFER indirection
-                        blk = mar.alloc(2)
+                        blk = self.mar.alloc(2)
                         mach.wr(blk, etw)
                         mach.wr(blk + 1, evw)
                         mach.wr(ca, (18 << 18) | (w0 & W18))
@@ -3447,14 +3438,14 @@ def _machine_for(interp):
                         mach.wr(ca + 1, evw)
                     mach._cell_w0[ca] = mach.rd(ca)
             else:
-                base = mar.handles.get(id(item))
+                base = self.mar.handles.get(id(item))
                 if base:  # vector pair region
-                    etw, evw = mar.pair(val)
+                    etw, evw = self.mar.pair(val)
                     mach.wr(base + 2 * (i - 1), _word(etw))
                     mach.wr(base + 2 * (i - 1) + 1, _word(evw))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cicons(mach):
+    def cicons(self, mach):
         """CICONS/C1CONS: value pair in (C,D), REST-cell address in E -> a new
         LIST cell, answered in (A,B).
 
@@ -3468,37 +3459,37 @@ def _machine_for(interp):
         old = _unmarshal(mach, (11 << 18), e) if e else T.List([])
         if not (isinstance(old, T._Seq) and old.primtype == "LIST"):
             old = T.List([])
-        new = _apply_subr("CONS", [item, old])
-        tw, vw = mar.pair(new)
+        new = self._apply_subr("CONS", [item, old])
+        tw, vw = self.mar.pair(new)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def ciprn1(mach):
+    def ciprn1(self, mach):
         """CIPRN1: channel pair (A,B), object pair (C,D); PRIN1 it."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         obj = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        _apply_subr("PRIN1", [obj] + ([ch] if ch is not None else []))
+        self._apply_subr("PRIN1", [obj] + ([ch] if ch is not None else []))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def ciprnc(mach):
+    def ciprnc(self, mach):
         """CIPRNC: channel pair (A,B), object pair (C,D); PRINC it."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         obj = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        _apply_subr("PRINC", [obj] + ([ch] if ch is not None else []))
-        _resync(ch)
+        self._apply_subr("PRINC", [obj] + ([ch] if ch is not None else []))
+        self._resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cpcatm(mach):
+    def cpcatm(self, mach):
         """CPCATM: channel pair (A,B), ATOM value word in D; print its PNAME."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_D] & W18)
         pn = T.String(atom.name if isinstance(atom, T.Atom) else "?")
-        _apply_subr("PRINC", [pn] + ([ch] if ch is not None else []))
-        _resync(ch)
+        self._apply_subr("PRINC", [pn] + ([ch] if ch is not None else []))
+        self._resync(ch)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def ciset(mach):
+    def ciset(self, mach):
         """CISET: value pair in (A,B), ATOM value word in C; <SET atom val>.
 
         A SPECBOUND atom's live value is its binding CELL on TP -- CILVAL
@@ -3512,7 +3503,7 @@ def _machine_for(interp):
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         if not isinstance(atom, T.Atom):
             raise MDLError("CISET: C is not an ATOM handle (%o)" % (mach.ac[AC_C] & W18))
-        _apply_subr("SET", [atom, val])
+        self._apply_subr("SET", [atom, val])
         cells = getattr(mach, "_spec_cells", {}).get(atom.name)
         if cells:
             tw, vw = mach.ac[AC_A] & W36, mach.ac[AC_B] & W36
@@ -3520,7 +3511,7 @@ def _machine_for(interp):
             mach.wr(cells[-1] + 3, _word(vw))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def _tp_pairs(mach, n):
+    def _tp_pairs(self, mach, n):
         """POP the top n (type,value) pairs off TP, first-pushed first.
 
         The builders consume their arguments: stbuil.mcr003's IILST is a
@@ -3535,23 +3526,23 @@ def _machine_for(interp):
         out.reverse()
         return out
 
-    def _builder(ctor):
+    def _builder(self, ctor):
         def fn(mach):
             n = mach.ac[AC_A] & W18
-            elems = _tp_pairs(mach, n)
-            tw, vw = mar.pair(ctor(elems))
+            elems = self._tp_pairs(mach, n)
+            tw, vw = self.mar.pair(ctor(elems))
             mach.ac[AC_A] = _word(tw)
             mach.ac[AC_B] = _word(vw)
             mach.jump(mach._pop(AC_P) & W18)
 
         return fn
 
-    def chkab(mach):
+    def chkab(self, mach):
         """CHKAB: JSP E,CHKAB from compiled loops -- revalidates AB after a
         possible GC.  No GC moves anything here; return through E."""
         mach.jump(mach.ac[0o05] & W18)
 
-    def typseg(mach):
+    def typseg(self, mach):
         """TYPSEG (eval.mcr111:1672): classify the structure in (A,B) for the
         compiled iteration protocol.  TYPSGR leaves C = the kind index (0
         LIST, 1 VECTOR, 2 UVECTOR, 3 STRING...), D = the walking pointer, E =
@@ -3576,7 +3567,7 @@ def _machine_for(interp):
             # interpreter's DSTORE cell (era TYPSGR sets it; CHRDON tests
             # it, 1CHINC counts it down -- eval.mcr111:1810/1824)
             mach.ac[AC_C] = 3
-            dst = syms.get("DSTORE")
+            dst = self.syms.get("DSTORE")
             if dst:
                 mach.wr(dst, tw & W18)
         else:
@@ -3585,7 +3576,7 @@ def _machine_for(interp):
         mach.ac[0o05] = tw & W36  # E: saved type word
         mach.jump(mach._pop(AC_P) & W18)
 
-    def listyp(mach):
+    def listyp(self, mach):
         """LISTYP: element type of the list cell D points at -- the cell's
         type field, dereferencing a TDEFER indirection -- MOVSI-style in A."""
         d = mach.ac[AC_D] & W18
@@ -3597,15 +3588,15 @@ def _machine_for(interp):
         mach.ac[AC_A] = _word(code2 << 18)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def chrdon(mach):
+    def chrdon(self, mach):
         """CHRDON (eval.mcr111:1810): the STRING-walk TESTR -- skip-return
         while DSTORE (the remaining count) is nonzero."""
         ret = mach._pop(AC_P) & W18
-        dst = syms.get("DSTORE")
+        dst = self.syms.get("DSTORE")
         cnt = mach.rd(dst) & W18 if dst else 0
         mach.jump(ret + (1 if cnt else 0))
 
-    def chgt1(mach):
+    def chgt1(self, mach):
         """1CHGT: MOVE B,D / ILDB B,B -- load the NEXT character (through a
         COPY of the byte pointer; D itself does not advance) as a 7-bit
         code in B."""
@@ -3613,15 +3604,15 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word(mach._bp_load(bp) & 0x7F)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def chinc1(mach):
+    def chinc1(self, mach):
         """1CHINC: IBP D and count DSTORE down."""
         mach.ac[AC_D] = _word(mach._bp_incr(mach.ac[AC_D]))
-        dst = syms.get("DSTORE")
+        dst = self.syms.get("DSTORE")
         if dst:
             mach.wr(dst, (mach.rd(dst) - 1) & W36)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def utype(mach):
+    def utype(self, mach):
         """UTYPE (eval.mcr111:1833): HLRE A,D / SUBM D,A / GETYP A,(A) -- the
         uniform type lives in the GETYP field of the dope word one past the
         vector's elements, which the marshaller now writes."""
@@ -3632,13 +3623,13 @@ def _machine_for(interp):
         mach.ac[AC_A] = _word(code2 << 18)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def citype(mach):
+    def citype(self, mach):
         """CITYPE: the compiled TYPE -- SUBRTY: (,TYPE!- 1 ATOM
         ((,AC-A DONT-CARE))): the TYPE WORD alone arrives in A (B is
         explicitly DONT-CARE), so answer from the code, not the value."""
         code2 = (mach.ac[AC_A] >> 18) & 0o17777
         name = None
-        for k, v in interp.__dict__.get("_type_codes", {}).items():
+        for k, v in self.interp.__dict__.get("_type_codes", {}).items():
             if v == code2 and not k.startswith("PRIM:"):
                 name = k
                 break
@@ -3651,9 +3642,9 @@ def _machine_for(interp):
                     break
         if name is None:
             raise MDLError("CITYPE: unknown type code %d" % code2)
-        _popj_return(mach, T.Atom(name))
+        self._popj_return(mach, T.Atom(name))
 
-    def seglst(mach):
+    def seglst(self, mach):
         """SEGLST (eval.mcr111:1851): the direct-LIST terminator.  TYPSEG
         classifies the segment in (A,B); for a LIST (kind 0, JUMPN C not
         taken) the era does NOT copy -- SEGLS1 conses the caller's COUNT
@@ -3675,29 +3666,29 @@ def _machine_for(interp):
             else:
                 items = list(getattr(obj, "items", []))
             for el in items:
-                tw, vw = mar.pair(el)
+                tw, vw = self.mar.pair(el)
                 mach._push(AC_TP, _word(tw))
                 mach._push(AC_TP, _word(vw))
             tail = T.List([])
             extra = len(items)
         cnt_addr = (mach.ac[AC_P] - 2) & W18
         total = _sgn(mach.rd(cnt_addr)) + extra
-        elems = _tp_pairs(mach, max(0, total))
+        elems = self._tp_pairs(mach, max(0, total))
         mach.wr(cnt_addr, _word(-1))
         out = tail
         for el in reversed(elems):
-            out = _apply_subr("CONS", [el, out])
-        _popj_return(mach, out)
+            out = self._apply_subr("CONS", [el, out])
+        self._popj_return(mach, out)
 
-    def cinser(mach):
+    def cinser(self, mach):
         """CINSER: the compiled INSERT -- SUBRTY: (,INSERT!- 2 ATOM ()
         ((,AC-A ,AC-B) (OBLIST ,AC-C)) <> |CINSER): the name pair in (A,B),
         the OBLIST's value word alone in C (static type), the ATOM back."""
         nm = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         obl = _unmarshal(mach, (20 << 18), mach.ac[AC_C])
-        _popj_return(mach, _apply_subr("INSERT", [nm, obl]))
+        self._popj_return(mach, self._apply_subr("INSERT", [nm, obl]))
 
-    def ciuprs(mach):
+    def ciuprs(self, mach):
         """CIUPRS: the compiled UNPARSE entry -- SUBRTY: (,UNPARSE!- 2 STRING
         () ((,AC-A ,AC-B) (FIX ,AC-C)) <> |CIUPRS): the object pair in (A,B),
         an optional radix FIX in C, the STRING pair back in (A,B)."""
@@ -3706,9 +3697,9 @@ def _machine_for(interp):
         radix = _sgn(mach.ac[AC_C])
         if radix:
             args.append(T.Fix(radix))
-        _popj_return(mach, _apply_subr("UNPARSE", args))
+        self._popj_return(mach, self._apply_subr("UNPARSE", args))
 
-    def cipnam(mach):
+    def cipnam(self, mach):
         """CIPNAM: the compiled PNAME entry -- SUBRTY declares it
         (,PNAME!- 1 STRING () ((ATOM ,AC-A)) <> |CIPNAM): the ATOM pair
         arrives in (A,B), the STRING pair returns in (A,B)."""
@@ -3717,9 +3708,9 @@ def _machine_for(interp):
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_A])
         if not isinstance(atom, T.Atom):
             raise MDLError("CIPNAM: not an ATOM")
-        _popj_return(mach, T.String(atom.name))
+        self._popj_return(mach, T.String(atom.name))
 
-    def iblock(mach, elements=False):
+    def iblock(self, mach, elements=False):
         """IBLOCK / IBLOK1 (stbuil.mcr003:1483): the interpreter's vector
         allocator, reached by RCALL from compiled structure-builders.  IBLOK1
         takes an ELEMENT count in A (ASH A,1 then falls into IBLOCK); IBLOCK
@@ -3737,7 +3728,7 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word((-n) << 18) | base
         mach.jump(mach._pop(AC_P) & W18)
 
-    def maktu2(mach):
+    def maktu2(self, mach):
         """MAKTU2 (eval.mcr111:2280) -- "ARRIVE HERE TO COMPLETE A COMPILER
         GENERATED TUPLE".  The compiled code has already pushed the elements on
         TP as (type,value) pairs and left the element count one word below the
@@ -3764,12 +3755,12 @@ def _machine_for(interp):
         tup = T.Vector(elems).chtype("TUPLE")
         mach._push(AC_TP, _word((52 << 18) | (2 * n)))  # TINFO,,length
         mach._push(AC_TP, 0)  # TBTOTP's distance
-        tw, vw = mar.pair(tup)
+        tw, vw = self.mar.pair(tup)
         mach._push(AC_TP, _word(tw))
         mach._push(AC_TP, _word(vw))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def _stack_subr(subr_name):
+    def _stack_subr(self, subr_name):
         """A SUBR entry declared with COMPIL;SUBRTY's STACK convention: the
         arguments arrive as (type,value) pairs on TP with the count in A, and
         the result comes back in A/B.  SUBRTY names the whole family and says
@@ -3785,11 +3776,11 @@ def _machine_for(interp):
 
         def fn(mach):
             n = mach.ac[AC_A] & W18
-            _popj_return(mach, _apply_subr(subr_name, _tp_pairs(mach, n)))
+            self._popj_return(mach, self._apply_subr(subr_name, self._tp_pairs(mach, n)))
 
         return fn
 
-    def _stack_pred(subr_name):
+    def _stack_pred(self, subr_name):
         """The same convention with SUBRTY's predicate flag set -- its sixth
         field T, as on (,MEMQ!- ... T |CIMEMQ) and (,TYPE?!- ANY '<OR ATOM
         FALSE> () STACK T |CTYPEQ).  A predicate SKIP-returns when it is true
@@ -3798,25 +3789,20 @@ def _machine_for(interp):
 
         def fn(mach):
             n = mach.ac[AC_A] & W18
-            args = _tp_pairs(mach, n)
+            args = self._tp_pairs(mach, n)
             ret = mach._pop(AC_P) & W18
-            r = _apply_subr(subr_name, args)
+            r = self._apply_subr(subr_name, args)
             if isinstance(r, T.False_):
                 mach.jump(ret)
                 return
-            tw, vw = mar.pair(r)
+            tw, vw = self.mar.pair(r)
             mach.ac[AC_A] = _word(tw)
             mach.ac[AC_B] = _word(vw)
             mach.jump(ret + 1)
 
         return fn
 
-    # -- round 85: the batchable named entries from the round-84 census.
-    # Every convention below is read straight off its COMPIL;SUBRTY line
-    # (quoted at each registration), except CSETG (eval.mcr111:2910) and
-    # CP1ATM (cprint.mud's IPRINTERS table).
-
-    def _skip_return(mach, r):
+    def _skip_return(self, mach, r):
         """The SUBRTY predicate protocol outside the STACK convention: a
         true answer SKIP-returns with the value in (A,B); a FALSE answer
         returns straight to the PUSHJ's return address -- WITH #FALSE ()
@@ -3834,12 +3820,12 @@ def _machine_for(interp):
             mach.ac[AC_B] = 0
             mach.jump(ret)
             return
-        tw, vw = mar.pair(r)
+        tw, vw = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
-    def _pair_subr(subr_name, nargs=1, pred=False):
+    def _pair_subr(self, subr_name, nargs=1, pred=False):
         """SUBRTY's AC-pair convention: the first argument's (type,value)
         pair in (A,B), a second one in (C,D); the result in (A,B).  T-flag
         entries (pred) use the skip-return predicate protocol."""
@@ -3848,18 +3834,18 @@ def _machine_for(interp):
             args = [_unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])]
             if nargs == 2:
                 args.append(_unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D]))
-            r = _apply_subr(subr_name, args)
+            r = self._apply_subr(subr_name, args)
             if pred:
-                _skip_return(mach, r)
+                self._skip_return(mach, r)
             else:
-                _popj_return(mach, r)
+                self._popj_return(mach, r)
 
         return fn
 
-    def _typc_name(code2):
+    def _typc_name(self, code2):
         """Type NAME for a session or census code -- CITYPE's lookup,
         shared by the typeword-alone entries below."""
-        for k, v in interp.__dict__.get("_type_codes", {}).items():
+        for k, v in self.interp.__dict__.get("_type_codes", {}).items():
             if v == code2 and not k.startswith("PRIM:"):
                 return k
         from .subrs.spec_subrs import _TYPMAK_CODE
@@ -3869,16 +3855,16 @@ def _machine_for(interp):
                 return k
         return None
 
-    def cistru(mach):
+    def cistru(self, mach):
         """CISTRU: (,STRUCTURED?!- 1 '<OR FALSE ATOM> ()
         ((,AC-A DONT-CARE)) T |CISTRU): the TYPE WORD alone arrives in A --
         structured-ness is a property of the type, answered through
         TYPEPRIM of its name."""
         code2 = (mach.ac[AC_A] >> 18) & 0o17777
-        name = _typc_name(code2)
+        name = self._typc_name(code2)
         if name is None:
             raise MDLError("CISTRU: unknown type code %d" % code2)
-        prim = _apply_subr("TYPEPRIM", [T.Atom(name)])
+        prim = self._apply_subr("TYPEPRIM", [T.Atom(name)])
         ok = getattr(prim, "name", None) in (
             "LIST",
             "VECTOR",
@@ -3888,31 +3874,31 @@ def _machine_for(interp):
             "TUPLE",
             "TEMPLATE",
         )
-        _skip_return(mach, T.Atom("T") if ok else T.False_())
+        self._skip_return(mach, T.Atom("T") if ok else T.False_())
 
-    def cptype(mach):
+    def cptype(self, mach):
         """CPTYPE: (,PRIMTYPE!- 1 ATOM () ((,AC-A DONT-CARE)) <> |CPTYPE):
         the TYPE WORD alone in A; PRIMTYPE of an object is TYPEPRIM of its
         type's name."""
         code2 = (mach.ac[AC_A] >> 18) & 0o17777
-        name = _typc_name(code2)
+        name = self._typc_name(code2)
         if name is None:
             raise MDLError("CPTYPE: unknown type code %d" % code2)
-        _popj_return(mach, _apply_subr("TYPEPRIM", [T.Atom(name)]))
+        self._popj_return(mach, self._apply_subr("TYPEPRIM", [T.Atom(name)]))
 
-    def ctypep(mach):
+    def ctypep(self, mach):
         """CTYPEP: (,TYPEPRIM!- 1 ATOM () ((ATOM ,AC-B)) <> |CTYPEP): the
         ATOM's value word alone in B."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
-        _popj_return(mach, _apply_subr("TYPEPRIM", [atom]))
+        self._popj_return(mach, self._apply_subr("TYPEPRIM", [atom]))
 
-    def cvtype(mach):
+    def cvtype(self, mach):
         """CVTYPE: (,VALID-TYPE? 1 '<OR FALSE TYPE-C> () ((ATOM ,AC-B)) T
         |CVTYPE): the ATOM's value word alone in B; skip-return."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
-        _skip_return(mach, _apply_subr("VALID-TYPE?", [atom]))
+        self._skip_return(mach, self._apply_subr("VALID-TYPE?", [atom]))
 
-    def ctypec(mach):
+    def ctypec(self, mach):
         """CTYPEC: (,TYPE-C '(1 2) TYPE-C (ANY) ((ATOM ,AC-B)(ATOM ,AC-C))
         <> |CTYPEC): atom value words alone in B and (optionally) C.  A
         1-arg call leaves C outside the marshalled handles; treat that as
@@ -3926,25 +3912,25 @@ def _machine_for(interp):
                     args.append(a2)
             except Exception:
                 pass
-        _popj_return(mach, _apply_subr("TYPE-C", args))
+        self._popj_return(mach, self._apply_subr("TYPE-C", args))
 
-    def ciback(mach):
+    def ciback(self, mach):
         """CIBACK: (,BACK!- '(1 2) ,PFIRST-ARG (1) ((,AC-A ,AC-B)
         (FIX ,AC-C)) <> |CIBACK): the structure pair in (A,B), the FIX
         value word alone in C (the compiled call loads the 1 default)."""
         obj = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
-        _popj_return(mach, _apply_subr("BACK", [obj, T.Fix(_sgn(mach.ac[AC_C]))]))
+        self._popj_return(mach, self._apply_subr("BACK", [obj, T.Fix(_sgn(mach.ac[AC_C]))]))
 
-    def cp1atm(mach):
+    def cp1atm(self, mach):
         """CP1ATM: IPRINTERS[5] in cprint.mud -- the PRIN1-of-an-ATOM
         printer.  Channel pair in (A,B), the ATOM's value word in D, like
         its neighbours CPCATM/CPCSTR; returns the object printed."""
-        ch = _channel_of(mach)
+        ch = self._channel_of(mach)
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_D] & W18)
-        _apply_subr("PRIN1", [atom] + ([ch] if ch is not None else []))
+        self._apply_subr("PRIN1", [atom] + ([ch] if ch is not None else []))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def csetg(mach):
+    def csetg(self, mach):
         """CSETG (eval.mcr111:2910): the value pair in (A,B), the ATOM's
         value word in C; stores through the atom's global cell and returns
         with (A,B) untouched.  The bridge SETGs at the interpreter level
@@ -3955,18 +3941,20 @@ def _machine_for(interp):
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_C] & W18)
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         if isinstance(atom, T.Atom):
-            _apply_subr("SETG", [atom, val])
-            if mar.glotop_base is not None:
+            self._apply_subr("SETG", [atom, val])
+            if self.mar.glotop_base is not None:
                 key = (atom.name, getattr(atom, "oblist", None))
-                off = mar.glotop.get(key)
+                off = self.mar.glotop.get(key)
                 if off is None:
-                    off = next((o for (nm, _ob), o in mar.glotop.items() if nm == atom.name), None)
+                    off = next(
+                        (o for (nm, _ob), o in self.mar.glotop.items() if nm == atom.name), None
+                    )
                 if off is not None:
-                    mach.wr(mar.glotop_base + off, _word(mach.ac[AC_A]))
-                    mach.wr(mar.glotop_base + off + 1, _word(mach.ac[AC_B]))
+                    mach.wr(self.mar.glotop_base + off, _word(mach.ac[AC_A]))
+                    mach.wr(self.mar.glotop_base + off + 1, _word(mach.ac[AC_B]))
         mach.jump(mach._pop(AC_P) & W18)
 
-    def bframe(mach):
+    def bframe(self, mach):
         """BFRAME (uuoh.mcr147:317), "ENTRY TO BUILD A FRAME (USED BY SOME
         COMPILED PROG/REPEAT)".  A arrives holding the EXIT tag, already
         M-relative (BUILD:FRAME emits MOVEI A,tag / SUB A,M / PUSHJ
@@ -4000,7 +3988,7 @@ def _machine_for(interp):
         mach._bind_marks.append((new_tb, len(mach._bindings)))
         mach.jump(ret)
 
-    def makact(mach):
+    def makact(self, mach):
         """MAKACT (eval.mcr111:1371): MOVEI B,(TB) / MOVSI A,TACT / MOVE
         PVP,PVSTOR+1 / HRRI A,PVLNT*2+1(PVP) / HLL B,OTBSAV(B) -- an
         ACTIVATION pair for the current frame: A = TACT,,process-vector,
@@ -4012,7 +4000,7 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word((mach.rd(tb + OTBSAV) & ~W18) | tb)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def makenv(mach):
+    def makenv(self, mach):
         """MAKENV (eval.mcr111:1378): MOVSI A,TENV / HRRZ B,OTBSAV(TB) /
         JRST MAKAC1 -- an ENVIRONMENT pair for the CALLER's frame: A =
         TENV(42),,process (0 here, as MAKACT), B = time,,previous-TB from
@@ -4024,7 +4012,7 @@ def _machine_for(interp):
         mach.ac[AC_B] = _word((mach.rd(prev + OTBSAV) & ~W18) | prev)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cchuty(mach):
+    def cchuty(self, mach):
         """CCHUTY (main.mcr342:1917): the CHUTYPE SUBR's internal -- at
         entry A = the UVECTOR's value word, B = the TYPE ATOM's value word
         (the SUBR's own call site: MOVE A,1(AB) / MOVE B,3(AB) / PUSHJ).
@@ -4035,10 +4023,10 @@ def _machine_for(interp):
 
         uv = _unmarshal(mach, (19 << 18), _word(mach.ac[AC_A]))  # TUVEC pair
         atom = _unmarshal(mach, (39 << 18), mach.ac[AC_B] & W18)
-        s_chutype(interp, [uv, atom])
+        s_chutype(self.interp, [uv, atom])
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cirmv(mach):
+    def cirmv(self, mach):
         """CIRMV (atomhk.mcr137:533): compiled REMOVE -- (A,B) the
         string-or-atom pair, C the OBLIST value word (IRMV pushes $TOBLS,C
         unconditionally; the atom path ignores it).  Witnessed by
@@ -4049,9 +4037,9 @@ def _machine_for(interp):
         args = [arg]
         if not isinstance(arg, T.Atom):
             args.append(_unmarshal(mach, (20 << 18), _word(mach.ac[AC_C])))
-        _popj_return(mach, s_remove(interp, args))
+        self._popj_return(mach, s_remove(self.interp, args))
 
-    def atosq(mach):
+    def atosq(self, mach):
         """ATOSQ (mudsqu.mcr025:70) -- "GIVEN LOCN OF SUBR RET SQUO NAME ARG
         AND VAL IN E", the reverse of SQUOTA.  It walks the squoze table
         comparing E against each entry's value half; on a hit it returns that
@@ -4060,7 +4048,9 @@ def _machine_for(interp):
         from .subrs.nlibdb import _squoze_table
 
         want = mach.ac[0o05] & W18  # E is AC 5
-        hit = next((sq for sq, ad in _squoze_table(interp).items() if (ad & W18) == want), None)
+        hit = next(
+            (sq for sq, ad in _squoze_table(self.interp).items() if (ad & W18) == want), None
+        )
         if hit is None:
             # ATOSQ is really asking "which symbol is the SUBR at this
             # location", and a pymdl SUBR is not AT a release symbol -- it is a
@@ -4073,9 +4063,9 @@ def _machine_for(interp):
             if nm:
                 from .subrs.system import s_squoze
 
-                w = s_squoze(interp, [T.String(nm), T.Fix(0), T.Atom("T")])
+                w = s_squoze(self.interp, [T.String(nm), T.Fix(0), T.Atom("T")])
                 v = getattr(w, "value", None)
-                if v is not None and v in _squoze_table(interp):
+                if v is not None and v in _squoze_table(self.interp):
                     hit = v
         ret = mach._pop(AC_P) & W18
         if hit is None:
@@ -4084,7 +4074,7 @@ def _machine_for(interp):
         mach.ac[0o05] = _word(hit)
         mach.jump(ret + 1)
 
-    def ntpalo(mach):
+    def ntpalo(self, mach):
         """NTPALO (eval.mcr111:2317): allocate AC0 zeroed slots on TP (the
         compiled frame's temporaries).  The era loop is a DO-while --
         PUSH TP,[0] / SOJG 0,.-1 -- so the first push is UNCONDITIONAL and
@@ -4097,7 +4087,7 @@ def _machine_for(interp):
             mach._push(AC_TP, 0)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def rcall(mach):
+    def rcall(self, mach):
         """RCALL, i.e. RMCALL (uuoh.mcr147:729) -- "ROUTINE TO DO AN RCALL FOR
         SUBRIFIED GOODIES", the trampoline compiled code uses to reach an
         interpreter routine indirectly through AC 0:
@@ -4119,7 +4109,7 @@ def _machine_for(interp):
         tgt = mach.ac[0] & W18
         svc = mach.services.get(tgt)
         if svc is None:
-            nm = rev.get(tgt, "%o" % tgt)
+            nm = self.rev.get(tgt, "%o" % tgt)
             raise MDLError("RCALL to unbridged routine %s" % nm)
         mach.wr(_SAVM, mach.ac[AC_M])  # MOVEM M,SAVM
         p = mach.ac[AC_P] & W18
@@ -4128,7 +4118,7 @@ def _machine_for(interp):
         mach._push(AC_P, _RMCALL_TAIL)  # PUSHJ P,@0
         svc(mach)
 
-    def rmcall_tail(mach):
+    def rmcall_tail(self, mach):
         """RMCALL's second half: restore M and undo the M-relative conversion.
         The callee POPJs here off the word RCALL pushed."""
         mach.ac[AC_M] = mach.rd(_SAVM)  # MOVE M,SAVM
@@ -4137,7 +4127,7 @@ def _machine_for(interp):
         mach.wr(p, _word(mach.ac[AC_M] - _sgn(mach.rd(p))))  # SUBM M,(P)
         mach.jump(mach._pop(AC_P) & W18)  # POPJ P,
 
-    def cinth(mach):
+    def cinth(self, mach):
         """CINTH (primit.mcr310:1981): structure pair in (A,B) -- CPTYEE
         reads the TYPE from A and dispatches NTHTBL on it -- and the index
         in C (HRRES C / SOJL C).  The old bridge read (D,C)+B, a layout no
@@ -4158,30 +4148,30 @@ def _machine_for(interp):
             mach.ac[AC_B] = _word(mach.rd(a2 + 1))
             mach.jump(mach._pop(AC_P) & W18)
             return
-        r = _apply_subr("NTH", [st, T.Fix(n)])
-        tw2, vw2 = mar.pair(r)
+        r = self._apply_subr("NTH", [st, T.Fix(n)])
+        tw2, vw2 = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw2)
         mach.ac[AC_B] = _word(vw2)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cirest(mach):
+    def cirest(self, mach):
         """CIREST (primit.mcr310): same CPTYEE layout as CINTH -- structure
         pair (A,B), count in C."""
         st = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         n = _sgn(mach.ac[AC_C])
-        r = _apply_subr("REST", [st, T.Fix(n)])
-        tw, vw = mar.pair(r)
+        r = self._apply_subr("REST", [st, T.Fix(n)])
+        tw, vw = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def citerp(mach):
+    def citerp(self, mach):
         """CITERP: channel pair in (A,B); TERPRI on it."""
-        ch = _channel_of(mach)
-        _apply_subr("TERPRI", [ch] if ch is not None else [])
+        ch = self._channel_of(mach)
+        self._apply_subr("TERPRI", [ch] if ch is not None else [])
         mach.jump(mach._pop(AC_P) & W18)
 
-    def cimemb(mach):
+    def cimemb(self, mach):
         """CIMEMB: like CIMEMQ but structural =? (MEMBER).  The found path
         must ANSWER THE VALUE -- MEMBER's rest-tail from the match -- in
         (A,B) before the skip-return: cup's ALLOCATE:SLOTS does
@@ -4190,19 +4180,19 @@ def _machine_for(interp):
         ret = mach._pop(AC_P) & W18
         item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         struct = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
-        r = _apply_subr("MEMBER", [item, struct])
+        r = self._apply_subr("MEMBER", [item, struct])
         if isinstance(r, T.False_):
             # era CIMEMB's not-found JUMPEs to NOM: #FALSE () in (A,B)
             mach.ac[AC_A] = _word(TFALSE << 18)
             mach.ac[AC_B] = 0
             mach.jump(ret)
             return
-        tw, vw = mar.pair(r)
+        tw, vw = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
-    def specbn(mach):
+    def specbn(self, mach):
         """SPECBIND (eval.mcr111:1872): "SPECBIND IS PROVIDED WITH A
         CONTIGUOUS SET OF TRIPLETS ON TP" -- each ID triplet six words,
 
@@ -4249,7 +4239,7 @@ def _machine_for(interp):
             atom = _unmarshal(mach, (TATOM << 18), aaddr)
             val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
             if isinstance(atom, T.Atom):
-                interp.bind(atom.name, val)
+                self.interp.bind(atom.name, val)
                 # era SPECBIND is SHALLOW binding: the atom's VALUE CELL
                 # (block words 0/1) takes the new pair, restored on unbind.
                 # Compiled free-variable reads and ASSIGNED? tests go
@@ -4264,7 +4254,7 @@ def _machine_for(interp):
             mach.wr(b, 8 << 18)  # TBIND: block consumed
         mach.jump(ret)
 
-    def ibind(mach):
+    def ibind(self, mach):
         """IBIND (eval.mcr111:2001): "ENTRY FROM COMPILER TO SET UP A
         BINDING" -- one binding, its triplet built IN THE FRAME'S spec
         slots.  At entry A/B = the value pair, C = the atom's value word,
@@ -4290,7 +4280,7 @@ def _machine_for(interp):
         atom = _unmarshal(mach, (TATOM << 18), aaddr)
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         if isinstance(atom, T.Atom):
-            interp.bind(atom.name, val)
+            self.interp.bind(atom.name, val)
             old0, old1w = mach.rd(aaddr), mach.rd(aaddr + 1)
             mach.wr(aaddr, mach.ac[AC_A] & W36)
             mach.wr(aaddr + 1, mach.ac[AC_B] & W36)
@@ -4299,7 +4289,7 @@ def _machine_for(interp):
         mach.wr(e, 8 << 18)  # TBIND: consumed
         mach.jump(ret)
 
-    def sspecs(mach):
+    def sspecs(self, mach):
         """SSPECS (eval.mcr111:2174, "FUNNY COMPILER UNBIND (1)"):
         MOVEI E,(TP) then STLOOP -- restore every SP binding whose block
         sits ABOVE the current TP top.  The compiled code pops its binding
@@ -4307,31 +4297,31 @@ def _machine_for(interp):
         decides what unbinds.  No frame mark is involved -- the earlier
         mark-based reading was wrong, and unbinding everything (the
         version before that) took the caller's own SPECIALs mid-run."""
-        _unbind_above(mach, (mach.ac[AC_TP] & W18) + 1)
+        self._unbind_above(mach, (mach.ac[AC_TP] & W18) + 1)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def sspec1(mach):
+    def sspec1(self, mach):
         """SSPEC1 (eval.mcr111:2187, "FUNNY COMPILER UNBIND (2)"): the
         same restore with an explicit boundary in E (SUBI E,1 -- E's own
         block included), then SP resets to TP."""
-        _unbind_above(mach, mach.ac[0o05] & W18)
+        self._unbind_above(mach, mach.ac[0o05] & W18)
         mach.jump(mach._pop(AC_P) & W18)
 
-    def _unbind_above(mach, boundary):
+    def _unbind_above(self, mach, boundary):
         keep = []
         for ent in mach._bindings:
             addr = ent[0] if isinstance(ent, tuple) else None
             if addr is not None and addr >= boundary:
-                _drop_cell(mach, ent)
+                self._drop_cell(mach, ent)
                 try:
-                    interp.unbind(ent[1])
+                    self.interp.unbind(ent[1])
                 except Exception:
                     pass
             else:
                 keep.append(ent)
         mach._bindings[:] = keep
 
-    def _drop_cell(mach, ent):
+    def _drop_cell(self, mach, ent):
         if isinstance(ent, tuple):
             st = getattr(mach, "_spec_cells", {}).get(ent[1])
             if st and ent[0] in st:
@@ -4340,9 +4330,7 @@ def _machine_for(interp):
                 mach.wr(ent[2], ent[3])
                 mach.wr(ent[2] + 1, ent[4])
 
-    m._unbind_above = _unbind_above  # execute_rsubr's machine-AGAIN path
-
-    def clooku(mach):
+    def clooku(self, mach):
         """CLOOKU: string pair in (A,B), OBLIST value word in C ->
         <LOOKUP str oblist>; skip-return with the ATOM pair in (A,B)."""
         ret = mach._pop(AC_P) & W18
@@ -4351,18 +4339,18 @@ def _machine_for(interp):
         r = T.False_()
         if ob is not None:
             try:
-                r = _apply_subr("LOOKUP", [st, ob])
+                r = self._apply_subr("LOOKUP", [st, ob])
             except MDLError:
                 r = T.False_()
         if isinstance(r, T.False_):
             mach.jump(ret)
             return
-        tw, vw = mar.pair(r)
+        tw, vw = self.mar.pair(r)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
         mach.jump(ret + 1)
 
-    def _c1(subr_name):
+    def _c1(self, subr_name):
         """A one-argument compiled entry.  COMPIL;SUBRTY declares this shape as
         ``(,NAME!- 1 ANY () ((,AC-A ,AC-B)) <> |Cxxx)`` -- the lone argument
         arrives as a (type,value) pair in A/B -- and reader.mcr342 confirms it:
@@ -4380,11 +4368,11 @@ def _machine_for(interp):
 
         def svc(mach):
             arg = _unmarshal(mach, (_TYPE_CODES["CHANNEL"] << 18), mach.ac[AC_B])
-            _popj_return(mach, _apply_subr(subr_name, [arg]))
+            self._popj_return(mach, self._apply_subr(subr_name, [arg]))
 
         return svc
 
-    def segmnt(mach):
+    def segmnt(self, mach):
         """SEGMNT (eval.mcr111): splice a segment's elements onto TP for a
         compiled call.
 
@@ -4401,7 +4389,7 @@ def _machine_for(interp):
         else:
             items = list(getattr(obj, "items", []))
         for el in items:
-            tw, vw = mar.pair(el)
+            tw, vw = self.mar.pair(el)
             mach._push(AC_TP, _word(tw))
             mach._push(AC_TP, _word(vw))
             # SEGLOP's "INCREMENT COMPILER'S COUNT" -- AOS (P)-2, once per
@@ -4415,7 +4403,7 @@ def _machine_for(interp):
         mach.ac[AC_B] = 0
         mach.jump(mach._pop(AC_P) & W18)
 
-    def fmpopj(mach):
+    def fmpopj(self, mach):
         """FMPOPJ/NFPOPJ (uuoh.mcr147): drop this frame, then return MPOPJ-style.
 
             MOVE TP,FRM / MOVE FRM,(TP) / HRLS C,-1(TP) / SUB TP,C
@@ -4445,151 +4433,14 @@ def _machine_for(interp):
         top = mach._pop(AC_P)
         mach.jump(_word(mach.ac[AC_M] - top) & W18)
 
-    def cigval(mach):
+    def cigval(self, mach):
         """CIGVAL: B holds the ATOM; return its global value in A/B."""
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
         if not isinstance(atom, T.Atom):
             raise MDLError("CIGVAL: B is not an ATOM handle")
-        _popj_return(mach, interp.gval(atom.name, atom.oblist))
+        self._popj_return(mach, self.interp.gval(atom.name, atom.oblist))
 
-    services = {}
-    for nm, fn in (
-        ("FINIS", finis),
-        ("MPOPJ", mpopj),
-        ("RMCALL", rmcall),
-        ("NSPOPJ", rmcall),
-        # FMPOPJ/NFPOPJ (uuoh.mcr147) drop the current frame and then
-        # return the MPOPJ way -- they END in SUBM M,(P) / POPJ P,
-        # which is MPOPJ verbatim.  The frame unwinding walks the FRM
-        # register, which this emulator does not model; the return
-        # itself is M-relative, so use MPOPJ's convention rather than
-        # the raw pop-and-jump of the RMCALL family.
-        ("FMPOPJ", fmpopj),
-        ("NFPOPJ", fmpopj),
-        ("CILVAL", cilval),
-        ("CIGVAL", cigval),
-        ("CIMEMQ", cimemq),
-        ("RTFALS", rtfals),
-        ("CERR1", _cerr("NTH-BY-A-NEGATIVE-NUMBER")),
-        ("CERR2", _cerr("NTH-REST-PUT-OUT-OF-RANGE")),
-        ("CERR3", _cerr("UVECTOR-PUT-TYPE-VIOLATION")),
-        ("ERROR%", _cerr("ERROR-IN-COMPILED-CODE")),
-        ("CIEQUA", ciequa),
-        ("CICRLF", cicrlf),
-        ("CPCH", cpch),
-        ("CPCSTR", cpcstr),
-        ("CGASSQ", cgassq),
-        ("CASSQ", cassq),
-        ("CIGET", ciget),
-        ("CIPUT", ciput),
-        ("CICONS", cicons),
-        ("C1CONS", cicons),
-        ("CIPRN1", ciprn1),
-        ("CIPRNC", ciprnc),
-        ("CPCATM", cpcatm),
-        ("CISET", ciset),
-        ("NTPALO", ntpalo),
-        ("CLOOKU", clooku),
-        ("CINTH", cinth),
-        ("SPECBN", specbn),
-        ("SSPECS", sspecs),
-        ("IBIND", ibind),
-        ("SSPEC1", sspec1),
-        ("CIREST", cirest),
-        ("CITERP", citerp),
-        ("CIMEMB", cimemb),
-        ("COMPER", _cerr("ERROR-IN-COMPILED-CODE")),
-        ("RCALL", rcall),
-        # the character-input family (reader.mcr342): the compiler
-        # emits these for <NEXTCHR ch> / <READCHR ch>
-        ("CNXTC1", _c1("NEXTCHR")),
-        ("CREDC1", _c1("READCHR")),
-        ("SEGMNT", segmnt),
-        ("IILIST", _builder(T.List)),
-        ("IIFORM", _builder(T.Form)),
-        ("CIVEC", _builder(T.Vector)),
-        ("MAKTU2", maktu2),
-        ("ATOSQ", atosq),
-        ("IBLOCK", iblock),
-        ("CIPNAM", cipnam),
-        ("CIUPRS", ciuprs),
-        ("CINSER", cinser),
-        ("SEGLST", seglst),
-        ("CITYPE", citype),
-        ("TYPSEG", typseg),
-        ("CHKAB", chkab),
-        ("IBLOK1", lambda mach: iblock(mach, elements=True)),
-        # SUBRTY's STACK family, each named there with the
-        # SUBR it is an entry to
-        ("CISTNG", _stack_subr("STRING")),
-        ("CPLUS", _stack_subr("+")),
-        ("CMINUS", _stack_subr("-")),
-        ("CTIMES", _stack_subr("*")),
-        ("CDIVID", _stack_subr("/")),
-        ("CMAX", _stack_subr("MAX")),
-        ("CMIN", _stack_subr("MIN")),
-        ("CSBSTR", _stack_subr("SUBSTRUC")),
-        ("CTYPEQ", _stack_pred("TYPE?")),
-        # round 85: the AC-pair convention family, each named on
-        # its SUBRTY line --
-        # (,LENGTH!- 1 FIX () ((,AC-A ,AC-B)) <> |CILNT)
-        ("CILNT", _pair_subr("LENGTH")),
-        # (,EMPTY?!- 1 '<OR FALSE ATOM> () ((,AC-A ,AC-B)) T ...)
-        ("CEMPTY", _pair_subr("EMPTY?", pred=True)),
-        # (,LEGAL?!- 1 ... ((,AC-A ,AC-B)) T |CILEGQ)
-        ("CILEGQ", _pair_subr("LEGAL?", pred=True)),
-        # (,MONAD?!- 1 ... ((,AC-A ,AC-B)) T |CIMON)
-        ("CIMON", _pair_subr("MONAD?", pred=True)),
-        # (,G?/G=?/L?/L=?/N=?!- 2 ... ((,AC-A ,AC-B)(,AC-C ,AC-D)) T)
-        ("CGQ", _pair_subr("G?", 2, True)),
-        ("CGEQ", _pair_subr("G=?", 2, True)),
-        ("CLQ", _pair_subr("L?", 2, True)),
-        ("CLEQ", _pair_subr("L=?", 2, True)),
-        ("CINEQU", _pair_subr("N=?", 2, True)),
-        # (,STRCOMP!- 2 FIX () ((,AC-A ,AC-B)(,AC-C ,AC-D)) <>)
-        ("ISTRCM", _pair_subr("STRCOMP", 2)),
-        # strgen.mud's IREMAS-GEN, beside CIPUT/CIPUTP: the
-        # 2-argument PUTPROP -- remove the association
-        ("CIREMA", _pair_subr("PUTPROP", 2)),
-        # (,UVECTOR!- ANY UVECTOR () STACK <> |CIUVEC)
-        ("CIUVEC", _builder(T.Uvector)),
-        ("CISTRU", cistru),
-        ("CPTYPE", cptype),
-        ("CTYPEP", ctypep),
-        ("CVTYPE", cvtype),
-        ("CTYPEC", ctypec),
-        ("CIBACK", ciback),
-        ("CP1ATM", cp1atm),
-        ("CSETG", csetg),
-        ("BFRAME", bframe),
-        ("MAKACT", makact),
-        ("CFRAME", cframe),
-        ("CARGS", cargs),
-        ("CFUNCT", cfunct),
-        ("CIFLTZ", cifltz),
-        ("MAKENV", makenv),
-        ("CCHUTY", cchuty),
-        ("CIRMV", cirmv),
-    ):
-        if nm in syms:
-            services[syms[nm]] = fn
-    services[_RMCALL_TAIL] = rmcall_tail
-    services[_LISTYP_SVC] = listyp
-    services[_UTYPE_SVC] = utype
-    services[_CHRDON_SVC] = chrdon
-    services[_1CHGT_SVC] = chgt1
-    services[_1CHINC_SVC] = chinc1
-    m.services = services
-
-    # MCALL (UUO 002): AC = argument count, E = the callee's interpreter
-    # address.  Reverse-map E through the symbol table to NAME the callee
-    # and apply pymdl's own SUBR to the (type,value) pairs on TP -- pymdl
-    # is the interpreter this code is calling into.
-    rev = {}
-    for nm, ad in syms.items():
-        rev.setdefault(ad, nm)
-
-    def uuo(mach, op, ac, e):
+    def uuo(self, mach, op, ac, e):
         if op == 0o043:  # ITS .CALL: the OS layer
             return _its_call(mach, e)
         if op not in (0o002, 0o003):
@@ -4607,17 +4458,19 @@ def _machine_for(interp):
         _pre = (mach.ac[AC_TP] - 2 * count) & W18
         mach.wr((mach.ac[AC_TB] & W18) + TPSAV, (mach.ac[AC_TP] & ~W18) | _pre)
         if (
-            refbase[0] is not None
-            and m._cur_rsubr is not None
-            and refbase[0] <= e < refbase[0] + 2 * m._cur_rsubr.length()
+            self.refbase[0] is not None
+            and self.m._cur_rsubr is not None
+            and self.refbase[0] <= e < self.refbase[0] + 2 * self.m._cur_rsubr.length()
         ):
             # MCALL n,off(R): the callee is a REFERENCE-VECTOR element --
             # compiled code calling another user function (possibly itself
             # compiled: execution recurses through APPLY)
-            idx = (e - refbase[0]) // 2 + 1
-            target = m._cur_rsubr.nth(idx)
+            idx = (e - self.refbase[0]) // 2 + 1
+            target = self.m._cur_rsubr.nth(idx)
             if isinstance(target, T.Atom):
-                target = interp.gvals.get((target.name, target.oblist)) or interp.gval(target.name)
+                target = self.interp.gvals.get((target.name, target.oblist)) or self.interp.gval(
+                    target.name
+                )
             vals = []
             for _ in range(count):
                 vw = mach._pop(AC_TP)
@@ -4626,15 +4479,15 @@ def _machine_for(interp):
             vals.reverse()
             from . import eval as _ev
 
-            result = _ev.apply_evaluated(interp, target, vals)
-            tw, vw = mar.pair(result)
+            result = _ev.apply_evaluated(self.interp, target, vals)
+            tw, vw = self.mar.pair(result)
             mach.ac[AC_A] = _word(tw)
             mach.ac[AC_B] = _word(vw)
             return
-        nm = rev.get(e)
+        nm = self.rev.get(e)
         if nm is None:
             raise MDLError("MCALL to unknown interpreter address %o" % e)
-        target = _resolve_mcall(interp, nm)
+        target = _resolve_mcall(self.interp, nm)
         if target is None:
             raise MDLError("MCALL %s: no bridge for this entry yet" % nm)
         vals = []
@@ -4644,17 +4497,206 @@ def _machine_for(interp):
             vals.append(_unmarshal(mach, tw, vw))
         vals.reverse()
         try:
-            subr = interp.gval(target)
+            subr = self.interp.gval(target)
         except Exception:
             raise MDLError("MCALL %s: no %s SUBR here" % (nm, target))
         from . import eval as _ev
 
-        result = _ev.apply_evaluated(interp, subr, vals)
-        tw, vw = mar.pair(result)
+        result = _ev.apply_evaluated(self.interp, subr, vals)
+        tw, vw = self.mar.pair(result)
         mach.ac[AC_A] = _word(tw)
         mach.ac[AC_B] = _word(vw)
 
-    m.uuo = uuo
+
+def _machine_for(interp):
+    """The interpreter's ONE persistent Machine: heap, marshalled identity,
+    services, and loaded code blocks live for the SESSION, and execute_rsubr
+    re-enters it per call rather than building a fresh one.  Built lazily.
+
+    The per-call model it replaced re-rendered every reachable object into a
+    fresh heap on each call, so identity, mutation and cross-call state
+    survived only as well as the reflection covered them -- nine engine bugs
+    fell in that seam.  Here an object marshals ONCE and its machine words
+    are its long-term representation; entry refreshes them from interp state,
+    exit reflects writes back."""
+    _no_emulator("_machine_for -- a PDP-10 machine instance")
+    m = getattr(interp, "_pdp10_m", None)
+    if m is not None:
+        return m
+    m = Machine(budget=0)
+    m._interp = interp  # the bridge resolves NEWTYPE codes here
+    m._bindings = []
+    m._bind_marks = []
+    m._depth = 0
+    m._blocks = {}  # id(code uvector) -> stable base
+    m._block_objs = {}  # keep those objects alive (id reuse)
+    m._code_next = _CODE_BASE
+    m._refareas = {}  # (id(rsubr), id(code)) -> ref-area addr
+    m._refobjs = {}
+    refbase = [None]  # the RUNNING rsubr's reference area
+    m._refbase = refbase
+    m._cur_rsubr = None
+    m._deep = bool(getattr(interp, "_deep_newtypes", False))
+    # the render discipline is FIXED at machine build: flipping the flag
+    # mid-session mixed shallow one-word handles with deep vector renders
+    # over one handles map (the PDEFAULT corruption).  fbin mode sets the
+    # flag BEFORE load (era_compiler ccmode); the standard config stays
+    # shallow, where the full boundary loops stay affordable.
+
+    # interpreter space: every release symbol is a potential service address
+    syms = _symbol_addresses(interp)
+    m._syms = syms
+    m._glotop_addr = syms.get("GLOTOP")
+    mar = _Marshal(m)
+    m._marshal = mar
+    sv = _Services(m, interp, mar, syms, refbase)
+
+    # -- round 85: the batchable named entries from the round-84 census.
+    # Every convention below is read straight off its COMPIL;SUBRTY line
+    # (quoted at each registration), except CSETG (eval.mcr111:2910) and
+    # CP1ATM (cprint.mud's IPRINTERS table).
+
+    m._unbind_above = sv._unbind_above  # execute_rsubr's machine-AGAIN path
+
+    services = {}
+    for nm, fn in (
+        ("FINIS", sv.finis),
+        ("MPOPJ", sv.mpopj),
+        ("RMCALL", sv.rmcall),
+        ("NSPOPJ", sv.rmcall),
+        # FMPOPJ/NFPOPJ (uuoh.mcr147) drop the current frame and then
+        # return the MPOPJ way -- they END in SUBM M,(P) / POPJ P,
+        # which is MPOPJ verbatim.  The frame unwinding walks the FRM
+        # register, which this emulator does not model; the return
+        # itself is M-relative, so use MPOPJ's convention rather than
+        # the raw pop-and-jump of the RMCALL family.
+        ("FMPOPJ", sv.fmpopj),
+        ("NFPOPJ", sv.fmpopj),
+        ("CILVAL", sv.cilval),
+        ("CIGVAL", sv.cigval),
+        ("CIMEMQ", sv.cimemq),
+        ("RTFALS", sv.rtfals),
+        ("CERR1", sv._cerr("NTH-BY-A-NEGATIVE-NUMBER")),
+        ("CERR2", sv._cerr("NTH-REST-PUT-OUT-OF-RANGE")),
+        ("CERR3", sv._cerr("UVECTOR-PUT-TYPE-VIOLATION")),
+        ("ERROR%", sv._cerr("ERROR-IN-COMPILED-CODE")),
+        ("CIEQUA", sv.ciequa),
+        ("CICRLF", sv.cicrlf),
+        ("CPCH", sv.cpch),
+        ("CPCSTR", sv.cpcstr),
+        ("CGASSQ", sv.cgassq),
+        ("CASSQ", sv.cassq),
+        ("CIGET", sv.ciget),
+        ("CIPUT", sv.ciput),
+        ("CICONS", sv.cicons),
+        ("C1CONS", sv.cicons),
+        ("CIPRN1", sv.ciprn1),
+        ("CIPRNC", sv.ciprnc),
+        ("CPCATM", sv.cpcatm),
+        ("CISET", sv.ciset),
+        ("NTPALO", sv.ntpalo),
+        ("CLOOKU", sv.clooku),
+        ("CINTH", sv.cinth),
+        ("SPECBN", sv.specbn),
+        ("SSPECS", sv.sspecs),
+        ("IBIND", sv.ibind),
+        ("SSPEC1", sv.sspec1),
+        ("CIREST", sv.cirest),
+        ("CITERP", sv.citerp),
+        ("CIMEMB", sv.cimemb),
+        ("COMPER", sv._cerr("ERROR-IN-COMPILED-CODE")),
+        ("RCALL", sv.rcall),
+        # the character-input family (reader.mcr342): the compiler
+        # emits these for <NEXTCHR ch> / <READCHR ch>
+        ("CNXTC1", sv._c1("NEXTCHR")),
+        ("CREDC1", sv._c1("READCHR")),
+        ("SEGMNT", sv.segmnt),
+        ("IILIST", sv._builder(T.List)),
+        ("IIFORM", sv._builder(T.Form)),
+        ("CIVEC", sv._builder(T.Vector)),
+        ("MAKTU2", sv.maktu2),
+        ("ATOSQ", sv.atosq),
+        ("IBLOCK", sv.iblock),
+        ("CIPNAM", sv.cipnam),
+        ("CIUPRS", sv.ciuprs),
+        ("CINSER", sv.cinser),
+        ("SEGLST", sv.seglst),
+        ("CITYPE", sv.citype),
+        ("TYPSEG", sv.typseg),
+        ("CHKAB", sv.chkab),
+        ("IBLOK1", lambda mach: sv.iblock(mach, elements=True)),
+        # SUBRTY's STACK family, each named there with the
+        # SUBR it is an entry to
+        ("CISTNG", sv._stack_subr("STRING")),
+        ("CPLUS", sv._stack_subr("+")),
+        ("CMINUS", sv._stack_subr("-")),
+        ("CTIMES", sv._stack_subr("*")),
+        ("CDIVID", sv._stack_subr("/")),
+        ("CMAX", sv._stack_subr("MAX")),
+        ("CMIN", sv._stack_subr("MIN")),
+        ("CSBSTR", sv._stack_subr("SUBSTRUC")),
+        ("CTYPEQ", sv._stack_pred("TYPE?")),
+        # round 85: the AC-pair convention family, each named on
+        # its SUBRTY line --
+        # (,LENGTH!- 1 FIX () ((,AC-A ,AC-B)) <> |CILNT)
+        ("CILNT", sv._pair_subr("LENGTH")),
+        # (,EMPTY?!- 1 '<OR FALSE ATOM> () ((,AC-A ,AC-B)) T ...)
+        ("CEMPTY", sv._pair_subr("EMPTY?", pred=True)),
+        # (,LEGAL?!- 1 ... ((,AC-A ,AC-B)) T |CILEGQ)
+        ("CILEGQ", sv._pair_subr("LEGAL?", pred=True)),
+        # (,MONAD?!- 1 ... ((,AC-A ,AC-B)) T |CIMON)
+        ("CIMON", sv._pair_subr("MONAD?", pred=True)),
+        # (,G?/G=?/L?/L=?/N=?!- 2 ... ((,AC-A ,AC-B)(,AC-C ,AC-D)) T)
+        ("CGQ", sv._pair_subr("G?", 2, True)),
+        ("CGEQ", sv._pair_subr("G=?", 2, True)),
+        ("CLQ", sv._pair_subr("L?", 2, True)),
+        ("CLEQ", sv._pair_subr("L=?", 2, True)),
+        ("CINEQU", sv._pair_subr("N=?", 2, True)),
+        # (,STRCOMP!- 2 FIX () ((,AC-A ,AC-B)(,AC-C ,AC-D)) <>)
+        ("ISTRCM", sv._pair_subr("STRCOMP", 2)),
+        # strgen.mud's IREMAS-GEN, beside CIPUT/CIPUTP: the
+        # 2-argument PUTPROP -- remove the association
+        ("CIREMA", sv._pair_subr("PUTPROP", 2)),
+        # (,UVECTOR!- ANY UVECTOR () STACK <> |CIUVEC)
+        ("CIUVEC", sv._builder(T.Uvector)),
+        ("CISTRU", sv.cistru),
+        ("CPTYPE", sv.cptype),
+        ("CTYPEP", sv.ctypep),
+        ("CVTYPE", sv.cvtype),
+        ("CTYPEC", sv.ctypec),
+        ("CIBACK", sv.ciback),
+        ("CP1ATM", sv.cp1atm),
+        ("CSETG", sv.csetg),
+        ("BFRAME", sv.bframe),
+        ("MAKACT", sv.makact),
+        ("CFRAME", sv.cframe),
+        ("CARGS", sv.cargs),
+        ("CFUNCT", sv.cfunct),
+        ("CIFLTZ", sv.cifltz),
+        ("MAKENV", sv.makenv),
+        ("CCHUTY", sv.cchuty),
+        ("CIRMV", sv.cirmv),
+    ):
+        if nm in syms:
+            services[syms[nm]] = fn
+    services[_RMCALL_TAIL] = sv.rmcall_tail
+    services[_LISTYP_SVC] = sv.listyp
+    services[_UTYPE_SVC] = sv.utype
+    services[_CHRDON_SVC] = sv.chrdon
+    services[_1CHGT_SVC] = sv.chgt1
+    services[_1CHINC_SVC] = sv.chinc1
+    m.services = services
+
+    # MCALL (UUO 002): AC = argument count, E = the callee's interpreter
+    # address.  Reverse-map E through the symbol table to NAME the callee
+    # and apply pymdl's own SUBR to the (type,value) pairs on TP -- pymdl
+    # is the interpreter this code is calling into.
+    rev = {}
+    for nm, ad in syms.items():
+        rev.setdefault(ad, nm)
+
+    sv.rev = rev
+    m.uuo = sv.uuo
 
     # The compiled-iteration template tables (eval.mcr111:1753): one
     # instruction per structure kind, XCTed by compiled MAPF/segment loops as
