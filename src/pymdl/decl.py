@@ -33,6 +33,10 @@ _CATEGORY = {
 # a <TYPE elt...> decl on these is satisfied by the TYPE alone.
 _OPAQUE = {"CHANNEL", "ACTIVATION", "FRAME", "OBLIST", "PROCESS", "TUPLE"}
 
+# bare-atom pattern names that `matches` answers BEFORE its plain TYPE test, so
+# a tail of them cannot be bulk-checked by comparing type_name (see _REST below).
+_ATOM_SPECIAL = frozenset(("FALSE", "ACTIVATION", "FRAME"))
+
 
 def _atom_name(p):
     return p.name if isinstance(p, T.Atom) else None
@@ -74,7 +78,10 @@ def matches(interp, obj, pattern, exact=False, seen=None) -> bool:
     # Cycle guard: matching a cyclic structure (or a structure against a
     # recursively-defined pattern) revisits (object, pattern) pairs; treat a
     # revisit as satisfied (the coinductive reading) instead of recursing forever.
-    if isinstance(obj, (T._Seq, T.String)) and isinstance(pattern, (T.Form, T.Vector, T.Segment)):
+    # pattern first: it is the more selective half, and for a bare-atom
+    # pattern -- a type name, the common case -- this short-circuits without
+    # touching obj.  Both are pure predicates, so the order is free.
+    if isinstance(pattern, (T.Form, T.Vector, T.Segment)) and isinstance(obj, (T._Seq, T.String)):
         key = (id(obj), id(pattern))
         if seen is None:
             seen = set()
@@ -220,11 +227,21 @@ class _Elems:
             self._elems.append(self._node.store[self._node.offset])
             self._node = self._node._rest()
 
+    # `has` then `get` is the caller's idiom, so an element cost TWO _fill
+    # calls -- and for an array-backed structure (_node is None, the common
+    # case) _fill only tests that and returns.  A deep [REST p] check over a
+    # 15,000-element structure made 231 MILLION of those calls in one test.
+    # The lazy walk still happens; it is just no longer entered when there is
+    # nothing left to walk.
     def has(self, i):
+        if self._node is None:
+            return i < len(self._elems)
         self._fill(i + 1)
         return i < len(self._elems)
 
     def get(self, i):
+        if self._node is None:
+            return self._elems[i]
         self._fill(i + 1)
         return self._elems[i]
 
@@ -268,6 +285,25 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
             # by default -- one full period suffices for a uniform tail.
             if _atom_name(head0) == "REST":
                 reps = pat.items[1:]
+                # Bulk tail check.  ch14.2 warns [REST FIX] "would take
+                # excessive checking time" and it does: one library test spends
+                # 66s deep-checking [REST FIX] against 19,000-element UVECTORs,
+                # 4,389 times -- 83 million trips through has/get/_fill/
+                # _scalar_or_match/matches/_atom_name for what is one attribute
+                # compare per element.  When the pattern is a single bare ATOM
+                # naming a plain TYPE, `matches` answers each element at its
+                # `obj.type_name == name` test, so an all-match tail is exactly
+                # this generator.  A element that fails is NOT a failure -- it
+                # falls through to the loop below, which still consults NEWTYPEs
+                # and named DECLs.  So this only ever skips work, never verdicts.
+                if deep and cur._node is None and len(reps) == 1:
+                    _nm = reps[0].name if isinstance(reps[0], T.Atom) else None
+                    if _nm is not None and _nm not in _CATEGORY and _nm not in _ATOM_SPECIAL:
+                        if all(
+                            not isinstance(e, str) and getattr(e, "type_name", None) == _nm
+                            for e in cur._elems[i:]
+                        ):
+                            return True
                 k = 0
                 while cur.has(i):
                     rp = reps[k % len(reps)] if reps else None
@@ -323,7 +359,7 @@ def _match_elements(interp, obj, elt_patterns, exact=False, seen=None) -> bool:
 def _scalar_or_match(interp, elem, pat, seen=None):
     # string elements are characters; just accept against CHARACTER/ANY
     if isinstance(elem, str):
-        n = _atom_name(pat)
+        n = pat.name if isinstance(pat, T.Atom) else None
         return n in (None, "ANY", "CHARACTER")
     return matches(interp, elem, pat, seen=seen)
 
