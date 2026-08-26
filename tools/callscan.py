@@ -18,7 +18,7 @@ Argument words decode per its/src/sysen2/name.559: bit 400000 in the left
 half is LAST, and the field at 7000 holds CIMM (1000: the right half IS the
 value), CRET (2000: deliver the result here), CERR (3000: the error code).
 Anything else is an ordinary effective-address spec -- index field, indirect
-bit, address -- which is the shape `pymdl.pdp10._CallArg` has to resolve.
+bit, address -- which is the shape `pymdl.pdp10_its._CallArg` has to resolve.
 """
 
 import collections

@@ -17,7 +17,8 @@ from eradata import ARCHIVE
 
 import pymdl
 from pymdl.env import MDLError
-from pymdl.pdp10 import ITS_PAGE, ITS_PAGES, Machine, _call_args, _CallArg, _its_corblk
+from pymdl.pdp10 import Machine
+from pymdl.pdp10_its import ITS_PAGE, ITS_PAGES, _call_args, _CallArg, _its_corblk
 from pymdl.printer import unparse
 
 _CORBLK_NBIN = os.path.join(ARCHIVE, "9006255", "mbprog", "corblk.nbin")
@@ -202,7 +203,7 @@ def test_an_unbridged_job_source_names_itself():
 def test_an_unbridged_call_names_itself():
     """The names tools/callscan.py finds in the corpus that are not
     bridged still stop -- with the call named, which is the point."""
-    from pymdl.pdp10 import _ITS_CALLS, _its_call
+    from pymdl.pdp10_its import _ITS_CALLS, _its_call
 
     # A Chaosnet call: documented by ITS, no referent on this machine ever,
     # so this stays a real test as the corpus's own 25 get bridged.  (It was
@@ -252,7 +253,7 @@ def test_fillen_answers_length_and_byte_size(tmp_path):
     """_calls.127: val 1 the length in the byte size the channel is open in,
     val 2 that size.  A text channel is 7-bit bytes, and pymdl's FILE-LENGTH
     already rounds a "READ" channel up to a multiple of five (11.7.5)."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "hello world\n")  # 12 chars -> 15
     m = Machine()
@@ -268,7 +269,7 @@ def test_fillen_answers_length_and_byte_size(tmp_path):
 
 def test_fillen_on_an_unopen_channel_does_not_skip(tmp_path):
     """NFILLEN's OPNL34 arm -- the caller's failure path runs."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "xyz")
     m = Machine()
@@ -283,7 +284,7 @@ def test_fillen_on_an_unopen_channel_does_not_skip(tmp_path):
 def test_fillen_delivers_only_as_many_values_as_asked_for(tmp_path):
     """MBPROG;HOSTS writes ONE CRET and must not have vals 2-4 scribbled
     into whatever follows."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "abcde")
     m = Machine()
@@ -297,7 +298,7 @@ def test_fillen_delivers_only_as_many_values_as_asked_for(tmp_path):
 
 
 def test_a_channel_number_finds_its_channel(tmp_path):
-    from pymdl.pdp10 import _its_channel
+    from pymdl.pdp10_its import _its_channel
 
     ip, ch = _text_channel(tmp_path, "q")
     m = Machine()
@@ -326,7 +327,7 @@ def test_rfdate_packs_the_files_date_the_way_rqdate_does(tmp_path):
     in half-seconds -- the same bits as timrts.42's RQDATE field table."""
     import time
 
-    from pymdl.pdp10 import _date_word, _its_call
+    from pymdl.pdp10_its import _date_word, _its_call
 
     ip, ch = _text_channel(tmp_path, "hello world\n")
     m = Machine()
@@ -341,7 +342,7 @@ def test_rfdate_packs_the_files_date_the_way_rqdate_does(tmp_path):
 
 
 def test_rfdate_on_an_unopen_channel_does_not_skip(tmp_path):
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, _ch = _text_channel(tmp_path, "q")
     m = Machine()
@@ -356,7 +357,7 @@ def test_rfdate_on_an_unopen_channel_does_not_skip(tmp_path):
 def test_access_moves_the_file_pointer(tmp_path):
     """_calls.127: arg 2 is the number of bytes from the beginning of the
     file of the next byte to be processed."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "hello world\n")
     m = Machine()
@@ -374,7 +375,7 @@ def test_access_moves_the_file_pointer(tmp_path):
 
 def test_access_on_an_unopen_channel_does_not_skip(tmp_path):
     """Its documented error 14 is BAD CHANNEL NUMBER."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, _ch = _text_channel(tmp_path, "hello world\n")
     m = Machine()
@@ -417,7 +418,7 @@ def _its_named_channel(tmp_path):
 def test_rfname_returns_the_sixbit_names(tmp_path):
     """val 1 the DEVICE, val 2 and 3 the file names, val 4 the directory --
     pymdl's channel slots 5, 3, 4 and 6."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _its_named_channel(tmp_path)
     m = Machine()
@@ -437,7 +438,7 @@ def test_rfname_refuses_a_channel_whose_name_is_not_sixbit(tmp_path):
     """A channel opened on a host PATH carries the whole path in its name
     slot.  Six characters of it would be a plausible-looking lie, so the
     call takes its failure arm instead."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, _ch = _its_named_channel(tmp_path)
     p = tmp_path / "mydir" / "foo.bar"
@@ -454,7 +455,7 @@ def test_rfname_refuses_a_channel_whose_name_is_not_sixbit(tmp_path):
 def test_rfname_refuses_to_invent_the_open_mode(tmp_path):
     """val 5 is "the mode in which the channel is open" -- an ITS open-mode
     word this machine has no faithful value for."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _its_named_channel(tmp_path)
     m = Machine()
@@ -474,7 +475,7 @@ def test_rfname_takes_an_optional_leading_job_argument(tmp_path):
     """ "arg 1 <JOB> ... (OPTIONAL) If omitted, self is assumed" -- told apart
     from a channel number by shape, a job spec being negative or carrying
     %JSNUM's 400000."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _its_named_channel(tmp_path)
     m = Machine()
@@ -492,7 +493,7 @@ def test_rfname_takes_an_optional_leading_job_argument(tmp_path):
 
 
 def test_rfname_for_another_job_names_itself(tmp_path):
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _its_named_channel(tmp_path)
     m = Machine()
@@ -550,7 +551,7 @@ def _nlib_session():
 def test_corblk_maps_a_page_of_a_file():
     """core.83's NCORQ1: a DISK CHANNEL source means "GET N'TH PAGE IN FILE".
     The words must be the file's own."""
-    from pymdl.pdp10 import _chan_wordpos
+    from pymdl.pdp10_its import _chan_wordpos
 
     m, ch, num, words = _nlib_session()
     assert _corblk(m, 0o200000, -1, 40, num, 2) is True
@@ -565,7 +566,7 @@ def test_corblk_maps_a_page_of_a_file():
 def test_corblk_without_a_source_page_reads_sequentially():
     """ "If source is a disk file, the current access pointer rounded down to
     a page boundary is the default" -- so successive calls walk the file."""
-    from pymdl.pdp10 import _chan_wordpos
+    from pymdl.pdp10_its import _chan_wordpos
 
     m, ch, num, words = _nlib_session()
     _corblk(m, 0o200000, -1, 40, num, 2)
@@ -665,7 +666,7 @@ def _iot_block(m, at, chan_ac, loc=_IOT_LOC, ctli=None):
 
 def test_iot_reads_a_character_into_the_location(tmp_path):
     """Unit mode on an input channel stores the byte read at arg 2."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "hello")
     m = Machine()
@@ -682,7 +683,7 @@ def test_iot_reads_a_character_into_the_location(tmp_path):
 
 def test_iot_peek_does_not_consume(tmp_path):
     """%TIPEK (2.5 on input): "Don't remove char from buffer"."""
-    from pymdl.pdp10 import _TIPEK, _its_call
+    from pymdl.pdp10_its import _TIPEK, _its_call
 
     ip, ch = _text_channel(tmp_path, "hello")
     m = Machine()
@@ -696,7 +697,7 @@ def test_iot_peek_does_not_consume(tmp_path):
 
 def test_iot_on_an_unknown_channel_does_not_skip():
     """_calls.127: error 14, BAD CHANNEL NUMBER."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -711,7 +712,7 @@ def test_iot_on_an_unknown_channel_does_not_skip():
 def test_iot_refuses_an_immediate_location():
     """_calls.127: error 33 MEANINGLESS ARGS -- "The second argument was
     immediate"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -763,7 +764,7 @@ def test_siot_writes_a_byte_string_to_the_channel():
     transfer proceeds."""
     import io as _io
 
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     ip.out = _io.StringIO()
@@ -782,7 +783,7 @@ def test_siot_writes_a_byte_string_to_the_channel():
 
 
 def test_siot_reads_a_byte_string_from_the_channel(tmp_path):
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "hello world\n")
     m = Machine()
@@ -799,7 +800,7 @@ def test_siot_reads_a_byte_string_from_the_channel(tmp_path):
 def test_siot_at_end_of_file_is_not_fully_counted_out(tmp_path):
     """ "If an end of file condition occurs … they may not be fully counted
     out" -- which is how the caller learns how much moved."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "abc")
     m = Machine()
@@ -815,7 +816,7 @@ def test_siot_at_end_of_file_is_not_fully_counted_out(tmp_path):
 
 def test_siot_refuses_an_indexed_byte_pointer():
     """_calls.127: the byte pointer "must not be indexed or indirect"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -830,7 +831,7 @@ def test_siot_refuses_an_indexed_byte_pointer():
 
 
 def test_close_closes_the_channel(tmp_path):
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "x")
     m = Machine()
@@ -848,7 +849,7 @@ def test_close_closes_the_channel(tmp_path):
 def test_close_of_the_tty_does_not_skip():
     """ch11.7.4: closing a TTY channel is an error, and pymdl's own CLOSE
     raises it -- so the call takes its failure arm rather than propagating."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -865,7 +866,7 @@ def test_close_of_the_tty_does_not_skip():
 def test_demsig_signals_a_registered_daemon():
     """_calls.127 arg 1 is the SIXBIT name.  pymdl has no system job to load
     SYS:ATSIGN <name> from, but it has the registry <DEMSIG> answers from."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     fired = []
@@ -883,7 +884,7 @@ def test_demsig_signals_a_registered_daemon():
 
 
 def test_demsig_for_no_such_daemon_does_not_skip():
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -900,7 +901,7 @@ def test_demsig_for_no_such_daemon_does_not_skip():
 def test_demsig_negative_loads_without_signalling():
     """ "negative => load demon but do not signal" -- here that is the
     does-it-exist question and no signal."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     fired = []
@@ -923,7 +924,7 @@ def test_rcpos_reads_the_cursor_position():
     the right half" -- channel slots 16 and 14."""
     import io as _io
 
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     ip.out = _io.StringIO()
@@ -944,7 +945,7 @@ def test_rcpos_reads_the_cursor_position():
 def test_rcpos_refuses_the_echo_area():
     """val 2 is the ECHO AREA cursor, which SCML sets up and this machine has
     not got.  An invented zero would read as "at home"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -996,7 +997,7 @@ def test_open_opens_on_the_channel_number_the_caller_names(tmp_path):
     """ITS opens on the channel the CALLER names; pymdl's own OPEN hands out
     the next free one, so slot 1 is set to the requested number -- which is
     what every later IOT, CLOSE, FILLEN and CORBLK looks it up by."""
-    from pymdl.pdp10 import _its_call, _its_channel
+    from pymdl.pdp10_its import _its_call, _its_channel
 
     ip, m = _open_root(tmp_path)
     m.pc = 200
@@ -1015,7 +1016,7 @@ def test_open_opens_on_the_channel_number_the_caller_names(tmp_path):
 )
 def test_open_control_bits_choose_the_mode(tmp_path, ctl, mode):
     """1.1 is 0=read 1=write, 1.3 is 0=ascii 1=image."""
-    from pymdl.pdp10 import _its_call, _its_channel
+    from pymdl.pdp10_its import _its_call, _its_channel
 
     ip, m = _open_root(tmp_path)
     _open_block(m, 100, ctl, 3, "DSK", "FOO", "BAR", "MYDIR")
@@ -1026,7 +1027,7 @@ def test_open_control_bits_choose_the_mode(tmp_path, ctl, mode):
 def test_open_then_iot_reads_the_file(tmp_path):
     """The two together: the channel number OPEN was given is the one IOT
     finds."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _open_root(tmp_path)
     _open_block(m, 100, 0, 3, "DSK", "FOO", "BAR", "MYDIR")
@@ -1041,7 +1042,7 @@ def test_open_then_iot_reads_the_file(tmp_path):
 
 
 def test_open_of_a_missing_file_does_not_skip(tmp_path):
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _open_root(tmp_path)
     m.pc = 200
@@ -1053,7 +1054,7 @@ def test_open_of_a_missing_file_does_not_skip(tmp_path):
 def test_open_over_a_live_channel_closes_it_first(tmp_path):
     """Two channels claiming one number would make every later lookup
     ambiguous."""
-    from pymdl.pdp10 import _its_call, _its_channel
+    from pymdl.pdp10_its import _its_call, _its_channel
 
     ip, m = _open_root(tmp_path)
     _open_block(m, 100, 0, 3, "DSK", "FOO", "BAR", "MYDIR")
@@ -1068,7 +1069,7 @@ def test_open_over_a_live_channel_closes_it_first(tmp_path):
 
 def test_open_defaults_the_sname(tmp_path):
     """ "If not present, defaults to executing job's current sname"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _open_root(tmp_path)
     pymdl.evaluate_str('<SNAME "MYDIR">', ip)
@@ -1111,7 +1112,7 @@ def test_cnsget_returns_the_real_screen_size():
     """vals 1 and 2 are the vertical and horizontal screen size, which MDL
     already keeps on the channel: slot 15 lines-per-page, slot 13 line
     length."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _tty_session()
     _tty_block(m, 100, "CNSGET", [2], [1, 3, 4, 5])
@@ -1125,7 +1126,7 @@ def test_cnsget_returns_the_real_screen_size():
 
 def test_cnsset_changes_the_screen_size_and_skips_negatives():
     """ "negative => no change"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _tty_session()
     ch = ip.gval("OUTCHAN")
@@ -1141,7 +1142,7 @@ def test_cnsset_changes_the_screen_size_and_skips_negatives():
 def test_ttyget_and_ttyset_round_trip():
     """MPROG;TTY reads the three words, changes some and writes them back --
     the round trip is the observable the era code depends on."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _tty_session()
     m.ac[5], m.ac[6] = 0o123456, 0o765432
@@ -1158,7 +1159,7 @@ def test_ttyget_and_ttyset_round_trip():
 def test_ttyset_may_not_alter_the_protected_bits():
     """ "%TSFRE, %TSHDX, %TSLCZ, and %TSCNS may not be altered, nor may the
     RH" -- so a caller writing all ones gets everything else and not those."""
-    from pymdl.pdp10 import _TS_CNS, _TS_PROTECTED, _its_call
+    from pymdl.pdp10_its import _TS_CNS, _TS_PROTECTED, _its_call
 
     ip, m = _tty_session()
     _tty_block(m, 300, "TTYGET", [2], [1, 3, 4])
@@ -1177,7 +1178,7 @@ def test_ttyset_may_not_alter_the_protected_bits():
 def test_ttyget_refuses_the_variables_the_document_disowns():
     """vals 4 and 5 are TTYTYP and TCTYP, which _calls.127 itself says
     "probably should not be depended upon"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _tty_session()
     _tty_block(m, 300, "TTYGET", [2], [1, 3, 4, 5])
@@ -1190,7 +1191,7 @@ def test_scml_accepts_no_echo_area_and_refuses_one():
     """ "If zero, no echo area" is the truth on a printing terminal, so it
     succeeds; setting one up cannot be done here.  RCPOS's val 2 gives the
     same answer, and the two would be inconsistent if this one pretended."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, m = _tty_session()
     m.ac[5] = 0
@@ -1207,7 +1208,7 @@ def test_scml_accepts_no_echo_area_and_refuses_one():
 @pytest.mark.parametrize("call", ["TTYGET", "CNSGET"])
 def test_a_tty_call_on_a_file_channel_is_the_wrong_device(tmp_path, call):
     """_calls.127: error 34, WRONG TYPE DEVICE."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "x")
     m = Machine()
@@ -1241,7 +1242,7 @@ def test_sstatu_answers_what_is_actually_true_here():
     """val 1 "-1 if the system does not intend to go down", val 2 non-zero if
     being debugged, val 3 logged-in trees, val 4 memory errors.  None of these
     is a placeholder -- they are this engine's real answers."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1261,7 +1262,7 @@ def test_sstatu_refuses_the_machine_identity():
     """vals 6-8 are the machine's SIXBIT name (AI, ML, MC, MD, MX …), the
     system version and the free job slots.  This is not one of those machines
     and has no job slots, so the answer is not picked from the list."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1275,7 +1276,7 @@ def test_sstatu_refuses_the_machine_identity():
 def test_login_changes_uname_and_xuname():
     """ "The uname for the job tree is changed from ___nnn" -- and the uname is
     MDL's own <UNAME>, so this is real state, not bookkeeping."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1292,7 +1293,7 @@ def test_login_changes_uname_and_xuname():
 @pytest.mark.parametrize("word", [0, (1 << 36) - 1])
 def test_login_refuses_the_illegal_names(word):
     """ " " (0) and "___xxx" (-1 in left half) are illegal"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1307,7 +1308,7 @@ def test_login_refuses_the_illegal_names(word):
 def test_pgwrit_succeeds_because_there_is_no_disk_copy():
     """ "The disk copy of the specified page is brought up to date."  There is
     no disk behind this core, so the postcondition holds when asked."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1321,7 +1322,7 @@ def test_pgwrit_succeeds_because_there_is_no_disk_copy():
 
 def test_pgwrit_range_checks_the_page():
     """ "a number from 0 to 377"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     m = Machine()
@@ -1337,7 +1338,7 @@ def test_the_dump_bit_round_trips(tmp_path):
     """The magtape backup system's per-file bit.  Nothing here writes tapes,
     so it starts 0 -- a file this engine just made has not been backed up --
     and reads back what SDMPBT set."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip, ch = _text_channel(tmp_path, "x")
     m = Machine()
@@ -1356,7 +1357,7 @@ def test_the_dump_bit_round_trips(tmp_path):
 def test_demon_status_round_trips_by_name_and_by_index():
     """RDDMST answers "if arg 1 was the sixbit name, the user index; if it was
     the user index, the sixbit name"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     ip.daemons = {"MAILER": lambda i, n: None, "ZORK": lambda i, n: None}
@@ -1381,7 +1382,7 @@ def test_demon_status_round_trips_by_name_and_by_index():
 
 def test_stdmst_flushes_on_a_negative_argument():
     """ "If negative, flush all requests for the specified demon"."""
-    from pymdl.pdp10 import _its_call
+    from pymdl.pdp10_its import _its_call
 
     ip = pymdl.new_interpreter()
     ip.daemons = {"MAILER": lambda i, n: None}
@@ -1402,7 +1403,7 @@ def test_load_is_the_one_that_still_stops():
     """LOAD reads an SBLK or PDUMP image into a job's ADDRESS SPACE.  This
     engine's address space is Python objects and it has no inferior jobs, so
     there is nothing for the image to be loaded into."""
-    from pymdl.pdp10 import _ITS_CALLS, _its_call
+    from pymdl.pdp10_its import _ITS_CALLS, _its_call
 
     assert "LOAD" not in _ITS_CALLS
     m = Machine()
