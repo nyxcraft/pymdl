@@ -10,7 +10,6 @@ Semantics follow docs/mdl/appendix-2-predefined-subroutines.md.
 from __future__ import annotations
 
 import functools
-import math
 
 from .. import eval as _ev
 from .. import types as T
@@ -485,111 +484,12 @@ def s_typeprim(interp, args):
 # --- transcendental math (ch3; all return FLOAT) ---------------------------
 
 
-def _fnum(o, who):
-    if isinstance(o, (T.Fix, T.Float)):
-        return float(o.value)
-    raise MDLError(f"{who} needs a number", o)
-
-
-@subr("SQRT")
-def s_sqrt(interp, args):
-    return T.Float(math.sqrt(_fnum(args[0], "SQRT")))
-
-
-@subr("SIN")
-def s_sin(interp, args):
-    return T.Float(math.sin(_fnum(args[0], "SIN")))
-
-
-@subr("COS")
-def s_cos(interp, args):
-    return T.Float(math.cos(_fnum(args[0], "COS")))
-
-
-@subr("ATAN")
-def s_atan(interp, args):
-    return T.Float(math.atan(_fnum(args[0], "ATAN")))
-
-
-@subr("LOG")
-def s_log(interp, args):
-    return T.Float(math.log(_fnum(args[0], "LOG")))
-
-
-@subr("EXP")
-def s_exp(interp, args):
-    return T.Float(math.exp(_fnum(args[0], "EXP")))
-
-
-@subr("RSUBR-LINK")
-def s_rsubr_link(interp, args):
-    # the compiled-RSUBR auto-link flag, initially T (appendix-5).  Nothing to
-    # link in pymdl, so it just tracks and returns its state.
-    prev = getattr(interp, "_rsubr_link", T.Atom("T"))
-    if args:
-        interp._rsubr_link = args[0]
-    return prev
-
-
 # --- ch19 compiled-subroutine analogs --------------------------------------
 # pymdl has no PDP-10 machine code, so an RSUBR's "code vector" slot holds an
 # applicable host/interpreted routine instead.  These constructors complete the
 # TYPE family (so TYPE?/APPLICABLE?/introspection and the manual examples work);
 # the pure/impure, CODE/PCODE, linking, and BINARY/NBIN/FBIN/fixup machinery has
 # no analog -- our host SUBRs already ARE the compiled form.
-
-
-@subr("RSUBR")
-def s_rsubr(interp, args):
-    """<RSUBR [code name decl ref...]> -> the VECTOR CHTYPEd to RSUBR (ch19.6)."""
-    v = args[0]
-    if not isinstance(v, T._Seq) or v.length() < 3:
-        raise MDLError("RSUBR needs a VECTOR [code name decl ...]", v)
-    return v.chtype("RSUBR")
-
-
-@subr("RSUBR-ENTRY")
-def s_rsubr_entry(interp, args):
-    """<RSUBR-ENTRY [rsubr-or-atom name decl] offset> -> an RSUBR-ENTRY (ch19.7)."""
-    v = args[0]
-    if not isinstance(v, T._Seq) or not v.items:
-        raise MDLError("RSUBR-ENTRY needs a VECTOR", v)
-    e = v.chtype("RSUBR-ENTRY")
-    e._entry_offset = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
-    return e
-
-
-@subr("ENTRY-LOC")
-def s_entry_loc(interp, args):
-    """<ENTRY-LOC rsubr-entry> -> the entry's offset into its RSUBR (ch19.7)."""
-    return T.Fix(getattr(args[0], "_entry_offset", 0))
-
-
-@subr("RGLOC")
-def s_rgloc(interp, args):
-    """<RGLOC atom [make?]> -- "relative GLOC", used by purified RSUBRs (ch19.4).
-    Returns TYPE LOCR as the manual specifies; with no pure code the locative
-    behaves exactly like GLOC's LOCD (same slot, IN/SETLOC work)."""
-    loc = s_gloc(interp, args)
-    if isinstance(loc, T.Locative):
-        loc.type_name = "LOCR"
-    return loc
-
-
-@subr("PCODE")
-def s_pcode(interp, args):
-    """<PCODE name:string offset:fix> -> a pure-code pointer (TYPE PCODE, PRIMTYPE
-    WORD), the first slot of a purified RSUBR (ch19.4): the name is the SAV
-    'file' holding the package's code (ch4.2.4) and the offset is this RSUBR's
-    entry within it.  APPLYing such an RSUBR fetches the block from the SAV
-    database and executes it -- see pdp10.execute_pcode.  Nothing is page-mapped;
-    the block is read on demand and cached."""
-    name = args[0].value if args and isinstance(args[0], T.String) else ""
-    off = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 0
-    w = T.Fix(off & ((1 << 18) - 1)).chtype("PCODE")
-    w._pcode_name = name
-    w._pcode_offset = off
-    return w
 
 
 @subr("GC-MON")
@@ -642,23 +542,6 @@ def s_gc_mon(interp, args):
 from .registry import REGISTRY as _REG  # GC-MOND is the manual's (ch22.8) spelling
 
 _REG["GC-MOND"] = _REG["GC-MON"]
-
-
-@subr("FREEZE")
-def s_freeze(interp, args):
-    """<FREEZE vu> (ch22.2.1) -- COPY the argument (PRIMTYPE VECTOR/UVECTOR/
-    STRING/BYTES/TUPLE) into non-moving space and return the copy, CHTYPEd to
-    its PRIMTYPE (a TUPLE becomes a VECTOR).  Nothing relocates here, so the
-    observable part is the fresh copy (not ==? to the argument) and the retype."""
-    if not args:
-        return T.False_()
-    obj = args[0]
-    pt = getattr(obj, "primtype", None)
-    if pt not in ("VECTOR", "UVECTOR", "STRING", "BYTES"):
-        raise MDLError("FREEZE needs a PRIMTYPE VECTOR/UVECTOR/STRING/BYTES/TUPLE", obj)
-    from .type_ops import _shallow_copy
-
-    return _shallow_copy(obj).chtype(pt)
 
 
 @subr("FLOAD")

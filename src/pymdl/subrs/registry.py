@@ -71,12 +71,14 @@ def register_all(interp, core_only: bool = False) -> None:
         pred,
         prelude,
         process,
+        rsubrs,
         spec_subrs,
         squoze,
         storage,
         struc,
         system,
         template,
+        transcend,
         type_ops,
     )
 
