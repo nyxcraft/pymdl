@@ -253,6 +253,63 @@ def _tell(interp, forms):
     (1=POST-CRLF, 2=PRE-CRLF, 0=none); default is POST-CRLF if no bits given.
     Atoms D/CR are handled (D prints the current object's short description,
     as used by message tables); other atoms print via PRINC.
+
+    A bare T or <> is NOT PRINTED.  It used to fall through to princ, so
+    <TELL "The " T "lamp is now on."> printed "The Tlamp is now on." and a
+    <>-carrying TELL put "#FALSE ()" in the middle of the prose -- reported
+    from live play by the zork-player session, which counted 7 <> sites in
+    the June 1977 tree and 3 bare-T sites in July.
+
+    That is ALL this does with them: they are dropped from the output and
+    they do not touch the CRLF disposition.  The restraint is the point.
+
+    TELL IS GENERATIONAL, and that is why one routine can serve all of them:
+    the two conventions are disjoint in the corpus.
+
+    THE FIX MASK IS THIS TREE'S CONVENTION and is heavily used.  A census of
+    every bracket-matched <TELL> form under tests/zork (1033 sites) finds 294
+    with a FIX in argument 2 -- 201 of value 1, 87 of 0, 6 of 2 -- and they
+    are in the ERA files, not the vendored ones: act1.37/.38 (70 each),
+    rooms.98/.99 (35), np.92/.93 (17), act2.27 (15), melee.105 (16),
+    act3.13 (3), with only 16 in 78melee.mud.  December's TELL declares
+    argument 2 `"OPTIONAL" FIX` and its own note reads "fall-through
+    TELL1..4, FIX 1 first default" (zork-1977-07, who has the assembler); a
+    FIX 3 appears in the December-line trees, which is 2|1 and so settles the
+    reading as a bit MASK rather than an enumeration.
+
+    T AND <> NEVER APPEAR HERE.  The same census finds them in argument 2
+    exactly twice each, both times in THIS FILE.  No source in this corpus
+    passes either.  They are dropped anyway, because a June or July tree
+    pointed at this pymac then behaves acceptably: those generations declare
+    argument 2 `<OR ATOM FALSE>` and NEVER READ IT (the slot exists so
+    TELL4's TP offsets line up after the one-argument entry pushes <MQUOTE
+    T>), with an unconditional CRLF at DONE.  So dropping the value and
+    leaving the CRLF alone is right for them, and free here.  Confirmed
+    observationally against the era build under apsim: <TELL "C" T "D"> gives
+    CD + newline, <TELL "E" <> "F"> gives EF + newline (mdl-1971-1987-45).
+    Nothing but T ever sits in that slot in any tree -- no CR, no D -- so
+    skipping only the atom T is safe rather than merely convenient.
+
+    A NOTE ON THE EVIDENCE, because I got this wrong twice in both
+    directions.  src/77patch.mud says
+
+        ;"BITS FOR 2ND ARG OF CALL TO TELL (DEFAULT IS 1)"
+        <MSETG PRE-CRLF 2>   <MSETG POST-CRLF 1>   <MSETG NO-CRLF 0>
+
+    and its first line is "Additions to make this Zork run under Confusion",
+    so it is a port to a later interpreter and is not FLOADed by any load
+    here.  I cited it as era evidence (wrong -- it is not June or July's
+    convention), then dismissed it as evidence about a different interpreter
+    (also wrong -- it describes the December LINE, the generation this tree
+    carries, accurately).  Either way it is not what this code rests on: the
+    294 call sites above and December's own DECL are, and they can be checked
+    from inside this repo.  LONG-TELL (2^35) is still not implemented; no
+    call site in this corpus sets it.
+
+    The 1977 routine as a selectable variant, if one is ever wanted: print
+    argument 1, skip argument 2 by position whatever its type, print 3 and 4
+    stopping at the first FALSE, then always CRLF.  It is strictly worse for
+    THIS corpus, where argument 2 carries real bits.
     """
     vals = [_ev.evaluate(interp, f) for f in forms]
     bits = None
@@ -266,6 +323,10 @@ def _tell(interp, forms):
     for v in vals:
         if isinstance(v, T.Fix):
             continue  # control bits, not printed
+        if isinstance(v, T.Atom) and v.name == "T":
+            continue  # a flag, not the letter T
+        if T.is_false(v):
+            continue  # a flag, not "#FALSE ()" in the middle of the prose
         if isinstance(v, T.Atom):
             if v.name in ("CR", "CRLF"):
                 interp.out.write("\n")

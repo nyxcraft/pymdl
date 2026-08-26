@@ -112,3 +112,49 @@ def test_the_rng_is_clock_seeded_and_can_be_pinned(live_clock):
     assert b == c  # stable within a session
     assert _ev.evaluate(pin_dskdate(_boot()), read("<DSKDATE>")).value == b
     assert a != b  # and not the live clock
+
+
+def test_tell_treats_bare_t_and_false_as_crlf_flags_not_text():
+    """A bare T or <> in TELL's flag position used to be PRINC'd, so play read
+
+        > turn on lamp
+        The Tlamp is now on.
+
+    and a <>-flagged TELL put "#FALSE ()" in the middle of the prose.  Reported
+    from live play by the zork-player session (7 <>-flag sites in the June 1977
+    tree, 3 bare-T sites in July); it survived TELL moving out of the engine in
+    143209c, because that relocated the code and not the defect.
+
+    They are dropped and change nothing else -- in particular <> does NOT
+    suppress the trailing CRLF, which an earlier version of this fix had it
+    do and which would have dropped a newline the June/July assembler emits
+    unconditionally.
+
+    TELL is generational, and the conventions are disjoint, which is why one
+    routine serves both.  A census of all 1033 bracket-matched <TELL> forms
+    under tests/zork: 294 carry a FIX in argument 2 (201 ones, 87 zeros, 6
+    twos), almost all in ERA files, so the mask this pymac implements is this
+    corpus's real convention -- not an unreachable leftover.  T and <> appear
+    in argument 2 exactly twice each and both are in the pymac itself; no
+    source here passes either.  June and July do, declaring argument 2
+    <OR ATOM FALSE> and never reading it, so dropping the value is right for
+    them and free here.
+
+    <TELL "a" T "c" "d"> -> 'acd' is worth pinning because it is where the
+    two readings coincide: the 1977 routine skips argument 2 by POSITION, and
+    since its DECL makes that slot <OR ATOM FALSE> -- never a STRING -- every
+    call it permits is one where "skip position 2" and "drop T or <>" agree.
+    """
+    interp = _boot()
+    for src, want in (
+        ('<TELL "a" "b">', "ab\n"),  # default is POST-CRLF
+        ('<TELL "a" T "b">', "ab\n"),  # T: dropped, CRLF untouched
+        ('<TELL "a" <> "b">', "ab\n"),  # <>: dropped, and the newline SURVIVES
+        ('<TELL "a" T "c" "d">', "acd\n"),  # same as skipping position 2
+        ('<TELL "x" 0>', "x"),  # the FIX bits still work
+        ('<TELL "x" 1>', "x\n"),
+        ('<TELL "x" 2>', "\nx"),
+    ):
+        interp.out = io.StringIO()
+        _ev.evaluate(interp, read(src))
+        assert interp.out.getvalue() == want, src
