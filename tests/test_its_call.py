@@ -1440,3 +1440,85 @@ def test_load_is_the_one_that_still_stops():
     with pytest.raises(MDLError) as e:
         _its_call(m, 100)
     assert "LOAD" in str(e.value)
+
+
+def test_a_console_line_reader_finds_its_carriage_return():
+    """MIDAS's line-read loop in miniature, against the console through IOT.
+
+    A real ITS terminal sends CR (015) for Return and nothing on ITS watches
+    for LF; MIDAS's line reader tests for ^M.  Before the console boundary
+    translated, this program HUNG: _read_char's bare-TTY fallthrough is an
+    endless "\\n" stub, so it saw 012 forever and the typed text never arrived
+    at all -- the chars it recorded were [0o12], not "hello".  apsim hit the
+    identical hang with real MIDAS (`ts hello_hello`, waiting forever) and
+    fixed it the same way, an LF->CR translation at the console boundary and
+    nowhere else.  File channels stay untranslated: the compiler gates read
+    their sources through IOT, and translating those would corrupt them.
+
+    The loop is the witness, not a convenience: a single-IOT test would pass
+    with any terminator by asserting whatever arrived, where a program that
+    LOOPS UNTIL ^M distinguishes "translated" from "hung" by terminating.
+    """
+    from pymdl.env import MDLError
+    from pymdl.pdp10_its import _its_call
+
+    ip, m = _tty_session()
+    ip.input_lines = ["hello"]
+    ip._tyi_chars = ""
+    m.budget = 400
+    m.ac[2] = 2  # INCHAN's channel number
+    m.wr(0o100, 0o400000000000)
+    m.wr(0o101, _sixbit_word("IOT"))
+    m.wr(0o102, 2)
+    m.wr(0o103, 0o400000000000 | 0o300)
+    m.uuo = lambda mach, op, ac, e: _its_call(mach, e)
+    prog = (
+        (0o043 << 27) | 0o100,  # .CALL IOT (skips on success)
+        (0o254 << 27) | 0o1001,  # error return: spin here
+        (0o200 << 27) | (1 << 23) | 0o300,  # MOVE 1,300
+        (0o302 << 27) | (1 << 23) | 0o15,  # CAIE 1,^M
+        (0o254 << 27) | 0o1000,  # not yet: read another
+        (0o254 << 27) | 0o1005,  # found: spin here (the halt)
+    )
+    for i, w in enumerate(prog):
+        m.wr(0o1000 + i, w)
+    m.pc = 0o1000
+    seen = []
+    try:
+        while m.pc != 0o1005:
+            before = m.pc
+            m.step()
+            if before == 0o1002:
+                seen.append(m.ac[1] & 0o177)
+    except MDLError:
+        pytest.fail(
+            "the line reader hung: it saw %s and never ^M" % [oct(c) for c in sorted(set(seen))]
+        )
+    assert "".join(chr(c) for c in seen[:-1]) == "hello", (
+        "the typed text arrives ahead of the Return"
+    )
+    assert seen[-1] == 0o15, "and the Return arrives as CR"
+
+
+def test_file_channels_through_iot_stay_untranslated(tmp_path):
+    """The LF->CR translation is the CONSOLE boundary's, not IOT's.
+
+    A file read through IOT must deliver its bytes exactly -- the era compiler
+    reads sources this way, and 012 in a file is data.
+    """
+    from pymdl.pdp10_its import _its_call
+
+    ip, ch = _text_channel(tmp_path, "a\nb")
+    m = Machine()
+    m._interp = ip
+    m.ac[2] = int(ch.nth(1).value)
+    m.wr(0o100, 0o400000000000)
+    m.wr(0o101, _sixbit_word("IOT"))
+    m.wr(0o102, 2)
+    m.wr(0o103, 0o400000000000 | 0o300)
+    got = []
+    for _ in range(3):
+        m.pc = 0o1001
+        _its_call(m, 0o100)
+        got.append(m.rd(0o300) & 0o177)
+    assert got == [ord("a"), 0o12, ord("b")], "file bytes exact, LF included"

@@ -541,38 +541,58 @@ def _its_iot(mach, args):
 
         _emit(interp, chr(mach.rd(loc.addr) & 0o177), ch, display=bool(ctl & _TJSIO))
         return True
+    c = _console_read(interp, ch, peek=bool(ctl & _TIPEK))
+    if c is None:
+        return False  # end of file
+    mach.wr(loc.addr, c)
+    return True
+
+
+def _console_read(interp, ch, peek=False):
+    """One byte of channel input for IOT/SIOT, AS AN ITS CONSOLE DELIVERS IT.
+
+    For a file (or INT, or NET) channel this is _read_char, untranslated: the
+    compiler gates read their sources through IOT and a translation there
+    would corrupt them.  For a CONSOLE it is the terminal boundary, and two
+    things change:
+
+    * TYPED TEXT ACTUALLY ARRIVES.  _read_char's fallthrough for a bare TTY
+      channel is an endless "\n" stub, so a program reading its console
+      through IOT got newlines forever and the scripted input never came.
+      This serves interp._tyi_chars, refilled a line at a time from the same
+      scripted-input machinery TYI uses.
+
+    * RETURN IS CR.  A real ITS terminal sends 015 for the Return key and
+      nothing on ITS watches for LF, so the host's "\n" is translated to
+      015 AT THIS BOUNDARY ONLY.  apsim does the same in tty_in_raw, added
+      for a measured failure, not as a precaution: MIDAS's line reader tests
+      for ^M, so a host pipe's bare LF entered the line as an ordinary
+      character and it waited forever -- read `ts hello_hello` and stopped.
+      The same hang reproduces here (tests/test_its_call.py, the MIDAS-style
+      line reader), which is what makes this a witnessed fix rather than a
+      speculative one.  MDL's OWN reader is Python and never passes this way,
+      so "MDL reads host text natively" stands untouched.
+
+    A console with nothing left to type answers an endless empty line -- CR
+    forever -- rather than EOF, because a real console BLOCKS rather than
+    ending; the pre-fix stub had the same never-EOF shape, in LF.
+    """
     from .subrs.io import _read_char
 
-    # A TERMINATOR DIVERGENCE, RECORDED RATHER THAN FIXED.  A real ITS terminal
-    # sends CR (015) for Return and nothing on ITS watches for LF, so apsim
-    # translates 012 -> 015 unconditionally in tty_in_raw when feeding a host
-    # pipe to an ITS console -- otherwise MIDAS's line reader waits for a
-    # return that never arrives, and a host \n and \r become indistinguishable
-    # above that emulator.  pymdl does NOT translate: _read_char is the
-    # interpreter's own channel machinery and delivers \n, because MDL here
-    # reads host text natively and translating would be wrong for every other
-    # caller of it.
-    #
-    # Unfixed on purpose, because it is unwitnessed HERE: no era binary in this
-    # corpus reads a terminal through IOT -- the compiler gates drive MIDAS
-    # from file channels -- so there is no observable to hold a fix to, and the
-    # translation would have to be scoped to this branch alone rather than to
-    # _read_char, which MDL itself uses.
-    #
-    # IT IS WITNESSED ELSEWHERE, THOUGH, WHICH IS WHAT MAKES THIS WORTH
-    # LEAVING: on apsim, where MDL's reader IS this path, the translation was
-    # added for a specific failure rather than as a precaution -- MIDAS's line
-    # reader tests for ^M, so a host pipe's bare LF entered the line as an
-    # ordinary character and it waited forever for a return, reading
-    # `ts hello_hello` and stopping.  So the symptom is a HANG, not garbage,
-    # which is what makes it expensive to place.  Driving an era binary
-    # interactively here rather than from file channels is the experiment that
-    # would witness it, and this is the first suspect if that hangs.
-    c = _read_char(interp, [ch, T.False_()], peek=bool(ctl & _TIPEK))
-    if not isinstance(c, T.Character):
-        return False  # end of file
-    mach.wr(loc.addr, ord(c.ch))
-    return True
+    if not _is_tty(interp, ch):
+        c = _read_char(interp, [ch, T.False_()], peek=peek)
+        return ord(c.ch) if isinstance(c, T.Character) else None
+    if not getattr(interp, "_tyi_chars", ""):
+        try:
+            interp._tyi_chars = interp._read_line() + "\n"
+        except SystemExit:
+            return 0o15  # nothing left to type: an endless empty line
+        except Exception:
+            return 0o15
+    c = interp._tyi_chars[0]
+    if not peek:
+        interp._tyi_chars = interp._tyi_chars[1:]
+    return 0o15 if c == "\n" else ord(c) & 0o177
 
 
 def _iot_setup(mach, args):
@@ -628,7 +648,7 @@ def _its_siot(mach, args):
     mode = ch.nth(2)
     mode = mode.value if isinstance(mode, T.String) else ""
     out = mode.startswith("PRINT")
-    from .subrs.io import _emit, _read_char
+    from .subrs.io import _emit
 
     moved = 0
     while moved < n:
@@ -638,11 +658,11 @@ def _its_siot(mach, args):
         else:
             # read BEFORE stepping, so end of file leaves the pointer at the
             # last byte actually deposited rather than one past it
-            c = _read_char(interp, [ch, T.False_()], peek=False)
-            if not isinstance(c, T.Character):
+            c = _console_read(interp, ch)
+            if c is None:
                 break
             bp = mach._bp_incr(bp)
-            mach._bp_deposit(bp, ord(c.ch))
+            mach._bp_deposit(bp, c)
         moved += 1
     mach.wr(bp_arg.addr, bp)
     mach.wr(n_arg.addr, (n - moved) & W36)
