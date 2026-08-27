@@ -543,6 +543,31 @@ def _its_iot(mach, args):
         return True
     from .subrs.io import _read_char
 
+    # A TERMINATOR DIVERGENCE, RECORDED RATHER THAN FIXED.  A real ITS terminal
+    # sends CR (015) for Return and nothing on ITS watches for LF, so apsim
+    # translates 012 -> 015 unconditionally in tty_in_raw when feeding a host
+    # pipe to an ITS console -- otherwise MIDAS's line reader waits for a
+    # return that never arrives, and a host \n and \r become indistinguishable
+    # above that emulator.  pymdl does NOT translate: _read_char is the
+    # interpreter's own channel machinery and delivers \n, because MDL here
+    # reads host text natively and translating would be wrong for every other
+    # caller of it.
+    #
+    # Unfixed on purpose, because it is unwitnessed HERE: no era binary in this
+    # corpus reads a terminal through IOT -- the compiler gates drive MIDAS
+    # from file channels -- so there is no observable to hold a fix to, and the
+    # translation would have to be scoped to this branch alone rather than to
+    # _read_char, which MDL itself uses.
+    #
+    # IT IS WITNESSED ELSEWHERE, THOUGH, WHICH IS WHAT MAKES THIS WORTH
+    # LEAVING: on apsim, where MDL's reader IS this path, the translation was
+    # added for a specific failure rather than as a precaution -- MIDAS's line
+    # reader tests for ^M, so a host pipe's bare LF entered the line as an
+    # ordinary character and it waited forever for a return, reading
+    # `ts hello_hello` and stopping.  So the symptom is a HANG, not garbage,
+    # which is what makes it expensive to place.  Driving an era binary
+    # interactively here rather than from file channels is the experiment that
+    # would witness it, and this is the first suspect if that hangs.
     c = _read_char(interp, [ch, T.False_()], peek=bool(ctl & _TIPEK))
     if not isinstance(c, T.Character):
         return False  # end of file
@@ -860,9 +885,27 @@ def _tty_vars(ch):
     -- an XOR, which is why grepping that emulator for `toupper` finds only
     filename and RADIX-50 handling.  Its comment carries the era citation: the
     TERMINAL folds case, ts3tty.402 doing it in TTYI11 as the character
-    arrives (`XORI A,40`) when %TOCLC is set in that line's TTYOPT, %TOCLC
-    being one of the four bits in %TOUSR that a user's terminal starts with
-    (bits.117).  So MDL never receives lower case from such a terminal, and
+    arrives (`XORI A,40`) when %TOCLC is set in that line's TTYOPT.
+
+    %TOCLC IS NOT A DEFAULT, and the sentence here previously said it was --
+    that %TOCLC is "one of the four bits in %TOUSR that a user's terminal
+    starts with (bits.117)".  Wrong reading of %TOUSR: it is the mask of bits a
+    user may CHANGE, not a starting set.  The fold is a property of the LINE,
+    turned on with ^_U, so the default is unfolded.  Corrected by the apsim
+    session, whose emulator defaults it off for this reason -- and it reached
+    this file FROM that emulator's comment while that comment was still wrong,
+    which is the strongest argument there is for a corrected comment that says
+    what it used to say: a bare fix here would have left the same claim live in
+    whatever else copied it.  (Traced by them to bits.117, which heads
+    `;DEFINE BITS WHICH ARE USER-OPTIONS` and whose one use CLEARS them.)
+    Worth keeping visible too because it is the same shape as the %TOLWR decode
+    below -- a
+    bit's NUMBER read correctly out of a word whose MEANING was not checked --
+    and because it was load-bearing: it is why the fold looked like something
+    an era terminal would do to MDL unasked.  With it gone, %TGSPC clear in all
+    twelve groups and an unfolded line agree, and lower case survives to MDL.
+
+    So MDL never receives lower case from a FOLDED terminal, and
     the manual's "MDL accepts and distinguishes between upper and lower case"
     (1.2) is untouched -- the language is case-sensitive and simply is not
     being handed lower case.
@@ -883,21 +926,124 @@ def _tty_vars(ch):
     either side -- so pymdl needed no change for this, and the Echo Room
     answers `echo` on both.
 
-    WHAT IS NOT ESTABLISHED: what those two words MEAN bit by bit.  Decoding
-    them needs SYSDOC;_CALLS.127 and its 4.7/3.5 bit convention read properly,
-    which is outside this repo; a plausible-looking decode came out implying
-    %TOLWR set, i.e. MDL declaring a LOWER-case keyboard, which would
-    contradict the observed upcasing and smells like a wrong convention rather
-    than a finding.  Not guessed at here on purpose -- readch.mcr187 answered
-    the question of WHO sets the modes; it does not answer what they say.
+    WHAT THOSE TWO WORDS SAY, DECODED -- and the framing was the answer.
+    THEY ARE NOT TTYOPT.  _CALLS.127:4594 has TTYGET/TTYSET reading and
+    setting TTYST1/TTYST2/TTYSTS, while TTYOPT is a different per-TTY variable,
+    reached only by CNSGET/CNSSET/TTYVAR (ttyvar.105:196).  %TOCLC (4.7) and
+    %TOLWR (3.5) are TTYOPT bits, so TTYSET CANNOT REACH THEM and neither
+    appears in these words.  The plausible-looking decode implying %TOLWR set
+    was therefore a category error rather than a wrong bit convention -- 3.5 IS
+    set in MODE1, but in TTYST1 that position falls inside the DIGITS group and
+    is that group's %TGPIE.  Distrusting it was right.
 
-    So nothing acts on these bits yet, and the shape when it is settled is a
-    per-channel terminal property (pymdl has the precedent: TTYECHO already
-    lives on the input CHANNEL as _ttyecho), honouring what MDL's own handler
-    requests -- not an unconditional upcase in the reader.  MODE1/MODE2 are
-    also the tie-breaker for an internal disagreement worth fixing either way:
-    these words claim a printing terminal while the same channel's slots 13/15
-    claim an 80x24 glass tty.
+    AND THEY ARE NOT FLAG WORDS AT ALL.  Each is SIX GROUPS OF SIX BITS, one
+    group per character class, the same six properties in every group
+    (_CALLS.127:4598) -- six bits is two octal digits, so the twelve digits of
+    the word ARE the six groups, left to right.  That is the footnote the
+    convention looked like it had:
+
+        1.6 %TGMPE  echo at main program level (when IOT'ed)
+        1.5 %TGPIE  echo at interrupt level (when typed)
+        1.4 %TGIMG  echo in image mode
+        1.3 %TGSPC  special hack: convert lower case to upper
+        1.2 %TGACT  activation character
+        1.1 %TGINT  interrupt character
+
+      MODE1 = 232020,,202020            MODE2 = 232023,,330320
+        23  control characters            23  ^G ^S           PIE ACT INT
+        20  LETTERS, both cases           20  tab, linefeed   PIE
+        20  digits                        23  ALTMODE (33)    PIE ACT INT
+        20  punctuation                   33  ^M (return)     PIE IMG ACT INT
+        20  operators                     03  RUBOUT (177)    ACT INT
+        20  brackets                      20  space, ^H       PIE
+
+    WHAT MDL ASKS FOR IS COHERENT AND WORTH HAVING: altmode and carriage
+    return are activation AND interrupt characters -- they complete a read and
+    they interrupt -- rubout is activation+interrupt but deliberately NOT
+    echoed, because MDL draws deletion itself, and everything else echoes at
+    interrupt level, i.e. the system echoes as you type.  Altmode terminating
+    a form falls straight out of this.
+
+    NONE OF WHICH IS REALISED ANYWHERE, AND BOTH HALVES ARE MEASURED RATHER
+    THAN ARGUED FROM MISSING CODE.  Echo: apsim has no echo at all -- typing
+    `<+ 2 2>` ESC produces `4` and the typed text never appears -- so the
+    %TGPIE bits MDL sets in all twelve groups are unrealised, and nobody
+    notices because a transcript holds only MDL's own output.  Activation: on
+    the cold interpreted MDL 54 world, `look` ESC is answered and `look` CR
+    waits forever, yet MODE2 sets %TGACT on carriage return in the SAME WORD
+    that sets it on altmode.  One table, two outcomes, so nothing is consulting
+    the table -- MDL's own reader decides.  That is a proof rather than an
+    absence-of-code argument, and it is why zeros cost nothing.  (apsim
+    session, which also retracted an earlier "apsim echoes input" reading:
+    doubled output was <PRIN1 X> printing X and returning it for the listener
+    to print again.  Nothing here ever rested on that claim -- the Echo Room
+    finding above is about CASE, and its cause is the input fold in tty_in_raw,
+    which is real code -- but the retraction is recorded so no future reader
+    reconstructs the inference.)
+
+    AND IT SETTLES THE CASE QUESTION.  The only folding bit TTYSET can reach is
+    %TGSPC, and MDL leaves it CLEAR in all twelve groups, letters included.
+    MDL never calls CNSSET either -- its library exposes CNSGET/CNSSET as
+    SUBRs, but readch.mcr187 uses TTYGET/TTYSET only -- so it does not ask for
+    %TOCLC by the other route.  MDL DOES NOT REQUEST FOLDING, BY EITHER ROUTE.
+    The paragraphs above stand as written and the fold stays the terminal's
+    accident, which is the outcome that needed checking rather than assuming.
+    (Decoded by the apsim session out of SYSDOC;_CALLS.127, outside this repo.)
+
+    NOTHING CONSULTS THESE BITS, BUT THE READER ALREADY AGREES WITH THEM, which
+    is a better position than "nothing acts on them" and worth stating exactly.
+    Checked against the decode rather than assumed: MODE2 makes ALTMODE an
+    activation character, and subrs/io.py's READ terminates a form on \x1b
+    alongside whitespace and closing brackets; it makes RUBOUT activation and
+    interrupt but NOT echoed, and repl.py's live-terminal path edits with
+    rubout while honouring TTYECHO.  So pymdl implements what MDL requests
+    NATIVELY rather than by reading the words MDL wrote -- the modes are
+    unread, not unhonoured, and no observable currently depends on the
+    difference.
+
+    The shape if one ever does is a per-channel terminal property (pymdl has
+    the precedent: TTYECHO already lives on the input CHANNEL as _ttyecho).
+    What the decode rules out entirely is an unconditional upcase in the
+    reader: MDL never asked for one.
+
+    THE ZEROS BELOW ARE THE AUTHENTIC POWER-ON STATE, not a placeholder, which
+    is the one thing here that came from reading ITS rather than reasoning
+    about it: ts3tty.402:1543, TTYINI, is `SETZM TTYST1(I)` / `SETZM
+    TTYST2(I)`.  So a fresh terminal has no activation characters and no echo
+    at all, and real programs INHERIT the words from their superior
+    (ts3tty.402:590-611), DDT saving and restoring them per ddtord.1462:3234 --
+    and a machine with no DDT has to choose what was inherited.  Choosing
+    wrong stops every program that never calls TTYSET from reading at all,
+    which is the trap.  Any future activation implementation therefore has to
+    answer "what would DDT have left here" BEFORE it decides what to honour;
+    inheriting zeros and honouring them literally would be faithful to the
+    hardware and useless to a caller.  (apsim session, via zork-player.)
+
+    AND THE ACTIVATION HALF IS A DEAD MECHANISM, tested rather than argued.
+    "MDL requests CR and ALTMODE as activation characters" is a true statement
+    about what MDL ASKS and nothing more: pdp10-xdev built the TTYSET round
+    trip specifically to see whether honouring it fixed a cold interpreted
+    world hanging on `look` + CR, and it did not -- apsim consults no
+    activation state from any source, so the request is consumed by nothing
+    there.  Whatever makes cold-vs-restored CR differ lives in MDL's own data,
+    its channel object or read tables, not in these words.  Recorded because
+    the decode reads like an explanation of CR-terminated input and is not one.
+
+    THE SLOT-13/15-VERSUS-TCTYP DISAGREEMENT IS RESOLVED, AND IT WAS ONE
+    CALLER, NOT TWO.  CNSGET answers geometry AND TCTYP AND TTYOPT from a
+    SINGLE call, and MDL's own screen package reads exactly those slots off one
+    uvector (env/mprog/scr.uta001): THEIGHT <1 .CUV>, TWIDTH <2 .CUV>, and
+    TERM-MOVE? <ANDB <5 ...> ,TOERS>.  So "24x80 with TCTYP %TNPRT and TTYOPT
+    0" was never two callers wanting two terminals; it was one caller being
+    told about an impossible one -- an 80-column printing terminal that cannot
+    erase.  Decided in favour of the printing terminal, because that is what
+    pymdl's output actually IS: a plain stream, frequently a StringIO, that
+    cannot erase or move a cursor.  TCTYP stays 0, TTYOPT is 0 and is now
+    ANSWERED -- it was missing from CNSGET altogether, which is precisely the
+    slot SCR reads -- and 24x80 is an 80-column, 24-line PAGE rather than a
+    screen.  %TNTV with %TOERS/%TOMVB/%TOMVU is what SCR is written to find and
+    would be right for a real terminal; here it would invite era screen code to
+    emit cursor control into a stream with nowhere to put it.
     """
     v = getattr(ch, "_its_tty", None)
     if v is None:
@@ -907,6 +1053,10 @@ def _tty_vars(ch):
             "STS": _TS_CNS,  # it is a console, not a device
             "TCTYP": 0,  # %TNPRT, a printing terminal
             "TTYCOM": 0,
+            # %TOERS/%TOMVB/%TOMVU all clear: a stream cannot erase or move a
+            # cursor, which is what TCTYP 0 already says.  MPROG;SCR reads
+            # this as CNSGET value 5 and correctly finds no screen.
+            "TTYOPT": 0,
         }
     return v
 
@@ -969,11 +1119,20 @@ def _its_cnsget(mach, args):
 
         val 1   vertical screen size      val 2   horizontal screen size
         val 3   TCTYP                     val 4   TTYCOM
+        val 5   TTYOPT
 
     The screen sizes are real: MDL keeps them on the channel itself, slot 15
     lines-per-page and slot 13 line-length, and PAGLNT/LINLNT are the same
-    numbers.  TCTYP and TTYCOM are kept for the round trip."""
-    got = _tty_call(mach, args, 4)
+    numbers.  TCTYP, TTYCOM and TTYOPT are kept for the round trip.
+
+    VAL 5 IS THE ONE WITH A LIVE ERA CALLER, and it was missing here until the
+    apsim session pointed out who reads it: MDL's own screen package takes all
+    of this off ONE uvector (env/mprog/scr.uta001), THEIGHT from val 1, TWIDTH
+    from val 2, and TERM-MOVE? from <ANDB <5 ...> ,TOERS> -- val 5.  Answering
+    four values left SCR reading an unwritten word to decide whether this
+    terminal can erase.  It cannot: see _tty_vars for why the whole set is
+    answered as a printing terminal rather than a glass tty."""
+    got = _tty_call(mach, args, 5)
     if got is None:
         return False
     _interp, ch, _plain = got
@@ -983,7 +1142,7 @@ def _its_cnsget(mach, args):
         horiz = int(getattr(ch.nth(13), "value", 0))
     except Exception:
         return False
-    _deliver(mach, args, [vert, horiz, v["TCTYP"], v["TTYCOM"]])
+    _deliver(mach, args, [vert, horiz, v["TCTYP"], v["TTYCOM"], v["TTYOPT"]])
     return True
 
 
@@ -993,6 +1152,12 @@ def _its_cnsset(mach, args):
     arg 2   vertical screen size (negative => no change)
     arg 3   horizontal screen size (negative => no change)
     arg 4   TCTYP (negative => no change)      arg 5   TTYCOM
+
+    TTYOPT is READ here as val 5 (see CNSGET) but not written: the document to
+    hand numbers the read side, and rather than guess that arg 6 is the setter
+    this leaves the one route it definitely has -- TTYVAR -- as the way in.  No
+    era caller in the corpus sets it, and %TOERS could not become true of a
+    stream anyway.
     """
     got = _tty_call(mach, args, 0)
     if got is None:

@@ -1104,3 +1104,1694 @@ def test_an_unimplemented_opcode_names_itself():
         m.step()
     assert exc.value.op == 0o247
     assert "247" in exc.value.message and "1000" in exc.value.message
+
+
+# -- the KA10/KI10 long-mode floating point (index 1) -----------------------
+
+# op, AC, AC+1, memory -> AC, AC+1.  Every row was checked against
+# `apsim --cpu ka -x` one instruction at a time and pinned here as a literal,
+# so the test does not reach outside the repo to run.  apsim's long-mode
+# implementation is itself fitted to 720 cases against Cornwell's pdp10-ka
+# with no divergence, which is what makes agreement here worth pinning; the
+# calibration came from the apsim session, and the one case where we DO differ
+# has its own test below.
+_FP_LONG_CASES = (
+    (0o141, 0o562157720501, 0o152726707177, 0o552100013757, 0o552076353620, 0o172202000000),
+    (0o141, 0o614016146624, 0o201431141606, 0o560304730062, 0o560304730061, 0o164407063312),
+    (0o141, 0o626163217416, 0o551203172453, 0o556176135672, 0o556176135671, 0o166777747150),
+    (0o141, 0o576225323117, 0o574144160023, 0o154641457162, 0o576225323203, 0o146145716200),
+    (0o141, 0o227616042277, 0o151533047635, 0o170736122512, 0o227616042277, 0o174035705124),
+    (0o141, 0o567214600777, 0o156473550077, 0o572377303526, 0o567154531351, 0o155600000000),
+    (0o151, 0o606353636453, 0o237752153232, 0o224767366070, 0o553010411707, 0o171353636453),
+    (0o151, 0o224546611513, 0o547072520007, 0o544304320337, 0o233476312507, 0o200454000000),
+    (0o151, 0o215467044747, 0o552300366115, 0o561236726362, 0o216774474001, 0o163400000000),
+    (0o151, 0o232553356133, 0o573102241613, 0o160625750232, 0o232553356132, 0o177777771520),
+    (0o151, 0o610047726242, 0o237745211056, 0o626104636600, 0o610047744125, 0o134024000000),
+    (0o151, 0o176455355072, 0o546225773523, 0o172606634440, 0o176425023250, 0o000000000000),
+    (0o161, 0o157450457015, 0o601223347627, 0o616101266457, 0o637375211156, 0o105706746543),
+    (0o161, 0o607363445442, 0o170503545352, 0o221666152030, 0o567064413050, 0o155437463140),
+    (0o161, 0o234716534506, 0o555206521707, 0o205465152534, 0o241427330637, 0o206316351450),
+    (0o161, 0o556320141363, 0o237701447510, 0o620041317576, 0o200433771422, 0o145314760232),
+    (0o161, 0o615156703065, 0o543165341562, 0o614015636424, 0o145606231453, 0o112701016444),
+    (0o161, 0o174647142455, 0o152607424216, 0o166725733602, 0o162604326425, 0o127166445732),
+    (0o171, 0o627074053215, 0o625201237012, 0o616125513326, 0o170417262525, 0o661257156755),
+    (0o171, 0o203734126123, 0o622342431230, 0o614365674233, 0o556065753602, 0o151226075376),
+    (0o171, 0o211515134704, 0o176447477704, 0o234754634651, 0o155532120736, 0o156621633066),
+    (0o171, 0o572011001615, 0o600347736757, 0o577304731721, 0o206630540167, 0o624512145342),
+    (0o171, 0o557343365531, 0o214736074241, 0o177570414733, 0o556175067535, 0o612330617422),
+    (0o171, 0o211476432757, 0o543142464356, 0o167750474577, 0o222515627444, 0o156201230066),
+)
+
+
+def _fp_long_run(op, ac, hi, lo, mem, ka=True):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=100)
+    m.cpu_ka = ka
+    m.ac[ac], m.ac[ac + 1] = hi, lo
+    m.core[0o2000] = mem
+    m.core[0o1000] = (op << 27) | (ac << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    return m
+
+
+@pytest.mark.parametrize("op,hi,lo,mem,want_hi,want_lo", _FP_LONG_CASES)
+def test_the_long_mode_forms_match_a_ka10(op, hi, lo, mem, want_hi, want_lo):
+    """FADL/FSBL/FMPL/FDVL against a KA10, high word AND low word."""
+    m = _fp_long_run(op, 3, hi, lo, mem)
+    assert (m.ac[3], m.ac[4]) == (want_hi, want_lo), "%03o: got %012o,%012o want %012o,%012o" % (
+        op,
+        m.ac[3],
+        m.ac[4],
+        want_hi,
+        want_lo,
+    )
+
+
+@pytest.mark.parametrize("op", (0o141, 0o151, 0o161, 0o171))
+def test_a_kl10_traps_the_long_forms_instead_of_computing_them(op):
+    """The DEFAULT processor must refuse these, and refusing is the feature.
+
+    ITS diagnostics execute FADL deliberately to discover what machine they are
+    on (apsim carries the same note against its MUUO handler), so a KL10 that
+    answers with a long-mode sum tells them it is a KA10.  Implementing every
+    instruction is the wrong target; implementing the ones this processor has
+    is the right one.
+    """
+    from pymdl.pdp10 import UnimplementedInstruction
+
+    with pytest.raises(UnimplementedInstruction) as exc:
+        _fp_long_run(op, 3, 0o200400000000, 0, 0o200400000000, ka=False)
+    assert exc.value.op == op
+
+
+def test_fdvl_applies_the_divide_check_to_the_high_word():
+    """The dividend high fraction against TWICE the divisor's -- nothing stored.
+
+    Cornwell's kx10_cpu.c case 0171 is the rule rather than a datum: `if (BR >=
+    (AR << 1)) { FLAGS |= OVR|NODIV|FLTOVR|TRP1; break; }`, and crucially that
+    test sits AHEAD of `BR = (BR << 27) + MQ`, so it is the high word alone
+    that is checked, before the double-length dividend exists.  TRP1 is not
+    modelled here.
+
+    THIS CASE IS WHY THE CHECK IS HERE.  Both pymdl and apsim computed a
+    quotient for it, disagreeing: with dv = 0o6271515, an unnormalised divisor,
+    the quotient needs 33 bits, and apsim's `q << FP_GUARD` then needed 65 of a
+    uint64_t and lost the top one (apsim 2455883 fixes it).  Neither answer was
+    the machine's -- the dividend high fraction 0o737122641 is vastly more than
+    twice 0o6271515, so the hardware refuses the division entirely.  A
+    disagreement between two implementations turned out to be two different
+    wrong answers to a question neither should have been answering.
+
+    The non-store is the unambiguous observable; the flag NAMES come from
+    Cornwell's source read rather than run, so they are the weaker half.
+    """
+    hi, lo, mem = 0o560040655137, 0o216421142210, 0o651771506263
+    m = _fp_long_run(0o171, 6, hi, lo, mem)
+    assert (m.ac[6], m.ac[7]) == (hi, lo), "a divide check stores NOTHING"
+    assert (m.f_fov, m.f_arov, m.f_nodiv) == (1, 1, 1)
+
+
+def test_a_zero_divisor_is_the_same_divide_check():
+    """dv == 0 makes `high >= 2 * dv` true for free, so there is one rule."""
+    m = _fp_long_run(0o171, 3, 0o200400000000, 0, 0)
+    assert (m.f_fov, m.f_arov, m.f_nodiv) == (1, 1, 1)
+
+
+def test_normalised_operands_can_never_reach_the_divide_check():
+    """The property that hid the bug from two oracles and a 720-case sweep.
+
+    A normalised fraction is in [2^26, 2^27), so twice a divisor's is in
+    [2^27, 2^28) and the dividend -- under 2^27 -- is ALWAYS below it.  The
+    check cannot fire, the quotient always fits 27 bits, and the overflow is
+    unreachable.  So a generator drawing only realistic floats reports clean
+    forever, which is exactly what happened: the divergence needed an
+    UNNORMALISED divisor to surface at all.
+
+    Pinned as a test because it is the transferable lesson rather than the fix.
+    tools/apsim_difftest.py's long_mode() draws unnormalised operands on
+    purpose for this reason, and says so.
+    """
+    for hi_f in (1 << 26, (1 << 27) - 1):
+        for dv_f in (1 << 26, (1 << 27) - 1):
+            m = _fp_long_run(0o171, 3, (0o200 << 27) | hi_f, 0, (0o200 << 27) | dv_f)
+            assert (m.f_fov, m.f_arov, m.f_nodiv) == (0, 0, 0), (
+                "normalised %o / %o must not divide-check" % (hi_f, dv_f)
+            )
+
+
+def test_pop_into_its_own_pointer_differs_by_processor():
+    """`POP P,P` is a real KA10/KL10 divergence, and MDL depended on it.
+
+    On a KA10 the store lands after the decrement and wins, leaving the POPPED
+    VALUE; a KL10 and later decrement what was stored.  Both measured one
+    instruction at a time against `apsim --cpu ka` and `--cpu kl`.
+
+    mud54.init carries `MOVE TP,(TP)` patches that exist because code depended
+    on the KA reading, so this is era-relevant rather than trivia.  pymdl did
+    the KA thing unconditionally while calling itself a KL10; the form is
+    unreached by the corpus -- 1036 POPs across the EC_RAW gate and none with
+    E == AC -- so gating it could not move anything.
+    """
+    from pymdl.pdp10 import Machine
+
+    def pop_into_self(ka):
+        m = Machine(budget=100)
+        m.cpu_ka = ka
+        m.ac[3] = (0o777770 << 18) | 0o3000
+        m.core[0o3000] = 0o123456654321
+        m.core[0o1000] = (0o262 << 27) | (3 << 23) | 3  # POP 3,3
+        m.pc = 0o1000
+        m.step()
+        return m.ac[3]
+
+    assert pop_into_self(True) == 0o123456654321  # KA: the popped word
+    assert pop_into_self(False) == 0o123455654320  # KL: both halves decremented
+
+
+@pytest.mark.parametrize(
+    "op,ac,a,mem,want,why",
+    (
+        (
+            0o150,
+            0o00,
+            0o220563670467,
+            0o116670357576,
+            0o220563670466,
+            "residue from a negative operand, positive result: BORROW",
+        ),
+        (
+            0o140,
+            0o14,
+            0o120705206345,
+            0o546200075174,
+            0o546200075174,
+            "residue from a positive operand, negative result: NO borrow",
+        ),
+    ),
+)
+def test_fp_alignment_floors_the_signed_sum(op, ac, a, mem, want, why):
+    """Truncation is toward MINUS INFINITY, not toward zero.
+
+    Alignment discards the low bits of the smaller operand, and discarding them
+    silently loses a borrow.  The machine truncates the two's-complement result
+    and never looks at the sign; magnitude arithmetic truncates toward zero.
+    They differ by one ULP exactly when a residue was lost from a NEGATIVE
+    operand -- with true value s + d for signed residue d, d > 0 leaves
+    floor(s + d) = s and d < 0 makes it s - 1.
+
+    THESE TWO CASES TOGETHER ARE THE TEST, and one alone is not: two plausible
+    rules -- OR-ing in a sticky bit, and borrowing whenever a residue opposes
+    the RESULT's sign -- both fix the first case and break the second, because
+    floor of a value slightly above -Y is -Y.  Values measured against SIMH by
+    the apsim session, which tried both wrong rules first.
+    """
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=100)
+    m.ac[ac] = a
+    m.core[0o2000] = mem
+    m.core[0o1000] = (op << 27) | (ac << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert m.ac[ac] == want, "%s: got %012o want %012o" % (why, m.ac[ac], want)
+
+
+def test_pop_is_processor_independent_when_e_is_not_the_pointer():
+    """The ordinary POP must not have moved, which is what makes gating safe.
+
+    The corpus executes 1036 POPs and none with E == AC, so every one of them
+    takes this path; the KA/KL split above changed the ORDER of the store and
+    the decrement, and the two orders are only allowed to differ when the store
+    lands on the pointer itself.  Verified against apsim in both modes, 300
+    cases each with a third self-referencing, 0 differing -- this pins the
+    invariant so a later change to either arm cannot quietly alter the 1036.
+    """
+    from pymdl.pdp10 import Machine
+
+    def pop(ka, e):
+        m = Machine(budget=100)
+        m.cpu_ka = ka
+        m.ac[3] = (0o777770 << 18) | 0o3000
+        m.core[0o3000] = 0o123456654321
+        m.core[0o1000] = (0o262 << 27) | (3 << 23) | e
+        m.pc = 0o1000
+        m.step()
+        return m.ac[3], m.rd(e)
+
+    for e in (0o2000, 0o2777, 4):  # memory, memory, and a DIFFERENT accumulator
+        assert pop(True, e) == pop(False, e), "E=%o must not depend on the model" % e
+
+
+# -- the KI10/KL10 double-word group and the conversions --------------------
+
+# op, AC, AC+1, C(E), C(E+1) -> AC, AC+1, C(E), C(E+1).  Checked against
+# `apsim -x` one instruction at a time and pinned as literals.  Note that this
+# whole block, 0100-0131, sits OUTSIDE apsim's SIMH differential (excluded as
+# KL additions), so agreement here is agreement with apsim and not with
+# hardware -- which is exactly how FLTR's divergence below went unnoticed on
+# both sides.
+_DW_CASES = (
+    (
+        0o105,
+        (0o250622112222, 0o175336420364, 0o650130670565, 0o470054742255),
+        (0o000000000000, 0o062506142302),
+        (
+            0o252622114222,
+            0o175336420364,
+            0o650130670565,
+            0o470054742255,
+            0o000000000000,
+            0o062506142302,
+        ),
+    ),
+    (
+        0o105,
+        (0o204425425620, 0o000000000000, 0o000000000000, 0o000002500461),
+        (0o777776271555, 0o000000000000),
+        (
+            0o206425427620,
+            0o000000000000,
+            0o000000000000,
+            0o000002500461,
+            0o777776271555,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o105,
+        (0o224437563473, 0o000000466761, 0o777776403667, 0o471456424064),
+        (0o322437104202, 0o000000670000),
+        (
+            0o226437565473,
+            0o000000466761,
+            0o777776403667,
+            0o471456424064,
+            0o322437104202,
+            0o000000670000,
+        ),
+    ),
+    (
+        0o110,
+        (0o000002445224, 0o176026264436, 0o000000266017, 0o212552310210),
+        (0o000000351225, 0o575375615023),
+        (
+            0o371603512375,
+            0o305020314200,
+            0o000000266017,
+            0o212552310210,
+            0o000000351225,
+            0o575375615023,
+        ),
+    ),
+    (
+        0o110,
+        (0o624235676240, 0o000001555040, 0o000000000000, 0o203537045670),
+        (0o133014260154, 0o216777064231),
+        (
+            0o624235676321,
+            0o140332651035,
+            0o000000000000,
+            0o203537045670,
+            0o133014260154,
+            0o216777064231,
+        ),
+    ),
+    (
+        0o110,
+        (0o777776477421, 0o226400112617, 0o000000000000, 0o276367234360),
+        (0o000000000000, 0o425275305061),
+        (
+            0o407237610653,
+            0o336607740000,
+            0o000000000000,
+            0o276367234360,
+            0o000000000000,
+            0o425275305061,
+        ),
+    ),
+    (
+        0o111,
+        (0o217117753451, 0o617051065411, 0o132554256756, 0o777775125032),
+        (0o000000000000, 0o222617506152),
+        (
+            0o215477656246,
+            0o074244326043,
+            0o132554256756,
+            0o777775125032,
+            0o000000000000,
+            0o222617506152,
+        ),
+    ),
+    (
+        0o111,
+        (0o000000000000, 0o552227651772, 0o233715643660, 0o622165453604),
+        (0o423130206370, 0o777774365770),
+        (
+            0o354647571407,
+            0o000003412010,
+            0o233715643660,
+            0o622165453604,
+            0o423130206370,
+            0o777774365770,
+        ),
+    ),
+    (
+        0o111,
+        (0o622020257354, 0o553047456564, 0o612250550550, 0o561247720041),
+        (0o777776430014, 0o201413336334),
+        (
+            0o622020257354,
+            0o153047456564,
+            0o612250550550,
+            0o561247720041,
+            0o777776430014,
+            0o201413336334,
+        ),
+    ),
+    (
+        0o112,
+        (0o000001050247, 0o626046232712, 0o000000000000, 0o204716252675),
+        (0o774041073017, 0o000000000000),
+        (
+            0o604375545344,
+            0o330152146176,
+            0o000000000000,
+            0o204716252675,
+            0o774041073017,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o112,
+        (0o232635240011, 0o176706446517, 0o234720525346, 0o554113536417),
+        (0o247064544473, 0o000000000000),
+        (
+            0o276524241024,
+            0o027232414404,
+            0o234720525346,
+            0o554113536417,
+            0o247064544473,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o112,
+        (0o556072537032, 0o577144174773, 0o575257313731, 0o543215000134),
+        (0o000000713360, 0o163711275374),
+        (
+            0o767151143644,
+            0o027111005233,
+            0o575257313731,
+            0o543215000134,
+            0o000000713360,
+            0o163711275374,
+        ),
+    ),
+    (
+        0o113,
+        (0o561112573735, 0o616015714402, 0o000001050773, 0o557376726673),
+        (0o162603532240, 0o776001544267),
+        (
+            0o542337204517,
+            0o360115116156,
+            0o000001050773,
+            0o557376726673,
+            0o162603532240,
+            0o776001544267,
+        ),
+    ),
+    (
+        0o113,
+        (0o777774100607, 0o000001247143, 0o163630157101, 0o444613746357),
+        (0o376714037040, 0o562341013636),
+        (
+            0o603354067161,
+            0o260026331000,
+            0o163630157101,
+            0o444613746357,
+            0o376714037040,
+            0o562341013636,
+        ),
+    ),
+    (
+        0o113,
+        (0o166741760250, 0o131755347162, 0o263247750176, 0o132724374436),
+        (0o000000000000, 0o000000000000),
+        (
+            0o166741760250,
+            0o131755347162,
+            0o263247750176,
+            0o132724374436,
+            0o000000000000,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o114,
+        (0o000000000000, 0o000000000000, 0o777774057340, 0o613125301551),
+        (0o000003373436, 0o543363766344),
+        (
+            0o000003373436,
+            0o143363766344,
+            0o777774057340,
+            0o613125301551,
+            0o000003373436,
+            0o543363766344,
+        ),
+    ),
+    (
+        0o114,
+        (0o160623461001, 0o777777201066, 0o622220763501, 0o523377021356),
+        (0o777777217355, 0o210532562432),
+        (
+            0o160622700357,
+            0o210531763520,
+            0o622220763501,
+            0o523377021356,
+            0o777777217355,
+            0o210532562432,
+        ),
+    ),
+    (
+        0o114,
+        (0o234500436240, 0o163640202461, 0o000000000000, 0o777775367614),
+        (0o000000000000, 0o000000000000),
+        (
+            0o234500436240,
+            0o163640202461,
+            0o000000000000,
+            0o777775367614,
+            0o000000000000,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o115,
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o222477411727),
+        (0o777774656007, 0o400244605144),
+        (
+            0o000003121770,
+            0o377533172634,
+            0o000000000000,
+            0o222477411727,
+            0o777774656007,
+            0o400244605144,
+        ),
+    ),
+    (
+        0o115,
+        (0o777776532427, 0o777776151052, 0o542127774271, 0o175640431050),
+        (0o210430121433, 0o411437207677),
+        (
+            0o567346410774,
+            0o766336741153,
+            0o542127774271,
+            0o175640431050,
+            0o210430121433,
+            0o411437207677,
+        ),
+    ),
+    (
+        0o115,
+        (0o235712211500, 0o230771556744, 0o205523036247, 0o627246227621),
+        (0o237635716004, 0o205445145736),
+        (
+            0o776054273474,
+            0o423324411006,
+            0o205523036247,
+            0o627246227621,
+            0o237635716004,
+            0o205445145736,
+        ),
+    ),
+    (
+        0o116,
+        (0o000000000000, 0o206467207224, 0o543351051746, 0o207026774754),
+        (0o000003465127, 0o000000607556),
+        (
+            0o000000000000,
+            0o000001712155,
+            0o011320554073,
+            0o332644567630,
+            0o000003465127,
+            0o000000607556,
+        ),
+    ),
+    (
+        0o116,
+        (0o217711356077, 0o777774312313, 0o777777521510, 0o563155301062),
+        (0o777775123014, 0o237506505101),
+        (
+            0o777776317234,
+            0o637533534572,
+            0o677406204773,
+            0o476212432613,
+            0o777775123014,
+            0o237506505101,
+        ),
+    ),
+    (
+        0o116,
+        (0o000000000000, 0o777775440036, 0o541140650762, 0o221457431320),
+        (0o777774471255, 0o233401636433),
+        (
+            0o777777777777,
+            0o777774471276,
+            0o437425000512,
+            0o546504364452,
+            0o777774471255,
+            0o233401636433,
+        ),
+    ),
+    (
+        0o117,
+        (0o542266010632, 0o600247413413, 0o166763070604, 0o303015327312),
+        (0o000000000000, 0o555062633522),
+        (
+            0o542266010632,
+            0o600247413413,
+            0o166763070604,
+            0o303015327312,
+            0o000000000000,
+            0o555062633522,
+        ),
+    ),
+    (
+        0o117,
+        (0o000001227564, 0o000000250604, 0o000000000000, 0o777774104426),
+        (0o000003477720, 0o000001107320),
+        (
+            0o133433144006,
+            0o372455361143,
+            0o000003121612,
+            0o327702327246,
+            0o000003477720,
+            0o000001107320,
+        ),
+    ),
+    (
+        0o117,
+        (0o622054674135, 0o264516231372, 0o755212706045, 0o206236646544),
+        (0o777775426606, 0o000000000000),
+        (
+            0o622054674135,
+            0o264516231372,
+            0o755212706045,
+            0o206236646544,
+            0o777775426606,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o120,
+        (0o000000000000, 0o000000451757, 0o000000000000, 0o215751355051),
+        (0o776052763263, 0o000000000000),
+        (
+            0o776052763263,
+            0o000000000000,
+            0o000000000000,
+            0o215751355051,
+            0o776052763263,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o120,
+        (0o000000000000, 0o000000000000, 0o624102155466, 0o206610252347),
+        (0o113116646153, 0o777775507732),
+        (
+            0o113116646153,
+            0o777775507732,
+            0o624102155466,
+            0o206610252347,
+            0o113116646153,
+            0o777775507732,
+        ),
+    ),
+    (
+        0o120,
+        (0o000000000000, 0o615065461713, 0o000000000000, 0o113753562557),
+        (0o777774456305, 0o165641424611),
+        (
+            0o777774456305,
+            0o165641424611,
+            0o000000000000,
+            0o113753562557,
+            0o777774456305,
+            0o165641424611,
+        ),
+    ),
+    (
+        0o121,
+        (0o777775666117, 0o000000000000, 0o553377757546, 0o000000356464),
+        (0o772733551351, 0o541324407222),
+        (
+            0o005044226426,
+            0o236453370556,
+            0o553377757546,
+            0o000000356464,
+            0o772733551351,
+            0o541324407222,
+        ),
+    ),
+    (
+        0o121,
+        (0o352740636210, 0o156424320643, 0o214730204156, 0o271166436576),
+        (0o666145205067, 0o777776204533),
+        (
+            0o111632572710,
+            0o000001573245,
+            0o214730204156,
+            0o271166436576,
+            0o666145205067,
+            0o777776204533,
+        ),
+    ),
+    (
+        0o121,
+        (0o000000324311, 0o000002413740, 0o000000000000, 0o201670532416),
+        (0o001762666142, 0o777775422045),
+        (
+            0o776015111635,
+            0o000002355733,
+            0o000000000000,
+            0o201670532416,
+            0o001762666142,
+            0o777775422045,
+        ),
+    ),
+    (
+        0o122,
+        (0o000002513244, 0o204515744760, 0o000000000000, 0o000000000000),
+        (0o223537422440, 0o577216032517),
+        (
+            0o000001277045,
+            0o204515744760,
+            0o000000000000,
+            0o000000000000,
+            0o223537422440,
+            0o577216032517,
+        ),
+    ),
+    (
+        0o122,
+        (0o737575770410, 0o000003227031, 0o000002241721, 0o620133327641),
+        (0o000000000000, 0o000003637333),
+        (
+            0o000000000000,
+            0o000003227031,
+            0o000002241721,
+            0o620133327641,
+            0o000000000000,
+            0o000003637333,
+        ),
+    ),
+    (
+        0o122,
+        (0o000000000000, 0o153536522305, 0o556126014614, 0o000000000000),
+        (0o000000000000, 0o626130305260),
+        (
+            0o000000000000,
+            0o153536522305,
+            0o556126014614,
+            0o000000000000,
+            0o000000000000,
+            0o626130305260,
+        ),
+    ),
+    (
+        0o124,
+        (0o000000000000, 0o570271061451, 0o562353221713, 0o206525050555),
+        (0o547130113310, 0o344167634133),
+        (
+            0o000000000000,
+            0o570271061451,
+            0o562353221713,
+            0o206525050555,
+            0o000000000000,
+            0o570271061451,
+        ),
+    ),
+    (
+        0o124,
+        (0o544326210650, 0o000000000000, 0o456054202333, 0o000003005655),
+        (0o225556111103, 0o000000000000),
+        (
+            0o544326210650,
+            0o000000000000,
+            0o456054202333,
+            0o000003005655,
+            0o544326210650,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o124,
+        (0o000000000000, 0o607113632075, 0o000001564502, 0o000000000000),
+        (0o000000000000, 0o406327435461),
+        (
+            0o000000000000,
+            0o607113632075,
+            0o000001564502,
+            0o000000000000,
+            0o000000000000,
+            0o607113632075,
+        ),
+    ),
+    (
+        0o125,
+        (0o000000000000, 0o000000000000, 0o777776050747, 0o000000000000),
+        (0o000000573246, 0o616015077033),
+        (
+            0o000000000000,
+            0o000000000000,
+            0o777776050747,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o125,
+        (0o151756723625, 0o545041265534, 0o667245440344, 0o777775321210),
+        (0o000000000000, 0o000000000000),
+        (
+            0o151756723625,
+            0o545041265534,
+            0o667245440344,
+            0o777775321210,
+            0o626021054152,
+            0o232736512244,
+        ),
+    ),
+    (
+        0o125,
+        (0o224477454026, 0o000003665517, 0o000000000000, 0o627236263273),
+        (0o433276741407, 0o206465730544),
+        (
+            0o224477454026,
+            0o000003665517,
+            0o000000000000,
+            0o627236263273,
+            0o553300323751,
+            0o377774112261,
+        ),
+    ),
+    (
+        0o126,
+        (0o000000000000, 0o000003422711, 0o000001366005, 0o576255620776),
+        (0o000000000000, 0o446277665453),
+        (
+            0o000000000000,
+            0o000003422711,
+            0o000001366005,
+            0o576255620776,
+            0o000000000000,
+            0o446277665453,
+        ),
+    ),
+    (
+        0o126,
+        (0o777777472156, 0o222620555143, 0o777777270336, 0o000000000000),
+        (0o205610231374, 0o154452032432),
+        (
+            0o000000000031,
+            0o222620555143,
+            0o777777270336,
+            0o000000000000,
+            0o205610231374,
+            0o154452032432,
+        ),
+    ),
+    (
+        0o126,
+        (0o163425072053, 0o000000000000, 0o000000000000, 0o073323311064),
+        (0o216440652101, 0o175477721710),
+        (
+            0o000000022033,
+            0o000000000000,
+            0o000000000000,
+            0o073323311064,
+            0o216440652101,
+            0o175477721710,
+        ),
+    ),
+    (
+        0o127,
+        (0o554015603333, 0o566677753147, 0o000003417237, 0o424766273141),
+        (0o000001455767, 0o634164016047),
+        (
+            0o223626773400,
+            0o566677753147,
+            0o000003417237,
+            0o424766273141,
+            0o000001455767,
+            0o634164016047,
+        ),
+    ),
+    (
+        0o127,
+        (0o203515651436, 0o000000000000, 0o164735403524, 0o601157531747),
+        (0o000001255673, 0o312737344122),
+        (
+            0o223526735400,
+            0o000000000000,
+            0o164735403524,
+            0o601157531747,
+            0o000001255673,
+            0o312737344122,
+        ),
+    ),
+    (
+        0o127,
+        (0o000002673462, 0o557404417314, 0o744433335430, 0o000000000000),
+        (0o000000000000, 0o777775414645),
+        (
+            0o000000000000,
+            0o557404417314,
+            0o744433335430,
+            0o000000000000,
+            0o000000000000,
+            0o777775414645,
+        ),
+    ),
+    (
+        0o130,
+        (0o000000000000, 0o000003402714, 0o000000000000, 0o000000000000),
+        (0o315211032474, 0o000000000000),
+        (
+            0o000000000000,
+            0o315211032474,
+            0o000000000000,
+            0o000000000000,
+            0o315211032474,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o130,
+        (0o043653002046, 0o000000344111, 0o512247715126, 0o171721773777),
+        (0o561232761076, 0o534560526737),
+        (
+            0o043653002046,
+            0o561232761076,
+            0o512247715126,
+            0o171721773777,
+            0o561232761076,
+            0o534560526737,
+        ),
+    ),
+    (
+        0o130,
+        (0o621241627714, 0o604203516332, 0o207740007164, 0o565443737551),
+        (0o000000000000, 0o201514055233),
+        (
+            0o621241627714,
+            0o621241627714,
+            0o207740007164,
+            0o565443737551,
+            0o000000000000,
+            0o201514055233,
+        ),
+    ),
+    (
+        0o131,
+        (0o550065064431, 0o000000000000, 0o562042456712, 0o225570644427),
+        (0o000000000000, 0o561202555531),
+        (
+            0o227712713347,
+            0o000000000000,
+            0o562042456712,
+            0o225570644427,
+            0o000000000000,
+            0o561202555531,
+        ),
+    ),
+    (
+        0o131,
+        (0o000000037477, 0o564234601113, 0o766141534506, 0o606247336142),
+        (0o000000000000, 0o617240446123),
+        (
+            0o777777740301,
+            0o564234601113,
+            0o766141534506,
+            0o606247336142,
+            0o000000000000,
+            0o617240446123,
+        ),
+    ),
+    (
+        0o131,
+        (0o233551036714, 0o000000000000, 0o000002763701, 0o553132401545),
+        (0o334500226527, 0o546212204117),
+        (
+            0o544226741063,
+            0o000000000000,
+            0o000002763701,
+            0o553132401545,
+            0o200277551251,
+            0o546212204117,
+        ),
+    ),
+)
+
+_DW_KA = (0o130, 0o131)  # UFA and DFN want a KA10
+
+
+def _dw_run(op, acs, mem, ka=None):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=100)
+    m.cpu_ka = (op in _DW_KA) if ka is None else ka
+    for i, v in enumerate(acs):
+        m.ac[3 + i] = v
+    m.core[0o2000], m.core[0o2001] = mem
+    m.core[0o1000] = (op << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    return m
+
+
+@pytest.mark.parametrize("op,acs,mem,want", _DW_CASES)
+def test_the_double_word_group_matches_apsim(op, acs, mem, want):
+    """FOUR accumulators and BOTH memory words, for every opcode in the block.
+
+    DMUL and DDIV write AC..AC+3 and DMOVEM/DMOVNM write E and E+1, so a
+    narrower comparison would pass while half a result was wrong.
+
+    These literals earned their keep once already: generated against an apsim
+    that copied the high word's sign into bit 0 of the low word on DMOVN and
+    DMOVNM, they failed the moment that was fixed here -- five cases, exactly
+    the DMOVN and DMOVNM rows.  A test that only re-ran the differential would
+    have quietly agreed with whatever the oracle currently says.
+
+    READ AGREEMENT NARROWLY FOR THE DOUBLE FLOATS.  DFAD/DFSB/DFMP/DFDV still
+    differ from SIMH in the last place -- -1 on the adds, +1..+3 on the
+    multiply and divide -- and that residue is unchased on both sides.  It
+    looks like the double unit's guard-bit-versus-hardware difference, the
+    analogue of the single-precision FDV one ULP.  So these rows mean "agrees
+    with apsim", and for 0110-0113 that is not yet the same as "correct".
+    """
+    m = _dw_run(op, acs, mem)
+    got = tuple(m.ac[3 + i] for i in range(4)) + (m.rd(0o2000), m.rd(0o2001))
+    assert got == want, "%03o: got %s" % (op, tuple("%012o" % x for x in got))
+
+
+@pytest.mark.parametrize("op", (0o105, 0o120, 0o121, 0o122, 0o124, 0o125, 0o126, 0o127))
+def test_a_ka10_traps_the_double_word_group(op):
+    """All eight arrived with the KI10 or KL10; a KA10 has none of them."""
+    from pymdl.pdp10 import UnimplementedInstruction
+
+    with pytest.raises(UnimplementedInstruction) as exc:
+        _dw_run(op, (0o200400000000, 0, 0, 0), (0o200400000000, 0), ka=True)
+    assert exc.value.op == op
+
+
+@pytest.mark.parametrize(
+    "val,fix,fixr,why",
+    (
+        (-1.5, -1, -1, "an exact half goes toward POSITIVE, so -1.5 rounds to -1"),
+        (-1.6, -1, -2, "past the half it goes down"),
+        (1.5, 1, 2, "a positive number goes up FROM the half"),
+        (1.4, 1, 1, "and not below it"),
+    ),
+)
+def test_fixr_rounds_an_exact_half_toward_positive(val, fix, fixr, why):
+    """The asymmetric edge, which apsim first had wrong and SIMH caught.
+
+    FIX truncates toward zero; FIXR rounds to nearest with an exact half going
+    toward POSITIVE.  Because the signed value has already truncated toward
+    zero, a positive number goes up FROM a half while a negative one goes down
+    only PAST it -- adding one to a negative at the half takes -1.5 to 0.
+    """
+    from pymdl.pdp10 import _FP_BIAS, _FP_FBITS, _FP_GUARD, _fp_fix, _fp_pack, _sgn
+
+    frac = abs(val)
+    exp = 0
+    while frac < 0.5:
+        frac *= 2
+        exp -= 1
+    while frac >= 1.0:
+        frac /= 2
+        exp += 1
+    mag = int(round(frac * (1 << _FP_FBITS)))
+    w = _fp_pack(val < 0, _FP_BIAS + exp, mag << _FP_GUARD, 0)
+    assert _sgn(_fp_fix(w, False)) == fix, "%s (FIX)" % why
+    assert _sgn(_fp_fix(w, True)) == fixr, "%s (FIXR)" % why
+
+
+def test_fltr_is_exact_where_apsim_overflows():
+    """pymdl is RIGHT and apsim is wrong here -- the only case in that direction.
+
+    apsim's fp_fltr shifts the integer magnitude up by FP_GUARD (32) into a
+    uint64_t, so an integer needing more than 32 bits loses its top bits.  This
+    35-bit value comes back 89% low there; masking the shift to 64 bits
+    reproduces apsim's answer exactly, which is how the mechanism was
+    confirmed rather than guessed.  Reported -- same class as the FDVL quotient
+    overflow.
+
+    Asserted against ARITHMETIC rather than a simulator, because neither
+    simulator has oracle coverage here: FLTR is 0127, inside the 0100-0131
+    block the SIMH differential excludes.  The specification of the
+    instruction is that the result equals the integer to within the rounding a
+    27-bit fraction forces, so that is what this checks.
+    """
+    from pymdl.pdp10 import _FP_BIAS, _FP_FBITS, _fp_unpack
+
+    i = 0o372444064340  # 33631004896, 35 bits
+    m = _dw_run(0o127, (0, 0, 0, 0), (i, 0), ka=False)
+    neg, exp, frac = _fp_unpack(m.ac[3])
+    got = frac * 2.0 ** (exp - _FP_BIAS - _FP_FBITS)
+    assert not neg
+    assert abs(got - i) / i < 2.0**-27, "got %.10g for %d" % (got, i)
+    assert m.ac[3] != 0o240651101507, "that is apsim's truncated answer"
+
+
+@pytest.mark.parametrize(
+    "op,setup,want,why",
+    (
+        (0o114, ("dadd_overflow",), ("arov",), "DADD past 2^70 sets AROV"),
+        (
+            0o114,
+            ("dadd_just_inside",),
+            (),
+            "and a sum INSIDE 2^70 must not -- without this the limit could be 2^69",
+        ),
+        (0o115, ("dsub_overflow",), ("arov",), "DSUB past -2^70 sets AROV"),
+        (
+            0o117,
+            ("ddiv_zero",),
+            ("arov", "nodiv"),
+            "a zero divisor is refused -- BY EITHER CHECK, see the note below",
+        ),
+        (
+            0o117,
+            ("ddiv_toobig",),
+            ("arov", "nodiv"),
+            "a dividend high half not below the divisor cannot give a 70-bit quotient",
+        ),
+        (0o122, ("fix_toobig",), ("arov",), "a value past 2^35 will not fit an accumulator"),
+        (
+            0o113,
+            ("dfdv_check",),
+            ("arov", "fov", "nodiv"),
+            "DFDV: a dividend fraction at least twice the divisor's is refused",
+        ),
+        (0o107, ("gfdv_check",), ("arov", "fov", "nodiv"), "GFDV: the same rule in G format"),
+    ),
+)
+def test_the_double_word_group_raises_the_flags_a_program_tests(op, setup, want, why):
+    """THE DIFFERENTIAL CANNOT SEE THESE, which is why they are written by hand.
+
+    apsim's -x does not emit the program flags, so AROV, FOV, NODIV and FXU are
+    compared on neither side for any instruction.  Mutation-testing is what
+    found the hole: moving DADD's overflow limit from 2^70 to 2^69 changes only
+    a flag, and the differential reported clean over 120 cases per opcode.
+    These are a weaker instrument than a differential and should be read that
+    way -- they pin the behaviour this emulator intends, not measured hardware.
+    """
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=100)
+    kind = setup[0]
+    if kind == "dadd_just_inside":
+        # 2^69, which overflows a 2^69 limit but not the real 2^70 one.  The
+        # positive case alone cannot tell those apart: an operand that
+        # overflows 2^70 overflows 2^69 too, so the mutation survived it.
+        m.ac[3], m.ac[4] = 0o200000000000, 0o000000000000
+        m.core[0o2000], m.core[0o2001] = 0, 0
+    elif kind == "dadd_overflow":
+        m.ac[3], m.ac[4] = 0o377777777777, 0o377777777777  # +2^70-1
+        m.core[0o2000], m.core[0o2001] = 0o377777777777, 0o377777777777
+    elif kind == "dsub_overflow":
+        m.ac[3], m.ac[4] = 0o400000000000, 0o400000000000  # -2^70
+        m.core[0o2000], m.core[0o2001] = 0o377777777777, 0o377777777777
+    elif kind == "ddiv_zero":
+        m.ac[3] = m.ac[4] = m.ac[5] = m.ac[6] = 1
+        m.core[0o2000] = m.core[0o2001] = 0
+    elif kind == "ddiv_toobig":
+        m.ac[3], m.ac[4] = 0o377777777777, 0o377777777777  # a huge dividend
+        m.ac[5] = m.ac[6] = 0
+        m.core[0o2000], m.core[0o2001] = 0o000000000001, 0o000000000000
+    elif kind == "fix_toobig":
+        m.core[0o2000] = (0o377 << 27) | (1 << 26)  # exponent far past 35
+    elif kind == "dfdv_check":
+        # a normalised dividend over a deeply unnormalised divisor: the check
+        # is unreachable from normalised operands (a normalised fraction is in
+        # [2^61, 2^62) for D), which is why the differential cannot test it
+        m.ac[3], m.ac[4] = (0o201 << 27) | (1 << 26), 0
+        m.core[0o2000], m.core[0o2001] = 0, 1  # fraction 1
+    elif kind == "gfdv_check":
+        m.ac[3], m.ac[4] = (0o2001 << 24) | (1 << 23), 0
+        m.core[0o2000], m.core[0o2001] = 0, 1
+    m.core[0o1000] = (op << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    got = {n for n in ("arov", "fov", "nodiv", "fxu") if getattr(m, "f_" + n)}
+    if want:
+        assert set(want) <= got, "%s: flags %s, wanted %s" % (why, sorted(got), sorted(want))
+    else:
+        assert not got, "%s: no flag expected, got %s" % (why, sorted(got))
+
+
+# -- G format (KL10 model B) -------------------------------------------------
+
+# op, (AC, AC+1), (C(E), C(E+1)) -> (AC, AC+1).  Pinned from apsim -- and READ
+# THE AGREEMENT NARROWLY: G format has NO oracle anywhere.  It was pure
+# microcode on the model B (the monitors simulated even the fix forms), no
+# simulator in reach implements it, and apsim marks its own copy unvalidated.
+# So these rows pin "both emulators read the Processor Reference Manual the
+# same way", nothing stronger -- unlike the D rows above, where SIMH at least
+# bounds the answer.  Era MDL never emitted G; this exists so an assembled
+# file with G in it computes instead of stopping.
+_GFP_CASES = (
+    (
+        0o102,
+        (0o571503366550, 0o500204715002),
+        (0o000000000000, 0o000000000000),
+        (0o571503366550, 0o500204715002),
+    ),
+    (
+        0o102,
+        (0o204362374664, 0o052522244757),
+        (0o204461071544, 0o206553426326),
+        (0o204545134037, 0o116012264347),
+    ),
+    (
+        0o102,
+        (0o171066217214, 0o123404140073),
+        (0o607203134645, 0o772476517766),
+        (0o171056532701, 0o022654012072),
+    ),
+    (
+        0o103,
+        (0o176770417023, 0o302651202131),
+        (0o600706635363, 0o502154410122),
+        (0o177152565013, 0o117464034355),
+    ),
+    (
+        0o103,
+        (0o604724747210, 0o776725613627),
+        (0o173340536337, 0o317726621604),
+        (0o604431736361, 0o517743737557),
+    ),
+    (
+        0o103,
+        (0o573004761773, 0o423166750675),
+        (0o000000000000, 0o000000000000),
+        (0o573004761773, 0o423166750675),
+    ),
+    (
+        0o106,
+        (0o000000000000, 0o000000000000),
+        (0o777604162101, 0o412657451155),
+        (0o000000000000, 0o000000000000),
+    ),
+    (
+        0o106,
+        (0o000000000000, 0o000000000000),
+        (0o777601316176, 0o672735663732),
+        (0o000000000000, 0o000000000000),
+    ),
+    (
+        0o106,
+        (0o201061045307, 0o311507742006),
+        (0o200575422756, 0o242224570562),
+        (0o201557136361, 0o304463454673),
+    ),
+    (
+        0o107,
+        (0o601427514670, 0o426400265002),
+        (0o000000000000, 0o000000000000),
+        (0o601427514670, 0o426400265002),
+    ),
+    (
+        0o107,
+        (0o000000000000, 0o000000000000),
+        (0o603325332010, 0o422231763061),
+        (0o000000000000, 0o000000000000),
+    ),
+    (
+        0o107,
+        (0o171772452222, 0o217001601337),
+        (0o000000000000, 0o000000000000),
+        (0o171772452222, 0o217001601337),
+    ),
+)
+
+
+@pytest.mark.parametrize("op,acs,mem,want", _GFP_CASES)
+def test_g_format_matches_the_shared_manual_reading(op, acs, mem, want):
+    m = _dw_run(op, acs + (0, 0), mem, ka=False)
+    assert (m.ac[3], m.ac[4]) == want
+
+
+def test_g_format_rounds_where_d_format_truncates():
+    """The one behavioural split between the twin formats, pinned on purpose.
+
+    GFAD rounds to nearest (ties away from zero); DFAD truncates (floors).
+    One case where the discarded residue is above half an ULP: G must round
+    the last place up where D drops the residue.  If a refactor ever merges
+    the two packs -- they are near-twins and the temptation is real -- this is
+    the test that notices.
+    """
+    from pymdl.pdp10 import _dfp_add, _gfp_add
+
+    # 1.0 + (3/4 ULP): the residue is above the rounding half.
+    one = (False, 0o2001, 1 << 58)  # G: normalised 1.0, 59-bit fraction
+    tiny = (False, 0o2001 - 59, 3 << 57)  # 0.75 of one's last place
+    one_hi, one_lo = _gfp_add(one, (False, 0, 0), 0)  # the words, via the pack
+    hi, lo = _gfp_add(one, tiny, 0)
+    assert (hi, lo) == (one_hi, one_lo + 1), "G rounds the 3/4-ULP residue up"
+
+    d_one = (False, 0o201, 1 << 61)  # D: normalised 1.0, 62-bit fraction
+    d_tiny = (False, 0o201 - 62, 3 << 60)
+    d_hi, d_lo = _dfp_add(d_one, (False, 0, 0), 0)
+    assert _dfp_add(d_one, d_tiny, 0) == (d_hi, d_lo), "D drops the same residue -- it truncates"
+
+
+@pytest.mark.parametrize(
+    "op,needle",
+    (
+        (0o100, "exec-mode"),
+        (0o104, "monitor is installed"),
+        (0o257, "page map"),
+    ),
+)
+def test_the_privileged_stragglers_fault_by_name(op, needle):
+    """UJEN, JSYS and MAP trap in user mode, and the NAME is the feature.
+
+    This machine is always user mode, so the trap is what a real KL10 does to
+    this caller -- not a pymdl shortfall.  A bare "not implemented" would send
+    the next person to grow the instruction set, when the right fixes are,
+    respectively: nothing (UJEN is the monitor's), install Machine.jsys (a
+    Tenex host supplying its monitor), and nothing (MAP needs User In-Out).
+    """
+    from pymdl.env import MDLError
+    from pymdl.pdp10 import Machine, UnimplementedInstruction
+
+    m = Machine(budget=100)
+    m.core[0o1000] = (op << 27) | 0o2000
+    m.pc = 0o1000
+    with pytest.raises(MDLError) as exc:
+        m.step()
+    assert not isinstance(exc.value, UnimplementedInstruction), (
+        "a named trap, not a missing-opcode signal"
+    )
+    assert needle in str(exc.value)
+
+
+def test_jsys_is_a_hook_the_way_dotcall_is():
+    """A Tenex host installs Machine.jsys and the instruction dispatches to it,
+    the exact shape .CALL already has via Machine.uuo -- the engine supplies
+    the instruction, the host supplies the monitor."""
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=100)
+    seen = []
+    m.jsys = lambda mach, e: (seen.append(e), True)[1]
+    m.core[0o1000] = (0o104 << 27) | 0o777
+    m.pc = 0o1000
+    m.step()
+    assert seen == [0o777] and m.pc == 0o1001
+
+
+# -- DMUL / DDIV against exact arithmetic ------------------------------------
+
+# From pdp10-xdev's oracle/dmul-vectors.py (4781b21): exact Python integer
+# arithmetic encoded into the machine's word format afterwards, NO simulator
+# in the derivation.  This group gets a real oracle on purpose: SIMH v3.8-1's
+# DMUL disagrees with its own DADD, so the workhorse differential is provably
+# wrong exactly here, and "agrees with apsim" would bottom out in the same
+# hand-rolled long multiply on both sides.  Encoding: sign plus 35 magnitude
+# bits per word, bit 0 of EVERY word a copy of the sign.
+_DMUL_VECTORS = (
+    # (AC, AC+1), (C(E), C(E+1)) -> AC..AC+3
+    (
+        (0o000000000000, 0o000000000003),
+        (0o000000000000, 0o000000000005),
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o000000000017),
+    ),
+    (
+        (0o777777777777, 0o777777777775),
+        (0o000000000000, 0o000000000005),
+        (0o777777777777, 0o777777777777, 0o777777777777, 0o777777777761),
+    ),
+    (
+        (0o000000000000, 0o000000000003),
+        (0o777777777777, 0o777777777773),
+        (0o777777777777, 0o777777777777, 0o777777777777, 0o777777777761),
+    ),
+    (
+        (0o777777777777, 0o777777777775),
+        (0o777777777777, 0o777777777773),
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o000000000017),
+    ),
+    (
+        (0o177777777777, 0o377777777777),
+        (0o177777777777, 0o377777777777),
+        (0o077777777777, 0o377777777777, 0o000000000000, 0o000000000001),
+    ),
+    (
+        (0o600000000000, 0o400000000001),
+        (0o177777777777, 0o377777777777),
+        (0o700000000000, 0o400000000000, 0o777777777777, 0o777777777777),
+    ),
+    (
+        (0o200000000000, 0o000000000000),
+        (0o777777777777, 0o777777777777),
+        (0o777777777777, 0o777777777777, 0o600000000000, 0o400000000000),
+    ),
+)
+
+_DDIV_VECTORS = (
+    # AC..AC+3, (C(E), C(E+1)) -> AC..AC+3, or None for NO DIVIDE
+    (
+        (0o000200000000, 0o000000030070, 0o000000000000, 0o000000000007),
+        (0o000200000000, 0o000000030071),
+        (0o377777777777, 0o377777776000, 0o000000000000, 0o000060162007),
+    ),
+    (
+        (0o000200000000, 0o000000030071, 0o000000000000, 0o000000000000),
+        (0o000200000000, 0o000000030071),
+        None,
+    ),  # just OVER the 70-bit bound
+    (
+        (0o000000000000, 0o051627340516, 0o135607677003, 0o217274015577),
+        (0o000200000000, 0o000000030071),
+        (0o000000000247, 0o056701234567, 0o000000000000, 0o000000000000),
+    ),
+    (
+        (0o777577777777, 0o777777747707, 0o777777777777, 0o777777777771),
+        (0o000200000000, 0o000000030071),
+        (0o400000000000, 0o400000002000, 0o777777777777, 0o777717615771),
+    ),
+    (
+        (0o000200000000, 0o000000030070, 0o000000000000, 0o000000000007),
+        (0o777577777777, 0o777777747707),
+        (0o400000000000, 0o400000002000, 0o000000000000, 0o000060162007),
+    ),
+    (
+        (0o777577777777, 0o777777747707, 0o777777777777, 0o777777777771),
+        (0o777577777777, 0o777777747707),
+        (0o377777777777, 0o377777776000, 0o777777777777, 0o777717615771),
+    ),
+)
+
+
+@pytest.mark.parametrize("acs,mem,want", _DMUL_VECTORS)
+def test_dmul_against_exact_arithmetic(acs, mem, want):
+    """Includes the widest cases -- (2^69-ish)^2 filling all 140 bits -- and
+    every sign combination, none of which a simulator vouches for."""
+    m = _dw_run(0o116, acs + (0, 0), mem, ka=False)
+    assert tuple(m.ac[3 + i] for i in range(4)) == want
+
+
+@pytest.mark.parametrize("acs,mem,want", _DDIV_VECTORS)
+def test_ddiv_against_exact_arithmetic(acs, mem, want):
+    """The bound is pinned from BOTH sides: a dividend one step under it gets
+    the full 70-bit quotient, one step over is refused with nothing stored --
+    the refusal is when the dividend's high half is not less than the divisor
+    in magnitude, FDVL's `BR >= (AR << 1)` one level up.  Plus a zero
+    remainder, and the remainder carrying the DIVIDEND's sign in every mix."""
+    m = _dw_run(0o117, acs, mem, ka=False)
+    if want is None:
+        assert tuple(m.ac[3 + i] for i in range(4)) == acs, "NO DIVIDE stores nothing"
+        assert (m.f_arov, m.f_nodiv) == (1, 1)
+    else:
+        assert tuple(m.ac[3 + i] for i in range(4)) == want
+
+
+# -- EXTEND (0123) ------------------------------------------------------------
+#
+# Hand-written semantic cases, asserting outcomes derivable from the manual --
+# the ASCII in memory, the skip, the counts -- rather than pinning random
+# words, which for string instructions read as noise.  The random coverage
+# lives in tools/apsim_difftest.py extend_group(): all 25 sub-opcodes against
+# apsim over a full region, mutation-tested.
+
+
+def _ext_run(acs, mem, ka=False, budget=2000):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=budget)
+    m.cpu_ka = ka
+    for i, v in acs.items():
+        m.ac[i] = v
+    for a, v in mem.items():
+        m.core[a] = v
+    m.core[0o1000] = (0o123 << 27) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    return m
+
+
+def _bp7(addr):
+    """A 7-bit byte pointer positioned BEFORE the first byte of addr."""
+    return (36 << 30) | (7 << 24) | addr
+
+
+def _read7(m, addr, n):
+    """n 7-bit bytes starting at addr, as a string."""
+    out = []
+    for i in range(n):
+        w = m.rd(addr + i // 5)
+        out.append(chr((w >> (29 - 7 * (i % 5))) & 0o177))
+        if len(out) == n:
+            break
+    return "".join(out[:n])
+
+
+def _pack7(s):
+    """A string as 7-bit bytes packed five to a word, bit 35 clear."""
+    words, w, k = [], 0, 0
+    for ch in s:
+        w = (w << 7) | (ord(ch) & 0o177)
+        k += 1
+        if k == 5:
+            words.append(w << 1)
+            w, k = 0, 0
+    if k:
+        words.append((w << (7 * (5 - k))) << 1)
+    return words
+
+
+def test_extend_cvtbdo_prints_an_integer_the_way_format_does():
+    """CVTBDO: the double in AC,AC+1 becomes ASCII digits, offset 060.
+
+    With the L flag set the field is filled from E0+1 first, so 1234 in a
+    six-byte field with a space fill is "  1234" -- exactly FORMAT's layout.
+    Success skips; N says the number was nonzero; the number itself is gone.
+    """
+    m = _ext_run(
+        {0: 0, 1: 1234, 3: 0o400000000000 | 6, 4: _bp7(0o3200)},
+        {0o2000: (0o12 << 27) | 0o60, 0o2001: 0o40, 0o3200: 0, 0o3201: 0},
+    )
+    assert _read7(m, 0o3200, 6) == "  1234"
+    assert m.pc == 0o1002, "success skips"
+    assert m.ac[0] == 0 and m.ac[1] == 0, "the number is consumed"
+    assert m.ac[3] & 0o200000000000, "N: it was nonzero"
+    assert (m.ac[3] & 0o777777777) == 0, "the count is used up"
+
+
+def test_extend_cvtbdo_refuses_a_number_that_will_not_fit():
+    """Too many digits for the count: no skip, nothing touched."""
+    m = _ext_run(
+        {0: 0, 1: 123456, 3: 3, 4: _bp7(0o3200)},
+        {0o2000: (0o12 << 27) | 0o60, 0o2001: 0o40, 0o3200: 0},
+    )
+    assert m.pc == 0o1001, "no skip"
+    assert m.ac[1] == 123456 and m.rd(0o3200) == 0, "nothing touched"
+
+
+def test_extend_cvtdbo_reads_ascii_digits_back():
+    """CVTDBO with offset -060: "1234" comes back as the binary double.
+
+    The O form implies significance from the start, and running out of count
+    is the success, with a skip.
+    """
+    src = _pack7("1234")
+    m = _ext_run(
+        {0: 4, 1: _bp7(0o3100), 3: 0, 4: 0},
+        {0o2000: (0o10 << 27) | ((-0o60) & 0o777777), 0o3100: src[0]},
+    )
+    assert m.pc == 0o1002, "count exhausted is the success"
+    assert m.ac[4] == 1234 and m.ac[3] == 0
+    assert (m.ac[0] & 0o777777777) == 0, "count consumed"
+
+
+def test_extend_cvtdbt_strips_leading_spaces_and_reads_the_sign():
+    """CVTDBT: the table runs the flags.
+
+    Space maps to "no digit, no significance" (op 0) so leading spaces count
+    for nothing; minus maps to op 3 (set M); digits map to op 4 with the
+    digit.  " -42" is -42, M set, skip taken.
+    """
+    table = {}
+
+    # table entry per byte value b: word at e1 + b>>1, LH for even, RH odd
+    def put(b, entry):
+        w = table.get(0o3000 + (b >> 1), 0)
+        if b & 1:
+            w = (w & ~0o777777) | entry
+        else:
+            w = (w & 0o777777) | (entry << 18)
+        table[0o3000 + (b >> 1)] = w
+
+    put(0o40, 0)  # space: nothing
+    put(0o55, 3 << 15)  # minus: set M
+    for d in range(10):
+        put(0o60 + d, (4 << 15) | d)  # digit: start significance, value d
+    src = _pack7(" -42")
+    m = _ext_run(
+        {0: 4, 1: _bp7(0o3100), 3: 0, 4: 0},
+        {0o2000: (0o11 << 27) | 0o3000, 0o3100: src[0], **table},
+    )
+    assert m.pc == 0o1002
+    assert m.ac[3] == 0o777777777777 and m.ac[4] == (-42) & ((1 << 36) - 1), (
+        "the double -42, sign copied into the low word"
+    )
+
+
+def test_extend_movslj_lays_out_a_field():
+    """MOVSLJ: a short source is extended with fill; success skips."""
+    src = _pack7("AB")
+    m = _ext_run(
+        {0: 2, 1: _bp7(0o3100), 3: 5, 4: _bp7(0o3200)},
+        {0o2000: 0o16 << 27, 0o2001: ord("."), 0o3100: src[0], 0o3200: 0},
+    )
+    assert _read7(m, 0o3200, 5) == "AB..."
+    assert m.pc == 0o1002
+    assert m.ac[0] == 0 and m.ac[3] == 0
+
+
+def test_extend_movsrj_right_justifies():
+    """MOVSRJ: the padding goes in FIRST, then the source."""
+    src = _pack7("XY")
+    m = _ext_run(
+        {0: 2, 1: _bp7(0o3100), 3: 5, 4: _bp7(0o3200)},
+        {0o2000: 0o17 << 27, 0o2001: ord(" "), 0o3100: src[0], 0o3200: 0},
+    )
+    assert _read7(m, 0o3200, 5) == "   XY"
+    assert m.pc == 0o1002
+
+
+def test_extend_movsrj_steps_over_extra_leading_source_unread():
+    """A LONG source right-justified keeps its TAIL, not its head."""
+    src = _pack7("HELLO")
+    m = _ext_run(
+        {0: 5, 1: _bp7(0o3100), 3: 2, 4: _bp7(0o3200)},
+        {0o2000: 0o17 << 27, 0o2001: ord(" "), 0o3100: src[0], 0o3200: 0},
+    )
+    assert _read7(m, 0o3200, 2) == "LO"
+
+
+def test_extend_movso_stops_on_a_byte_too_wide():
+    """MOVSO gives up, no skip, when offset output overflows the destination
+    byte -- counts and pointers left where they got to."""
+    src = _pack7("A~")  # ~ + 0o10 = 0o206, which will not fit 7 bits
+    m = _ext_run(
+        {0: 2, 1: _bp7(0o3100), 3: 4, 4: _bp7(0o3200)},
+        {0o2000: (0o14 << 27) | 0o10, 0o2001: 0, 0o3100: src[0], 0o3200: 0},
+    )
+    assert m.pc == 0o1001, "no skip"
+    assert (m.ac[0] & 0o777777777) == 0, "the bad byte stays consumed"
+    assert m.ac[3] == 3, "one byte stored ('A'+0o10 fits) before the wide one"
+
+
+def test_extend_cmpse_uses_fill_to_even_the_lengths():
+    """CMPSE: "AB" versus "AB  " with a space fill IS equal -- the short
+    string is extended with E0+1's fill, so the compare skips."""
+    s1, s2 = _pack7("AB"), _pack7("AB  ")
+    m = _ext_run(
+        {0: 2, 1: _bp7(0o3100), 3: 4, 4: _bp7(0o3200)},
+        {0o2000: 2 << 27, 0o2001: ord(" "), 0o2002: ord(" "), 0o3100: s1[0], 0o3200: s2[0]},
+    )
+    assert m.pc == 0o1002, "equal, so CMPSE skips"
+    assert m.ac[0] == 0 and m.ac[3] == 0
+
+
+def test_extend_cmpsl_stops_at_the_first_inequality():
+    """The counts are left where the compare stopped, resumable."""
+    s1, s2 = _pack7("AXZZZ"), _pack7("AYZZZ")
+    m = _ext_run(
+        {0: 5, 1: _bp7(0o3100), 3: 5, 4: _bp7(0o3200)},
+        {0o2000: 1 << 27, 0o2001: 0, 0o2002: 0, 0o3100: s1[0], 0o3200: s2[0]},
+    )
+    assert m.pc == 0o1002, "X < Y, so CMPSL skips"
+    assert m.ac[0] == 3 and m.ac[3] == 3, "stopped at byte 2 of 5"
+
+
+def test_extend_xblt_moves_blocks_both_ways():
+    """A negative count runs backwards from one below each pointer, which is
+    how a block moves UP in memory without eating its own tail."""
+    mem = {0o3100 + i: 100 + i for i in range(4)}
+    m = _ext_run({0: 3, 1: 0o3100, 2: 0o3200}, {**mem, 0o2000: 0o20 << 27})
+    assert [m.rd(0o3200 + i) for i in range(3)] == [100, 101, 102]
+    assert m.ac[0] == 0 and (m.ac[1] & 0o777777) == 0o3103
+
+    # overlapping move UP: 3100..3102 -> 3101..3103, backwards
+    m2 = _ext_run({0: (-3) & ((1 << 36) - 1), 1: 0o3103, 2: 0o3104}, {**mem, 0o2000: 0o20 << 27})
+    assert [m2.rd(0o3101 + i) for i in range(3)] == [100, 101, 102], "the tail was not eaten"
+
+
+def test_extend_edit_floats_a_dollar_sign():
+    """EDIT, the COBOL money printer: leading zeros become fill and the float
+    character lands against the first significant digit.
+
+    Pattern: SELECT x4, STOP.  Source "0042" through a table whose zeros are
+    op 0 (digit, no significance) and nonzeros op 4 (digit, start
+    significance).  Before significance a selected byte emits the fill; the
+    starting byte first lays down the float character and saves the mark.
+    """
+    table = {}
+
+    def put(b, entry):
+        w = table.get(0o3000 + (b >> 1), 0)
+        if b & 1:
+            w = (w & ~0o777777) | entry
+        else:
+            w = (w & 0o777777) | (entry << 18)
+        table[0o3000 + (b >> 1)] = w
+
+    put(0o60, 0o60)  # 0: op 0, emits fill pre-sig
+    for d in range(1, 10):
+        put(0o60 + d, (4 << 15) | (0o60 + d))  # 1-9: start significance
+    src = _pack7("0042")
+    pattern = (1 << 27) | (1 << 18) | (1 << 9) | 1  # SELECT x4
+    m = _ext_run(
+        {0: 0o4000, 1: _bp7(0o3100), 3: 0o5000, 4: _bp7(0o3200)},
+        {
+            0o2000: (4 << 27) | 0o3000,
+            0o2001: ord("*"),
+            0o2002: ord("$"),
+            0o3100: src[0],
+            0o4000: pattern,
+            0o4001: 0,
+            0o3200: 0,
+            0o5000: 0,
+            **table,
+        },
+    )
+    assert _read7(m, 0o3200, 5) == "**$42"
+    assert m.pc == 0o1002, "STOP skips"
+    assert m.rd(0o5000) != 0, "the mark saved the pre-float pointer"
+
+
+def test_extend_refuses_a_nonzero_ac_field_in_e0():
+    """E0's AC field must be zero; an unassigned xop is an MUUO too."""
+    from pymdl.pdp10 import UnimplementedInstruction
+
+    for e0 in ((0o16 << 27) | (3 << 23), (0o35 << 27), 0):
+        with pytest.raises(UnimplementedInstruction):
+            _ext_run({0: 1, 1: _bp7(0o3100), 3: 1, 4: _bp7(0o3200)}, {0o2000: e0})
+
+
+def test_a_ka10_traps_extend():
+    from pymdl.pdp10 import UnimplementedInstruction
+
+    with pytest.raises(UnimplementedInstruction) as exc:
+        _ext_run({0: 0}, {0o2000: 0o16 << 27}, ka=True)
+    assert exc.value.op == 0o123

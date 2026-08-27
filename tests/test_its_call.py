@@ -1124,6 +1124,33 @@ def test_cnsget_returns_the_real_screen_size():
     assert m.ac[3] == int(ch.nth(13).value)
 
 
+def test_cnsget_answers_ttyopt_as_one_coherent_terminal():
+    """val 5 is TTYOPT, and it must describe the SAME terminal as val 3.
+
+    MDL's own screen package reads both off one uvector (MPROG;SCR: THEIGHT
+    <1 .CUV>, TWIDTH <2 .CUV>, TERM-MOVE? <ANDB <5 ...> ,TOERS>), so this is
+    one caller, not two -- answering 24x80 with TCTYP %TNPRT and a TTYOPT
+    claiming erase would be describing an 80-column printing terminal that can
+    selectively erase, which is not a machine.
+
+    The assertion is the COHERENCE, not the choice: a %TNPRT console must
+    advertise no screen capabilities at all.  Choosing a glass tty later stays
+    legal, and this test says the two answers have to move together.
+    """
+    from pymdl.pdp10_its import _its_call
+
+    ip, m = _tty_session()
+    _tty_block(m, 100, "CNSGET", [2], [1, 3, 4, 5, 6])
+    m.ac[6] = 0o777777777777  # so "answered 0" cannot pass for "not answered"
+    m.pc = 200
+    _its_call(m, 100)
+    assert m.pc == 201
+    tctyp, ttyopt = m.ac[4], m.ac[6]
+    assert ttyopt != 0o777777777777, "val 5 (TTYOPT) was never answered"
+    if tctyp == 0:  # %TNPRT, a printing terminal
+        assert ttyopt == 0, "TCTYP says printing terminal, TTYOPT claims capabilities: %o" % ttyopt
+
+
 def test_cnsset_changes_the_screen_size_and_skips_negatives():
     """ "negative => no change"."""
     from pymdl.pdp10_its import _its_call
