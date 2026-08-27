@@ -953,12 +953,31 @@ def s_tyi(interp, args):
     # without waiting for a newline
     import sys as _sys
 
+    # A LEFTOVER of an opened line is served BEFORE anything decides where the
+    # next line would come from.  The two branches below choose a source by
+    # whether input_lines is non-empty NOW -- but a line opened while it was
+    # non-empty can still be part-consumed after it empties, and the pipe
+    # branch then answered end-of-file with characters still buffered: TYI of
+    # ["AB", "CD"] delivered A, B, newline, C and then #FALSE, dropping D.
+    # Found by the synthetic world's line reader the day it replaced the game
+    # corpus; the game never hit it because its scripted runs end with QUIT
+    # inside the last line.
+    if (
+        fd is None
+        and _is_terminal_chan(ch)
+        and getattr(interp, "_active_reader", None) is None
+        and getattr(interp, "_tyi_chars", "")
+    ):
+        c, interp._tyi_chars = interp._tyi_chars[0], interp._tyi_chars[1:]
+        return T.Character(c)
+
     if (
         fd is None
         and _is_terminal_chan(ch)
         and getattr(interp, "_active_reader", None) is None
         and not getattr(interp, "input_lines", None)
         and getattr(interp, "input_reader", None) is None
+        and not getattr(interp, "_script_ran", False)
     ):
         try:
             stdin_fd = _sys.stdin.fileno()
@@ -996,11 +1015,27 @@ def s_tyi(interp, args):
         fd is None
         and _is_terminal_chan(ch)
         and getattr(interp, "_active_reader", None) is None
-        and (getattr(interp, "input_lines", None) or getattr(interp, "input_reader", None))
+        # _script_ran, NOT truthiness of input_lines: an EXHAUSTED scripted
+        # list ([]) is still a scripted session, and its end must reach
+        # _read_line's SystemExit -> the eof arm.  Truthiness made a run-dry
+        # script indistinguishable from an unscripted one, so control fell
+        # through to _read_char's endless "\n" stub -- visible only under
+        # pytest, whose captured stdin also defeats the pipe branch; a real
+        # stdin at EOF hid it by answering the eof arm from the OTHER branch.
+        # And `is not None` was wrong the other way: a FRESH interpreter's
+        # input_lines is [] by default, which sent a real pipe session down
+        # this branch to a spurious eof.  So the marker is having actually
+        # SERVED a scripted line, set below when one is opened.
+        and (
+            getattr(interp, "input_lines", None)
+            or getattr(interp, "input_reader", None) is not None
+            or getattr(interp, "_script_ran", False)
+        )
     ):
         if not interp._tyi_chars:
             try:
                 interp._tyi_chars = interp._read_line() + "\n"
+                interp._script_ran = True
             except SystemExit:  # the scripted input ran out
                 if len(args) > 1:
                     from .. import eval as _ev

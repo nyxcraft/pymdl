@@ -2010,7 +2010,7 @@ def test_ch19_python_sidecar(tmp_path):
     # pymdl extension: a <path>.py sidecar is autodetected when its MDL file is
     # loaded (per-file analog of the pymac side-load).  Additive -- authentic
     # game files have no sidecar.
-    from zork.versions import _load_source_file, _new_core_interpreter
+    from mdlload import _load_source_file, _new_core_interpreter
 
     mdl = tmp_path / "mygame.mud"
     mdl.write_text("<DEFINE GREET () <DOUBLE 21>>\n")
@@ -2355,7 +2355,7 @@ def test_ch15_block_reader_interning():
     # docs/mdl/15-lexical-blocking.md 15.4-15.5 -- a bare PNAME read while a
     # <BLOCK> is in effect resolves along the path, and a never-seen PNAME is
     # interned into the path's FIRST oblist (read and eval interleave during load).
-    from zork.versions import read_resilient
+    from mdlload import read_resilient
 
     ip = new_interpreter()
     src = """

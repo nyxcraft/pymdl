@@ -1,7 +1,5 @@
 """Phase 3 — shared substructures, associations, oblists, macros, NEWSTRUC."""
 
-import os
-
 import pytest
 
 from pymdl import evaluate, new_interpreter, read_all, unparse
@@ -221,45 +219,3 @@ def test_psetg_msetg(ip):
 
 
 # --- corpus: the real Zork definition + constructor files load -------------
-# the suite carries its own Zork: tests/zork/src.  This used to hunt for
-# an external clone (~/zork-1-mdl), which made the tests depend on a
-# directory outside the repo -- and skip, silently, when it moved.
-ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
-
-
-@pytest.mark.skipif(not os.path.isdir(ZORK), reason="zork-1 clone not present")
-def test_load_defs_and_rooms():
-    """zork-1977-06-12's own definition units evaluate, in the interpreter the
-    game is actually loaded in.
-
-    June's three definition-bearing units are defs/rooms/mazer: its field
-    offsets are plain FIXes, its structure macros are in defs.mud, and its
-    constructors come with rooms.mud.
-
-    And it must be loaded CORE-ONLY, which is the interesting part: in a full
-    interpreter June's units get 89/90 and 51/52 with the constructors left
-    unassigned, because the Python prim shims collide with defs.mud's own
-    definitions.  Core-only -- where the game supplies its own prims, as
-    py/load.py does it -- both files evaluate whole.  A test loading them the
-    other way would have been quietly measuring the collision.
-    """
-    from zork.versions import _load_source_file, _new_core_interpreter
-
-    # via the loader's own file reader, not a hand-rolled eval loop: a system
-    # load runs with .REDEFINE true (5.4), and rooms.mud legitimately redefines
-    # DROP.  Evaluating the forms bare gets ALREADY-DEFINED-ERRET-NON-FALSE-TO-
-    # REDEFINE on form 13 -- which is the era refusing a redefinition correctly,
-    # not a defect in the file.
-    ip = _new_core_interpreter()
-    for rel in ("defs.mud", "rooms.mud", "mazer.mud"):
-        ok, total, asm, first = _load_source_file(ip, os.path.join(ZORK, rel))
-        assert first is None, "%s: %s" % (rel, first)
-        assert ok == total, "%s: %d/%d forms evaluated" % (rel, ok, total)
-    # the structure field offsets defs.mud defines, as FIXes
-    assert ip.gval("OFLAGS").type_name == "FIX"
-    assert ip.gval("RDESC1").type_name == "FIX"
-    assert ip.gval("ODESC1").type_name == "FIX"
-    # rooms.mud's own entry point, and mazer.mud's room lookup -- the unit
-    # boundaries are real: FIND-ROOM is mazer's, not rooms'
-    assert ip.gval("START").type_name == "FUNCTION"
-    assert ip.gval("FIND-ROOM").type_name == "FUNCTION"

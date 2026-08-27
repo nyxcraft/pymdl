@@ -114,8 +114,8 @@ def test_second_madadv_specimen_is_an_earlier_world():
     # the corpus's own (9005183) madadv.save survives too -- an older game:
     # no volcano region or balloon yet, and type 89 is still ADV, not ROOM.
     # A save IMAGE is a fixture, not source, so it lives with the other
-    # fixtures in tests/data -- which also means tests/zork holds exactly ONE
-    # Zork and no version directories.  The full matrix is ~/zork-archive.
+    # fixtures in tests/data.  The game corpus itself left the tree
+    # (tests/synth is the suite's world now); the full matrix is ~/zork-archive.
     p = os.path.join(DATA, "madadv-9005183.save")
     assert os.path.isfile(p), p
     img = Image(p)

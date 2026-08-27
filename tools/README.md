@@ -15,8 +15,6 @@ held 154 files; with three left, the nesting said less than the word "tool".
 |---|---|---|
 | `era_compiler.py` | boots MIT's compiler and has it compile and RUN fourteen samples.  Four configurations, each failing differently.  `tests/test_era_compiler_gate.py` drives all four -- this is the `-m gate` tier | the vendored era data |
 | `callscan.py` | reads every `.CALL` site in the corpus binaries statically, by frequency.  Feeds the list `tests/test_its_call.py` asserts | the whole era archive (1619 binaries; only 100 are vendored, so a checkout cannot run it) |
-| `pycomp_bisect.py` | binary-searches for WHICH compiled FUNCTION broke the Zork playthrough | a broken playthrough |
-| `pycomp_bisect_test.sh` | the same over any pytest node under `PYMDL_PYCOMPILE_ALL`, counting a HANG as a failure.  This is how a compiled-bar failure gets a name -- the symptom is normally far from the cause | a failing node |
 | `vendor_era_data.py` | builds/verifies `tests/data/era` against the archive.  `--verify` is the honest half | the archive, for `--verify` |
 | `mdl_manifest.py` | derives every vendored MDL file's provenance by content-matching against the archive | the archive |
 | `build_mdllib.py` | the setup step: runs the authentic LUP over the vendored packages to build the shipped system library | nothing |

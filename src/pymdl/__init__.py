@@ -19,7 +19,7 @@ def install_tty_channels(interp) -> None:
     as the matching LVALs.
 
     Extracted from new_interpreter so that OTHER constructors can have real
-    channels too.  tests/zork/versions._new_core_interpreter used a dummy
+    channels too.  tests/mdlload._new_core_interpreter used a dummy
     30-slot zero VECTOR here, and an assembled era routine that writes with
     <*CALL SIOT> wrote into it and vanished -- June 1977 TELL assembled to a
     working RSUBR and printed nothing at all.  A CHANNEL is not a shape to

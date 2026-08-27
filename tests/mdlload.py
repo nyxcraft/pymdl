@@ -1,71 +1,21 @@
-"""Version-agnostic loader infrastructure + dispatch to per-version Python.
+"""Generic MDL source-loading helpers for the suite.
 
-Strategy: build a *core-only* interpreter (the genuine MDL interpreter SUBRs, no
-high-level "prim" shims), install that version's pymac assembly routines, then
-load every high-level source file in dependency order.  prim.1/defs.1/etc.
-provide MSETG/NEWSTRUC/FLAGWORD/PSETG from authentic source rather than Python.
-
-The dated source mixes high-level forms with hand-assembled <TITLE> routines, so
-we read RESILIENTLY: parse form by form and skip a form that won't parse (the
-assembly bodies) instead of failing the whole file.
-
-This module holds the shared pieces (ASM_OPS, read_resilient, _load_source_file,
-_new_core_interpreter) and a bootstrap that imports each version's own Python
-from ``src/zork/<version>/py/`` (load.py, pymac/, bible.py, scrmbl.py).
+Lifted from the game corpus's loader when the corpus left the tree
+(tests/zork/versions.py): nothing here is game-specific.  read_resilient
+parses a mixed file form by form, skipping what will not parse (hand-written
+assembly bodies); _load_source_file evaluates a high-level source recording
+<TITLE>'d routine names; _new_core_interpreter builds an interpreter with
+ONLY the genuine MDL SUBRs -- no high-level shims -- which is what a
+faithfulness test wants to load authentic source into.
 """
 
 from __future__ import annotations
-
-import os
-import sys
 
 from pymdl import eval as _ev
 from pymdl import types as T
 from pymdl.reader import Reader, ReadError
 from pymdl.subrs.registry import register_all
 
-# the version dirs (archive) or the single flat tree (suite) sit beside this file
-ZORK_ROOT = os.path.dirname(os.path.abspath(__file__))
-
-
-def loader():
-    """The suite's one Zork loader, tests/zork/py/load.py.
-
-    This used to be a version-selection layer carried over from an archive
-    that keeps a directory per version: five functions and a default-version
-    constant, all of which resolved to this same file, two of them calling
-    loader entry points that no longer exist, and one naming a generation the
-    tree had stopped being.  A selector with one choice is not a selector.
-    """
-    import importlib.util
-
-    pydir = os.path.join(ZORK_ROOT, "py")
-    if pydir not in sys.path:
-        sys.path.insert(0, pydir)
-    if "_zorkload" in sys.modules:
-        return sys.modules["_zorkload"]
-    spec = importlib.util.spec_from_file_location("_zorkload", os.path.join(pydir, "load.py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["_zorkload"] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def zork_1977():
-    """Back-compat name the tests use; the tree is 1977-06-12."""
-    return loader()
-
-
-# PDP-10 / MDL-assembler opcodes & pseudo-ops.  A top-level form whose head is
-# one of these is an assembly instruction (part of a <TITLE>'d routine), not
-# game code -- skip it; the routine is supplied by a pymac.  Ambiguous heads
-# that are ALSO high-level MDL (OR/SETG/COND/STRING) are deliberately excluded.
-# NOTE: pymdl.loader.load_source is the blessed resilient loader now, and this
-# table plus _load_source_file could migrate onto it.  Deliberately not done:
-# it touches the heavily-tested game load, and the host-loader request that
-# produced load_source explicitly left this migration out of scope.  The
-# residual is here rather than in a report, because this is the file it is
-# about.
 ASM_OPS = frozenset(
     """
 TITLE DECLARE INTERNAL-ENTRY ENTRY MQUOTE PQUOTE RGLOC GLOC SIXBIT ASCII
@@ -82,9 +32,11 @@ TLNN TLNE TLZ TRNN TRNE TRZ TRO TLO HALT CALLI JSYS SUBM CAIA
 AOJA AOJN AOJG AOJL AOJE AOJGE AOJLE SOJA SOJN SOJL SOJG SOJE SOJGE SOJLE
 GETYP PUTYP GTYP MAKNUM HRLM HRRM HLLM HLRM DMOVE DMOVEM SETCM SETCA SETCB
 EQVI ORCAI TDZA TDO TDNN TDNE TLC TLCN ANDCAM ANDCB IORB XORB HRLOI GETUO
-HRR HRL HLL HLR SUB-ENTRY HRRE HRLE PUTUO HLRE MOVM MOVMS HRLZI HRRZI TSC TDC ANDCA END BLKI BLKO CONO CONI DATAI DATAO
+HRR HRL HLL HLR SUB-ENTRY HRRE HRLE PUTUO HLRE MOVM MOVMS HRLZI HRRZI TSC TDC
+ANDCA END BLKI BLKO CONO CONI DATAI DATAO
 """.split()
 )
+
 
 
 def read_resilient(text, interp=None):
@@ -114,6 +66,7 @@ def read_resilient(text, interp=None):
                 break
             r.i = nxt + 1
     yield ("skipped", skipped)
+
 
 
 def _load_source_file(interp, path):
@@ -154,6 +107,7 @@ def _load_source_file(interp, path):
 
     load_sidecar(interp, path)
     return ok, total, asm, first
+
 
 
 def _new_core_interpreter():
@@ -230,10 +184,3 @@ def _new_core_interpreter():
 
     _proc_init(interp)  # THIS-PROCESS = <MAIN> (appendix-5)
     return interp
-
-
-if __name__ == "__main__":
-    interp, rep = loader().load_zork()
-    tot_ok = sum(r[1] for r in rep if isinstance(r[1], int))
-    tot = sum(r[2] for r in rep if isinstance(r[2], int))
-    print("\n%d/%d forms from authentic source (%d%%)" % (tot_ok, tot, 100 * tot_ok // max(1, tot)))

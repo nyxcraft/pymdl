@@ -1,0 +1,34 @@
+;"BLESS -- SPELUNK's one routine that is not MDL, in MIDAS.
+
+  Written FOR this suite: where the 1977 game had TELL (assembled machine
+  code on the output path, called constantly from interpreted MDL), SPELUNK
+  has this, so removing the game corpus did not remove the capability the
+  assembled-TELL path proved: FILE-ASSEMBLE producing a real RSUBR and the
+  game calling through the glue at runtime.  The era assembler's own
+  coverage is elsewhere (muddle/hasher.ujil05, tests/test_pdp10.py); this
+  file only has to be honest MIDAS-for-MDL.
+
+  <BLESS>       ->  #FALSE ()   (no arguments)
+  <BLESS any>   ->  T
+
+  The shape: AB holds -2*nargs,,block so HLRES/ASH count the TUPLE; the
+  answer returns in A (type word) and B (value) through the FINIS service --
+  the top-level return, where MPOPJ is the INTERNAL-ENTRY return that undoes
+  a SUBM M,(P) this entry never does (got that wrong first: the SUBM/MPOPJ
+  pair belongs to entries the glue PUSHJs to, and using it at top level pops
+  a garbage M and jumps to 0)."
+
+<TITLE	BLESS>
+	<DECLARE ("VALUE" <OR ATOM FALSE> "TUPLE" <TUPLE [REST ANY]>)>
+	<MOVE	A* AB>
+	<HLRES	A>
+	<ASH	A* -1>			; "NUMBER OF ARGUMENT PAIRS"
+	<JUMPN	A* GOT>
+	<MOVE	A* <TYPE-WORD FALSE>>
+	<MOVE	B* [0]>
+	<JRST	FINIS>
+GOT	<MOVE	A* <TYPE-WORD ATOM>>
+	<MOVE	B* <MQUOTE T>>
+	<JRST	FINIS>
+
+<END>
