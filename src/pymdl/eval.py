@@ -148,15 +148,18 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     # once depth is exceeded we latch "aborting" so every nested eval (incl.
     # UNWIND cleanups, which run as the stack pops) fails fast and the whole
     # stack unwinds to the top instead of re-recursing.
-    if getattr(interp, "_aborting", False):
+    # _aborting, _depth and _any_stepping are initialized in Interpreter's
+    # __init__, so the hot path reads them as plain attributes -- getattr with
+    # a default cost a bound-method dispatch per evaluation, three times over.
+    if interp._aborting:
         raise MDLError("evaluation aborted (runaway recursion)")
-    d = getattr(interp, "_depth", 0) + 1
+    d = interp._depth + 1
     interp._depth = d
     try:
         if d > _MAX_DEPTH:
             interp._aborting = True
             raise MDLError("evaluation too deep (runaway recursion)")
-        if getattr(interp, "_any_stepping", 0) and _step_hook is not None:
+        if interp._any_stepping and _step_hook is not None:
             return _step_hook(interp, obj)  # 1STEP single-step break (ch20.7.6)
         if interp._int_armed and _int_poll is not None:
             interp._int_tick += 1  # throttle: poll every 64 evals
@@ -221,6 +224,24 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
         interp._depth = d - 1
 
 
+# The self-evaluating classes, hoisted: writing the tuple inline in _evaluate
+# loaded eight attributes of T and built the tuple PER EVALUATION.  A frozenset
+# of classes hashes by identity, one lookup.
+_SELF_EVAL = frozenset(
+    (
+        T.Fix,
+        T.Float,
+        T.String,
+        T.Character,
+        T.Subr,
+        T.Fsubr,
+        T.Function,
+        T.False_,
+        T.Atom,
+    )
+)
+
+
 def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     t = type(obj)
     tn = obj.type_name
@@ -238,11 +259,14 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
                 return _eval_as(interp, obj, how.name)
             return apply_evaluated(interp, how, [obj])
 
-    if t in (T.Fix, T.Float, T.String, T.Character, T.Subr, T.Fsubr, T.Function, T.False_):
-        return obj
+    if t in _SELF_EVAL:
+        return obj  # ATOMs included: self-evaluating (use .X/,X)
 
-    if t is T.Atom:
-        return obj  # ATOMs are self-evaluating (use .X/,X)
+    if t is T.Form:
+        # the overwhelmingly common structured case, taken directly rather
+        # than through _eval_as's tn ladder
+        if tn == "FORM":
+            return _eval_form(interp, obj)
 
     # type declarations are data, not code: a #DECL must not have its type
     # patterns (e.g. <<PRIMTYPE VECTOR> ATOM CEXIT>) evaluated/applied
@@ -557,9 +581,14 @@ def _eval_framed(interp, obj, fn, *a):
 
 
 def _eval_form(interp, form: T.Form):
-    if not form.items:
+    # ONE .items, not two: each is a _flat validity check plus (contiguous) a
+    # fresh store slice, and this is the hottest line in the interpreter --
+    # 1.28M of the 1.85M _flat calls in an era-compiler load were the second,
+    # redundant build here.
+    it = form.items
+    if not it:
         return T.EMPTY_FALSE
-    return _eval_framed(interp, form, _apply_form, interp, form.items, form)
+    return _eval_framed(interp, form, _apply_form, interp, it, form)
 
 
 def _apply_form(interp, items, call_form=None):
@@ -1387,30 +1416,38 @@ def _apply_macro(interp, mac, raw_args, call_form=None):
 
 
 def _param_parts(p):
-    """Return (name, default_or_None, quoted_bool) for a FUNCTION parameter."""
+    """Return (name, default_or_None, quoted_bool) for a FUNCTION parameter.
+
+    One .items per structure looked at: the old shape rebuilt p.items up to
+    six times for a quoted parameter (66k calls per era-compiler load).
+    """
     if type(p) is T.Atom:
         return p.name, None, False
     if type(p) is T.Form:  # 'X  ->  <QUOTE X>
+        it = p.items
         if (
-            len(p.items) == 2
-            and isinstance(p.items[0], T.Atom)
-            and p.items[0].name == "QUOTE"
-            and isinstance(p.items[1], T.Atom)
+            len(it) == 2
+            and isinstance(it[0], T.Atom)
+            and it[0].name == "QUOTE"
+            and isinstance(it[1], T.Atom)
         ):
-            return p.items[1].name, None, True
-    if isinstance(p, T._Seq) and p.items:  # (ATOM default) or ('ATOM default)
-        head = p.items[0]
-        default = p.items[1] if len(p.items) > 1 else None
-        if isinstance(head, T.Atom):
-            return head.name, default, False
-        if (
-            isinstance(head, T.Form)
-            and len(head.items) == 2
-            and isinstance(head.items[0], T.Atom)
-            and head.items[0].name == "QUOTE"
-            and isinstance(head.items[1], T.Atom)
-        ):
-            return head.items[1].name, default, True  # ('NAME default)
+            return it[1].name, None, True
+    if isinstance(p, T._Seq):  # (ATOM default) or ('ATOM default)
+        it = p.items
+        if it:
+            head = it[0]
+            default = it[1] if len(it) > 1 else None
+            if isinstance(head, T.Atom):
+                return head.name, default, False
+            if isinstance(head, T.Form):
+                hit = head.items
+                if (
+                    len(hit) == 2
+                    and isinstance(hit[0], T.Atom)
+                    and hit[0].name == "QUOTE"
+                    and isinstance(hit[1], T.Atom)
+                ):
+                    return hit[1].name, default, True  # ('NAME default)
     raise MDLError("unsupported FUNCTION parameter", p)
 
 

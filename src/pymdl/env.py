@@ -394,6 +394,7 @@ class Interpreter:
         self._active_chars = None  # ACTIVATE-CHARS set, if any
         self._ipc = None  # the IPC endpoint (ch23)
         self._aborting = False  # unwinding after an abort
+        self._depth = 0  # evaluate() nesting, read directly on the hot path
         self._in_handler = 0  # >0 inside an interrupt handler
         self._int_queue = []  # queued interrupts (a WRITER appends)
         self._overflow = True  # arithmetic overflow reported (ch18)

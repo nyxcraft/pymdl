@@ -56,14 +56,17 @@ def f_cond(interp, forms):
         rec = _R.push(interp, ["cond", list(forms), 0, -1])
     try:
         for _ci, clause in enumerate(forms):
-            if not isinstance(clause, T._Seq) or not clause.items:
+            # one .items per clause -- three separate builds (the emptiness
+            # check, the test, the body) each re-ran the flat-cache check
+            ci = clause.items if isinstance(clause, T._Seq) else None
+            if not ci:
                 raise MDLError("COND clause must be a non-empty LIST", clause)
             if rec is not None:
                 rec[2], rec[3] = _ci, -1
-            test = _ev.evaluate(interp, clause.items[0])
+            test = _ev.evaluate(interp, ci[0])
             if not T.is_false(test):
                 result = test
-                for _fi, b in enumerate(clause.items[1:]):
+                for _fi, b in enumerate(ci[1:]):
                     if rec is not None:
                         rec[3] = _fi + 1
                     result = _ev.evaluate(interp, b)

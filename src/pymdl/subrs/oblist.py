@@ -20,11 +20,22 @@ def _tag(ob) -> "str | None":
     return None if ob.name in _DEFAULT_OBLISTS else ob.name
 
 
+_HASH_MEMO: dict = {}
+
+
 def oblist_hash(pname: str) -> int:
     """The era per-oblist atom hash (mudsys/atomhk ILOOK): XOR of the pname's
     5-chars-per-word packings, sign bit cleared.  Validated bucket-for-bucket
     against the REAL oblists inside 1977 MADADV save images (2861/2861 atoms)
-    and the MDL team's release-55 newmud.save (414/414)."""
+    and the MDL team's release-55 newmud.save (414/414).
+
+    Memoized on the pname: a string's hash never changes, this is called once
+    per token read (1.5M times over a CI run), and the set of distinct pnames
+    a session meets is small.  The memo is global on purpose -- the function
+    is pure, so sharing it across interpreters cannot leak state."""
+    v = _HASH_MEMO.get(pname)
+    if v is not None:
+        return v
     h, w = 0, 0
     for k, c in enumerate(pname):
         w |= (ord(c) & 0x7F) << (29 - 7 * (k % 5))
@@ -33,7 +44,9 @@ def oblist_hash(pname: str) -> int:
             w = 0
     if len(pname) % 5:
         h ^= w
-    return h & ~(1 << 35)
+    h &= ~(1 << 35)
+    _HASH_MEMO[pname] = h
+    return h
 
 
 class _ObTable(dict):

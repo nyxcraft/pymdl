@@ -184,7 +184,25 @@ class Reader:
         if interp is None or self.table_atom is None:
             return None
         # asked per character: test the binding first -- raising and catching
-        # an Unbound per character was 3M exceptions on a load (2026-08-15)
+        # an Unbound per character was 3M exceptions on a load (2026-08-15).
+        # And asked CHEAPLY: assigned()-then-lval() walks the environment
+        # twice per character (12M calls over a CI run), so the plain-context
+        # case reads the binding stack once, directly.  The guarded contexts
+        # -- <EVAL form env>, multiprocess, SPECIAL-CHECK -- keep the full
+        # path, because each changes WHICH binding is current.
+        if (
+            not interp._env_ctx
+            and not interp._multiproc
+            and not interp.__dict__.get("_special_check")
+        ):
+            stk = interp.lvals.get(self.table_atom)
+            if not stk:
+                return None
+            t = stk[-1]
+            # UNASSIGNED (bound, no value) is a plain sentinel object, so the
+            # isinstance below already rejects it -- stated so nobody reads
+            # that as an accident.
+            return t if isinstance(t, T._Seq) else None
         if not interp.assigned(self.table_atom):
             return None
         try:
@@ -217,10 +235,17 @@ class Reader:
         if table is None:
             return None
         idx = ord(c)  # element = <NTH table <+ 1 <ASCII c>>>
-        items = table.items
-        if idx >= len(items):
+        # Read the one element DIRECTLY rather than through table.items, which
+        # for a VECTOR is a store slice -- a fresh 128+-element copy PER
+        # CHARACTER while a read table is active.  Sampled at 5.3% of an era
+        # compiler load in types.items, most of it from this line; the era
+        # semantics is <NTH table i>, one element, which is what this is.
+        try:
+            e = table.nth(idx + 1)
+        except Exception:
             return None
-        e = items[idx]
+        if e is None:
+            return None
         if isinstance(e, T.Fix):
             if e.value == 0:
                 return None

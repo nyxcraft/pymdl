@@ -246,7 +246,7 @@ def _path_library_specs(interp):
     for el in elems:
         if isinstance(el, T.String):
             for spec in _element_specs(interp, el.value):
-                if any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
+                if any(_isfile_fast(p) for p in _candidate_paths(interp, [spec])):
                     yield el.value, spec
 
 
@@ -261,7 +261,7 @@ def _library_load_spec(interp, spec, pkg, check):
     from . import eval as _ev
     from .subrs.channels import _candidate_paths
 
-    if not any(os.path.isfile(p) for p in _candidate_paths(interp, [spec])):
+    if not any(_isfile_fast(p) for p in _candidate_paths(interp, [spec])):
         return False
     if _shipped_only(interp, spec) and pkg.upper() not in _shipped_manifest()[0]:
         return False  # manifest miss-probe: not in the shipped lib
@@ -342,7 +342,7 @@ def _shipped_only(interp, spec):
     A file-root library (a real site library) is never short-circuited."""
     from .subrs.channels import _MDLLIB, _candidate_paths
 
-    existing = [p for p in _candidate_paths(interp, [spec]) if os.path.isfile(p)]
+    existing = [p for p in _candidate_paths(interp, [spec]) if _isfile_fast(p)]
     return bool(existing) and all(os.path.dirname(os.path.abspath(p)) == _MDLLIB for p in existing)
 
 
@@ -367,7 +367,7 @@ def _tool_for_file(path):
 def _try_load(interp, name, path, check=None):
     """Load ``path`` if it exists; return True iff ``check`` (default ``name``;
     the TRANSLATEd name when a translation is active) is then defined."""
-    if not os.path.isfile(path):
+    if not _isfile_fast(path):
         return False
     if path.endswith(".pym"):
         # a pymac 'binary': Python is this machine's compiled code, the peer
@@ -872,6 +872,35 @@ def _dynamic_load(interp, pname):
 
 def _T_false(o):
     return isinstance(o, T.False_)
+
+
+_DIR_MEMO: dict = {}  # abs dir -> (mtime_ns, frozenset of names)
+
+
+def _isfile_fast(path):
+    """os.path.isfile through a per-directory listing keyed on the DIRECTORY's
+    mtime.  Package probing asks about many names in few directories -- every
+    USE probes each search-path element for several extensions -- so one stat
+    of the directory answers all of them, where isfile stats every candidate.
+    Creating or deleting a file updates the directory's mtime, so the cache
+    invalidates itself; the tests that write a .mud and immediately USE it
+    stay correct.  Sampled at 2.7%% of an era-compiler load in isfile alone.
+    """
+    d, name = os.path.split(os.path.abspath(path))
+    try:
+        mt = os.stat(d).st_mtime_ns
+    except OSError:
+        return False
+    c = _DIR_MEMO.get(d)
+    if c is None or c[0] != mt:
+        try:
+            names = frozenset(os.listdir(d))
+        except OSError:
+            names = frozenset()
+        _DIR_MEMO[d] = c = (mt, names)
+    if name not in c[1]:
+        return False
+    return os.path.isfile(path)  # it exists; make sure it is a FILE
 
 
 def _find_load(interp, args):
