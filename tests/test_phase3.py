@@ -232,19 +232,16 @@ def test_load_defs_and_rooms():
     """zork-1977-06-12's own definition units evaluate, in the interpreter the
     game is actually loaded in.
 
-    Was defs.63 + lcf/makstr.7 from 1977-12-15, in a full new_interpreter().
-    June's three definition-bearing units are defs/rooms/mazer.
-    Two things changed with the generation.  June's field offsets are plain
-    FIXes where December's makstr made OFFSETs, and June has no makstr at all
-    -- its structure macros are in defs.mud and its constructors come with
-    rooms.mud.
+    June's three definition-bearing units are defs/rooms/mazer: its field
+    offsets are plain FIXes, its structure macros are in defs.mud, and its
+    constructors come with rooms.mud.
 
     And it must be loaded CORE-ONLY, which is the interesting part: in a full
     interpreter June's units get 89/90 and 51/52 with the constructors left
     unassigned, because the Python prim shims collide with defs.mud's own
     definitions.  Core-only -- where the game supplies its own prims, as
-    py/load.py does it -- both files evaluate whole.  A test that loaded them
-    the December way would have been quietly measuring the collision.
+    py/load.py does it -- both files evaluate whole.  A test loading them the
+    other way would have been quietly measuring the collision.
     """
     from zork.versions import _load_source_file, _new_core_interpreter
 

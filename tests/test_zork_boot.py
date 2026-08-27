@@ -2,7 +2,7 @@
 BUILDING the saved image.
 
 Loading the source and playing it is not the same as running a SAVEd image, and
-the difference is real state: 1977-12-15 sets `,VERS` only inside SAVE-IT, the
+the difference is real state: some generations set `,VERS` only inside SAVE-IT, the
 function that built the image.  Nobody in the era played a build that had not
 been through it.
 """

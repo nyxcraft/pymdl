@@ -3,10 +3,10 @@
 #
 # WHY THIS GENERATION.  Its TELL is MIDAS that the era's own MDL assembler can
 # assemble here (py/load.py step 2), so the suite needs no Python stand-in for
-# it.  1977-12-15, which this replaced, has a different TELL -- slot 2 a FIX bit
-# mask over ~294 call sites -- whose MIDAS does not assemble yet, so it could
-# only be played with a stand-in, and a stand-in that happens to be right is
-# where a generational mismatch hides.
+# it.  Later Zork takes a FIX bit mask in TELL's second argument over hundreds
+# of call sites and its MIDAS does not assemble here yet, so those generations
+# could only be played with a stand-in -- and a stand-in that happens to be
+# right is where a generational mismatch hides.
 #
 # PROVENANCE IS A SNAPSHOT of an actively-reconstructed tree (~/zork-mdl), not
 # a fixed tape image: aact.mud went 65921 -> 68642 -> 68644 bytes during the

@@ -2,8 +2,8 @@
 
 These exercise the reader/printer against ~13k lines of genuine 1977 MDL,
 vendored under tests/zork -- so absence is a failure, not a skip (see below).
-The ``{ }`` read-macro has its own test below, synthetically: the file that
-used it (dung.56) belonged to 1977-12-15 and is no longer carried.
+The ``{ }`` read-macro has its own test below, synthetically: no file in the
+carried corpus uses it.
 """
 
 import os
@@ -20,9 +20,8 @@ ZORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zork", "src")
 # files that use only standard MDL surface syntax (decrypted/plain only —
 # the *z.* variants like act2z.27/dungz.56 are encrypted)
 STD_FILES = [
-    # zork-1977-06-12's own four MDL units plus foo.  The tree is flat: this
-    # generation has no lcf/ subdir and no version-numbered extensions, which
-    # is why the December list (defs.63, lcf/act1.37, rooms.99 ...) is gone.
+    # zork-1977-06-12's own four MDL units plus foo.  The tree is flat: no
+    # lcf/ subdir and no version-numbered extensions.
     "defs.mud",
     "rooms.mud",
     "mazer.mud",
@@ -63,11 +62,11 @@ def test_parse_and_roundtrip(rel):
 def test_the_brace_read_macro_still_reads():
     """``#TYPE{...}`` -> ``<TYPE ...>``, a reader extension the game used.
 
-    This used to read dung.56, which was 1977-12-15's and is not in the tree
-    any more -- 1977-06-12 uses the brace form nowhere (checked: no file has
-    a `#TYPE{`).  The READER FEATURE is pymdl's either way, so it keeps a test;
-    what it loses is the 500-object corpus file behind it, and pretending
-    otherwise by pointing this at a June file would have tested nothing.
+    Read from a corpus file until that file left the tree; 1977-06-12 uses the
+    brace form nowhere (checked: no file has a `#TYPE{`).  The READER FEATURE is
+    pymdl's either way, so it keeps a test; what it loses is the 500-object
+    corpus file behind it, and pretending otherwise by pointing this at a June
+    file would have tested nothing.
     """
     from pymdl import read_all, unparse
 
@@ -98,5 +97,7 @@ def test_the_zork_slice_comes_from_the_repo_not_the_archive():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     where = os.path.abspath(zork.__file__)
     assert where.startswith(os.path.join(root, "tests", "zork")), where
-    # and the slice is complete enough to load a version
-    from zork.versions import import_version_module
+    # and the slice is complete enough to load the game
+    from zork.versions import loader
+
+    assert loader().UNITS

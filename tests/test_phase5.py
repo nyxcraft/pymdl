@@ -53,8 +53,7 @@ def _run(cmds, pin=False):
 
 def test_boots_and_describes_start():
     out = _run(["look"])
-    # June greets with "adventure", not December's "Dungeon", and there is no
-    # mailbox in the field
+    # June greets with "adventure" and there is no mailbox in the field
     assert "Welcome to adventure." in out
     assert "open field west of a big white house" in out
     assert "closed, locked" in out
@@ -72,6 +71,6 @@ def test_reaches_end_of_game():
     # the 1977 game has no victory state; its terminal is FINISH/SCORE/QUIT,
     # reached by `quit`.  Verify we get the score, rank, and the leave prompt.
     out = _run(["quit", "y"])
-    assert "total of 285 points" in out  # June's maximum; December's was 500
+    assert "total of 285 points" in out  # June's maximum
     assert "rank of" in out
     assert "Do you wish to leave the game?" in out

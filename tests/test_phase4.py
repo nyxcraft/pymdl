@@ -31,12 +31,10 @@ def test_all_files_load_fully():
 
 
 def test_world_is_populated():
-    """zork-1977-06-12's world, which is SMALLER than 1977-12-15's was: 80
-    rooms against >100, 114 object atoms against >200, 117 words against >200.
-    June is the earlier game -- no mailbox, no sword, no diagnose -- so these
-    bounds went down when the corpus changed generation, and that is the
-    corpus being honest rather than the loader losing anything (every unit
-    loads 100%: 90/90, 52/52, 22/22, 46/46, 485/485)."""
+    """zork-1977-06-12's world: 80 rooms, 114 object atoms, 117 words.  It is
+    an early game -- no mailbox, no sword, no diagnose -- and every unit loads
+    whole (90/90, 51/51, 1/1, 22/22, 46/46, 487/487), so a small world here is
+    the corpus being small and not the loader losing anything."""
     ip, _ = _load()
     assert len(ip.oblists["ROOMS"].table) >= 80
     assert len(ip.oblists["OBJECTS"].table) >= 110
@@ -50,7 +48,7 @@ def _q(ip, src):
 
 def test_starting_room_and_objects():
     ip, _ = _load()
-    # June writes the short name WITH a period; December's had none
+    # June writes the short name WITH a period
     assert _q(ip, '<RDESC2 <FIND-ROOM "WHOUS">>') == '"West of House."'
     # West of House has its full set of exits
     assert _q(ip, '<LENGTH <REXITS <FIND-ROOM "WHOUS">>>') == "8"

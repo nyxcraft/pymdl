@@ -314,37 +314,22 @@ def measure(obj, radix, mx):
         _MAX_CHARS, _CHARS = prev, prevc
 
 
-def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
-    if _PRINT_INTERP is not None:
-        custom = _custom_print(obj, princ)
-        if custom is not None:
-            return custom
-    # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
-    # real MDL would loop / PDL-overflow, but we fail safe by default.  A host can
-    # opt into the faithful "PDL overflow" error via set_print_limit(errors=True).
-    if _MAX_DEPTH is not None and depth > _MAX_DEPTH:
-        if _DEPTH_ERRORS:
-            from .env import MDLError
+def _emit_system(obj: T.Object, princ: bool, depth: int) -> str | None:
+    """The TYPEs whose printed form is bespoke, or None if this is not one.
 
-            raise MDLError("PDL overflow: structure too deep or self-referencing (ch7.8)")
-        return "..."
-    # A TUPLE is stack storage: once its frame has returned the words are
-    # gone, and the era's PRIN1 refuses ILLEGAL-ARGUMENT-BLOCK when handed
-    # one (ch9.2.1; MDL 55 oracle, 2026-08-12).  Scoped to "TUPLE"-parameter
-    # tuples (the witnessed class): frame-args tuples stay printable because
-    # pymdl's FRM/FRAMES emulation (era mdllib code running here) hands out
-    # returned machinery frames the era's live-stack walk never surfaces.
-    if getattr(obj, "_param_tuple", False):
-        act = getattr(obj, "_activation", None)
-        if act is not None and getattr(act, "dead", False):
-            from .env import MDLError
+    Two kinds live here.  Some have SURFACE SYNTAX that follows the TYPE rather
+    than the underlying class -- a LIST CHTYPEd to FORM still prints as <...>,
+    so these must be settled before the generic #TYPE wrapper.  The rest are
+    system objects whose insides pymdl models differently from the era
+    (LOCATIVEs, ASOCs, PROCESSes, ACTIVATIONs, IHEADERs) and which therefore
+    print from their own state instead of by walking elements.
 
-            raise MDLError("ILLEGAL-ARGUMENT-BLOCK")
-
-    # FALSE prints as #FALSE ( ... )
-    if isinstance(obj, T.False_):
-        return "#FALSE (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
-
+    Split out of _emit1, which was 243 lines and 38 sequential branches.  The
+    branches themselves are mostly one to three lines and splitting each into a
+    method would scatter a dispatch table that is worth reading in order; what
+    was worth separating is the three PHASES -- guards, bespoke TYPEs, and the
+    primtype dispatch -- so each can be read without the other two in the way.
+    """
     # FORM / SEGMENT / FUNCTION / MACRO have surface syntax that depends on the
     # TYPE, not the underlying Python class -- so a LIST CHTYPEd to FORM still
     # prints as <...>, not #FORM (...).  Handle these before the generic #TYPE.
@@ -471,30 +456,16 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # its characters, with no #TYPE prefix -- matching MDL's PRINC.
     if princ and isinstance(obj, T.String):
         return obj.value
+    return None
 
-    # any *other* PRIMTYPE WORD object -- a FIX CHTYPEd to a NEWTYPE on WORD/FIX
-    # (GARGLE, the game's NOFFSET) or a LOSE -- PRINTs its 36-bit word in octal:
-    # #TYPE *oooooooooooo* (ch6.2, "#GARGLE *000000000144*").  FIX itself prints
-    # decimal and CHARACTER prints !\c (excluded: their natural TYPE isn't FIX with
-    # a different name).  TYPE-C/TYPE-W keep their own form; PCODE and WORD/BITS are
-    # already handled above, so this runs only for the remaining CHTYPEd-FIX cases.
-    if (
-        _natural_type(obj) == "FIX"
-        and obj.type_name not in ("FIX", "TYPE-C", "TYPE-W")
-        and hasattr(obj, "value")
-    ):
-        return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
 
-    # a CHTYPEd object: #TYPE <primtype representation> -- except a TUPLE,
-    # which prints as a bare [...] (appendix 3's B flag; the 55: [42])
-    if obj.type_name != _natural_type(obj) and obj.type_name != "TUPLE":
-        saved = obj.type_name
-        obj.type_name = _natural_type(obj)
-        try:
-            return "#" + saved + " " + _emit(obj, princ, depth + 1)
-        finally:
-            obj.type_name = saved
+def _emit_natural(obj: T.Object, princ: bool, depth: int) -> str | None:
+    """The PRIMTYPE dispatch: how each built-in type prints, or None.
 
+    Reached only after _emit_system has declined and after the CHTYPE wrapper
+    in _emit1 has unwrapped anything wearing a name that is not its own, so
+    every object arriving here is printing AS its natural type.
+    """
     if isinstance(obj, T.Fix):
         return _fix_str(obj.value)
     if isinstance(obj, T.Float):
@@ -557,6 +528,71 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # higher-level objects (channels, ...) without dedicated syntax
     if isinstance(obj, T.Object):
         return f"#{obj.type_name}"
+    return None
+
+
+def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
+    if _PRINT_INTERP is not None:
+        custom = _custom_print(obj, princ)
+        if custom is not None:
+            return custom
+    # guard against cyclic structures (rooms <-> exits <-> cexits form cycles);
+    # real MDL would loop / PDL-overflow, but we fail safe by default.  A host can
+    # opt into the faithful "PDL overflow" error via set_print_limit(errors=True).
+    if _MAX_DEPTH is not None and depth > _MAX_DEPTH:
+        if _DEPTH_ERRORS:
+            from .env import MDLError
+
+            raise MDLError("PDL overflow: structure too deep or self-referencing (ch7.8)")
+        return "..."
+    # A TUPLE is stack storage: once its frame has returned the words are
+    # gone, and the era's PRIN1 refuses ILLEGAL-ARGUMENT-BLOCK when handed
+    # one (ch9.2.1; MDL 55 oracle, 2026-08-12).  Scoped to "TUPLE"-parameter
+    # tuples (the witnessed class): frame-args tuples stay printable because
+    # pymdl's FRM/FRAMES emulation (era mdllib code running here) hands out
+    # returned machinery frames the era's live-stack walk never surfaces.
+    if getattr(obj, "_param_tuple", False):
+        act = getattr(obj, "_activation", None)
+        if act is not None and getattr(act, "dead", False):
+            from .env import MDLError
+
+            raise MDLError("ILLEGAL-ARGUMENT-BLOCK")
+
+    # FALSE prints as #FALSE ( ... )
+    if isinstance(obj, T.False_):
+        return "#FALSE (" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
+
+    got = _emit_system(obj, princ, depth)
+    if got is not None:
+        return got
+
+    # any *other* PRIMTYPE WORD object -- a FIX CHTYPEd to a NEWTYPE on WORD/FIX
+    # (GARGLE, the game's NOFFSET) or a LOSE -- PRINTs its 36-bit word in octal:
+    # #TYPE *oooooooooooo* (ch6.2, "#GARGLE *000000000144*").  FIX itself prints
+    # decimal and CHARACTER prints !\c (excluded: their natural TYPE isn't FIX with
+    # a different name).  TYPE-C/TYPE-W keep their own form; PCODE and WORD/BITS are
+    # already handled above, so this runs only for the remaining CHTYPEd-FIX cases.
+    if (
+        _natural_type(obj) == "FIX"
+        and obj.type_name not in ("FIX", "TYPE-C", "TYPE-W")
+        and hasattr(obj, "value")
+    ):
+        return f"#{obj.type_name} *{obj.value & ((1 << 36) - 1):012o}*"
+
+    # a CHTYPEd object: #TYPE <primtype representation> -- except a TUPLE,
+    # which prints as a bare [...] (appendix 3's B flag; the 55: [42])
+    if obj.type_name != _natural_type(obj) and obj.type_name != "TUPLE":
+        saved = obj.type_name
+        obj.type_name = _natural_type(obj)
+        try:
+            return "#" + saved + " " + _emit(obj, princ, depth + 1)
+        finally:
+            obj.type_name = saved
+
+    got = _emit_natural(obj, princ, depth)
+    if got is not None:
+        return got
+
     raise TypeError(f"cannot print {obj!r}")
 
 

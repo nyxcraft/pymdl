@@ -26,69 +26,34 @@ from pymdl.subrs.registry import register_all
 
 # the version dirs (archive) or the single flat tree (suite) sit beside this file
 ZORK_ROOT = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_VERSION = "zork-1978-04-02"
 
 
-def version_py_dir(version=DEFAULT_VERSION):
-    """The ``py/`` directory of co-located Python.
+def loader():
+    """The suite's one Zork loader, tests/zork/py/load.py.
 
-    Two layouts.  The ARCHIVE keeps one directory per version, so the answer is
-    ``<root>/<version>/py``.  The test suite carries ONE Zork and no version
-    directory at all, so the answer is ``<root>/py`` -- and asking for any
-    version gets it, because there is only the one and pretending otherwise
-    would just fail further away."""
-    versioned = os.path.join(ZORK_ROOT, version, "py")
-    if os.path.isdir(versioned):
-        return versioned
-    flat = os.path.join(ZORK_ROOT, "py")
-    if os.path.isdir(flat):
-        return flat
-    return versioned  # let the caller fail with the real path
-
-
-def import_version_module(modname, version=DEFAULT_VERSION):
-    """Import a module from a version's ``py/`` dir (e.g. 'load', 'bible',
-    'scrmbl').  The dir name has hyphens (not a dotted path) and several versions
-    name their loader 'load.py', so we load it by file path under a
-    version-qualified module name to avoid collisions; the dir is also added to
-    sys.path so the module's plain sibling imports (``import pymac``) resolve."""
-    pydir = version_py_dir(version)
-    if pydir not in sys.path:
-        sys.path.insert(0, pydir)
-    qual = "_zorkver_" + version.replace("-", "_") + "_" + modname
-    if qual in sys.modules:
-        return sys.modules[qual]
+    This used to be a version-selection layer carried over from an archive
+    that keeps a directory per version: five functions and a default-version
+    constant, all of which resolved to this same file, two of them calling
+    loader entry points that no longer exist, and one naming a generation the
+    tree had stopped being.  A selector with one choice is not a selector.
+    """
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(qual, os.path.join(pydir, modname + ".py"))
+    pydir = os.path.join(ZORK_ROOT, "py")
+    if pydir not in sys.path:
+        sys.path.insert(0, pydir)
+    if "_zorkload" in sys.modules:
+        return sys.modules["_zorkload"]
+    spec = importlib.util.spec_from_file_location("_zorkload", os.path.join(pydir, "load.py"))
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[qual] = mod
+    sys.modules["_zorkload"] = mod
     spec.loader.exec_module(mod)
     return mod
 
 
-def get_loader(version=DEFAULT_VERSION):
-    """The active per-version loader module (``py/load.py``)."""
-    return import_version_module("load", version)
-
-
-# --- back-compat / convenience shims delegating to the active version loader ---
-def load_via_load1(version=DEFAULT_VERSION, verbose=True):
-    return get_loader(version).load_via_load1(verbose=verbose)
-
-
-def load_1978_04(verbose=True):
-    return get_loader().load_1978_04(verbose=verbose)
-
-
 def zork_1977():
-    """The canonical 1977 game: load_zork, play.
-
-    The name of the version is kept because it is a FACT about which Zork this
-    is -- 1977-12-15 -- even though the suite's copy no longer sits in a
-    directory named for it.  In the archive that name still selects; here it
-    falls through to the single flat tree."""
-    return import_version_module("load", "zork-1977-12-15")
+    """Back-compat name the tests use; the tree is 1977-06-12."""
+    return loader()
 
 
 # PDP-10 / MDL-assembler opcodes & pseudo-ops.  A top-level form whose head is
@@ -268,17 +233,7 @@ def _new_core_interpreter():
 
 
 if __name__ == "__main__":
-    interp, rep = load_1978_04()
-    tot_ok = sum(r[1] for r in rep)
-    tot = sum(r[2] for r in rep)
-    tot_asm = sum(r[3] for r in rep)
-    print(
-        f"\n1978-04: {tot_ok}/{tot} high-level forms loaded from authentic "
-        f"source ({100 * tot_ok // max(1, tot)}%); {tot_asm} assembly forms skipped"
-    )
-    routines = getattr(interp, "_asm_routines", {})
-    have = [n for n, h in routines.items() if h]
-    miss = [n for n, h in routines.items() if not h]
-    print(f"assembly routines named by <TITLE>: {len(routines)} -- pymac present: {sorted(have)}")
-    if miss:
-        print(f"  *** MISSING pymac for: {sorted(miss)}")
+    interp, rep = loader().load_zork()
+    tot_ok = sum(r[1] for r in rep if isinstance(r[1], int))
+    tot = sum(r[2] for r in rep if isinstance(r[2], int))
+    print("\n%d/%d forms from authentic source (%d%%)" % (tot_ok, tot, 100 * tot_ok // max(1, tot)))

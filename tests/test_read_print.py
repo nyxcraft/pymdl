@@ -111,7 +111,7 @@ def test_read_discards_a_read_eval_discard_form(tmp_path):
     It used to.  The sentinel is a bare Python object(), so <READ> over a file
     whose next form was `%%<...>` returned it INTO MDL, and the following
     <TYPE? ...> died with "'object' object has no attribute 'type_name'".
-    Found while assembling Zork's own December tell.mud, whose fourth line is
+    Found while assembling one of Zork's own tell.mud generations, whose fourth line is
     `%%<SETG ASSEMBLY-OPSYS!-CODING!-PACKAGE ITS>`.
 
     Both halves matter: the form is EVALUATED (its SETG takes effect) and

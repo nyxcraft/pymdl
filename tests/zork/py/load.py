@@ -14,11 +14,11 @@ CODING package, interpreted) and runs the PDP-10 code that comes out, on the
 in-process machine, with its <*CALL SIOT> serviced through the ITS layer.
 There is no Python TELL anywhere in this path.
 
-That is the whole reason this tree replaced 1977-12-15: December's TELL is a
-different routine (its slot 2 is a FIX bit mask, ~294 call sites) whose MIDAS
-does not assemble here yet, so December could only be played with a Python
-stand-in -- and a stand-in that happens to be right is where a generational
-mismatch hides.  June's assembles, so June needs no stand-in.
+That is the whole reason this generation is the one carried.  Later Zork takes
+a FIX bit mask in TELL's second argument over hundreds of call sites, and the
+MIDAS for those generations does not assemble here yet -- so they could only be
+played with a Python stand-in, and a stand-in that happens to be right is where
+a generational mismatch hides.  June's TELL assembles, so June needs none.
 
 DECL-CHECK IS TURNED OFF, and that is era-faithful rather than a convenience.
 The era played Zork COMPILED, where DECLs are not checked, and the source says
