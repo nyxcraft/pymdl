@@ -9,6 +9,50 @@ The seam is one edge wide.  The CPU side needs exactly `_its_call` from here
 (the UUO 043 trap dispatches to it); this side needs the word format and the
 MDL types.  That is the whole boundary, which is why the cut is here and not
 somewhere that looked tidier.
+
+HOW THIS COMPARES TO APSIM (~/pdp10-xdev/src/pdp10-apsim/apsim.c), the other
+ITS simulation these projects run era code on.  Surveyed 2026-08-26, filtered
+by relevance: MDL's own mudsys makes 23 distinct .CALLs (they go through a
+DOTCAL macro, so grepping for a literal `.CALL` finds almost nothing, and the
+files are `file`-typed data so `grep -a` is required).
+
+  both implement   ACCESS CLOSE CORBLK FILLEN IOT OPEN RCPOS RDMPBT RFNAME
+                   RQDATE SDMPBT TTYGET TTYSET
+  apsim only       CORTYP DELETE RENMWO RSSIZE STATUS UNLOCK
+  neither          FILBLK PGDUMP RCHST RENAME
+
+The ten pymdl lacks do not bite today -- pymdl IS the interpreter, so mudsys
+never runs here, and this layer only serves era code on pymdl's own PDP-10
+(compiled RSUBRs, the era compiler, the assembled TELL).  That is the list to
+check the day someone runs more era code here.
+
+WHERE BOTH IMPLEMENT SOMETHING AND THEY DIFFER, which matters more than the
+coverage:
+
+  * TTYGET -- apsim writes 0 to every output word; pymdl returns the stored
+    ST1/ST2/STS.  Its STS is _TS_CNS, "this is a console"; apsim's zero says
+    it is not one.
+  * TTYSET -- apsim advances the PC and discards the request; pymdl stores
+    ST1/ST2 and carries the protected bits.  MDL's readch reads-then-SETS
+    (readch.mcr187:786), so its request survives here and is dropped there.
+  * SIOT argument form -- pymdl REQUIRES arguments 2 and 3 to be addressable
+    and signals failure otherwise, because _calls.127 says both are updated as
+    the transfer proceeds and an un-addressable one cannot be.  apsim reads
+    all three by value and writes back only those typed OUT/BTW, noting that
+    "MDL passes all three by value and reads none of them again".  So a caller
+    using immediate arguments succeeds there and takes its failure arm here.
+  * SIOT at end of file -- apsim steps the byte pointer BEFORE reading the
+    channel, so EOF leaves it one past the last byte deposited; pymdl reads
+    first and steps after, deliberately, so it points AT that byte.
+
+AND A DIFFERENCE IN KIND, which explains more confusion than any of the above:
+for a call it does not implement, pymdl raises with the call NAMED -- "an
+invented answer would be worse than a stop that says what is missing" (see
+_its_call).  apsim implements the terminal calls as plausible STUBS instead.
+Zeros from TTYGET are an invented answer that happens to describe a specific
+terminal (%TNPRT, no %TOLWR, no %TOCLC), and they were authoritative-looking
+enough to carry three sessions of reasoning about a case-folding difference
+that turned out to live in apsim's own tty_in_raw.
 """
 
 from __future__ import annotations
@@ -757,6 +801,103 @@ def _tty_vars(ch):
 
     Screen size is NOT kept here -- that is real, and lives where MDL already
     keeps it, in the channel's own slots 15 and 13.
+
+    THE CASE BITS ARE THE INTERESTING ONES AND ARE STILL INERT.  TCTYP 0 is
+    %TNPRT, a printing terminal, and the TTYOPT bits %TOCLC (4.7, "convert
+    lower case input to upper case") and %TOLWR (3.5, "this tty has a lower
+    case keyboard") are zero -- so these words DECLARE a 1977 hardcopy teletype
+    with no lower-case keyboard, which is also exactly what apsim answers
+    TTYGET with.  That turned out to explain the only difference in a
+    260-command comparison between pymdl and the era's own compiler output on
+    identical source: June's Echo Room repeats what you type, and the era side
+    echoed ECHO where pymdl echoes echo (zork-player, with the apsim session).
+    Neither is wrong -- the two transcripts assumed different terminals -- and
+    the MDL manual's "MDL accepts and distinguishes between upper and lower
+    case" (1.2) stands untouched, because whatever upcases is BELOW the
+    language.
+
+    AND THE DECLARED DEFAULTS DO NOT EXPLAIN THE DIFFERENCE, which is the step
+    worth being careful about: pymdl declares TCTYP 0 / ST1 0 exactly as apsim
+    answers TTYGET, and <PRINC "AbCdEf"> still prints AbCdEf here and ABCDEF
+    there.  Identical declarations cannot produce different behaviour, so what
+    differs is not the bits but WHO READS THEM -- something above them on the
+    apsim side acts, and here nothing does.  Matching apsim's defaults was
+    therefore never going to be sufficient, and saying "both declare the same
+    terminal and neither acts on it" was wrong about the half that matters.
+
+    MDL IS NOT PASSIVE ABOUT THESE WORDS -- IT SETS THEM.  Its own teletype
+    handler, mudsys/readch.mcr187:786 on tape 9006255, does
+
+        DOTCAL  TTYGET,[[1000,,TTYOUT],[2000,,0],[2000,,A],[2000,,B]]
+        DOTCAL  TTYSET,[[1000,,TTYOUT],MODE1,MODE2,B]
+
+    with MODE1/MODE2 defined at fopen.mcr453:4346 as 232020,,202020 and
+    232023,,330320.  So MDL reads the current modes (asking for FOUR words and
+    discarding the first, which settles that a write to a fifth output word
+    cannot reach it) and then TELLS ITS what it wants, passing the third word
+    back unchanged.  Found by the zork-player session; the calls go through a
+    DOTCAL macro rather than a literal .CALL, which is why grepping the
+    interpreter for .CALL suggests it never asks.
+
+    THIS REFRAMES THE QUESTION.  It is not "MDL inherits whatever terminal it
+    is given"; it is "MDL requests a configuration".  apsim treats TTYSET as a
+    no-op, so on that emulator the request is discarded -- which is a candidate
+    explanation for the upcasing being visible there and not here.
+
+    pymdl's own TTYSET (below) does NOT discard it: it stores ST1/ST2 and
+    carries the protected STS bits.  So era code running on this machine's
+    PDP-10 gets its request honoured.  What is still missing is that PYMDL'S
+    OWN reader -- the Python interpreter, which is what plays Zork -- never
+    consults these words, so a mode MDL would have set has no effect on host
+    input.  That is the gap, and it is a real one now that MODE1/MODE2 are
+    known literals rather than a guess.
+
+    THE UPCASING IS THE ITS TERMINAL DRIVER'S, AND IT IS NOT ON BY DEFAULT.
+    Read out of apsim's own source rather than inferred: tty_in_raw does
+
+        if (ItsTtyClc && c >= 0141 && c <= 0172) c ^= 040;
+
+    -- an XOR, which is why grepping that emulator for `toupper` finds only
+    filename and RADIX-50 handling.  Its comment carries the era citation: the
+    TERMINAL folds case, ts3tty.402 doing it in TTYI11 as the character
+    arrives (`XORI A,40`) when %TOCLC is set in that line's TTYOPT, %TOCLC
+    being one of the four bits in %TOUSR that a user's terminal starts with
+    (bits.117).  So MDL never receives lower case from such a terminal, and
+    the manual's "MDL accepts and distinguishes between upper and lower case"
+    (1.2) is untouched -- the language is case-sensitive and simply is not
+    being handed lower case.
+
+    THE FOLDING IS NOW A FLAG, `ItsTtyClc`, default 0 and set by
+    APSIM_TTY_FOLD.  It was NOT a flag when the ECHO comparison was made: the
+    fold was unconditional then, and the stale-looking comment above it
+    ("Nothing here clears %TOCLC yet, so this is on") was simply true when
+    written.  The flag and its off-by-default came afterwards, in response to
+    this diagnosis.  I first recorded here that the ECHO transcript must have
+    had the option enabled -- reading today's source to infer yesterday's run,
+    which is wrong and is the same error this file documents elsewhere: a
+    conclusion one layer past its evidence.  Corrected on zork-player's
+    timeline.
+
+    With apsim's current default and lower-case input the two now agree
+    exactly -- 546 lines, 0 differing blocks, at 285/285 with nothing seeded on
+    either side -- so pymdl needed no change for this, and the Echo Room
+    answers `echo` on both.
+
+    WHAT IS NOT ESTABLISHED: what those two words MEAN bit by bit.  Decoding
+    them needs SYSDOC;_CALLS.127 and its 4.7/3.5 bit convention read properly,
+    which is outside this repo; a plausible-looking decode came out implying
+    %TOLWR set, i.e. MDL declaring a LOWER-case keyboard, which would
+    contradict the observed upcasing and smells like a wrong convention rather
+    than a finding.  Not guessed at here on purpose -- readch.mcr187 answered
+    the question of WHO sets the modes; it does not answer what they say.
+
+    So nothing acts on these bits yet, and the shape when it is settled is a
+    per-channel terminal property (pymdl has the precedent: TTYECHO already
+    lives on the input CHANNEL as _ttyecho), honouring what MDL's own handler
+    requests -- not an unconditional upcase in the reader.  MODE1/MODE2 are
+    also the tie-breaker for an internal disagreement worth fixing either way:
+    these words claim a printing terminal while the same channel's slots 13/15
+    claim an 80x24 glass tty.
     """
     v = getattr(ch, "_its_tty", None)
     if v is None:

@@ -1024,13 +1024,6 @@ everything.">
 
 ;"12 Jun 1977: CLOSER excised -- not an image entry; see the June-14 tree notes."
 
-<DEFINE UPPERCASE (STR) 
-	<MAPR <>
-	      <FUNCTION (S "AUX" (C <ASCII <1 .S>>)) 
-		      <COND (<AND <G? .C 96> <L=? .C 122>>
-			     <PUT .S 1 <ASCII <- .C 32>>>)>>
-	      .STR>
-	.STR>
 
 
 ;"---------------------------------------------------------------

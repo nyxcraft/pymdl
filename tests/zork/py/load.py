@@ -62,11 +62,45 @@ ASSEMBLE_SETUP = (
     "<SET GLUE <>>",
 )
 
-UNITS = ("defs.mud", "rooms.mud", "mazer.mud", "aact.mud", "foo.mud")
+# upper.mud sits where UPPERCASE used to live, inside rooms.mud.  Upstream
+# extracted it because their compiler miscompiles the "AUX"-initialiser-inside-
+# a-MAPR-FUNCTION idiom -- .C never binds to a FIX, the range guard never fires,
+# and UPPERCASE silently returns its argument unchanged.  That is a COMPILER
+# deviation, not a source one: this loader interprets, so the routine is correct
+# either way and the file is simply one more unit.  It is not optional -- LEX
+# upcases every word it splits, so a load without it leaves the game unable to
+# parse any input at all ("unassigned atom: UPPERCASE" on the first command).
+UNITS = ("defs.mud", "rooms.mud", "upper.mud", "mazer.mud", "aact.mud", "foo.mud")
 
 
 def assemble_tell(interp, *, verbose=True):
-    """README step 2: <FILE-ASSEMBLE "TELL 3" "TELL NBIN"> -- for real."""
+    """README step 2: <FILE-ASSEMBLE "TELL 3" "TELL NBIN"> -- for real.
+
+    JUNE ASSEMBLES; JULY'S tell.37 DOES NOT, and the difference is not the
+    assembler's competence but what the two files reach for.  June's body is
+    <*CALL SIOT>, an ITS call with a fixed number.  July's line 118 is
+
+        <MCALL  2 PRINTSTRING>          ; "DO PRINTSTRING"
+
+    a call to an interpreter SUBR, and assembling it means putting that SUBR's
+    ADDRESS in an instruction word.  In the era that is free: an MDL SUBR IS a
+    machine word, so the assembler's <PUTBITS> on it just works.  Here a SUBR
+    is a Python object with no address, and builtins2.word_val refuses it --
+    "expected a PRIMTYPE WORD", on a FIX whose value is the SUBR PRINTSTRING.
+
+    Two further gaps sit behind that one, so nobody mistakes this for a
+    one-line fix:
+
+      * pymdl HAS era addresses -- _symbol_addresses reads 559 of them out of
+        MUDSAV;SQUOZE TAB55 -- but they are SQUOZE symbols, six characters, so
+        the table holds PSTRNG and not PRINTSTRING.  Mapping SUBR names to
+        assembler symbols is not mechanical.
+      * that table is TAB55, and July 1977 Zork is MDL 54 code.
+
+    Reported by the zork-player session, whose harness wires an `assemble`
+    entry for July already, so if this is ever closed July goes pymac-free
+    with no change on their side.
+    """
     from pymdl.mudbug import load_tool
 
     load_tool(interp, "CODING")

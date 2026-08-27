@@ -149,6 +149,33 @@
 <SETG GATE-FLAG!-FLAG <>>
 <SETG MIRROR-MUNG!-FLAG <>>
 
+;"DELIBERATE DEVIATION -- see CHANGES.md.  The era does NOT assign these.
+  DAM-ROOM toggles the trunk's visibility with <ORB <OFLAGS .X> ,VISON> and
+  <ANDB <OFLAGS .X> ,VISOFF>, but defs.mud defines the values one name away,
+  as OVISON (1) and OVISOFF (-2) -- the same shape as MAZE-11 naming
+  GRATE!-WORDS where the object lives in GRATE!-OBJECTS.  Both June images
+  carry VISON and VISOFF UNASSIGNED; July has no such atom at all.
+
+  Compiled code reads the cell without checking, so the era ORs the
+  unassigned marker -- all ones -- into the trunk's OFLAGS and sets every
+  bit rather than one.  Harmless there: the tape opens the dam and takes the
+  coffin for 43 points, the same 43 an interpreted copy reports WITH the
+  assignment, and no divergence appears anywhere in a 546-line route.
+
+  But INTERPRETED execution faults, and the era's own does.  Verified at a
+  listener over the unmodified 12 Jun tape:
+
+      ,OVISON   1        ,OVISOFF  -2        <GASSIGNED? VISON>  #FALSE
+      ,VISON    *ERROR* UNASSIGNED-VARIABLE VISON GVAL
+
+  So a 1977 developer evaluating <DAM-ROOM> at their own MUDDLE hit this
+  exact error.  Assigning the values the source already defines makes the
+  dam path work under any interpreter, at the cost of a real narrowing: the
+  ORB now sets bit 1 where the image sets all bits.  Nothing in the game
+  tests the others on the trunk."
+<SETG VISON 1>
+<SETG VISOFF -2>
+
 <ADD-DIRECTION "CLIMB">
 <ADD-DIRECTION "CROSS">
 <SYNONYM "CROSS" "TRAVE">

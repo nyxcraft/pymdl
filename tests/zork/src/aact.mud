@@ -831,7 +831,7 @@ dam.">
 		      <JIGS-UP
 "I'm afraid you have done drowned yourself.">)>)>
 	<COND (<==? <VNAME .PRSACT> PUSH!-WORDS>
-	       <COND (<==? .PRSO BLUE!-WORDS>
+	       <COND (<==? .PRSO BLUE!-OBJECTS>
 		      <COND (<0? <RVARS ,HERE>>
 			     <TELL
 "There is a rumbling sound and a stream of water appears to burst from
@@ -839,16 +839,16 @@ the east wall of the room (apparently, a leak has occurred in a pipe.)">
 			     <PUT ,HERE ,RVARS 1>)
 			    (ELSE
 			     <TELL "The blue button appears to be jammed.">)>)
-		     (<==? .PRSO RED!-WORDS>
+		     (<==? .PRSO RED!-OBJECTS>
 		      <PUT ,HERE ,RLIGHT? <NOT <RLIGHT? ,HERE>>>
 		      <COND (<RLIGHT? ,HERE>
 			     <TELL "The lights within the room come on.">)
 			    (ELSE
 			     <TELL "The lights within the room shut off.">)>)
-		     (<==? .PRSO BROWN!-WORDS>
+		     (<==? .PRSO BROWN!-OBJECTS>
 		      <SETG GATE-FLAG!-FLAG <>>
 		      <TELL "Click.">)
-		     (<==? .PRSO YELLO!-WORDS>
+		     (<==? .PRSO YELLO!-OBJECTS>
 		      <SETG GATE-FLAG!-FLAG T>
 		      <TELL "Click.">)
 		     (<==? .PRSO <FIND-OBJ "BUTTO">>

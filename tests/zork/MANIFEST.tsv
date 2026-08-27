@@ -36,15 +36,19 @@
 #
 #   A MISMATCH MEANS RE-VENDOR AND RE-RUN.  IT DOES NOT MEAN BUMP THE SHA.
 #
-# KNOWN UPSTREAM DEVIATION CARRIED BY THIS SNAPSHOT: defs.mud:178 says
-# <SETG LOAD-MAX 100> where both June tape images say 8, so THE CARRY LIMIT IS
-# INERT -- a route played against this corpus can hold more than 1977 allowed.
-# It is not pymdl's: ,LOAD-MAX is read faithfully (rooms.mud:399) and a limit of
-# 100 can never fire.  The mechanism is inheritance -- July's LOAD-MAX genuinely
-# is 100, and the June trees were derived from July.  Reported upstream and
-# queued; when the constant changes this copy is re-vendored and re-run, per the
-# rule above.  Recorded because a reader of this suite would otherwise have no
-# way to know the limit does not work.
+# THE FILE SET IS NINE, NOT EIGHT, and the ninth is not optional.  upper.mud
+# holds UPPERCASE, which used to live in rooms.mud; upstream extracted it
+# because their compiler miscompiles an "AUX" initialiser inside a MAPR
+# FUNCTION and silently returns the argument unchanged.  That is a COMPILER
+# deviation and this loader interprets, so the routine is correct here either
+# way -- but a re-vendor that takes the newer rooms.mud WITHOUT adding
+# upper.mud loses UPPERCASE entirely, and LEX upcases every word it splits, so
+# the game cannot parse any input at all.  README also became README.md at the
+# same revision.  Two file-set changes in one bump is why "re-vendor" means
+# re-reading the tree listing, not refreshing the files you already have.
+#
+# (The LOAD-MAX 100 deviation recorded here previously is FIXED upstream: this
+# snapshot has <SETG LOAD-MAX 8>, matching both June tape images.)
 #
 # Bumping to clear a mismatch makes this suite silently test a different June
 # than it reports.  Cross-checked against SOURCES.md at its commit 7d04b31: all
@@ -52,14 +56,15 @@
 # CHANGES.md is deliberately NOT vendored -- it is the reconstruction's own
 # changelog, not game source, and nothing in the load reads it.
 file	provenance	sha1-12	note
-src/README	~/zork-mdl@7d04b31:src/zork-06-12-1977/README	60454df5b053	byte-identical to the corpus copy
-src/aact.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/aact.mud	533db555f420	byte-identical to the corpus copy
-src/defs.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/defs.mud	a553ce0fb249	byte-identical to the corpus copy
-src/foo.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/foo.mud	4f95d39e1f8d	byte-identical to the corpus copy
-src/mazer.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/mazer.mud	db5bd9032a89	byte-identical to the corpus copy
-src/rooms.mud	~/zork-mdl@7d04b31:src/zork-06-12-1977/rooms.mud	e7f74dbe8d59	byte-identical to the corpus copy
-src/tell.3	~/zork-mdl@7d04b31:src/zork-06-12-1977/tell.3	8f5d472ee8e3	byte-identical to the corpus copy
-src/zork.3	~/zork-mdl@7d04b31:src/zork-06-12-1977/zork.3	6e6e566f3c4f	byte-identical to the corpus copy
+src/README.md	~/zork-mdl@bc4207a:src/zork-06-12-1977/README.md	60454df5b053	byte-identical to the corpus copy
+src/aact.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/aact.mud	2b39823500e7	byte-identical to the corpus copy
+src/defs.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/defs.mud	bde0d79318dc	byte-identical to the corpus copy
+src/foo.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/foo.mud	4fd7b9a60296	byte-identical to the corpus copy
+src/mazer.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/mazer.mud	db5bd9032a89	byte-identical to the corpus copy
+src/rooms.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/rooms.mud	b26664c71083	byte-identical to the corpus copy
+src/tell.3	~/zork-mdl@bc4207a:src/zork-06-12-1977/tell.3	8f5d472ee8e3	byte-identical to the corpus copy
+src/upper.mud	~/zork-mdl@bc4207a:src/zork-06-12-1977/upper.mud	7a9c11e7e528	byte-identical to the corpus copy
+src/zork.3	~/zork-mdl@bc4207a:src/zork-06-12-1977/zork.3	6e6e566f3c4f	byte-identical to the corpus copy
 __init__.py	pymdl's own	7fb5efaa051f	host loader, not corpus
 versions.py	pymdl's own	87b7b6affe50	host loader, not corpus
-py/load.py	pymdl's own	68a615974f81	host loader, not corpus
+py/load.py	pymdl's own	4c7797f96069	host loader, not corpus
