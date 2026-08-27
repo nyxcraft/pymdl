@@ -1077,3 +1077,30 @@ def test_nbin_write_round_trip(tmp_path):
     assert ev_jp('<FLOAD "WORK;OUT NBIN">') == '"DONE"'
     assert ev_jp("<TYPE ,TESTFN>") == "RSUBR"
     assert ev_jp("<TESTFN>") == "42"
+
+
+def test_an_unimplemented_opcode_names_itself():
+    """The error path is part of the emulator, and it was broken for a month.
+
+    pdp10's module docstring promises that anything outside the implemented
+    set "raises UnimplementedInstruction with the octal opcode, which is the
+    signal to grow the set".  e4b4b39's dispatch-table rewrite passed a
+    preformatted string to a constructor taking (op, pc), so every such opcode
+    raised TypeError from inside the exception instead -- the signal replaced
+    by a Python error naming nothing.  No test reached for a missing opcode, so
+    nothing noticed; the apsim instruction differential did, by reaching for 36.
+    """
+    from pymdl.pdp10 import Machine, UnimplementedInstruction
+
+    # opcode 247, which the shared opcode table (pdp10-xdev's opcodes.tsv)
+    # classes `unasn` -- unassigned on the machine, so it will not become
+    # implemented later.  This test first used MUL and then broke the moment
+    # MUL was implemented, which was the test naming an EXAMPLE where it meant
+    # to name a PROPERTY.
+    m = Machine(budget=100)
+    m.core[0o1000] = 0o247140002000
+    m.pc = 0o1000
+    with pytest.raises(UnimplementedInstruction) as exc:
+        m.step()
+    assert exc.value.op == 0o247
+    assert "247" in exc.value.message and "1000" in exc.value.message

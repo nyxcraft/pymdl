@@ -37,7 +37,7 @@ import os
 from . import types as T
 from .env import MDLError
 from .pdp10_its import _its_call
-from .pdp10_word import W18, W36, _sgn, _word
+from .pdp10_word import W18, W36, _dw_get, _dw_put, _sgn, _word
 from .subrs.spec_subrs import _BUILTIN_PRIMTYPE
 
 # MDL runtime accumulators (octal), from the OP package's definitions
@@ -87,11 +87,152 @@ class UnimplementedInstruction(MDLError):
         self.op = op
 
 
+# ---------------------------------------------------------------------------
+# Floating point (140-177).  Format: sign in bit 0, an 8-bit excess-200 octal
+# exponent in bits 1-8, a 27-bit fraction in bits 9-35 with the point just left
+# of bit 9, so a normalised fraction is in [0.5, 1).  The detail that trips up
+# every implementation: a NEGATIVE value is the two's complement of the WHOLE
+# 36-bit word, not a sign-magnitude form -- so unpacking negates the word first
+# and packing negates it last.  Floating zero is all 36 bits zero.
+#
+# Arithmetic runs on a magnitude scaled up by _FP_GUARD extra fraction bits, so
+# exponent alignment keeps the bits it would otherwise drop.
+#
+# Ported from apsim's implementation, which is verified against SIMH, and then
+# checked against it instruction by instruction (tools/apsim_difftest.py).  Its
+# own note is worth carrying: the R variants' exact corner-case rounding is not
+# verified against hardware, so agreement here means agreement with apsim.
+_FP_GUARD, _FP_FBITS, _FP_BIAS = 32, 27, 0o200
+_FP_TOPBIT = _FP_FBITS - 1 + _FP_GUARD
+
+
+def _fp_unpack(w):
+    """(neg, exp, frac) for a floating word."""
+    mag = w & W36
+    neg = bool(mag & (1 << 35))
+    if neg:
+        mag = (-mag) & W36  # the WHOLE word, not just the fraction
+    if mag == 0:
+        return False, 0, 0
+    return neg, (mag >> _FP_FBITS) & 0o377, mag & ((1 << _FP_FBITS) - 1)
+
+
+def _fp_pack(neg, exp, mag, rnd, m=None):
+    """Normalise a guard-scaled magnitude and pack it back into a word.
+
+    ``m`` is the machine, so exponent overflow and underflow can raise the
+    flags a program tests for them.
+    """
+    if mag == 0:
+        return 0
+    top = mag.bit_length() - 1
+    if top > _FP_TOPBIT:
+        mag >>= top - _FP_TOPBIT
+        exp += top - _FP_TOPBIT
+    elif top < _FP_TOPBIT:
+        mag <<= _FP_TOPBIT - top
+        exp -= _FP_TOPBIT - top
+    if rnd:
+        mag += 1 << (_FP_GUARD - 1)
+        if mag.bit_length() - 1 > _FP_TOPBIT:
+            mag >>= 1
+            exp += 1
+    # On overflow AND on underflow the processor stores the exponent field
+    # WRAPPED rather than delivering zero, leaving the program to notice via
+    # the flags.  Returning zero on underflow would throw away a value the
+    # program may still use.  Underflow raises FXU BESIDE FOV, not instead.
+    if m is not None:
+        if exp > 0o377:
+            m.f_fov = 1
+            m.f_arov = 1
+        elif exp < 0:
+            m.f_fov = 1
+            m.f_arov = 1
+            m.f_fxu = 1
+    exp &= 0o377
+    w = ((exp & 0o377) << _FP_FBITS) | ((mag >> _FP_GUARD) & ((1 << _FP_FBITS) - 1))
+    return ((-w) & W36) if neg else w
+
+
+def _fp_add(a, b, sub, rnd, m=None):
+    an, ae, af = a
+    bn, be, bf = b
+    if sub:
+        bn = not bn
+    if af == 0 and ae == 0:
+        an, ae, af = bn, be, bf
+        bf, be = 0, 0
+    e = ae if ae > be else be
+    ua = 0 if af == 0 else af << _FP_GUARD
+    ub = 0 if bf == 0 else bf << _FP_GUARD
+    sha, shb = e - ae, e - be
+    ua = 0 if sha >= 63 else ua >> sha
+    ub = 0 if shb >= 63 else ub >> shb
+    t = (-ua if an else ua) + (-ub if bn else ub)
+    if t == 0:
+        return 0
+    return _fp_pack(t < 0, e, -t if t < 0 else t, rnd, m)
+
+
+def _fp_mul(a, b, rnd, m=None):
+    an, ae, af = a
+    bn, be, bf = b
+    if af == 0 or bf == 0:
+        return 0
+    prod = (af * bf) << (_FP_GUARD - _FP_FBITS)
+    return _fp_pack(an != bn, ae + be - _FP_BIAS, prod, rnd, m)
+
+
+def _fp_div(a, b, rnd, m=None):
+    """The quotient, or None for a DIVIDE CHECK.
+
+    Refused when the divisor fraction is zero, and when the dividend fraction
+    is at least twice it -- the quotient would not fit the fraction field
+    (Processor Reference Manual, FDV).
+    """
+    an, ae, af = a
+    bn, be, bf = b
+    if bf == 0 or af >= 2 * bf:
+        if m is not None:
+            m.f_fov = 1
+            m.f_arov = 1
+            m.f_nodiv = 1
+        return None
+    if af == 0:
+        return 0
+    q = (af << (_FP_FBITS + _FP_GUARD)) // bf
+    return _fp_pack(an != bn, ae - be + _FP_BIAS, q, rnd, m)
+
+
+# The PC-word flags (Processor Reference Manual, "Program Flags").  They live
+# in the LEFT half of the word JSR/JSP/JSA/PUSHJ store and JRSTF restores, and
+# they are the whole reason those instructions were agreeing with apsim only by
+# accident: pymdl modelled none of them, so it stored a zero left half and every
+# comparison happened to start with no flag set.
+#
+# CRY1 is the carry out of bit 1 (into the sign), CRY0 the carry out of bit 0;
+# their DISAGREEMENT is arithmetic overflow, which is why they are kept
+# separately rather than derived.
+_FL_AROV = 0o400000
+_FL_CRY0 = 0o200000
+_FL_CRY1 = 0o100000
+_FL_FOV = 0o040000
+_FL_FPD = 0o020000
+_FL_USER = 0o010000
+_FL_NODIV = 0o000400
+_FL_FXU = 0o000100
+
+
 class Machine:
     def __init__(self, services=None, budget=5_000_000):
         self.ac = [0] * 16
         self.core = {}  # addr -> 36-bit word
         self.pc = 0
+        # the program flags; see _FL_* above.  Kept as plain ints so a handler
+        # can set one without ceremony, packed only when an instruction stores
+        # or reads them.
+        self.f_arov = self.f_cry0 = self.f_cry1 = 0
+        self.f_fov = self.f_fpd = self.f_nodiv = self.f_fxu = 0
         self.services = services or {}  # addr -> fn(machine)
         self.uuo = None  # fn(machine, op, ac, e) for opcodes 1-77
         self.breaks = None  # set of PC breakpoints (the mini-DDT's)
@@ -148,15 +289,33 @@ class Machine:
             y = w & W18
 
     # -- stacks (both-halves increment, the AOBJN-counter convention) -------
+    @staticmethod
+    def _halves_step(w, d):
+        """Add d to EACH HALF of w independently, truncating each to 18 bits.
+
+        NOT `w + 1,,1` on the whole word: the halves do not carry into one
+        another.  pymdl added to the full word, so a right half of 777777
+        incrementing carried into the left and corrupted the count -- 0o400000
+        ,,0 popped to 377776,,777777 here where the machine gives
+        377777,,777777.  Shared by PUSH, POP, PUSHJ, AOBJP and AOBJN, which is
+        five instructions resting on one question.
+
+        Matched to apsim, which is verified against SIMH and does this
+        consistently across all five; not verified against hardware here.
+        """
+        return _word((((w >> 18) + d) & W18) << 18 | (((w & W18) + d) & W18))
+
     def _push(self, sp_ac, w):
-        sp = _word(self.ac[sp_ac] + 0o000001000001)
+        sp = self._halves_step(self.ac[sp_ac], 1)
         self.ac[sp_ac] = sp
         self.wr(sp & W18, w)
+        if (sp >> 18) == 0:
+            self.f_arov = 1  # pushdown list overflow
 
     def _pop(self, sp_ac):
         sp = self.ac[sp_ac]
         w = self.rd(sp & W18)
-        self.ac[sp_ac] = _word(sp - 0o000001000001)
+        self.ac[sp_ac] = self._halves_step(sp, -1)
         return w
 
     # -- byte pointers -------------------------------------------------------
@@ -219,6 +378,64 @@ class Machine:
         e = self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18)
         self.exec_op(op, ac, e)
 
+    # -- program flags --------------------------------------------------------
+    def flags_pack(self):
+        """The flags as the left half of a stored PC word.
+
+        USER is always set: this is a user-mode machine, exactly as apsim's is,
+        and era code stored by JSR/JSP sees itself running as a user.
+        """
+        f = _FL_USER
+        for bit, on in (
+            (_FL_AROV, self.f_arov),
+            (_FL_CRY0, self.f_cry0),
+            (_FL_CRY1, self.f_cry1),
+            (_FL_FOV, self.f_fov),
+            (_FL_FPD, self.f_fpd),
+            (_FL_NODIV, self.f_nodiv),
+            (_FL_FXU, self.f_fxu),
+        ):
+            if on:
+                f |= bit
+        return f
+
+    def flags_unpack(self, f):
+        """Restore the flags from a stored PC word's left half (JRSTF)."""
+        self.f_arov = 1 if f & _FL_AROV else 0
+        self.f_cry0 = 1 if f & _FL_CRY0 else 0
+        self.f_cry1 = 1 if f & _FL_CRY1 else 0
+        self.f_fov = 1 if f & _FL_FOV else 0
+        self.f_fpd = 1 if f & _FL_FPD else 0
+        self.f_nodiv = 1 if f & _FL_NODIV else 0
+        self.f_fxu = 1 if f & _FL_FXU else 0
+
+    def _add36(self, a, b):
+        """a + b, setting CRY0, CRY1 and AROV."""
+        cry1 = ((a & ~(1 << 35) & W36) + (b & ~(1 << 35) & W36)) >> 35 & 1
+        sa = 1 if a & (1 << 35) else 0
+        sb = 1 if b & (1 << 35) else 0
+        cry0 = (sa + sb + cry1) >> 1
+        self.f_cry1, self.f_cry0 = cry1, cry0
+        if cry0 != cry1:
+            self.f_arov = 1
+        return (a + b) & W36
+
+    def _sub36(self, a, b):
+        """a - b, defined as a + (-b): negating -2^35 is itself, and the flags
+        then come from the addition."""
+        if b == (1 << 35):
+            self.f_arov = 1
+            return self._add36(a, 1 << 35)
+        return self._add36(a, (-b) & W36)
+
+    def _neg36(self, a):
+        """-a, setting AROV and CRY1 for the -2^35 case that cannot negate."""
+        if a == (1 << 35):
+            self.f_arov = 1
+            self.f_cry1 = 1
+            return a
+        return (-a) & W36
+
     # -- instruction dispatch -------------------------------------------------
     def exec_op(self, op, ac, e):
         """Dispatch one instruction to its family handler.
@@ -254,7 +471,14 @@ class Machine:
         h = _OP_DISPATCH.get(op)
         if h is not None:
             return h(self, op, ac, e)
-        raise UnimplementedInstruction("opcode %03o not implemented" % op)
+        # (op, pc) -- NOT a preformatted string.  e4b4b39's dispatch-table
+        # rewrite passed one argument to a two-argument constructor, so for a
+        # month every unimplemented opcode raised TypeError from inside the
+        # exception instead of the named error whose whole purpose is to say
+        # WHICH opcode is missing.  Nothing caught it because no test reaches
+        # for an opcode pymdl lacks; the apsim instruction differential did,
+        # by reaching for 36 of them.
+        raise UnimplementedInstruction(op, (self.pc - 1) & W18)
 
     # full-word move class: 200-217 (MOVE/MOVS/MOVN/MOVM x -/I/M/S).
     # Basic/immediate transform C(E)/0,,E into AC; to-memory (M) writes
@@ -297,6 +521,14 @@ class Machine:
             srcw, dst = A[ac], self.rd(e)
         elif var == 1:  # immediate: source word 0,,E
             srcw, dst = e & W18, A[ac]
+        elif var == 3:  # SELF: the source IS the destination, C(E)
+            # pymdl took the destination from A[ac] here, so HLLS wrote the
+            # accumulator's right half into E instead of leaving E's own alone,
+            # and HRRS wrote its left half.  Only the mode-0 forms showed it --
+            # HLLZS and the rest take `other` from a constant and never read
+            # the destination at all, which is why four instructions were wrong
+            # and twelve of their neighbours were not.
+            srcw = dst = self.rd(e)
         else:
             srcw, dst = self.rd(e), A[ac]
         half = (srcw & W18) if src_right else (srcw >> 18)
@@ -342,9 +574,13 @@ class Machine:
         elif var == 2:
             self.wr(e, r)
         else:
+            # The B forms write the accumulator UNCONDITIONALLY.  pymdl guarded
+            # on `if ac`, which is the right rule for the half-word SELF forms
+            # (where AC field 0 really does mean "memory only") and the wrong
+            # one here -- accumulator 0 is an accumulator like any other.
+            # ANDCAB, ORCMB and SETCMB with an AC field of 0 left it untouched.
             self.wr(e, r)
-            if ac:
-                A[ac] = r
+            A[ac] = r
         return
 
     # test class: 600-677
@@ -377,7 +613,7 @@ class Machine:
     def _op_270_273(self, op, ac, e):
         A = self.ac
         m = (e & W18) if op == 0o271 else self.rd(e)
-        r = _word(A[ac] + m)
+        r = self._add36(A[ac], m)
         if op in (0o270, 0o271):
             A[ac] = r
         elif op == 0o272:
@@ -391,9 +627,9 @@ class Machine:
         A = self.ac
         m = (e & W18) if op == 0o275 else self.rd(e)
         if op == 0o276:  # SUBM: C(E) <- C(AC) - C(E)
-            self.wr(e, _word(A[ac] - self.rd(e)))
+            self.wr(e, self._sub36(A[ac], self.rd(e)))
             return
-        r = _word(A[ac] - m)
+        r = self._sub36(A[ac], m)
         if op == 0o277:
             self.wr(e, r)
         A[ac] = r
@@ -401,8 +637,27 @@ class Machine:
 
     def _op_220_223(self, op, ac, e):
         A = self.ac
-        m = _sgn(e & W18) if op == 0o221 else _sgn(self.rd(e))
-        r = _word(_sgn(A[ac]) * m)
+        # 0,,E for the immediate form -- POSITIVE.  Sign-extending E made
+        # <IMULI ac,400000> multiply by -262144 where the machine multiplies by
+        # +131072, and the sign of the product came out wrong.  apsim's XWD(0,
+        # e) is the shape; found once the differential compared accumulators
+        # rather than only the PC.
+        m = (e & W18) if op == 0o221 else _sgn(self.rd(e))
+        p = _sgn(A[ac]) * m
+        if p > 0o377777777777 or p < -0o400000000000:
+            self.f_arov = 1
+        # THE LOW WORD OF THE DOUBLE-LENGTH PRODUCT, which is NOT the low 36
+        # bits of the integer: in a double word bit 0 of the low half is a copy
+        # of the sign and only bits 1-35 are magnitude, so a product needing
+        # bit 35 leaves nothing but the sign behind.  2^34 * 2 answers ZERO.
+        #
+        # pymdl kept `_word(p)` on the strength of the manual's phrase "the low
+        # order 36 bits of the product", which is the natural reading and is
+        # not what the machine does.  Settled by SIMH V3.8-1 at the request of
+        # the pdp10-xdev session, which ran eight cases including 2^34*2,
+        # -1*-2^35 and controls that fit; apsim and SIMH agree on all of them,
+        # in AC and in memory, across IMUL/IMULI/IMULM/IMULB.
+        _hi, r = _dw_put(p)
         if op in (0o220, 0o221):
             A[ac] = r
         elif op == 0o222:
@@ -412,11 +667,89 @@ class Machine:
             A[ac] = r
         return
 
+    def _op_224_227(self, op, ac, e):
+        """MUL / MULI / MULM / MULB -- the full 72-bit product.
+
+        Unlike IMUL, which keeps only the low word, the product is DOUBLE
+        LENGTH wherever it lands: MULB writes both accumulators as well as
+        memory, and only MULM leaves the accumulators alone.  Writing just AC
+        would leave a stale low word behind.
+
+        Semantics taken from apsim's implementation (which is verified against
+        SIMH) rather than from a reading of the manual, and then checked
+        against it instruction by instruction -- see tools/apsim_difftest.py.
+        pymdl models no arithmetic flags, so the -2^35 * -2^35 overflow that
+        sets AROV there is simply not represented here.
+        """
+        A = self.ac
+        b = (e & W18) if op == 0o225 else self.rd(e)
+        if A[ac] == (1 << 35) and b == (1 << 35):
+            self.f_arov = 1  # -2^35 * -2^35 = 2^70 does not fit
+        hi, lo = _dw_put(_sgn(A[ac]) * _sgn(b))
+        if op == 0o226:
+            self.wr(e, hi)
+        elif op == 0o227:
+            A[ac] = hi
+            A[(ac + 1) & 0o17] = lo
+            self.wr(e, hi)
+        else:
+            A[ac] = hi
+            A[(ac + 1) & 0o17] = lo
+        return
+
+    def _op_234_237(self, op, ac, e):
+        """DIV / DIVI / DIVM / DIVB -- a 72-bit dividend in AC and AC+1.
+
+        The quotient truncates toward zero and the remainder takes the
+        DIVIDEND's sign, which is C's division and not Python's flooring one.
+
+        DIVERGENCE FROM APSIM, deliberate and forced: on a zero divisor, or a
+        quotient too large to represent, the hardware sets Arithmetic Overflow
+        and No Divide and executes nothing, leaving the accumulators alone --
+        so era code can test the flag and carry on.  pymdl has no flags at all,
+        so it cannot offer that; it raises, as the IDIV path beside it already
+        did.  A stop that says what happened beats a silently wrong quotient.
+        """
+        A = self.ac
+        b = (e & W18) if op == 0o235 else self.rd(e)
+        d = _sgn(b)
+        if d == 0:
+            self.f_arov = 1
+            self.f_nodiv = 1
+            return
+        n = _dw_get(A[ac], A[(ac + 1) & 0o17])
+        q = abs(n) // abs(d)  # truncate toward zero, as C does
+        if (n < 0) != (d < 0):
+            q = -q
+        r = n - q * d
+        if q > 0o377777777777 or q < -0o400000000000:
+            self.f_arov = 1
+            self.f_nodiv = 1
+            return
+        qq, rr = _word(q), _word(r)
+        if op == 0o236:
+            self.wr(e, qq)
+        elif op == 0o237:
+            A[ac] = qq
+            A[(ac + 1) & 0o17] = rr
+            self.wr(e, qq)
+        else:
+            A[ac] = qq
+            A[(ac + 1) & 0o17] = rr
+        return
+
     def _op_230_233(self, op, ac, e):
         A = self.ac
         m = _sgn(e & W18) if op == 0o231 else _sgn(self.rd(e))
         if m == 0:
-            raise MDLError("PDP-10 division by zero (PC=%o)" % self.pc)
+            # A DIVIDE CHECK stores nothing at all, leaving the accumulators
+            # for the program to inspect, and raises the flags it tests.  This
+            # used to raise MDLError, which pymdl had to do while it modelled
+            # no flags -- there was otherwise no way for a program to tell a
+            # refused division from a completed one.
+            self.f_arov = 1
+            self.f_nodiv = 1
+            return
         a = _sgn(A[ac])
         q = abs(a) // abs(m)  # truncate toward zero
         if (a < 0) != (m < 0):
@@ -433,6 +766,46 @@ class Machine:
             A[(ac + 1) & 0o17] = _word(r)
         return
 
+    def _op_244_246(self, op, ac, e):
+        """ASHC / ROTC / LSHC -- the shifts over the AC,AC+1 pair.
+
+        LSHC and ROTC treat the pair as a flat 72 bits; ASHC treats it as a
+        DOUBLE LENGTH number, so bit 0 of the high word is the sign and a left
+        shift does not touch it -- what passes bit 1 is lost.  Letting the
+        value grow instead turns 377777777777,,377777777777 shifted left eight
+        into a negative number, where the machine leaves the high word alone.
+
+        Semantics from apsim's implementation, which carries that example in
+        its own comment, then verified against it case by case.
+        """
+        A = self.ac
+        cnt = self._shift_count(e)
+        right, n = cnt < 0, abs(cnt)
+        hi, lo = A[ac], A[(ac + 1) & 0o17]
+        if op == 0o246:  # LSHC: flat 72 bits
+            v = (hi << 36) | lo
+            v = 0 if n >= 72 else (v >> n) if right else (v << n)
+            A[ac] = (v >> 36) & W36
+            A[(ac + 1) & 0o17] = v & W36
+        elif op == 0o245:  # ROTC: cyclic over 72
+            v = (hi << 36) | lo
+            c = n % 72
+            if right:
+                c = (72 - c) % 72
+            if c:
+                v = ((v << c) | (v >> (72 - c))) & ((1 << 72) - 1)
+            A[ac] = (v >> 36) & W36
+            A[(ac + 1) & 0o17] = v & W36
+        else:  # ASHC: arithmetic, the sign held in bit 0 of the high word
+            v = _dw_get(hi, lo)
+            n = min(n, 70)
+            if right:
+                v >>= n
+            else:
+                v = ((v << n) & ((1 << 70) - 1)) | ((-1 if v < 0 else 0) << 70)
+            A[ac], A[(ac + 1) & 0o17] = _dw_put(v)
+        return
+
     def _op_243(self, op, ac, e):
         A = self.ac
         a = A[ac]
@@ -444,9 +817,27 @@ class Machine:
         return
 
     # shifts / rotates (E is a signed 18-bit count, mod 256 like the KA)
+    @staticmethod
+    def _shift_count(e):
+        """The shift count in E: an 8-BIT MAGNITUDE in bits 28-35, signed by
+        bit 18 (Processor Reference Manual, the shift/rotate group).
+
+        pymdl used to sign-extend the whole 18 bits, which agrees with the
+        hardware for every count a program actually writes and diverges above
+        255: E=400 is a count of ZERO on the machine (0400 & 0377 == 0) and was
+        a shift by 256 here, so LSH left the accumulator alone there and
+        cleared it here.  Found by the apsim instruction differential
+        (tools/apsim_difftest.py), which had not caught it before because the
+        shared case generator keeps counts small on purpose -- so this needed
+        asking for directly rather than sweeping.
+        """
+        v = e - (1 << 18) if e & 0o400000 else e
+        mag = abs(v) & 0o377
+        return -mag if v < 0 else mag
+
     def _op_240_242(self, op, ac, e):
         A = self.ac
-        cnt = e - (1 << 18) if e & 0o400000 else e
+        cnt = self._shift_count(e)
         a = A[ac]
         if op == 0o241:  # ROT (cyclic: count mod 36)
             c = cnt % 36
@@ -454,10 +845,25 @@ class Machine:
         elif op == 0o242:  # LSH
             cnt = max(-72, min(72, cnt))
             A[ac] = _word(a << cnt) if cnt >= 0 else (a >> -cnt)
-        else:  # ASH (arithmetic, sign held)
-            cnt = max(-72, min(72, cnt))
-            s = _sgn(a)
-            A[ac] = _word(s * (1 << cnt)) if cnt >= 0 else _word(s >> -cnt)
+        else:  # ASH -- arithmetic, and the SIGN BIT IS NOT SHIFTED INTO
+            if cnt >= 0:
+                # A left shift moves bits 1-35 and leaves bit 0 alone; what
+                # passes bit 1 is lost.  pymdl used to compute the shift on the
+                # sign-extended value and mask, which lets a magnitude bit
+                # climb into bit 0 and flip the sign -- 89 of 2400 cases
+                # against apsim, e.g. E=177 (a count of 127).  Same mistake
+                # apsim documents for ASHC in its own comment.
+                sign = a & (1 << 35)
+                mag = a & ~(1 << 35) & W36
+                sb = 1 if sign else 0
+                for i in range(min(cnt, 35)):
+                    if ((mag >> (34 - i)) & 1) != sb:
+                        self.f_arov = 1  # a bit unlike the sign left bit 1
+                        break
+                mag = 0 if cnt >= 35 else ((mag << cnt) & (W36 & ~(1 << 35)))
+                A[ac] = sign | mag
+            else:
+                A[ac] = _word(_sgn(a) >> min(-cnt, 35))
         return
 
     # compares / skips / jumps-with-count
@@ -477,19 +883,19 @@ class Machine:
 
     def _op_340_347(self, op, ac, e):
         A = self.ac
-        A[ac] = _word(A[ac] + 1)
+        A[ac] = self._add36(A[ac], 1)
         self._jump_if(op & 7, _sgn(A[ac]), e)
         return
 
     def _op_360_367(self, op, ac, e):
         A = self.ac
-        A[ac] = _word(A[ac] - 1)
+        A[ac] = self._sub36(A[ac], 1)
         self._jump_if(op & 7, _sgn(A[ac]), e)
         return
 
     def _op_350_357(self, op, ac, e):
         A = self.ac
-        m = _word(self.rd(e) + 1)
+        m = self._add36(self.rd(e), 1)
         self.wr(e, m)
         if ac:
             A[ac] = m
@@ -498,7 +904,7 @@ class Machine:
 
     def _op_370_377(self, op, ac, e):
         A = self.ac
-        m = _word(self.rd(e) - 1)
+        m = self._sub36(self.rd(e), 1)
         self.wr(e, m)
         if ac:
             A[ac] = m
@@ -512,40 +918,61 @@ class Machine:
 
     def _op_252(self, op, ac, e):
         A = self.ac
-        A[ac] = _word(A[ac] + 0o000001000001)
+        A[ac] = self._halves_step(A[ac], 1)
         if not A[ac] & (1 << 35):
             self.jump(e)
         return
 
     def _op_253(self, op, ac, e):
         A = self.ac
-        A[ac] = _word(A[ac] + 0o000001000001)
+        A[ac] = self._halves_step(A[ac], 1)
         if A[ac] & (1 << 35):
             self.jump(e)
         return
 
     def _op_254(self, op, ac, e):
-        if ac & 4:
+        """JRST and its variants, selected by the AC field.
+
+        0/1 plain jump (1 is PORTAL), 2 is JRSTF -- which RESTORES the flags
+        from the left half of the word AT E, the counterpart of the flags JSR
+        and JSP store -- 4 is HALT, 012 is JEN.  Everything else is privileged.
+        pymdl used to treat any AC with bit 4 as HALT, so JRST 6, halted here
+        where the machine faults, and JRSTF was a plain jump that silently
+        dropped the flags it was asked to restore.
+        """
+        if ac in (0, 1):
+            self.jump(e)
+        elif ac == 2:  # JRSTF
+            self.flags_unpack((self.rd(e) >> 18) & W18)
+            self.jump(e)
+        elif ac == 0o12:  # JEN
+            self.jump(e)
+        elif ac == 4:
             raise Halt("HALT")
-        self.jump(e)
+        else:
+            raise MDLError("PDP-10 JRST %o, is privileged (PC=%o)" % (ac, self.pc))
         return
 
     def _op_255(self, op, ac, e):
-        return
+        """JFCL -- jump on any of the selected flags, CLEARING those it saw.
 
-    def _op_256(self, op, ac, e):
-        save = self.pc
-        w = self.rd(e)
-        self.pc = save
-        self.exec_op(
-            (w >> 27) & 0o777,
-            (w >> 23) & 0o17,
-            self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18),
-        )
+        The AC field selects: 10 AROV, 4 CRY0, 2 CRY1, 1 FOV.  This was a
+        no-op, which was correct only while pymdl had no flags to test: JFCL 0,
+        (the AC field zero) really is a no-op and is how the era writes a
+        two-word NOP, but JFCL 17, is how it CLEARS them.
+        """
+        hit = 0
+        for bit, name in ((0o10, "f_arov"), (0o4, "f_cry0"), (0o2, "f_cry1"), (0o1, "f_fov")):
+            if (ac & bit) and getattr(self, name):
+                hit = 1
+                setattr(self, name, 0)
+        if hit:
+            self.jump(e)
         return
 
     def _op_260(self, op, ac, e):
-        self._push(ac, self.pc & W18)
+        """PUSHJ -- the pushed word carries the flags too."""
+        self._push(ac, _word((self.flags_pack() << 18) | (self.pc & W18)))
         self.jump(e)
         return
 
@@ -561,15 +988,157 @@ class Machine:
         self.jump(self._pop(ac) & W18)
         return
 
-    def _op_265(self, op, ac, e):
+    def _op_132(self, op, ac, e):
+        """FSC -- scale the exponent by the shift count in E."""
         A = self.ac
-        A[ac] = self.pc & W18
+        neg, exp, frac = _fp_unpack(A[ac])
+        if frac == 0 and exp == 0:
+            A[ac] = 0
+            return
+        A[ac] = _fp_pack(neg, exp + self._shift_count(e), frac << _FP_GUARD, 0, self)
+        return
+
+    def _op_140_177(self, op, ac, e):
+        """FAD / FSB / FMP / FDV -- four families of eight.
+
+        Within a family: index 0 is the plain form, 2 stores to memory, 3 to
+        both, and 4-7 repeat those ROUNDED, with 5 taking its operand as the
+        immediate word E,,0.  Index 1 is the KA/KI-only LONG form (FADL and
+        friends), illegal on a KL10 and not implemented here -- it produces a
+        double-length result in the era's software format and is the one part
+        of this group that needs its own careful treatment.
+
+        On a DIVIDE CHECK nothing is stored -- neither accumulator nor memory
+        -- and FOV, AROV and NODIV say why, which is what the program tests.
+        This used to raise, because pymdl modelled no flags and a silent refusal
+        would have been indistinguishable from a completed division.
+        """
+        fam, idx = (op - 0o140) >> 3, op & 7
+        if idx == 1:
+            raise UnimplementedInstruction(op, (self.pc - 1) & W18)
+        rnd, mode = idx >= 4, idx & 3
+        A = self.ac
+        a = _fp_unpack(A[ac])
+        b = _fp_unpack(((e & W18) << 18) if mode == 1 else self.rd(e))
+        if fam == 0:
+            r = _fp_add(a, b, 0, rnd, self)
+        elif fam == 1:
+            r = _fp_add(a, b, 1, rnd, self)
+        elif fam == 2:
+            r = _fp_mul(a, b, rnd, self)
+        else:
+            r = _fp_div(a, b, rnd, self)
+            if r is None:
+                return  # divide check: NOTHING is stored, the flags say why
+        if mode == 2:
+            self.wr(e, r)
+        elif mode == 3:
+            A[ac] = r
+            self.wr(e, r)
+        else:
+            A[ac] = r
+        return
+
+    def _op_256(self, op, ac, e):
+        """XCT -- execute the instruction at E, without moving the PC past it.
+
+        A one-line recursion: decode the word and dispatch it, exactly as step
+        would.  The depth guard is apsim's (64) and exists because an XCT
+        pointing at itself is otherwise an unbounded recursion in the host.
+
+        There were briefly TWO of these: pymdl already had an unguarded XCT and
+        ec69393 added this one, because the apsim differential listed XCT among
+        the raising instructions and I read that as "not implemented".  It was
+        the random INNER instruction raising -- XCT propagates it, correctly.
+        The duplicate survived ruff (F811 does not look inside a class body) and
+        the suite (Python takes the second definition, which was this one).
+        Kept this rather than the original for the depth guard; the original's
+        save-and-restore of the PC was a no-op, since reading a word does not
+        move it.
+        """
+        d = getattr(self, "_xdepth", 0)
+        if d > 64:
+            raise MDLError("PDP-10 XCT chain too deep (PC=%o)" % self.pc)
+        w = self.rd(e)
+        self._xdepth = d + 1
+        try:
+            self.exec_op(
+                (w >> 27) & 0o777,
+                (w >> 23) & 0o17,
+                self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18),
+            )
+        finally:
+            self._xdepth = d
+        return
+
+    def _op_264(self, op, ac, e):
+        """JSR -- save the return at E, enter at E+1.
+
+        The saved word is XWD(flags, PC): the program flags in the left half,
+        which is what makes JSR a subroutine call a handler can return through
+        with JRSTF.  pymdl stored a zero left half while it modelled no flags,
+        and that was a real divergence -- USER alone is 010000, so even with
+        nothing else set the halves differ.
+        """
+        self.wr(e, _word((self.flags_pack() << 18) | (self.pc & W18)))
+        self.jump((e + 1) & W18)
+        return
+
+    def _op_266(self, op, ac, e):
+        """JSA -- E gets the accumulator, the accumulator gets (E,,PC)."""
+        A = self.ac
+        self.wr(e, A[ac])
+        A[ac] = _word(((e & W18) << 18) | (self.pc & W18))
+        self.jump((e + 1) & W18)
+        return
+
+    def _op_267(self, op, ac, e):
+        """JRA -- the inverse of JSA: restore the accumulator from where its
+        own left half points, then jump to E."""
+        A = self.ac
+        A[ac] = self.rd((A[ac] >> 18) & W18)
+        self.jump(e)
+        return
+
+    def _op_265(self, op, ac, e):
+        """JSP -- the return in the accumulator, flags in its left half."""
+        A = self.ac
+        A[ac] = _word((self.flags_pack() << 18) | (self.pc & W18))
         self.jump(e)
         return
 
     # byte instructions
     def _op_133(self, op, ac, e):
-        self.wr(e, self._bp_incr(self.rd(e)))
+        """IBP when the AC field is zero, ADJBP otherwise (KL/KS).
+
+        pymdl treated every AC field as IBP, so `ADJBP 6,ptr' incremented the
+        pointer in memory and left the accumulator holding whatever it had.
+
+        ADJBP moves a byte pointer by the SIGNED count in the accumulator and
+        answers the adjusted pointer THERE, leaving memory alone.  Byte i of a
+        word (0 leftmost) has P = 36 - (i+1)*S, so the current index inverts
+        that; the count is added to it, and quotient and remainder against
+        bytes-per-word give the new word and position.  The division must floor
+        toward minus infinity or a backward adjustment lands one word out.
+        A byte size of zero or over 36 is not adjustable: the pointer comes
+        back unchanged.
+        """
+        if ac == 0:
+            self.wr(e, self._bp_incr(self.rd(e)))
+            return
+        A = self.ac
+        bp = self.rd(e)
+        pos, size = (bp >> 30) & 0o77, (bp >> 24) & 0o77
+        if size == 0 or size > 36:
+            A[ac] = bp
+            return
+        per = 36 // size
+        idx = (36 - pos) // size - 1
+        want = idx + _sgn(A[ac])
+        woff = want // per if want >= 0 else -((-want + per - 1) // per)
+        inw = want - woff * per
+        npos = (36 - (inw + 1) * size) & 0o77
+        A[ac] = _word((bp & ~((0o77 << 30) | W18)) | (npos << 30) | (((bp & W18) + woff) & W18))
         return
 
     def _op_134(self, op, ac, e):
@@ -603,13 +1172,39 @@ class Machine:
         return
 
     def _op_251(self, op, ac, e):
+        """BLT -- block transfer, ending when a word has been moved INTO E.
+
+        Three things pymdl was missing, all of which apsim documents against
+        SIMH and against programs that depend on them:
+
+        THE EMPTY CASE.  If the destination already lies above E the count is
+        zero: nothing moves and the accumulator is left alone.  pymdl always
+        moved at least one word.  BASIC inserts a directory line by shifting
+        the directory down one, and the first line typed shifts a directory
+        that is still empty -- source and destination at the top of core with E
+        one BELOW the destination.  Moving a word there walks out of the job.
+
+        THE POINTER WRITE-BACK.  The updated (source+1,,destination+1) goes
+        back into the accumulator.  pymdl never wrote it.
+
+        UNLESS THE TRANSFER WROTE THE ACCUMULATOR ITSELF, in which case what
+        was moved there stays.  `BLT 17,17' is how a program restores all
+        sixteen accumulators at once, and the stack pointer it puts back in
+        AC17 is the last word moved; storing a pointer over it leaves the
+        program returning through a stack that is not there.
+        """
         A = self.ac
         src, dst = A[ac] >> 18, A[ac] & W18
+        d0 = dst
+        if dst > (e & W18):
+            return
         while True:
             self.wr(dst, self.rd(src))
-            if dst >= e:
+            if dst == (e & W18):
                 break
             src, dst = (src + 1) & W18, (dst + 1) & W18
+        if not (d0 <= ac <= (e & W18)):
+            A[ac] = _word((((src + 1) & W18) << 18) | ((dst + 1) & W18))
         return
 
     def _op_uuo(self, op, ac, e):
@@ -645,6 +1240,8 @@ class Machine:
 # opcode -> family handler, built from the disjoint families above.
 _OP_DISPATCH = {}
 for _ops, _nm in (
+    ((0o132,), "_op_132"),
+    (range(0o140, 0o200), "_op_140_177"),
     (range(0o200, 0o220), "_op_200_217"),
     (range(0o500, 0o600), "_op_500_577"),
     (range(0o400, 0o500), "_op_400_477"),
@@ -652,9 +1249,12 @@ for _ops, _nm in (
     (range(0o270, 0o274), "_op_270_273"),
     (range(0o274, 0o300), "_op_274_277"),
     (range(0o220, 0o224), "_op_220_223"),
+    (range(0o224, 0o230), "_op_224_227"),
     (range(0o230, 0o234), "_op_230_233"),
+    (range(0o234, 0o240), "_op_234_237"),
     ((0o243,), "_op_243"),
     (range(0o240, 0o243), "_op_240_242"),
+    (range(0o244, 0o247), "_op_244_246"),
     (range(0o300, 0o320), "_op_300_317"),
     (range(0o330, 0o340), "_op_330_337"),
     (range(0o340, 0o350), "_op_340_347"),
@@ -666,12 +1266,15 @@ for _ops, _nm in (
     ((0o253,), "_op_253"),
     ((0o254,), "_op_254"),
     ((0o255,), "_op_255"),
-    ((0o256,), "_op_256"),
     ((0o260,), "_op_260"),
     ((0o261,), "_op_261"),
     ((0o262,), "_op_262"),
     ((0o263,), "_op_263"),
+    ((0o256,), "_op_256"),
+    ((0o264,), "_op_264"),
     ((0o265,), "_op_265"),
+    ((0o266,), "_op_266"),
+    ((0o267,), "_op_267"),
     ((0o133,), "_op_133"),
     ((0o134,), "_op_134"),
     ((0o135,), "_op_135"),

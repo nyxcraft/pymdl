@@ -42,3 +42,26 @@ def _sixbit_of(s):
             return None
         w = (w << 6) | v
     return w
+
+
+# A DOUBLE LENGTH number (Processor Reference Manual, "Double Length Numbers"):
+# the 70-bit magnitude lives in bits 1-35 of BOTH words, the sign in bit 0 of
+# the high word, and a COPY of the sign in bit 0 of the low word.  So the value
+# is (sign-extended high) * 2^35 + (low bits 1-35) -- not a plain 72-bit
+# two's-complement, which is the detail that trips up every implementation.
+# Used by MUL, DIV and the double-length shifts.
+_DW_MAG = 0o377777777777  # bits 1-35
+
+
+def _dw_get(hi, lo):
+    """The arithmetic value of the double-length number in (hi, lo)."""
+    return (_sgn(hi) << 35) | (lo & _DW_MAG)
+
+
+def _dw_put(v):
+    """(hi, lo) for the value v, with the sign copied into the low word."""
+    h = (v >> 35) & W36
+    lo = v & _DW_MAG
+    if h & (1 << 35):
+        lo |= 1 << 35
+    return h, lo
