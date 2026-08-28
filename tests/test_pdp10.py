@@ -1301,10 +1301,14 @@ def test_fp_alignment_at_long_range_is_the_kl10s(op, ac, a, mem, want, why):
     residue borrows) matched the KS10 and was ported here; then a pdp10-kl
     build answered the SAME case 220563670467 -- NO borrow -- because the KL's
     working register keeps a finite guard (`&= ~077`, one extra bit) and a
-    residue shifted 66 places is simply gone.  The machines genuinely differ.
-    pymdl's default model is the KL10, so these pin the KL's answers, both
-    measured on pdp10-kl; the KS story lives in this docstring and in apsim,
-    which matches its KS build.
+    residue shifted 66 places is simply gone.  THE SIMULATOR MODELS differ;
+    whether the hardware did is narrower than first written here: the KS10
+    microcode changelog (KS702) records the KS being aligned to "KL10 answers
+    for all normalized inputs" around DFAD/DFSB, so a late-ucode KS10 may
+    have matched the KL on this normalized case, and the split that is
+    CERTAIN is between SIMH's two models.  pymdl's default model is the KL10,
+    so these pin the KL's answers, both measured on pdp10-kl; the KS story
+    lives in this docstring and in apsim, which matches its KS build.
     """
     from pymdl.pdp10 import Machine
 
@@ -2050,7 +2054,7 @@ _DW_CASES = (
             0o000000000000,
             0o000002763701,
             0o553132401545,
-            0o200277551251,
+            0o334277551251,
             0o546212204117,
         ),
     ),
@@ -2253,92 +2257,117 @@ def test_the_double_word_group_raises_the_flags_a_program_tests(op, setup, want,
 
 # -- G format (KL10 model B) -------------------------------------------------
 
-# op, (AC, AC+1), (C(E), C(E+1)) -> (AC, AC+1).  Pinned from apsim -- and READ
-# THE AGREEMENT NARROWLY: G format has NO oracle anywhere.  It was pure
-# microcode on the model B (the monitors simulated even the fix forms), no
-# simulator in reach implements it, and apsim marks its own copy unvalidated.
-# So these rows pin "both emulators read the Processor Reference Manual the
-# same way", nothing stronger -- unlike the D rows above, where SIMH at least
-# bounds the answer.  Era MDL never emitted G; this exists so an assembled
-# file with G in it computes instead of stopping.
+# op, (AC, AC+1), (C(E), C(E+1)) -> (AC, AC+1).  PINNED FROM KLH10 (kn10-kl,
+# console-driven; recipe in tools/kl10_difftest.py), four rows per opcode:
+# two normalised, two with the unnormalised operands the KL handles in its
+# own peculiar way.  The earlier table was pinned from apsim and read as
+# "both emulators share one manual reading" -- and that reading was WRONG
+# in four places (gap bit, GFMP pre-shift, GFDV rules, GF_DPOSSETUP carry;
+# see src/pymdl/pdp10.py).  Era MDL never emitted G; this exists so an
+# assembled file with G in it computes instead of stopping, and now
+# computes what a KL would.
 _GFP_CASES = (
     (
         0o102,
-        (0o571503366550, 0o500204715002),
-        (0o000000000000, 0o000000000000),
-        (0o571503366550, 0o500204715002),
+        (0o602114436531, 0o450661735342),
+        (0o574505304547, 0o571012150666),
+        (0o574505304547, 0o171012065325),
     ),
     (
         0o102,
-        (0o204362374664, 0o052522244757),
-        (0o204461071544, 0o206553426326),
-        (0o204545134037, 0o116012264347),
+        (0o176475770712, 0o124702713172),
+        (0o000000000000, 0o000000000000),
+        (0o176475770712, 0o124702713172),
     ),
     (
         0o102,
-        (0o171066217214, 0o123404140073),
-        (0o607203134645, 0o772476517766),
-        (0o171056532701, 0o022654012072),
+        (0o572577774212, 0o650152337647),
+        (0o572677771514, 0o531440313655),
+        (0o574110606517, 0o325055754000),
+    ),
+    (
+        0o102,
+        (0o202100004426, 0o333612026531),
+        (0o000000000000, 0o000000000000),
+        (0o200544266674, 0o120265310000),
     ),
     (
         0o103,
-        (0o176770417023, 0o302651202131),
-        (0o600706635363, 0o502154410122),
-        (0o177152565013, 0o117464034355),
+        (0o170460442734, 0o243453447145),
+        (0o574227224102, 0o531400421447),
+        (0o203550553675, 0o246377356331),
     ),
     (
         0o103,
-        (0o604724747210, 0o776725613627),
-        (0o173340536337, 0o317726621604),
-        (0o604431736361, 0o517743737557),
+        (0o577407155703, 0o514026162647),
+        (0o200550345546, 0o065760641513),
+        (0o577211265612, 0o235024573037),
     ),
     (
         0o103,
-        (0o573004761773, 0o423166750675),
-        (0o000000000000, 0o000000000000),
-        (0o573004761773, 0o423166750675),
+        (0o170100007146, 0o344644312234),
+        (0o167600001442, 0o231544400777),
+        (0o166570024431, 0o276521341000),
+    ),
+    (
+        0o103,
+        (0o200300003667, 0o337065372523),
+        (0o201500002165, 0o343160326605),
+        (0o577734300527, 0o362077605230),
     ),
     (
         0o106,
-        (0o000000000000, 0o000000000000),
-        (0o777604162101, 0o412657451155),
-        (0o000000000000, 0o000000000000),
+        (0o573424564754, 0o530666371206),
+        (0o172247454525, 0o007260727257),
+        (0o601312357763, 0o151331043064),
     ),
     (
         0o106,
-        (0o000000000000, 0o000000000000),
-        (0o777601316176, 0o672735663732),
-        (0o000000000000, 0o000000000000),
+        (0o172653075566, 0o347436602314),
+        (0o174046531473, 0o266261154012),
+        (0o166564073020, 0o055400121100),
     ),
     (
         0o106,
-        (0o201061045307, 0o311507742006),
-        (0o200575422756, 0o242224570562),
-        (0o201557136361, 0o304463454673),
+        (0o200700000167, 0o005651744755),
+        (0o601777774236, 0o432025771232),
+        (0o603104363233, 0o131564300045),
+    ),
+    (
+        0o106,
+        (0o571377772730, 0o605503313336),
+        (0o571277772277, 0o671227771773),
+        (0o215240012550, 0o245440257152),
     ),
     (
         0o107,
-        (0o601427514670, 0o426400265002),
-        (0o000000000000, 0o000000000000),
-        (0o601427514670, 0o426400265002),
+        (0o176253367332, 0o353323660751),
+        (0o170056211231, 0o037174416151),
+        (0o206274113532, 0o165743433110),
     ),
     (
         0o107,
-        (0o000000000000, 0o000000000000),
-        (0o603325332010, 0o422231763061),
-        (0o000000000000, 0o000000000000),
+        (0o207743144644, 0o255636614120),
+        (0o567625722003, 0o700766773042),
+        (0o600112366235, 0o055672221516),
     ),
     (
         0o107,
-        (0o171772452222, 0o217001601337),
-        (0o000000000000, 0o000000000000),
-        (0o171772452222, 0o217001601337),
+        (0o603577776462, 0o565134012320),
+        (0o174100006523, 0o112342622732),
+        (0o600012115702, 0o012051231156),
+    ),
+    (
+        0o107,
+        (0o173600002721, 0o136443032324),
+        (0o170600006367, 0o236045164717),
+        (0o202771333134, 0o262253626624),
     ),
 )
 
 
 @pytest.mark.parametrize("op,acs,mem,want", _GFP_CASES)
-def test_g_format_matches_the_shared_manual_reading(op, acs, mem, want):
+def test_g_format_matches_klh10(op, acs, mem, want):
     m = _dw_run(op, acs + (0, 0), mem, ka=False)
     assert (m.ac[3], m.ac[4]) == want
 
@@ -2350,8 +2379,9 @@ def test_g_format_rounds_ties_away_from_zero():
     was RETIRED WITH ITS PREMISE: reading kx10_cpu.c showed the KL10 D-format
     add ROUNDS off a 35-bit guard register -- the old exact-truncating
     _dfp_add was the unfaithful one, and D rounding now lives in the
-    register-level _kl_dfad, pinned against a pdp10-kl build.  G keeps its
-    property test because G has no machine oracle at all.
+    register-level _kl_dfad, pinned against a pdp10-kl build.  G's rounding
+    is now ALSO pinned against KLH10 (the table above); this keeps the
+    property in words so a future reader sees the rule, not just the bits.
     """
     from pymdl.pdp10 import _gfp_add
 
@@ -2773,6 +2803,155 @@ def test_extend_edit_floats_a_dollar_sign():
     assert m.rd(0o5000) != 0, "the mark saved the pre-float pointer"
 
 
+# -- EXTEND string ops, pinned from KLH10 (2026-08-28) -----------------------
+#
+# Four behaviours pymdl and apsim had agreed on and the KL does otherwise;
+# each row below is a KLH10 console result (tools/kl10_difftest.py
+# extend_group is the sweep, 0/20 x 16 sub-ops on two seeds after these).
+
+
+def test_extend_cmps_compares_the_fill_word_whole():
+    """The fill is NOT trimmed to the byte size: a 7-bit 'A' against a fill
+    of 1000101 is unequal on the KL (KLH10 inexts.c: "Fill word is used as
+    a whole"), equal against a fill of 101."""
+    base_acs = {0: 1, 1: _bp7(0o3100), 3: 0, 4: _bp7(0o3200)}
+    base_mem = {0o2000: (2 << 27) | 0o3000, 0o3100: 0o101 << 29}
+    m = _ext_run(dict(base_acs), {**base_mem, 0o2002: 0o1000101})
+    assert m.pc == 0o1001, "high bits in the fill make it unequal"
+    m = _ext_run(dict(base_acs), {**base_mem, 0o2002: 0o101})
+    assert m.pc == 0o1002, "a plain 'A' fill is equal"
+
+
+def test_extend_movsrj_into_nothing_skips_and_touches_nothing():
+    """Zero-length destination: MOVSRJ skips with AC and pointer as they
+    were (its surplus source is stepped over by definition); MOVSLJ in the
+    same state does not skip (its source is unmoved)."""
+    acs = {0: 3, 1: _bp7(0o3100), 3: 0, 4: _bp7(0o3200)}
+    mem = {0o2000: (0o17 << 27) | 0o3000, 0o3100: 0o101102103 << 15}
+    m = _ext_run(dict(acs), dict(mem))
+    assert m.pc == 0o1002 and m.ac[0] == 3 and m.ac[1] == _bp7(0o3100)
+    mem[0o2000] = (0o16 << 27) | 0o3000
+    m = _ext_run(dict(acs), dict(mem))
+    assert m.pc == 0o1001 and m.ac[0] == 3
+
+
+@pytest.mark.parametrize(
+    "hi,lo,count,want_ac3",
+    (
+        (0, 12345, 3, 0o200000000003),  # N set, count kept
+        (0o777777777777, ((-12345) & ((1 << 35) - 1)) | (1 << 35), 3, 0o300000000003),  # N and M
+        (0, 0, 0, 0),  # zero into no room: nothing to say
+    ),
+)
+def test_extend_cvtbd_that_will_not_fit_still_sets_n_and_m(hi, lo, count, want_ac3):
+    acs = {0: hi, 1: lo, 3: count, 4: _bp7(0o3200)}
+    mem = {0o2000: (0o12 << 27) | 0o60, 0o2001: 0o40}
+    m = _ext_run(acs, mem)
+    assert m.pc == 0o1001, "no skip"
+    assert m.ac[3] == want_ac3
+    assert (m.ac[0], m.ac[1], m.ac[4]) == (hi, lo, _bp7(0o3200)), "number and pointer untouched"
+    assert m.rd(0o3200) == 0, "nothing printed"
+
+
+def test_extend_movst_skip_reads_the_length_not_the_flags():
+    """MOVST into a zero-length destination: skip iff the SOURCE count is
+    zero -- an S flag already set in AC does not veto it."""
+    acs = {0: 0o400000000000, 1: _bp7(0o3100), 3: 0, 4: _bp7(0o3200)}
+    mem = {0o2000: (0o15 << 27) | 0o3000}
+    m = _ext_run(dict(acs), dict(mem))
+    assert m.pc == 0o1002 and m.ac[0] == 0o400000000000
+    acs[0] = 0o400000000002
+    mem[0o3100] = 0o101102 << 22
+    m = _ext_run(dict(acs), dict(mem))
+    assert m.pc == 0o1001 and m.ac[0] == 0o400000000002
+
+
+# The G CONVERSIONS KLH10 executes, pinned from it (xop, {AC, AC+1}, region
+# words, (AC, AC+1) after).  GFIX/GFIXR/DGFIX/DGFIXR are absent on purpose:
+# KLH10 keeps them under `#if 0` ("currently simulated in T10+T20 monitors"),
+# as the real KL did, so they have no oracle to pin from.
+_GCVT_CASES = (
+    # GSNGL: two that store an F, one whose G is outside F's range -- AC untouched
+    (
+        0o21,
+        {0: 0o5, 1: 0o441100003100},
+        {0o2000: 0o21000003000, 0o3000: 0o606615100010, 0o3001: 0o400007305072},
+        (0o666151000100, 0o441100003100),
+    ),
+    (
+        0o21,
+        {0: 0o5, 1: 0o440700003100},
+        {0o2000: 0o21000003000, 0o3000: 0o203770000011, 0o3001: 0o6563600011},
+        (0o237700000110, 0o440700003100),
+    ),
+    (
+        0o21,
+        {0: 0o3, 1: 0o440700003100},
+        {0o2000: 0o21000003000, 0o3000: 0o503324005360, 0o3001: 0o507711006751},
+        (0o000000000003, 0o440700003100),
+    ),
+    # GDBLE: F at E1 -> G in AC,AC+1
+    (
+        0o22,
+        {0: 0o4, 1: 0o440700003100},
+        {0o2000: 0o22000003000, 0o3000: 0o102561000006, 0o3001: 0o400002003761},
+        (0o170256100000, 0o300000000000),
+    ),
+    (
+        0o22,
+        {0: 0o6, 1: 0o441100003100},
+        {0o2000: 0o22000003000, 0o3000: 0o607315, 0o3001: 0o4000004},
+        (0o156760731500, 0o000000000000),
+    ),
+    # DGFLTR: double fixed at E1,E1+1 -> G, rounded
+    (
+        0o27,
+        {0: 0o0, 1: 0o441000003100},
+        {0o2000: 0o27000003000, 0o3000: 0o700001000010, 0o3001: 0o400002400001},
+        (0o567300001000, 0o004000002400),
+    ),
+    (
+        0o27,
+        {0: 0o1, 1: 0o440700003100},
+        {0o2000: 0o27000003000, 0o3000: 0o700010700011, 0o3001: 0o500004007665},
+        (0o567300010700, 0o004500004010),
+    ),
+    # GFLTR: single fixed at E1 -> G
+    (
+        0o30,
+        {0: 0o4, 1: 0o440700003100},
+        {0o2000: 0o30000003000, 0o3000: 0o400004600005, 0o3001: 0o707045400002},
+        (0o573400001140, 0o000500000000),
+    ),
+    (
+        0o30,
+        {0: 0o1, 1: 0o440700003100},
+        {0o2000: 0o30000003000, 0o3000: 0o200005600003, 0o3001: 0o405124201255},
+        (0o204340001340, 0o000300000000),
+    ),
+    # GFSC: scale the G in AC,AC+1 by E1 (11-bit, sign in bit 7)
+    (
+        0o31,
+        {0: 0o576605265515, 1: 0o603714357440},
+        {0o2000: 0o31000003331, 0o3000: 0o200400006, 0o3001: 0o544001773},
+        (0o643505265515, 0o203714357440),
+    ),
+    (
+        0o31,
+        {0: 0o577131376073, 1: 0o655537367172},
+        {0o2000: 0o31000002163, 0o3000: 0o2100004, 0o3001: 0o301071700011},
+        (0o760631376073, 0o255537367172),
+    ),
+)
+
+
+@pytest.mark.parametrize("xop,acs,mem,want", _GCVT_CASES)
+def test_extend_g_conversions_match_klh10(xop, acs, mem, want):
+    m = _ext_run(dict(acs), dict(mem))
+    assert (m.ac[0], m.ac[1]) == want
+    assert m.pc == 0o1001, "the conversions never skip"
+
+
 def test_extend_refuses_a_nonzero_ac_field_in_e0():
     """E0's AC field must be zero; an unassigned xop is an MUUO too."""
     from pymdl.pdp10 import UnimplementedInstruction
@@ -2837,21 +3016,262 @@ def test_fdv_matches_the_kl10(op, acw, memw, want, why):
     assert (m.f_arov, m.f_nodiv) == (0, 0), "no flags on any of these"
 
 
-def test_fdv_zero_dividend_stores_nothing():
-    """A zero-fraction dividend ends the instruction: no store, no flags.
-    Distinct from the divide check, which stores nothing WITH three flags.
+# -- program flags, pinned from KLH10 (2026-08-28) ---------------------------
+#
+# The first flags differential ever run (tools/kl10_difftest.py flags_group;
+# every earlier one compared values only).  Each row is a measured KLH10
+# console answer.
 
-    THE DIVIDEND IS A ZERO FRACTION UNDER JUNK EXPONENT BITS, not plain zero,
-    and that is the assertion's teeth: with AC = 0, "stored nothing" and
-    "stored the quotient 0" are the same observation -- the no-store class of
-    the 1.5/1.0 trap, named by the apsim session: a no-change assertion passes
-    trivially whenever the operation would have produced what is already
-    there.  123000000000 is a value no division can produce here (its
-    fraction is zero), so it survives ONLY if nothing was stored.  Measured
-    on the pdp10-kl build: the AC comes back 123000000000 exactly.
+
+def _flag_run(inst, acs, flags=0):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=4)
+    m.flags_unpack(flags)
+    for i, v in acs.items():
+        m.ac[i] = v
+    m.core[0o1000] = inst
+    m.pc = 0o1000
+    m.step()
+    return m
+
+
+def test_carry_flags_are_sticky():
+    """An instruction can SET a carry flag; only JFCL/JRSTF clear one.  An
+    ADD with no carries used to erase what an earlier ADD had left."""
+    m = _flag_run((0o271 << 27) | (3 << 23) | 1, {3: 5}, flags=0o100000)  # CRY1 in
+    assert (m.f_cry0, m.f_cry1) == (0, 1), "the carry-free ADD keeps CRY1"
+
+
+def test_shift_count_is_nine_bit_twos_complement():
+    """E=400000 (negative, low byte zero) is -256, not zero: ASH clears a
+    positive accumulator, ROT turns -256 into a right-rotate by 4."""
+    m = _flag_run((0o240 << 27) | (3 << 23) | 0o400000, {3: 1})
+    assert m.ac[3] == 0, "ASH by -256"
+    m = _flag_run((0o241 << 27) | (3 << 23) | 0o777400, {3: 0o232740706440})
+    assert m.ac[3] == 0o011536034322, "ROT by -256 is a right-rotate by 4"
+
+
+def test_push_stores_before_the_pointer_writes_back():
+    m = _flag_run((0o261 << 27) | (3 << 23) | 0o2000, {3: 2})
+    assert m.ac[3] == 0o000001000003, "the pointer wins the collision"
+
+
+def test_pushdown_overflow_raises_trap2_not_arov():
+    m = _flag_run((0o261 << 27) | (3 << 23) | 0o2000, {3: 0o777777002000})
+    assert (m.f_arov, m.f_trap2) == (0, 1)
+    assert m.flags_pack() & 0o400400 == 0o000400, "TRP2 in the PC word, AROV out"
+
+
+def test_movn_family_flags():
+    """MOVN negates the way SUB subtracts, flags included; MOVM only when it
+    actually negates."""
+    m = _flag_run((0o211 << 27) | (3 << 23) | 0, {3: 0o123})  # MOVNI 3,0
+    assert (m.f_cry0, m.f_cry1, m.f_arov) == (1, 1, 0)
+    m = _flag_run((0o215 << 27) | (3 << 23) | 0, {3: 0o123})  # MOVMI 3,0
+    assert (m.f_cry0, m.f_cry1, m.f_arov) == (0, 0, 0), "magnitude of 0 negates nothing"
+
+
+def test_movn_minimum_overflows():
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=4)
+    m.ac[3] = 0
+    m.core[0o2000] = 0o400000000000
+    m.core[0o1000] = (0o210 << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert m.ac[3] == 0o400000000000
+    assert (m.f_arov, m.f_cry1, m.f_cry0, m.f_trap1) == (1, 1, 0, 1)
+
+
+def test_fdv_negative_quotient_is_the_floor():
+    """The PRM's Note to FDV (p. 2-23), KLX microcode edit 37: the truncated
+    negative quotient is the HIGH-ORDER PART OF THE INFINITE-PRECISION
+    QUOTIENT -- the ones' complement of the magnitude when a remainder
+    exists.  kx10's KL arm negates first (the KA/KI rule), so pdp10-kl
+    agreed with the old code one ulp toward zero; KLH10 and the exact
+    arithmetic both answer the floor."""
+    m = _fdv_run(0o170, 0o547066753024, 0o223432533754)
+    assert m.ac[3] == 0o571142060535
+    m = _fdv_run(0o174, 0o153434131445, 0o627113434264)  # FDVR: round, then negate
+    assert m.ac[3] == 0o574262502416
+
+
+def test_fsc_of_the_sign_only_word():
+    """400000000000 scales as -0.5 x 2^(256+count-128), exponent mod 256,
+    AROV+FOV for every non-negative count.  Probed on KLH10."""
+    for e, want, wf in (
+        (0, 0o777400000000, 1),
+        (0o777775, 0o402400000000, 0),
+        (0o777700, 0o477400000000, 0),
+        (0o400000, 0o777400000000, 0),
+    ):
+        m = _flag_run((0o132 << 27) | (3 << 23) | e, {3: 0o400000000000})
+        assert (m.ac[3], m.f_arov) == (want, wf), "count %o" % e
+
+
+def test_dmul_zero_has_no_sign():
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=4)
+    m.ac[3] = m.ac[4] = 0
+    m.core[0o2000], m.core[0o2001] = 0o773630374541, 0o377777777777
+    m.core[0o1000] = (0o116 << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert [m.ac[i] for i in (3, 4, 5, 6)] == [0, 0, 0, 0]
+
+
+def test_adjbp_preserves_the_alignment_class():
+    """ADJBP's ladder is res, res+S, ... with res = P mod S -- the pointer's
+    own residue, not a right-edge anchor.  KLH10 42-cell table, S=9/S=8."""
+    from pymdl.pdp10 import Machine
+
+    # P=17 S=8, adjust by 36 = 9 whole words: same rung, nine words on
+    m = Machine(budget=4)
+    m.ac[3] = 0o44
+    m.core[0o2000] = (17 << 30) | (8 << 24) | 0o2001
+    m.core[0o1000] = (0o133 << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert m.ac[3] == (17 << 30) | (8 << 24) | 0o2012, "P stays 17, not re-anchored to 20"
+    # overhanging P: one byte BEFORE the word's ladder
+    m = Machine(budget=4)
+    m.ac[3] = 0
+    m.core[0o2000] = (35 << 30) | (9 << 24) | 0o2001
+    m.core[0o1000] = (0o133 << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert m.ac[3] == (8 << 30) | (9 << 24) | 0o2000, "adjust-by-zero normalizes 35@X to 8@X-1"
+    # capacity zero: AROV + NODIV + TRAP1, nothing stored
+    m = Machine(budget=4)
+    m.ac[3] = 1
+    m.core[0o2000] = (18 << 30) | (36 << 24) | 0o2001
+    m.core[0o1000] = (0o133 << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    assert m.ac[3] == 1 and (m.f_arov, m.f_nodiv, m.f_trap1) == (1, 1, 1)
+
+
+# -- the KA10 model, pinned from pdp10-ka (2026-08-28) -----------------------
+#
+# The same flags differential run against the KA build; every row is a
+# measured pdp10-ka console answer (tools/kl10_difftest.py ka_flags_group).
+
+
+def _ka_run(inst, acs, mem=(), flags=0, steps=1):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=steps + 2)
+    m.cpu_ka = True
+    m.flags_unpack(flags)
+    for i, v in acs.items():
+        m.ac[i] = v
+    for a, v in dict(mem).items():
+        m.core[a] = v
+    m.core[0o1000] = inst
+    m.pc = 0o1000
+    for _ in range(steps):
+        m.step()
+    return m
+
+
+def test_ka_multiply_is_not_commutative_around_the_minimum():
+    """The KA multiply runs magnitudes through a shift-add mill with the
+    sign in a flip-flop, and -2^35 cannot be negated: a -2^35 in the AC
+    flips the sign flag ONCE MORE.  pdp10-ka: IMUL of -2^35(AC) by 3 is 0,
+    of 3(AC) by -2^35 is 400000000000."""
+    m = _ka_run((0o220 << 27) | (3 << 23) | 0o2000, {3: 0o400000000000}, {0o2000: 3})
+    assert m.ac[3] == 0
+    m = _ka_run((0o220 << 27) | (3 << 23) | 0o2000, {3: 3}, {0o2000: 0o400000000000})
+    assert m.ac[3] == 0o400000000000
+    m = _ka_run((0o220 << 27) | (3 << 23) | 0o2000, {3: 0o777777}, {0o2000: 0o777777})
+    assert m.ac[3] == 0o377776000001 and m.f_arov == 1, "in-range overflow is double-format"
+
+
+def test_ka_stack_pointers_carry_between_halves():
+    """POP with 200000,,0: the KA subtracts one 36-bit 1,,1, so the borrow
+    crosses into the left half -- 177776,,777777.  KI and later go per-half."""
+    m = _ka_run((0o262 << 27) | (3 << 23) | 0o2000, {3: 0o200000000000}, {0o2000: 0})
+    assert m.ac[3] == 0o177776777777
+    m = _ka_run((0o262 << 27) | (3 << 23) | 0o2000, {3: 0o200000000000}, {0o2000: 0}, steps=1)
+    m2 = _flag_run((0o262 << 27) | (3 << 23) | 0o2000, {3: 0o200000000000})
+    assert m2.ac[3] == 0o177777777777, "the KL stays per-half"
+
+
+def test_ka_blt_leaves_the_accumulator():
+    acs = {3: (0o2000 << 18) | 0o2004}
+    mem = {0o2000: 1, 0o2001: 2, 0o2004: 0, 0o2005: 0}
+    m = _ka_run((0o251 << 27) | (3 << 23) | 0o2005, dict(acs), mem)
+    assert m.rd(0o2004) == 1 and m.rd(0o2005) == 2
+    assert m.ac[3] == (0o2000 << 18) | 0o2004, "the KA leaves the pointer as it was"
+
+
+def test_ka_133_is_ibp_for_every_ac_field():
+    bp = (17 << 30) | (8 << 24) | 0o2001
+    m = _ka_run((0o133 << 27) | (3 << 23) | 0o2000, {3: 0o44}, {0o2000: bp})
+    assert m.ac[3] == 0o44, "no ADJBP on a KA10"
+    assert m.rd(0o2000) == (9 << 30) | (8 << 24) | 0o2001, "the pointer in memory stepped"
+
+
+def test_ka_shift_count_reads_sign_plus_magnitude():
+    """E=777400 (negative, zero low byte) is a count of ZERO on the KA where
+    the KL shifts by -256 -- each model pinned to its own oracle."""
+    m = _ka_run((0o240 << 27) | (3 << 23) | 0o777400, {3: 0o232740706440})
+    assert m.ac[3] == 0o232740706440, "the KA does not move"
+    m = _flag_run((0o240 << 27) | (3 << 23) | 0o777400, {3: 1})
+    assert m.ac[3] == 0, "the KL shifts clear"
+
+
+def test_ka_fdv_truncates_toward_zero():
+    """The PRM Note's other half: on KA and KI the negative quotient is
+    ALWAYS the two's complement.  pdp10-ka, normalized draw."""
+    m = _ka_run((0o170 << 27) | (3 << 23) | 0o2000, {3: 0o563166757703}, {0o2000: 0o203522235267})
+    assert m.ac[3] == 0o565326455760, "toward zero; the KL floors to ...757"
+
+
+def test_jrstf_restores_from_the_address_chain():
+    """JRSTF's flags come from the LAST word of the effective-address
+    calculation -- the indirect word, else the index register -- not C(E).
+    pymdl read C(E), so `JRSTF @777' restored flags from wherever 777
+    pointed; every KA differential row differed at once until fixed."""
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=4)
+    m.core[0o777] = (0o340000 << 18) | 0o1001
+    m.core[0o1000] = (0o254 << 27) | (2 << 23) | (1 << 22) | 0o777  # JRSTF @777
+    m.pc = 0o1000
+    m.step()
+    assert m.pc == 0o1001 and m.flags_pack() & 0o760140 == 0o340000
+    m = Machine(budget=4)
+    m.ac[7] = 0o140000 << 18
+    m.core[0o1000] = (0o254 << 27) | (2 << 23) | (7 << 18) | 0o1001  # JRSTF 1001(7)
+    m.pc = 0o1000
+    m.step()
+    assert m.flags_pack() & 0o760140 == 0o140000, "no indirection: the index register"
+
+
+def test_ka_pc_words_carry_no_trap_bits():
+    m = _ka_run((0o270 << 27) | (3 << 23) | 0o2000, {3: 0o377777777777}, {0o2000: 1})
+    assert m.f_arov == 1 and m.f_trap1 == 1
+    assert m.flags_pack() & 0o600 == 0, "TRP1/TRP2 exist only from the KI on"
+
+
+def test_fdv_zero_fraction_dividend_stores_zero():
+    """A zero-fraction dividend divides to the quotient ZERO and stores it,
+    junk exponent bits and all; no flags.  Distinct from the divide check,
+    which stores nothing WITH three flags.
+
+    THE ORACLES SPLIT HERE: pdp10-kl stores nothing (the junk word survives,
+    measured), KLH10 stores 0 (measured, 2026-08-28), and no document speaks.
+    KLH10 wins the tie as the build whose FDV carries the PRM 2-23 Note and
+    microcode edit 37 -- and the junk exponent keeps the assertion's teeth
+    either way: 123000000000 in, so a surviving junk word or a stored 0 are
+    distinguishable observations.
     """
     m = _fdv_run(0o170, 0o123000000000, 0o202400000000)
-    assert m.ac[3] == 0o123000000000, "the junk dividend survives untouched"
+    assert m.ac[3] == 0, "the quotient zero IS stored"
     assert (m.f_arov, m.f_fov, m.f_nodiv) == (0, 0, 0)
     m0 = _fdv_run(0o170, 0, 0o202400000000)  # plain zero: same path
     assert m0.ac[3] == 0 and m0.f_arov == 0

@@ -203,10 +203,10 @@ def _fp_pack(neg, exp, mag, rnd, m=None):
     if m is not None:
         if exp > 0o377:
             m.f_fov = 1
-            m.f_arov = 1
+            m.f_arov = m.f_trap1 = 1
         elif exp < 0:
             m.f_fov = 1
-            m.f_arov = 1
+            m.f_arov = m.f_trap1 = 1
             m.f_fxu = 1
     exp &= 0o377
     w = ((exp & 0o377) << _FP_FBITS) | ((mag >> _FP_GUARD) & ((1 << _FP_FBITS) - 1))
@@ -543,13 +543,31 @@ def _kl_dfdv(mach, ahi, alo, mhi, mlo):
 # the high word, 35 in the low.  Unlike the D instructions the G arithmetic
 # ROUNDS, to nearest with ties away from zero.
 #
-# STATUS, stated bluntly because nothing here can state it for us: NO oracle.
-# G was pure microcode on the model B (the fix instructions were not even
-# that -- the TOPS-10/20 monitors simulated them), no simulator in reach
-# implements it, and the SIMH this project's differentials run has no G.  Both
-# this and apsim follow the Processor Reference Manual and KLH10's empirical
-# notes, apsim marks its own copy unvalidated, and agreement between us is
-# agreement about a reading of the manual.  This also means _gfp_add keeps
+# STATUS OF THE SINGLE/DOUBLE FP PORTS (the _kl_* routines above): values
+# validated against pdp10-kl, values AND FLAGS against KLH10 for normalized
+# operands (tools/kl10_difftest.py flags_group; the flags had never been
+# compared against anything before 2026-08-28).  On UNNORMALIZED operands
+# kx10 and KLH10 disagree with each other in FAD/FSB/FDVR/DFMP/DFDV/UFA;
+# these ports follow kx10 except where a document picked a side -- the FDV
+# family's negative-quotient rule (the PRM 2-23 Note, KLX edit 37) and FSC's
+# sign-only operand are KLH10's, see those sites.  Era MDL cannot make an
+# unnormalized float through the FP instructions, so the open conflict is
+# outside every reachable program's domain.
+#
+# STATUS OF G: VALIDATED AGAINST KLH10, zero divergence on all four operations
+# with tiny, negative and close-exponent operands drawn deliberately
+# (tools/kl10_difftest.py g_group; the console-driven harness, build notes
+# there).  This block said "no oracle anywhere" for months; a source check
+# (2026-08-28) found KLH10 implements GFAD/GFSB/GFMP/GFDV for the KL series
+# (GFIX/GFLTR left to the monitors, exactly the history), it built in an
+# hour, and its first sweep found FOUR defects both emulators had agreed on:
+# the D-format gap bit alive in the G copy, a multiply that discarded 27
+# low bits before normalising, a divide without the KL's chop/refuse/
+# store-zero rules, and GF_DPOSSETUP's left-half-only carry test -- see the
+# notes at each site.  kx10's KL build MUUOs the G arithmetic, so pdp10-kl
+# is NOT an oracle here.  KLH10's author calls the KL's handling of
+# unnormalised G operands "miserable lossage" and emulates it; that is what
+# this now matches.  This also means _gfp_add keeps
 # MAGNITUDE alignment even though the D unit was measured to floor the signed
 # sum (_dfp_add): the borrow rule was MEASURED there and is unmeasurable here,
 # and both emulators would rather share a stated reading than diverge over an
@@ -591,14 +609,22 @@ def _gfp_pack(neg, exp, mag, m=None, rnd=True):
             exp += 1
     if exp > _GFP_EMAX or exp < 0:
         if m is not None:
-            m.f_fov = m.f_arov = 1
+            m.f_fov = m.f_arov = m.f_trap1 = 1
             if exp < 0:
                 m.f_fxu = 1
         exp &= _GFP_EMAX  # the field wraps, as the other formats' do
     f = mag >> _GFP_GUARD
     all_ = ((exp & _GFP_EMAX) << 60) | (((f >> 35) & _GFP_HIF) << 36) | (f & _DW_MAG)
     if neg:
-        all_ = (~all_ + 1) & _DFP_M72
+        # BIT 35 OF THE PAIR IS A GAP HERE TOO -- the same defect _dfp_pack
+        # had, found the same way one format over: negating all 72 bits sets
+        # the low word's sign position as a two's-complement artifact, and
+        # the first real G oracle (KLH10, the first thing G was ever diffed
+        # against) answered every negative-result case one bit apart, always
+        # bit 35 of the low word.  apsim shares the defect, which is why the
+        # emulator-vs-emulator sweep was clean: both derived from the same
+        # reading, and agreement between derivations is not correctness.
+        all_ = ((~all_ + 1) & _DFP_M72) & ~(1 << 35)
     return (all_ >> 36) & W36, all_ & W36
 
 
@@ -621,28 +647,110 @@ def _gfp_add(a, b, sub, m=None):
     return _gfp_pack(t < 0, e, -t if t < 0 else t, m)
 
 
-def _gfp_mul(a, b, m=None):
-    an, ae, af = a
-    bn, be, bf = b
-    if af == 0 or bf == 0:
+def _gfp_mul(m, ahi, alo, bhi, blo):
+    """GFMP at the word level: KLH10's operand setup (see _gf_possetup), the
+    FULL product handed to the pack so unnormalised operands lose nothing,
+    and the exponent compensated DOWN by 27 for the unshifted product.
+    Getting that compensation took three oracle-graded tries: +27 was 54 too
+    high, none was 27 too high -- the sign of a compensation is exactly what
+    a prose-derived identity gets backwards."""
+    sa, ea, amag = _gf_possetup(ahi, alo)
+    sb, eb, bmag = _gf_possetup(bhi, blo)
+    if amag == 0 or bmag == 0:
         return 0, 0
-    p = (af * bf) >> (_GFP_FBITS - _GFP_GUARD)
-    return _gfp_pack(an != bn, ae + be - _GFP_BIAS, p, m)
+    return _gfp_pack(sa != sb, ea + eb - _GFP_BIAS - (_GFP_FBITS - _GFP_GUARD), amag * bmag, m)
 
 
-def _gfp_div(a, b, m=None):
-    """GFDV -- or None for a divide check, the same rule as every other
-    divide in this file: a dividend fraction at least twice the divisor's."""
-    an, ae, af = a
-    bn, be, bf = b
-    if bf == 0 or af >= 2 * bf:
-        if m is not None:
-            m.f_fov = m.f_arov = m.f_nodiv = 1
+def _gf_possetup(hi, lo):
+    """(sign, exp, magnitude) for a G operand, KLH10's GF_DPOSSETUP.
+
+    The negative path is NOT a plain pair-negate: the exponent is read as the
+    ONES-COMPLEMENT of the field, the sign is propagated THROUGH the
+    sign+exponent bits before the 72-bit negate (so the borrow ripples
+    correctly out of the fraction), and a negate that carries clear out of
+    the fraction bumps the exponent and reseats the top fraction bit.  A
+    tuple unpack that negates the pair and then reads fields got every
+    normalised case right and the unnormalised-negative corner wrong -- the
+    last 3-of-30 in both multiply and divide were all this path.
+    """
+    expf = (hi >> 24) & 0o7777
+    if expf & 0o4000:
+        exp = (expf ^ 0o7777) & 0o3777
+        hi |= 0o7777 << 24
+        v = (~((hi << 36) | lo) + 1) & _DFP_M72
+        hi, lo = (v >> 36) & W36, v & W36
+        # THE CARRY-OUT TEST LOOKS ONLY AT THE LEFT HALF'S FRACTION BITS
+        # (B12-B17), and the fixup REPLACES the left half with B12 while the
+        # right half rides along untouched (op10m_tlnn(GFFMASK) / LHSET).
+        # For a deeply unnormalised negative -- magnitude too small to reach
+        # the left half -- that reads as a false carry: exponent bumped, top
+        # fraction bit forced, low pattern preserved.  Bisecting a failing
+        # GFMP case found exactly that shape in KLH10's answer (0.5 x B came
+        # back as B's own fraction bits with the exponent moved), and this
+        # line is why.  Kept as the oracle has it: KLH10 is the reference of
+        # record for G, and its author's comments say the KL's own handling
+        # of unnormalised G operands is "miserable lossage" being emulated.
+        if (hi & (0o77 << 18)) == 0:
+            exp += 1
+            hi = (hi & 0o777777) | (1 << 23)
+        sign = True
+    else:
+        exp = expf
+        sign = False
+    return sign, exp, ((hi & ((1 << 24) - 1)) << 35) | (lo & ((1 << 35) - 1))
+
+
+def _gfp_div(m, ahi, alo, bhi, blo):
+    """GFDV at the word level, following KLH10's op10gfdv (the first G
+    oracle), whose KL quirks a tuple-unpacking version cannot express:
+
+    * the dividend's exponent bits are CHOPPED after negation, so an
+      unnormalised negative like 777000,,0 contributes NO fraction bits;
+    * a dividend still negative after the pair-negate (sign-only patterns)
+      is a No Divide, not a value;
+    * a zero-fraction dividend STORES ZERO (unlike the single FDV, where it
+      stores nothing);
+    * the divide check is the pre-multiply shape: double the divisor once,
+      and only a dividend still >= it refuses;
+    * the quotient is normalised GENERALLY afterwards, so unnormalised
+      operands lose nothing (3 of 25 mixed draws differed until this).
+
+    Returns (hi, lo), or None for No Divide -- the reference "returns the
+    original operand", which for these SAC-only opcodes is observably a
+    no-store."""
+
+    def dmovn(hi, lo):
+        v = (~((hi << 36) | lo) + 1) & _DFP_M72
+        return (v >> 36) & W36, v & ~(1 << 35) & W36
+
+    sign, expb, bmag = _gf_possetup(bhi, blo)
+    if bmag == 0:
+        m.f_arov = m.f_fov = m.f_nodiv = 1
         return None
-    if af == 0:
+    if ahi >> 35:
+        ahi, alo = dmovn(ahi, alo)
+        if ahi >> 35:  # still negative: the KL refuses
+            m.f_arov = m.f_fov = m.f_nodiv = 1
+            return None
+        sign = not sign
+    expa = (ahi >> 24) & 0o3777
+    amag = ((ahi & ((1 << 24) - 1)) << 35) | (alo & ((1 << 35) - 1))
+    if amag == 0:
+        return 0, 0  # no fraction bits: a STORED zero
+    exp = expa + _GFP_BIAS - expb
+    if amag >= bmag:
+        bmag <<= 1
+        exp += 1
+        if amag >= bmag:
+            m.f_arov = m.f_fov = m.f_nodiv = 1
+            return None
+    q = (amag << 60) // bmag
+    # no exp -= 1: KLH10's --exp compensates for ITS 61-step quotient sitting
+    # one bit wider than this floor division's -- copying the adjustment
+    # without the extra bit moved every quotient one exponent (27 of 30)
+    if q == 0:
         return 0, 0
-    q = ((af << 60) // bf) << (_GFP_FBITS + _GFP_GUARD - 60)
-    return _gfp_pack(an != bn, ae - be + _GFP_BIAS, q, m)
+    return _gfp_pack(sign, exp, q << (_GFP_GUARD - 1), m)
 
 
 def _gfp_fix(hi, lo, roundpos, dbl):
@@ -691,6 +799,13 @@ def _fp_fix(w, roundpos):
     first implementation had that wrong and SIMH caught it; the edge is
     oracle-checked there, which is why it is written out rather than inferred.)
     """
+    if w == 0o400000000000:
+        # The self-negating word: bits 1-8 are 0, and a NEGATIVE float's
+        # exponent is their ones' complement -- 255, a magnitude far past
+        # 2^35.  Unpacking through negation reads it as zero instead (the
+        # negation is a fixed point).  KLH10: AC untouched, AROV, for FIX
+        # and FIXR both (2026-08-28).
+        return None
     neg, exp, frac = _fp_unpack(w)
     if frac == 0 and exp == 0:
         return 0
@@ -904,7 +1019,7 @@ def _kl_fp1(m, op, acw, memw):
         ar = mq = 0
         sc = 0
     if sc & 0o400:
-        m.f_arov = m.f_fov = 1
+        m.f_arov = m.f_fov = m.f_trap1 = 1
         if sc & RSIGN:
             m.f_fxu = 1
     scad = sc ^ (0o377 if ar & SMASK else 0)
@@ -925,6 +1040,11 @@ def _kl_fp1(m, op, acw, memw):
 
 
 def _kl_fdvl(m, brw, mqw, arw):
+    # ORACLE NOTE (2026-08-28): pdp10-kl, and only pdp10-kl.  KLH10's
+    # FDVL is a synthesis -- op10dfdv plus a KA-format conversion -- whose
+    # "remainder" is not the mathematical remainder; this port's answer
+    # IS dividend - q*divisor exactly (rational-arithmetic check, 20/20),
+    # so the KLH10 divergence there is KLH10's, by construction.
     """FDVL -- the KA/KI/KL register algorithm (kx10_cpu.c case 0171's shared
     arm; only the KS traps it and only the PDP-6 has a different one).
 
@@ -958,7 +1078,7 @@ def _kl_fdvl(m, brw, mqw, arw):
     ar &= MMASK
     br &= MMASK
     if br >= (ar << 1):  # divide check: three flags, nothing stored
-        m.f_arov = m.f_nodiv = m.f_fov = 1
+        m.f_arov = m.f_nodiv = m.f_fov = m.f_trap1 = 1
         return None
     br = (br << 27) + mq
     ar <<= 27
@@ -996,7 +1116,7 @@ def _kl_fdvl(m, brw, mqw, arw):
         sc = 0
         fe = 0
     if sc & 0o400:
-        m.f_arov = m.f_fov = 1
+        m.f_arov = m.f_fov = m.f_trap1 = 1
         if not fxu_hold:
             m.f_fxu = 1
     scad = sc ^ (0o377 if ar & SMASK else 0)
@@ -1038,19 +1158,25 @@ def _kl_fdv(m, br, ar, rnd):
     has no other door.
     """
     SMASK, MMASK = 1 << 35, (1 << 27) - 1
-    BIT8, BIT9 = 1 << 27, 1 << 26
-    EXPO = 0o377 << 27
+    BIT9 = 1 << 26
     RMASK, RSIGN = (1 << 18) - 1, 1 << 17
     flag1 = False
-    flag3 = 0
     sc = ((0o777 if br & SMASK else 0) ^ (br >> 27)) & 0o777
     scad = ((0o777 if ar & SMASK else 0) ^ (ar >> 27)) & 0o777
-    if (br & MMASK) == 0:
+    if (br & MMASK) == 0 and br != 0:
         if br == SMASK:  # sign-only: defined, a negative power of two
             br = BIT9
             sc -= 1
-        else:
-            return None  # zero-fraction dividend: nothing stored, no flags
+        elif m.cpu_ka:
+            # the KA build stores NOTHING for a zero-fraction dividend, junk
+            # exponent bits and all; the KL (KLH10) stores the quotient 0 --
+            # each model pinned to its own oracle
+            return None
+        # any other zero fraction flows through and stores the quotient 0,
+        # junk exponent bits and all -- KLH10's shape; kx10 stores NOTHING
+        # here and the old pin followed it (the two disagree, undocumented
+        # either way; the emulator with edit 37 and the PRM Note on its
+        # side wins the tie)
     if br & SMASK:
         br = ((br ^ W36) + 1) & W36
         flag1 = True
@@ -1070,41 +1196,58 @@ def _kl_fdv(m, br, ar, rnd):
     ar &= MMASK
     br &= MMASK
     if br >= (ar << 1):  # divide check
-        m.f_arov = m.f_nodiv = m.f_fov = 1
+        m.f_arov = m.f_nodiv = m.f_fov = m.f_trap1 = 1
         return None
-    q = (br << 28) // ar
-    if q != 0:
-        if flag1:
-            q = ((q ^ W36) + 1) & W36
-        q = (q >> 1) | (q & SMASK)
+    # The quotient is developed POSITIVE at full precision and the
+    # normalized 27-bit window is taken from it -- everything below the
+    # window, plus the division remainder, is the remainder for the sign
+    # rule.  (A first port kept kx10's shift sequence with the negate
+    # removed and LOST the lowest true bit whenever the quotient needed a
+    # left normalize: two right-shifts dropped it and the normalize injected
+    # a zero, one ulp against KLH10 on a fifth of normalized divides.)
+    #
+    # The sign lands at the very end, by the rule in the Processor
+    # Reference Manual's Note to FDV (p. 2-23): on a KL (and KS) a negative
+    # quotient with a NONZERO remainder is the ONES' complement of the
+    # magnitude -- the high-order part of the infinite-precision quotient,
+    # exactly as KLX microcode edit 37 words it -- and the two's complement
+    # only when the division was exact.  On a KA or KI it is always the
+    # two's complement.  kx10's KL arm negates FIRST and shifts after,
+    # which is the KA/KI rule: pdp10-kl agreed with pymdl here because
+    # both were wrong the same way, one ulp toward zero on most negative
+    # quotients (KLH10 flags differential + the microcode revision history,
+    # 2026-08-28).  FDVR rounds the MAGNITUDE half-up and takes the two's
+    # complement always.
+    qfull, remainder = divmod(br << 60, ar)
+    if qfull != 0:
+        t = qfull.bit_length() - 1
         if rnd:
-            q += 1
-            flag3 = q & 1
-        q = (q >> 1) | (q & SMASK)
-        # left-normalize; the round's lost low bit rides back in ONCE
-        while q and (bool(q & SMASK) == bool(q & BIT8) == bool(q & BIT9)):
-            q = (q << 1) | flag3
-            flag3 = 0
-            sc -= 1
-        q &= W36
-        if q == (SMASK | EXPO):  # special minus case
-            q = (q >> 1) | (q & SMASK)
-            sc += 1
-        q &= SMASK | MMASK
-    elif flag1:
-        # a negative quotient that divided to zero is the smallest negative
-        q = SMASK | BIT9
-        sc += 1
-        flag1 = False
+            q = (qfull >> (t - 26)) + ((qfull >> (t - 27)) & 1)
+            if q >> 27:  # rounding carried past the top: renormalize down
+                q >>= 1
+                t += 1
+        else:
+            q = qfull >> (t - 26)
+            remainder |= qfull & ((1 << (t - 26)) - 1)
+        sc += t - 60
     else:
         q = 0
         sc = 0
+        flag1 = False
     if sc & 0o400:
-        m.f_arov = m.f_fov = 1
+        m.f_arov = m.f_fov = m.f_trap1 = 1
         if sc & RSIGN:
             m.f_fxu = 1
-    scad = sc ^ (0o377 if q & SMASK else 0)
-    q |= (scad & 0o377) << 27
+    q |= (sc & 0o377) << 27
+    if flag1 and q:
+        if rnd or remainder == 0 or m.cpu_ka:
+            # two's complement -- FDVR always, an exact division always, and
+            # the KA ALWAYS: the Note's own sentence is "on KA+KI it is
+            # always the two's complement", and pdp10-ka answers toward zero
+            # on every normalized negative draw (7/12 differed until gated)
+            q = ((q ^ W36) + 1) & W36
+        else:
+            q = q ^ W36  # ones' complement: the floor, per the Note (KL, KS)
     return q & W36
 
 
@@ -1131,6 +1274,8 @@ _FL_USER = 0o010000
 # positions: NODIV 000040, TRP2 000400).  TRP1/TRP2 are not modelled here.
 _FL_NODIV = 0o000040
 _FL_FXU = 0o000100
+_FL_TRP1 = 0o000200  # arithmetic overflow trap request: set WITH AROV
+_FL_TRP2 = 0o000400  # pushdown overflow trap request -- NOT AROV (KLH10)
 
 
 class Machine:
@@ -1143,6 +1288,8 @@ class Machine:
         # or reads them.
         self.f_arov = self.f_cry0 = self.f_cry1 = 0
         self.f_fov = self.f_fpd = self.f_nodiv = self.f_fxu = 0
+        self.f_trap1 = self.f_trap2 = 0
+        self._irw = 0
         # WHICH PROCESSOR THIS IS, and the default is load-bearing rather
         # than arbitrary: a KL10, the machine the era compiler's output was
         # built for.  The per-model differences are real -- POP into its own
@@ -1154,6 +1301,19 @@ class Machine:
         # pdp10-kl build EXECUTES them, and the trap note is the KS10's.
         # Refusing what the modelled machine refuses still matters; the list
         # of what it refuses has to come from measurement, not comments.
+        #
+        # THE KA MODEL HAS ITS OWN FLAGS DIFFERENTIAL since 2026-08-28
+        # (tools/kl10_difftest.py ka_flags_group, against a pdp10-ka build),
+        # which split eight more behaviours by model or fixed them outright:
+        # JRSTF/JEN restore from the address chain (a pymdl defect on both
+        # models); the KA multiply mill and its -2^35 non-commutativity; the
+        # KA's full-word 1,,1 stack step with the carry between halves; BLT
+        # leaving the accumulator; 133 meaning IBP whatever the AC field;
+        # sign-plus-magnitude shift counts; FDV negative quotients toward
+        # zero and no store for a zero-fraction dividend; no trap flags in a
+        # KA PC word.  DFN turned out identical on both models (surgery),
+        # retiring an apsim-derived KA arm.  Each is noted at its site and
+        # pinned in tests/test_pdp10.py.
         self.cpu_ka = False
         self.services = services or {}  # addr -> fn(machine)
         self.uuo = None  # fn(machine, op, ac, e) for opcodes 1-77
@@ -1218,28 +1378,38 @@ class Machine:
             y = w & W18
 
     # -- stacks (both-halves increment, the AOBJN-counter convention) -------
-    @staticmethod
-    def _halves_step(w, d):
-        """Add d to EACH HALF of w independently, truncating each to 18 bits.
+    def _halves_step(self, w, d):
+        """Add d to each half of w -- per-half on the KI and later, ONE
+        36-bit add of d,,d on the KA10, where a carry out of the right half
+        propagates into the left.
 
-        NOT `w + 1,,1` on the whole word: the halves do not carry into one
-        another.  pymdl added to the full word, so a right half of 777777
-        incrementing carried into the left and corrupted the count -- 0o400000
-        ,,0 popped to 377776,,777777 here where the machine gives
-        377777,,777777.  Shared by PUSH, POP, PUSHJ, AOBJP and AOBJN, which is
-        five instructions resting on one question.
-
-        Matched to apsim, which is verified against SIMH and does this
-        consistently across all five; not verified against hardware here.
+        The per-half rule was matched to apsim/SIMH first ("0o400000,,0 pops
+        to 377777,,777777, not 377776,,777777") and is right for the KL; the
+        KA flags differential then showed pdp10-ka answering 177776,,777777
+        for 200000,,0 minus 1,,1 -- the carry DOES propagate there, the
+        documented KA/KI split that era MACRO code leaned on.  Shared by
+        PUSH, POP, PUSHJ, AOBJP and AOBJN: five instructions on one model
+        question, now split by cpu_ka.
         """
+        if self.cpu_ka:
+            return _word(w + d * 0o1000001)
         return _word((((w >> 18) + d) & W18) << 18 | (((w & W18) + d) & W18))
 
     def _push(self, sp_ac, w):
         sp = self._halves_step(self.ac[sp_ac], 1)
-        self.ac[sp_ac] = sp
+        # The store lands BEFORE the pointer writes back: a stack pointer
+        # aimed into the accumulators ends as the POINTER, not the pushed
+        # word -- KLH10 leaves 1,,3 in AC3 after PUSH 3, with 0,,2 there
+        # (flags differential, 2026-08-28).  The old order gave the word.
         self.wr(sp & W18, w)
+        self.ac[sp_ac] = sp
         if (sp >> 18) == 0:
-            self.f_arov = 1  # pushdown list overflow
+            # Pushdown overflow raises the TRAP 2 request and nothing else --
+            # NOT arithmetic overflow.  KLH10: flags stay clear of AROV when
+            # the count crosses zero (flags differential, 2026-08-28); this
+            # set f_arov, so a JSP after a full stack claimed an overflow the
+            # machine never had.
+            self.f_trap2 = 1
 
     def _pop(self, sp_ac):
         sp = self.ac[sp_ac]
@@ -1304,10 +1474,35 @@ class Machine:
         self.pc = (self.pc + 1) & W18
         op = (w >> 27) & 0o777
         ac = (w >> 23) & 0o17
+        self._irw = w  # JRSTF re-walks this word's address chain for flags
         e = self.ea((w >> 22) & 1, (w >> 18) & 0o17, w & W18)
         self.exec_op(op, ac, e)
 
     # -- program flags --------------------------------------------------------
+    def _ea_flags_word(self):
+        """The left half of the LAST word in the effective-address
+        calculation: the final indirect word, else the final index register,
+        else the instruction word itself -- which is where JRSTF (and JEN)
+        find the flags they restore (Processor Reference Manual, JRST).
+
+        pymdl read C(E) instead, so `JRSTF @777' restored the flags from
+        whatever word 777 POINTED AT -- the next instruction, in the KA
+        differential's layout, which is how this surfaced: every KA row
+        differed in the JSP-stored flags word at once (2026-08-28).  The KL
+        flags harness never caught it because its pymdl side preloaded the
+        flags directly instead of executing the JRSTF.
+        """
+        w = self._irw
+        i, x, y = (w >> 22) & 1, (w >> 18) & 0o17, w & W18
+        last = w
+        while i:
+            e = (y + (self.rd(x) if x else 0)) & W18
+            last = self.rd(e)
+            i, x, y = (last >> 22) & 1, (last >> 18) & 0o17, last & W18
+        if x:
+            last = self.rd(x)
+        return (last >> 18) & W18
+
     def flags_pack(self):
         """The flags as the left half of a stored PC word.
 
@@ -1326,6 +1521,10 @@ class Machine:
         ):
             if on:
                 f |= bit
+        if not self.cpu_ka:  # the KA10 has no trap flags in its PC word
+            for bit, on in ((_FL_TRP1, self.f_trap1), (_FL_TRP2, self.f_trap2)):
+                if on:
+                    f |= bit
         return f
 
     def flags_unpack(self, f):
@@ -1337,6 +1536,8 @@ class Machine:
         self.f_fpd = 1 if f & _FL_FPD else 0
         self.f_nodiv = 1 if f & _FL_NODIV else 0
         self.f_fxu = 1 if f & _FL_FXU else 0
+        self.f_trap1 = 1 if f & _FL_TRP1 else 0
+        self.f_trap2 = 1 if f & _FL_TRP2 else 0
 
     def _add36(self, a, b, cin=0):
         """a + b + cin, setting CRY0, CRY1 and AROV.
@@ -1351,9 +1552,14 @@ class Machine:
         sa = 1 if a & (1 << 35) else 0
         sb = 1 if b & (1 << 35) else 0
         cry0 = (sa + sb + cry1) >> 1
-        self.f_cry1, self.f_cry0 = cry1, cry0
+        # The carry flags are STICKY: an instruction can set them and nothing
+        # but JFCL/JRSTF (or a stored-PC restore) clears them.  This assigned
+        # them, so an ADD with no carry erased a CRY1 an earlier one had left
+        # -- the first thing the KLH10 flags differential saw (2026-08-28).
+        self.f_cry1 |= cry1
+        self.f_cry0 |= cry0
         if cry0 != cry1:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
         return (a + b + cin) & W36
 
     def _sub36(self, a, b):
@@ -1427,9 +1633,13 @@ class Machine:
             if fam == 1:
                 return _swap(w)
             if fam == 2:
-                return _word(-_sgn(w))
+                # MOVN negates the way SUB subtracts, flags included: zero
+                # answers CRY0+CRY1, the minimum answers AROV+CRY1 (KLH10
+                # flags differential, 2026-08-28 -- this class set NO flags).
+                return self._neg36(w)
             if fam == 3:
-                return _word(abs(_sgn(w)))
+                # MOVM negates only a negative word, and only then flags
+                return self._neg36(w) if w >> 35 else w
             return w
 
         if var == 0:
@@ -1571,7 +1781,79 @@ class Machine:
         A[ac] = r
         return
 
+    def _ka_mul(self, op, ac, e):
+        """The KA10 multiply, register-level from kx10_cpu.c (case 0220, the
+        KA arms): magnitudes multiplied 18 bits at a time through AR and MQ,
+        the sign in a flip-flop -- and the un-negatable -2^35 goes through
+        the mill AS 400000000000, with the KA's own quirk that a -2^35 in
+        the AC flips the sign flag ONCE MORE (the KS flips only when both
+        operands are -2^35; the KL answers the double-format value).  The
+        result is therefore NOT COMMUTATIVE around -2^35 -- pdp10-ka: IMUL
+        of -2^35 in the AC by 3 answers 0, of 3 in the AC by -2^35 answers
+        400000000000 -- which is the machine being modelled, not an accident
+        kept.  In range, every model agrees.
+        """
+        A = self.ac
+        SMASK, CMASK, RMASK = 1 << 35, (1 << 35) - 1, (1 << 18) - 1
+        ar = (e & W18) if op in (0o221, 0o225) else self.rd(e)
+        br = A[ac]
+        flag3 = 0
+        if ar & SMASK:
+            ar = ((ar ^ W36) + 1) & W36
+            flag3 = 1
+        if br & SMASK:
+            br = ((br ^ W36) + 1) & W36
+            flag3 = 1 - flag3
+        if ar == 0 or br == 0:
+            arh = mq = 0
+            flag3 = 0
+        else:
+            if br == SMASK:  # the KA quirk
+                flag3 = 1 - flag3
+            mq = ar * (br & RMASK)
+            arh = ar * ((br >> 18) & RMASK)
+            mq += (arh & RMASK) << 18
+            arh >>= 18
+            arh = (arh << 1) + (mq >> 35)
+            mq &= CMASK
+        if op < 0o224:  # IMUL family: the low word only
+            if arh > flag3:
+                self.f_arov = self.f_trap1 = 1
+            if flag3:
+                mq = ((mq ^ CMASK) + 1) | SMASK
+            r = mq & W36
+            if op in (0o220, 0o221):
+                A[ac] = r
+            elif op == 0o222:
+                self.wr(e, r)
+            else:
+                self.wr(e, r)
+                A[ac] = r
+            return
+        if arh & SMASK:
+            self.f_arov = self.f_trap1 = 1
+        if flag3:
+            arh ^= W36
+            mq = (mq ^ CMASK) + 1
+            if mq & SMASK:
+                arh += 1
+                mq &= CMASK
+        arh &= W36
+        mq = (mq & CMASK) | (arh & SMASK)
+        if op == 0o226:
+            self.wr(e, arh)
+        elif op == 0o227:
+            A[ac] = arh
+            A[(ac + 1) & 0o17] = mq
+            self.wr(e, arh)
+        else:
+            A[ac] = arh
+            A[(ac + 1) & 0o17] = mq
+        return
+
     def _op_220_223(self, op, ac, e):
+        if self.cpu_ka:
+            return self._ka_mul(op, ac, e)
         A = self.ac
         # 0,,E for the immediate form -- POSITIVE.  Sign-extending E made
         # <IMULI ac,400000> multiply by -262144 where the machine multiplies by
@@ -1581,7 +1863,7 @@ class Machine:
         m = (e & W18) if op == 0o221 else _sgn(self.rd(e))
         p = _sgn(A[ac]) * m
         if p > 0o377777777777 or p < -0o400000000000:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
         # THE LOW WORD OF THE DOUBLE-LENGTH PRODUCT, which is NOT the low 36
         # bits of the integer: in a double word bit 0 of the low half is a copy
         # of the sign and only bits 1-35 are magnitude, so a product needing
@@ -1617,10 +1899,12 @@ class Machine:
         pymdl models no arithmetic flags, so the -2^35 * -2^35 overflow that
         sets AROV there is simply not represented here.
         """
+        if self.cpu_ka:
+            return self._ka_mul(op, ac, e)
         A = self.ac
         b = (e & W18) if op == 0o225 else self.rd(e)
         if A[ac] == (1 << 35) and b == (1 << 35):
-            self.f_arov = 1  # -2^35 * -2^35 = 2^70 does not fit
+            self.f_arov = self.f_trap1 = 1  # -2^35 * -2^35 = 2^70 does not fit
         hi, lo = _dw_put(_sgn(A[ac]) * _sgn(b))
         if op == 0o226:
             self.wr(e, hi)
@@ -1650,7 +1934,7 @@ class Machine:
         b = (e & W18) if op == 0o235 else self.rd(e)
         d = _sgn(b)
         if d == 0:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
             self.f_nodiv = 1
             return
         n = _dw_get(A[ac], A[(ac + 1) & 0o17])
@@ -1659,7 +1943,7 @@ class Machine:
             q = -q
         r = n - q * d
         if q > 0o377777777777 or q < -0o400000000000:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
             self.f_nodiv = 1
             return
         qq, rr = _word(q), _word(r)
@@ -1683,7 +1967,7 @@ class Machine:
             # used to raise MDLError, which pymdl had to do while it modelled
             # no flags -- there was otherwise no way for a program to tell a
             # refused division from a completed one.
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
             self.f_nodiv = 1
             return
         a = _sgn(A[ac])
@@ -1754,7 +2038,7 @@ class Machine:
                 sb = 1 if v < 0 else 0
                 for i in range(min(n, 70)):
                     if ((mag >> (69 - i)) & 1) != sb:
-                        self.f_arov = 1
+                        self.f_arov = self.f_trap1 = 1
                         break
                 v = (mag << n) & ((1 << 70) - 1) | ((-1 if v < 0 else 0) << 70)
             A[ac], A[(ac + 1) & 0o17] = _dw_put(v)
@@ -1771,23 +2055,32 @@ class Machine:
         return
 
     # shifts / rotates (E is a signed 18-bit count, mod 256 like the KA)
-    @staticmethod
-    def _shift_count(e):
-        """The shift count in E: an 8-BIT MAGNITUDE in bits 28-35, signed by
-        bit 18 (Processor Reference Manual, the shift/rotate group).
+    def _shift_count(self, e):
+        """The shift count in E: bits 28-35 with bit 18 as the sign, read as
+        a NINE-BIT TWO'S COMPLEMENT number, -256..+255.
 
-        pymdl used to sign-extend the whole 18 bits, which agrees with the
-        hardware for every count a program actually writes and diverges above
-        255: E=400 is a count of ZERO on the machine (0400 & 0377 == 0) and was
-        a shift by 256 here, so LSH left the accumulator alone there and
-        cleared it here.  Found by the apsim instruction differential
-        (tools/apsim_difftest.py), which had not caught it before because the
-        shared case generator keeps counts small on purpose -- so this needed
-        asking for directly rather than sweeping.
+        Two earlier readings, each corrected by an oracle.  pymdl first
+        sign-extended all 18 bits, so E=400 shifted by 256 where the machine
+        shifts by zero (found against apsim).  It then took an 8-bit MAGNITUDE
+        under the sign, which agrees with the two's complement reading for
+        every count except a negative one whose low byte is zero: E=777400 or
+        E=400000 is -256 on the machine and was zero here, so ASH left the
+        accumulator alone where KLH10 shifted it clear (the flags
+        differential, 2026-08-28, tools/kl10_difftest.py flags_group).
+        kx10's KL build takes the 8-bit magnitude and DISAGREES with KLH10 on
+        exactly this case; KLH10 is the oracle of record for the KL here (its
+        SC is a 9-bit two's complement register), and the KS question is open.
         """
-        v = e - (1 << 18) if e & 0o400000 else e
-        mag = abs(v) & 0o377
-        return -mag if v < 0 else mag
+        low = e & 0o377
+        if not (e & 0o400000):
+            return low
+        if self.cpu_ka:
+            # the KA reads sign-plus-magnitude: a negative count's magnitude
+            # is 256 minus the low byte, so a zero low byte is a count of
+            # ZERO (pdp10-ka: ASH 777400 leaves the accumulator alone; the
+            # KL clears it)
+            return -((256 - low) & 0o377)
+        return low - 256
 
     def _op_240_242(self, op, ac, e):
         A = self.ac
@@ -1812,7 +2105,7 @@ class Machine:
                 sb = 1 if sign else 0
                 for i in range(min(cnt, 35)):
                     if ((mag >> (34 - i)) & 1) != sb:
-                        self.f_arov = 1  # a bit unlike the sign left bit 1
+                        self.f_arov = self.f_trap1 = 1  # a bit unlike the sign left bit 1
                         break
                 mag = 0 if cnt >= 35 else ((mag << cnt) & (W36 & ~(1 << 35)))
                 A[ac] = sign | mag
@@ -1896,10 +2189,8 @@ class Machine:
         """
         if ac in (0, 1):
             self.jump(e)
-        elif ac == 2:  # JRSTF
-            self.flags_unpack((self.rd(e) >> 18) & W18)
-            self.jump(e)
-        elif ac == 0o12:  # JEN
+        elif ac in (2, 0o12):  # JRSTF; JEN restores the same way (no PI here)
+            self.flags_unpack(self._ea_flags_word())
             self.jump(e)
         elif ac == 4:
             raise Halt("HALT")
@@ -1973,8 +2264,25 @@ class Machine:
         return
 
     def _op_132(self, op, ac, e):
-        """FSC -- scale the exponent by the shift count in E."""
+        """FSC -- scale the exponent by the shift count in E.
+
+        The sign-only word 400000000000 is DEFINED here, not garbage: its
+        exponent field reads (complemented) as 255 and its fraction as -0.25,
+        which the scale normalizes to -0.5 with the exponent up one -- so the
+        result is -0.5 * 2^(256+count-128), the exponent taken mod 256 with
+        AROV+FOV exactly when 256+count exceeds 255, i.e. for every
+        non-negative count.  Probed seven counts against KLH10 (2026-08-28):
+        count 0 answers 777400000000 with AROV+FOV, -3 answers 402400000000
+        clean, -256 answers 777400000000 clean.  Unpacking through negation
+        read the word as zero and stored 0.
+        """
         A = self.ac
+        if A[ac] == 0o400000000000:
+            ex = 256 + self._shift_count(e)
+            if ex > 255:
+                self.f_arov = self.f_fov = self.f_trap1 = 1
+            A[ac] = ((((ex & 0o377) << 27) | (1 << 26)) ^ W36) + 1 & W36
+            return
         neg, exp, frac = _fp_unpack(A[ac])
         if frac == 0 and exp == 0:
             A[ac] = 0
@@ -2066,11 +2374,11 @@ class Machine:
         elif op == 0o103:
             r = _gfp_add(a, b, 1, self)
         elif op == 0o106:
-            r = _gfp_mul(a, b, self)
+            r = _gfp_mul(self, A[ac], A[(ac + 1) & 0o17], self.rd(e), self.rd((e + 1) & W18))
         else:
-            r = _gfp_div(a, b, self)
+            r = _gfp_div(self, A[ac], A[(ac + 1) & 0o17], self.rd(e), self.rd((e + 1) & W18))
             if r is None:
-                return  # divide check: nothing stored
+                return  # No Divide: the original operand stays
         A[ac], A[(ac + 1) & 0o17] = r
 
     def _dadd71(self, ua, ub, cin):
@@ -2081,9 +2389,10 @@ class Machine:
         sa = 1 if ua & SIGN else 0
         sb = 1 if ub & SIGN else 0
         cry0 = (sa + sb + cry1) >> 1
-        self.f_cry1, self.f_cry0 = cry1, cry0
+        self.f_cry1 |= cry1  # sticky, as in _add36
+        self.f_cry0 |= cry0
         if cry0 != cry1:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
         r = (ua + ub + cin) & M71
         return r - (1 << 71) if r & SIGN else r
 
@@ -2120,7 +2429,10 @@ class Machine:
         A = self.ac
         x = _dw_get(A[ac], A[(ac + 1) & 0o17])
         y = _dw_get(self.rd(e), self.rd((e + 1) & W18))
-        neg = (x < 0) != (y < 0)
+        neg = (x < 0) != (y < 0) and x != 0 and y != 0
+        # ZERO HAS NO SIGN: 0 * -n once answered 400000000000 in all four
+        # words -- a negative zero the machine cannot produce (KLH10 flags
+        # differential, 2026-08-28).
         m = abs(x) * abs(y)
         M35, M70 = (1 << 35) - 1, (1 << 70) - 1
         lo, hi = m & M70, (m >> 70) & M70
@@ -2129,7 +2441,7 @@ class Machine:
             hi = (~hi + (1 if lo == 0 else 0)) & M70
         t = hi >> 69
         if t and t != (1 if neg else 0):
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
         for i, w in enumerate(((hi >> 35) & M35, hi & M35, (lo >> 35) & M35, lo & M35)):
             A[(ac + i) & 0o17] = w | ((1 << 35) if neg else 0)
 
@@ -2155,7 +2467,7 @@ class Machine:
             # reintroduce a division by zero.  A mutation deleting this one is
             # undetectable by construction, which the test says out loud rather
             # than claiming coverage it does not have.
-            self.f_arov = self.f_nodiv = 1
+            self.f_arov = self.f_nodiv = self.f_trap1 = 1
             return
         dneg = bool(A[ac] & (1 << 35))
         dh = ((A[ac] & M35) << 35) | (A[(ac + 1) & 0o17] & M35)
@@ -2166,7 +2478,7 @@ class Machine:
         vneg = dv < 0
         vm = -dv if vneg else dv
         if dh >= vm:
-            self.f_arov = self.f_nodiv = 1
+            self.f_arov = self.f_nodiv = self.f_trap1 = 1
             return
         qm, rm = divmod((dh << 70) | dl, vm)
         if dneg != vneg:
@@ -2199,14 +2511,24 @@ class Machine:
     # Counts are 27 bits under three flag bits: S (significance started),
     # N (nonzero), M (negative).
     #
-    # Semantics follow the KS10 microcode by way of apsim, whose EXTEND is
-    # diffed against the SIMH that upstream annotates "checked against KS10
-    # ucode", with DEC's own DSKCG diagnostic behind that -- so unlike the G
-    # arithmetic this group has a real oracle chain.  The G CONVERSIONS
-    # (xop 021-031) are the exception: manual-derived on every side, and on a
-    # real KL only some were even microcode -- the fixes trapped and the
-    # monitor simulated them.  A program cannot tell, and pymdl is the monitor
-    # here.
+    # STATUS: the string ops (xop 001-020) are VALIDATED AGAINST KLH10, zero
+    # divergence on all sixteen over two seeds with the region-wide compare
+    # (tools/kl10_difftest.py extend_group).  This block used to claim an
+    # oracle CHAIN -- apsim diffed against a SIMH "checked against KS10
+    # ucode" -- and the first direct diff (2026-08-28) found four behaviours
+    # every link of that chain had agreed on and the KL does otherwise: the
+    # CMPS fill word compared whole, MOVSRJ into a zero-length destination
+    # skipping, CVTBD setting N and M when the number will not fit, MOVST's
+    # skip reading the length and not the flags.  Each is noted at its site.
+    # kx10's KL build could not serve: from a bare console it sends every
+    # EXTEND to PC 0.  The G CONVERSIONS (xop 021-031) split the same way
+    # the real KL did: GSNGL, GDBLE, DGFLTR, GFLTR and GFSC were microcode and
+    # KLH10 executes them -- VALIDATED, zero divergence on two seeds -- while
+    # GFIX, GFIXR, DGFIX and DGFIXR trapped and the monitor simulated them,
+    # and KLH10 keeps them under `#if 0` ("currently simulated in T10+T20
+    # monitors"), so the fix family has no executable oracle and remains
+    # manual-derived on every side.  A program cannot tell, and pymdl is the
+    # monitor here.
 
     _X_S = 0o400000000000  # significance (CVTBD reads it as L, "fill")
     _X_N = 0o200000000000
@@ -2282,10 +2604,10 @@ class Machine:
                 return
             nexp = exp - _GFP_BIAS + _FP_BIAS
             if nexp < 0:
-                self.f_fov = self.f_arov = self.f_fxu = 1
+                self.f_fov = self.f_arov = self.f_fxu = self.f_trap1 = 1
                 return  # AC untouched
             if nexp > 0o377:
-                self.f_fov = self.f_arov = 1
+                self.f_fov = self.f_arov = self.f_trap1 = 1
                 return
             # a normalised G fraction sits exactly where _fp_pack wants its
             # magnitude: 59 bits against 27 plus the 32-bit guard
@@ -2299,13 +2621,13 @@ class Machine:
         elif xop in (0o23, 0o25):  # GDFIX / GDFIXR: G -> double integer
             r = _gfp_fix(self.rd(e1), self.rd((e1 + 1) & W18), xop == 0o25, 1)
             if r is None:
-                self.f_arov = 1
+                self.f_arov = self.f_trap1 = 1
                 return
             A[ac], A[aa] = _dw_put(r)
         elif xop in (0o24, 0o26):  # GFIX / GFIXR: G -> integer
             r = _gfp_fix(self.rd(e1), self.rd((e1 + 1) & W18), xop == 0o26, 0)
             if r is None:
-                self.f_arov = 1
+                self.f_arov = self.f_trap1 = 1
                 return
             A[ac] = _word(r)
         elif xop == 0o27:  # DGFLTR: double integer -> G (70 into 59: rounds)
@@ -2411,8 +2733,12 @@ class Machine:
         FORMAT prints an integer.  The T form indexes the word table at E1:
         every digit takes the right halfword except the LAST digit of a
         negative number, which takes the left -- how COBOL overpunches a
-        trailing sign.  A number too big for the count fails without a skip
-        and without touching anything.  The L flag (bit 0 of AC+3) asks for
+        trailing sign.  A number too big for the count fails without a skip,
+        the number and pointer untouched -- but N and M in AC+3 are set first
+        (KLH10: 12345 into a count of 3 leaves 200000000003; -12345 leaves
+        300000000003; 0 into a count of 0 leaves 0), so the flags describe
+        the number even when nothing was printed.  Pinned 2026-08-28; this
+        used to leave AC+3 alone on the failure.  The L flag (bit 0 of AC+3) asks for
         leading fill from E0+1; without it the digits just land at the pointer
         and the count is used up either way.  N and M are left saying what the
         number was, and the number itself is gone.
@@ -2431,12 +2757,13 @@ class Machine:
             m //= 10
             if not m:
                 break
-        if len(digits) > length:
-            return  # will not fit: no skip, nothing touched
         if v < 0:
             flags |= self._X_M
         if v != 0:
             flags |= self._X_N
+        if len(digits) > length:
+            A[a3] = flags | length  # will not fit: flags set, count kept, no skip
+            return
         if len(digits) < length and (flags & self._X_S):
             fillw = self.rd((e + 1) & W18)
             for _ in range(length - len(digits)):
@@ -2459,8 +2786,12 @@ class Machine:
         AC+3/AC+4 and skip if the named relation holds.
 
         A shorter string is extended with fill -- the FIRST string's fill is
-        at E0+1 and the SECOND's at E0+2, each trimmed to its own pointer's
-        byte size.  The instruction stops at the first inequality with the
+        at E0+1 and the SECOND's at E0+2, and the fill word is compared WHOLE,
+        not trimmed to the pointer's byte size: KLH10 answers "not equal" for
+        a 7-bit 'A' against a fill of 1000101, and so did this once it stopped
+        masking (2026-08-28; the masking was a reading pymdl and apsim shared,
+        and the mutation that removed it was the one that AGREED with the
+        oracle).  The instruction stops at the first inequality with the
         counts and pointers left where they got to, so it can be interrupted
         and resumed; the same here rather than restoring them, because a
         program may read them afterwards.  (apsim's note: LINK-10 compares
@@ -2472,10 +2803,8 @@ class Machine:
         if (A[ac] | A[a3]) & 0o777000000000:
             raise UnimplementedInstruction(0o123, (self.pc - 1) & W18)
         n1, n2 = A[ac] & self._X_LNT, A[a3] & self._X_LNT
-        s1 = (A[a1] >> 24) & 0o77
-        s2 = (A[a4] >> 24) & 0o77
-        f1 = self.rd((e + 1) & W18) & ((1 << min(s1, 36)) - 1 if s1 else 0)
-        f2 = self.rd((e + 2) & W18) & ((1 << min(s2, 36)) - 1 if s2 else 0)
+        f1 = self.rd((e + 1) & W18)  # whole word, see above
+        f2 = self.rd((e + 2) & W18)
         rel = 0
         while (n1 or n2) and not rel:
             b1, b2 = f1, f2
@@ -2535,9 +2864,13 @@ class Machine:
             # right-justify before the move proper: extra leading source is
             # stepped over unread, or the padding goes in first
             if dlen == 0:
-                A[ac] = slen
-                if not slen:
-                    self.pc = (self.pc + 1) & W18
+                # A zero-length destination SKIPS whatever the source count,
+                # and touches nothing -- KLH10 leaves AC and the pointer as
+                # they were and skips (MOVSLJ in the same state does not: its
+                # leftover source is unmoved, MOVSRJ's is stepped over by
+                # definition).  Pinned 2026-08-28; this used to skip only on
+                # an empty source.
+                self.pc = (self.pc + 1) & W18
                 return
             while slen > dlen:
                 A[a1] = self._bp_incr(A[a1])
@@ -2549,7 +2882,7 @@ class Machine:
         if dlen == 0:
             A[ac] = xflgs | slen
             A[a3] = 0  # the justify may have used it up
-            if not (xflgs | slen):
+            if not slen:  # the LENGTH decides, not MOVST's flags (KLH10)
                 self.pc = (self.pc + 1) & W18
             return
         while dlen and not failed:
@@ -2709,18 +3042,22 @@ class Machine:
         """UFA -- unnormalised floating add, the result to AC+1.
 
         The answer goes to AC+1 and AC is left alone, and there is exactly ONE
-        allowed normalising shift: if the sum overflows 27 bits it is shifted
-        once and the exponent bumped, and otherwise it is stored as it lies.
-        That is what "unnormalised" means here -- a program using UFA wants the
-        bits where they fell.
+        allowed normalising shift.  A program using UFA wants the bits where
+        they fell.
 
-        Alignment is in TWO'S COMPLEMENT, so a negative operand shifted
-        entirely away leaves -1 rather than 0.  That sticky ulp is visible in
-        era results ending ...777, and it is the same rule _fp_long uses for
-        FADL -- which is why _fp_add's magnitude version was the odd one out.
+        BOTH MODELS EXECUTE IT.  This first trapped on the KL, from the shared
+        opcode table's cpus=ai -- but the KLX microcode listing
+        (BB-AS80B-SM_1985) has a dedicated UFA/DFN section, KLH10 implements
+        them for the KL series, and a pdp10-kl build executes them.  Three
+        references against one table field.  The KL model runs the register
+        path (_kl_fp1 carries kx10's if-not-UFA normalisation guard); the KA
+        model keeps the KA-style body below, fitted against apsim --cpu ka.
         """
-        self._ka_only(op)
         A = self.ac
+        if not self.cpu_ka:
+            r, _lo = _kl_fp1(self, 0o130, A[ac], self.rd(e))
+            A[(ac + 1) & 0o17] = r
+            return
         an, ae, af = _fp_unpack(A[ac])
         bn, be, bf = _fp_unpack(self.rd(e))
         E = ae if ae > be else be
@@ -2752,20 +3089,22 @@ class Machine:
         and the low fraction becomes its complement 27 exponents down; with a
         zero low fraction there is no ulp to move and the high word is simply
         negated.
+
+        Executes on BOTH models, and IDENTICALLY: pure word surgery (kx10
+        case 0131, shared by its KA and KL builds; the KA differential
+        answered the same on every draw, 2026-08-28).  The low word's TOP
+        NINE BITS ARE PRESERVED VERBATIM -- DFN does not understand
+        exponents at all.  Negate the low, keep its bits 27-35, one's-
+        complement the high (+1 exactly when the negated low's mantissa is
+        zero).  A "KA-fitted" arm recomputing the low exponent as ehi-27
+        lived here until the KA differential ran: apsim's reading, never
+        pinned to a KA oracle, wrong against pdp10-ka in 12 of 12.
         """
-        self._ka_only(op)
         A = self.ac
         hi, lo = A[ac], self.rd(e)
-        lofr = lo & _FP_FMASK
-        if lofr == 0:
-            nhi, nlo = (-hi) & W36, 0
-        else:
-            nhi = (~hi) & W36  # one ulp crossed over
-            mag = (-nhi) & W36 if nhi & (1 << 35) else nhi
-            ehi = (mag >> _FP_FBITS) & 0o377
-            nlo = (((ehi - _FP_FBITS) & 0o377) << _FP_FBITS) | (
-                ((1 << _FP_FBITS) - lofr) & _FP_FMASK
-            )
+        nlo = ((lo ^ W36) + 1) & W36
+        nhi = ((hi ^ W36) + (1 if (nlo & _FP_FMASK) == 0 else 0)) & W36
+        nlo = (nlo & _FP_FMASK) | (lo & ~_FP_FMASK & W36)
         A[ac] = nhi
         self.wr(e, nlo)
 
@@ -2795,7 +3134,7 @@ class Machine:
         rh = (A[ac] + n) & W18
         A[ac] = _word((lh << 18) | rh)
         if lh == 0:
-            self.f_arov = 1  # pushdown overflow, exactly as PUSH signals it
+            self.f_arov = self.f_trap1 = 1  # pushdown overflow, exactly as PUSH signals it
 
     def _op_120(self, op, ac, e):
         """DMOVE -- a two-word operand into AC and AC+1."""
@@ -2842,7 +3181,7 @@ class Machine:
         self._kl_only(op)
         r = _fp_fix(self.rd(e), op == 0o126)
         if r is None:
-            self.f_arov = 1
+            self.f_arov = self.f_trap1 = 1
             return
         self.ac[ac] = r
 
@@ -2946,7 +3285,7 @@ class Machine:
             # sufficient rather than merely usually so -- a dividend under
             # twice the divisor goes under it in one shift, so the quotient
             # fits in 27 bits and cannot overflow the shift by _FP_GUARD.
-            self.f_fov = self.f_arov = self.f_nodiv = 1
+            self.f_fov = self.f_arov = self.f_nodiv = self.f_trap1 = 1
             return
         lf = _fp_unpack(A[(ac + 1) & 0o17])[2]
         md = (xf << _FP_FBITS) + (-lf if (negd and lf) else lf)
@@ -3069,6 +3408,7 @@ class Machine:
             raise MDLError("PDP-10 XCT chain too deep (PC=%o)" % self.pc)
         w = self.rd(e)
         self._xdepth = d + 1
+        self._irw = w  # a JRSTF under XCT walks the XCT'd word's chain
         try:
             self.exec_op(
                 (w >> 27) & 0o777,
@@ -3123,30 +3463,41 @@ class Machine:
         pointer in memory and left the accumulator holding whatever it had.
 
         ADJBP moves a byte pointer by the SIGNED count in the accumulator and
-        answers the adjusted pointer THERE, leaving memory alone.  Byte i of a
-        word (0 leftmost) has P = 36 - (i+1)*S, so the current index inverts
-        that; the count is added to it, and quotient and remainder against
-        bytes-per-word give the new word and position.  The division must floor
-        toward minus infinity or a backward adjustment lands one word out.
-        A byte size of zero or over 36 is not adjustable: the pointer comes
-        back unchanged.
+        answers the adjusted pointer THERE, leaving memory alone.  The KL
+        PRESERVES THE POINTER'S OWN ALIGNMENT CLASS: the rung ladder is
+        res, res+S, res+2S, ... with res = P mod S -- NOT re-anchored at the
+        right edge, which is what this did before (a pointer at P=17, S=8
+        adjusted by a whole number of words came back at P=20).  Capacity is
+        the number of rungs that fit, (36 - res) div S; when it is zero (the
+        byte cannot fit at this alignment -- P=18 S=36, or any S > 36) the
+        KL raises AROV/TRAP1 and stores nothing.  An OVERHANGING P (rung
+        index past the top, e.g. P=35 S=9) is a valid position one byte
+        BEFORE the word's ladder: adjust by zero from 35@X answers 8@X-1.
+        Derived from a 42-cell KLH10 probe table (S=9, six P classes, seven
+        adjustments) and re-swept afterwards; a byte size of zero is
+        returned unaltered.
         """
-        if ac == 0:
+        if ac == 0 or self.cpu_ka:  # ADJBP does not exist on a KA10
             self.wr(e, self._bp_incr(self.rd(e)))
             return
         A = self.ac
         bp = self.rd(e)
         pos, size = (bp >> 30) & 0o77, (bp >> 24) & 0o77
-        if size == 0 or size > 36:
+        if size == 0:
             A[ac] = bp
             return
-        per = 36 // size
-        idx = (36 - pos) // size - 1
-        want = idx + _sgn(A[ac])
-        woff = want // per if want >= 0 else -((-want + per - 1) // per)
-        inw = want - woff * per
-        npos = (36 - (inw + 1) * size) & 0o77
-        A[ac] = _word((bp & ~((0o77 << 30) | W18)) | (npos << 30) | (((bp & W18) + woff) & W18))
+        res = pos % size
+        per = (36 - res) // size
+        if per <= 0:
+            # AROV and NO DIVIDE both: the microcode divides by the capacity,
+            # and the capacity is zero (KLH10, S=44 probe: flags 400040)
+            self.f_arov = self.f_trap1 = self.f_nodiv = 1
+            return  # no store
+        idx = (pos - res) // size
+        n = (bp & W18) * per + (per - 1 - idx) + _sgn(A[ac])
+        naddr, r = divmod(n, per)  # Python divmod floors: backward wraps land right
+        npos = res + size * (per - 1 - r)
+        A[ac] = _word((bp & ~((0o77 << 30) | W18)) | (npos << 30) | (naddr & W18))
         return
 
     def _op_134(self, op, ac, e):
@@ -3211,7 +3562,10 @@ class Machine:
             if dst == (e & W18):
                 break
             src, dst = (src + 1) & W18, (dst + 1) & W18
-        if not (d0 <= ac <= (e & W18)):
+        if not self.cpu_ka and not (d0 <= ac <= (e & W18)):
+            # the KA10 leaves the accumulator as it was (pdp10-ka, every
+            # draw); the PRM calls the final AC indeterminate, so each model
+            # is pinned to its own oracle -- KL writes back source+1,,dest+1
             A[ac] = _word((((src + 1) & W18) << 18) | ((dst + 1) & W18))
         return
 

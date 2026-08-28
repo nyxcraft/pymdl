@@ -369,11 +369,10 @@ def kl_group(n=150, seed=20260827):
     and DMOVEM and DMOVNM write E and E+1, so a harness watching one AC and one
     address would pass while half the result was wrong.
 
-    THE G ROWS (102/103/106/107) ARE THE WEAKEST IN THE TABLE: G format has
-    no oracle anywhere -- pure model-B microcode, absent from every simulator
-    in reach, apsim's own copy marked unvalidated -- so a zero there means two
-    emulators share one reading of the Processor Reference Manual, and a
-    nonzero means the READINGS diverged, not that either is wrong.
+    THE G ROWS (102/103/106/107) NOW DIVERGE FROM APSIM BY DESIGN: pymdl's G
+    is validated against KLH10 (tools/kl10_difftest.py g_group), which found
+    four defects both emulators had shared -- so a nonzero here is apsim's
+    inherited reading differing from the oracle, not a pymdl regression.
 
     WHAT THIS CANNOT SEE: THE FLAGS.  apsim's -x does not emit the program
     flags, so AROV, FOV, NODIV and FXU are compared on NEITHER side, for any
@@ -561,6 +560,18 @@ def extend_group(n=60, seed=20260827):
     case -- NOT dead code, though it reads like it: it has no `case 004` label
     and was once documented (77be641) as unimplemented.  Verified here by
     execution: a pattern of STOPs advances the byte number and skips.
+
+    SINCE 2026-08-28 THESE ROWS DIVERGE FROM APSIM BY DESIGN on four points
+    pinned against KLH10 (tools/kl10_difftest.py extend_group): the CMPS fill
+    word is compared WHOLE, not masked to the byte size (the third rule above
+    was written to witness a masking the KL does not do); MOVSRJ into a
+    zero-length destination skips; CVTBD sets N and M in AC+3 even when the
+    number will not fit; MOVST's skip reads the source length, not its flags.
+    A nonzero here on CMPS*, CVTBD*, MOVST or MOVSRJ is apsim's inherited
+    reading, not a pymdl regression.  Of the G conversions, GSNGL/GDBLE/
+    DGFLTR/GFLTR/GFSC are KLH10-validated too; GFIX/GFIXR/DGFIX/DGFIXR are
+    `#if 0` there (monitor-simulated on the real KL), so those four rows
+    remain two readings of one manual.
     """
     import random
 
