@@ -77,7 +77,9 @@ def install_tty_channels(interp) -> None:
     interp.set_lval("INCHAN", inchan)
 
 
-def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -> Interpreter:
+def new_interpreter(
+    send_wait_timeout=None, daemons=None, demsig_strict=False, os_name=None
+) -> Interpreter:
     """A fresh interpreter with all built-in SUBR/FSUBRs installed.
 
     ``send_wait_timeout`` (seconds) is the host safety knob for <SEND-WAIT>:
@@ -94,6 +96,7 @@ def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -
     daemon raises a loud diagnostic instead of the faithful #FALSE, so missing
     host wiring is caught.  Also settable via ``interp.demsig_strict``.
     """
+    import os as _os
     import sys as _sys
 
     # our evaluator uses ~7 Python frames per MDL call; give the eval depth
@@ -107,13 +110,38 @@ def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -
     if daemons:
         interp.daemons.update(daemons)
     register_all(interp)
-    # version stamp: MDL 55 -- pymdl is the ITS-based emulation (superset of
-    # ITS v55 + Tenex v105, LEANING ITS), so version gates like npck/grload's
-    # <G? ,MUDDLE 100> take their ITS branches, and the boot's library flows
-    # reach the vendored ITS system LIBMUD.  A flow wanting the Tenex
-    # personality SETGs its own MUDDLE.  (The oblist-identity blocker this
-    # flip once had is fixed in subrs/oblist.oblist_named_by.)
-    interp.setg("MUDDLE", types.Fix(55))
+    # WHICH OPERATING SYSTEM THIS MDL RUNS UNDER -- the v55/v105 personality
+    # switch (os_name= here, or PYMDL_OS=its|tenex|tops20; default ITS, the
+    # machine the era compiler's output was built for -- the OS analogue of
+    # pdp10.Machine.cpu_ka).  THE ERA'S OWN TEST IS THE VERSION NUMBER:
+    # grload SETGs TENEX? to <G? ,MUDDLE 100> and critic branches on it, so
+    # MUDDLE = 55 vs 105 IS the switch as era code observes it, and no other
+    # global flag exists to set.  The manual's documented splits (the vendored
+    # May-1979 55/105 edition) hang off interp.os_name at their sites:
+    #   ch11: FN2 default ">" vs version(Tenex)/generation(TOPS-20);
+    #         "DSK: INPUT.MUD"-form default filespecs; CHANNEL slot 1 is a
+    #         channel number (ITS) or a JFN; SAVE crash-protection by rename
+    #         vs by version number; the EOF convention; NETS; OPEN of a
+    #         socket number (Tenex/T20 only).
+    #   ch21: ACTIVATE-CHARS is Tenex/T20-only (appendix 5's one marked
+    #         line); the ITS-only interrupt classes (IPC, the slow-clock
+    #         CLOCK, ITS-delivered signals); MPV-class interrupts go to the
+    #         superior on Tenex/T20.
+    #   ch23: XUNAME==UNAME and XJNAME==JNAME on Tenex/T20 (SETNM); LOGOUT
+    #         is a ^C-equivalent there; <QUIT fix> passes the FIX to the
+    #         superior on TOPS-20.
+    #   ch01/app5: init file "MUDDLE INIT" (ITS) vs MUDDLE.INIT; the listen
+    #         quit character is ^G on ITS and ^A on Tenex.
+    # ROUND 1 (2026-08-28) installs the switch, the version stamp and the
+    # boot-time splits, changing NOTHING in the default (ITS) personality;
+    # the per-site splits land as the TOPS-20 oracle validates them.
+    # (The oblist-identity blocker the version flip once had is fixed in
+    # subrs/oblist.oblist_named_by.)
+    _osn = (os_name or _os.environ.get("PYMDL_OS") or "ITS").upper().replace("-", "")
+    if _osn not in ("ITS", "TENEX", "TOPS20"):
+        raise ValueError("PYMDL_OS/os_name must be its, tenex or tops20, not %r" % _osn)
+    interp.os_name = _osn
+    interp.setg("MUDDLE", types.Fix(55 if _osn == "ITS" else 105))
     # the standard OBLISTs, plus the game-vocabulary OBLISTs the constructors
     # reference via ,WORDS / ,ACTIONS / ... (the original created these in its
     # init/prelude, not in the game source).
@@ -193,7 +221,12 @@ def new_interpreter(send_wait_timeout=None, daemons=None, demsig_strict=False) -
         from . import eval as _ev0
         from .reader import Reader as _Rdr
 
-        for _form in ('<ON "CHAR" ,QUITTER 8 0 ,INCHAN>', '<ON "IPC" ,IPC-HANDLER 1>'):
+        _forms = ['<ON "CHAR" ,QUITTER 8 0 ,INCHAN>']
+        if interp.os_name == "ITS":
+            # the "IPC" handler is ITS-only (ch21.10, appendix 5); a Tenex
+            # or TOPS-20 MDL has no IPC device to arm
+            _forms.append('<ON "IPC" ,IPC-HANDLER 1>')
+        for _form in _forms:
             _ev0.evaluate(interp, _Rdr(_form, interp).read())
     except Exception:
         pass
