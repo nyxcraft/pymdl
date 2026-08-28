@@ -67,7 +67,7 @@ argument to FCOMP.)
 
 is an informational function; it tells how far the compilation of a given group has progressed, which
 FUNCTION is being worked on, and how many FUNCTIONs remain to be compiled. It also prints the
-accumulated real time and cpu time since the beginning of the compilation. Obviously, you must run the
+accumulated real time and cpu time since the beginning of the compilation. Obviously, you must `^G` the
 compilation to use it, but see section 8.3.
 
 ### 5.1.2. Compiler Switches

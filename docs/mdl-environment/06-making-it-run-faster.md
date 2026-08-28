@@ -317,7 +317,7 @@ using the RSUBR TEMPLATE. The procedure for doing so is:
     <TEMPLATE name:atom ... specs ...>
 
 where name is the name of the new TYPE and specs are specifications for each element of the TEMPLATE.
-This returns the TYPE name of the TEMPLATE and creates a generator of TEMPLATEs of TYPE name, called
+This returns the TYPE name of the TEMPLATE and creates a creator of TEMPLATEs of TYPE name, called
 name itself, which can be applied to arguments to create objects of that TYPE of TEMPLATE.
 The specification for the elements can be of several forms. It can be one of:
 - a TYPE: type:atom
