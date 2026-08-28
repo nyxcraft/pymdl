@@ -1169,21 +1169,22 @@ def test_the_long_mode_forms_match_a_ka10(op, hi, lo, mem, want_hi, want_lo):
     )
 
 
-@pytest.mark.parametrize("op", (0o141, 0o151, 0o161, 0o171))
-def test_a_kl10_traps_the_long_forms_instead_of_computing_them(op):
-    """The DEFAULT processor must refuse these, and refusing is the feature.
+@pytest.mark.parametrize("op", (0o141, 0o151, 0o161))
+def test_the_kl10_computes_the_long_forms(op):
+    """FADL/FSBL/FMPL on the DEFAULT (KL10) model compute a double result.
 
-    ITS diagnostics execute FADL deliberately to discover what machine they are
-    on (apsim carries the same note against its MUUO handler), so a KL10 that
-    answers with a long-mode sum tells them it is a KA10.  Implementing every
-    instruction is the wrong target; implementing the ones this processor has
-    is the right one.
+    This test used to assert the KL TRAPS them, on apsim's comment that the
+    long forms are KA/KI-only.  A local pdp10-kl build EXECUTES FADL --
+    1.0 + 1.0 answers 2.0 with a zero low word, measured -- and the real trap
+    note belongs to the KS10, where these opcodes are MUUOs.  The premise
+    died by measurement, so the test now asserts the computation instead;
+    the machine-detection story survives one machine over (a KS10 answering
+    FADL would misreport itself).
     """
-    from pymdl.pdp10 import UnimplementedInstruction
-
-    with pytest.raises(UnimplementedInstruction) as exc:
-        _fp_long_run(op, 3, 0o200400000000, 0, 0o200400000000, ka=False)
-    assert exc.value.op == op
+    m = _fp_long_run(op, 3, 0o201400000000, 0, 0o201400000000, ka=False)
+    want = {0o141: 0o202400000000, 0o151: 0, 0o161: 0o201400000000}[op]
+    assert m.ac[3] == want, "%03o: got %012o" % (op, m.ac[3])
+    assert m.ac[4] == 0
 
 
 def test_fdvl_applies_the_divide_check_to_the_high_word():
@@ -1278,8 +1279,8 @@ def test_pop_into_its_own_pointer_differs_by_processor():
             0o00,
             0o220563670467,
             0o116670357576,
-            0o220563670466,
-            "residue from a negative operand, positive result: BORROW",
+            0o220563670467,
+            "gap 66: the KL ABSORBS the residue -- the KS borrows (...466)",
         ),
         (
             0o140,
@@ -1287,25 +1288,23 @@ def test_pop_into_its_own_pointer_differs_by_processor():
             0o120705206345,
             0o546200075174,
             0o546200075174,
-            "residue from a positive operand, negative result: NO borrow",
+            "residue from a positive operand, negative result: no borrow anywhere",
         ),
     ),
 )
-def test_fp_alignment_floors_the_signed_sum(op, ac, a, mem, want, why):
-    """Truncation is toward MINUS INFINITY, not toward zero.
+def test_fp_alignment_at_long_range_is_the_kl10s(op, ac, a, mem, want, why):
+    """A KS/KL SPLIT AT THE EXACT CASE THE BORROW SAGA WAS BUILT ON.
 
-    Alignment discards the low bits of the smaller operand, and discarding them
-    silently loses a borrow.  The machine truncates the two's-complement result
-    and never looks at the sign; magnitude arithmetic truncates toward zero.
-    They differ by one ULP exactly when a residue was lost from a NEGATIVE
-    operand -- with true value s + d for signed residue d, d > 0 leaves
-    floor(s + d) = s and d < 0 makes it s - 1.
-
-    THESE TWO CASES TOGETHER ARE THE TEST, and one alone is not: two plausible
-    rules -- OR-ing in a sticky bit, and borrowing whenever a residue opposes
-    the RESULT's sign -- both fix the first case and break the second, because
-    floor of a value slightly above -Y is -Y.  Values measured against SIMH by
-    the apsim session, which tried both wrong rules first.
+    History, in order, because each step was measured and each superseded the
+    last: apsim's fp_add truncated in MAGNITUDE and diverged from SIMH's KS10
+    one ULP at gap 66; the fix (floor the SIGNED sum -- a lost negative
+    residue borrows) matched the KS10 and was ported here; then a pdp10-kl
+    build answered the SAME case 220563670467 -- NO borrow -- because the KL's
+    working register keeps a finite guard (`&= ~077`, one extra bit) and a
+    residue shifted 66 places is simply gone.  The machines genuinely differ.
+    pymdl's default model is the KL10, so these pin the KL's answers, both
+    measured on pdp10-kl; the KS story lives in this docstring and in apsim,
+    which matches its KS build.
     """
     from pymdl.pdp10 import Machine
 
@@ -1354,6 +1353,162 @@ def test_pop_is_processor_independent_when_e_is_not_the_pointer():
 # both sides.
 _DW_CASES = (
     (
+        0o110,
+        (0o550010403355, 0o271767604543, 0o000000000000, 0o000000000000),
+        (0o000000000000, 0o000000000000),
+        (
+            0o550010403355,
+            0o271767604543,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o110,
+        (0o556213722262, 0o323100235612, 0o000000000000, 0o000000000000),
+        (0o000000000000, 0o000000000000),
+        (
+            0o556213722262,
+            0o323100235612,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+        ),
+    ),
+    (
+        0o110,
+        (0o205537306160, 0o112452572761, 0o000000000000, 0o000000000000),
+        (0o217502321512, 0o357772351036),
+        (
+            0o217502601256,
+            0o014037576333,
+            0o000000000000,
+            0o000000000000,
+            0o217502321512,
+            0o357772351036,
+        ),
+    ),
+    (
+        0o111,
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o000000000000),
+        (0o600211535054, 0o143276056753),
+        (
+            0o177566242723,
+            0o234501721025,
+            0o000000000000,
+            0o000000000000,
+            0o600211535054,
+            0o143276056753,
+        ),
+    ),
+    (
+        0o111,
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o000000000000),
+        (0o225467656432, 0o131304102760),
+        (
+            0o552310121345,
+            0o246473675020,
+            0o000000000000,
+            0o000000000000,
+            0o225467656432,
+            0o131304102760,
+        ),
+    ),
+    (
+        0o111,
+        (0o601340757361, 0o371266641510, 0o000000000000, 0o000000000000),
+        (0o570017601704, 0o115066323760),
+        (
+            0o207757537053,
+            0o053702742662,
+            0o000000000000,
+            0o000000000000,
+            0o570017601704,
+            0o115066323760,
+        ),
+    ),
+    (
+        0o112,
+        (0o605056151623, 0o317174023742, 0o000000000000, 0o000000000000),
+        (0o173616234732, 0o370503415110),
+        (
+            0o612225507360,
+            0o006310313506,
+            0o000000000000,
+            0o000000000000,
+            0o173616234732,
+            0o370503415110,
+        ),
+    ),
+    (
+        0o112,
+        (0o223717105775, 0o345265533706, 0o000000000000, 0o000000000000),
+        (0o176634717373, 0o376431163025),
+        (
+            0o221565377452,
+            0o214412543465,
+            0o000000000000,
+            0o000000000000,
+            0o176634717373,
+            0o376431163025,
+        ),
+    ),
+    (
+        0o112,
+        (0o227616227572, 0o247151706027, 0o000000000000, 0o000000000000),
+        (0o607070106307, 0o022571017005),
+        (
+            0o560235277472,
+            0o137017214632,
+            0o000000000000,
+            0o000000000000,
+            0o607070106307,
+            0o022571017005,
+        ),
+    ),
+    (
+        0o113,
+        (0o561346323454, 0o206563111255, 0o000000000000, 0o000000000000),
+        (0o561204065214, 0o110717262002),
+        (
+            0o200573402437,
+            0o111363735136,
+            0o000000000000,
+            0o000000000000,
+            0o561204065214,
+            0o110717262002,
+        ),
+    ),
+    (
+        0o113,
+        (0o000000000000, 0o000000000000, 0o000000000000, 0o000000000000),
+        (0o566165503241, 0o310771227054),
+        (
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+            0o000000000000,
+            0o566165503241,
+            0o310771227054,
+        ),
+    ),
+    (
+        0o113,
+        (0o605077625103, 0o163347276562, 0o000000000000, 0o000000000000),
+        (0o203431012257, 0o165510601741),
+        (
+            0o607147544622,
+            0o027743064753,
+            0o000000000000,
+            0o000000000000,
+            0o203431012257,
+            0o165510601741,
+        ),
+    ),
+    (
         0o105,
         (0o250622112222, 0o175336420364, 0o650130670565, 0o470054742255),
         (0o000000000000, 0o062506142302),
@@ -1390,162 +1545,6 @@ _DW_CASES = (
             0o471456424064,
             0o322437104202,
             0o000000670000,
-        ),
-    ),
-    (
-        0o110,
-        (0o000002445224, 0o176026264436, 0o000000266017, 0o212552310210),
-        (0o000000351225, 0o575375615023),
-        (
-            0o371603512375,
-            0o305020314200,
-            0o000000266017,
-            0o212552310210,
-            0o000000351225,
-            0o575375615023,
-        ),
-    ),
-    (
-        0o110,
-        (0o624235676240, 0o000001555040, 0o000000000000, 0o203537045670),
-        (0o133014260154, 0o216777064231),
-        (
-            0o624235676321,
-            0o140332651035,
-            0o000000000000,
-            0o203537045670,
-            0o133014260154,
-            0o216777064231,
-        ),
-    ),
-    (
-        0o110,
-        (0o777776477421, 0o226400112617, 0o000000000000, 0o276367234360),
-        (0o000000000000, 0o425275305061),
-        (
-            0o407237610653,
-            0o336607740000,
-            0o000000000000,
-            0o276367234360,
-            0o000000000000,
-            0o425275305061,
-        ),
-    ),
-    (
-        0o111,
-        (0o217117753451, 0o617051065411, 0o132554256756, 0o777775125032),
-        (0o000000000000, 0o222617506152),
-        (
-            0o215477656246,
-            0o074244326043,
-            0o132554256756,
-            0o777775125032,
-            0o000000000000,
-            0o222617506152,
-        ),
-    ),
-    (
-        0o111,
-        (0o000000000000, 0o552227651772, 0o233715643660, 0o622165453604),
-        (0o423130206370, 0o777774365770),
-        (
-            0o354647571407,
-            0o000003412010,
-            0o233715643660,
-            0o622165453604,
-            0o423130206370,
-            0o777774365770,
-        ),
-    ),
-    (
-        0o111,
-        (0o622020257354, 0o553047456564, 0o612250550550, 0o561247720041),
-        (0o777776430014, 0o201413336334),
-        (
-            0o622020257354,
-            0o153047456564,
-            0o612250550550,
-            0o561247720041,
-            0o777776430014,
-            0o201413336334,
-        ),
-    ),
-    (
-        0o112,
-        (0o000001050247, 0o626046232712, 0o000000000000, 0o204716252675),
-        (0o774041073017, 0o000000000000),
-        (
-            0o604375545344,
-            0o330152146176,
-            0o000000000000,
-            0o204716252675,
-            0o774041073017,
-            0o000000000000,
-        ),
-    ),
-    (
-        0o112,
-        (0o232635240011, 0o176706446517, 0o234720525346, 0o554113536417),
-        (0o247064544473, 0o000000000000),
-        (
-            0o276524241024,
-            0o027232414404,
-            0o234720525346,
-            0o554113536417,
-            0o247064544473,
-            0o000000000000,
-        ),
-    ),
-    (
-        0o112,
-        (0o556072537032, 0o577144174773, 0o575257313731, 0o543215000134),
-        (0o000000713360, 0o163711275374),
-        (
-            0o767151143644,
-            0o027111005233,
-            0o575257313731,
-            0o543215000134,
-            0o000000713360,
-            0o163711275374,
-        ),
-    ),
-    (
-        0o113,
-        (0o561112573735, 0o616015714402, 0o000001050773, 0o557376726673),
-        (0o162603532240, 0o776001544267),
-        (
-            0o542337204517,
-            0o360115116156,
-            0o000001050773,
-            0o557376726673,
-            0o162603532240,
-            0o776001544267,
-        ),
-    ),
-    (
-        0o113,
-        (0o777774100607, 0o000001247143, 0o163630157101, 0o444613746357),
-        (0o376714037040, 0o562341013636),
-        (
-            0o603354067161,
-            0o260026331000,
-            0o163630157101,
-            0o444613746357,
-            0o376714037040,
-            0o562341013636,
-        ),
-    ),
-    (
-        0o113,
-        (0o166741760250, 0o131755347162, 0o263247750176, 0o132724374436),
-        (0o000000000000, 0o000000000000),
-        (
-            0o166741760250,
-            0o131755347162,
-            0o263247750176,
-            0o132724374436,
-            0o000000000000,
-            0o000000000000,
         ),
     ),
     (
@@ -2057,6 +2056,7 @@ _DW_CASES = (
     ),
 )
 
+
 _DW_KA = (0o130, 0o131)  # UFA and DFN want a KA10
 
 
@@ -2075,25 +2075,20 @@ def _dw_run(op, acs, mem, ka=None):
 
 
 @pytest.mark.parametrize("op,acs,mem,want", _DW_CASES)
-def test_the_double_word_group_matches_apsim(op, acs, mem, want):
+def test_the_double_word_group_matches_its_oracles(op, acs, mem, want):
     """FOUR accumulators and BOTH memory words, for every opcode in the block.
 
-    DMUL and DDIV write AC..AC+3 and DMOVEM/DMOVNM write E and E+1, so a
-    narrower comparison would pass while half a result was wrong.
+    TWO PROVENANCES, on purpose.  The 0110-0113 rows are pinned from a LOCAL
+    pdp10-kl BUILD (Cornwell's KL10, driven one instruction at a time through
+    its console) -- they replaced apsim-agreed rows when the D group moved to
+    the KL10 register algorithms, whose whole point is siding with the
+    machine's inexact arithmetic against exact computation.  The rest are
+    apsim-agreed, from when both projects fixed the same defects.
 
-    These literals earned their keep once already: generated against an apsim
-    that copied the high word's sign into bit 0 of the low word on DMOVN and
-    DMOVNM, they failed the moment that was fixed here -- five cases, exactly
-    the DMOVN and DMOVNM rows.  A test that only re-ran the differential would
-    have quietly agreed with whatever the oracle currently says.
-
-    READ AGREEMENT NARROWLY FOR THE DOUBLE FLOATS.  DFAD/DFSB/DFMP/DFDV still
-    differ from SIMH in the last place -- -1 on the adds, +1..+3 on the
-    multiply and divide -- and that residue is unchased on both sides.  It
-    looks like the double unit's guard-bit-versus-hardware difference, the
-    analogue of the single-precision FDV one ULP.  So these rows mean "agrees
-    with apsim", and for 0110-0113 that is not yet the same as "correct".
-    """
+    Earlier pins earned their keep once already: rows generated against a
+    known-buggy DMOVN failed the moment the bug was fixed.  A test that only
+    re-ran a differential would have agreed with whatever the oracle
+    currently said."""
     m = _dw_run(op, acs, mem)
     got = tuple(m.ac[3 + i] for i in range(4)) + (m.rd(0o2000), m.rd(0o2001))
     assert got == want, "%03o: got %s" % (op, tuple("%012o" % x for x in got))
@@ -2348,28 +2343,23 @@ def test_g_format_matches_the_shared_manual_reading(op, acs, mem, want):
     assert (m.ac[3], m.ac[4]) == want
 
 
-def test_g_format_rounds_where_d_format_truncates():
-    """The one behavioural split between the twin formats, pinned on purpose.
+def test_g_format_rounds_ties_away_from_zero():
+    """G's documented rounding, standalone.
 
-    GFAD rounds to nearest (ties away from zero); DFAD truncates (floors).
-    One case where the discarded residue is above half an ULP: G must round
-    the last place up where D drops the residue.  If a refactor ever merges
-    the two packs -- they are near-twins and the temptation is real -- this is
-    the test that notices.
+    This test used to contrast G (rounds) against D (truncates).  The D half
+    was RETIRED WITH ITS PREMISE: reading kx10_cpu.c showed the KL10 D-format
+    add ROUNDS off a 35-bit guard register -- the old exact-truncating
+    _dfp_add was the unfaithful one, and D rounding now lives in the
+    register-level _kl_dfad, pinned against a pdp10-kl build.  G keeps its
+    property test because G has no machine oracle at all.
     """
-    from pymdl.pdp10 import _dfp_add, _gfp_add
+    from pymdl.pdp10 import _gfp_add
 
-    # 1.0 + (3/4 ULP): the residue is above the rounding half.
     one = (False, 0o2001, 1 << 58)  # G: normalised 1.0, 59-bit fraction
     tiny = (False, 0o2001 - 59, 3 << 57)  # 0.75 of one's last place
-    one_hi, one_lo = _gfp_add(one, (False, 0, 0), 0)  # the words, via the pack
+    one_hi, one_lo = _gfp_add(one, (False, 0, 0), 0)
     hi, lo = _gfp_add(one, tiny, 0)
     assert (hi, lo) == (one_hi, one_lo + 1), "G rounds the 3/4-ULP residue up"
-
-    d_one = (False, 0o201, 1 << 61)  # D: normalised 1.0, 62-bit fraction
-    d_tiny = (False, 0o201 - 62, 3 << 60)
-    d_hi, d_lo = _dfp_add(d_one, (False, 0, 0), 0)
-    assert _dfp_add(d_one, d_tiny, 0) == (d_hi, d_lo), "D drops the same residue -- it truncates"
 
 
 @pytest.mark.parametrize(
@@ -2598,12 +2588,15 @@ def test_extend_cvtbdo_prints_an_integer_the_way_format_does():
 
 def test_extend_cvtbdo_refuses_a_number_that_will_not_fit():
     """Too many digits for the count: no skip, nothing touched."""
+    # the destination carries a CANARY no digit deposit could produce, so
+    # "nothing touched" is distinguishable from "wrote zeros" (the no-change
+    # assertion class: it passes trivially when the write equals the seed)
     m = _ext_run(
         {0: 0, 1: 123456, 3: 3, 4: _bp7(0o3200)},
-        {0o2000: (0o12 << 27) | 0o60, 0o2001: 0o40, 0o3200: 0},
+        {0o2000: (0o12 << 27) | 0o60, 0o2001: 0o40, 0o3200: 0o525252525252},
     )
     assert m.pc == 0o1001, "no skip"
-    assert m.ac[1] == 123456 and m.rd(0o3200) == 0, "nothing touched"
+    assert m.ac[1] == 123456 and m.rd(0o3200) == 0o525252525252, "nothing touched"
 
 
 def test_extend_cvtdbo_reads_ascii_digits_back():
@@ -2795,3 +2788,78 @@ def test_a_ka10_traps_extend():
     with pytest.raises(UnimplementedInstruction) as exc:
         _ext_run({0: 0}, {0o2000: 0o16 << 27}, ka=True)
     assert exc.value.op == 0o123
+
+
+# -- single-precision floating divide: the KL10 register algorithm -----------
+
+
+def _fdv_run(op, acw, memw, ka=False):
+    from pymdl.pdp10 import Machine
+
+    m = Machine(budget=10)
+    m.cpu_ka = ka
+    m.ac[3] = acw
+    m.core[0o2000] = memw
+    m.core[0o1000] = (op << 27) | (3 << 23) | 0o2000
+    m.pc = 0o1000
+    m.step()
+    return m
+
+
+@pytest.mark.parametrize(
+    "op,acw,memw,want,why",
+    (
+        (0o170, 0o201400000000, 0o202400000000, 0o200400000000, "1.0/2.0"),
+        (0o170, 0o201500000000, 0o202600000000, 0o177652525252, "FDV truncates its last place"),
+        (0o174, 0o201500000000, 0o202600000000, 0o177652525253, "FDVR rounds it"),
+        (
+            0o170,
+            0o200400000000,
+            0o400000000000,
+            0o776400000000,
+            "a SIGN-ONLY divisor is DEFINED: a negative power of two, divided by",
+        ),
+    ),
+)
+def test_fdv_matches_the_kl10(op, acw, memw, want, why):
+    """Pinned from a local pdp10-kl build, one instruction at a time.
+
+    The last row is the case that separated three implementations: apsim
+    raised a spurious divide check on it (a sign-only divisor unpacks to a
+    zero fraction, and its exact division refused), where the KS10 and KL10
+    both DIVIDE -- kx10's ucode-shaped code reads 400000000000 as BIT9 with
+    the exponent decremented, in the divide's operand positions specifically.
+    The truncate/round pair pins the R-form distinction at the exact last
+    place the old guard-bit division got wrong in ~2 of 5 cases.
+    """
+    m = _fdv_run(op, acw, memw)
+    assert m.ac[3] == want, "%s: got %012o want %012o" % (why, m.ac[3], want)
+    assert (m.f_arov, m.f_nodiv) == (0, 0), "no flags on any of these"
+
+
+def test_fdv_zero_dividend_stores_nothing():
+    """A zero-fraction dividend ends the instruction: no store, no flags.
+    Distinct from the divide check, which stores nothing WITH three flags.
+
+    THE DIVIDEND IS A ZERO FRACTION UNDER JUNK EXPONENT BITS, not plain zero,
+    and that is the assertion's teeth: with AC = 0, "stored nothing" and
+    "stored the quotient 0" are the same observation -- the no-store class of
+    the 1.5/1.0 trap, named by the apsim session: a no-change assertion passes
+    trivially whenever the operation would have produced what is already
+    there.  123000000000 is a value no division can produce here (its
+    fraction is zero), so it survives ONLY if nothing was stored.  Measured
+    on the pdp10-kl build: the AC comes back 123000000000 exactly.
+    """
+    m = _fdv_run(0o170, 0o123000000000, 0o202400000000)
+    assert m.ac[3] == 0o123000000000, "the junk dividend survives untouched"
+    assert (m.f_arov, m.f_fov, m.f_nodiv) == (0, 0, 0)
+    m0 = _fdv_run(0o170, 0, 0o202400000000)  # plain zero: same path
+    assert m0.ac[3] == 0 and m0.f_arov == 0
+    # dividend frac 0.75 against divisor frac 0.0625: at least twice, refused
+    # (the first version of this used 1.5/1.0, whose fractions are 0.75 and
+    # 0.5 -- UNDER the factor of two, a legal division whose quotient equals
+    # its dividend, so the no-store assert passed by coincidence and only the
+    # flags said the test was probing nothing)
+    m2 = _fdv_run(0o170, 0o201600000000, 0o201100000000)
+    assert m2.ac[3] == 0o201600000000, "divide check stores nothing"
+    assert (m2.f_arov, m2.f_fov, m2.f_nodiv) == (1, 1, 1)

@@ -103,20 +103,36 @@ class UnimplementedInstruction(MDLError):
 # own note is worth carrying: the R variants' exact corner-case rounding is not
 # verified against hardware, so agreement here means agreement with apsim.
 #
-# WHERE THAT ORACLE IS AND IS NOT BACKED, from the apsim session's own
-# calibration -- because "checked against apsim" means different things per
-# opcode and the difference is invisible from this side:
+# WHERE THE ORACLES ARE, and it changed twice -- because "checked against
+# apsim" and even "checked against SIMH" mean different things per opcode
+# and per PROCESSOR, and the difference is invisible until measured:
 #
-#   * 140-177 single-word forms are inside its SIMH differential (0132-0677).
-#   * The long forms 141/151/161/171 are NOT -- that SIMH is a KS10 and MUUOs
-#     them.  They are backed instead by 720 cases against Cornwell's pdp10-ka.
-#   * INHERITED KNOWN DIFFERENCE: floating divide is one unit in the last place
-#     from SIMH in about TWO IN FIVE of any FDV form -- measured 6 to 11 of 22
-#     across FDV/FDVB/FDVM/FDVR/FDVRB/FDVRI/FDVRM.  apsim divides with guard
-#     bits and then normalises; the machine develops a 27-bit quotient directly
-#     and decides the last bit from the remainder it still holds.  This port
-#     inherits it by construction: not a pymdl bug to hunt, and not settled
-#     against hardware either.
+#   * THE WHOLE 140-177 SET NOW ANSWERS AS A KL10 on the default model:
+#     register-level ports (kx10_cpu.c's KL arms) validated at ZERO divergence
+#     against a local pdp10-kl build across every form, long forms included
+#     (tools/kl10_difftest.py).  Agreement with apsim is therefore no longer
+#     expected wherever apsim's exact arithmetic or KS-faithful rules differ
+#     from the KL -- those divergences are the fidelity.
+#   * The long forms 141/151/161/171 are KS10-only MUUOs, NOT KL10 ones:
+#     a pdp10-kl build EXECUTES FADL, and the earlier claim here that "a KL10
+#     traps these" was apsim's comment, inherited and wrong.  On cpu_ka they
+#     run the software-format path backed by 720 pdp10-ka cases; on the KL
+#     they run the register algorithms -- the split is real, apsim's KA-fitted
+#     FDVL differs from a KL build in 4 of 12 (a different quotient/remainder
+#     split, the apsim session's measurement).
+#   * THE GAP-66 BORROW IS A KS/KL SPLIT: the KS10 borrows for a residue the
+#     KL10's finite guard has already discarded (both measured; the pinned
+#     case in tests/test_pdp10.py carries both answers).  _fp_add's floor rule
+#     is KS-faithful and now serves only the KA model's software-format path.
+#   * FLOATING DIVIDE NO LONGER FOLLOWS APSIM: _kl_fdv below is the KL10
+#     register algorithm, so this emulator now sides with SIMH's kx10 (and a
+#     local pdp10-kl build) against apsim's guard-bit division in the ~2-in-5
+#     of cases where they disagree by one ULP.  A future differential against
+#     apsim WILL show the FDV family differing -- that is the fidelity, not a
+#     regression.  History: this port originally inherited apsim's division
+#     ("not a pymdl bug to hunt"), until reading kx10_cpu.c showed the machine
+#     develops a 29-bit quotient and rounds it through a specific shift
+#     sequence -- the hardware is inexact, and exact division was unfaithful.
 #
 #     The rate was first recorded here as "roughly one in a hundred", from a
 #     sweep drawing 350 opcodes at random where each FDV form came up two or
@@ -134,12 +150,14 @@ class UnimplementedInstruction(MDLError):
 #     apsim session while checking that the FDVL fix had disturbed nothing;
 #     pymdl's FSB/FSBM/FSBB carried it, and FADL/FSBL did not, because the
 #     long-mode path already aligned stickily on the signed value.
-#   * UNRESOLVED IN BOTH: an operand of exactly 400000000000, the word with
-#     only the sign bit.  A negative float is the two's complement of the whole
-#     word and that word is its own complement, so after taking the magnitude
-#     neither field holds anything.  apsim answers zero, SIMH a small negative;
-#     what the hardware did is unestablished and no era program has been seen
-#     to produce the value.
+#   * RESOLVED: an operand of exactly 400000000000 (the sign-only word) is a
+#     DEFINED value in the register algorithms -- the sign smear gives it a
+#     nonzero working form in the adds, and the divide reads it explicitly as
+#     BIT9 with the exponent adjusted (apsim raised a spurious divide check on
+#     it as a divisor; the KS and KL both divide).  This file's earlier note
+#     called it "unresolved in both"; the resolution was reading the register
+#     shape instead of unpacking to (sign, exponent, fraction), which is the
+#     step that threw the value away.
 _FP_GUARD, _FP_FBITS, _FP_BIAS = 32, 27, 0o200
 _FP_TOPBIT = _FP_FBITS - 1 + _FP_GUARD
 # the long forms carry 54 exact bits, so their top magnitude bit is 53
@@ -196,6 +214,16 @@ def _fp_pack(neg, exp, mag, rnd, m=None):
 
 
 def _fp_add(a, b, sub, rnd, m=None):
+    """KA-model single add, and the KA-side helper of _fp_long.
+
+    The DEFAULT (KL10) model no longer comes through here -- its adds are the
+    register-level _kl_fp1 -- so this serves cpu_ka and the software-format
+    long forms.  The floor-borrow rule below was measured against SIMH's KS10
+    and later shown to be a KS/KL SPLIT (the KL's finite guard absorbs the
+    gap-66 residue the KS borrows for; tests/test_pdp10.py carries both
+    answers).  For the KA model it stands on the original apsim-vs-SIMH
+    measurement and the 720 pdp10-ka long-form cases.
+    """
     an, ae, af = a
     bn, be, bf = b
     if sub:
@@ -256,132 +284,256 @@ def _dw_put_gap(v):
 # first is exactly a single precision number -- sign, excess-200 exponent, 27
 # fraction bits -- and the second carries 35 MORE fraction bits in its bits
 # 1-35, sixty-two in all.  Bit 0 of the low word is not part of the number.
-# As in single precision a negative value is the two's complement of the WHOLE
-# seventy-two bits, so unpacking negates the pair before looking at any field.
 #
-# Ported from apsim, and the whole group is OUTSIDE the SIMH differential --
-# that tool excludes 0100-0131 as KL additions -- so this agrees with apsim
-# and not with hardware.  The distinction is not academic: FLTR, in the same
-# excluded block, is 89% wrong there.  A KS10 HAS these instructions, so SIMH
-# could serve as an oracle; the gap is the differential's range, not its
-# ability.  See the note on _dfp_add for the specific thing that needs it.
-_DFP_FBITS, _DFP_GUARD = 62, 32
-_DFP_TOPBIT = _DFP_FBITS - 1 + _DFP_GUARD
-_DFP_HIF = (1 << 27) - 1  # the 27 fraction bits in the high word
+# THIS IS A REGISTER-LEVEL PORT OF THE KL10 ALGORITHM, and being one is the
+# whole point.  The first implementation here computed exactly -- unbounded
+# integers, truncated -- and agreed with apsim's u128 version while both
+# differed from SIMH's kx10 in the last place: -1 on the adds, +1..+3 on
+# multiply and divide.  Reading kx10_cpu.c (Cornwell; the KL arms) settled it
+# the way FDVL was settled, one level up: THE HARDWARE IS INEXACT AND EXACT
+# ARITHMETIC IS UNFAITHFUL.  The machine's multiply is a 62-step shift-add
+# that CLEARS its low accumulator at step 35 -- the low partial products are
+# never formed -- with a one-bit round off the guard; the add aligns one bit
+# at a time through a 35-BIT guard register and ROUNDS off its top with an
+# asymmetric negative rule; the divide develops 63 quotient bits and rounds
+# the positive case.  None of that is invented here: each oddity below --
+# the (MQ ^ CMASK) + 0400 low-word negation, the fast-shift's zeroing of
+# nine low ones, the special minus case -- is the reference's, kept
+# deliberately, validated instruction by instruction against a pdp10-kl
+# build (tools/apsim_difftest.py kl10_dfp()).
+#
+# Register model: a 64-bit working register whose top bits carry the smeared
+# sign, mantissa in the low 62; MQ the guard register.
+# format facts the G code and the double moves still need
 _DW_MAG = (1 << 35) - 1  # bits 1-35 of the low word
 _DFP_M72 = (1 << 72) - 1
 
-
-def _dfp_unpack(hi, lo):
-    """(neg, exp, frac) for a double precision pair."""
-    all_ = ((hi & W36) << 36) | (lo & W36)
-    neg = bool(hi & (1 << 35))
-    if neg:
-        all_ = (~all_ + 1) & _DFP_M72
-    if all_ == 0:
-        return False, 0, 0
-    exp = (all_ >> 63) & 0o377
-    frac = (((all_ >> 36) & _DFP_HIF) << 35) | (all_ & _DW_MAG)
-    return neg, exp, frac
+_FP64 = (1 << 64) - 1
+_FPHBIT = 1 << 63
+_FPSBIT = 1 << 62
+_FPNBIT = 1 << 61
+_KCMASK = (1 << 35) - 1  # kx10 CMASK: the low word's 35 fraction bits
+_KSMASK = 1 << 35
+_KBIT1 = 1 << 34
+_KBIT8 = 1 << 27
+_KMMASK = (1 << 27) - 1
 
 
-def _dfp_pack(neg, exp, mag, m=None):
-    """Normalise a guard-scaled magnitude back into a pair.  `mag` arrives
-    scaled by _DFP_GUARD, exactly as _fp_pack takes it."""
-    if mag == 0:
-        return 0, 0
-    top = mag.bit_length() - 1
-    if top != _DFP_TOPBIT:
-        mag = mag >> (top - _DFP_TOPBIT) if top > _DFP_TOPBIT else mag << (_DFP_TOPBIT - top)
-        exp += top - _DFP_TOPBIT
-    if exp > 0o377 or exp < 0:
-        # As in single precision the exponent field WRAPS rather than
-        # delivering zero, and the program is left to read the flags.
-        if m is not None:
-            m.f_fov = m.f_arov = 1
-            if exp < 0:
-                m.f_fxu = 1
-        exp &= 0o377
-    f = mag >> _DFP_GUARD
-    all_ = ((exp & 0o377) << 63) | (((f >> 35) & _DFP_HIF) << 36) | (f & _DW_MAG)
-    if neg:
-        # BIT 35 OF THE PAIR IS A GAP, NOT A VALUE BIT -- it is bit 0 of the
-        # low word, which this format does not use.  _dfp_unpack ignores it and
-        # the positive form leaves it clear, but negating all 72 bits sets it
-        # as a two's-complement artifact spanning the gap, which reads back as
-        # 2^35 too much.  The reference clears the low word's sign after the
-        # negate, with the carry already propagated (kx10_cpu.c case 0121,
-        # `MQ &= CMASK`).  Measured by the apsim session at exactly +2^35 on
-        # DFMP and DFDV; my own prediction that only DFAD/DFSB would diverge
-        # was what made the two deltas separable.
-        all_ = ((~all_ + 1) & _DFP_M72) & ~(1 << 35)
-    return (all_ >> 36) & W36, all_ & W36
+def _kget_expo(w):
+    return (0o377 if w & _KSMASK else 0) ^ ((w >> 27) & 0o377)
 
 
-def _dfp_add(a, b, sub, m=None):
-    """DFAD / DFSB.
+def _ksmear(w):
+    """Replace the exponent field with sign extension (kx10 SMEAR_SIGN)."""
+    return (w | (0o377 << 27)) if w & _KSMASK else (w & _KMMASK)
 
-    Alignment FLOORS the two's-complement sum rather than truncating the
-    magnitude, exactly as _fp_add does -- see the long comment there for the
-    rule and for the two plausible versions of it that are wrong.
 
-    THIS WAS LEFT MATCHING APSIM'S MAGNITUDE VERSION FIRST, on the grounds
-    that the floor rule was measured for single precision only and the KL10
-    double unit is different microcode rather than the same circuit widened.
-    That was the right call on the evidence then and is the wrong answer now:
-    the measurement exists.  DFAD and DFSB carry the same -1 against SIMH that
-    the FSB forms did, so the rule holds in the double unit.  Recorded because
-    the reasoning and the conclusion came apart -- declining to guess was
-    correct, and the guess would have been correct too.
-    """
-    an, ae, af = a
-    bn, be, bf = b
+def _kreg(hi, lo):
+    """(exp, 64-bit working register) for a pair, kx10's load sequence."""
+    return _kget_expo(hi), ((_ksmear(hi) << 35) | (lo & _KCMASK)) & _FP64
+
+
+def _kpack(mach, ar, mq, sc, flag1, fxu_hold):
+    """The common tail: extract the pair, set the flags, add the exponent."""
+    lo = ar & _KCMASK
+    hi = (ar >> 35) & _KMMASK
+    if flag1:
+        hi |= _KSMASK
+    if sc & 0o400:
+        mach.f_fov = mach.f_arov = 1
+        if not fxu_hold:
+            mach.f_fxu = 1
+    scad = sc ^ (0o377 if hi & _KSMASK else 0)
+    hi &= _KSMASK | _KMMASK
+    if hi or lo:
+        hi |= (scad & 0o377) << 27
+    return hi, lo
+
+
+def _kl_dfad(mach, ahi, alo, mhi, mlo, sub):
+    """DFAD / DFSB, the KL10 register algorithm (kx10_cpu.c case 0110)."""
+    sc, br = _kreg(mhi, mlo)
+    fe, ar = _kreg(ahi, alo)
     if sub:
-        bn = not bn
-    if af == 0 and ae == 0:
-        an, ae, af = bn, be, bf
-        bf, be = 0, 0
-    e = ae if ae > be else be
-    sha, shb = e - ae, e - be
-    ua = 0 if af == 0 else af << _DFP_GUARD
-    ub = 0 if bf == 0 else bf << _DFP_GUARD
-    lost_a = (ua != 0) if sha >= 127 else (bool(ua & ((1 << sha) - 1)) if sha > 0 else False)
-    lost_b = (ub != 0) if shb >= 127 else (bool(ub & ((1 << shb) - 1)) if shb > 0 else False)
-    ua = 0 if sha >= 127 else ua >> sha
-    ub = 0 if shb >= 127 else ub >> shb
-    t = (-ua if an else ua) + (-ub if bn else ub)
-    if (lost_a and an) or (lost_b and bn):
-        t -= 1  # floor, not truncate -- as in _fp_add
-    return _dfp_pack(t < 0, e, -t if t < 0 else t, m)
+        br = (br ^ _FP64) + 1 & _FP64
+    if fe > sc:
+        ar, br = br, ar
+        sc, fe = fe, sc
+    scad = sc - fe
+    mq = 0
+    if scad > 0:  # align one bit at a time through the guard register
+        if scad > 64:
+            ar = 0
+        else:
+            for _ in range(scad):
+                mq >>= 1
+                if ar & 1:
+                    mq |= _KSMASK
+                ar = (ar & (_FPHBIT | _FPSBIT)) | (ar >> 1)
+    ar = (ar + br) & _FP64
+    flag1 = bool(ar & _FPHBIT)
+    nrf = False
+    fxu_hold = False
+    while True:  # dpnorm
+        while (bool(ar & _FPHBIT)) != (bool(ar & _FPSBIT)):
+            sc += 1
+            mq >>= 1
+            if ar & 1:
+                mq |= _KSMASK
+            ar = (ar & _FPHBIT) | (ar >> 1)
+        if (bool(sc & 0o400)) != (bool(sc & 0o200)):
+            fxu_hold = True
+        if ar:
+            while ar and (
+                (ar & (_FPSBIT | _FPNBIT)) == (_FPSBIT | _FPNBIT) or not (ar & (_FPSBIT | _FPNBIT))
+            ):
+                sc -= 1
+                ar = (ar << 1) & _FP64
+                if mq & _KSMASK:
+                    ar |= 1
+                mq = (mq << 1) & _FP64
+            if ar == (_FPHBIT | _FPSBIT):  # special minus case
+                sc += 1
+                ar = (ar & _FPHBIT) | (ar >> 1)
+        else:
+            ar = mq = 0
+            sc = 0
+        # round off the guard's top bit; negative needs residue past it
+        if (
+            not nrf
+            and mq & _KSMASK
+            and (not ar & _FPSBIT or (ar & _FPSBIT and mq & 0o377700000000))
+        ):
+            ar += 1
+            nrf = True
+            if not ar & _FPHBIT:
+                continue  # renormalize after the round carried
+        break
+    return _kpack(mach, ar, mq, sc, flag1, fxu_hold)
 
 
-def _dfp_mul(a, b, m=None):
-    """DFMP -- both fractions carry _DFP_FBITS places, so the product carries
-    twice that, and _dfp_pack wants one fraction's worth plus the guard."""
-    an, ae, af = a
-    bn, be, bf = b
-    if af == 0 or bf == 0:
-        return 0, 0
-    p = (af * bf) >> (_DFP_FBITS - _DFP_GUARD)
-    return _dfp_pack(an != bn, ae + be - _FP_BIAS, p, m)
+def _kl_dfmp(mach, ahi, alo, mhi, mlo):
+    """DFMP, the KL10 register algorithm (kx10_cpu.c case 0112).
 
-
-def _dfp_div(a, b, m=None):
-    """DFDV -- the pair, or None for a DIVIDE CHECK.
-
-    Same rule as single precision and as FDVL: a dividend fraction at least
-    TWICE the divisor's stores nothing and raises three flags.
+    The 62-step shift-add CLEARS ITS LOW ACCUMULATOR AT STEP 35 -- the low
+    partial products are never formed, which is why an exact multiply is one
+    to three last-place units HIGH against the machine.
     """
-    an, ae, af = a
-    bn, be, bf = b
-    if bf == 0 or af >= 2 * bf:
-        if m is not None:
-            m.f_fov = m.f_arov = m.f_nodiv = 1
+    sc, ar = _kreg(ahi, alo)
+    fe, br = _kreg(mhi, mlo)
+    mq = alo & _KCMASK  # the C code's MQ still holds the low word here
+    flag1 = False
+    if ar & _FPSBIT:
+        ar = ((ar ^ _FP64) + 1) & _FP64
+        flag1 = True
+    if br & _FPSBIT:
+        br = ((br ^ _FP64) + 1) & _FP64
+        flag1 = not flag1
+    sc = sc + fe - 0o200
+    arx = 0
+    for step in range(62):
+        if step == 35:  # the low product digits the hardware never keeps
+            mq = 0
+        if br & 1:
+            arx = (arx + ar) & _FP64
+        mq >>= 1
+        if arx & 1:
+            mq |= _KBIT1
+        arx >>= 1
+        br >>= 1
+    ar = arx
+    if flag1:
+        mq = ((mq ^ _KCMASK) + 0o400) & _FP64
+        ar = ar ^ _FP64
+        if mq & _KSMASK:
+            ar = (ar + 1) & _FP64
+            mq &= W36
+        if (ar & (_FPHBIT | _FPSBIT)) == _FPHBIT:  # overflowed the negate
+            sc += 1
+            mq >>= 1
+            if ar & 1:
+                mq |= _KBIT1
+            ar = (ar >> 1) | (_FPHBIT & ar)
+    fxu_hold = False
+    if ar:
+        # fast shift when the high 29 bits are pure sign extension
+        if (ar & ~_KMMASK & _FP64) == 0 or ((ar & ~_KMMASK & _FP64) + _KBIT8) & _FP64 == 0:
+            sc -= 35
+            ar = ((ar << 35) | (mq & _KCMASK)) & _FP64
+            mq = 0
+            if (ar & 0o777) == 0o777:
+                ar &= (_FP64 << 8) & _FP64
+        while (ar & (_FPSBIT | _FPNBIT)) == (_FPSBIT | _FPNBIT) or not (ar & (_FPSBIT | _FPNBIT)):
+            sc -= 1
+            ar = (ar << 1) & _FP64
+            if mq & _KBIT1:
+                ar |= 1
+            mq = (mq << 1) & W36
+            # (the C sets nrf here too; nothing in DFMP ever reads it)
+        if ar == (_FPHBIT | _FPSBIT):  # special minus case
+            sc += 1
+            if ar & 1:
+                mq |= _KSMASK
+            mq >>= 1
+            ar = (ar & _FPHBIT) | (ar >> 1)
+        if (bool(sc & 0o400)) != (bool(sc & 0o200)):
+            fxu_hold = True
+    else:
+        mq = 0
+        sc = 0
+        flag1 = False
+    if mq & _KBIT1:  # round off the guard
+        ar += 1
+    return _kpack(mach, ar, mq, sc, flag1, fxu_hold)
+
+
+def _kl_dfdv(mach, ahi, alo, mhi, mlo):
+    """DFDV, the KL10 register algorithm (kx10_cpu.c case 0113): 63 quotient
+    bits (the KL's extra one), positive-case rounding, or None twice over --
+    a divide check (flags, nothing stored) and the ZERO DIVIDEND, which also
+    stores nothing on this machine."""
+    sc, ar = _kreg(ahi, alo)
+    fe, br = _kreg(mhi, mlo)
+    ar = (ar << 1) & _FP64  # the KL's extra bit
+    br = (br << 1) & _FP64
+    flag1 = False
+    if ar & _FPHBIT:
+        ar = ((ar ^ _FP64) + 1) & _FP64
+        flag1 = True
+    if br & _FPHBIT:
+        br = ((br ^ _FP64) + 1) & _FP64
+        flag1 = not flag1
+    if ar >= ((br << 1) & _FP64):  # divide check
+        mach.f_arov = mach.f_fov = mach.f_nodiv = 1
         return None
-    if af == 0:
-        return 0, 0
-    q = ((af << 60) // bf) << (_DFP_FBITS + _DFP_GUARD - 60)
-    return _dfp_pack(an != bn, ae - be + _FP_BIAS, q, m)
+    if ar == 0:  # a zero dividend stores nothing either
+        return None
+    sc = sc - fe + 0o201
+    if ar < br:
+        ar = (ar << 1) & _FP64
+        sc -= 1
+    fxu_hold = False
+    if sc < 0:
+        mach.f_fxu = mach.f_arov = mach.f_fov = 1
+    ad = 0
+    for _ in range(63):
+        ad = (ad << 1) & _FP64
+        if ar >= br:
+            ar = ar - br
+            ad |= 1
+        ar = (ar << 1) & _FP64
+    ar = ad
+    if flag1:
+        ar = ((ar ^ _FP64) + 1) & _FP64
+    else:
+        ar += 1  # round, on the KL and KS
+    ar = (ar & _FPHBIT) | (ar >> 1)  # remove the extra bit
+    if (bool(sc & 0o400)) != (bool(sc & 0o200)) or sc == 0o600:
+        fxu_hold = True
+    while (bool(ar & _FPHBIT)) != (bool(ar & _FPSBIT)):
+        sc += 1
+        ar = (ar & _FPHBIT) | (ar >> 1)
+    return _kpack(mach, ar, 0, sc, flag1, fxu_hold)
 
 
 # ---------------------------------------------------------------------------
@@ -600,25 +752,360 @@ def _fp_mul(a, b, rnd, m=None):
     return _fp_pack(an != bn, ae + be - _FP_BIAS, prod, rnd, m)
 
 
-def _fp_div(a, b, rnd, m=None):
-    """The quotient, or None for a DIVIDE CHECK.
+def _kl_fp1(m, op, acw, memw):
+    """FAD/FSB/FMP families -- the KL10 register algorithm (kx10_cpu.c, the
+    fadd/fnorm path, KL arms only).
 
-    Refused when the divisor fraction is zero, and when the dividend fraction
-    is at least twice it -- the quotient would not fit the fraction field
-    (Processor Reference Manual, FDV).
+    Returns (result_word, low_word_or_None): the low word is present exactly
+    for the LONG forms (index 1), already in the era software format (its
+    exponent 27 below the high word's, always positive).
+
+    WHAT THE REGISTER SHAPE BUYS over the exact arithmetic it replaced,
+    measured against a pdp10-kl build before the port: one-ULP divergences on
+    CLOSE-EXPONENT adds (the machine truncates its working register to a
+    finite guard -- the `&= ~077` below keeps "one extra bit", not every
+    bit), and the SIGN-ONLY operand 400000000000, which exact unpacking
+    reads as zero and the machine reads as a real value (the sign smear
+    gives it a nonzero working form; a sign-only MULTIPLY operand is
+    explicitly BIT9 with the exponent bumped).  The rounding forms' negative
+    tie exclusions are the reference's, kept verbatim.
+
+    Register model: 64-bit working register, mantissa scaled << 34 -- one
+    LESS than the D group's 35, which is why this function does not share
+    _kl_dfad's helpers.
     """
-    an, ae, af = a
-    bn, be, bf = b
-    if bf == 0 or af >= 2 * bf:
-        if m is not None:
-            m.f_fov = 1
-            m.f_arov = 1
-            m.f_nodiv = 1
+    FMASK = W36
+    SMASK, MMASK = 1 << 35, (1 << 27) - 1
+    BIT9 = 1 << 26
+    FPS, FPN, FP1 = 1 << 62, 1 << 61, 1 << 60
+    FPRMASK = (1 << 34) - 1
+    FPRBIT1, FPRBIT2 = 1 << 34, 1 << 33
+    RMASK, RSIGN = (1 << 18) - 1, 1 << 17
+    F64 = (1 << 64) - 1
+    fam = (op - 0o140) >> 3
+    idx = op & 7
+    rnd = bool(op & 4)
+    flag1 = False
+    # (the C also keeps flag3, the shifted-out bit -- only the PDP-6 arms
+    # ever read it back, so the KL port does not carry it)
+    nrf = False
+    sc = 0
+    mq = 0
+
+    def smear(w):
+        return (w | (0o377 << 27)) if w & SMASK else (w & MMASK)
+
+    if fam == 2:  # FMP: exponents summed, operands made positive
+        br, ar = acw, memw
+        sc = ((0o777 if br & SMASK else 0) ^ (br >> 27)) & 0o777
+        scad = ((0o777 if ar & SMASK else 0) ^ (ar >> 27)) & 0o777
+        if sc & 0o400:
+            sc |= 0o777000
+        if scad & 0o400:
+            scad |= 0o777000
+        sc = (sc + scad + (RMASK ^ 0o200) + 1) & RMASK
+        if ar & SMASK:
+            if (ar & MMASK) == 0:
+                ar = BIT9
+                sc += 1
+            else:
+                ar = ((ar ^ FMASK) + 1) & FMASK
+            flag1 = True
+        if br & SMASK:
+            if (br & MMASK) == 0:
+                br = BIT9
+                sc += 1
+            else:
+                br = ((br ^ FMASK) + 1) & FMASK
+            flag1 = not flag1
+        ar = ((ar & MMASK) * (br & MMASK)) << 7
+        if flag1:
+            ar = ((ar ^ F64) + 1) & F64
+    else:  # FAD, or FSB as FAD of the negated memory operand
+        br, ar = acw, memw
+        if fam == 1:
+            br, ar = ((ar ^ FMASK) + 1) & FMASK, br
+        # which operand shifts, decided in 9-bit exponent arithmetic
+        sc = (br >> 27) & 0o777
+        if (br & SMASK) == (ar & SMASK):
+            scad = sc + (((ar >> 27) & 0o777) ^ 0o777) + 1
+        else:
+            scad = sc + ((ar >> 27) & 0o777)
+        scad &= 0o777
+        if bool(br & SMASK) == bool(scad & 0o400):
+            ar, br = br, ar
+        if (scad & 0o400) == 0:
+            if (ar & SMASK) == (br & SMASK):
+                scad = ((scad ^ 0o777) + 1) & 0o777
+            else:
+                scad ^= 0o777
+        elif (ar & SMASK) != (br & SMASK):
+            scad = (scad + 1) & 0o777
+        sc = (0o377 if ar & SMASK else 0) ^ ((ar >> 27) & 0o377)
+        if sc & 0o400:
+            sc |= 0o777000
+        ar = smear(ar) << 34 & F64
+        br = smear(br) << 34 & F64
+        if scad & 0o400:  # shift the smaller right, sign-filling
+            scad = 0o1000 - scad
+            if scad < 61:
+                fill = F64 if br & FPS else 0
+                br = ((br >> scad) | (fill << (61 - scad))) & F64
+            elif scad < 65:
+                br = F64 if br & FPS else 0
+            else:
+                br = 0
+        ar = (ar + br) & F64
+        flag1 = bool(ar & FPS)
+
+    # fnorm
+    if bool(ar & FPS) != bool(ar & FPN):
+        sc += 1
+        ar = (ar & (1 << 63)) | (ar >> 1)
+    if ar:
+        # The reference's guard truncation, kept verbatim -- and, on these KL
+        # arms, PROVABLY OUTPUT-INVISIBLE, which a mutation test flagged and
+        # analysis confirmed rather than excused: bits 0-5 of the working
+        # register are nonzero only when the exponent gap is >= 29 (both
+        # operands arrive shifted << 34, so smaller gaps leave zeros there),
+        # while reaching the result needs a left-normalisation of >= 28,
+        # which requires NEAR-EQUAL operands -- the two conditions cannot
+        # hold at once, and the long forms' low word discards its bottom
+        # seven bits anyway (mq >>= 7).  Probed at gaps 29-34 against the
+        # pdp10-kl build: identical with and without.  It stays because the
+        # C keeps it for all CPUs and dropping reference lines that "cannot
+        # matter" is how ports drift.
+        ar &= ~0o77 & F64
+        if op != 0o130:  # UFA stops unnormalised
+            while True:
+                while ar and bool(ar & FPS) == bool(ar & FPN) == bool(ar & FP1):
+                    sc -= 1
+                    ar = (ar << 1) & F64
+                if (ar & 0o000777777777600000000000) == (FPS | FPN):
+                    sc += 1
+                    ar = (ar & (1 << 63)) | (ar >> 1)
+                if not nrf and rnd and ar & FPRBIT2:
+                    # FADR/FSBR/FMPR do not round a negative at an exact tie
+                    if not ar & FPS or (ar & FPRMASK) != FPRBIT2:
+                        f = bool(ar & FP1)
+                        ar += FPRBIT1
+                        nrf = True
+                        ar &= ~FPRMASK & F64
+                        if bool(ar & FP1) != f:
+                            sc += 1
+                            ar = (ar & (1 << 63)) | (ar >> 1)
+                        continue
+                break
+        mq = ar & FPRMASK
+        ar >>= 34
+        if flag1:
+            ar |= SMASK
+    else:
+        ar = mq = 0
+        sc = 0
+    if sc & 0o400:
+        m.f_arov = m.f_fov = 1
+        if sc & RSIGN:
+            m.f_fxu = 1
+    scad = sc ^ (0o377 if ar & SMASK else 0)
+    ar &= SMASK | MMASK
+    ar |= (scad & 0o377) << 27
+    lo = None
+    if idx == 1:  # the LONG forms' low word, era software format
+        sc = (sc + (0o777 ^ 26)) & 0o777
+        if sc & 0o400:
+            mq = 0
+        mq = (mq >> 7) & MMASK
+        if mq:
+            mq |= (sc & 0o377) << 27
+        lo = mq
+    if (ar & MMASK) == 0:
+        ar = 0
+    return ar & FMASK, lo
+
+
+def _kl_fdvl(m, brw, mqw, arw):
+    """FDVL -- the KA/KI/KL register algorithm (kx10_cpu.c case 0171's shared
+    arm; only the KS traps it and only the PDP-6 has a different one).
+
+    ``brw``/``mqw`` are the double dividend (AC, AC+1), ``arw`` the divisor;
+    returns (quotient, remainder) or None for the divide check, which stores
+    nothing.  This exists because a KA-FITTED long divide is not a KL one:
+    apsim's software-format FDVL, exact against 720 pdp10-ka cases, differs
+    from a pdp10-kl build in 4 of 12 -- a different quotient/remainder SPLIT,
+    not a rounding gap (measured by the apsim session).  pymdl's KA model
+    keeps the pdp10-ka-fitted path; the KL model gets this one.
+    """
+    FMASK = W36
+    SMASK, MMASK = 1 << 35, (1 << 27) - 1
+    BIT8, BIT9 = 1 << 27, 1 << 26
+    flag1 = flag3 = False
+    br, mq, ar = brw, mqw, arw
+    sc = ((0o777 if br & SMASK else 0) ^ (br >> 27)) & 0o777
+    sc += ((0 if ar & SMASK else 0o777) ^ (ar >> 27)) & 0o777
+    sc = (sc + 0o201) & 0o777
+    fe = (((0o777 if br & SMASK else 0) ^ (br >> 27)) & 0o777) - 26
+    if br & SMASK:
+        mq = (((mq ^ FMASK) & FMASK) + 1) & MMASK
+        br = (br ^ FMASK) & FMASK
+        if mq == 0:
+            br = br + 1
+        flag1 = flag3 = True
+    mq &= MMASK
+    if ar & SMASK:
+        ar = (((ar ^ FMASK) & FMASK) + 1) & FMASK
+        flag1 = not flag1
+    ar &= MMASK
+    br &= MMASK
+    if br >= (ar << 1):  # divide check: three flags, nothing stored
+        m.f_arov = m.f_nodiv = m.f_fov = 1
         return None
-    if af == 0:
-        return 0
-    q = (af << (_FP_FBITS + _FP_GUARD)) // bf
-    return _fp_pack(an != bn, ae - be + _FP_BIAS, q, rnd, m)
+    br = (br << 27) + mq
+    ar <<= 27
+    ad = 0
+    if br < ar:
+        br <<= 1
+        sc -= 1
+        fe -= 1
+    for _ in range(27):
+        ad <<= 1
+        if br >= ar:
+            br -= ar
+            ad |= 1
+        br <<= 1
+    mq = br >> 28
+    ar = ad
+    sc += 1
+    fxu_hold = False
+    if ar != 0:
+        if ar & BIT8:
+            sc += 1
+            fe += 1
+            ar >>= 1
+        while not ar & BIT9:
+            ar <<= 1
+            sc -= 1
+        if (bool(sc & 0o400)) != (bool(sc & 0o200)):
+            fxu_hold = True
+        if flag1:
+            ar = ((ar ^ MMASK) + 1) | SMASK
+    elif flag1:
+        fe = sc = 0
+    else:
+        ar = 0
+        sc = 0
+        fe = 0
+    if sc & 0o400:
+        m.f_arov = m.f_fov = 1
+        if not fxu_hold:
+            m.f_fxu = 1
+    scad = sc ^ (0o377 if ar & SMASK else 0)
+    ar &= SMASK | MMASK
+    ar |= (scad & 0o377) << 27
+    if mq != 0:
+        mq &= MMASK
+        if flag3:
+            mq = ((mq ^ MMASK) + 1) | SMASK
+        if fe < 0:
+            mq = 0
+            fe = 0
+        elif flag3:
+            fe ^= 0o377
+        mq |= (fe & 0o377) << 27
+    return ar & FMASK, mq & FMASK
+
+
+def _kl_fdv(m, br, ar, rnd):
+    """FDV family, the KL10 register algorithm (kx10_cpu.c case 0170, KL arms).
+
+    ``br`` is the dividend word (the AC), ``ar`` the divisor word; the return
+    is the quotient word, or None when the machine STORES NOTHING -- which is
+    two distinct cases: the divide check (dividend fraction at least twice the
+    divisor's; three flags say so) and a ZERO-FRACTION DIVIDEND, which simply
+    ends the instruction with no store and no flags.
+
+    This replaced an exact division with guard bits.  apsim's note had already
+    measured that version one ULP off SIMH in about two of five cases --
+    "the machine develops a 27-bit quotient directly and decides the last bit
+    from the remainder it still holds" -- and the reference shows the actual
+    shape: a 29-bit quotient, an arithmetic shift, the R-forms' round whose
+    lost low bit is RE-INJECTED once if normalization shifts left, and the
+    sign-only operand 400000000000 DEFINED as a power of two (BIT9 with the
+    exponent decremented) rather than treated as garbage.  Reachability note:
+    unlike the D group, which MDL cannot emit (FLOAT is one word), ANY MDL
+    float division lands here -- over a measured 197M-instruction MDL+game
+    run the floating point count was zero, but a program that divides floats
+    has no other door.
+    """
+    SMASK, MMASK = 1 << 35, (1 << 27) - 1
+    BIT8, BIT9 = 1 << 27, 1 << 26
+    EXPO = 0o377 << 27
+    RMASK, RSIGN = (1 << 18) - 1, 1 << 17
+    flag1 = False
+    flag3 = 0
+    sc = ((0o777 if br & SMASK else 0) ^ (br >> 27)) & 0o777
+    scad = ((0o777 if ar & SMASK else 0) ^ (ar >> 27)) & 0o777
+    if (br & MMASK) == 0:
+        if br == SMASK:  # sign-only: defined, a negative power of two
+            br = BIT9
+            sc -= 1
+        else:
+            return None  # zero-fraction dividend: nothing stored, no flags
+    if br & SMASK:
+        br = ((br ^ W36) + 1) & W36
+        flag1 = True
+    if ar & SMASK:
+        if (ar & MMASK) == 0:
+            ar = BIT9
+            sc -= 1
+        else:
+            ar = ((ar ^ W36) + 1) & W36
+        flag1 = not flag1
+    # the KL's 18-bit exponent arithmetic, signs extended
+    if sc & 0o400:
+        sc |= 0o777000
+    if scad & 0o400:
+        scad |= 0o777000
+    sc = (sc + ((RMASK ^ scad) + 1) + 0o201) & RMASK
+    ar &= MMASK
+    br &= MMASK
+    if br >= (ar << 1):  # divide check
+        m.f_arov = m.f_nodiv = m.f_fov = 1
+        return None
+    q = (br << 28) // ar
+    if q != 0:
+        if flag1:
+            q = ((q ^ W36) + 1) & W36
+        q = (q >> 1) | (q & SMASK)
+        if rnd:
+            q += 1
+            flag3 = q & 1
+        q = (q >> 1) | (q & SMASK)
+        # left-normalize; the round's lost low bit rides back in ONCE
+        while q and (bool(q & SMASK) == bool(q & BIT8) == bool(q & BIT9)):
+            q = (q << 1) | flag3
+            flag3 = 0
+            sc -= 1
+        q &= W36
+        if q == (SMASK | EXPO):  # special minus case
+            q = (q >> 1) | (q & SMASK)
+            sc += 1
+        q &= SMASK | MMASK
+    elif flag1:
+        # a negative quotient that divided to zero is the smallest negative
+        q = SMASK | BIT9
+        sc += 1
+        flag1 = False
+    else:
+        q = 0
+        sc = 0
+    if sc & 0o400:
+        m.f_arov = m.f_fov = 1
+        if sc & RSIGN:
+            m.f_fxu = 1
+    scad = sc ^ (0o377 if q & SMASK else 0)
+    q |= (scad & 0o377) << 27
+    return q & W36
 
 
 # The PC-word flags (Processor Reference Manual, "Program Flags").  They live
@@ -656,14 +1143,17 @@ class Machine:
         # or reads them.
         self.f_arov = self.f_cry0 = self.f_cry1 = 0
         self.f_fov = self.f_fpd = self.f_nodiv = self.f_fxu = 0
-        # WHICH PROCESSOR THIS IS, and the default is load-bearing rather than
-        # arbitrary.  A few instructions exist on the KA10/KI10 and are trapped
-        # as MUUOs by a KL10, so "implement everything" is the WRONG target:
-        # ITS diagnostics execute FADL deliberately to find out what machine
-        # they are on, and a KL10 that answers by computing a long-mode sum
-        # tells them it is a KA10.  Fidelity here means refusing, so the
-        # default is a KL10 -- which is what the era compiler's output was
-        # built for -- and the KA-only forms are available by asking.
+        # WHICH PROCESSOR THIS IS, and the default is load-bearing rather
+        # than arbitrary: a KL10, the machine the era compiler's output was
+        # built for.  The per-model differences are real -- POP into its own
+        # pointer, the long-form FP arithmetic (software-format on the KA,
+        # register-level on the KL), the alignment guard at long range (a
+        # measured KS/KL split sits in tests/test_pdp10.py).  One inherited
+        # claim died here: this comment first said a KL10 TRAPS FADL and
+        # friends and that diagnostics detect the machine that way -- a
+        # pdp10-kl build EXECUTES them, and the trap note is the KS10's.
+        # Refusing what the modelled machine refuses still matters; the list
+        # of what it refuses has to come from measurement, not comments.
         self.cpu_ka = False
         self.services = services or {}  # addr -> fn(machine)
         self.uuo = None  # fn(machine, op, ac, e) for opcodes 1-77
@@ -1493,21 +1983,23 @@ class Machine:
         return
 
     def _op_110_113(self, op, ac, e):
-        """DFAD / DFSB / DFMP / DFDV -- double precision, AC and AC+1."""
+        """DFAD / DFSB / DFMP / DFDV -- double precision, AC and AC+1.
+
+        The KL10 register algorithms (see the block comment above them): a
+        divide check stores NOTHING, and so does a zero dividend -- both
+        return None from _kl_dfdv."""
         self._kl_only(op)
         A = self.ac
-        a = _dfp_unpack(A[ac], A[(ac + 1) & 0o17])
-        b = _dfp_unpack(self.rd(e), self.rd((e + 1) & W18))
-        if op == 0o110:
-            r = _dfp_add(a, b, 0, self)
-        elif op == 0o111:
-            r = _dfp_add(a, b, 1, self)
+        ahi, alo = A[ac], A[(ac + 1) & 0o17]
+        mhi, mlo = self.rd(e), self.rd((e + 1) & W18)
+        if op in (0o110, 0o111):
+            r = _kl_dfad(self, ahi, alo, mhi, mlo, op == 0o111)
         elif op == 0o112:
-            r = _dfp_mul(a, b, self)
+            r = _kl_dfmp(self, ahi, alo, mhi, mlo)
         else:
-            r = _dfp_div(a, b, self)
+            r = _kl_dfdv(self, ahi, alo, mhi, mlo)
             if r is None:
-                return  # divide check: nothing stored, the flags say why
+                return
         A[ac], A[(ac + 1) & 0o17] = r
 
     def _op_100(self, op, ac, e):
@@ -2518,26 +3010,34 @@ class Machine:
         """
         fam, idx = (op - 0o140) >> 3, op & 7
         if idx == 1:
-            if not self.cpu_ka:
-                # a KL10 traps these, which is the faithful answer -- see
-                # cpu_ka in __init__ for why not implementing them on a KL10
-                # is the point rather than a shortfall.
-                raise UnimplementedInstruction(op, (self.pc - 1) & W18)
-            return self._fp_long(fam, ac, e)
+            # THE LONG FORMS ARE KS10-ONLY MUUOS, NOT KL10 ONES.  This gate
+            # first read "a KL10 traps these" from apsim's comment; a local
+            # pdp10-kl build EXECUTES FADL (1.0+1.0 -> 2.0, measured), and
+            # DEC's KS10 note is the real source of the trap story.  So the
+            # KA model keeps its pdp10-ka-fitted software-format path, and
+            # the KL model computes them through the register algorithm,
+            # whose MQ tail is exactly the long forms' low word.
+            if self.cpu_ka:
+                return self._fp_long(fam, ac, e)
+            if fam == 3:
+                r = _kl_fdvl(self, self.ac[ac], self.ac[(ac + 1) & 0o17], self.rd(e))
+                if r is None:
+                    return  # divide check: nothing stored
+                self.ac[ac], self.ac[(ac + 1) & 0o17] = r
+                return
+            r, lo = _kl_fp1(self, op, self.ac[ac], self.rd(e))
+            self.ac[ac] = r
+            self.ac[(ac + 1) & 0o17] = lo if lo is not None else 0
+            return
         rnd, mode = idx >= 4, idx & 3
         A = self.ac
-        a = _fp_unpack(A[ac])
-        b = _fp_unpack(((e & W18) << 18) if mode == 1 else self.rd(e))
-        if fam == 0:
-            r = _fp_add(a, b, 0, rnd, self)
-        elif fam == 1:
-            r = _fp_add(a, b, 1, rnd, self)
-        elif fam == 2:
-            r = _fp_mul(a, b, rnd, self)
-        else:
-            r = _fp_div(a, b, rnd, self)
+        bw = ((e & W18) << 18) if mode == 1 else self.rd(e)
+        if fam == 3:
+            r = _kl_fdv(self, A[ac], bw, rnd)
             if r is None:
-                return  # divide check: NOTHING is stored, the flags say why
+                return  # divide check OR zero dividend: NOTHING is stored
+        else:
+            r, _lo = _kl_fp1(self, op, A[ac], bw)
         if mode == 2:
             self.wr(e, r)
         elif mode == 3:
