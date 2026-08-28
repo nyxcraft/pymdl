@@ -283,16 +283,30 @@ _IN_TREE_LIB = os.path.join(os.path.dirname(_IN_TREE), "mprog")
 #   PYMDL_ERA_CORPUS=~/mdl-1971-1987/mdl EC_ITS=comcod \
 #       EC_ITS_FROM=7005458/xcompi python tools/era_compiler.py
 #
-# AND THE RECIPE IS ALREADY THE ITS ONE, measured 2026-08-25.  The ITS tape
-# carries its own 7005458/xcompi/pcomp.load, and against the ~/muddle
-# pcomp.load.13 this file follows it is structurally IDENTICAL: same
-# <LINK '<ERRET T> "" <ROOT>>, same <PACKAGE "COMPDEC">, same
-# <OR <ASSIGNED? PURE!-> <SET PURE!- T>>, same <ENTRY BEGIN-HACK BEGIN-MHACK>,
-# same <LINK OP!-PACKAGE!- "OP" <2 .OBLIST>>, same <BEGIN-HACK "BTB">.  Only
-# <SNAME "XCOMPIL"> vs <SNAME "MDL.COMP"> and "COMPIL;NEWOP >" vs
-# "PS:<COMPIL>NEWOP.MUD" differ, and the staging already serves files under
-# every path a snapshot asks for.  So "build it the ITS way" is COSMETIC here:
-# ITS sources, ITS recipe structure, already.
+# AND THE RECIPE IS ALREADY THE ITS ONE -- re-measured 2026-08-28, and the
+# first measurement OVERSTATED it.  The ITS tape carries its own
+# 7005458/xcompi/pcomp.load (and a bpcomp.load sibling), and against the
+# vendored pcomp.load.13 the BUILD SKELETON is identical: the same
+# <LINK '<ERRET T> "" <ROOT>>, <PACKAGE "COMPDEC"> prologue shape, the same
+# per-module USE flow -- and the ONE INPUT this driver actually takes from
+# the recipe, the module order extracted from its <USE ...> forms, is
+# IDENTICAL in both files (modulo ITS's six-character "BITSGE" for
+# "BITSGEN"), so following the tape's file would change nothing about the
+# build.  That is the exact sense in which the remaining TOPS-20isms are
+# cosmetic, and it is measured now rather than asserted.
+#
+# The differences beyond SNAME and path spelling, for the record: the ITS
+# prologue also FLOADs COMPIL;NEWCMP NBIN (7005401 carries compil/newcmp.nbin,
+# 330 bytes, beside a newcmp.4 -- unreachable anyway: the engine's archive
+# resolver serves only the CLR/BTB/MUDDLE snames); the ITS file has no
+# CONNECT-DIR and a shorter support-USE list (no NOW, DFL, FINDATOM); it
+# FLOADs XCOMPI;COMPDE FBIN alone where the vendored file adds BIGANA.FBIN
+# (bpcomp.load adds CLR;BIGANA and BIGGEN); the interactive epilogues
+# genuinely diverge (ITS checks UNAME against a login list, arms an
+# 8-minute RUNTIMER and can LOGOUT; the vendored file reads PCOMP.PLAN);
+# and the <DEFINE DC ...> USE-TOTAL exists only in the vendored file --
+# which is where use_total() reads it, another reason the vendored file
+# stays the LOADFILE.
 #
 # A TRAP, kept because it cost a false start: the compiler modules carry no
 # OS conditionals, and the obvious grep for them LIES -- `ITS-CODE`, `ITS-GEN`
