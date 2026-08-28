@@ -479,6 +479,15 @@ def _candidate_paths(interp, parts):
         fn1 = _value_str(interp, "NM1") or "INPUT"  # 11.2.1's own fallback
     if not fn2:
         fn2 = _value_str(interp, "NM2")
+    tenex_default_fn2 = False
+    if not fn2 and getattr(interp, "os_name", "ITS") != "ITS":
+        # ch11.2.1: the Tenex/TOPS-20 default second name is "MUD" (the ITS
+        # default is ">", the newest version) -- <OPEN "PRINT" "TPL"> names
+        # DSK:TPL.MUD there where ITS names DSK:TPL >.  The bare name is
+        # appended as a LATER candidate, so a Tenex-mode session still
+        # reaches an extensionless host file when no .mud exists.
+        fn2 = "MUD"
+        tenex_default_fn2 = True
     snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
     fname = _fname(fn1, fn2)
     version = fn2 if fn2 in (">", "<") else None
@@ -496,6 +505,9 @@ def _candidate_paths(interp, parts):
                 out.append(hit)
     for d in dirs:
         out.append(os.path.join(d, fname))
+    if tenex_default_fn2:
+        for d in dirs:
+            out.append(os.path.join(d, _fname(fn1, "")))
     if not snm and fn1.lower() == "libmud":
         # 4.1.1's FIRST search-path element is the bare string "LIBMUD": the
         # user's PERSONAL library, on <SNAME>, searched BEFORE the public one.

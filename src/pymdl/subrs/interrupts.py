@@ -657,13 +657,21 @@ def s_activate_chars(interp, args):
     """<ACTIVATE-CHARS string> -- set the characters that cause a "CHAR" input
     interrupt; <ACTIVATE-CHARS> returns the current set (ch21.8.1)."""
     if args and isinstance(args[0], T.String):
-        interp._active_chars = set(args[0].value)
+        # kept as an ORDERED string: MDL 105 itself answers the set in the
+        # order given -- the initial answer is appendix 5's own
+        # <STRING <ASCII 7> <ASCII 19> <ASCII 15>>, ^G ^S ^O, and pymdl's
+        # sorted() answered ^G ^O ^S (mdl105 differential, 2026-08-28)
+        seen = []
+        for c in args[0].value:
+            if c not in seen:
+                seen.append(c)
+        interp._active_chars = "".join(seen)
         return args[0]
     cur = getattr(interp, "_active_chars", None)
     if cur is None:
-        cur = set(_DEFAULT_ACTIVE)
+        cur = _DEFAULT_ACTIVE
         interp._active_chars = cur
-    return T.String("".join(sorted(cur)))
+    return T.String("".join(cur))
 
 
 @subr("QUITTER")

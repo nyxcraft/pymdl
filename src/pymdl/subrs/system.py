@@ -81,6 +81,9 @@ def s_xuname(interp, args):
     """<XUNAME> -> the job's ACCOUNTING name (ch23.2).  On ITS it is normally
     the same as the uname and is set alongside it by LOGIN, so it follows
     _xuname when a login set one, else the uname, else the default."""
+    if getattr(interp, "os_name", "ITS") != "ITS":
+        # ch23.2: "identical to <UNAME> in the Tenex and Tops-20 versions"
+        return T.String(interp._uname)
     return T.String(getattr(interp, "_xuname", None) or interp._uname)
 
 

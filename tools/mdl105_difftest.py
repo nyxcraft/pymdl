@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Differential pymdl's Tenex/v105 personality against MDL 105 ITSELF.
+
+The oracle is the era's own interpreter: ~/muddle/lcml/mdl105.exe (Alderson's
+UChicago-lineage EXE, May 1981) executed by pdp10-apsim's TOPS-20 JSYS
+surface (apsim 1cf165b: 29 JSYS to the listen loop, -p a36 reads the lcml
+transport encoding in place).  Forms go in separated by ESC -- MDL's own
+activation character -- and each answer comes back on its own line.
+
+KNOWN ORACLE LIMITS (the apsim session's calibration plus this tool's,
+2026-08-28): <VERSION> wants the missing .SAV; software interrupts are
+accepted, never delivered (^G/^S inert); PMAP only maps the interpreter's
+own image -- and that last one means GC-TRIGGERING ALLOCATION SPINS: a
+plain <GROW [1] 2 0> runs to apsim's 200M-instruction limit, presumably
+retrying a fresh-page PMAP that never happens.  ANY ERROR is session-fatal
+(the error handler wants the .SAV), so an erroring form proves only that
+both sides error -- the error NAME stays unverifiable.  So this
+differential covers EVALUATION -- arithmetic, types, structures, strings,
+the personality surface -- and file I/O, GC pressure and error names stay
+with the ITS-side oracles for now.
+
+First calibration answers, from the machine: ,MUDDLE is 105; ACTIVATE-CHARS
+is GASSIGNED (both round-1/2 personality splits oracle-confirmed); <UNAME>
+and <XUNAME> are IDENTICAL ("PS:<MU" -- the logged-in directory, truncated
+to one SIXBIT word) and <JNAME> is "MDL105", ch23.2's Tenex column exactly.
+
+Run: PYTHONPATH=src python3 tools/mdl105_difftest.py [group ...]
+"""
+
+import io
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "src")
+
+APSIM = os.environ.get("PDP10_APSIM", os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim"))
+MDL105 = os.environ.get("MDL105_EXE", os.path.expanduser("~/muddle/lcml/mdl105.exe"))
+
+
+def run_105_one(entry, timeout=60):
+    """One answer from the real MDL 105, in ITS OWN SESSION.
+
+    Per-form isolation is load-bearing: this interpreter's error handler
+    needs the .SAV file nobody has, so ANY erroring form ends the session
+    ("FATAL ERROR CANT OPEN SAV FILE") and every later answer in a shared
+    session would be garbage -- the first sweep lost 14 rows to one
+    overflow.  `entry` is a form, or a tuple whose last form's answer is
+    the one wanted (the rest are setup, e.g. a DEFINE).
+    """
+    forms = entry if isinstance(entry, tuple) else (entry,)
+    inp = "".join(f + "\033" for f in forms)
+    p = subprocess.run(
+        [APSIM, "-u", "tops10", "-p", "a36", "-f", "exe", MDL105],
+        input=inp.encode(),
+        capture_output=True,
+        timeout=timeout,
+    )
+    text = p.stdout.decode(errors="replace")
+    if "FATAL ERROR" in text:
+        return "<ORACLE-FATAL: %s>" % text.split("FATAL ERROR", 1)[1].strip()[:40]
+    out = [ln.rstrip() for ln in text.splitlines() if ln.strip()]
+    while out and ("IN OPERATION" in out[0] or "LISTENING" in out[0]):
+        out.pop(0)
+    return out[len(forms) - 1] if len(out) >= len(forms) else "<NO ANSWER>"
+
+
+def run_pymdl_one(entry):
+    import pymdl
+    from pymdl.printer import unparse
+
+    ip = pymdl.new_interpreter(os_name="TENEX")
+    ip.out = io.StringIO()
+    forms = entry if isinstance(entry, tuple) else (entry,)
+    r = "<NO ANSWER>"
+    for f in forms:
+        try:
+            r = unparse(pymdl.evaluate_str(f, ip))
+        except Exception as e:
+            r = "<%s: %s>" % (type(e).__name__, str(e)[:40])
+    return r
+
+
+GROUPS = {
+    "arith": [
+        "<+ 2 2>",
+        "<- 5 9>",
+        "<* 1000000 1000000>",
+        "</ 7 2>",
+        "</ 7.0 2>",
+        "<+ 1.5 2.5>",
+        "<MOD 7 3>",
+        "<ABS -5>",
+        "<MIN 3 1 2>",
+        "<MAX 3 1 2>",
+        "<FIX 3.7>",
+        "<FLOAT 3>",
+        "<SQRT 4.0>",
+        "<0? 0>",
+        "<1? 2>",
+        "<G? 3 2>",
+        "<L=? 2 2>",
+        "<==? 1.0 1>",
+    ],
+    "types": [
+        "<TYPE 1>",
+        "<TYPE 1.0>",
+        '<TYPE "S">',
+        "<TYPE A>",
+        "<TYPE (1 2)>",
+        "<TYPE [1 2]>",
+        "<TYPE <>>",
+        "<TYPE T>",
+        "<TYPEPRIM WORD>",
+        "<CHTYPE 65 CHARACTER>",
+        "<ASCII 65>",
+        "<ASCII !\\A>",
+    ],
+    "structs": [
+        "<NTH (A B C) 2>",
+        "<REST (A B C)>",
+        "<LENGTH [1 2 3]>",
+        "<PUT [1 2 3] 2 9>",
+        "<MEMBER 2 (1 2 3)>",
+        "<MEMQ C (A B C)>",
+        "<TOP <REST [1 2 3] 2>>",
+        "<BACK <REST [1 2 3] 2> 1>",
+        "(1 2 . 3)",
+        "<EMPTY? ()>",
+        "<LIST 1 2 3>",
+        "<VECTOR 1 2>",
+        "<ILIST 3 0>",
+    ],
+    "strings": [
+        '<LENGTH "ABC">',
+        '<NTH "ABC" 2>',
+        '<PUT "ABC" 1 !\\X>',
+        "<STRING !\\A !\\B>",
+        '<SUBSTRUC "ABCDE" 1 3>',
+        '<PARSE "FOO">',
+        "<UNPARSE 105>",
+        "<SPNAME FOO>",
+    ],
+    "personality": [
+        ",MUDDLE",
+        "<GASSIGNED? ACTIVATE-CHARS>",
+        "<ACTIVATE-CHARS>",
+        "<=? <UNAME> <XUNAME>>",
+        "<=? <JNAME> <XJNAME>>",
+        # <JNAME> itself is SUBSTRATE -- the SETNM name is the program's own
+        # name, "MDL105" there, "MDL" here; the identity RELATIONS are the
+        # era observables.  GROW is oracle-blocked (see the limits note).
+    ],
+    "control": [
+        "<COND (<G? 1 2> A) (T B)>",
+        "<AND 1 2 3>",
+        "<OR <> 4>",
+        "<PROG (X) <SET X 5> .X>",
+        "<REPEAT ((N 0)) <SET N <+ .N 1>> <COND (<G? .N 2> <RETURN .N>)>>",
+        ("<DEFINE F (X) <* .X .X>>", "<F 6>"),
+        "<APPLY ,+ 1 2>",
+        "<EVAL '<+ 1 2>>",
+    ],
+}
+
+
+def main(names):
+    for name in names or sorted(GROUPS):
+        d = 0
+        for entry in GROUPS[name]:
+            av = run_105_one(entry)
+            bv = run_pymdl_one(entry)
+            if av.startswith("<ORACLE-FATAL") and bv.startswith("<MDLError"):
+                continue  # both ERRORED; this oracle cannot name its errors
+            if av.strip() != bv.strip():
+                d += 1
+                label = entry[-1] if isinstance(entry, tuple) else entry
+                print("  DIFF %-34s 105:%-28r pymdl:%r" % (label, av, bv))
+        print("%-12s %2d/%d differ" % (name, d, len(GROUPS[name])), flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

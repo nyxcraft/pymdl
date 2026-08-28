@@ -150,6 +150,14 @@ def new_interpreter(
     get_oblist(interp, "ROOT")
     get_oblist(interp, "INITIAL")
     intern_builtins(interp)  # SUBRs/FSUBRs live in ROOT (the path's end)
+    if interp.os_name == "ITS":
+        # ACTIVATE-CHARS is a Tenex/TOPS-20 SUBR only (appendix 2's one
+        # marked entry; appendix 5's one marked line): the v55 simply does
+        # not have it, so the ITS personality unassigns what register_all
+        # installed.  The atom stays interned -- an era program that names
+        # it gets UNBOUND-VARIABLE, exactly as on the 55.
+        for _k in [k for k in interp.gvals if k[0] == "ACTIVATE-CHARS"]:
+            interp.gvals.pop(_k, None)
     # the reader's OBLIST path is the LVAL of OBLIST (.OBLIST): default user oblist
     # then ROOT; <BLOCK> rebinds it.  Bare atoms read during loading resolve along
     # this path (first match) or intern into its first oblist.

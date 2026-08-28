@@ -60,3 +60,48 @@ def test_bad_os_name_refused():
 
     with pytest.raises(ValueError):
         pymdl.new_interpreter(os_name="vms")
+
+
+def test_xuname_is_uname_on_tenex():
+    """ch23.2: "identical to <UNAME> in the Tenex and Tops-20 versions"."""
+    ip, ev = _boot()
+    ip._xuname = "REALME"
+    assert ev("<XUNAME>") == '"REALME"'
+    ip, ev = _boot("TENEX")
+    ip._xuname = "REALME"
+    assert ev("<XUNAME>") == ev("<UNAME>")
+
+
+def test_activate_chars_is_tenex_only():
+    """Appendix 2 marks ACTIVATE-CHARS "Tenex and Tops-20 versions only";
+    the v55 has no such SUBR -- the atom exists, the GVAL does not."""
+    ip, ev = _boot()
+    assert ev("<GASSIGNED? ACTIVATE-CHARS>") == "#FALSE ()"
+    ip, ev = _boot("TENEX")
+    assert ev("<GASSIGNED? ACTIVATE-CHARS>") == "T"
+    assert ev("<ACTIVATE-CHARS>") != ""
+
+
+def test_default_second_name_is_mud_on_tenex(tmp_path):
+    """ch11.2.1: the default FN2 is ">" on ITS and "MUD" on Tenex/TOPS-20:
+    <OPEN "READ" "TPL"> reaches DSK:TPL.MUD there, and only there."""
+    (tmp_path / "tpl.mud").write_text('"hello"')
+    (tmp_path / "bare").write_text('"bare"')
+    ip, ev = _boot()
+    ip._file_root = str(tmp_path)
+    assert ev('<OPEN "READ" "TPL">').startswith("#FALSE"), "ITS does not default to .MUD"
+    assert ev('<OPEN "READ" "BARE">').startswith("#CHANNEL")
+    ip, ev = _boot("TENEX")
+    ip._file_root = str(tmp_path)
+    assert ev('<OPEN "READ" "TPL">').startswith("#CHANNEL"), "Tenex defaults FN2 to MUD"
+    assert ev('<OPEN "READ" "BARE">').startswith("#CHANNEL"), "the bare fallback survives"
+
+
+def test_activate_chars_answers_in_given_order():
+    """MDL 105 itself answers the set in the order given -- the initial set
+    is appendix 5's <STRING <ASCII 7> <ASCII 19> <ASCII 15>>, ^G ^S ^O
+    (mdl105-under-apsim differential, 2026-08-28; pymdl sorted it)."""
+    ip, ev = _boot("TENEX")
+    assert ev("<ACTIVATE-CHARS>") == '"\x07\x13\x0f"'
+    ev("<ACTIVATE-CHARS <STRING <ASCII 15> <ASCII 7>>>")
+    assert ev("<ACTIVATE-CHARS>") == '"\x0f\x07"'
