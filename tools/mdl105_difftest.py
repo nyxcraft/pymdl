@@ -74,11 +74,15 @@ def run_pymdl_one(entry):
     forms = entry if isinstance(entry, tuple) else (entry,)
     r = "<NO ANSWER>"
     for f in forms:
+        ip.out = io.StringIO()  # capture per form
         try:
             r = unparse(pymdl.evaluate_str(f, ip))
         except Exception as e:
             r = "<%s: %s>" % (type(e).__name__, str(e)[:40])
-    return r
+    # a PRINCing form's oracle line is printed-chars + the REPL's echo of
+    # the value, e.g. <PRINC "ABC"> answers ABC"ABC" -- prepending the
+    # captured output mirrors that, and it is empty for pure evaluation
+    return ip.out.getvalue().replace("\n", "") + r
 
 
 GROUPS = {
@@ -174,6 +178,20 @@ GROUPS = {
         "1E38",
         "1.5E-38",
         "<CHTYPE *232323232323* FLOAT>",
+    ],
+    "print": [
+        '<PRINC "ABC">',
+        "<PRINC 105>",
+        "<PRINC 1.5>",
+        "<PRINC FOO>",
+        '<PRIN1 "ABC">',
+        "<PRINC !\\A>",
+        "<PRIN1 !\\A>",
+        '<PRINC (A "B" C)>',
+        "<PRINC [1 2]>",
+        "<PRINC <>>",
+        '<PRIN1 (A "B" C)>',
+        "<PRINC '<+ 1 2>>",
     ],
     "read": [
         "*777*",
