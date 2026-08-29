@@ -37,8 +37,21 @@ carries (length in the type word's RH, byte pointer with 010700 in the
 left half pointing ONE BYTE BEFORE, ILDB semantics: "sword" reads at
 word+1, lowercase); type-143 is the object's own PRIMTYPE-WORD handle,
 self-referencing; type-001 a flags FIX.  Type codes pinned so far:
-001 FIX, 015 ATOM (dope form 440015), 034 LOCI, 046 STRING, 142/143
-the game's object types.
+001 FIX, 034 LOCI, 046 STRING, 047 ATOM (as a pair type; 015 is the
+ATOM's own dope/storage code, form 440015), 142/143 the game's object
+types, 127 its ROOM type, 025 VECTOR.
+
+THE RECORD'S LAST TWO ELEMENTS DECODED (2026-08-29): the type-025
+element is the PROPERTY VECTOR, alternating (ATOM indicator, value)
+pairs whose indicators are the documented MDL-Zork slots -- SWORD
+carries ODESCO "On hooks above the mantelpiece hangs an...", ODESC1
+"There is an elvish sword here.", OSIZE 30, OFMSGS, OTVAL 0 -- and the
+type-127 element is the object's LOCATION: the containing ROOM record,
+which opens with an LROOM indicator, names itself with a STRING
+("Living Room"), carries its own handle (141, equal to LIVING-ROOM's
+global value: the graph cross-verifies), a flags FIX and pointers to
+exits and contents.  Objects link rooms, rooms name themselves, and
+the 1978 prose is intact.
 
     mdlsave_probe.py [--a36] FILE [--strings] [--symbols SYMFILE]
 
