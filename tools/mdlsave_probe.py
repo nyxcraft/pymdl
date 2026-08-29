@@ -163,6 +163,55 @@ def main(argv):
         print("atoms: %d" % len(found))
         for bot, nm in found[: 40 if len(found) > 40 else len(found)]:
             print("  %06o %s" % (bot, nm))
+    if "--gvals" in argv:
+        # atom -> global value, the LOCI chain decoded: an atom's value
+        # cell is (LOCI,,bindid) with bindid 0 for a global; its value
+        # word is a counting pointer to a GLOBAL-STACK SLOT of four
+        # words: [-n,,owning-atom] [type,,0] [value] [link].  The
+        # back-pointer self-verifies every read.  Proven on ,MUDDLE:
+        # type 1 (FIX), value 150 octal = 104 -- the save telling us its
+        # own version through the object graph.  SWORD and LIVING-ROOM
+        # answer type 143, a game NEWTYPE of PRIMTYPE WORD: DUNGEON's
+        # objects are small handles, not pointers.
+        def _cw(a):
+            return w[16 + (a - 0o20)] if 0o20 <= a < partop else 0
+
+        def _pn(bot, top):
+            out = []
+            for x in range(bot, top):
+                v = _cw(x)
+                for sft in range(29, -1, -7):
+                    c = (v >> sft) & 0x7F
+                    if c == 0:
+                        return "".join(out)
+                    out.append(chr(c) if 32 <= c < 127 else "?")
+            return "".join(out)
+
+        want = [a for a in argv[argv.index("--gvals") + 1 :] if not a.startswith("--")]
+        shown = 0
+        for a in range(0o20, partop - 1):
+            if (_cw(a) >> 18) != 0o440015:
+                continue
+            n = (_cw(a + 1) >> 18) & 0o377777
+            bot = a + 2 - n
+            if n < 6 or bot < 0o20:
+                continue
+            nm = _pn(bot + 3, a)
+            if want and nm not in want:
+                continue
+            vt, val = _cw(bot), _cw(bot + 1)
+            if (vt >> 18) != 0o34 or (vt & 0o777777) != 0:
+                continue  # not a global LOCI
+            slot = val & 0o777777
+            back = _cw(slot - 1) & 0o777777
+            ok = back == bot
+            print(
+                "  %-20s type %03o value %012o%s"
+                % (nm, _cw(slot) >> 18, _cw(slot + 1), "" if ok else "  BACKPTR MISMATCH")
+            )
+            shown += 1
+            if not want and shown >= 25:
+                break
     if "--symbols" in argv:
         symf = argv[argv.index("--symbols") + 1]
         table = read_symbols(symf)
