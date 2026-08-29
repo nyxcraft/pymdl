@@ -617,8 +617,12 @@ def test_ch21_char_interrupt():
     assert ip._read_line() == "abcd"
     assert ev("<LENGTH ,LOG>") == "1"  # one CHAR fired
     assert ev("<TYPE <1 ,LOG>>") == "CHARACTER"
-    # ACTIVATE-CHARS changes the active set; non-active chars pass through
-    assert "\x07" in ev("<ACTIVATE-CHARS>")  # default set includes ^G
+    # The active set is ^G^S^O here, but ACTIVATE-CHARS is NOT how an ITS
+    # v55 asks: appendix 2 marks that SUBR "Tenex and Tops-20 versions
+    # only", so this default (ITS) interpreter has no such GVAL -- see
+    # tests/test_os_personality.py, which pins both halves.  What IS
+    # observable on either system is the BEHAVIOUR, which the lines around
+    # this one check: ^G fires and is stripped, a plain line passes whole.
     ev("<SETG LOG ()>")
     ip.input_lines = ["plain"]
     assert ip._read_line() == "plain"
@@ -1595,7 +1599,15 @@ def test_appendix5_initial_settings():
     def ev(s):
         return unparse(evaluate(ip, Reader(s, ip).read()))
 
-    assert set(ev("<ACTIVATE-CHARS>")) == set('"\x07\x0f\x13"')  # ^G ^O ^S
+    # appendix 5's ACTIVATE-CHARS line is marked "Tenex and Tops-20 versions
+    # only", so it is checked in the TENEX personality -- this fresh
+    # interpreter is an ITS v55, which has no such SUBR (the ordering of the
+    # set, ^G ^S ^O, is pinned against MDL 105 itself in
+    # tests/test_os_personality.py).
+    ip105 = new_interpreter(os_name="TENEX")
+    assert set(unparse(evaluate(ip105, Reader("<ACTIVATE-CHARS>", ip105).read()))) == set(
+        '"\x07\x0f\x13"'
+    )  # ^G ^O ^S
     assert ev("<DECL-CHECK>") == "T"
     assert ev("<OVERFLOW>") == "T"
     assert ev("<GC-MON>") == "#FALSE ()"

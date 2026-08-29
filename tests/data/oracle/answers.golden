@@ -139,7 +139,7 @@ corpus-round4.mdl:7	<EVAL <CHTYPE '<+ 1 2> LIST>>	(+ 1 2)
 corpus-round4.mdl:8	<TYPE <CHTYPE '<+ 1 2> LIST>>	LIST
 corpus-round4.mdl:9	<1 <CHTYPE '<+ 1 2> LIST>>	+
 corpus-round4.mdl:10	<LENGTH <CHTYPE '<+ 1 2> LIST>>	3
-corpus-round4.mdl:11	<+ <CHTYPE 1 FLOAT> 0.0>	2.1895289E-47
+corpus-round4.mdl:11	<+ <CHTYPE 1 FLOAT> 0.0>	#FLOAT *000000000001*
 corpus-round4.mdl:12	<G? <CHTYPE 1 FLOAT> 0.0>	T
 corpus-round4.mdl:13	<FIX <CHTYPE 1 FLOAT>>	0
 corpus-round4.mdl:14	<==? <CHTYPE 1 FLOAT> <CHTYPE 1 FLOAT>>	T
@@ -431,9 +431,9 @@ corpus-sweep.mdl:47	-0.5	-0.5
 corpus-sweep.mdl:48	1.0E10	9.9999998E+9
 corpus-sweep.mdl:49	1.0E-10	1.0E-10
 corpus-sweep.mdl:50	0.1	0.09999999
-corpus-sweep.mdl:51	<+ 0.1 0.2>	0.29999999
+corpus-sweep.mdl:51	<+ 0.1 0.2>	0.30000000
 corpus-sweep.mdl:52	</ 1.0 3.0>	0.33333333
-corpus-sweep.mdl:53	<* 1.0E20 1.0E20>	1.0E+40
+corpus-sweep.mdl:53	<* 1.0E20 1.0E20>	MDLError: ARITHMETIC-OVERFLOW
 corpus-sweep.mdl:54	<FLOAT 34359738367>	3.4359738E+10
 corpus-sweep.mdl:55	<+ 1.0 1>	2.0
 corpus-sweep.mdl:56	<EXP 1.0>	2.7182818

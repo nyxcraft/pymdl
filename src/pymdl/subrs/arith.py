@@ -45,24 +45,47 @@ def _checked(interp, val, is_float):
     return _result(val, is_float)
 
 
-def _f36_fold(vals, op36):
-    """FLOAT arithmetic at the era's own width: every operand becomes a
-    36-bit single (FIXes via f36.from_int, the era's FLOAT conversion) and
-    the ops are f36's word-level FADR/FMPR/FDVR with the KA round-half-up.
-    The host-double path answered one ulp low wherever the dropped half-bit
-    pattern splits round-half-up from the double's round-to-even --
-    <+ 0.1 0.2> printed 0.29999999 where MDL 105 itself prints 0.30000000
-    (mdl105-under-apsim differential, 2026-08-29)."""
+def _f36_word(v, is_float, obj=None):
+    """One operand as a 36-bit single: a FIX through f36.from_int (the era's
+    own FIX-to-FLOAT conversion), a FLOAT as its word.
+
+    A FLOAT that CARRIES a word -- one made by CHTYPE, e.g.
+    <CHTYPE 1 FLOAT> is the UNNORMALIZED word 000000000001 -- contributes
+    THAT word: round-tripping through a Python double loses the era's own
+    bit pattern, and for a value whose exponent is outside the single's
+    range float_to_word wraps the 8-bit field into garbage (it turned
+    2.2E-47 into 2.5E+30).
+    """
     from .. import f36
 
-    ws = [f36.from_int(v) if not f else T.float_to_word(float(v)) for v, f in vals]
-    accw = ws[0]
-    for x in ws[1:]:
-        accw = op36(accw, x)
-    return T.Float(T.word_to_float(accw))
+    if not is_float:
+        return f36.from_int(v)
+    w = getattr(obj, "_word", None)
+    return w if w is not None else T.float_to_word(float(v))
+
+
+def _f36_result(accw):
+    """A FLOAT from an accumulated word, carrying the word so a later
+    operation sees the era's exact bits (as _f36_word reads back)."""
+    r = T.Float(T.word_to_float(accw))
+    r._word = accw
+    return r
 
 
 def _fold(interp, args, op, ident, unary=None, op36=None):
+    """Fold + - * over the arguments, LEFT TO RIGHT and PROGRESSIVELY: FIX
+    arithmetic stays exact until a FLOAT enters, and only from that operand
+    on does the running value continue at the era's 36-bit single width.
+
+    The progression is observable and the manual pins it: </ 11 7 2.0> is
+    0.5, because 11/7 is the FIX 1 BEFORE 2.0 turns the value float -- not
+    0.78571428, which is what converting every operand up front gives.  The
+    2026-08-29 f36 rewrite did convert up front and broke exactly that (it
+    also cost a large FIX its exactness whenever a later operand was a
+    FLOAT); the mdl105 float battery missed it by holding only two-operand
+    rows, and the manual example that caught it went unread because a
+    pytest-through-tail pipeline was masking pytest's exit status.
+    """
     if not args:
         return T.Fix(ident)
     vals = [_num(a) for a in args]
@@ -70,12 +93,27 @@ def _fold(interp, args, op, ident, unary=None, op36=None):
         v, f = vals[0]
         return _checked(interp, unary(v), f)
     acc, isf = vals[0]
-    for v, f in vals[1:]:
-        isf = isf or f
-        acc = op(acc, v)
-    if isf and op36 is not None:
-        return _f36_fold(vals, op36)
-    return _checked(interp, acc, isf)
+    if op36 is None:
+        for v, f in vals[1:]:
+            isf = isf or f
+            acc = op(acc, v)
+        return _checked(interp, acc, isf)
+    objs = list(args)
+    accw = _f36_word(acc, True, objs[0]) if isf else None
+    try:
+        for k, (v, f) in enumerate(vals[1:], 1):
+            if isf or f:
+                if not isf:  # this operand turns the running value FLOAT
+                    accw = _f36_word(acc, False)
+                    isf = True
+                accw = op36(accw, _f36_word(v, f, objs[k] if k < len(objs) else None))
+            else:
+                acc = op(acc, v)
+    except OverflowError:  # past the single's exponent range
+        raise MDLError("ARITHMETIC-OVERFLOW") from None
+    if isf:
+        return _f36_result(accw)
+    return _checked(interp, acc, False)
 
 
 @subr("+")
@@ -113,17 +151,29 @@ def s_div(interp, args):
     vals = [_num(a) for a in args]
     if len(vals) == 1:  # <// N> acts as <// 1 N> (manual 3.5)
         vals = [(1, False)] + vals
-    acc, isf = vals[0]
-    anyf = isf or any(f for _v, f in vals[1:])
-    if anyf:
-        from .. import f36
+    from .. import f36
 
-        return _f36_fold(vals, f36.fdvr)
-    for v, f in vals[1:]:
-        if v == 0:
-            raise MDLError("division by zero")
-        acc = int(acc / v)  # truncate toward zero
-    return _checked(interp, acc, isf)
+    # progressive, exactly as _fold above: FIX division truncates toward zero
+    # until a FLOAT enters (the manual's </ 11 7 2.0> => 0.5)
+    acc, isf = vals[0]
+    objs = ([None] + list(args)) if len(args) < len(vals) else list(args)
+    accw = _f36_word(acc, True, objs[0]) if isf else None
+    try:
+        for k, (v, f) in enumerate(vals[1:], 1):
+            if isf or f:
+                if not isf:
+                    accw = _f36_word(acc, False)
+                    isf = True
+                accw = f36.fdvr(accw, _f36_word(v, f, objs[k] if k < len(objs) else None))
+            else:
+                if v == 0:
+                    raise MDLError("division by zero")
+                acc = int(acc / v)  # truncate toward zero
+    except OverflowError:
+        raise MDLError("ARITHMETIC-OVERFLOW") from None
+    if isf:
+        return _f36_result(accw)
+    return _checked(interp, acc, False)
 
 
 @subr("MOD")

@@ -196,6 +196,20 @@ GROUPS = {
         "1E38",
         "1.5E-38",
         "<CHTYPE *232323232323* FLOAT>",
+        # MIXED-ARITY rows: MDL's FIX-to-FLOAT transition is PROGRESSIVE and
+        # left to right, so </ 11 7 2.0> is 0.5 (11/7 is the FIX 1 first),
+        # not 0.78571428.  The battery held only two-operand rows and missed
+        # a real regression to exactly this; the manual example caught it.
+        "</ 11 7 2.0>",
+        "<+ 1 2 3.0>",
+        "<* 2 3 0.5>",
+        "</ 100 3 2.0>",
+        "<- 10 3 0.5>",
+        "<+ 1000000 1 0.5>",
+        "</ 2.0 7 11>",
+        "<* 0.5 3 2>",
+        "</ 11 7 2>",
+        "<+ 1 2 3>",
     ],
     "bits": [
         "<ANDB *252525252525* *525252525252*>",
