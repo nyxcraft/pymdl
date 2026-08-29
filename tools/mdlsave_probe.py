@@ -1,26 +1,34 @@
 #!/usr/bin/env python3
-"""Structural probe for an era MDL <SAVE> file (ITS 55 or Tenex 104/105).
+"""Structural probe for an era MDL <SAVE> file (ITS 55 or Tenex/TOPS-20
+104/105).
 
 The format is MDL's own, not the OS's: the launcher in zork.exe GETs only
 mdl104.exe and hands madadv.save to MDL, whose RESTORE reads what SAVE
-wrote.  The writer is mudsys save.mcr159 (SAVEON:), and the header it
-emits, verified against ~/muddle/lcml/madadv.save (decode the lcml
-transport with tools/ansi_decode.py first, or pass --a36 here):
+wrote.  madadv.save is a FAST save -- the bare 0 at word 2 is written only
+on the fast path (save.mcr's `MOVEI A,0 / SKIPE flag / PUSHJ WRDOUT`:
+the slow path SKIPS it), a reading that flipped this tool once: the slow
+path's chunk/checksum walker parsed one phantom chunk out of raw core
+before the sizes gave the truth.
 
-    word 0   MUDSTR+2 -- a word of the version STRING, rubouts as spaces
-             (madadv.save: ASCII7 "104 A", from "MUDDLE 104 APR..." --
-             RESTORE compares this against the running interpreter)
-    word 1   P.TOP    -- top of core (madadv.save: 0,,442000)
-    word 2   0 for a slow save (the fast path writes nothing here)
-    word 3   VECTOP   -- core requirement (madadv.save: 0,,420603)
-    word 4+  the saved core image (madadv.save continues 0,,422000 then
-             raw interpreter/heap words; the BLT/JRST-looking words early
-             on are SAVED CODE, not file structure)
+TOPS-20 FAST SAVE LAYOUT (verified to the word on madadv.save):
 
-Mapping the body into pymdl structures is the Tenex arc's phase-3 work;
-this tool is the recon instrument for it.
+    word 0      MUDSTR+2, a word of the version STRING ("104 " here);
+                RESTORE compares it against the running interpreter
+    word 1      P.TOP                  (madadv: 442000)
+    word 2      0 -- the fast marker
+    word 3      VECTOP                 (madadv: 420603)
+    word 4      PARTOP rounded up to a page (madadv: 422000)
+    word 5      the saved push-down pointer P (madadv: 777117,,47053,
+                an AOBJN-form -n,,addr)
+    words 6-15  core words 6..17 ("make page boundaries win")
+    word 16..   core [20, word4) VERBATIM -- for madadv, 422000-20 =
+                140272 words, exactly the file remainder: the size
+                equation is the format's proof
 
-    mdlsave_probe.py [--a36] FILE
+Mapping the image's GC space into pymdl structures is the Tenex arc's
+phase-3 proper; this tool is its recon instrument.
+
+    mdlsave_probe.py [--a36] FILE [--strings]
 """
 
 import sys
@@ -34,25 +42,52 @@ def a7(w):
     return "".join(out)
 
 
-def main(argv):
-    args = [a for a in argv[1:] if not a.startswith("--")]
-    if not args:
-        sys.exit(__doc__)
+def load(argv, args):
     if "--a36" in argv:
         sys.path.insert(0, __file__.rsplit("/", 1)[0])
         from ansi_decode import words as _w
 
-        w = _w(args[0])
-    else:
-        raw = open(args[0], "rb").read()
-        w = [int.from_bytes(raw[i : i + 8], "big") for i in range(0, len(raw), 8)]
+        return _w(args[0])
+    raw = open(args[0], "rb").read()
+    return [int.from_bytes(raw[i : i + 8], "big") for i in range(0, len(raw), 8)]
+
+
+def main(argv):
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    if not args:
+        sys.exit(__doc__)
+    w = load(argv, args)
     print("words: %d (%.1f pages)" % (len(w), len(w) / 512.0))
     print("version word : %012o  %r" % (w[0], a7(w[0])))
     print("P.TOP        : %012o" % w[1])
-    print("save mode    : %s" % ("slow (word 2 = 0)" if w[2] == 0 else "fast? %012o" % w[2]))
+    fast = w[2] == 0
+    print("save mode    : %s" % ("FAST (word 2 = 0)" if fast else "slow/chunked"))
     print("VECTOP       : %012o" % w[3])
-    for i in range(4, 12):
-        print("body %03o     : %012o  %r" % (i, w[i], a7(w[i])))
+    if not fast:
+        print("(slow-save chunk walking not implemented; madadv is fast)")
+        return
+    partop = w[4] & 0o777777
+    print("PARTOP page  : %012o" % w[4])
+    print("saved P      : %012o" % w[5])
+    span = partop - 0o20
+    body = len(w) - 16
+    print(
+        "core [20,%o) : %d words; file remainder %d -- %s"
+        % (partop, span, body, "EXACT" if span == body else "MISMATCH")
+    )
+    if "--strings" in argv:
+        core = {a: w[16 + (a - 0o20)] for a in range(0o20, min(partop, 0o20 + body))}
+        text = []
+        for a in range(0o20, 0o20 + body):
+            x = core.get(a, 0)
+            for sft in range(29, -1, -7):
+                c = (x >> sft) & 0x7F
+                text.append(chr(c) if 32 <= c < 127 else "\x00")
+        import re
+
+        blob = "".join(text)
+        for m in list(re.finditer(r"[ -~]{25,}", blob))[:20]:
+            print("  %07o: %r" % (0o20 + m.start() // 5, m.group(0)[:90]))
 
 
 if __name__ == "__main__":
