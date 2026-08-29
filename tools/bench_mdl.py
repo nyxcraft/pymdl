@@ -27,6 +27,16 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               without a faster clock or a bigger workload.
   Remaining candidates (items()/_flat ~7%, head-resolution cache ~5%) are
   below this machine's honest noise floor by the same arithmetic.
+  2026-08-29  deep/large workloads added (restwalk, nthbig, strputbig,
+              memberbig, segsplice, deepnest, eqdeep, sortbig, growbig,
+              internbig...): restwalk EXPOSED AN O(n^2) -- EMPTY? computed
+              the full remaining length and REST's bounds check flattened
+              the whole spine, so the idiomatic REST-walk of a 20000-list
+              took 97 SECONDS.  Both now step nodes (the LENGTH? lesson):
+              97.2s -> 0.84s, 116x.  LANDED with this entry.  deepnest's
+              residual weight is _apply_function (FUNCTION binding cost),
+              linear and a future micro-target; everything else measures
+              linear.
 """
 
 import argparse
@@ -109,6 +119,82 @@ WORKLOADS = {
         " <SET I <+ .I 1>>>>",
         "<AL 4000>",
     ),
+    # -- deep / large constructs (2026-08-29): sized to expose ALGORITHMIC
+    # behaviour -- a linear engine shrugs these off, a quadratic one shows
+    # itself immediately (REST-walks, per-mutation copies, deep nesting)
+    "restwalk": (
+        "<DEFINE RW (L) <REPEAT ((X .L) (N 0))"
+        " <COND (<EMPTY? .X> <RETURN .N>)>"
+        " <SET N <+ .N 1>> <SET X <REST .X>>>>",
+        "<RW <ILIST 20000 7>>",
+    ),
+    "nthbig": (
+        "<DEFINE NB (V) <REPEAT ((I 1) (S 0))"
+        " <COND (<G? .I 10000> <RETURN .S>)>"
+        " <SET S <+ .S <NTH .V .I>>> <SET I <+ .I 1>>>>",
+        "<NB <IVECTOR 10000 3>>",
+    ),
+    "listnth": (
+        "<DEFINE LN (L) <REPEAT ((I 1) (S 0))"
+        " <COND (<G? .I 2000> <RETURN .S>)>"
+        " <SET S <+ .S <NTH .L .I>>> <SET I <+ .I 1>>>>",
+        "<LN <ILIST 2000 3>>",
+    ),
+    "strputbig": (
+        "<DEFINE SP (S) <REPEAT ((I 1))"
+        " <COND (<G? .I 4000> <RETURN <LENGTH .S>>)>"
+        " <PUT .S .I !\\Z> <SET I <+ .I 1>>>>",
+        "<SP <ISTRING 4000 !\\A>>",
+    ),
+    "vecputbig": (
+        "<DEFINE VP (V) <REPEAT ((I 1))"
+        " <COND (<G? .I 20000> <RETURN T>)>"
+        " <PUT .V .I .I> <SET I <+ .I 1>>>>",
+        "<VP <IVECTOR 20000 0>>",
+    ),
+    "memberbig": (
+        "<DEFINE MB (L) <REPEAT ((I 0))"
+        " <COND (<G? .I 200> <RETURN T>)>"
+        " <MEMQ NOPE .L> <SET I <+ .I 1>>>>",
+        "<MB <ILIST 5000 7>>",
+    ),
+    "segsplice": (
+        "<DEFINE SG (L) <REPEAT ((I 0))"
+        " <COND (<G? .I 100> <RETURN T>)>"
+        " (!.L !.L) <SET I <+ .I 1>>>>",
+        "<SG <ILIST 2000 1>>",
+    ),
+    "deepnest": (
+        "<DEFINE DN (D) <COND (<0? .D> (0)) (T (<DN <- .D 1>>))>>"
+        "<DEFINE WK (X) <COND (<TYPE? .X LIST> <COND (<EMPTY? .X> 0)"
+        " (T <+ 1 <WK <1 .X>>>)>) (T 0)>>",
+        "<REPEAT ((I 0)) <COND (<G? .I 200> <RETURN T>)> <WK <DN 150>> <SET I <+ .I 1>>>",
+    ),
+    "eqdeep": (
+        "<DEFINE MK (D) <COND (<0? .D> (0)) (T (<MK <- .D 1>> 1))>>",
+        "<PROG ((A <MK 150>) (B <MK 150>))"
+        " <REPEAT ((I 0)) <COND (<G? .I 300> <RETURN T>)>"
+        "  <=? .A .B> <SET I <+ .I 1>>>>",
+    ),
+    "sortbig": (
+        "<DEFINE SO () <REPEAT ((I 0))"
+        " <COND (<G? .I 20> <RETURN T>)>"
+        " <SORT <> <IUVECTOR 3000 '<MOD <RANDOM> 1000>>>"
+        " <SET I <+ .I 1>>>>",
+        "<SO>",
+    ),
+    "growbig": (
+        "<DEFINE GR () <REPEAT ((I 0) (V [0]))"
+        " <COND (<G? .I 400> <RETURN <LENGTH .V>>)>"
+        " <SET V <GROW .V 64 0>> <SET I <+ .I 1>>>>",
+        "<GR>",
+    ),
+    "internbig": (
+        "<DEFINE INTB (N) <REPEAT ((I 0))"
+        " <COND (<G? .I .N> <RETURN T>)>"
+        ' <PARSE <STRING "SYM" <UNPARSE .I>>> <SET I <+ .I 1>>>>',
+        "<INTB 4000>",
+    ),
 }
 
 
@@ -148,7 +234,11 @@ def main():
             st = pstats.Stats(pr, stream=sys.stdout)
             st.strip_dirs().sort_stats("tottime").print_stats(a.top)
         else:
-            ts = sorted(run_workload(nm) for _ in range(a.reps))
+            try:
+                ts = sorted(run_workload(nm) for _ in range(a.reps))
+            except Exception as e:
+                print("%-8s FAILED: %s: %s" % (nm, type(e).__name__, str(e)[:60]))
+                continue
             print("%-8s %8.3fs  (median of %d)" % (nm, ts[len(ts) // 2], a.reps))
 
 

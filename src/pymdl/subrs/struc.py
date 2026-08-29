@@ -66,7 +66,13 @@ def s_length(interp, args):
 
 @subr("EMPTY?")
 def s_empty(interp, args):
-    return mdl_bool(_len(args[0]) == 0)
+    o = args[0]
+    if isinstance(o, T._Seq) and hasattr(o, "_empty"):
+        # O(1) on a cons LIST: _len flattens the whole remaining spine, and
+        # an EMPTY?-per-step REST walk of a 20000-list took 97 SECONDS that
+        # way (bench_mdl restwalk, 2026-08-29) -- the LENGTH? lesson again
+        return mdl_bool(o._empty())
+    return mdl_bool(_len(o) == 0)
 
 
 @subr("LENGTH?")
@@ -159,8 +165,21 @@ def s_rest(interp, args):
 
 
 def _rest_in_bounds(o, n):
-    """REST may reach exactly the end (n == length), never past it."""
+    """REST may reach exactly the end (n == length), never past it.
+
+    Steps AT MOST n nodes on a cons LIST instead of flattening the whole
+    remaining spine: _flat here made every <REST x 1> of a walk O(rest of
+    the list), the walk O(n^2) -- 97 seconds for a 20000-list (bench_mdl
+    restwalk, 2026-08-29).  A circular spine never runs out of nodes, so
+    every finite REST lands on it exactly as before (ch7.8.1)."""
     if n == 0:
+        return True
+    if isinstance(o, T._Seq) and hasattr(o, "_rest"):
+        node = o
+        for _ in range(n):
+            if node._empty():
+                return False
+            node = node._rest()
         return True
     if hasattr(o, "_flat"):
         f = o._flat()

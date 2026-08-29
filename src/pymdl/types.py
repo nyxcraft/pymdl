@@ -508,6 +508,24 @@ class _ConsList(_Seq):
         return len(f)
 
     def nth(self, i: int) -> Object:
+        # Use a VALID cache when one exists; otherwise step -- never build
+        # the flat form for a small index.  MAPF advances by fresh view(1)s
+        # and read each element with nth(1): the _flat here made every step
+        # O(rest of the spine) and the map O(n^2) -- 63 seconds over a
+        # 16000-list (scaling_probe mapf-big, 2026-08-29).  Deep repeated
+        # indexing on a STABLE node still amortizes through _flat below.
+        gen = _CONS_GEN[0]
+        c = self.__dict__.get("_flatcache")
+        if c is not None:
+            f, fgen, ftail, ftgen, _ = c
+            if fgen == gen and (ftail is None or ftail.__dict__.get("_tailgen", 0) == ftgen):
+                node = f[i - 1]
+                return node.store[node.offset]
+        if i <= 8:
+            node = self
+            for _ in range(i - 1):
+                node = node._rest()
+            return node.store[node.offset]
         f = self._flat()
         if f is None:
             # a circular LIST still has every finite index: walk to it (the
