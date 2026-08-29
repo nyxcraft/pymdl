@@ -28,7 +28,15 @@ TOPS-20 FAST SAVE LAYOUT (verified to the word on madadv.save):
 Mapping the image's GC space into pymdl structures is the Tenex arc's
 phase-3 proper; this tool is its recon instrument.
 
-    mdlsave_probe.py [--a36] FILE [--strings]
+    mdlsave_probe.py [--a36] FILE [--strings] [--symbols SYMFILE]
+
+--symbols decodes a DDT-style SQUOZE symbol file (mdl104.symbols: pairs of
+flag-nibble+radix-40 name and value words) and cross-checks the anchors
+against the image: core[VECTOP] must equal the file's own word 3 and
+core[P.TOP] its word 1 -- both hold on madadv.save, with VECBOT = 6000
+bounding vector space and MUDSTR at 751042 landing OUTSIDE the image,
+because a fast save carries the impure low segment only; the high segment
+is mdl104.exe's and RESTORE reunites them.
 """
 
 import sys
@@ -50,6 +58,37 @@ def load(argv, args):
         return _w(args[0])
     raw = open(args[0], "rb").read()
     return [int.from_bytes(raw[i : i + 8], "big") for i in range(0, len(raw), 8)]
+
+
+SQ = "\0" + "0123456789" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ".$%"
+
+
+def squoze(x):
+    x &= (1 << 32) - 1
+    out = []
+    for _ in range(6):
+        x, r = divmod(x, 40)
+        out.append(SQ[r])
+    return "".join(reversed(out)).strip("\0")
+
+
+def read_symbols(path):
+    """A DDT SQUOZE symbol file -> {name: value}; flag nibble 1 marks a
+    defined symbol word, its value in the next word."""
+    sys.path.insert(0, __file__.rsplit("/", 1)[0])
+    from ansi_decode import words as _w
+
+    sw = _w(path)
+    table = {}
+    i = 0
+    while i + 1 < len(sw):
+        a = sw[i]
+        if (a >> 32) == 1 and a:
+            table.setdefault(squoze(a), sw[i + 1] & 0o777777)
+            i += 2
+        else:
+            i += 1
+    return table
 
 
 def main(argv):
@@ -88,6 +127,31 @@ def main(argv):
         blob = "".join(text)
         for m in list(re.finditer(r"[ -~]{25,}", blob))[:20]:
             print("  %07o: %r" % (0o20 + m.start() // 5, m.group(0)[:90]))
+    if "--symbols" in argv:
+        symf = argv[argv.index("--symbols") + 1]
+        table = read_symbols(symf)
+        print("symbols: %d decoded from %s" % (len(table), symf))
+
+        def core(addr):
+            if 6 <= addr < 0o20:
+                return w[6 + (addr - 6)]
+            if 0o20 <= addr < partop:
+                return w[16 + (addr - 0o20)]
+            return None
+
+        for name, expect in (("VECTOP", w[3]), ("P.TOP", w[1]), ("VECBOT", None)):
+            ad = table.get(name)
+            if ad is None:
+                print("  %-7s absent" % name)
+                continue
+            c = core(ad)
+            mark = ""
+            if expect is not None and c is not None:
+                mark = "  == file header" if c == expect else "  MISMATCHES header %012o" % expect
+            print(
+                "  %-7s @ %06o  core %s%s"
+                % (name, ad, "%012o" % c if c is not None else "(outside image)", mark)
+            )
 
 
 if __name__ == "__main__":
