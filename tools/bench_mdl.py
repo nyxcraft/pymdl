@@ -57,6 +57,29 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               is the remaining candidate, to be sized by experiment; a C
               extension is on the table for its step loop ONLY IF a pure
               -Python pass lands real wins and then stalls.
+  2026-08-29  THE EMULATOR IS ~6% OF THE ERA GATE, NOT HALF -- measured,
+              see tools/emubench.py.  cProfile's CUMULATIVE time reads as
+              though it were half, because Machine.step is RECURSIVE:
+              emulated code calls back into MDL, and every callback's
+              interpreter work is charged to the emulator.  Two
+              independent measurements agree on 0.62-0.65 us/instruction
+              (emubench's callback-free loop; the A/B in exec_op's own
+              docstring), and an EC_RAW build executes 972,593
+              instructions = ~0.6s of ~10s.  A causal probe (tax every
+              step, watch the gate) came out consistent but noise-limited
+              -- the gate's own run-to-run spread is 0.67s.  So: NO
+              emulator optimisation, and NO C extension -- an infinitely
+              fast emulator wins 6%.  Third distinct way the profiler
+              misled in one session: tottime inflation (argcheck,
+              its36), now cumtime attribution.
+  WHERE THE TIME ACTUALLY IS: ~48% of an era build is MDL interpreter work
+              reached THROUGH emulated code's callbacks -- the interpreter,
+              which already took the frame-plumbing win (fib ~25%).  The
+              remaining known interpreter lead is _apply_function's
+              per-call closure/arglist rebuild (a parsed parameter plan
+              cached on the FUNCTION at DEFINE time); it does not crack
+              the era workload's top-16, so it is worth doing for
+              interpreted-FUNCTION-heavy code and not for the gate.
 """
 
 import argparse

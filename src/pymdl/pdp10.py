@@ -1605,6 +1605,16 @@ class Machine:
         A dispatch change cannot move the total by more than about 1.5% even
         if it were dramatically worse, so this is not a place to optimise --
         it is a place to be readable.  Measure before believing either claim.
+
+        CORROBORATED 2026-08-29 by an independent instrument,
+        tools/emubench.py: a callback-free instruction loop runs at 0.62
+        us/instruction, against the 0.65 us this docstring's A/B implies --
+        and an EC_RAW era build executes 972,593 instructions, so the WHOLE
+        EMULATOR is ~0.6s of a ~10s build, about 6%.  Beware the opposite
+        error to this docstring's: a cProfile reads as though the emulator
+        were HALF the build, because step() is re-entrant (emulated code
+        calls back into MDL) and cumulative time charges every callback's
+        interpreter work here.
         """
         # the UUO trap is the one test that is NOT pure opcode dispatch: it
         # depends on whether a UUO handler is installed, so it stays a guard.
