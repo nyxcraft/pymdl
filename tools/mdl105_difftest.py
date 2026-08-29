@@ -10,13 +10,20 @@ activation character -- and each answer comes back on its own line.
 KNOWN ORACLE LIMITS (the apsim session's calibration plus this tool's,
 2026-08-28): <VERSION> wants the missing .SAV; software interrupts are
 accepted, never delivered (^G/^S inert); PMAP only maps the interpreter's
-own image -- and that last one means GC-TRIGGERING ALLOCATION SPINS: a
-plain <GROW [1] 2 0> runs to apsim's 200M-instruction limit, presumably
-retrying a fresh-page PMAP that never happens.  ANY ERROR is session-fatal
-(the error handler wants the .SAV), so an erroring form proves only that
-both sides error -- the error NAME stays unverifiable.  So this
-differential covers EVALUATION -- arithmetic, types, structures, strings,
-the personality surface -- and file I/O, GC pressure and error names stay
+own image.  ORDINARY ALLOCATION WAS NEVER BROKEN (narrowed 2026-08-29):
+vectors, lists, CONS all answer; what stays off the battery is COLLECTION
+UNDER REAL PRESSURE (<LENGTH <ILIST 2000 0>> errors BAD-CHANNEL -- the
+collector wants a channel to the missing .SAV -- cleanly, to level 2) and
+GROW, which still loops as its own failure.  The early "allocation spins"
+reading was an apsim PMAP defect zeroing pages the EXE loader had
+populated -- including mdl105's OWN ERROR STUBS, so every failure died
+inside the error path at 732063.  THE SIGNATURE TO KNOW: an illegal
+instruction at 732063 on this oracle means "MDL had something to say",
+not "the emulator broke".  ANY erroring FORM remains session-fatal (the
+error handler wants the .SAV), so an erroring form proves only that both
+sides error -- error NAMES stay unverifiable.  This differential covers
+EVALUATION -- arithmetic, types, structures, strings, allocation, the
+personality surface -- and file I/O, GC pressure and error names stay
 with the ITS-side oracles for now.
 
 First calibration answers, from the machine: ,MUDDLE is 105; ACTIVATE-CHARS
@@ -144,6 +151,17 @@ GROUPS = {
         '<PARSE "FOO">',
         "<UNPARSE 105>",
         "<SPNAME FOO>",
+    ],
+    "alloc": [
+        "<LENGTH <ILIST 100 0>>",
+        "<LENGTH <IVECTOR 200 9>>",
+        "<CONS 1 (2 3)>",
+        "<LENGTH <ISTRING 40 !\\A>>",
+        "<REST <ILIST 50 7> 49>",
+        "[[1] [2] [3]]",
+        # answers longer than one console line defeat the one-line-per-form
+        # parser, so big structures are probed by extraction, not display
+        "<100 <PUT <IVECTOR 100 0> 100 1>>",
     ],
     "personality": [
         ",MUDDLE",
