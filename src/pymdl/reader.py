@@ -597,9 +597,14 @@ class Reader:
             if isinstance(inner, T.Form):
                 return T.Segment(list(inner.items))
             return T.Segment([inner])
-        # bare '!' before something else: treat as segment of the next object
+        # a bare '!' before anything else is DROPPED: mdl105 reads (!5 6)
+        # as (5 6), (!FOO 7) as (FOO 7) and (!(1 2) 3) as ((1 2) 3) -- the
+        # manual's 7.7.1 lists only !<...>, !. and !, as SEGMENT formers,
+        # and the oracle confirms there is no literal-segment reading
+        # (2026-08-29).  pymdl invented a SEGMENT of the next object here,
+        # which SPLICED a literal list where the era keeps it whole.
         self.i += 1
-        return T.Segment([self.read()])
+        return self.read()
 
     def _read_uvector(self):
         assert self.s[self.i] == "["

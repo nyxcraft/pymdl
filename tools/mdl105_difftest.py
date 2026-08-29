@@ -179,6 +179,46 @@ GROUPS = {
         "1.5E-38",
         "<CHTYPE *232323232323* FLOAT>",
     ],
+    "bits": [
+        "<ANDB *252525252525* *525252525252*>",
+        "<ORB *252525252525* *525252525252*>",
+        "<XORB *777777777777* *252525252525*>",
+        "<EQVB *777* *770*>",
+        "<GETBITS *777777777777* <BITS 3 3>>",
+        "<PUTBITS *0* <BITS 6 6> *77*>",
+        "<CHTYPE <ANDB 6 5> FIX>",
+        "<LSH 1 3>",
+        "<LSH -8 -2>",
+        "<ORB>",
+        "<ANDB>",
+    ],
+    "mapf": [
+        ("<DEFINE INC (X) <+ .X 1>>", "<MAPF ,LIST ,INC (1 2 3)>"),
+        "<MAPF ,VECTOR ,- (5 3) (1 2)>",
+        "<MAPR ,LIST <FUNCTION (X) <1 .X>> (7 8)>",
+        '<MAPF ,+ ,LENGTH ("AB" "CDE")>',
+        ("<DEFINE D (X) <COND (<0? .X> <MAPSTOP 99>) (T .X)>>", "<MAPF ,LIST ,D (1 0 2)>"),
+        "(!(1 2) 3)",  # the era does NOT splice a literal segment
+        "<+ !(1 2 3)>",  # ...so this is + of a LIST: both sides error
+        "(!5 6)",
+        "(!FOO 7)",
+        "<TYPE !(1 2)>",
+        "(!<LIST 1 2> 3)",
+    ],
+    "atoms": [
+        "<SPNAME +>",
+        '<PNAME "FOO">',
+        # <OBLIST? FOO> is EXPECTED-DIVERGENT: the era prints an OBLIST as
+        # its raw 151-bucket UVECTOR, whose layout is the era's own atom
+        # hash -- unmodelled here (pymdl prints a compressed form).  The
+        # identity rows below are the observables this harness can hold.
+        "<==? <OBLIST? +> <ROOT>>",
+        '<LOOKUP "T" <ROOT>>',
+        "<GASSIGNED? GASSIGNED?>",
+        "<ASSIGNED? OBLIST>",
+        "<LEGAL? T>",
+        "<TYPE <GLOC GASSIGNED?>>",
+    ],
     "print": [
         '<PRINC "ABC">',
         "<PRINC 105>",
