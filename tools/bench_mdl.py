@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Benchmark / stress workloads for the MDL interpreter, with profiling.
+
+Each workload is a pure-MDL program: what is measured is the interpreter
+interpreting, exactly as a user program exercises it -- dispatch, binding,
+structures, MAPF, strings, the f36 float path, READ and PRINT.  Times are
+the median of --reps runs of a fresh-interpreter workload (boot excluded).
+
+    PYTHONPATH=src python3 tools/bench_mdl.py               # all, timed
+    PYTHONPATH=src python3 tools/bench_mdl.py fib float     # a subset
+    PYTHONPATH=src python3 tools/bench_mdl.py --profile fib # cProfile top
+
+The numbers are for RELATIVE work -- before/after a change, run the same
+subset interleaved (the load-measurement lesson: absolute wall times on a
+busy machine mislead; medians of interleaved runs do not).
+"""
+
+import argparse
+import cProfile
+import io
+import pstats
+import sys
+import time
+
+sys.path.insert(0, "src")
+
+WORKLOADS = {
+    # dispatch + binding + frames: deep FUNCTION recursion
+    "fib": (
+        "<DEFINE FIB (N) <COND (<L? .N 2> .N) (T <+ <FIB <- .N 1>> <FIB <- .N 2>>>)>>",
+        "<FIB 17>",
+    ),
+    # REPEAT/SET/arithmetic: the tight interpreted loop
+    "loop": (
+        "<DEFINE LP (N) <REPEAT ((I 0) (S 0))"
+        " <COND (<G? .I .N> <RETURN .S>)>"
+        " <SET S <+ .S .I>> <SET I <+ .I 1>>>>",
+        "<LP 30000>",
+    ),
+    # structure walking and mutation
+    "struct": (
+        "<DEFINE ST (N) <PROG ((V <IVECTOR 200 0>))"
+        " <REPEAT ((I 1))"
+        "  <COND (<G? .I .N> <RETURN <NTH .V 100>>)>"
+        "  <PUT .V <+ <MOD .I 200> 1> .I>"
+        "  <SET I <+ .I 1>>>>>",
+        "<ST 20000>",
+    ),
+    # MAPF machinery with a FUNCTION body
+    "mapf": (
+        "<DEFINE MF (L) <REPEAT ((I 0))"
+        " <COND (<G? .I 300> <RETURN T>)>"
+        " <MAPF ,LIST <FUNCTION (X) <+ .X 1>> .L>"
+        " <SET I <+ .I 1>>>>",
+        "<MF (1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20)>",
+    ),
+    # string building and access
+    "string": (
+        "<DEFINE SB (N) <PROG ((S <ISTRING 100 !\\A>))"
+        " <REPEAT ((I 1))"
+        "  <COND (<G? .I .N> <RETURN <LENGTH .S>>)>"
+        "  <PUT .S <+ <MOD .I 100> 1> <NTH .S <+ <MOD <+ .I 3> 100> 1>>>"
+        "  <SET I <+ .I 1>>>>>",
+        "<SB 20000>",
+    ),
+    # the f36 word-level float path (round 4's change)
+    "float": (
+        "<DEFINE FL (N) <REPEAT ((I 0) (S 0.0))"
+        " <COND (<G? .I .N> <RETURN .S>)>"
+        " <SET S <+ .S <* 1.0001 </ .S <+ .S 1.5>>>>>"
+        " <SET I <+ .I 1>>>>",
+        "<FL 15000>",
+    ),
+    # READer: parse a chunky form repeatedly
+    "read": (
+        "<DEFINE RD (N) <REPEAT ((I 0)"
+        ' (S "<COND (<G? .A 1> <+ .B 2 (1 2 [3 4] !\\\\X \\"str\\")>)>"))'
+        " <COND (<G? .I .N> <RETURN T>)>"
+        " <PARSE .S> <SET I <+ .I 1>>>>",
+        "<RD 4000>",
+    ),
+    # PRINTer: unparse a nested structure repeatedly
+    "print": (
+        '<DEFINE PR (N) <PROG ((X (1 2.5 [A B (C [D !\\E] "FG")] \'<+ 1 2>)))'
+        " <REPEAT ((I 0))"
+        "  <COND (<G? .I .N> <RETURN T>)>"
+        "  <UNPARSE .X> <SET I <+ .I 1>>>>>",
+        "<PR 4000>",
+    ),
+    # allocation churn: fresh structure per iteration, dropped at once
+    "alloc": (
+        "<DEFINE AL (N) <REPEAT ((I 0))"
+        " <COND (<G? .I .N> <RETURN T>)>"
+        " <ILIST 50 0> <IVECTOR 50 0> <ISTRING 50 !\\X>"
+        " <SET I <+ .I 1>>>>",
+        "<AL 4000>",
+    ),
+}
+
+
+def run_workload(name):
+    import pymdl
+
+    setup, call = WORKLOADS[name]
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    pymdl.evaluate_str(setup, ip)
+    t0 = time.perf_counter()
+    pymdl.evaluate_str(call, ip)
+    return time.perf_counter() - t0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*", default=None)
+    ap.add_argument("--profile", action="store_true")
+    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--top", type=int, default=18)
+    a = ap.parse_args()
+    names = a.names or sorted(WORKLOADS)
+    for nm in names:
+        if a.profile:
+            import pymdl
+
+            setup, call = WORKLOADS[nm]
+            ip = pymdl.new_interpreter()
+            ip.out = io.StringIO()
+            pymdl.evaluate_str(setup, ip)
+            pr = cProfile.Profile()
+            pr.enable()
+            pymdl.evaluate_str(call, ip)
+            pr.disable()
+            print("== %s" % nm)
+            st = pstats.Stats(pr, stream=sys.stdout)
+            st.strip_dirs().sort_stats("tottime").print_stats(a.top)
+        else:
+            ts = sorted(run_workload(nm) for _ in range(a.reps))
+            print("%-8s %8.3fs  (median of %d)" % (nm, ts[len(ts) // 2], a.reps))
+
+
+if __name__ == "__main__":
+    main()

@@ -55,15 +55,14 @@ def _push_frame(interp, funct, argvals):
     fr = Frame()
     fr.funct = funct
     fr._argvals = argvals
-    d = interp.__dict__
-    frames = d.get("_frames")
+    frames = interp._frames
     if frames is None:
         frames = interp._frames = []
     if frames:
         fr._below = frames[-1]
     else:
         fr._below = process_bottom(interp)  # ... > f > LISTEN > TOPLEVEL
-    fr._process = d.get("_current_process")
+    fr._process = interp._current_process
     frames.append(fr)
     return fr
 
@@ -72,7 +71,7 @@ def process_bottom(interp):
     """The frame under a PROCESS's first frame: MAIN's is the REP's LISTEN
     (over TOPLEVEL); any other PROCESS has its own TOPLEVEL bottom, where the
     FRAME walk of ITS stack ends (ch20: one control stack per PROCESS)."""
-    proc = interp.__dict__.get("_current_process")
+    proc = interp._current_process
     if proc is None or proc is interp.__dict__.get("_main_process"):
         from .subrs.control import _listen_frame
 
@@ -96,8 +95,8 @@ def is_bottom(act):
 
 def frames_of(interp, proc):
     """The live control stack of *proc* (the running one's is interp._frames)."""
-    if proc is None or proc is interp.__dict__.get("_current_process"):
-        return interp.__dict__.get("_frames") or []
+    if proc is None or proc is interp._current_process:
+        return interp._frames or []
     return proc.__dict__.get("_frames") or []
 
 
@@ -251,8 +250,8 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     # GRITCH LIST>, <EVALTYPE LIST FORM>: the 55 honours both) or by an
     # applicable (<EVALTYPE ATOM ,LVAL>).  The table is empty in an initial
     # MDL, so this is one dict lookup on the hot path.
-    et = interp.__dict__.get("_evaltypes")
-    if et and not interp.__dict__.get("_in_sysfn"):
+    et = interp._evaltypes
+    if et and not interp._in_sysfn:
         how = et.get(tn)
         if how is not None:
             if isinstance(how, T.Atom):
@@ -536,7 +535,7 @@ def eval_frame_for(interp, obj):
     frame is an EVAL of exactly it -- the EVAL SUBR's own application frame
     (``EVAL [<SQ 3>]`` is ONE frame on the era, the SUBR's; the recursion it
     starts must not stack a second) -- else None."""
-    frames = interp.__dict__.get("_frames")
+    frames = interp._frames
     if frames:
         top = frames[-1]
         if top.funct is _EVAL_ATOM and top._argvals and top._argvals[0] is obj and not top.hidden:
@@ -549,13 +548,12 @@ def _eval_framed(interp, obj, fn, *a):
     MCALLed per pending evaluation -- ``EVAL [<form>]``, ``EVAL [(1 ...)]``).
     While a PROCESS is single-stepped, the step hook has already pushed this
     EVAL's frame (before its EVLIN break); it hands it down in _hookframe."""
-    d = interp.__dict__
     hf = None
-    if d.get("_any_stepping"):
-        hf = d.get("_hookframe")
+    if interp._any_stepping:
+        hf = interp._hookframe
         if hf is not None:
             interp._hookframe = None
-    frames = d.get("_frames")
+    frames = interp._frames
     if frames is None:
         frames = interp._frames = []
     if hf is None and frames:
@@ -568,7 +566,7 @@ def _eval_framed(interp, obj, fn, *a):
     fr.funct = _EVAL_ATOM
     fr._argvals = [obj]
     fr._below = frames[-1] if frames else process_bottom(interp)
-    fr._process = d.get("_current_process")
+    fr._process = interp._current_process
     frames.append(fr)
     try:
         return _run_framed(interp, fr, fn, *a)
@@ -626,7 +624,7 @@ def apply(interp, app, arg_forms, call_form=None):
     # ``how`` is called with the object then its (evaluated) argument objects.
     # (TRACE CHTYPEs a function to TFUNCTION and registers <APPLYTYPE TFUNCTION
     # ,TRACER>, so applying it routes through TRACER.)
-    at = interp.__dict__.get("_applytypes")
+    at = interp._applytypes
     if at:
         how = at.get(getattr(app, "type_name", None))
         if how is not None:
@@ -638,7 +636,7 @@ def apply(interp, app, arg_forms, call_form=None):
         # (era: ``COND [((<+ 1 A> 2))]``, ``REPEAT [(((F <FRAME>)) ...)]``)
         fr = _push_frame(interp, _funct_atom(app), [T.List(list(arg_forms))])
         try:
-            if not interp.__dict__.get("_resumable"):
+            if not interp._resumable:
                 return _run_framed(interp, fr, app.fn, interp, arg_forms, subr=True)
             from . import resume as _R
 
@@ -660,7 +658,7 @@ def apply(interp, app, arg_forms, call_form=None):
                 return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
             finally:
                 _pop_frame(interp, fr)
-        if not interp.__dict__.get("_resumable"):
+        if not interp._resumable:
             vals = _eval_seq(interp, arg_forms)
             # the EVALUATED arguments, never the forms: a SEGMENT (`!.L`) is
             # one form and splices into many, so counting forms refused calls
@@ -913,7 +911,7 @@ def _apply_index(interp, idx, args, decl=None, call_form=None):
 
 def apply_evaluated(interp, app, args):
     """APPLY/MAPF entry point: args are already evaluated objects."""
-    at = interp.__dict__.get("_applytypes")  # APPLYTYPE dispatch (ch6.4.4)
+    at = interp._applytypes  # APPLYTYPE dispatch (ch6.4.4)
     if at:
         how = at.get(getattr(app, "type_name", None))
         if how is not None and how is not app:  # guard self-reference
@@ -930,7 +928,7 @@ def apply_evaluated(interp, app, args):
             _pycomp_arity_check(app, len(vals), None)
         fr = _push_frame(interp, _funct_atom(app), vals)
         try:
-            if interp.__dict__.get("_resumable"):
+            if interp._resumable:
                 from . import resume as _R
 
                 if app.fn not in _R.TRANSPARENT:
@@ -1063,7 +1061,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []  # names we pushed, to unbind in finally
     _opa = False
-    if interp.__dict__.get("_resumable"):
+    if interp._resumable:
         # the BINDER phase (argument evaluation, defaults) has no record
         # type yet: opaque until the fbody record stands (released there)
         interp._opaque += 1
@@ -1108,7 +1106,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     pushed_frame = False
     _tsp = interp.__dict__.setdefault("_tuple_sp", 0)  # frame's TP mark (9.2.1)
     _sys = None
-    if interp.__dict__.get("_evaltypes"):
+    if interp._evaltypes:
         # a FUNCTION standing for compiled era code (pkgsys marks the boot
         # library's) binds and runs without EVAL dispatch, as its NBIN would;
         # an ordinary FUNCTION it applies gets the dispatch back
@@ -1243,7 +1241,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         act.hidden = True
         _frames = interp.__dict__.setdefault("_frames", [])
         act._below = _frames[-1] if _frames else process_bottom(interp)
-        act._process = interp.__dict__.get("_current_process")  # its stack (ch20.8)
+        act._process = interp._current_process  # its stack (ch20.8)
         _frames.append(act)
         pushed_frame = True
         # the parameters were bound before this frame was pushed, so bind() tagged
@@ -1270,7 +1268,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             pushed_decl = True
         interp.activations.append(act)
         _rec = None
-        if interp.__dict__.get("_resumable"):  # the resumable-frame record
+        if interp._resumable:  # the resumable-frame record
             from . import resume as _R
 
             _rec = _R.push(interp, ["fbody", fn, list(fn.body), 0, list(bound)])
@@ -1378,7 +1376,7 @@ def _top_level_env(interp):
     """The environment a MACRO's first EVAL runs in (17.2.2): only top-level
     bindings are visible (threshold 0), plus whatever the expansion itself
     binds (frames newer than now).  Same machinery as ``<EVAL form env>``."""
-    interp._env_ctx.append((0, interp._now_seq(), interp.__dict__.get("_current_process")))
+    interp._env_ctx.append((0, interp._now_seq(), interp._current_process))
 
 
 def _expand_macro(interp, mac, raw_args, call_form=None):
@@ -1406,7 +1404,7 @@ def _expand_macro(interp, mac, raw_args, call_form=None):
 
 def _apply_macro(interp, mac, raw_args, call_form=None):
     """Apply a MACRO: expand it (first EVAL) then EVAL the expansion (ch17)."""
-    if interp.__dict__.get("_resumable"):
+    if interp._resumable:
         from . import resume as _R
 
         with _R.opaque(interp):  # expansion state is unrecorded
@@ -1462,7 +1460,7 @@ def _env_obj(interp):
     """The ENVIRONMENT at call time (ch9.7): a threshold on Activation._seq equal to
     the caller's frame, so this FUNCTION's own (later) bindings are excluded from it.
     Stored as a magic ATOM of TYPE ENVIRONMENT (PRIMTYPE FRAME)."""
-    frames = interp.__dict__.get("_frames")
+    frames = interp._frames
     caller = frames[-1] if frames else None  # this frame isn't pushed yet
     a = T.Atom("ENVIRONMENT")
     a._env_threshold = caller._seq if caller is not None else 0

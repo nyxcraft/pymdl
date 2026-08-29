@@ -421,6 +421,16 @@ class Interpreter:
         self._ddt = None  # the superior DDT (ch7.2)
         # SAVE / RESTORE and the resumable evaluator
         self._resumable = False
+        # hot-path attributes, pre-initialized so eval.py reads them as plain
+        # attributes instead of __dict__.get probes (bench_mdl: ~16 dict.gets
+        # per MDL apply, a solid slice of them these six; empty/None/False are
+        # falsy exactly like the missing key was)
+        self._evaltypes = {}
+        self._applytypes = {}
+        self._in_sysfn = False
+        self._hookframe = None
+        self._frames = []
+        self._current_process = None
         self._rstack = []  # resumable call records (a WRITER appends)
         self._opaque = 0  # >0 inside code a SAVE cannot resume
         self._park_saves = False
