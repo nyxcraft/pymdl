@@ -622,7 +622,19 @@ def s_grow(interp, args):
     elems = list(vu.items)
     # a negative count is "increased to a multiple of X" like any other, so
     # -1 removes nothing (the 55: <GROW [1 2 3] -1 0> is [1 2 3]) and only
-    # a whole -X removes X
+    # a whole -X removes X.
+    #
+    # RE-MEASURED ON THE GENUINE 55 (ts.mud55 under apsim with its AGC file
+    # served, 2026-08-29): every DEFINED case agrees -- grow-by-2 answers
+    # length 33 (65 for a UVECTOR), the fill is #LOSE *000000000000* (FIX 0
+    # for UVECTORs), begin-growth rounds the same way, -64 from exactly 64
+    # empties, -64 from 96 leaves 32.  REMOVING MORE THAN THE LENGTH IS
+    # UNDEFINED THERE: no error is signalled -- the shrink walks the dope
+    # vector into adjacent heap and the "result" prints as debris ([TUPLE]
+    # on one heap layout, [FLOAT] on another).  pymdl answers the empty
+    # vector instead: a documented definedization of behaviour no working
+    # era program can have relied on, same doctrine as the FP unnormalized
+    # domain.
     beg, end = roundup(beg), roundup(end)
     if beg < 0:  # remove from the beginning
         elems = elems[min(-beg, len(elems)) :]
