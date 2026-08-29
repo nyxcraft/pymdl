@@ -1134,11 +1134,71 @@ def _dispatch_error(kind, call_form):
     return e
 
 
+def _fn_decls(fn, body):
+    """The FUNCTION's parsed #DECL -- an empty dict when it has none -- cached
+    on the FUNCTION and validated by IDENTITY against the current body
+    objects, so a PUT into a live body still takes effect.
+
+    Whether a body carries a #DECL is a property OF THE FUNCTION, and
+    re-deciding it per application cost two getattr scans of the body plus a
+    bound-name list: ~25-33% of FUNCTION application, by ablation
+    (2026-08-29).  The identity check is one `is` per body element.
+    """
+    cached = fn.__dict__.get("_declcache")
+    if cached is not None:
+        snap, decls = cached
+        if len(snap) == len(body):
+            for a, b in zip(snap, body):
+                if a is not b:
+                    break
+            else:
+                return decls
+    from . import decl as _decl
+
+    decls = {}
+    for b in body:
+        if getattr(b, "type_name", None) == "DECL":
+            decls = _decl.parse_decl(b)
+            break
+    fn._declcache = (tuple(body), decls)
+    return decls
+
+
+def _arg_val(interp, item):
+    """A parameter item's VALUE: already evaluated, or the raw form EVALed."""
+    kind, pay = item
+    return pay if kind == "val" else evaluate(interp, pay)
+
+
+def _is_seg(item):
+    """A raw SEGMENT argument -- spliced only when a non-quoted param eats it."""
+    return item[0] == "raw" and getattr(item[1], "type_name", None) == "SEGMENT"
+
+
+def _seg_splice(interp, items, ai):
+    """If items[ai] is a raw SEGMENT (consumed by a value param), replace it in
+    place with its EVALuated, spliced elements (0+ values)."""
+    while ai < len(items) and _is_seg(items[ai]):
+        vals = _as_items(_segment_value(interp, items[ai][1]))
+        items[ai : ai + 1] = [("val", v) for v in vals]
+        if vals:
+            break  # items[ai] is now the first spliced value
+
+
+# These four were CLOSURES rebuilt on every FUNCTION application (five
+# MAKE_FUNCTIONs per call, on the interpreter's hottest user-visible path);
+# module level costs an explicit interp/items argument instead.
 def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
-    spec = fn.arglist
+    # ONE .items for the whole application: fn.arglist and fn.body are
+    # PROPERTIES that each rebuild a store slice, and between the guard, the
+    # #DECL scan, the resumable record and the body loop they were read four
+    # times per call (bench_mdl fib/deepnest, 2026-08-29).
+    _fitems = fn.items
+    spec = _fitems[0] if _fitems else T.List([])
+    body = _fitems[1:]
     # a usable FUNCTION needs an argument LIST and at least one body object (5.2);
     # an ill-formed one errors only WHEN APPLIED, e.g. #FUNCTION () or ((A B C)).
-    if getattr(spec, "type_name", None) != "LIST" or not fn.body:
+    if getattr(spec, "type_name", None) != "LIST" or not body:
         raise MDLError("apply: FUNCTION needs an argument LIST and a body", fn)
     params = spec.items if isinstance(spec, T._Seq) else []
     bound = []  # names we pushed, to unbind in finally
@@ -1161,28 +1221,6 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         items = [("raw", f) for f in args]
     else:
         items = [("val", v) for v in args]
-
-    def as_val(item):
-        kind, pay = item
-        return pay if kind == "val" else evaluate(interp, pay)
-
-    def as_raw(item):
-        return item[1]  # the form (or value, for spliced)
-
-    def is_seg(item):
-        return item[0] == "raw" and getattr(item[1], "type_name", None) == "SEGMENT"
-
-    def seg_splice(ai):
-        """If items[ai] is a raw SEGMENT (consumed by a value param), replace it in
-        place with its EVALuated, spliced elements (0+ values)."""
-        while ai < len(items) and is_seg(items[ai]):
-            vals = _as_items(_segment_value(interp, items[ai][1]))
-            items[ai : ai + 1] = [("val", v) for v in vals]
-            if vals:
-                break  # items[ai] is now the first spliced value
-
-    def push(name, value):
-        bound.append((name, interp.bind(name, value)))
 
     argvals = []  # the call's arguments (for the FRAME)
     pushed_frame = False
@@ -1247,11 +1285,11 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
 
             if mode in ("required", "OPTIONAL"):
                 if not quoted:
-                    seg_splice(ai)  # a value param splices a SEGMENT arg
+                    _seg_splice(interp, items, ai)  # a value param splices it
                 if ai < len(items):
                     it = items[ai]
                     ai += 1
-                    v = as_raw(it) if quoted else as_val(it)
+                    v = it[1] if quoted else _arg_val(interp, it)
                     binds.append((name, "val", v))
                     argvals.append(v)
                 elif mode == "OPTIONAL":
@@ -1261,7 +1299,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             elif mode in ("AUX", "EXTRA"):
                 binds.append((name, "default", default))
             elif mode == "ARGS":
-                forms = [as_raw(it) for it in items[ai:]]
+                forms = [it[1] for it in items[ai:]]
                 # 9.5: "the LIST is a REST of the invoking FORM" -- shared,
                 # not copied: a PUT into it changes the caller's code (the
                 # 55: <ASH 99 BBB> after the callee's PUT)
@@ -1269,7 +1307,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     raw
                     and call_form is not None
                     and isinstance(call_form, T._Seq)
-                    and not any(is_seg(it) or it[0] == "val" for it in items[ai:])
+                    and not any(_is_seg(it) or it[0] == "val" for it in items[ai:])
                 ):
                     rest = call_form.view(ai + 1)
                     rest = (
@@ -1283,10 +1321,10 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             elif mode == "TUPLE":
                 vals = []  # evaluated rest; SEGMENTs splice in
                 for it in items[ai:]:
-                    if is_seg(it):
+                    if _is_seg(it):
                         vals.extend(_as_items(_segment_value(interp, it[1])))
                     else:
-                        vals.append(as_val(it))
+                        vals.append(_arg_val(interp, it))
                 tup = _stack_tuple(interp, vals)
                 tup._activation = act  # a "TUPLE" lives on this frame's stack:
                 tup._param_tuple = True  # LEGAL? -> #FALSE once it dies, and
@@ -1301,15 +1339,17 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         if ai < len(items) and not saw_call:
             raise _dispatch_error("TOO-MANY-ARGUMENTS-SUPPLIED", call_form)
         for name, kind, pay in binds:
-            if kind == "default":
-                push(name, _eval_param_init(interp, pay) if pay is not None else UNASSIGNED)
-            else:
-                push(name, pay)
+            v = (
+                (_eval_param_init(interp, pay) if pay is not None else UNASSIGNED)
+                if kind == "default"
+                else pay
+            )
+            bound.append((name, interp.bind(name, v)))
         # 10.1.2: a bare AGAIN/RETURN reaches only a PROG/REPEAT "within the
         # current function": the era's binder leaves LPROG\ !-INTERRUPTS
         # unassigned for the body (the 55: <ASSIGNED? LPROG\ !-INTERRUPTS>
         # inside a FUNCTION called from a PROG is #FALSE)
-        push("LPROG ", UNASSIGNED)
+        bound.append(("LPROG ", interp.bind("LPROG ", UNASSIGNED)))
 
         act.funct = getattr(fn, "_defname", None)  # (the DEFINEd name)
         act.args = T.Vector(argvals).chtype("TUPLE")
@@ -1338,13 +1378,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         if interp.enforce_decl:
             from . import decl as _decl
 
-            _decl.check_args(interp, fn.body, [nm for nm, _ in bound])
-            # track this FUNCTION's #DECL so mid-body <SET>s can be checked too
-            fn_decls = {}
-            for b in fn.body:
-                if getattr(b, "type_name", None) == "DECL":
-                    fn_decls = _decl.parse_decl(b)
-                    break
+            # ONE identity-validated lookup instead of two body scans plus a
+            # name list (see _fn_decls); the check itself runs only when the
+            # FUNCTION actually declares something.
+            fn_decls = _fn_decls(fn, body)
+            if fn_decls:
+                _decl.check_args_parsed(interp, fn_decls, [nm for nm, _ in bound])
             interp._decl_stack.append(fn_decls)
             act._decls = fn_decls  # binder's #DECL (SPECIAL-CHECK, 14.7.2)
             pushed_decl = True
@@ -1353,7 +1392,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         if interp._resumable:  # the resumable-frame record
             from . import resume as _R
 
-            _rec = _R.push(interp, ["fbody", fn, list(fn.body), 0, list(bound)])
+            _rec = _R.push(interp, ["fbody", fn, list(body), 0, list(bound)])
             if _opa:  # binder done: transparent now
                 interp._opaque -= 1
                 _opa = False
@@ -1361,7 +1400,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             result = T.EMPTY_FALSE
             while True:
                 try:
-                    for _bi, b in enumerate(fn.body):
+                    for _bi, b in enumerate(body):
                         if getattr(b, "type_name", None) == "DECL":
                             continue
                         if _rec is not None:

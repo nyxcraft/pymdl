@@ -453,10 +453,16 @@ def check_args(interp, body, bound_names):
 
     for b in body:
         if getattr(b, "type_name", None) == "DECL":
-            decls = parse_decl(b)
-            for name in bound_names:
-                if name in decls and interp.assigned(name):
-                    val = interp.lval(name)
-                    if not matches(interp, val, decls[name]):
-                        raise type_mismatch(T.Atom(name), decls[name], val, "EVAL")
+            check_args_parsed(interp, parse_decl(b), bound_names)
             return
+
+
+def check_args_parsed(interp, decls, bound_names):
+    """check_args's bound-name half, given ALREADY-PARSED decls -- so a caller
+    holding the FUNCTION's cached decls (eval._fn_decls) need not re-scan the
+    body to find them."""
+    for name in bound_names:
+        if name in decls and interp.assigned(name):
+            val = interp.lval(name)
+            if not matches(interp, val, decls[name]):
+                raise type_mismatch(T.Atom(name), decls[name], val, "EVAL")

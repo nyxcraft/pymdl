@@ -80,6 +80,26 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               cached on the FUNCTION at DEFINE time); it does not crack
               the era workload's top-16, so it is worth doing for
               interpreted-FUNCTION-heavy code and not for the gate.
+  2026-08-29  FUNCTION application, told that INTERPRETED MDL is the forward
+              usage (so bench_mdl -- not the era gate -- is the
+              representative workload).  A focused instrument was needed
+              first: <F 1> x40000 minus the bare loop, CPU time, medians --
+              because this machine's spread on the composite workloads is
+              +-20% and read nothing.  It costs ~26 us per application, and
+              ABLATION (not a profiler) found where: turning DECL checking
+              off dropped it to ~20 us, so re-deciding per call whether a
+              body carries a #DECL -- two getattr scans plus a bound-name
+              list -- was 25-33% of every application.  Whether a body has a
+              #DECL is a property OF THE FUNCTION: eval._fn_decls now caches
+              it, identity-validated against the body objects so a live PUT
+              still takes effect.  With it, plus hoisting fn.items (arglist
+              and body are PROPERTIES rebuilding a slice, read four times a
+              call) and lifting five per-call closures to module level:
+              ~8-10%, 3/3 interleaved pairs favouring it.  The parameter
+              PLAN cache designed alongside was NOT built -- the binder walk
+              is not where the cost is, and the remaining decl residue (a
+              per-call module import, ~0.8%) sits under the noise floor,
+              where this ledger's own rule says to stop.
 """
 
 import argparse
