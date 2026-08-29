@@ -2520,8 +2520,12 @@ class Machine:
     # CMPS fill word compared whole, MOVSRJ into a zero-length destination
     # skipping, CVTBD setting N and M when the number will not fit, MOVST's
     # skip reading the length and not the flags.  Each is noted at its site.
-    # kx10's KL build could not serve: from a bare console it sends every
-    # EXTEND to PC 0.  The G CONVERSIONS (xop 021-031) split the same way
+    # kx10's KL build serves as a SECOND oracle since 2026-08-29 (its
+    # "every EXTEND lands at PC 0" was two harness bugs: an operand block
+    # laid for AC 0 under an instruction naming AC 3 -- which kx10 MUUOs by
+    # design, strict length-AC form checks -- and no slot for the skip);
+    # 12 of 16 rows corroborate independently, every CMPS row included.
+    # The G CONVERSIONS (xop 021-031) split the same way
     # the real KL did: GSNGL, GDBLE, DGFLTR, GFLTR and GFSC were microcode and
     # KLH10 executes them -- VALIDATED, zero divergence on two seeds -- while
     # GFIX, GFIXR, DGFIX and DGFIXR trapped and the monitor simulated them,

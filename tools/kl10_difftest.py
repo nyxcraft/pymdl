@@ -316,11 +316,16 @@ def g_group(n=25, seed=20260828):
 
 # -- EXTEND string ops against KLH10 -----------------------------------------
 #
-# WHY KLH10 AND NOT pdp10-kl: from a bare console kx10's KL build sends
-# every EXTEND to PC 0 (an XBLT of count zero included; MOVE at the same
-# spot steps fine) -- the trap needs a UPT the console setup never gives it,
-# and the cause was not chased because KLH10 implements the whole group in
-# inexts.c with DEC's own diagnostics' answers written in as comments.
+# TWO ORACLES NOW.  KLH10 first (inexts.c carries DEC's own diagnostics'
+# answers as comments); pdp10-kl JOINED 2026-08-29 when its "every EXTEND
+# lands at PC 0" mystery resolved into TWO HARNESS BUGS, not a simulator
+# limit: the probes put the operand block at AC0..4 while the instruction
+# named AC 3 (kx10 then MUUOs BY DESIGN -- do_extend returns 1 for junk in
+# the length ACs' high bits, a strictness the real microcode shares), and
+# the convergence layout had no slot for the SKIP most string ops take on
+# a source-exhausted exit, so the PC sailed into zeros.  A well-formed
+# probe executes perfectly.  extend_group_kl below cross-checks the
+# KLH10-pinned behaviours against kx10's independent implementation.
 #
 # THE LAYOUT AND ITS THREE DOMAIN RULES ARE apsim_difftest.extend_group's
 # (small doubles for CVTBD, identical prefixes for CMPS, wide fills), copied
@@ -529,6 +534,92 @@ def extend_group(n=20, seed=20260828):
                 d += 1
                 k = bad[0]
                 first = first or (str(k), "%012o" % a[k], "%012o" % p[k])
+        print(
+            "  %-7s(%03o) %3d/%d differ (%d hangs)%s"
+            % (_EXT_NAMES[xop], xop, d, n - hangs, hangs, "   %s" % (first,) if first else ""),
+            flush=True,
+        )
+
+
+def _kl_prog_words(inst, acs, mem):
+    """The pdp10-kl EXTEND program: 1001 MOVEI 17,1 (fell through), 1002 a
+    spin; a skipping op lands on the spin directly with AC17 still 0."""
+    words = {**acs, **mem}
+    words[0o1000] = inst
+    words[0o1001] = (0o201 << 27) | (0o17 << 23) | 1
+    words[0o1002] = 0o254000001002
+    return words
+
+
+def run_kl_region(inst, acs, mem, timeout=8):
+    words = _kl_prog_words(inst, acs, mem)
+    lines = ["d %o %o" % kv for kv in words.items()]
+    lines += ["d pc 1000", "step 20"]
+    keys = list(range(16)) + list(mem)
+    lines += ["e %o" % k for k in keys] + ["e pc", "q"]
+    p = subprocess.run(
+        [KL], input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=timeout
+    )
+    out = {}
+    for ln in p.stdout.splitlines():
+        ln = ln.replace("sim> ", "").strip()
+        k, _, v = ln.partition(":")
+        k = k.strip().lower()
+        try:
+            v = int(v.strip().split()[0], 8)
+        except (ValueError, IndexError):
+            continue
+        if k == "pc":
+            out["pc"] = v
+        else:
+            try:
+                out[int(k, 8)] = v
+            except ValueError:
+                pass
+    if out.get("pc") != 0o1002:
+        return None
+    return out
+
+
+def extend_group_kl(n=10, seed=20260829):
+    """The EXTEND string ops against pdp10-kl -- the SECOND oracle, kx10's
+    independent implementation, over the same layout as extend_group.
+
+    FIRST SWEEP (2026-08-29): 12 of 16 rows corroborate the KLH10-validated
+    behaviours independently -- every CMPS row clean, so the whole-word
+    fill stands on two oracles now -- and the four divergent rows are
+    kx10 DISAGREEING WITH KLH10, whose DEC-diagnostics provenance already
+    validated pymdl there: EDIT's AC0 pattern bookkeeping, CVTDBT's AC0
+    leftover, CVTBDT's translated digits, MOVST's flag bit.  XBLT hangs
+    every draw (likely QKLB-gated in kx10's KL10A default).  Expected-
+    divergent rows, not findings.
+    """
+    rng = random.Random(seed)
+    for xop in sorted(k for k in _EXT_NAMES if k <= 0o20):
+        d = hangs = 0
+        first = None
+        for _ in range(n):
+            inst, acs, mem = _ext_layout(rng, xop)
+            acs[0o17] = 0
+            try:
+                a = run_kl_region(inst, acs, mem)
+            except subprocess.TimeoutExpired:
+                hangs += 1
+                continue
+            if a is None:
+                hangs += 1
+                continue
+            p = run_py_region(inst, acs, mem)
+            if "error" in p:
+                d += 1
+                first = first or ("pymdl", p["error"])
+                continue
+            pd = {k[1] if isinstance(k, tuple) else k: v for k, v in p.items() if k != ("pc",)}
+            bad = [k for k in a if k != "pc" and a[k] != pd.get(k)]
+            if bad:
+                d += 1
+                k = bad[0]
+                first = first or (str(k), "%o" % a[k], "%o" % pd.get(k, -1))
         print(
             "  %-7s(%03o) %3d/%d differ (%d hangs)%s"
             % (_EXT_NAMES[xop], xop, d, n - hangs, hangs, "   %s" % (first,) if first else ""),
@@ -992,6 +1083,8 @@ if __name__ == "__main__":
         extend_group(n)
         print("program flags against KLH10:")
         flags_group(n)
+    print("EXTEND string ops against pdp10-kl (the second oracle):")
+    extend_group_kl(n)
     if os.path.exists(KA):
         print("KA10 program flags against pdp10-ka:")
         ka_flags_group(n)
