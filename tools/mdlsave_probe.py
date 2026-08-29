@@ -127,6 +127,42 @@ def main(argv):
         blob = "".join(text)
         for m in list(re.finditer(r"[ -~]{25,}", blob))[:20]:
             print("  %07o: %r" % (0o20 + m.start() // 5, m.group(0)[:90]))
+    if "--atoms" in argv:
+        # ATOM blocks self-identify: dope word 1's left half is
+        # 440015 -- high bit, vector bit, and the 104's ATOM type code
+        # 015 -- with the length (dope 2 LH) giving the block bottom and
+        # the print name packed ASCII-7, five per word, NUL-padded, at
+        # [bottom+3, dope1) after the value cell and OBLIST pointer
+        # (appendix 1's layout, verified on OBLIST's own block at 46572).
+        # madadv.save yields 2122 atoms this way, THIS-PROCESS through
+        # TROLL and GRUE; ROOT is absent because pure atoms live in the
+        # EXE's high segment (the transfer-vector case).
+        def _cw(a):
+            return w[16 + (a - 0o20)] if 0o20 <= a < partop else 0
+
+        def _pname(bot, top):
+            out = []
+            for x in range(bot, top):
+                v = _cw(x)
+                for sft in range(29, -1, -7):
+                    c = (v >> sft) & 0x7F
+                    if c == 0:
+                        return "".join(out)
+                    out.append(chr(c) if 32 <= c < 127 else "?")
+            return "".join(out)
+
+        found = []
+        for a in range(0o20, partop - 1):
+            if (_cw(a) >> 18) == 0o440015:
+                n = (_cw(a + 1) >> 18) & 0o377777
+                bot = a + 2 - n
+                if n >= 6 and bot >= 0o20:
+                    nm = _pname(bot + 3, a)
+                    if nm and all(32 < ord(c) < 127 for c in nm):
+                        found.append((bot, nm))
+        print("atoms: %d" % len(found))
+        for bot, nm in found[: 40 if len(found) > 40 else len(found)]:
+            print("  %06o %s" % (bot, nm))
     if "--symbols" in argv:
         symf = argv[argv.index("--symbols") + 1]
         table = read_symbols(symf)
