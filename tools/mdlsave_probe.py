@@ -28,6 +28,18 @@ TOPS-20 FAST SAVE LAYOUT (verified to the word on madadv.save):
 Mapping the image's GC space into pymdl structures is the Tenex arc's
 phase-3 proper; this tool is its recon instrument.
 
+OBJECT-RECORD FACTS VERIFIED SO FAR (SWORD's record at 273501, reached
+through its type-142 second atom): nine TYPE/value pairs; the type-043
+elements are counting pointers to blocks of one-word ATOM pointers --
+SWORD's first holds SWORD, ORCRIST, GLAMDRING, BLADE and its second
+ELVISH, the synonym and adjective vocabularies -- the type-046 STRING
+carries (length in the type word's RH, byte pointer with 010700 in the
+left half pointing ONE BYTE BEFORE, ILDB semantics: "sword" reads at
+word+1, lowercase); type-143 is the object's own PRIMTYPE-WORD handle,
+self-referencing; type-001 a flags FIX.  Type codes pinned so far:
+001 FIX, 015 ATOM (dope form 440015), 034 LOCI, 046 STRING, 142/143
+the game's object types.
+
     mdlsave_probe.py [--a36] FILE [--strings] [--symbols SYMFILE]
 
 --symbols decodes a DDT-style SQUOZE symbol file (mdl104.symbols: pairs of
