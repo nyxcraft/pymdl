@@ -586,7 +586,51 @@ def _eval_form(interp, form: T.Form):
     it = form.items
     if not it:
         return T.EMPTY_FALSE
-    return _eval_framed(interp, form, _apply_form, interp, it, form)
+    # _eval_framed + _run_framed, INLINED (bench_mdl: seven Python call
+    # layers per MDL apply were ~36% of profile time; this site and apply's
+    # SUBR arm are the two hottest).  Every clause below replicates the
+    # canonical functions verbatim -- change those, change this.
+    if interp._any_stepping:
+        return _eval_framed(interp, form, _apply_form, interp, it, form)
+    frames = interp._frames
+    if frames is None:
+        frames = interp._frames = []
+    if frames:
+        top = frames[-1]
+        if top.funct is _EVAL_ATOM and top._argvals and top._argvals[0] is form and not top.hidden:
+            return _run_framed(interp, top, _apply_form, interp, it, form)
+    fr = Frame()
+    fr.funct = _EVAL_ATOM
+    fr._argvals = [form]
+    fr._below = frames[-1] if frames else process_bottom(interp)
+    fr._process = interp._current_process
+    frames.append(fr)
+    try:
+        pending = None
+        while True:
+            try:
+                if pending is not None:
+                    e, pending = pending, None
+                    return _signal(interp, e, fr)
+                return _apply_form(interp, it, form)
+            except ErretTransfer as t:
+                if t.target is fr:
+                    return t.value
+                raise
+            except RetryTransfer as t:
+                if t.target is fr:
+                    continue
+                raise
+            except MDLError as e:
+                if getattr(e, "_offered", False) or interp._aborting:
+                    raise
+                pending = e
+    finally:
+        if frames and frames[-1] is fr:
+            frames.pop()
+        else:
+            _pop_frame(interp, fr)
+        fr.dead = True
 
 
 def _apply_form(interp, items, call_form=None):
@@ -665,9 +709,47 @@ def apply(interp, app, arg_forms, call_form=None):
             # that are perfectly legal
             if getattr(app, "_pycomp_arity", None) is not None:
                 _pycomp_arity_check(app, len(vals), call_form)
-            fr = _push_frame(interp, _funct_atom(app), vals)  # ``+ [A 1]``
+            # _push_frame + _run_framed(subr=True), INLINED (see _eval_form's
+            # twin note): the SUBR frame ``+ [A 1]``, transfers caught, an
+            # IndexError from a short call named the era way
+            frames = interp._frames
+            if frames is None:
+                frames = interp._frames = []
+            fr = Frame()
+            fr.funct = _funct_atom(app)
+            fr._argvals = vals
+            fr._below = frames[-1] if frames else process_bottom(interp)
+            fr._process = interp._current_process
+            frames.append(fr)
             try:
-                return _run_framed(interp, fr, app.fn, interp, vals, subr=True)
+                pending = None
+                while True:
+                    try:
+                        if pending is not None:
+                            e, pending = pending, None
+                            return _signal(interp, e, fr)
+                        try:
+                            return app.fn(interp, vals)
+                        except IndexError:
+                            who = getattr(fr.funct, "name", None) or "SUBR"
+                            e = MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom(who))
+                            e._era_args = [
+                                T.Atom("TOO-FEW-ARGUMENTS-SUPPLIED", "ERRORS"),
+                                T.Atom(who),
+                            ]
+                            raise e from None
+                    except ErretTransfer as t:
+                        if t.target is fr:
+                            return t.value
+                        raise
+                    except RetryTransfer as t:
+                        if t.target is fr:
+                            continue
+                        raise
+                    except MDLError as e:
+                        if getattr(e, "_offered", False) or interp._aborting:
+                            raise
+                        pending = e
             finally:
                 _pop_frame(interp, fr)
         from . import resume as _R
