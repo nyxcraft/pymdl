@@ -237,6 +237,110 @@ def main(argv):
             shown += 1
             if not want and shown >= 25:
                 break
+    if "--rooms" in argv:
+        # walk ,ROOMS -- a LIST (type 013: pairs of (type,,next)(value),
+        # zero next terminating) of type-127 room records -- and render
+        # each room's name and exits.  Exit kinds, all verified on the
+        # Living Room: a bare 127 pair is an unconditional exit; 123 is a
+        # CEXIT (flag ATOM, destination, refusal STRING: WEST is "Strange
+        # Passage" under MAGIC-FLAG else "The door is nailed shut."); 124
+        # a DEXIT (door object, both sides: the trap door joins Living
+        # Room and Cellar).  Directions are ATOM (047) pairs.
+        def _cw(a):
+            return w[16 + (a - 0o20)] if 0o20 <= a < partop else 0
+
+        def _pn(bot):
+            for a in range(bot + 3, bot + 60):
+                if (_cw(a) >> 18) == 0o440015:
+                    out = []
+                    for x in range(bot + 3, a):
+                        v = _cw(x)
+                        for sft in range(29, -1, -7):
+                            c = (v >> sft) & 0x7F
+                            if c == 0:
+                                return "".join(out)
+                            out.append(chr(c) if 32 <= c < 127 else "?")
+                    return "".join(out) or "?"
+            return "?"
+
+        def _str(t, v):
+            n = t & 0o777777
+            out, x = [], (v & 0o777777) + 1
+            while len(out) < n:
+                vv = _cw(x)
+                for sft in range(29, -1, -7):
+                    if len(out) >= n:
+                        break
+                    out.append(chr((vv >> sft) & 0x7F))
+                x += 1
+            return "".join(out)
+
+        def _rname(rec):
+            return _str(_cw(rec + 4), _cw(rec + 5))
+
+        def _exits(rec):
+            t, v = _cw(rec + 6), _cw(rec + 7)
+            if (t >> 18) & 0o777 != 0o126:
+                return []
+            base = v & 0o777777
+            n = 0o1000000 - (v >> 18)
+            out = []
+            i = 0
+            while i + 3 < n + 1 and i < 40:
+                dt, dv = _cw(base + i), _cw(base + i + 1)
+                et, ev = _cw(base + i + 2), _cw(base + i + 3)
+                if (dt >> 18) & 0o777 != 0o47:
+                    break
+                d = _pn(dv & 0o777777)
+                kind = (et >> 18) & 0o777
+                tgt = ev & 0o777777
+                if kind == 0o127:
+                    out.append("%s -> %s" % (d, _rname(tgt)))
+                elif kind == 0o123:
+                    out.append(
+                        "%s -> %s if %s else %r"
+                        % (
+                            d,
+                            _rname(_cw(tgt + 3) & 0o777777),
+                            _pn(_cw(tgt + 1) & 0o777777),
+                            _str(_cw(tgt + 4), _cw(tgt + 5)),
+                        )
+                    )
+                elif kind == 0o124:
+                    out.append(
+                        "%s -> %s via %r"
+                        % (
+                            d,
+                            _rname(_cw(tgt + 5) & 0o777777),
+                            _str(
+                                _cw(tgt + 2) + (0o46 << 18) if False else _cw(tgt + 2), _cw(tgt + 3)
+                            ),
+                        )
+                    )
+                else:
+                    out.append("%s -> [kind %o]" % (d, kind))
+                i += 4
+            return out
+
+        # find ,ROOMS through the atom scan + LOCI chain
+        rooms_head = None
+        for a in range(0o20, partop - 1):
+            if (_cw(a) >> 18) == 0o440015:
+                n = (_cw(a + 1) >> 18) & 0o377777
+                bot = a + 2 - n
+                if n >= 6 and bot >= 0o20 and _pn(bot) == "ROOMS":
+                    slot = _cw(bot + 1) & 0o777777
+                    rooms_head = _cw(slot + 1) & 0o777777
+                    break
+        count = 0
+        p_ = rooms_head or 0
+        while p_ and count < 200:
+            t, v = _cw(p_), _cw(p_ + 1)
+            rec = v & 0o777777
+            print("ROOM %-24s %s" % (_rname(rec), "; ".join(_exits(rec)[:4])))
+            count += 1
+            p_ = t & 0o777777
+        print("rooms walked: %d" % count)
     if "--symbols" in argv:
         symf = argv[argv.index("--symbols") + 1]
         table = read_symbols(symf)
