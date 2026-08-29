@@ -341,6 +341,69 @@ def main(argv):
             count += 1
             p_ = t & 0o777777
         print("rooms walked: %d" % count)
+    if "--objects" in argv:
+        # walk ,OBJECTS (a LIST like ,ROOMS; 191 elements) and group each
+        # type-142 object record by its +16 location -- a type-127 room in
+        # every top-level case.  Verified furnishings: the Living Room
+        # holds sword, newspaper, carpet, trophy case, wooden door, lamp;
+        # the Kitchen its bottle, sack and window; the Attic knife, rope,
+        # brick; West of House the mailbox.  Object-in-object containment
+        # rides the property vector (OCAN-class slots), not this element,
+        # and is not rendered here yet.
+        def _cw(a):
+            return w[16 + (a - 0o20)] if 0o20 <= a < partop else 0
+
+        def _str(t, v):
+            n = t & 0o777777
+            out, x = [], (v & 0o777777) + 1
+            while len(out) < n:
+                vv = _cw(x)
+                for sft in range(29, -1, -7):
+                    if len(out) >= n:
+                        break
+                    out.append(chr((vv >> sft) & 0x7F))
+                x += 1
+            return "".join(out)
+
+        def _nm(rec):
+            return _str(_cw(rec + 4), _cw(rec + 5)) or "?"
+
+        head = None
+        for a in range(0o20, partop - 1):
+            if (_cw(a) >> 18) == 0o440015:
+                n = (_cw(a + 1) >> 18) & 0o377777
+                bot = a + 2 - n
+                if n >= 6 and bot >= 0o20:
+                    out = []
+                    for x in range(bot + 3, a):
+                        vv = _cw(x)
+                        for sft in range(29, -1, -7):
+                            c = (vv >> sft) & 0x7F
+                            if c == 0:
+                                break
+                            out.append(chr(c) if 32 <= c < 127 else "?")
+                        else:
+                            continue
+                        break
+                    if "".join(out) == "OBJECTS":
+                        slot = _cw(bot + 1) & 0o777777
+                        head = _cw(slot + 1) & 0o777777
+                        break
+        from collections import defaultdict
+
+        grouped = defaultdict(list)
+        pp, total = head or 0, 0
+        while pp and total < 400:
+            t, v = _cw(pp), _cw(pp + 1)
+            rec = v & 0o777777
+            lt, lv = _cw(rec + 0o16), _cw(rec + 0o17)
+            loc = _nm(lv & 0o777777) if (lt >> 18) & 0o777 == 0o127 else "(unplaced)"
+            grouped[loc].append(_nm(rec))
+            total += 1
+            pp = t & 0o777777
+        print("objects: %d in %d locations" % (total, len(grouped)))
+        for loc in sorted(grouped):
+            print("  %-24s %s" % (loc, ", ".join(grouped[loc])))
     if "--symbols" in argv:
         symf = argv[argv.index("--symbols") + 1]
         table = read_symbols(symf)
