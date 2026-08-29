@@ -35,6 +35,7 @@ sys.path.insert(0, _HERE)
 import pytest
 from synth.loader import SRC, UNITS, load_world, play
 
+import pymdl
 from pymdl import eval as _ev
 from pymdl import read
 from pymdl import types as T
@@ -158,6 +159,14 @@ def test_drop_and_retake_round_trips_the_object_lists():
 # -- the compiled world plays the SAME game -----------------------------------
 
 
+def _uncompiled():
+    """A fresh interpreter that compiles nothing behind the caller's back."""
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._no_pycompile_hook = True
+    return ip
+
+
 def test_compiled_world_plays_byte_identically():
     """Every FUNCTION compiled -- no refusals allowed, which is stronger than
     the game's coverage figure ever was -- and the compiled world's transcript
@@ -168,9 +177,17 @@ def test_compiled_world_plays_byte_identically():
     """
     from pymdl import pycomp
 
-    t_interp = play(WIN)
+    # BOTH interpreters opt out of the PYMDL_PYCOMPILE_ALL hook -- the same
+    # exemption _maybe_pycompile documents for "the COMPILER's own working
+    # interpreters", and for the same self-referential reason.  Under that
+    # env var the hook compiles each DEFINE before this test sees it, so the
+    # baseline transcript would not be INTERPRETED at all (it would compare
+    # compiled against compiled), and the sweep below would meet RSUBRs where
+    # it asserts FUNCTIONs -- which is exactly how it failed, on an assert
+    # about types rather than on any transcript difference.
+    t_interp = play(WIN, interp=load_world(_uncompiled()))
 
-    ip = load_world()
+    ip = load_world(_uncompiled())
     # the WORLD's functions, by name -- the sweep must not demand the loaded
     # library (CODING, the assembler) compile too; its refusals are its own
     world = [
