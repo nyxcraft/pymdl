@@ -403,6 +403,16 @@ _CONS_GEN = [0]  # bumped only by a *relink* PUTREST (head/middle splice);
 # appending one list doesn't invalidate every other's cache
 
 
+# Every spine traversal -- a walk, a flatten, a bounded step -- passes
+# through _ConsList._rest, so this counter measures TOTAL NODE VISITS
+# deterministically.  tests/test_scaling_guards.py asserts the canonical
+# idioms (REST walk, MAPF, PUTREST tail-build, MEMQ) stay O(n) in visits:
+# the flatten-in-a-walk bug class (LENGTH?, EMPTY?, REST bounds, nth --
+# four serial instances before the gate existed) now fails a TEST instead
+# of costing 97 wall-clock seconds to rediscover.
+_NODE_VISITS = [0]
+
+
 class _ConsList(_Seq):
     """PRIMTYPE LIST with cons-cell semantics over the array backing.
 
@@ -419,6 +429,7 @@ class _ConsList(_Seq):
         return self.offset >= len(self.store) and "_cdr" not in self.__dict__
 
     def _rest(self) -> "_ConsList":
+        _NODE_VISITS[0] += 1  # the complexity gate's chokepoint (see below)
         if "_cdr" in self.__dict__:
             return self._cdr
         m = self.__dict__.get("_cdrmemo")

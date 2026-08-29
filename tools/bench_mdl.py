@@ -37,6 +37,13 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               residual weight is _apply_function (FUNCTION binding cost),
               linear and a future micro-target; everything else measures
               linear.
+  2026-08-29  the bug CLASS closed: the 89-site .length()/.items audit
+              found no fifth instance (every stepping loop is node-based;
+              range(length())+nth(i) is safe because length() builds the
+              cache nth then hits), and tests/test_scaling_guards.py now
+              gates the walk idioms on a DETERMINISTIC node-visit counter
+              (types._NODE_VISITS) -- the next flatten-in-a-walk fails a
+              test, not a stopwatch.  Counter overhead: within noise.
 """
 
 import argparse
