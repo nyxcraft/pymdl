@@ -92,10 +92,70 @@ def _gvat(interp, atom):
     return interp.gval(atom.name, getattr(atom, "oblist", None))
 
 
-def _call(interp, fn, args):
-    from . import eval as _ev
+_EV = None  # the eval module, bound once (see _call)
 
-    if getattr(fn, "type_name", None) == "MACRO":
+
+def _rsubr_code(fn):
+    """The code-slot applicable of a plainly-shaped RSUBR, cached on it.
+
+    Reaching a compiled RSUBR's code costs TWO full apply_evaluated
+    dispatches -- one for the RSUBR, then a re-entry "via code slot"
+    (ch19) -- and each walks the type ladder and builds fn.items again.
+    That was ~2 us of a ~4 us compiled call (2026-08-29).  The code slot
+    of an RSUBR pycomp emitted never changes, so resolve it once.
+
+    Returns None -- meaning "take the general path, unchanged" -- for every
+    shape whose resolution is NOT fixed: an ATOM target (a GVAL lookup that
+    can be redefined), CODE and PCODE (the emulator's own paths), and any
+    ENTRY offset (ch19.7), whose target depends on the parent vector.  The
+    caller additionally refuses the fast path when APPLYTYPEs or pymac
+    overrides are in play, since both can redirect an application.
+    """
+    # VALIDATED, not just cached: an RSUBR is a VECTOR and a program may PUT
+    # a new code slot into it (RSUBR-LINK does exactly that), so the cached
+    # answer is checked against the live slot -- one identity test on the
+    # backing store, which costs nothing and avoids rebuilding .items.
+    c = fn.__dict__.get("_pyc_code")
+    if c is not None:
+        try:
+            if fn.store[fn.offset] is c:
+                return c
+        except (AttributeError, IndexError):
+            pass
+        del fn.__dict__["_pyc_code"]
+    if getattr(fn, "_entry_offset", 0):
+        return None
+    items = fn.items if isinstance(fn, T._Seq) else None
+    if not items:
+        return None
+    target = items[0]
+    if isinstance(target, T.Atom) or getattr(target, "type_name", None) in ("CODE", "PCODE"):
+        return None
+    fn._pyc_code = target
+    return target
+
+
+def _call(interp, fn, args):
+    # `from . import eval as _ev` USED TO RUN HERE, on every compiled call --
+    # an import statement in the hottest function compiled code has.  It is
+    # deferred (eval imports this module) but it need only happen once.
+    global _EV
+    _ev = _EV
+    if _ev is None:
+        from . import eval as _ev
+
+        _EV = _ev
+    tn = getattr(fn, "type_name", None)
+    if (
+        tn in T._RSUBR_TYPES
+        and not interp._applytypes
+        and not interp.__dict__.get("_pymac_overrides")
+    ):
+        code = _rsubr_code(fn)
+        if code is not None:
+            # ONE dispatch instead of two: see _rsubr_code
+            return _ev.apply_evaluated(interp, code, args)
+    if tn == "MACRO":
         # A late-bound callee that turned out to be a MACRO.  The known-at-
         # compile-time case is inlined (ch17.2); this one could not be,
         # because the callee was UNDEFINED when the caller compiled -- PPRINT
@@ -227,6 +287,35 @@ class _Again(Exception):
 # That is what keeps it from becoming a second, subtly different arithmetic.
 
 
+def _const_true(test):
+    """Is this COND test a TRUE CONSTANT?  Only the two the era writes: the
+    ATOM T and the ATOM ELSE, which are self-evaluating and never #FALSE.
+    Deliberately narrow -- a FIX or STRING literal is also never false, but
+    nobody writes those as an else, and a wrong answer here would silently
+    drop the clauses that follow."""
+    return type(test) is T.Atom and test.name in ("T", "ELSE") and test.oblist is None
+
+
+def _op_add(x, y):
+    return x + y
+
+
+def _op_sub(x, y):
+    return x - y
+
+
+def _op_mul(x, y):
+    return x * y
+
+
+def _op_lt(x, y):
+    return x < y
+
+
+def _op_gt(x, y):
+    return x > y
+
+
 def _fix2(a, b):
     """Both operands as plain 36-bit FIX values, or None.
 
@@ -245,6 +334,8 @@ def _fix2(a, b):
 
 
 def _arith2(interp, name, a, b, f):
+    """The general two-argument arithmetic path (still used by callers that
+    have an operator function in hand)."""
     p = _fix2(a, b)
     if p is not None:
         v = f(p[0], p[1])
@@ -253,16 +344,35 @@ def _arith2(interp, name, a, b, f):
     return _call(interp, _gv(interp, name), [a, b])
 
 
+# The FIX/FIX fast path is written out PER OPERATOR rather than reached
+# through _arith2: that route cost a lambda call, a tuple build and its
+# indexing, and a helper hop on top of the work itself -- ~0.42 us an
+# operation, three of them per fib call (2026-08-29 measurement).  The
+# type test is _fix2's rule inline: only TYPE FIX is a number, and the
+# value is read through wrap_fix because a CHTYPEd FIX can carry the
+# reader's unsigned octal.
 def _add2(interp, a, b):
-    return _arith2(interp, "+", a, b, lambda x, y: x + y)
+    if type(a) is T.Fix and type(b) is T.Fix and a.type_name == "FIX" and b.type_name == "FIX":
+        v = _wrap(a.value) + _wrap(b.value)
+        if -_HALF <= v < _HALF:
+            return T.Fix(v)
+    return _arith2(interp, "+", a, b, _op_add)
 
 
 def _sub2(interp, a, b):
-    return _arith2(interp, "-", a, b, lambda x, y: x - y)
+    if type(a) is T.Fix and type(b) is T.Fix and a.type_name == "FIX" and b.type_name == "FIX":
+        v = _wrap(a.value) - _wrap(b.value)
+        if -_HALF <= v < _HALF:
+            return T.Fix(v)
+    return _arith2(interp, "-", a, b, _op_sub)
 
 
 def _mul2(interp, a, b):
-    return _arith2(interp, "*", a, b, lambda x, y: x * y)
+    if type(a) is T.Fix and type(b) is T.Fix and a.type_name == "FIX" and b.type_name == "FIX":
+        v = _wrap(a.value) * _wrap(b.value)
+        if -_HALF <= v < _HALF:
+            return T.Fix(v)
+    return _arith2(interp, "*", a, b, _op_mul)
 
 
 # --- inlined two-argument comparisons ---------------------------------------
@@ -288,11 +398,15 @@ def _ordered2(interp, name, a, b, f):
 
 
 def _lt2(interp, a, b):
-    return _ordered2(interp, "L?", a, b, lambda x, y: x < y)
+    if type(a) is T.Fix and type(b) is T.Fix:
+        return _TRUE if a.value < b.value else T.False_()
+    return _ordered2(interp, "L?", a, b, _op_lt)
 
 
 def _gt2(interp, a, b):
-    return _ordered2(interp, "G?", a, b, lambda x, y: x > y)
+    if type(a) is T.Fix and type(b) is T.Fix:
+        return _TRUE if a.value > b.value else T.False_()
+    return _ordered2(interp, "G?", a, b, _op_gt)
 
 
 def _le2(interp, a, b):
@@ -726,6 +840,18 @@ class _Gen:
         if not isinstance(cl, (T.List, T.Form)) or not cl.items:
             raise Unsupported("COND clause")
         test, body = cl.items[0], list(cl.items[1:])
+        # A clause whose test is a CONSTANT TRUE -- the ELSE idiom, written
+        # <T ...> or <ELSE ...> -- needs no runtime test and no else branch:
+        # nothing after it can ever run.  It was emitting `_tN = K[i]` then
+        # `if _true(_tN):` on the path taken by every non-trivial COND.
+        if _const_true(test):
+            if not body:
+                self.emit(indent, "%s = %s" % (out, self.expr(test, indent)))
+            else:
+                for b in body[:-1]:
+                    self.emit(indent, "_ = %s" % self.expr(b, indent))
+                self.emit(indent, "%s = %s" % (out, self.expr(body[-1], indent)))
+            return
         c = self.name()
         self.emit(indent, "%s = %s" % (c, self.expr(test, indent)))
         self.emit(indent, "if _true(%s):" % c)
@@ -1349,10 +1475,18 @@ def _intgo(interp):
     MIT's own compiled UNRELATE shows `<INTGO>` immediately after the
     prologue and again at the top of its loop.  This emits it in both places.
     """
-    if getattr(interp, "_int_armed", False):
-        from . import eval as _ev
+    # Interpreter.__init__ sets _int_armed and _int_tick, so this is a plain
+    # attribute read on the common (unarmed) path -- getattr-with-default
+    # here cost ~0.35 us on EVERY compiled call, and the deferred import ran
+    # inside the armed branch each time (2026-08-29).
+    if interp._int_armed:
+        global _EV
+        _ev = _EV
+        if _ev is None:
+            from . import eval as _ev
 
-        interp._int_tick = getattr(interp, "_int_tick", 0) + 1
+            _EV = _ev
+        interp._int_tick = interp._int_tick + 1
         if not (interp._int_tick & 63) and _ev._int_poll is not None:
             _ev._int_poll(interp)
 

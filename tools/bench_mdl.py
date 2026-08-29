@@ -100,6 +100,27 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               is not where the cost is, and the remaining decl residue (a
               per-call module import, ~0.8%) sits under the noise floor,
               where this ledger's own rule says to stop.
+  2026-08-29  PYCOMP CODEGEN, and first the framing: <PYCOMPILE F> is
+              5-22x on these workloads (PYMDL_PYCOMPILE_ALL=1 applies it to
+              every DEFINE), which dwarfs everything above -- interpreter
+              tuning was the wrong lever for anyone who can compile.  And
+              the generated code was 21x SLOWER than hand-written Python
+              doing the same BOXED work (fib(20): bare ints 0.0004s, boxed
+              values 0.0062s, pycompiled 0.132s), so it was nowhere near
+              its own limit.  Four changes, each measured on a
+              compiled-code harness: _call's per-call `from . import eval`
+              bound once; FIX/FIX arithmetic and comparisons written out
+              per operator instead of through _arith2's lambda + tuple +
+              helper hop (0.42 -> 0.35 us); _intgo's getattr-with-default
+              made a plain attribute read (0.362 -> 0.085 us);
+              constant-true COND clauses (T/ELSE) folded at compile time;
+              and the big one -- a compiled RSUBR's code slot resolved ONCE
+              instead of two full apply_evaluated dispatches per call (~2
+              us of ~4), validated against the live slot so a PUT still
+              takes effect.  Result: fib 1.77x, arith 1.68x, loop 1.40x.
+              STILL AVAILABLE: _gvat's per-call-site global lookup (~0.17
+              us -- what the era's RSUBR-LINK caches, needing redefinition
+              invalidation), then unboxing, where the natural limit sits.
 """
 
 import argparse
