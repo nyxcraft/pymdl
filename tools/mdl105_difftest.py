@@ -219,6 +219,46 @@ GROUPS = {
         "<LEGAL? T>",
         "<TYPE <GLOC GASSIGNED?>>",
     ],
+    "assoc": [
+        ("<PUT A B C>", "<GET A B>"),
+        ("<PUT A B C>", "<TYPE <ASSOCIATIONS>>"),
+        ("<PUT A B C>", "<AVALUE <ASSOCIATIONS>>"),
+        ("<PUT A B C>", "<INDICATOR <ASSOCIATIONS>>"),
+        ("<PUTPROP FOO BAR 42>", "<GETPROP FOO BAR>"),
+        "<GETPROP FOO BAR>",
+    ],
+    "sortc": [
+        "<SORT <> ![3 1 2]>",
+        "<SORT <> [3 1 2]>",
+        '<SORT <> ["C" "A" "B"]>',
+        '<STRCOMP "AB" "AC">',
+        "<STRCOMP AB AB>",
+        '<STRCOMP "B" "AB">',
+    ],
+    "coerce": [
+        "<CHTYPE 1 FLOAT>",
+        "<CHTYPE 1.0 FIX>",
+        "<CHTYPE A FORM>",  # both sides error: primtypes differ
+        "<UTYPE ![1 2]>",
+        ("<SET U ![1 2]>", "<CHUTYPE .U FLOAT>"),
+        "<TYPEPRIM SEGMENT>",
+        "<VALID-TYPE? FLOAT>",
+    ],
+    "misc7": [
+        "<=? (1 (2)) (1 (2))>",
+        '<=? "AB" "AB">',
+        '<==? "AB" "AB">',
+        "<N==? 1 1.0>",
+        "<LENGTH? (1 2 3) 2>",
+        "<LENGTH? (1 2 3) 5>",
+        "<NTH <TOP <REST [10 20 30] 3>> 2>",
+        "<PUTREST (1 2) (9)>",
+        "<ASCII 7>",
+        "<TYPE <ME>>",
+        # <LVAL OBLIST> and a bare <BLOCK ...> echo span many lines (the
+        # era prints whole oblists, buckets and all) -- outside a one-line
+        # harness; the oblist-print divergence is documented under "atoms".
+    ],
     "print": [
         '<PRINC "ABC">',
         "<PRINC 105>",
