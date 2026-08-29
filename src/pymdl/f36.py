@@ -93,20 +93,32 @@ def fdvr(w1, w2):
 
 
 def fadr(w1, w2):
-    """Rounded single add on words (positive operands suffice for READ)."""
+    """Rounded SIGNED single add on words (FADR).
+
+    This was positive-only -- READ's uses never see a sign -- until the
+    interpreter's FLOAT arithmetic moved here (mdl105 differential,
+    2026-08-29): now signs ride bit 35, a mixed-sign add subtracts the
+    smaller magnitude, and the larger-magnitude WORD is what survives the
+    far-apart early-out (the old code returned the first argument even
+    when the second was the big one).
+    """
     if w1 == 0:
         return w2
     if w2 == 0:
         return w1
+    n1, n2 = bool(w1 & (1 << 35)), bool(w2 & (1 << 35))
     e1, f1 = _split(_mag(w1))
     e2, f2 = _split(_mag(w2))
-    if e1 < e2:
-        (e1, f1), (e2, f2) = (e2, f2), (e1, f1)
+    if (e1, f1) < (e2, f2):
+        (e1, f1, n1, w1), (e2, f2, n2, w2) = (e2, f2, n2, w2), (e1, f1, n1, w1)
     sh = e1 - e2
     if sh > 30:
-        return w1
-    f = (f1 << sh) + f2
-    return _join_round(e1, f, 27 + sh)
+        return w1  # the larger-magnitude word, sign and all
+    f = (f1 << sh) + f2 if n1 == n2 else (f1 << sh) - f2
+    if f == 0:
+        return 0
+    r = _join_round(e1, f, 27 + sh)
+    return _neg(r) if n1 and r else r
 
 
 def from_int(n):

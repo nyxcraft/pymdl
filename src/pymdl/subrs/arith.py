@@ -45,7 +45,24 @@ def _checked(interp, val, is_float):
     return _result(val, is_float)
 
 
-def _fold(interp, args, op, ident, unary=None):
+def _f36_fold(vals, op36):
+    """FLOAT arithmetic at the era's own width: every operand becomes a
+    36-bit single (FIXes via f36.from_int, the era's FLOAT conversion) and
+    the ops are f36's word-level FADR/FMPR/FDVR with the KA round-half-up.
+    The host-double path answered one ulp low wherever the dropped half-bit
+    pattern splits round-half-up from the double's round-to-even --
+    <+ 0.1 0.2> printed 0.29999999 where MDL 105 itself prints 0.30000000
+    (mdl105-under-apsim differential, 2026-08-29)."""
+    from .. import f36
+
+    ws = [f36.from_int(v) if not f else T.float_to_word(float(v)) for v, f in vals]
+    accw = ws[0]
+    for x in ws[1:]:
+        accw = op36(accw, x)
+    return T.Float(T.word_to_float(accw))
+
+
+def _fold(interp, args, op, ident, unary=None, op36=None):
     if not args:
         return T.Fix(ident)
     vals = [_num(a) for a in args]
@@ -56,22 +73,37 @@ def _fold(interp, args, op, ident, unary=None):
     for v, f in vals[1:]:
         isf = isf or f
         acc = op(acc, v)
+    if isf and op36 is not None:
+        return _f36_fold(vals, op36)
     return _checked(interp, acc, isf)
 
 
 @subr("+")
 def s_add(interp, args):
-    return _fold(interp, args, lambda a, b: a + b, 0)
+    from .. import f36
+
+    return _fold(interp, args, lambda a, b: a + b, 0, op36=f36.fadr)
 
 
 @subr("-")
 def s_sub(interp, args):
-    return _fold(interp, args, lambda a, b: a - b, 0, unary=lambda v: -v)
+    from .. import f36
+
+    return _fold(
+        interp,
+        args,
+        lambda a, b: a - b,
+        0,
+        unary=lambda v: -v,
+        op36=lambda a, b: f36.fadr(a, f36._neg(b)),
+    )
 
 
 @subr("*")
 def s_mul(interp, args):
-    return _fold(interp, args, lambda a, b: a * b, 1)
+    from .. import f36
+
+    return _fold(interp, args, lambda a, b: a * b, 1, op36=f36.fmpr)
 
 
 @subr("/")
@@ -82,14 +114,15 @@ def s_div(interp, args):
     if len(vals) == 1:  # <// N> acts as <// 1 N> (manual 3.5)
         vals = [(1, False)] + vals
     acc, isf = vals[0]
+    anyf = isf or any(f for _v, f in vals[1:])
+    if anyf:
+        from .. import f36
+
+        return _f36_fold(vals, f36.fdvr)
     for v, f in vals[1:]:
-        isf = isf or f
-        if isf:
-            acc = acc / v
-        else:
-            if v == 0:
-                raise MDLError("division by zero")
-            acc = int(acc / v)  # truncate toward zero
+        if v == 0:
+            raise MDLError("division by zero")
+        acc = int(acc / v)  # truncate toward zero
     return _checked(interp, acc, isf)
 
 
