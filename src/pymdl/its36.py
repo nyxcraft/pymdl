@@ -11,6 +11,8 @@ to 7-bit pairs (CR/LF and Lisp-machine 0o177 sequences).
 Decoder transcribed from the format note in itstar's pack.c (Bawden, 1992).
 """
 
+import re as _re
+
 W36 = (1 << 36) - 1
 
 
@@ -45,12 +47,59 @@ def _seven_bit(b):
     raise ValueError("escape byte in 7-bit context: %o" % b)
 
 
+# every byte 0-0o357's 7-bit expansion, precomputed (the _seven_bit ladder
+# ran per byte; see decode's span note)
+_SEV_TABLE = tuple(_seven_bit(b) for b in range(0o360))
+
+# bytes that are NOT self-mapping singles: the multi-byte translation rows
+# (LF, CR, 0o177 and the 0o2xx pairs) and the 0o36x escapes.  Everything
+# between two specials decodes as itself, one 7-bit char per byte.
+_SPECIAL_RE = _re.compile(rb"[\x0a\x0d\x7f-\xff]")
+
+
 def decode(data):
-    """Decode evacuated-format bytes to a list of 36-bit words (ints)."""
+    """Decode evacuated-format bytes to a list of 36-bit words (ints).
+
+    SPAN-BULK: the first profile of a real era-compiler build showed this
+    decoder as the single heaviest line (2.9s over ten files, one Python
+    call per byte).  Clean spans -- runs with no translated byte and no
+    escape, i.e. most of every file -- are now located with one C-speed
+    regex search and assembled five stride-slices at a time; only the
+    special bytes take the per-byte path, through a precomputed table.
+    tests/test_its36_decode.py holds this to the straightforward reference
+    decoder over the corpus itself.
+    """
     words = []
-    acc = []  # pending 7-bit bytes of the current word
+    acc = []  # pending 7-bit chars of the current word
     i, n = 0, len(data)
+    search = _SPECIAL_RE.search
     while i < n:
+        m = search(data, i)
+        end = m.start() if m else n
+        if end > i:
+            j = i
+            if acc:  # top up the pending word from the span's front
+                take = min(5 - len(acc), end - j)
+                acc.extend(data[j : j + take])
+                j += take
+                if len(acc) == 5:
+                    words.append(_asm(acc))
+                    acc = []
+            k = j + ((end - j) // 5) * 5
+            if k > j:  # whole words, five parallel stride-slices
+                words.extend(
+                    (((a << 28) | (b << 21) | (c << 14) | (d << 7) | e) << 1) & W36
+                    for a, b, c, d, e in zip(
+                        data[j:k:5],
+                        data[j + 1 : k : 5],
+                        data[j + 2 : k : 5],
+                        data[j + 3 : k : 5],
+                        data[j + 4 : k : 5],
+                    )
+                )
+            acc.extend(data[k:end])
+            i = end
+            continue
         b = data[i]
         if b >= 0o360:  # escaped full word: 4+8+8+8+8 bits
             if acc:
@@ -71,7 +120,7 @@ def decode(data):
             )
             i += 5
             continue
-        for c in _seven_bit(b):
+        for c in _SEV_TABLE[b]:
             acc.append(c)
             if len(acc) == 5:
                 words.append(_asm(acc))

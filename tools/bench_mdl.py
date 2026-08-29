@@ -44,6 +44,19 @@ LEDGER of measured attempts (so nobody re-derives a negative):
               gates the walk idioms on a DETERMINISTIC node-visit counter
               (types._NODE_VISITS) -- the next flatten-in-a-walk fails a
               test, not a stopwatch.  Counter overhead: within noise.
+  2026-08-29  its36.decode span-bulk rewrite: equivalence-proven (random,
+              all-256-bytes, 40 corpus files) and 1.4-1.7x micro on
+              span-heavy files -- but the era-gate delta is NOISE.  The
+              profile's "2.9s / ~8% of the gate" was cProfile inflating
+              6.8M tiny _seven_bit calls; real cost was well under 1%.
+              SECOND instance of the inflation trap (argcheck was the
+              first): never size a win from tottime over millions of tiny
+              calls -- wall-clock A/B first.  Kept for the equivalence
+              test and the micro win.  The emulator (~half the gate by
+              cumulative time, but in BIG functions, less inflation-prone)
+              is the remaining candidate, to be sized by experiment; a C
+              extension is on the table for its step loop ONLY IF a pure
+              -Python pass lands real wins and then stalls.
 """
 
 import argparse
