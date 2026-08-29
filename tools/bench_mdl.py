@@ -13,6 +13,20 @@ the median of --reps runs of a fresh-interpreter workload (boot excluded).
 The numbers are for RELATIVE work -- before/after a change, run the same
 subset interleaved (the load-measurement lesson: absolute wall times on a
 busy machine mislead; medians of interleaved runs do not).
+
+LEDGER of measured attempts (so nobody re-derives a negative):
+  2026-08-29  __dict__.get -> plain attrs (eval hot path): ~12% on string,
+              small elsewhere.  LANDED (3f2471c).
+  2026-08-29  frame plumbing inlined at _eval_form + apply's SUBR arm:
+              fib ~25%, string ~15%, float ~12%; era gate 38.6s vs ~43s.
+              LANDED (4ed9acc).
+  2026-08-29  argcheck three-tier specialization (precomputed MOST/CHECKS/
+              CROSS): FLAT -- within machine noise on fib/loop/string over
+              two interleaved pairs; the ~9% cProfile share was profiler
+              inflation of many tiny calls.  REVERTED, do not re-try
+              without a faster clock or a bigger workload.
+  Remaining candidates (items()/_flat ~7%, head-resolution cache ~5%) are
+  below this machine's honest noise floor by the same arithmetic.
 """
 
 import argparse
