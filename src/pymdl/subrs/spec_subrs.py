@@ -264,7 +264,13 @@ def s_sort(interp, args):
     # PRED must be TYPE FALSE (default radix sort) or applicable (shell sort).
     pred_false = isinstance(pred, T.False_)
     if not pred_false and not T.is_applicable(pred):
-        raise MDLError("FIRST-ARG-WRONG-TYPE", pred)
+        # MDL 55 answers "*ERROR* ARG-WRONG-TYPE SORTX" here -- the name is
+        # ARG-WRONG-TYPE, not FIRST-ARG-WRONG-TYPE, and the blame falls on
+        # SORTX (the authentic routine SORT is a front for) rather than on
+        # SORT (mdl55_errors, 2026-08-29).
+        _e = MDLError("ARG-WRONG-TYPE", T.Atom("SORTX"))
+        _e._era_args = [T.Atom("ARG-WRONG-TYPE", "ERRORS"), T.Atom("SORTX")]
+        raise _e
     if reclen < 1:
         raise MDLError(_E_SORT_NONINT, T.Fix(reclen))
     # KEY-OFFSET must lie within a record (0 <= off < REC-LEN).
@@ -1070,7 +1076,10 @@ def s_utype(interp, args):
             return T.Atom(ut)
     if getattr(uv, "type_name", None) == "OBLIST":
         return T.Atom("LIST")  # 15.1: a UVECTOR of LISTs (the 55)
-    raise MDLError("UTYPE needs a UVECTOR with a determinable element type", uv)
+    # MDL 55 answers FIRST-ARG-WRONG-TYPE UTYPE (mdl55_errors, 2026-08-29)
+    _e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("UTYPE"))
+    _e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("UTYPE")]
+    raise _e
 
 
 @subr("INDEX")

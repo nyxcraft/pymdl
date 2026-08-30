@@ -68,7 +68,10 @@ def s_chtype(interp, args):
     # 6.3.4: target must name a TYPE, and <PRIMTYPE any> must equal <TYPEPRIM type>.
     target_prim = _typeprim_of(interp, name)
     if target_prim is None:
-        raise MDLError("CHTYPE: not a type", ty)
+        # MDL 55: "*ERROR* BAD-TYPE-NAME CHTYPE" (mdl55_errors, 2026-08-29)
+        _e = MDLError("BAD-TYPE-NAME", T.Atom("CHTYPE"))
+        _e._era_args = [T.Atom("BAD-TYPE-NAME", "ERRORS"), T.Atom("CHTYPE")]
+        raise _e
     if target_prim == "FRAME" and _typeprim_of(interp, getattr(obj, "type_name", None)) == "FRAME":
         # the stack types (20.8): a FRAME or ACTIVATION may become an
         # ENVIRONMENT, an ACTIVATION a FRAME; nothing becomes an ACTIVATION

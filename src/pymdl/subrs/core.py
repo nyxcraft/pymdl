@@ -63,10 +63,15 @@ def s_ascii(interp, args):
     """<ASCII fix> -> CHARACTER for that code; <ASCII char> -> its FIX code."""
     a = args[0]
     if isinstance(a, T.Fix):
-        # an ASCII code is 7-bit: a FIX outside 0..177 octal (0..127) is
-        # BAD-ASCII-CHARACTER (appendix 4; cf. <ASCII 999>)
+        # an ASCII code is 7-bit, and a FIX outside 0..177 octal is
+        # ARGUMENT-OUT-OF-RANGE blamed on ASCII -- MDL 55's own answer to
+        # <ASCII -1> (mdl55_errors, 2026-08-29).  This raised
+        # BAD-ASCII-CHARACTER, a real appendix-4 name but not the one the
+        # era uses here.
         if not (0 <= a.value <= 127):
-            raise MDLError("BAD-ASCII-CHARACTER", a)
+            e = MDLError("ARGUMENT-OUT-OF-RANGE", T.Atom("ASCII"))
+            e._era_args = [T.Atom("ARGUMENT-OUT-OF-RANGE", "ERRORS"), T.Atom("ASCII")]
+            raise e
         return T.Character(chr(a.value))
     if isinstance(a, T.Character):
         return T.Fix(ord(a.ch))

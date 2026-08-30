@@ -574,16 +574,16 @@ corpus-sweep.mdl:204	<<FUNCTION (A "TUPLE" T) <LENGTH .T>> 1 2 3>	2
 corpus-sweep.mdl:205	<<FUNCTION ("OPTIONAL" (X 5)) .X>>	5
 corpus-sweep.mdl:206	<<FUNCTION (X) .X>>	MDLError: TOO-FEW-ARGUMENTS-SUPPLIED
 corpus-sweep.mdl:207	<<FUNCTION () 1> 2>	MDLError: TOO-MANY-ARGUMENTS-SUPPLIED
-corpus-sweep.mdl:210	<+ () 1>	MDLError: arithmetic on non-number
+corpus-sweep.mdl:210	<+ () 1>	MDLError: ARG-WRONG-TYPE
 corpus-sweep.mdl:211	<LENGTH 1>	MDLError: FIRST-ARG-WRONG-TYPE
 corpus-sweep.mdl:212	<NTH 1 1>	MDLError: FIRST-ARG-WRONG-TYPE
 corpus-sweep.mdl:213	<SPNAME 1>	MDLError: FIRST-ARG-WRONG-TYPE
-corpus-sweep.mdl:214	<CHTYPE 1 NOT-A-TYPE-AT-ALL>	MDLError: CHTYPE: not a type
+corpus-sweep.mdl:214	<CHTYPE 1 NOT-A-TYPE-AT-ALL>	MDLError: BAD-TYPE-NAME
 corpus-sweep.mdl:215	<1 2>	MDLError: FIRST-ARG-WRONG-TYPE
 corpus-sweep.mdl:216	<UNDEFINED-FUNCTION-NAME 1>	Unbound: undefined function / unassigned atom: UNDEFINED-FUNCTION-NAME
 corpus-sweep.mdl:217	<PARSE "(">	()
-corpus-sweep.mdl:218	<ASCII -1>	MDLError: BAD-ASCII-CHARACTER
-corpus-sweep.mdl:219	<ASCII 128>	MDLError: BAD-ASCII-CHARACTER
+corpus-sweep.mdl:218	<ASCII -1>	MDLError: ARGUMENT-OUT-OF-RANGE
+corpus-sweep.mdl:219	<ASCII 128>	MDLError: ARGUMENT-OUT-OF-RANGE
 corpus-sweep.mdl:220	<ISTRING -1>	MDLError: NEGATIVE-ARGUMENT
 corpus-sweep.mdl:221	<ILIST -1>	MDLError: NEGATIVE-ARGUMENT
 corpus.mdl:9	<+ 30 12>	42
@@ -680,7 +680,7 @@ corpus.mdl:111	<<FUNCTION ("TUPLE" T) <LENGTH .T>> 1 2 3>	3
 corpus.mdl:112	<APPLY ,+ 1 2 3>	6
 corpus.mdl:113	<PROG ((X 3) (Y 4)) <+ .X .Y>>	7
 corpus.mdl:114	<PROG ((X 0)) <REPEAT () <SET X <+ .X 1>> <COND (<==? .X 5> <RETURN .X>)>>>	5
-corpus.mdl:115	<MAPF ,+ ,1? (1 0 2)>	MDLError: arithmetic on non-number
+corpus.mdl:115	<MAPF ,+ ,1? (1 0 2)>	MDLError: ARG-WRONG-TYPE
 corpus.mdl:116	<MAPF ,LIST <FUNCTION (X) <* .X 2>> (1 2 3)>	(2 4 6)
 corpus.mdl:117	<MAPR ,LIST <FUNCTION (X) <LENGTH .X>> (1 2 3)>	(3 2 1)
 corpus.mdl:118	<EVAL <+ 1 2>>	3
@@ -705,6 +705,6 @@ corpus.mdl:141	<PUT (1 2) 3 9>	MDLError: OUT-OF-BOUNDS
 corpus.mdl:142	<SUBSTRUC "AB" 0 3>	MDLError: OUT-OF-BOUNDS
 corpus.mdl:143	<SUBSTRUC "AB" 3 0>	MDLError: OUT-OF-BOUNDS
 corpus.mdl:144	<SUBSTRUC (1 2 3) 2 2>	MDLError: OUT-OF-BOUNDS
-corpus.mdl:145	</ 1 0>	MDLError: division by zero
-corpus.mdl:146	<+ 1 "A">	MDLError: arithmetic on non-number
+corpus.mdl:145	</ 1 0>	MDLError: OVERFLOW
+corpus.mdl:146	<+ 1 "A">	MDLError: ARG-WRONG-TYPE
 corpus.mdl:147	<1 ()>	MDLError: OUT-OF-BOUNDS

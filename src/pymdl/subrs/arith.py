@@ -16,7 +16,23 @@ def wrap_fix(x: int) -> int:
     return ((int(x) + _HALF) % _MOD) - _HALF
 
 
-def _num(o, err="arithmetic on non-number"):
+def _argerr(atom, who, obj=None):
+    """An era-named arithmetic error, shaped the way the BANNER prints it
+    (see argcheck._err): the name lives on the ERRORS oblist and the SUBR
+    is the irritant, so <+ 1 FOO> reads "*ERROR* ARG-WRONG-TYPE +" exactly
+    as MDL 55 answers it (mdl55_errors, 2026-08-29 -- pymdl raised the
+    prose "arithmetic on non-number" here, which no era program can
+    dispatch on)."""
+    e = MDLError(atom, T.Atom(who))
+    args = [T.Atom(atom, "ERRORS")]
+    if obj is not None:
+        args.append(obj)
+    args.append(T.Atom(who))
+    e._era_args = args
+    return e
+
+
+def _num(o, err="arithmetic on non-number", who=None):
     # only TYPE FIX / FLOAT are numbers: a WORD/BITS (or any other PRIMTYPE WORD
     # object) cannot be an argument to +,-,*,/ etc. -- it must be CHTYPEd to FIX
     # first (ch18.1).  WORD/BITS are T.Fix instances retyped, so check type_name.
@@ -29,6 +45,8 @@ def _num(o, err="arithmetic on non-number"):
         return wrap_fix(o.value), False
     if isinstance(o, T.Float) and o.type_name == "FLOAT":
         return o.value, True
+    if who is not None:
+        raise _argerr("ARG-WRONG-TYPE", who)
     raise MDLError(err, o)
 
 
@@ -72,7 +90,7 @@ def _f36_result(accw):
     return r
 
 
-def _fold(interp, args, op, ident, unary=None, op36=None):
+def _fold(interp, args, op, ident, unary=None, op36=None, who=None):
     """Fold + - * over the arguments, LEFT TO RIGHT and PROGRESSIVELY: FIX
     arithmetic stays exact until a FLOAT enters, and only from that operand
     on does the running value continue at the era's 36-bit single width.
@@ -88,7 +106,7 @@ def _fold(interp, args, op, ident, unary=None, op36=None):
     """
     if not args:
         return T.Fix(ident)
-    vals = [_num(a) for a in args]
+    vals = [_num(a, who=who) for a in args]
     if len(vals) == 1 and unary is not None:
         v, f = vals[0]
         return _checked(interp, unary(v), f)
@@ -120,7 +138,7 @@ def _fold(interp, args, op, ident, unary=None, op36=None):
 def s_add(interp, args):
     from .. import f36
 
-    return _fold(interp, args, lambda a, b: a + b, 0, op36=f36.fadr)
+    return _fold(interp, args, lambda a, b: a + b, 0, op36=f36.fadr, who="+")
 
 
 @subr("-")
@@ -133,6 +151,7 @@ def s_sub(interp, args):
         lambda a, b: a - b,
         0,
         unary=lambda v: -v,
+        who="-",
         op36=lambda a, b: f36.fadr(a, f36._neg(b)),
     )
 
@@ -141,14 +160,14 @@ def s_sub(interp, args):
 def s_mul(interp, args):
     from .. import f36
 
-    return _fold(interp, args, lambda a, b: a * b, 1, op36=f36.fmpr)
+    return _fold(interp, args, lambda a, b: a * b, 1, op36=f36.fmpr, who="*")
 
 
 @subr("/")
 def s_div(interp, args):
     if not args:
         return T.Fix(1)
-    vals = [_num(a) for a in args]
+    vals = [_num(a, who="/") for a in args]
     if len(vals) == 1:  # <// N> acts as <// 1 N> (manual 3.5)
         vals = [(1, False)] + vals
     from .. import f36
@@ -167,7 +186,10 @@ def s_div(interp, args):
                 accw = f36.fdvr(accw, _f36_word(v, f, objs[k] if k < len(objs) else None))
             else:
                 if v == 0:
-                    raise MDLError("division by zero")
+                    # MDL 55 answers "*ERROR* OVERFLOW /" for a zero
+                    # divisor -- the machine's divide-check, not a
+                    # separate condition (mdl55_errors, 2026-08-29)
+                    raise _argerr("OVERFLOW", "/")
                 acc = int(acc / v)  # truncate toward zero
     except OverflowError:
         raise MDLError("ARITHMETIC-OVERFLOW") from None
