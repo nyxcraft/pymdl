@@ -387,7 +387,12 @@ class Interpreter:
         #
         # host / job identity and I/O
         self._xuname = None  # <XUNAME> when set apart from <UNAME>
-        self._file_root = None  # None = the process cwd
+        # the directory OPEN serves files under.  None = NO file serving (READ
+        # opens answer #FALSE unless the shipped system library resolves them;
+        # PRINT opens buffer to nowhere).  repl.py roots it at the process cwd,
+        # mudinq.py honors $PYMDL_FILE_ROOT; an embedder driving Interpreter
+        # directly must set it itself.
+        self._file_root = None
         self._tty_fd = None  # the pty when one is attached
         self._tty_session = False
         self._active_reader = None  # the reader driving a nested READ

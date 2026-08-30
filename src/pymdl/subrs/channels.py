@@ -739,7 +739,7 @@ def _maybe_nbin(ch, path):
 _era_cache = {}
 
 
-def _open_fail(parts, reason="FILE NOT FOUND", interp=None):
+def _open_fail(parts, reason="FILE NOT FOUND", interp=None, status=0o4000000):
     """OPEN's failure value, ch11.2.1: #FALSE (reason:string file-spec:string
     status:fix).  The status stays a FIX -- RECOPEN probes <3 .CH> for the
     ITS-specific error codes and must fall through on this generic one.
@@ -768,7 +768,22 @@ def _open_fail(parts, reason="FILE NOT FOUND", interp=None):
         spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "", fn1, " " + fn2 if fn2 else "")
     # status 0o4000000 is the ITS "file not found" code -- era code tests it
     # (nlup's HARD-LOCK creates the lock file when it sees exactly this)
-    return T.False_([T.String(reason), T.String(spec), T.Fix(0o4000000)])
+    return T.False_([T.String(reason), T.String(spec), T.Fix(status)])
+
+
+def _os_open_fail(parts, e, interp=None):
+    """An OS-level failure inside OPEN.  ch11.2.1: a failed open answers
+    #FALSE (reason spec status) with the reason and status "supplied by the
+    operating system" -- never a raised error.  The host's strerror is the
+    reason, in the era's all-caps rendering; only a true file-not-found
+    carries the ITS FILE-NOT-FOUND status FIX (era code -- nlup's HARD-LOCK --
+    tests that exact code, so a permission or path failure must not wear it)."""
+    import errno
+
+    if getattr(e, "errno", None) == errno.ENOENT:
+        return _open_fail(parts, interp=interp)
+    reason = (getattr(e, "strerror", None) or str(e) or type(e).__name__).upper()
+    return _open_fail(parts, reason, interp=interp, status=0)
 
 
 @subr("OPEN")
@@ -777,7 +792,12 @@ def s_open(interp, args):
     file root: READ/READB -> a read channel (INFO/HELP, LOG-CONS); PRINT -> a
     fresh write channel; PRINT[O/B/I] -> a write channel seeded with the existing
     file (append/update, for RECORD's cumulative log).  Buffer flushes on CLOSE.
-    A missing read file -> FALSE (callers print "File not found.")."""
+    A missing read file -> FALSE (callers print "File not found.").
+
+    File serving is gated by interp._file_root (None = none: READ answers
+    FALSE unless the shipped system library resolves it, PRINT buffers to
+    nowhere).  repl.py roots it at the process cwd, mudinq.py honors
+    $PYMDL_FILE_ROOT; an embedder driving Interpreter directly must set it."""
     import os
 
     mode = (args[0].value if args and isinstance(args[0], T.String) else "").upper()
@@ -887,7 +907,10 @@ def s_open(interp, args):
         # the file as a raw character stream and CR (ASCII 13) is significant -- e.g.
         # ZAP's FLUSH-COMMENT scans <READCHR> until <ASCII 13>, so stripping CR from
         # the CRLF-terminated .ZAP source would loop forever.
-        ch._filedata = open(path, encoding="latin-1", newline="").read()
+        try:
+            ch._filedata = open(path, encoding="latin-1", newline="").read()
+        except OSError as e:  # exists but unreadable (or raced away)
+            return _os_open_fail(args[1:], e, interp)
         ch._filepos = 0
         ch._rpath = path  # CRDATE reads its mtime
         _maybe_nbin(ch, path)
@@ -900,7 +923,15 @@ def s_open(interp, args):
         if not cands:
             return _open_fail(args[1:], "NO FILE NAME", interp=interp)
         path = cands[0]  # write to the sname subdir
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        # the era OS opens the file NOW, so an unwritable directory fails the
+        # OPEN itself (the ch11.2.1 FALSE) -- it must not surface later as a
+        # raised error out of the CLOSE-time flush
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        except OSError as e:
+            return _os_open_fail(args[1:], e, interp)
+        if not os.access(os.path.dirname(path), os.W_OK):
+            return _os_open_fail(args[1:], PermissionError(13, "Permission denied"), interp)
         # "PRINTB" is a BINARY output channel (ch11.2): GC-DUMP/PRINTB write raw
         # bytes to it.  "PRINTO"/"PRINTI" update a file in place (seed with its
         # current text); plain "PRINT" and "PRINTB" start empty.
@@ -909,7 +940,10 @@ def s_open(interp, args):
         ch = _channel()
         ch.set(1, T.Fix(_next_channel_number()))  # slot 1: its channel number
         ch.set(2, T.String(mode))  # slot 2: the mode (11.2.8)
-        ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
+        try:
+            ch._wbuf = list(open(path, encoding="latin-1").read()) if seed else []
+        except OSError as e:  # PRINTO/PRINTI seed unreadable
+            return _os_open_fail(args[1:], e, interp)
         ch._wpos = len(ch._wbuf)
         ch._wpath = path
         import re as _re
@@ -925,7 +959,12 @@ def s_open(interp, args):
             # per-'file' recovery copies (ch4.2 -- newlf's GET-FILE output).
             from .. import its36
 
-            words = its36.decode(open(path, "rb").read()) if seed and os.path.isfile(path) else []
+            try:
+                words = (
+                    its36.decode(open(path, "rb").read()) if seed and os.path.isfile(path) else []
+                )
+            except OSError as e:  # era-binary seed unreadable
+                return _os_open_fail(args[1:], e, interp)
             ch._era_store = [T.Fix(w - (1 << 36) if w & (1 << 35) else w) for w in words]
             ch._wordpos = 0
             ch._wbuf = []
