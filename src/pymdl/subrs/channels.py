@@ -364,7 +364,7 @@ def _value_str(interp, name):
     return _gval_str(interp, name)
 
 
-def _parse_filespec(parts):
+def _parse_filespec(parts, interp=None):
     """Parse OPEN's file arguments (everything after the mode) into
     (dev, sname, fn1, fn2) -- four STRINGs, "" when absent.
 
@@ -390,8 +390,22 @@ def _parse_filespec(parts):
         dev, _, s = s.partition(":")
     if s.startswith("<") and ">" in s:  # TOPS-20 <DIR>
         sname, _, s = s[1:].partition(">")
-    elif ";" in s:  # ITS SNAME;
+    elif ";" in s and getattr(interp, "os_name", "ITS") == "ITS":  # ITS SNAME;
         sname, _, s = s.partition(";")
+    if getattr(interp, "os_name", "ITS") != "ITS":
+        # THE TENEX/TOPS-20 RULE, measured against MDL 105 itself
+        # (2026-08-29): after the device and directory, the names split at
+        # the FIRST "." OR ";" and everything after it is the second name --
+        # "A.B.C" is A and "B.C", NOT "A.B" and "C" -- and a SPACE IS NOT A
+        # SEPARATOR: "A B" is one name, taking the default second name, so
+        # <OPEN "READ" "A B"> asks for A B.MUD.  ";" separates NAMES here,
+        # it does not introduce a directory the way it does on ITS.
+        cut = min((s.find(c) for c in ".;" if c in s), default=-1)
+        if cut >= 0:
+            fn1, fn2 = s[:cut], s[cut + 1 :]
+        else:
+            fn1, fn2 = s, ""
+        return dev, sname, fn1, fn2
     s = s.strip()
     if " " in s:  # ITS FN1 FN2
         fn1, _, fn2 = s.partition(" ")
@@ -468,7 +482,7 @@ def _candidate_paths(interp, parts):
     import os
 
     root = getattr(interp, "_file_root", None)
-    p = _parse_filespec(parts)
+    p = _parse_filespec(parts, interp)
     if p is None:
         p = ("", "", "", "")
     dev, sname, fn1, fn2 = p
@@ -574,7 +588,7 @@ def _set_channel_names(interp, ch, parts, path=None):
     filespec reopens the *same* file); the real device defaults to the ITS "DSK"."""
     import os
 
-    p = _parse_filespec(parts)
+    p = _parse_filespec(parts, interp)
     if p is None:
         return
     dev, sname, fn1, fn2 = p
@@ -725,13 +739,33 @@ def _maybe_nbin(ch, path):
 _era_cache = {}
 
 
-def _open_fail(parts, reason="FILE NOT FOUND"):
+def _open_fail(parts, reason="FILE NOT FOUND", interp=None):
     """OPEN's failure value, ch11.2.1: #FALSE (reason:string file-spec:string
     status:fix).  The status stays a FIX -- RECOPEN probes <3 .CH> for the
-    ITS-specific error codes and must fall through on this generic one."""
-    parsed = _parse_filespec(parts) or ("", "", "", "")
+    ITS-specific error codes and must fall through on this generic one.
+
+    THE SPEC IS RENDERED IN THE RUNNING SYSTEM'S OWN SYNTAX (ch11.2.1): the
+    ITS form dev:sname;fn1 fn2, or the Tenex/TOPS-20 form dev:<dir>fn1.fn2
+    with the defaults filled in.  MDL 105 itself answers <OPEN "READ" "TPL">
+    with "DSK:<MUDDLE>TPL.MUD" and <OPEN "READ" "FOO" "BAR" "DSK" "GUEST">
+    with "DSK:<GUEST>FOO.BAR" (mdl105-under-apsim, 2026-08-29 -- OPEN fails
+    informatively there, which is how the whole resolution surface became
+    observable without a file ever opening).  pymdl rendered the ITS form
+    in both personalities.
+    """
+    parsed = _parse_filespec(parts, interp) or ("", "", "", "")
     dev, snm, fn1, fn2 = parsed
-    spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "", fn1, " " + fn2 if fn2 else "")
+    tenex = getattr(interp, "os_name", "ITS") != "ITS" if interp is not None else False
+    if tenex:
+        if not fn1:
+            fn1 = _value_str(interp, "NM1") or "INPUT"
+        if not fn2:
+            fn2 = _value_str(interp, "NM2") or "MUD"
+        if not snm:
+            snm = _value_str(interp, "SNM") or _gval_str(interp, "SNM") or ""
+        spec = "%s:%s%s.%s" % (dev or "DSK", "<%s>" % snm if snm else "", fn1, fn2)
+    else:
+        spec = "%s:%s%s%s" % (dev or "DSK", snm + ";" if snm else "", fn1, " " + fn2 if fn2 else "")
     # status 0o4000000 is the ITS "file not found" code -- era code tests it
     # (nlup's HARD-LOCK creates the lock file when it sees exactly this)
     return T.False_([T.String(reason), T.String(spec), T.Fix(0o4000000)])
@@ -829,14 +863,14 @@ def s_open(interp, args):
         if mode.startswith("READ"):
             cands = _candidate_paths(interp, args[1:])
             if not any(os.path.isfile(c) for c in cands):
-                return _open_fail(args[1:])
+                return _open_fail(args[1:], interp=interp)
         else:
             return _channel()
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
         if path is None:
-            return _open_fail(args[1:])
+            return _open_fail(args[1:], interp=interp)
         ch = _channel()
         ch.set(1, T.Fix(_next_channel_number()))  # slot 1: its channel number
         ch.set(
@@ -864,7 +898,7 @@ def s_open(interp, args):
         return ch
     if mode.startswith("PRINT"):
         if not cands:
-            return _open_fail(args[1:], "NO FILE NAME")
+            return _open_fail(args[1:], "NO FILE NAME", interp=interp)
         path = cands[0]  # write to the sname subdir
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # "PRINTB" is a BINARY output channel (ch11.2): GC-DUMP/PRINTB write raw

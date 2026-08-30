@@ -305,6 +305,26 @@ GROUPS = {
         '<PRIN1 (A "B" C)>',
         "<PRINC '<+ 1 2>>",
     ],
+    # OPEN FAILS INFORMATIVELY on the oracle -- its #FALSE echoes the
+    # RESOLVED filespec -- so the whole ch11.2.1 resolution surface is
+    # observable without a file ever opening.  Compared with the SNAME
+    # ELIDED: the era's is its own login directory ("MUDDLE"), which this
+    # host has no way to have, while everything else (device, <dir> form,
+    # the first-separator name split, the MUD default) is era behaviour.
+    "filespec": [
+        '<OPEN "READ" "A;B">',
+        '<OPEN "READ" "A.B">',
+        '<OPEN "READ" "A B">',
+        '<OPEN "READ" "A;B.C">',
+        '<OPEN "READ" "<D>A.B">',
+        '<OPEN "READ" "A">',
+        '<OPEN "READ" "A.B.C">',
+        '<OPEN "READ" "DEV:A.B">',
+        '<OPEN "READ" "FOO" "BAR" "DSK" "GUEST">',
+        '<OPEN "READ" "TPL" ">">',
+        '<OPEN "READ" "PS:<COMPIL>NEWOP.MUD">',
+        '<OPEN "READ" "COMPIL;NEWOP >">',
+    ],
     "read": [
         "*777*",
         "*377777777777*",
@@ -334,6 +354,16 @@ def main(names):
         for entry in GROUPS[name]:
             av = run_105_one(entry)
             bv = run_pymdl_one(entry)
+            if name == "filespec":  # see the group's note
+                av, bv = av.replace("<MUDDLE>", ""), bv.replace("<MUDDLE>", "")
+                # the failure REASON and status are the host's (a real
+                # TOPS-20 I/O code vs "file not found"); the SPEC is the
+                # era observable, so compare that
+                import re as _re
+
+                ma, mb = _re.search(r'"([^"]*)" \d+\)', av), _re.search(r'"([^"]*)" \d+\)', bv)
+                if ma and mb:
+                    av, bv = ma.group(1), mb.group(1)
             if av.startswith("<ORACLE-FATAL") and bv.startswith("<MDLError"):
                 continue  # both ERRORED; this oracle cannot name its errors
             if av.strip() != bv.strip():
