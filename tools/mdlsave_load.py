@@ -96,6 +96,42 @@ def string_globals(core, partop):
     return out
 
 
+def game_types(core, partop):
+    """{type-code: era name} from the atoms themselves: an ATOM that IS a
+    TYPE carries the code in its dope word's valid-type field (appendix
+    1).  madadv.save answers the complete game vocabulary -- 127 ROOM,
+    142 OBJECT, 124 DOOR, 145 NEXIT, 123 CEXIT, 126 EXIT, 125 DIRECTION,
+    134 ADV (the adventurer), 136 VERB, 144 ADJECTIVE, 143 OFFSET (which
+    corrects an earlier reading: the small "handles" in vocabulary gvals
+    are era OFFSETs, appendix 1's index-in-the-right-half) -- with 024
+    OBLIST as the interpreter-type sanity anchor.
+    """
+    found = {}
+    for a in range(0o6000, partop - 1):
+        if (core(a) >> 18) != 0o440015:
+            continue
+        n = (core(a + 1) >> 18) & 0o377777
+        bot = a + 2 - n
+        if n < 6 or bot < 0o6000:
+            continue
+        vt = core(a) & 0o777
+        if not (core(a) & 0o777777):
+            continue
+        name = []
+        for x in range(bot + 3, a):
+            w = core(x)
+            for s in range(29, -1, -7):
+                c = (w >> s) & 0x7F
+                if c == 0:
+                    break
+                name.append(chr(c) if 32 <= c < 127 else "?")
+            else:
+                continue
+            break
+        found.setdefault(vt, "".join(name))
+    return found
+
+
 def load(interp, oblist="MADADV", path=SAVE):
     """Intern the save's FIX globals on `oblist`; return the count."""
     from pymdl import types as T
@@ -119,6 +155,15 @@ def main():
     ip = pymdl.new_interpreter(os_name="TENEX")
     ip.out = io.StringIO()
     nf, ns = load(ip)
+    from mdlsave_load import game_types
+    from mdlsave_load import read_save as _rs
+
+    c2, p2 = _rs()
+    types = game_types(c2, p2)
+    print(
+        "game types named: %d (127=%s 142=%s 143=%s 145=%s)"
+        % (len(types), types.get(0o127), types.get(0o142), types.get(0o143), types.get(0o145))
+    )
     print("materialized %d FIX and %d STRING globals onto the MADADV oblist" % (nf, ns))
     for probe, want in (("MUDDLE", 104), ("SCORE-MAX", 500), ("OBJSVLN", 3600)):
         got = ip.gval(probe, "MADADV").value
