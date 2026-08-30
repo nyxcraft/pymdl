@@ -307,16 +307,22 @@ def main(argv):
                         )
                     )
                 elif kind == 0o124:
+                    # DEXIT: (142,,0)(door object)(127)(side one)(127)(side
+                    # two) -- the door's NAME is its object record's own
+                    # STRING element, not a string pair here
                     out.append(
-                        "%s -> %s via %r"
+                        "%s -> %s via %s"
                         % (
                             d,
                             _rname(_cw(tgt + 5) & 0o777777),
-                            _str(
-                                _cw(tgt + 2) + (0o46 << 18) if False else _cw(tgt + 2), _cw(tgt + 3)
-                            ),
+                            _rname(_cw(tgt + 1) & 0o777777) or "?",
                         )
                     )
+                elif kind == 0o145:
+                    # NEXIT: the type word's RH is a string LENGTH and the
+                    # value its 010700 byte pointer -- a no-exit refusal
+                    # message ("The door is boarded..." at West of House)
+                    out.append("%s -> X %r" % (d, _str(et, ev)))
                 else:
                     out.append("%s -> [kind %o]" % (d, kind))
                 i += 4
