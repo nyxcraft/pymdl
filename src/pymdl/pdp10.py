@@ -4298,6 +4298,9 @@ _MCALL_SUBRS = {
     "GETDEC": "GET-DECL",
     "MRETUR": "RETURN",
     "DISMIS": "DISMISS",
+    # the assembly LABEL of PRINTSTRING's entry (its atom SQUOZEs past six
+    # characters); the July 1977 Zork TELL's <MCALL 2 PRINTSTRING> carries it
+    "PSTRNG": "PRINTSTRING",
 }
 
 
@@ -4316,6 +4319,38 @@ def _resolve_mcall(interp, nm):
         if v is not None and getattr(v, "type_name", None) in ("SUBR", "FSUBR"):
             return cand
     return None
+
+
+def register_era_symbols(interp, mapping):
+    """Serve interpreter entries at ANOTHER era image's absolute addresses.
+
+    Era machine code runs against the interpreter that assembled it: the 1977
+    Zork RSUBRs (built on the MDL 54 image) jump to FINIS at 703036 and MPOPJ
+    at 760454 and MCALL PSTRNG at 757151, where squoze.tab55 -- the symbol
+    table this machine is built from -- places the same entries elsewhere.
+    Register that image's {name: addr} (zork-mdl's build54/ours.syms is one
+    source; only the names the code reaches are needed): a name this machine
+    SERVICES (FINIS, MPOPJ, ...) gets the same service at the given address,
+    and any other name becomes an MCALL/ACALL callee there, resolved to its
+    SUBR by _resolve_mcall (PSTRNG -> PRINTSTRING).
+
+    Merges into interp._era_syms for machines not yet built, and patches a
+    live machine in place, so the call works before or after the first RSUBR
+    executes."""
+    d = getattr(interp, "_era_syms", None)
+    if d is None:
+        d = interp._era_syms = {}
+    add = {str(k): int(v) & W18 for k, v in mapping.items()}
+    d.update(add)
+    m = getattr(interp, "_pdp10_m", None)
+    if m is not None:
+        rev = m.uuo.__self__.rev
+        for nm, ad in add.items():
+            fn = m.services.get(m._syms[nm]) if nm in m._syms else None
+            if fn is not None:
+                m.services[ad] = fn
+            else:
+                rev.setdefault(ad, nm)
 
 
 # TYPMAK codes for handle marshalling (primtype/type -> code)
@@ -6518,6 +6553,19 @@ def _machine_for(interp):
     rev = {}
     for nm, ad in syms.items():
         rev.setdefault(ad, nm)
+
+    # Symbols from ANOTHER era image (register_era_symbols): era code
+    # assembled against a different interpreter build calls these entries at
+    # THAT image's absolute addresses -- the 1977 Zork RSUBRs carry the MDL 54
+    # build's FINIS/MPOPJ/PSTRNG, not squoze.tab55's.  A name this machine
+    # services gets the same service at the other image's address; any other
+    # name becomes an MCALL/ACALL callee there.
+    for nm, ad in (getattr(interp, "_era_syms", None) or {}).items():
+        fn = services.get(syms[nm]) if nm in syms else None
+        if fn is not None:
+            services[ad] = fn
+        else:
+            rev.setdefault(ad, nm)
 
     sv.rev = rev
     m.uuo = sv.uuo

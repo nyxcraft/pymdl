@@ -34,6 +34,41 @@ def test_hand_built_code_executes():
     assert r.type_name == "FIX" and r.value == 42
 
 
+def test_registered_era_symbols_serve_another_images_addresses():
+    # corpus-free: era code built against a DIFFERENT interpreter image calls
+    # entries at THAT image's absolute addresses.  The addresses and the shape
+    # are July 1977 Zork's TELL as measured by the zork-player session
+    # (2026-08-29): the MDL 54 build's FINIS=703036 / MPOPJ=760454, and word
+    # 79 of the loaded RSUBR is 002100757151 -- <MCALL 2 PRINTSTRING> with
+    # PSTRNG's 54 address -- where squoze.tab55 places the same entries at
+    # 703120/763432/762000.  register_era_symbols serves them: the MCALL runs
+    # pymdl's own PRINTSTRING and MPOPJ returns the RSUBR.
+    from pymdl.pdp10 import AC_A, AC_AB, AC_B, AC_TP, execute_rsubr, register_era_symbols
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    register_era_symbols(ip, {"FINIS": 0o703036, "MPOPJ": 0o760454, "PSTRNG": 0o757151})
+    code_words = [
+        (0o200 << 27) | (AC_A << 23) | (AC_AB << 18),  # MOVE A,(AB)   ; the STRING
+        (0o200 << 27) | (AC_B << 23) | (AC_AB << 18) | 1,  # MOVE B,1(AB)
+        (0o261 << 27) | (AC_TP << 23) | AC_A,  # PUSH TP,A
+        (0o261 << 27) | (AC_TP << 23) | AC_B,  # PUSH TP,B
+        (0o200 << 27) | (AC_A << 23) | (AC_AB << 18) | 2,  # MOVE A,2(AB)  ; the CHANNEL
+        (0o200 << 27) | (AC_B << 23) | (AC_AB << 18) | 3,  # MOVE B,3(AB)
+        (0o261 << 27) | (AC_TP << 23) | AC_A,  # PUSH TP,A
+        (0o261 << 27) | (AC_TP << 23) | AC_B,  # PUSH TP,B
+        (0o002 << 27) | (2 << 23) | 0o757151,  # MCALL 2,PSTRNG (54 address)
+        # return the era way at the 54 FINIS (the real TELL's own error exit;
+        # its MPOPJ returns ride the assembler prologue this hand-built code
+        # does not carry -- MPOPJ registers through the same line either way)
+        (0o254 << 27) | 0o703036,  # JRST FINIS (54 address)
+    ]
+    code = T.Uvector([T.Fix(w) for w in code_words]).chtype("CODE")
+    rsubr = T.Vector([code, T.Atom("ERATELL"), T.False_()]).chtype("RSUBR")
+    execute_rsubr(ip, rsubr, [T.String("HELLO ERA"), ip.gval("OUTCHAN")])
+    assert "HELLO ERA" in ip.out.getvalue()
+
+
 def test_assembled_hasher_executes_and_matches_builtin(tmp_path):
     # The loop closed: FILE-ASSEMBLE (the real assembler, interpreted)
     # produces machine code from muddle/hasher.ujil05, and APPLYing the
