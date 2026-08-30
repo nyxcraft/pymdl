@@ -33,9 +33,9 @@ def read_save(path=SAVE):
     return core, partop
 
 
-def fix_globals(core, partop):
-    """(name, value) for every FIX-typed global, back-pointer verified."""
-    out = []
+def global_slots(core, partop):
+    """(name, type-code, slot-addr) for every global, back-pointer
+    verified at its four-word slot."""
     for a in range(0o6000, partop - 1):
         if (core(a) >> 18) != 0o440015:
             continue
@@ -49,8 +49,6 @@ def fix_globals(core, partop):
         slot = core(bot + 1) & 0o777777
         if (core(slot - 1) & 0o777777) != bot:
             continue  # the slot's back-pointer must name this atom
-        if (core(slot) >> 18) != 0o1:
-            continue
         name = []
         for x in range(bot + 3, a):
             w = core(x)
@@ -62,8 +60,39 @@ def fix_globals(core, partop):
             else:
                 continue
             break
-        v = core(slot + 1)
-        out.append(("".join(name), v if v < (1 << 35) else v - (1 << 36)))
+        if name:
+            yield "".join(name), core(slot) >> 18, slot
+
+
+def fix_globals(core, partop):
+    """(name, value) for every FIX-typed global (type code 1)."""
+    out = []
+    for name, ty, slot in global_slots(core, partop):
+        if ty == 0o1:
+            v = core(slot + 1)
+            out.append((name, v if v < (1 << 35) else v - (1 << 36)))
+    return out
+
+
+def string_globals(core, partop):
+    """(name, text) for every STRING-typed global (type code 046): the
+    type word's RH is the length, the value a 010700 byte pointer whose
+    text begins ONE WORD PAST its address (the ILDB-before rule)."""
+    out = []
+    for name, ty, slot in global_slots(core, partop):
+        if ty != 0o46:
+            continue
+        ln = core(slot) & 0o777777
+        addr = (core(slot + 1) & 0o777777) + 1
+        chars, x = [], addr
+        while len(chars) < ln:
+            w = core(x)
+            for s in range(29, -1, -7):
+                if len(chars) >= ln:
+                    break
+                chars.append(chr((w >> s) & 0x7F))
+            x += 1
+        out.append((name, "".join(chars)))
     return out
 
 
@@ -72,11 +101,13 @@ def load(interp, oblist="MADADV", path=SAVE):
     from pymdl import types as T
 
     core, partop = read_save(path)
-    pairs = fix_globals(core, partop)
-    for name, v in pairs:
-        if name:
-            interp.setg(name, T.Fix(v), oblist)
-    return len(pairs)
+    fixes = fix_globals(core, partop)
+    for name, v in fixes:
+        interp.setg(name, T.Fix(v), oblist)
+    strs = string_globals(core, partop)
+    for name, txt in strs:
+        interp.setg(name, T.String(txt), oblist)
+    return len(fixes), len(strs)
 
 
 def main():
@@ -87,13 +118,19 @@ def main():
 
     ip = pymdl.new_interpreter(os_name="TENEX")
     ip.out = io.StringIO()
-    n = load(ip)
-    print("materialized %d FIX globals onto the MADADV oblist" % n)
+    nf, ns = load(ip)
+    print("materialized %d FIX and %d STRING globals onto the MADADV oblist" % (nf, ns))
     for probe, want in (("MUDDLE", 104), ("SCORE-MAX", 500), ("OBJSVLN", 3600)):
         got = ip.gval(probe, "MADADV").value
         print(
             "  <GVAL %s!-MADADV> = %d  %s" % (probe, got, "OK" if got == want else "WANT %d" % want)
         )
+    for probe, want in (
+        ("PANELBROKE", "The panel is not that easily destroyed."),
+        ("DEV", "DSK"),
+    ):
+        got = ip.gval(probe, "MADADV").value
+        print("  <GVAL %s!-MADADV> = %r  %s" % (probe, got, "OK" if got == want else "MISMATCH"))
 
 
 if __name__ == "__main__":
