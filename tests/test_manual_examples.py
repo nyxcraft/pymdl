@@ -2519,7 +2519,7 @@ def test_ch16_frame_over_error_levels():
         "<FUNCT <FRAME <FRAME>>>",
         "<ARGS <FRAME <FRAME>>>",
         "<ARGS <FRAME <FRAME <FRAME>>>>",
-        "<==? <FRAME> .LERR>",
+        r"<==? <FRAME> .LERR\ !-INTERRUPTS>",
         "<ERRET 0>",
     ]
     evaluate(ip, read("<F 42>"))
@@ -2534,24 +2534,59 @@ def test_ch16_frame_over_error_levels():
 
 def test_ch16_lerr_interrupts_atom():
     # docs/mdl/16-errors-frames-etc.md 16.3.3 -- the level's FRAME is bound to
-    # LERR!-INTERRUPTS ("last error"); the atom lives in the INTERRUPTS oblist.
+    # `LERR\ !-INTERRUPTS` ("last error"), and the atom's NAME ENDS IN A SPACE:
+    # that is what the manual's `\ ` escapes, here and in appendix 2, where it
+    # is the default argument of both ERRET and FRAME.
+    #
+    # MDL 55 itself, asked at a terminal (tools/mdl55_errhandler.py):
+    #     <TYPE .LERR\ !-INTERRUPTS>  ->  FRAME
+    #     <TYPE .LERR!-INTERRUPTS>    ->  *ERROR* UNBOUND-VARIABLE
+    #     <TYPE .LERR>                ->  *ERROR* UNBOUND-VARIABLE
+    #     <TYPE .LERR\ >              ->  *ERROR* UNBOUND-VARIABLE
+    # This test asserted the SPACELESS name and passed, because pymdl bound the
+    # spaceless one -- both wrong in the same direction, which is how a test
+    # can hold a defect still.  Era code written to the manual could not reach
+    # its own error frame.
     import io
 
     ip = new_interpreter()
     ip.interactive_errors = True
     ip.out = io.StringIO()
     ip.input_lines = [
-        "<==? .LERR!-INTERRUPTS <FRAME>>",
-        "<FUNCT .LERR!-INTERRUPTS>",
-        "<TYPE <OBLIST? LERR!-INTERRUPTS>>",
+        r"<==? .LERR\ !-INTERRUPTS <FRAME>>",
+        r"<FUNCT .LERR\ !-INTERRUPTS>",
+        r"<TYPE <OBLIST? LERR\ !-INTERRUPTS>>",
         "<ERRET 0>",
     ]
     evaluate(ip, read('<ERROR "X">'))
     res = ip.out.getvalue().splitlines()
     res = res[res.index("LISTENING-AT-LEVEL 2 PROCESS 1") + 1 :]
-    assert res[0] == "T"  # .LERR!-INTERRUPTS is the current error FRAME
+    assert res[0] == "T"  # .LERR\ !-INTERRUPTS is the current error FRAME
     assert res[1] == "ERROR"  # ...whose FUNCT is ERROR
     assert res[2] == "OBLIST"  # the atom is interned in the INTERRUPTS oblist
+
+
+def test_ch16_lerr_spaceless_name_is_unbound():
+    # The other half of the pair above: the names that are NOT the atom.  MDL 55
+    # answers UNBOUND-VARIABLE for `.LERR` -- pymdl bound exactly that one until
+    # 2026-08-30, so a program could read a frame the era would refuse.
+    #
+    # `.LERR\ ` (the right name on the DEFAULT oblist) is a known residual: the
+    # era keys LVALs by atom IDENTITY and leaves it unbound, while pymdl keys by
+    # NAME and resolves it.  Asserting the era's answer here would fail for a
+    # reason that has nothing to do with this fix, so it is documented, not
+    # tested -- see the RESIDUAL note in subrs/errctl.py.
+    import io
+
+    from pymdl.env import MDLError
+
+    ip = new_interpreter()
+    ip.out = io.StringIO()
+    try:
+        evaluate(ip, read("<TYPE .LERR>"))
+        raise AssertionError("expected .LERR to be unbound")
+    except MDLError as e:
+        assert "UNBOUND" in str(e).upper() or "UNASSIGNED" in str(e).upper()
 
 
 def test_ch7_iform_and_grow():

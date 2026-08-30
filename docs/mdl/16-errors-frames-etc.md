@@ -112,7 +112,7 @@ it will generate an error. The oldest (lowest) `FRAME` that can be
 returned without error has a `FUNCT` of `TOPLEVEL`. If called with no
 arguments, `FRAME` returns the topmost `FRAME` used in an application
 of `ERROR` or `LISTEN`, which was bound by the interpreter to the
-`ATOM` `LERR\ I-INTERRUPTS` ("last error").
+`ATOM` `LERR\ !-INTERRUPTS` ("last error").
 
 ### 16.3.4. Examples
 

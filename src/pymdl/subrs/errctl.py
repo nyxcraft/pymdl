@@ -84,7 +84,19 @@ def _listen_loop(interp, frame, unattended=None):
         while not r.at_end():
             val = r.read()
             _push_history(interp, "L-INS", val)  # inputs (what READ returned)
-            result = _ev.evaluate(interp, val)
+            try:
+                result = _ev.evaluate(interp, val)
+            except MDLError as e:
+                if getattr(e, "message", None) != "ERRET-TO-TOP-LEVEL":
+                    raise
+                # A bare <ERRET> stripped past every level to the REP's own
+                # LISTEN.  The era's TOPLEVEL then calls LISTEN again, which
+                # ANNOUNCES itself -- so the transcript shows the banner and no
+                # value.  repl._eval_print has always done this for the level-1
+                # driver; a nested level unwinding here reached the REP body
+                # instead, and printed nothing at all.
+                interp.out.write("LISTENING-AT-LEVEL 1 PROCESS 1\n")
+                continue
             interp.set_lval("LAST-OUT", result)  # 16.1: always SET
             _push_history(interp, "L-OUTS", result)  # outputs (what EVAL returned)
             from .io import _render  # PRIN1 through PRINTTYPE
@@ -190,9 +202,16 @@ def _error_level(interp, args, is_error, unattended=None):
     from .oblist import get_oblist
 
     iob = get_oblist(interp, "INTERRUPTS")
-    iob.table.setdefault("LERR", T.Atom("LERR", "INTERRUPTS"))
-    interp.bind("LERR", _frame_obj(act))  # LVALs are name-keyed: .LERR
-    # and .LERR!-INTERRUPTS both hit
+    # The atom's name ends in a SPACE: the manual writes it `LERR\ !-INTERRUPTS`
+    # (16.3.3, and the default argument of both ERRET and FRAME in appendix 2),
+    # and MDL 55 confirms it -- <TYPE .LERR\ !-INTERRUPTS> answers FRAME while
+    # <TYPE .LERR> and <TYPE .LERR\ > are both UNBOUND-VARIABLE.  Binding plain
+    # "LERR" got that exactly backwards: era code written to the manual could
+    # not reach its own error frame.  RESIDUAL: pymdl's LVALs are keyed by NAME,
+    # so `.LERR\ ` (the same name on the default oblist) still resolves here
+    # where the era, keying by atom IDENTITY, leaves it unbound.
+    iob.table.setdefault("LERR ", T.Atom("LERR ", "INTERRUPTS"))
+    interp.bind("LERR ", _frame_obj(act))
     try:
         while True:
             try:
@@ -222,7 +241,7 @@ def _error_level(interp, args, is_error, unattended=None):
                     return e.value
                 raise
     finally:
-        interp.unbind("LERR")
+        interp.unbind("LERR ")
         for nm, bid in reversed(rebound):
             interp.unbind(nm, bid)
         if errs and errs[-1] is act:
@@ -409,9 +428,17 @@ def s_erret(interp, args):
                 raise ReturnTransfer(act, value)
             raise ErretTransfer(act, value)
         raise MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("ERRET"))
-    if not args:  # drop to the bottom level
-        if errs:
-            raise ErretTransfer(errs[0], value)
+    if not args:
+        # "drop to the lowest level" is RESTAR, not "return FALSE from the
+        # outermost error level": MDL 55 at a terminal answers a bare <ERRET>
+        # with `LISTENING-AT-LEVEL 1 PROCESS 1` and no value, because the REP's
+        # LISTEN returns and TOPLEVEL calls it again (the same re-entry RETRY
+        # takes below).  Targeting errs[0] instead made the level RETURN, so
+        # #FALSE () was printed where the era re-announces the level -- ten of
+        # sixteen probes in tools/mdl55_errhandler.py, all one fact.  Falling
+        # through to the _listen_frame target at the bottom of this function
+        # is that re-entry; <ERRET value> keeps returning into its level.
+        pass
     elif errs:  # default: innermost level
         raise ErretTransfer(errs[-1], value)
     # no error level: the default frame is the REP's LISTEN (16.3.3/16.4) and
