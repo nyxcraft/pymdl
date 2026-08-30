@@ -63,6 +63,16 @@ class Object:
 
         new = _copy.copy(self)
         new.type_name = new_type
+        if getattr(self, "word", None) is not None and getattr(new, "word", None) is None:
+            # "the same data part": a SUBR's data part is its routine's
+            # address word (appendix 1, populate_subr_addresses), and
+            # Subr.__reduce__ rebuilds copies from (name, fn) alone, so the
+            # word must ride explicitly.  The era assembler depends on it:
+            # CODING CHTYPEs ,PRINTSTRING before reading the word, and the
+            # retyped copy arriving wordless is how July 1977's TELL still
+            # failed to assemble after the words were populated
+            # (zork-player, 2026-08-29).
+            new.word = self.word
         return new
 
 

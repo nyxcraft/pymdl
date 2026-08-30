@@ -82,6 +82,11 @@ def test_aliased_entry_labels_populate_subr_words():
     ip = pymdl.new_interpreter()
     ip.out = io.StringIO()
     assert word_val(ip.gval("PRINTSTRING")) == 0o762000
+    # and the word survives CHTYPE ("the same data part", 6.3.4): CODING
+    # retypes ,PRINTSTRING before reading the word, and Subr.__reduce__-built
+    # copies arrived wordless
+    c = pymdl.evaluate_str("<CHTYPE ,PRINTSTRING FIX>", ip)
+    assert word_val(c) == 0o762000
 
 
 def test_rsubr_accepts_the_era_assemblers_two_element_product():
