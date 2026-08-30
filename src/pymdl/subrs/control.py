@@ -151,7 +151,7 @@ def _check_redefine(interp, name):
             raise MDLError("ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE", name)
 
 
-def _define_name(interp, name):
+def _define_name(interp, name, who="DEFINE"):
     """DEFINE/DEFMAC's name argument.  Normally an ATOM, unevaluated -- but the
     era library writes <DEFINE <ENTRY COMPILE> (...) ...> (14 files in the MIT
     corpus, CDRIVE's COMPILE among them): ENTRY returns the ATOM it declared, so
@@ -161,7 +161,12 @@ def _define_name(interp, name):
 
     val = _ev.evaluate(interp, name)
     if not isinstance(val, T.Atom):
-        raise MDLError("DEFINE needs an ATOM name", name)
+        # MDL 55: <DEFINE 1 () 1> is `NON-ATOMIC-ARGUMENT DEFINE`.  The prose
+        # here read as ARG-WRONG-TYPE through builtins2's table, which is a
+        # different era error -- a name nothing in appendix 4 gives for this.
+        e = MDLError("NON-ATOMIC-ARGUMENT", T.Atom(who))
+        e._era_args = [T.Atom("NON-ATOMIC-ARGUMENT", "ERRORS"), T.Atom(who)]
+        raise e
     return val
 
 
@@ -236,7 +241,7 @@ def _maybe_pycompile(interp, name, fn):
 
 @fsubr("DEFMAC")
 def f_defmac(interp, forms):
-    name = _define_name(interp, forms[0])
+    name = _define_name(interp, forms[0], "DEFMAC")
     if not _redefine_gate(interp, name):
         return T.False_()
     fn = _make_function(forms[1:])

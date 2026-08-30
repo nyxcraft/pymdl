@@ -173,7 +173,12 @@ def _fload_init(interp, out=sys.stdout) -> None:
     except MDLError as e:
         # no init file is the ordinary case (manual 1.3: FLOADed "if it
         # exists") -- silent; a broken one is reported
-        if "FILE-NOT-FOUND" in str(getattr(e, "message", "")):
+        # "if it exists": FLOAD's absent-file error is the era's
+        # FILE-SYSTEM-ERROR (it was FILE-NOT-FOUND here until 2026-08-30, which
+        # is RESTORE's name), so match both -- a startup that reported "no init
+        # file" as a broken one would be the loudest possible regression.
+        msg = str(getattr(e, "message", ""))
+        if "FILE-SYSTEM-ERROR" in msg or "FILE-NOT-FOUND" in msg:
             return
         print(f";ERROR in MUDDLE INIT: {e.message}", file=out)
 

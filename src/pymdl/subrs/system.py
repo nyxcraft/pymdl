@@ -55,6 +55,10 @@ def s_block(interp, args):
         obs = [o for o in getattr(path, "items", []) if isinstance(o, Oblist)]
         val = path if obs else T.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")])
     interp.bind("OBLIST", val)  # rebind .OBLIST (pushed; ENDBLOCK pops)
+    # ENDBLOCK must be able to tell "pop the BLOCK I pushed" from "there was no
+    # BLOCK": the era answers UNMATCHED to the second, and .OBLIST alone cannot
+    # distinguish them (it is bound at top level either way).
+    interp._block_depth = getattr(interp, "_block_depth", 0) + 1
     return val
 
 
@@ -66,6 +70,14 @@ def s_endblock(interp, args):
         e = MDLError("TOO-MANY-ARGUMENTS-SUPPLIED", T.Atom("ENDBLOCK"))
         e._era_args = [T.Atom("TOO-MANY-ARGUMENTS-SUPPLIED", "ERRORS"), T.Atom("ENDBLOCK")]
         raise e
+    if getattr(interp, "_block_depth", 0) <= 0:
+        # MDL 55: a bare <ENDBLOCK> is `UNMATCHED ENDBLOCK`.  pymdl unbound
+        # .OBLIST anyway and answered #FALSE (), so a file with one ENDBLOCK
+        # too many silently popped the caller's oblist path instead of stopping.
+        e = MDLError("UNMATCHED", T.Atom("ENDBLOCK"))
+        e._era_args = [T.Atom("UNMATCHED", "ERRORS"), T.Atom("ENDBLOCK")]
+        raise e
+    interp._block_depth -= 1
     interp.unbind("OBLIST")
     try:
         return interp.lval("OBLIST")

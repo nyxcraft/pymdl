@@ -570,8 +570,28 @@ def s_fload(interp, args):
     path = next((p for p in paths if os.path.isfile(p)), None)
     if path is None:
         # ch11.7.2: "If the OPEN fails, an error occurs" -- and tool loaders
-        # rely on the failure to supply their FLOAD shims
-        raise MDLError("FILE-NOT-FOUND", *args)
+        # rely on the failure to supply their FLOAD shims.
+        #
+        # The era names it FILE-SYSTEM-ERROR and hands on the OPEN's own
+        # failure value, then the SUBR (MDL 55, measured 2026-08-30):
+        #   *ERROR* FILE-SYSTEM-ERROR
+        #   #FALSE ("UNKNOWN PROBLEM IN I/O" "DSK:MUDSYS;NOSUCHFILEHERE >" 1048576)
+        #   FLOAD
+        # pymdl said FILE-NOT-FOUND, which is a real era name but belongs to
+        # RESTORE (<RESTORE "NOSUCH"> is `FILE-NOT-FOUND RESTORE` on the 55),
+        # so the two file errors were reported under each other's names.
+        # KNOWN: our FALSE carries OPEN's reason string, "FILE NOT FOUND",
+        # where the era says "UNKNOWN PROBLEM IN I/O" -- the same divergence
+        # <OPEN "READ" "NOSUCH"> has, tracked with OPEN rather than forked here.
+        from .channels import _open_fail
+
+        e = MDLError("FILE-SYSTEM-ERROR", _open_fail(list(args), interp=interp), T.Atom("FLOAD"))
+        e._era_args = [
+            T.Atom("FILE-SYSTEM-ERROR", "ERRORS"),
+            _open_fail(list(args), interp=interp),
+            T.Atom("FLOAD"),
+        ]
+        raise e
     raw = open(path, "rb").read()
     data = raw.decode("latin-1")
     nbin_words = None

@@ -68,7 +68,6 @@ CORPUS = [
     "<1 2>",
     "<LENGTH 5>",
     "<EMPTY? 5>",
-    "<PUT 5 1 1>",
     "<PUTREST (1) 5>",
     "<CHTYPE 1 5>",
     "<CHTYPE 1 NOSUCHTYPE>",
@@ -84,7 +83,6 @@ CORPUS = [
     "<NTH>",
     "<PUT (1)>",
     "<CHTYPE 1>",
-    "<+ >",
     "<APPLY 1 2>",
     "<APPLY ,QUOTE 1>",
     "<5 (1 2)>",
@@ -100,9 +98,27 @@ CORPUS = [
     '<FIX "A">',
     '<FLOAT "A">',
     '<ABS "A">',
-    "<GET 5 1>",
     "<PUTPROP>",
     "<BOUND? 1>",
+    # 2026-08-30: three probes that errored on NEITHER side were removed --
+    # <PUT 5 1 1> answers 5, <GET 5 1> answers #FALSE () and <+ > answers 0 on
+    # BOTH, because PUT/GET on a non-structure and the zero-argument sum are
+    # all legal in the era.  They were reported for a year as a tidy count of
+    # "did not error", which is a blind spot wearing a number; the tool now
+    # NAMES any such probe.  These replace them, and reach names the corpus
+    # had never touched at all:
+    "<PUT (1 2) 1 2 3>",  # TOO-MANY-ARGUMENTS-SUPPLIED
+    "<DEFINE 1 () 1>",  # NON-ATOMIC-ARGUMENT DEFINE
+    "<RETURN 1>",  # NOT-IN-PROG
+    "<GO FOO>",  # NOT-IN-PROG -- and the regression guard for reading
+    # pymdl's name through canonical_args: its message carries no era
+    # name at all, and the first token alone reads "GO/TAG"
+    "<MAPRET>",  # NOT-IN-MAP-FUNCTION
+    "<ENDBLOCK>",  # UNMATCHED ENDBLOCK
+    '<RESTORE "NOSUCHFILEHERE">',  # FILE-NOT-FOUND RESTORE -- the name FLOAD
+    # used to raise (FLOAD's own is FILE-SYSTEM-ERROR).  FLOAD cannot be probed
+    # here: with no file root configured it is a documented no-op answering
+    # "DONE", because the per-version loaders override it.
 ]
 
 _BANNER = re.compile(r"\*ERROR\*\s+(\S+)(.*?)\s*LISTENING-AT-LEVEL", re.S)
@@ -116,6 +132,7 @@ def pymdl_errors(exprs):
 
     import pymdl
     from pymdl.env import MDLError
+    from pymdl.subrs.builtins2 import canonical_args
 
     out = []
     for src in exprs:
@@ -124,7 +141,18 @@ def pymdl_errors(exprs):
         try:
             out.append((pymdl.unparse(pymdl.evaluate_str(src, ip)), None))
         except MDLError as e:
-            ea = getattr(e, "_era_args", None) or getattr(e, "era", None)
+            # Read it THROUGH canonical_args -- the very function errctl's
+            # banner calls.  Reading _era_args alone (as this did until
+            # 2026-08-30) misses every error whose era name comes from
+            # builtins2's prose table instead: <GO FOO> carries the message
+            # "GO/TAG outside a PROG or REPEAT" and no _era_args, so the first
+            # token read as "GO/TAG" and was reported as a divergence, while
+            # the session it claims to model prints NOT-IN-PROG and agrees.
+            # An instrument that names MORE differences is not a better one.
+            try:
+                ea = list(canonical_args(ip, e))
+            except Exception:
+                ea = getattr(e, "_era_args", None) or getattr(e, "era", None) or []
             if ea:
                 # the entries are era ATOMs (or plain strings, for .era):
                 # their NAME is the banner text, not their repr
@@ -178,12 +206,17 @@ def main(argv=None):
 
     era = era_answers(CORPUS)
     mine = pymdl_errors(CORPUS)
-    same = differ = noerr = 0
+    same = differ = 0
+    noerr = []
     for src, e, (_mv, merr) in zip(CORPUS, era, mine):
         en, eirr = era_name(e.error)
         mn, mirr = pymdl_name(merr)
         if en is None and mn is None and not e.error and not merr:
-            noerr += 1
+            # NAME them: this corpus exists to reach a DISTINCT error name per
+            # form, so a form that errors on NEITHER side is not agreement --
+            # it is a probe that tests nothing, and an unnamed count of them is
+            # a blind spot the tool was reporting as a tidy number.
+            noerr.append((src, _mv))
             continue
         if en and mn and en == mn:
             same += 1
@@ -194,9 +227,13 @@ def main(argv=None):
         print("DIFFER  %-26s" % src)
         print("   MDL 55  %s   %s" % (en or "(no banner)", eirr))
         print("   pymdl   %s   %s" % (mn or "(not an era name)", mirr))
+    if noerr:
+        print("\nERRORED ON NEITHER SIDE -- these probe nothing:")
+        for src, val in noerr:
+            print("  %-26s both answered %s" % (src, val if val is not None else "(no value)"))
     print(
         "\n%d forms: %d names agree, %d DIFFER, %d did not error"
-        % (len(CORPUS), same, differ, noerr)
+        % (len(CORPUS), same, differ, len(noerr))
     )
     return 1 if differ else 0
 

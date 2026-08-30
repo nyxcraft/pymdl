@@ -1120,7 +1120,13 @@ def s_restore(interp, args):
             interp.restore(snap)
             _post_restore(interp)
             raise RestoreTransfer()
-    raise MDLError("FILE-NOT-FOUND", *args)
+    # MDL 55: <RESTORE "NOSUCH"> is `FILE-NOT-FOUND RESTORE` -- the irritant is
+    # the SUBR, not the file names it was given (measured 2026-08-30).  This is
+    # where the name belongs; FLOAD, which used to raise it too, says
+    # FILE-SYSTEM-ERROR instead.
+    e = MDLError("FILE-NOT-FOUND", T.Atom("RESTORE"))
+    e._era_args = [T.Atom("FILE-NOT-FOUND", "ERRORS"), T.Atom("RESTORE")]
+    raise e
 
 
 # --- byte-strings (ch18) ---------------------------------------------------
