@@ -69,6 +69,52 @@ def test_registered_era_symbols_serve_another_images_addresses():
     assert "HELLO ERA" in ip.out.getvalue()
 
 
+def test_aliased_entry_labels_populate_subr_words():
+    # appendix 1: a SUBR's data part IS its routine's address, and CODING's
+    # assembler reads it (<SET PART ,.TA>, ORing the word into the
+    # instruction).  Entries labeled by an assembly LABEL rather than the
+    # SUBR's truncated name populate through the MCALL alias map --
+    # PRINTSTRING's entry is PSTRNG (squoze.tab55: 762000), the address July
+    # 1977's <MCALL 2 PRINTSTRING> assembles to, and one the machine's own
+    # MCALL dispatch reverse-maps, so the loop closes in the self-image.
+    from pymdl.subrs.builtins2 import word_val
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    assert word_val(ip.gval("PRINTSTRING")) == 0o762000
+
+
+def test_rsubr_accepts_the_era_assemblers_two_element_product():
+    # ch19.2 describes [code name decl ...], but the era assembler emits
+    # [code name] for a DECL-less routine and MDL 54 FLOADs it: TAA;TELLB
+    # NBIN holds lengths 2 (GET-NAME), 3 and 8 (mdl54-under-apsim via
+    # zork-mdl, 2026-08-29).  Only CODE and the name are guaranteed.
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    r = pymdl.evaluate_str("<RSUBR [<CHTYPE ![0!] CODE> GET-NAME]>", ip)
+    assert r.type_name == "RSUBR" and r.length() == 2
+
+
+def test_core_only_withholds_the_dskdate_era_shims():
+    # the DSKDATE family is TAA's assembled routine, not MDL interpreter
+    # surface: on the era these names are unassigned until TELLB loads, and
+    # an assigned GVAL shadows a file's own forward-referenced
+    # <INTERNAL-ENTRY IDSKDATE 0> in ASSEM's resolution (how July 1977's
+    # TELL failed to assemble).  core_only reproduces the era state; the
+    # full interpreter keeps the shims for nlup's LIB-STAT and the game's
+    # version command.
+    from pymdl.env import Interpreter
+    from pymdl.subrs.registry import register_all
+
+    core = Interpreter()
+    register_all(core, core_only=True)
+    full = Interpreter()
+    register_all(full)
+    for nm in ("DSKDATE", "IDSKDATE", "TDSKDATE"):
+        assert (nm, None) not in core.gvals
+        assert (nm, None) in full.gvals
+
+
 def test_assembled_hasher_executes_and_matches_builtin(tmp_path):
     # The loop closed: FILE-ASSEMBLE (the real assembler, interpreted)
     # produces machine code from muddle/hasher.ujil05, and APPLYing the

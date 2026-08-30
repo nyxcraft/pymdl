@@ -817,6 +817,18 @@ def populate_subr_addresses(interp):
             a = addrs.get(nm)
             if a is None:
                 a = addrs.get(nm[:6])
+            if a is None:
+                # some entries are labeled by an assembly LABEL, not the
+                # SUBR's (truncated) name -- PRINTSTRING's is PSTRNG -- and
+                # the MCALL dispatch's alias map already knows them; without
+                # this, July 1977's TELL cannot assemble its
+                # <MCALL 2 PRINTSTRING> (zork-player, 2026-08-29)
+                from ..pdp10 import _MCALL_SUBRS
+
+                for lbl, sub in _MCALL_SUBRS.items():
+                    if sub == nm and lbl in addrs:
+                        a = addrs[lbl]
+                        break
             if a is not None:
                 val.word = a
 

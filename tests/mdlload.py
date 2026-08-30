@@ -38,7 +38,6 @@ ANDCA END BLKI BLKO CONO CONI DATAI DATAO
 )
 
 
-
 def read_resilient(text, interp=None):
     """Yield top-level forms, skipping any that won't parse (assembly bodies).
 
@@ -66,7 +65,6 @@ def read_resilient(text, interp=None):
                 break
             r.i = nxt + 1
     yield ("skipped", skipped)
-
 
 
 def _load_source_file(interp, path):
@@ -109,7 +107,6 @@ def _load_source_file(interp, path):
     return ok, total, asm, first
 
 
-
 def _new_core_interpreter():
     """A fresh interpreter with ONLY core MDL SUBRs (no prim shims) + the same
     runtime oblists/globals new_interpreter sets up."""
@@ -131,6 +128,14 @@ def _new_core_interpreter():
     from pymdl.subrs.oblist import intern_builtins
 
     intern_builtins(interp)  # SUBRs/FSUBRs live in ROOT (the path's end)
+    # a SUBR's data part is its routine's ADDRESS (appendix 1) -- CODING's
+    # assembler reads it (<SET PART ,.TA>, then ORs the word in), so an
+    # interpreter that will run the era assembler needs the words populated;
+    # new_interpreter does this too, and the core recipe missing it is how
+    # <MCALL 2 PRINTSTRING> failed word_val (zork-player, 2026-08-29)
+    from pymdl.subrs.nlibdb import populate_subr_addresses
+
+    populate_subr_addresses(interp)
     # the reader's OBLIST path is the LVAL of OBLIST (.OBLIST); <BLOCK> rebinds it
     interp.bind("OBLIST", T.List([get_oblist(interp, "INITIAL"), get_oblist(interp, "ROOT")]))
     for name in (

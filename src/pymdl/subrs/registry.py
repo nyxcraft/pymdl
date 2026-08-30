@@ -51,6 +51,17 @@ def fsubr(name):
 # game is a frozen test CORPUS here rather than something this repo maintains.
 _PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG"}
 
+# Era-shim SUBRs that are NOT MDL interpreter surface: the DSKDATE family is
+# TAA's assembled routine (the era got it from TAA;TELLB NBIN / LIBMUD), kept
+# here for pymdl-side consumers (nlup's LIB-STAT, the game's version command)
+# but withheld from a CORE-ONLY interpreter -- the era-assembly environment.
+# An assigned GVAL outranks a file's own forward-referenced label in ASSEM's
+# resolution, so these shadowed tell.37's <INTERNAL-ENTRY IDSKDATE 0> and
+# July 1977's TELL could not assemble (zork-player, 2026-08-29).  On the era
+# these names were simply unassigned until TELLB loaded, which is the state
+# core_only now reproduces.
+_ERA_SHIMS = {"DSKDATE", "IDSKDATE", "TDSKDATE"}
+
 
 def register_all(interp, core_only: bool = False) -> None:
     # importing the modules populates REGISTRY via the decorators
@@ -84,6 +95,6 @@ def register_all(interp, core_only: bool = False) -> None:
     )
 
     for name, obj in REGISTRY.items():
-        if core_only and name in _PRELUDE_SHIMS:
-            continue  # comes from MDL source / a pymac
+        if core_only and (name in _PRELUDE_SHIMS or name in _ERA_SHIMS):
+            continue  # comes from MDL source / a pymac / the era's own NBIN
         interp.gvals[(name, None)] = obj  # builtins live in the default oblist

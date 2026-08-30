@@ -34,10 +34,16 @@ def s_rsubr_link(interp, args):
 
 @subr("RSUBR")
 def s_rsubr(interp, args):
-    """<RSUBR [code name decl ref...]> -> the VECTOR CHTYPEd to RSUBR (ch19.6)."""
+    """<RSUBR [code name decl ref...]> -> the VECTOR CHTYPEd to RSUBR (ch19.6).
+
+    Only CODE and the name are guaranteed slots.  ch19.2 describes the full
+    three-element head, but the era assembler emits [code name] for a routine
+    carrying no DECL and MDL 54 FLOADs it: the 1977 TAA;TELLB NBIN holds
+    RSUBR lengths 2 (GET-NAME), 3 (DSKDATE, GXUNAME) and 8 (TELL) --
+    mdl54-under-apsim via the zork-mdl session, 2026-08-29."""
     v = args[0]
-    if not isinstance(v, T._Seq) or v.length() < 3:
-        raise MDLError("RSUBR needs a VECTOR [code name decl ...]", v)
+    if not isinstance(v, T._Seq) or v.length() < 2:
+        raise MDLError("RSUBR needs a VECTOR [code name ...]", v)
     return v.chtype("RSUBR")
 
 
