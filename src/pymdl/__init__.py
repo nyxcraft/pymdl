@@ -41,7 +41,12 @@ def install_tty_channels(interp) -> None:
         ch = types.Vector(st).view(2).chtype("CHANNEL")
         ch.set(1, types.Fix(number))  # 0 only for internal/closed
         ch.set(2, types.String(mode))
-        for i, part in ((3, "INPUT"), (4, ">"), (5, "TTY"), (6, " ")):
+        # ch11.2.8: the second name follows the SYSTEM's default -- ">" (the
+        # newest version) on ITS, "MUD" on Tenex/TOPS-20.  MDL 105 itself
+        # answers "MUD" in all four of the console channels' name slots
+        # (2026-08-29).
+        _fn2 = ">" if interp.os_name == "ITS" else "MUD"
+        for i, part in ((3, "INPUT"), (4, _fn2), (5, "TTY"), (6, " ")):
             ch.set(i, types.String(part))  # the name arguments ...
             ch.set(i + 4, types.String(part))  # ... and the resolved names
         ch.set(18, types.Fix(10))  # radix for FIX conversion
@@ -51,7 +56,13 @@ def install_tty_channels(interp) -> None:
     def _lose(v=0):
         return types.Fix(v).chtype("LOSE")  # an uninitialized era word
 
-    outchan = _tty_chan(1, "PRINT", _lose())
+    # ch11.2.8: slot 1 is "the channel number (ITS) or JFN (Tenex and
+    # Tops-20)".  The era's console JFNs are the standard TOPS-20 primary
+    # ones -- MDL 105 answers 65 for OUTCHAN and 64 for INCHAN, i.e.
+    # .PRIOU (0o101) and .PRIIN (0o100) -- where the ITS side numbers its
+    # channels 1 and 2 (appendix 5).
+    _its = interp.os_name == "ITS"
+    outchan = _tty_chan(1 if _its else 0o101, "PRINT", _lose())
     # ch11.2.8.1: a console output CHANNEL carries the terminal's geometry --
     # slot 13 chars-per-line, slot 15 lines-per-page (MEND sizes its display
     # from ,OUTCHAN's; PP/DEBUGR wrap on 13).  Headless default: a glass tty.
@@ -62,7 +73,7 @@ def install_tty_channels(interp) -> None:
     # is the 27 Zork's nrooms writes there, <PUT <1 <BACK ,INCHAN>> 6 #LOSE 27>
     _devinfo = types.Uvector([_lose() for _ in range(31)])
     _devinfo.set(6, _lose(27))
-    inchan = _tty_chan(2, "READ", _devinfo)
+    inchan = _tty_chan(2 if _its else 0o100, "READ", _devinfo)
     # slot 16 of an INPUT channel is the "queue of buffers for input from a
     # terminal" -- a LIST (empty at rest on the 55), not a FIX
     inchan.set(16, types.List([]))

@@ -26,6 +26,22 @@ EVALUATION -- arithmetic, types, structures, strings, allocation, the
 personality surface -- and file I/O, GC pressure and error names stay
 with the ITS-side oracles for now.
 
+WHY ERROR NAMES ARE PERMANENTLY OUT OF REACH HERE, settled 2026-08-29 by
+the apsim session and confirmed independently: MDL 105's error reporter
+loads a saved package, PS:<MDL>1NPCK.SAV105, and THAT FILE WAS NOT
+PRESERVED.  It is nowhere in the archive, nor its .FIX105 partner (an MDL
+package is a SAV/FIX pair), while sv/ keeps the complete 5/6/7NPCK set for
+the 106 generation.  Getting there took two genuinely missing JSYS -- the
+LONG-FORM GTJFN at 706147, whose AC1 is an argument BLOCK (device,
+directory, name, extension as four pointers) rather than AC2-as-string,
+and SIZEF (36), which SKIPS on success and leaves a WORD count in AC3 --
+and substituting 5npck.sav106 opens and sizes cleanly, then dies on a
+version guard, which is the positive control that makes "lost file" the
+conclusion rather than merely a consistent story.  So this is a
+HISTORICAL limit, not a tooling gap: no further JSYS work opens it.
+ERROR NAMES SHOULD COME FROM MDL 55 INSTEAD -- the world whose files are
+complete, and pymdl's own default personality.
+
 First calibration answers, from the machine: ,MUDDLE is 105; ACTIVATE-CHARS
 is GASSIGNED (both round-1/2 personality splits oracle-confirmed); <UNAME>
 and <XUNAME> are IDENTICAL ("PS:<MU" -- the logged-in directory, truncated
@@ -324,6 +340,28 @@ GROUPS = {
         '<OPEN "READ" "TPL" ">">',
         '<OPEN "READ" "PS:<COMPIL>NEWOP.MUD">',
         '<OPEN "READ" "COMPIL;NEWOP >">',
+    ],
+    # ch11.2.8's CHANNEL slots, observable on the CONSOLE channels even
+    # though OPEN cannot reach a file: slot 1 is "the channel number (ITS)
+    # or JFN", and MDL 105's console JFNs are TOPS-20's own primaries --
+    # 64 = .PRIIN, 65 = .PRIOU -- where ITS numbers them 1 and 2.
+    "channel": [
+        "<TYPE ,INCHAN>",
+        "<LENGTH ,INCHAN>",
+        "<1 ,INCHAN>",
+        "<1 ,OUTCHAN>",
+        "<2 ,INCHAN>",
+        "<3 ,INCHAN>",
+        "<4 ,INCHAN>",
+        "<5 ,INCHAN>",
+        "<6 ,INCHAN>",
+        "<7 ,INCHAN>",
+        "<8 ,INCHAN>",
+        "<9 ,INCHAN>",
+        "<10 ,INCHAN>",
+        "<4 ,OUTCHAN>",
+        "<8 ,OUTCHAN>",
+        "<LINPOS ,OUTCHAN>",
     ],
     "read": [
         "*777*",

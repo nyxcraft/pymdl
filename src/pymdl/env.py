@@ -426,6 +426,14 @@ class Interpreter:
         self._ddt = None  # the superior DDT (ch7.2)
         # SAVE / RESTORE and the resumable evaluator
         self._resumable = False
+        # WHICH OPERATING SYSTEM this MDL runs under (new_interpreter's
+        # os_name= / PYMDL_OS overrides it).  The default lives HERE, not
+        # only in new_interpreter, because install_tty_channels and the
+        # channel code are reached by OTHER constructors too -- a bare
+        # Interpreter() built by a test harness has no new_interpreter to
+        # set it, and reading it as a plain attribute then raised
+        # AttributeError (2026-08-29).
+        self.os_name = "ITS"
         # hot-path attributes, pre-initialized so eval.py reads them as plain
         # attributes instead of __dict__.get probes (bench_mdl: ~16 dict.gets
         # per MDL apply, a solid slice of them these six; empty/None/False are
