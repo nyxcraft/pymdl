@@ -161,3 +161,51 @@ def test_lloc_resolves_in_the_environment_it_is_given():
     assert ev(ip, "<OU6>") == "7"
     assert ev(ip, "<PROG ((G1 5)) <OU6>>") == "5"
     assert ev(ip, "<PROG ((G1 5)) <OU9>>") == "9"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "LVALs are keyed by NAME, the era keys by atom IDENTITY.  pymdl's "
+        "gvals are (name, oblist) pairs and agree with MDL 55, but env.lvals "
+        "is a dict of bare-name stacks, so FOO and FOO!-INTERRUPTS -- two "
+        "different ATOMs on the 55 -- share one local value cell.  Measured "
+        "at an MDL 55 terminal 2026-08-30: <SET FOO 1> <SET FOO!-INTERRUPTS 2> "
+        "then .FOO answers 1 and .FOO!-INTERRUPTS answers 2; pymdl answers 2 "
+        "for both, so a bare read returns the OTHER atom's value.  Reading a "
+        "name bound only under the other oblist is UNBOUND-VARIABLE there and "
+        "succeeds here.  NOT FIXED because keying by identity means changing "
+        "bind/lval/unbind/assigned and every call site, and the exposure in "
+        "era code is nil: across the 109 vendored era files, zero bind or read "
+        "a bare name that also appears trailer-qualified (scan mutation-tested "
+        "against a planted positive first -- its earlier version's atom-"
+        "character class wrongly included < and >, which excluded '.NAME>' and "
+        "made every file look clean).  Where it DID bite is pymdl's own "
+        'internals: LERR was bound as "LERR" instead of the era\'s "LERR " '
+        "on INTERRUPTS, and name-keying made the wrong spelling resolve, which "
+        "is why the manual's own spelling failed.  The rule that follows: an "
+        "interpreter-internal binding for an atom that lives on a non-default "
+        "oblist must use its full era name.  The era keeps these apart across a "
+        "BLOCK too: after <BLOCK (,OB <ROOT>)> <SET ZZ 5> <ENDBLOCK>, MDL 55 "
+        "answers .ZZ with UNBOUND-VARIABLE and .ZZ!-TESTOB with 5, where we "
+        "answer 5 to both.  ATTEMPTED AND REVERTED the same day: keying by "
+        "qualified name matched every measured row and broke 169 tests -- not, "
+        "as I first wrote, because Atom.oblist is unstable (a package's "
+        "parameter and its body reference do agree), but because several "
+        "binders still passed a bare pname, plus one genuine "
+        "ENVIRONMENT-threshold case where the qualified cell EXISTS and the "
+        "lookup still misses.  See the note in env.lval."
+    ),
+)
+def test_lval_is_keyed_by_atom_identity_not_name():
+    # What MDL 55 answers.  When this xfail flips to XPASS, the binding model
+    # was changed -- delete the mark, keep the assertions.
+    ip = _ip()
+
+    def ev(src):
+        return unparse(evaluate(ip, Reader(src, ip).read()))
+
+    ev("<SET FOO 1>")
+    ev("<SET FOO!-INTERRUPTS 2>")
+    assert ev(".FOO") == "1"  # pymdl says 2: the other atom's value
+    assert ev(".FOO!-INTERRUPTS") == "2"

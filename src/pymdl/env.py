@@ -761,6 +761,80 @@ class Interpreter:
         return e
 
     def lval(self, name: str) -> T.Object:
+        """The local value of *name*.
+
+        KEYED BY NAME, WHERE THE ERA KEYS BY ATOM IDENTITY.  `gvals` are
+        (name, oblist) pairs and match MDL 55; `lvals` is a dict of bare-name
+        stacks, so FOO and FOO!-INTERRUPTS -- two different ATOMs on the 55 --
+        share one local value cell.  Measured 2026-08-30: after <SET FOO 1>
+        and <SET FOO!-INTERRUPTS 2>, the era answers .FOO 1 and
+        .FOO!-INTERRUPTS 2; here both answer 2, so a bare read can return the
+        other atom's value, and a name bound only under the other oblist reads
+        as bound where the era says UNBOUND-VARIABLE.
+        (tests/test_control_bindings.py holds the era's answers as a strict
+        xfail; era-code exposure is nil -- 0 sites in 109 vendored files.)
+
+        THE ERA GETS THIS RIGHT, and the same probe shows it across a BLOCK.
+        MDL 55, after <BLOCK (,OB <ROOT>)> <SET ZZ 5> <ENDBLOCK>:
+
+            .ZZ          *ERROR* UNBOUND-VARIABLE ZZ LVAL     (we answer 5)
+            .ZZ!-TESTOB  5                                    (we answer 5)
+
+        Leaving the block, bare ZZ is a DIFFERENT atom and is unbound, while
+        the qualified one still holds its value.  We conflate them.
+
+        ATTEMPTED AND REVERTED, 2026-08-30: keying the cell by the atom's
+        QUALIFIED name ("FOO", "FOO!-INTERRUPTS") -- a string, so snapshots and
+        monitors stay untouched -- made every measured row match, and broke 169
+        tests.  MY FIRST DIAGNOSIS OF THAT WAS WRONG, and is corrected here: I
+        wrote that `Atom.oblist` is not a stable identity, but a package's
+        parameter atom and its body reference DO agree (both ITESTPKG for
+        <PACKAGE "TESTPKG"> <DEFINE FOO (X) <+ .X 1>>), so identity keying is
+        sound for the code that failed.  Instrumenting the misses in a
+        throwaway worktree splits them in two:
+
+          FL!-IPKG missing while FL is bound -- a BINDER not yet converted to
+            pass its atom.  Ordinary incompleteness; the closure captures, the
+            PROG/REPEAT list and LPROG were three such, and there are more.
+          20X!-ILIB missing while 20X!-ILIB IS a key in lvals -- the cell
+            exists and the lookup still fails, so this one is about
+            ENVIRONMENT-threshold visibility (_env_index), not about keys.
+            Conflation hid it: one merged stack always had a visible top.
+
+        CARRIED FURTHER, 2026-08-30, and parked with the map drawn.  Converting
+        the binders is DONE and it works: SET/LVAL/VALUE, ASSIGNED?/BOUND?, the
+        FUNCTION parameter binder (eval._param_parts hands back the ATOM), the
+        PROG/REPEAT binding list, BOTH closure-capture branches (the GVAL branch
+        replays as a LOCAL, so it needs the key too), the activation name (an
+        `_actatom` slot beside `name`, which stays a string for FRAME display),
+        LERR and LPROG.  With those, `tools/build_mdllib.py` runs clean.
+
+        What remains is three separable jobs, not one:
+
+          1. pycomp.  Its codegen consumed the parameter name as a str
+             (`_pyname` iterates it) and binds by that name, so compiled code
+             and the interpreter now key differently -- ~50 of the failures,
+             all mechanical.
+          2. DECL enforcement, SPECIAL-CHECK (14.7.2) and mudbug's FRAMES walk
+             read the same names, and want checking one at a time.
+          3. The ENVIRONMENT threshold rule in `_env_index`.  `eval_start` is
+             captured BEFORE the eval (control.py's `_now_seq()`), so `fs >
+             eval_start` is right as written and relaxing it to `>=` is a mask,
+             not a fix -- it makes the build pass, which is exactly why it is
+             tempting.  Under conflation the binding landed one frame deeper;
+             why it now lands ON the eval frame is the open question, and it
+             wants an era measurement rather than an inequality tweak.
+
+        Count, for whoever picks this up: 169 failures at the first attempt,
+        125 after the binder conversion and the `>=` diagnostic.  The fix is
+        real and reachable; it is a multi-round arc, not an afternoon.
+
+        The live consequence is for pymdl's OWN internals, not era code: bind
+        an interpreter atom that lives on a non-default oblist under its FULL
+        era name, or name-keying will make the wrong spelling resolve.  That is
+        what went wrong with LERR (era name "LERR ", trailing space, on
+        INTERRUPTS), bound here as "LERR" until it was measured.
+        """
         if self._env_ctx:  # inside <EVAL form env>
             t, es, ow = self._env_ctx[-1]
             i = self._env_index(name, t, es, owner=ow)
