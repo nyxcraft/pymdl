@@ -648,13 +648,21 @@ def _its_siot(mach, args):
     mode = ch.nth(2)
     mode = mode.value if isinstance(mode, T.String) else ""
     out = mode.startswith("PRINT")
-    from .subrs.io import _emit
+    # _emit1, NOT _emit: SIOT is an OS-level transfer, UNDER MDL's output
+    # plumbing, so the ch11.7.8 transcript-channel echo must not see it.
+    # July 1977's TELL is the proof: its SIOT writes the console and its
+    # <MCALL 2 PRINTSTRING> writes the script channel itself -- the manual
+    # copy exists BECAUSE superimage output bypasses the echo.  Routing SIOT
+    # through _emit doubled every TELL line in the script file where the era
+    # tape (9005143, dsk/apsim staged) writes one copy -- zork-mdl's oracle
+    # run, 2026-08-29.
+    from .subrs.io import _emit1
 
     moved = 0
     while moved < n:
         if out:
             bp = mach._bp_incr(bp)  # ILDB order: step, then load
-            _emit(interp, chr(mach._bp_load(bp) & 0o177), ch, display=bool(ctl & _TJSIO))
+            _emit1(interp, chr(mach._bp_load(bp) & 0o177), ch, display=bool(ctl & _TJSIO))
         else:
             # read BEFORE stepping, so end of file leaves the pointer at the
             # last byte actually deposited rather than one past it

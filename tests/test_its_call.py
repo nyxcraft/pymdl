@@ -781,6 +781,45 @@ def _siot_block(m, at, chan_ac, bp_addr, n_addr):
     m.wr(at + 4, 0o400000000000 | n_addr)
 
 
+def test_siot_bypasses_the_transcript_echo():
+    """SIOT is an OS-level transfer UNDER MDL's output plumbing: the ch11.7.8
+    transcript-channel echo must not see it.  July 1977's TELL SIOTs the
+    console and PRINTSTRINGs the script channel ITSELF -- the manual copy
+    exists because superimage output bypasses the echo -- and routing SIOT
+    through the echo doubled every TELL line in the script file where the
+    era tape (9005143, dsk/apsim staged) writes one copy (zork-mdl oracle
+    run, 2026-08-29)."""
+    import io as _io
+
+    from pymdl import types as T
+    from pymdl.pdp10_its import _its_call
+    from pymdl.subrs.channels import _channel as _mk_channel
+
+    ip = pymdl.new_interpreter()
+    ip.out = _io.StringIO()
+    sc = _mk_channel()
+    sc.set(2, T.String("PRINT"))
+    sc._wbuf = []
+    sc._wpos = 0
+    outch = ip.gval("OUTCHAN")
+    outch.store[outch.offset - 2] = T.List([sc])  # the transcript LIST
+    m = Machine()
+    m._interp = ip
+    m.ac[2] = int(outch.nth(1).value)
+    _pack(m, 0o6000, "ZORK!")
+    m.wr(0o7000, _bp(0o6000))
+    m.wr(0o7001, 5)
+    _siot_block(m, 100, 2, 0o7000, 0o7001)
+    m.pc = 200
+    _its_call(m, 100)
+    assert m.pc == 201
+    assert "ZORK!" in ip.out.getvalue()
+    assert sc._wbuf == []  # the echo did NOT see the OS-level write
+    # the control: MDL-level output still echoes to the transcript
+    pymdl.evaluate_str('<PRINC "MDL">', ip)
+    assert "".join(sc._wbuf) == "MDL"
+
+
 def test_siot_writes_a_byte_string_to_the_channel():
     """_calls.127: arg 2 a byte pointer, arg 3 a count, both UPDATED as the
     transfer proceeds."""
