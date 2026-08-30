@@ -132,6 +132,75 @@ def game_types(core, partop):
     return found
 
 
+def rooms(core, partop):
+    """[(name, exits)] for every room on ,ROOMS, exits as
+    (direction, kind-code, payload) triples -- the probe's walk, kept
+    data-shaped for materialization."""
+
+    def pname(bot):
+        for a in range(bot + 3, bot + 60):
+            if (core(a) >> 18) == 0o440015:
+                out = []
+                for x in range(bot + 3, a):
+                    w = core(x)
+                    for sft in range(29, -1, -7):
+                        c = (w >> sft) & 0x7F
+                        if c == 0:
+                            return "".join(out)
+                        out.append(chr(c) if 32 <= c < 127 else "?")
+                return "".join(out)
+        return "?"
+
+    def stringv(t, v):
+        n = t & 0o777777
+        out, x = [], (v & 0o777777) + 1
+        while len(out) < n:
+            w = core(x)
+            for sft in range(29, -1, -7):
+                if len(out) >= n:
+                    break
+                out.append(chr((w >> sft) & 0x7F))
+            x += 1
+        return "".join(out)
+
+    head = None
+    for name, ty, slot in global_slots(core, partop):
+        if name == "ROOMS" and ty == 0o13:
+            head = core(slot + 1) & 0o777777
+            break
+    out = []
+    p = head or 0
+    while p and len(out) < 400:
+        t, v = core(p), core(p + 1)
+        rec = v & 0o777777
+        nm = stringv(core(rec + 4), core(rec + 5))
+        exits = []
+        et, ev = core(rec + 6), core(rec + 7)
+        if (et >> 18) & 0o777 == 0o126:
+            base = ev & 0o777777
+            n = 0o1000000 - (ev >> 18)
+            i = 0
+            while i + 3 < n + 1 and i < 40:
+                dt, dv = core(base + i), core(base + i + 1)
+                xt, xv = core(base + i + 2), core(base + i + 3)
+                if (dt >> 18) & 0o777 != 0o47:
+                    break
+                d = pname(dv & 0o777777)
+                kind = (xt >> 18) & 0o777
+                if kind == 0o127:
+                    exits.append(
+                        (d, kind, stringv(core((xv & 0o777777) + 4), core((xv & 0o777777) + 5)))
+                    )
+                elif kind == 0o145:
+                    exits.append((d, kind, stringv(xt, xv)))
+                else:
+                    exits.append((d, kind, None))
+                i += 4
+        out.append((nm, exits))
+        p = t & 0o777777
+    return out
+
+
 def load(interp, oblist="MADADV", path=SAVE):
     """Intern the save's FIX globals on `oblist`; return the count."""
     from pymdl import types as T
@@ -143,7 +212,19 @@ def load(interp, oblist="MADADV", path=SAVE):
     strs = string_globals(core, partop)
     for name, txt in strs:
         interp.setg(name, T.String(txt), oblist)
-    return len(fixes), len(strs)
+    # the map, live: ,ROOMS!-MADADV is a LIST of VECTORs
+    # [name-STRING exit-VECTOR...] where each exit is [direction-STRING
+    # kind-FIX payload]; era NEWTYPE dress (CHTYPE to ROOM etc.) follows
+    # once the type declarations land
+    rl = []
+    for nm, exits in rooms(core, partop):
+        ev = [
+            T.Vector([T.String(d), T.Fix(k), T.String(pl) if pl is not None else T.False_()])
+            for d, k, pl in exits
+        ]
+        rl.append(T.Vector([T.String(nm), T.Vector(ev)]))
+    interp.setg("ROOMS", T.List(rl), oblist)
+    return len(fixes), len(strs), len(rl)
 
 
 def main():
@@ -154,7 +235,7 @@ def main():
 
     ip = pymdl.new_interpreter(os_name="TENEX")
     ip.out = io.StringIO()
-    nf, ns = load(ip)
+    nf, ns, nr = load(ip)
     from mdlsave_load import game_types
     from mdlsave_load import read_save as _rs
 
@@ -164,7 +245,18 @@ def main():
         "game types named: %d (127=%s 142=%s 143=%s 145=%s)"
         % (len(types), types.get(0o127), types.get(0o142), types.get(0o143), types.get(0o145))
     )
-    print("materialized %d FIX and %d STRING globals onto the MADADV oblist" % (nf, ns))
+    print(
+        "materialized %d FIX, %d STRING globals and %d rooms onto the MADADV oblist" % (nf, ns, nr)
+    )
+    r = ip.gval("ROOMS", "MADADV")
+    import pymdl
+
+    ip.setg("R", r)
+    from pymdl.printer import unparse
+
+    print("  <LENGTH ,R> =", unparse(pymdl.evaluate_str("<LENGTH ,R>", ip)))
+    print("  first room  =", unparse(pymdl.evaluate_str("<1 <1 ,R>>", ip)))
+    print("  an exit     =", unparse(pymdl.evaluate_str("<1 <2 <177 ,R>>>", ip))[:70])
     for probe, want in (("MUDDLE", 104), ("SCORE-MAX", 500), ("OBJSVLN", 3600)):
         got = ip.gval(probe, "MADADV").value
         print(
