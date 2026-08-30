@@ -363,6 +363,32 @@ GROUPS = {
         "<8 ,OUTCHAN>",
         "<LINPOS ,OUTCHAN>",
     ],
+    # Appendix 5's initial settings, as the machine actually answers them.
+    # All clean on first contact (2026-08-29) -- including <LENGTH .OBLIST>
+    # = 4, which I had flagged as a probable divergence and was not: the
+    # value of asking rather than assuming cuts both ways.  Kept because an
+    # initial state is exactly what drifts silently.
+    "initial": [
+        "<DECL-CHECK>",
+        "<OVERFLOW>",
+        "<GC-MON>",
+        "<RSUBR-LINK>",
+        "<SPECIAL-CHECK>",
+        "<SPECIAL-MODE>",
+        "<PRIMTYPE-C FIX>",
+        "<TYPE-C FIX>",
+        "<TYPE-W FIX>",
+        "<LENGTH .OBLIST>",
+        "<TYPE .OBLIST>",
+        "<GASSIGNED? DEV>",
+        "<GASSIGNED? NM1>",
+        "<GASSIGNED? NM2>",
+        "<GASSIGNED? KEEP-FIXUPS>",
+        "<GASSIGNED? REDEFINE>",
+        "<ASSIGNED? OBLIST>",
+        "<TYPE <ROOT>>",
+        "<==? <ROOT> <ROOT>>",
+    ],
     "read": [
         "*777*",
         "*377777777777*",
