@@ -1424,10 +1424,22 @@ def _its_sstatu(mach, args):
 
 
 def _its_rqdate(mach, args):
-    """RQDATE -- the current date and time as the DSK-format word."""
+    """RQDATE -- the current date and time as the DSK-format word.
+
+    The dskdate PIN (pin_dskdate / PYMDL_DSKDATE) freezes this clock exactly
+    as it does the DSKDATE SUBR -- same field layout (year<<27 month<<23
+    day<<18 doubled-seconds), so the pinned word serves directly.  July
+    1977's TELL carries its own era DSKDATE RSUBR reading the clock HERE,
+    and START seeds RANDOM from it: with only the SUBR honoring the pin,
+    every "pinned" run diverged while the harness reported itself pinned
+    (zork-player, 2026-08-29)."""
     import time as _time
 
-    _deliver(mach, args, [_date_word(_time.localtime())])
+    from .subrs.builtins2 import pinned_dskdate
+
+    interp = getattr(mach, "_interp", None)
+    w = pinned_dskdate(interp) if interp is not None else None
+    _deliver(mach, args, [_date_word(_time.localtime()) if w is None else w & W36])
     return True
 
 

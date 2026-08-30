@@ -341,6 +341,28 @@ def test_rfdate_packs_the_files_date_the_way_rqdate_does(tmp_path):
     assert m.ac[1] == _date_word(time.localtime(st.st_mtime))
 
 
+def test_rqdate_honors_the_dskdate_pin():
+    """A pinned session must freeze EVERY clock, not just the DSKDATE SUBR:
+    July 1977's TELL carries its own era DSKDATE RSUBR reading the clock
+    through .CALL RQDATE, and START seeds RANDOM from <DSKDATE> -- a pin the
+    OS clock ignored made every "pinned" run diverge silently
+    (zork-player, 2026-08-29)."""
+    from pymdl.pdp10_its import _its_call
+    from pymdl.subrs.builtins2 import pin_dskdate
+
+    ip = pymdl.new_interpreter()
+    pin_dskdate(ip)
+    m = Machine()
+    m._interp = ip
+    _call(m, 100, "RQDATE", [], [1])
+    m.pc = 200
+    _its_call(m, 100)
+    assert m.pc == 201
+    assert m.ac[1] == ip._dskdate
+    # and the SUBR and the OS clock agree, which is the point
+    assert m.ac[1] == pymdl.evaluate_str("<DSKDATE>", ip).value
+
+
 def test_rfdate_on_an_unopen_channel_does_not_skip(tmp_path):
     from pymdl.pdp10_its import _its_call
 

@@ -768,10 +768,25 @@ def s_dskdate(interp, args):
     same layout PDSKDATE decodes (year-1900 in <BITS 7 27>, month <BITS 4 23>,
     day <BITS 5 18>, 2*seconds-since-midnight in <BITS 18 0>) -- so there is one
     disk-date encoder here, not two that could disagree."""
-    import os
     import time
 
     from .nlibdb import _era_date
+
+    pinned = pinned_dskdate(interp)
+    if pinned is not None:
+        return T.Fix(pinned)
+    return T.Fix(_era_date(time.time()))
+
+
+def pinned_dskdate(interp):
+    """The pinned disk-date word (pin_dskdate / PYMDL_DSKDATE), or None.
+
+    ONE lookup, shared by the DSKDATE SUBR above and the emulated ITS clock
+    (pdp10_its RQDATE): July 1977's TELL carries its own era DSKDATE RSUBR
+    that reads the clock through .CALL RQDATE, and START seeds RANDOM from
+    <DSKDATE> -- a pin only the Python SUBR honored froze nothing once the
+    era routine served the name, silently (zork-player, 2026-08-29)."""
+    import os
 
     pinned = interp.__dict__.get("_dskdate")
     if pinned is None:
@@ -780,9 +795,7 @@ def s_dskdate(interp, args):
         env = os.environ.get("PYMDL_DSKDATE")
         if env:
             pinned = int(env)
-    if pinned is not None:
-        return T.Fix(pinned)
-    return T.Fix(_era_date(time.time()))
+    return pinned
 
 
 def pin_dskdate(interp, when=None):
