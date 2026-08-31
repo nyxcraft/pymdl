@@ -71,6 +71,24 @@ means to recover names the error's FRAME, its own first argument, and
 <ERRET 99 <1 .A>> does resume, answering 99 -- measured both ways.)  Mutation
 round 3: the ^G banner restored, the handler re-pushed as a level, and the
 depth-1 ERRET conversion un-guarded -- all three caught.
+
+ROUND 4 took the ch16.8 quit characters and found two more: ^S answers a bare
+T at TOP level only (its ERRET names .LERR, which there is the REP's own
+LISTEN; at a real error level the same ERRET RESUMES the erring call), and ^O
+is ^S only OFF ITS, which is what 16.8's parenthesis says.  Both probes agreed
+BEFORE the fixes were real, because the value witness matched bare INTEGER
+lines and ^S's whole observable is a bare `T` -- mutation round 4 missed both
+until `T` joined the pattern.
+
+ROUND 5 (2026-08-31) took ERRET ACROSS processes (ch20.8), and all four probes
+agreed first time -- the machinery was already faithful.  One of them had to be
+REBUILT to be worth anything: `<ERRET v .ACT>` into a suspended process makes
+that ACTIVATION return, and with a PROG whose body is only its <RESUME> that is
+indistinguishable from delivering the value at the sleep point, so the first
+probe could not see the difference and the mutation that swapped them was
+MISSED.  Putting a <PRINC "<<AFTER>>"> after the RESUME separates them -- the
+era prints no marker, so the PROG returns -- and the mutation is caught.  A
+probe that cannot fail is not evidence, even when the sweep is green.
 """
 
 import os
@@ -188,6 +206,61 @@ PROBES = [
             ' <PRINC "<<T>>"> <PRINC <TYPE <1 .A>>>) 1>',
             "<+ 1 FOO>",
             "<ERRET 0>",
+        ],
+    ),
+    # -- round 5 (2026-08-31): ERRET ACROSS processes (ch20.8) --------------
+    # MAIN <ERRET v .ACT> into a SUSPENDED process's PROG activation restarts
+    # that process; its own <RESUME 77 <MAIN>> is what MAIN then sees, so the
+    # value MAIN reads is 77 and not the 99 it sent.
+    (
+        "erret-into-a-suspended-process",
+        [
+            "<SETG P3 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>> <RESUME 77 <MAIN>>>>>",
+            "<SET A2 <RESUME 0 ,P3>>",
+            "<ERRET 99 .A2>",
+            "<+ 2 2>",
+        ],
+    ),
+    # and it is the PROG that RETURNS, not the RESUME that answers: the PROG
+    # body continues past its <RESUME> only if the value was delivered at the
+    # sleep point, and MDL 55 prints no <<AFTER>> -- so <ERRET v .ACT> makes
+    # THAT ACTIVATION return, skipping the rest of its body.  (Without the
+    # trailing PRINC the two deliveries are observationally identical, which
+    # is why the probe above cannot see the difference and this one can.)
+    (
+        "erret-into-a-process-returns-the-prog",
+        [
+            "<SETG P6 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>"
+            ' <PRINC "<<AFTER>>">> <RESUME 77 <MAIN>>>>>',
+            "<SET A6 <RESUME 0 ,P6>>",
+            "<ERRET 99 .A6>",
+            "<+ 2 2>",
+        ],
+    ),
+    # the restarted process then ERRS: the level it opens is ITS level, so the
+    # banner reads LEVEL 1 PROCESS 2 -- cross-process transfer and per-process
+    # level counting in one probe
+    (
+        "erret-into-a-process-that-then-errs",
+        [
+            "<SETG P4 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>> <+ 1 FOO>>>>",
+            "<SET A4 <RESUME 0 ,P4>>",
+            "<ERRET 5 .A4>",
+            "<ERRET 0>",
+            "<+ 2 2>",
+        ],
+    ),
+    # and the process is left RESUMABLE afterwards.  Asked as an ==? so the
+    # answer is a bare T, which the event stream can see -- a bare atom line
+    # like RESUMABLE is not a witness, and comparing two invisible answers is
+    # how the ^S probes agreed vacuously in round 4.
+    (
+        "process-is-resumable-after-erret-in",
+        [
+            "<SETG P5 <PROCESS <FUNCTION (X) <PROG A () <RESUME .A <MAIN>>> <RESUME 8 <MAIN>>>>>",
+            "<SET A5 <RESUME 0 ,P5>>",
+            "<ERRET 1 .A5>",
+            "<==? <STATE ,P5> RESUMABLE>",
         ],
     ),
     # ERRET out of a level that belongs to ANOTHER process
