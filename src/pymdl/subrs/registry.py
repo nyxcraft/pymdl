@@ -62,6 +62,34 @@ _PRELUDE_SHIMS = {"NEWSTRUC", "FLAGWORD", "PSETG", "MSETG"}
 # core_only now reproduces.
 _ERA_SHIMS = {"DSKDATE", "IDSKDATE", "TDSKDATE"}
 
+# ...of which this one is not MDL's under any configuration:
+_NOT_MDLS = {"DSKDATE"}
+
+# ...and they are withheld ALWAYS, not only from a core-only build: DSKDATE is
+# not MDL's to give.  A bare MDL 55 has no such global (measured 2026-08-31 by
+# sweeping pymdl's 426 default-oblist globals against the era: DSKDATE is one
+# of 76 absent, and one of only four the corpus actually PROBES for).  Zork
+# opens every boot file it has -- July, Dec 04, Dec 12, Jan 78 -- with
+#     <OR <GASSIGNED? DSKDATE> ...its own stand-in...>
+# precisely because the interpreter does not supply it; TAA assembled it in
+# tell.35 beside TELL, and tell.37 still assembles it.  Registering it made
+# that <OR> short-circuit, so the game's own fallback never ran, and worse, an
+# assigned GVAL outranks a file's forward-referenced label in ASSEM, which is
+# what stopped July 1977's TELL from assembling at all.
+#
+# Of the family, only the BARE name is withheld unconditionally.  TDSKDATE and
+# IDSKDATE are LIBMUD's own assembly SUB-ENTRYs -- nlupcr.8 declares both --
+# so supplying them in Python is the ordinary pymac substitution for a
+# hand-assembled block, and the vendored library needs them to load at all
+# (withholding all three fails nlib's four library tests).  It is DSKDATE, the
+# name TAA assembled and Zork probes, that MDL never had.  The era-assembly
+# environment still withholds all three, which is what core_only is for.
+#
+# Consumers that genuinely want them ask: register_era_shims(interp).  The
+# vendored library's datime.mud CALLS <DSKDATE> and no vendored MDL defines
+# it -- on the era that definition came from TAA;TELLB / LIBMUD, which this
+# repo does not vendor -- so a caller wanting era date formatting supplies it.
+
 
 def register_all(interp, core_only: bool = False) -> None:
     # importing the modules populates REGISTRY via the decorators
@@ -95,6 +123,21 @@ def register_all(interp, core_only: bool = False) -> None:
     )
 
     for name, obj in REGISTRY.items():
-        if core_only and (name in _PRELUDE_SHIMS or name in _ERA_SHIMS):
+        if name in _NOT_MDLS or (core_only and name in (_PRELUDE_SHIMS | _ERA_SHIMS)):
             continue  # comes from MDL source / a pymac / the era's own NBIN
         interp.gvals[(name, None)] = obj  # builtins live in the default oblist
+
+
+def register_era_shims(interp) -> None:
+    """Give *interp* the DSKDATE family (_ERA_SHIMS), which register_all
+    withholds because it is TAA's, not MDL's -- see the note there.
+
+    For a caller that wants the era's date formatting without loading TELLB:
+    mdllib's datime.mud calls <DSKDATE> and nothing this repo vendors defines
+    it.  Adding it is a deliberate act with a consequence -- an assigned GVAL
+    shadows a same-named forward-referenced label in ASSEM -- so it is spelled
+    out rather than defaulted."""
+    for name in _ERA_SHIMS:
+        obj = REGISTRY.get(name)
+        if obj is not None:
+            interp.gvals[(name, None)] = obj

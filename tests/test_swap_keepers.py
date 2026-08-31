@@ -27,11 +27,17 @@ def _ip():
 def test_dskdate_decodes_to_a_real_calendar_date(monkeypatch):
     """<DSKDATE> live: the era disk-date encoding carries a real month and
     day (year-1900 <BITS 7 27>, month <BITS 4 23>, day <BITS 5 18>).  The
-    game seeded its RNG from this; the SUBR is the interpreter's either way.
+    game seeded its RNG from this.  The SUBR is NOT the interpreter's, though:
+    it is TAA's assembled routine, withheld from the default interpreter since
+    2026-08-31 (a bare MDL 55 has no such global, and Zork's boot files probe
+    <GASSIGNED? DSKDATE> for exactly that reason), so this test asks for it.
     conftest pins the clock process-wide, so this test unpins it -- it is
     ABOUT the live clock."""
+    from pymdl.subrs.registry import register_era_shims
+
     monkeypatch.delenv("PYMDL_DSKDATE", raising=False)
     ip = _ip()
+    register_era_shims(ip)
     w = _ev.evaluate(ip, read("<CHTYPE <DSKDATE> FIX>")).value
     month = (w >> 23) & 0o17
     day = (w >> 18) & 0o37
@@ -43,8 +49,11 @@ def test_dskdate_decodes_to_a_real_calendar_date(monkeypatch):
 def test_pinning_dskdate_makes_two_reads_equal(monkeypatch):
     monkeypatch.delenv("PYMDL_DSKDATE", raising=False)
     from pymdl.subrs.builtins2 import pin_dskdate
+    from pymdl.subrs.registry import register_era_shims
 
     a, b = _ip(), _ip()
+    register_era_shims(a)  # DSKDATE is TAA's, not interpreter surface
+    register_era_shims(b)
     pin_dskdate(a)
     pin_dskdate(b)
     assert _ev.evaluate(a, read("<DSKDATE>")).value == _ev.evaluate(b, read("<DSKDATE>")).value

@@ -349,8 +349,13 @@ def test_rqdate_honors_the_dskdate_pin():
     (zork-player, 2026-08-29)."""
     from pymdl.pdp10_its import _its_call
     from pymdl.subrs.builtins2 import pin_dskdate
+    from pymdl.subrs.registry import register_era_shims
 
     ip = pymdl.new_interpreter()
+    # <DSKDATE> is no longer interpreter surface (it is TAA's, and Zork probes
+    # for its absence), so a test that compares the SUBR against the OS clock
+    # asks for it explicitly.
+    register_era_shims(ip)
     pin_dskdate(ip)
     m = Machine()
     m._interp = ip

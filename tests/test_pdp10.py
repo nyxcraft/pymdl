@@ -117,6 +117,13 @@ def test_core_only_withholds_the_dskdate_era_shims():
     register_all(full)
     for nm in ("DSKDATE", "IDSKDATE", "TDSKDATE"):
         assert (nm, None) not in core.gvals
+    # DSKDATE alone is withheld from the FULL interpreter too (2026-08-31): a
+    # bare MDL 55 has no such global, and Zork's every boot file opens with
+    # <OR <GASSIGNED? DSKDATE> ...> precisely because MDL does not supply it.
+    # TDSKDATE/IDSKDATE stay: they are LIBMUD's own assembly SUB-ENTRYs
+    # (nlupcr.8) and the vendored library will not load without them.
+    assert ("DSKDATE", None) not in full.gvals
+    for nm in ("IDSKDATE", "TDSKDATE"):
         assert (nm, None) in full.gvals
 
 

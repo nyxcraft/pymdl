@@ -964,6 +964,17 @@ def load(root, verbose=True):
     """Load the compiler; returns the interpreter."""
     signal.signal(signal.SIGALRM, _alarm)
     ip = pymdl.new_interpreter()
+    # The LIBRARY set above includes DATIME, which survives only as ASSEMBLY
+    # (<TITLE DATE> / <PUSHJ P* IDATE>) and whose <DATE>/<RTIME>/DAYS "all
+    # fall out of <DSKDATE>".  pymdl substitutes that assembly in Python, and
+    # since 2026-08-31 the interpreter no longer volunteers <DSKDATE> -- it is
+    # TAA's name, not MDL's, and an assigned GVAL of it shadows a file's own
+    # forward-referenced label in ASSEM.  The driver that loads the library is
+    # the right place to supply the library's substrate, which is where the
+    # era got it too (TAA;TELLB / LIBMUD, alongside the packages).
+    from pymdl.subrs.registry import register_era_shims
+
+    register_era_shims(ip)
     # This SESSION is the compiler.  Under the PYMDL_PYCOMPILE_ALL harness the
     # DEFINE hook would compile the era compiler's own source-staged FUNCTIONs
     # -- and every function fed to it -- before the compiler under test ever
