@@ -217,6 +217,17 @@ def evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
             # refusal carrying the value.
             if d > 1:
                 raise
+            # A transfer aimed at a LIVE error/LISTEN level belongs to that
+            # level even at depth 1.  A level entered from the READ side --
+            # ^G, whose _error_level the console driver calls directly, not
+            # from inside an evaluation -- has no enclosing eval to unwind
+            # through, so converting here stole the ERRET from its owner and
+            # printed a top-level banner the era does not: MDL 55
+            # (2026-08-31) answers ^G then <ERRET 0> with nothing at all.
+            from .subrs.errctl import _error_frames
+
+            if any(te.target is f for f in _error_frames(interp)):
+                raise
             val = te.value if te.value is not None else T.False_()
             raise MDLError("ERRET-TO-TOP-LEVEL", val)
     finally:

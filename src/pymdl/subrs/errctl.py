@@ -118,6 +118,7 @@ def _level_banner(interp, args, is_error):
     its own line -- an ATOM on the ERRORS OBLIST PRINCed (no trailer),
     anything else PRIN1ed -- then ``LISTENING-AT-LEVEL n PROCESS p``, with
     `` INT-LEVEL i`` appended while the interrupt level is non-zero."""
+    from .io import _render
     from .oblist import get_oblist
 
     errs_ob = get_oblist(interp, "ERRORS")
@@ -128,7 +129,12 @@ def _level_banner(interp, args, is_error):
         if isinstance(a, T.Atom) and a.oblist == "ERRORS" and errs_ob.table.get(a.name) is a:
             out.write(princ(a) + "\n")
         else:
-            out.write(unparse(a) + "\n")
+            # PRIN1 through the PATH-AWARE printer: an irritant ATOM gets the
+            # 15.4 minimal trailer under the path in force at banner time --
+            # the era prints ZZ!-TESTOB for the in-BLOCK unbound read
+            # (measured 2026-08-31), while bare unparse, knowing no path,
+            # falls back to the registry key and spelled ZZ!-TESTOB!-TESTOB.
+            out.write(_render(interp, unparse, a) + "\n")
 
 
 def _rebind_for_level(interp):
@@ -173,7 +179,15 @@ def _error_level(interp, args, is_error, unattended=None):
 
     stack = interp.__dict__.setdefault("_frames", [])
     errs = _error_frames(interp)
-    level = len(errs) + 2  # the base REPL is level 1
+    # Levels are counted PER PROCESS, and the banner names the process (MDL
+    # 55, 2026-08-31: an error inside a fresh process banners
+    # LISTENING-AT-LEVEL 1 PROCESS 2 -- level ONE, because only MAIN has the
+    # base REPL under it).  A global len(errs)+2 said L2.P1 for that.
+    proc = interp.__dict__.get("_current_process")
+    main = interp.__dict__.get("_main_process")
+    is_main = proc is None or proc is main
+    level = sum(1 for e2 in errs if getattr(e2, "_process", None) is proc) + (2 if is_main else 1)
+    pnum = getattr(proc, "id", None) or 1
     own = False
     if stack and stack[-1]._argvals is args and not stack[-1].hidden:
         # called AS the SUBR ERROR/LISTEN: the level's frame IS the SUBR's
@@ -192,12 +206,16 @@ def _error_level(interp, args, is_error, unattended=None):
         stack.append(act)
     errs.append(act)
     rebound = _rebind_for_level(interp)
-    _level_banner(interp, args, is_error)
-    banner = "LISTENING-AT-LEVEL %d PROCESS 1" % level
-    il = getattr(interp, "_int_level", 0)
-    if il:
-        banner += " INT-LEVEL %d" % il
-    interp.out.write(banner + "\n")
+
+    def _announce():
+        _level_banner(interp, args, is_error)
+        b = "LISTENING-AT-LEVEL %d PROCESS %d" % (level, pnum)
+        il = getattr(interp, "_int_level", 0)
+        if il:
+            b += " INT-LEVEL %d" % il
+        interp.out.write(b + "\n")
+
+    _announce()
     # ch16.3.3: the level's FRAME is bound to LERR!-INTERRUPTS ("last error").
     from .oblist import get_oblist
 
@@ -234,6 +252,13 @@ def _error_level(interp, args, is_error, unattended=None):
                 return _listen_loop(interp, act, unattended)
             except RetryTransfer as rt:
                 if rt.target is act:
+                    # ch16.5's "re-run the frame" RE-SIGNALS, it does not
+                    # re-evaluate the computation that erred: MDL 55
+                    # (2026-08-31) prints the full *ERROR* banner again at the
+                    # SAME level, and a <PRINC> marker inside the erring PROG
+                    # does NOT reprint.  A retried LISTEN re-announces its
+                    # LISTENING line the same way.
+                    _announce()
                     continue  # re-run this level's loop
                 raise
             except ErretTransfer as e:
@@ -288,18 +313,26 @@ def _fire_error_interrupt(interp, args):
     handlers = _handlers(ih)
     if not handlers:
         return _NO_HANDLE
-    from ..env import Activation, ErretTransfer
+    from ..env import Activation, ErretTransfer, ReturnTransfer
     from .control import _frame_obj
 
     act = Activation()
     act.funct = T.Atom("ERROR")
     act.args = T.Vector(list(args)).chtype("TUPLE")
-    errs = _error_frames(interp)
     stack = interp.__dict__.setdefault("_frames", [])
     act._below = stack[-1] if stack else None  # the frame that errored
     act._process = interp.__dict__.get("_current_process")
     stack.append(act)
-    errs.append(act)
+    # NOT an error LEVEL: 21.8.11 offers the error to the handler BEFORE it
+    # becomes a listener, so `.LERR\ !-INTERRUPTS` while a handler runs is
+    # still the REP's own LISTEN -- MDL 55 (2026-08-31) answers
+    # <FUNCT .LERR\ !-INTERRUPTS> with LISTEN inside a handler.  Pushing this
+    # frame on the error-level stack made .LERR point at the handler, so a
+    # bare <ERRET v> "took care of" the error and resumed the computation
+    # with v, where the era strips to the REP's LISTEN and re-announces
+    # level 1 (the value is the LISTEN's, and is swallowed).  A handler that
+    # really means to recover names the error's FRAME -- its own first
+    # argument -- and <ERRET 99 <1 .A>> does resume, answering 99.
     frame = _frame_obj(act)
     # a handler runs AT the interrupt's level (ch21.6): its own errors can't
     # re-fire the "ERROR" interrupt (the priority check above blocks them)
@@ -314,14 +347,21 @@ def _fire_error_interrupt(interp, args):
             if getattr(r, "type_name", None) == "DISMISS":
                 break
         return _NO_HANDLE  # no handler took care of it
-    except ErretTransfer as e:
-        if e.target is act:
-            return e.value  # handled: ERRET from the error
+    except (ErretTransfer, ReturnTransfer) as e:
+        # ErretTransfer names its target `target`; the _Transfer family
+        # (ReturnTransfer) names it `activation`
+        if (getattr(e, "target", None) or getattr(e, "activation", None)) is act:
+            # handled: the handler named the error's own FRAME and returned a
+            # value through it.  BOTH transfer flavours arrive here now that
+            # this frame is not on the error-level stack -- <ERRET v .FRM>
+            # still makes an ErretTransfer, while <DISMISS v .FRM 0> asks
+            # whether the target is a live error level and, finding it is not,
+            # makes a ReturnTransfer.  Either way the meaning is the era's:
+            # return v from the error (21.8.11 / 21.7.3).
+            return e.value
         raise
     finally:
         interp._int_level = prior_level
-        if errs and errs[-1] is act:
-            errs.pop()
         if stack and stack[-1] is act:
             stack.pop()
         act.dead = True

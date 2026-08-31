@@ -97,11 +97,20 @@ def test_listener_editing_and_tyi():
         _read_until(fd, b"\n<- 9")
         os.write(fd, b" 4>\x1b")
         _read_until(fd, b"5")
-        # ^G at the prompt acts as an error (manual 1.2)
+        # ^G at the prompt acts as an error (manual 1.2) -- a REAL one.  MDL 55
+        # at a terminal (2026-08-31) answers the appendix-4 atom and opens a
+        # NEW level:
+        #     *ERROR*
+        #     CONTROL-G?
+        #     LISTENING-AT-LEVEL 2 PROCESS 1
+        # This asserted CONTROL-G!-ERRORS at level 1, which was a hand-written
+        # banner string carrying a trailer the banner never prints (ERRORS
+        # atoms PRINC bare) and opening no level at all.
         os.write(fd, b"<+ 5\x07")
-        got = _read_until(fd, b"LISTENING-AT-LEVEL 1")
-        assert b"CONTROL-G!-ERRORS" in got, got
-        os.write(fd, b"<+ 2 2>\x1b")  # the listener continues clean
+        got = _read_until(fd, b"LISTENING-AT-LEVEL 2")
+        assert b"CONTROL-G?" in got, got
+        assert b"CONTROL-G!-ERRORS" not in got, got
+        os.write(fd, b"<+ 2 2>\x1b")  # the level-2 listener reads on
         _read_until(fd, b"4")
         # <TYI> returns a character as soon as it is typed -- no ESC needed
         os.write(fd, b"<ASCII <TYI .INCHAN>>\x1b")

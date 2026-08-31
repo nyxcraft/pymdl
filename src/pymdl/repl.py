@@ -405,11 +405,25 @@ def tty_read_form(interp, out=None) -> str:
                 return data
 
 
-def _fire_quit(interp, ch):
+def fire_quit(interp, ch, out=None):
     """Deliver a typed ^S/^O as the "CHAR" interrupt it is (ch21.8.1), so the
-    installed handler runs -- QUITTER's <ERRET T .LERR> (16.8), or whatever
-    handler the user put in front of it."""
+    installed handler runs -- QUITTER's <ERRET T .LERR\\ !-INTERRUPTS> (16.8),
+    or whatever handler the user put in front of it.
+
+    QUITTER's ERRET makes the level it names RETURN, and at top level that is
+    the REP's own LISTEN -- so the value lands where the REP prints values.
+    MDL 55 (2026-08-31) shows exactly that: a typed ^S answers
+
+        T
+
+    with no banner, where an evaluated <ERRET 0> at the same level answers the
+    LISTENING-AT-LEVEL line instead.  The transfer used to escape into
+    `interactive`'s bare `except BaseException: pass` and nothing printed at
+    all.  Catching it HERE, where the console event is handled, keeps that
+    difference: this is a return INTO the listener, not a form the listener
+    evaluated."""
     from . import types as _T
+    from .env import ErretTransfer
     from .subrs import interrupts as _int
     from .subrs.assoc import getprop
 
@@ -418,10 +432,58 @@ def _fire_quit(interp, ch):
         ih = getprop(interp, chan, _T.Atom("INTERRUPT"))
     except Exception:
         chan, ih = None, None
-    if ih is not None and getattr(ih, "type_name", None) == "IHEADER":
-        _int._fire(interp, ih, [_T.Character(ch), chan])
-    else:
-        _int.s_quitter(interp, [_T.Character(ch), None])
+    dest = out if out is not None else interp.out
+    try:
+        if ih is not None and getattr(ih, "type_name", None) == "IHEADER":
+            _int._fire(interp, ih, [_T.Character(ch), chan])
+        else:
+            _int.s_quitter(interp, [_T.Character(ch), None])
+    except ErretTransfer as e:
+        if e.target is not getattr(interp, "_listen_act", None):
+            # A real error LEVEL is the target: QUITTER's ERRET RESUMES the
+            # erring call with T, and the value belongs to that computation --
+            # ^S at a level 2 opened inside
+            #   <PROG () <PRINC "B2"> <PRINC .A> <PRINC "A2"> 7>
+            # makes <PRINC .A> answer T and the transcript reads TA27
+            # (test_control_s_at_an_error_level_returns_t_to_lerr, measured
+            # 2026-08-16).  Only the TOP-level case lands here.
+            raise
+        val = e.value if e.value is not None else _T.False_()
+        dest.write(prin1_text(interp, val) + "\n")
+
+
+_fire_quit = fire_quit  # the name the char-level driver has always used
+
+
+def fire_control_g(interp, out=None):
+    """^G: "acts as if an error had occurred" (manual 1.2) -- and on the era
+    that means a REAL error, not a printed imitation of one.  MDL 55, asked at
+    a terminal (2026-08-31):
+
+        ^G   ->  *ERROR*
+                 CONTROL-G?
+                 LISTENING-AT-LEVEL 2 PROCESS 1
+
+    the appendix-4 atom, PRINCed off the ERRORS oblist like any other, and a
+    NEW listener level you can <ERRET> out of.  This used to write one fixed
+    string: the wrong atom (`CONTROL-G!-ERRORS` -- a trailer the banner never
+    prints, since ERRORS atoms PRINC bare) and no level at all, so ^G left you
+    at level 1 with a banner that only looked like an error.
+
+    Shared with tools/mdl55_errhandler.py's driver, so the differential
+    exercises this path rather than a copy of it."""
+    from .reader import _intern
+    from .subrs.errctl import _error_level
+    from .subrs.oblist import get_oblist
+
+    atom = _intern(get_oblist(interp, "ERRORS"), "CONTROL-G?")
+    saved = interp.out
+    if out is not None:
+        interp.out = out
+    try:
+        return _error_level(interp, [atom], is_error=True)
+    finally:
+        interp.out = saved
 
 
 def interactive(interp, out=sys.stdout) -> None:
@@ -456,7 +518,10 @@ def interactive(interp, out=sys.stdout) -> None:
                     except BaseException:
                         pass
                 elif kind == "control-g":
-                    out.write("*ERROR*\r\nCONTROL-G!-ERRORS\r\nLISTENING-AT-LEVEL 1 PROCESS 1\r\n")
+                    try:
+                        fire_control_g(interp, out)
+                    except BaseException:
+                        pass
                     out.flush()
                 elif kind == "eval":
                     try:

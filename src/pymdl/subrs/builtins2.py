@@ -230,7 +230,11 @@ def canonical_args(interp, e, frame=None):
     era = getattr(e, "era", None)
     if era is not None:
         nm, var, obl, mode = era
-        return [_intern(errs_ob, nm), T.Atom(var, obl), T.Atom(mode)]
+        # `var` is the ATOM itself when the raiser had it (env._no_lval); the
+        # banner then PRIN1s it with the 15.4 minimal trailer under the current
+        # path.  A string is the cell KEY -- legacy shape, kept as a pname.
+        v = var if isinstance(var, T.Atom) else T.Atom(var, obl)
+        return [_intern(errs_ob, nm), v, T.Atom(mode)]
     msg = getattr(e, "message", "") or ""
     from ..errnames import ERROR_NAMES
 

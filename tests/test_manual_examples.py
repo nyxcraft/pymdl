@@ -3712,10 +3712,17 @@ def test_appendix4_canonical_error_atoms():
         return unparse(evaluate(ip, read(s)))
 
     e("<SET CAUGHT NONE>")
+    # <ERRET v <1 .A>> -- naming the error's own FRAME, which is the handler's
+    # FIRST argument (21.8.11).  A BARE <ERRET v> does not recover: MDL 55
+    # (2026-08-31) treats it as an ERRET to .LERR\ !-INTERRUPTS, which during a
+    # handler is still the REP's own LISTEN -- so it strips to top level and
+    # re-announces LISTENING-AT-LEVEL 1, swallowing the value.  Measured both
+    # ways: the frame form answers 99 for <ERRET 99 <1 .A>>, the bare form
+    # prints the level-1 banner and nothing else.
     e("""<ON "ERROR" <FUNCTION ("TUPLE" A)
           <SET CAUGHT <COND (<G? <LENGTH .A> 1> <2 .A>) (T SHORT)>>
           <INT-LEVEL 0>
-          <ERRET RECOVERED>> 8>""")
+          <ERRET RECOVERED <1 .A>>> 8>""")
     for src, want in (
         ("<CHTYPE 1 SUBR>", "CANT-CHTYPE-INTO!-ERRORS"),
         ("<+ 1 T>", "ARG-WRONG-TYPE!-ERRORS"),
@@ -3964,7 +3971,20 @@ def test_ch15_trailer_resolution_is_path_dependent():
     ev('<INSERT "ZZ" ,OB>')
     assert ev("<SET ZZ!-TESTOB 5>") == "5"
     ev("<BLOCK (,OB <ROOT>)>")
-    with pytest.raises(MDLError):  # a different variable in here
+    with pytest.raises(MDLError) as ei:  # a different variable in here
         ev(".ZZ!-TESTOB")
+    # and the era's BANNER spells that atom with the 15.4 MINIMAL trailer
+    # under the path in force -- `ZZ!-TESTOB`, one component, because the
+    # fresh oblist's name atom is first-of-its-pname on the block path.
+    # (The cell KEY is ZZ!-TESTOB!-TESTOB; str(e) keeps that, naming the
+    # exact cell, but what the era's user SEES is the minimal spelling.)
+    from pymdl.subrs.builtins2 import canonical_args
+    from pymdl.subrs.io import _render
+
+    irritant = canonical_args(ip, ei.value)[1]
+    assert _render(ip, unparse, irritant) == "ZZ!-TESTOB"
     ev("<ENDBLOCK>")
     assert ev(".ZZ!-TESTOB") == "5"  # the top-level atom again
+    # off the block path, the SAME fresh atom needs the chain: era PRIN1s
+    # ZZ!-TESTOB!-TESTOB at top level (measured 2026-08-31, both spellings)
+    assert _render(ip, unparse, irritant) == "ZZ!-TESTOB!-TESTOB"

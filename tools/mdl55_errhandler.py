@@ -46,6 +46,31 @@ of re-entering the top (L1 ERR L2 vs the era's L1 ERR L2 L1), LERR bound under
 the spaceless name (an extra UNBOUND-VARIABLE level, and no FRAME printed), and
 the level counter frozen at 2 (L2 L2 L2 -- which is also, usefully, the exact
 signature the ask.py harness produced for a different reason).
+
+ROUND 2 (2026-08-31) extended the event stream to four witnesses -- banners
+with their PROCESS/INT-LEVEL numbers, <<MARKER>>s PRINCed by the probes, and
+bare integer result lines -- and seven probes: RETRY (which RE-SIGNALS, never
+re-evaluates), UNWIND cleanup on both a real non-local exit and an
+ERRET-value resume (which is NOT an exit: the failing call returns the value
+and the computation runs on), the ch21.8.11 "ERROR" interrupt, INT-LEVEL in
+the banner, and per-process level counting.  It found two engine divergences
+(the banner said PROCESS 1 at a global level count, and a retried level never
+re-announced), both fixed against measurement; mutation round 2 planted each
+fix's reversal plus a cleanup suppression in a scratch src/, all three caught.
+
+ROUND 3 (2026-08-31) reached ^G and the ch21.8.11 handler's two outcomes.  ^G
+IS reachable through a piped console -- a bare BEL in the stream -- and it is
+a REAL error on the era: CONTROL-G? at a NEW level.  It is sent FIRST in a
+probe on purpose, because ^G also flushes pending console input, and that
+timing is a separate question from this one.  Two more engine divergences
+found and fixed: ^G wrote a hand-made banner string with the wrong atom and no
+level, and the ERROR-interrupt handler was pushed on the error-level stack --
+which made `.LERR` point at the handler, so a bare <ERRET v> resumed the
+computation where the era strips to the REP's LISTEN.  (A handler that really
+means to recover names the error's FRAME, its own first argument, and
+<ERRET 99 <1 .A>> does resume, answering 99 -- measured both ways.)  Mutation
+round 3: the ^G banner restored, the handler re-pushed as a level, and the
+depth-1 ERRET conversion un-guarded -- all three caught.
 """
 
 import os
@@ -80,15 +105,142 @@ PROBES = [
     ("retry-after-set", ["<DEFINE F (A) <+ .A 1>>", "<F FOO>", "<ERRET 5>", "<+ 1 1>"]),
     ("unwind-runs", ['<UNWIND <+ 1 FOO> <PRINC "CLEAN">>', "<ERRET>", "<+ 1 1>"]),
     ("errors-oblist", ['<TYPE <LOOKUP "BAD-ARGUMENT" <ERRORS>>>', "<+ 1 1>"]),
+    # -- round 2 (2026-08-31): RETRY, UNWIND, the ch21.8.11 interrupt,
+    #    INT-LEVEL and PROCESS in the banner -----------------------------
+    # RETRY re-runs the LEVEL, and the strip pops the level's own bindings:
+    # the <SET QQ 5> made at level 2 is GONE, so the error recurs -- at
+    # level 2 again, not 3 (the re-run replaces the level, not nests it)
+    ("retry-reruns-the-level", ["<+ 1 .QQ>", "<SET QQ 5>", "<RETRY>", "<+ 2 2>"]),
+    # <ERRET 0> RESUMES the interrupted computation: the failing + returns
+    # 0, the PROG runs on and answers 9 -- so no non-local exit crossed the
+    # UNWIND and the cleanup must NOT run (no M:CLEAN, V:9 present)
+    (
+        "erret-value-resumes",
+        ['<UNWIND <PROG () <+ 1 FOO> 9> <PRINC "<<CLEAN>>">>', "<ERRET 0>", "<+ 2 2>"],
+    ),
+    # bare <ERRET> IS a non-local exit past the UNWIND: cleanup runs
+    (
+        "unwind-cleanup-on-bare-erret",
+        ['<UNWIND <PROG () <+ 1 FOO> 9> <PRINC "<<CLEAN>>">>', "<ERRET>", "<+ 2 2>"],
+    ),
+    ("unwind-skipped-on-normal-return", ['<UNWIND 9 <PRINC "<<CLEAN>>">>', "<+ 2 2>"]),
+    # ch21.8.11: an "ERROR" handler observes the error BEFORE the banner;
+    # returning (no DISMISS, no ERRET) lets it fall through to the listener
+    (
+        "error-interrupt-observes",
+        [
+            '<ON "ERROR" #FUNCTION (("TUPLE" A) <PRINC "<<SAW>>">) 1>',
+            "<+ 1 FOO>",
+            "<ERRET 0>",
+            "<+ 2 2>",
+        ],
+    ),
+    # the banner appends INT-LEVEL while it is nonzero
+    ("int-level-in-banner", ["<INT-LEVEL 1>", "<+ 1 FOO>", "<ERRET 0>"]),
+    # levels are counted PER PROCESS: a fresh process's first error is
+    # LISTENING-AT-LEVEL 1 PROCESS 2
+    (
+        "error-in-process-2",
+        ["<SETG P2 <PROCESS #FUNCTION ((X) <+ 1 FOO>)>>", "<RESUME 0 ,P2>"],
+    ),
+    # -- round 3 (2026-08-31): ^G, and the ch21.8.11 handler's two outcomes --
+    # ^G "acts as if an error had occurred" (1.2) and really is one: the
+    # appendix-4 atom CONTROL-G? and a NEW level.  Sent FIRST in the queue on
+    # purpose -- ^G also flushes pending console input, so a form typed before
+    # it never prints, and that timing is a different question from this one.
+    ("control-g-is-a-real-error", ["\x07", "<+ 2 2>"]),
+    # ^S (16.8) stops what is happening and returns to .LERR\ !-INTERRUPTS
+    # answering the ATOM T -- at top level that level is the REP's own LISTEN,
+    # so T lands where the REP prints values: `T`, and no banner.  Contrast the
+    # evaluated <ERRET 0> below, which answers the LISTENING line instead.
+    ("control-s-answers-T", ["\x13", "<+ 2 2>"]),
+    # ^O is NOT ^S on ITS: 16.8 grants it that effect only "in the Tenex and
+    # Tops-20 versions", and the 55 under ITS answers nothing at all
+    ("control-o-is-not-control-s-on-its", ["\x0f", "<+ 2 2>"]),
+    ("control-g-then-erret", ["\x07", "<ERRET 0>", "<+ 2 2>"]),
+    # a handler that TAKES CARE of the error (<INT-LEVEL 0> then <ERRET>)
+    # suppresses the banner entirely -- no *ERROR*, no new level
+    (
+        "handler-takes-over",
+        [
+            '<ON "ERROR" #FUNCTION (("TUPLE" A) <PRINC "<<SAW>>"> <INT-LEVEL 0> <ERRET 99>) 1>',
+            "<+ 1 FOO>",
+            "<+ 2 2>",
+        ],
+    ),
+    # DISMISS ends the handler's ACTION LIST but does not take care of the
+    # error: the banner and the level follow anyway
+    (
+        "handler-dismiss-still-errors",
+        [
+            '<ON "ERROR" #FUNCTION (("TUPLE" A) <PRINC "<<SAW>>"> <DISMISS 5>) 1>',
+            "<+ 1 FOO>",
+            "<ERRET 0>",
+            "<+ 2 2>",
+        ],
+    ),
+    # 21.8.11 hands the handler the error's FRAME, then the ERROR arguments
+    # SPREAD -- three for <+ 1 FOO> (frame, ARG-WRONG-TYPE, +)
+    (
+        "handler-gets-frame-then-args",
+        [
+            '<ON "ERROR" #FUNCTION (("TUPLE" A) <PRINC "<<N>>"> <PRINC <LENGTH .A>>'
+            ' <PRINC "<<T>>"> <PRINC <TYPE <1 .A>>>) 1>',
+            "<+ 1 FOO>",
+            "<ERRET 0>",
+        ],
+    ),
+    # ERRET out of a level that belongs to ANOTHER process
+    (
+        "erret-from-process-2",
+        [
+            "<SETG P2 <PROCESS #FUNCTION ((X) <+ 1 FOO>)>>",
+            "<RESUME 0 ,P2>",
+            "<ERRET 0>",
+            "<+ 2 2>",
+        ],
+    ),
 ]
 
-_EVENT = re.compile(r"\*ERROR\*|LISTENING-AT-LEVEL\s+(\d+)")
+# The event stream compares FOUR kinds of witness, in order of appearance:
+#   ERR            an *ERROR* banner opened
+#   L2.P1[.I1]     LISTENING-AT-LEVEL 2 PROCESS 1 [INT-LEVEL 1] -- the level,
+#                  the PROCESS and any INT-LEVEL are all part of the event,
+#                  because the era counts levels PER PROCESS (an error in a
+#                  fresh process banners LEVEL 1 PROCESS 2) and appends
+#                  INT-LEVEL while it is nonzero (both measured 2026-08-31)
+#   M:CLEAN        a probe-planted <PRINC "<<CLEAN>>"> marker -- how UNWIND
+#                  cleanup and interrupt handlers become visible to a
+#                  transcript comparison that would otherwise only see banners
+#   V:9 / V:T      a bare RESULT line -- how "ERRET 0 resumed the computation
+#                  and the PROG answered 9" differs from "ERRET returned to the
+#                  listener".  `T` is in the pattern because ^S's whole
+#                  observable IS a bare T (16.8): with integers alone, the ^S
+#                  and ^O probes compared two empty streams and agreed
+#                  vacuously -- mutation round 4 caught that, not the sweep.
+_EVENT = re.compile(
+    r"\*ERROR\*"
+    r"|LISTENING-AT-LEVEL\s+(\d+)\s+PROCESS\s+(\d+)(?:\s+INT-LEVEL\s+(\d+))?"
+    r"|<<([A-Z0-9-]+)>>"
+    r"|^\s*(-?\d+|T)\s*$",
+    re.M,
+)
 
 
 def events(text):
     out = []
     for m in _EVENT.finditer(text or ""):
-        out.append("ERR" if m.group(1) is None else "L%s" % m.group(1))
+        if m.group(4) is not None:
+            out.append("M:%s" % m.group(4))
+        elif m.group(5) is not None:
+            out.append("V:%s" % m.group(5))
+        elif m.group(1) is not None:
+            tok = "L%s.P%s" % (m.group(1), m.group(2))
+            if m.group(3) is not None:
+                tok += ".I%s" % m.group(3)
+            out.append(tok)
+        else:
+            out.append("ERR")
     return out
 
 
@@ -166,7 +318,25 @@ def pymdl_session(forms):
     def _read_line():
         if not rest:
             raise SystemExit
-        return rest.pop(0)
+        item = rest.pop(0)
+        if item in ("\x13", "\x0f"):
+            # ^S / ^O are CONSOLE events too (ch16.8), delivered as the "CHAR"
+            # interrupt the moment they arrive -- repl.fire_quit is the very
+            # function the interactive driver calls.
+            from pymdl import repl as _repl
+
+            _repl.fire_quit(ip, item)
+            return _read_line()
+        if item == "\x07":
+            # ^G is a CONSOLE event, not a form: the terminal driver fires it
+            # the moment the character arrives.  repl.fire_control_g is the very
+            # function the interactive REPL calls, and the level it opens reads
+            # the REST of this queue -- which is what typing after a ^G does.
+            from pymdl import repl as _repl
+
+            _repl.fire_control_g(ip)
+            return _read_line()
+        return item
 
     ip._read_line = _read_line
     # repl.interactive() announces level 1 before reading; the era prints it at

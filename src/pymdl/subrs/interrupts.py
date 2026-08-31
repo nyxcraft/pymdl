@@ -679,12 +679,18 @@ def s_quitter(interp, args):
     """The built-in "CHAR" handler for ^S/^O/^G on ,INCHAN (ch21.8.1 / ch1.2).
 
     ch16.8: ^S (and, in the Tenex/Tops-20 versions, ^O) "causes it to stop what
-    is happening and return to the FRAME .LERR!-INTERRUPTS, returning the ATOM
+    is happening and return to the FRAME .LERR\\ !-INTERRUPTS, returning the ATOM
     T" -- i.e. exactly <ERRET T .LERR>, which is a RECOVERABLE return of T at
     the current error/LISTEN level, not an abort to level 1.  ^G is the
     *error-like* interrupt: it enters a nested LISTEN level (ch16.7)."""
     c = args[0].ch if args and isinstance(args[0], T.Character) else ""
-    if c in ("\x13", "\x0f"):  # ^S / ^O: <ERRET T .LERR>
+    # ^O is ^S only OFF ITS.  16.8 puts it in parentheses -- "(In the Tenex and
+    # Tops-20 versions, ^O also has the same effect)" -- and MDL 55 under ITS
+    # agrees: measured 2026-08-31, a typed ^S answers T while a typed ^O
+    # answers nothing at all.  Treating them alike gave ITS a ^S it never had.
+    if c == "\x0f" and getattr(interp, "os_name", "ITS") == "ITS":
+        return T.False_()
+    if c in ("\x13", "\x0f"):  # ^S (and ^O off ITS): <ERRET T .LERR>
         from .control import _frame_obj, _top_frame
         from .errctl import s_erret
 

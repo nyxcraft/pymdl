@@ -782,7 +782,7 @@ class Interpreter:
         return sm is not None and getattr(sm, "name", "") == "SPECIAL"
 
     # -- locals (dynamic) ---------------------------------------------------
-    def _no_lval(self, name, bound):
+    def _no_lval(self, name, bound, atom=None):
         """The error for an LVAL that cannot be read.  ch9.1 keeps the two
         states apart -- BOUND? "returns T if its argument is currently bound via
         an argument LIST or has ever been SET", while ASSIGNED? "will return
@@ -792,7 +792,18 @@ class Interpreter:
         not UNBOUND-VARIABLE; MAPGEN's PUSH-STRUCS reaches exactly that state."""
         kind = "unassigned" if bound else "unbound"
         e = Unbound(f"LVAL of {kind} atom: {name}")
-        e.era = ("UNASSIGNED-VARIABLE" if bound else "UNBOUND-VARIABLE", name, None, "LVAL")
+        # the era tuple carries the ATOM itself when the caller had one: the
+        # banner PRIN1s it with the 15.4 minimal trailer under the path in
+        # force (the era prints ZZ!-TESTOB inside the BLOCK, measured
+        # 2026-08-31), where the cell KEY as a pname would print
+        # ZZ\!-TESTOB\!-TESTOB.  str(e) keeps the key: it names the exact
+        # cell, which is what a Python-side reader of the message wants.
+        e.era = (
+            "UNASSIGNED-VARIABLE" if bound else "UNBOUND-VARIABLE",
+            atom if atom is not None else name,
+            None,
+            "LVAL",
+        )
         return e
 
     def lval(self, name: str) -> T.Object:
@@ -838,23 +849,24 @@ class Interpreter:
           asserted the conflated answer); the fix is Reader(text, interp),
           never a wider key.
         """
+        _orig = name if isinstance(name, T.Atom) else None
         name = _lkey(name)
         if self._env_ctx:  # inside <EVAL form env>
             t, es, ow = self._env_ctx[-1]
             i = self._env_index(name, t, es, owner=ow)
             if i >= 0 and self.lvals[name][i] is not UNASSIGNED:
                 return self.lvals[name][i]
-            raise self._no_lval(name, i >= 0)
+            raise self._no_lval(name, i >= 0, _orig)
         stk = self.lvals.get(name)
         if self._multiproc:  # ch20: only our own bindings visible
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
-                raise self._no_lval(name, i >= 0)
+                raise self._no_lval(name, i >= 0, _orig)
             if self.__dict__.get("_special_check") and not self._specialty_ok(name, i):
                 raise MDLError(f"SPECIAL-CHECK: dynamic reference to UNSPECIAL {name} (14.7.2)")
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
-            raise self._no_lval(name, bool(stk))
+            raise self._no_lval(name, bool(stk), _orig)
         if self.__dict__.get("_special_check") and not self._specialty_ok(name, len(stk) - 1):
             raise MDLError(f"SPECIAL-CHECK: dynamic reference to UNSPECIAL {name} (14.7.2)")
         return stk[-1]
@@ -874,15 +886,16 @@ class Interpreter:
 
     def lval_dynamic(self, name: str) -> T.Object:
         """CILVAL's read: the current dynamic binding, _env_ctx ignored."""
+        _orig = name if isinstance(name, T.Atom) else None
         name = _lkey(name)
         stk = self.lvals.get(name)
         if self._multiproc:
             i = self._proc_index(name, self._cur_proc())
             if i < 0 or stk[i] is UNASSIGNED:
-                raise self._no_lval(name, i >= 0)
+                raise self._no_lval(name, i >= 0, _orig)
             return stk[i]
         if not stk or stk[-1] is UNASSIGNED:
-            raise self._no_lval(name, bool(stk))
+            raise self._no_lval(name, bool(stk), _orig)
         return stk[-1]
 
     def assigned(self, name: str) -> bool:
@@ -901,10 +914,11 @@ class Interpreter:
 
     # env-arg variants (<LVAL a E>, <SET a v E>, ...): threshold-only resolution.
     def lval_in_env(self, name, threshold, owner=ANY_OWNER):
+        _orig = name if isinstance(name, T.Atom) else None
         name = _lkey(name)
         i = self._env_index(name, threshold, owner=owner)
         if i < 0 or self.lvals[name][i] is UNASSIGNED:
-            raise self._no_lval(name, i >= 0)
+            raise self._no_lval(name, i >= 0, _orig)
         return self.lvals[name][i]
 
     def set_in_env(self, name, value, threshold, owner=ANY_OWNER):
