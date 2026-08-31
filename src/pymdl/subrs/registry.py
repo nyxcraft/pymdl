@@ -85,6 +85,28 @@ _NOT_MDLS = {"DSKDATE"}
 # name TAA assembled and Zork probes, that MDL never had.  The era-assembly
 # environment still withholds all three, which is what core_only is for.
 #
+# THE TEST THIS APPLIES, since the same question recurs: does the name belong
+# to MDL (or to MDL's own library machinery), or to the GAME?  Sweeping pymdl's
+# 426 default-oblist globals against a bare MDL 55 (2026-08-31) found 76 the era
+# lacks, but only FOUR that era or corpus code PROBES for -- and the other three
+# all pass the test and stay:
+#
+#   PACKAGE-FIND      the LIB package's library reader.  npck.26 guards it with
+#                     <AND <GASSIGNED? PACKAGE-FIND> ...> and its own comment
+#                     says "Don't run it if it's not around" -- so an assigned
+#                     PACKAGE-FIND means "a library reader is available", which
+#                     in pymdl is TRUE (pymaclib supplies one, and it answers
+#                     #FALSE for a package it does not have, so the guard's
+#                     downstream logic is unchanged).
+#   L-USE-DATFILE     npck.26's own §4.1 loader switches, declared by npck and
+#   L-ALWAYS-DATFILE  SETG'd to their defaults by pkgsys's scaffold -- the
+#                     component that owns them, which is what an era session
+#                     with the library loaded has too.
+#
+# DSKDATE fails the test where those pass: it is not MDL's library machinery
+# supplying its own switch, it is the GAME's routine, and supplying it made the
+# game's own <OR ...> fallback dead code.
+#
 # Consumers that genuinely want them ask: register_era_shims(interp).  The
 # vendored library's datime.mud CALLS <DSKDATE> and no vendored MDL defines
 # it -- on the era that definition came from TAA;TELLB / LIBMUD, which this
