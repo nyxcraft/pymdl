@@ -3926,3 +3926,45 @@ def test_direct_list_representation_shares_its_tail():
         )
         == "1"
     )
+
+
+def test_ch15_trailer_resolution_is_path_dependent():
+    # 15.3, and the manual's own INCO warning: "trailer notation ... will not
+    # work within the current BLOCK".  The trailer's oblist NAME is itself an
+    # ATOM read along the current .OBLIST path -- so inside a BLOCK that hides
+    # the oblist where TESTOB's name atom lives, `ZZ!-TESTOB` names a DIFFERENT
+    # variable (a fresh TESTOB atom in the first path oblist, naming a fresh
+    # oblist).  MDL 55, measured 2026-08-31 with exactly this sequence:
+    #
+    #     <SETG OB <MOBLIST TESTOB>>  <INSERT "ZZ" ,OB>  <SET ZZ!-TESTOB 5>
+    #     <BLOCK (,OB <ROOT>)>  .ZZ!-TESTOB  <ENDBLOCK>  .ZZ!-TESTOB
+    #
+    #     inside the block:  *ERROR* UNBOUND-VARIABLE ZZ!-TESTOB LVAL
+    #     after ENDBLOCK:    5
+    #
+    # This was misfiled for a day as a pymdl reader bug ("the trailer applied
+    # twice": the in-block atom's oblist tag reads 'TESTOB!-TESTOB').  The tag
+    # is pymdl's spelling of the fresh oblist the ERA ALSO creates; the
+    # behaviour is identical.  Only the error banner differs -- the era prints
+    # the atom's minimal trailer, we print the full internal tag -- which is
+    # the open trailer-print-depth question, not an identity one.
+    import io as _io
+
+    import pytest
+
+    ip = new_interpreter()
+    ip.out = _io.StringIO()
+
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+
+    from pymdl.reader import Reader
+
+    ev("<SETG OB <MOBLIST TESTOB>>")
+    ev('<INSERT "ZZ" ,OB>')
+    assert ev("<SET ZZ!-TESTOB 5>") == "5"
+    ev("<BLOCK (,OB <ROOT>)>")
+    with pytest.raises(MDLError):  # a different variable in here
+        ev(".ZZ!-TESTOB")
+    ev("<ENDBLOCK>")
+    assert ev(".ZZ!-TESTOB") == "5"  # the top-level atom again
