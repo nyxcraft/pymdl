@@ -33,9 +33,74 @@ Two semantics worth stating, because they are choices and not accidents:
   FUNCTION whose callee reads its caller's `.X` therefore behaves differently
   compiled -- on the era too.  Nothing here pretends otherwise; the harness
   compares functions that do not depend on it.
+
+MEASURED AGAINST THE ERA COMPILER, 2026-08-31, and it narrows the claim above.
+A FUNCTION LITERAL that reads a local of the function it sits in is this
+compiler's single largest refusal -- 54 of 140 over MDLLIB -- and the refusal
+is a limitation HERE, not a semantic the era shared.  Asked the era compiler
+(which pymdl hosts) about exactly that shape:
+
+    <DEFINE FLIT ("AUX" (ANY <>))
+            <MAPF <> <FUNCTION (X) <SET ANY .X>> (1 2 3)> .ANY>
+
+    era compile   "DONE", TYPE=RSUBR
+    interpreted   <FLIT> -> 3
+    era-compiled  <FLIT> -> 3
+
+So the era compiled it AND kept the answer -- presumably by compiling the
+literal against the RSUBR's own frame rather than leaving it a constant the
+interpreter applies later, which is what we did.  The note elsewhere that
+Zork's INVENT "would be the UNSPECIAL-locals divergence turned into a wrong
+answer" was true of THAT strategy and is not a fact about compiling the shape.
+
+ACTED ON, same day.  A local that a FUNCTION literal, a QUOTEd form, a retyped
+structure literal or a binding SUBR (<ASSIGNED? X> and friends) names is now
+declared SPECIAL by the compiler (`_dyn_names`), which puts it on the control
+stack where the interpreter resolves it -- the era's own remedy, the thing an
+era programmer wrote `<SPECIAL X>` for, applied automatically because the
+compiler can see which locals need it.  Over MDLLIB's 439 top-level DEFINEs:
+
+    before   299 compiled (68.1%), 140 refused
+    after    372 compiled (84.7%),  67 refused
+
+and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  Correctness is not argued from
+that count: the whole test suite run with EVERY function compiled
+(PYMDL_PYCOMPILE_ALL, test_comprehensive_bars) stays at its bar of ZERO
+differing answers, and the three era-compiler configurations stay 14/14.
+
+Over-promotion is deliberate: the scan is name-based and scope-blind, so it
+can declare a local SPECIAL that did not need it.  That costs a stack bind and
+never an answer, because a SPECIAL local behaves as the INTERPRETER's does.
+Under-promotion would be a wrong answer, so the error is taken on that side --
+and the emission sites still REFUSE what promotion did not reach.
 """
 
 from __future__ import annotations
+
+
+def record(interp, name, ok, reason=None):
+    """Note one compile attempt in the interpreter's RECORD (env-manual 5.1.1).
+
+    FILE-COMPILE "maintains a RECORD file which contains all of the messages,
+    warnings and error messages produced by the compiler", and a FUNCTION that
+    did not compile is "left unchanged in the output file".  pymdl's native
+    path had the second half and not the first: a refusal answered
+    `#FALSE (reason)` and the reason was dropped on the floor, so "deliberately
+    partial" was a claim with no number behind it.
+
+    Entries accumulate per interpreter, oldest first, and <PYCOMPILE-RECORD>
+    reads them.  Recording is not compiling: a caller that only wants to know
+    what WOULD happen (PYCOMPILE-SOURCE) does not write here.
+    """
+    interp.__dict__.setdefault("_pycomp_record", []).append(
+        (name, bool(ok), None if reason is None else str(reason))
+    )
+
+
+def record_of(interp):
+    """The RECORD so far: a list of (name, ok, reason-or-None), oldest first."""
+    return list(interp.__dict__.get("_pycomp_record", ()))
+
 
 from . import types as T
 from .env import UNASSIGNED, MDLError
@@ -202,6 +267,27 @@ def _decl_args(interp, decls, pairs):
         pat = decls.get(nm)
         if pat is not None and not matches(interp, val, pat):
             raise type_mismatch(T.Atom(nm), pat, val, "EVAL")
+
+
+def _pushdecl(interp, decls):
+    """Publish this binder's #DECL frame to the INTERPRETER, the way applying a
+    FUNCTION or running a PROG does (control._run_prog pushes the same table).
+
+    Only meaningful once the binder has SPECIAL locals: `<GET-DECL <LLOC A>>`
+    finds a local's Pattern by walking `interp._decl_stack` for the NAME
+    (14.7.3), and it can only reach a local that is on the interpreter's
+    binding stack at all.  Without this, promoting A to SPECIAL made
+    `<LLOC A>` compile and then answer #FALSE where interpreted it answers
+    LIST -- caught by the whole-suite compiled bar, not by inspection."""
+    if decls:
+        interp._decl_stack.append(decls)
+        return True
+    return False
+
+
+def _popdecl(interp, pushed):
+    if pushed:
+        interp._decl_stack.pop()
 
 
 def _decl_set(interp, pat, name, val):
@@ -486,6 +572,16 @@ def _again(tag):
     raise _Again(tag)
 
 
+# SUBRs that address a VARIABLE by name through the interpreter's binding
+# stacks.  A compiled local is a Python local and is on no stack, so
+# <ASSIGNED? X> answered #FALSE where interpreted it answers T -- the same
+# invisibility a FUNCTION literal suffers, and the same remedy applies.
+# GDECL/SPECIAL/UNSPECIAL are NOT here: they are declaration machinery, not a
+# read of this binding, and promoting a local because its own code declares it
+# UNSPECIAL would be perverse.
+_VAR_SUBRS = ("ASSIGNED?", "BOUND?", "UNASSIGN", "LLOC", "SETLOC", "VALUE")
+
+
 class _Gen:
     """Generates the body of one Python function."""
 
@@ -516,6 +612,9 @@ class _Gen:
         # name as an ordinary local (or the reverse), and the INNERMOST binding
         # decides how a read is compiled.
         self.special_scopes = [set()]
+        self._closed_why = None  # which of _closed's two tests refused
+        # names a FUNCTION literal / QUOTEd form in this body reads (_dyn_names)
+        self.dyn_names = set()
 
     def is_special(self, name):
         """Is *name*'s innermost binding a SPECIAL one (on the control stack)?"""
@@ -621,7 +720,27 @@ class _Gen:
         """
         base = {T.List: "LIST", T.Vector: "VECTOR", T.Uvector: "UVECTOR"}[type(obj)]
         if obj.type_name != base:
-            raise Unsupported("retyped %s literal (#%s)" % (base, obj.type_name))
+            # A RETYPED structure: 7.5 says it evaluates element-wise only if
+            # its TYPE has an EVALTYPE saying so, and otherwise to ITSELF --
+            # which depends on runtime state, so it cannot be folded here.  But
+            # it does not have to be REFUSED for that: the literal itself is a
+            # compile-time constant, and the one thing that varies is what
+            # EVALuating it does.  So emit the constant and let the interpreter
+            # evaluate it, which is exactly what interpreted code does with the
+            # same subform -- for `#DECL (...)`, the commonest case by far, a
+            # dict lookup and a return of the object itself.
+            #
+            # Worth the two lines: this was 10 of MDLLIB's 140 refusals
+            # (BUILD-FAMILY, PSEUDO, TITLE, SYMDEF, INTGO, STACK, PARAMS ...),
+            # and refusing a whole FUNCTION over a #DECL in its body is a poor
+            # trade for a subform the interpreter handles in a dict lookup.
+            self._closed_why = None
+            if not self._closed(obj):
+                # promotion (_dyn_names) normally puts these on the stack; if
+                # something kept one a Python local, refuse rather than hand
+                # the interpreter a literal whose `.X` it cannot resolve
+                raise Unsupported("a retyped literal that %s" % self._closed_why)
+            return "_evlit(interp, %s)" % self.k(obj)
         parts = []
         for i in obj.items:
             if type(i) is T.ReadEval and getattr(i, "discard", False):
@@ -718,8 +837,9 @@ class _Gen:
             # answer instead of an honest refusal.
             from .subrs.control import _make_function
 
+            self._closed_why = None
             if not self._closed(T.Form(list(rest))):
-                raise Unsupported("a FUNCTION literal that reads this function's locals")
+                raise Unsupported("a FUNCTION literal that %s" % self._closed_why)
             return self.k(_make_function(list(rest)))
         if op == "QUOTE":
             # also an FSUBR and also pure: <QUOTE x> IS x, unevaluated
@@ -728,8 +848,9 @@ class _Gen:
             # same reasoning: a QUOTEd form that someone EVALs later would
             # resolve our locals dynamically (ordinary quoted DATA has no LVAL
             # forms in it, so this costs those nothing)
+            self._closed_why = None
             if not self._closed(rest[0]):
-                raise Unsupported("a QUOTEd form that reads this function's locals")
+                raise Unsupported("a QUOTEd form that %s" % self._closed_why)
             return self.k(rest[0])
         if op in ("AND", "OR"):
             return self.andor(rest, indent, is_and=(op == "AND"))
@@ -865,14 +986,25 @@ class _Gen:
             self.emit(indent, "else:")
             self._cond_clauses(rest, out, indent + 1)
 
-    def _bindings(self, bindspec, scope, indent):
+    def _bindings(self, bindspec, scope, indent, keys=None):
         """A PROG/REPEAT binding list, in order -- each name is visible to the
-        initialisers that follow it."""
+        initialisers that follow it.
+
+        *keys* collects each name's binding KEY while the ATOM is in hand, for
+        the same reason the argument list does (env._lkey): a SPECIAL bound
+        under a PACKAGE keys on the qualified name, and binding it bare would
+        be a different cell from the one the interpreter reads."""
+        from .env import _lkey
+
         for b in bindspec.items:
             if isinstance(b, T.Atom):
                 nm, init = b.name, "FALSE"  # bare ATOM: bound to #FALSE ()
+                if keys is not None:
+                    keys[nm] = _lkey(b)
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 nm = b.items[0].name
+                if keys is not None:
+                    keys[nm] = _lkey(b.items[0])
                 if len(b.items) > 2:
                     raise Unsupported("binding with more than an initialiser")
                 init = self.expr(b.items[1], indent) if len(b.items) > 1 else "FALSE"
@@ -925,11 +1057,12 @@ class _Gen:
         # sequential, so <PROG ((A 2) (B <* .A 3>)) ...> must see .A in B's
         # initialiser, exactly as the interpreter does
         scope = {}
+        pkeys = {}
         self.scopes.append(scope)
         self.decl_scopes.append(prog_decls)
         self.special_scopes.append(set())
         try:
-            self._bindings(bindspec, scope, indent)
+            self._bindings(bindspec, scope, indent, pkeys)
         except Exception:
             self.scopes.pop()  # every refusal path unwinds the scope
             self.decl_scopes.pop()
@@ -941,13 +1074,19 @@ class _Gen:
         # <SPECIAL ANY>) <UNPARSE ...>> -- rebinding OBLIST is the whole point
         # of that PROG, and compiling it as a Python local left the
         # interpreter's OBLIST untouched.
-        prog_specials = [n for n in scope if _is_special(prog_decls.get(n))]
+        prog_specials = [n for n in scope if _is_special(prog_decls.get(n)) or n in self.dyn_names]
         for n in prog_specials:
             self.emit(
                 indent,
-                "_pb_%s_%d = _pushb(interp, %r, %s)" % (_pyname(n), len(self.scopes), n, scope[n]),
+                "_pb_%s_%d = _pushb(interp, %r, %s)"
+                % (_pyname(n), len(self.scopes), pkeys.get(n, n), scope[n]),
             )
             self.special_scopes[-1].add(n)
+        if prog_specials:
+            self.emit(
+                indent,
+                "_dp_%d = _pushdecl(interp, %s)" % (len(self.scopes), self.k_decls(prog_decls)),
+            )
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
         self.emit(indent + 1, "while True:")
@@ -982,7 +1121,11 @@ class _Gen:
             # through us -- and in reverse binding order, BY ID
             self.emit(indent, "finally:")
             for n in reversed(prog_specials):
-                self.emit(indent + 1, "_popb(interp, %r, _pb_%s_%d)" % (n, _pyname(n), depth))
+                self.emit(
+                    indent + 1,
+                    "_popb(interp, %r, _pb_%s_%d)" % (pkeys.get(n, n), _pyname(n), depth),
+                )
+            self.emit(indent + 1, "_popdecl(interp, _dp_%d)" % depth)
         return out
 
     def set_(self, rest, indent):
@@ -1080,17 +1223,7 @@ class _Gen:
     # handing one of these the ATOM of a local we bind answers about the wrong
     # binding (or none): <ASSIGNED? X> says #FALSE where interpreted it says T.
     # Same doctrine as the FUNCTION-literal rule -- refuse, do not diverge.
-    _BINDING_SUBRS = (
-        "ASSIGNED?",
-        "BOUND?",
-        "UNASSIGN",
-        "LLOC",
-        "SETLOC",
-        "VALUE",
-        "GDECL",
-        "SPECIAL",
-        "UNSPECIAL",
-    )
+    _BINDING_SUBRS = _VAR_SUBRS + ("GDECL", "SPECIAL", "UNSPECIAL")
 
     def _closed(self, obj):
         """True if evaluating *obj* interpreted, here, would see everything it
@@ -1112,6 +1245,15 @@ class _Gen:
         if isinstance(obj, T.Form) and items and isinstance(items[0], T.Atom):
             op = items[0].name
             if op in ("RETURN", "AGAIN", "GO"):
+                # record WHICH of the two things _closed tests for was the
+                # reason.  Both refusals used to print "reads this function's
+                # locals", so MDLLIB's FEATURE? -- whose literal reads nothing
+                # of ours and does <RETURN T .F> to our ACTIVATION -- was
+                # filed under a bucket it does not belong to, and the count of
+                # that bucket was wrong in both directions.
+                self._closed_why = (
+                    "transfers control (%s) to an activation compiled code does not publish" % op
+                )
                 return False
             if (
                 op in ("LVAL", "SET", "SETLOC", "UNASSIGN")
@@ -1122,6 +1264,7 @@ class _Gen:
                 # sub-form or a FUNCTION literal can see it -- that is what
                 # declaring it SPECIAL is FOR
                 if not self.is_special(items[1].name) and self.lookup(items[1].name) is not None:
+                    self._closed_why = "reads this function's local %s" % items[1].name
                     return False
         return all(self._closed(it) for it in items)
 
@@ -1384,6 +1527,8 @@ def python_source(interp, fn, name="PYCOMP"):
         raise Unsupported("empty body")
     g = _Gen([], interp)
     g.decl_scopes[0] = decls  # the FUNCTION's own #DECL, outermost
+    for b in body:
+        _dyn_names(b, g.dyn_names)
     nreq, nopt = len(spec.required), len(spec.optional)
     # 9.2: too few is an error; too many is an error too (primit.mcr310's TMA
     # -- surplus arguments are NOT silently dropped) once OPTIONAL has absorbed
@@ -1441,7 +1586,7 @@ def python_source(interp, fn, name="PYCOMP"):
     # ch5: a local whose #DECL says <SPECIAL ...> is bound on the CONTROL
     # STACK, so callees can see it.  Bound after all the Python locals so an
     # initialiser still reads the ones to its left as plain locals.
-    specials = [n for n in spec.names if _is_special(decls.get(n))]
+    specials = [n for n in spec.names if _is_special(decls.get(n)) or n in g.dyn_names]
     for n in specials:
         g.emit(
             1, "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(n), spec.keys.get(n, n), _pyname(n))
@@ -1459,6 +1604,8 @@ def python_source(interp, fn, name="PYCOMP"):
     # under a try/finally that pops the stack pointer and marks the TUPLE's
     # activation dead -- 9.2.1's lifetime, which is what makes <LEGAL? .T>
     # answer #FALSE afterwards.  Only emitted when there IS such a parameter.
+    if specials:
+        g.emit(1, "_dpushed = _pushdecl(interp, DECLS)")
     bi = 2 if (spec.tuple_name or specials) else 1
     if spec.tuple_name or specials:
         g.emit(1, "try:")
@@ -1477,6 +1624,8 @@ def python_source(interp, fn, name="PYCOMP"):
             g.emit(2, "interp._tuple_sp = _tsp")
         for n in reversed(specials):  # unwind in reverse binding order
             g.emit(2, "_popb(interp, %r, _b_%s)" % (spec.keys.get(n, n), _pyname(n)))
+        if specials:
+            g.emit(2, "_popdecl(interp, _dpushed)")
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
     return Source(src, g.consts, params, decls, g.decl_tables, getattr(g, "arity", None))
 
@@ -1549,6 +1698,66 @@ def _activation():
     return Activation(None)
 
 
+def _dyn_names(obj, out):
+    """Collect every name a FUNCTION literal or QUOTEd form inside *obj* reads
+    or sets -- i.e. every local of ours that must be visible to the INTERPRETER
+    when that literal is applied or EVALed later.
+
+    ch5 makes an UNSPECIAL local a Python local, which the interpreter cannot
+    see; a `.X` inside a FUNCTION literal is resolved dynamically at APPLY
+    time, so such a local is exactly the case that would read the wrong binding
+    or none.  Naming them here lets the binder declare them SPECIAL instead --
+    the era's own remedy, and the thing an era programmer wrote `<SPECIAL X>`
+    for -- rather than refusing the whole FUNCTION.
+
+    Deliberately name-based and scope-blind: over-promotion costs a stack bind
+    and never an answer, since a SPECIAL local behaves as the INTERPRETER's
+    would.  Under-promotion would be a wrong answer, so err the other way."""
+    items = getattr(obj, "items", None)
+    if items is None:
+        return
+    if isinstance(obj, T.Form) and items and isinstance(items[0], T.Atom):
+        if items[0].name in ("FUNCTION", "QUOTE"):
+            _names_used(obj, out)
+            return
+        if items[0].name in _VAR_SUBRS:
+            # <ASSIGNED? X> reads X's BINDING, so X has to be on the stack --
+            # the ATOM arguments only; a computed one is a run-time lookup that
+            # this cannot see and does not claim to
+            for a in items[1:]:
+                if isinstance(a, T.Atom):
+                    out.add(a.name)
+    if not isinstance(obj, T.Form) and getattr(obj, "type_name", None) not in (
+        None,
+        "LIST",
+        "VECTOR",
+        "UVECTOR",
+    ):
+        # a RETYPED structure literal: 7.5 lets its TYPE carry an EVALTYPE that
+        # evaluates the ELEMENTS, and that evaluation happens in the
+        # interpreter, so anything it names has to be visible there too
+        _names_used(obj, out)
+        return
+    for it in items:
+        _dyn_names(it, out)
+
+
+def _names_used(obj, out):
+    """Every ATOM named in an LVAL/SET/SETLOC/UNASSIGN position within *obj*."""
+    items = getattr(obj, "items", None)
+    if items is None:
+        return
+    if isinstance(obj, T.Form) and items and isinstance(items[0], T.Atom):
+        if (
+            items[0].name in ("LVAL", "SET", "SETLOC", "UNASSIGN")
+            and len(items) > 1
+            and isinstance(items[1], T.Atom)
+        ):
+            out.add(items[1].name)
+    for it in items:
+        _names_used(it, out)
+
+
 def _is_special(pat):
     """True if a #DECL Pattern wraps its type in <SPECIAL ...>."""
     return (
@@ -1584,6 +1793,19 @@ def _lvatom(interp, atom):
     from .subrs.control import s_lval
 
     return s_lval(interp, [atom])
+
+
+def _evlit(interp, obj):
+    """EVAL a literal the compiler kept as a constant (7.5's retyped
+    structures).  The object is fixed at compile time; what EVALuating it does
+    is not -- a later <EVALTYPE> can make the same literal evaluate
+    element-wise -- so the decision stays where the interpreter makes it.
+    Returning the interpreter's own answer also keeps the sharing right: an
+    inert literal evaluates to ITSELF, the same object each time, which is what
+    interpreted code sees."""
+    from . import eval as _ev
+
+    return _ev.evaluate(interp, obj)
 
 
 def _lvfree(interp, name, oblist=None):
@@ -1688,6 +1910,8 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_mklist": _mklist,
         "_splice": _splice,
         "_decl_args": _decl_args,
+        "_pushdecl": _pushdecl,
+        "_popdecl": _popdecl,
         "_decl_value": _decl_value,
         "UNASSIGNED": UNASSIGNED,
         "_ckasn": _ckasn,
@@ -1698,6 +1922,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_mktuple": _mktuple,
         "_activation": _activation,
         "_decl_set": _decl_set,
+        "_evlit": _evlit,
         "_lvfree": _lvfree,
         "_setfree": _setfree,
         "_lvatom": _lvatom,

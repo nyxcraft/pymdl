@@ -227,10 +227,13 @@ def _maybe_pycompile(interp, name, fn):
 
     try:
         rs = pycomp.compile_function(interp, fn, name.name)
-    except pycomp.Unsupported:
+    except pycomp.Unsupported as e:
+        pycomp.record(interp, name.name, False, e)  # 5.1.1's RECORD
         return
-    except Exception:
+    except Exception as e:
+        pycomp.record(interp, name.name, False, "%s: %s" % (type(e).__name__, e))
         return  # never let the harness break a load
+    pycomp.record(interp, name.name, True)
     if getattr(fn, "_sysfn", False):
         rs._sysfn = True  # carry pkgsys's "compiled era code"
     interp.setg(name.name, rs, name.oblist)

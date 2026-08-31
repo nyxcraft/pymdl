@@ -112,10 +112,21 @@ def _has_special(f):
 def _reason(msg):
     for pat, key in (
         (r"^call to the FSUBR .*", "call to an FSUBR"),
+        (
+            r"^a (FUNCTION literal|QUOTEd form) that transfers .*",
+            "RETURN/AGAIN to our activation, from a literal",
+        ),
         (r"^a FUNCTION literal .*", "a FUNCTION literal reading our locals"),
         (r"^a QUOTEd form .*", "a QUOTEd form reading our locals"),
-        (r"^LVAL of .*", "LVAL of a local not bound here"),
-        (r"^SET of .*", "SET of a local not bound here"),
+        # These two said "a local not bound here", which named nothing pycomp
+        # ever raises and hid two real features: the message is "of a
+        # non-ATOM", and the library's cases are <LVAL ATOM env> (reading a
+        # variable in another PROCESS or ACTIVATION -- MEND, MAIN-LOOP) and
+        # <SET <computed atom> v> (QUOTER, MCREATE, ABUNCH).  A bucket label
+        # is read far more often than the message it stands for, so a wrong
+        # one is a wrong finding.
+        (r"^LVAL of a non-ATOM", "<LVAL ATOM env>, or a computed name"),
+        (r"^SET of a non-ATOM", "<SET <computed atom> value>"),
         (r"^argument-list marker .*", "an argument-list marker"),
         (r"^.* of a local this function binds", "a binding SUBR on our local"),
         (r"^retyped .*", "a retyped structure literal"),

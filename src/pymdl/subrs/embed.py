@@ -198,11 +198,46 @@ def s_pycompile(interp, args):
     try:
         rs = pycomp.compile_function(interp, fn, name or "PYCOMPILE")
     except pycomp.Unsupported as e:
+        pycomp.record(interp, name or "<FUNCTION>", False, e)
         return T.False_([T.String(str(e))])
+    pycomp.record(interp, name or "<FUNCTION>", True)
     if name is None:
         return rs
     interp.setg(name, rs)
     return target
+
+
+@subr("PYCOMPILE-RECORD")
+def s_pycompile_record(interp, args):
+    """<PYCOMPILE-RECORD [flush?]> -- what the native compiler has done here.
+
+    The env manual's FILE-COMPILE "maintains a RECORD file which contains all
+    of the messages, warnings and error messages produced by the compiler"
+    (5.1.1), because a compiler that leaves what it cannot do "unchanged in the
+    output" is only usable if it SAYS SO.  pymdl had the leaving-unchanged and
+    not the saying: every refusal answered `#FALSE (reason)` and the reason was
+    discarded, so how much of a corpus compiles was a claim and not a number.
+
+    Answers a LIST, oldest first, of two-element VECTORs:
+
+        [FOO T]                  compiled
+        [BAR "a QUOTEd parameter"]   refused, with the reason
+
+    so <LENGTH> of the whole and of the refusals is the coverage.  With a
+    non-FALSE argument the RECORD is emptied after being answered, which is how
+    a caller measures one load rather than the session so far.
+    """
+    _guard(interp)
+    from .. import pycomp
+
+    entries = pycomp.record_of(interp)
+    if args and not T.is_false(args[0]):
+        interp.__dict__["_pycomp_record"] = []
+    out = []
+    for name, ok, reason in entries:
+        why = T.Atom("T") if ok else T.String(reason or "refused")
+        out.append(T.Vector([T.Atom(str(name)), why]))
+    return T.List(out)
 
 
 @subr("PYCOMPILE-SOURCE")

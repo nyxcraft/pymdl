@@ -466,17 +466,41 @@ def test_the_sharing_rule_is_not_duplicated():
     assert "splice_parts" in inspect.getsource(_pc._splice)
 
 
-def test_a_retyped_structure_literal_is_refused():
+def test_a_retyped_structure_literal_defers_to_the_interpreter():
     """7.5: a structure of a custom TYPE is evaluated element-wise only if its
     TYPE has an EVALTYPE saying so, and otherwise evaluates to ITSELF.  That
-    depends on runtime state, so only the three base types are compiled."""
+    depends on runtime state -- so the LITERAL is emitted as a constant and its
+    EVALuation is left to the interpreter, which decides the same way for
+    compiled code as for interpreted.
+
+    Both halves are pinned here, on ONE compiled function: inert first, then
+    the same code after `<EVALTYPE GRITCH LIST>` makes the elements evaluate.
+    The second half is what makes the promotion necessary -- `.A` is resolved
+    by the INTERPRETER, so A cannot be a Python local."""
     ip = _ip()
     pymdl.evaluate_str("<NEWTYPE GRITCH LIST>", ip)
-    pymdl.evaluate_str("<DEFINE F (A) <CHTYPE (.A) GRITCH>>", ip)
-    # the CALL is fine (CHTYPE is an ordinary call); a retyped LITERAL is not
     pymdl.evaluate_str("<DEFINE G (A) #GRITCH (.A)>", ip)
-    with pytest.raises(pycomp.Unsupported):
-        pycomp.compile_function(ip, ip.gval("G"), "G")
+    ip.setg("G", pycomp.compile_function(ip, ip.gval("G"), "G"))
+    assert unparse(pymdl.evaluate_str("<G 5>", ip)) == "#GRITCH (.A)"
+    pymdl.evaluate_str("<EVALTYPE GRITCH LIST>", ip)
+    assert unparse(pymdl.evaluate_str("<G 5>", ip)) == "#GRITCH (5)"
+
+
+def test_a_function_literal_reading_our_local_promotes_it_to_special():
+    """ch5 makes an UNSPECIAL local a Python local, invisible to the
+    interpreter -- and a FUNCTION literal's `.X` is resolved dynamically when
+    MAPF applies it, in the interpreter.  Rather than refuse the whole
+    FUNCTION, the compiler declares such a local SPECIAL, which is what an era
+    programmer wrote `<SPECIAL X>` for.  Zork's INVENT is this exact shape."""
+    ip = _ip()
+    src = (
+        "<DEFINE INV (L) <PROG ((ANY <>)) "
+        "<MAPF <> <FUNCTION (X) <COND (<==? .X 3> <SET ANY T>)>> .L> .ANY>>"
+    )
+    pymdl.evaluate_str(src, ip)
+    ip.setg("INV", pycomp.compile_function(ip, ip.gval("INV"), "INV"))
+    assert unparse(pymdl.evaluate_str("<INV (1 2 3)>", ip)) == "T"
+    assert unparse(pymdl.evaluate_str("<INV (1 2)>", ip)) == "#FALSE ()"
 
 
 def test_the_uvector_uniformity_rule_is_not_duplicated():
@@ -907,45 +931,57 @@ def test_an_fsubr_call_reading_a_local_is_refused():
         pycomp.compile_function(ip, ip.gval("C2"), "C2")
 
 
-def test_a_function_literal_reading_a_local_is_refused():
+def test_a_function_literal_reading_a_local_makes_it_special():
     """Zork's INVENT shape, and the divergence that the whole-game differential
     caught: it binds ANY, then MAPFs a <FUNCTION (X) ... <SET ANY T>>.
 
     A FUNCTION literal is applied LATER, so its `.ANY` resolves dynamically --
     against bindings that a compiled caller's Python local is not among.  This
-    is the UNSPECIAL-locals divergence (ch5), and refusing is what keeps it an
-    honest refusal instead of a wrong answer."""
+    used to be refused (the UNSPECIAL-locals divergence, ch5); the compiler now
+    declares such a local SPECIAL instead, which puts it on the control stack
+    where the interpreter resolves it, so the literal and the compiled body
+    agree.  That is the era's own remedy -- it is what `<SPECIAL ANY>` in the
+    #DECL would have done -- applied by the compiler because it can see which
+    locals need it."""
     ip = _ip()
     pymdl.evaluate_str(
         '<DEFINE IV ("AUX" (ANY <>)) <MAPF <> <FUNCTION (X) <SET ANY T>> (1 2)> .ANY>', ip
     )
-    with pytest.raises(pycomp.Unsupported) as e:
-        pycomp.compile_function(ip, ip.gval("IV"), "IV")
-    assert "locals" in str(e.value)
+    ip.setg("IV", pycomp.compile_function(ip, ip.gval("IV"), "IV"))
+    assert ev(ip, "<IV>") == "T"
+    # and the binding is UNWOUND: the SPECIAL does not outlive the call
+    assert ev(ip, "<BOUND? ANY>") == "#FALSE ()"
     # a literal that reads NOTHING of ours still compiles
     pymdl.evaluate_str("<DEFINE IV2 (L) <MAPF ,LIST <FUNCTION (X) <* 2 .X>> .L>>", ip)
     ip.setg("IV2", pycomp.compile_function(ip, ip.gval("IV2"), "IV2"))
     assert ev(ip, "<IV2 '(1 2)>") == "(2 4)"
 
 
-def test_naming_a_local_to_a_binding_subr_is_refused():
+def test_naming_a_local_to_a_binding_subr_makes_it_special():
     """<ASSIGNED? X>, <BOUND? X>, <UNASSIGN X> and friends address a variable BY
     NAME through the interpreter's binding stacks.  A compiled local is a Python
     local and is on no stack, so <ASSIGNED? X> answered #FALSE where interpreted
     it answers T -- caught by the differential harness, not by inspection.
 
-    Refused for the same reason a non-closed FUNCTION literal is: this is the
-    UNSPECIAL-locals divergence, and an honest refusal beats a wrong answer."""
+    Same invisibility as a FUNCTION literal's `.X`, so the same remedy: the
+    compiler declares such a local SPECIAL, which puts it on the stack these
+    SUBRs read.  Each case is asserted against the INTERPRETED answer, and the
+    UNASSIGNED one is the load-bearing half -- promotion has to bind it
+    unassigned, not merely bind it."""
     ip = _ip()
-    for defn in (
-        '<DEFINE B1 ("OPTIONAL" X) <ASSIGNED? X>>',
-        "<DEFINE B2 (N) <BOUND? N>>",
-        '<DEFINE B3 ("AUX" X) <UNASSIGN X>>',
+    for defn, call, want in (
+        ('<DEFINE B1 ("OPTIONAL" X) <ASSIGNED? X>>', "<B1>", "#FALSE ()"),
+        ('<DEFINE B1B ("OPTIONAL" X) <ASSIGNED? X>>', "<B1B 1>", "T"),
+        ("<DEFINE B2 (N) <BOUND? N>>", "<B2 1>", "T"),
+        ('<DEFINE B3 ("AUX" (X 1)) <UNASSIGN X> <ASSIGNED? X>>', "<B3>", "#FALSE ()"),
     ):
         nm = defn.split()[1]
         pymdl.evaluate_str(defn, ip)
-        with pytest.raises(pycomp.Unsupported):
-            pycomp.compile_function(ip, ip.gval(nm), nm)
+        assert ev(ip, call) == want  # interpreted first: the answer to match
+        ip.setg(nm, pycomp.compile_function(ip, ip.gval(nm), nm))
+        assert ev(ip, call) == want
+    # ... and none of those bindings outlived their call
+    assert ev(ip, "<BOUND? X>") == "#FALSE ()"
     # a binding SUBR naming something we do NOT bind is fine
     pymdl.evaluate_str("<DEFINE B4 () <GASSIGNED? NOPE>>", ip)
     ip.setg("B4", pycomp.compile_function(ip, ip.gval("B4"), "B4"))
@@ -1783,3 +1819,48 @@ def test_a_pycomp_code_slot_has_its_own_type():
     assert ev("<APPLICABLE? <1 ,SQ>>") == "T"
     assert ev("<<1 ,SQ> 7>") == "49"  # applying the slot works
     assert ev("<SQ 6>") == "36"
+
+
+def test_pycompile_record_makes_partial_compilation_measurable():
+    # env-manual 5.1.1: FILE-COMPILE "maintains a RECORD file which contains
+    # all of the messages, warnings and error messages produced by the
+    # compiler", and a FUNCTION that did not compile is "left unchanged in the
+    # output file".  pymdl had the second half without the first -- a refusal
+    # answered #FALSE (reason) and the reason went nowhere -- so "deliberately
+    # partial" was a claim with no number behind it.  This is the number.
+    import pymdl
+    from pymdl import unparse
+    from pymdl.eval import evaluate
+    from pymdl.reader import Reader
+
+    ip = pymdl.new_interpreter()
+
+    def ev(s):
+        return unparse(evaluate(ip, Reader(s, ip).read()))
+
+    ev("<DEFINE SQ2 (X) <* .X .X>>")
+    ev("<DEFINE ADD2 (A B) <+ .A .B>>")
+    ev("<DEFINE QP ('X) .X>")  # a QUOTEd parameter: outside the subset
+    for f in ("SQ2", "ADD2", "QP"):
+        ev("<PYCOMPILE %s>" % f)
+
+    # the RECORD is a LIST of [name T] / [name reason], oldest first
+    assert ev("<LENGTH <PYCOMPILE-RECORD>>") == "3"
+    assert ev("<1 <1 <PYCOMPILE-RECORD>>>") == "SQ2"
+    assert ev("<2 <1 <PYCOMPILE-RECORD>>>") == "T"
+    # ...and a refusal carries WHY, which is the half that was missing
+    assert ev("<1 <3 <PYCOMPILE-RECORD>>>") == "QP"
+    assert "QUOTE" in ev("<2 <3 <PYCOMPILE-RECORD>>>")
+
+    # coverage, computed the way a caller would: refused vs total
+    refused = ev(
+        "<LENGTH <MAPF ,LIST"
+        " <FUNCTION (E) <COND (<TYPE? <2 .E> STRING> .E) (<MAPRET>)>>"
+        " <PYCOMPILE-RECORD>>>"
+    )
+    assert refused == "1"
+
+    # a non-FALSE argument empties it, so a caller can measure ONE load
+    # rather than the session so far
+    assert ev("<LENGTH <PYCOMPILE-RECORD T>>") == "3"
+    assert ev("<LENGTH <PYCOMPILE-RECORD>>") == "0"
