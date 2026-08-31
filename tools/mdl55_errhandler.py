@@ -123,6 +123,19 @@ def era_session(forms, timeout=120):
                 APSIM_ITS_ROOT=it.build,
                 APSIM_ITS_SNAME="mudsys",
                 APSIM_ITS_PACK="u36",
+                # A DIFFERENTIAL WANTS THE QUIET STREAM.  apsim echoes console
+                # input as ITS does (pdp10-xdev 3048247), and echo is ON for a
+                # pipe, so without this the forms we TYPE appear in the
+                # transcript we then search.  Today that is harmless -- no probe
+                # contains "*ERROR*" or "LISTENING-AT-LEVEL" as text, verified
+                # 2026-08-30 -- but it is luck, not a property: a probe that
+                # ever mentioned one would match its own echo before MDL had
+                # evaluated anything.  That is not hypothetical; it is how the
+                # apsim session misread an AGC test, its expect script matching
+                # the 200000 in the line being typed.  Turn echo off here and
+                # the question cannot arise; a transcript meant to SHOW a
+                # session, rather than be compared, should leave it on.
+                APSIM_TTY_ECHO="off",
             ),
         )
         return p.stdout
