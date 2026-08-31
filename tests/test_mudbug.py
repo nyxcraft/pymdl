@@ -1335,3 +1335,32 @@ def test_the_era_compiled_subrfy_does_not_carry_the_glue_skip(tmp_path):
     assert len({src[k] for k in src}) == 4  # four inputs, four answers
     # the era binary does not, for any of them
     assert all(v == CLEAN for v in era.values()), era
+
+
+def test_frames_funf_guard_signals_interpreted_as_the_era_does():
+    # pprint.mud:207, all corpus revisions (7005458/.36, 9006231/.35+.36,
+    # 9006255/.36):  <AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>>
+    # -- `,FUNF` is GVAL of the LITERAL atom FUNF, which nothing in the
+    # archive ever SETGs.  pycomp._type_p_g's docstring derived from
+    # disassembly that the era's COMPILED code open codes the test on the
+    # value cell's type word and cannot signal; this pins the other half,
+    # now measured live rather than inferred (MDL 55 terminal, 2026-08-31):
+    #
+    #     <SET FUNF COND>
+    #     <AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>>
+    #         *ERROR* UNASSIGNED-VARIABLE FUNF GVAL      (the era, INTERPRETED)
+    #
+    # while the 55's own compiled FRAMES walks quietly in the same session.
+    # So interpreted FRAMES dying on FUNF is FAITHFUL -- the split between
+    # compiled and interpreted is the era's own, not pymdl's -- and the
+    # banner must match the era's exactly.
+    ip = pymdl.new_interpreter()
+    _ev.evaluate(ip, Reader("<SET FUNF COND>", ip).read())
+    from pymdl.env import MDLError
+
+    with pytest.raises(MDLError) as ei:
+        _ev.evaluate(ip, Reader("<AND <GASSIGNED? .FUNF> <TYPE? ,FUNF FSUBR>>", ip).read())
+    from pymdl.subrs.builtins2 import canonical_args
+
+    names = [str(getattr(a, "name", a)) for a in canonical_args(ip, ei.value)]
+    assert names == ["UNASSIGNED-VARIABLE", "FUNF", "GVAL"]
