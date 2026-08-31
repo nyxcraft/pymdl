@@ -461,8 +461,14 @@ def check_args_parsed(interp, decls, bound_names):
     """check_args's bound-name half, given ALREADY-PARSED decls -- so a caller
     holding the FUNCTION's cached decls (eval._fn_decls) need not re-scan the
     body to find them."""
-    for name in bound_names:
-        if name in decls and interp.assigned(name):
-            val = interp.lval(name)
+    for item in bound_names:
+        # An entry may be (binding-key, pname).  A #DECL names its variables by
+        # PNAME, but the local CELL is keyed by the atom's identity (env._lkey),
+        # so the two halves are no longer the same string: looking the binding up
+        # by pname found nothing and the check silently passed -- which is how
+        # <FILE-ASSEMBLE FOO> stopped raising the era's TYPE-MISMATCH.
+        key, name = item if isinstance(item, tuple) else (item, item)
+        if name in decls and interp.assigned(key):
+            val = interp.lval(key)
             if not matches(interp, val, decls[name]):
                 raise type_mismatch(T.Atom(name), decls[name], val, "EVAL")

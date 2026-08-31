@@ -1209,6 +1209,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         interp._opaque += 1
         _opa = True
     act = Activation(getattr(fn, "actname", None))
+    act._actatom = getattr(fn, "actatom", None)
 
     # Positional argument items as (kind, payload): "raw" = an unevaluated form
     # (from the FORM path), "val" = an already-evaluated value (from APPLY/MAPF,
@@ -1241,7 +1242,8 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         # defaults evaluate at bind time and see the earlier parameters.
         binds = []  # (name, "val" value | "default" form)
         if act.name:  # <DEFINE F ACT (..) ..> activation
-            binds.append((act.name, "val", _act_obj(act)))
+            _aa = getattr(act, "_actatom", None)
+            binds.append((_aa if _aa is not None else act.name, "val", _act_obj(act)))
         mode = "required"
         saw_call = False
         ai = 0
@@ -1260,7 +1262,7 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                         if cf is None:
                             head = getattr(fn, "_defname", None) or T.Atom("APPLY")
                             cf = T.Form([head] + list(args))
-                        binds.append((params[i].name, "val", cf))
+                        binds.append((params[i], "val", cf))
                         i += 1
                     saw_call = True
                     mode = "required"
@@ -1268,13 +1270,13 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                     # 9.7: bind the ENVIRONMENT that existed at call time (before any
                     # of this FUNCTION's own binding), for <EVAL form E> / <LVAL a E>
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        binds.append((params[i].name, "val", _env_obj(interp)))
+                        binds.append((params[i], "val", _env_obj(interp)))
                         i += 1
                     mode = "required"
                 elif m == "NAME":
                     # next param names the activation (9.8)
                     if i < len(params) and isinstance(params[i], T.Atom):
-                        binds.append((params[i].name, "val", _act_obj(act)))
+                        binds.append((params[i], "val", _act_obj(act)))
                         i += 1
                     mode = "required"
                 else:
@@ -1344,12 +1346,14 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
                 if kind == "default"
                 else pay
             )
-            bound.append((name, interp.bind(name, v)))
+            bound.append((name, interp.bind(name, v, frame=act)))
         # 10.1.2: a bare AGAIN/RETURN reaches only a PROG/REPEAT "within the
         # current function": the era's binder leaves LPROG\ !-INTERRUPTS
         # unassigned for the body (the 55: <ASSIGNED? LPROG\ !-INTERRUPTS>
         # inside a FUNCTION called from a PROG is #FALSE)
-        bound.append(("LPROG ", interp.bind("LPROG ", UNASSIGNED)))
+        from .subrs.control import LPROG as _LPROG
+
+        bound.append((_LPROG, interp.bind(_LPROG, UNASSIGNED, frame=act)))
 
         act.funct = getattr(fn, "_defname", None)  # (the DEFINEd name)
         act.args = T.Vector(argvals).chtype("TUPLE")
@@ -1383,7 +1387,11 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
             # FUNCTION actually declares something.
             fn_decls = _fn_decls(fn, body)
             if fn_decls:
-                _decl.check_args_parsed(interp, fn_decls, [nm for nm, _ in bound])
+                # `bound` now carries ATOMs for parameters (env._lkey wants the
+                # identity); a #DECL names its variables by PNAME, so match on that
+                _decl.check_args_parsed(
+                    interp, fn_decls, [(nm, getattr(nm, "name", nm)) for nm, _ in bound]
+                )
             interp._decl_stack.append(fn_decls)
             act._decls = fn_decls  # binder's #DECL (SPECIAL-CHECK, 14.7.2)
             pushed_decl = True
@@ -1535,13 +1543,17 @@ def _apply_macro(interp, mac, raw_args, call_form=None):
 
 
 def _param_parts(p):
-    """Return (name, default_or_None, quoted_bool) for a FUNCTION parameter.
+    """Return (ATOM, default_or_None, quoted_bool) for a FUNCTION parameter.
+
+    The ATOM, not its PNAME: env._lkey keys a local cell by the atom's
+    QUALIFIED name, so a parameter interned on a package oblist must bind
+    under that identity or the body's own `.X` reads a different cell.
 
     One .items per structure looked at: the old shape rebuilt p.items up to
     six times for a quoted parameter (66k calls per era-compiler load).
     """
     if type(p) is T.Atom:
-        return p.name, None, False
+        return p, None, False
     if type(p) is T.Form:  # 'X  ->  <QUOTE X>
         it = p.items
         if (
@@ -1550,14 +1562,14 @@ def _param_parts(p):
             and it[0].name == "QUOTE"
             and isinstance(it[1], T.Atom)
         ):
-            return it[1].name, None, True
+            return it[1], None, True
     if isinstance(p, T._Seq):  # (ATOM default) or ('ATOM default)
         it = p.items
         if it:
             head = it[0]
             default = it[1] if len(it) > 1 else None
             if isinstance(head, T.Atom):
-                return head.name, default, False
+                return head, default, False
             if isinstance(head, T.Form):
                 hit = head.items
                 if (
@@ -1566,7 +1578,7 @@ def _param_parts(p):
                     and hit[0].name == "QUOTE"
                     and isinstance(hit[1], T.Atom)
                 ):
-                    return hit[1].name, default, True  # ('NAME default)
+                    return hit[1], default, True  # ('NAME default)
     raise MDLError("unsupported FUNCTION parameter", p)
 
 

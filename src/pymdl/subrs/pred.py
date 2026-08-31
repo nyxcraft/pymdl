@@ -195,7 +195,7 @@ def s_assignedp(interp, args):
 
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            return mdl_bool(interp.assigned_in_env(a.name, t, owner=ow))
+            return mdl_bool(interp.assigned_in_env(a, t, owner=ow))
         # the second argument IS an ENVIRONMENT (or a FRAME / ACTIVATION /
         # PROCESS standing for one), and anything else is rejected rather than
         # ignored -- MDL 55 (2026-08-17): <PROG ((X 1)) <ASSIGNED? X 1.0>> is
@@ -204,7 +204,7 @@ def s_assignedp(interp, args):
         e = MDLError("SECOND-ARG-WRONG-TYPE", T.Atom("ASSIGNED?"))
         e._era_args = [T.Atom("SECOND-ARG-WRONG-TYPE", "ERRORS"), T.Atom("ASSIGNED?")]
         raise e
-    return mdl_bool(interp.assigned(a.name))
+    return mdl_bool(interp.assigned(a))
 
 
 @subr("GASSIGNED?")

@@ -749,7 +749,7 @@ class _Gen:
             raise Unsupported("LVAL of a non-ATOM")
         nm = rest[0].name
         if self.is_special(nm):
-            return "_lvfree(interp, %r)" % nm
+            return "_lvfree(interp, %r, %r)" % (nm, rest[0].oblist)
         py = self.lookup(nm)
         if py is None:
             # A FREE reference -- a variable this function does not bind.  There
@@ -769,7 +769,7 @@ class _Gen:
             # .OUTCHAN, .FAMILY ...), against 4 in Zork: the library is written
             # to be compiled and uses SPECIAL variables, Zork is not and does
             # not.
-            return "_lvfree(interp, %r)" % nm
+            return "_lvfree(interp, %r, %r)" % (nm, rest[0].oblist)
         if py in self.unassignable:
             return "_ckasn(interp, %s, %r)" % (py, nm)
         return py
@@ -1002,12 +1002,12 @@ class _Gen:
         if (self.is_special(rest[0].name) or py is None) and free_pat is not None:
             v = "_decl_set(interp, %s, %r, %s)" % (self.k(free_pat), rest[0].name, v)
         if self.is_special(rest[0].name):
-            return "_setfree(interp, %r, %s)" % (rest[0].name, v)
+            return "_setfree(interp, %r, %s, %r)" % (rest[0].name, v, rest[0].oblist)
         if py is None:
             # the same rule as a free LVAL: assign the dynamic binding, through
             # the SUBR so the #DECL check, SPECIAL-CHECK and the era's own
             # error banners all apply
-            return "_setfree(interp, %r, %s)" % (rest[0].name, v)
+            return "_setfree(interp, %r, %s, %r)" % (rest[0].name, v, rest[0].oblist)
         pat = self.decl_for(rest[0].name)
         if pat is not None:
             # 14.7.1: with DECL checking on, a <SET> is checked against the
@@ -1205,7 +1205,13 @@ class _Gen:
 
 
 def _pyname(mdl_name):
-    """An MDL ATOM pname as a Python identifier fragment."""
+    """An MDL ATOM pname as a Python identifier fragment.
+
+    Accepts the ATOM as well as its pname: eval._param_parts hands back the
+    ATOM now (its OBLIST is part of its identity -- see env._lkey), and the
+    generated Python only ever wanted the spelling.
+    """
+    mdl_name = getattr(mdl_name, "name", mdl_name)
     return "".join(c if c.isalnum() else "_" for c in mdl_name)
 
 
@@ -1222,6 +1228,11 @@ class _ArgSpec:
     def __init__(self):
         self.required, self.optional, self.aux = [], [], []
         self.tuple_name = None  # "TUPLE": the rest, as a TUPLE
+        # pname -> the key its LOCAL cell lives under (env._lkey).  The
+        # compiler works in pnames because they become Python identifiers,
+        # but a SPECIAL is bound on the INTERPRETER's stack and has to land
+        # in the cell the interpreter reads: `LIFE!-IMAPA`, not `LIFE`.
+        self.keys = {}
 
     @property
     def names(self):
@@ -1292,6 +1303,18 @@ def _params(arglist):
             name, default, quoted = _param_parts(a)
         except MDLError:
             raise Unsupported("parameter of type %s" % _typename(a))
+        # _param_parts hands back the ATOM (its oblist is part of its identity,
+        # env._lkey); the compiler works in PNAMES -- they become Python
+        # identifiers and dict keys here.  KNOWN GAP: a SPECIAL bound by
+        # compiled code therefore keys on the bare pname, so compiled code
+        # inside a PACKAGE would bind a different cell from the one the
+        # interpreter reads -- so the KEY is recorded here, while the ATOM is
+        # still in hand, and the SPECIAL bind emits it (see _pushb below).
+        from .env import _lkey
+
+        _key = _lkey(name)
+        name = getattr(name, "name", name)
+        spec.keys[name] = _key
         if quoted:
             raise Unsupported("a QUOTEd parameter")
         if default is not None and _is_tuple_init(default):
@@ -1420,7 +1443,9 @@ def python_source(interp, fn, name="PYCOMP"):
     # initialiser still reads the ones to its left as plain locals.
     specials = [n for n in spec.names if _is_special(decls.get(n))]
     for n in specials:
-        g.emit(1, "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(n), n, _pyname(n)))
+        g.emit(
+            1, "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(n), spec.keys.get(n, n), _pyname(n))
+        )
         g.special_scopes[0].add(n)
     if decls:
         # every BOUND name is checked, not just the arguments -- decl.check_args
@@ -1451,7 +1476,7 @@ def python_source(interp, fn, name="PYCOMP"):
             g.emit(2, "_act.dead = True")
             g.emit(2, "interp._tuple_sp = _tsp")
         for n in reversed(specials):  # unwind in reverse binding order
-            g.emit(2, "_popb(interp, %r, _b_%s)" % (n, _pyname(n)))
+            g.emit(2, "_popb(interp, %r, _b_%s)" % (spec.keys.get(n, n), _pyname(n)))
     src = "def _compiled(interp, args):\n" + "\n".join(g.lines) + "\n"
     return Source(src, g.consts, params, decls, g.decl_tables, getattr(g, "arity", None))
 
@@ -1561,21 +1586,28 @@ def _lvatom(interp, atom):
     return s_lval(interp, [atom])
 
 
-def _lvfree(interp, name):
-    """Read a FREE variable -- one this compiled function does not bind -- from
+def _lvfree(interp, name, oblist=None):
+    r"""Read a FREE variable -- one this compiled function does not bind -- from
     the interpreter's binding stack, through the SUBR so the ch21.8.9 READ
-    monitor and the era's UNBOUND/UNASSIGNED banners are the interpreter's."""
+    monitor and the era's UNBOUND/UNASSIGNED banners are the interpreter's.
+
+    The OBLIST rides along because it is part of the atom's IDENTITY
+    (env._lkey): rebuilding the atom bare read a different variable, which is
+    how compiled FRAMES missed the `LERR\ !-INTERRUPTS` that interpreted
+    FRAMESP had just bound for it.  The default keeps recipes compiled before
+    this change loadable."""
     from .subrs.control import s_lval
 
-    return s_lval(interp, [T.Atom(name)])
+    return s_lval(interp, [T.Atom(name, oblist)])
 
 
-def _setfree(interp, name, val):
+def _setfree(interp, name, val, oblist=None):
     """Assign a FREE variable, through the SUBR so the active #DECL, the
-    SPECIAL-CHECK path and the error banners are all the interpreter's."""
+    SPECIAL-CHECK path and the error banners are all the interpreter's.
+    The OBLIST is the atom's identity -- see _lvfree."""
     from .subrs.control import s_set
 
-    return s_set(interp, [T.Atom(name), val])
+    return s_set(interp, [T.Atom(name, oblist), val])
 
 
 def _gvatom(interp, atom):

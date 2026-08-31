@@ -3423,12 +3423,16 @@ def test_ch15_oblist_surgery_and_trailers():
     ev("<PRIN1 GRITCH-X!-BAZ2>")
     assert buf.getvalue() == "GRITCH-X!-BAZ2"  # not on the toplevel path
     ev("<BLOCK (<MOBLIST BAZ2> <ROOT>)>")
-    ip.out = buf = _io.StringIO()
-    # inside the block the trailer name BAZ2 is NOT on the path (15.3, and
-    # the manual's own INCO warning: "trailer notation ... will not work
-    # within the current BLOCK"), so name the atom by its saved value
-    ev("<PRIN1 .NEW>")
-    assert buf.getvalue() == "GRITCH-X"  # BAZ2 first on path: bare
+    # Inside this block the path is (BAZ2 ROOT) -- INITIAL is NOT on it, so the
+    # NAME `NEW` read here is not the top-level NEW at all: it is interned fresh
+    # in BAZ2 and has no LVAL.  MDL 55, asked for exactly this sequence
+    # (2026-08-30), answers
+    #     *ERROR* UNBOUND-VARIABLE NEW LVAL
+    # and its OBLIST dump shows (NEW) sitting in BAZ2.  This test used to assert
+    # that `<PRIN1 .NEW>` printed GRITCH-X, which pymdl managed only because it
+    # keyed every local cell by bare PNAME and so had one NEW; the era has two.
+    with pytest.raises(MDLError):
+        ev("<PRIN1 .NEW>")
     ev("<ENDBLOCK>")
 
 

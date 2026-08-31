@@ -240,14 +240,49 @@ class Activation(Frame):
     their ``body`` (GO/TAG, ch10.4); ``dead`` marks a frame whose call has
     returned (TAGs/ACTIVATIONs/FRAMEs into it go illegal)."""
 
-    __slots__ = ("name", "is_prog", "body", "_decls")
+    # `_actatom` is the activation ATOM behind `name`: `name` stays a string
+    # for display and FRAME reporting, while the binding key needs the oblist
+    # (an activation named inside a PACKAGE binds .FL!-IPKG, not plain FL).
+    __slots__ = ("name", "is_prog", "body", "_decls", "_actatom")
 
     def __init__(self, name=None):
+        self._actatom = None
         Frame.__init__(self)
         self.name = name
         self.is_prog = False
         self.body = None
         self._decls = None  # the call's parsed #DECL (SPECIAL-CHECK, 14.7.2)
+
+
+def _lkey(x):
+    """The dict key for an ATOM's LOCAL value cell -- its QUALIFIED name.
+
+    MDL gives every ATOM its own value cell, and two atoms sharing a PNAME on
+    different OBLISTs are different atoms.  MDL 55, measured 2026-08-30:
+
+        <SET FOO 1> <SET FOO!-INTERRUPTS 2>   .FOO 1   .FOO!-INTERRUPTS 2
+        <BLOCK (,OB <ROOT>)> <SET ZZ 5> <ENDBLOCK>
+                                              .ZZ  UNBOUND-VARIABLE
+                                              .ZZ!-TESTOB 5
+
+    The key is "FOO" for an atom read without a trailer and "FOO!-INTERRUPTS"
+    for one interned on INTERRUPTS.  Keeping it a STRING -- rather than the
+    (name, oblist) pair `gvals` uses -- is what makes this contained: `lvals`,
+    `lval_frames`, `lval_ids`, the owner stacks, every snapshot deep-copied for
+    SAVE/RESTORE and PROCESS, mdlsave's `interp.lvals.get("OBLIST")` and the
+    ch21 monitors all keep working on string keys and are untouched.
+
+    A bare string keys as itself, so interpreter-internal callers that bind a
+    literal name (all default-oblist atoms) are unaffected.  A caller that HAS
+    the atom must pass the ATOM -- passing `a.name` is what threw the identity
+    away.  Whatever is handed to bind() must also be handed to unbind() and to
+    the read; `_lkey` normalises both, so recording `_lkey(atom)` in a caller's
+    own undo list is the safe idiom.
+    """
+    ob = getattr(x, "oblist", None)
+    if ob is None:
+        return getattr(x, "name", x)
+    return "%s!-%s" % (x.name, ob)
 
 
 class Interpreter:
@@ -761,80 +796,49 @@ class Interpreter:
         return e
 
     def lval(self, name: str) -> T.Object:
-        """The local value of *name*.
+        """The local value of *name* -- an ATOM, or a string that is a cell KEY.
 
-        KEYED BY NAME, WHERE THE ERA KEYS BY ATOM IDENTITY.  `gvals` are
-        (name, oblist) pairs and match MDL 55; `lvals` is a dict of bare-name
-        stacks, so FOO and FOO!-INTERRUPTS -- two different ATOMs on the 55 --
-        share one local value cell.  Measured 2026-08-30: after <SET FOO 1>
-        and <SET FOO!-INTERRUPTS 2>, the era answers .FOO 1 and
-        .FOO!-INTERRUPTS 2; here both answer 2, so a bare read can return the
-        other atom's value, and a name bound only under the other oblist reads
-        as bound where the era says UNBOUND-VARIABLE.
-        (tests/test_control_bindings.py holds the era's answers as a strict
-        xfail; era-code exposure is nil -- 0 sites in 109 vendored files.)
+        KEYED BY ATOM IDENTITY, matching MDL: two atoms sharing a PNAME on
+        different OBLISTs are different variables, with different value cells.
+        `_lkey` maps an atom to its cell's key (the QUALIFIED name --
+        "FOO", "FOO!-INTERRUPTS"); `gvals` uses (name, oblist) pairs for the
+        same distinction.  Confirmed against MDL 55 five separate ways
+        (2026-08-30/31), each the opposite of what the old bare-PNAME keying
+        answered:
 
-        THE ERA GETS THIS RIGHT, and the same probe shows it across a BLOCK.
-        MDL 55, after <BLOCK (,OB <ROOT>)> <SET ZZ 5> <ENDBLOCK>:
+          <SET FOO 1> <SET FOO!-INTERRUPTS 2>  ->  .FOO 1, .FOO!-INTERRUPTS 2
+          <BLOCK (,OB <ROOT>)> <SET ZZ 5> <ENDBLOCK>
+                                -> .ZZ UNBOUND-VARIABLE, .ZZ!-TESTOB 5
+          a package's non-ENTRY name is package-PRIVATE (UNBOUND-VARIABLE
+                                SECRET!-IPB across <USE>)
+          a <SPECIAL> DECL does not change which atom a read resolves to
+          an inner binding is invisible to <EVAL form env> in a live outer
+                                ENVIRONMENT (the `fs > eval_start` rule)
 
-            .ZZ          *ERROR* UNBOUND-VARIABLE ZZ LVAL     (we answer 5)
-            .ZZ!-TESTOB  5                                    (we answer 5)
+        RULES THAT KEEP IT WORKING, each bought with a real miss (the arc is
+        commits 0b6a5c6..HEAD on what was the lval-identity branch, 169
+        failures worked to zero):
 
-        Leaving the block, bare ZZ is a DIFFERENT atom and is unbound, while
-        the qualified one still holds its value.  We conflate them.
-
-        ATTEMPTED AND REVERTED, 2026-08-30: keying the cell by the atom's
-        QUALIFIED name ("FOO", "FOO!-INTERRUPTS") -- a string, so snapshots and
-        monitors stay untouched -- made every measured row match, and broke 169
-        tests.  MY FIRST DIAGNOSIS OF THAT WAS WRONG, and is corrected here: I
-        wrote that `Atom.oblist` is not a stable identity, but a package's
-        parameter atom and its body reference DO agree (both ITESTPKG for
-        <PACKAGE "TESTPKG"> <DEFINE FOO (X) <+ .X 1>>), so identity keying is
-        sound for the code that failed.  Instrumenting the misses in a
-        throwaway worktree splits them in two:
-
-          FL!-IPKG missing while FL is bound -- a BINDER not yet converted to
-            pass its atom.  Ordinary incompleteness; the closure captures, the
-            PROG/REPEAT list and LPROG were three such, and there are more.
-          20X!-ILIB missing while 20X!-ILIB IS a key in lvals -- the cell
-            exists and the lookup still fails, so this one is about
-            ENVIRONMENT-threshold visibility (_env_index), not about keys.
-            Conflation hid it: one merged stack always had a visible top.
-
-        CARRIED FURTHER, 2026-08-30, and parked with the map drawn.  Converting
-        the binders is DONE and it works: SET/LVAL/VALUE, ASSIGNED?/BOUND?, the
-        FUNCTION parameter binder (eval._param_parts hands back the ATOM), the
-        PROG/REPEAT binding list, BOTH closure-capture branches (the GVAL branch
-        replays as a LOCAL, so it needs the key too), the activation name (an
-        `_actatom` slot beside `name`, which stays a string for FRAME display),
-        LERR and LPROG.  With those, `tools/build_mdllib.py` runs clean.
-
-        What remains is three separable jobs, not one:
-
-          1. pycomp.  Its codegen consumed the parameter name as a str
-             (`_pyname` iterates it) and binds by that name, so compiled code
-             and the interpreter now key differently -- ~50 of the failures,
-             all mechanical.
-          2. DECL enforcement, SPECIAL-CHECK (14.7.2) and mudbug's FRAMES walk
-             read the same names, and want checking one at a time.
-          3. The ENVIRONMENT threshold rule in `_env_index`.  `eval_start` is
-             captured BEFORE the eval (control.py's `_now_seq()`), so `fs >
-             eval_start` is right as written and relaxing it to `>=` is a mask,
-             not a fix -- it makes the build pass, which is exactly why it is
-             tempting.  Under conflation the binding landed one frame deeper;
-             why it now lands ON the eval frame is the open question, and it
-             wants an era measurement rather than an inequality tweak.
-
-        Count, for whoever picks this up: 169 failures at the first attempt,
-        125 after the binder conversion and the `>=` diagnostic.  The fix is
-        real and reachable; it is a multi-round arc, not an afternoon.
-
-        The live consequence is for pymdl's OWN internals, not era code: bind
-        an interpreter atom that lives on a non-default oblist under its FULL
-        era name, or name-keying will make the wrong spelling resolve.  That is
-        what went wrong with LERR (era name "LERR ", trailing space, on
-        INTERRUPTS), bound here as "LERR" until it was measured.
+        * A caller that HAS the atom passes the ATOM.  Passing `a.name` throws
+          the identity away; that was the whole old bug.
+        * An interpreter-internal use of a non-default-oblist atom -- bind OR
+          read -- must use the full era name: LERR/LPROG/LMAP are `"LERR "`
+          etc. ON INTERRUPTS, and _top_frame probes that key first.
+        * bind() takes `frame=` for a binding made BEFORE its owner's frame is
+          pushed: FUNCTION parameters are bound before the Activation goes on
+          the stack, and attributing them to the caller made them invisible to
+          <EVAL form env> in the body.
+        * Compiled code must land in the interpreter's cell: pycomp's
+          _pushb/_popb emit the qualified key and _lvfree/_setfree carry the
+          oblist.  A #DECL names variables by PNAME, so decl checks take
+          (key, pname) pairs.
+        * Anything that builds MDL objects WITHOUT an interpreter gets
+          uninterned atoms -- different variables.  Three harnesses leaned on
+          the old conflation exactly this way (read forms with no interp, or
+          asserted the conflated answer); the fix is Reader(text, interp),
+          never a wider key.
         """
+        name = _lkey(name)
         if self._env_ctx:  # inside <EVAL form env>
             t, es, ow = self._env_ctx[-1]
             i = self._env_index(name, t, es, owner=ow)
@@ -861,6 +865,7 @@ class Interpreter:
         read the atom's live value cell -- compiled SYMANA's PROGCHK asked
         <ASSIGNED? PNOD> with the binding up and got NO because a suspended
         interp evaluation's env threshold filtered it out."""
+        name = _lkey(name)
         stk = self.lvals.get(name)
         if self._multiproc:
             i = self._proc_index(name, self._cur_proc())
@@ -869,6 +874,7 @@ class Interpreter:
 
     def lval_dynamic(self, name: str) -> T.Object:
         """CILVAL's read: the current dynamic binding, _env_ctx ignored."""
+        name = _lkey(name)
         stk = self.lvals.get(name)
         if self._multiproc:
             i = self._proc_index(name, self._cur_proc())
@@ -880,6 +886,7 @@ class Interpreter:
         return stk[-1]
 
     def assigned(self, name: str) -> bool:
+        name = _lkey(name)
         # bound AND has a value: an "AUX"/"OPTIONAL" var with no default is bound
         # but UNASSIGNED, so <ASSIGNED? X> is false until it is SET (ch.5/9).
         if self._env_ctx:
@@ -894,12 +901,14 @@ class Interpreter:
 
     # env-arg variants (<LVAL a E>, <SET a v E>, ...): threshold-only resolution.
     def lval_in_env(self, name, threshold, owner=ANY_OWNER):
+        name = _lkey(name)
         i = self._env_index(name, threshold, owner=owner)
         if i < 0 or self.lvals[name][i] is UNASSIGNED:
             raise self._no_lval(name, i >= 0)
         return self.lvals[name][i]
 
     def set_in_env(self, name, value, threshold, owner=ANY_OWNER):
+        name = _lkey(name)
         i = self._env_index(name, threshold, owner=owner)
         if i < 0:
             if self._multiproc and owner is not ANY_OWNER:
@@ -915,18 +924,22 @@ class Interpreter:
         return value
 
     def assigned_in_env(self, name, threshold, owner=ANY_OWNER):
+        name = _lkey(name)
         i = self._env_index(name, threshold, owner=owner)
         return i >= 0 and self.lvals[name][i] is not UNASSIGNED
 
     def bound_in_env(self, name, threshold, owner=ANY_OWNER):
+        name = _lkey(name)
         return self._env_index(name, threshold, owner=owner) >= 0
 
     def unbind_in_env(self, name, threshold, owner=ANY_OWNER):
+        name = _lkey(name)
         i = self._env_index(name, threshold, owner=owner)
         if i >= 0:
             self.lvals[name][i] = UNASSIGNED
 
     def set_lval(self, name: str, value: T.Object) -> T.Object:
+        name = _lkey(name)
         stk = self.lvals.get(name)
         if stk:
             if self._multiproc:
@@ -948,7 +961,7 @@ class Interpreter:
             self.lval_ids[name] = [None]
         return value
 
-    def bind(self, name: str, value: T.Object):
+    def bind(self, name: str, value: T.Object, frame=None):
         """Push a binding; returns an id for PRECISE unbinding.  The era
         keeps interpreter bindings and compiled SPECBINDs on separate
         stacks, so a CLOSURE's capture-unbind can never take a SPECBIND
@@ -956,10 +969,21 @@ class Interpreter:
         unbind by NAME pops whatever is newest -- which took the
         machine's PNOD binding out from under SYMANA's PROGCHK.  Callers
         that interleave with machine bindings unbind by id instead."""
+        name = _lkey(name)
         stk = self.lvals.setdefault(name, [])
         stk.append(value)
-        frames = self.__dict__.get("_frames")
-        self.lval_frames.setdefault(name, []).append(frames[-1] if frames else None)
+        # `frame` names the frame this binding BELONGS to.  A FUNCTION binds its
+        # parameters BEFORE its own Activation is pushed (values are computed
+        # with no pushes, then bound in order), so `frames[-1]` is the CALLER's
+        # frame and the binding reads as older than the application that owns
+        # it -- which makes it invisible to <EVAL form env> inside the body,
+        # since _env_index asks whether it was made during the evaluation.
+        # Conflated per-pname stacks hid that: some other binding of the same
+        # name satisfied the test.  Callers that know the owner pass it.
+        if frame is None:
+            frames = self.__dict__.get("_frames")
+            frame = frames[-1] if frames else None
+        self.lval_frames.setdefault(name, []).append(frame)
         self._push_owner(name, self._cur_proc())
         bid = self._bind_seq = self.__dict__.get("_bind_seq", 0) + 1
         self._push_lval_id(name, len(stk), bid)
@@ -975,6 +999,7 @@ class Interpreter:
         ids.append(bid)
 
     def unbind(self, name: str, bid=None) -> None:
+        name = _lkey(name)
         stk = self.lvals.get(name)
         if not stk:
             return

@@ -210,8 +210,8 @@ def _error_level(interp, args, is_error, unattended=None):
     # not reach its own error frame.  RESIDUAL: pymdl's LVALs are keyed by NAME,
     # so `.LERR\ ` (the same name on the default oblist) still resolves here
     # where the era, keying by atom IDENTITY, leaves it unbound.
-    iob.table.setdefault("LERR ", T.Atom("LERR ", "INTERRUPTS"))
-    interp.bind("LERR ", _frame_obj(act))
+    _lerr = iob.table.setdefault("LERR ", T.Atom("LERR ", "INTERRUPTS"))
+    interp.bind(_lerr, _frame_obj(act))
     try:
         while True:
             try:
@@ -241,7 +241,7 @@ def _error_level(interp, args, is_error, unattended=None):
                     return e.value
                 raise
     finally:
-        interp.unbind("LERR ")
+        interp.unbind(T.Atom("LERR ", "INTERRUPTS"))
         for nm, bid in reversed(rebound):
             interp.unbind(nm, bid)
         if errs and errs[-1] is act:

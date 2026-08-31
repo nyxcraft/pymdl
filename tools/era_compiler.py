@@ -458,6 +458,24 @@ def stage(root):
             missing.append(module)
             continue
         body = open(path, encoding="latin-1", errors="replace").read()
+        if module == "symana" and "<ENTRY LIFE " not in body:
+            # LIFE is missing from SYMANA's ENTRY list, and the omission is the
+            # source tree's own latent bug: mapana.mud (a DIFFERENT package that
+            # <USE "SYMANA">) reads .LIFE as a caller-bound SPECIAL in six
+            # places, and every OTHER cross-file SPECIAL it reads that way --
+            # TMPS HTMPS STMPS SHTMPS -- IS in the ENTRY list.  A non-ENTRY name
+            # is package-private on the era (MDL 55, measured 2026-08-31:
+            # <USE "PB"> then reading PB's internal SECRET is UNBOUND-VARIABLE
+            # SECRET!-IPB), so loaded from source through PACKAGE this pair
+            # cannot work -- on the era any more than here.  MIT never loaded it
+            # that way: their built compiler is fbins whose preamble has NO
+            # <PACKAGE> at all (mapana.fbin opens <PCODE "1NMAPAN"> <SETG
+            # MAPPER-AN ...>) and whose reference vector spells LIFE BARE, so
+            # their build flattened the packages and had one LIFE by default.
+            # Adding LIFE to the ENTRY list is the package-system spelling of
+            # the sharing their binaries got for free -- staged copy only, the
+            # vendored corpus is untouched (same precedent as REBUILD/spcgen).
+            body = body.replace("<ENTRY ANA EANA", "<ENTRY LIFE ANA EANA", 1)
         decl = re.search(r'<PACKAGE\s+"([A-Z0-9-]+)"', body)
         names = {module}
         if decl:

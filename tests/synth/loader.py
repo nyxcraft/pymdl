@@ -15,8 +15,9 @@ import tempfile
 
 import pymdl
 from pymdl import eval as _ev
-from pymdl import read
+from pymdl import read  # noqa: F401  (kept for callers below)
 from pymdl.env import MDLError
+from pymdl.reader import Reader
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
 UNITS = ("defs.mud", "world.mud", "verbs.mud")
@@ -42,7 +43,7 @@ def load_world(interp=None, *, verbose=False):
     from pymdl.mudbug import load_tool
 
     load_tool(interp, "CODING")
-    _ev.evaluate(interp, read('<USE "CODING">'))
+    _ev.evaluate(interp, Reader('<USE "CODING">', interp).read())
     # coding.mud declares (MESS-CHAN) <OR CHANNEL FALSE> and defaults it to
     # the STRING "TTY:", which fails its own DECL; the other three are read
     # as LVALs by ASSEMBLE's AUX list.  The same four the era's standalone
@@ -53,11 +54,14 @@ def load_world(interp=None, *, verbose=False):
         "<SET MAKE-SYM-TABLE <>>",
         "<SET GLUE <>>",
     ):
-        _ev.evaluate(interp, read(form))
-    _ev.evaluate(interp, read('<FILE-ASSEMBLE "SPEAK 3" "SPEAK NBIN" T>'))
-    _ev.evaluate(interp, read('<FLOAD "SPEAK NBIN">'))
+        _ev.evaluate(interp, Reader(form, interp).read())
+    _ev.evaluate(interp, Reader('<FILE-ASSEMBLE "SPEAK 3" "SPEAK NBIN" T>', interp).read())
+    _ev.evaluate(interp, Reader('<FLOAD "SPEAK NBIN">', interp).read())
     for unit in UNITS:
-        _ev.evaluate(interp, read('<FLOAD "%s">' % unit.replace(".mud", " MUD").upper()))
+        _ev.evaluate(
+            interp,
+            Reader('<FLOAD "%s">' % unit.replace(".mud", " MUD").upper(), interp).read(),
+        )
     return interp
 
 
@@ -69,9 +73,9 @@ def play(commands, interp=None, out=None):
         out = io.StringIO()
     interp.out = out
     interp.input_lines = list(commands)
-    _ev.evaluate(interp, read("<START>"))
+    _ev.evaluate(interp, Reader("<START>", interp).read())
     try:
-        _ev.evaluate(interp, read("<RDCOM>"))
+        _ev.evaluate(interp, Reader("<RDCOM>", interp).read())
     except SystemExit:
         pass
     except MDLError as e:

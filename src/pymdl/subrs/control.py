@@ -19,6 +19,7 @@ from ..env import (
     MDLError,
     ReturnTransfer,
     Unbound,
+    _lkey,
 )
 from .registry import fsubr, subr
 
@@ -270,10 +271,12 @@ def s_closure(interp, args):
     for a in args[1:]:
         if not isinstance(a, T.Atom):
             continue
-        if interp.assigned(a.name):
-            captures.append((a.name, interp.lval(a.name)))
+        if interp.assigned(a):
+            captures.append((_lkey(a), interp.lval(a)))
         elif interp.gassigned(a.name, a.oblist):
-            captures.append((a.name, interp.gval(a.name, a.oblist)))
+            # applying a CLOSURE rebinds this as a LOCAL, so it is recorded
+            # under the key the body will read, not the bare pname
+            captures.append((_lkey(a), interp.gval(a.name, a.oblist)))
         else:
             # the era builds the pair list with MCALL 1,VALUE per atom at
             # CONSTRUCTION (eval.mcr111:4067 CLOLP) -- an unbound atom
@@ -288,22 +291,30 @@ def _make_function(parts):
     MDL allows <DEFINE NAME ACT (ARGS) BODY> / <FUNCTION ACT (ARGS) BODY>."""
     parts = list(parts)
     actname = None
+    actatom = None
     if parts and isinstance(parts[0], T.Atom):
+        actatom = parts[0]
         actname = parts[0].name
         parts = parts[1:]
     fn = T.Function(parts)
     fn.actname = actname
+    fn.actatom = actatom
     return fn
 
 
-LPROG = "LPROG "  # the PNAME of LPROG\ !-INTERRUPTS (10.1.2)
-LMAP = "LMAP "  # the PNAME of LMAP\ !-INTERRUPTS (10.3.3)
+LPROG = _lkey(T.Atom("LPROG ", "INTERRUPTS"))  # the era's LPROG\ !-INTERRUPTS (10.1.2)
+# The KEY of the era's LMAP\ !-INTERRUPTS (10.3.3): pname "LMAP " (trailing
+# space) on INTERRUPTS.  Same shape as LERR and LPROG -- binding the bare
+# pname would put the era's own spelling out of reach under identity keying.
+LMAP = _lkey(T.Atom("LMAP ", "INTERRUPTS"))
 
 
 def _run_prog(interp, forms, loop, bind_lprog=True):
     idx = 0
     actname = None
+    actatom = None
     if forms and isinstance(forms[0], T.Atom):
+        actatom = forms[0]
         actname = forms[0].name
         idx = 1
     if idx >= len(forms) or not isinstance(forms[idx], T._Seq):
@@ -328,16 +339,17 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
-                bound.append((b.name, interp.bind(b.name, T.False_())))
+                bound.append((_lkey(b), interp.bind(b, T.False_())))
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 # a PROG/REPEAT binding list is an AUX list (ch10), so a
                 # top-level <TUPLE ...>/<ITUPLE ...> initialiser builds here
                 init = _ev._eval_param_init(interp, b.items[1]) if len(b.items) > 1 else T.False_()
-                bound.append((b.items[0].name, interp.bind(b.items[0].name, init)))
+                bound.append((_lkey(b.items[0]), interp.bind(b.items[0], init)))
             else:
                 raise MDLError("bad PROG binding", b)
         if actname:
-            bound.append((actname, interp.bind(actname, _act_atom(act))))
+            _ak = _lkey(actatom) if actatom is not None else actname
+            bound.append((_ak, interp.bind(_ak, _act_atom(act))))
         if bind_lprog:
             # 10.1.2: "the interpreter binds it to the ATOM LPROG\ !-INTERRUPTS
             # ('last PROG')" -- what a bare AGAIN/RETURN targets; BIND does not
@@ -625,12 +637,12 @@ def s_set(interp, args):
     if getattr(interp, "_wmon_lval", False):  # ch21.8.9 WRITE monitor on an LVAL
         from .interrupts import monitor_setlval
 
-        monitor_setlval(interp, a.name, val)
+        monitor_setlval(interp, _lkey(a), val)
     if len(args) > 2:  # 9.7.1: <SET atom val env>
         t, ow = _ev._env_ref(interp, args[2])
         if t is not None:
-            return interp.set_in_env(a.name, val, t, owner=ow)
-    return interp.set_lval(a.name, val)
+            return interp.set_in_env(a, val, t, owner=ow)
+    return interp.set_lval(a, val)
 
 
 @subr("EXPAND")
@@ -690,13 +702,13 @@ def s_lval(interp, args):
     if getattr(interp, "_rmon_lval", False):  # ch21.8.9 READ monitor on an LVAL
         from .interrupts import monitor_lval
 
-        monitor_lval(interp, a.name)
+        monitor_lval(interp, _lkey(a))
     if len(args) > 1:  # 9.7.1: <LVAL atom env>
         _env_arg(interp, args, 1, "LVAL")
         t, ow = _ev._env_ref(interp, args[1])
         if t is not None:
-            return interp.lval_in_env(a.name, t, owner=ow)
-    return interp.lval(a.name)
+            return interp.lval_in_env(a, t, owner=ow)
+    return interp.lval(a)
 
 
 @subr("GVAL")
@@ -735,8 +747,8 @@ def s_value(interp, args):
         # ASSIGNED?/BOUND?/LVAL DO honour theirs (they agree on both sides),
         # so this is VALUE's own rule and not a general one.
         _env_arg(interp, args, 1, "VALUE")
-    if interp.assigned(a.name):
-        return interp.lval(a.name)
+    if interp.assigned(a):
+        return interp.lval(a)
     return interp.gval(a.name, a.oblist)
 
 
@@ -1149,7 +1161,11 @@ def _top_frame(interp):
     # error handling by SETting it (INQUIRE does: <SET LERR\ !-INTERRUPTS
     # <FRAME <FRAME <FRAME>>>> inside a PROG that rebinds it), so a live
     # binding wins over everything.
-    for nm in ("LERR ", "LERR"):
+    # The era atom is `LERR\ ` ON INTERRUPTS, so its cell keys as
+    # "LERR !-INTERRUPTS" (env._lkey) -- probing the bare pnames missed the
+    # binding FRAMESP's AUX had just made and every frame walk started at the
+    # REP's LISTEN instead.  The bare spellings stay as legacy fallbacks.
+    for nm in (_lkey(T.Atom("LERR ", "INTERRUPTS")), "LERR ", "LERR"):
         if interp.assigned(nm):
             v = interp.lval(nm)
             # a FRAME, or an ACTIVATION standing for its construct's frame

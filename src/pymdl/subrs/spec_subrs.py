@@ -13,7 +13,7 @@ import functools
 
 from .. import eval as _ev
 from .. import types as T
-from ..env import MDLError
+from ..env import MDLError, _lkey
 from ..printer import unparse
 from .registry import subr
 
@@ -95,7 +95,7 @@ def s_boundp(interp, args):
         from .interrupts import monitor_lval
 
         monitor_lval(interp, a.name, "BOUND?")
-    return _bool(bool(interp.lvals.get(a.name)))
+    return _bool(bool(interp.lvals.get(_lkey(a))))
 
 
 @subr("GBOUND?")
@@ -141,7 +141,7 @@ def s_unassign(interp, args):
             owner=getattr(args[1], "_env_process", None),
         )
         return a
-    stk = interp.lvals.get(a.name)
+    stk = interp.lvals.get(_lkey(a))
     if stk:
         # era UNASSIGN (eval.mcr111:2356 UNASIT: MOVSI A,TUNBOU / MOVEM
         # A,(B)) writes the UNBOUND sentinel INTO the binding cell -- the
@@ -936,7 +936,7 @@ def s_lloc(interp, args):
 
         if not _env_ok(args[1]):
             raise _named_err("SECOND-ARG-WRONG-TYPE", "LLOC")
-    stk = interp.lvals.get(a.name)
+    stk = interp.lvals.get(_lkey(a))
     if not stk:
         # the 55 names the ATOM: <LLOC ZZUNBOUND1> is
         # "UNBOUND-VARIABLE ZZUNBOUND1 LLOC" (2026-08-17), where pymdl left it
