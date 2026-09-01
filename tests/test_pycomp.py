@@ -957,6 +957,38 @@ def test_a_function_literal_reading_a_local_makes_it_special():
     assert ev(ip, "<IV2 '(1 2)>") == "(2 4)"
 
 
+def test_set_of_a_computed_atom_compiles():
+    """`<SET <form> v>` -- the name is computed, so the assignment is made at
+    run time.  The exact mirror of the computed LVAL (`.<form>`), which pycomp
+    had all along; the SET half was simply never written, and 6 MDLLIB
+    FUNCTIONs refused for want of it (QUOTER, MCREATE, MPOP, MREPL, CUREDIT,
+    ABUNCH).
+
+    Asked of the ERA compiler before it was built (tools/era_refusals.py,
+    probe SETCOMP): the era compiled the shape and kept the interpreted
+    answer, so this was our limitation rather than a semantic it shared.
+
+    Every case is asserted against the INTERPRETED answer of the same source,
+    error included."""
+    ip = _ip()
+    # the library's own shape: a callee assigns a variable it was handed
+    pymdl.evaluate_str("<DEFINE PSG (A) <SET .A 5>>", ip)
+    assert ev(ip, "<PROG ((QQ 0)) <PSG QQ> .QQ>") == "5"
+    ip.setg("PSG", pycomp.compile_function(ip, ip.gval("PSG"), "PSG"))
+    assert ev(ip, "<PROG ((QQ 0)) <PSG QQ> .QQ>") == "5"
+    # ch10: a SET's value is the value set
+    assert ev(ip, "<PROG ((QQ 0)) <PSG QQ>>") == "5"
+    # the name is READ EACH CALL, not frozen when the function was compiled
+    assert ev(ip, "<PROG ((M 0) (N 0)) <PSG M> <PSG N> (.M .N)>") == "(5 5)"
+    # a non-ATOM gets the interpreter's own banner, because the assignment
+    # goes through the SUBR rather than through a second copy of its checks
+    pymdl.evaluate_str("<DEFINE PB () <SET 5 1>>", ip)
+    ip.setg("PB", pycomp.compile_function(ip, ip.gval("PB"), "PB"))
+    with pytest.raises(MDLError) as e:
+        pymdl.evaluate_str("<PB>", ip)
+    assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+
+
 def test_naming_a_local_to_a_binding_subr_makes_it_special():
     """<ASSIGNED? X>, <BOUND? X>, <UNASSIGN X> and friends address a variable BY
     NAME through the interpreter's binding stacks.  A compiled local is a Python

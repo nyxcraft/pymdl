@@ -63,7 +63,13 @@ compiler can see which locals need it.  Over MDLLIB's 439 top-level DEFINEs:
     before   299 compiled (68.1%), 140 refused
     after    372 compiled (84.7%),  67 refused
 
-and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  Correctness is not argued from
+and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  (The 6 was
+not the same refusal at all -- see _closed, which reported one of its two
+reasons for both; the FUNCTION-literal bucket went to ZERO.)
+
+A third round, 378 compiled (86.1%), added the computed-atom SET -- see
+`set_`.  That one was not a semantic question either way: pycomp had the
+computed LVAL and simply lacked its mirror.  Correctness is not argued from
 that count: the whole test suite run with EVERY function compiled
 (PYMDL_PYCOMPILE_ALL, test_comprehensive_bars) stays at its bar of ZERO
 differing answers, and the three era-compiler configurations stay 14/14.
@@ -1132,6 +1138,27 @@ class _Gen:
         """<SET name value> -- an assignment when this function binds the name.
 
         Its VALUE is the value set (ch10), so the generated code keeps it."""
+        if len(rest) == 2 and not isinstance(rest[0], T.Atom):
+            # `<SET <form> v>` -- the ATOM is COMPUTED, so the assignment is
+            # made at run time.  The exact mirror of the computed LVAL just
+            # above (`.<form>` -> _lvatom), which this had been missing: the
+            # library sets a variable whose name it was handed as often as it
+            # reads one, `<SET .LATM (.GOODIE)>` in coding.mud's QUOTER,
+            # `<SET .MSATOM <CHTYPE .MSL MSTACK>>` in mend.mud, `<SET .ATM
+            # <REST .BUNCH>>` in pprint.mud -- 6 MDLLIB FUNCTIONs refused for
+            # want of the half that was never written.
+            #
+            # Asked of the era compiler before building it (tools/
+            # era_refusals.py, probe SETCOMP): it compiled the shape AND kept
+            # the interpreted answer, so this is our limitation and not a
+            # semantic the era shared.
+            #
+            # Argument order is the interpreter's: the atom form is evaluated
+            # before the value, which is what Python's own left-to-right
+            # argument evaluation gives here.
+            a = self.expr(rest[0], indent)
+            v = self.expr(rest[1], indent)
+            return "_setatom(interp, %s, %s)" % (a, v)
         if len(rest) != 2 or not isinstance(rest[0], T.Atom):
             raise Unsupported("SET of a non-ATOM")
         py = self.lookup(rest[0].name)
@@ -1795,6 +1822,16 @@ def _lvatom(interp, atom):
     return s_lval(interp, [atom])
 
 
+def _setatom(interp, atom, value):
+    """<SET <form> v> -- the ATOM is computed, so the assignment happens at run
+    time.  Mirror of `_lvatom`, and through the SUBR for the same reason: the
+    #DECL check, SPECIAL-CHECK and the era's own banners (a non-ATOM gets
+    FIRST-ARG-WRONG-TYPE) are then the interpreter's, not a second copy."""
+    from .subrs.control import s_set
+
+    return s_set(interp, [atom, value])
+
+
 def _evlit(interp, obj):
     """EVAL a literal the compiler kept as a constant (7.5's retyped
     structures).  The object is fixed at compile time; what EVALuating it does
@@ -1923,6 +1960,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_activation": _activation,
         "_decl_set": _decl_set,
         "_evlit": _evlit,
+        "_setatom": _setatom,
         "_lvfree": _lvfree,
         "_setfree": _setfree,
         "_lvatom": _lvatom,
