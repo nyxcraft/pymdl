@@ -573,7 +573,14 @@ def s_subrad(interp, args):
     o = args[0] if args else None
     nm = getattr(o, "name", None)
     if nm:
-        from .system import s_squota, s_squoze
+        # .squoze, not .system: SQUOZE/SQUOTA moved to their own module with
+        # the alphabet and this import was left behind, so every <SUBRAD> of a
+        # NAMED subr raised ImportError instead of answering.  It hid because
+        # the fallback path (an unnamed argument) works and nothing in the
+        # default suite calls it with a name -- found when it crashed five
+        # probes of tools/era_refusals.py, which reported them as the ERA
+        # refusing to compile.
+        from .squoze import s_squota, s_squoze
 
         v = s_squota(interp, [s_squoze(interp, [T.String(nm)])])
         if isinstance(v, T.Fix):

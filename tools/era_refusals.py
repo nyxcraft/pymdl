@@ -131,6 +131,33 @@ PROBES = (
         "<PU 2>",
         "call to the FSUBR UNWIND, reading a local (7: DO-DFL, INTREAD ...)",
     ),
+    # --- the RETURN/AGAIN family, all of it "control transfer to a named
+    # --- activation compiled code does not publish".  Each is cut from a real
+    # --- MDLLIB refusal, named in its note.
+    (
+        "FNACT",
+        (),
+        "<DEFINE PFA ACT (X) #DECL ((ACT) ACTIVATION (X) FIX) "
+        "<COND (<==? .X 1> <RETURN 99 .ACT>)> 5>",
+        "<PFA 1>",
+        "RETURN to THIS FUNCTION's own activation (UNLINK, MINIT, PCOMP ... 8)",
+    ),
+    (
+        "NAMEDREP",
+        (),
+        "<DEFINE PNR (N) <REPEAT UP ((I 0)) <COND (<==? .I .N> <RETURN .I .UP>)> "
+        "<SET I <+ .I 1>>>>",
+        "<PNR 3>",
+        "a NAMED <REPEAT UP (...)> and a RETURN to it (BINSRCH)",
+    ),
+    (
+        "AGAINACT",
+        (),
+        '<DEFINE PAA ACT ("AUX" (N 0)) #DECL ((ACT) ACTIVATION (N) FIX) '
+        "<SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN .ACT>)> .N>",
+        "<PAA>",
+        "AGAIN to this function's activation (SCANNER, RDR, CTRL-F-HANDLER ... 4)",
+    ),
     (
         "COMPHEAD",
         (),
@@ -251,6 +278,12 @@ def main():
         print("%-9s   interpreted %-24s era-compiled %s" % ("", interpreted, compiled))
         if mine.startswith(("REF", "BRO")):
             print("%-9s   %s" % ("", mine))
+        if not done:
+            # WHY the era produced no RSUBR, not merely that it did not.  "no"
+            # alone cannot tell a deliberate era refusal from this probe
+            # failing for an unrelated reason, and the difference is the whole
+            # verdict.
+            print("%-9s   era said: %s" % ("", result[:80]))
     print()
     by = {r[0]: r for r in rows}
     if "ADD1" in by and not (by["ADD1"][2] and by["ADD1"][3] == "SAME"):

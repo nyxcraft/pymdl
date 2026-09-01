@@ -5920,7 +5920,13 @@ class _Services:
             obj = getattr(mach, "_objects", {}).get(want)
             nm = getattr(obj, "name", None) if isinstance(obj, (T.Subr, T.Fsubr)) else None
             if nm:
-                from .subrs.system import s_squoze
+                # .subrs.squoze, not .subrs.system: SQUOZE moved modules and
+                # this reference was left behind, so ATOSQ raised ImportError
+                # instead of answering.  It is on the ERA COMPILER's own path
+                # -- CODING calls ATOSQ -- which is how five probes of
+                # tools/era_refusals.py came back "the era produced no RSUBR"
+                # when the era had produced nothing because pymdl crashed.
+                from .subrs.squoze import s_squoze
 
                 w = s_squoze(self.interp, [T.String(nm), T.Fix(0), T.Atom("T")])
                 v = getattr(w, "value", None)
