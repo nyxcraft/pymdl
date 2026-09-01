@@ -465,6 +465,235 @@ def _qlook_versions(dirpath, fn1, want):
     return os.path.join(dirpath, cands[-1 if want == ">" else 0])
 
 
+# ITS's DIRECTORY-AS-A-FILE.  Opening `.FILE. (DIR)` does not name a file on
+# disk: the file system makes it up, and the open SUCCEEDS exactly when the
+# directory exists.  It is how an era program asks "is there such a
+# directory?", and pymdl -- which serves an ITS universe -- was answering no
+# to every such question, because it resolved the name to a host path like any
+# other and found nothing there.
+#
+# VERIFIED FROM ITS SOURCE, not from description (~/its/src/system):
+#
+#   ts3tty.402:1536  FLDRCK: CAMN A,[SIXBIT /.FILE./]
+#                            CAME B,[SIXBIT /(DIR)/]
+#                            POPJ P,          ; skip iff BOTH names match
+#   disk.1228:385    QSKDP2: PUSHJ P,FLDRCK   ; the DSK device calls the SAME
+#                             JRST QSKDP9     ;   routine, and on a match
+#                            JUMPN W,QPNL11   ;   errors unless this is a
+#                            JUMPL D,QPNL11   ;   NORMAL READ, then
+#                            JRST QLISTF      ;   serves the user directory
+#   disk.1228:372    MFDCK:  CAMN A,[SIXBIT /M.F.D./]
+#                            CAME B,[SIXBIT /(FILE)/]   -> QMLSTF, the MASTER
+#                                                          file directory
+#   salv.317:6117    the salvager .OPENs DSK: .FILE. (DIR) .BII and .IOTs
+#                    2000 (octal) words out of it -- so it is READ as binary
+#   sysjob.119:634   .OPEN TPLI,[SIXBIT /   TPL.FILE.(DIR)/]  "MAKE SURE FILE
+#                    DIR IN CORE" -- the same convention on a third device
+#
+# So it is one convention shared across devices through one routine, which is
+# why grepping the DISK driver for the literal name finds nothing: disk.1228
+# only CALLS FLDRCK, and the name comparison lives in ts3tty.402.
+#
+# A WRONG CLAIM OF ABSENCE ONCE STOOD HERE, and it is worth keeping the
+# correction rather than just deleting it.  This comment used to say the
+# entries were NOT DONE because "QLISTF is referenced at disk.1228:390 and
+# DEFINED NOWHERE in this ITS tree, so the entry format cannot be read from
+# source here".  The first half is true and the conclusion was false: the
+# format IS in this tree, in the C library rather than the kernel, and it is
+# cited in full below.  The search had been for the KERNEL routine that
+# WRITES the block; the specification was a READER of it, one directory over.
+#
+# That is the expensive kind of unverified claim.  Being wrong about what
+# something DOES invites the next reader to check; asserting that something
+# is ABSENT forecloses the search that would refute it, and nothing
+# downstream looks again.  A peer session found c10fd.c precisely because it
+# did not believe this sentence.  Prefer "not found by <the search actually
+# run>" over "not available".
+_ITS_DIR_FILES = {(".FILE.", "(DIR)"): "sname", ("M.F.D.", "(FILE)"): "root"}
+
+# THE ENTRY FORMAT, from ITS's own C library -- ~/its/src/clib/c10fd.c, whose
+# directory reader IS the specification:
+#
+#     # define DIRSIZ 02000            1024 words
+#     # define ENTSIZ 5                five words to an entry
+#     # define _FILE_  0164651544516   .FILE. in SIXBIT
+#     # define _PDIRP_ 0104451621100   (DIR)  in SIXBIT
+#
+#     f = open (&fs, BII);             BINARY IMAGE input -- block mode
+#     sysread (f, buf, DIRSIZ);        ONE read of the whole block
+#     n = (DIRSIZ - buf[1]) / ENTSIZ;  the count follows from the offset
+#     p = buf + buf[1];                word 1 says where entries start
+#     while (--n >= 0) {
+#             n1 = *p++;               UNFN1, SIXBIT
+#             n2 = *p++;               UNFN2, SIXBIT
+#             d  = *p++ >> 18;         UNRNDM, the LEFT half
+#             p =+ 2;                  UNDATE and UNREF
+#             if (d & 060) continue;   deleted/ignored
+#             if (opt & d) continue;   01 link, 02 backed up, 04 locked
+#     }
+#
+# Checked against the SIXBIT constant digit by digit: '.'=016 'F'=046 'I'=051
+# 'L'=054 'E'=045 '.'=016 packs to 0164651544516, which is _FILE_.
+#
+# WHAT IS REAL HERE AND WHAT IS NOT, stated because a reader cannot tell by
+# looking: the two NAMES are real and the DATE is the host file's mtime in the
+# same ITS disk-date encoding CRDATE already uses.  UNRNDM is ZERO -- nothing
+# here is a link, backed up or locked, so no entry is skipped by either test --
+# and UNREF is left ZERO.  UNREF carries the reference date, author and byte
+# size, and pymdl has no author to report; a program reading a LENGTH from
+# this gets zero rather than a confidently wrong number.
+_ITS_DIRSIZ = 0o2000  # DIRSIZ
+_ITS_ENTSIZ = 5  # ENTSIZ
+
+
+def _sixbit(name):
+    """*name* packed into one SIXBIT word, as ITS stores UNFN1/UNFN2: six
+    characters at six bits each, the character less 040, space-padded.  A
+    longer name is truncated at six, which is all a SIXBIT word holds -- so
+    this is ITS's own limit showing through, not a shortcut."""
+    w = 0
+    for i in range(6):
+        c = name[i].upper() if i < len(name) else " "
+        w = (w << 6) | ((ord(c) - 0o40) & 0o77)
+    return w
+
+
+def _its_mfd_words(root):
+    """The `M.F.D. (FILE)` image: the MASTER file directory, which lists the
+    DIRECTORIES, and which is NOT shaped like a user directory.
+
+    c10fd.c's reader for it is `rdmfd`, and it is much looser:
+
+        n = sysread (ch, v, DIRSIZ);
+        e = v+n;
+        p = v+v[1];                    word 1 is still the offset
+        q = v;
+        while (p<e) if (x = *p++) *q++ = x;    EVERY NON-ZERO WORD IS A NAME
+
+    So the only contract is: from the offset onward, a non-zero word IS a
+    directory name and everything else must be ZERO.  Names go two words
+    apart, the second zero, which satisfies that and matches what apsim
+    serves -- but the constraint rdmfd actually imposes is the zeroes, not
+    the stride.
+
+    THIS IS WHY IT CANNOT SHARE _its_dir_words.  Serving the MFD with the
+    five-word user-directory entry was a real bug, shipped in 124da36 and
+    caught by a peer citing rdmfd: UNDATE is non-zero, so rdmfd would have
+    kept every file's DATE as if it were the name of a directory -- and it
+    listed FILES in the root rather than the directories under it, which is
+    the wrong question entirely.  Both wrong answers, from one reader this
+    code had not read."""
+    import os
+
+    try:
+        dirs = sorted(e for e in os.listdir(root) if os.path.isdir(os.path.join(root, e)))
+    except OSError:
+        dirs = []
+    room = (_ITS_DIRSIZ - 2) // 2
+    dirs = dirs[:room]
+    words = [0] * _ITS_DIRSIZ
+    words[1] = _ITS_DIRSIZ - 2 * len(dirs)
+    p = words[1]
+    for d in dirs:
+        words[p] = _sixbit(d)
+        words[p + 1] = 0  # nothing else non-zero: rdmfd would read it as a name
+        p += 2
+    return words
+
+
+def _its_dir_words(target):
+    """The 1024-word `.FILE. (DIR)` image for a host directory.
+
+    Entries occupy the TAIL of the block -- c10fd.c derives their count from
+    where they start, `(DIRSIZ - buf[1]) / ENTSIZ`, so the offset in word 1 is
+    the only length there is.  A directory with more names than the block
+    holds is truncated to what fits, because that is the whole of what the
+    format can say."""
+    import os
+
+    from ..subrs.nlibdb import _era_date
+
+    try:
+        leaves = sorted(e for e in os.listdir(target) if os.path.isfile(os.path.join(target, e)))
+    except OSError:
+        leaves = []
+    room = (_ITS_DIRSIZ - 2) // _ITS_ENTSIZ
+    leaves = leaves[:room]
+    words = [0] * _ITS_DIRSIZ
+    words[1] = _ITS_DIRSIZ - _ITS_ENTSIZ * len(leaves)
+    p = words[1]
+    for leaf in leaves:
+        # the host leaf back into an ITS pair.  _fname joins them with "." and
+        # lowercases, so the split is at the FIRST "." -- an ITS FN1 is six
+        # SIXBIT characters and does not usually carry one, while an FN2 can
+        # (the era writes "FOO BAR.BAZ" far less often than "FOO BAR").
+        fn1, _, fn2 = leaf.partition(".")
+        try:
+            date = _era_date(os.stat(os.path.join(target, leaf)).st_mtime)
+        except OSError:
+            date = 0
+        words[p] = _sixbit(fn1)
+        words[p + 1] = _sixbit(fn2)
+        words[p + 2] = 0  # UNRNDM: not a link, not backed up, not locked
+        words[p + 3] = date & ((1 << 36) - 1)  # UNDATE
+        words[p + 4] = 0  # UNREF: no author, no size -- see above
+        p += _ITS_ENTSIZ
+    return words
+
+
+def _its_dir_pseudo_file(interp, parts, mode):
+    """A CHANNEL on ITS's directory-as-a-file, or None if this is not one.
+
+    Returns the ch11.2.1 FALSE for a directory that does not exist, and for a
+    non-READ mode -- disk.1228's `JUMPN W,QPNL11 / JUMPL D,QPNL11`, which
+    errors unless the open is a normal read."""
+    import os
+
+    if getattr(interp, "os_name", "ITS") != "ITS":
+        return None  # a Tenex/TOPS-20 universe has no such convention
+    p = _parse_filespec(parts, interp)
+    if p is None:
+        return None
+    _dev, sname, fn1, fn2 = p
+    which = _ITS_DIR_FILES.get((fn1.upper(), fn2.upper()))
+    if which is None:
+        return None
+    root = getattr(interp, "_file_root", None)
+    if root is None:
+        return _open_fail(parts, interp=interp)  # no file system at all
+    if which == "root":
+        target = root
+    else:
+        snm = sname or _value_str(interp, "SNM") or _gval_str(interp, "SNM")
+        target = os.path.join(root, snm.lower()) if snm else root
+    if not mode.startswith("READ") or not os.path.isdir(target):
+        return _open_fail(parts, interp=interp)
+    ch = _channel()
+    ch.set(1, T.Fix(_next_channel_number()))
+    ch.set(2, T.String(mode))
+    from ..reader import _intern
+
+    ch.set(13, T.Form([T.Atom("ERROR"), _intern(get_oblist(interp, "ERRORS"), "END-OF-FILE")]))
+    ch.set(18, T.Fix(10))
+    # the ENTRIES, in ITS's own format (see above).  READB reads whole 36-bit
+    # words off _era_words, which is exactly c10fd.c's block-mode
+    # `sysread (f, buf, DIRSIZ)`; _filedata is the same words rendered as
+    # characters, five per word, so the character path and the EOF position
+    # agree with every other era-binary channel.
+    from .. import its36
+
+    words = _its_mfd_words(target) if which == "root" else _its_dir_words(target)
+    ch._era_words = words
+    ch._filedata = "".join(its36.ascii_word(w) for w in words)
+    ch._filepos = 0
+    ch._rpath = target  # CRDATE reads the DIRECTORY's mtime, which it has
+    if mode == "READB":
+        ch._binary = True
+    _set_channel_names(interp, ch, parts, target)
+    interp._channels.append(ch)
+    return ch
+
+
 def _candidate_paths(interp, parts):
     """An OPEN filespec -> candidate filesystem paths under the file root.  The
     sname (explicit, else the ,SNM global) maps to a subdir, exactly how the repo
@@ -886,6 +1115,12 @@ def s_open(interp, args):
                 return _open_fail(args[1:], interp=interp)
         else:
             return _channel()
+    # ITS serves the DIRECTORY as a file under a reserved name; that has to be
+    # decided before the name is resolved to a host path, because there is no
+    # host file by that name and the ordinary resolution answers FALSE.
+    pseudo = _its_dir_pseudo_file(interp, args[1:], mode)
+    if pseudo is not None:
+        return pseudo
     cands = _candidate_paths(interp, args[1:])
     if mode.startswith("READ"):
         path = next((c for c in cands if os.path.isfile(c)), None)
