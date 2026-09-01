@@ -104,6 +104,11 @@ def test_the_mfd_lists_directories_and_is_walked_by_rdmfd(tmp_path):
         if x:
             got.append(its36.sixbit_word(x).rstrip())
     assert got == ["ALPHA", "BETA", "GAMMA"]
+    # the same outside-the-format cross-check: the offset arithmetic, the
+    # count of non-zero words, and the host's own directory count must be one
+    # number.  Three ways of asking, none of them the builder's own.
+    host = len([e for e in tmp_path.iterdir() if e.is_dir()])
+    assert (1024 - v[1]) // 2 == len(got) == host
 
 
 def test_nothing_but_names_is_non_zero_in_the_mfd(tmp_path):
@@ -169,6 +174,13 @@ def test_the_entries_are_read_the_way_its_own_c_library_reads_them(tmp_path):
     assert n.value == 1024  # DIRSIZ, in one block-mode read
     buf = [w.value & ((1 << 36) - 1) for w in ip.gval("BUF").items]
     count = (1024 - buf[1]) // 5
+    # cross-check the OFFSET ARITHMETIC against a number from outside the
+    # format: how many files the host directory actually holds.  Asserting
+    # only the names would miss an off-by-one in word 1 that still happened to
+    # spell them; asserting only the count would miss wrong names.  (A peer
+    # session measuring the same thing checked the count and not the names,
+    # and we each found the other's test was the complement, not the weaker.)
+    assert count == len(list((tmp_path / "mydir").iterdir()))
     assert count == 3
     got = []
     p = buf[1]
