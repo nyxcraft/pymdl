@@ -18,7 +18,7 @@ import pytest
 
 import pymdl
 from pymdl import pycomp
-from pymdl.env import MDLError
+from pymdl.env import MDLError, Unbound
 from pymdl.printer import unparse
 
 
@@ -987,6 +987,99 @@ def test_set_of_a_computed_atom_compiles():
     with pytest.raises(MDLError) as e:
         pymdl.evaluate_str("<PB>", ip)
     assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+
+
+def test_a_named_prog_or_repeat_activation_compiles():
+    """10.2: an ATOM before the binding list NAMES the activation, so a RETURN
+    or AGAIN can target THAT loop rather than the innermost one.
+
+    pdump.mud's BINSRCH is the shape and the reason: an inner `<REPEAT ()>`
+    whose `<RETURN <> .UP>` exits the OUTER one.  pycomp read the name as the
+    binding list and refused with "binding list" -- a message about something
+    that was not there.  The era compiler was asked first (era_refusals.py,
+    probe NAMEDREP): DONE, answer matching interpreted.
+
+    Resolved STATICALLY -- compiled code publishes no ACTIVATION object, so
+    the only activations it can name are ones it made itself.  Which is also
+    why `.UP` as a VALUE is still refused: there is a Python object() behind
+    it, not an MDL ACTIVATION, and handing that out would be a lie."""
+    ip = _ip()
+    # a RETURN naming its own loop
+    pymdl.evaluate_str(
+        "<DEFINE PNR (N) <REPEAT UP ((I 0)) <COND (<==? .I .N> <RETURN .I .UP>)> "
+        "<SET I <+ .I 1>>>>",
+        ip,
+    )
+    ip.setg("PNR", pycomp.compile_function(ip, ip.gval("PNR"), "PNR"))
+    assert ev(ip, "<PNR 3>") == "3"
+    assert ev(ip, "<PNR 0>") == "0"
+    # BINSRCH's actual shape: an INNER loop returning to the OUTER activation
+    pymdl.evaluate_str(
+        "<DEFINE PN2 (N) <REPEAT UP ((I 0)) <REPEAT ((J 0)) "
+        "<COND (<==? .I .N> <RETURN .I .UP>)> <RETURN .J>> <SET I <+ .I 1>>>>",
+        ip,
+    )
+    ip.setg("PN2", pycomp.compile_function(ip, ip.gval("PN2"), "PN2"))
+    assert ev(ip, "<PN2 4>") == "4"
+    # AGAIN naming an activation, on a PROG rather than a REPEAT
+    pymdl.evaluate_str(
+        "<DEFINE PNA () <PROG TOP ((N 0)) <SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN .TOP>)> .N>>",
+        ip,
+    )
+    ip.setg("PNA", pycomp.compile_function(ip, ip.gval("PNA"), "PNA"))
+    assert ev(ip, "<PNA>") == "3"
+    # an inner activation of the SAME NAME shadows the outer, as interpreted
+    pymdl.evaluate_str(
+        "<DEFINE PSH () <REPEAT UP ((I 0)) <REPEAT UP ((J 0)) <RETURN 9 .UP>> <RETURN .I .UP>>>",
+        ip,
+    )
+    assert ev(ip, "<PSH>") == "0"  # interpreted: the INNER UP is returned from
+    ip.setg("PSH", pycomp.compile_function(ip, ip.gval("PSH"), "PSH"))
+    assert ev(ip, "<PSH>") == "0"
+    # but the activation is not a VALUE this compiler can produce
+    pymdl.evaluate_str("<DEFINE PAV () <PROG UP () .UP>>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("PAV"), "PAV")
+
+
+def test_lval_and_set_in_another_environment_compile():
+    """9.7.1's `<LVAL atom env>` and `<SET atom value env>`: read and write a
+    binding in ANOTHER environment -- a FRAME, an ACTIVATION, or a PROCESS
+    (20.9).  mend.mud reads and sets a halted process's variables that way
+    (`<LVAL HALT ,MEND-PROCESS>`), debugr.mud reads its resumer's.
+
+    Both refused with "LVAL/SET of a non-ATOM", which named the wrong thing:
+    the atom is right there, it was the ENV argument that was unhandled.  The
+    era compiler was asked first (era_refusals.py, probe LVALENV) and compiled
+    it with the interpreted answer.
+
+    The oblist case is the one worth having: the ATOM is emitted as a
+    CONSTANT, not rebuilt from its pname, because two atoms sharing a pname on
+    different oblists are DIFFERENT VARIABLES (env._lkey) -- and the library's
+    own case is `QUICK-RUN!-IEDIT`, not `QUICK-RUN`."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE RD (E) <LVAL QQQ .E>>", ip)
+    pymdl.evaluate_str("<DEFINE HOLD A (QQQ) <RD .A>>", ip)
+    assert ev(ip, "<HOLD 7>") == "7"
+    ip.setg("RD", pycomp.compile_function(ip, ip.gval("RD"), "RD"))
+    assert ev(ip, "<HOLD 7>") == "7"
+    # the WRITE half, and a SET's value is the value set
+    pymdl.evaluate_str("<DEFINE WR (E) <SET QQQ 99 .E>>", ip)
+    pymdl.evaluate_str("<DEFINE HOLD2 A (QQQ) <WR .A> .QQQ>", ip)
+    assert ev(ip, "<HOLD2 0>") == "99"
+    ip.setg("WR", pycomp.compile_function(ip, ip.gval("WR"), "WR"))
+    assert ev(ip, "<HOLD2 0>") == "99"
+    # a name on ANOTHER OBLIST is another variable, and stays so compiled
+    pymdl.evaluate_str("<SETG OB <MOBLIST FOO>>", ip)
+    pymdl.evaluate_str("<DEFINE RDQ (E) <LVAL QR!-FOO .E>>", ip)
+    pymdl.evaluate_str("<DEFINE HOLDQ A (QR!-FOO) <RDQ .A>>", ip)
+    ip.setg("RDQ", pycomp.compile_function(ip, ip.gval("RDQ"), "RDQ"))
+    assert ev(ip, "<HOLDQ 42>") == "42"
+    pymdl.evaluate_str("<DEFINE RDBARE (E) <LVAL QR .E>>", ip)
+    ip.setg("RDBARE", pycomp.compile_function(ip, ip.gval("RDBARE"), "RDBARE"))
+    pymdl.evaluate_str("<DEFINE HOLDB A (QR!-FOO) <RDBARE .A>>", ip)
+    with pytest.raises(Unbound):
+        pymdl.evaluate_str("<HOLDB 42>", ip)
 
 
 def test_naming_a_local_to_a_binding_subr_makes_it_special():

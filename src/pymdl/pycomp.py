@@ -67,9 +67,12 @@ and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  (The 6 was
 not the same refusal at all -- see _closed, which reported one of its two
 reasons for both; the FUNCTION-literal bucket went to ZERO.)
 
-A third round, 378 compiled (86.1%), added the computed-atom SET -- see
-`set_`.  That one was not a semantic question either way: pycomp had the
-computed LVAL and simply lacked its mirror.  Correctness is not argued from
+Later rounds, to 382 compiled (87.0%), added the computed-atom SET and then
+9.7.1's `<LVAL atom env>` / `<SET atom value env>` -- see `set_` and `lval`.
+None was a semantic question: each was a form the interpreter already had a
+SUBR for and pycomp simply had no case for.  Three of them announced
+themselves only when the previous one landed, the FUNCTION having refused at
+the earlier site.  Correctness is not argued from
 that count: the whole test suite run with EVERY function compiled
 (PYMDL_PYCOMPILE_ALL, test_comprehensive_bars) stays at its bar of ZERO
 differing answers, and the three era-compiler configurations stay 14/14.
@@ -619,6 +622,7 @@ class _Gen:
         # decides how a read is compiled.
         self.special_scopes = [set()]
         self._closed_why = None  # which of _closed's two tests refused
+        self.act_names = {}  # a NAMED PROG/REPEAT's activation -> its tag var
         # names a FUNCTION literal / QUOTEd form in this body reads (_dyn_names)
         self.dyn_names = set()
 
@@ -867,6 +871,27 @@ class _Gen:
         return self.call(op, rest, indent, form, head.oblist)
 
     def lval(self, rest, indent=1):
+        if len(rest) == 2:
+            # 9.7.1's `<LVAL atom env>` -- read the binding in ANOTHER
+            # ENVIRONMENT: a FRAME, an ACTIVATION, or (20.9) a PROCESS, whose
+            # topmost frame's environment is then used.  mend.mud reads a
+            # halted process's variables this way -- `<LVAL HALT
+            # ,MEND-PROCESS>`, `<LVAL NEXT-COUNT ,MEND-PROCESS>` -- and
+            # debugr.mud reads its resumer's, `<LVAL QUICK-RUN!-IEDIT
+            # <RESUMER>>`.  7 MDLLIB FUNCTIONs refused for want of it, with
+            # the message "LVAL of a non-ATOM", which named the wrong thing
+            # entirely: the atom is right there, it is the ENV argument that
+            # was unhandled.
+            #
+            # Asked of the era compiler first (tools/era_refusals.py, probe
+            # LVALENV): DONE, and the answer matched interpreted.
+            #
+            # The ATOM goes through as a CONSTANT rather than being rebuilt
+            # from its pname, because its OBLIST is part of its identity
+            # (env._lkey) -- QUICK-RUN!-IEDIT is not QUICK-RUN.
+            a = self.k(rest[0]) if isinstance(rest[0], T.Atom) else self.expr(rest[0], indent)
+            e = self.expr(rest[1], indent)
+            return "_lvenv(interp, %s, %s)" % (a, e)
         if len(rest) == 1 and not isinstance(rest[0], T.Atom):
             # `.<form>` -- the ATOM is COMPUTED, so the binding is looked up at
             # run time.  Mirror of the computed GVAL; mdllib uses it to read a
@@ -875,6 +900,13 @@ class _Gen:
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("LVAL of a non-ATOM")
         nm = rest[0].name
+        if nm in self.act_names:
+            # `.UP` where UP names one of OUR compiled activations.  The tag is
+            # a Python object(), not an MDL ACTIVATION, so it cannot be handed
+            # out as a value -- only RETURN and AGAIN can consume it, and they
+            # resolve it themselves.  Refuse rather than read a binding that
+            # was never made.
+            raise Unsupported("the value of a compiled activation")
         if self.is_special(nm):
             return "_lvfree(interp, %r, %r)" % (nm, rest[0].oblist)
         py = self.lookup(nm)
@@ -1036,6 +1068,17 @@ class _Gen:
         """
         if not rest:
             raise Unsupported("%s with no binding list" % ("REPEAT" if loop else "PROG"))
+        # 10.2: an ATOM before the binding list NAMES this activation, so a
+        # RETURN or AGAIN elsewhere in the body can target THIS loop rather
+        # than the innermost one.  pdump.mud's BINSRCH is the shape -- an inner
+        # <REPEAT ()> whose <RETURN <> .UP> exits the OUTER one -- and reading
+        # that ATOM as the binding list is why it refused with "binding list",
+        # a message about a thing that was not there.
+        actname = None
+        if isinstance(rest[0], T.Atom):
+            if len(rest) < 2:
+                raise Unsupported("%s with no binding list" % ("REPEAT" if loop else "PROG"))
+            actname, rest = rest[0].name, rest[1:]
         bindspec, body = rest[0], list(rest[1:])
         if not isinstance(bindspec, (T.List, T.Form)):
             raise Unsupported("binding list")
@@ -1059,6 +1102,9 @@ class _Gen:
             raise Unsupported("empty body")
         tag, out = self.name(), self.name()
         self.emit(indent, "%s = object()          # this activation" % tag)
+        prev_act = self.act_names.get(actname, _MISSING) if actname else None
+        if actname:
+            self.act_names[actname] = tag
         # push the scope BEFORE the initialisers run: a PROG binding list is
         # sequential, so <PROG ((A 2) (B <* .A 3>)) ...> must see .A in B's
         # initialiser, exactly as the interpreter does
@@ -1109,6 +1155,11 @@ class _Gen:
                 self.emit(indent + 3, "%s = %s" % (out, last))
                 self.emit(indent + 3, "break")
         finally:
+            if actname:  # restore any outer activation of the same name
+                if prev_act is _MISSING:
+                    self.act_names.pop(actname, None)
+                else:
+                    self.act_names[actname] = prev_act
             depth = len(self.scopes)
             self.scopes.pop()
             self.decl_scopes.pop()
@@ -1138,6 +1189,17 @@ class _Gen:
         """<SET name value> -- an assignment when this function binds the name.
 
         Its VALUE is the value set (ch10), so the generated code keeps it."""
+        if len(rest) == 3:
+            # 9.7.1's `<SET atom value env>` -- the WRITE half of <LVAL atom
+            # env>, and it appeared the moment the read half compiled: three
+            # mend.mud FUNCTIONs set a halted process's variables the same way
+            # they read them.  Same reasons throughout -- the ATOM as a
+            # constant so its oblist survives, the ENV resolved by the SUBR
+            # (eval._env_ref), arguments evaluated left to right.
+            a = self.k(rest[0]) if isinstance(rest[0], T.Atom) else self.expr(rest[0], indent)
+            v = self.expr(rest[1], indent)
+            e = self.expr(rest[2], indent)
+            return "_setenv(interp, %s, %s, %s)" % (a, v, e)
         if len(rest) == 2 and not isinstance(rest[0], T.Atom):
             # `<SET <form> v>` -- the ATOM is COMPUTED, so the assignment is
             # made at run time.  The exact mirror of the computed LVAL just
@@ -1197,13 +1259,35 @@ class _Gen:
         self.emit(indent, "%s = %s" % (t, py))
         return t
 
+    def _act_tag(self, form):
+        """The tag variable for `.NAME` when NAME is a compiled PROG/REPEAT
+        activation of OURS, else None.  Resolved statically: compiled code
+        publishes no ACTIVATION object, so the only activations it can name
+        are the ones it created itself."""
+        items = getattr(form, "items", None)
+        if (
+            isinstance(form, T.Form)
+            and items
+            and len(items) == 2
+            and isinstance(items[0], T.Atom)
+            and items[0].name == "LVAL"
+            and isinstance(items[1], T.Atom)
+        ):
+            return self.act_names.get(items[1].name)
+        return None
+
     def return_(self, rest, indent):
         if not self.tags:
             # a FUNCTION body is itself an activation on the era; compiling
             # that case needs the function-level frame, not this PROG's
             raise Unsupported("RETURN outside a compiled PROG/REPEAT")
         if len(rest) > 1:
-            raise Unsupported("RETURN with an explicit activation")
+            if len(rest) != 2:
+                raise Unsupported("RETURN of %d objects" % len(rest))
+            tag = self._act_tag(rest[1])
+            if tag is None:
+                raise Unsupported("RETURN with an explicit activation")
+            return "_ret(%s, %s)" % (self.expr(rest[0], indent), tag)
         # a BARE <RETURN> answers T, not #FALSE (the 55: <PROG () <RETURN>>
         # -> T, <TYPE ...> -> ATOM).  Emitting FALSE here was a real
         # mis-compile, and an expensive one to see: npck.mud's ENDPACKAGE ends
@@ -1217,7 +1301,12 @@ class _Gen:
         if not self.tags:
             raise Unsupported("AGAIN outside a compiled PROG/REPEAT")
         if rest:
-            raise Unsupported("AGAIN with an explicit activation")
+            if len(rest) != 1:
+                raise Unsupported("AGAIN of %d objects" % len(rest))
+            tag = self._act_tag(rest[0])
+            if tag is None:
+                raise Unsupported("AGAIN with an explicit activation")
+            return "_again(%s)" % tag
         return "_again(%s)" % self.tags[-1]
 
     def arglist(self, rest, indent):
@@ -1725,6 +1814,9 @@ def _activation():
     return Activation(None)
 
 
+_MISSING = object()
+
+
 def _dyn_names(obj, out):
     """Collect every name a FUNCTION literal or QUOTEd form inside *obj* reads
     or sets -- i.e. every local of ours that must be visible to the INTERPRETER
@@ -1747,6 +1839,13 @@ def _dyn_names(obj, out):
         if items[0].name in ("FUNCTION", "QUOTE"):
             _names_used(obj, out)
             return
+        if items[0].name == "SET" and len(items) > 3 and isinstance(items[1], T.Atom):
+            out.add(items[1].name)  # <SET X v env> resolves X in the interpreter too
+        if items[0].name == "LVAL" and len(items) > 2 and isinstance(items[1], T.Atom):
+            # <LVAL X env> resolves X in the INTERPRETER, so if X is one of
+            # our locals it has to be on the stack -- same reason as a binding
+            # SUBR's argument, below
+            out.add(items[1].name)
         if items[0].name in _VAR_SUBRS:
             # <ASSIGNED? X> reads X's BINDING, so X has to be on the stack --
             # the ATOM arguments only; a computed one is a run-time lookup that
@@ -1812,6 +1911,27 @@ def _pushb(interp, name, value):
 
 def _popb(interp, name, bid):
     interp.unbind(name, bid)  # by ID: see env.bind's docstring
+
+
+def _setenv(interp, atom, value, env):
+    """<SET atom value env> -- assign the binding in another ENVIRONMENT
+    (9.7.1), the write half of `_lvenv` and through the SUBR for the same
+    reasons."""
+    from .subrs.control import s_set
+
+    return s_set(interp, [atom, value, env])
+
+
+def _lvenv(interp, atom, env):
+    """<LVAL atom env> -- read the binding in another ENVIRONMENT (9.7.1).
+
+    Through the SUBR, so the environment argument is resolved by
+    `eval._env_ref` -- which is what accepts a FRAME, an ACTIVATION or a
+    PROCESS (20.9) and finds the right threshold -- rather than by a second
+    copy of that rule living here."""
+    from .subrs.control import s_lval
+
+    return s_lval(interp, [atom, env])
 
 
 def _lvatom(interp, atom):
@@ -1961,6 +2081,8 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_decl_set": _decl_set,
         "_evlit": _evlit,
         "_setatom": _setatom,
+        "_lvenv": _lvenv,
+        "_setenv": _setenv,
         "_lvfree": _lvfree,
         "_setfree": _setfree,
         "_lvatom": _lvatom,
