@@ -72,13 +72,28 @@ def era(forms):
         timeout=900,
         # THE ECHO IS LEFT ON, at apsim's own default.  The first fix here set
         # APSIM_TTY_ECHO=off, which worked by SILENCING ONE SIDE OF A
-        # DIFFERENTIAL: apsim echoes piped console input the way ITS's terminal
-        # service would (for a piped console nothing else is echoing), and
-        # pymdl's listener echoes each form as it reads it.  Turning one off
-        # makes the two consoles behave differently in the one test whose whole
-        # job is comparing them -- and it hid, rather than fixed, a parser that
-        # could not tell input from output.  `_echoed_mark` tells them apart,
-        # so each console keeps its faithful default.
+        # DIFFERENTIAL: apsim echoes the whole piped script before executing
+        # any of it, and pymdl's listener echoes each form as it reads it.
+        # Turning one off makes the two consoles behave differently in the one
+        # test whose whole job is comparing them -- and it hid, rather than
+        # fixed, a parser that could not tell input from output.
+        # `_echoed_mark` tells them apart, so each keeps its own default.
+        #
+        # WHICH SHAPE IS FAITHFUL was not obvious and is now measured, on real
+        # ITS under KLH10 (peer session, 2026-08-31): three forms typed at an
+        # MDL 54 listener were all ECHOED IN FULL and NONE was answered.  If
+        # ITS echoed on READ, an echoed form would prove MDL had read it and
+        # it would have answered.  So that ITS echoes when the character
+        # ARRIVES at the terminal service (%TGPIE), which is apsim's model --
+        # not when the program reads it, which is pymdl's.  Both bits exist
+        # (%TGMPE is echo-on-read) and ITS picks per job, so neither console
+        # is wrong; what is wrong is asserting either is "the ITS shape"
+        # without measuring, which is what an earlier version of this comment
+        # did.
+        #
+        # The reusable half: AN ECHOED FORM IS NOT EVIDENCE OF DELIVERY.  A
+        # marker must be something only the FAR SIDE can produce -- which is
+        # exactly what `_echoed_mark` relies on.
         env=dict(os.environ, APSIM_ITS_ROOT=ITS, APSIM_ILIMIT="4000000000"),
     ).stdout.decode("latin-1")
     return _banners(out, len(forms))
