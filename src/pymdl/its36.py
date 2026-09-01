@@ -110,7 +110,28 @@ def decode(data):
                 words.append(_asm(acc))
                 acc = []
             if i + 4 >= n:
-                break  # truncated trailing escape
+                # A TRUNCATED TRAILING ESCAPE: the escape byte is here but
+                # fewer than its four data octets are.  This used to `break`,
+                # dropping the word -- and the drop is real, not theoretical:
+                # 42 of 3370 u36 files in the era archives end this way,
+                # SAVEs among them.
+                #
+                # The missing octets are padded with ^C, the same way the
+                # partial-word case a few lines above already pads.  MEASURED
+                # against KLH10's wfconv (~/klh10), an external decoder:
+                # mmemv.sav54 ends `... 00 00 00 00 F0 00 00 00`, and wfconv's
+                # last word is 3 -- (0xF0 & 0xF)<<32 with three zero octets and
+                # the fourth padded 3.  Zero-padding would give 0.
+                #
+                # Worth the note: wfconv's own usage text says "EOF on input
+                # always zero-pads up to a PDP-10 word boundary", and for this
+                # case that is not what it does.  RUNNING it settled what
+                # reading it would have got wrong.
+                tail = list(data[i + 1 : n]) + [3] * (4 - (n - i - 1))
+                words.append(
+                    ((b & 0xF) << 32) | (tail[0] << 24) | (tail[1] << 16) | (tail[2] << 8) | tail[3]
+                )
+                break
             words.append(
                 ((b & 0xF) << 32)
                 | (data[i + 1] << 24)

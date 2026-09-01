@@ -20,13 +20,32 @@ IMAGE = os.path.expanduser("~/its/bin/mudsav/ts.mud55")
 MARK = "@@%d@@"
 
 
+def _echoed_mark(i):
+    """Where probe *i* really begins in a transcript.
+
+    NOT the bare marker.  `<PRINC "@@0@@">` PRINCs @@0@@ and then the listener
+    prints the VALUE, the STRING "@@0@@" -- so in the OUTPUT the marker appears
+    DOUBLED, `@@0@@"@@0@@"`, and only there.  A bare `text.find(MARK % i)`
+    takes whichever copy comes first, and under an echoing console that is the
+    copy inside the echoed INPUT.
+
+    That is what had this battery reporting 60/60 differ with the era's value
+    column showing fragments of its own script.  Anchoring on the doubled form
+    works under EITHER console style -- apsim's block echo of the whole piped
+    script, and pymdl's interleaved per-form echo -- which is what lets both
+    sides keep their own faithful default instead of one being silenced to
+    suit the parser."""
+    m = MARK % i
+    return m + '"' + m + '"'
+
+
 def _banners(text, n):
     """Split a listener transcript on the markers; return each probe's banner."""
     out = []
     for i in range(n):
-        a = text.find(MARK % i)
-        b = text.find(MARK % (i + 1))
-        chunk = text[a + len(MARK % i) : (b if b > 0 else len(text))]
+        a = text.find(_echoed_mark(i))
+        b = text.find(_echoed_mark(i + 1))
+        chunk = text[a + len(_echoed_mark(i)) : (b if b > 0 else len(text))]
         lines = [ln.strip() for ln in chunk.splitlines() if ln.strip()]
         lines = [
             ln
@@ -51,6 +70,15 @@ def era(forms):
         input=script.encode("latin-1"),
         capture_output=True,
         timeout=900,
+        # THE ECHO IS LEFT ON, at apsim's own default.  The first fix here set
+        # APSIM_TTY_ECHO=off, which worked by SILENCING ONE SIDE OF A
+        # DIFFERENTIAL: apsim echoes piped console input the way ITS's terminal
+        # service would (for a piped console nothing else is echoing), and
+        # pymdl's listener echoes each form as it reads it.  Turning one off
+        # makes the two consoles behave differently in the one test whose whole
+        # job is comparing them -- and it hid, rather than fixed, a parser that
+        # could not tell input from output.  `_echoed_mark` tells them apart,
+        # so each console keeps its faithful default.
         env=dict(os.environ, APSIM_ITS_ROOT=ITS, APSIM_ILIMIT="4000000000"),
     ).stdout.decode("latin-1")
     return _banners(out, len(forms))
