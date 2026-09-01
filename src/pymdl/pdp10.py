@@ -1367,15 +1367,37 @@ class Machine:
         return a if p is None else ((p << 10) | (a & 0o1777))
 
     # -- effective address ---------------------------------------------------
+    # A KA10 chases indirect addresses forever, and so did this: an unbounded
+    # `while True`.  Faithful, and a terrible failure mode for an emulator used
+    # as an ORACLE -- a word whose indirect bit points at itself turns a bug
+    # into a silent hang with no information in it.  That is not hypothetical:
+    # the era-compiled code for an "ARGS" function reaches
+    # `PUSHJ P,@0(A)` with A holding the address of that very instruction, and
+    # the whole thing presented as "the run timed out".  Locating it took an
+    # afternoon; the bound below would have named it in seconds.
+    #
+    # 64 is far past any legitimate chain (the era's own code nests two or
+    # three deep) and the error says WHERE, so the diagnosis is the message
+    # rather than a timeout somebody has to reconstruct.
+    _EA_LIMIT = 64
+
     def ea(self, i, x, y):
+        e = (y + (self.rd(x) if x else 0)) & W18
+        if not i:
+            return e  # the common case, with no counter in it
+        n = 0
         while True:
+            w = self.rd(e)
+            n += 1
+            if n > self._EA_LIMIT:
+                raise MDLError(
+                    "PDP-10 indirect address chain does not terminate "
+                    "(PC=%o, @%o = %012o)" % ((self.pc - 1) & W18, e, w)
+                )
+            i, x, y = (w >> 22) & 1, (w >> 18) & 0o17, w & W18
             e = (y + (self.rd(x) if x else 0)) & W18
             if not i:
                 return e
-            w = self.rd(e)
-            i = (w >> 22) & 1
-            x = (w >> 18) & 0o17
-            y = w & W18
 
     # -- stacks (both-halves increment, the AOBJN-counter convention) -------
     def _halves_step(self, w, d):
@@ -5587,6 +5609,84 @@ class _Services:
         mach.ac[AC_B] = _word((-n) << 18) | base
         mach.jump(mach._pop(AC_P) & W18)
 
+    def iunwin(self, mach):
+        """IUNWIN -- open an UNWIND: "run this cleanup if we leave abnormally".
+
+        The compiler's protocol, read off its own output for
+        `<UNWIND <+ .C 1> <PRINC "">>`:
+
+            MOVEI C,22(M)      the cleanup's address ...
+            SUBI  C,0(M)       ... RELATIVIZED to M, as GOTUND does
+            PUSHJ P,IUNWIN
+            ... the body ...
+            PUSHJ P,POPUNW     normal completion: forget the cleanup
+            JRST  30(M)        and jump PAST it
+            ... the cleanup ...
+            JRST  UNWIN2       cleanup done: resume the exit
+
+        The era keeps this as a $TUNWIN word chained through SP and walks it
+        in CHUNW/GOTUND (eval.mcr349:3232).  This bridge does not model that
+        chain -- but it does not have to, because a non-local exit out of
+        emulated code IS a Python exception here, so the frame can live on a
+        stack beside the machine and the exit can be routed through the
+        cleanup by the run loop.  What must match the era is the ORDER and the
+        guarantee: innermost first, and the exit continues afterwards."""
+        rel = _sgn(mach.ac[AC_C])
+        m_base = mach.ac[AC_M] & W18
+        # TEN WORDS GO ON TP, and the count is not decorative: POPUNW does
+        # NOT pop them (eval.mid.125:3503 only unchains SP), so the compiled
+        # epilogue's own `SUB TP,34(M) / SUB TP,35(M)` is what removes them.
+        # Push nothing and that subtraction takes ten words of somebody
+        # else's stack -- which is how the first version of this ran the
+        # cleanup on the NORMAL path and then failed unmarshalling the frame
+        # boundary it had landed on.
+        #
+        #   PUSH TP,$TTB / [0] / [0] / [0]      destination frame + args
+        #   PUSH TP,$TUNWIN                     the chain word
+        #   PUSH TP,TB / $TTP / [0]
+        #   PUSH TP,C                           TPDL,,cleanup offset
+        #   PUSH TP,P
+        #
+        # The VALUES are ours: the era's are read only by its own SP walk,
+        # which this bridge replaces with the Python exception path.  The
+        # SHAPE is what the compiled code depends on.
+        for w in (0, 0, 0, 0, 0, mach.ac[AC_TB], 0, 0, _word(rel), mach.ac[AC_P]):
+            mach._push(AC_TP, w)
+        mach._unwinds.append(
+            {
+                "pc": (m_base + rel) & W18,
+                # AFTER the pushes: the cleanup runs with its own frame in
+                # place, which is where the era's UNWIN2 reads -7/-10/-11(TP)
+                "tp": mach.ac[AC_TP],
+                "p": mach.ac[AC_P],
+                "frm": mach.ac[AC_FRM],
+                "tb": mach.ac[AC_TB],
+            }
+        )
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def popunw(self, mach):
+        """POPUNW -- the body finished normally, so the cleanup does NOT run.
+
+        Pops only what this machine opened: a stray POPUNW with nothing open
+        is a bridge bug, not something to paper over."""
+        if not mach._unwinds:
+            raise MDLError("PDP-10 bridge: POPUNW with no UNWIND open")
+        mach._unwinds.pop()  # TP is left alone: the epilogue's SUB TP does it
+        mach.jump(mach._pop(AC_P) & W18)
+
+    def unwin2(self, mach):
+        """UNWIN2 -- the cleanup has run; carry on leaving.
+
+        Re-raises the exception the exit was made of, which the run loop
+        catches again: if another UNWIND is open it runs that cleanup too,
+        which is the era's "ANY MORE TO UNWIND?" loop at the end of UNWIN2."""
+        exc = mach._pending_unwind
+        mach._pending_unwind = None
+        if exc is None:
+            raise MDLError("PDP-10 bridge: UNWIN2 with no exit in progress")
+        raise exc
+
     def maktu2(self, mach):
         """MAKTU2 (eval.mcr111:2280) -- "ARRIVE HERE TO COMPLETE A COMPILER
         GENERATED TUPLE".  The compiled code has already pushed the elements on
@@ -5605,7 +5705,28 @@ class _Services:
         the TUPLE's own pair.  That count is what the caller's later SUB TP is
         compiled for, so all four are pushed here too."""
         p = mach.ac[AC_P] & W18
-        n = _sgn(mach.rd((p - 1) & W18))
+        self._make_tuple(mach, _sgn(mach.rd((p - 1) & W18)), push_pair=True)
+
+    def maktup(self, mach):
+        """MAKTUP -- the entry MAKTU2 itself calls, once the element count is
+        in D as 2n (`MOVE D,-1(P) / ASH D,1 / PUSHJ P,MAKTUP`).
+
+        The compiler emits a direct call here when it already knows the count,
+        which is what `<ITUPLE 2 0>` in an "AUX" initialiser compiles to.  It
+        was not serviced, so the PUSHJ landed on an address holding zero and
+        the emulator reported `opcode 000 not implemented` -- which reads like
+        a missing INSTRUCTION and is really a missing interpreter ENTRY POINT.
+
+        The difference from MAKTU2 is only where the count comes from and who
+        pushes the result: MAKTUP leaves the TUPLE's pair in A/B and its
+        CALLER does `PUSH TP,A / PUSH TP,B`."""
+        self._make_tuple(mach, _sgn(mach.ac[AC_D]) // 2, push_pair=False)
+
+    def _make_tuple(self, mach, n, push_pair):
+        """The body both share.  The elements STAY where they are -- the TUPLE
+        aliases them in place -- and the fence post and TB-relative distance go
+        on top of them; *push_pair* adds the TUPLE's own pair, which is
+        MAKTU2's two extra instructions."""
         tp = mach.ac[AC_TP] & W18
         elems = []
         for k in range(n):
@@ -5615,8 +5736,10 @@ class _Services:
         mach._push(AC_TP, _word((52 << 18) | (2 * n)))  # TINFO,,length
         mach._push(AC_TP, 0)  # TBTOTP's distance
         tw, vw = self.mar.pair(tup)
-        mach._push(AC_TP, _word(tw))
-        mach._push(AC_TP, _word(vw))
+        mach.ac[AC_A], mach.ac[AC_B] = _word(tw), _word(vw)
+        if push_pair:
+            mach._push(AC_TP, _word(tw))
+            mach._push(AC_TP, _word(vw))
         mach.jump(mach._pop(AC_P) & W18)
 
     def _stack_subr(self, subr_name):
@@ -6396,6 +6519,8 @@ def _machine_for(interp):
     m._blocks = {}  # id(code uvector) -> stable base
     m._block_objs = {}  # keep those objects alive (id reuse)
     m._code_next = _CODE_BASE
+    m._unwinds = []  # open UNWINDs (IUNWIN/POPUNW); see Services.iunwin
+    m._pending_unwind = None  # the exit whose cleanups are being run
     m._refareas = {}  # (id(rsubr), id(code)) -> ref-area addr
     m._refobjs = {}
     refbase = [None]  # the RUNNING rsubr's reference area
@@ -6480,6 +6605,10 @@ def _machine_for(interp):
         ("IIFORM", sv._builder(T.Form)),
         ("CIVEC", sv._builder(T.Vector)),
         ("MAKTU2", sv.maktu2),
+        ("MAKTUP", sv.maktup),
+        ("IUNWIN", sv.iunwin),
+        ("POPUNW", sv.popunw),
+        ("UNWIN2", sv.unwin2),
         ("ATOSQ", sv.atosq),
         ("IBLOCK", sv.iblock),
         ("CIPNAM", sv.cipnam),
@@ -6743,7 +6872,23 @@ def _boundary_refresh(interp, m, mar):
                     pass
 
 
+# what counts as a non-local EXIT for UNWIND purposes: an MDL error, and the
+# control transfers.  A Python-level bug is NOT one of these and must not run
+# cleanups on its way out -- it would look like the era's behaviour and be a
+# fabrication.
+def _unwindable_types():
+    from .env import ErretTransfer, GoTransfer, _Transfer
+
+    return (MDLError, _Transfer, GoTransfer, ErretTransfer)
+
+
+_UNWINDABLE = None
+
+
 def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
+    global _UNWINDABLE
+    if _UNWINDABLE is None:
+        _UNWINDABLE = _unwindable_types()
     """APPLY an RSUBR whose code slot is real machine code (#CODE) on the
     interpreter's persistent Machine: re-entrant -- a nested call (compiled
     -> MCALL -> interp -> compiled) pushes its frame on the SAME stacks,
@@ -6872,6 +7017,10 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m.pc = base + entry
         from .env import AgainTransfer
 
+        # UNWINDs opened by THIS entry.  The machine is shared and re-entrant,
+        # so a nested execute_rsubr must not run -- or discard -- a cleanup its
+        # caller opened.
+        _unwind_floor = len(m._unwinds)
         while True:
             try:
                 reason = m.run()
@@ -6920,6 +7069,30 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
                 m.ac[AC_P] = _word(pw)
                 m.wr(atb + PSAV, pw)
                 m.jump(pc2)
+            except _UNWINDABLE as exc:
+                # A NON-LOCAL EXIT out of emulated code, with an UNWIND open:
+                # run its cleanup, then let the exit continue.  The era does
+                # this by walking the $TUNWIN chain from SP (CHUNW/GOTUND);
+                # here the exit IS this exception, so the cleanup is reached
+                # by putting the machine back where IUNWIN saw it and jumping
+                # to the cleanup the compiler relativized to M.
+                #
+                # The cleanup ends `JRST UNWIN2`, which re-raises -- so this
+                # same handler runs the NEXT open cleanup, which is the era's
+                # own "ANY MORE TO UNWIND?" loop.
+                #
+                # _unwind_floor keeps a nested entry from running a cleanup
+                # its CALLER opened: that one belongs to the caller's run
+                # loop, and it will see the exception next.
+                if len(m._unwinds) <= _unwind_floor:
+                    raise
+                ent = m._unwinds.pop()
+                m._pending_unwind = exc
+                m.ac[AC_TP] = ent["tp"]
+                m.ac[AC_P] = ent["p"]
+                m.ac[AC_FRM] = ent["frm"]
+                m.ac[AC_TB] = ent["tb"]
+                m.jump(ent["pc"])
         if reason != "FINIS":
             raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
         result = _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
@@ -6935,6 +7108,10 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         # bound.  Stripping at every nested exit took PNOD before the
         # second SEQ-AN pass and every RETURN in a REPEAT analyzed as
         # "NOT IN PROG/REPEAT".
+        # an UNWIND this entry opened and did not close (the body left by a
+        # path with no cleanup of its own) must not outlive the entry
+        del m._unwinds[_unwind_floor:]
+        m._pending_unwind = None
         if m._depth == 1:
             while len(m._bindings) > bind_mark:  # never leak past the run
                 try:

@@ -256,7 +256,11 @@ def main():
             answer = "-"
         elif compiled == interpreted:
             answer = "SAME"
-        elif "UnimplementedInstruction" in compiled or "_Timeout" in compiled:
+        elif (
+            "UnimplementedInstruction" in compiled
+            or "_Timeout" in compiled
+            or "indirect address chain" in compiled
+        ):
             # the era emitted an RSUBR and OUR PDP-10 emulator could not run
             # it.  That is a fact about the emulator, not about whether the
             # era compiled the shape correctly, and counting it as DIFFERS

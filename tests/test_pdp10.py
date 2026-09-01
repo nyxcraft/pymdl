@@ -3376,3 +3376,31 @@ def test_fdv_zero_fraction_dividend_stores_zero():
     m2 = _fdv_run(0o170, 0o201600000000, 0o201100000000)
     assert m2.ac[3] == 0o201600000000, "divide check stores nothing"
     assert (m2.f_arov, m2.f_fov, m2.f_nodiv) == (1, 1, 1)
+
+
+def test_an_indirect_address_chain_is_bounded():
+    """A KA10 chases indirect addresses forever, and so did this.  Faithful,
+    and a terrible failure mode for an emulator used as an ORACLE: a word
+    whose indirect bit points at itself becomes a silent hang with no
+    information in it.
+
+    The case that motivated the bound is real -- era-compiled code for an
+    "ARGS" FUNCTION reaches `PUSHJ P,@0(A)` with A holding the address of that
+    very instruction, and it presented only as "the run timed out".  With the
+    bound it names the PC and the word instead, in no time at all.
+
+    The two legitimate cases must keep working, which is the other half of
+    the test: no indirection at all, and a chain that does terminate."""
+    from pymdl.env import MDLError
+    from pymdl.pdp10 import Machine
+
+    m = Machine()
+    assert m.ea(0, 0, 0o345) == 0o345  # direct
+    m.wr(0o2000, (1 << 22) | 0o2001)  # @2001 ...
+    m.wr(0o2001, 0o345)  # ... which is not indirect
+    assert m.ea(1, 0, 0o2000) == 0o345
+    m.wr(0o1000, (1 << 22) | 0o1000)  # a word pointing at itself
+    with pytest.raises(MDLError) as e:
+        m.ea(1, 0, 0o1000)
+    assert "indirect address chain" in str(e.value)
+    assert "1000" in str(e.value)  # it says WHERE

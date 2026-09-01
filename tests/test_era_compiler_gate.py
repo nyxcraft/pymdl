@@ -237,3 +237,139 @@ def test_ec_its_refuses_rather_than_building_the_default(tmp_path):
     )
     # and it must say what to do about it, not just complain
     assert "BINARIES" in r.stderr and "SOURCES" in r.stderr
+
+
+@pytest.mark.gate
+def test_the_maktup_entry_point_is_serviced(tmp_path):
+    """An "AUX" `<ITUPLE ...>` initialiser compiles to a direct
+    `PUSHJ P,MAKTUP`, and MAKTUP was not among the interpreter entry points
+    this emulator serves.  The PUSHJ therefore landed on an address holding
+    ZERO, and the emulator reported `opcode 000 not implemented` -- which
+    reads as a missing INSTRUCTION and was a missing ENTRY POINT.
+
+    NOT added to the driver's SAMPLES, deliberately, and the reason is worth
+    recording: in EC_RAW mode a 15th sample does not FIT.  Measured, the raw
+    configuration runs at 94% of the code region (122,647 of 131,072 words)
+    and 83% of the marshal heap (67,662 of 81,408), so neither region can
+    lend to the other, and adding the sample made the LAST one fail with
+    "PDP-10 code region exhausted".  The address space is the constraint,
+    not the compiler.
+
+    Reads the answer, not just the length: `<1 .TT>` proves the TUPLE aliases
+    its elements in place, which is the half of MAKTUP that a length check
+    would miss."""
+    import io as _io
+    import signal
+
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import era_compiler as EC
+
+    import pymdl
+    from pymdl import eval as _ev
+    from pymdl.reader import Reader
+
+    if not (os.path.isdir(EC.MUDDLE) and os.path.isfile(EC.LOADFILE)):
+        pytest.skip("era compiler sources not present")
+    signal.signal(signal.SIGALRM, EC._alarm)
+    EC.stage(str(tmp_path / "staged"))
+    ip, ev = EC.load(str(tmp_path / "staged"), verbose=False)
+    src = '<DEFINE ITUP ("AUX" (TT <ITUPLE 3 5>)) #DECL ((VALUE) FIX) <+ <LENGTH .TT> <1 .TT>>>'
+    atom = _ev.evaluate(ip, Reader(src, ip).read())
+    fn = _ev.evaluate(ip, Reader(",COMPILE", ip).read())
+    ip.out = _io.StringIO()
+    try:
+        signal.alarm(300)
+        assert pymdl.unparse(_ev.apply_evaluated(ip, fn, [atom])).strip('"') == "DONE"
+    finally:
+        signal.alarm(0)
+    rs = ip.gval(atom.name, atom.oblist)
+    assert getattr(rs, "type_name", None) == "RSUBR"
+    ip.out = _io.StringIO()
+    try:
+        signal.alarm(120)
+        assert pymdl.unparse(_ev.evaluate(ip, Reader("<ITUP>", ip).read())) == "8"
+    finally:
+        signal.alarm(0)
+
+
+@pytest.mark.gate
+def test_compiled_unwind_runs_its_cleanup_exactly_when_it_should(tmp_path):
+    """`<UNWIND body cleanup>` compiled by the era compiler, run here.
+
+    The compiler's protocol, read off its own output rather than guessed:
+
+        MOVEI C,22(M) / SUBI C,0(M)   the cleanup, relativized to M
+        PUSHJ P,IUNWIN                open it
+        ... body ...
+        PUSHJ P,POPUNW                normal completion: forget the cleanup
+        JRST  30(M)                   and jump PAST it
+        ... cleanup ...
+        JRST  UNWIN2                  cleanup done: resume the exit
+
+    The era keeps the frame as a $TUNWIN word chained through SP and walks it
+    in CHUNW/GOTUND; this bridge does not model that chain, because a
+    non-local exit out of emulated code IS a Python exception here.  What has
+    to match is the CONTRACT, and all three halves of it are checked against
+    the INTERPRETED answer of the same source -- the value, the error, and
+    what got PRINTed, which is the only evidence a cleanup ran at all.
+
+    The stack accounting is the part that bites: POPUNW does not pop IUNWIN's
+    ten words (eval.mid.125:3503 only unchains SP), the compiled epilogue's
+    own SUB TP does.  A version of this that pushed nothing ran the cleanup on
+    the NORMAL path and then died unmarshalling the frame boundary it landed
+    on -- which is why "normal completion prints NOTHING" is asserted here and
+    not taken on trust."""
+    import io as _io
+    import signal
+
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import era_compiler as EC
+
+    import pymdl
+    from pymdl import eval as _ev
+    from pymdl.reader import Reader
+
+    if not (os.path.isdir(EC.MUDDLE) and os.path.isfile(EC.LOADFILE)):
+        pytest.skip("era compiler sources not present")
+    signal.signal(signal.SIGALRM, EC._alarm)
+    EC.stage(str(tmp_path / "staged"))
+    ip, _ev_unused = EC.load(str(tmp_path / "staged"), verbose=False)
+
+    def run(call):
+        ip.out = _io.StringIO()
+        try:
+            signal.alarm(60)
+            v = pymdl.unparse(_ev.evaluate(ip, Reader(call, ip).read()))
+        except Exception as exc:  # the ERROR is part of the answer here
+            v = type(exc).__name__ + ": " + str(exc)[:40]
+        finally:
+            signal.alarm(0)
+        return v, ip.out.getvalue()
+
+    def both(src, call):
+        atom = _ev.evaluate(ip, Reader(src, ip).read())
+        interpreted = run(call)
+        fn = _ev.evaluate(ip, Reader(",COMPILE", ip).read())
+        ip.out = _io.StringIO()
+        try:
+            signal.alarm(300)
+            assert pymdl.unparse(_ev.apply_evaluated(ip, fn, [atom])).strip('"') == "DONE"
+        finally:
+            signal.alarm(0)
+        assert getattr(ip.gval(atom.name, atom.oblist), "type_name", None) == "RSUBR"
+        return interpreted, run(call)
+
+    # normal completion: the value, and NO cleanup
+    i, c = both('<DEFINE PU (C) <UNWIND <+ .C 1> <PRINC "CLEAN">>>', "<PU 2>")
+    assert i == c == ("3", "")
+    # the body errors: the cleanup runs AND the error still gets out
+    i, c = both('<DEFINE PE (L) <UNWIND <NTH .L 9> <PRINC "CLEAN">>>', "<PE '(1 2)>")
+    assert i == c
+    assert c[1] == "CLEAN" and "OUT-OF-BOUNDS" in c[0]
+    # nested: innermost cleanup first, then the outer
+    i, c = both(
+        '<DEFINE PN (L) <UNWIND <UNWIND <NTH .L 9> <PRINC "IN">> <PRINC "OUT">>>',
+        "<PN '(1 2)>",
+    )
+    assert i == c
+    assert c[1] == "INOUT"
