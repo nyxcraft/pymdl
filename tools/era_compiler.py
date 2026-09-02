@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import pymdl
 from pymdl import eval as _ev
+from pymdl.env import MDLError
 from pymdl.mudbug import load_tool
 from pymdl.reader import Reader
 
@@ -1421,6 +1422,36 @@ def load(root, verbose=True):
     # reader actually resolves, or the peephole pass runs unbidden (the
     # 2PEEPH+3673 write in the circular-splice journal was exactly that)
     ev("<SET PEEP <>>")
+    # DEBUGSW must be UNASSIGNED, and in raw mode our staging leaves it
+    # assigned.  compdec.mud's MESSAGE is
+    #
+    #     <AND <GASSIGNED? DEBUGSW> <ERROR .SEVERITY .STR>>
+    #
+    # -- it tests ASSIGNMENT where symana.mud:1158 tests the VALUE too
+    # (`<AND <GASSIGNED? DEBUGSW> ,DEBUGSW ...>`), which is the correct idiom
+    # and evidently the intent: signal only while DEBUGGING.  So an assigned
+    # DEBUGSW makes MESSAGE signal an ERROR for every NOTE and WARNING, and
+    # MESSAGE aborts the compile only for severity ERROR or INCONSISTANCY --
+    # so those compiles die where the era would have printed a note and
+    # carried on.
+    #
+    # Measured: the SOURCE configuration leaves DEBUGSW unassigned, raw mode
+    # has it ASSIGNED with the value #FALSE -- debugging OFF, which is exactly
+    # the case MESSAGE gets wrong.  It is assigned because raw staging loads
+    # the fbins at top level and interning COMPDEC's ENTRY gives it a value.
+    # That is OUR staging's doing, not the era's, so undo it here rather than
+    # patch the era's MESSAGE.
+    #
+    # Worth 5 of 40 on a sampled MDLLIB sweep: 8/40 compiled with DEBUGSW
+    # assigned, 13/40 without.
+    # `ev` returns the UNPARSED STRING, not an object -- so this compares
+    # against "T".  The first version of this tested `types.is_false(...)` on
+    # that string and quietly did nothing, inside a bare `except: pass` that
+    # hid the fact; the switch stayed on and the measurement stayed wrong.
+    if ev("<GASSIGNED? DEBUGSW>") == "T":
+        got = ev("<GUNASSIGN DEBUGSW>")
+        if ev("<GASSIGNED? DEBUGSW>") == "T":
+            raise MDLError("era_compiler: DEBUGSW would not unassign (%s)" % got)
     return ip, ev
 
 
