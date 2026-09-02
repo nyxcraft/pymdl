@@ -241,7 +241,21 @@ def main():
         return 0
     signal.signal(signal.SIGALRM, EC._alarm)
     EC.stage(args.root)
+    # WHICH era compiler.  By default the 50 modules load from MDL SOURCE and
+    # the whole compiler runs as INTERPRETED MDL on pymdl -- MIT's algorithms,
+    # pymdl's interpreter.  With EC_RAW=1 the era FBINs are staged instead and
+    # ~933 of its entry points are PDP-10 machine code running on pymdl's
+    # emulator, which is the authentic path.  This tool used to ignore EC_RAW
+    # entirely (stage_fbins is where it is read, and this never called it), so
+    # every verdict it has ever printed was the interpreted compiler's.
+    wrapped = 0
+    if os.environ.get("EC_RAW") and not os.environ.get("EC_SOURCE"):
+        wrapped = EC.stage_fbins(args.root)
     ip, ev = EC.load(args.root, verbose=False)
+    print(
+        "era compiler: %s"
+        % ("%d fbins on the emulator (EC_RAW)" % wrapped if wrapped else "MDL source, interpreted")
+    )
     print()
     print("%-9s %-9s %-9s %-9s %s" % ("PROBE", "pymdl", "era", "answer", "shape"))
     print("-" * 96)
