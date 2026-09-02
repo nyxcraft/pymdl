@@ -175,6 +175,20 @@ PROBES = (
 )
 
 
+# Failures that come from PYMDL while the compiler runs, not from the compiler
+# deciding anything.  Counting one of these as "the era refused it too" is the
+# same mistake as the ImportError that made five shapes look era-refused for a
+# day and a half.
+#
+# STORAGE-TYPES-DIFFER earned its place here by being traced: the compiler does
+# `<CHTYPE #FALSE () MUDREF!-OP>`, MUDREF's primtype is WORD (mudref.mud:1's
+# `<NEWTYPE MUDREF!-OP WORD>`), and a FALSE is primtype LIST -- so pymdl is
+# RIGHT to refuse the CHTYPE.  What is wrong is upstream: the value should not
+# be a FALSE.  MUDREF values come from the `|` read-macro MUDREFIN, which
+# mudhak.mud FLOADs out of `CLR;MUDREF NBIN`, and in pymdl that yields #FALSE.
+_NOT_AN_ERA_REFUSAL = ("STORAGE-TYPES-DIFFER",)
+
+
 def _pymdl_verdict(name, setup, defn):
     """What THIS compiler says about the shape, in a clean interpreter."""
     ip = pymdl.new_interpreter()
@@ -302,6 +316,11 @@ def main():
             # failing for an unrelated reason, and the difference is the whole
             # verdict.
             print("%-9s   era said: %s" % ("", result[:80]))
+            if any(m in result for m in _NOT_AN_ERA_REFUSAL):
+                print(
+                    "%-9s   ^ NOT AN ERA REFUSAL: that is pymdl failing INSIDE "
+                    "the compiler; treat this row as unmeasured" % ""
+                )
     print()
     by = {r[0]: r for r in rows}
     if "ADD1" in by and not (by["ADD1"][2] and by["ADD1"][3] == "SAME"):
