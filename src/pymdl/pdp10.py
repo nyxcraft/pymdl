@@ -6919,6 +6919,17 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
     saved_ac = list(m.ac)
     saved = (m.pc, m._cur_rsubr, m._refbase[0], getattr(m, "_tb_bottom", None), m.budget)
     bind_mark = len(m._bindings)
+    # UNWINDs opened by THIS entry.  The machine is shared and re-entrant, so a
+    # nested execute_rsubr must not run -- or discard -- a cleanup its caller
+    # opened.
+    #
+    # SET BEFORE THE `try`, because the `finally` reads it.  Assigned inside,
+    # it was unbound for every exception raised earlier in the entry, and the
+    # finally then raised UnboundLocalError *over the real error* -- masking
+    # it.  The full suite, the compiled bar and all three era-compiler
+    # configurations passed with that live; a sweep of the era compiler over
+    # MDLLIB's 439 FUNCTIONs hit it on 390 of them.
+    _unwind_floor = len(m._unwinds)
     marks_mark = len(m._bind_marks)
     m._depth += 1
     try:
@@ -7017,10 +7028,6 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m.pc = base + entry
         from .env import AgainTransfer
 
-        # UNWINDs opened by THIS entry.  The machine is shared and re-entrant,
-        # so a nested execute_rsubr must not run -- or discard -- a cleanup its
-        # caller opened.
-        _unwind_floor = len(m._unwinds)
         while True:
             try:
                 reason = m.run()
