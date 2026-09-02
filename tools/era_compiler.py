@@ -477,6 +477,16 @@ def stage(root):
             # the sharing their binaries got for free -- staged copy only, the
             # vendored corpus is untouched (same precedent as REBUILD/spcgen).
             body = body.replace("<ENTRY ANA EANA", "<ENTRY LIFE ANA EANA", 1)
+        if module == "cacs" and "<ENTRY UNPREFER" not in body:
+            # the same latent bug in CACS: UNPREFER is DEFINEd there
+            # (cacs.mud:89) and called cross-package by mapgen.mud:960
+            # (<USE "CACS">), but it is NOT in the ENTRY list -- so loaded
+            # through PACKAGE, mapgen's UNPREFER is a different atom and 24 of
+            # the interpreted compiler's MDLLIB failures were "undefined
+            # function: UNPREFER".  Same masking as LIFE above: MIT's built
+            # compiler was flattened fbins with bare atoms, one UNPREFER by
+            # default.  Staged copy only.
+            body = body.replace("<ENTRY GETREG SGETREG", "<ENTRY UNPREFER GETREG SGETREG", 1)
         decl = re.search(r'<PACKAGE\s+"([A-Z0-9-]+)"', body)
         names = {module}
         if decl:
@@ -559,6 +569,68 @@ def stage(root):
         dst = os.path.join(root, "mudsav", "sav.file")
         if not os.path.exists(dst):
             os.symlink(sav, dst)
+    # THE FULL SYMBOL TABLE, harvested from the era image itself.  The shipped
+    # MUDSAV;SQUOZE TAB55 is the release's EXPORT -- 515 symbols -- but the
+    # running interpreter's in-core table (mudsqu.mcr004's SQUPNT) held 5365,
+    # and ts.mud55 carries it.  ATOSQ answers from that table, and the fixup
+    # path CHTYPEs its answer unguarded, so every symbol the export pruned was
+    # a STORAGE-TYPES-DIFFER in a compile here that would have succeeded on
+    # the era.  Harvest the pairs out of the image and serve them as the site
+    # SQUOZE TAB55 (the loader's "site file-root copy wins" path): the same
+    # table the era's own ATOSQ searched, from the era's own bytes.
+    #
+    # The harvest self-checks or declines: the anchor (AGAIN) must be found,
+    # and two known symbols must map to the SAME addresses the shipped export
+    # gives them, or nothing is written.
+    _img = os.path.expanduser("~/its/bin/mudsav/ts.mud55")
+    if os.path.isfile(_img):
+        try:
+            from pymdl import its36 as _i36
+            from pymdl import types as _T
+            from pymdl.subrs.squoze import s_squoze as _sqz
+
+            _tmp_ip = pymdl.new_interpreter()
+
+            def _sq(nm):
+                return _sqz(_tmp_ip, [_T.String(nm), _T.Fix(0), _T.Atom("T")]).value & 0xFFFFFFFF
+
+            _w = _i36.decode(open(_img, "rb").read())
+            _anchor = next(i for i, x in enumerate(_w) if (x & 0xFFFFFFFF) == _sq("AGAIN"))
+            _CH = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%"
+
+            def _ok(i):
+                v = _w[i] & 0xFFFFFFFF
+                if not v:
+                    return False
+                for _ in range(6):
+                    if _CH[v % 40] not in _CH:
+                        return False
+                    v //= 40
+                return True
+
+            _lo = _anchor
+            while _lo - 2 >= 0 and _ok(_lo - 2):
+                _lo -= 2
+            _hi = _anchor
+            while _hi + 2 < len(_w) and _ok(_hi + 2):
+                _hi += 2
+            pairs = _w[_lo : _hi + 2]
+            check = {
+                pairs[k] & 0xFFFFFFFF: pairs[k + 1] & 0o777777 for k in range(0, len(pairs), 2)
+            }
+            from pymdl.subrs.nlibdb import _squoze_table as _shipped
+
+            ship = _squoze = _shipped(_tmp_ip)
+            good = all(check.get(_sq(n)) == ship.get(_sq(n)) for n in ("AGAIN", "LENGTH", "FINIS"))
+            if good and len(pairs) >= 2000:
+                _md = os.path.join(root, "mudsav")
+                os.makedirs(_md, exist_ok=True)
+                with open(os.path.join(_md, "squoze.tab55"), "wb") as fh:
+                    fh.write(_i36.encode(pairs))
+        except (StopIteration, OSError) as _hex:
+            import sys as _sys
+
+            print("squoze-harvest declined: %s: %s" % (type(_hex).__name__, _hex), file=_sys.stderr)
     return staged, missing
 
 
