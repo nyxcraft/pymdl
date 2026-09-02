@@ -719,7 +719,7 @@ def test_and_or_short_circuit_compiled():
 
 def test_a_call_to_an_fsubr_is_refused_at_compile_time():
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE F (X) <UNWIND .X .X>>", ip)
+    pymdl.evaluate_str("<DEFINE F (X) <GDECL (WW) .X>>", ip)
     with pytest.raises(pycomp.Unsupported) as e:
         pycomp.compile_function(ip, ip.gval("F"), "F")
     assert "FSUBR" in str(e.value)
@@ -913,12 +913,13 @@ def test_a_closed_fsubr_call_is_interpreted_in_place():
     measured on the game were TELL alone."""
     ip = _ip()
     pymdl.evaluate_str("<SETG W 3>", ip)
-    # AND/OR/COND are special-formed; UNWIND is a plain FSUBR
-    pymdl.evaluate_str("<DEFINE C1 () <UNWIND ,W ,W>>", ip)
+    # AND/OR/COND/UNWIND are special-formed by now; GDECL is not, and the
+    # POINT is the generic path, not the example -- any plain FSUBR does
+    pymdl.evaluate_str("<DEFINE C1 () <GDECL (WW) FIX>>", ip)
     ip.setg("C1", pycomp.compile_function(ip, ip.gval("C1"), "C1"))
     src = ip.gval("C1")._pycomp_source
     assert "_evalform" in src
-    assert ev(ip, "<C1>") == "3"
+    assert ev(ip, "<C1>") == "T"
 
 
 def test_an_fsubr_call_reading_a_local_is_refused():
@@ -926,7 +927,7 @@ def test_an_fsubr_call_reading_a_local_is_refused():
     interpreting it in place would resolve that name against the interpreter's
     bindings, which never received the Python local."""
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE C2 (X) <UNWIND .X .X>>", ip)
+    pymdl.evaluate_str("<DEFINE C2 (X) <GDECL (WW) .X>>", ip)
     with pytest.raises(pycomp.Unsupported):
         pycomp.compile_function(ip, ip.gval("C2"), "C2")
 
@@ -987,6 +988,61 @@ def test_set_of_a_computed_atom_compiles():
     with pytest.raises(MDLError) as e:
         pymdl.evaluate_str("<PB>", ip)
     assert e.value.message == "FIRST-ARG-WRONG-TYPE"
+
+
+def test_unwind_compiles_and_runs_its_cleanup_only_on_an_exit():
+    """<UNWIND normal cleanup> (16.6): the cleanup runs ONLY on a non-local
+    exit out of `normal`, and is skipped on a normal return.
+
+    An FSUBR, which the generic call path cannot take -- but a Python
+    try/except IS this shape, and the bare `raise` after the cleanup is the
+    rest of the semantic.  Matched to the interpreter's own errctl.f_unwind,
+    BaseException included: compiled code running cleanups on a different set
+    of exits than the interpreter would be a divergence in exactly the
+    construct whose job is to be dependable.
+
+    What got PRINTED is asserted, not just the value -- it is the only
+    evidence a cleanup ran at all, and a version that ran the cleanup always
+    would pass a value-only test on every one of these cases.
+
+    The era compiler was asked first (era_refusals.py, probe FSUBRU) and
+    compiled the shape keeping the answer.  Taking that measurement needed
+    the emulator to service IUNWIN/POPUNW/UNWIN2; until it did, this bucket
+    looked like an emulator limit rather than ours."""
+    ip = _ip()
+
+    def run(call):
+        import io as _io
+
+        ip.out = _io.StringIO()
+        try:
+            val = unparse(pymdl.evaluate_str(call, ip))
+        except MDLError as e:
+            val = e.message
+        return val, ip.out.getvalue()
+
+    def both(defn, call):
+        atom = pymdl.evaluate_str(defn, ip)
+        interpreted = run(call)
+        ip.setg(atom.name, pycomp.compile_function(ip, ip.gval(atom.name, atom.oblist), atom.name))
+        return interpreted, run(call)
+
+    # a normal return: the value, and the cleanup does NOT run
+    i, c = both('<DEFINE PU (C) <UNWIND <+ .C 1> <PRINC "CLEAN">>>', "<PU 2>")
+    assert i == c == ("3", "")
+    # an exit through it: the cleanup runs AND the error still gets out
+    i, c = both('<DEFINE PE (L) <UNWIND <NTH .L 9> <PRINC "CLEAN">>>', "<PE '(1 2)>")
+    assert i == c == ("OUT-OF-BOUNDS", "CLEAN")
+    # nested: innermost cleanup first
+    i, c = both(
+        '<DEFINE PN (L) <UNWIND <UNWIND <NTH .L 9> <PRINC "IN">> <PRINC "OUT">>>',
+        "<PN '(1 2)>",
+    )
+    assert i == c == ("OUT-OF-BOUNDS", "INOUT")
+    # argcheck gives UNWIND two forms and the second is not optional here
+    pymdl.evaluate_str("<DEFINE PA (L) <UNWIND <LENGTH .L>>>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("PA"), "PA")
 
 
 def test_a_named_prog_or_repeat_activation_compiles():

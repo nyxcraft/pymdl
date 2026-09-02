@@ -67,12 +67,18 @@ and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  (The 6 was
 not the same refusal at all -- see _closed, which reported one of its two
 reasons for both; the FUNCTION-literal bucket went to ZERO.)
 
-Later rounds, to 382 compiled (87.0%), added the computed-atom SET and then
-9.7.1's `<LVAL atom env>` / `<SET atom value env>` -- see `set_` and `lval`.
-None was a semantic question: each was a form the interpreter already had a
-SUBR for and pycomp simply had no case for.  Three of them announced
-themselves only when the previous one landed, the FUNCTION having refused at
-the earlier site.  Correctness is not argued from
+Later rounds, to 388 compiled (88.4%), added the computed-atom SET, 9.7.1's
+`<LVAL atom env>` / `<SET atom value env>`, a NAMED PROG/REPEAT activation,
+and `<UNWIND>` -- see `set_`, `lval`, `prog` and `unwind`.  None was a
+semantic question: each was a form the interpreter already had a SUBR or an
+FSUBR for and pycomp simply had no case for.  Several announced themselves
+only when the previous one landed, the FUNCTION having refused at the earlier
+site.
+
+The UNWIND round is the one that needed work OUTSIDE this file: the era
+compiler's output for it could not RUN here until pdp10.py serviced
+IUNWIN/POPUNW/UNWIN2, so the bucket looked like an emulator limit rather than
+ours.  Measuring the era first is what told us which.  Correctness is not argued from
 that count: the whole test suite run with EVERY function compiled
 (PYMDL_PYCOMPILE_ALL, test_comprehensive_bars) stays at its bar of ZERO
 differing answers, and the three era-compiler configurations stay 14/14.
@@ -692,6 +698,38 @@ class _Gen:
             return self.structure(obj, indent)
         return self.k(obj)  # self-evaluating: FIX, STRING, ...
 
+    def unwind(self, rest, indent):
+        """<UNWIND normal cleanup> (16.6): run the cleanup ONLY on a non-local
+        exit out of `normal`; on a normal return it is skipped.
+
+        An FSUBR, so the generic call path is wrong for it -- but a Python
+        try/except IS this shape, which is why it compiles at all.  The
+        `except` and the bare `raise` are the whole semantic: catch, run the
+        cleanup, and let the exit continue on its way.
+
+        Matched to the INTERPRETER's own `errctl.f_unwind`, including its
+        BaseException: compiled code that ran cleanups on a different set of
+        exits than the interpreter does would be a divergence in exactly the
+        construct whose job is to be dependable.
+
+        Asked of the era compiler first (tools/era_refusals.py, probe FSUBRU):
+        it compiled the shape and kept the answer, PRINTED output included --
+        which is the only evidence a cleanup ran at all.  That measurement
+        needed the emulator to service IUNWIN/POPUNW/UNWIN2 before it could be
+        taken; before that this bucket looked like an emulator limit."""
+        if len(rest) != 2:
+            # argcheck: UNWIND takes two, and the second is not optional here
+            raise Unsupported("UNWIND of %d forms" % len(rest))
+        out = self.name()
+        self.emit(indent, "try:")
+        v = self.expr(rest[0], indent + 1)
+        self.emit(indent + 1, "%s = %s" % (out, v))
+        self.emit(indent, "except BaseException:")
+        c = self.expr(rest[1], indent + 1)
+        self.emit(indent + 1, "_ = %s" % c)
+        self.emit(indent + 1, "raise")
+        return out
+
     def andor(self, rest, indent, is_and):
         """AND / OR.  They are FSUBRs and they SHORT CIRCUIT, so they cannot go
         through the generic call path twice over: that path would evaluate every
@@ -862,6 +900,8 @@ class _Gen:
             if not self._closed(rest[0]):
                 raise Unsupported("a QUOTEd form that %s" % self._closed_why)
             return self.k(rest[0])
+        if op == "UNWIND":
+            return self.unwind(rest, indent)
         if op in ("AND", "OR"):
             return self.andor(rest, indent, is_and=(op == "AND"))
         if op in ("BIND", "GO", "TAG", "ACTIVATE"):
