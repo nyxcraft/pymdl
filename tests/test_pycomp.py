@@ -346,8 +346,11 @@ def test_arity_is_checked_like_a_subr():
         ('<DEFINE F ("BIND" E) .E>', "F"),  # "CALL"/"BIND" the
         ('<DEFINE F ("NAME" A) 1>', "F"),  # form / environment
         ("<DEFINE F ('N) .N>", "F"),  # a QUOTEd parameter
-        ("<DEFINE F (N) <.N>>", "F"),  # a computed head
-        ("<DEFINE F (L) <%<OFFSET 1 ANY> .L>>", "F"),  # an OFFSET head
+        # a computed head <.N> and an OFFSET head both lived here until
+        # 2026-09-02; they now COMPILE (see
+        # test_a_computed_head_compiles_with_interpreter_dispatch), verified
+        # against the interpreter including <F ,+> -> 0, OFFSET read AND
+        # write, and the TOO-FEW-ARGUMENTS banner for <.N> of nothing
         ("<DEFINE F (N) <BIND () .N>>", "F"),  # BIND: no LPROG binding
         ("<DEFINE F (N) <PROG () <GO SOMEWHERE>>>", "F"),  # GO needs body labels
         ("<DEFINE F (N) <PROG ACT () <RETURN .N ACT>>>", "F"),  # named activation
@@ -1045,6 +1048,298 @@ def test_unwind_compiles_and_runs_its_cleanup_only_on_an_exit():
         pycomp.compile_function(ip, ip.gval("PA"), "PA")
 
 
+def test_dynamic_transfers_and_sequential_special_binding():
+    """The last coverage round, three mechanisms:
+
+    DYNAMIC TRANSFER TARGETS.  `<RETURN <> .KSTAR>` where KSTAR is an
+    activation an INTERPRETED caller bound (GETKSTAR1, MEDIT, PCOMP,
+    CTRL-F-HANDLER, IRERROR): resolved at run time and raised through the
+    interpreter's own RETURN/AGAIN, unwinding through our frames to wherever
+    it belongs.
+
+    SEQUENTIAL SPECIAL BINDING.  Each SPECIAL is pushed AS ITS PARAMETER IS
+    BOUND, the interpreter's 9.2 order, so a later initialiser that reads an
+    earlier SPECIAL through the interpreter works: EDIT's
+    `(WHERE <LLOC EDIT-ITEM>)`, FILE-ASSEMBLE's `<ASSIGNED? OUTFIL>` in a
+    later default, GROUP-DUMP's `<ASSIGNED? NM>` in an AUX initialiser (the
+    arglist is scanned for promotion too, not just the body).
+
+    PROG/REPEAT ACTIVATION PUBLICATION.  MEND1 stores its loop activation in
+    a <SPECIAL ACTIVATION> so other functions can AGAIN into the debugger's
+    loop; the same _pubact machinery the FUNCTION level uses, one level down,
+    dying with the loop."""
+    ip = _ip()
+    # dynamic RETURN to a free activation bound by an interpreted caller
+    pymdl.evaluate_str("<DEFINE CALLER () <PROG KSTAR () <* 3 <GK>>>>", ip)
+    pymdl.evaluate_str("<DEFINE GK () <RETURN 7 .KSTAR> 0>", ip)
+    ip.setg("GK", pycomp.compile_function(ip, ip.gval("GK"), "GK"))
+    assert ev(ip, "<CALLER>") == "7"  # NOT 21: the transfer skips the *3
+    # dynamic AGAIN, the CTRL-F-HANDLER shape
+    pymdl.evaluate_str(
+        '<DEFINE DRIVER ("AUX" (N 0)) <PROG THIS-LEVEL () <SET N <+ .N 1>> '
+        "<COND (<L? .N 3> <CF>)> .N>>",
+        ip,
+    )
+    pymdl.evaluate_str("<DEFINE CF () <AGAIN .THIS-LEVEL>>", ip)
+    ip.setg("CF", pycomp.compile_function(ip, ip.gval("CF"), "CF"))
+    assert ev(ip, "<DRIVER>") == "3"
+    # an unbound target gives the interpreter's own banner
+    pymdl.evaluate_str("<DEFINE UB () <RETURN 1 .NOSUCH> 0>", ip)
+    ip.setg("UB", pycomp.compile_function(ip, ip.gval("UB"), "UB"))
+    with pytest.raises(Unbound):
+        pymdl.evaluate_str("<UB>", ip)
+    # a binding SUBR in a LATER INITIALISER, assigned and not
+    pymdl.evaluate_str(
+        '<DEFINE GD ("OPTIONAL" NM "AUX" (NAM <COND (<ASSIGNED? NM> .NM) (T 0)>)) .NAM>',
+        ip,
+    )
+    ip.setg("GD", pycomp.compile_function(ip, ip.gval("GD"), "GD"))
+    assert ev(ip, "<GD 5>") == "5"
+    assert ev(ip, "<GD>") == "0"
+    # LLOC of a SPECIAL bound two entries up, read AND written through
+    pymdl.evaluate_str(
+        '<DEFINE E2 ("AUX" (X 3) (W <LLOC X>)) #DECL ((X) <SPECIAL FIX>) <SETLOC .W 9> .X>',
+        ip,
+    )
+    ip.setg("E2", pycomp.compile_function(ip, ip.gval("E2"), "E2"))
+    assert ev(ip, "<E2>") == "9"
+    # MEND1's shape: the loop activation stored in a SPECIAL, a callee
+    # AGAINing into the compiled loop.  ,N is RESET before each run -- an
+    # earlier probe left it stale across the interpreted and compiled runs
+    # and reported a divergence that was the probe's own.
+    pymdl.evaluate_str('<DEFINE STEP ("AUX" (RL .REP-LOOP)) <COND (<L? ,N 3> <AGAIN .RL>)>>', ip)
+    pymdl.evaluate_str(
+        '<DEFINE M1 ("AUX" (REP-LOOP <>)) #DECL ((REP-LOOP) <SPECIAL ANY>) '
+        "<REPEAT LOOP () <SET REP-LOOP .LOOP> <SETG N <+ ,N 1>> <STEP> <RETURN ,N>>>",
+        ip,
+    )
+    pymdl.evaluate_str("<SETG N 0>", ip)
+    assert ev(ip, "<M1>") == "3"
+    ip.setg("M1", pycomp.compile_function(ip, ip.gval("M1"), "M1"))
+    pymdl.evaluate_str("<SETG N 0>", ip)
+    assert ev(ip, "<M1>") == "3"
+    # a stored PROG activation DIES with its loop
+    pymdl.evaluate_str("<SETG KP <>>", ip)
+    pymdl.evaluate_str(
+        "<DEFINE PD () <REPEAT UP ((I 0)) <SETG KP .UP> <RETURN 1>> <LEGAL? ,KP>>", ip
+    )
+    ip.setg("PD", pycomp.compile_function(ip, ip.gval("PD"), "PD"))
+    assert ev(ip, "<PD>") == "#FALSE ()"
+    assert ev(ip, "<LEGAL? ,KP>") == "#FALSE ()"
+
+
+def test_a_literal_can_return_to_a_published_function_activation():
+    """FEATURE?'s shape, 11 MDLLIB refusals: a FUNCTION literal, applied later
+    by MAPF *in the interpreter*, does `<RETURN T .F>` to the compiled
+    FUNCTION's own named activation.
+
+    The activation is PUBLISHED: a real interpreter ACTIVATION bound under the
+    name (pycomp._pubact), so the interpreted literal's RETURN resolves `.F`
+    and raises the interpreter's own transfer, which the compiled wrapper
+    catches.  Compiled `<RETURN v .F>` sites still resolve statically."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        '<DEFINE PF F ("TUPLE" FOO) <MAPF <> <FUNCTION (X) '
+        "<COND (<==? .X 3> <RETURN T .F>)>> .FOO> <>>",
+        ip,
+    )
+    ip.setg("PF", pycomp.compile_function(ip, ip.gval("PF"), "PF"))
+    assert ev(ip, "<PF 1 2 3>") == "T"
+    assert ev(ip, "<PF 1 2>") == "#FALSE ()"
+    # AGAIN through the published activation re-enters the body
+    pymdl.evaluate_str(
+        '<DEFINE PG G ("AUX" (N 0)) <SET N <+ .N 1>> <MAPF <> <FUNCTION (X) '
+        "<COND (<AND <==? .X 1> <L? .N 3>> <AGAIN .G>)>> (1)> .N>",
+        ip,
+    )
+    ip.setg("PG", pycomp.compile_function(ip, ip.gval("PG"), "PG"))
+    assert ev(ip, "<PG>") == "3"
+    # the activation as a VALUE handed to an interpreted callee
+    pymdl.evaluate_str("<DEFINE THROWER (A) <RETURN 77 .A>>", ip)
+    pymdl.evaluate_str("<DEFINE PH H () <THROWER .H> 5>", ip)
+    ip.setg("PH", pycomp.compile_function(ip, ip.gval("PH"), "PH"))
+    assert ev(ip, "<PH>") == "77"
+    # a stored activation DIES with the call (16.2's LEGAL?), as interpreted
+    pymdl.evaluate_str("<SETG KEEP <>>", ip)
+    pymdl.evaluate_str(
+        "<DEFINE PD D () <MAPF <> <FUNCTION (X) <SETG KEEP .D>> (1)> <LEGAL? ,KEEP>>", ip
+    )
+    ip.setg("PD", pycomp.compile_function(ip, ip.gval("PD"), "PD"))
+    assert ev(ip, "<PD>") == "T"
+    assert ev(ip, "<LEGAL? ,KEEP>") == "#FALSE ()"
+    # static and published transfers coexisting on one activation
+    pymdl.evaluate_str(
+        "<DEFINE PM M (X) <COND (<==? .X 1> <RETURN 9 .M>)> <MAPF <> <FUNCTION (Y) "
+        "<COND (<==? .Y .X> <RETURN 8 .M>)>> (5)> 0>",
+        ip,
+    )
+    ip.setg("PM", pycomp.compile_function(ip, ip.gval("PM"), "PM"))
+    assert ev(ip, "<PM 1>") == "9"
+    assert ev(ip, "<PM 5>") == "8"
+    assert ev(ip, "<PM 2>") == "0"
+
+
+def test_a_literal_bare_return_behaves_as_interpreted_not_as_intended():
+    """MEASURED before it was allowed: a FUNCTION application HIDES LPROG, so
+    a literal's bare `<RETURN 99>` is NOT-IN-PROG interpreted even with the
+    binder's PROG right there -- the transfer never reaches the enclosing
+    scope, compiled or not.  That is what makes compiling the enclosing
+    function SAFE (critic.mud's BAD-DECL?): the literal's behaviour is the
+    interpreter's own in both worlds, wrong-looking as it is.
+
+    A QUOTEd form's bare RETURN still refuses -- EVAL hides nothing, so
+    interpreted-us would supply an LPROG the compiled body does not."""
+    ip = _ip()
+    pymdl.evaluate_str(
+        "<DEFINE BD (L) <PROG () <MAPF <> <FUNCTION (X) <COND (<==? .X 2> <RETURN 99>)>> .L> 5>>",
+        ip,
+    )
+    with pytest.raises(MDLError) as e:
+        pymdl.evaluate_str("<BD (1 2)>", ip)  # interpreted FIRST: the answer to match
+    assert e.value.message == "NOT-IN-PROG"
+    ip.setg("BD", pycomp.compile_function(ip, ip.gval("BD"), "BD"))
+    with pytest.raises(MDLError) as e:
+        pymdl.evaluate_str("<BD (1 2)>", ip)
+    assert e.value.message == "NOT-IN-PROG"
+    assert ev(ip, "<BD (1 3)>") == "5"
+    # a bare RETURN the literal's OWN PROG resolves works in both worlds
+    pymdl.evaluate_str(
+        "<DEFINE OP (L) <MAPF ,LIST <FUNCTION (X) <PROG () "
+        "<COND (<==? .X 2> <RETURN 9>)> .X>> .L>>",
+        ip,
+    )
+    ip.setg("OP", pycomp.compile_function(ip, ip.gval("OP"), "OP"))
+    assert ev(ip, "<OP (1 2 3)>") == "(1 9 3)"
+    # QUOTEd: still refused
+    pymdl.evaluate_str("<DEFINE QR (L) <PROG () <EVAL '<RETURN 9>> 5>>", ip)
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("QR"), "QR")
+    # an inner named REPEAT read by a literal is PUBLISHED too (the same
+    # _pubact machinery, at PROG level), so this COMPILES now -- pinned as
+    # refused until 2026-09-02
+    pymdl.evaluate_str(
+        "<DEFINE IT (L) <REPEAT UP ((I 0)) <MAPF <> <FUNCTION (X) <RETURN .X .UP>> .L>>>",
+        ip,
+    )
+    ip.setg("IT", pycomp.compile_function(ip, ip.gval("IT"), "IT"))
+    assert ev(ip, "<IT (7)>") == "7"
+    # a FREE activation name: the transfer unwinds THROUGH the compiled frame
+    pymdl.evaluate_str("<DEFINE CALLER () <PROG OUTER () <MID>>>", ip)
+    pymdl.evaluate_str("<DEFINE MID () <MAPF <> <FUNCTION (X) <RETURN 42 .OUTER>> (1)>>", ip)
+    ip.setg("MID", pycomp.compile_function(ip, ip.gval("MID"), "MID"))
+    assert ev(ip, "<CALLER>") == "42"
+    # ...even when the compiled frame it unwinds through has a PUBLISHED
+    # activation of its own: MID2's wrapper must pass a transfer aimed at
+    # CALLER2's activation onward, not claim it.  Found by mutation -- a
+    # wrapper that claimed EVERY ReturnTransfer answered 42 from MID2 (so
+    # CALLER2 printed 42 too) and every earlier case still passed.
+    pymdl.evaluate_str("<DEFINE CALLER2 () <PROG OUTER2 () <* 2 <MID2>>>>", ip)
+    pymdl.evaluate_str(
+        "<DEFINE MID2 M2 () <MAPF <> <FUNCTION (X) <RETURN 42 .OUTER2>> (1)> <RETURN 5 .M2>>",
+        ip,
+    )
+    ip.setg("MID2", pycomp.compile_function(ip, ip.gval("MID2"), "MID2"))
+    assert ev(ip, "<CALLER2>") == "42"  # NOT 84: the transfer skips MID2
+
+
+def test_a_computed_head_compiles_with_interpreter_dispatch():
+    """`<.N .ML>` -- the head is worked out at RUN TIME (mend.mud's
+    MON-LIST-GC renumbers a monitor VECTOR exactly this way).
+
+    The head expression is compiled; the ARGUMENT FORMS are handed to the
+    interpreter's own `eval.apply` UNEVALUATED, because the evaluation
+    discipline depends on what the head turns out to be -- a SUBR evaluates
+    them, a FIX indexes, an APPLYTYPE does whatever it registered.  Which is
+    why the arg forms' locals get the SPECIAL promotion a FUNCTION literal's
+    do, and why the OUT-OF-BOUNDS banner below is the interpreter's own.
+
+    Era-verified first (era_refusals.py, probe COMPHEAD): DONE, same answer."""
+    ip = _ip()
+    # MON-LIST-GC's own shape: an LVAL index into a local structure
+    pymdl.evaluate_str('<DEFINE P1 ("AUX" (N 2) (ML \'![10 20 30])) <.N .ML>>', ip)
+    ip.setg("P1", pycomp.compile_function(ip, ip.gval("P1"), "P1"))
+    assert ev(ip, "<P1>") == "20"
+    # a head computed from a structure, applied to a local
+    pymdl.evaluate_str("<DEFINE P2 (F X) <<1 .F> .X 1>>", ip)
+    ip.setg("P2", pycomp.compile_function(ip, ip.gval("P2"), "P2"))
+    assert ev(ip, "<P2 (,+) 5>") == "6"
+    assert ev(ip, "<P2 (,-) 5>") == "4"
+    # THE LOAD-BEARING CASE, found by mutation: pre-evaluating the argument
+    # forms passed every test above (a SUBR head and a FIX head evaluate them
+    # anyway).  Only a QUOTEd-parameter FUNCTION reached through the computed
+    # head tells the two designs apart -- it must receive the FORM, and a
+    # version of _applyhead that pre-evaluated handed it 3 instead.
+    pymdl.evaluate_str("<SETG QF <FUNCTION ('A) .A>>", ip)
+    pymdl.evaluate_str("<DEFINE P5 (F) <<1 .F> <+ 1 2>>>", ip)
+    ip.setg("P5", pycomp.compile_function(ip, ip.gval("P5"), "P5"))
+    assert ev(ip, "<P5 (,QF)>") == "<+ 1 2>"
+    # the banner is the interpreter's, not a re-implementation's
+    pymdl.evaluate_str('<DEFINE P3 ("AUX" (N 9) (ML \'(1 2))) <.N .ML>>', ip)
+    ip.setg("P3", pycomp.compile_function(ip, ip.gval("P3"), "P3"))
+    with pytest.raises(MDLError) as e:
+        pymdl.evaluate_str("<P3>", ip)
+    assert e.value.message == "OUT-OF-BOUNDS"
+
+
+def test_a_named_function_activation_compiles():
+    """10.2: an ATOM before the argument list names the FUNCTION's own
+    activation, so a RETURN or AGAIN anywhere in the body can target the
+    FUNCTION itself -- `<DEFINE CONVERT-RSUBR EXIT (...)>` with `<RETURN <>
+    .EXIT>`, MINIT, UNLINK, the whole "RETURN outside a compiled PROG" bucket.
+
+    The tag is registered BY NAME and is deliberately NOT pushed onto `tags`.
+    A first version pushed it, which made a BARE <RETURN v> in the body
+    resolve to it as tags[-1] -- and `<DEFINE FB ACT (X) <RETURN 9>>` then
+    answered 9 where this interpreter says NOT-IN-PROG.  The unnamed case is
+    asserted here for that reason."""
+    ip = _ip()
+    pymdl.evaluate_str("<DEFINE PN EXIT (X) <COND (<==? .X 1> <RETURN 99 .EXIT>)> 5>", ip)
+    ip.setg("PN", pycomp.compile_function(ip, ip.gval("PN"), "PN"))
+    assert ev(ip, "<PN 1>") == "99"
+    assert ev(ip, "<PN 2>") == "5"
+    pymdl.evaluate_str(
+        '<DEFINE PA ACT ("AUX" (N 0)) <SET N <+ .N 1>> <COND (<L? .N 3> <AGAIN .ACT>)> .N>',
+        ip,
+    )
+    ip.setg("PA", pycomp.compile_function(ip, ip.gval("PA"), "PA"))
+    assert ev(ip, "<PA>") == "3"
+    # an inner REPEAT, and an inner PROG, each returning past itself
+    pymdl.evaluate_str(
+        "<DEFINE PX EXIT () <REPEAT ((I 0)) <COND (<==? .I 2> <RETURN 42 .EXIT>)> "
+        "<SET I <+ .I 1>>> 7>",
+        ip,
+    )
+    ip.setg("PX", pycomp.compile_function(ip, ip.gval("PX"), "PX"))
+    assert ev(ip, "<PX>") == "42"
+    pymdl.evaluate_str("<DEFINE PW EXIT () <PROG () <RETURN 3 .EXIT>> 5>", ip)
+    ip.setg("PW", pycomp.compile_function(ip, ip.gval("PW"), "PW"))
+    assert ev(ip, "<PW>") == "3"
+    # UNNAMED: the interpreter refuses it, so the compiler must too
+    pymdl.evaluate_str("<DEFINE PB (X) <COND (<==? .X 1> <RETURN 99>)> 5>", ip)
+    with pytest.raises(MDLError) as e:
+        pymdl.evaluate_str("<PB 1>", ip)
+    assert e.value.message == "NOT-IN-PROG"
+    with pytest.raises(pycomp.Unsupported):
+        pycomp.compile_function(ip, ip.gval("PB"), "PB")
+
+
+def test_a_bound_outchan_is_special_because_princ_reads_it_implicitly(tmp_path):
+    """A FUNCTION that BINDS OUTCHAN redirects every unqualified <PRINC> in its
+    dynamic extent -- the I/O SUBRs read `,OUTCHAN` themselves, so no form
+    NAMES it and the promotion scan cannot see it.  Left UNSPECIAL, the
+    compiled body writes to the AMBIENT channel instead of the one it bound.
+
+    libmud's WRITE-PACKAGE is exactly this shape, and the failure had no error
+    anywhere near the cause: it ran to completion, wrote NOTHING to the
+    library, and a later <USE> answered PACKAGE NOT-FOUND."""
+    ip = _ip()
+    ip._file_root = str(tmp_path)
+    pymdl.evaluate_str('<DEFINE W (OUTCHAN) <PRINC "written"> <CLOSE .OUTCHAN> T>', ip)
+    ip.setg("W", pycomp.compile_function(ip, ip.gval("W"), "W"))
+    assert ev(ip, '<W <OPEN "PRINT" "OUT" "TXT" "DSK">>') == "T"
+    assert (tmp_path / "out.txt").read_text() == "written"
+
+
 def test_a_named_prog_or_repeat_activation_compiles():
     """10.2: an ATOM before the binding list NAMES the activation, so a RETURN
     or AGAIN can target THAT loop rather than the innermost one.
@@ -1092,10 +1387,12 @@ def test_a_named_prog_or_repeat_activation_compiles():
     assert ev(ip, "<PSH>") == "0"  # interpreted: the INNER UP is returned from
     ip.setg("PSH", pycomp.compile_function(ip, ip.gval("PSH"), "PSH"))
     assert ev(ip, "<PSH>") == "0"
-    # but the activation is not a VALUE this compiler can produce
-    pymdl.evaluate_str("<DEFINE PAV () <PROG UP () .UP>>", ip)
-    with pytest.raises(pycomp.Unsupported):
-        pycomp.compile_function(ip, ip.gval("PAV"), "PAV")
+    # the activation IS a value now: reading `.UP` publishes it and the
+    # binding holds a REAL ACTIVATION (pinned as refused until 2026-09-02,
+    # when PROG-level publication landed)
+    pymdl.evaluate_str("<DEFINE PAV () <PROG UP () <TYPE .UP>>>", ip)
+    ip.setg("PAV", pycomp.compile_function(ip, ip.gval("PAV"), "PAV"))
+    assert ev(ip, "<PAV>") == "ACTIVATION"
 
 
 def test_lval_and_set_in_another_environment_compile():

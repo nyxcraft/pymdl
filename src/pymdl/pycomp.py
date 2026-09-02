@@ -67,13 +67,38 @@ and the two buckets that motivated it went 54 -> 6 and 17 -> 3.  (The 6 was
 not the same refusal at all -- see _closed, which reported one of its two
 reasons for both; the FUNCTION-literal bucket went to ZERO.)
 
-Later rounds, to 388 compiled (88.4%), added the computed-atom SET, 9.7.1's
-`<LVAL atom env>` / `<SET atom value env>`, a NAMED PROG/REPEAT activation,
-and `<UNWIND>` -- see `set_`, `lval`, `prog` and `unwind`.  None was a
-semantic question: each was a form the interpreter already had a SUBR or an
-FSUBR for and pycomp simply had no case for.  Several announced themselves
-only when the previous one landed, the FUNCTION having refused at the earlier
-site.
+Later rounds, to the CLOSING figure of 413 compiled (94.1%), added the
+computed-atom SET, 9.7.1's `<LVAL atom env>` / `<SET atom value env>`, named
+PROG/REPEAT and FUNCTION activations, `<UNWIND>`, computed heads, activation
+PUBLICATION (a real interpreter ACTIVATION bound for interpreted literals and
+callees to transfer through -- FEATURE?, MEND1), dynamic transfer targets,
+and sequential SPECIAL binding (each pushed as its parameter binds, 9.2's
+order, so a later initialiser reads an earlier SPECIAL through the
+interpreter).  None was a semantic question: each was a form the interpreter
+already had machinery for and pycomp had no case for.  Several announced
+themselves only when the previous one landed, the FUNCTION having refused at
+the earlier site.
+
+THE 26 REMAINING REFUSALS ARE THE FLOOR, each defensible on its own line:
+
+ 11  "ARGS" argument-list markers, and
+ 11  QUOTEd parameters -- both need the argument FORMS at the callee, which
+     the RSUBR calling convention does not carry.  The interpreter itself
+     (era-measured, 9.2) calls evaluated application of these
+     MEANINGLESS-PARAMETER-DECLARATION, and the ERA COMPILER'S OWN OUTPUT for
+     a QUOTEd parameter is WRONG (era_refusals.py probe QUOTEDP: interpreted
+     FORM, era-compiled FIX).  Refusal here is the faithful behaviour, not a
+     limitation.
+  3  `<READ chan '<RETURN>>` -- READ's eof form, whose bare RETURN reaches
+     for LPROG through a SUBR call; interpreted PROGs bind LPROG and
+     compiled ones deliberately do not (round 50), so compiling the caller
+     would change where the eof lands.
+  1  a TUPLE/ITUPLE initialiser (9.2's aux-list dummy).
+
+Correctness held the whole way: the entire suite run with EVERY function
+compiled (PYMDL_PYCOMPILE_ALL) stayed at ZERO differing answers, and each
+round's cases were asserted against the INTERPRETED answer of the same
+source, banners and printed output included.
 
 The UNWIND round is the one that needed work OUTSIDE this file: the era
 compiler's output for it could not RUN here until pdp10.py serviced
@@ -82,6 +107,27 @@ ours.  Measuring the era first is what told us which.  Correctness is not argued
 that count: the whole test suite run with EVERY function compiled
 (PYMDL_PYCOMPILE_ALL, test_comprehensive_bars) stays at its bar of ZERO
 differing answers, and the three era-compiler configurations stay 14/14.
+
+OUTCHAN AND INCHAN ARE PROMOTED WHEREVER A FUNCTION BINDS THEM, and that is
+not part of the scan above: the I/O SUBRs read them IMPLICITLY -- `<PRINC x>`
+with no channel writes to `,OUTCHAN` -- so no form NAMES them and no scan of
+the source can find them.  A FUNCTION that binds one is redirecting every
+unqualified read or write in its dynamic extent, and left UNSPECIAL the
+compiled body uses the AMBIENT channel instead.
+
+libmud's WRITE-PACKAGE is the case that taught it, and the failure had no
+error anywhere near the cause: it took OUTCHAN as a parameter, PRINCed the
+package definition into it, ran to completion, wrote NOTHING to the library,
+and a later <USE> answered PACKAGE NOT-FOUND.  It surfaced only when named
+FUNCTION activations let WRITE-PACKAGE compile at all, and only under the
+whole-suite compiled bar.
+
+Worth recording how nearly it was misdiagnosed: disabling the promotion made
+the failing tests pass, which read as "the promotion is buggy".  It was not.
+Disabling it makes WRITE-PACKAGE REFUSE (a literal reads a promoted name), so
+the function stayed interpreted and the tests passed for a reason that had
+nothing to do with the fault.  A bisect that toggles COMPILATION cannot
+measure a fault in compiled behaviour.
 
 Over-promotion is deliberate: the scan is name-based and scope-blind, so it
 can declare a local SPECIAL that did not need it.  That costs a stack bind and
@@ -629,6 +675,9 @@ class _Gen:
         self.special_scopes = [set()]
         self._closed_why = None  # which of _closed's two tests refused
         self.act_names = {}  # a NAMED PROG/REPEAT's activation -> its tag var
+        self.published_acts = set()  # activation names bound as REAL interpreter
+        # ACTIVATIONs at run time (see _pubact), so an interpreted FUNCTION
+        # literal's <RETURN v .F> can reach them
         # names a FUNCTION literal / QUOTEd form in this body reads (_dyn_names)
         self.dyn_names = set()
 
@@ -842,8 +891,32 @@ class _Gen:
             argexpr, _n = self.arglist(items[1:], indent)
             return "_index(interp, %d, %s, %s)" % (head.value, argexpr, self.k(form))
         if not isinstance(head, T.Atom):
-            raise Unsupported(
-                "head is a %s, not an ATOM" % getattr(head, "type_name", type(head).__name__)
+            # A COMPUTED HEAD -- `<.CUR-SLOT .ML>` (mend.mud's MON-LIST-GC), a
+            # form or LVAL worked out at run time.  The head expression is
+            # OURS to compile; the ARGUMENTS are not ours to evaluate, because
+            # the evaluation discipline depends on what the head turns out to
+            # be -- a SUBR evaluates them, an FSUBR takes them raw, a FIX
+            # indexes, an APPLYTYPE does whatever it registered.  So the arg
+            # FORMS go to the interpreter as constants and `eval.apply` -- the
+            # SAME function `_apply_form` calls after evaluating a non-ATOM
+            # head -- makes every one of those decisions.
+            #
+            # That requires the arg forms to be interpretable HERE: any local
+            # they read must be on the stack.  _dyn_names promotes them (same
+            # rule as a FUNCTION literal's); what promotion did not reach is
+            # refused rather than mis-scoped.
+            #
+            # Asked of the era compiler first (era_refusals.py, probe
+            # COMPHEAD): DONE, answer matching interpreted.
+            for a in items[1:]:
+                self._closed_why = None
+                if not self._closed(a):
+                    raise Unsupported("a computed-head argument that %s" % self._closed_why)
+            h = self.expr(head, indent)
+            return "_applyhead(interp, %s, %s, %s)" % (
+                h,
+                self.k(T.List(list(items[1:]))),
+                self.k(form),
             )
         op, rest = head.name, items[1:]
         if op == "LVAL":
@@ -886,7 +959,7 @@ class _Gen:
             from .subrs.control import _make_function
 
             self._closed_why = None
-            if not self._closed(T.Form(list(rest))):
+            if not self._closed(T.Form(list(rest)), hide_lprog=True):
                 raise Unsupported("a FUNCTION literal that %s" % self._closed_why)
             return self.k(_make_function(list(rest)))
         if op == "QUOTE":
@@ -940,6 +1013,9 @@ class _Gen:
         if len(rest) != 1 or not isinstance(rest[0], T.Atom):
             raise Unsupported("LVAL of a non-ATOM")
         nm = rest[0].name
+        if nm in self.published_acts:
+            # a PUBLISHED activation has a real binding on the stack; read it
+            return "_lvfree(interp, %r, %r)" % (nm, rest[0].oblist)
         if nm in self.act_names:
             # `.UP` where UP names one of OUR compiled activations.  The tag is
             # a Python object(), not an MDL ACTIVATION, so it cannot be handed
@@ -1114,10 +1190,11 @@ class _Gen:
         # <REPEAT ()> whose <RETURN <> .UP> exits the OUTER one -- and reading
         # that ATOM as the binding list is why it refused with "binding list",
         # a message about a thing that was not there.
-        actname = None
+        actname = actatom = None
         if isinstance(rest[0], T.Atom):
             if len(rest) < 2:
                 raise Unsupported("%s with no binding list" % ("REPEAT" if loop else "PROG"))
+            actatom = rest[0]
             actname, rest = rest[0].name, rest[1:]
         bindspec, body = rest[0], list(rest[1:])
         if not isinstance(bindspec, (T.List, T.Form)):
@@ -1179,6 +1256,28 @@ class _Gen:
                 indent,
                 "_dp_%d = _pushdecl(interp, %s)" % (len(self.scopes), self.k_decls(prog_decls)),
             )
+        # PUBLISH a named PROG/REPEAT activation when interpreted code needs
+        # it -- the same rule as a FUNCTION's (see _pubact): a literal reads
+        # or transfers to it, or the compiled body reads it as a VALUE.
+        # mend.mud's MEND1 is the case that demanded it: `<SET REP-LOOP
+        # .MEND-LOOP>` stores the debugger's loop activation in a
+        # <SPECIAL ACTIVATION> so OTHER functions can AGAIN into the loop.
+        pub = False
+        if actname:
+            bused = set()
+            for b in body:
+                _names_used(b, bused)
+            pub = actname in self.dyn_names or actname in bused
+        prev_pub = actname in self.published_acts if actname else False
+        depth0 = len(self.scopes)
+        if pub:
+            self.published_acts.add(actname)
+            from .env import _lkey
+
+            self.emit(
+                indent,
+                "_pa_%d, _pab_%d = _pubact(interp, %s)" % (depth0, depth0, self.k(actatom)),
+            )
         self.emit(indent, "%s = FALSE" % out)
         self.emit(indent, "try:")
         self.emit(indent + 1, "while True:")
@@ -1200,6 +1299,8 @@ class _Gen:
                     self.act_names.pop(actname, None)
                 else:
                     self.act_names[actname] = prev_act
+                if pub and not prev_pub:
+                    self.published_acts.discard(actname)
             depth = len(self.scopes)
             self.scopes.pop()
             self.decl_scopes.pop()
@@ -1209,20 +1310,39 @@ class _Gen:
         self.emit(indent + 3, "if _a.tag is not %s:" % tag)
         self.emit(indent + 4, "raise")
         self.emit(indent + 3, "continue")
+        if pub:
+            # the INTERPRETER's transfers, aimed at the published activation
+            self.emit(indent + 2, "except _RT as _r:")
+            self.emit(indent + 3, "if _r.activation is not _pa_%d:" % depth0)
+            self.emit(indent + 4, "raise")
+            self.emit(indent + 3, "%s = _r.value" % out)
+            self.emit(indent + 3, "break")
+            self.emit(indent + 2, "except _AT as _a:")
+            self.emit(indent + 3, "if _a.activation is not _pa_%d:" % depth0)
+            self.emit(indent + 4, "raise")
+            self.emit(indent + 3, "continue")
         self.emit(indent, "except _Return as _r:")
         self.emit(indent + 1, "if _r.tag is not %s:" % tag)
         self.emit(indent + 2, "raise")
         self.emit(indent + 1, "%s = _r.value" % out)
-        if prog_specials:
+        if prog_specials or pub:
             # unbind on EVERY exit -- normal, RETURN, or an error unwinding
             # through us -- and in reverse binding order, BY ID
             self.emit(indent, "finally:")
+            if pub:
+                # pushed last, popped first; and DEAD, so a stored activation
+                # answers <LEGAL?> #FALSE after the loop, as interpreted
+                self.emit(indent + 1, "_pa_%d.dead = True" % depth0)
+                from .env import _lkey
+
+                self.emit(indent + 1, "_popb(interp, %r, _pab_%d)" % (_lkey(actatom), depth0))
             for n in reversed(prog_specials):
                 self.emit(
                     indent + 1,
                     "_popb(interp, %r, _pb_%s_%d)" % (pkeys.get(n, n), _pyname(n), depth),
                 )
-            self.emit(indent + 1, "_popdecl(interp, _dp_%d)" % depth)
+            if prog_specials:
+                self.emit(indent + 1, "_popdecl(interp, _dp_%d)" % depth)
         return out
 
     def set_(self, rest, indent):
@@ -1317,6 +1437,32 @@ class _Gen:
         return None
 
     def return_(self, rest, indent):
+        if len(rest) == 2:
+            tag = self._act_tag(rest[1])
+            if tag is not None:
+                return "_ret(%s, %s)" % (self.expr(rest[0], indent), tag)
+            # an explicit COMPUTED target that is not one of our compile-time
+            # tags: `<RETURN <> .KSTAR>` where KSTAR is an activation some
+            # INTERPRETED frame bound (GETKSTAR1, MEDIT's .COMMAND-LOOP,
+            # PCOMP's .EX1).  Resolve it at RUN TIME and transfer through the
+            # interpreter's own RETURN -- the transfer unwinds through our
+            # compiled frames (the wrappers pass foreign activations) to
+            # wherever it belongs, exactly as interpreted.  A target naming
+            # one of OUR unpublished tags cannot reach here: lval refuses it
+            # as "the value of a compiled activation".
+            #
+            # A BARE-ATOM target stays refused: `<RETURN .N ACT>` evaluates
+            # ACT to the ATOM itself, which _target resolves through LPROG --
+            # bound by interpreted PROGs, hidden by interpreted FUNCTION
+            # application, and neither bound nor hidden by us.  The runtime
+            # helper enforces the same line: a value _target would take to
+            # the LPROG path raises the NOT-IN-PROG interpreted-us would
+            # raise, instead of borrowing whatever LPROG the caller left.
+            if isinstance(rest[1], T.Form):
+                return "_xret(interp, %s, %s)" % (
+                    self.expr(rest[0], indent),
+                    self.expr(rest[1], indent),
+                )
         if not self.tags:
             # a FUNCTION body is itself an activation on the era; compiling
             # that case needs the function-level frame, not this PROG's
@@ -1338,6 +1484,14 @@ class _Gen:
         return "_ret(%s, %s)" % (v, self.tags[-1])
 
     def again(self, rest):
+        if len(rest) == 1:
+            tag = self._act_tag(rest[0])
+            if tag is not None:
+                return "_again(%s)" % tag
+            # same as return_: `<AGAIN .THIS-LEVEL>` to an interpreted
+            # frame's activation (edit.mud's CTRL-F-HANDLER, IRERROR)
+            if isinstance(rest[0], T.Form):
+                return "_xagn(interp, %s)" % self.expr(rest[0], 1)
         if not self.tags:
             raise Unsupported("AGAIN outside a compiled PROG/REPEAT")
         if rest:
@@ -1381,7 +1535,7 @@ class _Gen:
     # Same doctrine as the FUNCTION-literal rule -- refuse, do not diverge.
     _BINDING_SUBRS = _VAR_SUBRS + ("GDECL", "SPECIAL", "UNSPECIAL")
 
-    def _closed(self, obj):
+    def _closed(self, obj, hide_lprog=False):
         """True if evaluating *obj* interpreted, here, would see everything it
         needs -- i.e. it names no local this compiled FUNCTION binds.
 
@@ -1400,17 +1554,63 @@ class _Gen:
             return True
         if isinstance(obj, T.Form) and items and isinstance(items[0], T.Atom):
             op = items[0].name
-            if op in ("RETURN", "AGAIN", "GO"):
-                # record WHICH of the two things _closed tests for was the
-                # reason.  Both refusals used to print "reads this function's
-                # locals", so MDLLIB's FEATURE? -- whose literal reads nothing
-                # of ours and does <RETURN T .F> to our ACTIVATION -- was
-                # filed under a bucket it does not belong to, and the count of
-                # that bucket was wrong in both directions.
-                self._closed_why = (
-                    "transfers control (%s) to an activation compiled code does not publish" % op
-                )
+            if op == "GO":
+                self._closed_why = "transfers control (GO) into a body it cannot see"
                 return False
+            if op in ("RETURN", "AGAIN"):
+                # Which transfers an INTERPRETED literal can make safely:
+                #
+                # * one naming a PUBLISHED activation (_pubact binds a REAL
+                #   ACTIVATION under the name; the wrapper catches the
+                #   interpreter's transfer) -- FEATURE?'s `<RETURN T .F>`;
+                # * one naming anything ELSE the interpreter can resolve -- a
+                #   promoted local holding an activation, or a FREE name
+                #   another (interpreted) frame bound; the transfer unwinds
+                #   through us as an exception, exactly as era-compiled
+                #   frames are unwound through;
+                # * a BARE transfer, inside a FUNCTION LITERAL ONLY, with
+                #   hide_lprog: MEASURED, a FUNCTION application hides LPROG
+                #   (`<PROG () <MAPF <> <FUNCTION (X) <RETURN 99>> ...>>` is
+                #   NOT-IN-PROG interpreted even with the PROG right there),
+                #   so a literal's bare transfer resolves inside the
+                #   literal's OWN PROGs or errors -- identically whether WE
+                #   compiled or not.  critic.mud's BAD-DECL? is the shape.
+                #
+                # What still refuses: a bare transfer in a QUOTEd form (EVAL
+                # hides nothing, so interpreted-us would supply an LPROG we
+                # do not), and a target naming an UNPUBLISHED compiled
+                # activation (an inner PROG's tag has no runtime binding).
+                tgt = None
+                if op == "RETURN" and len(items) == 3:
+                    tgt = items[2]
+                elif op == "AGAIN" and len(items) == 2:
+                    tgt = items[1]
+                if tgt is None:
+                    if not hide_lprog:
+                        self._closed_why = (
+                            "transfers control (%s) to an activation compiled code "
+                            "does not publish" % op
+                        )
+                        return False
+                else:
+                    titems = getattr(tgt, "items", None)
+                    if (
+                        isinstance(tgt, T.Form)
+                        and titems
+                        and len(titems) == 2
+                        and isinstance(titems[0], T.Atom)
+                        and titems[0].name == "LVAL"
+                        and isinstance(titems[1], T.Atom)
+                        and titems[1].name in self.act_names
+                        and titems[1].name not in self.published_acts
+                    ):
+                        self._closed_why = (
+                            "transfers control (%s) to an activation compiled code "
+                            "does not publish" % op
+                        )
+                        return False
+                # the target and value still scan below, so an UNSPECIAL
+                # local read anywhere in them refuses through the LVAL rule
             if (
                 op in ("LVAL", "SET", "SETLOC", "UNASSIGN")
                 and len(items) > 1
@@ -1422,7 +1622,11 @@ class _Gen:
                 if not self.is_special(items[1].name) and self.lookup(items[1].name) is not None:
                     self._closed_why = "reads this function's local %s" % items[1].name
                     return False
-        return all(self._closed(it) for it in items)
+            if op == "FUNCTION":
+                # entering a nested literal: applying it hides LPROG, so its
+                # bare transfers are its own business from here down
+                hide_lprog = True
+        return all(self._closed(it, hide_lprog) for it in items)
 
     def call(self, op, rest, indent, form=None, oblist=None):
         # An FSUBR takes its arguments UNEVALUATED, so the generic call path is
@@ -1681,10 +1885,28 @@ def python_source(interp, fn, name="PYCOMP"):
             body.append(b)
     if not body:
         raise Unsupported("empty body")
+    fn_act = getattr(fn, "actname", None)
     g = _Gen([], interp)
     g.decl_scopes[0] = decls  # the FUNCTION's own #DECL, outermost
     for b in body:
         _dyn_names(b, g.dyn_names)
+    # ...and the ARGLIST: grload.mud's GROUP-DUMP has `<ASSIGNED? NM>` inside
+    # a later AUX initialiser -- `(NAM <COND (<ASSIGNED? NM> .NM) ...>)` --
+    # which is as much a read of NM's BINDING as one in the body
+    _dyn_names(fn.arglist, g.dyn_names)
+    # OUTCHAN and INCHAN are read IMPLICITLY by the I/O SUBRs -- <PRINC x>
+    # with no channel writes to `,OUTCHAN`, <READ> reads `,INCHAN` -- so a
+    # FUNCTION that BINDS one is redirecting every unqualified read or write
+    # in its dynamic extent.  No form NAMES them, so _dyn_names cannot see
+    # them, and left UNSPECIAL the compiled body writes to the AMBIENT
+    # channel instead of the one it bound.
+    #
+    # libmud's WRITE-PACKAGE is exactly this: it takes OUTCHAN as a parameter
+    # and PRINCs the package definition into it.  Compiled without this, it
+    # ran to completion and wrote NOTHING to the library -- an empty file and
+    # a later <USE> answering PACKAGE NOT-FOUND, with no error anywhere near
+    # the cause.
+    g.dyn_names.update(n for n in spec.names if n in ("OUTCHAN", "INCHAN"))
     nreq, nopt = len(spec.required), len(spec.optional)
     # 9.2: too few is an error; too many is an error too (primit.mcr310's TMA
     # -- surplus arguments are NOT silently dropped) once OPTIONAL has absorbed
@@ -1705,13 +1927,34 @@ def python_source(interp, fn, name="PYCOMP"):
     # comes from eval._dispatch_error; compiled, it used to name the function
     # and carry no era arguments at all.
     g.arity = (nreq, None if spec.tuple_name else nreq + nopt)
-    # Bind IN ORDER, pushing each name as it is bound: an initialiser sees the
-    # parameters to its left and not those to its right, exactly as the
-    # interpreter's sequential `binds` loop does.
+    # Bind IN ORDER, and push each SPECIAL AS ITS PARAMETER IS BOUND -- the
+    # interpreter's own sequential order (9.2's `binds` loop).  The pushes
+    # used to happen after ALL the initialisers, which broke any later
+    # initialiser that reads an earlier SPECIAL through the interpreter:
+    # edit.mud's EDIT has `(WHERE <LLOC EDIT-ITEM>)` with EDIT-ITEM DECLared
+    # SPECIAL two entries up, and coding.mud's FILE-ASSEMBLE probes
+    # `<ASSIGNED? OUTFIL>` in a later default.  With the push deferred,
+    # is_special was FALSE while those initialisers compiled and the whole
+    # FUNCTION refused (or, promoted-but-unpushed, would have read a binding
+    # that did not exist yet).
+    specials = [n for n in spec.names if _is_special(decls.get(n)) or n in g.dyn_names]
+    special_set = set(specials)
+    pushed = []
+
+    def _bind_special(p):
+        if p in special_set:
+            g.emit(
+                1,
+                "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(p), spec.keys.get(p, p), _pyname(p)),
+            )
+            g.special_scopes[0].add(p)
+            pushed.append(p)
+
     scope = g.scopes[0]
     for i, p in enumerate(spec.required):
         g.emit(1, "L_%s = args[%d]" % (_pyname(p), i))
         scope[p] = "L_%s" % _pyname(p)
+        _bind_special(p)
     for j, (p, default) in enumerate(spec.optional):
         py = "L_%s" % _pyname(p)
         g.emit(1, "if len(args) > %d:" % (nreq + j))
@@ -1724,12 +1967,14 @@ def python_source(interp, fn, name="PYCOMP"):
             v = g.expr(default, 2)
             g.emit(2, "%s = %s" % (py, v))
         scope[p] = py
+        _bind_special(p)
     if spec.tuple_name:
         py = "L_%s" % _pyname(spec.tuple_name)
         g.emit(1, "_act = _activation()")
         g.emit(1, "_tsp = interp.__dict__.get('_tuple_sp', 0)")
         g.emit(1, "%s = _mktuple(interp, args[%d:], _act)" % (py, nreq + nopt))
         scope[spec.tuple_name] = py
+        _bind_special(spec.tuple_name)
     for p, default in spec.aux:
         py = "L_%s" % _pyname(p)
         if default is None:
@@ -1739,15 +1984,8 @@ def python_source(interp, fn, name="PYCOMP"):
             v = g.expr(default, 1)
             g.emit(1, "%s = %s" % (py, v))
         scope[p] = py
-    # ch5: a local whose #DECL says <SPECIAL ...> is bound on the CONTROL
-    # STACK, so callees can see it.  Bound after all the Python locals so an
-    # initialiser still reads the ones to its left as plain locals.
-    specials = [n for n in spec.names if _is_special(decls.get(n)) or n in g.dyn_names]
-    for n in specials:
-        g.emit(
-            1, "_b_%s = _pushb(interp, %r, L_%s)" % (_pyname(n), spec.keys.get(n, n), _pyname(n))
-        )
-        g.special_scopes[0].add(n)
+        _bind_special(p)
+    specials = pushed  # the finally pops what was actually pushed, in reverse
     if decls:
         # every BOUND name is checked, not just the arguments -- decl.check_args
         # walks `bound_names`, which includes AUX -- and an UNASSIGNED one is
@@ -1762,9 +2000,43 @@ def python_source(interp, fn, name="PYCOMP"):
     # answer #FALSE afterwards.  Only emitted when there IS such a parameter.
     if specials:
         g.emit(1, "_dpushed = _pushdecl(interp, DECLS)")
-    bi = 2 if (spec.tuple_name or specials) else 1
-    if spec.tuple_name or specials:
+    # PUBLISH the FUNCTION's activation when interpreted code needs to see it:
+    # a FUNCTION literal (applied later, by MAPF, in the INTERPRETER) doing
+    # `<RETURN T .F>` needs `.F` to resolve to a REAL ACTIVATION and needs the
+    # interpreter's own ReturnTransfer to land here.  fn_act in dyn_names is
+    # exactly "a literal or quoted form reads it".  FEATURE? is the shape, and
+    # 11 MDLLIB FUNCTIONs refused on it.
+    pub_act = bool(fn_act) and fn_act in g.dyn_names
+    if fn_act and not pub_act:
+        # ... or the compiled body itself reads `.F` as a VALUE -- handing the
+        # activation to a callee (`<THROWER .H>`, mend.mud's SCANNER/MEND1
+        # shapes).  The callee is interpreted, so the same real ACTIVATION
+        # serves; compiled <RETURN v .F> sites still resolve statically to
+        # the tag and never touch the binding.
+        used = set()
+        for b in body:
+            _names_used(b, used)
+        pub_act = fn_act in used
+        if pub_act:
+            g.published_acts.add(fn_act)
+    if pub_act:
+        g.published_acts.add(fn_act)
+        g.emit(
+            1,
+            "_fnact, _bact = _pubact(interp, %s)"
+            % g.k(getattr(fn, "actatom", None) or T.Atom(fn_act)),
+        )
+    needs_fin = spec.tuple_name or specials or pub_act
+    bi = 2 if needs_fin else 1
+    if needs_fin:
         g.emit(1, "try:")
+    want_act = bool(fn_act)
+    if want_act:
+        g.emit(bi, "%s = object()          # this FUNCTION's activation" % _FN_TAG)
+        g.emit(bi, "while True:")
+        g.emit(bi + 1, "try:")
+        g.act_names[fn_act] = _FN_TAG
+        bi += 2
     for b in body[:-1]:
         v = g.expr(b, bi)
         g.emit(bi, v if v.startswith("_t") else "_ = %s" % v)
@@ -1773,8 +2045,39 @@ def python_source(interp, fn, name="PYCOMP"):
         g.emit(bi, "return _decl_value(interp, DECLS, %s)" % last)
     else:
         g.emit(bi, "return %s" % last)
-    if spec.tuple_name or specials:
+    if want_act:
+        bi -= 2
+        g.emit(bi + 1, "except _Return as _r:")
+        g.emit(bi + 2, "if _r.tag is not %s:" % _FN_TAG)
+        g.emit(bi + 3, "raise")
+        if decls:
+            g.emit(bi + 2, "return _decl_value(interp, DECLS, _r.value)")
+        else:
+            g.emit(bi + 2, "return _r.value")
+        g.emit(bi + 1, "except _Again as _a:")
+        g.emit(bi + 2, "if _a.tag is not %s:" % _FN_TAG)
+        g.emit(bi + 3, "raise")
+        g.emit(bi + 2, "continue")
+        if pub_act:
+            # the INTERPRETER's transfers, from a literal applied over there
+            g.emit(bi + 1, "except _RT as _r:")
+            g.emit(bi + 2, "if _r.activation is not _fnact:")
+            g.emit(bi + 3, "raise")
+            if decls:
+                g.emit(bi + 2, "return _decl_value(interp, DECLS, _r.value)")
+            else:
+                g.emit(bi + 2, "return _r.value")
+            g.emit(bi + 1, "except _AT as _a:")
+            g.emit(bi + 2, "if _a.activation is not _fnact:")
+            g.emit(bi + 3, "raise")
+            g.emit(bi + 2, "continue")
+    if needs_fin:
         g.emit(1, "finally:")
+        if pub_act:
+            # pushed LAST, popped FIRST -- and dead, so a stored `.F` cannot
+            # be returned-to after this call, as with the interpreter's own
+            g.emit(2, "_fnact.dead = True")
+            g.emit(2, "_popb(interp, %r, _bact)" % _actkey(fn))
         if spec.tuple_name:
             g.emit(2, "_act.dead = True")
             g.emit(2, "interp._tuple_sp = _tsp")
@@ -1845,6 +2148,29 @@ def _mktuple(interp, vals, act):
     return t
 
 
+def _pubact(interp, atom):
+    """Publish a FUNCTION's named activation: a REAL Activation, bound on the
+    interpreter's stack under the activation atom's own key, exactly as
+    `_apply_function` binds one for an interpreted FUNCTION.  An interpreted
+    literal's `<RETURN v .F>` then resolves `.F` to it and raises the
+    interpreter's ReturnTransfer, which the compiled wrapper catches."""
+    from .env import _lkey
+    from .eval import Activation, _act_obj
+
+    act = Activation(getattr(atom, "name", str(atom)))
+    act._actatom = atom if isinstance(atom, T.Atom) else None
+    bid = interp.bind(_lkey(atom) if isinstance(atom, T.Atom) else str(atom), _act_obj(act))
+    return act, bid
+
+
+def _actkey(fn):
+    """The binding key of *fn*'s activation atom (env._lkey), for the _popb."""
+    from .env import _lkey
+
+    a = getattr(fn, "actatom", None)
+    return _lkey(a) if a is not None else getattr(fn, "actname", None)
+
+
 def _activation():
     """A bare Activation, only so a "TUPLE" parameter has something to die
     with.  Compiled code publishes no PROG activation (round 50), and this one
@@ -1855,6 +2181,7 @@ def _activation():
 
 
 _MISSING = object()
+_FN_TAG = "_fact"  # the generated name of a FUNCTION's own activation tag
 
 
 def _dyn_names(obj, out):
@@ -1893,6 +2220,14 @@ def _dyn_names(obj, out):
             for a in items[1:]:
                 if isinstance(a, T.Atom):
                     out.add(a.name)
+    if isinstance(obj, T.Form) and items and not isinstance(items[0], (T.Atom, T.Fix)):
+        # a COMPUTED-HEAD call: the argument forms are evaluated by the
+        # INTERPRETER (see the emission in form()), so a local they name must
+        # be on the stack -- the head expression stays ours and needs nothing
+        for a in items[1:]:
+            _names_used(a, out)
+        _dyn_names(items[0], out)  # the head's SUBFORMS may hide more
+        return
     if not isinstance(obj, T.Form) and getattr(obj, "type_name", None) not in (
         None,
         "LIST",
@@ -1909,7 +2244,16 @@ def _dyn_names(obj, out):
 
 
 def _names_used(obj, out):
-    """Every ATOM named in an LVAL/SET/SETLOC/UNASSIGN position within *obj*."""
+    """Every ATOM whose BINDING *obj* would read when the interpreter
+    evaluates it: LVAL/SET/SETLOC/UNASSIGN positions, and the arguments of
+    the binding SUBRs (_VAR_SUBRS -- ASSIGNED?, LLOC, ...).
+
+    The second class was MISSING: grload.mud's GROUP-DUMP has `<ASSIGNED? NM>`
+    inside a FUNCTION literal, `_dyn_names` routed the literal here, this
+    never collected NM, NM stayed a Python local, and the literal's
+    interpreted ASSIGNED? would have answered about a binding that does not
+    exist.  The refusal that caught it blamed the wrong thing ("a binding
+    SUBR on our local" names the COMPILED case), but it did refuse."""
     items = getattr(obj, "items", None)
     if items is None:
         return
@@ -1920,6 +2264,10 @@ def _names_used(obj, out):
             and isinstance(items[1], T.Atom)
         ):
             out.add(items[1].name)
+        if items[0].name in _VAR_SUBRS:
+            for a in items[1:]:
+                if isinstance(a, T.Atom):
+                    out.add(a.name)
     for it in items:
         _names_used(it, out)
 
@@ -1972,6 +2320,43 @@ def _lvenv(interp, atom, env):
     from .subrs.control import s_lval
 
     return s_lval(interp, [atom, env])
+
+
+def _applyhead(interp, app, arg_forms, form):
+    """A computed-head call: the head is already evaluated (by compiled code),
+    the ARGUMENT FORMS are not.  `eval.apply` is exactly what `_apply_form`
+    runs after evaluating a non-ATOM head, so the argument discipline --
+    SUBR/FSUBR/FIX-index/APPLYTYPE -- and every banner are the interpreter's."""
+    from . import eval as _ev
+
+    return _ev.apply(interp, app, list(arg_forms.items), call_form=form)
+
+
+def _xck(act):
+    """The runtime half of the dynamic-transfer rule: the value must be one
+    `_target` accepts EXPLICITLY (an ACTIVATION, or a machine FRAME).  For
+    anything else _target falls to its LPROG path -- and LPROG is bound by
+    interpreted PROGs, HIDDEN by interpreted FUNCTION application (measured),
+    and neither bound nor hidden by compiled code, so following it here would
+    borrow whatever LPROG the CALLER left where interpreted-us would answer
+    NOT-IN-PROG.  Raise that instead."""
+    if hasattr(act, "_activation") or getattr(act, "type_name", None) in ("ACTIVATION", "FRAME"):
+        return act
+    raise MDLError("NOT-IN-PROG")
+
+
+def _xret(interp, value, act):
+    """<RETURN value act> with the activation resolved at RUN TIME, through
+    the interpreter's own RETURN so its validity rules and banners apply."""
+    from .subrs.control import s_return
+
+    return s_return(interp, [value, _xck(act)])
+
+
+def _xagn(interp, act):
+    from .subrs.control import s_again
+
+    return s_again(interp, [_xck(act)])
 
 
 def _lvatom(interp, atom):
@@ -2077,6 +2462,8 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
     objects that round-trip through `unparse`/read, so the pair is all a
     compiled FUNCTION needs to be reconstituted in another session."""
     decl_tables = list(decl_tables)
+    from . import env as _env_mod
+
     ns = {
         "T": T,
         "K": consts,
@@ -2089,6 +2476,13 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_ret": _ret,
         "_again": _again,
         "_Return": _Return,
+        "_pubact": _pubact,
+        "_xret": _xret,
+        "_xagn": _xagn,
+        # the INTERPRETER's transfer classes, for a published activation's
+        # catch clauses (a literal's RETURN travels as one of these)
+        "_RT": _env_mod.ReturnTransfer,
+        "_AT": _env_mod.AgainTransfer,
         "_Again": _Again,
         "_add2": _add2,
         "_sub2": _sub2,
@@ -2122,6 +2516,7 @@ def rsubr_from_source(interp, name, src, consts, decls, decl_tables=(), arity=No
         "_evlit": _evlit,
         "_setatom": _setatom,
         "_lvenv": _lvenv,
+        "_applyhead": _applyhead,
         "_setenv": _setenv,
         "_lvfree": _lvfree,
         "_setfree": _setfree,
