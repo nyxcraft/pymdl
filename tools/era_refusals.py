@@ -180,12 +180,30 @@ PROBES = (
 # same mistake as the ImportError that made five shapes look era-refused for a
 # day and a half.
 #
-# STORAGE-TYPES-DIFFER earned its place here by being traced: the compiler does
-# `<CHTYPE #FALSE () MUDREF!-OP>`, MUDREF's primtype is WORD (mudref.mud:1's
-# `<NEWTYPE MUDREF!-OP WORD>`), and a FALSE is primtype LIST -- so pymdl is
-# RIGHT to refuse the CHTYPE.  What is wrong is upstream: the value should not
-# be a FALSE.  MUDREF values come from the `|` read-macro MUDREFIN, which
-# mudhak.mud FLOADs out of `CLR;MUDREF NBIN`, and in pymdl that yields #FALSE.
+# STORAGE-TYPES-DIFFER earned its place here by being traced to the exact
+# form, off the interpreter stack rather than by reading around:
+#
+#     <SET ITM <CHTYPE <ATOSQ ,.ITM> MUDREF!-OP>>     in ADD-TO-B-FIXUPS
+#
+# and atosq.mud is
+#
+#     <DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
+#         <COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
+#               (<TYPE? .X STRING> <SQUOZE .X 0 T>)
+#               (T <>)>>
+#
+# ATOSQ's own DECL says FALSE is one of its answers -- for an X that is
+# neither ATOM nor STRING, and for a name `<SQUOZE ... T>` cannot squoze.  The
+# caller CHTYPEs that answer to MUDREF!-OP without checking it, and MUDREF is
+# PRIMTYPE WORD (mudref.mud:1) while a FALSE is PRIMTYPE LIST, so pymdl's
+# CHTYPE is RIGHT to refuse.
+#
+# NOT ESTABLISHED, and the reason this is "unmeasured" rather than a finding
+# either way: what `,.ITM` is at that moment, and therefore whether the era
+# reached the same FALSE.  An earlier version of this comment blamed the `|`
+# read-macro MUDREFIN -- that was wrong and is recorded here because it read
+# plausibly: MUDREFIN loads fine, is an RSUBR, and applying it answers a
+# proper `#MUDREF *010265455000*`.
 _NOT_AN_ERA_REFUSAL = ("STORAGE-TYPES-DIFFER",)
 
 
