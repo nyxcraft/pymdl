@@ -78,6 +78,26 @@ PROBES = (
         "<DIVG>",
         "control: ch5 UNSPECIAL local -- must be DONE and DIFFERENT",
     ),
+    # --- shapes the ERA ITSELF declines -----------------------------------
+    (
+        "GDECLNTH",
+        (
+            "<SETG ZGU ![1 2 3 4 5 6 7 8!]>",
+            "<GDECL (ZGU) <UVECTOR [8 FIX]>>",
+            "<SETG ZGX ![1 2 3 4 5 6 7 8!]>",  # same value, NO GDECL
+        ),
+        "<DEFINE GDECLNTH (N) #DECL ((N) FIX) <NTH ,ZGU .N>>",
+        "<GDECLNTH 3>",
+        "era declines <NTH ,global> when the global IS GDECLed -- and "
+        "compiles the identical <NTH ,ZGX .N> when it is NOT.  Measured "
+        "identical under EC_RAW=1 (the real fbins) and the MDL-source "
+        "compiler, so it is the era's own behaviour, not ours.  cacs.mud "
+        "meets it through ,ALLACS; how many of that file's functions it "
+        "actually costs is NOT measured here (a first reading said 45 of "
+        "55 and was wrong -- most of those were an image degraded by "
+        "earlier compiles, and the same file reads 36/55 once each "
+        "compile puts the interpreted FUNCTION back)",
+    ),
     # --- the shapes we still refuse ---------------------------------------
     (
         "ARGS",
@@ -297,7 +317,13 @@ def main():
             continue
         mine = _pymdl_verdict(name, setup, defn)
         result, interpreted, compiled = _era(ip, ev, setup, defn, call)
-        done = result.strip('"') == "DONE"
+        # COMPILE RETURNS "DONE" even when it printed COMPILATION ABORTED and
+        # left the FUNCTION exactly as it found it -- measured on the era's own
+        # CACS, where every <NTH ,ALLACS ...> function comes back "DONE" with
+        # no RSUBR anywhere.  So the return string does not answer the question
+        # the header asks.  `_era` already decides the real one: `compiled` is
+        # None precisely when no RSUBR was produced.
+        done = compiled is not None
         if compiled is None:
             answer = "-"
         elif compiled == interpreted:
