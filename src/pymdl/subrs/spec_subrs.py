@@ -979,6 +979,47 @@ def s_gloc(interp, args):
     key = (a.name, a.oblist)
     if key not in interp.gvals:
         if len(args) > 1 and not isinstance(args[1], T.False_):
+            # KNOWN DIVERGENCE, deliberate, and it costs us real compiles.
+            #
+            # Creating the SLOT is not assigning a VALUE.  ch14.5.1: an atom
+            # is GBOUND? once it "has ever been SETGed, MANIFEST, GDECLed, or
+            # GLOCed (chapter 12) with a true second argument" -- GASSIGNED?
+            # is a separate question, and `gunbound()` right here is what the
+            # cell should hold (the era's all-ones word, measured off MDL 55).
+            #
+            # Writing a real #FALSE answers BOTH questions yes, and
+            # compdec.mud's MESSAGE reads exactly that difference:
+            #
+            #     <AND <GASSIGNED? DEBUGSW> <ERROR .SEVERITY .STR>>
+            #
+            # so one <RGLOC DEBUGSW T> during a compile turns every later
+            # WARNING and NOTE into a signalled ERROR.  Measured: symana's
+            # RETURN-ANA, AGAIN-ANA, GO-ANA, TAG-ANA and SEGMENT-ANA all die
+            # on "VARIABLE NEVER USED" -- a remark, not a verdict -- and
+            # compile cleanly in an image where no RGLOC has fired.
+            #
+            # It is still #FALSE here because the correct cell breaks the
+            # raw-fbin gate for an unrelated reason, and the reason is a hole
+            # in the CORPUS, not in this SUBR: codgen's tail builds
+            #
+            #     <COND (<GASSIGNED? ARITH-GEN>
+            #            <SETG GENERATORS <DISPATCH ... (,PROG-CODE
+            #                                            ,PROG-REP-GEN) ...>>)>
+            #
+            # and when CODGEN is read, PROG-REP-GEN has no value yet.  Not
+            # because it is missing -- newrep.mud defines it, inside
+            # <PACKAGE "NEWREP">, and PROG-REP-GEN!-NEWREP is a FUNCTION in
+            # the finished image -- but because era_compiler's BUILD list is
+            # ALPHABETICAL and codgen sorts before newrep.  codgen's tail is
+            # the last thing that should load: it dispatches over every
+            # generator, and its own <GASSIGNED? ARITH-GEN> guard says so.
+            #
+            # So the #FALSE quietly supplies a generator that simply has not
+            # loaded yet, and the correct UNBOUND cell makes the read raise
+            # (raw-fbin gate: 10/14 samples, CODGEN fails to load).  The way
+            # out is the era's real load order -- which era_compiler already
+            # names as unearned, "the order the TOPS-20 side gives us" -- not
+            # a change here.
             interp.gvals[key] = T.False_()
         else:
             raise MDLError("GLOC: ATOM has no GVAL slot", a)
