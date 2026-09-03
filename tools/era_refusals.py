@@ -91,7 +91,11 @@ PROBES = (
         "era declines <NTH ,global> when the global IS GDECLed -- and "
         "compiles the identical <NTH ,ZGX .N> when it is NOT.  Measured "
         "identical under EC_RAW=1 (the real fbins) and the MDL-source "
-        "compiler, so it is the era's own behaviour, not ours.  cacs.mud "
+        "compiler.  That rules out our staging of the compiler's source; it "
+        "does NOT by itself rule out a pymdl defect BOTH inherit, since both "
+        "run on pymdl (see the note at the EC_RAW switch below -- five "
+        "agreeing symana failures turned out to be our own GLOC cell).  "
+        "Unverified against a real PDP-10.  cacs.mud "
         "meets it through ,ALLACS; how many of that file's functions it "
         "actually costs is NOT measured here (a first reading said 45 of "
         "55 and was wrong -- most of those were an image degraded by "
@@ -300,6 +304,20 @@ def main():
     # emulator, which is the authentic path.  This tool used to ignore EC_RAW
     # entirely (stage_fbins is where it is read, and this never called it), so
     # every verdict it has ever printed was the interpreted compiler's.
+    #
+    # WHAT AGREEMENT BETWEEN THE TWO PROVES, and what it does not.  Both run
+    # ON PYMDL.  So when the fbins and the MDL source decline the same shape,
+    # that rules out our staging of the compiler's SOURCE being at fault -- it
+    # does NOT distinguish the era's own behaviour from a pymdl substrate
+    # defect that both inherit, because both ask pymdl the same questions.
+    #
+    # Measured, so this is not a hypothetical: compiling symana one function
+    # at a time, the two configurations fail the SAME 14 functions in the same
+    # order -- and five of those (RETURN-ANA, AGAIN-ANA, GO-ANA, TAG-ANA,
+    # SEGMENT-ANA) are provably OURS, the GLOC cell that makes <GASSIGNED?
+    # DEBUGSW> true and turns compdec's WARNINGs into signalled ERRORs.
+    # Perfect agreement, five of them our own bug.  Read the "era refused it
+    # too" column with that in mind; it is evidence, not a certificate.
     wrapped = 0
     if os.environ.get("EC_RAW") and not os.environ.get("EC_SOURCE"):
         wrapped = EC.stage_fbins(args.root)
