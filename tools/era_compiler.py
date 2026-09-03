@@ -1189,6 +1189,74 @@ def load(root, verbose=True):
             "COMCOD",
             "PEEPH",
         ]
+        # MEASURED, and left alone deliberately.  The two MAPF lists above are
+        # a DIFFERENT module split from this corpus, so NEWREP, BITTST,
+        # BITSGEN, BUILDL, SPCGEN, BACKAN, CBACK, COMSUB, ADVMES and CASE are
+        # named by neither and land in the remainder -- AFTER CODGEN, whose
+        # tail builds the GENERATORS dispatch over every generator there is
+        # and says so itself by guarding the form with <GASSIGNED? ARITH-GEN>.
+        # So that table is built with holes where the late modules' generators
+        # belong, and only survives because <GLOC atom T> leaves a readable
+        # #FALSE in the slot (see subrs/spec_subrs.py's GLOC, which wants to
+        # stop doing that and cannot yet).
+        #
+        # Moving the remainder to just before CODGEN does fix the holes -- the
+        # "GVAL of unassigned atom: PROG-REP-GEN" then "... BIT-TEST-GEN"
+        # failures walk forward and stop -- but it is not free:
+        #
+        #     as it stands                14/14 samples, dispatch has holes
+        #     remainder before CODGEN     13/14  (VSUM: NTH-REST-PUT-OUT-OF-RANGE)
+        #     that, plus a correct GLOC   10/14  (CNTDN LSTSUM VSUM: opcode 00)
+        #
+        # A complete dispatch that loses a sample is not obviously better than
+        # an incomplete one that keeps it, and the opcode-00 trio says the
+        # ordering moves atom ownership somewhere this has not accounted for.
+        # Recorded rather than guessed at.
+        #
+        # Narrowed further.  Moving only the two modules whose generators
+        # CODGEN actually asked for keeps every sample:
+        #
+        #     NEWREP, BITTST early     14/14, and the hole walks to CASE-GEN
+        #     ... plus CASE            13/14  (VSUM again)
+        #
+        # but the walked-to hole is now a hard FLOAD error rather than a
+        # silent #FALSE, which the gate rejects on its own terms -- so this
+        # is not a free improvement either, it just moves where the damage
+        # shows.  And VSUM compiles perfectly well ON ITS OWN in that image:
+        # the failure only appears after earlier samples have been compiled,
+        # so it is sequence, not shape.
+        #
+        # The root is a VINTAGE MISMATCH, and it is worth naming so nobody
+        # re-derives it.  These MAPF lists are 7005458/ncompi's, and the
+        # sources being staged are muddle's and 9006255's -- a different
+        # module SPLIT.  CASE is the proof: case.mud defines CASE-GEN, which
+        # CODGEN's dispatch names, and the CASE MODULE appears in neither
+        # 1comp.load nor 2comp.load (the "CASE" in both files is an atom in a
+        # REMOVE/INSERT list, not a module).  Whatever defined CASE-GEN in the
+        # era this recipe came from, it was not a module called CASE.  So no
+        # ordering of OUR modules is the era's order, and the holes cannot be
+        # closed by permuting this list.
+        #
+        # And they should not have to be, because the era did not order these
+        # modules AT ALL.  codgen.mud carries its own dependency list:
+        #
+        #   <USE "CACS" "CHKDCL" "COMCOD" "COMPDEC" "STRGEN" "MAPGEN" "MMQGEN"
+        #        "BUILDL" "BITSGEN" "LNQGEN" "ISTRUC" "CARGEN" "NOTGEN"
+        #        "COMSUB" "BITTST" "CBACK" "ALLR" "CUP" "SUBRTY" "NEWREP"
+        #        "CPRINT" "INFCMP" "CASE" "SPCGEN">
+        #
+        # -- NEWREP, BITTST, CASE, SPCGEN, every generator the dispatch names,
+        # each pulled in by autoload before the tail of the file runs.  The
+        # file solves its own ordering, which is why no load recipe has to.
+        #
+        # This staging switches that off deliberately, a few lines below:
+        # every module TRANSLATEs to CC so USE finds the package already
+        # registered and SPLICES rather than re-FLOADing it, because a real
+        # USE re-read all of pass1 and re-clobbered atom ownership.  Having
+        # given up demand loading, it needs an order -- and there isn't a
+        # correct one to be had.  So the way out is not a better list: it is
+        # making USE load-if-absent while still splicing what is present.
+        # That is also what would let GLOC stop writing a readable #FALSE.
         order = [nm for nm in era if nm in order] + [nm for nm in order if nm not in era]
         # every module name TRANSLATEs to CC: USE then finds the package
         # registered and SPLICES instead of wholesale-refloading the module
