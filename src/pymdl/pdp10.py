@@ -7150,6 +7150,50 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m._depth -= 1
         if m._depth == 0:
             m._wr_journal = None
+            _reclaim_if_full(interp, m)
+
+
+_RECLAIM_AT = 0.75  # of the heap, measured at an outermost return
+
+
+def _reclaim_if_full(interp, m):
+    """Reclaim the marshal heap when it is nearly full, by DISCARDING the
+    machine: the next call builds a fresh one.
+
+    `alloc` is a bump pointer and the era's GC has no counterpart here, so a
+    long session simply ran out and stayed out -- the FRETOP error is raised
+    once and then every later entry dies on the first render, which turns
+    one exhausted compile into an image that can no longer compile anything.
+    Measured on the era compiler recompiling its own CODGEN: SEQ-GEN fills
+    the heap, and the 75 functions after it fail instantly without the
+    compiler being consulted at all.
+
+    The reclamation point is the OUTERMOST return, which is the only moment
+    the machine holds nothing live: no compiled frame, no open binding, no
+    pending UNWIND, and the result already unmarshalled into interpreter
+    objects.  Everything the machine still has is derived and rebuildable --
+    loaded code comes back from the RSUBR's own #CODE, renderings from the
+    interpreter objects they mirror, and the handle maps are memoization,
+    not identity anyone outside can observe.
+
+    Dropping the WHOLE machine, rather than resetting the heap under it, is
+    what makes this safe: heap addresses are embedded in loaded code and
+    recorded in the handle maps, so a heap reset alone would leave the code
+    region pointing at reused words.  The two are consistent only if they
+    die together.  The cost -- reloading code lazily on the next entry -- is
+    paid only under pressure, and the alternative at that point is failure.
+    """
+    mar = getattr(m, "_marshal", None)
+    if mar is None or m._bindings or getattr(m, "_unwinds", None):
+        return  # something is still live: not a safe point
+    if getattr(m, "_pending_unwind", None) is not None:
+        return
+    span = _GCTOP - _DATA_BASE
+    if (mar.free - _DATA_BASE) < _RECLAIM_AT * span:
+        return
+    if interp.__dict__.get("_pdp10_m") is m:
+        interp.__dict__["_pdp10_m"] = None  # env.py's own "not built yet"
+        interp.__dict__["_pdp10_reclaims"] = interp.__dict__.get("_pdp10_reclaims", 0) + 1
 
 
 def _boundary_reflect(interp, m, mar):
