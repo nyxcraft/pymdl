@@ -443,7 +443,15 @@ class Interpreter:
         # lazily made this with hasattr(); the
         # declaration makes that branch dead, and
         # the dict is there either way
-        self._deep_newtypes = False
+        # Render a vector-primtype NEWTYPE into the machine with its REAL
+        # layout -- contiguous (type,value) pairs -- rather than as a
+        # one-word opaque handle.  Deep is the default because the shortcut
+        # is only sound when compiled code never reads the object's slots,
+        # and the bridge cannot know that: era-compiled code fetches slots
+        # DIRECTLY (PASS1's NODE-TYPE is a MOVE C,1(A) on the NODE's AOBJN).
+        # A handle puts the atom block's own words where a slot belongs, and
+        # the read comes back as a type word that is really an AOBJN.
+        self._deep_newtypes = True
         self._type_codes = {}  # NEWTYPE -> era type code (a WRITER sets)
         self._loc_objs = {}  # LOCD/LOCL targets (a WRITER sets)
         self._special_check = False  # 14.7.2 compiled-binding simulation

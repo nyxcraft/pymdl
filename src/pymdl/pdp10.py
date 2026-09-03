@@ -35,7 +35,7 @@ from __future__ import annotations
 import os
 
 from . import types as T
-from .env import MDLError
+from .env import MDLError, _lkey
 from .pdp10_its import _its_call
 from .pdp10_word import W18, W36, _dw_get, _dw_put, _sgn, _word
 from .subrs.spec_subrs import _BUILTIN_PRIMTYPE
@@ -4022,12 +4022,23 @@ class _Marshal:
         return (TATOM << 18), _word((-blocklen) << 18) | addr
 
     def _pair_vector(self, obj):
-        # NEWTYPE vectors get the real layout only under _deep_newtypes
-        # (the fbin configuration, where compiled code reads their slots
-        # directly -- round 82).  Rendering every node graph per call is
-        # prohibitive for configurations that never read the slots; the
-        # durable answer is a persistent machine with a shared heap, the
-        # era's own model, recorded as the next architectural step.
+        # NEWTYPE vectors get the real layout unless _deep_newtypes is
+        # turned OFF.  It was once off by default, on the theory that
+        # rendering a node graph per call was prohibitive where nothing
+        # read the slots -- but a caller cannot know that, and measuring
+        # it (era compiler recompiling its own CARANA, six functions, the
+        # same work both ways) showed no difference in time at all while
+        # the shallow rendering lost two of them outright.
+        #
+        # The cost is not time, it is HEAP, and on a big module it bites:
+        # compiling CODGEN's SEQ-GEN renders node graphs enough to exhaust
+        # FRETOP, and because alloc() is a bump pointer with nothing to
+        # reclaim it, every LATER compile in that image then fails at once.
+        # Shallow got one function further there -- but by reading past a
+        # handle, which is the unsoundness this replaces (its own failures
+        # there are OUT-OF-BOUNDS).  The real defect is the missing
+        # reclamation, not the faithful layout; measured both ways so the
+        # trade is on the record rather than assumed away.
         # a real vector: contiguous (type,value) pairs, AOBJN -(2n),,addr;
         # element writes reflect back after the run, and a returned
         # mid-vector AOBJN unmarshals as a view of the original.
@@ -4960,7 +4971,7 @@ class _Services:
                 try:
                     _e = mach._bindings.pop()
                     if isinstance(_e, tuple):
-                        st = getattr(mach, "_spec_cells", {}).get(_e[1])
+                        st = getattr(mach, "_spec_cells", {}).get(_lkey(_e[1]))
                         if st and _e[0] in st:
                             st.remove(_e[0])
                     self.interp.unbind(_e[1] if isinstance(_e, tuple) else _e)
@@ -5062,14 +5073,14 @@ class _Services:
         atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B] & W18)
         if not isinstance(atom, T.Atom):
             raise MDLError("CILVAL: B is not an ATOM handle")
-        cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+        cells = getattr(mach, "_spec_cells", {}).get(_lkey(atom))
         if cells:
             b = cells[-1]
             tw = mach.rd(b + 2)
             if ((tw >> 18) & 0o17777) != 7 and tw:
                 self._popj_return(mach, _unmarshal(mach, tw, mach.rd(b + 3)))
                 return
-        self._popj_return(mach, self.interp.lval_dynamic(atom.name))
+        self._popj_return(mach, self.interp.lval_dynamic(atom))
 
     def cimemq(self, mach):
         """CIMEMQ: item pair in (A,B), structure pair in (C,D); skip-return
@@ -5225,7 +5236,7 @@ class _Services:
             # only the interp binding answered NO for SYMANA's PNOD --
             # bound, then initialized by a store the interp never saw --
             # and every RETURN in a REPEAT analyzed as NOT IN PROG/REPEAT.
-            cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+            cells = getattr(mach, "_spec_cells", {}).get(_lkey(atom))
             if cells:
                 b = cells[-1]
                 tw = mach.rd(b + 2)
@@ -5236,8 +5247,8 @@ class _Services:
                     return
                 mach.jump(ret)  # bound but TUNBOU: not assigned
                 return
-            if self.interp.assigned_dynamic(atom.name):
-                tw, vw = self.mar.pair(self.interp.lval_dynamic(atom.name))
+            if self.interp.assigned_dynamic(atom):
+                tw, vw = self.mar.pair(self.interp.lval_dynamic(atom))
                 mach.ac[AC_A] = _word(tw)
                 mach.ac[AC_B] = _word(vw)
                 mach.jump(ret + 1)
@@ -5385,7 +5396,7 @@ class _Services:
         if not isinstance(atom, T.Atom):
             raise MDLError("CISET: C is not an ATOM handle (%o)" % (mach.ac[AC_C] & W18))
         self._apply_subr("SET", [atom, val])
-        cells = getattr(mach, "_spec_cells", {}).get(atom.name)
+        cells = getattr(mach, "_spec_cells", {}).get(_lkey(atom))
         if cells:
             tw, vw = mach.ac[AC_A] & W36, mach.ac[AC_B] & W36
             mach.wr(cells[-1] + 2, _word(tw))
@@ -6227,7 +6238,7 @@ class _Services:
             atom = _unmarshal(mach, (TATOM << 18), aaddr)
             val = _unmarshal(mach, mach.rd(b + 2), mach.rd(b + 3))
             if isinstance(atom, T.Atom):
-                self.interp.bind(atom.name, val)
+                self.interp.bind(atom, val)
                 # era SPECBIND is SHALLOW binding: the atom's VALUE CELL
                 # (block words 0/1) takes the new pair, restored on unbind.
                 # Compiled free-variable reads and ASSIGNED? tests go
@@ -6237,8 +6248,8 @@ class _Services:
                 old0, old1w = mach.rd(aaddr), mach.rd(aaddr + 1)
                 mach.wr(aaddr, mach.rd(b + 2))
                 mach.wr(aaddr + 1, mach.rd(b + 3))
-                mach._bindings.append((b, atom.name, aaddr, old0, old1w))
-                mach.__dict__.setdefault("_spec_cells", {}).setdefault(atom.name, []).append(b)
+                mach._bindings.append((b, atom, aaddr, old0, old1w))
+                mach.__dict__.setdefault("_spec_cells", {}).setdefault(_lkey(atom), []).append(b)
             mach.wr(b, 8 << 18)  # TBIND: block consumed
         mach.jump(ret)
 
@@ -6268,12 +6279,12 @@ class _Services:
         atom = _unmarshal(mach, (TATOM << 18), aaddr)
         val = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
         if isinstance(atom, T.Atom):
-            self.interp.bind(atom.name, val)
+            self.interp.bind(atom, val)
             old0, old1w = mach.rd(aaddr), mach.rd(aaddr + 1)
             mach.wr(aaddr, mach.ac[AC_A] & W36)
             mach.wr(aaddr + 1, mach.ac[AC_B] & W36)
-            mach._bindings.append((e, atom.name, aaddr, old0, old1w))
-            mach.__dict__.setdefault("_spec_cells", {}).setdefault(atom.name, []).append(e)
+            mach._bindings.append((e, atom, aaddr, old0, old1w))
+            mach.__dict__.setdefault("_spec_cells", {}).setdefault(_lkey(atom), []).append(e)
         mach.wr(e, 8 << 18)  # TBIND: consumed
         mach.jump(ret)
 
@@ -6311,7 +6322,7 @@ class _Services:
 
     def _drop_cell(self, mach, ent):
         if isinstance(ent, tuple):
-            st = getattr(mach, "_spec_cells", {}).get(ent[1])
+            st = getattr(mach, "_spec_cells", {}).get(_lkey(ent[1]))
             if st and ent[0] in st:
                 st.remove(ent[0])
             if len(ent) >= 5:  # shallow-bind: restore the cell
@@ -7124,7 +7135,7 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
                 try:
                     _e = m._bindings.pop()
                     if isinstance(_e, tuple):
-                        st = getattr(m, "_spec_cells", {}).get(_e[1])
+                        st = getattr(m, "_spec_cells", {}).get(_lkey(_e[1]))
                         if st and _e[0] in st:
                             st.remove(_e[0])
                         if len(_e) >= 5:
