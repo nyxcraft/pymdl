@@ -136,6 +136,12 @@ BINARIES = (
     ("ops.vec", "compil/ops.vec"),
     ("ops.ovec", "compil/ops.ovec"),
     ("nt.nbin", "compil/nt.nbin"),
+    # bophac.mud's FIRST form is <FLOAD "BTB;NT NBIN">, and a failure there
+    # aborts the file -- taking BEGIN-HACK and END-HACK with it, which is why
+    # both were absent from the image and counted "nothing to compile".  The
+    # file was staged under compil/ only, so the BTB; directory never
+    # resolved.  Stage it under both, as with atosq.nbin and mudref.nbin.
+    ("nt.nbin", "btb/nt.nbin"),
     ("mudref.nbin", "clr/mudref.nbin"),
     ("mudref.nbin", "compil/mudref.nbin"),
     ("wofch.fbin", "compil/wofch.fbin"),
@@ -439,10 +445,28 @@ def _source_for(module):
     return fallback
 
 
+def _load_prntyp(ev):
+    """FLOAD the printers, which the era's own recipe does and this did not.
+
+    9006255/ncompi/pcomp.load:239   <FLOAD "COMPIL;PRNTYP">
+    muddle <mdl.comp>/pcomp.load.13:143  <FLOAD "PS:<COMPIL>PRNTYP">
+
+    -- both, at the end, after PEEPH.  PRNTYP defines SYMTAB-PRINT, AC-PRINT
+    and DATUM-PRINT, the compiler's own structure printers.  Without the
+    FLOAD those three atoms are simply absent, and the self-host counted them
+    as "not in image": three functions filed under "nothing to compile" that
+    are nothing of the kind.  Loaded, all three are FUNCTIONs and compile.
+    """
+    r = ev('<FLOAD "COMPIL;PRNTYP MUD">')
+    if r.startswith(("MDLError", "Unbound", "TimeoutE")):
+        return r
+    return None
+
+
 def stage(root):
     """Build the directory tree the compiler's own FLOADs and USEs expect."""
     shutil.rmtree(root, ignore_errors=True)
-    for d in ("compil", "mdllib", "mudsav", "muddle", "clr", "mdl.comp"):
+    for d in ("compil", "mdllib", "mudsav", "muddle", "clr", "mdl.comp", "btb"):
         os.makedirs(os.path.join(root, d), exist_ok=True)
     staged, missing = 0, []
     for module in BUILD:
@@ -541,6 +565,32 @@ def stage(root):
             # as LIFE and UNPREFER below, and spcgen's REBUILD above.
             # Measured: cacs 36/55 -> 48/55, symana 85/91 -> 91/91.
             body = body.replace("<TYPE-OK? .TEM .RTYP>)", "<TYPE-OK? .TEM1 .RTYP>)", 1)
+        if module == "cacs" and "<RELREG .ADR .D>" in body:
+            # RET-TMP-AC reads its unsupplied "OPTIONAL" D:
+            #
+            #   <DEFINE RET-TMP-AC (ADR "OPTIONAL" D "AUX" (AD .ADR))
+            #      <COND (<TYPE? .ADR AC> <RELREG .ADR .D>)
+            #
+            # and one-argument calls -- ten in bitsgen alone, plus its own
+            # OFFPTR recursion -- reach that branch with D unassigned.
+            # Interpreted, `.D` is UNASSIGNED-VARIABLE (the era interpreter
+            # raises there too); ten functions across cacs and newrep died
+            # of it.  In the era's own COMPILED cacs the read is a stack
+            # copy: the D slot holds the TUNBOU pair, RELREG's only use of
+            # it is `<==? <1 .ACL> .D>`, and TUNBOU compares equal to
+            # nothing -- so the effective era semantics is "unlink nothing,
+            # clear the AC's protection".  Measured with a renamed copy of
+            # newrep's SWAP-DATUMS: the era binaries compile it (Job done
+            # in: 1), the staged source dies of D!-ICACS.  Every revision
+            # in the archive carries the identical line, so this is the
+            # flattened-fbin build masking a latent source bug, exactly as
+            # with LIFE and UNPREFER -- and the repair spells out what the
+            # compiled code did: pass a value that is ==? to no DATUM.
+            body = body.replace(
+                "<COND (<TYPE? .ADR AC> <RELREG .ADR .D>)",
+                "<COND (<TYPE? .ADR AC> <RELREG .ADR <COND (<ASSIGNED? D> .D) (ELSE '<>)>>)",
+                1,
+            )
         if module == "cacs" and "<ENTRY UNPREFER" not in body:
             # the same latent bug in CACS: UNPREFER is DEFINEd there
             # (cacs.mud:89) and called cross-package by mapgen.mud:960
@@ -1526,6 +1576,7 @@ def load(root, verbose=True):
     # FLOADing a module -- npck's DO-ENTRY signalling ALREADY-USED-ELSEWHERE,
     # say -- never reaches here, and the line said clean anyway.  The
     # mis-homed count below is what covers that phase.
+    _load_prntyp(ev)
     bad = [(nm, ev('<USE "%s">' % nm)) for nm in order]
     bad = [(nm, r) for nm, r in bad if r.startswith(("MDLError", "Unbound"))]
     if verbose:

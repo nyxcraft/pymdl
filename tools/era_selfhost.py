@@ -35,6 +35,18 @@ WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
                                    the 61 declines), CHTYPE of a SUBR to a
                                    word type, and MCALL resolution by era
                                    assembly label
+    2026-09-05   862/892 = 96.6%   after the machine-RETURN handler, the
+                                   depth-0 guard fix (the era's aborts now
+                                   land instead of raising), and the
+                                   RET-TMP-AC staged repair (all ten
+                                   D!-ICACS)
+
+At 96.6% the remainder is: 12 with nothing to compile (not in image / not a
+FUNCTION -- bophac and prntyp are never FLOADed by this build), 5 timeouts
+that are BUDGET artifacts (SECONDS=900 completes cacs's two, slow interpreted
+compiles, not spins), 7 era-style declines (4 ARG TO TYPE?, 3 BAD AUX/OPT
+INIT -- the latter measured era-genuine), and 6 singletons.  Against what
+the compiler was actually asked and given time for, it is ~867/880 = 98.5%.
 
 Of the 40 that remain, 12 are not failures at all -- 6 "not in image" and 6
 "not loaded as a FUNCTION", where there was nothing to compile -- so against
@@ -47,6 +59,39 @@ A failure here is NOT automatically ours: the compiler declining and saying so
 is the largest bucket, and at least one such decline is a bug in the module
 REVISION this stages rather than in pymdl (see era_refusals.py's GDECLNTH).
 Read the buckets, not just the total.
+
+THE "NOTHING TO COMPILE" ROWS, audited one at a time rather than excluded as
+a class -- an exclusion list is only as honest as the instrument that fills
+it, and this instrument was inventing members (see _defined_names/_atom_of):
+
+  3   nprint NPRINT, pass1 PASS1, confor M*      instrument fault, fixed;
+      the FUNCTION was shadowed by a PACKAGE registry LIST or an OPCODE
+  3   cacs AC+1OK?, comsub BLTAC+NUM/+DAT        instrument fault, fixed;
+      the name pattern lacked `+` and truncated them
+  2   cdrive COMPILE, COMPILE-GROUP              never extracted at all --
+      <DEFINE <ENTRY NAME> ...>; both compile
+  3   prntyp SYMTAB-PRINT/AC-PRINT/DATUM-PRINT   our LOAD omission, fixed:
+      the era FLOADs PRNTYP (9006255/ncompi/pcomp.load:239) and we did not
+  2   popwr2 POPWR2, wofch WOFCH                 SHADOWED, not absent: the
+      staged era BINARY holds the name, so COMPILE sees an RSUBR.  Their
+      source compiles when defined under another name (measured, both
+      RSUBR), and the era shipped popwr2.fbin and wofch.fbin -- so the era
+      compiled them too.  Neither excludable nor currently reachable.
+  1   atosq ATOSQ                                the only real candidate:
+      the authentic source is PDP-10 ASSEMBLY (atosq.mud.1 is <TITLE ATOSQ>
+      / <PUSHJ P* IATOSQ>), so there is no era MDL to compile; the .mud here
+      is a stand-in this project wrote over native primitives.
+  2   bophac BEGIN-HACK, END-HACK                a missing DIRECTORY, fixed:
+      bophac.mud's first form is <FLOAD "BTB;NT NBIN">, a failure there
+      aborts the file and takes both DEFINEs with it (this tool's own header
+      says so), and nt.nbin was staged under compil/ only -- BTB; never
+      resolved.  Staged under both, bophac is 0/2 -> 2/2.
+
+So of the twelve, TEN were this harness or this staging, two are shadowed by
+a staged era binary, and exactly ONE -- atosq's ATOSQ -- has a claim to
+exclusion at all.  The lesson is the one the bucket was suspected of hiding:
+every row that looked like "nothing to compile" was something we were not
+doing, right up until the last one.
 
 WHAT IS KNOWN ABOUT THE SECOND BUCKET, `D!-ICACS` unassigned (8).  cacs has
 
@@ -117,12 +162,50 @@ CDIR = os.path.join(ROOT, "src", "pymdl", "mdl", "compil")
 STAGE = "/tmp/pymdl-selfhost"
 
 
+def _defined_names(text):
+    """Every name a file DEFINEs.
+
+    Two shapes, and a character class that has to be right:
+
+      <DEFINE NAME ...>              the ordinary one
+      <DEFINE <ENTRY NAME> ...>      defines AND exports in one form; cdrive
+                                     writes COMPILE and COMPILE-GROUP that
+                                     way, so a pattern that only reads the
+                                     first shape never tests the compiler's
+                                     own two entry points
+
+    and MDL atoms contain characters an [A-Z0-9?!-*=&:.] class leaves out --
+    `+` above all: cacs has AC+1OK? and comsub has BLTAC+NUM and BLTAC+DAT.
+    Truncating those invented three names that are not in the image (counted
+    as failures) while silently dropping the three that are (never tested at
+    all).  Both directions flatter the result, which is why this is a
+    function with a comment rather than a regex inline."""
+    out = []
+    for m in re.finditer(r"<DEFINE\s+(?:<ENTRY\s+([^\s>]+)\s*>|([^\s(<]+))", text):
+        out.append(m.group(1) or m.group(2))
+    return out
+
+
 def _atom_of(ip, nm):
+    """The atom of this name whose GVAL is the FUNCTION, when there is one.
+
+    A name can live on several oblists at once, and the first match is often
+    NOT the definition: a module's own name is also a PACKAGE registry entry
+    (NPRINT and PASS1 are both, holding a LIST), and a name can collide with
+    an opcode (confor's M* is an OPCODE on OP as well as a FUNCTION on
+    ICONFOR).  Returning the first hit reported three perfectly compilable
+    functions as "not loaded as a FUNCTION" -- an instrument fault that
+    flattered the denominator and would have flattered an exclusion list."""
+    fallback = None
     for _obname, ob in getattr(ip, "oblists", {}).items():
         a = getattr(ob, "table", {}).get(nm)
-        if a is not None and (nm, a.oblist) in ip.gvals:
+        if a is None or (nm, a.oblist) not in ip.gvals:
+            continue
+        if getattr(ip.gvals[(nm, a.oblist)], "type_name", None) == "FUNCTION":
             return a
-    return None
+        if fallback is None:
+            fallback = a
+    return fallback
 
 
 def main():
@@ -142,10 +225,7 @@ def main():
         if not os.path.isfile(path):
             print("%-9s no source" % mod, flush=True)
             continue
-        names = re.findall(
-            r"<DEFINE\s+([A-Z0-9?!\-\*=&:.]+)",
-            open(path, encoding="latin-1", errors="replace").read(),
-        )
+        names = _defined_names(open(path, encoding="latin-1", errors="replace").read())
         if not names:
             continue
         try:
