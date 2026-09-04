@@ -1004,6 +1004,30 @@ def _apply_index(interp, idx, args, decl=None, call_form=None):
 
 def apply_evaluated(interp, app, args):
     """APPLY/MAPF entry point: args are already evaluated objects."""
+    if interp._depth == 0:
+        # An API-DRIVEN application: no enclosing evaluate.  Without this,
+        # the applied FUNCTION's own body evaluate ran at d == 1, and the
+        # top-level guard in `evaluate` -- whose test for "nothing above can
+        # catch this" is `d > 1` -- converted any control transfer CROSSING
+        # that body to TOP-LEVEL-CONTROL-TRANSFER while the frame that OWNED
+        # it sat one Python frame higher, in _apply_function, never offered
+        # the exception.  Measured: the era compiler's own abort,
+        # <RETURN " COMPILATION ABORTED " .COMPILER> out of compiled MESSAGE,
+        # escaped as TOP-LEVEL-CONTROL-TRANSFER through the LIVE COMPILER
+        # activation under every apply_evaluated-driven harness, while the
+        # same compile through a top-level <COMPILE X> form aborted cleanly.
+        # Claiming depth 1 here puts the body at d >= 2, so transfers reach
+        # their owners; one that no frame owns arrives back here and gets
+        # the same conversions the evaluate guard gives it.
+        interp._depth = 1
+        try:
+            return apply_evaluated(interp, app, args)
+        except RetryTransfer:
+            raise MDLError("FRAME-NO-LONGER-EXISTS", T.Atom("RETRY"))
+        except (ReturnTransfer, AgainTransfer) as tr:
+            raise MDLError("TOP-LEVEL-CONTROL-TRANSFER", getattr(tr, "value", None) or T.False_())
+        finally:
+            interp._depth = 0
     at = interp._applytypes  # APPLYTYPE dispatch (ch6.4.4)
     if at:
         how = at.get(getattr(app, "type_name", None))

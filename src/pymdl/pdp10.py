@@ -6630,6 +6630,7 @@ def _machine_for(interp):
     # CP1ATM (cprint.mud's IPRINTERS table).
 
     m._unbind_above = sv._unbind_above  # execute_rsubr's machine-AGAIN path
+    m._svc_finis = sv.finis  # execute_rsubr's machine-RETURN path (era CHFINI)
 
     services = {}
     for nm, fn in (
@@ -7110,12 +7111,58 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m.ac[AC_FRM] = m.ac[AC_TP]
 
         m.pc = base + entry
-        from .env import AgainTransfer
+        from .env import AgainTransfer, ReturnTransfer
 
         while True:
             try:
                 reason = m.run()
                 break
+            except ReturnTransfer as rt:
+                # <RETURN val act> through a MACHINE activation (time,,TB).
+                # Era MRETUR (eval.mcr111:3105) is CHFSWP / CHUNW / CHFINI:
+                # verify the frame, run any open UNWINDs down to it, then
+                # `JRST FINIS` ON THE TARGET FRAME -- the frame finishes
+                # with the value in (A,B), returning through its own PCSAV.
+                # Unhandled, the transfer propagated out of the machine and
+                # surfaced as TOP-LEVEL-CONTROL-TRANSFER, which is how every
+                # era abort -- MESSAGE's <RETURN " COMPILATION ABORTED "
+                # .COMPILER> among them -- arrived as an exception instead
+                # of as the compiler's own return value.
+                tgt = getattr(rt, "activation", None)
+                if not (
+                    isinstance(tgt, T.Fix)
+                    and getattr(tgt, "type_name", None) in ("ACTIVATION", "FRAME")
+                ):
+                    raise
+                atb = tgt.value & W18
+                if atb < (m._tb_bottom or 0):
+                    raise  # an outer entry's frame claims it
+                if len(m._unwinds) > _unwind_floor:
+                    # era CHUNW: open cleanups run before the frame is left.
+                    # Same mechanics as the _UNWINDABLE net below; the
+                    # cleanup's JRST UNWIN2 re-raises this same transfer.
+                    ent = m._unwinds.pop()
+                    m._pending_unwind = rt
+                    m.ac[AC_TP] = ent["tp"]
+                    m.ac[AC_P] = ent["p"]
+                    m.ac[AC_FRM] = ent["frm"]
+                    m.ac[AC_TB] = ent["tb"]
+                    m.jump(ent["pc"])
+                else:
+                    m._pending_unwind = None
+                    # CONTIN's SPECSTO to the target's SPSAV: every binding
+                    # made at or above the target frame unbinds (its own
+                    # SPECIALs included -- the frame is being popped)
+                    m._unbind_above(m, atb)
+                    tw, vw = mar.pair(rt.value if rt.value is not None else T.Atom("T"))
+                    m.ac[AC_A] = _word(tw)
+                    m.ac[AC_B] = _word(vw)
+                    m.ac[AC_TB] = _word(tgt.value)
+                    try:
+                        m._svc_finis(m)
+                    except Halt:
+                        reason = "FINIS"  # the target was the bottom frame:
+                        break  # the run ends, value already in (A,B)
             except AgainTransfer as ag:
                 # <AGAIN act> through a MACHINE activation (a compiled
                 # PROG's MAKACT stand-in, time,,TB).  The entry whose
