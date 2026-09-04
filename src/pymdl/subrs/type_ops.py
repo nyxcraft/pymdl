@@ -114,6 +114,28 @@ def s_chtype(interp, args):
         e._era_args = [T.Atom("CANT-CHTYPE-INTO", "ERRORS"), ty, T.Atom("CHTYPE")]
         raise e
     check_newtype_decl(interp, obj, ty)
+    if isinstance(obj, (T.Subr, T.Fsubr)) and name not in ("SUBR", "FSUBR"):
+        # A SUBR's PRIMTYPE is WORD because on the era a SUBR *is* a word --
+        # its entry address -- so <CHTYPE ,ASCII FIX> is legal MDL and yields
+        # a NUMBER there.  Relabeling our Subr OBJECT instead produced
+        # `#FIX #SUBR ASCII`: something wearing type FIX with no numeric value
+        # in it, which every word operation then refused --
+        #
+        #     <+ <CHTYPE ,ASCII FIX> 0>            ARG-WRONG-TYPE
+        #     <PUTBITS <CHTYPE ,ASCII FIX> ...>    expected a PRIMTYPE WORD
+        #
+        # and the second is how symana's ASCII-ANA dies: comcod builds an
+        # instruction out of the SUBR it is compiling a call to.  Answer with
+        # the address, which is what the word HELD; ISUBRAD already computes
+        # it (release symbol table via the era assembly label, falling back to
+        # a stable stand-in).  The identity is not preserved -- it was not on
+        # the era either, where the result is just a number and getting back
+        # to the SUBR means looking the address up again.
+        from .nlibdb import s_subrad
+
+        w = s_subrad(interp, [obj])
+        if isinstance(w, T.Fix):
+            return T.Fix(w.value).chtype(name)
     return _share_data_part(obj).chtype(name)
 
 
