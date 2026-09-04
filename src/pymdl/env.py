@@ -674,7 +674,12 @@ class Interpreter:
 
     def gassigned(self, name: str, oblist=None) -> bool:
         v = self.gvals.get((name, oblist), _MISSING)
-        return v is not _MISSING and not is_gunbound(v)
+        if v is _MISSING or is_gunbound(v):
+            return False
+        ph = self.__dict__.get("_gloc_placeholder")
+        if ph is not None and ph.get((name, oblist)) is v:
+            return False
+        return True
 
     def gbound(self, name: str, oblist=None) -> bool:
         """Whether the ATOM has a global value CELL, assigned or not.  <GDECL>

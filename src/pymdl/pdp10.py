@@ -5602,6 +5602,33 @@ class _Services:
             raise MDLError("CIPNAM: not an ATOM")
         self._popj_return(mach, T.String(atom.name))
 
+    def cspnam(self, mach):
+        """CSPNAM (atomhk.mcr137:811) -- the guts of the SPNAME SUBR, which
+        calls it as
+
+            MOVE  B,1(AB)
+            PUSHJ P,CSPNAM
+
+        so the ATOM's VALUE WORD arrives in B (not A, as CIPNAM's
+        ((ATOM ,AC-A)) convention has it), and the STRING pair comes back in
+        (A,B).  The routine walks the atom block -- ADD B,[3,,3] steps over
+        the value cell and the OBLIST link, PNMCNT counts the characters --
+        and hands back a TCHSTR whose byte pointer aims INTO the pname
+        words: SPNAME shares the atom's storage, which is why a PUT into the
+        result is ATTEMPT-TO-MUNG-ATOMS-PNAME.  `_atom_pname` is how pymdl's
+        own SPNAME records that, so this marks the string the same way
+        rather than handing back an ordinary copy.
+
+        Unimplemented, the address held a zero word and compiled code that
+        reached it died as `PDP-10 opcode 000 not implemented (PC=707503)`.
+        """
+        atom = _unmarshal(mach, (TATOM << 18), mach.ac[AC_B])
+        if not isinstance(atom, T.Atom):
+            raise MDLError("CSPNAM: B is not an ATOM")
+        s = T.String(atom.name)
+        s._atom_pname = True
+        self._popj_return(mach, s)
+
     def iblock(self, mach, elements=False):
         """IBLOCK / IBLOK1 (stbuil.mcr003:1483): the interpreter's vector
         allocator, reached by RCALL from compiled structure-builders.  IBLOK1
@@ -6623,6 +6650,7 @@ def _machine_for(interp):
         ("ATOSQ", sv.atosq),
         ("IBLOCK", sv.iblock),
         ("CIPNAM", sv.cipnam),
+        ("CSPNAM", sv.cspnam),
         ("CIUPRS", sv.ciuprs),
         ("CINSER", sv.cinser),
         ("SEGLST", sv.seglst),

@@ -1020,7 +1020,29 @@ def s_gloc(interp, args):
             # out is the era's real load order -- which era_compiler already
             # names as unearned, "the order the TOPS-20 side gives us" -- not
             # a change here.
-            interp.gvals[key] = T.False_()
+            # Creating the SLOT is not assigning a VALUE.  ch14.5.1 lists
+            # GLOCing "with a true second argument" among the ways an atom
+            # becomes GBOUND?, and says nothing about GASSIGNED? -- which
+            # waits for a value.  compdec.mud's MESSAGE reads exactly that
+            # difference:
+            #
+            #     <AND <GASSIGNED? DEBUGSW> <ERROR .SEVERITY .STR>>
+            #
+            # so one <RGLOC DEBUGSW T> used to turn every later WARNING and
+            # NOTE into a signalled ERROR, and the era compiler died on
+            # functions it had merely remarked about.
+            #
+            # The cell still holds a readable #FALSE rather than the UNBOUND
+            # word, because compiled code reads the cell's VALUE and an
+            # all-ones word there is not what it expects.  So the two
+            # questions are separated by IDENTITY instead: remember which
+            # object is the placeholder, and GASSIGNED? reports false while
+            # that exact object is still in the cell.  Any SETG stores a
+            # different object and the atom is assigned from then on, with
+            # no bookkeeping to keep in step.
+            placeholder = T.False_()
+            interp.gvals[key] = placeholder
+            interp.__dict__.setdefault("_gloc_placeholder", {})[key] = placeholder
         else:
             raise MDLError("GLOC: ATOM has no GVAL slot", a)
     return T.Locative("dict", interp.gvals, key, "LOCD")
