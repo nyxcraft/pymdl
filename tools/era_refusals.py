@@ -78,7 +78,7 @@ PROBES = (
         "<DIVG>",
         "control: ch5 UNSPECIAL local -- must be DONE and DIFFERENT",
     ),
-    # --- shapes the ERA ITSELF declines -----------------------------------
+    # --- shapes only OUR STAGED REVISION declines -------------------------
     (
         "GDECLNTH",
         (
@@ -88,19 +88,31 @@ PROBES = (
         ),
         "<DEFINE GDECLNTH (N) #DECL ((N) FIX) <NTH ,ZGU .N>>",
         "<GDECLNTH 3>",
-        "era declines <NTH ,global> when the global IS GDECLed -- and "
-        "compiles the identical <NTH ,ZGX .N> when it is NOT.  Measured "
-        "identical under EC_RAW=1 (the real fbins) and the MDL-source "
-        "compiler.  That rules out our staging of the compiler's source; it "
-        "does NOT by itself rule out a pymdl defect BOTH inherit, since both "
-        "run on pymdl (see the note at the EC_RAW switch below -- five "
-        "agreeing symana failures turned out to be our own GLOC cell).  "
-        "Unverified against a real PDP-10.  cacs.mud "
-        "meets it through ,ALLACS; how many of that file's functions it "
-        "actually costs is NOT measured here (a first reading said 45 of "
-        "55 and was wrong -- most of those were an image degraded by "
-        "earlier compiles, and the same file reads 36/55 once each "
-        "compile puts the interpreted FUNCTION back)",
+        "OURS, and the archive says so.  The era declines <NTH ,global> "
+        "when the global IS GDECLed and compiles the identical body when it "
+        "is NOT -- but only in SOURCE mode.  Under EC_RAW=1, the era's own "
+        "1980 fbins compile it fine.  The difference is the REVISION this "
+        "stages: symana.mud.70 (muddle <mdl.comp>, 1981-04-27) analyses a "
+        "GVAL with\n"
+        "    (<AND <GBOUND? .TEM1> <SET TEM1 <GET-DECL <GLOC .TEM1>>>>\n"
+        "     <TYPE-OK? .TEM .RTYP>)\n"
+        "passing .TEM -- the NODE -- where the decl it just fetched into "
+        ".TEM1 belongs, and TYPE-OK? cannot read a NODE as a pattern "
+        "(measured: P1=NODE, and the non-GDECLed path passes a proper "
+        "<OR FIX FLOAT>).  EVERY other revision in the archive -- symana.35 "
+        "(1979-01), symana.40 (1979-10), symana.mud.1 (1982-12) in eight "
+        "trees -- instead does\n"
+        "    (<SET TEM1 <GSRCH-SYM .TEM1>>\n"
+        "     <TYPE-OK? <GDECL-SYM <SET TT .TEM1>> .RTYP>)\n"
+        "looking the global up in the compiler's own symbol table and "
+        "passing its DECL.  So this is one branch's bug, not the era's "
+        "behaviour, and the fbins we stage (1980-02-23) predate it.  "
+        "Swapping in a sibling revision is NOT a small change and was "
+        "measured before being proposed: GSRCH-SYM exists nowhere in this "
+        "corpus (symana.mud.1 defines it itself, over a ,GVARTBL we do not "
+        "have), that revision spells MANIFESTQ where ours spells MANIFEST?, "
+        "and it carries no <PACKAGE> header at all -- a cross-vintage "
+        "corpus decision, not a line",
     ),
     # --- the shapes we still refuse ---------------------------------------
     (
