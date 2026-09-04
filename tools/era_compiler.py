@@ -1618,9 +1618,16 @@ def load(root, verbose=True):
     # against "T".  The first version of this tested `types.is_false(...)` on
     # that string and quietly did nothing, inside a bare `except: pass` that
     # hid the fact; the switch stayed on and the measurement stayed wrong.
-    if ev("<GASSIGNED? DEBUGSW>") == "T":
+    # Ask GBOUND?, not GASSIGNED?.  What has to go is the CELL: compiled
+    # MESSAGE (comcod.fbin) reads it inline rather than calling GASSIGNED?,
+    # so a cell holding anything at all -- including the readable #FALSE that
+    # <RGLOC DEBUGSW T> leaves -- reads as "debugging on" and every WARNING
+    # becomes a signalled ERROR.  GUNASSIGN removes the cell, which is what
+    # this wants; GASSIGNED? stopped being the right question once it learned
+    # to tell a GLOC placeholder from an assigned value.
+    if ev("<GBOUND? DEBUGSW>") == "T":
         got = ev("<GUNASSIGN DEBUGSW>")
-        if ev("<GASSIGNED? DEBUGSW>") == "T":
+        if ev("<GBOUND? DEBUGSW>") == "T":
             raise MDLError("era_compiler: DEBUGSW would not unassign (%s)" % got)
     return ip, ev
 

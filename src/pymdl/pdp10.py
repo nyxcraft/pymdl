@@ -3816,6 +3816,7 @@ class _Marshal:
         self.glotop = {}  # (name, oblist) -> slot offset
         self.glotop_base = None  # the cell region, alloc'd on first RGLOC
         m._cell_w0 = {}  # cell address -> the [type,,next] we wrote
+        m._cell_w1 = {}  # cell address -> the value word we wrote (reclaim sweep)
         m._marshal = self
         self.owner = {}  # cell addr -> ("glo", key) | ("vec", i)
         # | ("uvec", i): the reflect's reverse map
@@ -4168,6 +4169,7 @@ class _Marshal:
                 self.m.wr(here + 1, vw)
             self.m._list_cells[here] = (obj, k)
             self.m._cell_w0[here] = self.m.rd(here)  # to detect splices
+            self.m._cell_w1[here] = self.m.rd(here + 1)
             prev = here
             nxt_node = node._rest() if hasattr(node, "_rest") else None
             node = nxt_node
@@ -4320,6 +4322,14 @@ _MCALL_SUBRS = {
     "FREAD": "READ",
     "FPRINT": "PRINT",
     "ERROR%": "ERROR",
+    # main.mid.352: `IMFUNCTION ERROR%,SUBR,ERROR` is immediately followed by
+    # `RERR1: ENTRY`, the DEFAULT error entry.  The ERROR MFUNCTION above it
+    # reads ,ERROR's own GVAL and `JRST RERR1` when it is still the
+    # unchanged SUBR, so compiled code arriving at RERR1 is an MDL ERROR
+    # being signalled with no user handler in the way -- the same SUBR.
+    # Without this the signal itself failed ("MCALL RERR1: no bridge for
+    # this entry yet") and hid whatever error was actually being reported.
+    "RERR1": "ERROR",
     "UVECTO": "UVECTOR",
     # round 85: the six unresolved MCALL names from the round-84
     # census.  Each is the six-char SQUOZE of its SUBR's atom --
@@ -4553,6 +4563,7 @@ def _rebuild_list_in_place(m, obj, k, cell):
         for i, ((ca, w0), nd) in enumerate(zip(addrs, chain)):
             m._list_cells[ca] = (obj, k + i)
             m._cell_w0[ca] = w0
+            m._cell_w1[ca] = m.rd(ca + 1)
             m._objects.setdefault(ca, nd)
             if mar is not None:
                 mar.handles.setdefault(id(nd), ca)
@@ -4634,6 +4645,7 @@ def _unmarshal_list_family(m, code, value):
         for k, (ca, w0) in enumerate(addrs):
             m._list_cells.setdefault(ca, (out, k))
             m._cell_w0.setdefault(ca, w0)
+            m._cell_w1.setdefault(ca, m.rd(ca + 1))
             if node is not None:
                 # register the id ONLY when _objects actually takes the
                 # node (holding it alive): a transient node registered
@@ -5329,6 +5341,7 @@ class _Services:
                         mach.wr(ca, (etw & ~W18 & W36) | (w0 & W18))
                         mach.wr(ca + 1, evw)
                     mach._cell_w0[ca] = mach.rd(ca)
+                    mach._cell_w1[ca] = mach.rd(ca + 1)
             else:
                 base = self.mar.handles.get(id(item))
                 if base:  # vector pair region
@@ -7178,9 +7191,52 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m._depth -= 1
         if m._depth == 0:
             m._wr_journal = None
+            _reclaim_if_full(interp, m)
 
 
 _RECLAIM_AT = 0.75  # of the heap, measured at an outermost return
+
+
+def _reflect_list_mutations(m):
+    """Machine -> interp for LIST CELLS: eagerly rebuild every rendered list
+    whose machine chain no longer matches what was written for it.
+
+    This is the lazy `_unmarshal_list_family` repair run for EVERY owner at
+    once instead of waiting for a read.  Laziness was correct while the
+    machine was immortal -- an unread mutation stayed in core, and the next
+    reader (compiled inline walk or unmarshal) found it there.  Discarding
+    the machine breaks that: a mutation nothing has read yet dies with the
+    core it lives in.  383c738 shipped exactly that bug and b8e34b2 has the
+    four-line reproduction (a compiled splice into one of the era compiler's
+    own tables, lost, the table reading back EMPTY).
+
+    Both words matter.  `_cell_w0` catches PUTREST/splices (the [type,,next]
+    word); `_cell_w1` catches a compiled in-place element store (MOVEM into
+    1(cell)), which leaves the chain intact and so was invisible to
+    `_chain_intact`.  The rebuild re-reads element values from core, so one
+    repair covers both classes.  Returns the number of owners rebuilt."""
+    cells = getattr(m, "_list_cells", None)
+    if not cells:
+        return 0
+    w0s, w1s = m._cell_w0, m._cell_w1
+    dirty = {}  # id(owner) -> (owner, min index seen)
+    for ca, (obj, k) in list(cells.items()):
+        try:
+            if m.rd(ca) == w0s.get(ca) and m.rd(ca + 1) == w1s.get(ca, m.rd(ca + 1)):
+                continue
+        except Exception:
+            continue
+        cur = dirty.get(id(obj))
+        if cur is None or k < cur[1]:
+            dirty[id(obj)] = (obj, k)
+    mar = getattr(m, "_marshal", None)
+    rebuilt = 0
+    for obj, _k in dirty.values():
+        head = mar.handles.get(id(obj)) if mar is not None else None
+        if head and head in cells:
+            if _rebuild_list_in_place(m, obj, 0, head) is not None:
+                rebuilt += 1
+    return rebuilt
 
 
 def _reclaim_if_full(interp, m):
@@ -7188,54 +7244,39 @@ def _reclaim_if_full(interp, m):
     machine: the next call builds a fresh one.
 
     `alloc` is a bump pointer and the era's GC has no counterpart here, so a
-    long session simply ran out and stayed out -- the FRETOP error is raised
-    once and then every later entry dies on the first render, which turns
-    one exhausted compile into an image that can no longer compile anything.
-    Measured on the era compiler recompiling its own CODGEN: SEQ-GEN fills
-    the heap, and the 75 functions after it fail instantly without the
-    compiler being consulted at all.
+    long session did not merely run out -- it STAYED out: the FRETOP error
+    fires once and every later entry dies on its first render, turning one
+    exhausted compile into an image that can no longer compile anything
+    (symana function-by-function: 71 of 91 dead on FRETOP alone).
 
-    The reclamation point is the OUTERMOST return, which is the only moment
-    the machine holds nothing live: no compiled frame, no open binding, no
-    pending UNWIND, and the result already unmarshalled into interpreter
-    objects.  Everything the machine still has is derived and rebuildable --
-    loaded code comes back from the RSUBR's own #CODE, renderings from the
-    interpreter objects they mirror, and the handle maps are memoization,
-    not identity anyone outside can observe.
+    The reclamation point is the OUTERMOST return -- no compiled frame, no
+    open binding, no pending UNWIND, the result already unmarshalled.  What
+    remains is rebuildable ONLY AFTER list mutations are reflected: compiled
+    code splices and stores into rendered list cells in place, and those
+    writes live in core until read.  383c738 discarded them with the machine
+    (withdrawn in b8e34b2, four-line reproduction in the log); the
+    `_reflect_list_mutations` sweep above is the missing half, run here
+    before anything is dropped.  Vector/uvector/GLOTOP writes were already
+    reflected by `_boundary_reflect` at each outermost exit.
 
-    Dropping the WHOLE machine, rather than resetting the heap under it, is
-    what makes this safe: heap addresses are embedded in loaded code and
-    recorded in the handle maps, so a heap reset alone would leave the code
-    region pointing at reused words.  The two are consistent only if they
-    die together.  The cost -- reloading code lazily on the next entry -- is
-    paid only under pressure, and the alternative at that point is failure.
-
-    WITHDRAWN, and left here as the record of why.  The premise above is
-    false: the machine does NOT hold only derived state at an outermost
-    return.  `_boundary_reflect` journals writes back to their OWNERS, and
-    it knows about GLOTOP cells, vector elements and uvector elements --
-    not LIST CELLS.  So a mutation compiled code made to a LIST lives only
-    in machine memory, and discarding the machine discards it.
-
-    That is not theoretical.  The era compiler keeps its own tables as
-    interpreter structures and its compiled code mutates them, so after one
-    forced reclamation the compiler still RUNS a previously compiled RSUBR
-    correctly (<ZA 5> -> 6, <ZA 7> -> 8) and then fails to COMPILE, tripping
-    the era's own inline bounds check on a table that reads back EMPTY:
-
-        <DEFINE R8 (V) #DECL ((VALUE) FIX (V) <LIST [REST FIX]>)
-                <REPEAT ((I 1) (S 0) (N <LENGTH .V>))
-                        <COND (<G? .I .N> <RETURN .S>)>
-                        <SET S <+ .S <NTH .V .I>>> <SET I <+ .I 1>>>>
-
-    compiles alone, compiles with reclamation disabled, and fails with it
-    on -- NTH-REST-PUT-OUT-OF-RANGE, on an empty LIST.  The gates did not
-    catch it, which is the point worth keeping: losing a mutation is silent
-    where running out of heap was loud, and a wrong answer costs more than
-    an error.  Re-enable only once list mutations reflect, or once there is
-    a real GC with roots; then this becomes safe rather than lucky.
-    """
-    return
+    Dropping the WHOLE machine, never the heap under it, stays the rule:
+    heap addresses are embedded in loaded code and recorded in the handle
+    maps, so they are consistent only if they die together.  Threshold 0.75
+    -- 0.50 was measured to change nothing (BIND-CODE needs more than the
+    entire heap within a SINGLE entry, which no reclamation point reaches;
+    that stays a known, local failure)."""
+    mar = getattr(m, "_marshal", None)
+    if mar is None or m._bindings or getattr(m, "_unwinds", None):
+        return  # something is still live: not a safe point
+    if getattr(m, "_pending_unwind", None) is not None:
+        return
+    span = _GCTOP - _DATA_BASE
+    if (mar.free - _DATA_BASE) < _RECLAIM_AT * span:
+        return
+    _reflect_list_mutations(m)
+    if interp.__dict__.get("_pdp10_m") is m:
+        interp.__dict__["_pdp10_m"] = None  # env.py's own "not built yet"
+        interp.__dict__["_pdp10_reclaims"] = interp.__dict__.get("_pdp10_reclaims", 0) + 1
 
 
 def _boundary_reflect(interp, m, mar):
