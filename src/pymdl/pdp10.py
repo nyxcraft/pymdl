@@ -7150,7 +7150,6 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         m._depth -= 1
         if m._depth == 0:
             m._wr_journal = None
-            _reclaim_if_full(interp, m)
 
 
 _RECLAIM_AT = 0.75  # of the heap, measured at an outermost return
@@ -7182,18 +7181,33 @@ def _reclaim_if_full(interp, m):
     region pointing at reused words.  The two are consistent only if they
     die together.  The cost -- reloading code lazily on the next entry -- is
     paid only under pressure, and the alternative at that point is failure.
+
+    WITHDRAWN, and left here as the record of why.  The premise above is
+    false: the machine does NOT hold only derived state at an outermost
+    return.  `_boundary_reflect` journals writes back to their OWNERS, and
+    it knows about GLOTOP cells, vector elements and uvector elements --
+    not LIST CELLS.  So a mutation compiled code made to a LIST lives only
+    in machine memory, and discarding the machine discards it.
+
+    That is not theoretical.  The era compiler keeps its own tables as
+    interpreter structures and its compiled code mutates them, so after one
+    forced reclamation the compiler still RUNS a previously compiled RSUBR
+    correctly (<ZA 5> -> 6, <ZA 7> -> 8) and then fails to COMPILE, tripping
+    the era's own inline bounds check on a table that reads back EMPTY:
+
+        <DEFINE R8 (V) #DECL ((VALUE) FIX (V) <LIST [REST FIX]>)
+                <REPEAT ((I 1) (S 0) (N <LENGTH .V>))
+                        <COND (<G? .I .N> <RETURN .S>)>
+                        <SET S <+ .S <NTH .V .I>>> <SET I <+ .I 1>>>>
+
+    compiles alone, compiles with reclamation disabled, and fails with it
+    on -- NTH-REST-PUT-OUT-OF-RANGE, on an empty LIST.  The gates did not
+    catch it, which is the point worth keeping: losing a mutation is silent
+    where running out of heap was loud, and a wrong answer costs more than
+    an error.  Re-enable only once list mutations reflect, or once there is
+    a real GC with roots; then this becomes safe rather than lucky.
     """
-    mar = getattr(m, "_marshal", None)
-    if mar is None or m._bindings or getattr(m, "_unwinds", None):
-        return  # something is still live: not a safe point
-    if getattr(m, "_pending_unwind", None) is not None:
-        return
-    span = _GCTOP - _DATA_BASE
-    if (mar.free - _DATA_BASE) < _RECLAIM_AT * span:
-        return
-    if interp.__dict__.get("_pdp10_m") is m:
-        interp.__dict__["_pdp10_m"] = None  # env.py's own "not built yet"
-        interp.__dict__["_pdp10_reclaims"] = interp.__dict__.get("_pdp10_reclaims", 0) + 1
+    return
 
 
 def _boundary_reflect(interp, m, mar):
