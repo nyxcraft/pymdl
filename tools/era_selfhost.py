@@ -31,6 +31,17 @@ WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
                                    load order, sound heap reclamation, and
                                    the SUBR_LABELS fix (which took
                                    STORAGE-TYPES-DIFFER from 17 to 1)
+    2026-09-04   852/892 = 95.5%   after the GVAL-ANA staged repair (47 of
+                                   the 61 declines), CHTYPE of a SUBR to a
+                                   word type, and MCALL resolution by era
+                                   assembly label
+
+Of the 40 that remain, 12 are not failures at all -- 6 "not in image" and 6
+"not loaded as a FUNCTION", where there was nothing to compile -- so against
+what the compiler was actually asked, it is 852/880 = 96.8%.  Of the rest, the
+three BAD AUX/OPT INIT are measured ERA-GENUINE (a typed-literal AUX init
+compiles; adding its DECL makes both compilers decline), and the ten D!-ICACS
+are the RET-TMP-AC "OPTIONAL" described below.
 
 A failure here is NOT automatically ours: the compiler declining and saying so
 is the largest bucket, and at least one such decline is a bug in the module
@@ -49,10 +60,40 @@ bitsgen alone) which leave it unassigned.  Instrumented, the call that fails
 is exactly that: one argument, .ADR an AC.  This is not a revision artifact;
 every cacs in the archive -- muddle's .28, mitdata7202's .6, 7005401's .19,
 100159's .1 -- carries the identical signature and the identical one-argument
-recursion.  So either the era never reached that branch with an AC, or it had
-the same latent bug and never tripped it, and the open question is whether
-pymdl puts an AC where the era's structures had a TEMP or a DATUM.  Not
-resolved; recorded so the next look starts here.
+recursion.
+
+Traced one link at a time, the chain is:
+
+    cargen SAME-AC-FIX   #DECL ((D1 D2) DATUM), and its MAPF body does
+                         <RET-TMP-AC .D2> -- the failing call, at depth 1,
+                         with .D2 an AC.  So D2 violates its own DECL, and
+                         DECL-checking is off, so nothing caught it.
+    cargen ARITH-GEN     <SET NXT <SAME-AC-FIX .REG .NXT>>; NXT is FREE
+                         there, bound by callers.
+    both NXT binders     #DECL ((NXT REG) DATUM), initialising NXT from
+                         <GEN node where>.
+    codgen GEN           has NO value decl -- it returns whatever
+                         <APPLY <NTH ,GENERATORS <NODE-TYPE .NOD>> ...>
+                         hands back.
+
+Instrumented over a failing compile, GEN returned DATUM 17 times and ATOM
+ONCE: the atom DONT-CARE, from a node of type 13 -- AND-CODE, so AND-GEN
+into BOOL-GEN.  BOOL-GEN ends `.FIN`, which is `<MOVE:ARG .WHERE .RW>`, and
+comcod's MOVE:ARG answers FLUSHED for an ATOM `TO1` (line 323) -- not
+DONT-CARE, which is what GOODACS answers when its W1 is FLUSHED.  So the
+value has come round a path this trace has not closed.
+
+It does NOT reproduce on the shape alone: <+ <AND .X 1> 2>, the OR and the
+commuting * forms, a bare <AND>, all compile under BOTH compilers.  So the
+trigger needs SAME-AC-FIX's own context -- the commuting swap, ACRESIDUE, a
+STORED symbol -- and not merely an AND inside arithmetic.
+
+Worth knowing before pushing further: this region of the era compiler is
+DELIBERATELY loose about types, because DECL-checking is off while it runs.
+GOODACS returns the atom DONT-CARE where its callers DECL DATUM; MOVE:ARG
+returns FLUSHED the same way.  So "a value violates its DECL here" is not by
+itself the bug -- the era does it too -- and what has to be shown is that
+OURS diverges from what the era's own compiler would have had at that point.
 """
 
 import collections
