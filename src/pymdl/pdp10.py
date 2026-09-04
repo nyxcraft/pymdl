@@ -4330,6 +4330,10 @@ _MCALL_SUBRS = {
     # Without this the signal itself failed ("MCALL RERR1: no bridge for
     # this entry yet") and hid whatever error was actually being reported.
     "RERR1": "ERROR",
+    # fopen.mid.62:241 -- `MFUNCTION FOPEN,SUBR,[OPEN]` falls straight into
+    # `FOPEN1: ENTRY`, and `MFUNCTION NFOPEN,SUBR,[OPEN-NR]` reaches it with a
+    # JRST, so FOPEN1 is the shared body of both.  Same shape as RERR1.
+    "FOPEN1": "OPEN",
     "UVECTO": "UVECTOR",
     # round 85: the six unresolved MCALL names from the round-84
     # census.  Each is the six-char SQUOZE of its SUBR's atom --
@@ -4347,6 +4351,9 @@ _MCALL_SUBRS = {
 }
 
 
+_MCALL_LABEL_INV = {}
+
+
 def _resolve_mcall(interp, nm):
     """The pymdl SUBR an MCALL entry name means: the explicit map first,
     then the symbol's own name (most SUBR entries are named after their
@@ -4354,6 +4361,23 @@ def _resolve_mcall(interp, nm):
     (CEXP -> EXP)."""
     t = _MCALL_SUBRS.get(nm)
     if t is not None:
+        return t
+    # The release table is keyed by the era ASSEMBLY LABEL, and 108 SUBRs are
+    # declared `MFUNCTION label,SUBR,name` with a label that is NOT the name
+    # (MRETUR/RETURN, GASCII/ASCII, PLUS/+, %TYPEQ/TYPE?, ...).  SUBR_LABELS
+    # is that harvest; inverted it resolves every one of them, where the map
+    # above had to name each by hand.
+    from .subrs.squoze import SUBR_LABELS
+
+    _inv = _MCALL_LABEL_INV
+    if not _inv:
+        for _name, _label in SUBR_LABELS.items():
+            _inv.setdefault(_label, _name)
+    t = _inv.get(nm)
+    if t is not None and getattr(interp.gvals.get((t, None)), "type_name", None) in (
+        "SUBR",
+        "FSUBR",
+    ):
         return t
     for cand in (nm, nm[1:] if nm.startswith("C") else None):
         if not cand:
