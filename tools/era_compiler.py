@@ -686,9 +686,32 @@ _NT_MDL = "\t<NEWTYPE OPCODE!-OP WORD>\n"
 # MUDREF syntax, which compiling a FUNCTION does not.
 _MUDREF_MDL = "\t<NEWTYPE MUDREF!-OP WORD>\n"
 
+# The THIRD clause is the one the era's routine is actually FOR.  atosq.mud.1
+# is a shell -- <DPUSH TP* (AB)> / <PUSHJ P* IATOSQ> / <JRST FINIS>, with
+# IATOSQ itself just <PUSHJ P* ATOSQ> and a FALSE on the fail-return -- so the
+# work is the INTERPRETER's ATOSQ, and mudsqu.mid.28:74 says what that is:
+#
+#     ; GIVEN LOCN OF SUBR RET SQUO NAME ARG AND VAL IN E
+#     ATOSQ:  ... PUSHJ P,GETSQU / MOVE A,SQUPNT / CAMN E,1(A) / JRST ATOSQ1
+#     ATOSQ1: MOVE E,(A)   ; the SQUOZE NAME word, and skip-return
+#
+# -- take a SUBR's ADDRESS, find it in the SQUOZE symbol table by that
+# address, and answer the symbol's NAME word; no match is the fail-return,
+# which is where the #FALSE comes from.  A stand-in that knew only ATOM and
+# STRING therefore answered #FALSE for every SUBR, and comcod's
+#
+#     <SET ITM <CHTYPE <ATOSQ ,.ITM> MUDREF>>
+#
+# CHTYPEs that #FALSE to MUDREF: STORAGE-TYPES-DIFFER, which is what
+# symana's ASCII-ANA, GVAL-ANA and SETG-ANA die of (`,.ITM` is #SUBR RETURN
+# there).  Address-to-name is exactly HACK-NAME, which pymdl already serves
+# natively for the same reason this file exists -- SBRNAM was assembly too.
 _ATOSQ_MDL = """<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
 	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
 	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
+	      (<AND <OR <TYPE? .X SUBR> <TYPE? .X FSUBR>>
+		    <SET X <HACK-NAME .X>>>
+	       <SQUOZE <SPNAME .X> 0 T>)
 	      (T <>)>>
 """
 

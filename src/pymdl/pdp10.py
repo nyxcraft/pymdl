@@ -6100,12 +6100,20 @@ class _Services:
                 # -- CODING calls ATOSQ -- which is how five probes of
                 # tools/era_refusals.py came back "the era produced no RSUBR"
                 # when the era had produced nothing because pymdl crashed.
-                from .subrs.squoze import s_squoze
+                from .subrs.squoze import s_squoze, subr_label
 
-                w = s_squoze(self.interp, [T.String(nm), T.Fix(0), T.Atom("T")])
-                v = getattr(w, "value", None)
-                if v is not None and v in _squoze_table(self.interp):
-                    hit = v
+                # ask under the era's ASSEMBLY LABEL, which is what the
+                # release symbol table is keyed by: #SUBR RETURN is MRETUR
+                # there and #SUBR ASCII is GASCII, so asking by the MDL name
+                # missed on all 108 SUBRs whose label differs -- a clean miss
+                # that comcod's unguarded <CHTYPE <ATOSQ ,.ITM> MUDREF> turns
+                # into STORAGE-TYPES-DIFFER.
+                for cand in (subr_label(nm), nm):
+                    w = s_squoze(self.interp, [T.String(cand), T.Fix(0), T.Atom("T")])
+                    v = getattr(w, "value", None)
+                    if v is not None and v in _squoze_table(self.interp):
+                        hit = v
+                        break
         ret = mach._pop(AC_P) & W18
         if hit is None:
             mach.jump(ret)

@@ -109,6 +109,139 @@ def s_mudobj(interp, args):
     return T.False_()
 
 
+# MDL NAME -> the era's ASSEMBLY LABEL, where the two differ.  Harvested from
+# the interpreter's own MIDAS sources (mdl/int/*.mid.*, 43 files): every SUBR
+# is declared `MFUNCTION label,SUBR[,name]`, and when the third field is there
+# the label is NOT the name --
+#
+#     MFUNCTION MRETUR,SUBR,[RETURN]        eval.mid.125:3149
+#     MFUNCTION GASCII,SUBR,ASCII           interr.mid.425:2595
+#
+# The release SYMBOL TABLE is keyed by the LABEL, so anything that asks the
+# table about a SUBR by its MDL name misses on all 108 of these.  That is why
+# ATOSQ answered #FALSE for #SUBR ASCII and #SUBR RETURN while answering fine
+# for NTH and GVAL (whose labels ARE their names), and the compiler's
+# unguarded <CHTYPE <ATOSQ ,.ITM> MUDREF> then died STORAGE-TYPES-DIFFER.
+# Measured after adding this: all ten spot-checked labels resolve where the
+# name did not.
+SUBR_LABELS = {
+    "*": "TIMES",
+    "+": "PLUS",
+    "-": "DIFFERENCE",
+    "/": "DIVIDE",
+    "0?": "ZEROP",
+    "1?": "ONEP",
+    "==?": "EQ",
+    "=?": "EQUAL",
+    "ACCESS": "MACCESS",
+    "ACTIVATE-CHARS": "%ACCHRS",
+    "ALLOW-NEW-ATOMS": "%NEWAT",
+    "ALLOW-NEW-GVALS": "%NEWGV",
+    "ALLOW-NEW-LVALS": "%NEWLV",
+    "AND": "ANDA",
+    "AND?": "ANDP",
+    "ANDB": "%ANDB",
+    "APPLICABLE?": "APPLIC",
+    "ASCII": "GASCII",
+    "ASSIGNED?": "ASSIGP",
+    "BLOAT-STAT": "BLOATSTAT",
+    "BLOCK": "BLK",
+    "BOUND?": "BOUND",
+    "BREAK-SEQ": "BREAKSEQ",
+    "BYTE-SIZE": "BYTSIZ",
+    "CLOSE": "FCLOSE",
+    "DECL-CHECK": "%DECL",
+    "DECL?": "CHECKD",
+    "DEFINE": "DFNE",
+    "DISABLE": "%DISABL",
+    "EMPTY?": "EMPTY",
+    "ENABLE": "%ENABL",
+    "ENTRY-LOC": "LENTRY",
+    "EQVB": "%EQVB",
+    "ERROR": "ERROR%",
+    "ERRORS": "GERRS",
+    "EXIT": "MEXIT",
+    "EXP": "IEXP",
+    "FILE-EXISTS?": "FEXIST",
+    "FILE-LENGTH": "FILLNT",
+    "FILECOPY": "FCOPY",
+    "FREE-RUN": "%%FREE",
+    "G=?": "GEQP",
+    "G?": "GREATERP",
+    "GASSIGNED?": "GASSIG",
+    "GBOUND?": "GBOUND",
+    "GC-DUMP": "GCDUMP",
+    "GC-MON": "GCDMON",
+    "GC-READ": "GCREAD",
+    "GET-DECL": "GETDECL",
+    "GETPROP": "GETP",
+    "INT-LEVEL": "INTLEV",
+    "INTERRUPTS": "GINTS",
+    "IPC-HANDLER": "IPCH",
+    "IPC-OFF": "IPCOFF",
+    "IPC-ON": "IPCON",
+    "ITEM": "%ITEM",
+    "IUVECTOR": "UVECTOR",
+    "IVECTOR": "VECTOR",
+    "L=?": "LEQP",
+    "L?": "LESSP",
+    "LEGAL?": "%LEGAL",
+    "LENGTH?": "LNTHQ",
+    "LOAD": "MLOAD",
+    "LOCATIVE?": "%LOCA",
+    "LSH": "%LSH",
+    "MAIN": "MAIN%%",
+    "MANIFEST?": "MANIFQ",
+    "MONAD?": "MONAD",
+    "MULTI-SECTION": "MMS",
+    "N==?": "NEQ",
+    "N=?": "NEQUAL",
+    "NEXTCHR": "NXTRDC",
+    "OBLIST?": "OBLQ",
+    "OFFSET": "COFFSET",
+    "OPEN": "FOPEN",
+    "OPEN-NR": "NFOPEN",
+    "OR?": "ORP",
+    "ORB": "%ORB",
+    "PRIMTYPE-C": "PTSATC",
+    "PRINTSTRING": "PSTRNG",
+    "PURIFY": "PURIF",
+    "PUT-DECL": "PUTDECL",
+    "PUTPROP": "PUTP",
+    "READCHR": "RREADC",
+    "READSTRING": "RSTRNG",
+    "REP": "REPER",
+    "REPEAT": "REP",
+    "RESET": "FRESET",
+    "RESUMER": "RESER",
+    "RETURN": "MRETUR",
+    "ROOT": "GROOT",
+    "ROT": "%ROT",
+    "RSUBR-ENTRY": "MENTRY",
+    "RSUBR-LINK": "%RLINK",
+    "RUNINT": "INTAPL",
+    "SEND-WAIT": "SENDW",
+    "SPECIAL-CHECK": "SPECC%",
+    "SPECIAL-MODE": "SPECM%",
+    "STRUCTURED?": "%STRUC",
+    "SUBSTITUTE": "SUBSTI",
+    "TYI": "UTYI",
+    "TYPE-C": "%TYPEC",
+    "TYPE-W": "%TYPEW",
+    "TYPE?": "%TYPEQ",
+    "UVECTOR": "EUVECTOR",
+    "VALID-TYPE?": "%VTYPE",
+    "VECTOR": "EVECTOR",
+    "XORB": "%XORB",
+}
+
+
+def subr_label(name):
+    """The era symbol a SUBR is known by in the release table: its assembly
+    LABEL where that differs from its MDL name, else the name itself."""
+    return SUBR_LABELS.get(name, name)
+
+
 @subr("HACK-NAME")
 def s_hack_name(interp, args):
     """<HACK-NAME subr> -- the ATOM naming an applicable.

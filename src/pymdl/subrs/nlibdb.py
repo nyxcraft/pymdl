@@ -580,11 +580,15 @@ def s_subrad(interp, args):
         # default suite calls it with a name -- found when it crashed five
         # probes of tools/era_refusals.py, which reported them as the ERA
         # refusing to compile.
-        from .squoze import s_squota, s_squoze
+        from .squoze import s_squota, s_squoze, subr_label
 
-        v = s_squota(interp, [s_squoze(interp, [T.String(nm)])])
-        if isinstance(v, T.Fix):
-            return v
+        # the release table is keyed by the era ASSEMBLY LABEL (RETURN is
+        # MRETUR there, ASCII is GASCII), so try that first and the MDL name
+        # after -- the same miss ATOSQ had.
+        for cand in (subr_label(nm), nm):
+            v = s_squota(interp, [s_squoze(interp, [T.String(cand)])])
+            if isinstance(v, T.Fix):
+                return v
     return s_iloc(interp, args)
 
 
