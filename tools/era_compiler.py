@@ -477,6 +477,70 @@ def stage(root):
             # the sharing their binaries got for free -- staged copy only, the
             # vendored corpus is untouched (same precedent as REBUILD/spcgen).
             body = body.replace("<ENTRY ANA EANA", "<ENTRY LIFE ANA EANA", 1)
+        # ASSEMBLER SYMBOLS AND THE OP PACKAGE -- measured, not fixed here.
+        # 18 modules make 147 !-OP references (comcod 36, strgen 23, istruc
+        # 15, peeph 12 ...) and NONE of them <USE "OP">; only newop.mud, which
+        # defines it.  The era did not need them to: its build was flattened
+        # fbins with bare atoms and one OP.  Read through PACKAGE, a module
+        # whose path lacks OP interns its own OP atom, and subrs/oblist.py
+        # then forks a fresh oblist for the trailer -- that behaviour is
+        # era-measured (MDL 55: QQQ!-ZOP with ZOP off the path is a NEW
+        # oblist), so the fork is right and the missing path is the problem.
+        #
+        # The result: OP (542 atoms, INTGO a FUNCTION) sits beside
+        # OP!-INITIAL, OP!-ICARGEN and OP!-ICODGEN, all near-empty, and the
+        # assembler reports UNDEFINED SYMBOL INTGO / GETYP because the
+        # generated code names the fork.  Even <GASSIGNED? INTGO!-OP> at top
+        # level answers #FALSE: the trailer reaches OP!-INITIAL.
+        #
+        # Splicing "OP" into each module's USE list was tried and changes
+        # nothing -- every module TRANSLATEs to CC, so USE splices the
+        # registered package rather than putting its oblist on the path.  The
+        # fix belongs in that machinery, not in a body rewrite, and it is
+        # worth little: the RSUBRs still build, so this costs the odd
+        # function whose code actually reaches the unresolved opcode (the
+        # single "opcode 000" in the self-host), not a bucket.
+        if module == "symana" and "<TYPE-OK? .TEM .RTYP>)" in body:
+            # GVAL-ANA analyses a reference to a GDECLed global with
+            #
+            #   (<AND <GBOUND? .TEM1> <SET TEM1 <GET-DECL <GLOC .TEM1>>>>
+            #    <TYPE-OK? .TEM .RTYP>)
+            #
+            # -- it fetches the global's DECL into .TEM1 and then hands
+            # TYPE-OK? the NODE, .TEM, instead.  A NODE is not a pattern
+            # (instrumented: P1=NODE, where the non-GDECLed path passes a
+            # proper <OR FIX FLOAT>), so the analysis dies and the compile
+            # aborts -- BAD ARGUMENT TO MAPF / NTH / MEMQ and BAD-SYNTAX,
+            # which is 47 of the 61 declines in the whole-compiler self-host.
+            #
+            # It is a defect of THIS FILE, not of the era's compiler.  Ours is
+            # 7005458/xcompi/symana.ucr062, the PACKAGE-ified branch (1770
+            # lines, <PACKAGE>, MANIFEST?); every other revision in the
+            # archive -- symana.35 (1979-01), symana.40 (1979-10),
+            # symana.mud.1 (1982-12, in eight trees), all ~1752 lines, no
+            # <PACKAGE>, MANIFESTQ -- instead does
+            #
+            #   (<SET TEM1 <GSRCH-SYM .TEM1>>
+            #    <TYPE-OK? <GDECL-SYM <SET TT .TEM1>> .RTYP>)
+            #
+            # looking the global up in the compiler's own symbol table and
+            # passing its DECL.  Whoever PACKAGE-ified this branch rewrote
+            # that lookup and left the wrong variable behind.  So the repair
+            # is the one atom those revisions agree on: pass the DECL.
+            #
+            # Not a revision SWAP, because there is nothing to swap TO: no
+            # tree in the archive holds all 56 modules (the fullest are
+            # mitdata7202 and 100332 at 51), which is why this corpus is
+            # already a deliberate five-tree mix -- 41 files from 7005458,
+            # 4 from 7005401, 3 from 2100099, 1 each from 100332 and
+            # 9006260 -- and the bug-free symanas belong to the OTHER
+            # lineage (they want GVARTBL and MANIFESTQ and carry no PACKAGE
+            # header, so one of them cannot simply be dropped in).
+            #
+            # Staged copy only, the vendored corpus untouched: same precedent
+            # as LIFE and UNPREFER below, and spcgen's REBUILD above.
+            # Measured: cacs 36/55 -> 48/55, symana 85/91 -> 91/91.
+            body = body.replace("<TYPE-OK? .TEM .RTYP>)", "<TYPE-OK? .TEM1 .RTYP>)", 1)
         if module == "cacs" and "<ENTRY UNPREFER" not in body:
             # the same latent bug in CACS: UNPREFER is DEFINEd there
             # (cacs.mud:89) and called cross-package by mapgen.mud:960
