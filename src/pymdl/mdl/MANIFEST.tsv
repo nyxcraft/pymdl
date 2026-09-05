@@ -2,7 +2,7 @@ file	provenance	era-date	sha1-12	note
 compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	
 compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	
 compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	
-compil/atosq.mud	pymdl's own, for PS:<COMPIL>ATOSQ.NBIN		aff38d4d1f9b	the surviving atosq source is PDP-10 ASSEMBLY, so this is MDL over the native primitives instead: <SQUOZE <SPNAME .X> 0 T>
+compil/atosq.mud	pymdl's own, for PS:<COMPIL>ATOSQ.NBIN		93a553fde407	the surviving atosq source is PDP-10 ASSEMBLY -- 7005401/compil/atosq.ucr005, the same 448 bytes as muddle <mdl.comp>/atosq.mud.1 -- and it is part of the ASSEMBLER (entry 0 of the block whose other entries are ASSEMBLE and FILE-ASSEMBLE), so it cannot be assembled as the assembler comes up and this is MDL over the native primitives instead.  Its real job is a SUBR's ADDRESS to its squoze name; the third clause does that through HACK-NAME, and without it every SUBR answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of
 compil/backan.mud	7005458/xcompi/backan.ucr002	Mar  1  1980	d990dfe25dec	
 compil/bitana.mud	7005458/xcompi/bitana.ucr004	Mar  1  1980	7f9c7ee176a4	
 compil/bitsgen.mud	7005458/xcompi/bitsge.ucr002	Aug 28  1980	9cbf9b8a8362	
@@ -46,7 +46,7 @@ compil/ops.ovec.txt	7005401/btb/ops.ovec	Oct 23  1978	ddfa5375fff7	the companion
 compil/ops.vec.txt	7005401/btb/ops.vec	Oct 23  1978	79fd93f66d85	that binary's WORDS, transcribed to octal and verified word-identical to it.  Its ITS home is BTB; -- what BOPHAC's <BEGIN-HACK "BTB"> reads -- and PS:<COMPIL>OPS.VEC on the TOPS-20 side, which is the recipe we build from, so the text sits in compil/.  pymdl keeps no binaries; pymac/opstables.py renders the itstar form back when BOPHAC must open a file
 compil/pass1.mud	2100099/mdl/comp/pass1.mud.45	Sep 19  1980	543dc1e231c8	
 compil/peeph.mud	7005458/xcompi/peeph.ucr093	Mar 26  1980	138749756101	
-compil/popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud		007dadf41e2d	EXTRACT: this text lives inside that file
+compil/popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud		e65742a3b3f3	EXTRACT: this text lives inside that file
 compil/primhk.mud	7005401/compil/primhk.1	Aug 20  1976	b39b345b501b	
 compil/prntyp.mud	7005458/xcompi/prntyp.ucr005	Feb 19  1980	e4cba2028692	
 compil/sbrnam.mud	7005458/xcompi/sbrnam.ucr001	Aug 21  1980	2db53c062593	
@@ -56,7 +56,7 @@ compil/strgen.mud	7005458/xcompi/strgen.ucr031	Mar 19  1980	a0c0aee5de06
 compil/subrty.mud	7005458/xcompi/subrty.ucr060	Mar  1  1980	4f30070d03a6	
 compil/symana.mud	7005458/xcompi/symana.ucr062	Apr  8  1980	9f116c581ddd	
 compil/varana.mud	7005458/xcompi/varana.ucr040	Oct 17  1980	d72d3e4c1359	
-compil/wofch.mud	pymdl's own, over 9006255/ncompi/wofch.fbin		db99155fe9f2	MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the PCODE block behind it has no source on any tape
+compil/wofch.mud	pymdl's own, over 9006255/ncompi/wofch.fbin		0c7965610a20	MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the PCODE block behind it has no source on any tape.  It REPLICATES the character across all five 7-bit bytes of the word -- diffed against the era pure code on all 128 characters, 0 mismatches, which corrected an earlier reading that answered the character's own value and matched on 1 of 128
 inquire.mud	9006255/mprog2/inquir.1	Mar 20  1976	1853850256fb	
 libmud/nl.2	9006255/libmud/nl.2	Jul 26  1979	40a20ab91c17	
 libmud/nlib.17	9006255/libmud/nlib.17	Jun  1  1980	04bd008cd7ab	

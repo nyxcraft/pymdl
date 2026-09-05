@@ -184,7 +184,11 @@ CURATED = {
     "compil/wofch.mud": (
         "pymdl's own, over 9006255/ncompi/wofch.fbin",
         "MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the "
-        "PCODE block behind it has no source on any tape",
+        "PCODE block behind it has no source on any tape.  It REPLICATES the "
+        "character across all five 7-bit bytes of the word -- diffed against "
+        "the era pure code on all 128 characters, 0 mismatches, which "
+        "corrected an earlier reading that answered the character's own value "
+        "and matched on 1 of 128",
     ),
     "mprog/itime.mud": (
         "9006255/mprog2/itime.udl037, part VERBATIM",
@@ -193,8 +197,14 @@ CURATED = {
     ),
     "compil/atosq.mud": (
         "pymdl's own, for PS:<COMPIL>ATOSQ.NBIN",
-        "the surviving atosq source is PDP-10 ASSEMBLY, so this is MDL over "
-        "the native primitives instead: <SQUOZE <SPNAME .X> 0 T>",
+        "the surviving atosq source is PDP-10 ASSEMBLY -- 7005401/compil/"
+        "atosq.ucr005, the same 448 bytes as muddle <mdl.comp>/atosq.mud.1 -- "
+        "and it is part of the ASSEMBLER (entry 0 of the block whose other "
+        "entries are ASSEMBLE and FILE-ASSEMBLE), so it cannot be assembled "
+        "as the assembler comes up and this is MDL over the native primitives "
+        "instead.  Its real job is a SUBR's ADDRESS to its squoze name; the "
+        "third clause does that through HACK-NAME, and without it every SUBR "
+        "answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of",
     ),
     "compil/mudref.mud": (
         "pymdl's own, for PS:<COMPIL>MUDREF.NBIN",

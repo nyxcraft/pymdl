@@ -844,20 +844,27 @@ _MUDREF_MDL = "\t<NEWTYPE MUDREF!-OP WORD>\n"
 # symana's ASCII-ANA, GVAL-ANA and SETG-ANA die of (`,.ITM` is #SUBR RETURN
 # there).  Address-to-name is exactly HACK-NAME, which pymdl already serves
 # natively for the same reason this file exists -- SBRNAM was assembly too.
-_ATOSQ_MDL = """<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
-	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
-	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
-	      (<AND <OR <TYPE? .X SUBR> <TYPE? .X FSUBR>>
-		    <SET X <HACK-NAME .X>>>
-	       <SQUOZE <SPNAME .X> 0 T>)
-	      (T <>)>>
-"""
+#
+# That stand-in used to be a literal here as well as a file in compil/, and
+# _helper_source prefers the in-tree copy -- so the literal was shadowed and
+# never loaded, and the SUBR clause above was fixed only in the copy that
+# does not run.  EC_SOURCE was loading a three-clause ATOSQ the whole time.
+# There is one copy now, compil/atosq.mud, and it carries the reasoning.
+#
+# The assembly cannot simply be assembled in its place: mdllib's CODING
+# FLOADs CLR;ATOSQ NBIN at its line 96 while CODING -- the assembler -- is
+# itself still loading.  (FILE-ASSEMBLE does handle the file otherwise: it
+# answers (ATOSQ!-ISYMANA), and the nbin it writes matches the shipped era
+# atosq.nbin on every SUBR measured.)  SBRNAM can take that path because
+# pass1 FLOADs it long after the assembler is up; this one cannot, which is
+# why the era shipped atosq.nbin next to atosq.mud.1 instead.
 
 # Each entry is (glob-relative-to-an-archive-root, extractor) -- or
-# (None, literal-MDL-text) for a native stand-in with no era source to read.
+# (None, literal-MDL-text) for a native stand-in with no era source to read,
+# or (None, None) for one that lives only as a file in compil/.
 _HELPER_SOURCES = {
     "assem.fbin": ("<mdl.int>/assem.all.*", None),
-    "atosq.nbin": (None, _ATOSQ_MDL),
+    "atosq.nbin": (None, None),  # in-tree only: see atosq.mud
     "wofch.fbin": (None, None),  # in-tree only: see wofch.mud
     "nt.nbin": (None, _NT_MDL),
     "mudref.nbin": (None, _MUDREF_MDL),
