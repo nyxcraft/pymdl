@@ -296,10 +296,15 @@ def s_bloat_stat(interp, args):
     if m is not None:
         from .. import pdp10 as _P
 
+        # The marshal heap grows DOWN from _GCTOP and the code region UP from
+        # _CODE_BASE (pdp10._Marshal.alloc), sharing one span: used is what
+        # each has taken from its own end, and FREE is the gap still between
+        # them -- not the distance to a fixed boundary, which since the split
+        # became flexible would have reported the wrong number for both.
         code_used = m._code_next - _P._CODE_BASE
-        heap_used = m._marshal.free - _P._DATA_BASE
+        heap_used = _P._GCTOP - m._marshal.free
         sto_used = code_used + heap_used
-        sto_free = max(0, _P._DATA_BASE - m._code_next)
+        sto_free = max(0, m._marshal.free - m._code_next)
         sto_total = sto_used + sto_free
     else:
         # NO MACHINE: pymdl has no immovable region at all.  Every object is a

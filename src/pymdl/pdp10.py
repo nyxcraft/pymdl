@@ -3807,7 +3807,7 @@ class _Marshal:
 
     def __init__(self, m):
         self.m = m
-        self.free = _DATA_BASE
+        self.free = _GCTOP  # grows DOWN; see alloc
         self.handles = {}  # id(obj) -> handle address
         self.uvecs = []  # (addr, n, uvector) regions
         self.vecs = []  # (addr, n, vector) pair regions
@@ -3828,16 +3828,36 @@ class _Marshal:
         _TRACK_STORES[0] = True
 
     def alloc(self, n):
-        a = self.free
-        self.free += n
-        if self.free > _GCTOP:
-            # the marshal heap runs [_DATA_BASE, _GCTOP) -- FRETOP, exactly
-            # the boundary the era's GC defended.  Crossing it silently
-            # trampled the $T cells at 0o700000 (a compile run's boundary
-            # refreshes re-marshalled the big tables until the bump pointer
-            # walked into them); fail the way the era fails, loudly.
+        # The heap grows DOWN from _GCTOP while the code region grows UP from
+        # _CODE_BASE, so the two share one span and collide only when the
+        # machine is genuinely full.  A FIXED boundary at _DATA_BASE could not
+        # serve both configurations, because they want opposite splits of the
+        # same 256K: measured, EC_RAW loads 83,231+ words of fbin code and
+        # peaks at 37,657 heap words, while the interpreted default loads
+        # ~9,300 words of code and needs 77,438 heap -- against a fixed
+        # 81,408.  Sizing the constant for RAW (which does need the code) is
+        # what starved default's heap by exactly the margin cargen's
+        # PRED:BRANCH:GEN wanted.  Neither mode is short of MACHINE; they were
+        # short of their side of a line drawn once.
+        self.free -= n
+        floor = getattr(self.m, "_code_next", _CODE_BASE)
+        # LOC-registered objects (nlibdb's ILOC, for SUBRFY's rewritten code)
+        # are planted at 0o360000 and grow UP.  They used to be safely inside
+        # the code region, below a heap that began at _DATA_BASE; a heap that
+        # descends from _GCTOP would walk into them, so they raise the floor
+        # too.  The code loader already caps ITSELF below the lowest of them.
+        _ip = getattr(self.m, "_interp", None)
+        _loc = _ip is not None and _ip.__dict__.get("_loc_free")
+        if _loc:
+            floor = max(floor, _loc[0])
+        if self.free < floor:
+            # FRETOP, exactly the boundary the era's GC defended -- now the
+            # real one: the heap has walked into the loaded code.  Crossing
+            # it silently trampled the $T cells at 0o700000 (a compile run's
+            # boundary refreshes re-marshalled the big tables until the bump
+            # pointer walked into them); fail the way the era fails, loudly.
             raise MDLError("PDP-10 bridge: marshal heap exhausted (FRETOP)")
-        return a
+        return self.free
 
     def pair(self, obj):
         """The (type-word, value-word) pair for an MDL object.  Objects the
@@ -6895,11 +6915,15 @@ def _load_block(m, code):
     if base is None:
         words = [(w.value if isinstance(w, T.Fix) else 0) & W36 for w in code.items]
         base = m._code_next
-        # the ceiling is the marshal heap -- except where a LOC-registered
-        # absolute word (SUBRFY flows) sits lower; the raw-compiler
-        # configuration has none, so the old fixed 0o360000 guard was
-        # giving away 8K words the deep compiles need
-        limit = _DATA_BASE
+        # the ceiling is the marshal heap's LIVE FLOOR -- the heap grows down
+        # from _GCTOP (see _Marshal.alloc), so code may climb until it meets
+        # whatever the heap has actually taken, not a fixed _DATA_BASE.  That
+        # constant now serves only as the reclamation anchor.  Except where a
+        # LOC-registered absolute word (SUBRFY flows) sits lower; the
+        # raw-compiler configuration has none, so the old fixed 0o360000
+        # guard was giving away 8K words the deep compiles need
+        _mar = getattr(m, "_marshal", None)
+        limit = getattr(_mar, "free", _DATA_BASE) if _mar is not None else _DATA_BASE
         for a in getattr(m, "_interp", None) and getattr(m._interp, "_loc_objs", {}) or ():
             if 0o40000 < a < limit:
                 limit = a
@@ -7395,8 +7419,13 @@ def _reclaim_if_full(interp, m):
         return  # something is still live: not a safe point
     if getattr(m, "_pending_unwind", None) is not None:
         return
+    # The heap grows DOWN, so its usage is _GCTOP - free.  The trigger keeps
+    # its ORIGINAL absolute point -- 0.75 of the old fixed 81,408-word span --
+    # rather than 0.75 of whatever is now reachable: the threshold was
+    # measured at that value (0.50 was tried and changed nothing), and moving
+    # the hard ceiling further away is no reason to start reclaiming later.
     span = _GCTOP - _DATA_BASE
-    if (mar.free - _DATA_BASE) < _RECLAIM_AT * span:
+    if (_GCTOP - mar.free) < _RECLAIM_AT * span:
         return
     _reflect_list_mutations(m)
     if interp.__dict__.get("_pdp10_m") is m:
