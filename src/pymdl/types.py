@@ -515,6 +515,23 @@ class _ConsList(_Seq):
 
     @property
     def items(self) -> _PyList[Object]:
+        # The cache-hit test is INLINED from _flat rather than delegated.  This
+        # is the hottest property in the interpreter -- eval._eval_form alone
+        # reaches it 1.09M times in one SAVE-STATE compile, 75% of all uses --
+        # and delegating cost a Python call plus a SECOND __dict__ lookup for
+        # the contiguity flag on every hit.  The miss path still goes through
+        # _flat, so the walk, the cycle test and the cache write live in one
+        # place; only the hit is duplicated, and it must stay in step with the
+        # test at the top of _flat.
+        c = self.__dict__.get("_flatcache")
+        if c is not None:
+            f, fgen, ftail, ftgen, contig = c
+            if fgen == _CONS_GEN[0] and (
+                ftail is None or ftail.__dict__.get("_tailgen", 0) == ftgen
+            ):
+                if contig:  # contiguous: fast live slice
+                    return self.store[self.offset : self.offset + len(f)]
+                return [n.store[n.offset] for n in f]
         f = self._flat()
         if f is None:
             self._spin()  # circular: never terminates
