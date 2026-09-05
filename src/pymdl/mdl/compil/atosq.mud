@@ -77,16 +77,33 @@ defect, not a fact about the era.  Two stopped this one:
     RSUBR and failed that test.  era_compiler now assembles the vendored
     sbrnam.mud at the END of its load, where the assemble actually succeeds.
 
-It COMPILES now.  It does not yet RUN compiled: the code wants SQUOZE, which
-is bound on the OP oblist alone, and the compiled reference resolves to a
-bare unassigned atom -- the OP-oblist linkage, 147 !-OP references across 18
-modules and no <USE \"OP\"> anywhere.  wofch.mud and popwr2.mud, which name
-no OP entry, compile AND answer exactly as the era pure code does."
+It COMPILES now, and it RUNS compiled.  (An earlier note here said it did
+not, blaming the OP-oblist linkage for an unassigned SQUOZE.  That was the
+measurement's fault, not the tree's: it re-read this DEFINE at TOP LEVEL,
+where SQUOZE interns off the module's own path.  Compiled in situ -- the
+FUNCTION the load leaves on IC -- it answers the same words interpreted and
+compiled.  A stand-in has to be measured where it lives.)
+
+WHAT IS STILL WRONG WITH IT is narrower and real: this squozes the MDL NAME,
+and the era's symbol table is keyed by the ASSEMBLY LABEL.  Against the era
+binary on six SUBRs, only NTH and PUT agree -- those are the two whose label
+IS their name.  RETURN is MRETUR there and ASCII is GASCII, so the words
+differ; TYPE? and + answer #FALSE outright, because `?' and `+' are not
+radix-40 characters while %TYPEQ and PLUS are perfectly squozable.  108 SUBRs
+have a label that differs from their name.
+
+That is not cosmetic.  The compiler CHTYPEs this answer to MUDREF and emits
+it as a fixup for the assembler to resolve against the interpreter's symbol
+table, so a word spelling RETURN names a symbol that is not there.  pymdl
+already keeps the table -- SUBR_LABELS in subrs/squoze.py, harvested from the
+era's own MFUNCTION lines -- and both the pdp10 ATOSQ service and nlibdb's
+ISUBRAD ask under the label first.  Only MDL could not, so this asks through
+SUBR-LABEL, which exposes that same table and nothing else."
 
 <DEFINE ATOSQ (X) #DECL (("VALUE") <OR <PRIMTYPE WORD> FALSE> (X) ANY)
 	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
 	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
 	      (<AND <OR <TYPE? .X SUBR> <TYPE? .X FSUBR>>
 		    <SET X <HACK-NAME .X>>>
-	       <SQUOZE <SPNAME .X> 0 T>)
+	       <SQUOZE <SPNAME <SUBR-LABEL .X>> 0 T>)
 	      (T <>)>>

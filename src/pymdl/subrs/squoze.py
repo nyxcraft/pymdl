@@ -242,6 +242,31 @@ def subr_label(name):
     return SUBR_LABELS.get(name, name)
 
 
+@subr("SUBR-LABEL")
+def s_subr_label(interp, args):
+    """<SUBR-LABEL atom-or-string> -- the era symbol that names it.
+
+    The table above, and nothing else.  It exists because the release symbol
+    table is keyed by ASSEMBLY LABEL, not by MDL name -- #SUBR RETURN is
+    MRETUR there and #SUBR ASCII is GASCII -- and everything in pymdl that
+    has to ask the table already asks under the label first (the pdp10 ATOSQ
+    service, nlibdb's ISUBRAD).  Only MDL had no way to, so compil/atosq.mud
+    squozed the MDL name and produced a word naming a symbol the assembler
+    cannot resolve: RETURN rather than MRETUR, and #FALSE for TYPE? and +,
+    whose names hold characters radix-40 does not encode while %TYPEQ and
+    PLUS are ordinary.
+
+    Answers the argument unchanged when it has no separate label, so it is
+    safe to wrap any name in."""
+    a = args[0] if args else None
+    nm = getattr(a, "name", None)
+    if nm is None:
+        nm = getattr(a, "value", None)
+    if not isinstance(nm, str):
+        return T.False_()
+    return T.String(subr_label(nm)) if isinstance(a, T.String) else T.Atom(subr_label(nm))
+
+
 @subr("HACK-NAME")
 def s_hack_name(interp, args):
     """<HACK-NAME subr> -- the ATOM naming an applicable.
