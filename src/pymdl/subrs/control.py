@@ -10,6 +10,7 @@ from __future__ import annotations
 from .. import eval as _ev
 from .. import types as T
 from ..env import (
+    UNASSIGNED,
     Activation,
     AgainTransfer,
     GoTransfer,
@@ -342,11 +343,25 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
     try:
         for b in bindspec.items:
             if isinstance(b, T.Atom):
-                bound.append((_lkey(b), interp.bind(b, T.False_())))
+                # ch10.1: the aux list "looks exactly like that part of a
+                # FUNCTION's argument LIST which follows an "AUX", and serves
+                # exactly the same purpose", and a bare ATOM there is bound
+                # UNASSIGNED -- "explicitly given `no' LVAL" (ch9).  Binding
+                # it to #FALSE instead made <ASSIGNED? X> answer T for a
+                # variable never SET, which is not a nicety: mapgen.mud:1196
+                # guards its <PUT .R ,ACPROT <>> with <AND <ASSIGNED? R>>
+                # alone (the <TYPE? .R AC> beside it is a body form, not a
+                # condition -- and that IS the era's text, identical in ten
+                # archive revisions), so a spurious T sent a #FALSE .R into
+                # PUT and compiling strgen's FIND-COMMON died OUT-OF-BOUNDS.
+                # The era's binding leaves R unassigned and the clause is
+                # simply skipped.  AUX itself was always right here; only
+                # PROG/REPEAT/BIND were wrong.
+                bound.append((_lkey(b), interp.bind(b, UNASSIGNED)))
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
                 # a PROG/REPEAT binding list is an AUX list (ch10), so a
                 # top-level <TUPLE ...>/<ITUPLE ...> initialiser builds here
-                init = _ev._eval_param_init(interp, b.items[1]) if len(b.items) > 1 else T.False_()
+                init = _ev._eval_param_init(interp, b.items[1]) if len(b.items) > 1 else UNASSIGNED
                 bound.append((_lkey(b.items[0]), interp.bind(b.items[0], init)))
             else:
                 raise MDLError("bad PROG binding", b)

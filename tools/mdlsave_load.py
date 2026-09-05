@@ -212,17 +212,31 @@ def load(interp, oblist="MADADV", path=SAVE):
     strs = string_globals(core, partop)
     for name, txt in strs:
         interp.setg(name, T.String(txt), oblist)
-    # the map, live: ,ROOMS!-MADADV is a LIST of VECTORs
-    # [name-STRING exit-VECTOR...] where each exit is [direction-STRING
-    # kind-FIX payload]; era NEWTYPE dress (CHTYPE to ROOM etc.) follows
-    # once the type declarations land
+    # the map, live AND WEARING ITS ERA TYPES: the game's NEWTYPEs
+    # register under the names the save itself supplied (game_types), on
+    # the era's own primtypes -- ROOM and EXIT are PRIMTYPE VECTOR, NEXIT
+    # is PRIMTYPE STRING (the 145 pair is string-shaped in the image).
+    # ,ROOMS!-MADADV is then a LIST of #ROOM [name-STRING exit-#EXIT...]
+    # with each exit [direction kind payload].
+    for tname, prim in (("ROOM", "VECTOR"), ("EXIT", "VECTOR"), ("NEXIT", "STRING")):
+        interp.newtypes.setdefault(tname, prim)
     rl = []
     for nm, exits in rooms(core, partop):
-        ev = [
-            T.Vector([T.String(d), T.Fix(k), T.String(pl) if pl is not None else T.False_()])
-            for d, k, pl in exits
-        ]
-        rl.append(T.Vector([T.String(nm), T.Vector(ev)]))
+        ev = []
+        for d, k, pl in exits:
+            if pl is not None and k == 0o145:
+                payload = T.String(pl)
+                payload.type_name = "NEXIT"
+            elif pl is not None:
+                payload = T.String(pl)
+            else:
+                payload = T.False_()
+            x = T.Vector([T.String(d), T.Fix(k), payload])
+            x.type_name = "EXIT"
+            ev.append(x)
+        r = T.Vector([T.String(nm), T.Vector(ev)])
+        r.type_name = "ROOM"
+        rl.append(r)
     interp.setg("ROOMS", T.List(rl), oblist)
     return len(fixes), len(strs), len(rl)
 
@@ -256,7 +270,9 @@ def main():
 
     print("  <LENGTH ,R> =", unparse(pymdl.evaluate_str("<LENGTH ,R>", ip)))
     print("  first room  =", unparse(pymdl.evaluate_str("<1 <1 ,R>>", ip)))
-    print("  an exit     =", unparse(pymdl.evaluate_str("<1 <2 <177 ,R>>>", ip))[:70])
+    print("  its TYPE    =", unparse(pymdl.evaluate_str("<TYPE <1 ,R>>", ip)))
+    print("  an exit     =", unparse(pymdl.evaluate_str("<2 <177 ,R>>", ip))[:90])
+    print("  exit TYPE   =", unparse(pymdl.evaluate_str("<TYPE <1 <2 <177 ,R>>>>", ip)))
     for probe, want in (("MUDDLE", 104), ("SCORE-MAX", 500), ("OBJSVLN", 3600)):
         got = ip.gval(probe, "MADADV").value
         print(

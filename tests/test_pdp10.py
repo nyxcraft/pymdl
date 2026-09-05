@@ -69,6 +69,40 @@ def test_registered_era_symbols_serve_another_images_addresses():
     assert "HELLO ERA" in ip.out.getvalue()
 
 
+def test_registered_era_glotop_serves_the_rgloc_base():
+    # The extracted 1977 TELL fetches OUTCHAN with the era idiom
+    #     MOVE C,7(R) / ADD C,1373        (1373 = the 54 image's GLOTOP+1;
+    #                                      build54/ours.syms: GLOTOP=1372)
+    # _pair_locr backs RGLOCs with a real glotop table but served its base
+    # only at squoze.tab55's GLOTOP cell, so code from another image added 0,
+    # fetched zeros, and SIOTed to channel 0 -- TELL ran faultlessly and
+    # printed NOTHING (zork-player, 2026-09-05).  A registered "GLOTOP"
+    # serves the base at that image's cell, whichever comes first,
+    # registration or marshal.
+    from pymdl.pdp10 import _machine_for, register_era_symbols
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    register_era_symbols(ip, {"GLOTOP": 0o1372})  # registration first
+    m = _machine_for(ip)
+    g = pymdl.evaluate_str("<RGLOC OUTCHAN T>", ip)
+    _tw, off = m._marshal.pair(g)
+    base = m._marshal.glotop_base
+    assert m.rd(0o1372) == base and m.rd(0o1373) == base
+    # the slot holds OUTCHAN's live pair, where ADD C,1373-style code fetches
+    ptw, pvw = m._marshal.pair(ip.gval("OUTCHAN"))
+    assert m.rd(base + off) == ptw and m.rd(base + off + 1) == pvw
+
+    ip2 = pymdl.new_interpreter()  # marshal first: the live-patch path
+    ip2.out = io.StringIO()
+    m2 = _machine_for(ip2)
+    m2._marshal.pair(pymdl.evaluate_str("<RGLOC OUTCHAN T>", ip2))
+    assert m2.rd(0o1372) == 0
+    register_era_symbols(ip2, {"GLOTOP": 0o1372})
+    assert m2.rd(0o1372) == m2._marshal.glotop_base
+    assert m2.rd(0o1373) == m2._marshal.glotop_base
+
+
 def test_aliased_entry_labels_populate_subr_words():
     # appendix 1: a SUBR's data part IS its routine's address, and CODING's
     # assembler reads it (<SET PART ,.TA>, ORing the word into the

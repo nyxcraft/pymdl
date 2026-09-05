@@ -1150,9 +1150,20 @@ class _Gen:
         be a different cell from the one the interpreter reads."""
         from .env import _lkey
 
+        bare = []
         for b in bindspec.items:
             if isinstance(b, T.Atom):
-                nm, init = b.name, "FALSE"  # bare ATOM: bound to #FALSE ()
+                # ch10.1: this list "looks exactly like that part of a
+                # FUNCTION's argument LIST which follows an "AUX", and serves
+                # exactly the same purpose", so a bare ATOM is bound
+                # UNASSIGNED -- not to #FALSE ().  The same note that stands
+                # over the "AUX" case below applies here word for word: FALSE
+                # turns an UNASSIGNED-VARIABLE error into a silently wrong
+                # value, and <ASSIGNED? X> into a lie.  Both this and the
+                # interpreter's control._run_prog had it wrong the same way,
+                # which is why the two agreed and BAREB passed.
+                nm, init = b.name, "UNASSIGNED"
+                bare.append(nm)
                 if keys is not None:
                     keys[nm] = _lkey(b)
             elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
@@ -1161,11 +1172,17 @@ class _Gen:
                     keys[nm] = _lkey(b.items[0])
                 if len(b.items) > 2:
                     raise Unsupported("binding with more than an initialiser")
-                init = self.expr(b.items[1], indent) if len(b.items) > 1 else "FALSE"
+                if len(b.items) > 1:
+                    init = self.expr(b.items[1], indent)
+                else:  # a one-element LIST is a bare ATOM written the long way
+                    init = "UNASSIGNED"
+                    bare.append(nm)
             else:
                 raise Unsupported("binding %r" % (b,))
             py = "L_%s__%d" % (_pyname(nm), len(self.scopes))
             self.emit(indent, "%s = %s" % (py, init))
+            if nm in bare:
+                self.unassignable.add(py)  # its reads get the guard
             scope[nm] = py  # visible to LATER initialisers
 
     def prog(self, rest, indent, loop):

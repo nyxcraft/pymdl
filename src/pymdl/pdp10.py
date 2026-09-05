@@ -4271,12 +4271,29 @@ class _Marshal:
                 if ga:
                     self.m.wr(ga, self.glotop_base)
                     self.m.wr(ga + 1, self.glotop_base)
+                # code from ANOTHER era image reads the base from ITS OWN
+                # GLOTOP cell: the extracted 1977 TELL does ADD C,1373 --
+                # the 54 image's GLOTOP+1 (build54/ours.syms: GLOTOP=1372)
+                # -- and with only the 55 cell served it added 0, fetched
+                # zeros, and SIOTed to channel 0: ran faultlessly, printed
+                # nothing (zork-player, 2026-09-05).  Serve any registered
+                # image's cell too (register_era_symbols).
+                era = getattr(getattr(self.m, "_interp", None), "_era_syms", None) or {}
+                ea = era.get("GLOTOP")
+                if ea:
+                    self.m.wr(ea, self.glotop_base)
+                    self.m.wr(ea + 1, self.glotop_base)
             off = 2 * len(self.glotop) + 2
             self.glotop[key] = off
             self.owner[self.glotop_base + off] = ("glo", key)
             self.owner[self.glotop_base + off + 1] = ("glo", key)
             cur = obj.container.get(key)
-            tw, vw = self.pair(cur) if cur is not None else (0, 0)
+            # an UNASSIGNED global's cell holds the era's all-ones word
+            # (env.gunbound: #UNBOUND *777777777777*), NOT zeros: the
+            # extracted 1977 TELL gates its scripting copy on SKIPL of the
+            # SCRIPT-CHANNEL cell, and a zero cell read as "scripting on"
+            # doubled every console line (zork-player Dec-04, 2026-09-05)
+            tw, vw = self.pair(cur) if cur is not None else (W36, W36)
             self.m.wr(self.glotop_base + off, tw)
             self.m.wr(self.glotop_base + off + 1, vw)
         return (40 << 18), off  # TLOCD,,slot-offset
@@ -4418,6 +4435,13 @@ def register_era_symbols(interp, mapping):
                 m.services[ad] = fn
             else:
                 rev.setdefault(ad, nm)
+        # a registered GLOTOP names the other image's base cell (see
+        # _pair_locr); if the glotop table already exists, serve it there now
+        ea = add.get("GLOTOP")
+        base = getattr(getattr(m, "_marshal", None), "glotop_base", None)
+        if ea and base is not None:
+            m.wr(ea, base)
+            m.wr(ea + 1, base)
 
 
 # TYPMAK codes for handle marshalling (primtype/type -> code)
@@ -6138,25 +6162,28 @@ class _Services:
                     if v is not None and v in _squoze_table(self.interp):
                         hit = v
                         break
-        # KNOWN DIVERGENCE, one function's worth (pass1's SUBR-NAME).  A
-        # name of more than SIX characters has no SQUOZE at all -- radix-40
-        # packs six -- so <SQUOZE "HACK-NAME"> is #FALSE and there is nothing
-        # for this to answer with.  That is correct, and in the era it never
-        # came up for HACK-NAME, because SBRNAM was an RSUBR there and
-        # coding.mud:847 only takes the ATOSQ path for an interpreter SUBR:
+        # CLOSED (it was a known divergence, pass1's SUBR-NAME, and the note
+        # is kept because the reasoning is what closed it).  A name of more
+        # than SIX characters has no SQUOZE at all -- radix-40 packs six --
+        # so <SQUOZE "HACK-NAME"> is #FALSE and there is nothing for this to
+        # answer with.  That is correct, and in the era it never came up for
+        # HACK-NAME, because SBRNAM was an RSUBR there and coding.mud:847
+        # only takes the ATOSQ path for an interpreter SUBR:
         #
         #   <COND (<AND <GASSIGNED? .FCN> <TYPE? <SET TMP ,.FCN> FSUBR SUBR>>
         #          <ADD-TO-FIXUPS .FCN .COUNT .SWAP T>)     ; WIN? -> ATOSQ
         #
-        # pymdl serves HACK-NAME natively, as a SUBR, so the test passes, the
-        # ATOSQ path is taken, and ADD-TO-B-FIXUPS' unguarded
-        # <CHTYPE <ATOSQ ,.ITM> MUDREF> meets a #FALSE: STORAGE-TYPES-DIFFER.
-        # Staging the era's own sbrnam.nbin (which this project had been
-        # writing as a ZERO-BYTE file, so its FLOAD answered "DONE" having
-        # defined nothing) does not move it -- the binary loads without
-        # replacing the native SUBR -- so closing this needs pymdl's
-        # natively-served era ROUTINES to stop answering <TYPE? x SUBR>,
-        # which is a bigger decision than one function warrants.
+        # pymdl served HACK-NAME natively, as a SUBR, so the test passed, the
+        # ATOSQ path was taken, and ADD-TO-B-FIXUPS' unguarded
+        # <CHTYPE <ATOSQ ,.ITM> MUDREF> met a #FALSE: STORAGE-TYPES-DIFFER.
+        # This note used to end by saying the cure was to stop pymdl's native
+        # era routines answering <TYPE? x SUBR>, which was more than one
+        # function warranted.  It did not need that.  HACK-NAME alone had to
+        # stop being a SUBR, and the era's own SBRNAM assembly is vendored --
+        # era_compiler now assembles it at the END of its load, where the
+        # assemble succeeds (beside <USE "CODING"> it answers TYPE-MISMATCH,
+        # silently, which is why this looked immovable for so long).  With
+        # HACK-NAME an RSUBR the era's branch is taken and SUBR-NAME compiles.
         ret = mach._pop(AC_P) & W18
         if hit is None:
             mach.jump(ret)
