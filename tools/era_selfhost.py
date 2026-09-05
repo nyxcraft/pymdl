@@ -172,13 +172,45 @@ SBRNAM made it on the era.  It now answers the era binary's own words on
 
 WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
 
-  PRED:BRANCH:GEN   NOT a bug -- HEADROOM.  It wants 74,855 words in a
-                    single machine entry against an 81,408-word heap, so it
-                    compiles from a fresh image and fails when earlier
-                    compiles in the same image have left residue (it failed
-                    after eight of them, succeeded as the second).  The
-                    per-file fresh image the real sweep uses is the friendly
-                    case; a fix means a real GC, not a bigger number.
+  PRED:BRANCH:GEN   HEADROOM, and the cause is the ADDRESS-SPACE SPLIT, not
+                    waste.  It wants ~77,400 words in a single machine entry
+                    against an 81,408-word heap, so it compiles from a fresh
+                    image and fails once earlier compiles have left residue
+                    (failed as the ninth function in an image, succeeded as
+                    the second).
+
+                    Measured rather than assumed (heapwho probe): of 77,438
+                    words allocated, 82% is _pair_list rendering cons cells
+                    -- 31,882 of them, two words each -- and only 351 objects
+                    are rendered more than once (1,195 calls, ~6%).  The heap
+                    is SPENT, not leaked, and the spending is the boundary
+                    itself: the era's lists WERE the machine's memory, ours
+                    are a second copy of interpreter structure.
+
+                    THE TWO CONFIGURATIONS WANT OPPOSITE SPLITS of one 256K
+                    address space, and the boundary is a constant:
+
+                        default  code ~9,300 used     heap needs 77,438
+                        EC_RAW   code 83,231+ used    heap peaks 37,657
+                                 (to ~114K over a sweep)
+                        layout   code 131,072 fixed | heap 81,408 fixed
+
+                    So the split is sized for RAW -- correctly, raw needs the
+                    code -- and that is exactly what starves default's heap
+                    by the margin this function needs.  The earlier note that
+                    the heap "keeps 81,408 against a 66,039 peak" is stale:
+                    77,438 is the peak now.
+
+                    The fix is therefore layout, not a GC: let the heap grow
+                    DOWN from _GCTOP while code grows UP from _CODE_BASE, so
+                    they collide only on true exhaustion and each mode takes
+                    what it needs (default would get ~200K of heap, raw ~114K
+                    of code and ~98K of heap -- both fit).  _DATA_BASE has
+                    only five uses, so the surface is small; the risk is any
+                    code assuming heap addresses ascend or lie in
+                    [_DATA_BASE, _GCTOP).  Not attempted here: an
+                    address-space change wants its own session and its own
+                    gate run.
   TIME-STR1         a CODEGEN defect, and the compile SUCCEEDS: an RSUBR is
                     produced and installed, and then cdrive CALLS it -- it is
                     what formats the "Job done in:" line -- so the fault is at
@@ -231,10 +263,191 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                     [AC0, AC4] to [LIST, AC4] -- AC0 was released from the
                     datum and the residue entry outlived it.
 
-                    The question left is whether MERGE-SINGLE-RETURN's ELSE
-                    may re-point INACS without flushing.  It is reached only
-                    for a symbol already in MERGEDRETURN, whose residues are
-                    supposed to match the saved datum already; ours do not.
+                    MERG-IT IS INNOCENT, measured at all three of its calls:
+                    MEMQ finds the partner, <==? on the DATVALs is T,
+                    ISTYPE? of the AC-typed side is #FALSE and of the
+                    LIST-typed side is LIST, the clause fires, and CURR goes
+                    [AC0,AC4] -> [LIST,AC4].  But MERGE-RETURNS builds its
+                    working state as <LIST !<NTH ...>>, a COPY of the spine,
+                    and MERG-IT's two arms write in OPPOSITE directions --
+                    the first PUTs into .SPTR (the saved state), the second
+                    into .CURR-STATE (the copy).  Ours takes the second, so
+                    the normalisation never reaches the state
+                    MERGE-SINGLE-RETURN later reads.  All six archive
+                    revisions of newrep carry that copy, so the asymmetry is
+                    the era's own text, not ours to change.
+
+                    TWO DEAD ENDS, recorded so they are not walked again:
+
+                      * the orphan IS SLOTS (NAME-SYM checked, not assumed),
+                        and its DECL-SYM stays (LIST) throughout -- the
+                        recursive <SET SLOTS <PRE-ALLOC-VAR ...>> does NOT
+                        widen it, so "the SET widened the type" is wrong.
+                      * its COMPOSIT-TYPE reads T at the failure, which looks
+                        like a predicate landing in a type slot and is not.
+                        varana's DOREG ends its per-symbol arm with
+                        <PUT .SYM ,COMPOSIT-TYPE T> and guards that arm with
+                        <N==? <COMPOSIT-TYPE .SYM> T>: T is the era's own
+                        "computed decl already folded into DECL-SYM" marker.
+                        (DOREG is in varana.mud; a plain grep misses it
+                        because the file reads as BINARY -- use grep -a, the
+                        same trap that once hid codgen's <USE> line.)
+
+                    So the question is upstream of the merge and narrow: why
+                    does ONE return point box SLOTS's type into AC0 when its
+                    DECL is LIST and the other knows it statically?  The era
+                    shipped cup.fbin, so the era compiled this file.
+
+                    ROUND 2, all measured, each step ruling something out:
+
+                    * MERGE-RETURNS passes MERG-IT only points 1+; the SEED
+                      (point 0) is copied into the working state and its
+                      SAVED spine is never an argument, so NOTHING in the
+                      era's code can normalise point 0 -- not a lost write,
+                      a structural property.  Confirmed by a write-through
+                      experiment that applied arm-1's repair wherever it
+                      could reach: zero sites matched.  Therefore the era
+                      never faced this pair with the dynamic state FIRST.
+                    * RETINFO here is exactly two points, dynamic first:
+                        point 0: AC0,AC1,AC4 all say SLOTS=[AC0,AC4]
+                        point 1: AC4 says SLOTS=[LIST,AC4]
+                    * SET-GEN is not mistyping the store.  Probed through
+                      the GENERATORS vector (the GVAL wrapper never fires --
+                      dispatch APPLYs the vector's captured FUNCTION, worth
+                      remembering for every generator): TYPE-INFO[1] is
+                      #FALSE, and the DECL fallback's conjuncts all pass --
+                      SPEC-SYM #FALSE, ARG? T, ISTYPE-GOOD? of LIST = LIST
+                      -- so TY=LIST and the requested WHERE is static.
+                    * the dynamic datum is SET-GEN's own TAIL, era text:
+                      it SMASH-INACSes with <DATUM !.TEM> -- GEN's RAW
+                      answer, the call's (A,B) result pair -- BEFORE
+                      <MOVE:ARG .TEM .WHERE>.  The corpse history's first
+                      events (residue+ AC0, AC1 from SET-GEN) are exactly
+                      that raw pair.
+
+                    Everything on the path is now measured era-faithful in
+                    isolation; what differs must be WHICH return points
+                    exist and in what order -- i.e. how the MAPF loop's exit
+                    states are generated and sequenced.
+
+                    THE ERA ITSELF ANSWERED (2026-09-05).  MIT's own
+                    compiled compiler -- mudsav/pcomp.55save RESTOREd into
+                    MDL 55 under apsim -- FLOADed the pre-package cup.48
+                    (7005401) and compiled PRE-ALLOC-VAR CLEAN:
+
+                        COMPILING PRE-ALLOC-VAR
+                        Peephole  1% 93/92
+                        Job done in:  13 / 0
+                        "DONE"
+
+                    and the cross-check on the same revision closed the loop:
+                    our engine FLOADs cup.48 the same way and still dies
+                    TOO-FEW-ARGUMENTS-SUPPLIED.  Same source both sides, so
+                    the revision is ruled out and THE DIVERGENCE IS THE
+                    ENGINE'S -- an open pymdl bug in how the MAPF loop's
+                    exit states are produced, not an era fact.  (One stated
+                    caveat: pcomp.55save is an earlier compiler vintage than
+                    the source tree we stage, so "a bug the era introduced
+                    later" is not excluded by this alone -- but the era also
+                    shipped cup.fbin out of the later world, which is the
+                    artifact-level answer to that.)
+
+                    AND THE ERA'S OWN ARTIFACT NAMES THE BUG.  Printing the
+                    RSUBR the oracle compiled (,PRE-ALLOC-VAR, 96 words),
+                    its DECL reads
+
+                        #DECL ("VALUE" LIST PFRAME LIST "OPTIONAL" ANY)
+
+                    -- a "VALUE" LIST the SOURCE DOES NOT HAVE.  The era's
+                    analysis DERIVED the function's value type (both COND
+                    branches return .SLOTS, decled LIST), so the recursive
+                    self-call's RESULT-TYPE was LIST, SET-GEN's TY came from
+                    TYPE-INFO good, the stored datum was STATIC, both exit
+                    states agreed, and there was nothing to merge wrong.
+                    Our engine's TYPE-INFO[1] at that same SET is #FALSE
+                    (measured above), so OUR analysis never derives the
+                    function's own value type for its self-call.  The
+                    engine bug, finally named: whatever symana path derives
+                    a compiled function's VALUE decl from its return points
+                    -- and feeds it to RECURSIVE self-calls -- does not
+                    happen here.  Our two exit states, for the record:
+                    RETURN-UP from ISET with SLOTS=[LIST,AC4], and
+                    AGAIN-UP RET=T from HMAPFR with SLOTS=[AC0,AC1] (the
+                    raw call pair), which LOOP-REPEAT converts and PREPENDS
+                    -- the dynamic seed nothing can normalise.
+
+                    ROUND 3 NARROWED IT TO ONE DECISION, and killed two more
+                    good stories on the way (all measured):
+
+                    * "our pass1 misses the .FCNS self-call path" -- no:
+                      RSUBR-CALL2 fires for PRE-ALLOC-VAR here too, and at
+                      GEN time RSUBR-GEN's INTERNAL branch runs (STACK-CALL
+                      wrapped and seen handling the self-call).  The
+                      internal-PUSHJ convention is ours as well.
+                    * "era's FUNCTION:VALUE reads the derived decl" -- no:
+                      comcod's FUNCTION:VALUE is unconditionally
+                      <DATUM ,AC-A ,AC-B>, the RAW pair, on the era too.
+                      So the era's SET-GEN also smashes a dynamic datum.
+
+                    What ACTUALLY differs is in the era's own 96 words: at
+                    +113 the self-call is PUSHJ P,14(M) (internal entry) and
+                    at +114 the result goes MOVEM E,777770(TP) -- STORED to
+                    SLOTS's stack slot at once.  The era carried SLOTS as a
+                    STACK TEMP through the inline-MAPF loop; our compile
+                    keeps it IN ACS, which is what puts it into residues and
+                    builds the corpse.  That choice is KEEP-IN-ACS (mapgen,
+                    GMF arm) driven by DOREG's usage counts -- so the next
+                    probe is USAGE-SYM for SLOTS and KEEP-IN-ACS's pick,
+                    ours against what the era's store implies.
+
+                    ROUND 4 -- A CORRECTION FIRST, and no convergence.
+
+                    An earlier round asserted here that "every external call
+                    is 1-2 args, so MUNG-AC's FLS is always T and the residue
+                    always gets cleared".  THAT IS WRONG, and it was wrong
+                    from a grep that only looked for literal third arguments.
+                    cacs' VAR-STORE is <DEFINE VAR-STORE ("OPTIONAL" (FLS T))
+                    ... <MUNG-AC .AC <> .FLS>> -- it PASSES FLS THROUGH -- and
+                    newrep's PROG-START-AC opens every loop with <VAR-STORE
+                    <>>.  case.mud and notgen.mud call it that way too.  So
+                    MUNG-AC with FLS=#FALSE is a NORMAL, frequent path.
+
+                    Read together with STOREV, that mode is coherent and is
+                    not a bug at either end: STOREV stores the variable to its
+                    home, and its tail is <COND (.FLS <SMASH-INACS .SYM <>>)
+                    (<SMASH-INACS .SYM .DAT>)> -- with FLS false it RESTORES
+                    the INACS it just cleared, while MUNG-AC skips its
+                    <PUT .AC ,ACRESIDUE <>>.  That is "store through, KEEP in
+                    ACs", exactly what a loop entry wants.  So a symbol
+                    sitting in a residue with a live INACS at loop entry is
+                    the era's own design, not our leak.
+
+                    Also closed: ADDR-SYM := 2 for SLOTS looked like the
+                    known DOREG bug at pdp10.py:5895 ("ADDR-SYM took the
+                    last-ELSE's IOFF=2").  It is not.  SLOTS is argument 2,
+                    and DOREG's COOL arm computes <* 2 <- <ARGNUM-SYM> 1>> =
+                    2 for it.  Same number, right arm.
+
+                    What the era's artifact still says, and we still do not
+                    match: +113 PUSHJ P,14(M) then +114 MOVEM E,777770(TP) --
+                    the self-call's value goes straight to SLOTS's TP home,
+                    and +121 reads it back from there at the return.  Ours
+                    reaches the loop exit with the value still in ACs.  Not
+                    yet explained; four rounds in, the honest statement is
+                    that the deciding difference is in WHEN each side stores
+                    SLOTS across the inline-MAPF loop, and no probe so far
+                    has caught the moment they diverge.
+
+                    Getting the oracle to run was its own archaeology --
+                    recorded in the era-terminal-oracle memory: the
+                    "UNAVAILABLE" that greets a RESTORE is DUMP-COMP's
+                    ACCESS GATE (pcomp.load), passed by staging an empty
+                    MUDSYS;USER OK; the guest arm's <RUNTIMER 480> is
+                    disarmed from the listener with <OFF "RUNT">; RESTORE
+                    FLUSHES read-ahead console input, so the session must be
+                    driven in stages; and a hung FLOAD at 0.3% CPU was the
+                    world retrying MUDSAV;AGC MUD55 forever -- stage the
+                    agc/agcn/sgc mud55 files beside sav.file.
                     The EC_RAW discriminator is NOT available here: raw mode
                     stages the era binary for this name, and compiling a
                     RENAMED copy dies in the bridge on TYPMAK type code 4

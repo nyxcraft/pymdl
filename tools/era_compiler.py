@@ -1721,6 +1721,49 @@ def load(root, verbose=True):
     # override map is what eval's RSUBR apply consults; the pymac peer IS
     # this machine's code for the era assembler file (see pymac/primhk.py).
     ip._pymac_overrides = {"PRIM-CODE": _primhk.prim_code, "CONVERT-SAT": _primhk.convert_sat}
+    # THE OP FORKS, bound the same way.  newop.mud line 17 declares the
+    # ASSEMBLER's pseudo-ops -- "defined in the assembler (CODING)": PSEUDO
+    # MQUOTE DECLARE SUB-ENTRY GETYP MCALL ACALL TYPE-CODE, then SYMDEF
+    # TYPE-WORD ENTER INTGO VARIABLE ADDR HERE -- on the OP oblist, and 18
+    # modules make 147 !-OP references without <USE "OP">.  Read through
+    # PACKAGE, a module whose path lacks OP interns its OWN OP atom and
+    # subrs/oblist.py forks a fresh oblist for the trailer.  That fork is
+    # ERA-MEASURED behaviour and right (MDL 55: QQQ!-ZOP with ZOP off the
+    # path IS a new oblist); the missing path is the problem.  Measured, the
+    # image holds GETYP!-OP as a FUNCTION beside GETYP!-OP!-ICARGEN and
+    # GETYP!-OP!-ICODGEN unassigned, and INTGO likewise.
+    #
+    # What it costs is not theoretical.  Generated code that names a fork
+    # assembles to "ASSEMBLY ERROR -- UNDEFINED SYMBOL GETYP USED AT 5", and
+    # the assembler leaves a HOLE where the instruction belongs -- the word
+    # 000013777777, right half all ones.  COMPILE still answers an RSUBR, so
+    # nothing looks wrong until something CALLS it, and then the emulator
+    # halts on "opcode 000".  cdrive's TIME-STR1 is exactly that function: it
+    # formats the "Job done in:" line, so the compiler calls it immediately
+    # after compiling it.  Its sibling TIMEST1, same file, no !-OP reference
+    # in its generated code, compiles to 116 words whose only non-opcode word
+    # is the constant pool at the end.
+    #
+    # Splicing "OP" into each module's USE list was tried and changes
+    # nothing: every module TRANSLATEs to CC, so USE splices the registered
+    # package rather than putting its oblist on the path.  Bind the forks
+    # instead, exactly as HACK-NAME and PRIM-CODE are bound above -- an
+    # unassigned atom on an OP!- fork takes the OP oblist's own value.
+    _op_ob = getattr(ip, "oblists", {}).get("OP")
+    if _op_ob is not None:
+        _op_tab = getattr(_op_ob, "table", {})
+        for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+            if not _onm.startswith("OP!-"):
+                continue
+            for _nm, _a in list(getattr(_ob, "table", {}).items()):
+                if ip.gassigned(_a.name, _a.oblist):
+                    continue
+                _src = _op_tab.get(_nm)
+                if _src is None:
+                    continue
+                _v = ip.gvals.get((_nm, _src.oblist))
+                if _v is not None:
+                    ip.setg(_a.name, _v, _a.oblist)
     ev("<DECL-CHECK <>>")  # the era ran its compiler this way
     # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
     # do not replay verbatim; without it the driver stops on an unassigned DEATH
