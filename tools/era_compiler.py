@@ -614,6 +614,30 @@ def stage(root):
             for leaf in (nm + ".mud", nm):
                 open(os.path.join(root, "compil", leaf), "w", encoding="latin-1").write(text)
         staged += 1
+    # SBRNAM is HACK-NAME, and pass1.mud:591 FLOADs "SBRNAM" "NBIN" in EVERY
+    # mode -- but the era binary was copied only by stage_fbins, so a SOURCE
+    # load found a zero-byte sbrnam.nbin, the FLOAD answered "DONE" having
+    # defined nothing, and pymdl's native HACK-NAME stood.  That matters
+    # because it is a SUBR where the era's is an RSUBR, and coding.mud:847
+    # branches on exactly that:
+    #
+    #   <COND (<AND <GASSIGNED? .FCN> <TYPE? <SET TMP ,.FCN> FSUBR SUBR>>
+    #          <ADD-TO-FIXUPS .FCN .COUNT .SWAP T>      ; WIN? -> the ATOSQ path
+    #
+    # so an MCALL to HACK-NAME took a path the era never took for it, and
+    # ADD-TO-B-FIXUPS' unguarded <CHTYPE <ATOSQ ,.ITM> MUDREF> died
+    # STORAGE-TYPES-DIFFER -- ATOSQ having correctly answered #FALSE, since
+    # "HACK-NAME" is nine characters and SQUOZE encodes six.  Staging the
+    # era's own binary here puts HACK-NAME back where PUREQ already is (an
+    # RSUBR, staged from muddle/pureq.nbin below), and the branch is the
+    # era's again.
+    _sbrnam_src = os.path.join(CORPUS, "9000679", "compil", "sbrnam.nbin.1")
+    if os.path.isfile(_sbrnam_src) and not os.environ.get("EC_SOURCE"):
+        with (
+            open(_sbrnam_src, "rb") as _f1,
+            open(os.path.join(root, "compil", "sbrnam.nbin"), "wb") as _f2,
+        ):
+            _f2.write(_f1.read())
     for leaf, dest in BINARIES:
         _want = os.environ.get("EC_SOURCE", "")
         if _want and leaf in _NATIVE_HELPERS:

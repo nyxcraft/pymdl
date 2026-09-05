@@ -6138,6 +6138,25 @@ class _Services:
                     if v is not None and v in _squoze_table(self.interp):
                         hit = v
                         break
+        # KNOWN DIVERGENCE, one function's worth (pass1's SUBR-NAME).  A
+        # name of more than SIX characters has no SQUOZE at all -- radix-40
+        # packs six -- so <SQUOZE "HACK-NAME"> is #FALSE and there is nothing
+        # for this to answer with.  That is correct, and in the era it never
+        # came up for HACK-NAME, because SBRNAM was an RSUBR there and
+        # coding.mud:847 only takes the ATOSQ path for an interpreter SUBR:
+        #
+        #   <COND (<AND <GASSIGNED? .FCN> <TYPE? <SET TMP ,.FCN> FSUBR SUBR>>
+        #          <ADD-TO-FIXUPS .FCN .COUNT .SWAP T>)     ; WIN? -> ATOSQ
+        #
+        # pymdl serves HACK-NAME natively, as a SUBR, so the test passes, the
+        # ATOSQ path is taken, and ADD-TO-B-FIXUPS' unguarded
+        # <CHTYPE <ATOSQ ,.ITM> MUDREF> meets a #FALSE: STORAGE-TYPES-DIFFER.
+        # Staging the era's own sbrnam.nbin (which this project had been
+        # writing as a ZERO-BYTE file, so its FLOAD answered "DONE" having
+        # defined nothing) does not move it -- the binary loads without
+        # replacing the native SUBR -- so closing this needs pymdl's
+        # natively-served era ROUTINES to stop answering <TYPE? x SUBR>,
+        # which is a bigger decision than one function warrants.
         ret = mach._pop(AC_P) & W18
         if hit is None:
             mach.jump(ret)
