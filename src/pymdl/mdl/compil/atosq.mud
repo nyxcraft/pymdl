@@ -59,9 +59,31 @@ This file is the ONE copy.  era_compiler.py carried a second, four-clause
 text of its own; _helper_source prefers the in-tree copy, so that one was
 shadowed and never reached, and this one had drifted to three clauses --
 the SUBR clause was fixed in the copy that does not load.  The literal is
-gone now; _HELPER_SOURCES names this file and nothing else."
+gone now; _HELPER_SOURCES names this file and nothing else.
 
-<DEFINE ATOSQ (X) #DECL (("VALUE" <OR <PRIMTYPE WORD> FALSE>))
+DOES IT COMPILE?  Being shipped as a binary means the SOURCE IS LOST, not
+that compiling is nonsensical -- so a stand-in that cannot be compiled is a
+defect, not a fact about the era.  Two stopped this one:
+
+  * the DECL was malformed.  <(\"VALUE\" <OR ...>)> is a list with no decl
+    following it, which is the compiler's DECL LIST AT END OF DECL; the
+    form is alternating, as wofch.mud's ((\"VALUE\") WORD (C) CHARACTER) is.
+  * past that, ANY function calling HACK-NAME failed STORAGE-TYPES-DIFFER.
+    Measured with one-line controls: <HACK-NAME .X> would not compile while
+    <SPNAME .X> (six characters) and <NTH .X 1> (three) both did.  pymdl
+    served HACK-NAME natively as a SUBR, so coding.mud:847's <TYPE? ,.FCN
+    FSUBR SUBR> passed and sent the compiler down the ATOSQ path, where the
+    name is nine characters and SQUOZE packs six.  On the era SBRNAM was an
+    RSUBR and failed that test.  era_compiler now assembles the vendored
+    sbrnam.mud at the END of its load, where the assemble actually succeeds.
+
+It COMPILES now.  It does not yet RUN compiled: the code wants SQUOZE, which
+is bound on the OP oblist alone, and the compiled reference resolves to a
+bare unassigned atom -- the OP-oblist linkage, 147 !-OP references across 18
+modules and no <USE \"OP\"> anywhere.  wofch.mud and popwr2.mud, which name
+no OP entry, compile AND answer exactly as the era pure code does."
+
+<DEFINE ATOSQ (X) #DECL (("VALUE") <OR <PRIMTYPE WORD> FALSE> (X) ANY)
 	<COND (<TYPE? .X ATOM> <SQUOZE <SPNAME .X> 0 T>)
 	      (<TYPE? .X STRING> <SQUOZE .X 0 T>)
 	      (<AND <OR <TYPE? .X SUBR> <TYPE? .X FSUBR>>

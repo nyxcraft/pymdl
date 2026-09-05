@@ -204,7 +204,10 @@ CURATED = {
         "as the assembler comes up and this is MDL over the native primitives "
         "instead.  Its real job is a SUBR's ADDRESS to its squoze name; the "
         "third clause does that through HACK-NAME, and without it every SUBR "
-        "answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of",
+        "answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of.  It "
+        "COMPILES (its DECL was malformed, and HACK-NAME had to become an "
+        "RSUBR first, as it was on the era) but does not yet RUN compiled: "
+        "the code wants SQUOZE, which lives on the OP oblist alone",
     ),
     "compil/mudref.mud": (
         "pymdl's own, for PS:<COMPIL>MUDREF.NBIN",

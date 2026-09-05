@@ -1679,13 +1679,11 @@ def load(root, verbose=True):
         _a = getattr(_ob, "table", {}).get("ONLY-FAST-OUTPUT")
         if _a is not None:
             ip.setg(_a.name, pymdl.types.Atom("T"), _a.oblist)
-    ev('<FILE-ASSEMBLE "COMPIL;SBRNAM MUD" "COMPIL;SBRNAM NBIN" T>')
-    hack = next((v for (nm, _ob), v in list(ip.gvals.items()) if nm == "HACK-NAME"), None)
-    if hack is not None:  # the assembly named it on one OBLIST
-        for _onm, ob in list(getattr(ip, "oblists", {}).items()):
-            a = getattr(ob, "table", {}).get("HACK-NAME")
-            if a is not None and not ip.gassigned(a.name, a.oblist):
-                ip.setg(a.name, hack, a.oblist)
+    # SBRNAM is assembled at the END of this function, not here.  Here it
+    # FAILS -- MDLError: TYPE-MISMATCH, swallowed by the resilient ev() -- and
+    # the failure was invisible: pymdl's native HACK-NAME simply stood, and
+    # nothing in the load said otherwise.  See the call site for what that
+    # cost.
     # pcomp.load.13 lines 61-62, inside its <PACKAGE "COMPDEC"> block (which is
     # also where its <SETG DEATH T> lives).  POPWR2 is a purified RSUBR --
     # <SETG POPWR2 %<RSUBR '[%<PCODE "WOFCH" 39> POPWR2 #DECL ("VALUE" <OR FIX
@@ -1798,6 +1796,59 @@ def load(root, verbose=True):
         got = ev("<GUNASSIGN DEBUGSW>")
         if ev("<GBOUND? DEBUGSW>") == "T":
             raise MDLError("era_compiler: DEBUGSW would not unassign (%s)" % got)
+    # SBRNAM, LAST.  It is HACK-NAME, and the type it arrives as decides which
+    # branch the compiler takes for every call to it.  coding.mud:847 --
+    #
+    #   <COND (<AND <GASSIGNED? .FCN> <TYPE? <SET TMP ,.FCN> FSUBR SUBR>>
+    #          <ADD-TO-FIXUPS .FCN .COUNT .SWAP T>)      ; WIN? -> the ATOSQ path
+    #
+    # -- takes the ATOSQ path only for an interpreter SUBR.  On the era SBRNAM
+    # was an RSUBR, so HACK-NAME failed that test and was linked the RSUBR way.
+    # pymdl serves it natively as a SUBR, the test passes, and ATOSQ is asked
+    # for a squoze name it cannot have: radix-40 packs SIX characters and
+    # "HACK-NAME" is nine, so ATOSQ correctly answers #FALSE and
+    # ADD-TO-B-FIXUPS' unguarded <CHTYPE <ATOSQ ,.ITM> MUDREF> dies
+    # STORAGE-TYPES-DIFFER.  Measured with one-line controls: <HACK-NAME .X>
+    # would not compile, while <SPNAME .X> (six) and <NTH .X 1> (three) both
+    # did -- so it is the NAME LENGTH, through the SUBR branch, not the callee.
+    #
+    # Assembling our vendored era sbrnam.mud puts an RSUBR back in its place,
+    # and then <HACK-NAME .X> compiles.  It has to happen HERE: the same call
+    # up beside <USE "CODING"> answers TYPE-MISMATCH, and the resilient ev()
+    # swallowed that for as long as this file has existed.
+    # Apply CODING's FILE-ASSEMBLE by ATOM.  Reading the form instead finds
+    # pymdl's builtin of that name -- the one that answers "pymdl has no
+    # code-generating compiler/assembler" -- because the builtin shadows the
+    # package's on the reader's path even after <USE "CODING">.  That is the
+    # same trap ATOSQ's measurement hit, and it is why an <FILE-ASSEMBLE ...>
+    # written as a form looks like it runs and does nothing.
+    _fa = None
+    for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+        _a = getattr(_ob, "table", {}).get("FILE-ASSEMBLE")
+        if _a is None or ("FILE-ASSEMBLE", _a.oblist) not in ip.gvals:
+            continue
+        _fa = ip.gvals[("FILE-ASSEMBLE", _a.oblist)]
+        if _onm != "ROOT":
+            break
+    if _fa is not None:
+        try:
+            _ev.apply_evaluated(
+                ip,
+                _fa,
+                [
+                    pymdl.types.String("COMPIL;SBRNAM MUD"),
+                    pymdl.types.String("COMPIL;SBRNAM NBIN"),
+                    pymdl.types.Atom("T"),
+                ],
+            )
+        except Exception:  # resilient, as everything in this prologue is
+            pass
+    hack = next((v for (nm, _ob), v in list(ip.gvals.items()) if nm == "HACK-NAME"), None)
+    if hack is not None:  # the assembly named it on one OBLIST
+        for _onm, ob in list(getattr(ip, "oblists", {}).items()):
+            a = getattr(ob, "table", {}).get("HACK-NAME")
+            if a is not None and not ip.gassigned(a.name, a.oblist):
+                ip.setg(a.name, hack, a.oblist)
     return ip, ev
 
 
