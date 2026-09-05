@@ -4647,7 +4647,7 @@ def _code_type_name(m, code):
         return nm
     interp = getattr(m, "_interp", None)
     for k, c in getattr(interp, "_type_codes", {}).items() if interp else ():
-        if c == code and not k.startswith("PRIM:"):
+        if c == code:
             return k
     from .subrs.spec_subrs import _TYPMAK_CODE as _TMC6
 
@@ -4828,7 +4828,7 @@ def _unmarshal_newtype(m, code, value, typeword, interp):
     key = None
     if interp is not None:
         for k2, c in interp.__dict__.get("_type_codes", {}).items():
-            if c == code and not k2.startswith("PRIM:"):
+            if c == code:
                 key = k2
                 break
     if key is None:
@@ -5603,7 +5603,7 @@ class _Services:
         code2 = (mach.ac[AC_A] >> 18) & 0o17777
         name = None
         for k, v in self.interp.__dict__.get("_type_codes", {}).items():
-            if v == code2 and not k.startswith("PRIM:"):
+            if v == code2:
                 name = k
                 break
         if name is None:
@@ -5947,7 +5947,7 @@ class _Services:
         """Type NAME for a session or census code -- CITYPE's lookup,
         shared by the typeword-alone entries below."""
         for k, v in self.interp.__dict__.get("_type_codes", {}).items():
-            if v == code2 and not k.startswith("PRIM:"):
+            if v == code2:
                 return k
         from .subrs.spec_subrs import _TYPMAK_CODE
 

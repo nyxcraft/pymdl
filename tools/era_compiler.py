@@ -591,6 +591,55 @@ def stage(root):
                 "<COND (<TYPE? .ADR AC> <RELREG .ADR <COND (<ASSIGNED? D> .D) (ELSE '<>)>>)",
                 1,
             )
+        if module == "newrep" and "<PUT .PTR ,CSTORED-SLOT T>" not in body:
+            # STORE-SAVED-ACS stores a saved AC state and then FAILS TO RECORD
+            # that it did.  Our revision ends the clause
+            #
+            #   <SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>)>
+            #
+            # where every other revision in the archive has one more line,
+            #
+            #   <SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>
+            #   <PUT .PTR ,CSTORED-SLOT T>)>
+            #
+            # and it matters because PROG-REP-GEN runs LOOP-REPEAT before
+            # LOOP-RETURN (newrep.mud:425).  A one-argument MAPF flags its
+            # AGAIN state as a return -- mapgen.mud:1219, the compiler's only
+            # <AGAIN-UP node RET> call, correct because REST-STRUCS' own
+            # advance-and-test IS the back-branch -- so LOOP-REPEAT stores
+            # that state through LOOP-RESTORE -> STORE-SAVED-ACS and then
+            # REPUBLISHES it onto RETURN-ST, where MERGE-SINGLE-RETURN reads
+            # CSTORED-SLOT, still <>, and stores it AGAIN one instruction
+            # later -- after the AC has been reloaded with the loop pointer.
+            # The variable's slot ends each iteration holding the loop
+            # pointer, and the function QUIETLY RETURNS THE WRONG LIST:
+            #
+            #   <DEFINE W5 (FRM A) #DECL ((FRM A) LIST)
+            #     <MAPF <> <FUNCTION (X) <SET A (.X !.A)>> .FRM> .A>
+            #
+            #   <W5 (1 2 3) ()>   interpreted        (3 2 1)
+            #                     era, ecomp         (3 2 1)   42 words
+            #                     ours, before       (3)       43 words
+            #                     ours, repaired     (3 2 1)   42 words
+            #
+            # A REVISION difference, not an engine bug, and it was found by
+            # checking our SOURCE against MIT's shipped binaries rather than
+            # against another source tree: 9006255/ncompi's fbins carry a
+            # #DECL per compiled function, and tools/era_source_audit.py
+            # scores every archived tape against them.  Ours is the WORST of
+            # the ten candidates -- 6 signature mismatches where 100332,
+            # 1100482, mitdata7202 and 9002206 have none -- and newrep is one
+            # of the files it is wrong in (LVAL-UP's "OPTIONAL" argument and
+            # FIXUP-STORES differ too, and are NOT repaired here: neither is
+            # measured yet, and this arc has paid for unmeasured fixes).
+            # Staged copy only, the vendored corpus untouched, same precedent
+            # as RET-TMP-AC and UNPREFER below.
+            body = body.replace(
+                "<SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>)>",
+                "<SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>\n"
+                "\t\t\t   <PUT .PTR ,CSTORED-SLOT T>)>",
+                1,
+            )
         if module == "cacs" and "<ENTRY UNPREFER" not in body:
             # the same latent bug in CACS: UNPREFER is DEFINEd there
             # (cacs.mud:89) and called cross-package by mapgen.mud:960

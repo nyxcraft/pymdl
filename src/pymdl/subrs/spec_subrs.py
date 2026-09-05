@@ -779,13 +779,107 @@ _TYPMAK_CODE = {
     "PCODE": 73,  # TENTER/TSPLIC/TPCODE
 }
 
+# The SAT (storage-allocation type) of each PRIMTYPE -- a DIFFERENT number
+# from the type code above, and the one PRIMTYPE-C/PRIM-CODE hand out.  MDL
+# keeps it in a byte of the type vector's entry (primhk.1's IPTYPE-C:
+# LDB B,[<(*1100*) (A)>]), so it is a property of the PRIMTYPE, not the TYPE:
+# every TYPE with PRIMTYPE LIST reports 2, every one with PRIMTYPE VECTOR
+# reports 5.  Measured on MDL 55 (apsim, 2026-09-06) by asking
+# <CHTYPE <PRIM-CODE <TYPE-C x>> FIX> for all 64 built-in TYPEs and checking
+# that TYPEs sharing a PRIMTYPE agreed; codes 3, 6, 7, 9, 10, 18, 21, 27 and
+# 30 belong to no PRIMTYPE this machine has.
+#
+# These must stay SMALL.  CACS deposits <+ <CHTYPE <PRIM-CODE ...> FIX> 8>
+# into one of ,DATABITS' six 6-bit fields (cacs.mud:751,774), so a SAT past 55
+# silently truncates and corrupts CALL-INTERRUPT's live-AC descriptor -- which
+# is exactly what synthesized codes (all >= 83) used to do.
+_PRIMTYPE_SAT = {
+    "WORD": 1,
+    "LIST": 2,
+    "UVECTOR": 4,
+    "VECTOR": 5,
+    "TUPLE": 8,
+    "FRAME": 11,
+    "BYTES": 12,
+    "ATOM": 13,
+    "LOCD": 14,
+    "PROCESS": 15,
+    "STRING": 16,
+    "ASOC": 17,
+    "STORAGE": 19,
+    "LOCA": 20,
+    "LOCS": 22,
+    "LOCU": 23,
+    "LOCV": 24,
+    "LOCL": 25,
+    "LOCAS": 26,
+    "LOCR": 28,
+    "LOCT": 29,
+    "LOCB": 31,
+    "INTERNAL-TYPE": 32,  # the era calls the TYPE itself INTERNAL
+    "OFFSET": 33,
+    "TEMPLATE": 34,
+}
+
+# CONVERT-SAT's answer, the inverse.  ICONV walks the type vector in order and
+# takes the FIRST TYPE with the wanted SAT, skipping TEMPLATE and answering
+# FALSE if it runs off the end -- so this is not simply "the PRIMTYPE".  SAT 1
+# answers LOSE, which the census puts at 0, ahead of WORD at 56; SAT 19 answers
+# STORAGE rather than PICTURE; SAT 32 answers INTERNAL, the TYPE whose PRIMTYPE
+# this machine names INTERNAL-TYPE; and SAT 34 (TEMPLATE) is absent on purpose.
+# Every row measured on MDL 55 (apsim, 2026-09-06) as
+# <CONVERT-SAT <PRIM-CODE <TYPE-C x>>> over all 25 PRIMTYPEs.
+_SAT_TYPE = {
+    1: "LOSE",
+    2: "LIST",
+    4: "UVECTOR",
+    5: "VECTOR",
+    8: "TUPLE",
+    11: "FRAME",
+    12: "BYTES",
+    13: "ATOM",
+    14: "LOCD",
+    15: "PROCESS",
+    16: "STRING",
+    17: "ASOC",
+    19: "STORAGE",
+    20: "LOCA",
+    22: "LOCS",
+    23: "LOCU",
+    24: "LOCV",
+    25: "LOCL",
+    26: "LOCAS",
+    28: "LOCR",
+    29: "LOCT",
+    31: "LOCB",
+    32: "INTERNAL",
+    33: "OFFSET",
+}
+
+
+def _sat_of(interp, name):
+    """The SAT of a TYPE name, or None if this machine has no such PRIMTYPE.
+
+    A NEWTYPE takes its PRIMTYPE's SAT.  _primtype_of resolves one level, so
+    chase it: <NEWTYPE FOO BAR> over a BAR that is itself a NEWTYPE is legal
+    (ch6.4.4), and every such chain ends at a built-in PRIMTYPE."""
+    seen = set()
+    while name is not None and name not in seen:
+        seen.add(name)
+        prim = _primtype_of(interp, name)
+        if prim in _PRIMTYPE_SAT:
+            return _PRIMTYPE_SAT[prim]
+        if prim == name:
+            return None
+        name = prim
+    return None
+
 
 def _type_code(interp, key):
-    """The internal code for a TYPE name (or a "PRIM:<primtype>" key).
+    """The internal code for a TYPE name.
 
-    A built-in TYPE gets its era code; anything else -- a NEWTYPE, or a PRIM:
-    key -- is allocated above NUMPRI (82), where it cannot collide with the
-    census."""
+    A built-in TYPE gets its era code; anything else -- a NEWTYPE -- is
+    allocated above NUMPRI (82), where it cannot collide with the census."""
     reg = interp.__dict__.setdefault("_type_codes", {})
     if key not in reg:
         code = _TYPMAK_CODE.get(key)
@@ -890,10 +984,15 @@ def s_type_w(interp, args):
 def s_primtype_c(interp, args):
     """<PRIMTYPE-C type> — a storage-allocation code (a PRIMTYPE-C, PRIMTYPE
     WORD); keyed by the type's PRIMTYPE, so it agrees with TYPEPRIM except for
-    distinct TEMPLATE types (ch19.5)."""
+    distinct TEMPLATE types (ch19.5).  The 55 answers this exactly as it
+    answers PRIM-CODE (measured over nine types, 2026-09-06), so both read the
+    one _PRIMTYPE_SAT table."""
     name = _type_name_of(args[0])
     prim = _primtype_of(interp, name)
-    o = T.Fix(_type_code(interp, "PRIM:" + prim)).chtype("PRIMTYPE-C")
+    sat = _sat_of(interp, name)
+    if sat is None:
+        raise MDLError("PRIMTYPE-C: type has no storage-allocation type", args[0])
+    o = T.Fix(sat).chtype("PRIMTYPE-C")
     # PRINTs as the read-eval form, like its TYPE-C/TYPE-W neighbours: the 55
     # (2026-08-16) answers <PRIMTYPE-C WORD> with %<PRIMTYPE-C WORD>, where
     # pymdl printed the raw code as #PRIMTYPE-C *000000000123*

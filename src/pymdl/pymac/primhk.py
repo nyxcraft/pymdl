@@ -38,34 +38,41 @@ def _type_of_code(interp, obj):
         return name
     code = getattr(obj, "value", None)
     reg = interp.__dict__.setdefault("_type_codes", {})
-    return next((k for k, v in reg.items() if v == code and not k.startswith("PRIM:")), None)
+    return next((k for k, v in reg.items() if v == code), None)
 
 
 def prim_code(interp, args):
-    """<PRIM-CODE type-code> -> the storage-allocation code of that TYPE."""
+    """<PRIM-CODE type-code> -> the storage-allocation code of that TYPE.
+
+    The SAT, which is NOT the type code: LIST is type 11 but SAT 2, and every
+    TYPE sharing its PRIMTYPE reports the same 2.  Both routines here read
+    spec_subrs' era-measured tables, the peer of the type vector byte IPTYPE-C
+    loads.  The number has to be small: CACS packs <+ .SAT 8> into a 6-bit
+    field of ,DATABITS, so a wide one truncates and corrupts the live-AC
+    descriptor CALL-INTERRUPT deposits."""
     from .. import types as T
     from ..env import MDLError
-    from ..subrs.spec_subrs import _primtype_of, _type_code
+    from ..subrs.spec_subrs import _sat_of
 
     name = _type_of_code(interp, args[0])
     if name is None:
         raise MDLError("PRIM-CODE: not a TYPE code", args[0])
-    return T.Fix(_type_code(interp, "PRIM:" + _primtype_of(interp, name))).chtype("PRIMTYPE-C")
+    sat = _sat_of(interp, name)
+    if sat is None:
+        raise MDLError("PRIM-CODE: type has no storage-allocation type", args[0])
+    return T.Fix(sat).chtype("PRIMTYPE-C")
 
 
 def convert_sat(interp, args):
     """<CONVERT-SAT sat> -> the TYPE ATOM with that storage-allocation code,
-    or FALSE.  TEMPLATE is skipped, as ICONV skips it."""
+    or FALSE.  ICONV walks the type vector and takes the first TYPE with the
+    SAT, so the answer is not simply the PRIMTYPE -- SAT 1 is LOSE, not WORD --
+    and TEMPLATE is skipped, which leaves its SAT 34 answering FALSE."""
     from .. import types as T
-    from ..subrs.spec_subrs import _BUILTIN_PRIMTYPE, _primtype_of, _type_code
+    from ..subrs.spec_subrs import _SAT_TYPE
 
-    want = getattr(args[0], "value", None)
-    for nm in _BUILTIN_PRIMTYPE:
-        if nm == "TEMPLATE":
-            continue
-        if _type_code(interp, "PRIM:" + _primtype_of(interp, nm)) == want:
-            return T.Atom(nm)
-    return T.False_()
+    nm = _SAT_TYPE.get(getattr(args[0], "value", None))
+    return T.Atom(nm) if nm is not None else T.False_()
 
 
 def register(interp):

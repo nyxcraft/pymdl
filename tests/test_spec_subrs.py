@@ -365,6 +365,136 @@ def test_type_codes():
     assert s("%<TYPE-W FIX WORD 5>", ip) == "%<TYPE-W FIX WORD 5>"  # round-trips
 
 
+# The 55's own answer to <CHTYPE <PRIM-CODE <TYPE-C x>> FIX> for every built-in
+# TYPE (apsim, 2026-09-06).  A SAT is a property of the PRIMTYPE, so the TYPEs
+# sharing one agree -- and it is NOT the type code: LIST is type 11, SAT 2.
+ERA_SAT = {
+    "ACTIVATION": 11,
+    "ASOC": 17,
+    "ATOM": 13,
+    "BITS": 1,
+    "BYTES": 12,
+    "CHANNEL": 5,
+    "CHARACTER": 1,
+    "CLOSURE": 2,
+    "CODE": 4,
+    "DECL": 2,
+    "DISMISS": 13,
+    "ENVIRONMENT": 11,
+    "FALSE": 2,
+    "FIX": 1,
+    "FLOAT": 1,
+    "FORM": 2,
+    "FRAME": 11,
+    "FSUBR": 1,
+    "FUNCTION": 2,
+    "HANDLER": 5,
+    "IHEADER": 5,
+    "ILLEGAL": 1,
+    "INTERNAL": 32,
+    "LINK": 13,
+    "LIST": 2,
+    "LOCA": 20,
+    "LOCAS": 26,
+    "LOCB": 31,
+    "LOCD": 14,
+    "LOCL": 25,
+    "LOCR": 28,
+    "LOCS": 22,
+    "LOCT": 29,
+    "LOCU": 23,
+    "LOCV": 24,
+    "LOSE": 1,
+    "MACRO": 2,
+    "OBLIST": 4,
+    "OFFSET": 33,
+    "PCODE": 1,
+    "PICTURE": 19,
+    "PRIMTYPE-C": 1,
+    "PROCESS": 15,
+    "QUICK-ENTRY": 5,
+    "QUICK-RSUBR": 5,
+    "READA": 11,
+    "RSUBR": 5,
+    "RSUBR-ENTRY": 5,
+    "SEGMENT": 2,
+    "SPLICE": 2,
+    "STORAGE": 19,
+    "STRING": 16,
+    "SUBR": 1,
+    "TAG": 5,
+    "TEMPLATE": 34,
+    "TIME": 1,
+    "TUPLE": 8,
+    "TYPE-C": 1,
+    "TYPE-W": 1,
+    "UNBOUND": 1,
+    "UVECTOR": 4,
+    "VECTOR": 5,
+    "WORD": 1,
+}
+
+
+def test_storage_allocation_types_match_the_55():
+    """PRIMTYPE-C / PRIM-CODE — the SAT, measured against MDL 55 (ch19.5).
+
+    pymdl used to synthesize these from a "PRIM:<primtype>" key allocated past
+    the type census, so LIST reported 83 where the era reports 2.  CACS packs
+    <+ <CHTYPE <PRIM-CODE <TYPE-C .TYP>> FIX> 8> into one of ,DATABITS' six
+    6-bit fields (cacs.mud:751,774), so those wide numbers truncated (94 & 63
+    = 30) and corrupted the live-AC descriptor CALL-INTERRUPT deposits -- one
+    wrong word in every compiled function that calls out with a typed residue.
+    """
+    ip = new_interpreter()
+    from pymdl.pymac import primhk
+
+    primhk.register(ip)
+    for ty, sat in sorted(ERA_SAT.items()):
+        assert s("<CHTYPE <PRIMTYPE-C %s> FIX>" % ty, ip) == str(sat), ty
+        # PRIMHK's PRIM-CODE is the same number by another route
+        assert s("<==? <PRIM-CODE <TYPE-C %s>> <PRIMTYPE-C %s>>" % (ty, ty), ip) == "T", ty
+        # it has to survive DEPOSIT-TYPE's 6-bit field
+        assert sat + 8 < 64, ty
+    # a NEWTYPE takes its PRIMTYPE's SAT, however deep the chain (ch6.4.4)
+    s("<NEWTYPE PSAT-A LIST>", ip)
+    s("<NEWTYPE PSAT-B PSAT-A>", ip)
+    assert s("<CHTYPE <PRIMTYPE-C PSAT-B> FIX>", ip) == "2"
+    # CONVERT-SAT: ICONV walks the type vector and takes the FIRST TYPE with
+    # the SAT, so SAT 1 answers LOSE (census 0) and not WORD (56); TEMPLATE is
+    # skipped, which leaves its SAT 34 running off the end into FALSE.
+    era_conv = {"WORD": "LOSE", "TEMPLATE": "#FALSE ()"}
+    for ty in sorted(
+        {
+            "LIST",
+            "VECTOR",
+            "UVECTOR",
+            "STRING",
+            "BYTES",
+            "TUPLE",
+            "ATOM",
+            "ASOC",
+            "FRAME",
+            "PROCESS",
+            "STORAGE",
+            "OFFSET",
+            "INTERNAL",
+            "TEMPLATE",
+            "WORD",
+            "LOCA",
+            "LOCAS",
+            "LOCB",
+            "LOCD",
+            "LOCL",
+            "LOCR",
+            "LOCS",
+            "LOCT",
+            "LOCU",
+            "LOCV",
+        }
+    ):
+        assert s("<CONVERT-SAT <PRIM-CODE <TYPE-C %s>>>" % ty, ip) == era_conv.get(ty, ty), ty
+
+
 def test_byte_strings():
     """BYTES / IBYTES / BYTE-SIZE — byte-strings, PRIMTYPE BYTES (ch18)."""
     ip = new_interpreter()
