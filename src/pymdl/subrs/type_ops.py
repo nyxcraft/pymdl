@@ -9,7 +9,19 @@ from .registry import subr
 
 @subr("TYPE")
 def s_type(interp, args):
-    return T.Atom(args[0].type_name)
+    # The atom TYPE answers is the type's IDENTITY, not just its spelling.  A
+    # NEWTYPE registers under a specific ATOM (s_newtype records it in
+    # _newtype_atoms, and s_alltypes already answers from there); minting a
+    # fresh bare atom here made <==? <TYPE #SAVED-STATE ()> SAVED-STATE>
+    # answer #FALSE whenever SAVED-STATE lives on a package oblist -- which is
+    # every compiler NEWTYPE.  chkdcl's DTMATCH opens with <=? .PAT1 .PAT2>,
+    # so <TYPE-OK? SAVED-STATE SAVED-STATE> failed against ITSELF and every
+    # AUX initialiser written as a NEWTYPE literal died BAD AUX/OPT INIT
+    # (cacs SAVE-STATE, codgen COND-GEN and BOOL-GEN).  Builtin types never
+    # showed it: their atom IS the bare one.
+    nm = args[0].type_name
+    a = interp.__dict__.get("_newtype_atoms", {}).get(nm)
+    return a if a is not None else T.Atom(nm)
 
 
 @subr("PRIMTYPE")

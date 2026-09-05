@@ -501,7 +501,13 @@ def test_trace_function_end_to_end():
     ev('<USE "TRACE">')
     ev("<DEFINE FACT (N) <COND (<0? .N> 1) (T <* .N <FACT <- .N 1>>>)>>")
     ev("<TRACE FACT>")
-    assert ev("<TYPE ,FACT>") == "TFUNCTION"
+    # by IDENTITY, not by print: TYPE answers the atom the NEWTYPE was
+    # registered under (TFUNCTION!-TRACE), and after <USE "TRACE"> that very
+    # atom is first on the path, so a bare TFUNCTION here reads AS it -- the
+    # era listener shows "TFUNCTION" for the same reason.  Bare unparse() has
+    # no path and renders the registry key, so a string compare would pin the
+    # harness's rendering rather than the era's answer.
+    assert ev("<==? <TYPE ,FACT> TFUNCTION>") == "T"
     buf = io.StringIO()
     ip.out = buf
     res = ev("<FACT 3>")
@@ -1062,7 +1068,14 @@ def test_iopcs_is_the_backquote_read_macro():
 
     ev("<SET READ-TABLE <SETG READ-TABLE <IVECTOR 128 0>>>")
     ev('<PUT ,READ-TABLE <+ <ASCII !"`> 1> ,IOPCS>')
-    assert ev("<TYPE <QUOTE `MOVE>>") == "OPCODE"
+    # OPCODE here is the OP oblist's NEWTYPE and OP is NOT on this test's
+    # path (a bare OPCODE reads as a different atom -- <==? OPCODE <TYPE ...>>
+    # is #FALSE), so the trailered print is the era's own: TYPE answers the
+    # registered atom, and an atom not reachable bare prints its trailer.
+    # The old expectation of "OPCODE" pinned the days when TYPE minted a
+    # fresh bare atom, which broke <=?> against the DECL atom (the compiler's
+    # own BAD AUX/OPT INIT cluster).
+    assert ev("<TYPE <QUOTE `MOVE>>") == "OPCODE!-OP"
     assert ev("<CHTYPE <QUOTE `MOVE> FIX>") == ev("<CHTYPE ,MOVE!-OP!-PACKAGE FIX>")
     # a name that is not in the table is the era's own error
     from pymdl.env import MDLError as _E
