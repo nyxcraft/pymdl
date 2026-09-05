@@ -40,6 +40,60 @@ WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
                                    land instead of raising), and the
                                    RET-TMP-AC staged repair (all ten
                                    D!-ICACS)
+    2026-09-05   (bar not re-run)  eight of the twelve NAMED failures closed
+                                   by engine fixes, measured one at a time
+                                   rather than by a sweep: HACK-NAME made an
+                                   RSUBR as the era had it (SUBR-NAME), bare
+                                   PROG/REPEAT variables bound UNASSIGNED per
+                                   ch10.1 (FIND-COMMON), TYPE answering the
+                                   registered NEWTYPE atom (SAVE-STATE,
+                                   COND-GEN, BOOL-GEN), ATOSQ answering by
+                                   assembly label (symana source-mode 88/91
+                                   -> 91/91), and HMAPFR, which had been
+                                   FRETOP, now compiling outright.  The TOTAL
+                                   is deliberately not quoted: re-running it
+                                   costs hours and every closure above is a
+                                   named function measured directly.
+
+THE MEASUREMENT IS EXPENSIVE AND THAT IS A DESIGN CHOICE, not an accident.
+A fresh image per FILE is what makes the number honest (see the model note
+above), and it is ~80 minutes of pure reloading across 50 modules before any
+function is compiled.  Compiling one function runs the era's whole pipeline
+-- pass1, symana, codgen, the assembler -- as INTERPRETED MDL on a Python
+interpreter, so a few functions legitimately take minutes (HMAPFR: 330s).
+Measured 2026-09-05, twelve named functions in ONE image took 9 minutes, of
+which the load was 6 seconds: the cost is the compiles, not the staging.  For
+a question about specific functions, compile them in ONE image and restore
+each afterwards -- that is minutes, not hours.  Reserve the full sweep for
+when the total itself is the deliverable.
+
+PROFILED, because "the machine is 10,000x a KL10, something must be wrong"
+is a reasonable suspicion and deserved an answer rather than a shrug.
+cProfile over one SAVE-STATE compile (15s real, 36s under the profiler --
+the profiler itself is 2.4x, so read the proportions, not the seconds):
+
+    1.4M   MDL evaluations for that ONE function
+    80.5M  Python calls        -- ~57 Python calls per MDL evaluation
+    9.1s   _ConsList.items     25% of profiled time
+    7.9s   _ConsList._flat     22%  (items' own callee)
+    2.0s   argcheck            5.5%, every SUBR call
+    11.5M  dict.get, 13.2M len, 5.3M getattr
+
+THERE IS NO SINGLE DUMB THING.  The top entry is already cached and the
+cache is healthy: 1.50M _flat calls, 67.5% hit, and the 32.5% misses walk
+2.7 nodes on average -- they are COLD (fresh short lists), not invalidated.
+The global _CONS_GEN, which a relink-PUTREST bumps and which would dump every
+list's cache at once, fired 1,824 times in the whole compile.  So the cost is
+call VOLUME in a faithful tree-walking interpreter, not a pathology: ~10us
+per MDL evaluation, spread across frame push, binding ledger and DECL paths.
+
+The one contained win available is memoizing `items`, which allocates a fresh
+list on all 1.46M accesses.  It is NOT free to take: `set` writes straight
+into the store with no generation bump, so a memo would go stale on <PUT>.
+Doing it means adding a value-generation alongside _CONS_GEN and bumping it
+on every mutation path (including the emulator's _mut_hook/_TRACK_STORES),
+and then proving it with the full suite.  Worth ~25% if it works.  Costed
+here so the next person can decide with numbers instead of a hunch.
 
 At 96.6% the remainder is: 12 with nothing to compile (not in image / not a
 FUNCTION -- bophac and prntyp are never FLOADed by this build), 5 timeouts
@@ -51,9 +105,21 @@ the compiler was actually asked and given time for, it is ~867/880 = 98.5%.
 Of the 40 that remain, 12 are not failures at all -- 6 "not in image" and 6
 "not loaded as a FUNCTION", where there was nothing to compile -- so against
 what the compiler was actually asked, it is 852/880 = 96.8%.  Of the rest, the
-three BAD AUX/OPT INIT are measured ERA-GENUINE (a typed-literal AUX init
-compiles; adding its DECL makes both compilers decline), and the ten D!-ICACS
-are the RET-TMP-AC "OPTIONAL" described below.
+ten D!-ICACS are the RET-TMP-AC "OPTIONAL" described below.
+
+    THE "BAD AUX/OPT INIT" TRIO WAS CALLED ERA-GENUINE HERE AND WAS OURS.
+    This paragraph used to read "measured ERA-GENUINE (a typed-literal AUX
+    init compiles; adding its DECL makes both compilers decline)".  The
+    measurement was real and the conclusion was wrong: BOTH compilers
+    declined because pymdl's TYPE minted a FRESH BARE ATOM for a NEWTYPE
+    instead of answering the atom the type was registered under, so
+    chkdcl's DTMATCH -- which opens <=? .PAT1 .PAT2>, identity for ATOMs --
+    failed SAVED-STATE against ITSELF.  Fixed in s_type; cacs SAVE-STATE
+    and codgen COND-GEN and BOOL-GEN all compile.  The trap is worth naming
+    because it is the one an exclusion list is built to fall into: a
+    difference reproduced in two places looks like the era's own until you
+    find the substrate both share.  "Both compilers agree" is not evidence
+    of era-genuineness when both run on pymdl.
 
 A failure here is NOT automatically ours: the compiler declining and saying so
 is the largest bucket, and at least one such decline is a bug in the module
@@ -92,6 +158,88 @@ a staged era binary, and exactly ONE -- atosq's ATOSQ -- has a claim to
 exclusion at all.  The lesson is the one the bucket was suspected of hiding:
 every row that looked like "nothing to compile" was something we were not
 doing, right up until the last one.
+
+AND THE LAST ONE FELL TOO.  "Shipped as a binary" means the SOURCE IS LOST,
+not that compiling is nonsensical -- so a reconstruction that will not
+compile is a defect of ours, and none of these three belongs on an exclusion
+list.  All three now compile when defined under a fresh name, and two were
+diffed against the era's own pure code and answer identically (WOFCH on all
+128 characters, POPWR2 on 29 of 30 -- the 30th understood, see popwr2.mud).
+ATOSQ needed two fixes to get there: its DECL was malformed, and nothing
+calling HACK-NAME could compile at all until HACK-NAME became an RSUBR as
+SBRNAM made it on the era.  It now answers the era binary's own words on
+6 of 6 SUBRs.  The exclusion list is empty, and was never needed.
+
+WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
+
+  PRED:BRANCH:GEN   NOT a bug -- HEADROOM.  It wants 74,855 words in a
+                    single machine entry against an 81,408-word heap, so it
+                    compiles from a fresh image and fails when earlier
+                    compiles in the same image have left residue (it failed
+                    after eight of them, succeeded as the second).  The
+                    per-file fresh image the real sweep uses is the friendly
+                    case; a fix means a real GC, not a bigger number.
+  TIME-STR1         a CODEGEN defect, and the compile SUCCEEDS: an RSUBR is
+                    produced and installed, and then cdrive CALLS it -- it is
+                    what formats the "Job done in:" line -- so the fault is at
+                    FIRST CALL of freshly generated code, not a refusal.  Its
+                    own block holds a data word inline at +5 (000013777777 =
+                    TLIST,,-1, a marshalled type word) where execution
+                    reaches it after PUSHJ lands on +4.  No era-compiled
+                    cdrive exists on any tape, so there is no binary to diff
+                    against; this one has to be read out of the generator.
+  PRE-ALLOC-VAR     a SYMTAB left in AC0's residue with no INACS DATUM, so
+                    cacs SAVE-STATE's <DATUM !<SINACS .X>> splices #FALSE
+                    and DATUM gets zero arguments.  Traced to the exact
+                    orphaning, and LVAL-GEN is INNOCENT: at its smash the
+                    symbol's INACS names [ATOM, AC4] -- the type slot holds
+                    an ATOM (DONT-CARE), not an AC -- so TAC never gets set
+                    and pruning only VAC=AC4 is precisely what the era text
+                    says to do.  AC0's entry is older than that datum.
+
+                    The full log for the symbol:
+
+                      ADDED to AC0 and AC4    SMASH-ITEM-INTO-DATUM, from
+                                              newrep MERGE-SINGLE-RETURN
+                      INACS := DATUM  x3      MERGE-SINGLE-RETURN again
+                      INACS := FALSE          LVAL-GEN
+                      removed from AC4 only   LVAL-GEN
+
+                    so the symbol entered TWO residues as one two-word datum
+                    and its INACS was then re-pointed three times with no
+                    residue adjustment -- the invariant "a symbol sits in
+                    exactly the residues of its INACS's ACs" is already
+                    broken before LVAL-GEN runs.  MERGE-SINGLE-RETURN has
+                    three branches and only the third, the ELSE, omits
+                    <FLUSH-RESIDUE .AC .SYMT>; the other two call it.  The
+                    era reaches that ELSE only for a symbol already in
+                    MERGEDRETURN, whose residues are supposed to match the
+                    saved datum already.
+
+                    The atom in that type slot is LIST -- a TYPE atom, NOT
+                    DONT-CARE.  (An earlier note here guessed DONT-CARE and
+                    tied this to the D!-ICACS thread below as "probably one
+                    bug".  Measured, that is wrong twice over: the atom is
+                    LIST, and over PRE-ALLOC-VAR's whole compile GEN returns
+                    a non-DATUM exactly ONCE -- FLUSHED for a WHERE of
+                    FLUSHED, which is the normal contract.  No DONT-CARE
+                    appears at all.  The two threads are NOT the same bug.)
+
+                    LIST there is ordinary: GOODACS puts the TYPE ATOM in the
+                    type slot when <ISTYPE-GOOD?> holds, because a statically
+                    known type needs no register.  So the datum went from
+                    [AC0, AC4] to [LIST, AC4] -- AC0 was released from the
+                    datum and the residue entry outlived it.
+
+                    The question left is whether MERGE-SINGLE-RETURN's ELSE
+                    may re-point INACS without flushing.  It is reached only
+                    for a symbol already in MERGEDRETURN, whose residues are
+                    supposed to match the saved datum already; ours do not.
+                    The EC_RAW discriminator is NOT available here: raw mode
+                    stages the era binary for this name, and compiling a
+                    RENAMED copy dies in the bridge on TYPMAK type code 4
+                    (TENTRY, a TP-stack frame marker), which is substrate
+                    work of its own.
 
 WHAT IS KNOWN ABOUT THE SECOND BUCKET, `D!-ICACS` unassigned (8).  cacs has
 
