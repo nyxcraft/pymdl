@@ -282,6 +282,25 @@ def s_newtype(interp, args):
     # THAT atom, or the assembler's <MEMQ .TYP <ALLTYPES>> misses it and
     # TYPE-CODE reports BAD TYPE-CODE
     interp.__dict__.setdefault("_newtype_atoms", {})[name.name] = name
+    # ... and keep EVERY atom a name has been NEWTYPEd under, not just the
+    # last.  Under PACKAGE loading two modules can each <NEWTYPE ADDRESS:PAIR
+    # LIST> -- compdec.mud:944 and comcod.mud:49 both do -- and those are two
+    # different ATOMs on two oblists.  The era never saw this: its build was
+    # flattened fbins with bare atoms, so there was one ADDRESS:PAIR and one
+    # entry.  Here the dict above keeps only the last, and ALLTYPES caches by
+    # NAME, so whichever module NEWTYPEd first owns the vector slot for good
+    # -- and notana's analyzer tests membership by IDENTITY:
+    #
+    #     <OR <MEMQ <NODE-NAME .N> <ALLTYPES>>
+    #         <MESSAGE ERROR "ARG TO TYPE? NOT A TYPE " .NOD>>
+    #
+    # so comcod's own <TYPE? .ADR ADDRESS:PAIR> was rejected as "not a type"
+    # while the type plainly existed.  Every registered atom goes in the
+    # vector, which is also what the era would have had if its packages HAD
+    # been separate: two atoms, two entries.
+    _seen = interp.__dict__.setdefault("_newtype_atom_list", {}).setdefault(name.name, [])
+    if not any(a is name for a in _seen):
+        _seen.append(name)
     if len(args) > 2:
         # 14.6: the optional QUOTEd Pattern is saved as an association (item =
         # the TYPE's ATOM, indicator = DECL) and checked on every CHTYPE to the
@@ -330,13 +349,36 @@ def s_alltypes(interp, args):
         na = interp.__dict__.get("_newtype_atoms", {})
         vec = T.Vector([na.get(n) or T.Atom(n) for n in names])
         interp._alltypes = (vec, seen)
+        _add_other_type_atoms(interp, vec)
         return vec
     vec, seen = st
     for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
         if n not in seen:  # a TYPE NEWTYPE'd since last call
             seen.add(n)
             vec.store.append(interp.__dict__.get("_newtype_atoms", {}).get(n) or T.Atom(n))
+    _add_other_type_atoms(interp, vec)
     return vec
+
+
+def _add_other_type_atoms(interp, vec):
+    """Append any atom a TYPE has been NEWTYPEd under that the vector lacks.
+
+    One entry per NAME is enough while every type name is one atom, which is
+    what the era's flattened build gave it.  Under PACKAGE loading a name can
+    be NEWTYPEd on two oblists, and the module that lost the race then fails
+    an identity MEMQ against ALLTYPES -- notana's TYPE? analyzer does exactly
+    that test.  Appending (never reordering) keeps the fixed lead the manual
+    lets programs index into.
+    """
+    lists = interp.__dict__.get("_newtype_atom_list")
+    if not lists:
+        return
+    have = {id(a) for a in vec.store}
+    for atoms in lists.values():
+        for a in atoms:
+            if id(a) not in have:
+                have.add(id(a))
+                vec.store.append(a)
 
 
 def _share_data_part(obj):
