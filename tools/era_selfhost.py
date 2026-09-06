@@ -24,6 +24,27 @@ image.  Measured both ways on the same tree:
 So each compile here is followed by restoring the FUNCTION, and the image is
 fresh per FILE, which is the era's own unit of work.
 
+A REGRESSION THAT SAT HERE UNSEEN FOR A DAY, and how it was found, because
+the shape will recur.  The OP-fork binding added in 97cd3f1 bound whatever it
+found on an OP!- fork -- exactly three atoms, GETYP twice and INTGO once --
+and INTGO's binding cost chkdcl 35 of its 54 functions to NON-APPLICABLE-TYPE.
+codgen emits INTGO QUOTED, as a pseudo-op form for the assembler
+(codgen.mud:952 <EMIT '<INTGO!-OP>>), so binding the atom to CODING's INTGO
+FUNCTION makes that form APPLICABLE and the assembler takes the wrong branch.
+It does not fail where it is bound; it fails in unrelated compiles.
+
+  neither bound   53/54      GETYP only  53/54, TIME-STR1 still runs
+  INTGO only      18/54      both        18/54
+
+Found by A/B-ing ONE MODULE across exported commits (git archive into a
+scratch tree, `python tools/era_selfhost.py chkdcl`, ~12 minutes each) and
+bisecting: good at db2120b, bad at 97cd3f1.  Two lessons.  The bar is
+expensive enough that nobody re-ran it, and the 14-sample gate does not reach
+chkdcl -- so a 35-function loss was invisible to everything that runs
+routinely.  And a post-hoc probe is NOT a substitute: unbinding the three
+atoms after load() returns does not restore the failures, so the A/B has to
+be done at load time, on a separate tree.
+
 WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
 
     2026-09-03   776/892 = 87.0%
@@ -1945,6 +1966,57 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                     carry ~690 names to our 877, so a wholesale swap trades
                     fidelity for coverage, which is why this is a repair and
                     not a re-import.
+
+                    *** THAT TABLE IS UNCONTROLLED, AND THE 6 IS INFLATED. ***
+                    Two objections, both fair, and the corrected measurement
+                    is below.
+
+                    ERA.  The archived tapes are undated snapshots and a
+                    majority across them is not evidence about release 55 --
+                    it is evidence about which tapes survived.  ONLY TWO
+                    TAPES CARRY MDL 55 MATERIAL AT ALL: 7005458 and 9006255,
+                    and nothing else in the archive has a .55save, a ts.mud55
+                    or a squoze.tab55.  So score against BINARIES, and only
+                    against those two.
+
+                    COVERAGE.  A tape sharing 596 names with the reference
+                    has fewer chances to mismatch than one sharing 746.
+                    Score every candidate on the SAME name set.
+
+                    CONTROLLED FOR BOTH -- 75 names common to all twelve
+                    candidates, against each 55-era binary set, same answer
+                    from both:
+
+                      eight tapes             0
+                      100159, 7005401         1   DO-FUNNY-MAPRET
+                      7005458/xcompi, OURS    2   LVAL-UP PUSH-STRUCS
+
+                    The RANKING survives; the size does not.  Ours is still
+                    last, by two functions rather than six, and both of them
+                    are on W5's own path.
+
+                    AND THE TAPE QUESTION HAS A CLEAN ANSWER: no, we are not
+                    taking source from the tape the reference binaries came
+                    from, and we could not.  9006255 carries NO source at all
+                    -- 48 fbin, 5 nbin, zero .mud.  7005458 carries both, and
+                    it is where our tree came from, so our source and a 55-era
+                    binary set DO sit on one tape.  They still disagree:
+                    audited against 7005458's OWN ncompi, our source
+                    mismatches BBLT, LVAL-UP, PASS:1 and PUSH-STRUCS.  So
+                    xcompi is not the source that built ncompi even on its own
+                    tape -- consistent with the x, for experimental -- and
+                    the two tapes' ncompi are DIFFERENT BUILDS: 11 fbins
+                    differ between them, among them newrep, mapgen, comsub,
+                    cacs, chkdcl and codgen, exactly the files at issue.
+
+                    NONE OF WHICH TOUCHES THE W5 RESULT, because that one was
+                    never a vote.  ecomp.55save, pcomp.55save, npcomp.55save,
+                    ts.mud55 and squoze.tab55 are BYTE-IDENTICAL between the
+                    two 55 tapes, and the oracle that answered W5 with 42
+                    words and (3 2 1) IS that shipped MDL 55 compiler.  The
+                    repair moves our source toward release 55's own behaviour;
+                    there is no danger of drifting into a later compiler here,
+                    because the target is the 55 save itself.
 
                     TWO INSTRUMENT FAULTS CAUGHT WHILE BUILDING IT, both of
                     the kind that manufacture findings:

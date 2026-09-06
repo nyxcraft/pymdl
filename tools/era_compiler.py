@@ -1798,6 +1798,33 @@ def load(root, verbose=True):
     # package rather than putting its oblist on the path.  Bind the forks
     # instead, exactly as HACK-NAME and PRIM-CODE are bound above -- an
     # unassigned atom on an OP!- fork takes the OP oblist's own value.
+    # ...but NOT every fork atom, and this cost 35 functions for a day.  As
+    # first written the loop bound whatever it found, which is exactly three
+    # atoms: GETYP on OP!-ICODGEN and OP!-ICARGEN, and INTGO on OP!-ICODGEN.
+    # GETYP is the one TIME-STR1 needed ("UNDEFINED SYMBOL GETYP").  INTGO is
+    # NOT used the same way: codgen emits it QUOTED, as a pseudo-op FORM for
+    # the assembler to consume --
+    #
+    #     codgen.mud:952   <AND <L? .RQRG 0> <EMIT '<INTGO!-OP>>>
+    #     codgen.mud:110   <COND (.AC-HACK <EMIT '<INTGO!-OP!-PACKAGE>>)>
+    #
+    # -- and binding the atom to CODING's INTGO FUNCTION makes that emitted
+    # form APPLICABLE, which sends the assembler down the wrong branch.  It
+    # does not fail where it is bound; it fails in compiles that reach the
+    # emitted form, as NON-APPLICABLE-TYPE somewhere else entirely.
+    #
+    # MEASURED, one binding at a time, on chkdcl's 54 functions:
+    #
+    #     neither bound       53/54     (the state before this block existed)
+    #     GETYP only          53/54     and TIME-STR1 still compiles and runs
+    #     INTGO only          18/54     35 lost to NON-APPLICABLE-TYPE
+    #     both (as written)   18/54
+    #
+    # Bisected to the commit with tools/era_selfhost.py over exported trees:
+    # good at db2120b, bad at 97cd3f1, which is where the block landed.  A
+    # regression this size sat unnoticed because the bar is expensive and the
+    # 14-sample gate does not reach chkdcl.
+    _OP_FORK_NEVER = ("INTGO",)
     _op_ob = getattr(ip, "oblists", {}).get("OP")
     if _op_ob is not None:
         _op_tab = getattr(_op_ob, "table", {})
@@ -1805,7 +1832,7 @@ def load(root, verbose=True):
             if not _onm.startswith("OP!-"):
                 continue
             for _nm, _a in list(getattr(_ob, "table", {}).items()):
-                if ip.gassigned(_a.name, _a.oblist):
+                if _nm in _OP_FORK_NEVER or ip.gassigned(_a.name, _a.oblist):
                     continue
                 _src = _op_tab.get(_nm)
                 if _src is None:
