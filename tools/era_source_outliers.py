@@ -95,7 +95,16 @@ def bodies(path):
 
 def revisions_of(module):
     """[(tape, path)] for every archived revision of one module, newest
-    revision per tape (files are NAME.mud.N, NAME.ucrNNN, or bare NAME.mud)."""
+    revision per tape (files are NAME.mud.N, NAME.ucrNNN, or bare NAME.mud).
+
+    ITS truncates a first filename to SIX characters, so a module whose name
+    is longer is stored under the stub: compdec is compde.ucr029, bitsgen is
+    bitsge.ucr001.  Matching the full name only reported those two -- and
+    compdec holds every OFFSET the compiler indexes SYMTABs and NODEs with --
+    as having no archived source at all, when they have several."""
+    names = {module}
+    if len(module) > 6:
+        names.add(module[:6])
     found = []
     for tape in TAPES:
         d = os.path.join(ARCHIVE, tape)
@@ -103,9 +112,10 @@ def revisions_of(module):
             continue
         best = None
         for f in os.listdir(d):
-            m = re.match(re.escape(module) + r"\.(?:mud|ucr)\.?(\d*)$", f, re.I)
-            if m and (best is None or int(m.group(1) or 0) >= best[0]):
-                best = (int(m.group(1) or 0), f)
+            for nm in names:
+                m = re.match(re.escape(nm) + r"\.(?:mud|ucr)\.?(\d*)$", f, re.I)
+                if m and (best is None or int(m.group(1) or 0) >= best[0]):
+                    best = (int(m.group(1) or 0), f)
         if best:
             found.append((tape, os.path.join(d, best[1])))
     return found
