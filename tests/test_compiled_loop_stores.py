@@ -66,6 +66,33 @@ CASES = [
         "<W5 (1 2 3) ()>",
         42,
     ),
+    # PRE-ALLOC-VAR's shape, which for most of this project's life would not
+    # compile at all: TOO-FEW-ARGUMENTS-SUPPLIED out of cacs SAVE-STATE, from a
+    # SYMTAB orphaned in an AC's residue after its DATUM's type half collapsed
+    # to a static type.  MERGE-SINGLE-RETURN's ELSE arm adds the symbol to the
+    # residues its new datum names and never drops it from the ones it does
+    # not; era_compiler.stage() supplies the complement.
+    #
+    # D0 is the minimal case -- SIX conditions, each with a compiling
+    # counterexample (see tools/era_selfhost.py).  Note the DECL is one of
+    # them: with ANY, or with S undeclared, this compiles either way, so the
+    # DECL here is load-bearing and not decoration.
+    (
+        "D0",
+        "<DEFINE D0 (F S) #DECL ((F S) LIST) <SET S (!.S)> "
+        "<COND (T <MAPF <> <FUNCTION (X) <SET S (.X !.S)>> .F> .S)>>",
+        "<D0 (1 2 3) (9)>",
+        43,
+    ),
+    (
+        "ZV3",
+        '<DEFINE ZV3 (FRM SLOTS "OPTIONAL" (FIRST? <>)) '
+        "#DECL ((FRM) LIST (SLOTS) LIST) "
+        "<COND (<NOT .FIRST?> .SLOTS) (<SET SLOTS (!.SLOTS)> "
+        "<MAPF <> <FUNCTION (X) <SET SLOTS (.X !.SLOTS)>> .FRM> .SLOTS)>>",
+        "<ZV3 (1 2 3) (9) T>",
+        58,
+    ),
 ]
 
 

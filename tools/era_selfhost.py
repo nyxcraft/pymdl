@@ -24,6 +24,273 @@ image.  Measured both ways on the same tree:
 So each compile here is followed by restoring the FUNCTION, and the image is
 fresh per FILE, which is the era's own unit of work.
 
+*** PRE-ALLOC-VAR IS FIXED. ***  The last named failure of this arc.  The
+repair is the complement of SMASH-ITEM-INTO-DATUM, staged into
+MERGE-SINGLE-RETURN's ELSE arm (era_compiler.stage(), the RET-TMP-AC
+precedent): that arm ADDS the symbol to the residues of the ACs its new datum
+names, and never REMOVES it from the ACs the datum does NOT name.
+
+  <MAPF <> <FUNCTION (ACX)
+              <COND (<AND <N==? .ACX <DATTYP <CINACS-SLOT .CP>>>
+                          <N==? .ACX <DATVAL <CINACS-SLOT .CP>>>>
+                     <FLUSH-RESIDUE .ACX .SYMT>)>>
+        ,ALLACS>
+
+Flushing only the CURRENT .AC is NOT enough, and was tried first: the stale AC
+is never revisited, so the orphan survives.
+
+AND IT IS THE ERA'S BEHAVIOUR, not an invention.  Five functions now compile
+to MDL 55's OWN WORD COUNT, exactly, each answering what the interpreter
+answers:
+
+                                        MDL 55   ours
+    <SET S (!.S)> COND{MAPF} ... LIST      43      43
+      ...with <LIST [REST FIX]>            36      36
+      ...with ANY (never failed)           62      62
+      ...with no DECL (never failed)       62      62
+      ...with DECL on F only               50      50
+    W5                                     42      42
+    ZV3                                    58      58
+
+-- and PRE-ALLOC-VAR itself compiles, 97 words.  Matching the era's count on
+a function we could not compile at all an hour earlier is the evidence; the
+argument is only how it was found.  tests/test_compiled_loop_stores.py pins
+D0 and ZV3 by answer AND by era word count.
+
+*** AND THE CLAUSE IS OURS, NOT THE ARCHIVE'S. ***  Measured, because the
+distinction matters more than the fix: ALL ELEVEN archived MERGE-SINGLE-RETURNs
+carry the identical three-form ELSE arm, ours included, with no flush in it.
+So this repair is an INVENTION.  Contrast the STORE-SAVED-ACS repair, which is
+a RESTORATION -- 10 of the 11 tapes have <PUT .PTR ,CSTORED-SLOT T> and only
+our xcompi lineage omits it.  Two repairs of quite different standing, and
+they should not be quoted as if they were the same kind of thing.
+
+Matching MDL 55's word count on five functions is strong evidence the clause
+produces era-correct OUTPUT.  It is NOT evidence that MIT's compiler contained
+it.  THE LIVE RISK is that it masks a defect upstream: that the symbol should
+never have been under two ACs here, or that our first encounter should have
+taken ARM 1 where it takes ELSE.  Either would make this a correct-looking
+patch over a wrong state.  Our MERGE-SINGLE-RETURN is not an outlier, so the
+source is not where the two builds differ -- which is precisely why the
+upstream question is still open, and why anyone who finds a way to instrument
+the era's own compiler should spend it here first.
+
+PRE-ALLOC-VAR, RE-MINIMISED AFTER THE W5 REPAIR, and every condition of it
+is now necessary rather than incidental.  W5 compiles since the repair, so
+the old five-line ZV3 was no longer minimal.  Bisecting the gap from W5 up:
+
+  <DEFINE Q0 (F S) #DECL ((F S) LIST)
+    <SET S (!.S)>
+    <COND (T <MAPF <> <FUNCTION (X) <SET S (.X !.S)>> .F> .S)>>
+
+  MDL 55        COMPILES, 43 words, <Q0 (1 2 3) (9)> -> (3 2 1 9)
+  ours          TOO-FEW-ARGUMENTS-SUPPLIED
+
+FIVE NECESSARY CONDITIONS, each with a COMPILING counterexample, so none of
+them is decoration:
+
+  1  a SELF-SPLICING <SET S (!.S)> first    <SET S (1 !.S)> compiles (N3),
+                                            <SET S .F> compiles (N4),
+                                            <SET S <REST .S>> compiles (P6)
+  2  a COND around the loop                 PROG compiles (Q2), AND compiles
+                                            (Q6), no wrapper compiles (P1)
+  3  the loop is a MAPF                     REPEAT compiles (Q3)
+  4  its FUNCTION SETs the SAME variable    a non-setting MAPF compiles (Q1)
+  5  the COND arm CONTINUES after the loop  dropping the trailing .S compiles
+                                            (Q5); no loop at all compiles (Q4)
+
+  6  S DECLed to a SPECIFIC type              no #DECL compiles, #DECL on F
+                                              alone compiles, ((F S) ANY)
+                                              compiles; ((F S) LIST) and
+                                              ((F S) <LIST [REST FIX]>) fail
+
+And the "OPTIONAL" and the second COND arm that ZV3 carried are BOTH
+irrelevant -- V3 and V4 compile.  Condition 5 is the informative one: the
+arm's value has to be produced AFTER the loop, so the variable must be live
+across the loop exit and into the merge, which is exactly the
+MERGE-SINGLE-RETURN / SAVE-STATE region every earlier round landed in.
+
+CONDITION 6 CONFIRMS THE MECHANISM FROM THE OUTSIDE, and it was found after
+the trace rather than before, so it is a prediction that held.  A specific
+DECL is what gives S a STATIC type; ANY or no DECL leaves the type in an AC.
+And a static type is precisely what lets the datum collapse from (AC1 , AC2)
+to (LIST , AC2) -- the collapse that strands AC1.  With ((F S) ANY) the type
+half stays an AC, both residue entries keep matching the datum, and the whole
+sequence is harmless.  So the fault needs a variable whose type the compiler
+knows statically but whose value arrives in the two-AC pair a call returns.
+
+AND INSTRUMENTED ON Q0, THE ORPHAN IS MADE BY ONE WRITE.  Logging every
+SMASH-INACS, every PUT of ,INACS and every PUT of ,ACRESIDUE with the live
+MDL frame stack, the whole history of S is eleven events and the fatal one is:
+
+  PUT ,INACS S  was (AC1 , AC2) ACs[1,2]  ->  (LIST , AC2)  ACs[1,2]
+       MERGE-SINGLE-RETURN > PROG > MAPF > REPEAT > COND > SMASH-INACS > PUT
+
+then, later:
+
+  SMASH-INACS S was (LIST , AC2) ACs[1,2] -> <>  ACs[1,2]   from LVAL-GEN
+  PUT ACRESIDUE AC2 <- []                                    from LVAL-GEN
+  ...leaving S in AC1's residue with INACS <> -- SAVE-STATE's corpse.
+
+LVAL-GEN is INNOCENT, and the earlier round that said so (d24fc3a) was right.
+Its death clause flushes BOTH halves --
+
+    <AND .TAC <ACRESIDUE .TAC> <PUT .TAC ,ACRESIDUE <RES-FLS ... .SYM>>>
+    <AND .VAC <ACRESIDUE .VAC> <PUT .VAC ,ACRESIDUE <RES-FLS ... .SYM>>>
+
+-- but TAC is only SET when the datum's type half IS an AC, and by then it is
+the static type LIST.  It flushes what it is told about.
+
+MERGE-SINGLE-RETURN WALKS ,ALLACS, so it meets one SYMTAB ONCE PER AC IT
+OCCUPIES, and its three arms are:
+
+  arm 1   <SPEC-STOREV ...> <FLUSH-RESIDUE .AC .SYMT> <SET MS (.SYMT !.MS)>
+  arm 2   (<MEMQ .SYMT .MS> <FLUSH-RESIDUE .AC .SYMT>)
+  ELSE    <PUT .SYMT ,STORED ...> <SMASH-INACS ...> <SMASH-ITEM-INTO-DATUM ...>
+
+Arm 2 exists FOR EXACTLY THIS CASE -- a symbol met under a second AC, flushed
+from it.  But .MS is only ever extended by ARM 1.  The AC1 encounter fails arm
+1's guard (arm 1 wants <==? .AC <DATVAL <CINACS-SLOT .CP>>>, and for the AC1
+pass the datum's VALUE half is AC2), so it takes the ELSE arm, which adds
+nothing to .MS.  The later encounter then overwrites INACS with a datum whose
+type half is static, and no arm ever flushes AC1.
+
+WHAT IS SHOWN AND WHAT IS NOT.  Shown: the write, its caller chain, the arm
+that made it, and that .MS is unreachable from the ELSE arm.  NOT shown: that
+the era takes the same arms -- its compiler cannot be instrumented, so whether
+MDL 55 avoids this by never having S under two ACs here, or by having the AC1
+entry satisfy arm 1, is not measured.  Two instrument notes: NODE-NAME is an
+OFFSET and wrapping it as a SUBR silently logs nothing, and SMASH-INACS is NOT
+the only writer of the slot -- allr, cargen and mapgen <PUT ... ,INACS>
+directly, which is why a SMASH-INACS-only trace showed a datum changing with
+no event to explain it.
+
+THE SHARPEST REPRODUCER THIS ARC HAS FOUND, and it is not PRE-ALLOC-VAR.
+
+Asked whether the fbin compiler compiles PRE-ALLOC-VAR -- which would make the
+fault ours rather than the source's -- the answer is NO, and the way it fails
+is worth more than the question.  Under EC_RAW (MIT's 35 ncompi binaries, all
+present, executed on pdp10.py) ZV3 does not raise, but the RSUBR it produces
+answers (#LOSE *000000000000*).  "It compiled" was never the test; running it
+is.  The pattern across the W battery is exact:
+
+    W2  MAPF, no SET                     EC_RAW ok
+    W3  MAPF, SET of an INNER variable   EC_RAW ok
+    W1  SET, no loop                     EC_RAW #LOSE
+    W4  REPEAT + free SET                EC_RAW #LOSE
+    W5  MAPF + free SET                  EC_RAW #LOSE
+    ZV3 MAPF + free SET + OPTIONAL       EC_RAW #LOSE
+
+-- every shape that must STORE a free variable to a stack slot, and only
+those.  And W1 is <PROG () <SET A (1 !.A)> .A>, the simplest one there is.
+Disassembled against the era's own 19 words, EC_RAW's 16 are not a subtle
+miscompilation: THE BODY IS MISSING.
+
+      era                          EC_RAW
+  7   MOVE  5,0(13)   load A       MOVE  2,7(16)
+  8   MOVE  3,-32767               SUB   13,11(15)   unwind
+  9   MOVEI 4,1       the FIX 1    MOVE  1,-32757
+  10  PUSHJ 17,-16209 build the    JRST  0,-6374     return
+                      list
+
+There is no PUSHJ anywhere in it, so nothing could have built (1 !.A); it
+returns whatever 7(16) held.  MIT's compiler did not generate a bodyless
+function -- ours ran MIT's compiler and got one.  So this IS an engine
+defect, in nineteen words, on the simplest input the arc has, with a
+known-correct reference.
+
+AND NARROWED, THE SHAPE IS NOT WHAT IT LOOKED LIKE.  It is not the SET, not
+the PROG and not the splice -- vary one feature at a time under EC_RAW and
+judge by ANSWER:
+
+    <SET A 5> .A                      FIX      ok
+    <PROG () <SET A 5> .A>            FIX      ok
+    <SET A (1 !.A)> .A                LIST     #LOSE
+    <SET A (1)> .A                    LIST     #LOSE   (a CONSTANT list)
+    (1 !.A)                           LIST     #LOSE   (no SET at all)
+
+and widened, SUBR calls are all fine -- CONS, LENGTH, REST, STRING, arithmetic
+all answer correctly.  What fails is BUILDING A STRUCTURE LITERAL:
+
+    <DEFINE T1 () (1)>    12 words   -> (#LOSE *000000000000*)
+    <DEFINE T2 () [1]>    16 words   -> [#WORD *000000000001*]
+
+T2 is the tell: the structure is built and the VALUE survives, but the
+element's TYPE WORD does not.
+
+TWELVE WORDS, READ IN FULL.  Source mode builds the list at run time and is
+right; EC_RAW loads a precomputed constant, which is a legitimate
+optimisation for a constant list, and the reference dangles:
+
+      source (15 words)              EC_RAW (12 words)
+  5   MOVE  3,-32767                 MOVE  2,7(16)     <-- offset 7
+  6   MOVEI 4,1      the FIX 1       MOVE  1,-32757
+  7   MOVEI 5,0                      JRST  0,-6374     return
+  8   PUSHJ 17,-16209  build it
+  9   MOVE  1,-32757
+  10  JRST  0,-6374    return
+
+    source RSUBR vector: [CODE T1!-ISYMANA DECL]           3 elements
+    EC_RAW RSUBR vector: [CODE T1 DECL LIST]               4 elements
+
+The code asks for offset 7 of a vector with four slots.  The constant it
+wants was never collected into the RSUBR, so the load reads whatever is
+there -- type LOSE, value 0 -- which is exactly the answer.  So the defect
+is not in code GENERATION at all: it is that the constant/reference table the
+compiled compiler builds is not making it into the assembled RSUBR on our
+side.  A 12-word reproducer, <DEFINE T1 () (1)>, and the smallest thing this
+arc has ever had to explain.
+
+AND THE ERA SETTLES WHAT THE RIGHT ANSWER IS.  Asked to compile the same
+twelve-word function, MDL 55 does not constant-fold at all:
+
+    <COMPILE T1>   14 words, Peephole 0% 14/14
+    <LENGTH ,T1>   3
+    <REST ,T1>     [T1 #DECL ("VALUE" <LIST FIX>)]
+    <T1>           (1)
+
+a THREE-element vector and the list built at run time -- which is exactly
+what our SOURCE build does (15 words, [CODE T1!-ISYMANA DECL], answers (1)).
+So the constant reference EC_RAW emits is not era behaviour, and its vector
+is self-inconsistent: the code reads reference slot 3 and slot 3 holds the
+atom LIST.  Our default configuration is RIGHT here; only EC_RAW is wrong.
+
+TWO CONSEQUENCES, and the second one matters more than the bug.
+
+  It is not a defect in the compiler we actually run.  EC_RAW is a diagnostic
+  configuration; the 885/894 bar is default mode, which matches the era on
+  this function exactly.  So this is a real engine bug with a 12-word
+  reproducer and a known-correct reference, but it is not on the critical
+  path.
+
+  IT DISQUALIFIES EC_RAW AS AN ORACLE FOR PRE-ALLOC-VAR.  ZV3 is full of
+  constructed lists -- (!.SLOTS) and (.X !.SLOTS) -- so its #LOSE under
+  EC_RAW is fully explained by THIS bug and says nothing whatever about
+  PRE-ALLOC-VAR.  The configuration cannot arbitrate the question it was
+  reached for.  (It also predates today's work: identical at aed0c4f, before
+  the SAT fix touched the type-code lookups.)
+
+NOT SHOWN, and worth not assuming: that fixing it fixes PRE-ALLOC-VAR.  This
+is the RAW path; PRE-ALLOC-VAR is the SOURCE path.  They are related only by
+the region they fail in.
+
+WHAT THE TWO PATHS SHARE, and it is the obvious place to look next: MIT's
+assem.fbin.  It is staged in BOTH configurations (12550 bytes in the default
+root too), so the assembler is machine code on our emulator either way, and
+the STORE:VAR / KILL:STORE tokens the compiler emits are turned into MOVEMs
+by it.  Source mode's defects are a DUPLICATED store (W5, since fixed) and
+PRE-ALLOC-VAR; raw mode's is a DROPPED body on the same shapes.  Both live in
+the store path, and the store path crosses the same assembler.  Not shown --
+that they are one bug.
+
+ONE THING THE FBIN ROUTE DOES SETTLE, though: PRE-ALLOC-VAR is not a source
+revision.  Its body is BYTE-IDENTICAL in our cup.mud and in all four archived
+cups (100159, 2100099, 9002216, 9004499) -- a single variant across the whole
+corpus.  And a per-module bisection is not available: EC_RAW_EXCEPT=newrep
+(hold one module back as source inside a binary build) dies "LVAL of unbound
+atom: VERBOSE", EC_RAW_EXCEPT=cacs dies on IND!-ICACS, so the two staging
+arrangements cannot be mixed a module at a time.
+
 A REGRESSION THAT SAT HERE UNSEEN FOR A DAY, and how it was found, because
 the shape will recur.  The OP-fork binding added in 97cd3f1 bound whatever it
 found on an OP!- fork -- exactly three atoms, GETYP twice and INTGO once --
@@ -61,6 +328,29 @@ WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
                                    land instead of raising), and the
                                    RET-TMP-AC staged repair (all ten
                                    D!-ICACS)
+    2026-09-06   885/894 = 99.0%   after the OP-fork INTGO fix (chkdcl alone
+                                   18/54 -> 53/54) and the STORE-SAVED-ACS
+                                   staged repair.  Every large module clean:
+                                   pass1 75/75, symana 91/91, codgen 77/77,
+                                   comcod 93/93, strgen 50/50, cargen 44/44.
+
+                                   AND THE NINE LOSSES ARE ONE DEFECT.
+                                   5 timeouts, 3 "not loaded as a FUNCTION",
+                                   1 TOO-FEW-ARGUMENTS-SUPPLIED.  The
+                                   timeouts are the $SECONDS budget, not a
+                                   failure to compile -- at 1200s all four
+                                   named ones compile (SGETREG 178s/221
+                                   words, GET1REG 185s/30, GET-ELE-TYPE
+                                   273s/1589, HMAPFR 361s/2507), every one
+                                   just over the 150s default.  The three
+                                   non-FUNCTIONs are atosq, popwr2 and wofch,
+                                   the stand-ins we wrote for binaries the
+                                   tapes carry only as PCODE -- not era
+                                   source, so not a verdict on the compiler.
+                                   What is left is PRE-ALLOC-VAR, alone:
+                                   DEFECTS ONLY 885/886 = 99.9%.  The bar
+                                   now prints that second line itself.
+
     2026-09-05   (bar not re-run)  eight of the twelve NAMED failures closed
                                    by engine fixes, measured one at a time
                                    rather than by a sweep: HACK-NAME made an
@@ -2573,6 +2863,24 @@ def main():
     print("why the rest did not:")
     for why, count in buckets.most_common(20):
         print("  %4d  %s" % (count, why))
+    # ...and again with the two buckets that are NOT compiler defects taken
+    # out, because conflating them distorts the one number this project
+    # steers by.  A TIMEOUT is the $SECONDS budget, not a failure to compile:
+    # measured 2026-09-06 at a 1200s budget, all four of the run's named
+    # timeouts compile -- SGETREG 178s/221 words, GET1REG 185s/30,
+    # GET-ELE-TYPE 273s/1589, HMAPFR 361s/2507 -- every one of them just over
+    # the 150s default.  And "not loaded as a FUNCTION" is atosq, popwr2 and
+    # wofch, the three stand-ins we wrote for binaries the tapes carry only as
+    # PCODE; they are not era source and cannot be a verdict on the compiler.
+    _timeouts = sum(c for w, c in buckets.items() if "Timeout" in w)
+    _notfn = sum(c for w, c in buckets.items() if "not loaded as a FUNCTION" in w)
+    _real = tot - _timeouts - _notfn
+    if _timeouts or _notfn:
+        print(
+            "\nDEFECTS ONLY (%d timeouts at %ds and %d non-FUNCTION stand-ins "
+            "excluded): %d/%d = %.1f%%"
+            % (_timeouts, per_fn, _notfn, ok, _real, 100.0 * ok / max(_real, 1))
+        )
 
 
 if __name__ == "__main__":

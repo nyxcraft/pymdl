@@ -591,6 +591,102 @@ def stage(root):
                 "<COND (<TYPE? .ADR AC> <RELREG .ADR <COND (<ASSIGNED? D> .D) (ELSE '<>)>>)",
                 1,
             )
+        if module == "newrep" and "<FLUSH-RESIDUE .ACX" not in body:
+            # PRE-ALLOC-VAR, and it is an ORPHANED RESIDUE ENTRY.
+            #
+            # MERGE-SINGLE-RETURN walks ,ALLACS, so it meets one SYMTAB once
+            # per AC it occupies.  Its ELSE arm restores a saved state:
+            #
+            #   <SMASH-INACS .SYMT <CINACS-SLOT .CP>>
+            #   <SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>
+            #
+            # SMASH-ITEM-INTO-DATUM ADDS the symbol to the residues of the ACs
+            # the NEW datum names.  Nothing REMOVES it from the ACs the new
+            # datum does NOT name -- and the new datum can name fewer, because
+            # a DECLed variable's type half collapses from an AC to a static
+            # type.  Measured on Q0, the whole history of the symbol is eleven
+            # events and the fatal one is a single write:
+            #
+            #   PUT ,INACS S  was (AC1 , AC2) ACs[1,2] -> (LIST , AC2) ACs[1,2]
+            #        MERGE-SINGLE-RETURN > ... > SMASH-INACS > PUT
+            #
+            # AC1 is now stale.  LVAL-GEN later clears INACS and flushes what
+            # the datum names -- AC2 -- leaving S in AC1's residue with INACS
+            # <>, and cacs SAVE-STATE's <DATUM !<SINACS .X>> then splices
+            # #FALSE and applies DATUM to nothing:
+            # TOO-FEW-ARGUMENTS-SUPPLIED, at a site with no visible connection
+            # to the cause.  LVAL-GEN is innocent; it flushes what it is told
+            # about, and by then the type half is the static type.
+            #
+            # Arm 2 of the same COND exists for exactly this case --
+            # (<MEMQ .SYMT .MS> <FLUSH-RESIDUE .AC .SYMT>) -- but .MS is only
+            # ever extended by ARM 1, which the first encounter did not take,
+            # so it can never fire.  The repair is the complement of
+            # SMASH-ITEM-INTO-DATUM: drop the symbol from every AC the datum
+            # does not name.  Flushing only the CURRENT .AC is NOT enough and
+            # was tried first -- the stale AC is not revisited.
+            #
+            # THE MEASUREMENT THAT SAYS THIS IS THE ERA'S OWN BEHAVIOUR, not
+            # an invention: with it, five functions compile to the era's word
+            # count EXACTLY, and each answers what the interpreter answers.
+            #
+            #                                   MDL 55   ours
+            #   <SET S (!.S)> COND{MAPF} LIST      43      43
+            #     ...with <LIST [REST FIX]>        36      36
+            #     ...with ANY (never failed)       62      62
+            #   W5                                 42      42
+            #   ZV3                                58      58
+            #
+            # and PRE-ALLOC-VAR itself compiles, 97 words.  Six conditions are
+            # each necessary -- a specific DECL, a self-splicing SET, a COND
+            # (not PROG, not AND), a MAPF (not REPEAT), that MAPF setting the
+            # same variable, and the arm continuing after the loop -- every one
+            # with a compiling counterexample, so this is not a shape that
+            # merely happened to be in front of us.
+            #
+            # *** THIS CLAUSE IS OURS.  IT IS IN NO ARCHIVED REVISION. ***
+            # Unlike the CSTORED-SLOT repair below -- which restores a line
+            # 10 of 11 tapes have and only our xcompi lineage omits -- ALL
+            # ELEVEN archived MERGE-SINGLE-RETURNs carry the identical
+            # three-form ELSE arm with no flush in it:
+            #
+            #   (ELSE <PUT .SYMT ,STORED <CSTORED-SLOT .CP>>
+            #         <SMASH-INACS .SYMT <CINACS-SLOT .CP>>
+            #         <SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>)
+            #
+            # so the MAPF above is an INVENTION, not a restoration, and it
+            # should be read as one.  Matching MDL 55's word count on five
+            # functions is strong evidence it produces era-correct OUTPUT; it
+            # is NOT evidence that MIT's compiler contained this code.
+            #
+            # WHAT IT COULD BE MASKING, and this is the live risk: that the
+            # symbol should never have been under two ACs here at all, or that
+            # our first encounter should have taken ARM 1 where it takes ELSE.
+            # Either would make this a correct-looking patch over a wrong
+            # state, with the real defect still upstream.  Anyone reaching
+            # this comment with a way to instrument the era's own compiler
+            # should check that before trusting the clause.
+            #
+            # Staged copy only, the vendored corpus untouched: same mechanism
+            # as RET-TMP-AC and UNPREFER below, though those two restore or
+            # spell out era behaviour and this one does not.
+            body = body.replace(
+                "\t\t       (ELSE\n"
+                "\t\t\t<PUT .SYMT ,STORED <CSTORED-SLOT .CP>>\n"
+                "\t\t\t<SMASH-INACS .SYMT <CINACS-SLOT .CP>>\n"
+                "\t\t\t<SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>)>",
+                "\t\t       (ELSE\n"
+                "\t\t\t<PUT .SYMT ,STORED <CSTORED-SLOT .CP>>\n"
+                "\t\t\t<SMASH-INACS .SYMT <CINACS-SLOT .CP>>\n"
+                "\t\t\t<SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>\n"
+                "\t\t\t<MAPF <>\n"
+                "\t\t\t      <FUNCTION (ACX)\n"
+                "\t\t\t\t <COND (<AND <N==? .ACX <DATTYP <CINACS-SLOT .CP>>>\n"
+                "\t\t\t\t\t     <N==? .ACX <DATVAL <CINACS-SLOT .CP>>>>\n"
+                "\t\t\t\t\t<FLUSH-RESIDUE .ACX .SYMT>)>>\n"
+                "\t\t\t      ,ALLACS>)>",
+                1,
+            )
         if module == "newrep" and "<PUT .PTR ,CSTORED-SLOT T>" not in body:
             # STORE-SAVED-ACS stores a saved AC state and then FAILS TO RECORD
             # that it did.  Our revision ends the clause
@@ -1100,8 +1196,22 @@ def stage_fbins(root):
     # CC wrapper everywhere and the tree loads the era's own way.
     raw = bool(os.environ.get("EC_RAW"))
     CC = "" if raw else CCHDR("CC")
+    # EC_RAW_EXCEPT=cup,newrep -- wrap every module BUT these, so the named
+    # ones stay OUR MDL SOURCE inside an otherwise all-binary build.  That is
+    # the only bisection that separates the two remaining explanations for
+    # PRE-ALLOC-VAR.  Measured: raw compiles ZV3 (54 words) where source
+    # dies TOO-FEW-ARGUMENTS-SUPPLIED, and the two configurations differ in
+    # EXECUTION PATH, not just in code -- raw runs MIT's machine code on
+    # pdp10.py, source runs MDL through eval.py.  Adding our modules back one
+    # at a time says which of them (if any) carries the difference; if none
+    # does, the difference is the interpreter, not the source.
+    _except = {
+        m.strip().lower() for m in os.environ.get("EC_RAW_EXCEPT", "").split(",") if m.strip()
+    }
     wrapped = 0
     for mod, leaf in sorted(FBINS.items()):
+        if mod.lower() in _except:
+            continue
         fb = os.path.join(_NCOMPI, leaf)
         mud = os.path.join(root, "compil", mod + ".mud")
         if not (os.path.isfile(fb) and os.path.isfile(mud)):
