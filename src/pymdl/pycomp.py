@@ -1292,7 +1292,21 @@ class _Gen:
             bused = set()
             for b in body:
                 _names_used(b, bused)
-            pub = actname in self.dyn_names or actname in bused
+            # ...and a #DECL that calls the ACTIVATION ITSELF <SPECIAL> is an
+            # explicit statement that code OUTSIDE this function reaches it, so
+            # it has to be published even though nothing in this body reads it.
+            # pass1's PFORM is the case: <PROG APPLICATION ((APPLY <1 .OBJ>))
+            # #DECL ((APPLICATION) <SPECIAL ACTIVATION>)>, whose activation
+            # is re-entered by ATOM-FCN -- a DIFFERENT function -- with
+            # <SET APPLY ,.AP> <AGAIN .APPLICATION>.  Unpublished, that .APPLICATION
+            # found an OUTER, still-interpreted PFORM frame (PFORM recurses over
+            # nested forms), so the AGAIN restarted the wrong analysis and the
+            # compiler looped forever instead of erroring.
+            pub = (
+                actname in self.dyn_names
+                or actname in bused
+                or _is_special(prog_decls.get(actname))
+            )
         prev_pub = actname in self.published_acts if actname else False
         depth0 = len(self.scopes)
         if pub:
