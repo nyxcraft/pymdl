@@ -23,6 +23,7 @@ every file in it a copy of a source that lives elsewhere.
 
 import hashlib
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -142,6 +143,21 @@ def ours():
             yield os.path.relpath(p, ROOT).replace(os.sep, "/"), p
 
 
+# Fragments THIS tool generates and appends to a note.  They must be stripped
+# when an old note is reused, or each run re-appends to the last run's text and
+# a stale claim sticks forever: popwr2 kept "MODIFIED HERE" from a run whose
+# threshold no longer applies to it.  Generated text is recomputed, never
+# inherited.
+_GENERATED = re.compile(
+    r"(?:; )?MODIFIED HERE, not byte-equal \([0-9.]+% of that file\)"
+    r"(?: -- see compil/CHANGES\.md)?|(?: -- see compil/CHANGES\.md)"
+)
+
+
+def _ungenerated(note):
+    return _GENERATED.sub("", note or "").strip().rstrip(";").strip()
+
+
 def old_notes():
     notes = {}
     for path in (MANIFEST, os.path.join(ROOT, "compil", "MANIFEST.tsv")):
@@ -164,7 +180,7 @@ def old_notes():
                 if f[1] in ("pymdl's own", "UNRECORDED", "pymdl STAND-IN"):
                     continue
                 key = f[0] if ("/" in f[0] or not bare_means_compil) else "compil/" + f[0]
-                notes.setdefault(key, (f[1], f[3]))
+                notes.setdefault(key, (f[1], _ungenerated(f[3])))
     return notes
 
 
@@ -174,6 +190,14 @@ def old_notes():
 # matched stays UNRECORDED, which is a truthful state and a piece of work to
 # do, not a blank to fill.
 CURATED = {
+    # this project's own record of how compil/ differs from the tapes -- not
+    # era material, and listing it as "provenance unrecorded" invited the
+    # reading that it was a vendored file nobody had identified
+    "compil/CHANGES.md": (
+        "pymdl's own",
+        "the record of every difference between this directory and the archived "
+        "originals, with the diffs; not era material",
+    ),
     "matxgp.mud": (
         "pymdl's own, for ch8.2.1's /X and /F",
         "the vendored mat.mud is the ONLY mat source in the archive and has "
@@ -299,7 +323,7 @@ def near(rel, n, texts):
     if best and ratio >= 0.80:
         real = difflib.SequenceMatcher(None, n, dict(texts)[best]).ratio()
         if real >= 0.80:
-            return best, "era-derived, NOT byte-equal (%.0f%% of that file)" % (real * 100)
+            return best, "era-derived, NOT byte-equal (%.1f%% of that file)" % (real * 100)
     return None, ""
 
 
@@ -360,6 +384,36 @@ def main():
                 )
         elif old and old[1] and not note:
             note = old[1]
+        # A VENDORED FILE THAT NO LONGER MATCHES ITS PROVENANCE MUST SAY SO.
+        # Without this the fallback path kept the previous row verbatim -- old
+        # provenance, empty note -- so editing an era file in place left the
+        # manifest claiming it was still that tape's text.  That is the one
+        # claim this file exists to make, so it is checked here rather than
+        # left to whichever branch happened to resolve the provenance.
+        if (
+            cand is None
+            and rel.startswith("compil/")
+            and "byte-equal" in note
+            and "CHANGES.md" not in note
+        ):
+            note += " -- see compil/CHANGES.md"
+        if cand is None and prov and not prov.startswith(("pymdl", "UNRECORDED")):
+            src = dict(texts).get(prov)
+            if src is not None and "byte-equal" not in note:
+                import difflib as _dl
+
+                pct = _dl.SequenceMatcher(None, n, src).ratio() * 100
+                # Only claim MODIFICATION when the file really is that file
+                # with edits.  A transcription or an extract scores 0.2% and
+                # is not "modified" in any useful sense -- ops.vec.txt is a
+                # BINARY rendered to octal, and saying it was modified from
+                # the binary is worse than saying nothing.  Their own notes
+                # already state the relationship.
+                if pct >= 80.0:
+                    mark = "MODIFIED HERE, not byte-equal (%.1f%% of that file)" % pct
+                    if rel.startswith("compil/"):
+                        mark += " -- see compil/CHANGES.md"
+                    note = (note + "; " + mark) if note else mark
         rows.append("\t".join([rel, prov, dates.get(prov, ""), sha, note]))
     out = (
         "\t".join(["file", "provenance", "era-date", "sha1-12", "note"])

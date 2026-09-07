@@ -1,0 +1,286 @@
+# CHANGES
+
+What is in this directory, how it differs from the era source it came from,
+and why each difference exists.
+
+## The shape of it
+
+| | count |
+| --- | --- |
+| `.mud` files BYTE-IDENTICAL to an archived original | **47** |
+| modified here, with the diff recorded below | **3** (`symana`, `cacs`, `newrep`) |
+| era source plus a package wrapper | **1** (`spcgen`) |
+| no era MDL original at all -- reconstructions | **5** |
+| **total** | **56** |
+
+The archive referred to throughout is `~/mdl-1971-1987/mdl`, and paths below
+are relative to it. It is read-only; nothing in this project writes to it.
+
+`../MANIFEST.tsv` records provenance, era date and sha1 for every file, and
+marks the modified ones "NOT byte-equal ... see compil/CHANGES.md". Regenerate
+it with `python tools/mdl_manifest.py` after any change here; `--check` exits
+non-zero if it is stale.
+
+## Why the changes are IN these files
+
+They did not used to be. Six repairs were applied at *stage time* by
+`tools/era_compiler.py`, which copied this directory to `/tmp` and edited the
+copy. That kept the directory pristine, but it meant **the file you opened was
+not the file the compiler ran** -- an invisible divergence, and a standing
+invitation to debug the wrong text. They are now in the files, and
+`era_compiler.stage()` is a plain copy.
+
+The tradeoff is deliberate: this directory is no longer a faithful transcript
+of the tapes, so the record of what changed has to be exact. That is what the
+rest of this file is.
+
+## The three modified files
+
+### `symana.mud`
+
+Two changes, both against `7005458/xcompi/symana.ucr062`.
+
+**LIFE added to the ENTRY list.** `LIFE` is DEFINEd in symana and read by
+`mapana.mud` -- a different package that does `<USE "SYMANA">` -- as a
+caller-bound SPECIAL in six places. Every other cross-file SPECIAL it reads
+that way (TMPS, HTMPS, STMPS, SHTMPS) IS in the ENTRY list. A non-ENTRY name is
+package-private, so the caller's `LIFE` is a different atom. The era never hit
+this because its build was flattened fbins with bare atoms -- one `LIFE` by
+default -- rather than a package per module.
+
+**GVAL-ANA reads TEM1, not TEM.** The clause sets `TEM1` and then tests `TEM`.
+Whoever PACKAGE-ified this branch rewrote the lookup and left the old variable
+behind. Measured: cacs 36/55 -> 48/55, symana 85/91 -> 91/91.
+
+```diff
+--- 7005458/xcompi/symana.ucr062
++++ compil/symana.mud
+@@ -1,7 +1,7 @@
+ <PACKAGE "SYMANA">
+ 
+ 
+-<ENTRY ANA EANA SET-CURRENT-TYPE  TYPE-NTH-REST WHO TMPS GET-TMP TRUTH UNTRUTH SEGFLUSH
++<ENTRY LIFE ANA EANA SET-CURRENT-TYPE  TYPE-NTH-REST WHO TMPS GET-TMP TRUTH UNTRUTH SEGFLUSH
+ 	KILL-REM BUILD-TYPE-LIST ANALYSIS GET-CURRENT-TYPE ADD-TYPE-LIST PUT-FLUSH WHON
+@@ -678,7 +678,7 @@
+ 			    (<AND <GBOUND? .TEM1> <SET TEM1 <GET-DECL <GLOC .TEM1>>>>
+-			     <TYPE-OK? .TEM .RTYP>)
++			     <TYPE-OK? .TEM1 .RTYP>)
+ 			    (ELSE <TYPE-OK? ANY .RTYP>)>)
+```
+
+### `cacs.mud`
+
+Two changes, both against `7005458/xcompi/cacs.ucr025`.
+
+**UNPREFER added to the ENTRY list.** Same shape as LIFE: DEFINEd here, called
+from `mapgen.mud` under `<USE "CACS">`, absent from the ENTRY list. 24 of the
+interpreted compiler's failures were "undefined function: UNPREFER".
+
+**RET-TMP-AC's unsupplied OPTIONAL.** `RET-TMP-AC` reads `.D` on a branch that
+ten one-argument callers reach, where it is UNASSIGNED-VARIABLE. **Every
+revision in the archive carries the identical line**, so this is a latent
+source bug the flattened build masked: in the era's COMPILED cacs the D slot
+held the TUNBOU pair, whose only use is `<==? <1 .ACL> .D>`, and TUNBOU
+compares equal to nothing. The change spells that out -- "unlink nothing".
+
+```diff
+--- 7005458/xcompi/cacs.ucr025
++++ compil/cacs.mud
+@@ -1,6 +1,6 @@
+ <PACKAGE "CACS">
+ 
+-<ENTRY GETREG SGETREG RET-TMP-AC TOACT TOACV FLUSH-RESIDUE TOACT FLUSH-RESIDUE 
++<ENTRY UNPREFER GETREG SGETREG RET-TMP-AC TOACT TOACV FLUSH-RESIDUE TOACT FLUSH-RESIDUE 
+ 	SAVE-STATE MUNG-AC TOACV AC+1OK? DATTYP-FLUSH SAVE:RES PREFER-DATUM
+@@ -307,7 +307,7 @@
+ <DEFINE RET-TMP-AC (ADR "OPTIONAL" D "AUX" (AD .ADR)) 
+ 	#DECL ((D) DATUM)
+-	<COND (<TYPE? .ADR AC> <RELREG .ADR .D>)
++	<COND (<TYPE? .ADR AC> <RELREG .ADR <COND (<ASSIGNED? D> .D) (ELSE '<>)>>)
+ 	      (<TYPE? .ADR TEMP> <RETTMP .ADR>)
+```
+
+### `newrep.mud`
+
+Two changes against `7005458/xcompi/newrep.ucr056`, and they are of **different
+standing** -- one restores archived text, the other does not exist anywhere.
+
+#### STORE-SAVED-ACS records the store -- a RESTORATION
+
+**Present in 10 of the 11 archived `newrep`s. Only our `7005458/xcompi`
+lineage omits it.** Without it, a one-argument MAPF's AGAIN state is stored by
+LOOP-RESTORE, republished onto RETURN-ST, and stored AGAIN by
+MERGE-SINGLE-RETURN one instruction later -- after the AC has been reloaded
+with the loop pointer -- so the variable's slot ends each iteration holding
+that pointer and the function QUIETLY RETURNS THE WRONG LIST:
+
+    <DEFINE W5 (FRM A) #DECL ((FRM A) LIST)
+      <MAPF <> <FUNCTION (X) <SET A (.X !.A)>> .FRM> .A>
+
+    <W5 (1 2 3) ()>    interpreted  (3 2 1)     MDL 55  (3 2 1), 42 words
+                       before       (3),  43 words
+                       after        (3 2 1), 42 words
+
+#### MERGE-SINGLE-RETURN's ELSE arm -- an INVENTION, ours
+
+**This clause is in NO archived revision.** All eleven archived
+`MERGE-SINGLE-RETURN`s carry the identical three-form ELSE arm, ours included.
+It is the fix for PRE-ALLOC-VAR, and it must be read as ours, not MIT's.
+
+MERGE-SINGLE-RETURN walks `,ALLACS`, so it meets one SYMTAB once per AC it
+occupies. Its ELSE arm calls `SMASH-ITEM-INTO-DATUM`, which ADDS the symbol to
+the residues of the ACs its new datum names -- and nothing REMOVES it from the
+ACs the new datum does NOT name. The new datum can name fewer, because a DECLed
+variable's type half collapses from an AC to a static type. The stranded AC then
+holds a symbol whose INACS is `<>`, and `SAVE-STATE`'s `<DATUM !<SINACS .X>>`
+splices `#FALSE` and applies DATUM to nothing: TOO-FEW-ARGUMENTS-SUPPLIED, at a
+site with no visible connection to the cause.
+
+```diff
+--- 7005458/xcompi/newrep.ucr056
++++ compil/newrep.mud
+@@ -641,7 +641,8 @@
+ 					  <==? .AC <DATTYP .CINAC>>
+ 					  <TYPE? <DATVAL .CINAC> AC>>>>
+-			   <SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>)>
++			   <SPEC-STOREV .SYMT .CINAC <CSTORED-SLOT .PTR>>
++			   <PUT .PTR ,CSTORED-SLOT T>)>
+ 		    <SET PTR <REST .PTR ,LENGTH-CSTATE>>>>
+@@ -869,7 +870,13 @@
+ 		       (ELSE
+ 			<PUT .SYMT ,STORED <CSTORED-SLOT .CP>>
+ 			<SMASH-INACS .SYMT <CINACS-SLOT .CP>>
+-			<SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>)>
++			<SMASH-ITEM-INTO-DATUM .SYMT <CINACS-SLOT .CP>>
++			<MAPF <>
++			      <FUNCTION (ACX)
++				 <COND (<AND <N==? .ACX <DATTYP <CINACS-SLOT .CP>>>
++					     <N==? .ACX <DATVAL <CINACS-SLOT .CP>>>>
++					<FLUSH-RESIDUE .ACX .SYMT>)>>
++			      ,ALLACS>)>
+ 		 <SET CP <REST .CP ,LENGTH-CSTATE>>>>
+```
+
+**The evidence, and its limit.** With the clause, five functions compile to
+MDL 55's own word count exactly, each answering what the interpreter answers:
+
+| function | MDL 55 | ours |
+| --- | --- | --- |
+| `<SET S (!.S)>` then `<COND (T <MAPF ...SETs S...> .S)>`, `#DECL LIST` | 43 | 43 |
+| the same with `#DECL <LIST [REST FIX]>` | 36 | 36 |
+| the same with `#DECL ANY` (never failed) | 62 | 62 |
+| W5 | 42 | 42 |
+| ZV3 | 58 | 58 |
+
+and PRE-ALLOC-VAR itself compiles, 97 words. That is strong evidence the clause
+produces era-correct OUTPUT. It is **not** evidence that MIT's compiler
+contained this code.
+
+**The live risk**, recorded so it is not forgotten: it may be masking a defect
+upstream -- the symbol should perhaps never have been under two ACs there, or
+our first encounter should have taken arm 1 where it takes ELSE. Either would
+make this a correct-looking patch over a wrong state. Our
+`MERGE-SINGLE-RETURN` is *not* an outlier against the archive, so the SOURCE is
+demonstrably not where our build and the era's diverge. Anyone who finds a way
+to instrument the era's own compiler should spend it here first.
+
+Six conditions are each necessary to reach the fault, every one with a
+compiling counterexample: a specific DECL on the variable, a self-splicing
+`<SET S (!.S)>`, a COND (not PROG, not AND), a MAPF (not REPEAT), that MAPF
+setting the same variable, and the COND arm continuing after the loop.
+
+## `spcgen.mud` -- era source plus a package wrapper
+
+Closest original `100332/compil/spcgen.mud.2`. The MDL is identical; what was
+added is the TOPS-20 package header, because 100332's copy is a bare ITS body
+(on ITS every module lived inside one `<PACKAGE "CC" "ICC">` opened by the load
+file, so the individual files declare nothing).
+
+```diff
+--- 100332/compil/spcgen.mud.2
++++ compil/spcgen.mud
+@@ -1,3 +1,6 @@
++<PACKAGE "SPCGEN">
++<ENTRY SPEC-GEN SPEC-PUT-GEN>
++<USE "CODGEN" "CACS" "CHKDCL" "COMCOD" "COMPDEC" "STRGEN">
+ 
+ <DEFINE SPEC-GEN (N D TPS OFFS
+@@ -51,4 +54,5 @@
+ <DEFINE SPEC-PUT-GEN (N W)
+-	<PUT-GEN .N .W T>>
+\ No newline at end of file
++	<PUT-GEN .N .W T>>
++<ENDPACKAGE>
+```
+
+## The five files with no era MDL original
+
+Not modified era source -- the era had no MDL for these, so there is nothing to
+diff against. Each says so in its own first line.
+
+| file | what the era had | what this file is |
+| --- | --- | --- |
+| `atosq.mud` | `7005401/compil/atosq.ucr005`, 448 bytes of PDP-10 assembly | a STAND-IN, answering by the era's assembly label |
+| `popwr2.mud` | only `popwr2.fbin`, whose body is `<PCODE ...>` | a reconstruction |
+| `wofch.mud` | only `wofch.fbin`, likewise | a reconstruction, diffed against the era pure code on all 128 characters |
+| `nt.mud` | `7005401/compil/nt.1`, assembler | one line: `<NEWTYPE OPCODE!-OP WORD>` |
+| `mudref.mud` | `7005401/compil/mudref.18`, assembler | one line: `<NEWTYPE MUDREF!-OP WORD>` |
+
+`primhk.mud`, `sbrnam.mud`, `assem.mud` and `connect-dir.mud` ARE the era's own
+files, byte-identical to the archive -- but they are PDP-10 ASSEMBLER, not MDL,
+so nothing FLOADs them. They are here as the record of what those routines did;
+the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
+binary.
+
+## The 47 unmodified files
+
+Each byte-identical to the named archived file. The tree is deliberately a mix
+-- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
+`2100099`, `7005401` and `100332` where xcompi lacks them.
+
+| file | archived original | file | archived original |
+| --- | --- | --- | --- |
+| `advmes` | 7005458/xcompi/advmes.ucr009 | `allr` | 7005458/xcompi/allr.ucr014 |
+| `assem` | 2100099/mdl/int/assem.all.7 | `backan` | 7005458/xcompi/backan.ucr002 |
+| `bitana` | 7005458/xcompi/bitana.ucr004 | `bitsgen` | 7005458/xcompi/bitsge.ucr002 |
+| `bittst` | 7005458/xcompi/bittst.ucr009 | `bophac` | 7005401/compil/bophac.2 |
+| `buildl` | 7005458/xcompi/buildl.ucr019 | `carana` | 7005458/xcompi/carana.ucr337 |
+| `cargen` | 7005458/xcompi/cargen.ucr030 | `case` | 7005458/xcompi/case.ucr056 |
+| `cback` | 7005458/xcompi/cback.ucr017 | `cdrive` | 7005458/xcompi/cdrive.ucr012 |
+| `chkdcl` | 7005458/xcompi/chkdcl.ucr044 | `codgen` | 7005458/xcompi/codgen.1 |
+| `comcod` | 2100099/mdl/comp/comcod.mud.45 | `compdec` | 7005458/xcompi/compde.ucr029 |
+| `comsub` | 7005458/xcompi/comsub.ucr009 | `comtem` | 7005458/xcompi/comtem.ubtb53 |
+| `confor` | 7005458/xcompi/confor.ucr007 | `connect-dir` | 100332/compil/connect-dir.mud.2 |
+| `cprint` | 7005458/xcompi/cprint.ucr016 | `cup` | 7005458/xcompi/cup.ubtb55 |
+| `eupdat` | 7005401/compil/eupdat.gen | `infcmp` | 7005458/xcompi/infcmp.ucr020 |
+| `istruc` | 7005458/xcompi/istruc.ucr102 | `lnqgen` | 7005458/xcompi/lnqgen.ucr009 |
+| `mapana` | 7005458/xcompi/mapana.ucr230 | `mapgen` | 7005458/xcompi/mapgen.ucr068 |
+| `mapps1` | 7005458/xcompi/mapps1.ucr206 | `mmqgen` | 7005458/xcompi/mmqgen.ucr027 |
+| `mudhak` | 9006260/clr/mudhak.3 | `ncomfi` | 7005458/xcompi/ncomfi.3 |
+| `newop` | 7005401/compil/newop.ucr002 | `notana` | 7005458/xcompi/notana.ucr116 |
+| `notgen` | 7005458/xcompi/notgen.ucr120 | `nprint` | 7005458/xcompi/nprint.ucr021 |
+| `pass1` | 2100099/mdl/comp/pass1.mud.45 | `peeph` | 7005458/xcompi/peeph.ucr093 |
+| `primhk` | 7005401/compil/primhk.1 | `prntyp` | 7005458/xcompi/prntyp.ucr005 |
+| `sbrnam` | 7005458/xcompi/sbrnam.ucr001 | `strana` | 7005458/xcompi/strana.ucr362 |
+| `strgen` | 7005458/xcompi/strgen.ucr031 | `subrty` | 7005458/xcompi/subrty.ucr060 |
+| `varana` | 7005458/xcompi/varana.ucr040 |  |  |
+
+## Verifying any of this
+
+    # the manifest, regenerated and checked
+    python tools/mdl_manifest.py            # rewrite
+    python tools/mdl_manifest.py --check    # non-zero if stale
+
+    # where our source is a minority against the archive
+    python tools/era_source_outliers.py
+    # our signatures against the #DECLs in MIT's own fbins
+    python tools/era_source_audit.py
+
+    # a staged tree is now a PLAIN COPY -- this should print nothing
+    python -c "import sys; sys.path[:0]=['tools','src']; \
+               import era_compiler as EC; EC.stage('/tmp/x')"
+    diff -r src/pymdl/mdl/compil /tmp/x/compil
+
+`tools/era_selfhost.py`'s docstring is the running record of how each change
+was found, including the retractions along the way.
