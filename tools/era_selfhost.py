@@ -1999,6 +1999,27 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                     revision to ours in the whole archive (43 differing
                     lines), has it.
 
+                    CONFIRMED A SECOND TIME, INDEPENDENTLY (2026-09-07), by an
+                    artifact the apsim oracle never touches: MIT's own ncompi
+                    FBINS, executed on this emulator under EC_RAW, compile ZO
+                    to an entry vector of 400015000016 / 400015000014.  Two era
+                    compilers that never see each other -- ecomp.55save on
+                    apsim, and the tape's compiled codgen on our PDP-10 -- both
+                    write the bit.
+
+                    AND WHAT LOOKS LIKE A CONTRADICTION IS NOT.  Scanning the
+                    tape's own machine code finds the OPPOSITE: all 129
+                    optional-entry sites, 332 words, identical on both MDL 55
+                    tapes, have opcode ZERO.  Both hold, because A TAPE BLOCK
+                    IS THE OUTPUT OF THE GENERATION BEFORE THE COMPILER IT
+                    CONTAINS.  codgen's SOURCE writes `SETZ; the binary codgen
+                    lives in was built by an earlier codgen that did not.
+                    Anyone diffing generated code against a tape binary needs
+                    this -- a difference there can mean the engine, the source
+                    revision, OR a generation gap, and the third is invisible
+                    unless you run the tape's own compiler against the tape's
+                    own code.  tools/era_tape_diff.py folds it.
+
                     The vote is not what settles it.  The MDL 55 ECOMP binary
                     emits the bit, so restoring it is what makes us agree with
                     the compiler that actually ran.  Measured after:

@@ -40,13 +40,19 @@ rest of this file is.
 
 Two changes, both against `7005458/xcompi/symana.ucr062`.
 
-**LIFE added to the ENTRY list.** `LIFE` is DEFINEd in symana and read by
+**LIFE restored to the ENTRY list.** `LIFE` is DEFINEd in symana and read by
 `mapana.mud` -- a different package that does `<USE "SYMANA">` -- as a
 caller-bound SPECIAL in six places. Every other cross-file SPECIAL it reads
 that way (TMPS, HTMPS, STMPS, SHTMPS) IS in the ENTRY list. A non-ENTRY name is
 package-private, so the caller's `LIFE` is a different atom. The era never hit
 this because its build was flattened fbins with bare atoms -- one `LIFE` by
 default -- rather than a package per module.
+
+**It is a RESTORATION, not an addition** (established 2026-09-07). Only three
+archived `symana`s carry an `<ENTRY>` list at all -- the rest are bare ITS
+bodies, which declare nothing -- and of the two that are MDL 55 compiler
+revisions, `muddle/<mdl.comp>/symana.mud.70` and `2100099/mdl/comp/symana.mud.70`,
+**both name LIFE**. Only our `7005458/xcompi` lineage omits it.
 
 **GVAL-ANA reads TEM1, not TEM.** The clause sets `TEM1` and then tests `TEM`.
 Whoever PACKAGE-ified this branch rewrote the lookup and left the old variable
@@ -73,9 +79,15 @@ behind. Measured: cacs 36/55 -> 48/55, symana 85/91 -> 91/91.
 
 Two changes, both against `7005458/xcompi/cacs.ucr025`.
 
-**UNPREFER added to the ENTRY list.** Same shape as LIFE: DEFINEd here, called
-from `mapgen.mud` under `<USE "CACS">`, absent from the ENTRY list. 24 of the
-interpreted compiler's failures were "undefined function: UNPREFER".
+**UNPREFER restored to the ENTRY list.** Same shape as LIFE: DEFINEd here,
+called from `mapgen.mud` under `<USE "CACS">`, absent from the ENTRY list. 24 of
+the interpreted compiler's failures were "undefined function: UNPREFER".
+
+**Also a RESTORATION** (established 2026-09-07). Ten of the twelve archived
+`cacs` revisions are bare ITS bodies with no `<ENTRY>` list to consult. Of the
+two that have one, `muddle/<mdl.comp>/cacs.mud.28` **does** export `UNPREFER` --
+at the end of its list, where ours has it at the front -- and only our
+`7005458/xcompi` lineage omits it.
 
 **RET-TMP-AC's unsupplied OPTIONAL.** `RET-TMP-AC` reads `.D` on a branch that
 ten one-argument callers reach, where it is UNASSIGNED-VARIABLE. **Every
