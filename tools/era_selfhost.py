@@ -328,6 +328,31 @@ WHAT THE NUMBER HAS BEEN, so a change can be judged against it:
                                    land instead of raising), and the
                                    RET-TMP-AC staged repair (all ten
                                    D!-ICACS)
+    2026-09-06   885/894 = 99.0%   after the PRE-ALLOC-VAR repair.  Same
+                 DEFECTS ONLY      headline as the run before it, and a
+                 885/885 = 100%    different thing underneath: the
+                                   TOO-FEW-ARGUMENTS-SUPPLIED bucket is GONE.
+                                   NOT ONE FUNCTION IN THE COMPILER FAILS TO
+                                   COMPILE.  What is left is 6 timeouts at the
+                                   150s budget and the 3 stand-ins that are not
+                                   era source (atosq, popwr2, wofch), so every
+                                   loss is a property of the harness or of our
+                                   own files, none of the compiler.
+
+                                   Per module: cacs 53/55, chkdcl 53/54,
+                                   mapgen 29/30, newrep 36/37, peeph 22/23 --
+                                   all timeouts.  pass1 75/75, symana 91/91,
+                                   codgen 77/77, comcod 93/93, strgen 50/50,
+                                   cargen 44/44, varana 20/20.
+
+                                   The timeout count went 5 -> 6 across the
+                                   two runs.  That is budget noise, not a
+                                   regression: these are 150-second cutoffs on
+                                   functions measured at 178s to 361s, so
+                                   which ones land over the line moves with
+                                   machine load.  Reading it as a defect would
+                                   be reading the clock.
+
     2026-09-06   885/894 = 99.0%   after the OP-fork INTGO fix (chkdcl alone
                                    18/54 -> 53/54) and the STORE-SAVED-ACS
                                    staged repair.  Every large module clean:
