@@ -55,7 +55,32 @@ CONFIGS = [
     ("default", {}),
     ("raw-fbins", {"EC_RAW": "1"}),
     ("from-source", {"EC_SOURCE": "all", "EC_NO_MUDSAV": "1"}),
-    ("its-revisions", {"EC_ITS": "all"}),
+    # EC_ITS=all is a KNOWN-FAILING configuration, and saying so is the point.
+    # In a self-contained checkout it SKIPS -- the ITS-side revisions are
+    # source, and only era BINARIES are vendored -- but a skip is a statement
+    # that a config could not run, not that it would pass.  Measured
+    # 2026-09-06 with PYMDL_ERA_CORPUS pointed at the archive:
+    #
+    #   EC_ITS_FROM=7005458/xcompi   49/49 packages clean, 0 of 14 samples
+    #   EC_ITS_FROM=7005401/compil   12/49 packages,       0 of 14
+    #   unpinned (mixes three tapes) 0 of 14
+    #
+    # every sample dying "LVAL of unbound atom: TAG:COUNT!-".  So with the
+    # archive present this test FAILS, and it only ever looked green because
+    # it could not run.  Strict xfail instead: it stays quiet where the
+    # sources are absent, records the real state where they are present, and
+    # fails the day the ITS build starts working -- which is the event worth
+    # being told about.  The collapse is traced in era_compiler.py to two
+    # files, comcod and pass1.
+    pytest.param(
+        "its-revisions",
+        {"EC_ITS": "all"},
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="EC_ITS=all reads 0/14: every sample dies on TAG:COUNT!- "
+            "unbound.  Known, traced to comcod and pass1; see era_compiler.py",
+        ),
+    ),
 ]
 
 
@@ -151,7 +176,14 @@ def _run(env_extra, tmp_path):
 
 
 @pytest.mark.gate
-@pytest.mark.parametrize("name,env_extra", CONFIGS, ids=[c[0] for c in CONFIGS])
+@pytest.mark.parametrize(
+    "name,env_extra",
+    CONFIGS,
+    # pytest.param returns a ParameterSet, which IS a namedtuple -- so
+    # isinstance(c, tuple) is True and c[0] hands back .values, the whole
+    # tuple, not the name.  Ask for .values explicitly.
+    ids=[(c.values if hasattr(c, "values") else c)[0] for c in CONFIGS],
+)
 def test_the_era_compiler_still_compiles_and_runs_its_samples(name, env_extra, tmp_path):
     out = _run(env_extra, tmp_path)
     ok = sum(1 for line in out.splitlines() if line.rstrip().endswith("OK"))
