@@ -314,10 +314,49 @@ three different claims hiding in it.
   codgen.mud; ZV3 is now identical word for word, and so are ZN, ZOT, ZO and
   ZO2.  See CLOSED, below, and compil/CHANGES.md.
 
-  AGAINST THE TAPE FBINS -- NEVER DONE, and not possible as things stand.  The
-  fbins carry %<PCODE "2BITS" 0>: the machine words live in the pure database
-  and do not resolve in a bare image.  Nothing in this project has ever
-  compared generated code to a tape binary's BYTES.
+  AGAINST THE TAPE FBINS -- NEVER DONE.  *** AND THE REASON THIS FILE USED TO
+  GIVE FOR THAT WAS WRONG, corrected 2026-09-07. ***  It said the words "do
+  not resolve in a bare image".  They resolve fine.  An FBIN keeps no code:
+  its RSUBR's first slot is %<PCODE "2PEEPH" 0> and each RSUBR-ENTRY carries
+  its own offset (PEEP 0, INSTYPE 2332, NFIND-LAB 2484, ...), all pointing
+  into a pure-code block that lives in MUDSAV;SAV FILE.  That file SURVIVED --
+  9006255/mudsav/sav.file, 1,949,690 words, 353 blocks -- and pymdl already
+  reads it (subrs/nlibdb.py s_sav_block, pdp10.py _pure_block).  It is how
+  EC_RAW runs 35 era fbins at all.  Every block the 9006255 fbins name is
+  present, checked one by one: CODGEN, 3CACS, COMCOD, 2PEEPH, 2CHKDC,
+  1CARGE, 11MAPG, 1NEWRE.
+
+  So MIT's own compiled words are READABLE, and they are recognisably the
+  same code we emit -- 2PEEPH+2332 opens PUSH TP,0(AB) / PUSH TP,1(AB) and
+  reaches JRST 703120, the identical words our compiler puts in ZO.
+
+  THE REAL OBSTACLES ARE TWO, and neither is "cannot read it":
+
+    THE GLUE.  A pure block is a whole PACKAGE, GROUP-GLUEd (ch6): 2PEEPH is
+    5120 words holding 71 entries.  Our compiler emits ONE code vector per
+    FUNCTION.  M points at the block base there and at the function base
+    here, so every M-relative field differs BY CONSTRUCTION -- the era's
+    INSTYPE calls PUSHJ P,4440(M) and loads constants from 4650(M), where a
+    per-function compile of the same source goes through its own reference
+    vector.  A naive byte diff would report a difference on nearly every
+    word and mean nothing by it.
+
+    THE PROVENANCE CONFOUND, which is the one that actually matters.  We do
+    not know which source revision built any tape fbin.  This project has now
+    twice found our compil tree to be the archive's OUTLIER on the exact line
+    that produced a byte difference (newrep's CSTORED-SLOT, codgen's SETZ).
+    So a mismatch against an fbin cannot separate "our engine is wrong" from
+    "that binary was built from a different revision", which is the only
+    question worth asking.  ecomp-on-apsim does separate them: it compiles
+    OUR source with THEIR compiler, holding the source fixed.
+
+  WHAT THE FBINS *COULD* SETTLE, and nothing else can: SOURCE PROVENANCE.
+  Compile a module's source with ecomp on apsim, glue it, and diff against
+  the tape block -- a match would prove our source IS the source that built
+  that binary, per module.  pymdl has the glue path already (the pure-mapping
+  library: glue -> PDUMP -> demon -> SAV-BLOCK, round-trip tested).  That is
+  a real and tractable piece of work; it is just not the engine test this
+  section is about.
 
 So the standing claim is: our compiler reproduces a REAL era compiler's output
 word for word on the SEVEN functions above, with no known divergence left --
