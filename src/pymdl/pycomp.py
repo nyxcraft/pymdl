@@ -977,9 +977,17 @@ class _Gen:
             return self.unwind(rest, indent)
         if op in ("AND", "OR"):
             return self.andor(rest, indent, is_and=(op == "AND"))
-        if op in ("BIND", "GO", "TAG", "ACTIVATE"):
-            # BIND does not bind LPROG, GO needs body labels, TAG/ACTIVATE are
-            # activation plumbing -- each is a real construct, none is guessed
+        if op == "BIND":
+            # 10.1.2: "identical to PROG except that BIND does not bind that
+            # ATOM" -- so a BARE <RETURN>/<AGAIN> inside reaches the ENCLOSING
+            # PROG (the 55: <PROG () <BIND () <RETURN 5>> 10> is 5).  Bare
+            # transfers resolve against self.tags[-1], so the whole of the
+            # difference is not pushing this activation onto that stack; a
+            # NAMED target still works, resolving through act_names.
+            return self.prog(rest, indent, loop=False, bind=True)
+        if op in ("GO", "TAG", "ACTIVATE"):
+            # GO needs body labels, TAG/ACTIVATE are activation plumbing --
+            # each is a real construct, none is guessed
             raise Unsupported(op)
         return self.call(op, rest, indent, form, head.oblist)
 
@@ -1185,7 +1193,7 @@ class _Gen:
                 self.unassignable.add(py)  # its reads get the guard
             scope[nm] = py  # visible to LATER initialisers
 
-    def prog(self, rest, indent, loop):
+    def prog(self, rest, indent, loop, bind=False):
         """PROG / REPEAT.
 
         Bindings become Python locals -- the era compiler's ch5 scoping change.
@@ -1300,7 +1308,10 @@ class _Gen:
         self.emit(indent + 1, "while True:")
         self.emit(indent + 2, "_intgo(interp)")  # the era's INTGO
         self.emit(indent + 2, "try:")
-        self.tags.append(tag)
+        # BIND binds no LPROG, so a bare RETURN/AGAIN passes THROUGH it to
+        # the enclosing PROG (10.1.2); only a NAMED target reaches it
+        if not bind:
+            self.tags.append(tag)
         try:
             for b in body[:-1]:
                 self.emit(indent + 3, "_ = %s" % self.expr(b, indent + 3))
@@ -1322,7 +1333,8 @@ class _Gen:
             self.scopes.pop()
             self.decl_scopes.pop()
             self.special_scopes.pop()
-            self.tags.pop()
+            if not bind:
+                self.tags.pop()
         self.emit(indent + 2, "except _Again as _a:")
         self.emit(indent + 3, "if _a.tag is not %s:" % tag)
         self.emit(indent + 4, "raise")
@@ -1748,6 +1760,13 @@ class _ArgSpec:
     def __init__(self):
         self.required, self.optional, self.aux = [], [], []
         self.tuple_name = None  # "TUPLE": the rest, as a TUPLE
+        # 9.8: `"NAME" ACT` (or its alias `"ACT"`) in the argument list names
+        # this FUNCTION's own activation.  It is the SAME feature as the
+        # <FUNCTION ACT (args) ...> spelling, which arrives as fn.actname, so
+        # it feeds the same machinery rather than a second one.  Not a value
+        # parameter: it takes no argument and is not in `names`.
+        self.act_name = None
+        self.act_atom = None
         # pname -> the key its LOCAL cell lives under (env._lkey).  The
         # compiler works in pnames because they become Python identifiers,
         # but a SPECIAL is bound on the INTERPRETER's stack and has to land
@@ -1815,9 +1834,18 @@ def _params(arglist):
             if a.value not in _MARKERS:
                 raise Unsupported('argument-list marker "%s"' % a.value)
             m = _MARKER_ALIAS.get(a.value, a.value)
-            if m not in ("OPTIONAL", "AUX", "TUPLE"):
+            if m not in ("OPTIONAL", "AUX", "TUPLE", "NAME"):
                 raise Unsupported('argument-list marker "%s"' % a.value)
             mode = m
+            continue
+        if mode == "NAME":
+            # the ATOM after "NAME"/"ACT" is the activation, not a parameter
+            if not isinstance(a, T.Atom):
+                raise Unsupported('a "NAME" activation that is not an ATOM')
+            if spec.act_name is not None:
+                raise Unsupported('a second "NAME" activation')
+            spec.act_atom, spec.act_name = a, a.name
+            mode = "required"  # 9.8: ordinary parameters may follow
             continue
         try:
             name, default, quoted = _param_parts(a)
@@ -1902,7 +1930,9 @@ def python_source(interp, fn, name="PYCOMP"):
             body.append(b)
     if not body:
         raise Unsupported("empty body")
-    fn_act = getattr(fn, "actname", None)
+    # `<FUNCTION ACT (args) ...>` puts the activation on the FUNCTION;
+    # `(... "NAME" ACT)` puts it in the argument list.  Same activation.
+    fn_act = getattr(fn, "actname", None) or spec.act_name
     g = _Gen([], interp)
     g.decl_scopes[0] = decls  # the FUNCTION's own #DECL, outermost
     for b in body:
@@ -2041,7 +2071,7 @@ def python_source(interp, fn, name="PYCOMP"):
         g.emit(
             1,
             "_fnact, _bact = _pubact(interp, %s)"
-            % g.k(getattr(fn, "actatom", None) or T.Atom(fn_act)),
+            % g.k(getattr(fn, "actatom", None) or spec.act_atom or T.Atom(fn_act)),
         )
     needs_fin = spec.tuple_name or specials or pub_act
     bi = 2 if needs_fin else 1

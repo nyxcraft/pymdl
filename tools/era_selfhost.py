@@ -2768,7 +2768,7 @@ def _defined_names(text):
     return out
 
 
-def _atom_of(ip, nm):
+def _atom_of(ip, nm, mod=None):
     """The atom of this name whose GVAL is the FUNCTION, when there is one.
 
     A name can live on several oblists at once, and the first match is often
@@ -2777,17 +2777,33 @@ def _atom_of(ip, nm):
     an opcode (confor's M* is an OPCODE on OP as well as a FUNCTION on
     ICONFOR).  Returning the first hit reported three perfectly compilable
     functions as "not loaded as a FUNCTION" -- an instrument fault that
-    flattered the denominator and would have flattered an exclusion list."""
+    flattered the denominator and would have flattered an exclusion list.
+
+    AND WHEN TWO OBLISTS BOTH HOLD A FUNCTION, preferring neither is just as
+    wrong.  Measured 2026-09-07: 39 of the corpus's names are a FUNCTION on
+    more than one oblist, and for 23 of them "the first FUNCTION" is not the
+    module's own -- comtem's BYTE is `(BOUND SIZE "TUPLE" LOC)` on ICOMTEM
+    while CODING's, on OP, is the same name with "ARGS", so the bar measured
+    CODING's under comtem's name and reported a refusal comtem had not
+    earned.  Both directions of that error are silent.  So `mod` names the
+    module being measured and its own internal oblist wins."""
     fallback = None
-    for _obname, ob in getattr(ip, "oblists", {}).items():
+    wanted = None
+    if mod:
+        wanted = ("I" + mod.upper(), mod.upper())
+    first_fn = None
+    for obname, ob in getattr(ip, "oblists", {}).items():
         a = getattr(ob, "table", {}).get(nm)
         if a is None or (nm, a.oblist) not in ip.gvals:
             continue
         if getattr(ip.gvals[(nm, a.oblist)], "type_name", None) == "FUNCTION":
-            return a
-        if fallback is None:
+            if wanted and obname in wanted:
+                return a
+            if first_fn is None:
+                first_fn = a
+        elif fallback is None:
             fallback = a
-    return fallback
+    return first_fn if first_fn is not None else fallback
 
 
 def main():
@@ -2819,7 +2835,7 @@ def main():
         for nm in names:
             if time.time() - t0 > budget:
                 break
-            a = _atom_of(ip, nm)
+            a = _atom_of(ip, nm, mod)
             if a is None:
                 buckets["not in image"] += 1
                 m_tot += 1

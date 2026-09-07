@@ -344,14 +344,16 @@ def test_arity_is_checked_like_a_subr():
         ('<DEFINE F ("ARGS" N) .N>', "F"),  # "ARGS" wants the
         ('<DEFINE F ("CALL" C) .C>', "F"),  # UNEVALUATED rest, and
         ('<DEFINE F ("BIND" E) .E>', "F"),  # "CALL"/"BIND" the
-        ('<DEFINE F ("NAME" A) 1>', "F"),  # form / environment
         ("<DEFINE F ('N) .N>", "F"),  # a QUOTEd parameter
         # a computed head <.N> and an OFFSET head both lived here until
         # 2026-09-02; they now COMPILE (see
         # test_a_computed_head_compiles_with_interpreter_dispatch), verified
         # against the interpreter including <F ,+> -> 0, OFFSET read AND
         # write, and the TOO-FEW-ARGUMENTS banner for <.N> of nothing
-        ("<DEFINE F (N) <BIND () .N>>", "F"),  # BIND: no LPROG binding
+        # `"NAME"`/`"ACT"` and BIND lived here until 2026-09-07 and now
+        # COMPILE -- see test_name_activation_agrees_with_the_interpreter and
+        # test_bind_agrees_with_the_interpreter, which check the transfer
+        # semantics rather than just that something came back
         ("<DEFINE F (N) <PROG () <GO SOMEWHERE>>>", "F"),  # GO needs body labels
         ("<DEFINE F (N) <PROG ACT () <RETURN .N ACT>>>", "F"),  # named activation
         ("<DEFINE F (N) <RETURN .N>>", "F"),  # no compiled activation
@@ -524,10 +526,95 @@ def test_a_non_function_is_refused():
         pycomp.compile_function(ip, pymdl.evaluate_str("5", ip), "NOPE")
 
 
+def _agrees(defn, calls, name, pre=None):
+    """Compile `name` and check every call answers what the INTERPRETER answers.
+
+    Two interpreters, not one: compiling in the same image the reference runs
+    in would let a miscompile be measured against itself."""
+    ip_i, ip_c = _ip(), _ip()
+    for ip in (ip_i, ip_c):
+        if pre:
+            pymdl.evaluate_str(pre, ip)
+        pymdl.evaluate_str(defn, ip)
+    ip_c.setg(name, pycomp.compile_function(ip_c, ip_c.gval(name), name))
+    for c in calls:
+        assert ev(ip_c, c) == ev(ip_i, c), c
+
+
+def test_name_activation_agrees_with_the_interpreter():
+    """9.8: `"NAME" ACT` (alias `"ACT"`) in the argument list names the
+    FUNCTION's own activation.  It is the SAME feature as the
+    <FUNCTION ACT (args) ...> spelling, so it feeds the activation machinery
+    that already existed rather than a second one.
+
+    The third case is the one that matters: a RETURN raised inside a FUNCTION
+    the INTERPRETER is applying (MAPF), which has to cross the interpreter and
+    land in compiled code.  cdrive's COMPILE-GROUP is exactly that shape, and
+    it is why three of the compiler's own functions could not be compiled."""
+    _agrees(
+        '<DEFINE A1 (X "NAME" A) <COND (<G? .X 0> <RETURN "pos" .A>)> "neg">',
+        ["<A1 5>", "<A1 -5>"],
+        "A1",
+    )
+    _agrees(
+        '<DEFINE A2 (X "ACT" A) <COND (<G? .X 0> <RETURN "pos" .A>)> "neg">',
+        ["<A2 5>", "<A2 -5>"],
+        "A2",
+    )
+    _agrees(
+        '<DEFINE A3 (L "NAME" A) '
+        '<MAPF <> <FUNCTION (Y) <COND (<==? .Y 2> <RETURN "hit" .A>)>> .L> "miss">',
+        ["<A3 (1 2 3)>", "<A3 (7 8)>"],
+        "A3",
+    )
+    # AGAIN through the activation -- a loop with no PROG anywhere
+    _agrees(
+        '<DEFINE A4 (N "NAME" A "AUX" (C 0)) <SET C <+ .C 1>> <COND (<L? .C .N> <AGAIN .A>)> .C>',
+        ["<A4 4>", "<A4 1>"],
+        "A4",
+    )
+    # ordinary parameters may follow the activation
+    _agrees(
+        '<DEFINE A5 ("NAME" A X Y) <COND (<==? .X .Y> <RETURN "same" .A>)> "differ">',
+        ["<A5 1 1>", "<A5 1 2>"],
+        "A5",
+    )
+
+
+def test_bind_agrees_with_the_interpreter():
+    """10.1.2: BIND is PROG except that it does not bind the activation, so a
+    BARE RETURN or AGAIN inside reaches the ENCLOSING PROG.  B3 is the 55's own
+    example.  Compiled, bare transfers resolve against the innermost pushed
+    activation, so the whole of the difference is that BIND does not push."""
+    _agrees("<DEFINE B1 () <BIND ((X 3)) <* .X 2>>>", ["<B1>"], "B1")
+    # a BIND list is sequential: Y's initialiser sees X
+    _agrees("<DEFINE B2 (N) <BIND ((X .N) (Y <* .X 2>)) <+ .X .Y>>>", ["<B2 5>"], "B2")
+    _agrees("<DEFINE B3 () <PROG () <BIND () <RETURN 5>> 10>>", ["<B3>"], "B3")
+    _agrees(
+        '<DEFINE B4 ("AUX" (C 0)) <REPEAT () <BIND () <SET C <+ .C 1>> '
+        "<COND (<L? .C 3> <AGAIN>)>> <RETURN .C>>>",
+        ["<B4>"],
+        "B4",
+    )
+    # a NAMED target still reaches past a BIND
+    _agrees("<DEFINE B5 () <PROG P () <BIND ((Z 1)) <RETURN <+ .Z 6> .P>> 99>>", ["<B5>"], "B5")
+    _agrees("<DEFINE B6 (X) <BIND ((X <* .X 10>)) .X>>", ["<B6 4>"], "B6")
+    # a SPECIAL bound by BIND, read by an INTERPRETED callee
+    _agrees(
+        "<DEFINE B7 () <BIND ((V 7)) #DECL ((V) <SPECIAL FIX>) <RDV>>>",
+        ["<B7>"],
+        "B7",
+        pre="<DEFINE RDV () .V>",
+    )
+
+
 def test_a_refused_function_still_works_interpreted():
     """The point of refusing: nothing is lost."""
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE F (N) <BIND () <+ .N 1>>>", ip)
+    # refused for its NAMED activation, and it still answers 2 interpreted --
+    # which is the whole claim.  (A <GO> would be refused too, but would not
+    # RUN, so it could not make this test's point.)
+    pymdl.evaluate_str("<DEFINE F (N) <PROG ACT () <RETURN <+ .N 1> ACT>>>", ip)
     with pytest.raises(pycomp.Unsupported):
         pycomp.compile_function(ip, ip.gval("F"), "F")
     assert ev(ip, "<F 1>") == "2"
@@ -593,8 +680,10 @@ def test_pycompile_refuses_without_changing_anything():
     in the FALSE, and the FUNCTION still runs interpreted -- which is why a
     partial compiler is usable rather than dangerous."""
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE NOPE (N) <BIND () .N>>", ip)
-    assert ev(ip, "<PYCOMPILE NOPE>") == '#FALSE ("BIND")'
+    # refused for its explicit-activation RETURN, and still RUNS -- a <GO>
+    # would be refused too but would not run, so it could not show the claim
+    pymdl.evaluate_str("<DEFINE NOPE (N) <PROG ACT () <RETURN .N ACT>>>", ip)
+    assert ev(ip, "<PYCOMPILE NOPE>") == '#FALSE ("RETURN with an explicit activation")'
     assert ev(ip, "<TYPE ,NOPE>") == "FUNCTION"
     assert ev(ip, "<NOPE 3>") == "3"
 
@@ -615,8 +704,8 @@ def test_pycompile_source_is_the_listing_before_and_after():
 
 def test_pycompile_source_reports_a_refusal_too():
     ip = _ip()
-    pymdl.evaluate_str("<DEFINE NOPE (N) <BIND () .N>>", ip)
-    assert ev(ip, "<PYCOMPILE-SOURCE NOPE>") == '#FALSE ("BIND")'
+    pymdl.evaluate_str("<DEFINE NOPE (N) <PROG ACT () <RETURN .N ACT>>>", ip)
+    assert ev(ip, "<PYCOMPILE-SOURCE NOPE>") == '#FALSE ("RETURN with an explicit activation")'
 
 
 @pytest.mark.parametrize("form", ["<PYCOMPILE D2>", "<PYCOMPILE-SOURCE D2>"])
