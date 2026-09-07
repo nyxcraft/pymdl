@@ -291,6 +291,48 @@ corpus.  And a per-module bisection is not available: EC_RAW_EXCEPT=newrep
 atom: VERBOSE", EC_RAW_EXCEPT=cacs dies on IND!-ICACS, so the two staging
 arrangements cannot be mixed a module at a time.
 
+WHAT ACTUALLY MATCHES, asked plainly and answered by measurement (2026-09-07),
+because "the compiler agrees" has been said loosely in this file and there are
+three different claims hiding in it.
+
+  INTERNAL.  The pycomp-compiled compiler against the INTERPRETED one, full
+  words: identical on six functions.  That is two executions of the same logic
+  agreeing.  It says nothing whatever about the era.
+
+  AGAINST THE ERA ORACLE -- ecomp.55save, a tape file, byte-identical on both
+  MDL 55 tapes, run on apsim.  Word for word, not word COUNT:
+
+      W1 19   W2 32   W3 43   W4 24   W5 42   D0 43     IDENTICAL
+      ZV3 58                                            IDENTICAL
+
+  ZV3 was quoted in this file as "58 words, matching" -- that was COUNT-level,
+  and when it was checked word for word on 2026-09-07 words 10 and 11 differed
+  by 0o400000000000, the OPTIONAL divergence charted above (ZT, ZV4 and ZV3,
+  the three shapes with an "OPTIONAL" argument).  CLOSED the same day: the bit
+  is the opcode SETZ, which codgen's ARGS-TO-ACS writes on the optional entry
+  vector in ten of the twelve archived revisions and not in ours.  Restored in
+  codgen.mud; ZV3 is now identical word for word, and so are ZN, ZOT, ZO and
+  ZO2.  See CLOSED, below, and compil/CHANGES.md.
+
+  AGAINST THE TAPE FBINS -- NEVER DONE, and not possible as things stand.  The
+  fbins carry %<PCODE "2BITS" 0>: the machine words live in the pure database
+  and do not resolve in a bare image.  Nothing in this project has ever
+  compared generated code to a tape binary's BYTES.
+
+So the standing claim is: our compiler reproduces a REAL era compiler's output
+word for word on the SEVEN functions above, with no known divergence left --
+and separately agrees with the EC_RAW battery on its four OPTIONAL
+minimisation shapes (ZN 16, ZOT 13, ZO 29, ZO2 29).  Two different oracles,
+kept apart on purpose, because ecomp-on-apsim and MIT's fbins-on-our-emulator
+are not the same witness.
+
+That is seven functions, not the 891 the coverage number counts, and coverage
+is not agreement -- the whole DOREG episode was a function that compiled fine
+and computed the wrong thing.  THE HONEST NEXT MOVE is to widen the sample,
+not to quote it more confidently: seven shapes hand-picked because they were
+interesting is a biased sample, and BOTH source defects found so far were
+invisible until something new was measured.
+
 A REGRESSION THAT SAT HERE UNSEEN FOR A DAY, and how it was found, because
 the shape will recur.  The OP-fork binding added in 97cd3f1 bound whatever it
 found on an OP!- fork -- exactly three atoms, GETYP twice and INTGO once --
@@ -1874,9 +1916,12 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                       ours  000015000016   op=000 x=15 y=000016
 
                     -- our OPCODE FIELD IS ZERO with the operands intact,
-                    which is the signature of an unresolved assembler symbol
-                    (the same shape as the UNDEFINED SYMBOL holes described
-                    below).  BUT THE COMPILED FUNCTION RUNS ANYWAY.  Called
+                    which LOOKS like the signature of an unresolved assembler
+                    symbol (the same shape as the UNDEFINED SYMBOL holes
+                    described below).  IT IS NOT; see CLOSED, below.  The
+                    opcode was never resolved from anything, it was written
+                    literally, and our source lineage is the one that stopped
+                    writing it.  BUT THE COMPILED FUNCTION RUNS ANYWAY.  Called
                     on our engine, compiled ZO answers (1 2 3) for both
                     <ZO (1 2 3)> and <ZO (1 2 3) 9>, matching the interpreted
                     definition, so those words are data or unreached and the
@@ -1894,6 +1939,76 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                     is a flag on an ENTRY-VECTOR word, which is consistent
                     with the function still running: our emulator dispatches
                     on those entries without needing it.
+
+                    CLOSED 2026-09-07, AND IT WAS THE SOURCE AGAIN.  The bit
+                    is the OPCODE SETZ -- <SETG!- SETZ #OPCODE *400000000000*>
+                    at mdllib/op.mud:198 -- and codgen's ARGS-TO-ACS is
+                    supposed to write it:
+
+                      <REPEAT ()
+                        <AND <EMPTY? <REST .INAME>> <LABEL:TAG .TG>>
+                        <EMIT <INSTRUCTION `SETZ <1 .INAME>>>     <-- `SETZ
+                        <AND <EMPTY? <SET INAME <REST .INAME>>> <RETURN>>>
+
+                    Ours emitted the bare tag.  Over the 12 archived copies
+                    (7 distinct revisions), TEN write `SETZ; the two that do
+                    not are 9005201/compil/codgen.160 and our own
+                    7005458/xcompi/codgen.1.  The ITS version numbers date it
+                    -- codgen.160 lacks it, 7005401's codgen.178 has it -- so
+                    it was added between the two and xcompi branched from
+                    before.  2100099/mdl/comp/codgen.mud.8, the CLOSEST
+                    revision to ours in the whole archive (43 differing
+                    lines), has it.
+
+                    The vote is not what settles it.  The MDL 55 ECOMP binary
+                    emits the bit, so restoring it is what makes us agree with
+                    the compiler that actually ran.  Measured after:
+
+                      ZN   (A)                        16 = 16  IDENTICAL
+                      ZOT  (A "TUPLE" TU)             13 = 13  IDENTICAL
+                      ZO   (A "OPTIONAL" (B <>))      29 = 29  IDENTICAL
+                      ZO2  (A "OPTIONAL" (B 1))       29 = 29  IDENTICAL
+                      ZV3  the failing full shape     58 = 58  IDENTICAL
+
+                    -- ZO's body, which this record never wrote down, is `.A`;
+                    that is what gives 29.  ZN and ZOT are the control: they
+                    have NO entry vector, so a fix that merely sprayed the bit
+                    would show up there.  Pinned by
+                    tests/test_optional_entry_vector.py, and the change is IN
+                    codgen.mud with its diff in compil/CHANGES.md.
+
+                    THE STANDING LESSON, now twice running.  Every byte-level
+                    divergence from MDL 55 chased to the end has been OUR
+                    SOURCE REVISION, not the engine: W5's missing
+                    <PUT .PTR ,CSTORED-SLOT T> (10 of 11 revisions have it),
+                    and now this (10 of 12).  Both times the xcompi lineage
+                    was the outlier, which is what the tape audit predicted
+                    and what makes era_source_outliers.py worth running before
+                    suspecting the interpreter.
+
+                    AND WHAT ELSE THE DIFF TURNED UP, recorded as a LEAD and
+                    deliberately NOT changed.  Our codgen differs from
+                    2100099's -- the closest archived revision -- in four
+                    places.  One was the SETZ.  Two are pure PPRINT layout and
+                    a spelling (INCONSISTENCY / INCONSISTANCY, in a MESSAGE).
+                    The fourth is real: LADDR's NNTSLTS tail, where 2100099
+                    guards the <REST .NNTSLTS ...> arm
+
+                      (<AND <TYPE? <ADDR-SYM .S> FIX>
+                            <G=? <CODE-SYM .S> 6>
+                            <L=? <CODE-SYM .S> 9>
+                            <N=? <ACS <3 .FRMS>> '(STACK)>>
+                       <REST .NNTSLTS <- <LENGTH .NNTSLTS> 1>>)
+                      (ELSE '(0))
+
+                    where ours takes that REST unconditionally.  Unlike SETZ
+                    this is NOT a majority: of eight revisions surveyed, five
+                    guard and three do not, and the split does not follow the
+                    SETZ split (9004499 has SETZ and the bare arm).  No era
+                    BINARY has been shown to disagree with us here, so there
+                    is nothing to restore TO -- a vote alone is not evidence.
+                    Whoever finds a shape where the guard changes the emitted
+                    code should measure it against ecomp before touching it.
 
                     AND THE OTHER DIFFERENCE IS MORE INTERESTING THAN THE BIT.
                     ZS -- MAPF with a free SET, which is ZV3's inner shape

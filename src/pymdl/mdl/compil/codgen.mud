@@ -966,7 +966,7 @@
 	    <COND (<G=? .RQRG 0>
 		   <REPEAT ()
 			   <AND <EMPTY? <REST .INAME>> <LABEL:TAG .TG>>
-			   <EMIT <INSTRUCTION <1 .INAME>>>
+			   <EMIT <INSTRUCTION `SETZ <1 .INAME>>>
 			   <AND <EMPTY? <SET INAME <REST .INAME>>>
 				<RETURN>>>)>)>)
     (ELSE

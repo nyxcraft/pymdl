@@ -7,8 +7,8 @@ and why each difference exists.
 
 | | count |
 | --- | --- |
-| `.mud` files BYTE-IDENTICAL to an archived original | **46** |
-| modified here, with the diff recorded below | **4** (`symana`, `cacs`, `newrep`, `cdrive`) |
+| `.mud` files BYTE-IDENTICAL to an archived original | **45** |
+| modified here, with the diff recorded below | **5** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`) |
 | era source plus a package wrapper | **1** (`spcgen`) |
 | no era MDL original at all -- reconstructions | **5** |
 | **total** | **56** |
@@ -34,7 +34,7 @@ The tradeoff is deliberate: this directory is no longer a faithful transcript
 of the tapes, so the record of what changed has to be exact. That is what the
 rest of this file is.
 
-## The four modified files
+## The five modified files
 
 ### `symana.mud`
 
@@ -128,6 +128,71 @@ COMPILE-FUNCTION alone is enough to break the compiler with
 -	#DECL ((LOCAL-TAGS) <SPECIAL LIST>)
 +	#DECL ((LOCAL-TAGS) <SPECIAL LIST> (FCN) <SPECIAL ANY>)
 ```
+
+### `codgen.mud`
+
+One change, against `7005458/xcompi/codgen.1`.
+
+**`SETZ` restored on the OPTIONAL entry-vector words -- a RESTORATION, and the
+only change here confirmed against a real era BINARY.**
+
+`ARGS-TO-ACS` lays down a small dispatch table for a function with `"OPTIONAL"`
+arguments: one word per arity, reached indirectly by `ADDI A,TG` /
+`PUSHJ P,@RQRG(A)`. Our lineage emitted those words with a bare tag, so the
+opcode field came out zero. Every archived revision but two writes `` `SETZ ``
+there, which is `#OPCODE *400000000000*` (`mdllib/op.mud:198`) -- and
+`0o400000000000` is *exactly* the bit by which our code vectors differed from
+MDL 55's own, on every OPTIONAL shape ever measured.
+
+The hardware ignores bits 0-12 of an indirect word, which is why the compiled
+function ran correctly either way and why this survived so long: it is visible
+only by diffing whole code vectors against an era binary.
+
+The vote, over the 12 archived copies (7 distinct revisions):
+
+| revision | `SETZ`? |
+| --- | --- |
+| `7005401/codgen.178`; `2100099/codgen.mud.8` (= `~/muddle`'s copy); `100332`, `7445`, `mitdata7202`, `1100482` `codgen.mud.2`; `9004499`, `9002216` `codgen.mud.6`; `9002206/codgen.mud.1` | **yes** -- 10 copies, 5 revisions |
+| `9005201/compil/codgen.160` | no |
+| `7005458/xcompi/codgen.1` -- **ours** | no |
+
+The ITS version numbers date it: `codgen.**160**` lacks it, `codgen.**178**`
+has it, so `SETZ` was added between the two and our `xcompi` copy (renumbered
+`.1`) branched from before it. `2100099`'s revision, which is the *closest* to
+ours in the whole archive -- 43 differing lines, this being one -- has it.
+
+But the vote is not what settles it. The MDL 55 ECOMP binary itself emits the
+bit, so restoring it is what makes us agree with the compiler that actually ran:
+
+| shape (body `.A` unless shown) | MDL 55 | ours, before | ours, after |
+| --- | --- | --- | --- |
+| `ZN (A)` | 16 | 16 | 16 |
+| `ZOT (A "TUPLE" TU)` | 13 | 13 | 13 |
+| `ZO (A "OPTIONAL" (B <>))` | 29 | 29, words 10-11 off by the bit | **29, identical** |
+| `ZO2 (A "OPTIONAL" (B 1))` | 29 | 29, same two words | **29, identical** |
+| `ZV3` -- MAPF + free SET + `"OPTIONAL"` | 58 | 58, same two words | **58, identical** |
+
+`ZN` and `ZOT` are the control: they have no entry vector at all, so a change
+that merely sprayed the bit would show up there. The earlier six-shape
+battery's remaining OPTIONAL rows -- `ZT` two exits 38, `ZV4` 61 -- differed in
+the same two words with the same two values, so the same restoration covers
+them; their source text was never written down, so they are not re-measured
+here.
+
+```diff
+--- 7005458/xcompi/codgen.1
++++ compil/codgen.mud
+@@ -969,1 +969,1 @@
+ 	    <COND (<G=? .RQRG 0>
+ 		   <REPEAT ()
+ 			   <AND <EMPTY? <REST .INAME>> <LABEL:TAG .TG>>
+-			   <EMIT <INSTRUCTION <1 .INAME>>>
++			   <EMIT <INSTRUCTION `SETZ <1 .INAME>>>
+ 			   <AND <EMPTY? <SET INAME <REST .INAME>>>
+ 				<RETURN>>>)>)>)
+```
+
+Pinned by `tests/test_optional_entry_vector.py`.
 
 ### `newrep.mud`
 
@@ -261,7 +326,7 @@ so nothing FLOADs them. They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
-## The 46 unmodified files
+## The 45 unmodified files
 
 Each byte-identical to the named archived file. The tree is deliberately a mix
 -- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
@@ -276,7 +341,7 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | `buildl` | 7005458/xcompi/buildl.ucr019 | `carana` | 7005458/xcompi/carana.ucr337 |
 | `cargen` | 7005458/xcompi/cargen.ucr030 | `case` | 7005458/xcompi/case.ucr056 |
 | `cback` | 7005458/xcompi/cback.ucr017 | | |
-| `chkdcl` | 7005458/xcompi/chkdcl.ucr044 | `codgen` | 7005458/xcompi/codgen.1 |
+| `chkdcl` | 7005458/xcompi/chkdcl.ucr044 | | |
 | `comcod` | 2100099/mdl/comp/comcod.mud.45 | `compdec` | 7005458/xcompi/compde.ucr029 |
 | `comsub` | 7005458/xcompi/comsub.ucr009 | `comtem` | 7005458/xcompi/comtem.ubtb53 |
 | `confor` | 7005458/xcompi/confor.ucr007 | `connect-dir` | 100332/compil/connect-dir.mud.2 |

@@ -159,3 +159,12 @@ def test_compiled_loop_answers_what_the_interpreter_answers(era_image, name, def
         len(words),
         era_words,
     )
+    # ZV3 is the only case here with "OPTIONAL", so it also carries the entry
+    # vector whose SETZ was the last byte-level divergence from MDL 55
+    # (tests/test_optional_entry_vector.py has the shape-by-shape battery).
+    if "OPTIONAL" in defn:
+        got = [w.value & ((1 << 36) - 1) for w in words[10:12]]
+        assert got == [0o400015000016, 0o400015000014], (
+            "%s: entry vector is %s, MDL 55 emits 400015000016 400015000014"
+            % (name, " ".join("%012o" % w for w in got))
+        )

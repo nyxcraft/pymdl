@@ -1,5 +1,5 @@
 file	provenance	era-date	sha1-12	note
-compil/CHANGES.md	pymdl's own		ac8e7fc6765c	the record of every difference between this directory and the archived originals, with the diffs; not era material
+compil/CHANGES.md	pymdl's own		9ab218dc722c	the record of every difference between this directory and the archived originals, with the diffs; not era material
 compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	
 compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	
 compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	
@@ -17,7 +17,7 @@ compil/case.mud	7005458/xcompi/case.ucr056	Mar 18  1980	489229fdec24
 compil/cback.mud	7005458/xcompi/cback.ucr017	Mar  1  1980	724bf7d92c1e	
 compil/cdrive.mud	7005458/xcompi/cdrive.ucr012	Apr  7  1980	e9a8dff1517e	era-derived, NOT byte-equal (99.9% of that file) -- see compil/CHANGES.md
 compil/chkdcl.mud	7005458/xcompi/chkdcl.ucr044	Aug 25  1980	80ecfae18a3f	
-compil/codgen.mud	7005458/xcompi/codgen.1	Oct 17  1980	d7559345e908	
+compil/codgen.mud	7005458/xcompi/codgen.1	Oct 17  1980	697050d68195	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/comcod.mud	2100099/mdl/comp/comcod.mud.45	Feb 20  1981	76b23931f798	
 compil/compdec.mud	7005458/xcompi/compde.ucr029	Jan 20  1981	4b2a1cb6598d	
 compil/comsub.mud	7005458/xcompi/comsub.ucr009	Mar  1  1980	811a76d5f90a	
