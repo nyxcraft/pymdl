@@ -7,8 +7,8 @@ and why each difference exists.
 
 | | count |
 | --- | --- |
-| `.mud` files BYTE-IDENTICAL to an archived original | **47** |
-| modified here, with the diff recorded below | **3** (`symana`, `cacs`, `newrep`) |
+| `.mud` files BYTE-IDENTICAL to an archived original | **46** |
+| modified here, with the diff recorded below | **4** (`symana`, `cacs`, `newrep`, `cdrive`) |
 | era source plus a package wrapper | **1** (`spcgen`) |
 | no era MDL original at all -- reconstructions | **5** |
 | **total** | **56** |
@@ -34,7 +34,7 @@ The tradeoff is deliberate: this directory is no longer a faithful transcript
 of the tapes, so the record of what changed has to be exact. That is what the
 rest of this file is.
 
-## The three modified files
+## The four modified files
 
 ### `symana.mud`
 
@@ -99,6 +99,34 @@ compares equal to nothing. The change spells that out -- "unlink nothing".
 -	<COND (<TYPE? .ADR AC> <RELREG .ADR .D>)
 +	<COND (<TYPE? .ADR AC> <RELREG .ADR <COND (<ASSIGNED? D> .D) (ELSE '<>)>>)
  	      (<TYPE? .ADR TEMP> <RETTMP .ADR>)
+```
+
+### `cdrive.mud`
+
+One change, against `7005458/xcompi/cdrive.ucr012`.
+
+**FCN declared SPECIAL in COMPILE-FUNCTION.** It binds `FCN` as an ordinary
+parameter, and `mapgen.mud` (five sites) and `comcod.mud` (two) read `.FCN`
+FREE -- `<TOTARGS .FCN>` -- across a package boundary. A free read finds an
+INTERPRETED caller's binding on the stack; it cannot find a COMPILED caller's,
+which is a local (ch5: a compiled FUNCTION's parameters are locals unless
+SPECIAL, and 14.7.2's SPECIAL-check exists to catch exactly this read). So the
+declaration is what the source always needed and never said.
+
+Nothing in the interpreted build depended on it, which is why it survived: the
+fault appears only when something COMPILES the compiler. `tools/pycomp_bootstrap.py`
+does, and this was the first thing it found -- installing pycomp's compiled
+COMPILE-FUNCTION alone is enough to break the compiler with
+`LVAL of unbound atom: FCN!-COMPDEC`, and this line is enough to fix it.
+
+```diff
+--- 7005458/xcompi/cdrive.ucr012
++++ compil/cdrive.mud
+@@ -194,1 +194,1 @@
+ <DEFINE COMPILE-FUNCTION (FCN NAME "OPTIONAL" (RNAME .NAME) "AUX" INAME (LOCAL-TAGS ())
+ 	(VP (())))
+-	#DECL ((LOCAL-TAGS) <SPECIAL LIST>)
++	#DECL ((LOCAL-TAGS) <SPECIAL LIST> (FCN) <SPECIAL ANY>)
 ```
 
 ### `newrep.mud`
@@ -233,7 +261,7 @@ so nothing FLOADs them. They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
-## The 47 unmodified files
+## The 46 unmodified files
 
 Each byte-identical to the named archived file. The tree is deliberately a mix
 -- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
@@ -247,7 +275,7 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | `bittst` | 7005458/xcompi/bittst.ucr009 | `bophac` | 7005401/compil/bophac.2 |
 | `buildl` | 7005458/xcompi/buildl.ucr019 | `carana` | 7005458/xcompi/carana.ucr337 |
 | `cargen` | 7005458/xcompi/cargen.ucr030 | `case` | 7005458/xcompi/case.ucr056 |
-| `cback` | 7005458/xcompi/cback.ucr017 | `cdrive` | 7005458/xcompi/cdrive.ucr012 |
+| `cback` | 7005458/xcompi/cback.ucr017 | | |
 | `chkdcl` | 7005458/xcompi/chkdcl.ucr044 | `codgen` | 7005458/xcompi/codgen.1 |
 | `comcod` | 2100099/mdl/comp/comcod.mud.45 | `compdec` | 7005458/xcompi/compde.ucr029 |
 | `comsub` | 7005458/xcompi/comsub.ucr009 | `comtem` | 7005458/xcompi/comtem.ubtb53 |
