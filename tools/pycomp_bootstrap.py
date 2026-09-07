@@ -22,7 +22,29 @@ whichever compiler function was miscompiled.
     python tools/pycomp_bootstrap.py           the whole compiler
     LIMIT=200 python tools/pycomp_bootstrap.py  first 200 functions only
 
-WHAT IT FOUND, FIRST RUN (2026-09-07), and it is exactly the kind of thing
+IT NOW HOLDS FOR THE WHOLE COMPILER (2026-09-07).  All 891 functions compiled
+by pycomp and installed over the interpreted ones, and the compiler that
+results emits EXACTLY what the interpreted one does -- and MDL 55's own word
+counts -- on all six cases:
+
+    ZQ 16   W1 19   W4 24   W5 42   D0 43   ZV3 58     all IDENTICAL
+
+Getting there took three blockers, each a single named function, and none of
+them findable any other way:
+
+    COMPILE-FUNCTION   FCN read free across packages, undeclared   source fix
+    PFORM              its <SPECIAL ACTIVATION> was not published  pycomp fix
+    DOREG              ARGUMENT EVALUATION ORDER                   pycomp fix
+
+The last is the one worth the whole exercise.  <PUT <SET SYM <1 .BST>>
+,CODE-SYM <SET COD <ABS <CODE-SYM .SYM>>>> compiled the THIRD argument's
+statement above the FIRST argument's <SET SYM>, so COD was computed from a SYM
+not yet set -- MDL's left-to-right evaluation order, reversed.  That is a
+silent wrong-answer bug in any form where an earlier argument has a side
+effect and a later one needs a hoisted statement, and nothing in the 891-
+function coverage number could see it: every one of those functions COMPILED.
+
+WHAT IT FOUND, FIRST RUN, and it is exactly the kind of thing
 coverage cannot see.  pycomp compiles all 891 and installs them in 19
 seconds -- and the resulting compiler does not work.  Bisected on the install
 prefix (160 fine, 180 not) and then to ONE function: cdrive's

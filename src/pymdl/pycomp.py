@@ -1568,7 +1568,38 @@ class _Gen:
                 else:
                     parts.append("(False, %s)" % self.expr(a, indent))
             return "_splice([%s])" % ", ".join(parts), None
-        args = [self.expr(a, indent) for a in rest]
+        # LEFT TO RIGHT, AND MADE TO STAY THAT WAY.  Compiling an argument
+        # EMITS its statements immediately, while its VALUE is a string spliced
+        # into the call line further down.  So an argument that needs a
+        # statement runs BEFORE an earlier argument whose value is still inline
+        # -- the evaluation order MDL guarantees, reversed.  varana's DOREG is
+        # the case that found it:
+        #
+        #   <PUT <SET SYM <1 .BST>> ,CODE-SYM <SET COD <ABS <CODE-SYM .SYM>>>>
+        #
+        # compiled the third argument's `L_COD = ...` above the first
+        # argument's <SET SYM>, so COD was computed from a SYM not yet set.
+        # Minimal:
+        #
+        #   <PROG ((S <>) (C 0)) #DECL ((S) <SPECIAL ANY> (C) FIX)
+        #     <VECTOR <SET S <1 .L>> "x" <SET C .S>> .C>
+        #
+        # answers 7 interpreted and raises TYPE-MISMATCH compiled.
+        #
+        # The rule: once ANY argument has emitted a statement, every argument
+        # BEFORE it must already have been evaluated.  We cannot know in
+        # advance which will, so force each non-trivial argument into a
+        # temporary as it is generated.  A constant, a local or an existing
+        # temporary is already a value and needs no temp -- that keeps the
+        # common shapes (a call on locals and constants) exactly as before.
+        args = []
+        for a in rest:
+            e = self.expr(a, indent)
+            if len(rest) > 1 and not _is_pure_ref(e):
+                t = self.name()
+                self.emit(indent, "%s = %s" % (t, e))
+                e = t
+            args.append(e)
         return "[%s]" % ", ".join(args), args
 
     # SUBRs that address a variable BY NAME through the interpreter's binding
@@ -1759,6 +1790,16 @@ def _pyname(mdl_name):
     """
     mdl_name = getattr(mdl_name, "name", mdl_name)
     return "".join(c if c.isalnum() else "_" for c in mdl_name)
+
+
+_PURE_REF = __import__("re").compile(r"^(?:K\[\d+\]|L_[A-Za-z0-9_]+|_t\d+|FALSE|UNASSIGNED|None)$")
+
+
+def _is_pure_ref(expr):
+    """Is this generated expression already a VALUE -- no side effect, no read
+    whose timing matters?  Constants, compiled locals and temporaries are; a
+    call, a _setfree or an _lvfree is not."""
+    return bool(_PURE_REF.match(expr.strip()))
 
 
 class _ArgSpec:
