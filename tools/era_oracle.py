@@ -163,6 +163,83 @@ CASES = [
     ),
 ]
 
+# SECOND BATCH.  The first found seven divergences of which only two were
+# engine defects, which is the argument for BREADTH over depth: the cheapest
+# way to find the next real bug is to compile something nobody has compiled
+# yet.  Collecting costs two seconds.
+CASES += [
+    # --- structure mutation and access, where the DECL drives the code ---
+    ("SB1", "<DEFINE SB1 (A) #DECL ((A) LIST) <NTH .A 2>>", "<SB1 (7 8 9)>"),
+    ("SB2", "<DEFINE SB2 (A) #DECL ((A) VECTOR) <PUT .A 1 5> .A>", "<SB2 [1 2]>"),
+    ("SB3", "<DEFINE SB3 (A) #DECL ((A) LIST) <PUTREST .A ()> .A>", "<SB3 (1 2)>"),
+    ("SB4", "<DEFINE SB4 (A) #DECL ((A) VECTOR) <SUBSTRUC .A 0 1>>", "<SB4 [1 2 3]>"),
+    ("SB5", "<DEFINE SB5 (A) #DECL ((A) LIST) <EMPTY? .A>>", "<SB5 ()>"),
+    ("SB6", "<DEFINE SB6 (A) #DECL ((A) LIST) <REST .A 2>>", "<SB6 (1 2 3)>"),
+    # BACK and TOP need a vector: a LIST is singly linked and MDL 55 itself
+    # refuses them ("BAD 1ST ARG TO BACK"), which is how these two were caught
+    ("SB7", "<DEFINE SB7 (A) #DECL ((A) VECTOR) <BACK <REST .A 2> 1>>", "<SB7 [1 2 3]>"),
+    ("SB8", "<DEFINE SB8 (A) #DECL ((A) VECTOR) <TOP <REST .A 2>>>", "<SB8 [1 2 3]>"),
+    # --- type operations ---
+    ("TY1", "<DEFINE TY1 (A) <TYPE .A>>", "<TY1 (1)>"),
+    ("TY2", "<DEFINE TY2 (A) <TYPE? .A LIST>>", "<TY2 (1)>"),
+    ("TY3", "<DEFINE TY3 (A) <PRIMTYPE .A>>", "<TY3 (1)>"),
+    ("TY4", "<DEFINE TY4 (N) #DECL ((N) FIX) <CHTYPE .N WORD>>", "<TY4 5>"),
+    ("TY5", "<DEFINE TY5 (A) <==? .A .A>>", "<TY5 (1)>"),
+    ("TY6", "<DEFINE TY6 (A B) <N==? .A .B>>", "<TY6 (1) (1)>"),
+    # --- numbers, including the FLOAT path and negative literals ---
+    ("NU1", "<DEFINE NU1 (N) #DECL ((N) FIX) <- .N>>", "<NU1 5>"),
+    ("NU2", "<DEFINE NU2 (N) #DECL ((N) FIX) </ .N 2>>", "<NU2 9>"),
+    ("NU3", "<DEFINE NU3 (N) #DECL ((N) FIX) <MOD .N 3>>", "<NU3 7>"),
+    ("NU4", "<DEFINE NU4 (N) #DECL ((N) FIX) <MIN .N 3>>", "<NU4 7>"),
+    ("NU5", "<DEFINE NU5 (N) #DECL ((N) FLOAT) <+ .N 1.0>>", "<NU5 2.0>"),
+    ("NU6", "<DEFINE NU6 (N) #DECL ((N) FIX) <FLOAT .N>>", "<NU6 2>"),
+    ("NU7", "<DEFINE NU7 (N) #DECL ((N) FIX) <G? .N 3>>", "<NU7 7>"),
+    ("NU8", "<DEFINE NU8 (N) #DECL ((N) FIX) <ABS .N>>", "<NU8 -7>"),
+    ("NU9", "<DEFINE NU9 (N) #DECL ((N) FIX) <+ .N -1>>", "<NU9 7>"),
+    # --- strings and characters ---
+    ("SG1", "<DEFINE SG1 (S) #DECL ((S) STRING) <LENGTH .S>>", '<SG1 "ABC">'),
+    ("SG2", "<DEFINE SG2 (S) #DECL ((S) STRING) <1 .S>>", '<SG2 "ABC">'),
+    ("SG3", '<DEFINE SG3 (S) #DECL ((S) STRING) <STRING .S "D">>', '<SG3 "ABC">'),
+    ("SG4", "<DEFINE SG4 (N) #DECL ((N) FIX) <ASCII .N>>", "<SG4 65>"),
+    ("SG5", "<DEFINE SG5 (C) #DECL ((C) CHARACTER) <ASCII .C>>", "<SG5 !\\A>"),
+    # --- vectors and uvectors ---
+    ("VE1", "<DEFINE VE1 (V) #DECL ((V) VECTOR) <LENGTH .V>>", "<VE1 [1 2 3]>"),
+    ("VE2", "<DEFINE VE2 (V) #DECL ((V) UVECTOR) <LENGTH .V>>", "<VE2 ![1 2 3!]>"),
+    ("VE3", "<DEFINE VE3 (N) #DECL ((N) FIX) <IVECTOR .N 0>>", "<VE3 3>"),
+    ("VE4", "<DEFINE VE4 (N) #DECL ((N) FIX) <ILIST .N 0>>", "<VE4 3>"),
+    ("VE5", "<DEFINE VE5 (N) #DECL ((N) FIX) <IUVECTOR .N 0>>", "<VE5 3>"),
+    # --- globals, recursion, and the reference vector ---
+    ("GL1", "<DEFINE GL1 () <SETG GLX 7> ,GLX>", "<GL1>"),
+    ("GL2", "<DEFINE GL2 () ,GLX>", "<GL2>"),
+    ("RE1", "<DEFINE RE1 (N) #DECL ((N) FIX) <COND (<0? .N> 0) (T <RE1 <- .N 1>>)>>", "<RE1 3>"),
+    (
+        "RE2",
+        "<DEFINE RE2 (N) #DECL ((N) FIX) <COND (<L? .N 2> 1) (T <* .N <RE2 <- .N 1>>>)>>",
+        "<RE2 4>",
+    ),
+    # --- argument forms the first batch did not reach ---
+    ("QU1", "<DEFINE QU1 ('A) <TYPE .A>>", "<QU1 <+ 1 2>>"),
+    ("QU2", '<DEFINE QU2 ("ARGS" A) <LENGTH .A>>', "<QU2 1 2 3>"),
+    ("QU3", '<DEFINE QU3 (A "OPTIONAL" (B 1) (C 2)) #DECL ((A) LIST) <+ .B .C>>', "<QU3 (1)>"),
+    ("QU4", '<DEFINE QU4 (A "AUX" B) #DECL ((A) LIST) <SET B .A> .B>', "<QU4 (1 2)>"),
+    # --- SPECIAL, which is the whole ch5 scoping question in one case ---
+    ("SP1", "<DEFINE SP1 (A) #DECL ((A) <SPECIAL LIST>) .A>", "<SP1 (1 2)>"),
+    ("SP2", "<DEFINE SP2 (A) #DECL ((A) <SPECIAL LIST>) <SET A (!.A)> .A>", "<SP2 (1 2)>"),
+    # --- nested and anonymous FUNCTIONs ---
+    ("NE1", "<DEFINE NE1 (A) #DECL ((A) LIST) <<FUNCTION (X) .X> .A>>", "<NE1 (1 2)>"),
+    ("NE2", "<DEFINE NE2 (A) #DECL ((A) LIST) <APPLY <FUNCTION (X) .X> .A>>", "<NE2 (1 2)>"),
+    # --- multi-list mapping and AGAIN ---
+    ("MP5", "<DEFINE MP5 (F G) #DECL ((F G) LIST) <MAPF ,LIST ,+ .F .G>>", "<MP5 (1 2) (3 4)>"),
+    (
+        "MP6",
+        "<DEFINE MP6 (N) #DECL ((N) FIX) <PROG () <COND (<0? .N> <RETURN 9>)> "
+        "<SET N <- .N 1>> <AGAIN>>>",
+        "<MP6 3>",
+    ),
+    # --- UNWIND, whose compiled protocol has its own gate test ---
+    ("UW1", "<DEFINE UW1 (N) #DECL ((N) FIX) <UNWIND <+ .N 1> <SETG UWX 1>>>", "<UW1 4>"),
+]
+
 CASE_BY_NAME = {c[0]: c for c in CASES}
 
 
@@ -330,6 +407,23 @@ def load_answers():
 def compare(names):
     import io
     import signal
+
+    # THE ORACLE HAS THE PEEPHOLE ON.  pcomp.load asks the operator "Peep Hole
+    # optimizer enabled?" through a bare <ERROR>, so there is no recorded
+    # default and era_compiler answers NO -- but ecomp.55save prints
+    # "Peephole 0% 14/14" on every compile, so the image these answers came
+    # from has it ENABLED.  Comparing word for word against it with the pass
+    # off is not a like-for-like comparison, and it costs four cases:
+    #
+    #     peephole off   40 of 47 identical    AR11 CT4 CT6 CT8 all short
+    #     peephole on    45 of 47 identical    all four close exactly
+    #
+    # It is NOT made the global default, because EC_RAW dies with it on --
+    # 0 of 14 samples, the hazard era_compiler's own comment predicted.  Set
+    # EC_PEEP=0 here to measure the other way.
+    os.environ.setdefault("EC_PEEP", "1")
+    if os.environ.get("EC_PEEP") in ("0", ""):
+        os.environ.pop("EC_PEEP", None)
 
     import era_compiler as EC
 

@@ -1788,13 +1788,18 @@ def load(root, verbose=True):
     # Answer no: comcod's ASSEM? reads .PEEP unguarded (unlike .CSOURCE beside
     # it, which it guards with ASSIGNED?), so it must be bound either way, and
     # a peephole pass can only rewrite correct code, never supply it.
-    ev("<SET PEEP!-PEEPH!-PACKAGE <>>")
+    # EC_PEEP=1 answers YES instead.  Which is right is not a matter of
+    # taste: ecomp.55save -- the byte oracle -- prints "Peephole 0% 14/14"
+    # on every compile, so the image we diff against HAS it enabled, and a
+    # word-level comparison against it has to match the configuration.
+    _peep = "T" if os.environ.get("EC_PEEP") else "<>"
+    ev("<SET PEEP!-PEEPH!-PACKAGE %s>" % _peep)
     # comcod's compiled ASSEM? reads bare .PEEP from its RVECTOR -- in raw
     # mode that atom is INITIAL's (in wrapped mode ICC's), NOT the
     # PEEPH-package one above; answer the operator's "no" on the atom the
     # reader actually resolves, or the peephole pass runs unbidden (the
     # 2PEEPH+3673 write in the circular-splice journal was exactly that)
-    ev("<SET PEEP <>>")
+    ev("<SET PEEP %s>" % _peep)
     # DEBUGSW must be UNASSIGNED, and in raw mode our staging leaves it
     # assigned.  compdec.mud's MESSAGE is
     #
