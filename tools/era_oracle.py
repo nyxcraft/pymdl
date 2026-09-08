@@ -240,6 +240,96 @@ CASES += [
     ("UW1", "<DEFINE UW1 (N) #DECL ((N) FIX) <UNWIND <+ .N 1> <SETG UWX 1>>>", "<UW1 4>"),
 ]
 
+# THIRD BATCH.  Batches one and two turned up eleven divergences between them;
+# grinding on the two that remain produced three rejected hypotheses in a row.
+# Breadth keeps paying and depth has stopped, so: associations, bit operations,
+# atom operations, the remaining predicates, conversions, FORM/EVAL/APPLY,
+# deeper nesting, TUPLE access, and the DECL shapes the first two never wrote.
+CASES += [
+    # --- associations (ch13), which nothing has compiled yet ---
+    ("AS1", "<DEFINE AS1 (A) #DECL ((A) LIST) <PUT .A FOO 1> <GET .A FOO>>", "<AS1 (1 2)>"),
+    ("AS2", "<DEFINE AS2 (A) #DECL ((A) LIST) <GET .A FOO>>", "<AS2 (1 2)>"),
+    ("AS3", "<DEFINE AS3 (A) #DECL ((A) LIST) <PUTPROP .A FOO 1> <GETPROP .A FOO>>", "<AS3 (1 2)>"),
+    # --- bit operations ---
+    ("BI1", "<DEFINE BI1 (N) #DECL ((N) FIX) <ANDB .N 1>>", "<BI1 7>"),
+    ("BI2", "<DEFINE BI2 (N) #DECL ((N) FIX) <ORB .N 8>>", "<BI2 7>"),
+    ("BI3", "<DEFINE BI3 (N) #DECL ((N) FIX) <XORB .N 1>>", "<BI3 7>"),
+    ("BI4", "<DEFINE BI4 (N) #DECL ((N) FIX) <LSH .N 1>>", "<BI4 7>"),
+    ("BI5", "<DEFINE BI5 (N) #DECL ((N) FIX) <ROT .N 1>>", "<BI5 7>"),
+    ("BI6", "<DEFINE BI6 (N) #DECL ((N) FIX) <LSH .N -1>>", "<BI6 8>"),
+    # --- atom and oblist operations ---
+    ("AT1", "<DEFINE AT1 (A) #DECL ((A) ATOM) <SPNAME .A>>", "<AT1 FOO>"),
+    ("AT2", "<DEFINE AT2 (A) #DECL ((A) ATOM) <PNAME .A>>", "<AT2 FOO>"),
+    ("AT3", "<DEFINE AT3 (A) #DECL ((A) ATOM) <OBLIST? .A>>", "<AT3 FOO>"),
+    ("AT4", "<DEFINE AT4 (A) #DECL ((A) ATOM) <GBOUND? .A>>", "<AT4 FOO>"),
+    # --- the remaining predicates ---
+    ("PD1", "<DEFINE PD1 (A) <STRUCTURED? .A>>", "<PD1 (1)>"),
+    ("PD2", "<DEFINE PD2 (A) <MONAD? .A>>", "<PD2 1>"),
+    ("PD3", "<DEFINE PD3 (A) #DECL ((A) LIST) <LEGAL? .A>>", "<PD3 (1)>"),
+    ("PD4", "<DEFINE PD4 (A) <APPLICABLE? .A>>", "<PD4 1>"),
+    ("PD5", "<DEFINE PD5 (A) #DECL ((A) FIX) <L? .A 3>>", "<PD5 1>"),
+    ("PD6", "<DEFINE PD6 (A) #DECL ((A) FIX) <G=? .A 3>>", "<PD6 1>"),
+    ("PD7", "<DEFINE PD7 (A) #DECL ((A) FIX) <1? .A>>", "<PD7 1>"),
+    # --- conversions ---
+    ("CV1", "<DEFINE CV1 (N) #DECL ((N) FLOAT) <FIX .N>>", "<CV1 2.7>"),
+    ("CV2", "<DEFINE CV2 (S) #DECL ((S) STRING) <UNPARSE .S>>", '<CV2 "AB">'),
+    ("CV3", "<DEFINE CV3 (A) #DECL ((A) LIST) <CHTYPE .A FORM>>", "<CV3 (1)>"),
+    # not VECTOR->TUPLE: their PRIMTYPEs differ and MDL 55 refuses it
+    # ("PRIMTYPES DIFFER CHTYPE VECTOR TUPLE"), which is how this was caught.
+    # FORM->LIST is the legal direction, both PRIMTYPE LIST.
+    ("CV4", "<DEFINE CV4 (A) #DECL ((A) FORM) <CHTYPE .A LIST>>", "<CV4 '<+ 1 2>>"),
+    # --- FORM, EVAL and APPLY ---
+    ("FO1", "<DEFINE FO1 (N) #DECL ((N) FIX) <FORM + .N 1>>", "<FO1 4>"),
+    ("FO2", "<DEFINE FO2 (N) #DECL ((N) FIX) <EVAL <FORM + .N 1>>>", "<FO2 4>"),
+    ("FO3", "<DEFINE FO3 (N) #DECL ((N) FIX) <APPLY ,+ .N 1>>", "<FO3 4>"),
+    ("FO4", "<DEFINE FO4 (N) #DECL ((N) FIX) <QUOTE .N>>", "<FO4 4>"),
+    # --- deeper nesting, where a generator has to recurse ---
+    (
+        "NS1",
+        "<DEFINE NS1 (F) #DECL ((F) LIST) <MAPF ,LIST <FUNCTION (X) "
+        "<MAPF ,LIST <FUNCTION (Y) .Y> .F>> .F>>",
+        "<NS1 (1 2)>",
+    ),
+    (
+        "NS2",
+        "<DEFINE NS2 (N) #DECL ((N) FIX) <COND (<AND <G? .N 1> <L? .N 9>> 1) "
+        "(<OR <0? .N> <1? .N>> 2) (T 3)>>",
+        "<NS2 5>",
+    ),
+    (
+        "NS3",
+        "<DEFINE NS3 (N) #DECL ((N) FIX) <PROG () <REPEAT () <COND (<0? .N> "
+        "<RETURN 1>)> <SET N <- .N 1>>> 9>>",
+        "<NS3 2>",
+    ),
+    ("NS4", "<DEFINE NS4 (N) #DECL ((N) FIX) <+ <* .N 2> <- .N 1> </ .N 1>>>", "<NS4 6>"),
+    (
+        "NS5",
+        "<DEFINE NS5 (A) #DECL ((A) LIST) <COND (<EMPTY? .A> ()) "
+        "(T <CONS <1 .A> <NS5 <REST .A>>>)>>",
+        "<NS5 (1 2)>",
+    ),
+    # --- TUPLE access, the shape AR7 only counted ---
+    ("TP1", '<DEFINE TP1 ("TUPLE" TU) <NTH .TU 1>>', "<TP1 7 8>"),
+    ("TP2", '<DEFINE TP2 ("TUPLE" TU) <REST .TU>>', "<TP2 7 8>"),
+    ("TP3", '<DEFINE TP3 (A "TUPLE" TU) #DECL ((A) FIX) <+ .A <LENGTH .TU>>>', "<TP3 1 7 8>"),
+    ("TP4", '<DEFINE TP4 ("TUPLE" TU) <EMPTY? .TU>>', "<TP4>"),
+    # --- DECL shapes the earlier batches never wrote ---
+    ("DL1", "<DEFINE DL1 (A) #DECL ((A) <OR LIST FALSE>) .A>", "<DL1 (1)>"),
+    ("DL2", "<DEFINE DL2 (A) #DECL ((A) <PRIMTYPE LIST>) <LENGTH .A>>", "<DL2 (1 2)>"),
+    ("DL3", "<DEFINE DL3 (A) #DECL ((A) <VECTOR FIX FIX>) <1 .A>>", "<DL3 [1 2]>"),
+    ("DL4", "<DEFINE DL4 (A) #DECL ((A) <LIST [2 FIX]>) <1 .A>>", "<DL4 (1 2)>"),
+    ("DL5", "<DEFINE DL5 (A) #DECL ((A) <UVECTOR [REST FIX]>) <LENGTH .A>>", "<DL5 ![1 2!]>"),
+    ("DL6", "<DEFINE DL6 (A) #DECL ((A) <SPECIAL FIX>) <+ .A 1>>", "<DL6 4>"),
+    ("DL7", "<DEFINE DL7 (A) #DECL ((A) FORM) <LENGTH .A>>", "<DL7 '<+ 1 2>>"),
+    ("DL8", "<DEFINE DL8 (A) #DECL ((A) <LIST [REST <OR FIX FALSE>]>) <1 .A>>", "<DL8 (1 2)>"),
+    ("DL9", "<DEFINE DL9 (A) #DECL ((A) ATOM (VALUE) ATOM) .A>", "<DL9 FOO>"),
+    # --- structure equality, the predicate just corrected ---
+    ("EQ1", "<DEFINE EQ1 (A B) <=? .A .B>>", "<EQ1 (1) (1)>"),
+    ("EQ2", "<DEFINE EQ2 (A B) <==? .A .B>>", "<EQ2 (1) (1)>"),
+    ("EQ3", "<DEFINE EQ3 () <=? ,EQX ,EQX>>", "<EQ3>"),
+]
+
 CASE_BY_NAME = {c[0]: c for c in CASES}
 
 
