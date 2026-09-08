@@ -742,6 +742,13 @@ _TYPMAK_CODE = {
     "CHARACTER": 3,
     "SUBR": 5,
     "FSUBR": 6,
+    # TUNBOU -- "TYPE GIVEN TO UNBOUND OR UNASSIGNED ATOM" (the census), and
+    # what MDL 55 answers for <CHTYPE <TYPE-C UNBOUND> FIX> (apsim, 2026-09-08).
+    # Missing here it was allocated 83, past NUMPRI, and coding.mud's
+    # TYPE-WORD then treated it as a NEWTYPE: PQUOTEd into the reference
+    # vector (PUSH TP,7(R)) where the era emits the absolute $TLOSE+7
+    # (PUSH TP,-77771).  Every "OPTIONAL" without a default reaches it.
+    "UNBOUND": 7,
     "TIME": 10,
     "LIST": 11,
     "FORM": 12,
@@ -761,6 +768,7 @@ _TYPMAK_CODE = {
     "ENVIRONMENT": 42,
     "ACTIVATION": 43,
     "ASOC": 44,
+    "TEMPLATE": 49,  # MDL 55 (apsim, 2026-09-08); ours was allocating 84
     "WORD": 56,
     "RSUBR": 57,
     "CODE": 58,
