@@ -675,6 +675,289 @@ def _generated():
 CASES += _generated()
 
 
+# EVERY TYPED SUBR.  subrty.mud's SUBR-DATA is the compiler's own list of the
+# SUBRs it knows how to call -- name, arity, result type -- so "hit every valid
+# target" means one compiled call per entry.  These are COMPILE-ONLY (no call):
+# many are IO or process control, and the point is the emitted words, not the
+# effect.  Embedded as a literal rather than parsed at import so the corpus is
+# stable even if subrty.mud is ever swapped.  Arity: n exact, lo of a range,
+# -1 for ANY (given two).  Names GK1..GKn; the SUBR is in the definition.
+_SUBR_DATA = [
+    ("*", -1),
+    ("+", -1),
+    ("-", -1),
+    ("/", -1),
+    ("0?", 1),
+    ("1?", 1),
+    ("1STEP", 1),
+    ("==?", 2),
+    ("=?", 2),
+    ("ABS", 1),
+    ("ACCESS", 2),
+    ("ALLTYPES", 0),
+    ("ANDB", -1),
+    ("APPLY", -1),
+    ("APPLYTYPE", 1),
+    ("ARGS", 1),
+    ("ASCII", 1),
+    ("ASSIGNED?", 1),
+    ("ASSOCIATIONS", 0),
+    ("AT", 1),
+    ("ATAN", 1),
+    ("ATOM", 1),
+    ("AVALUE", 1),
+    ("BACK", 1),
+    ("BITS", 1),
+    ("BLOAT", 0),
+    ("BLOCK", 1),
+    ("BOUND?", 1),
+    ("BREAK-SEQ", 2),
+    ("CHANLIST", 0),
+    ("CHANNEL", 0),
+    ("CHTYPE", 2),
+    ("CHUTYPE", 2),
+    ("CLOSE", 1),
+    ("CONS", 2),
+    ("COS", 1),
+    ("DISABLE", 1),
+    ("DISPLAY", 2),
+    ("ECHOPAIR", 2),
+    ("EMPTY?", 1),
+    ("ENABLE", 1),
+    ("ENDBLOCK", 0),
+    ("EQVB", -1),
+    ("ERASE", 1),
+    ("ERRET", 0),
+    ("ERRORS", 0),
+    ("EVAL", 1),
+    ("EVALTYPE", 1),
+    ("EVENT", 1),
+    ("EXP", 1),
+    ("FIX", 1),
+    ("FLATSIZE", 3),
+    ("FLOAD", 0),
+    ("FLOAT", 1),
+    ("FORM", -1),
+    ("FRAME", 0),
+    ("FREE", 1),
+    ("FREE-RUN", 1),
+    ("FUNCT", 1),
+    ("G=?", 2),
+    ("G?", 2),
+    ("GASSIGNED?", 1),
+    ("GC", 0),
+    ("GET", 2),
+    ("GETBITS", 2),
+    ("GETL", 2),
+    ("GETPROP", 2),
+    ("GLOC", 1),
+    ("GO", 1),
+    ("GROW", 3),
+    ("GUNASSIGN", 1),
+    ("GVAL", 1),
+    ("HANDLER", 2),
+    ("IFORM", 1),
+    ("ILIST", 1),
+    ("IMAGE", 1),
+    ("IN", 1),
+    ("INDICATOR", 1),
+    ("INSERT", 2),
+    ("INT-LEVEL", 0),
+    ("INTERRUPT", -1),
+    ("INTERRUPTS", 0),
+    ("ISTRING", 1),
+    ("ITEM", 1),
+    ("ITUPLE", 1),
+    ("IUVECTOR", 1),
+    ("IVECTOR", 1),
+    ("L=?", 2),
+    ("L?", 2),
+    ("LEGAL?", 1),
+    ("LENGTH", 1),
+    ("LINK", 2),
+    ("LIST", -1),
+    ("LISTEN", -1),
+    ("LLOC", 1),
+    ("LOAD", 1),
+    ("LOG", 1),
+    ("LOGOUT", 0),
+    ("LOOKUP", 2),
+    ("LVAL", 1),
+    ("MAIN", 0),
+    ("MAPF", -1),
+    ("MAPR", -1),
+    ("MAX", -1),
+    ("ME", 0),
+    ("MEMBER", 2),
+    ("MEMQ", 2),
+    ("MIN", -1),
+    ("MOBLIST", 0),
+    ("MOD", 2),
+    ("MONAD?", 1),
+    ("N==?", 2),
+    ("N=?", 2),
+    ("NETACC", 1),
+    ("NETS", 1),
+    ("NETSTATE", 1),
+    ("NEWTYPE", 2),
+    ("NEXT", 1),
+    ("NEXTCHR", 1),
+    ("NOT", 1),
+    ("NTH", 1),
+    ("OBLIST?", 1),
+    ("OFF", 1),
+    ("ON", 3),
+    ("OPEN", 0),
+    ("ORB", -1),
+    ("PARSE", 0),
+    ("PNAME", 1),
+    ("PRIMTYPE", 1),
+    ("PRIN1", 1),
+    ("PRINC", 1),
+    ("PRINT", 1),
+    ("PRINTB", 2),
+    ("PRINTTYPE", 1),
+    ("PROCESS", 1),
+    ("PUT", 2),
+    ("PUTBITS", 2),
+    ("PUTPROP", 2),
+    ("PUTREST", 2),
+    ("QUIT", 0),
+    ("QUITTER", 2),
+    ("RANDOM", 0),
+    ("READ", 0),
+    ("READB", 2),
+    ("READCHR", 1),
+    ("REMOVE", 1),
+    ("RENAME", 1),
+    ("RESET", 1),
+    ("REST", 1),
+    ("RESTORE", 1),
+    ("RESUME", 1),
+    ("RESUMER", 0),
+    ("RETRY", 0),
+    ("RETURN", 1),
+    ("ROOT", 0),
+    ("RSUBR", 1),
+    ("SAVE", 0),
+    ("SET", 2),
+    ("SETG", 2),
+    ("SETLOC", 2),
+    ("SIN", 1),
+    ("SNAME", 0),
+    ("SORT", -1),
+    ("SQRT", 1),
+    ("STATE", 1),
+    ("STORE", 1),
+    ("STRCOMP", 2),
+    ("STRING", -1),
+    ("STRUCTURED?", 1),
+    ("SUBSTRUC", -1),
+    ("SUICIDE", 1),
+    ("TAG", 1),
+    ("TERPRI", 1),
+    ("TIME", -1),
+    ("TOP", 1),
+    ("TTYECHO", 2),
+    ("TUPLE", -1),
+    ("TYI", 0),
+    ("TYPE", 1),
+    ("TYPE?", -1),
+    ("TYPEPRIM", 1),
+    ("UNASSIGN", 1),
+    ("UNPARSE", 2),
+    ("UTYPE", 1),
+    ("UVECTOR", -1),
+    ("VALRET", 1),
+    ("VALUE", 1),
+    ("VECTOR", -1),
+    ("XORB", -1),
+]
+
+
+# WHAT MDL 55 DOES WITH THE DEGENERATE ONES (2026-09-08).  A two-argument call
+# to a SUBR whose arity is ANY is the minimum shape, and for a few it is
+# degenerate enough to break the ERA'S OWN COMPILER rather than be refused:
+#
+#   GK102 <MAPF .A0 .A1>   *ERROR* NTH-REST-PUT-OUT-OF-RANGE inside MAPFR-GEN
+#   GK103 <MAPR .A0 .A1>   the same -- a MAPF with no structure at all
+#   GK180 <TYPE? .A0 .A1>  *ERROR* OUT-OF-BOUNDS PUTREST -- a non-constant TYPE
+#
+# Those are internal errors in ecomp.55save, not diagnostics: MDL 55 drops
+# to a listener mid-compile.  Kept as ERROR rows; they say something true
+# about the era.  Cleanly REFUSED, by contrast, and also kept:
+#
+#   GK69  <GO .A0>      BAD ARG TO GO (needs a literal tag)
+#   GK154 <RETURN .A0>  NOT IN PROG/REPEAT
+#   GK172 <TAG .A0>     NOT IN PROG/REPEAT
+#
+# and GX1, a legal GO/TAG inside a PROG, gets "WARNING GO/TAG NOT REALLY
+# SUPPORTED" then "UNDEFINED LABEL" -- the MDL 55 compiler does not do GO.
+
+
+def _generated_subrs():
+    out = []
+    for i, (nm, ar) in enumerate(_SUBR_DATA, 1):
+        n = 2 if ar < 0 else ar
+        args = " ".join("A%d" % k for k in range(n))
+        call = " ".join(".A%d" % k for k in range(n))
+        out.append(
+            (
+                "GK%d" % i,
+                "<DEFINE GK%d (%s) <%s%s>>" % (i, args, nm, (" " + call) if call else ""),
+                None,
+            )
+        )
+    return out
+
+
+CASES += _generated_subrs()
+
+# THE CONTEXT-ONLY CONSTRUCTS a SUBR list cannot reach: things that need a
+# PROG around them, a FRAME, a BITS object, or an explicit form of something
+# usually written as .X / ,X.  These get real calls, so the answer is checked.
+CASES += [
+    (
+        "GX1",
+        "<DEFINE GX1 (N) #DECL ((N) FIX) <PROG () <COND (<0? .N> <GO L1>)> <SET N 5> <TAG L1> .N>>",
+        "<GX1 0>",
+    ),
+    (
+        "GX2",
+        "<DEFINE GX2 (N) #DECL ((N) FIX) <REPEAT () <COND (<G? .N 3> <RETURN .N>)> "
+        "<SET N <+ .N 1>> <AGAIN>>>",
+        "<GX2 0>",
+    ),
+    ("GX3", "<DEFINE GX3 (A) #DECL ((A) LIST) <LENGTH? .A 2>>", "<GX3 (1 2 3)>"),
+    ("GX4", "<DEFINE GX4 (A) #DECL ((A) LIST) <LENGTH? .A 5>>", "<GX4 (1 2 3)>"),
+    ("GX5", "<DEFINE GX5 (A) <ASSIGNED? A>>", "<GX5 1>"),
+    ("GX6", "<DEFINE GX6 () <GVAL GLX>>", "<GX6>"),
+    ("GX7", "<DEFINE GX7 (A) <LVAL A>>", "<GX7 4>"),
+    ("GX8", "<DEFINE GX8 (W) #DECL ((W) FIX) <GETBITS .W <BITS 3 0>>>", "<GX8 13>"),
+    ("GX9", "<DEFINE GX9 (W) #DECL ((W) FIX) <PUTBITS .W <BITS 3 0> 1>>", "<GX9 8>"),
+    ("GX10", "<DEFINE GX10 () <BITS 3 2>>", "<GX10>"),
+    ("GX11", "<DEFINE GX11 (A B) #DECL ((A B) FIX) <EQVB .A .B>>", "<GX11 5 3>"),
+    ("GX12", "<DEFINE GX12 (A) #DECL ((A) LIST) <FLATSIZE .A 100>>", "<GX12 (1 2)>"),
+    ("GX13", "<DEFINE GX13 (A B) <N=? .A .B>>", "<GX13 (1) (2)>"),
+    # 10.3.5: <STACKFORM function arg pred>, three arguments -- the era said
+    # "TOO MANY ARGS" to four, and "STACKFORM IS HAZARDOUS TO YOUR CODE"
+    ("GX14", "<DEFINE GX14 (A) #DECL ((A) LIST) <STACKFORM + <1 .A> <NOT <EMPTY? .A>>>>", None),
+    # NEXT walks ASSOCIATIONS (13.4), not lists: the era said "BAD ARGUMENT TO
+    # NEXT" for a LIST.  Compile-only, so an empty association chain is fine.
+    ("GX15", "<DEFINE GX15 () <NEXT <ASSOCIATIONS>>>", None),
+    ("GX16", "<DEFINE GX16 (A) #DECL ((A) FIX) <TUPLE .A 2>>", None),
+    ("GX17", "<DEFINE GX17 (A) #DECL ((A) FIX) <ITUPLE .A 0>>", None),
+    ("GX18", "<DEFINE GX18 (A) <TYPEPRIM <TYPE .A>>>", "<GX18 (1)>"),
+    ("GX19", "<DEFINE GX19 (S) #DECL ((S) STRING) <PARSE .S>>", '<GX19 "7">'),
+    ("GX20", "<DEFINE GX20 (A) <GASSIGNED? A>>", "<GX20 1>"),
+    ("GX21", "<DEFINE GX21 (A) #DECL ((A) FIX) <RANDOM .A>>", None),
+    ("GX22", "<DEFINE GX22 (A) #DECL ((A) FLOAT) <SQRT .A>>", "<GX22 4.0>"),
+    ("GX23", '<DEFINE GX23 (A) #DECL ((A) STRING) <STRCOMP .A "B">>', '<GX23 "A">'),
+    ("GX24", "<DEFINE GX24 (A) #DECL ((A) LIST) <PRINC .A>>", None),
+    ("GX25", "<DEFINE GX25 (A) #DECL ((A) LIST) <PRIN1 .A> <TERPRI>>", None),
+]
+
+
 def _unbalanced(src):
     """<> depth of a definition, ignoring strings and !\\c character literals.
 
@@ -785,6 +1068,11 @@ def _session(cases, out_rows, log):
                 done.append(name)
                 continue
             txt = step("<PRIN1 <1 ,%s>>" % name, 300)
+            if "#CODE" not in txt or "!" not in txt.split("#CODE", 1)[-1]:
+                # GAS3 compiled clean and its print came back as three bytes: a
+                # transient short read.  One more sentinel round-trip gets the
+                # rest; without it the row is lost for nothing.
+                txt += step("<PRIN1 <1 ,%s>>" % name, 300)
             # the printer WRAPS, and it will wrap between the closing "!" and "]" --
             # MP1 (48 words) came back ending "262146! ]" and a regex wanting
             # them adjacent rejected a perfectly good vector as NO CODE VECTOR
