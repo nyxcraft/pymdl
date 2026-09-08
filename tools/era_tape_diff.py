@@ -297,7 +297,10 @@ def main():
     from pymdl import eval as _ev
     from pymdl.reader import Reader
 
-    root = "/tmp/pymdl-tape-diff-raw" if a.raw else "/tmp/pymdl-tape-diff"
+    # durable and overridable, so a baseline worktree and the tree can be
+    # measured side by side without staging over each other
+    base = os.environ.get("PYMDL_TAPE_DIFF_ROOT", os.path.expanduser("~/scratch/pymdl/tape-diff"))
+    root = base + "-raw" if a.raw else base
     EC.stage(root)
     if a.raw:
         # THE CEILING RUN.  MIT's compiled compiler, compiling MIT's source,

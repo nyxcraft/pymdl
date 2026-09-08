@@ -19,9 +19,11 @@ import time
 sys.path.append(os.path.expanduser("~/mdl/tools"))
 import ask
 
-R = "/tmp/pymdl-era-root"
+R = os.environ.get("PYMDL_ERA_ROOT", os.path.expanduser("~/scratch/pymdl/era-root"))
 APSIM = os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim")
-SC = "/tmp/claude-1000/-home-su-nkisseberth-pymdl/dafab07c-2a4f-4ad5-8a2f-bca36415f965/scratchpad"
+# durable: the session scratchpad gets reset mid-run
+SC = os.path.expanduser("~/scratch/pymdl")
+os.makedirs(SC, exist_ok=True)
 T0 = time.time()
 
 ZQ = "<DEFINE ZQ (SLOTS) #DECL ((SLOTS) LIST) <SET SLOTS (!.SLOTS)> .SLOTS>"

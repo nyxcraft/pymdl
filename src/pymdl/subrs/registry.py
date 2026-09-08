@@ -150,7 +150,7 @@ def register_all(interp, core_only: bool = False) -> None:
         interp.gvals[(name, None)] = obj  # builtins live in the default oblist
 
 
-def register_era_shims(interp) -> None:
+def register_era_shims(interp, names=None) -> None:
     """Give *interp* the DSKDATE family (_ERA_SHIMS), which register_all
     withholds because it is TAA's, not MDL's -- see the note there.
 
@@ -159,7 +159,7 @@ def register_era_shims(interp) -> None:
     it.  Adding it is a deliberate act with a consequence -- an assigned GVAL
     shadows a same-named forward-referenced label in ASSEM -- so it is spelled
     out rather than defaulted."""
-    for name in _ERA_SHIMS:
+    for name in names if names is not None else _ERA_SHIMS:
         obj = REGISTRY.get(name)
         if obj is not None:
             interp.gvals[(name, None)] = obj

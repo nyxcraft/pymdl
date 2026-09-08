@@ -1149,9 +1149,23 @@ def load(root, verbose=True):
     # forward-referenced label in ASSEM.  The driver that loads the library is
     # the right place to supply the library's substrate, which is where the
     # era got it too (TAA;TELLB / LIBMUD, alongside the packages).
+    #
+    # Only the two INTERNAL substrates, though, not DSKDATE itself.  Measured
+    # 2026-09-08: ecomp.55save has no DSKDATE (<GASSIGNED? DSKDATE> is false)
+    # and compiles a call to it as an external MCALL by name, 12 words
+    # (era_oracle case DT1).  With DSKDATE assigned here as a pymdl SUBR,
+    # coding.mud took the SUBR path and ATOSQ had no era label to answer, so
+    # every function calling it -- mdllib's DATE, RTIME:SEC, FIX-DATE, ITIME
+    # -- died STORAGE-TYPES-DIFFER on <CHTYPE #FALSE MUDREF>.
+    #
+    # EXCEPT under EC_SOURCE, where DATIME itself is interpreted from
+    # mdllib source and its DATE/RTIME call <DSKDATE> outright: that build
+    # needs the library's substrate the way the era's TELLB supplied it, or
+    # the "Job done in:" printout dies UNBOUND DSKDATE on every compile
+    # (the gate's from-source configuration, 0/14, measured).
     from pymdl.subrs.registry import register_era_shims
 
-    register_era_shims(ip)
+    register_era_shims(ip, names=None if os.environ.get("EC_SOURCE") else ("IDSKDATE", "TDSKDATE"))
     # This SESSION is the compiler.  Under the PYMDL_PYCOMPILE_ALL harness the
     # DEFINE hook would compile the era compiler's own source-staged FUNCTIONs
     # -- and every function fed to it -- before the compiler under test ever

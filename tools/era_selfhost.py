@@ -8,6 +8,33 @@ the answer is a number that moves when the ENGINE gets better -- unlike
 
     PYTHONPATH=src python3 tools/era_selfhost.py [MODULE ...]
     MODS="symana cacs" BUDGET=3600 PYTHONPATH=src python3 tools/era_selfhost.py
+    TREE=mdllib VERBOSE=1 PYTHONPATH=src python3 tools/era_selfhost.py
+
+THE OTHER TREES (2026-09-08).  TREE=mdllib | mudbug | mprog | . measures the
+library, the debugger, the small programs and the loose files the same way.
+compil's modules ARE the image; any other tree's file is FLOADed into a fresh
+image first (REDEFINE on -- the image already holds some of those packages as
+era binaries), its DEFINEs are taken, and then everything the image had under
+those names is PUT BACK: the compiler must keep running on ITS OWN runtime.
+datime.mud redefines the RTIME that formats "Job done in:", and with the
+interpreted one installed every compile after the load died UNBOUND DSKDATE
+inside the printout.  MDL 55 does exactly the same when DATE is redefined
+under it (eraprobe, measured).  A file's FUNCTION is installed only while it
+is being compiled; a name the image RUNS on (DATE, RTIME) is compiled under an
+alias, NAME-SELFHOST, so the printout keeps its own -- same code, only the
+RSUBR's name atom differs, and the count is what is kept.  _stage_tree puts
+our mdllib SOURCES where <USE> looks (the staged mdllib holds era fbins only),
+the tree's own sources, and the binaries those sources FLOAD by ITS name,
+from the archive (PYMDL_ERA_CORPUS) since the vendored corpus holds only what
+the compiler loads.  VERBOSE=1 names each function that did not compile.
+
+    mprog   20/21   (itime, lsrtns, dow, now, datime: one name not in image)
+
+The first two things it found were not the harness's: mdllib's DATE and
+friends died STORAGE-TYPES-DIFFER because the compiler image assigned a
+DSKDATE the era never had (era_compiler.load, fixed -- MDL 55 compiles the
+call as an external MCALL, era_oracle DT1), and CUP+ would not compile because
+spcgen.mud was the 1977 SPEC-GEN, not the 55-era tape's (compil/CHANGES.md).
 
 THE MODEL MATTERS MORE THAN THE HARNESS, and getting it wrong is worth 44
 points.  FILE-COMPILE reads an input file, compiles the FUNCTIONs it collects,
@@ -20,6 +47,14 @@ image.  Measured both ways on the same tree:
 
     403/892 = 45.2%   leaving each RSUBR installed
     776/892 = 87.0%   putting the interpreted FUNCTION back after each compile
+
+RE-MEASURED 2026-09-08, all 56 modules, SECONDS=300, in a fresh image per
+file: 890/894 = 99.6%, and the four that did not are the harness, not the
+compiler -- three names that are not loaded as a FUNCTION and one 300-second
+timeout (wofch), so on DEFECTS it is 890/890.  Identical module for module on
+the tree before that day's two codegen fixes (bitsgen's ZERQ, codgen's FUDGE
+marking), which is as it should be: those change the WORDS, not whether a
+function compiles, and the instrument for words is era_tape_diff.py.
 
 So each compile here is followed by restoring the FUNCTION, and the image is
 fresh per FILE, which is the era's own unit of work.
@@ -2969,7 +3004,9 @@ from pymdl.reader import Reader
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CDIR = os.path.join(ROOT, "src", "pymdl", "mdl", "compil")
-STAGE = "/tmp/pymdl-selfhost"
+# durable, and overridable so two measurements (a baseline worktree and the
+# tree) can run side by side without staging over each other
+STAGE = os.environ.get("PYMDL_SELFHOST_STAGE", os.path.expanduser("~/scratch/pymdl/selfhost-stage"))
 
 
 def _defined_names(text):
@@ -3034,20 +3071,78 @@ def _atom_of(ip, nm, mod=None):
     return first_fn if first_fn is not None else fallback
 
 
+# Binaries the library and debugger SOURCES FLOAD by ITS name, none of which
+# the compiler's own staging needs: (archive-relative source, staged path).
+# subrad and atosq are deliberately absent -- pymdl serves HACK-NAME natively
+# and era_compiler stages its own ATOSQ; see the notes there.
+_TREE_BINARIES = (
+    ("7005458/muddle/rglocs.nbin", "muddle/rglocs.nbin"),
+    ("7005458/muddle/hasher.nbin", "muddle/hasher.nbin"),
+    ("7005458/muddle/rand.nbin", "muddle/rand.nbin"),
+    ("7005458/muddle/rotate.nbin", "muddle/rotate.nbin"),
+    ("7005458/muddle/loc.nbin", "btb/loc.nbin"),
+    ("7005458/mudbug/unpure.nbin", "mudbug/unpure.nbin"),
+    ("7005401/clr/nbyter.nbin", "clr/nbyter.nbin"),
+    ("100332/compil/byter.nbin.1", "clr/byter.nbin"),
+    ("9004499/compil/reput.nbin.1", "muddle/reput.nbin"),
+)
+
+
+def _stage_tree(root, tree):
+    """What a non-compil tree needs on top of the compiler's own staging: our
+    mdllib SOURCES where <USE> looks (the staged mdllib holds era fbins only),
+    the tree's own sources, and the binaries those sources FLOAD."""
+    import shutil
+
+    mdl = os.path.normpath(os.path.join(CDIR, ".."))
+    for sub in {"mdllib", tree}:
+        d = os.path.join(mdl, sub)
+        if not os.path.isdir(d):
+            continue
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+        for f in os.listdir(d):
+            if f.endswith(".mud"):
+                shutil.copy(os.path.join(d, f), os.path.join(root, sub, f))
+                # a sibling's <USE> looks in mdllib (matxgp USEs MAT, a loose
+                # file), so the tree's sources are findable there as well
+                if sub != "mdllib":
+                    shutil.copy(os.path.join(d, f), os.path.join(root, "mdllib", f))
+    # the vendored corpus (tests/data/era/mdl) holds only what the COMPILER
+    # loads; these live in the archive proper, PYMDL_ERA_CORPUS or its default
+    archive = os.environ.get("PYMDL_ERA_CORPUS", os.path.expanduser("~/mdl-1971-1987/mdl"))
+    for src, dest in _TREE_BINARIES:
+        s = os.path.join(archive, src)
+        if not os.path.isfile(s):
+            s = os.path.join(EC.CORPUS, src)
+        if os.path.isfile(s):
+            os.makedirs(os.path.dirname(os.path.join(root, dest)), exist_ok=True)
+            shutil.copy(s, os.path.join(root, dest))
+
+
 def main():
     signal.signal(signal.SIGALRM, EC._alarm)
+    # TREE=compil (default) | mdllib | mudbug | mprog | . -- which of
+    # src/pymdl/mdl's trees to measure.  compil's modules ARE the image; any
+    # other tree's file has to be FLOADed into a fresh image first, with
+    # REDEFINE on because the image already holds some of those packages as
+    # era binaries (CODING, OP, ...), and what gets measured is then the
+    # compiler compiling OUR source of them.
+    tree = os.environ.get("TREE", "compil")
+    tdir = CDIR if tree == "compil" else os.path.normpath(os.path.join(CDIR, "..", tree))
     mods = sys.argv[1:] or os.environ.get("MODS", "").split()
     if not mods:
-        mods = sorted(f[:-4] for f in os.listdir(CDIR) if f.endswith(".mud"))
+        mods = sorted(f[:-4] for f in os.listdir(tdir) if f.endswith(".mud"))
     budget = float(os.environ.get("BUDGET", "30000"))
     per_fn = int(os.environ.get("SECONDS", "150"))
     EC.stage(STAGE)
+    if tree != "compil":
+        _stage_tree(STAGE, tree)
     tot = ok = 0
     buckets = collections.Counter()
     rows = []
     t0 = time.time()
     for mod in mods:
-        path = os.path.join(CDIR, mod + ".mud")
+        path = os.path.join(tdir, mod + ".mud")
         if not os.path.isfile(path):
             print("%-9s no source" % mod, flush=True)
             continue
@@ -3059,18 +3154,66 @@ def main():
         except Exception as exc:
             print("%-9s LOAD FAILED %s" % (mod, str(exc)[:50]), flush=True)
             continue
+        # FILE-COMPILE's model again, for a file that is NOT part of the
+        # image: FLOAD it, take its FUNCTIONs, and then put back whatever the
+        # image had under those names BEFORE the load.  The compiler must
+        # keep running on ITS OWN runtime -- datime.mud redefines the RTIME
+        # that formats "Job done in:", and with the interpreted one installed
+        # every compile after the load died UNBOUND DSKDATE in the printout,
+        # not in the compiler.  Each FUNCTION is installed only while it is
+        # being compiled.
+        loaded = {}
+        if tree != "compil":
+            pre = dict(ip.gvals)
+            ip.out = io.StringIO()
+            try:
+                signal.alarm(per_fn)
+                _ev.evaluate(ip, Reader("<SET REDEFINE T>", ip).read())
+                _ev.evaluate(ip, Reader('<FLOAD "%s">' % path, ip).read())
+                signal.alarm(0)
+            except Exception as exc:
+                signal.alarm(0)
+                print("%-9s FLOAD FAILED %s" % (mod, str(exc)[:60]), flush=True)
+                buckets["file did not FLOAD"] += len(names)
+                tot += len(names)
+                rows.append((mod, 0, len(names)))
+                continue
+            for nm in names:
+                a = _atom_of(ip, nm, mod)
+                if a is not None:
+                    loaded[nm] = (a, ip.gvals.get((nm, a.oblist)))
+            for key, val in list(ip.gvals.items()):
+                if key in pre and pre[key] is not val:
+                    ip.gvals[key] = pre[key]
         m_ok = m_tot = 0
         for nm in names:
             if time.time() - t0 > budget:
                 break
-            a = _atom_of(ip, nm, mod)
+            a = loaded[nm][0] if nm in loaded else _atom_of(ip, nm, mod)
             if a is None:
                 buckets["not in image"] += 1
                 m_tot += 1
                 continue
             key = (nm, a.oblist)
-            original = ip.gvals.get(key)
-            if getattr(original, "type_name", None) != "FUNCTION":
+            original = ip.gvals.get(key)  # what the image runs on; restored after
+            if nm in loaded and key in pre:
+                # the image RUNS on this name (datime's DATE and RTIME format
+                # "Job done in:"), so compiling the file's version under it
+                # kills the compile from inside the printout -- MDL 55 does
+                # exactly the same when DATE is redefined.  Compile it under
+                # an alias on the same oblist; the code is the same, only the
+                # RSUBR's name atom differs, and the count is what is kept.
+                from pymdl.reader import _intern
+
+                ob = next(o for o in ip.oblists.values() if o.table.get(nm) is a)
+                a = _intern(ob, nm + "-SELFHOST")
+                key = (a.name, a.oblist)
+                original = None
+                buckets["compiled under an alias (the image runs on the name)"] += 0
+            if nm in loaded:
+                ip.gvals[key] = loaded[nm][1]  # the file's FUNCTION, to compile
+            if getattr(ip.gvals.get(key), "type_name", None) != "FUNCTION":
+                ip.gvals[key] = original
                 buckets["not loaded as a FUNCTION"] += 1
                 m_tot += 1
                 continue
@@ -3102,10 +3245,16 @@ def main():
                         else "declined, said nothing"
                     )
                     buckets["compiler declined: " + why] += 1
+                    if os.environ.get("VERBOSE"):
+                        print("    %-24s declined: %s" % (nm, why), flush=True)
             except Exception as exc:
                 signal.alarm(0)
                 good = False
                 full = str(exc)
+                if os.environ.get("VERBOSE"):
+                    print(
+                        "    %-24s RAISED %s: %s" % (nm, type(exc).__name__, full[:70]), flush=True
+                    )
                 buckets[
                     "FRETOP"
                     if "marshal heap exhausted" in full
@@ -3114,7 +3263,10 @@ def main():
             finally:
                 # FILE-COMPILE writes the RSUBR OUT; the compiler keeps its own
                 # interpreted definition.  This restore IS the model.
-                ip.gvals[key] = original
+                if original is None:
+                    ip.gvals.pop(key, None)
+                else:
+                    ip.gvals[key] = original
             m_tot += 1
             m_ok += good
         tot += m_tot

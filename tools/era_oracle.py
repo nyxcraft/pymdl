@@ -1068,6 +1068,231 @@ CASES += [
     ("SP18", "<DEFINE SP18 (A) #DECL ((A) <SPECIAL <LIST FIX>>) <SET A (!.A)> .A>", "<SP18 (1 2)>"),
 ]
 
+# A call to a name MDL 55 does not have.  DSKDATE is TAA's (TELL's), not MDL's:
+# unassigned in a bare MDL 55, and mdllib's datime.mud calls it anyway.  The
+# era compiles the call as an external MCALL by name (11 instructions; the
+# RSUBR then dies UNBOUND-VARIABLE DSKDATE when run).  Ours died COMPILING it:
+# the compiler image had DSKDATE assigned as a pymdl SUBR, so coding.mud took
+# the SUBR path and ATOSQ had no era label to give -- STORAGE-TYPES-DIFFER on
+# <CHTYPE #FALSE MUDREF>.  No call: the answer would be an error either way.
+CASES += [
+    ("DT1", "<DEFINE DT1 () <CHTYPE <DSKDATE> WORD>>", None),
+    ("DT2", "<DEFINE DT2 (X) #DECL ((X) FIX) <NOSUCHSUBR .X 1>>", None),
+    # ...but NOT inside a PROG binding's init: MDL 55 evaluates that at
+    # compile time and dies UNBOUND-VARIABLE DSKDATE (measured 2026-09-08 on
+    # this and on mdllib's DATE verbatim).  Ours does the same, so datime's
+    # DATE not compiling in a bare compiler image is the era's behaviour.
+    ("DT3", "<DEFINE DT3 () <PROG ((W <CHTYPE <DSKDATE> WORD>)) .W>>", None),
+    # mdllib's DATE verbatim, renamed
+    (
+        "DT4",
+        '<DEFINE DT4 ("OPTIONAL" (D <>)) #DECL (("VALUE") <LIST FIX FIX FIX>) '
+        "<COND (<AND .D <TYPE? .D LIST>> .D) (T <PROG ((W <CHTYPE <DSKDATE> WORD>)) "
+        "(<+ 1900 <CHTYPE <GETBITS .W <BITS 7 27>> FIX>> <CHTYPE <GETBITS .W <BITS 4 23>> FIX> "
+        "<CHTYPE <GETBITS .W <BITS 5 18>> FIX>)>)>>",
+        None,
+    ),
+]
+
+# mdllib's CUP+ shape: a MAPF whose FUNCTION PUTs into each element.  Ours died
+# compiling it "LVAL of unassigned atom: PUT-COMMON-DAT!-STRGEN" -- a SPECIAL
+# strgen SETs and nobody in this path binds.
+CASES += [
+    (
+        "CU1",
+        "<DEFINE CU1 (L P) #DECL ((L) <LIST [REST VECTOR]> (P) FIX) "
+        "<MAPF <> <FUNCTION (C) #DECL ((C) VECTOR) "
+        "<COND (<G? <2 .C> .P> <PUT .C 2 <+ <2 .C> 1>>)>> .L>>",
+        "<CU1 ([1 5] [1 2]) 3>",
+    ),
+    (
+        "CU2",
+        "<DEFINE CU2 (C) #DECL ((C) VECTOR) <PUT .C 2 <+ <2 .C> 1>>>",
+        "<CU2 [1 5]>",
+    ),
+    # CUP+ itself, with its NEWTYPE: the element is a CURSOR, not a VECTOR
+    (
+        "CU3",
+        "<PROG () <NEWTYPE CURSR3 VECTOR> <DEFINE CU3 (LOC POS AMT) "
+        "#DECL ((LOC) LOCATIVE (POS AMT) FIX) <COND (<G? .AMT 0> <MAPF <> "
+        "<FUNCTION (C) #DECL ((C) CURSR3) <COND (<G? <2 .C> .POS> "
+        "<PUT .C 2 <+ .AMT <2 .C>>>)>> <REST <GET .LOC CURSR3 '(T)>>>)>>>",
+        None,
+    ),
+    # ...and with the NEWTYPE's own DECL, as edit.mud declares it: the element
+    # type is then KNOWN, and that is the path that read PUT-COMMON-DAT
+    (
+        "CU4",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU4 (LOC POS AMT) "
+        "#DECL ((LOC) LOCATIVE (POS AMT) FIX) <COND (<G? .AMT 0> <MAPF <> "
+        "<FUNCTION (C) #DECL ((C) CURSR4) <COND (<G? <2 .C> .POS> "
+        "<PUT .C 2 <+ .AMT <2 .C>>>)>> <REST <GET .LOC CURSR4 '(T)>>>)>>>",
+        None,
+    ),
+]
+
+# PUT into a DECLed NEWTYPE element, the arms around CU4: value used or
+# flushed, with and without the MAPF and the REST
+CASES += [
+    (
+        "CU5",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU5 (C) #DECL ((C) "
+        "CURSR4) <PUT .C 2 <+ 1 <2 .C>>>>>",
+        None,
+    ),
+    (
+        "CU6",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU6 (C) #DECL ((C) "
+        "CURSR4) <PUT .C 2 <+ 1 <2 .C>>> 0>>",
+        None,
+    ),
+    (
+        "CU7",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU7 (L) #DECL ((L) <LIST "
+        "[REST CURSR4]>) <MAPF <> <FUNCTION (C) "
+        "#DECL ((C) CURSR4) <PUT .C 2 <+ 1 <2 .C>>>> <REST .L>>>>",
+        None,
+    ),
+    (
+        "CU8",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU8 (L) #DECL ((L) <LIST "
+        "[REST CURSR4]>) <MAPF ,LIST <FUNCTION (C) "
+        "#DECL ((C) CURSR4) <PUT .C 2 <+ 1 <2 .C>>>> <REST .L>>>>",
+        None,
+    ),
+    (
+        "CU9",
+        "<PROG () <NEWTYPE CURSR4 VECTOR '<VECTOR ANY FIX ATOM>> <DEFINE CU9 (L) #DECL ((L) <LIST "
+        "[REST CURSR4]>) <MAPF <> <FUNCTION (C) "
+        "#DECL ((C) CURSR4) <PUT .C 2 <+ 1 <2 .C>>>> .L>>>",
+        None,
+    ),
+]
+
+# MAPF with NO structure arguments -- it loops until MAPSTOP -- from mat.mud's
+# GET-FILENAMES-FROM-FILE, where ours died NEGATIVE-ARGUMENT allocating -1
+# frame slots (<ILIST -1 ...> under ALLOCATE:SLOTS).
+CASES += [
+    ("MF2", "<DEFINE MF2 () <MAPF ,LIST <FUNCTION () <MAPSTOP 1>>>>", "<MF2>"),
+    (
+        "MF3",
+        '<DEFINE MF3 () <MAPF ,LIST <FUNCTION ("AUX" (S "A")) #DECL ((S) STRING) <MAPSTOP .S>>>>',
+        "<MF3>",
+    ),
+    (
+        "MF4",
+        '<PROG () <NEWTYPE FILE-BUFFER VECTOR> <DEFINE MF4 (FILENAME "AUX" FILE-LIST BUF) '
+        "#DECL ((FILE-LIST) LIST (FILENAME) STRING (BUF) FILE-BUFFER) "
+        "<COND (<FILE-EXISTS? .FILENAME> <SET BUF <MAKE-FILE-BUFFER <ISTRING 80 !\\@ > "
+        '<OPEN "READ" .FILENAME>>>) (<ERROR "NOT FOUND" .FILENAME>)> <FILL-BUFFER .BUF> '
+        '<SET FILE-LIST <MAPF ,LIST <FUNCTION ("AUX" (STOP-CHARS <STRING !\\, <ASCII 13>>)) '
+        "#DECL ((STOP-CHARS) STRING) <SKIP-FILE-SEPARATORS .BUF> "
+        "<COND (<AND <EOF? .BUF> <BUFFER-EMPTY? .BUF>> <MAPSTOP>) "
+        "(<MAPF ,STRING <FUNCTION (CHAR) #DECL ((CHAR) CHARACTER) "
+        "<AND <BUFFER-EMPTY? .BUF> <MAPSTOP>> <PUT .BUF 1 <+ <1 .BUF> 1>> "
+        "<AND <MEMQ .CHAR .STOP-CHARS> <MAPSTOP>> .CHAR> <REST <3 .BUF> <- <1 .BUF> 1>>>)>>>> "
+        "<COND (<EMPTY? ,FILE-LIST> <SETG FILE-LIST .FILE-LIST>) "
+        "(<PUTREST <REST ,FILE-LIST <- <LENGTH ,FILE-LIST> 1>> .FILE-LIST>)>>>",
+        None,
+    ),
+]
+# ...narrowing MF4, and SUBSTRUC with a REST of its own structure as the
+# fourth argument (mat.mud's TABLE-INSERT), which reached backan's SUB-CASE-1
+# and its call to comsub's INTERNAL GET-SUB-DATA
+CASES += [
+    (
+        "MF5",
+        '<DEFINE MF5 (BUF) #DECL ((BUF) VECTOR) <MAPF ,LIST <FUNCTION ("AUX" (SC <STRING !\\, '
+        "<ASCII 13>>)) "
+        "#DECL ((SC) STRING) <COND (<EMPTY? .SC> <MAPSTOP>) (<MAPF ,STRING <FUNCTION (CH) "
+        "#DECL ((CH) CHARACTER) <AND <MEMQ .CH .SC> <MAPSTOP>> .CH> <REST <3 .BUF> <- <1 .BUF> "
+        "1>>>)>>>>",
+        None,
+    ),
+    (
+        "MF6",
+        '<DEFINE MF6 () <MAPF ,LIST <FUNCTION ("AUX" (SC "AB")) #DECL ((SC) STRING) <COND (<EMPTY? '
+        ".SC> <MAPSTOP>) (.SC)>>>>",
+        None,
+    ),
+    (
+        "MF7",
+        "<DEFINE MF7 (BUF SC) #DECL ((BUF) VECTOR (SC) STRING) <MAPF ,STRING <FUNCTION (CH) "
+        "#DECL ((CH) CHARACTER) <AND <MEMQ .CH .SC> <MAPSTOP>> .CH> <REST <3 .BUF> <- <1 .BUF> "
+        "1>>>>",
+        '<MF7 [1 2 "ABC"] "C">',
+    ),
+    (
+        "TI1",
+        "<DEFINE TI1 (V N F) #DECL ((V) VECTOR (N F) FIX) <SUBSTRUC .V 0 .N <REST .V .F>>>",
+        "<TI1 [1 2 3 4] 2 1>",
+    ),
+    (
+        "TI2",
+        "<DEFINE TI2 (V N F) #DECL ((V) UVECTOR (N F) FIX) <SUBSTRUC .V 0 .N <REST .V .F>>>",
+        "<TI2 ![1 2 3 4!] 2 1>",
+    ),
+]
+CASES += [
+    # bisecting MF5: the AUX init that CALLS, and the inner MAPF with MAPSTOP
+    (
+        "MF8",
+        '<DEFINE MF8 (BUF) #DECL ((BUF) VECTOR) <MAPF ,LIST <FUNCTION ("AUX" (SC "AB")) '
+        "#DECL ((SC) STRING) <COND (<EMPTY? .SC> <MAPSTOP>) (<MAPF ,STRING <FUNCTION (CH) "
+        "#DECL ((CH) CHARACTER) <AND <MEMQ .CH .SC> <MAPSTOP>> .CH> <REST <3 .BUF> <- <1 .BUF> "
+        "1>>>)>>>>",
+        None,
+    ),
+    (
+        "MF9",
+        '<DEFINE MF9 () <MAPF ,LIST <FUNCTION ("AUX" (SC <STRING !\\, <ASCII 13>>)) '
+        "#DECL ((SC) STRING) <COND (<EMPTY? .SC> <MAPSTOP>) (<MAPSTOP .SC>)>>>>",
+        None,
+    ),
+    # MF7's code is MDL 55's word for word and RAISES when run: MEMQ of a
+    # CHARACTER in a STRING from compiled code
+    (
+        "MQ1",
+        "<DEFINE MQ1 (CH S) #DECL ((CH) CHARACTER (S) STRING) <MEMQ .CH .S>>",
+        '<MQ1 !\\B "ABC">',
+    ),
+    (
+        "MQ2",
+        "<DEFINE MQ2 (S) #DECL ((S) STRING) <MAPF ,STRING <FUNCTION (CH) <AND <==? .CH !\\C> "
+        "<MAPSTOP>> .CH> .S>>",
+        '<MQ2 "ABCD">',
+    ),
+]
+CASES += [
+    # MF7 at run time, split: the REST of a STRING inside a VECTOR, and the MEMQ+MAPSTOP
+    (
+        "MQ3",
+        "<DEFINE MQ3 (BUF) #DECL ((BUF) VECTOR) <MAPF ,STRING <FUNCTION (CH) .CH> <REST <3 .BUF> "
+        "<- <1 .BUF> 1>>>>",
+        '<MQ3 [1 2 "ABC"]>',
+    ),
+    (
+        "MQ4",
+        "<DEFINE MQ4 (S SC) #DECL ((S SC) STRING) <MAPF ,STRING <FUNCTION (CH) #DECL ((CH) "
+        "CHARACTER) <AND <MEMQ .CH .SC> <MAPSTOP>> .CH> .S>>",
+        '<MQ4 "ABC" "C">',
+    ),
+]
+CASES += [
+    # MQ3 at run time, split further: REST of a STRING held in a VECTOR
+    ("MQ5", "<DEFINE MQ5 (BUF) #DECL ((BUF) VECTOR) <REST <3 .BUF> 1>>", '<MQ5 [1 2 "ABC"]>'),
+    (
+        "MQ6",
+        "<DEFINE MQ6 (BUF) #DECL ((BUF) VECTOR) <MAPF ,STRING <FUNCTION (CH) .CH> <3 .BUF>>>",
+        '<MQ6 [1 2 "ABC"]>',
+    ),
+    (
+        "MQ7",
+        "<DEFINE MQ7 (S) #DECL ((S) STRING) <MAPF ,STRING <FUNCTION (CH) .CH> <REST .S 1>>>",
+        '<MQ7 "ABC">',
+    ),
+]
+
 _BAD = [(n, _unbalanced(d)) for n, d, _c in CASES if _unbalanced(d)]
 if _BAD:
     raise SystemExit(
