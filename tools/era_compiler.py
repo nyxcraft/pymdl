@@ -1731,6 +1731,31 @@ def load(root, verbose=True):
     # we put ONE ZERO WORD, every later address shifts by one, and calling the
     # result dies "PDP-10 opcode 000 not implemented".  32 words vs our 31.
     #
+    # RE-MEASURED 2026-09-08 with the PEEPHOLE ENABLED (era_oracle compare, 95
+    # cases), in case the earlier number was an artifact of running without it.
+    # It is not:
+    #
+    #     INTGO excluded (as written)   93 of 95 IDENTICAL to MDL 55
+    #     INTGO bound on the forks      13 of 95, AR7 dies NON-APPLICABLE-TYPE
+    #
+    # AND THE OBVIOUS STRUCTURAL FIX DOES NOT WORK, tried and measured rather
+    # than assumed.  Appending the OP oblist to the ambient path right after
+    # newop loads -- which is exactly what RAW mode does, and for this reason --
+    # changes nothing (93 of 95, AR7 unchanged), because every module opens
+    # <PACKAGE "X"> and <PACKAGE> REBINDS .OBLIST to that package's own path.
+    # The ambient append is discarded before the module that needs it reads a
+    # single form.  Raw mode escapes only because it is FLAT: `order = []`, no
+    # packages, so one append covers every load.
+    #
+    # Giving codgen <USE "OP"> would reach the real atom, but it lands in the
+    # same place as binding the fork copy -- the emitted '<INTGO!-OP> form
+    # becomes APPLICABLE either way -- so the 13-of-95 measurement above
+    # predicts it, and no archived codgen USEs "OP" in any case.  Whatever the
+    # answer is, it is not "make INTGO resolve"; something between EMIT and
+    # ASSEMBLE1 (comcod's ASSEM? runs CDUP, then EXP-MAC, then PEEP before the
+    # assembler ever sees the form) consumes an applicable INTGO wrongly, and
+    # that is the thing to find.
+    #
     # THE ROOT CAUSE IS THE FORK ITSELF, not which way it is bound.  Measured:
     # INTGO is assigned on OP (CODING's FUNCTION) and unassigned on
     # OP!-ICODGEN.  That second oblist exists because reading `INTGO!-OP` in
