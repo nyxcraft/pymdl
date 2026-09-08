@@ -1002,7 +1002,18 @@ def stage_fbins(root):
     mods = {f2.split(".")[0].upper() for f2 in os.listdir(cdir)}
     for f in sorted(os.listdir(cdir)):
         p = os.path.join(cdir, f)
-        if not os.path.isfile(p) or f.split(".")[0] in FBINS:
+        stem = f.split(".")[0]
+        # Skip the modules that were actually WRAPPED as binaries -- not every
+        # module that HAS a binary.  A module held back by EC_RAW_EXCEPT is
+        # still in FBINS, so the old test skipped it here and left its
+        # <PACKAGE>/<ENTRY>/<USE> wrapper standing while every other module
+        # went flat.  Its <USE>s then resolved to nothing, its internal names
+        # interned fresh on its own oblist, and the load died on them:
+        # EC_RAW_EXCEPT=comcod gave "LVAL of unbound atom: IND!-ICOMCOD",
+        # strgen IND!-ISTRGEN, codgen IND!-ICODGEN, cargen VERBOSE.  That made
+        # the one switch built for bisecting raw-mode faults unusable, and
+        # blocked era_tape_diff --raw for the same reason.
+        if not os.path.isfile(p) or (stem in FBINS and stem.lower() not in _except):
             continue
         try:
             src = open(p, encoding="latin-1", errors="replace").read()

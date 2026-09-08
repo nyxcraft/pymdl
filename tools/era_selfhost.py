@@ -270,6 +270,54 @@ TWO CONSEQUENCES, and the second one matters more than the bug.
   reached for.  (It also predates today's work: identical at aed0c4f, before
   the SAT fix touched the type-code lookups.)
 
+*** THE BRIDGE IS EXONERATED (2026-09-07).  IT IS EMULATED COMPILER LOGIC. ***
+The obvious suspect was our unmarshaller inventing the atom -- a LIST type
+word read as a type NAME would give exactly this.  Measured instead, by
+spying on pdp10._unmarshal across the whole compile of T1:
+
+    34 calls returned the atom LIST, and every one arrived with
+    typeword 000047000000 -- TYPE CODE 39, which is ATOM
+
+So MIT's compiled code really did store an ATOM there; the bridge handed back
+what the heap held.  The reference to LIST is even LEGITIMATE on its face --
+building a list at run time needs the LIST subr in the reference vector.  What
+is missing is the CALL: source mode sets up three argument registers and does
+PUSHJ P,-37521, and raw mode emits a bare MOVE B,7(R) and returns, so the
+reference is READ as if it were the answer.  Three words of the fifteen are
+simply not emitted.
+
+That relocates the bug from a 40-line Python bridge to MIT's own machine code
+mis-executing on our emulator, which is a far harder target and needs
+bisection to localise.
+
+AND THE BISECTION INSTRUMENT IS ITSELF BROKEN, which is the finding that
+actually matters.  EC_RAW_EXCEPT exists to hold named modules back as MDL
+source inside an otherwise all-binary build -- exactly the tool for this --
+and it does not work:
+
+    EC_RAW_EXCEPT=comcod    LVAL of unbound atom: IND!-ICOMCOD
+    EC_RAW_EXCEPT=strgen    LVAL of unbound atom: IND!-ISTRGEN
+    EC_RAW_EXCEPT=codgen    LVAL of unbound atom: IND!-ICODGEN
+    EC_RAW_EXCEPT=cargen    LVAL of unbound atom: VERBOSE
+    EC_RAW_EXCEPT=cup       unassigned atom: ZTMPLST
+    EC_RAW_EXCEPT=assem     no effect at all -- still 35 fbins wrapped,
+                            so the name does not match what stage_fbins keys on
+
+The cause is one line: raw mode sets `order = []` and never <USE>s anything
+(era_compiler.load), so a held-back module's PACKAGE is never linked and its
+<USE>s do not resolve -- its internal names intern fresh on its own oblist and
+read unbound.
+
+THE SAME GAP BLOCKS THE CEILING MEASUREMENT.  era_tape_diff --raw wants MIT's
+compiler compiling MIT's source, and a module staged as a binary has no
+FUNCTIONs to compile, so it too must be held back -- and hits the identical
+wall ("not in image" for all 23 of peeph's functions).
+
+So ONE defect in era_compiler.load -- raw mode cannot link a source module --
+blocks BOTH the ceiling (is the tape diff worth pursuing at all?) and the
+bisection (where is the constant-structure bug?).  That makes it the highest-
+value single fix available, and it is a change to the load path, not a flag.
+
 NOT SHOWN, and worth not assuming: that fixing it fixes PRE-ALLOC-VAR.  This
 is the RAW path; PRE-ALLOC-VAR is the SOURCE path.  They are related only by
 the region they fail in.
