@@ -244,13 +244,18 @@ arc has ever had to explain.
 AND THE ERA SETTLES WHAT THE RIGHT ANSWER IS.  Asked to compile the same
 twelve-word function, MDL 55 does not constant-fold at all:
 
-    <COMPILE T1>   14 words, Peephole 0% 14/14
+    <COMPILE T1>   15 words, Peephole 0% 14/14
     <LENGTH ,T1>   3
     <REST ,T1>     [T1 #DECL ("VALUE" <LIST FIX>)]
     <T1>           (1)
 
 a THREE-element vector and the list built at run time -- which is exactly
 what our SOURCE build does (15 words, [CODE T1!-ISYMANA DECL], answers (1)).
+(The count here read "14 words" until 2026-09-07, taken off the PEEPHOLE line.
+It is not the word count: peephole reports INSTRUCTIONS, and a vector carries
+constants after them -- ZQ is 14/14 and 16 words, MP1 is 48/48 and 54.  The
+batch oracle compiles this exact definition as case ST1 and MDL 55 gives 15,
+which our default build matches BYTE FOR BYTE.)
 So the constant reference EC_RAW emits is not era behaviour, and its vector
 is self-inconsistent: the code reads reference slot 3 and slot 3 holds the
 atom LIST.  Our default configuration is RIGHT here; only EC_RAW is wrong.

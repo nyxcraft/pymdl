@@ -1711,6 +1711,36 @@ def load(root, verbose=True):
     # good at db2120b, bad at 97cd3f1, which is where the block landed.  A
     # regression this size sat unnoticed because the bar is expensive and the
     # 14-sample gate does not reach chkdcl.
+    #
+    # RE-MEASURED 2026-09-07 on the 47-case byte oracle, which is a minute
+    # rather than twelve, and the tradeoff is sharper than chkdcl showed:
+    #
+    #     INTGO excluded (as written)   40 of 47 IDENTICAL to MDL 55
+    #     INTGO bound on the forks      13 of 47, and AR7 now dies
+    #                                   NON-APPLICABLE-TYPE instead of compiling
+    #
+    # BUT NEITHER STATE IS RIGHT, and the exclusion has a price that was not
+    # known when it was written.  <DEFINE AR7 ("TUPLE" TU) <LENGTH .TU>> --
+    # any "TUPLE" argument list -- reaches codgen.mud:952, the ONLY site that
+    # emits INTGO, because it fires only when RQRG < 0.  With the fork copy
+    # unassigned the assembler says
+    #
+    #     ASSEMBLY ERROR -- UNDEFINED SYMBOL INTGO USED AT 2
+    #
+    # and leaves a HOLE: MDL 55 puts SKIPGE INTFLG / JSR LCKINT at words 2-3,
+    # we put ONE ZERO WORD, every later address shifts by one, and calling the
+    # result dies "PDP-10 opcode 000 not implemented".  32 words vs our 31.
+    #
+    # THE ROOT CAUSE IS THE FORK ITSELF, not which way it is bound.  Measured:
+    # INTGO is assigned on OP (CODING's FUNCTION) and unassigned on
+    # OP!-ICODGEN.  That second oblist exists because reading `INTGO!-OP` in
+    # codgen's context interns a FRESH atom OP in <1 .OBLIST> -- ch15.3's rule
+    # when the name is not on the path -- and that fresh atom names a fresh
+    # oblist.  The era never had two: its build was flat.  Raw mode already
+    # fixes exactly this by appending the PACKAGE oblist to the ambient path
+    # before the first such read (see rawmode in load()).  Doing the same for
+    # the default build would delete the fork, and this whole block with it --
+    # a load-path change with real blast radius, not attempted here.
     _OP_FORK_NEVER = ("INTGO",)
     _op_ob = getattr(ip, "oblists", {}).get("OP")
     if _op_ob is not None:
