@@ -299,7 +299,11 @@ def _make_function(parts):
     if parts and isinstance(parts[0], T.Atom):
         actatom = parts[0]
         actname = parts[0].name
-        parts = parts[1:]
+        # KEEP IT IN THE STRUCTURE.  MDL 55 stores the activation as the
+        # FUNCTION's FIRST ELEMENT -- <LENGTH ,AR10> is 3 and <PRIN1 ,AR10> is
+        # #FUNCTION (ACT (A) <RETURN .A .ACT>) -- and MDL code walks a FUNCTION
+        # to find it.  Stripping it here left the era compiler unable to see
+        # the activation at all; see types.Function.
     fn = T.Function(parts)
     fn.actname = actname
     fn.actatom = actatom

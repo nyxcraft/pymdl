@@ -1229,8 +1229,12 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
     # #DECL scan, the resumable record and the body loop they were read four
     # times per call (bench_mdl fib/deepnest, 2026-08-29).
     _fitems = fn.items
-    spec = _fitems[0] if _fitems else T.List([])
-    body = _fitems[1:]
+    # items[0] is the activation ATOM when the function names its own
+    # (<FUNCTION ACT (A) ...>), which is where MDL 55 keeps it -- see
+    # types.Function.  Everything below wants the argument LIST.
+    _ab = 1 if (_fitems and isinstance(_fitems[0], T.Atom)) else 0
+    spec = _fitems[_ab] if len(_fitems) > _ab else T.List([])
+    body = _fitems[_ab + 1 :]
     # a usable FUNCTION needs an argument LIST and at least one body object (5.2);
     # an ill-formed one errors only WHEN APPLIED, e.g. #FUNCTION () or ((A B C)).
     if getattr(spec, "type_name", None) != "LIST" or not body:

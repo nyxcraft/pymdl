@@ -813,18 +813,50 @@ class Fsubr(Object):
 
 
 class Function(_Seq):
-    """A user FUNCTION: PRIMTYPE LIST; items[0] is the arg-list, rest is body."""
+    """A user FUNCTION: PRIMTYPE LIST; items[0] is the arg-list, rest is body --
+    UNLESS the function NAMES ITS OWN ACTIVATION, <FUNCTION ACT (A) ...> or
+    <DEFINE F ACT (A) ...>, in which case items[0] is that ATOM, items[1] is the
+    arg-list and the body follows.
+
+    That is MDL 55's own layout, measured on ecomp.55save rather than assumed:
+
+        <LENGTH ,AR10>    3
+        <1 ,AR10>         ACT, an ATOM
+        <2 ,AR10>         (A)
+        <PRIN1 ,AR10>     #FUNCTION (ACT (A) <RETURN .A .ACT>)
+
+    It was carried in a Python attribute here instead, which made the FUNCTION
+    two elements long and the activation INVISIBLE TO MDL CODE THAT WALKS IT.
+    The era compiler does exactly that walk: with the atom missing it compiled
+    <RETURN .A .ACT> as a generic RETURN through a free variable and the result
+    died "LVAL of unbound atom: ACT" -- 21 words against MDL 55's 16, which
+    turns the whole tail into a plain return (era_oracle.py case AR10).  The
+    "NAME" spelling, <DEFINE F (A "NAME" ACT) ...>, keeps the name inside the
+    argument list and never had the problem; that is why only one of the two
+    spellings was broken.
+
+    `actname`/`actatom` are still set by the constructor as a fast path, so
+    nothing that already reads them changes.
+    """
 
     type_name = "FUNCTION"
     primtype = LIST_PT
 
     @property
+    def _abase(self):
+        """0, or 1 when items[0] is the activation ATOM."""
+        it = self.items
+        return 1 if it and isinstance(it[0], Atom) else 0
+
+    @property
     def arglist(self):
-        return self.items[0] if self.items else List([])
+        i = self._abase
+        it = self.items
+        return it[i] if len(it) > i else List([])
 
     @property
     def body(self):
-        return self.items[1:]
+        return self.items[self._abase + 1 :]
 
 
 class Asoc(Object):
