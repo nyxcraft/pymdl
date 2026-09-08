@@ -105,18 +105,35 @@ reachable, and chasing individual functions is chasing MIT's version drift.
 
 `--raw` is meant to measure that: MIT's compiled compiler (the era fbins on the
 in-process PDP-10) compiling MIT's source, diffed against MIT's binary, with no
-code of ours generating anything.  IT DOES NOT WORK YET, and the blocker is
-recorded here rather than left as a puzzle:
+code of ours generating anything.  IT STILL DOES NOT WORK, but it now fails
+somewhere much more interesting, and both walls are recorded rather than left
+as puzzles.
 
-  * staged as a binary, the module under test has no FUNCTIONs to compile,
-    only RSUBRs -- so it is held back as source via EC_RAW_EXCEPT
-  * but held back, its names are then NOT IN THE IMAGE at all.  Raw mode sets
-    `order = []` and never <USE>s a package, so nothing links the held-back
-    module's PACKAGE, and _atom_of finds none of its 23 functions.
+  WALL 1 -- FIXED (c0de580).  Staged as a binary the module under test has no
+  FUNCTIONs to compile, so it is held back with EC_RAW_EXCEPT -- and held back,
+  its names were not in the image at all.  stage_fbins strips the PACKAGE
+  wrapper off source-staged modules so they join the era's flat namespace, but
+  it skipped every module that HAS a binary, and a held-back module still has
+  one.  It kept its wrapper while everything around it went flat.  Fixed by
+  skipping the modules actually WRAPPED instead.
 
-Fixing that means giving raw mode a way to link one source module, which is a
-real piece of work in era_compiler.load, not a flag.  Until then the ceiling is
-UNKNOWN and the agreement percentages here are a measurement without a scale.
+  WALL 2 -- THE ADDRESS SPACE, and this one is structural.  The module now
+  loads and its functions are found, but they do not compile:
+
+      HACK-PRINT ... FIND-LAB ... PEEP-PRINT     "did not compile"
+      ADDON / FF / SKIPPABLE / PSEUDO?           1-word degenerate results
+      PEEP        PDP-10 bridge: marshal heap exhausted
+
+  This is the limit era_compiler already documents from the other side -- raw
+  mode runs at 94% of the code region (122,647 of 131,072 words) and 83% of the
+  marshal heap (67,662 of 81,408) on FOURTEEN small samples, and a fifteenth
+  does not fit.  Compiling 23 real compiler functions in one image is far past
+  that.  Getting the ceiling needs a fresh image per function (23 loads, ~45
+  minutes for peeph alone) or a heap that can be reset between compiles.
+
+So the ceiling is STILL UNKNOWN and the agreement percentages below remain a
+measurement without a scale -- but the remaining obstacle is resources, not a
+missing capability.
 
 THE TRIANGULATION THAT DECIDES IT.  There are three artifacts, not two:
 
