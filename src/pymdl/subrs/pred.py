@@ -94,14 +94,36 @@ def s_neqeq(interp, args):
     return mdl_bool(not eq_exact(args[0], args[1]))
 
 
+def _equal(a, b):
+    """8.2: `=?` -- same TYPE and structurally equal, "their printed
+    representations are the same".
+
+    ANYTHING `==?` SATISFIES THAT, because being the same object means having
+    the same printed representation, and the manual is explicit that `==?` is
+    the stricter and faster of the two.  Python `==` alone does not honour it:
+    a type that defines no `__eq__` falls back to IDENTITY, so two distinct
+    Python objects denoting one MDL object compared `==?` T and `=?` #FALSE --
+    a contradiction, since the stricter relation held and the weaker did not.
+
+    LOCR is where it bit.  `<SETG GLX 7> ,GLX` makes two `%<RGLOC GLX>`
+    objects for one global; `==?` compared the LOCATION and said T, `=?` fell
+    back to identity and said #FALSE.  coding.mud's QUOTER coalesces
+    reference-vector entries with `<=? .GOODIE <1 .L>>`, so the assembler
+    stopped coalescing and every compiled function that mentions one global
+    twice grew a DUPLICATE reference-vector entry -- MDL 55 reads slot 7 both
+    times where we read 7 and then 11 (era_oracle case GL1).
+    """
+    return eq_exact(a, b) or a == b
+
+
 @subr("=?")
 def s_eq(interp, args):
-    return mdl_bool(args[0] == args[1])
+    return mdl_bool(_equal(args[0], args[1]))
 
 
 @subr("N=?")
 def s_neq(interp, args):
-    return mdl_bool(not (args[0] == args[1]))
+    return mdl_bool(not _equal(args[0], args[1]))
 
 
 def _nv(o):
