@@ -244,7 +244,8 @@
 	    <VAR-STORE>
 	    <BIND:END>
 	    <SET SPECD T>
-	    <SET TOT-SPEC <+ .TOT-SPEC 6>>>
+	    <SET TOT-SPEC <+ .TOT-SPEC 6>>
+	    <PUT .SYM ,SPEC-SYM FUDGE>>
 	   <SET TRG <- .TRG 1>>)
 	  (<NOT <0? .OPS>>
 	   <COND (<L=? <CODE-SYM .SYM> 7>

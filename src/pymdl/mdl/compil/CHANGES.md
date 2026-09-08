@@ -7,8 +7,8 @@ and why each difference exists.
 
 | | count |
 | --- | --- |
-| `.mud` files BYTE-IDENTICAL to an archived original | **43** |
-| modified here, with the diff recorded below | **7** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`, `pass1`, `strgen`) |
+| `.mud` files BYTE-IDENTICAL to an archived original | **42** |
+| modified here, with the diff recorded below | **8** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`, `pass1`, `strgen`, `bitsgen`) |
 | era source plus a package wrapper | **1** (`spcgen`) |
 | no era MDL original at all -- reconstructions | **5** |
 | **total** | **56** |
@@ -34,7 +34,7 @@ The tradeoff is deliberate: this directory is no longer a faithful transcript
 of the tapes, so the record of what changed has to be exact. That is what the
 rest of this file is.
 
-## The seven modified files
+## The eight modified files
 
 ### `symana.mud`
 
@@ -240,7 +240,7 @@ The replacement text is `2100099/mdl/comp/strgen.mud.33`'s, spliced verbatim.
 
 ### `codgen.mud`
 
-One change, against `7005458/xcompi/codgen.1`.
+Two changes, against `7005458/xcompi/codgen.1`.
 
 **`SETZ` restored on the OPTIONAL entry-vector words -- a RESTORATION, and the
 only change here confirmed against a real era BINARY.**
@@ -302,6 +302,109 @@ here.
 ```
 
 Pinned by `tests/test_optional_entry_vector.py`.
+
+**A SPECIAL argument is marked `FUDGE` when its binding is emitted -- NOT a
+restoration; no archived text has it, and MDL 55's binary demonstrably does.**
+
+`SET-GEN` decides whether the value it stores has a STATIC type. It takes the
+DECL's type only for a symbol that is not SPECIAL -- or whose `SPEC-SYM` is
+the atom `FUDGE`, `BIND-CODE`'s marker for "SPECIAL, but bound at entry with
+the DECL in the binding, so the interpreter enforces it and the type can be
+trusted". `BIND-CODE` has two binding loops. The general one marks every
+symbol it binds before the prologue; the fast one, which binds a plain
+function's arguments (`AC-HACK` is `(STACK)`), pushes the SPECBIND triplet and
+marks nothing. So a SPECIAL argument reached `SET-GEN` as plain `T`, the DECL
+was refused, and the value went into ACs as a DYNAMIC datum: the type word
+loaded too, and for a datum already static, an `EXCH` to put it right.
+
+That is the whole of `SP2`, the last case in `tools/era_oracle.py` that
+differed from MDL 55 by words alone, and it was NOT about `(!.A)`: ten shapes,
+every SET of a SPECIAL argument to a value of known type, differed the same way
+-- `<SET A .A>`, `<SET A .B>` with B SPECIAL or not, `<SET A <REST .A>>`, a
+SET as the last form, two SETs, a `<LIST FIX>` DECL -- while every SET whose
+value comes back dynamic from a call (`(1 !.A)`, `(1 2)`), a FIX, an `ANY`
+DECL, or an AUX (bound by the general loop, so marked) was already identical.
+
+| case | shape | MDL 55 | before | after |
+| --- | --- | --- | --- | --- |
+| SP2 | `<SET A (!.A)> .A` | 25 | 27 | **25** |
+| SP12 | `<SET A .A> .A` | 25 | 27 | **25** |
+| SP13 | `<SET A .B> .A`, both `<SPECIAL LIST>` | 34 | 36 | **34** |
+| SP15 | `<SET A <REST .A>> .A` | 28 | 29 | **28** |
+| SP16 | `<SET A (!.A)>` last | 25 | 26 | **25** |
+| SP5 | AUX `(A (1 2))` SPECIAL -- general loop, control | 31 | 31 | 31 |
+| SP6 | `<SET A (1 !.A)>` -- dynamic from a call, control | 28 | 28 | 28 |
+
+All eighteen SP cases and the loop controls (W5, ZV3, D0) are word-for-word
+MDL 55's with it, and none moved that was not meant to.
+
+The ROUTE was excluded first. `SET-ANA`'s other way to a static type,
+`TYPE-INFO`, cannot supply one: `TYPESAME` answers `T`, never a type, in every
+archived `chkdcl`, so `ISTYPE-GOOD?` rejects it for SPECIAL and non-SPECIAL
+alike, and non-SPECIALs were only ever right through the same DECL fallback.
+`BIND-CODE` and `SET-GEN` are the same text in all eleven archived `codgen`
+revisions (`9005201/codgen.160` differs elsewhere), so this is a place where
+the binary MIT shipped is not any source we hold -- the same situation as the
+`SETZ` bit above, settled the same way, by the binary.
+
+```diff
+--- 7005458/xcompi/codgen.1
++++ compil/codgen.mud
+@@ -244,3 +244,4 @@
+ 	    <SET SPECD T>
+-	    <SET TOT-SPEC <+ .TOT-SPEC 6>>>
++	    <SET TOT-SPEC <+ .TOT-SPEC 6>>
++	    <PUT .SYM ,SPEC-SYM FUDGE>>
+ 	   <SET TRG <- .TRG 1>>)
+```
+
+`FUDGE` is truthy, so every other `<SPEC-SYM ...>` test still sees the symbol
+as SPECIAL; only `SET-GEN`'s `==? FUDGE` reads the marker, and the general loop
+already applied it to everything else bound at entry. Pinned by
+`tests/test_special_set_static_type.py`.
+
+### `bitsgen.mud`
+
+One change, against `7005458/xcompi/bitsge.ucr002`.
+
+**`ZERQ` answers 0, not T, for a two-argument `PUTBITS` -- a RESTORATION of
+behaviour no archived source has.** `ZERQ` looks at a `PUTBITS` node's kids
+and says what constant is being deposited: 0 when there is no third argument,
+the value when it is a quoted 0 or an all-ones mask, false otherwise. Its first
+clause was `(<==? <LENGTH .L> 2>)` -- a predicate-only COND clause, whose value
+is **T**. Every caller then treats that T as a number. With a constant bit
+pointer the 18-bit and mask arms do `<L=? .NUM 0>` and `<0? .NUM>` on it and
+the compiler dies (`comparison on non-number`, `ARG-WRONG-TYPE`); with a
+variable bit pointer the ELSE arm does `<REFERENCE .NUM>` and the atom T goes
+into the reference vector, so the generated `DPB` deposits **T's value word**
+where a 0 belongs.
+
+MDL 55 does neither. `tools/era_oracle.py` cases PB1-PB12 walk every arm:
+
+    PB1-PB4  <PUTBITS .A <BITS 18 0>> and friends   ours: compiler RAISED     era: HLLZS / HRRZS / ANDCMI / TLZ
+    PB5      <PUTBITS .A .B>                        ours: MOVE C,n(R) of T    era: MOVEI C,0
+    GK137    the same shape, from the SUBR grid     ours: MOVE C,n(R) of T    era: MOVEI C,0
+    PB8/11   <PUTBITS .A .B 7> / 5                  IDENTICAL either way
+
+The archive holds two revisions of this file and they differ in exactly one
+line, this ELSE arm: `bitsge.ucr001` referenced a literal 0 whenever `ZERQ`
+was true (so a constant 7 would have been deposited as 0 -- PB8 rules it out,
+MDL 55 emits `MOVEI C,7`), and `bitsge.ucr002` referenced `.NUM` (ours, which
+is right for 7 and wrong for the missing argument). The binary MIT shipped
+embodies a third text that got both right; the smallest source that does is
+`ZERQ` returning 0 for two kids, and with it all fourteen cases are
+word-for-word MDL 55's and the era's own compiled `<PB5 -1 <BITS 3 0>>`
+answers -8, as ours now does.
+
+```diff
+--- 7005458/xcompi/bitsge.ucr002
++++ compil/bitsgen.mud
+@@ -243,3 +243,3 @@
+ <DEFINE ZERQ (L "AUX" NUM) 
+ 	#DECL ((L) <LIST [REST NODE]>)
+-	<COND (<==? <LENGTH .L> 2>)
++	<COND (<==? <LENGTH .L> 2> 0)
+```
 
 ### `newrep.mud`
 
@@ -435,7 +538,7 @@ so nothing FLOADs them. They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
-## The 43 unmodified files
+## The 42 unmodified files
 
 Each byte-identical to the named archived file. The tree is deliberately a mix
 -- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
@@ -445,7 +548,7 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | --- | --- | --- | --- |
 | `advmes` | 7005458/xcompi/advmes.ucr009 | `allr` | 7005458/xcompi/allr.ucr014 |
 | `assem` | 2100099/mdl/int/assem.all.7 | `backan` | 7005458/xcompi/backan.ucr002 |
-| `bitana` | 7005458/xcompi/bitana.ucr004 | `bitsgen` | 7005458/xcompi/bitsge.ucr002 |
+| `bitana` | 7005458/xcompi/bitana.ucr004 | | |
 | `bittst` | 7005458/xcompi/bittst.ucr009 | `bophac` | 7005401/compil/bophac.2 |
 | `buildl` | 7005458/xcompi/buildl.ucr019 | `carana` | 7005458/xcompi/carana.ucr337 |
 | `cargen` | 7005458/xcompi/cargen.ucr030 | `case` | 7005458/xcompi/case.ucr056 |

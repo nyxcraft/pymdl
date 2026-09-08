@@ -53,6 +53,21 @@ so.  It differs from ours in 46 lines, and two of them are on the nose:
               with <=? <NUM-SYM .SYMT> '(#FALSE ())> and then PUTs <> into its
               first element
 
+A WRAPPER TRAP, 2026-09-08.  The older comcod (7005401/compil/comcod.32, the
+55-era tape's) loaded clean, 49/49 packages, every comcod function assigned --
+and COMPILE ended UNASSIGNED on both CDRIVE and ROOT.  Not comcod's doing:
+that body is NOT bare.  It carries its own ITS prologue, <BLOCK (<ROOT>)>
+CSOURCE <ENDBLOCK> <BLOCK (!.OBLIST <GET PACKAGE OBLIST>)>, and _wrapper()
+prepends ours (everything before the first DEFINE) on top of it, so the file
+opens two oblist BLOCKs and closes one.  The stack is one deep at ENDPACKAGE,
+the oblist path stays wrong for every package loaded after, and cdrive's
+<ENTRY COMPILE> lands where ,COMPILE cannot find it.  A candidate whose body
+already has a BLOCK prologue needs only the PACKAGE/ENTRY/USE lines.  With
+that, measured against era_oracle: SP2 and GK137 still differ (SP2 27 words
+against MDL 55's 25, worse than ours), seven controls stay IDENTICAL -- so
+comcod's MOVE:ARG lineage explains neither.  GK137 turned out to be bitsgen
+and SP2 codgen's BIND-CODE (both in compil/CHANGES.md).
+
 The second matters out of proportion to its size: era_selfhost.py's ZS/W5
 investigation dead-ended on CURRENT-AC-STATE's test of whether NUM-SYM is a
 LIST whose first element is true, and this is a revision that writes exactly

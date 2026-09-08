@@ -242,7 +242,7 @@
 
 <DEFINE ZERQ (L "AUX" NUM) 
 	#DECL ((L) <LIST [REST NODE]>)
-	<COND (<==? <LENGTH .L> 2>)
+	<COND (<==? <LENGTH .L> 2> 0)
 	      (<AND <==? <NODE-TYPE <SET NUM <3 .L>>> ,QUOTE-CODE>
 		    <==? <PRIMTYPE <SET NUM <NODE-NAME .NUM>>> WORD>
 		    <OR <AND <0? <SET NUM <CHTYPE .NUM FIX>>> 0>

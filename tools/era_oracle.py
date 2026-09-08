@@ -984,6 +984,90 @@ def _unbalanced(src):
     return d
 
 
+# PUTBITS through every branch of bitsgen's ZERQ.  GK137 (<PUTBITS .A0 .A1>,
+# no third argument) is where ours and MDL 55 part: the era emits MOVEI C,0,
+# ours reads the ATOM T out of the reference vector, because ZERQ's
+# predicate-only COND clause returns T for two kids and our bitsgen revision
+# (7005458/xcompi/bitsge.ucr002) references THAT, where the revision before it
+# (bitsge.ucr001) referenced a literal 0 whenever ZERQ was true.  The two
+# revisions differ in exactly that one line, so these cases decide which one
+# the 55 binary embodies -- PB8 and PB11 in particular, where a non-zero
+# constant tells the two apart at run time.
+#
+# MEASURED 2026-09-08: NEITHER.  MDL 55 compiles PB1-PB4 (ours RAISED on the
+# T: "comparison on non-number", ARG-WRONG-TYPE) and emits MOVEI C,0 for PB5
+# and GK137, yet MOVEI C,7 for PB8 -- so its ZERQ answers a numeric 0 for two
+# kids AND the ELSE arm references the real constant.  bitsgen.mud's ZERQ now
+# returns 0 there (compil/CHANGES.md); all fourteen are IDENTICAL, and the
+# era's own compiled <PB5 -1 <BITS 3 0>> answers -8, as ours does.
+CASES += [
+    ("PB1", "<DEFINE PB1 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 18 0>>>", "<PB1 -1>"),
+    ("PB2", "<DEFINE PB2 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 18 18>>>", "<PB2 -1>"),
+    ("PB3", "<DEFINE PB3 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 3 0>>>", "<PB3 -1>"),
+    ("PB4", "<DEFINE PB4 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 3 20>>>", "<PB4 -1>"),
+    ("PB5", "<DEFINE PB5 (A B) #DECL ((A) FIX (B) BITS) <PUTBITS .A .B>>", "<PB5 -1 <BITS 3 0>>"),
+    ("PB6", "<DEFINE PB6 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 3 0> 0>>", "<PB6 -1>"),
+    ("PB7", "<DEFINE PB7 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 18 0> 0>>", "<PB7 -1>"),
+    ("PB8", "<DEFINE PB8 (A B) #DECL ((A) FIX (B) BITS) <PUTBITS .A .B 7>>", "<PB8 0 <BITS 3 0>>"),
+    ("PB9", "<DEFINE PB9 (A B) #DECL ((A) FIX (B) BITS) <PUTBITS .A .B 0>>", "<PB9 -1 <BITS 3 0>>"),
+    ("PB10", "<DEFINE PB10 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 3 0> 7>>", "<PB10 0>"),
+    (
+        "PB11",
+        "<DEFINE PB11 (A B) #DECL ((A) FIX (B) BITS) <PUTBITS .A .B 5>>",
+        "<PB11 0 <BITS 3 0>>",
+    ),
+    ("PB12", "<DEFINE PB12 (A) #DECL ((A) FIX) <PUTBITS .A <BITS 3 0> 5>>", "<PB12 0>"),
+]
+
+# SET of a SPECIAL variable, around SP2 -- the one case left that differs from
+# MDL 55 by words alone (25 against our 27).  Ours loads the datum's TYPE word
+# too (MOVE B,-3(TP) / MOVE D,-2(TP) / EXCH B,D where the era has MOVE
+# B,-2(TP)): codgen's SET-GEN takes the DECL's type only for a non-SPECIAL
+# symbol, and symana's SET-ANA derives none for it because BIND-AN leaves a
+# plain argument's CURRENT-TYPE unset.  These map WHEN the era's SET on a
+# SPECIAL is static.
+#
+# MEASURED 2026-09-08: ALWAYS, when the value's type is known -- SP2, SP4 and
+# SP12-SP18 all differed, by the type-word load; SP5 (AUX), SP6/SP9 (value
+# dynamic from a call), SP7 (FIX), SP8 (ANY), SP10, SP11 (not SPECIAL) never
+# did.  The DECL fallback in SET-GEN admits a SPECIAL whose SPEC-SYM is the
+# marker FUDGE, which BIND-CODE's general loop sets and its fast argument loop
+# did not; codgen.mud's fast loop now sets it too (compil/CHANGES.md), and all
+# eighteen are IDENTICAL.  No archived codgen has the marking; MDL 55 does.
+CASES += [
+    ("SP4", "<DEFINE SP4 (A) #DECL ((A) <SPECIAL LIST>) <SET A (!.A)> 1>", "<SP4 (1 2)>"),
+    (
+        "SP5",
+        '<DEFINE SP5 ("AUX" (A (1 2))) #DECL ((A) <SPECIAL LIST>) <SET A (!.A)> .A>',
+        "<SP5>",
+    ),
+    ("SP6", "<DEFINE SP6 (A) #DECL ((A) <SPECIAL LIST>) <SET A (1 !.A)> .A>", "<SP6 (2)>"),
+    ("SP7", "<DEFINE SP7 (A) #DECL ((A) <SPECIAL FIX>) <SET A <+ .A 1>> .A>", "<SP7 2>"),
+    ("SP8", "<DEFINE SP8 (A) #DECL ((A) <SPECIAL ANY>) <SET A (!.A)> .A>", "<SP8 (1 2)>"),
+    ("SP9", "<DEFINE SP9 (A) #DECL ((A) <SPECIAL LIST>) <SET A (1 2)> .A>", "<SP9 (3)>"),
+    (
+        "SP10",
+        '<DEFINE SP10 (A "AUX" B) #DECL ((A B) <SPECIAL LIST>) <SET B (!.A)> .B>',
+        "<SP10 (1 2)>",
+    ),
+    ("SP11", "<DEFINE SP11 (A) #DECL ((A) LIST) <SET A (!.A)> .A>", "<SP11 (1 2)>"),
+    ("SP12", "<DEFINE SP12 (A) #DECL ((A) <SPECIAL LIST>) <SET A .A> .A>", "<SP12 (1 2)>"),
+    ("SP13", "<DEFINE SP13 (A B) #DECL ((A B) <SPECIAL LIST>) <SET A .B> .A>", "<SP13 (1) (2)>"),
+    (
+        "SP14",
+        "<DEFINE SP14 (A B) #DECL ((A) <SPECIAL LIST> (B) LIST) <SET A .B> .A>",
+        "<SP14 (1) (2)>",
+    ),
+    ("SP15", "<DEFINE SP15 (A) #DECL ((A) <SPECIAL LIST>) <SET A <REST .A>> .A>", "<SP15 (1 2)>"),
+    ("SP16", "<DEFINE SP16 (A) #DECL ((A) <SPECIAL LIST>) <SET A (!.A)>>", "<SP16 (1 2)>"),
+    (
+        "SP17",
+        "<DEFINE SP17 (A) #DECL ((A) <SPECIAL LIST>) <SET A (!.A)> <SET A (!.A)> .A>",
+        "<SP17 (1 2)>",
+    ),
+    ("SP18", "<DEFINE SP18 (A) #DECL ((A) <SPECIAL <LIST FIX>>) <SET A (!.A)> .A>", "<SP18 (1 2)>"),
+]
+
 _BAD = [(n, _unbalanced(d)) for n, d, _c in CASES if _unbalanced(d)]
 if _BAD:
     raise SystemExit(
