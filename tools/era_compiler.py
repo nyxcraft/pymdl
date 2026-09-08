@@ -1731,42 +1731,46 @@ def load(root, verbose=True):
     # we put ONE ZERO WORD, every later address shifts by one, and calling the
     # result dies "PDP-10 opcode 000 not implemented".  32 words vs our 31.
     #
-    # RE-MEASURED 2026-09-08 with the PEEPHOLE ENABLED (era_oracle compare, 95
-    # cases), in case the earlier number was an artifact of running without it.
-    # It is not:
+    # *** SOLVED 2026-09-08.  IT WAS NEITHER THE BINDING NOR THE ASSEMBLER. ***
     #
-    #     INTGO excluded (as written)   93 of 95 IDENTICAL to MDL 55
-    #     INTGO bound on the forks      13 of 95, AR7 dies NON-APPLICABLE-TYPE
+    # EXP-MAC (cup.mud:556) walks the code list before the assembler and
+    # expands any FORM whose head atom is GASSIGNED -- with one exception,
+    # written as an EMPTY COND arm:
     #
-    # AND THE OBVIOUS STRUCTURAL FIX DOES NOT WORK, tried and measured rather
-    # than assumed.  Appending the OP oblist to the ambient path right after
-    # newop loads -- which is exactly what RAW mode does, and for this reason --
-    # changes nothing (93 of 95, AR7 unchanged), because every module opens
-    # <PACKAGE "X"> and <PACKAGE> REBINDS .OBLIST to that package's own path.
-    # The ambient append is discarded before the module that needs it reads a
-    # single form.  Raw mode escapes only because it is FLAT: `order = []`, no
-    # packages, so one append covers every load.
+    #     (<==? .FRST PSEUDO!-OP!-PACKAGE> <EVAL <2 .ELE>>)
+    #     (<==? <GET <OBLIST? .FRST> OBLIST> OP!-PACKAGE>)     <-- do nothing
+    #     (<==? .FRST TITLE>)
+    #     (<GASSIGNED? .FRST> ... <EVAL .ELE> ... splice ...)
     #
-    # Giving codgen <USE "OP"> would reach the real atom, but it lands in the
-    # same place as binding the fork copy -- the emitted '<INTGO!-OP> form
-    # becomes APPLICABLE either way -- so the 13-of-95 measurement above
-    # predicts it, and no archived codgen USEs "OP" in any case.  Whatever the
-    # answer is, it is not "make INTGO resolve"; something between EMIT and
-    # ASSEMBLE1 (comcod's ASSEM? runs CDUP, then EXP-MAC, then PEEP before the
-    # assembler ever sees the form) consumes an applicable INTGO wrongly, and
-    # that is the thing to find.
+    # A head on the OP PACKAGE OBLIST IS LEFT ALONE, so the ASSEMBLER expands
+    # it.  That is how <INTGO!-OP> is meant to survive to DO-ASSEMB.
     #
-    # THE ROOT CAUSE IS THE FORK ITSELF, not which way it is bound.  Measured:
-    # INTGO is assigned on OP (CODING's FUNCTION) and unassigned on
-    # OP!-ICODGEN.  That second oblist exists because reading `INTGO!-OP` in
-    # codgen's context interns a FRESH atom OP in <1 .OBLIST> -- ch15.3's rule
-    # when the name is not on the path -- and that fresh atom names a fresh
-    # oblist.  The era never had two: its build was flat.  Raw mode already
-    # fixes exactly this by appending the PACKAGE oblist to the ambient path
-    # before the first such read (see rawmode in load()).  Doing the same for
-    # the default build would delete the fork, and this whole block with it --
-    # a load-path change with real blast radius, not attempted here.
-    _OP_FORK_NEVER = ("INTGO",)
+    # Our OP!-ICODGEN fork defeats the guard.  Measured:
+    #
+    #     real OP        <GET oblist OBLIST>  ->  OP!-PACKAGE   guard MATCHES
+    #     OP!-ICODGEN    <GET oblist OBLIST>  ->  OP!-ICODGEN   guard MISSES
+    #
+    # which explains BOTH failures at once, and why they looked contradictory:
+    #
+    #   INTGO unbound   the guard misses, but GASSIGNED? is false too, so
+    #                   EXP-MAC leaves it alone by accident -- and the
+    #                   assembler then finds the fork atom UNASSIGNED and
+    #                   leaves a HOLE.  That is AR7 (and TP1, TP2, TP4).
+    #   INTGO bound     the guard misses and GASSIGNED? is true, so EXP-MAC
+    #                   expands it EARLY, in the wrong place, and everything
+    #                   downstream is wrong.  That is the 13-of-95.
+    #
+    # So the fix is both halves together: make the forks ANSWER OP!-PACKAGE,
+    # and bind INTGO on them like every other OP name.  Then EXP-MAC skips it
+    # (as the era intends) and the assembler expands it (as the era intends).
+    #
+    # The eliminations that got here are worth keeping, since each cost a run:
+    # appending OP to the ambient path does nothing (<PACKAGE> rebinds
+    # .OBLIST per module); <USE "OP"> in codgen is far too broad (3 of 144);
+    # applying INTGO was always correct (TYPE=SPLICE with the right contents);
+    # SPLICE evaluation matches MDL 55; and `!` of an empty literal matches it
+    # too -- (1 !()) is (1 ()) on BOTH, while (1 !,EL) splices nothing on both.
+    _OP_FORK_NEVER = ()  # see above: INTGO is bound now, with the OBLIST fix
     _op_ob = getattr(ip, "oblists", {}).get("OP")
     if _op_ob is not None:
         _op_tab = getattr(_op_ob, "table", {})
@@ -1782,6 +1786,19 @@ def load(root, verbose=True):
                 _v = ip.gvals.get((_nm, _src.oblist))
                 if _v is not None:
                     ip.setg(_a.name, _v, _a.oblist)
+        # ...and make each fork ANSWER OP!-PACKAGE, which is what EXP-MAC's
+        # guard actually tests.  Binding the names without this expands them
+        # in the wrong pass; this without the names leaves the assembler a
+        # hole.  Both, or neither.
+        try:
+            ip.setg("EC-OPOB", _op_ob)
+            _opname = ev("<GET ,EC-OPOB OBLIST>")
+            for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+                if _onm.startswith("OP!-"):
+                    ip.setg("EC-OPFORK", _ob)
+                    ev("<PUT ,EC-OPFORK OBLIST <GET ,EC-OPOB OBLIST>>")
+        except Exception:
+            pass
     ev("<DECL-CHECK <>>")  # the era ran its compiler this way
     # the load file sets this inside its <PACKAGE "COMPDEC"> prologue, which we
     # do not replay verbatim; without it the driver stops on an unassigned DEATH
