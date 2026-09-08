@@ -35,6 +35,13 @@ re-learned:
   * <SET REDEFINE T> or the second DEFINE of a name errors
   * an error drops MDL to LISTENING-AT-LEVEL 2 and every later answer is
     suspect, so the level is checked after each case and unwound with <ERRET>
+  * apsim simply GOES AWAY partway through a big corpus -- measured at
+    case 216 of 369 (2026-09-08), a BrokenPipeError on the next write.
+    collect() restarts a session on whatever is left, which is why a
+    369-case run still completes in under a minute.  A case the era
+    REFUSES at compile time is kept as a NOCODE row: that refusal is data
+    about MDL 55, and `compare` reports it as 'no era answer' rather than
+    as a divergence.
 
 A CODE VECTOR PRINTS AS `#CODE ![n n n ...!]` in DECIMAL, which parses
 directly -- 23851171840 is 0o261551000000, PUSH TP,0(AB).
@@ -51,7 +58,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-R = "/tmp/pymdl-era-root"
+# The apsim root: a WRITABLE copy of the 9006255 tape (37 MB), because
+# MDL 55 writes into it.  NOT under /tmp -- that gets reset without
+# warning and took the root with it mid-session (2026-09-08).  Rebuild with
+#   cp -r ~/mdl-1971-1987/mdl/9006255 ~/scratch/pymdl/era-root
+#   chmod -R u+w ~/scratch/pymdl/era-root
+R = os.environ.get("PYMDL_ERA_ROOT", os.path.expanduser("~/scratch/pymdl/era-root"))
 APSIM = os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim")
 ANSWERS = os.path.join(ROOT, "tools", "era_oracle.tsv")
 
@@ -330,6 +342,372 @@ CASES += [
     ("EQ3", "<DEFINE EQ3 () <=? ,EQX ,EQX>>", "<EQ3>"),
 ]
 
+# FOURTH BATCH.  Aimed at generators nothing has exercised, and picked partly
+# from tools/era_source_outliers.py: comcod's SEGMENT:LIST and SEGMENT:STACK
+# and symana's STACKFORM-ANA are all minority variants here AND had no case at
+# all, which is the worst combination -- a lead nobody could promote because
+# nothing measured it.  A SEGMENT in ARGUMENT position (<+ !.L>) is what
+# reaches them.
+CASES += [
+    # --- SEGMENT in a call's argument position: the stack-form generators ---
+    ("SE1", "<DEFINE SE1 (L) #DECL ((L) LIST) <+ !.L>>", "<SE1 (1 2 3)>"),
+    ("SE2", "<DEFINE SE2 (L) #DECL ((L) LIST) <LIST !.L>>", "<SE2 (1 2)>"),
+    ("SE3", "<DEFINE SE3 (L) #DECL ((L) LIST) <+ 1 !.L>>", "<SE3 (2 3)>"),
+    ("SE4", "<DEFINE SE4 (L) #DECL ((L) LIST) <VECTOR !.L>>", "<SE4 (1 2)>"),
+    ("SE5", "<DEFINE SE5 (L) #DECL ((L) VECTOR) <+ !.L>>", "<SE5 [1 2]>"),
+    ("SE6", "<DEFINE SE6 (L) #DECL ((L) LIST) <MAX !.L>>", "<SE6 (1 5 2)>"),
+    ("SE7", "<DEFINE SE7 (L) #DECL ((L) LIST) <+ !<REST .L>>>", "<SE7 (1 2 3)>"),
+    # --- the MAP family's other exits ---
+    (
+        "MR1",
+        "<DEFINE MR1 (L) #DECL ((L) LIST) <MAPF ,LIST <FUNCTION (X) <MAPRET .X .X>> .L>>",
+        "<MR1 (1 2)>",
+    ),
+    (
+        "MR2",
+        "<DEFINE MR2 (L) #DECL ((L) LIST) <MAPF ,LIST <FUNCTION (X) "
+        "<COND (<==? .X 2> <MAPSTOP>) (T .X)>> .L>>",
+        "<MR2 (1 2 3)>",
+    ),
+    (
+        "MR3",
+        "<DEFINE MR3 (L) #DECL ((L) LIST) <MAPR ,LIST <FUNCTION (X) <1 .X>> .L>>",
+        "<MR3 (1 2)>",
+    ),
+    ("MR4", "<DEFINE MR4 (L) #DECL ((L) LIST) <MAPF <> <FUNCTION (X) .X> .L>>", "<MR4 (1 2)>"),
+    # --- searching and sorting ---
+    ("MB1", "<DEFINE MB1 (L) #DECL ((L) LIST) <MEMQ 2 .L>>", "<MB1 (1 2 3)>"),
+    ("MB2", "<DEFINE MB2 (L) #DECL ((L) LIST) <MEMBER 2 .L>>", "<MB2 (1 2 3)>"),
+    ("MB3", "<DEFINE MB3 (V) #DECL ((V) UVECTOR) <SORT <> .V>>", "<MB3 ![3 1 2!]>"),
+    ("MB4", "<DEFINE MB4 (L) #DECL ((L) LIST) <MEMQ 9 .L>>", "<MB4 (1 2)>"),
+    # --- FALSE, which is a whole TYPE in MDL and barely touched ---
+    ("FA1", "<DEFINE FA1 () <COND (<> 1) (T 2)>>", "<FA1>"),
+    ("FA2", "<DEFINE FA2 () <NOT <>>>", "<FA2>"),
+    ("FA3", "<DEFINE FA3 (A) <OR .A <>>>", "<FA3 <>>"),
+    ("FA4", "<DEFINE FA4 (A) #DECL ((A) <OR FIX FALSE>) <COND (.A .A) (T 0)>>", "<FA4 <>>"),
+    # FA5 and FA6 are a BUG IN MDL 55 ITSELF, kept here because the oracle is
+    # only honest if it records what the era actually does.  symana's BOOL-AN
+    # handles an empty argument list with <SET FTYP ...> and then returns .FTY
+    # -- one letter off, in EVERY source copy in every corpus: 15 files, from
+    # the earliest (100159/symana.mud.1) through the MDL 55 tapes and the
+    # 2100099/muddle era-comp tree to the MIM compiler's symana.mud, the last
+    # lineage there is.  Nobody ever fixed it; do not go looking.  The era's COMPILED
+    # symana reads the unassigned slot as garbage and it lands in the RSUBR's
+    # DECL: MDL 55 compiles both to 12 words and then CALLING either dies
+    # "BAD-TYPE-SPECIFICATION DECL-ELEMENT-NOT-FORM-OR-ATOM #LOSE *0*"
+    # (measured on ecomp.55save, 2026-09-08).  Our interpreted symana refuses
+    # to compile them instead ("LVAL of unassigned atom: FTY").  Same root,
+    # different failure; a one-letter fix makes ours callable and returning
+    # #FALSE, which is BETTER than the era and therefore not taken -- era bugs
+    # are kept, not corrected.  Both rows will read COMPILE RAISED here.
+    ("FA5", "<DEFINE FA5 () <AND>>", "<FA5>"),
+    ("FA6", "<DEFINE FA6 () <OR>>", "<FA6>"),
+    # --- nested and empty literals ---
+    ("LT1", "<DEFINE LT1 () ((1) (2))>", "<LT1>"),
+    ("LT2", "<DEFINE LT2 () [[1] [2]]>", "<LT2>"),
+    ("LT3", "<DEFINE LT3 () ()>", "<LT3>"),
+    ("LT4", "<DEFINE LT4 () []>", "<LT4>"),
+    ("LT5", "<DEFINE LT5 () ![!]>", "<LT5>"),
+    ("LT6", '<DEFINE LT6 () "">', "<LT6>"),
+    ("LT7", "<DEFINE LT7 (A) #DECL ((A) LIST) (.A (.A))>", "<LT7 (1)>"),
+    # --- many arguments, and deep argument expressions ---
+    (
+        "XA1",
+        "<DEFINE XA1 (A B C D E) #DECL ((A B C D E) FIX) <+ .A .B .C .D .E>>",
+        "<XA1 1 2 3 4 5>",
+    ),
+    (
+        "XA2",
+        "<DEFINE XA2 (A B C D E F G) #DECL ((A B C D E F G) FIX) <+ .A .G>>",
+        "<XA2 1 2 3 4 5 6 7>",
+    ),
+    ("XA3", "<DEFINE XA3 (N) #DECL ((N) FIX) <+ <+ <+ <+ .N 1> 2> 3> 4>>", "<XA3 1>"),
+    ("XA4", "<DEFINE XA4 (N) #DECL ((N) FIX) <+ .N <* .N <- .N </ .N 1>>>>>", "<XA4 3>"),
+    # --- string and character work beyond the basics ---
+    ("SG6", "<DEFINE SG6 (S) #DECL ((S) STRING) <SUBSTRUC .S 1 2>>", '<SG6 "ABCD">'),
+    ("SG7", "<DEFINE SG7 (S) #DECL ((S) STRING) <REST .S 2>>", '<SG7 "ABCD">'),
+    ("SG8", "<DEFINE SG8 (S) #DECL ((S) STRING) <EMPTY? .S>>", '<SG8 "">'),
+    ("SG9", "<DEFINE SG9 (C) #DECL ((C) CHARACTER) <==? .C !\\A>>", "<SG9 !\\A>"),
+    ("SG10", '<DEFINE SG10 (S) #DECL ((S) STRING) <=? .S "AB">>', '<SG10 "AB">'),
+    # --- activations used the way ch9.8 describes, across a PROG boundary ---
+    ("AC1", "<DEFINE AC1 ACT (N) #DECL ((N) FIX) <PROG () <RETURN 9 .ACT>>>", "<AC1 1>"),
+    ("AC2", "<DEFINE AC2 (N) #DECL ((N) FIX) <PROG A1 () <PROG () <RETURN 9 .A1>> 5>>", "<AC2 1>"),
+    ("AC3", "<DEFINE AC3 (N) #DECL ((N) FIX) <REPEAT R1 () <RETURN 9 .R1>>>", "<AC3 1>"),
+    ("AC4", "<DEFINE AC4 (N) #DECL ((N) FIX) <PROG () <BIND () <RETURN 9>> 5>>", "<AC4 1>"),
+    # --- assorted SUBRs with their own generators ---
+    ("GN1", "<DEFINE GN1 (A) #DECL ((A) LIST) <ALLTYPES>>", "<GN1 (1)>"),
+    ("GN2", "<DEFINE GN2 (A) #DECL ((A) LIST) <ILIST <LENGTH .A> 0>>", "<GN2 (1 2)>"),
+    ("GN3", "<DEFINE GN3 (A) #DECL ((A) LIST) <COPY-INTO-SB .A>>", None),
+    ("GN4", "<DEFINE GN4 (N) #DECL ((N) FIX) <VALID-TYPE? .N>>", None),
+]
+
+
+# GENERATED GRIDS.  Four hand-written batches found eleven divergences, but
+# three of the hand cases were themselves wrong and MDL 55 had to reject them.
+# Past ~200 cases the right instrument is a GRID: pick two or three axes, take
+# the cross product, and let the era say which cells it refuses.  Coverage is
+# then a property of the axes, not of anyone's attention.  Deterministic, so
+# era_oracle.tsv is stable across runs.
+#
+# Prefixes GA..GJ (GL and GN are taken by hand cases).
+
+
+def _generated():
+    out = []
+
+    # GA: structure operation x structured TYPE
+    types = [
+        ("L", "LIST", "(1 2 3)"),
+        ("V", "VECTOR", "[1 2 3]"),
+        ("U", "UVECTOR", "![1 2 3!]"),
+        ("S", "STRING", '"ABC"'),
+    ]
+    ops = [
+        "<LENGTH .A>",
+        "<1 .A>",
+        "<2 .A>",
+        "<REST .A>",
+        "<REST .A 2>",
+        "<EMPTY? .A>",
+        "<NTH .A 2>",
+        "<3 .A>",
+    ]
+    for tl, tn, lit in types:
+        for i, op in enumerate(ops, 1):
+            out.append(
+                (
+                    "GA%s%d" % (tl, i),
+                    "<DEFINE GA%s%d (A) #DECL ((A) %s) %s>" % (tl, i, tn, op),
+                    "<GA%s%d %s>" % (tl, i, lit),
+                )
+            )
+
+    # GB: binary arithmetic x DECL (including a "VALUE" declaration)
+    decls = [
+        ("F", "#DECL ((A B) FIX)"),
+        ("N", ""),
+        ("A", "#DECL ((A B) ANY)"),
+        ("R", "#DECL ((A B) FIX (VALUE) FIX)"),
+    ]
+    for dl, decl in decls:
+        for i, op in enumerate(["+", "-", "*", "/", "MIN", "MAX", "MOD"], 1):
+            out.append(
+                (
+                    "GB%s%d" % (dl, i),
+                    "<DEFINE GB%s%d (A B) %s <%s .A .B>>" % (dl, i, decl, op),
+                    "<GB%s%d 7 2>" % (dl, i),
+                )
+            )
+    for i, op in enumerate(["+", "-", "*", "/"], 1):
+        out.append(
+            (
+                "GBX%d" % i,
+                "<DEFINE GBX%d (A B) #DECL ((A B) FLOAT) <%s .A .B>>" % (i, op),
+                "<GBX%d 7.0 2.0>" % i,
+            )
+        )
+
+    # GC: predicate x DECL, on FIXes
+    for dl, decl in [("F", "#DECL ((A B) FIX)"), ("N", "")]:
+        for i, pr in enumerate(
+            [
+                "<0? .A>",
+                "<1? .A>",
+                "<L? .A .B>",
+                "<G? .A .B>",
+                "<L=? .A .B>",
+                "<G=? .A .B>",
+                "<==? .A .B>",
+                "<N==? .A .B>",
+            ],
+            1,
+        ):
+            out.append(
+                (
+                    "GC%s%d" % (dl, i),
+                    "<DEFINE GC%s%d (A B) %s %s>" % (dl, i, decl, pr),
+                    "<GC%s%d 1 2>" % (dl, i),
+                )
+            )
+
+    # GD: COND with N arms x predicate kind x trailing ELSE
+    preds = [("Z", "<0? .N>"), ("E", "<==? .N 2>"), ("T", "<TYPE? .N FIX>")]
+    for arms in (1, 2, 3):
+        for pl, pr in preds:
+            for el, els in [("", ""), ("E", " (T 9)")]:
+                body = " ".join(
+                    "(%s %d)" % (pr if k == 0 else "<G? .N %d>" % k, k + 1) for k in range(arms)
+                )
+                nm = "GD%d%s%s" % (arms, pl, el)
+                out.append(
+                    (
+                        nm,
+                        "<DEFINE %s (N) #DECL ((N) FIX) <COND %s%s>>" % (nm, body, els),
+                        "<%s 2>" % nm,
+                    )
+                )
+
+    # GE: loop x exit shape
+    loops = [
+        ("PR", "<PROG () <COND (<0? .N> <RETURN 1>)> 2>"),
+        ("PC", "<PROG () <RETURN <COND (<0? .N> 1) (T 2)>>>"),
+        ("RC", "<REPEAT () <COND (<0? .N> <RETURN 1>)> <SET N <- .N 1>>>"),
+        ("RA", "<REPEAT () <COND (<G? .N 3> <RETURN .N>)> <SET N <+ .N 1>>>"),
+        ("PA", "<PROG () <COND (<G? .N 3> <RETURN .N>)> <SET N <+ .N 1>> <AGAIN>>"),
+        ("PN", "<PROG () <PROG () <COND (<0? .N> <RETURN 1>)>> 2>"),
+        # MDL 55 REFUSES this one -- "NOT IN PROG/REPEAT RETURN": BIND binds
+        # no activation (10.1.2) and there is no PROG outside it to return
+        # from.  Kept as an era-refused row; AC4 has the legal shape.
+        ("BR", "<BIND () <COND (<0? .N> <RETURN 1>)> 2>"),
+        ("PP", "<PROG P1 () <PROG () <COND (<0? .N> <RETURN 1 .P1>)>> 2>"),
+    ]
+    for ll, body in loops:
+        out.append(
+            ("GE%s" % ll, "<DEFINE GE%s (N) #DECL ((N) FIX) %s>" % (ll, body), "<GE%s 0>" % ll)
+        )
+
+    # GF: MAP kind x applicator x body
+    for ml, mk, bodies in [
+        ("F", "MAPF", [".X", "<+ .X 1>"]),
+        ("R", "MAPR", ["<1 .X>", "<LENGTH .X>"]),
+    ]:
+        for al, ap in [("N", "<>"), ("L", ",LIST"), ("V", ",VECTOR"), ("P", ",+")]:
+            for bi, body in enumerate(bodies, 1):
+                nm = "GF%s%s%d" % (ml, al, bi)
+                out.append(
+                    (
+                        nm,
+                        "<DEFINE %s (L) #DECL ((L) LIST) <%s %s <FUNCTION (X) %s> .L>>"
+                        % (nm, mk, ap, body),
+                        "<%s (1 2 3)>" % nm,
+                    )
+                )
+
+    # GG: SET x scope x DECL x value kind
+    for dl, dn, lit, vals in [
+        ("F", "FIX", "5", ["9", "<+ .A 1>"]),
+        ("L", "LIST", "(1 2)", ["(9)", "(9 !.A)"]),
+    ]:
+        for vi, val in enumerate(vals, 1):
+            nm = "GGP%s%d" % (dl, vi)
+            out.append(
+                (
+                    nm,
+                    "<DEFINE %s (A) #DECL ((A) %s) <SET A %s> .A>" % (nm, dn, val),
+                    "<%s %s>" % (nm, lit),
+                )
+            )
+            nm = "GGX%s%d" % (dl, vi)
+            out.append(
+                (
+                    nm,
+                    '<DEFINE %s (A "AUX" B) #DECL ((A B) %s) <SET B %s> .B>' % (nm, dn, val),
+                    "<%s %s>" % (nm, lit),
+                )
+            )
+            nm = "GGG%s%d" % (dl, vi)
+            out.append(
+                (
+                    nm,
+                    "<DEFINE %s (A) #DECL ((A) %s) <PROG ((B .A)) #DECL ((B) %s) "
+                    "<SET B %s> .B>>" % (nm, dn, dn, val),
+                    "<%s %s>" % (nm, lit),
+                )
+            )
+
+    # GH: argument-list shapes x two bodies
+    shapes = [
+        ("1", "(A)", "<GH%s%s 1>"),
+        ("2", "(A B)", "<GH%s%s 1 2>"),
+        ("3", "(A B C)", "<GH%s%s 1 2 3>"),
+        ("O", '("OPTIONAL" A)', "<GH%s%s 1>"),
+        ("AO", '(A "OPTIONAL" B)', "<GH%s%s 1>"),
+        ("AOB", '(A "OPTIONAL" B C)', "<GH%s%s 1 2>"),
+        ("AOD", '(A "OPTIONAL" (B 7))', "<GH%s%s 1>"),
+        ("T", '("TUPLE" T)', "<GH%s%s 1 2>"),
+        ("AT", '(A "TUPLE" T)', "<GH%s%s 1 2>"),
+        ("AX", '(A "AUX" B)', "<GH%s%s 1>"),
+        ("AOX", '(A "OPTIONAL" (B 1) "AUX" C)', "<GH%s%s 1>"),
+    ]
+    for sl, args, call in shapes:
+        for bl, body in [("A", ".A"), ("K", "5")]:
+            if sl == "T" and bl == "A":
+                body = ".T"
+            nm = "GH%s%s" % (sl, bl)
+            out.append((nm, "<DEFINE %s %s %s>" % (nm, args, body), call % (sl, bl)))
+
+    # GI: structure builders from arguments
+    builders = [
+        ("1", "(A) #DECL ((A) LIST)", "(0 !.A)", "(1 2)"),
+        ("2", "(A) #DECL ((A) LIST)", "[0 !.A]", "(1 2)"),
+        ("3", "(A) #DECL ((A) LIST)", "(.A .A)", "(1)"),
+        ("4", "(A B) #DECL ((A B) FIX)", "[.A .B]", "1 2"),
+        ("5", "(A) #DECL ((A) FIX)", "<LIST .A 1>", "7"),
+        ("6", "(A) #DECL ((A) FIX)", "<VECTOR .A 1>", "7"),
+        ("7", "(A B) #DECL ((A) FIX (B) LIST)", "<CONS .A .B>", "7 (8)"),
+        ("8", "(S) #DECL ((S) STRING)", '<STRING .S "X">', '"AB"'),
+        ("9", "(A) #DECL ((A) FIX)", "<ILIST 2 .A>", "7"),
+        ("10", "(A) #DECL ((A) FIX)", "<IVECTOR 2 .A>", "7"),
+        ("11", "(A) #DECL ((A) FIX)", "![.A .A!]", "7"),
+        ("12", "(A) #DECL ((A) LIST)", "(!.A !.A)", "(1 2)"),
+    ]
+    for bl, args, body, call in builders:
+        nm = "GI%s" % bl
+        out.append((nm, "<DEFINE %s %s %s>" % (nm, args, body), "<%s %s>" % (nm, call)))
+
+    # GJ: nesting depth of three constructs
+    for d in (1, 2, 3, 4):
+        e = ".N"
+        for _ in range(d):
+            e = "<+ %s 1>" % e
+        out.append(("GJA%d" % d, "<DEFINE GJA%d (N) #DECL ((N) FIX) %s>" % (d, e), "<GJA%d 1>" % d))
+        e = "1"
+        for _ in range(d):
+            e = "<COND (<0? .N> %s) (T 2)>" % e
+        out.append(("GJC%d" % d, "<DEFINE GJC%d (N) #DECL ((N) FIX) %s>" % (d, e), "<GJC%d 0>" % d))
+        e = ".N"
+        for _ in range(d):
+            e = "<PROG () %s>" % e
+        out.append(("GJP%d" % d, "<DEFINE GJP%d (N) #DECL ((N) FIX) %s>" % (d, e), "<GJP%d 3>" % d))
+    return out
+
+
+CASES += _generated()
+
+
+def _unbalanced(src):
+    """<> depth of a definition, ignoring strings and !\\c character literals.
+
+    A definition one ">" short does not error -- MDL 55 simply WAITS for the
+    rest of the form, swallows the sentinel that follows, and the session is
+    lost from there on.  XA4 cost a whole collect run that way, and the log
+    blamed apsim.  Cheaper to refuse to send it.
+    """
+    d = i = 0
+    n = len(src)
+    while i < n:
+        c = src[i]
+        if c == '"':
+            i += 1
+            while i < n and src[i] != '"':
+                i += 2 if src[i] == "\\" else 1
+        elif c == "!" and i + 1 < n and src[i + 1] == "\\":
+            i += 2
+        elif c == "<":
+            d += 1
+        elif c == ">":
+            d -= 1
+        i += 1
+    return d
+
+
+_BAD = [(n, _unbalanced(d)) for n, d, _c in CASES if _unbalanced(d)]
+if _BAD:
+    raise SystemExit(
+        "era_oracle: %d case(s) with unbalanced <>: %s"
+        % (len(_BAD), ", ".join("%s (%+d)" % b for b in _BAD))
+    )
+
 CASE_BY_NAME = {c[0]: c for c in CASES}
 
 
@@ -429,6 +807,13 @@ def _session(cases, out_rows, log):
             out_rows[name] = ("OK", words)
             done.append(name)
             log("  %-5s %d words" % (name, len(words)))
+    except Exception as exc:
+        # MDL 55 has a per-job CPU budget and apsim simply goes away when it
+        # runs out -- a corpus this size outlives one job.  The retry loop in
+        # collect() exists for that, but an escaping BrokenPipeError defeated
+        # it and lost the whole run.  End the session cleanly instead and let
+        # the caller start another on whatever is left.
+        log("  session ended early: %s: %s" % (type(exc).__name__, str(exc)[:50]))
     finally:
         try:
             p.stdin.close()
