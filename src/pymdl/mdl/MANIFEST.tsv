@@ -1,5 +1,5 @@
 file	provenance	era-date	sha1-12	note
-compil/CHANGES.md	pymdl's own		5b9b0446a92a	the record of every difference between this directory and the archived originals, with the diffs; not era material
+compil/CHANGES.md	pymdl's own		46800f784eea	the record of every difference between this directory and the archived originals, with the diffs; not era material
 compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	
 compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	
 compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	
@@ -45,7 +45,7 @@ compil/nprint.mud	7005458/xcompi/nprint.ucr021	Feb 19  1980	36a912f09aa7
 compil/nt.mud	pymdl's own, for PS:<COMPIL>NT.NBIN		58bf3d754de4	exists so BOPHAC's first FLOAD succeeds; its compiled OPCS is immediately replaced by pymdl's native IOPCS, so all it must contribute is the <NEWTYPE OPCODE!-OP WORD> its source opens with
 compil/ops.ovec.txt	7005401/btb/ops.ovec	Oct 23  1978	ddfa5375fff7	the companion table, word-identical, same treatment
 compil/ops.vec.txt	7005401/btb/ops.vec	Oct 23  1978	79fd93f66d85	that binary's WORDS, transcribed to octal and verified word-identical to it.  Its ITS home is BTB; -- what BOPHAC's <BEGIN-HACK "BTB"> reads -- and PS:<COMPIL>OPS.VEC on the TOPS-20 side, which is the recipe we build from, so the text sits in compil/.  pymdl keeps no binaries; pymac/opstables.py renders the itstar form back when BOPHAC must open a file
-compil/pass1.mud	2100099/mdl/comp/pass1.mud.45	Sep 19  1980	543dc1e231c8	
+compil/pass1.mud	2100099/mdl/comp/pass1.mud.45	Sep 19  1980	7f08932dc75c	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/peeph.mud	7005458/xcompi/peeph.ucr093	Mar 26  1980	138749756101	
 compil/popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud		e65742a3b3f3	EXTRACT: this text lives inside that file
 compil/primhk.mud	7005401/compil/primhk.1	Aug 20  1976	b39b345b501b	
@@ -53,9 +53,9 @@ compil/prntyp.mud	7005458/xcompi/prntyp.ucr005	Feb 19  1980	e4cba2028692
 compil/sbrnam.mud	7005458/xcompi/sbrnam.ucr001	Aug 21  1980	2db53c062593	
 compil/spcgen.mud	100332/compil/spcgen.mud.2	Mar 18  1982	33aec8351837	the era source VERBATIM, with a pymdl provenance banner ahead of it; MODIFIED HERE, not byte-equal (96.4% of that file) -- see compil/CHANGES.md
 compil/strana.mud	7005458/xcompi/strana.ucr362	Mar 19  1980	d0318a7b87a5	
-compil/strgen.mud	7005458/xcompi/strgen.ucr031	Mar 19  1980	a0c0aee5de06	
+compil/strgen.mud	2100099/mdl/comp/strgen.mud.33	Dec 29  1980	c90b678fe1ae	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/subrty.mud	7005458/xcompi/subrty.ucr060	Mar  1  1980	4f30070d03a6	
-compil/symana.mud	7005458/xcompi/symana.ucr062	Apr  8  1980	42aed13acc3b	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
+compil/symana.mud	7005458/xcompi/symana.ucr062	Apr  8  1980	25d57e652e26	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/varana.mud	7005458/xcompi/varana.ucr040	Oct 17  1980	d72d3e4c1359	
 compil/wofch.mud	pymdl's own, over 9006255/ncompi/wofch.fbin		0c7965610a20	MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the PCODE block behind it has no source on any tape.  It REPLICATES the character across all five 7-bit bytes of the word -- diffed against the era pure code on all 128 characters, 0 mismatches, which corrected an earlier reading that answered the character's own value and matched on 1 of 128
 inquire.mud	9006255/mprog2/inquir.1	Mar 20  1976	1853850256fb	

@@ -7,8 +7,8 @@ and why each difference exists.
 
 | | count |
 | --- | --- |
-| `.mud` files BYTE-IDENTICAL to an archived original | **45** |
-| modified here, with the diff recorded below | **5** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`) |
+| `.mud` files BYTE-IDENTICAL to an archived original | **43** |
+| modified here, with the diff recorded below | **7** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`, `pass1`, `strgen`) |
 | era source plus a package wrapper | **1** (`spcgen`) |
 | no era MDL original at all -- reconstructions | **5** |
 | **total** | **56** |
@@ -34,11 +34,22 @@ The tradeoff is deliberate: this directory is no longer a faithful transcript
 of the tapes, so the record of what changed has to be exact. That is what the
 rest of this file is.
 
-## The five modified files
+## The seven modified files
 
 ### `symana.mud`
 
-Two changes, both against `7005458/xcompi/symana.ucr062`.
+Three changes, all against `7005458/xcompi/symana.ucr062`.
+
+**`"PASS1"` added to the `<USE>` list -- paired with the `pass1.mud` change
+below, and read with it.**
+
+```diff
+--- 7005458/xcompi/symana.ucr062
++++ compil/symana.mud
+@@ -10,1 +10,1 @@
+-<USE "CHKDCL" "SUBRTY" "COMPDEC" "STRANA" "CARANA" "BITANA" "NOTANA" "ADVMESS" "MAPANA">
++<USE "CHKDCL" "SUBRTY" "COMPDEC" "STRANA" "CARANA" "BITANA" "NOTANA" "ADVMESS" "MAPANA" "PASS1">
+```
 
 **LIFE restored to the ENTRY list.** `LIFE` is DEFINEd in symana and read by
 `mapana.mud` -- a different package that does `<USE "SYMANA">` -- as a
@@ -140,6 +151,92 @@ COMPILE-FUNCTION alone is enough to break the compiler with
 -	#DECL ((LOCAL-TAGS) <SPECIAL LIST>)
 +	#DECL ((LOCAL-TAGS) <SPECIAL LIST> (FCN) <SPECIAL ANY>)
 ```
+
+### `pass1.mud`
+
+One change, against `2100099/mdl/comp/pass1.mud.45`, and it is paired with the
+`<USE "PASS1">` added to `symana.mud`.
+
+**`SPECIALIZE` added to the ENTRY list.** `pass1.mud` DEFINEs it (line 564) and
+`symana.mud` CALLS it (line 520) -- from a different package, which neither
+exported it nor used pass1. Compiling anything that reaches that arm therefore
+dies `undefined function / unassigned atom: SPECIALIZE`.
+
+The arm is `ANA`'s ELSE for a FORM whose operator is not a known function, so
+it is reached only by unusual shapes -- which is why the entire compiler builds
+without it. `era_oracle.py` case NE1, `<DEFINE NE1 (A) <<FUNCTION (X) .X> .A>>`
+(an anonymous FUNCTION applied in operator position), is one: MDL 55 compiles
+it to 26 words, and we could not compile it at all. With the export **we match
+those 26 words exactly.**
+
+**THIS IS NOT A RESTORATION.** Every archived `pass1` with an `<ENTRY>` list --
+`muddle/<mdl.comp>/pass1.mud.45`, four `7005458/xcompi` revisions, `2100099`,
+and the two `mim` copies -- omits `SPECIALIZE`, and `7005401` and `100159` are
+bare ITS bodies with no list at all. Nobody exported it, ever.
+
+It is the same *kind* of latent fault as `RET-TMP-AC`'s unsupplied OPTIONAL: an
+error the era's build could not hit because it was flattened fbins with bare
+atoms -- one `SPECIALIZE`, visible everywhere -- rather than a package per
+module. Making the reference resolve is what our packaging costs; it changes no
+logic, and the compiled output is byte-identical to MDL 55's.
+
+```diff
+--- 2100099/mdl/comp/pass1.mud.45
++++ compil/pass1.mud
+@@ -3,1 +3,1 @@
+-<ENTRY PASS1 PCOMP PMACRO PAPPLY-OBJECT PAPPLY-TYPE PTHIS-OBJECT PTHIS-TYPE
++<ENTRY SPECIALIZE PASS1 PCOMP PMACRO PAPPLY-OBJECT PAPPLY-TYPE PTHIS-OBJECT PTHIS-TYPE
+```
+
+### `strgen.mud`
+
+One change, against `7005458/xcompi/strgen.ucr031`.
+
+**`LNTH-GEN`'s list-counting loop restored -- a RESTORATION, and the archive is
+8 to 1.** `LNTH-GEN` compiles `<LENGTH .A>` on a LIST. Ours emitted a
+rotated loop; every other MDL 55 compiler source emits an `AOBJN` counter, and
+so does MDL 55 itself:
+
+| | |
+| --- | --- |
+| majority | `muddle/<mdl.comp>/strgen.mud.33`, `2100099/…mud.33`, `7005401/…ucr026`, `100332` / `7445` / `mitdata7202` / `1100482` `…mud.2`, `100159/…mud.1` |
+| the xcompi form | `7005458/xcompi/strgen.ucr031` -- **ours** |
+
+(`9006234/mudrst/strgen.fix53` and `.sav53` are pure-code binaries, not source,
+and the two `mim` copies are a different compiler lineage.)
+
+The generated code is exactly MDL 55's, `MOVSI` / `JUMPE` / `HRRZ` / `AOBJN` /
+`HRRZ` against our `HRR` / `TRNE` / `AOBJP` / `HLRZS`. Both are five words, so
+NO WORD COUNT WOULD EVER HAVE CAUGHT THIS -- it took a word-for-word diff, and
+it cost a runtime failure: `era_oracle.py` case QU2, `<DEFINE QU2 ("ARGS" A)
+<LENGTH .A>>`, compiled to 35 words either way and then died `PDP-10 indirect
+address chain` when called. Case ST9 has the same five words and happened to
+answer correctly, which is how one bug wore two faces.
+
+    ST9  21 = 21   was: same count, different words   now IDENTICAL
+    QU2  35 = 35   was: RAISED when called            now IDENTICAL
+
+```diff
+--- 7005458/xcompi/strgen.ucr031
++++ compil/strgen.mud
+@@ -123,7 +123,7 @@
+-     <BRANCH:TAG <SET T1 <MAKE:TAG>>>
+-     <LABEL:TAG <SET T2 <MAKE:TAG>>>
+-     <EMIT <INSTRUCTION `HRR  <ACSYM .RAC> (<ADDRSYM .RAC>) -1>>
+-     <LABEL:TAG .T1>
+-     <EMIT <INSTRUCTION `TRNE  <ACSYM .RAC> -1>>
+-     <EMIT <INSTRUCTION `AOBJP  <ACSYM .RAC> .T2>>
+-     <EMIT <INSTRUCTION `HLRZS  <ADDRSYM .RAC>>>)
++     <EMIT '<`MOVSI 0 *400000*>>
++     <LABEL:TAG <SET T1 <MAKE:TAG>>>
++     <EMIT <INSTRUCTION `JUMPE <ACSYM .RAC> <SET T2 <MAKE:TAG>>>>
++     <EMIT <INSTRUCTION `HRRZ  <ACSYM .RAC> (<ADDRSYM .RAC>)>>
++     <EMIT <INSTRUCTION `AOBJN 0 .T1>>
++     <LABEL:TAG .T2>
++     <EMIT <INSTRUCTION `HRRZ <ACSYM .RAC> 0>>)
+```
+
+The replacement text is `2100099/mdl/comp/strgen.mud.33`'s, spliced verbatim.
 
 ### `codgen.mud`
 
@@ -338,7 +435,7 @@ so nothing FLOADs them. They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
-## The 45 unmodified files
+## The 43 unmodified files
 
 Each byte-identical to the named archived file. The tree is deliberately a mix
 -- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
@@ -365,10 +462,10 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | `mudhak` | 9006260/clr/mudhak.3 | `ncomfi` | 7005458/xcompi/ncomfi.3 |
 | `newop` | 7005401/compil/newop.ucr002 | `notana` | 7005458/xcompi/notana.ucr116 |
 | `notgen` | 7005458/xcompi/notgen.ucr120 | `nprint` | 7005458/xcompi/nprint.ucr021 |
-| `pass1` | 2100099/mdl/comp/pass1.mud.45 | `peeph` | 7005458/xcompi/peeph.ucr093 |
+| | | `peeph` | 7005458/xcompi/peeph.ucr093 |
 | `primhk` | 7005401/compil/primhk.1 | `prntyp` | 7005458/xcompi/prntyp.ucr005 |
 | `sbrnam` | 7005458/xcompi/sbrnam.ucr001 | `strana` | 7005458/xcompi/strana.ucr362 |
-| `strgen` | 7005458/xcompi/strgen.ucr031 | `subrty` | 7005458/xcompi/subrty.ucr060 |
+| | | `subrty` | 7005458/xcompi/subrty.ucr060 |
 | `varana` | 7005458/xcompi/varana.ucr040 |  |  |
 
 ## Verifying any of this

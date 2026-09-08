@@ -7,7 +7,7 @@
 	MSAVE-L-D-STATE MARGS-ANA SHTMPS RESET-VARS STMPS ASSERT-TYPES SAVE-L-D-STATE
 	MUNG-L-D-STATE NORM-BAN SUBR-C-AN ENTROPY NAUX-BAN TUP-BAN ARGS-BAN>
 
-<USE "CHKDCL" "SUBRTY" "COMPDEC" "STRANA" "CARANA" "BITANA" "NOTANA" "ADVMESS" "MAPANA">
+<USE "CHKDCL" "SUBRTY" "COMPDEC" "STRANA" "CARANA" "BITANA" "NOTANA" "ADVMESS" "MAPANA" "PASS1">
 
 "	This is the main file associated with the type analysis phase of
 the compilation.  It is called by calling FUNC-ANA with the main data structure
