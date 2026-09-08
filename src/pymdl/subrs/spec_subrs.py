@@ -785,6 +785,45 @@ _TYPMAK_CODE = {
     "RSUBR-ENTRY": 71,
     "SPLICE": 72,
     "PCODE": 73,  # TENTER/TSPLIC/TPCODE
+    # THE REST OF THE BUILT-IN CENSUS, measured in one shot on ecomp.55save
+    # (apsim, 2026-09-08) as <MAPF ,LIST <FUNCTION (T) (.T <CHTYPE <TYPE-C .T>
+    # FIX>)> <ALLTYPES>>.  Every one of these was missing and so drew a fresh
+    # code past NUMPRI, and coding.mud's TYPE-WORD then routed its type word
+    # through the reference vector instead of the absolute $TLOSE+code.  Ten
+    # process/interrupt SUBRs -- returning PROCESS, IHEADER or HANDLER --
+    # compiled one word off because of it (era_oracle GK7 GK29 GK37 GK41
+    # GK49 GK73 GK101 GK105 GK124 GK135).  Codes above 82 in that image are
+    # environment NEWTYPEs (DATA-BASE!-LIB 83, BREAK 86, CURSOR!-IEDIT 87)
+    # whose numbers depend on load order, and are deliberately NOT here.
+    "ILLEGAL": 9,
+    "CLOSURE": 15,
+    "TAG": 26,
+    "MACRO": 32,
+    "QUICK-RSUBR": 53,
+    "QUICK-ENTRY": 54,
+    "PRIMTYPE-C": 59,
+    "PICTURE": 62,
+    "LINK": 64,
+    "IHEADER": 65,
+    "HANDLER": 66,
+    "DISMISS": 69,
+    "TYPE-W": 74,
+    "TYPE-C": 75,
+    "READA": 77,
+    "INTERNAL": 81,
+    "LOCL": 16,
+    "LOCV": 23,
+    "PROCESS": 27,
+    "LOCD": 40,
+    "LOCU": 45,
+    "LOCS": 46,
+    "LOCA": 47,
+    "LOCT": 50,
+    "LOCR": 51,
+    "STORAGE": 61,
+    "LOCAS": 67,
+    "LOCB": 80,
+    "OFFSET": 82,
 }
 
 # The SAT (storage-allocation type) of each PRIMTYPE -- a DIFFERENT number
