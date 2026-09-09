@@ -7,8 +7,8 @@ and why each difference exists.
 
 | | count |
 | --- | --- |
-| `.mud` files BYTE-IDENTICAL to an archived original | **42** |
-| modified here, with the diff recorded below | **8** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`, `pass1`, `strgen`, `bitsgen`) |
+| `.mud` files BYTE-IDENTICAL to an archived original | **39** |
+| modified here, with the diff recorded below | **11** (`symana`, `cacs`, `newrep`, `cdrive`, `codgen`, `pass1`, `strgen`, `bitsgen`, `comsub`, `backan`, `mapgen`) |
 | era source plus a package wrapper | **1** (`spcgen`) |
 | no era MDL original at all -- reconstructions | **5** |
 | **total** | **56** |
@@ -34,7 +34,7 @@ The tradeoff is deliberate: this directory is no longer a faithful transcript
 of the tapes, so the record of what changed has to be exact. That is what the
 rest of this file is.
 
-## The eight modified files
+## The eleven modified files
 
 ### `symana.mud`
 
@@ -190,7 +190,7 @@ logic, and the compiled output is byte-identical to MDL 55's.
 
 ### `strgen.mud`
 
-One change, against `7005458/xcompi/strgen.ucr031`.
+Two changes, against `7005458/xcompi/strgen.ucr031`.
 
 **`LNTH-GEN`'s list-counting loop restored -- a RESTORATION, and the archive is
 8 to 1.** `LNTH-GEN` compiles `<LENGTH .A>` on a LIST. Ours emitted a
@@ -237,6 +237,10 @@ answer correctly, which is how one bug wore two faces.
 ```
 
 The replacement text is `2100099/mdl/comp/strgen.mud.33`'s, spliced verbatim.
+
+**`RCHK` added to the ENTRY list (2026-09-08) -- NOT a restoration.** `comsub`
+calls it from another package; see `comsub.mud` below. Same kind as pass1's
+`SPECIALIZE`: an unexported internal the era's flattened build never noticed.
 
 ### `codgen.mud`
 
@@ -495,6 +499,78 @@ compiling counterexample: a specific DECL on the variable, a self-splicing
 `<SET S (!.S)>`, a COND (not PROG, not AND), a MAPF (not REPEAT), that MAPF
 setting the same variable, and the COND arm continuing after the loop.
 
+### `comsub.mud`
+
+The 2100099 revision (`2100099/mdl/comp/comsub.mud.10`, = `~/muddle`'s), with
+`GET-SUB-DATA` added to its ENTRY list -- one RESTORATION and one export.
+
+**The restoration.** `SUBSTRUC-GEN` compiles `<SUBSTRUC s a n <REST s k>>`,
+copying within one structure, as a `BLT`. Our `7005458/xcompi/comsub.ucr009`
+set the copy up as if every element were ONE word; a VECTOR's are two, and
+every other archived revision (`100159`, `2100099`/`~/muddle`,
+`7005401/comsub.9`) doubles the count -- one `ASH` in ours against three in
+each of them. mat.mud's `TABLE-INSERT` is that shape, and `era_oracle.py`
+case TI1 (`<SUBSTRUC .V 0 .N <REST .V .F>>`, V a VECTOR) came out two words
+short and ANSWERED WRONG, `[1 3 4]` for `[1 2 4]`; TI2, the UVECTOR twin, was
+already right. `7005401/comsub.9` is the 55-era tape's own and was tried
+first: its functions take different arguments from our callers
+(`TOO-FEW-ARGUMENTS-SUPPLIED`). The 2100099 text drops in, and with it TI1 and
+TI2 are word-for-word MDL 55's and answer correctly.
+
+**The export -- NOT a restoration.** `backan.mud`'s `SUB-CASE-1` calls
+`GET-SUB-DATA`, which only `comsub` defines and no archived `comsub` exports;
+`comsub`'s own `SUB-CASE-1` in turn calls `strgen`'s internal `RCHK`. Both
+`SUBSTRUC` shapes died `unassigned atom` on one or the other. The same latent
+fault as pass1's `SPECIALIZE`: bare atoms in a flattened build, packages here.
+`backan` gains `<USE "COMSUB">` for it.
+
+### `backan.mud`
+
+One change, against `7005458/xcompi/backan.ucr002`: `"COMSUB"` added to the
+USE list, so its call to `GET-SUB-DATA` resolves. See `comsub.mud`.
+
+```diff
+--- 7005458/xcompi/backan.ucr002
++++ compil/backan.mud
+@@ -5,1 +5,1 @@
+-<USE "CHKDCL" "COMPDEC" "SYMANA">
++<USE "CHKDCL" "COMPDEC" "SYMANA" "COMSUB">
+```
+
+### `mapgen.mud`
+
+One change, against `7005458/xcompi/mapgen.ucr068` -- a RESTORATION from the
+55-era tape's `7005401/compil/mapgen.ucr083` (and `100159`'s `mapgen.mud.2`).
+
+`varana` writes a function's `SSLOTS` as **-1** when there are none and the
+prologue is already out, a sentinel. `HMAPFR`, generating a MAPF whose
+FUNCTION has an "AUX" and an inner MAPF with MAPSTOP (mat.mud's
+`GET-FILENAMES-FROM-FILE`; `era_oracle.py` MF4, MF5, MF8), takes that -1 as a
+count, and `SALLOC:SLOTS -1` reaches `cup`'s `FIXAD` as `<ILIST -1 ...>`:
+`NEGATIVE-ARGUMENT`. The 55-era tape's text guards it:
+
+```diff
+--- 7005458/xcompi/mapgen.ucr068
++++ compil/mapgen.mud
+@@ -1091,3 +1091,4 @@
+ 	 <PROG ()
+-	       <SALLOC:SLOTS .NSLOTS>
+-	       <ADD:STACK .NSLOTS>
++	       <COND (<G? .NSLOTS 0>
++		      <SALLOC:SLOTS .NSLOTS>
++		      <ADD:STACK .NSLOTS>)>
+ 	       <EMIT-PRE <SET PRE T>>>>
+```
+
+**What is left, recorded.** With the guard all three compile, and every
+INSTRUCTION word is MDL 55's; the literal pool is one word shorter. The era's
+carries a `[3,,3]` no instruction references, interned between its `0` and
+its `[4,,4]`, so its pre-peephole stream had one instruction ours never emits
+and the peephole removed it. That is the rest of the 220 lines by which the
+era's `mapgen` differs from ours, and it is not a drop-in: it reads codgen's
+`NSLOTS` outside the extent our codgen binds it. MF4 230/229, MF5 116/115,
+MF8 108/107 stay DIFFER by that dead literal alone.
+
 ## `spcgen.mud` -- era source plus a package wrapper
 
 Closest original `7005401/compil/spcgen.7` (byte-identical text in
@@ -578,7 +654,7 @@ so nothing FLOADs them. They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
-## The 42 unmodified files
+## The 39 unmodified files
 
 Each byte-identical to the named archived file. The tree is deliberately a mix
 -- most of it the 1980-81 `7005458/xcompi` snapshot, with individual files from
@@ -587,7 +663,7 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | file | archived original | file | archived original |
 | --- | --- | --- | --- |
 | `advmes` | 7005458/xcompi/advmes.ucr009 | `allr` | 7005458/xcompi/allr.ucr014 |
-| `assem` | 2100099/mdl/int/assem.all.7 | `backan` | 7005458/xcompi/backan.ucr002 |
+| `assem` | 2100099/mdl/int/assem.all.7 | | |
 | `bitana` | 7005458/xcompi/bitana.ucr004 | | |
 | `bittst` | 7005458/xcompi/bittst.ucr009 | `bophac` | 7005401/compil/bophac.2 |
 | `buildl` | 7005458/xcompi/buildl.ucr019 | `carana` | 7005458/xcompi/carana.ucr337 |
@@ -595,12 +671,12 @@ Each byte-identical to the named archived file. The tree is deliberately a mix
 | `cback` | 7005458/xcompi/cback.ucr017 | | |
 | `chkdcl` | 7005458/xcompi/chkdcl.ucr044 | | |
 | `comcod` | 2100099/mdl/comp/comcod.mud.45 | `compdec` | 7005458/xcompi/compde.ucr029 |
-| `comsub` | 7005458/xcompi/comsub.ucr009 | `comtem` | 7005458/xcompi/comtem.ubtb53 |
+| | | `comtem` | 7005458/xcompi/comtem.ubtb53 |
 | `confor` | 7005458/xcompi/confor.ucr007 | `connect-dir` | 100332/compil/connect-dir.mud.2 |
 | `cprint` | 7005458/xcompi/cprint.ucr016 | `cup` | 7005458/xcompi/cup.ubtb55 |
 | `eupdat` | 7005401/compil/eupdat.gen | `infcmp` | 7005458/xcompi/infcmp.ucr020 |
 | `istruc` | 7005458/xcompi/istruc.ucr102 | `lnqgen` | 7005458/xcompi/lnqgen.ucr009 |
-| `mapana` | 7005458/xcompi/mapana.ucr230 | `mapgen` | 7005458/xcompi/mapgen.ucr068 |
+| `mapana` | 7005458/xcompi/mapana.ucr230 | | |
 | `mapps1` | 7005458/xcompi/mapps1.ucr206 | `mmqgen` | 7005458/xcompi/mmqgen.ucr027 |
 | `mudhak` | 9006260/clr/mudhak.3 | `ncomfi` | 7005458/xcompi/ncomfi.3 |
 | `newop` | 7005401/compil/newop.ucr002 | `notana` | 7005458/xcompi/notana.ucr116 |

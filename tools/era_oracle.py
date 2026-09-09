@@ -1172,6 +1172,14 @@ CASES += [
 # MAPF with NO structure arguments -- it loops until MAPSTOP -- from mat.mud's
 # GET-FILENAMES-FROM-FILE, where ours died NEGATIVE-ARGUMENT allocating -1
 # frame slots (<ILIST -1 ...> under ALLOCATE:SLOTS).
+#
+# MEASURED 2026-09-08: MF2, MF3 and MF9 MDL 55 REFUSES (BAD-SYNTAX -- a
+# MAPSTOP with an argument in a zero-structure MAPF), MF6 is IDENTICAL, and
+# MF4/MF5/MF8 -- the FUNCTION with an "AUX" and an inner MAPF with MAPSTOP --
+# were the failure: varana's -1 SSLOTS sentinel handed to SALLOC:SLOTS.  The
+# 55-era tape's mapgen guards it (compil/CHANGES.md); with the guard every
+# INSTRUCTION word is the era's and the pool is one dead [3,,3] literal
+# short, so the three stay DIFFER by exactly that.
 CASES += [
     ("MF2", "<DEFINE MF2 () <MAPF ,LIST <FUNCTION () <MAPSTOP 1>>>>", "<MF2>"),
     (
@@ -1198,7 +1206,11 @@ CASES += [
 ]
 # ...narrowing MF4, and SUBSTRUC with a REST of its own structure as the
 # fourth argument (mat.mud's TABLE-INSERT), which reached backan's SUB-CASE-1
-# and its call to comsub's INTERNAL GET-SUB-DATA
+# and its call to comsub's INTERNAL GET-SUB-DATA -- exported now, with strgen's
+# RCHK that comsub itself needs.  Once TI1 could compile it was two words
+# short and answered [1 3 4] for [1 2 4]: our xcompi comsub set the BLT up one
+# word per element, and a VECTOR's are two.  The 2100099 revision doubles the
+# count (compil/CHANGES.md); TI1 and TI2 are IDENTICAL with it.
 CASES += [
     (
         "MF5",
@@ -1249,8 +1261,12 @@ CASES += [
         "#DECL ((SC) STRING) <COND (<EMPTY? .SC> <MAPSTOP>) (<MAPSTOP .SC>)>>>>",
         None,
     ),
-    # MF7's code is MDL 55's word for word and RAISES when run: MEMQ of a
-    # CHARACTER in a STRING from compiled code
+    # MF7's code is MDL 55's word for word and RAISES when run.  Split by
+    # MQ1-MQ7: MEMQ of a CHARACTER in a STRING is fine (MQ1, MQ4), REST of a
+    # STRING held in a VECTOR is fine (MQ5), MAPF ,STRING over a STRING that
+    # comes out of a VECTOR element is what raises ARG-WRONG-TYPE (MQ6, MQ3,
+    # MF7) -- era-identical words, so the fault is in running them, pdp10's
+    # MAPF path or the marshalling of that element.  OPEN, a runtime lead.
     (
         "MQ1",
         "<DEFINE MQ1 (CH S) #DECL ((CH) CHARACTER (S) STRING) <MEMQ .CH .S>>",

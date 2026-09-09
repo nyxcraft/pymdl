@@ -1088,8 +1088,9 @@
      <OR .PRE
 	 <0? <SET NSLOTS <SSLOTS .INRAP>>>
 	 <PROG ()
-	       <SALLOC:SLOTS .NSLOTS>
-	       <ADD:STACK .NSLOTS>
+	       <COND (<G? .NSLOTS 0>
+		      <SALLOC:SLOTS .NSLOTS>
+		      <ADD:STACK .NSLOTS>)>
 	       <EMIT-PRE <SET PRE T>>>>
      <AND <ACTIVATED .INRAP> <ACT:FINAL>>
      <SET BTP .STK>

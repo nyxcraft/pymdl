@@ -1,10 +1,10 @@
 file	provenance	era-date	sha1-12	note
-compil/CHANGES.md	pymdl's own		6ac2f6296079	the record of every difference between this directory and the archived originals, with the diffs; not era material
+compil/CHANGES.md	pymdl's own		41eb95eebbda	the record of every difference between this directory and the archived originals, with the diffs; not era material
 compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	
 compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	
 compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	
 compil/atosq.mud	pymdl's own, for PS:<COMPIL>ATOSQ.NBIN		8232134cd301	the surviving atosq source is PDP-10 ASSEMBLY -- 7005401/compil/atosq.ucr005, the same 448 bytes as muddle <mdl.comp>/atosq.mud.1 -- and it is part of the ASSEMBLER (entry 0 of the block whose other entries are ASSEMBLE and FILE-ASSEMBLE), so it cannot be assembled as the assembler comes up and this is MDL over the native primitives instead.  Its real job is a SUBR's ADDRESS to its squoze name; the third clause does that through HACK-NAME, and without it every SUBR answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of.  It COMPILES (its DECL was malformed, and HACK-NAME had to become an RSUBR first, as it was on the era) but does not yet RUN compiled: the code wants SQUOZE, which lives on the OP oblist alone
-compil/backan.mud	7005458/xcompi/backan.ucr002	Mar  1  1980	d990dfe25dec	
+compil/backan.mud	7005458/xcompi/backan.ucr002	Mar  1  1980	dce37750e4f6	era-derived, NOT byte-equal (99.9% of that file) -- see compil/CHANGES.md
 compil/bitana.mud	7005458/xcompi/bitana.ucr004	Mar  1  1980	7f9c7ee176a4	
 compil/bitsgen.mud	7005458/xcompi/bitsge.ucr002	Aug 28  1980	2e8c40973283	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/bittst.mud	7005458/xcompi/bittst.ucr009	Mar  1  1980	e1a3b15f39d0	
@@ -20,7 +20,7 @@ compil/chkdcl.mud	7005458/xcompi/chkdcl.ucr044	Aug 25  1980	80ecfae18a3f
 compil/codgen.mud	7005458/xcompi/codgen.1	Oct 17  1980	addb439bad76	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/comcod.mud	2100099/mdl/comp/comcod.mud.45	Feb 20  1981	76b23931f798	
 compil/compdec.mud	7005458/xcompi/compde.ucr029	Jan 20  1981	4b2a1cb6598d	
-compil/comsub.mud	7005458/xcompi/comsub.ucr009	Mar  1  1980	811a76d5f90a	
+compil/comsub.mud	2100099/mdl/comp/comsub.mud.10	Apr 24  1981	2e8980e1b6b1	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/comtem.mud	7005458/xcompi/comtem.ubtb53	Sep 10  1980	217ffb2a1914	
 compil/confor.mud	7005458/xcompi/confor.ucr007	Mar  1  1980	d96215a761e8	
 compil/connect-dir.mud	100332/compil/connect-dir.mud.2	Sep 10  1980	79a35b6a7371	
@@ -31,7 +31,7 @@ compil/infcmp.mud	7005458/xcompi/infcmp.ucr020	Feb 19  1980	c09344d9a431
 compil/istruc.mud	7005458/xcompi/istruc.ucr102	Mar  1  1980	21fa957f3742	
 compil/lnqgen.mud	7005458/xcompi/lnqgen.ucr009	Mar  1  1980	e4ed098e3fbf	
 compil/mapana.mud	7005458/xcompi/mapana.ucr230	Apr  8  1980	2f9d7b726f4b	
-compil/mapgen.mud	7005458/xcompi/mapgen.ucr068	Jan 20  1981	2e7ae0fc9d33	
+compil/mapgen.mud	7005458/xcompi/mapgen.ucr068	Jan 20  1981	b3d688702ab0	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/mapps1.mud	7005458/xcompi/mapps1.ucr206	Feb 19  1980	1a68a2960cbb	
 compil/mmqgen.mud	7005458/xcompi/mmqgen.ucr027	Feb 19  1980	e9f7083e29ec	
 compil/mudhak.mud	9006260/clr/mudhak.3	Dec 29  1982	f6344eaf2ca5	
@@ -53,7 +53,7 @@ compil/prntyp.mud	7005458/xcompi/prntyp.ucr005	Feb 19  1980	e4cba2028692
 compil/sbrnam.mud	7005458/xcompi/sbrnam.ucr001	Aug 21  1980	2db53c062593	
 compil/spcgen.mud	100159/mdl/comp/spcgen.mud.1	Dec 29  1982	cd8a14a82321	the era source VERBATIM, with a pymdl provenance banner ahead of it; MODIFIED HERE, not byte-equal (96.4% of that file) -- see compil/CHANGES.md
 compil/strana.mud	7005458/xcompi/strana.ucr362	Mar 19  1980	d0318a7b87a5	
-compil/strgen.mud	2100099/mdl/comp/strgen.mud.33	Dec 29  1980	c90b678fe1ae	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
+compil/strgen.mud	2100099/mdl/comp/strgen.mud.33	Dec 29  1980	2d18e04c3eb5	era-derived, NOT byte-equal (100.0% of that file)
 compil/subrty.mud	7005458/xcompi/subrty.ucr060	Mar  1  1980	4f30070d03a6	
 compil/symana.mud	7005458/xcompi/symana.ucr062	Apr  8  1980	25d57e652e26	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/varana.mud	7005458/xcompi/varana.ucr040	Oct 17  1980	d72d3e4c1359	

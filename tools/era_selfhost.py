@@ -28,7 +28,24 @@ the tree's own sources, and the binaries those sources FLOAD by ITS name,
 from the archive (PYMDL_ERA_CORPUS) since the vendored corpus holds only what
 the compiler loads.  VERBOSE=1 names each function that did not compile.
 
-    mprog   20/21   (itime, lsrtns, dow, now, datime: one name not in image)
+    mprog   20/21    one name not in image
+    .       32/34    mat's TABLE-INSERT (GET-SUB-DATA, fixed) and
+                     GET-FILENAMES-FROM-FILE (the -1 slot count, fixed)
+    mdllib 304/447   128 in seven files that did not FLOAD; of the rest, 304
+                     of 319 -- the misses were CUP+/CUP^ (spcgen, fixed),
+                     CODE-TO-DISK/MON-GET/SPC-GET (GET-SUB-DATA, fixed),
+                     HASH twice (STORAGE-TYPES-DIFFER: HASHER is an era
+                     RSUBR that pymdl serves as a SUBR, the DSKDATE class,
+                     OPEN), DO-ASSEMB and PASS-1 (300s timeouts)
+    mudbug 290/472   168 in nine files that did not FLOAD; 290 of 304 of
+                     the rest, the same misses
+    (measured 2026-09-08 on the tree BEFORE the spcgen/comsub/mapgen fixes)
+
+THE FILES THAT DID NOT FLOAD are the next layer: dfl, subrfy, unassm want
+binaries not yet staged (FILE-SYSTEM-ERROR); edit dies FIRST-ARG-WRONG-TYPE
+and mend READ-ERROR at its char 10997 (a '(52 FINIS!-MUDDLE ...) literal);
+newlf reads ,ITS and nlib <TITLE> -- the era's environment, not ours; rdb
+wants NAMED!-IC; unlink exports PURE? over pureq.nbin's (ALREADY-USED).
 
 The first two things it found were not the harness's: mdllib's DATE and
 friends died STORAGE-TYPES-DIFFER because the compiler image assigned a
