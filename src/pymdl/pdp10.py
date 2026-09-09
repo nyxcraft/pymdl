@@ -5543,7 +5543,17 @@ class _Services:
             mach.ac[AC_C] = 3
             dst = self.syms.get("DSTORE")
             if dst:
-                mach.wr(dst, tw & W18)
+                # the WHOLE type word, count in its right half -- because the
+                # compiled generic loop (MAPF ,STRING over a structure of
+                # unknown type, era_oracle MQ6) writes DSTORE straight back
+                # over the pair's type word after each element (MOVE 0,DSTORE
+                # / MOVEM 0,-1(C)) and re-enters TYPSEG on it next time round.
+                # Storing the bare count made that type word 0, which TYPSGR
+                # takes for a LIST, and the walk fell apart after one
+                # character (measured 2026-09-09: STRING got a CHARACTER and
+                # a LOSE).  CHRDON and 1CHINC only ever read and decrement
+                # the right half.
+                mach.wr(dst, tw & W36)
         else:
             raise MDLError("TYPSEG: unhandled segment kind %d" % code2)
         mach.ac[AC_D] = vw & W36
@@ -5848,15 +5858,22 @@ class _Services:
         on top of them; *push_pair* adds the TUPLE's own pair, which is
         MAKTU2's two extra instructions."""
         tp = mach.ac[AC_TP] & W18
-        elems = []
-        for k in range(n):
-            base = (tp - 2 * (n - k) + 1) & W18
-            elems.append(_unmarshal(mach, mach.rd(base), mach.rd((base + 1) & W18)))
-        tup = T.Vector(elems).chtype("TUPLE")
+        # THE ERA'S PAIR, not a copy: HRROI B,(TP) / SUBI B,(D) / TLC B,-1(D)
+        # makes B an AOBJN pointer -(2n),,first-pair-word OVER THE PUSHED
+        # PAIRS, and A is TARGS -- the TUPLE aliases the stack in place.  An
+        # earlier version unmarshalled the elements into a VECTOR-typed TUPLE
+        # and marshalled THAT into the heap, so the pair pointed nowhere near
+        # the stack: a function returning its own "TUPLE" parameter handed
+        # back a live copy where MDL 55 hands back a dead block (<DEFINE GHTA
+        # ("TUPLE" T) .T>, ILLEGAL-ARGUMENT-BLOCK there, measured
+        # 2026-09-09).  _unmarshal's TARGS branch reads the alias; the return
+        # boundary marks one that outlived its frame.
+        first = (tp - 2 * n + 1) & W18
         mach._push(AC_TP, _word((52 << 18) | (2 * n)))  # TINFO,,length
         mach._push(AC_TP, 0)  # TBTOTP's distance
-        tw, vw = self.mar.pair(tup)
-        mach.ac[AC_A], mach.ac[AC_B] = _word(tw), _word(vw)
+        tw = _word(34 << 18)  # TARGS
+        vw = _word(((-(2 * n)) << 18) | first) if n else _word(0)
+        mach.ac[AC_A], mach.ac[AC_B] = tw, vw
         if push_pair:
             mach._push(AC_TP, _word(tw))
             mach._push(AC_TP, _word(vw))
@@ -5943,6 +5960,15 @@ class _Services:
                 self._popj_return(mach, r)
 
         return fn
+
+    def ciputp(self, mach):
+        """CIPUTP: <PUTPROP item indicator value> as strgen's IPUT-GEN lays it
+        out -- (A,B) the item, (C,D) the indicator, the value's pair on TP
+        (STACK:ARGUMENT); the result in (A,B)."""
+        item = _unmarshal(mach, mach.ac[AC_A], mach.ac[AC_B])
+        ind = _unmarshal(mach, mach.ac[AC_C], mach.ac[AC_D])
+        val = self._tp_pairs(mach, 1)[0]
+        self._popj_return(mach, self._apply_subr("PUTPROP", [item, ind, val]))
 
     def _typc_name(self, code2):
         """Type NAME for a session or census code -- CITYPE's lookup,
@@ -6771,9 +6797,25 @@ def _machine_for(interp):
         ("TYPSEG", sv.typseg),
         ("CHKAB", sv.chkab),
         ("IBLOK1", lambda mach: sv.iblock(mach, elements=True)),
+        # GIBLOK (stbuil.mcr003:1484): IBLOCK with the "funny bit" left on in
+        # A for GCHACK's dope word -- the same allocation here.  SUBSTRUC on
+        # a VECTOR RCALLs it (era_oracle SB4).
+        ("GIBLOK", sv.iblock),
         # SUBRTY's STACK family, each named there with the
         # SUBR it is an entry to
         ("CISTNG", sv._stack_subr("STRING")),
+        # codgen.mud's GETGET, ![|CIGETP |CIGTPR |CIGETL |CIGET!] indexed by
+        # GETTERS ![,GET ,GETL ,GETPROP ,GETPL!] from the end: item in (A,B),
+        # indicator in (C,D), skip-return when found with the value in (A,B)
+        # -- the compiled caller's SKIPA/branch supplies the third argument
+        # only when the entry did NOT skip.  era_oracle AS3 (GETPROP).
+        ("CIGTPR", sv._pair_subr("GETPROP", 2, True)),
+        ("CIGETP", sv._pair_subr("GETPL", 2, True)),
+        ("CIGETL", sv._pair_subr("GETL", 2, True)),
+        # (CIGET, GET's, has its own service above)
+        # strgen.mud's IPUT-GEN, the 3-argument PUTPROP: item in (A,B),
+        # indicator in (C,D), the VALUE pushed on TP -- era_oracle AS3
+        ("CIPUTP", sv.ciputp),
         ("CPLUS", sv._stack_subr("+")),
         ("CMINUS", sv._stack_subr("-")),
         ("CTIMES", sv._stack_subr("*")),
@@ -6800,6 +6842,8 @@ def _machine_for(interp):
         ("CINEQU", sv._pair_subr("N=?", 2, True)),
         # (,STRCOMP!- 2 FIX () ((,AC-A ,AC-B)(,AC-C ,AC-D)) <>)
         ("ISTRCM", sv._pair_subr("STRCOMP", 2)),
+        # (,SQRT!- 1 FLOAT () ((,AC-A ,AC-B)) <> |CSQRT) -- era_oracle GX22
+        ("CSQRT", sv._pair_subr("SQRT")),
         # strgen.mud's IREMAS-GEN, beside CIPUT/CIPUTP: the
         # 2-argument PUTPROP -- remove the association
         ("CIREMA", sv._pair_subr("PUTPROP", 2)),
@@ -7065,6 +7109,15 @@ def execute_rsubr(interp, rsubr, args, code=None, entry=0, m_base=None):
     return _execute_rsubr_1(interp, rsubr, args, code, entry, m_base)
 
 
+class _DeadActivation:
+    """What a popped compiled frame's TUPLE answers to: dead."""
+
+    dead = True
+
+
+_DEAD_ACTIVATION = _DeadActivation()
+
+
 def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
     m = _machine_for(interp)
     mar = m._marshal
@@ -7305,6 +7358,21 @@ def _execute_rsubr_1(interp, rsubr, args, code, entry, m_base):
         if reason != "FINIS":
             raise MDLError("PDP-10 execution ended abnormally: %s" % reason)
         result = _unmarshal(m, m.ac[AC_A], m.ac[AC_B])
+        _rb = m.ac[AC_B] & W18
+        if (
+            getattr(result, "type_name", None) == "TUPLE"
+            and _TP_BASE <= _rb < _CODE_BASE  # on the TP stack at all --
+            and _rb > (m.ac[AC_TP] & W18)  # not a heap-marshalled tuple
+        ):  # (CARGS' frame-args tuples live in the heap; FR& prints them)
+            # A TUPLE pointing ABOVE the live stack top is the callee's own
+            # argument block, popped with its frame: MDL 55 prints it
+            # ILLEGAL-ARGUMENT-BLOCK from compiled code exactly as from
+            # interpreted (<DEFINE GHTA ("TUPLE" T) .T>, measured 2026-09-09).
+            # Unmarshalling copied the words into a live VECTOR-typed TUPLE, so
+            # ours printed [1 2].  Same marks the interpreter's dead
+            # "TUPLE"-parameter tuples carry (printer.py).
+            result._param_tuple = True
+            result._activation = _DEAD_ACTIVATION
         if m._depth == 1:
             _boundary_reflect(interp, m, mar)
         return result

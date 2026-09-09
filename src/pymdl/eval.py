@@ -866,7 +866,7 @@ def apply(interp, app, arg_forms, call_form=None):
             return execute_rsubr(
                 interp,
                 holder,
-                _eval_seq(interp, arg_forms),
+                _rsubr_call_args(interp, holder, arg_forms, call_form),
                 code=target,
                 entry=entry_off,
                 m_base=0 if entry_off else None,
@@ -875,7 +875,11 @@ def apply(interp, app, arg_forms, call_form=None):
             from .pdp10 import execute_pcode  # purified: code in the SAV
 
             return execute_pcode(
-                interp, holder, _eval_seq(interp, arg_forms), target, entry=entry_off or None
+                interp,
+                holder,
+                _rsubr_call_args(interp, holder, arg_forms, call_form),
+                target,
+                entry=entry_off or None,
             )
         # call_form travels: the FORM is still what is being evaluated, so an
         # arity error inside a compiled routine is blamed on EVAL, as the era
@@ -1511,6 +1515,57 @@ def _macro_applicable(mac):
         if T.is_applicable(first):
             return first
     return None
+
+
+def _rsubr_call_args(interp, holder, arg_forms, call_form=None):
+    """The arguments a compiled routine is CALLED with, per its own DECL.
+
+    An RSUBR's third slot is the compiled DECL, ("VALUE" type) then per
+    parameter the marker STRINGs the source arglist had -- "QUOTE",
+    "OPTIONAL", "ARGS", "TUPLE", "CALL" -- and that parameter's type.  The
+    interpreter's MCALL honours them exactly as it does a FUNCTION's arglist:
+    a QUOTEd parameter gets the FORM, "ARGS" the REST of the forms
+    unevaluated as ONE LIST (era_oracle QU2), "TUPLE" the rest evaluated,
+    singly.  Evaluating everything handed <DEFINE QU1 ('A) <TYPE .A>> a
+    FIX where MDL 55's compiled QU1 answers FORM, and gave QU2 one argument
+    (the LIST) where its entry vector indexes on three (measured 2026-09-09)."""
+    decl = holder.items[2] if isinstance(holder, T._Seq) and len(holder.items) > 2 else None
+    items = list(getattr(decl, "items", ()) or ())
+    if not items or not any(
+        isinstance(d, T.String) and d.value in ("QUOTE", "ARGS", "CALL") for d in items
+    ):
+        return _eval_seq(interp, arg_forms)
+    i = 2 if (isinstance(items[0], T.String) and items[0].value == "VALUE") else 0
+    out = []
+    k = 0
+    quote_next = False
+    while i < len(items) and k < len(arg_forms):
+        d = items[i]
+        if isinstance(d, T.String):
+            if d.value == "ARGS":
+                # ONE argument, the LIST of the remaining forms: the compiled
+                # prologue's entry vector indexes on the count it is called
+                # with, and for an "ARGS" routine MDL 55 enters it at the
+                # one-argument entry (traced 2026-09-09: with the three raw
+                # forms passed singly, ADDI A,14(M) landed the PUSHJ @0(A) on
+                # itself).  The compiled code takes the LIST from there.
+                out.append(T.List(list(arg_forms[k:])))
+                return out
+            if d.value == "TUPLE":
+                out.extend(evaluate(interp, f) for f in arg_forms[k:])
+                return out
+            if d.value == "CALL":
+                out.append(call_form if call_form is not None else T.Form(list(arg_forms)))
+                return out
+            quote_next = d.value == "QUOTE"
+            i += 1
+            continue
+        out.append(arg_forms[k] if quote_next else evaluate(interp, arg_forms[k]))
+        quote_next = False
+        k += 1
+        i += 1
+    out.extend(evaluate(interp, f) for f in arg_forms[k:])
+    return out
 
 
 def _decl_args_split(app):

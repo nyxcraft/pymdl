@@ -1265,8 +1265,26 @@ CASES += [
     # MQ1-MQ7: MEMQ of a CHARACTER in a STRING is fine (MQ1, MQ4), REST of a
     # STRING held in a VECTOR is fine (MQ5), MAPF ,STRING over a STRING that
     # comes out of a VECTOR element is what raises ARG-WRONG-TYPE (MQ6, MQ3,
-    # MF7) -- era-identical words, so the fault is in running them, pdp10's
-    # MAPF path or the marshalling of that element.  OPEN, a runtime lead.
+    # MF7) -- era-identical words, so the fault was in running them: pdp10's
+    # TYPSEG stored the bare count in DSTORE where the era stores the whole
+    # type word, and the generic loop writes DSTORE back over the pair's type
+    # word every element.  FIXED 2026-09-09 (tests/test_compiled_string_walk.py).
+    #
+    # The seven older "answer" mismatches, taken the same day, all runtime:
+    #   SB4   SUBSTRUC on a VECTOR RCALLs GIBLOK       -- bridged (= IBLOCK)
+    #   AS3   PUTPROP/GETPROP: CIPUTP and CIGTPR        -- bridged
+    #   GX22  SQRT: CSQRT, the AC-pair convention       -- bridged
+    #   QU1   ('A): a QUOTEd RSUBR parameter was evaluated -- eval.py honours
+    #         the compiled DECL's "QUOTE"/"ARGS"/"TUPLE"/"CALL" markers now
+    #   QU2   ("ARGS" A): the forms go in as ONE LIST; the entry vector
+    #         indexes on one argument (traced: three landed the PUSHJ @0(A)
+    #         on itself)
+    #   EQ3   compiled <=? ,EQX ,EQX> answers T on MDL 55 too (its compiled
+    #         GVAL read does not check); the interpreted error is right.  DATA.
+    #   GHTA  ("TUPLE" T) .T: MDL 55 dies ILLEGAL-ARGUMENT-BLOCK printing the
+    #         dead TUPLE interpreted AND compiled; ours printed [1 2] compiled
+    #         -- the bridge now marks a returned TUPLE above the live stack
+    #         top dead, and both sides raise.
     (
         "MQ1",
         "<DEFINE MQ1 (CH S) #DECL ((CH) CHARACTER (S) STRING) <MEMQ .CH .S>>",
