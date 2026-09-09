@@ -28,16 +28,44 @@ the tree's own sources, and the binaries those sources FLOAD by ITS name,
 from the archive (PYMDL_ERA_CORPUS) since the vendored corpus holds only what
 the compiler loads.  VERBOSE=1 names each function that did not compile.
 
-    compil  890/894   the four are the harness (three stand-ins, one timeout)
-    mprog    20/21    one name not in image
+    compil  891/894   the three are era binaries in the image, not FUNCTIONs
+                      (atosq, popwr2, wofch); on DEFECTS 891/891
+    mprog    20/20
     .        34/34    mat, matxgp, inquire
-    mdllib  435/447   11 in rdb, which will not FLOAD on the era either (a
-                      top-level <TITLE>); 1 timeout (DO-ASSEMB, 300s)
-    mudbug  421/472   50 in newlf, nlib, rdb -- the era's own refusals
-                      (,ITS unassigned there too; <TITLE> at top level dies
-                      UNBOUND-VARIABLE NAMED there too); 1 timeout
-    (measured 2026-09-09 on e4a688a: every function that the era's own
-    environment lets load compiles, in every tree)
+    mdllib  442/442
+    mudbug  468/468
+    (measured 2026-09-09 on ae30c12, SECONDS=600, the five trees in
+    parallel: 159, 71 and 75 minutes for compil, mdllib and mudbug; no
+    timeouts, every file loads, every FUNCTION compiles)
+
+The run before that, 2026-09-09 on e4a688a, was compil 890/894, mprog 20/21,
+. 34/34, mdllib 435/447, mudbug 421/472, and its shortfalls were: rdb did
+not FLOAD (a top-level <TITLE>), newlf and nlib did not FLOAD on mudbug
+(,ITS; TITLE), clean's four ;<DEFINE comments and lsrtns's quoted
+ITS-GET-NAME counted as functions, one coding name not in the image, and
+DO-ASSEMB timing out at 300s.  Each was run down separately -- the next
+section and the file-by-file list after it say how -- then rdb 5/5, clean
+13/13, lsrtns 6/6, coding 50/50, newlf 29/29, nlib 11/11 module by module,
+and the tree runs above.
+
+THE TWO TIMEOUTS, run to the end (2026-09-09).  glue's PASS-1 compiles in
+247s: ~2.3M COND evaluations of interpreted compiler, nothing wrong, just
+past a 150s or 300s budget.  coding's DO-ASSEMB compiled in 420s only after
+two fixes, because under any budget it ended UNBOUND-VARIABLE NAMED from
+inside the compiler's own assembler.  coding.mud, loaded into an image where
+COMPILE is on ROOT, opens no package: it <REMOVE "TITLE" <ROOT>>s and
+re-DEFINEs TITLE and friends at top level (the era's recipe for compiling
+the assembler with itself), and the compiler's <TITLE ...> instructions kept
+resolving to the redefinition, whose .NAMED is INITIAL's.  (1) Our compiler
+image's top-level .OBLIST ended 13 deep at ISYMANA -- an FLOAD that errors
+out of a file leaves that file's <PACKAGE> binding in place, on MDL 55 as
+here (measured: a BLOCK-leaking file and an ERROR-inside-FLOAD file both go
+4 -> 3 there and here), and the SYMANA/CODGEN re-FLOADs pile on top; the
+era's image is at (INITIAL ROOT PP EDIT), length 4, and era_compiler.load
+now ends there.  (2) pymdl's REMOVE left the removed atom findable by a
+bare READ (INITIAL and ROOT share one cell namespace), where the era makes a
+NEW atom (subrs/oblist._retag_removed, test_remove_makes_new_atom).  Give
+these two SECONDS=600 or more; the default budget is for the other 1,800.
 
 The way there, in order: DSKDATE (era_compiler assigned a SUBR the era never
 had), spcgen (the 1977 SPEC-GEN), comsub (one word per VECTOR element) with
@@ -65,11 +93,29 @@ THE FILES THAT DID NOT FLOAD, taken one cause at a time (2026-09-09):
                           Fixed there, not here.
     unlink                <ENTRY PURE?> against pymdl's native on ROOT: the
                           _ERA_UNASSIGNED_NATIVES class, withheld
-    newlf                 reads ,ITS -- unassigned on the era too.  DATA.
-    rdb, nlib             a top-level <TITLE>, which on the era too dies
-                          UNBOUND-VARIABLE NAMED (measured).  DATA.
+    newlf                 reads ,ITS, which it sets ITSELF from ,MUDDLE --
+                          except when COMPILE is on ROOT, a compiler image,
+                          where it expects the batch environment to have.
+                          _tree_env applies its own rule.  29/29.
+    rdb, nlib             end in <TITLE ...> ASSEMBLY sections (ADR,
+                          SYM-TO-DDT; DB-BUF-INIT, ATOM=?, HASH-NAME,
+                          CRDATE): never FLOADed on the era, they went
+                          through CODING's FILE-ASSEMBLE, which EVALs the
+                          MDL statements and assembles the rest.  A
+                          top-level <TITLE> under FLOAD dies UNBOUND-VARIABLE
+                          NAMED there too (measured).  _load_tree_file sends
+                          a file with a top-level <TITLE through CODING's
+                          FILE-ASSEMBLE (the ROOT name is pymdl's stub).
+                          rdb 5/5.  nlib's assembly reports two labels pymdl
+                          already provides (IHASH, ICR) and one interpreter
+                          symbol we lack (GTFDB); the MDL definitions load.
 
-Every one of the nine loads now except the three that are the era's own.
+Every one of the nine loads now.  And newlf's GET-FILE was the last of the
+STORAGE-TYPES-DIFFER class: it calls MAKE-STRING!-LIB, which pymdl's
+mudbug.py wires to the native IMAKST -- on the era an RSUBR assembled from
+nlib's own <TITLE> section.  mudbug.py presents every such substituted
+entry AS an RSUBR now (the native in the code slot), so the compiler takes
+the external-call path the era took.
 
 The first two things it found were not the harness's: mdllib's DATE and
 friends died STORAGE-TYPES-DIFFER because the compiler image assigned a
@@ -3068,8 +3114,22 @@ def _defined_names(text):
     as failures) while silently dropping the three that are (never tested at
     all).  Both directions flatter the result, which is why this is a
     function with a comment rather than a regex inline."""
+    # STRINGs first: lsrtns.mud's header comment quotes rooms.395's
+    # <DEFINE ITS-GET-NAME ...> inside a ;"..." string, and that counted as
+    # a seventh function the file never defines (lsrtns 6/7 for three runs).
+    # A backslash quotes the next character anywhere (critic.mud's !\" is
+    # the CHARACTER double-quote), and !" is the older CHARACTER spelling
+    # (cup's <PRINC !" >, mudhak's <ASCII !"|>); neither opens a string.
+    # Those pairs are taken first, then whole strings.
+    text = re.sub(
+        r'\\(?:.|\n)|!"(?:.|\n)|"(?:[^"\\]|\\(?:.|\n))*"',
+        lambda m: m.group(0) if m.group(0)[0] in "\\!" else '""',
+        text,
+    )
     out = []
-    for m in re.finditer(r"<DEFINE\s+(?:<ENTRY\s+([^\s>]+)\s*>|([^\s(<]+))", text):
+    for m in re.finditer(r"(?<!;)<DEFINE\s+(?:<ENTRY\s+([^\s>]+)\s*>|([^\s(<]+))", text):
+        # (?<!;) -- a ;<DEFINE ...> is a COMMENTED-OUT form (clean.mud carries
+        # four); counting it reported "not in image" for names never defined
         out.append(m.group(1) or m.group(2))
     return out
 
@@ -3175,6 +3235,50 @@ _ERA_UNASSIGNED_NATIVES = (
 )
 
 
+def _load_tree_file(ip, path, root):
+    """FLOAD the file -- or, when it carries assembly, do what the era did
+    with it.  rdb.mud and nlib.mud end in <TITLE ...> sections (MDL
+    assembler source for their ADR, SYM-TO-DDT, DB-BUF-INIT ...); they were
+    never FLOADed on the era, they went through CODING's FILE-ASSEMBLE, which
+    EVALs the MDL statements as it goes and assembles the rest.  A top-level
+    <TITLE> under FLOAD dies UNBOUND-VARIABLE NAMED on MDL 55 too (measured).
+    So a file with a top-level <TITLE is FILE-ASSEMBLEd, through CODING's own
+    FUNCTION (the ROOT name is pymdl's stub), into a scratch output.
+
+    One accommodation, documented: the image already holds the era's LIB
+    binary, whose atom table interned an UNASSIGNED TITLE on ILIB; read
+    inside <PACKAGE "LIB">, nlib.mud's <TITLE ...> then found THAT atom
+    first and FILE-ASSEMBLE's <==? <1 .STMNT> TITLE> (ROOT's) failed.  The
+    era assembled nlib in a fresh image.  The stray atom is dropped."""
+    import re
+
+    from pymdl import types as T
+
+    text = open(path, encoding="latin-1", errors="replace").read()
+    if not re.search(r"^\s*<TITLE\s", text, re.M):
+        _ev.evaluate(ip, Reader('<FLOAD "%s">' % path, ip).read())
+        return
+    m = re.search(r'<R?PACKAGE\s+"([^"]+)"', text)
+    if m:
+        ob = ip.oblists.get("I" + m.group(1).upper())
+        a = ob.table.get("TITLE") if ob is not None else None
+        if a is not None and ("TITLE", a.oblist) not in ip.gvals:
+            ob.table.pop("TITLE")
+    fa = next(
+        (
+            ip.gvals[("FILE-ASSEMBLE", a.oblist)]
+            for obn, ob in ip.oblists.items()
+            for a in [ob.table.get("FILE-ASSEMBLE")]
+            if obn == "CODING" and a is not None and ("FILE-ASSEMBLE", a.oblist) in ip.gvals
+        ),
+        None,
+    )
+    if fa is None:
+        raise RuntimeError("no CODING FILE-ASSEMBLE in the image")
+    out = os.path.join(root, os.path.basename(path) + ".asmout")
+    _ev.apply_evaluated(ip, fa, [T.String(path), T.String(out)])
+
+
 def _tree_env(ip, root):
     """The environment a library file finds in the era's image and not in the
     compiler's: names measured on ecomp.55save (2026-09-09) and supplied the
@@ -3203,6 +3307,47 @@ def _tree_env(ip, root):
             a = ob.table.get(nm)
             if a is not None and a.oblist is None:
                 ob.table.pop(nm, None)
+    # newlf.mud sets ITS itself -- <COND (<L? ,MUDDLE 100> <SETG ITS T>) ...>
+    # -- unless COMPILE is on ROOT, i.e. it is being loaded into a compiler
+    # image, where it expects the batch environment to have done so.  Its
+    # own rule, applied here for it.
+    try:
+        ev("<COND (<NOT <GASSIGNED? ITS>> <SETG ITS <L? ,MUDDLE 100>>)>")
+    except Exception as exc:
+        print("    (env) ITS not supplied: %s" % str(exc)[:60], flush=True)
+    # pymdl's mudbug.py wires the library's ASSEMBLED entries (nlib's
+    # <TITLE> sections: MAKE-STRING, HASH-NAME, ...; rdb's ADR; glue's
+    # MAKE-CODE) to its natives.  On the era each is an RSUBR, and the compiler
+    # compiles a call to one as an external MCALL by name; handed a SUBR it
+    # takes coding.mud's SUBR path and asks ATOSQ for a label it cannot have
+    # (newlf's GET-FILE -> MAKE-STRING: STORAGE-TYPES-DIFFER).  For a TREE run
+    # each such entry is re-presented as an RSUBR with the native in its code
+    # slot -- apply() delegates to the slot, so it still runs -- and the
+    # compiler takes the era's path.  Not done in mudbug.py itself: era CLEAN
+    # inspects RSUBRs for real code (BAD-RSUBR), and a normal session keeps
+    # the substitute honest.  SQUOTA is an interpreter SUBR on the era; left.
+    import re as _re
+
+    from pymdl import mudbug as _mb
+    from pymdl import types as T
+
+    for forms in getattr(_mb, "_POST_SETUP", {}).values():
+        for form in forms:
+            for atom_txt, native in _re.findall(
+                r"<SETG ([A-Z0-9=?:&*!-]+!-[A-Z]+) ,(I[A-Z-]+|SUBUV|RGLOC-CHTYPE)>", form
+            ):
+                name, obn = atom_txt.split("!-")
+                if name == "SQUOTA":
+                    continue
+                ob = ip.oblists.get(obn)
+                a = ob.table.get(name) if ob is not None else None
+                if a is None or (name, a.oblist) not in ip.gvals:
+                    continue
+                val = ip.gvals[(name, a.oblist)]
+                if getattr(val, "type_name", None) not in ("SUBR", "FSUBR"):
+                    continue
+                decl = Reader('#DECL ("VALUE" ANY "TUPLE" ANY)', ip).read()
+                ip.gvals[(name, a.oblist)] = T.Vector([val, a, decl]).chtype("RSUBR")
     fx = os.path.join(root, "muddle", "fixup.mud")
     if os.path.isfile(fx):
         try:
@@ -3302,9 +3447,11 @@ def main():
             pre = dict(ip.gvals)
             ip.out = io.StringIO()
             try:
-                signal.alarm(per_fn)
+                # the LOAD gets more room than one compile: FILE-ASSEMBLE of
+                # nlib.mud's many assembly sections runs past 300s here
+                signal.alarm(max(per_fn, int(os.environ.get("LOADSECS", "1500"))))
                 _ev.evaluate(ip, Reader("<SET REDEFINE T>", ip).read())
-                _ev.evaluate(ip, Reader('<FLOAD "%s">' % path, ip).read())
+                _load_tree_file(ip, path, STAGE)
                 signal.alarm(0)
             except Exception as exc:
                 signal.alarm(0)

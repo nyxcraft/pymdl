@@ -1955,6 +1955,24 @@ def load(root, verbose=True):
     # and an ATOM there.  Same state now, once every source is in.
     ev("<COND (<GASSIGNED? READ-TABLE> <GUNASSIGN READ-TABLE>)>")
     ev("<COND (<ASSIGNED? READ-TABLE> <UNASSIGN READ-TABLE>)>")
+    # THE ERA'S TOP-LEVEL OBLIST PATH, measured on ecomp.55save (2026-09-09):
+    # .OBLIST is (INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE), length 4.  Ours
+    # ended 13 deep at ISYMANA: an FLOAD that errors out of a file leaves the
+    # file's <PACKAGE> OBLIST binding in place -- MDL 55 does the same, so
+    # that is not an engine fault (measured with a BLOCK-leaking file and an
+    # ERROR-inside-FLOAD file: 4 -> 3 on both) -- and the SYMANA/CODGEN
+    # "again" passes re-enter open packages on top of that.  Every module's
+    # own atoms were read through its package binding, so only what is read
+    # AFTER the build is affected: mudbug/coding.mud's <TITLE ...> read
+    # .NAMED on ISYMANA instead of coding's own oblist, and DO-ASSEMB died
+    # LVAL-of-unbound-NAMED.  Pop the leaked bindings and set the era's path.
+    while len(ip.lvals.get("OBLIST", [])) > 1:
+        ip.unbind("OBLIST")
+    _path = ["<MOBLIST INITIAL>", "<ROOT>"]
+    for _pk in ("PP", "EDIT"):
+        if ev("<GETPROP %s!-PACKAGE OBLIST>" % _pk) not in ("#FALSE ()",):
+            _path.append("<GETPROP %s!-PACKAGE OBLIST>" % _pk)
+    ev("<SET OBLIST (%s)>" % " ".join(_path))
     return ip, ev
 
 

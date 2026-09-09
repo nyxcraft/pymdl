@@ -517,10 +517,49 @@ def s_remove(interp, args):
             return T.False_()
         ob._bucket_del(atom)
     # the removed ATOM is now on no OBLIST: <OBLIST? it> -> #FALSE and a second
-    # <REMOVE it> -> #FALSE (ch15.7.5).  Keep its .oblist tag (so its value cell
-    # stays reachable) but flag it homeless until it is re-INSERTed.
+    # <REMOVE it> -> #FALSE (ch15.7.5).  It keeps its value cells, but it is
+    # no longer the atom a bare READ of its PNAME finds.
     atom._homeless = True
+    _retag_removed(interp, atom)
     return atom
+
+
+def _retag_removed(interp, atom):
+    """Give a REMOVEd atom a tag of its own and carry its cells along.
+
+    MDL 55, measured 2026-09-09:
+
+        <SETG <INSERT "FOO" <ROOT>> 1> <REMOVE "FOO" <ROOT>>
+            <GASSIGNED? FOO> -> #FALSE   <OBLIST? FOO> -> INITIAL's OBLIST
+        <SET X BAR> <REMOVE .X>   <==? .X BAR> -> #FALSE   <GASSIGNED? BAR> -> #FALSE
+
+    A bare read after the REMOVE makes a NEW atom (interned in <1 .OBLIST>),
+    and the removed one is a different variable that keeps its own values.
+    pymdl keys value cells by (PNAME, oblist tag) and lets INITIAL and ROOT
+    share the None tag, so the removed atom and the fresh one collided on the
+    same cells and compared ==?: mudbug/coding.mud, loaded into a compiler
+    image, does <REMOVE "TITLE" <ROOT>> and re-DEFINEs TITLE, and the new
+    definition (reading .NAMED on INITIAL) landed on the compiler's own
+    assembler pseudo-op, which then died UNBOUND NAMED inside DO-ASSEMB.
+    INSERT already migrates cells when it re-homes an atom, so the unique tag
+    given here is undone by <INSERT <REMOVE a> ob> in the normal way."""
+    from ..env import _lkey
+
+    name = atom.name
+    old_tag = atom.oblist
+    n = interp.__dict__.get("_removed_seq", 0) + 1
+    interp._removed_seq = n
+    new_tag = " REMOVED-%d" % n  # no OBLIST can be named this
+    old_key = _lkey(atom)
+    for table in (interp.gvals, getattr(interp, "gdecls", {})):
+        if (name, old_tag) in table:
+            table[(name, new_tag)] = table.pop((name, old_tag))
+    atom.oblist = new_tag
+    new_key = _lkey(atom)
+    for attr in ("lvals", "lval_frames", "lval_ids", "lval_procs"):
+        d = getattr(interp, attr, None)
+        if d is not None and old_key in d:
+            d[new_key] = d.pop(old_key)
 
 
 @subr("MOBLIST")
