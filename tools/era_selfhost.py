@@ -28,24 +28,48 @@ the tree's own sources, and the binaries those sources FLOAD by ITS name,
 from the archive (PYMDL_ERA_CORPUS) since the vendored corpus holds only what
 the compiler loads.  VERBOSE=1 names each function that did not compile.
 
-    mprog   20/21    one name not in image
-    .       32/34    mat's TABLE-INSERT (GET-SUB-DATA, fixed) and
-                     GET-FILENAMES-FROM-FILE (the -1 slot count, fixed)
-    mdllib 304/447   128 in seven files that did not FLOAD; of the rest, 304
-                     of 319 -- the misses were CUP+/CUP^ (spcgen, fixed),
-                     CODE-TO-DISK/MON-GET/SPC-GET (GET-SUB-DATA, fixed),
-                     HASH twice (STORAGE-TYPES-DIFFER: HASHER is an era
-                     RSUBR that pymdl serves as a SUBR, the DSKDATE class,
-                     OPEN), DO-ASSEMB and PASS-1 (300s timeouts)
-    mudbug 290/472   168 in nine files that did not FLOAD; 290 of 304 of
-                     the rest, the same misses
-    (measured 2026-09-08 on the tree BEFORE the spcgen/comsub/mapgen fixes)
+    compil  890/894   the four are the harness (three stand-ins, one timeout)
+    mprog    20/21    one name not in image
+    .        34/34    mat, matxgp, inquire
+    mdllib  435/447   11 in rdb, which will not FLOAD on the era either (a
+                      top-level <TITLE>); 1 timeout (DO-ASSEMB, 300s)
+    mudbug  421/472   50 in newlf, nlib, rdb -- the era's own refusals
+                      (,ITS unassigned there too; <TITLE> at top level dies
+                      UNBOUND-VARIABLE NAMED there too); 1 timeout
+    (measured 2026-09-09 on e4a688a: every function that the era's own
+    environment lets load compiles, in every tree)
 
-THE FILES THAT DID NOT FLOAD are the next layer: dfl, subrfy, unassm want
-binaries not yet staged (FILE-SYSTEM-ERROR); edit dies FIRST-ARG-WRONG-TYPE
-and mend READ-ERROR at its char 10997 (a '(52 FINIS!-MUDDLE ...) literal);
-newlf reads ,ITS and nlib <TITLE> -- the era's environment, not ours; rdb
-wants NAMED!-IC; unlink exports PURE? over pureq.nbin's (ALREADY-USED).
+The way there, in order: DSKDATE (era_compiler assigned a SUBR the era never
+had), spcgen (the 1977 SPEC-GEN), comsub (one word per VECTOR element) with
+the GET-SUB-DATA and RCHK exports, the mapgen slot guard, then the nine files
+below.  The first full runs, before any of it: mdllib 304/447, mudbug
+290/472, with 128 and 168 functions in files that did not FLOAD.
+
+THE FILES THAT DID NOT FLOAD, taken one cause at a time (2026-09-09):
+
+    dfl, subrfy, unassm   wanted files by ITS name -- dfl.cruft, subrad.nbin,
+                          ophack.gbin, mudref.nbin under btb, mudhak source
+                          under muddle and clr, newvecs as BTB;NEW VECS, the
+                          two ops tables at the top -- all staged now; and
+                          subrad.nbin MCALLs UNASSIGN, which the pdp10 bridge
+                          did not serve (pdp10._MCALL_SUBRS, UNASSI)
+    mend                  %<FIXUP!-RSUBRS ...> literals: the era image has
+                          RSUBRS' FIXUP (an RSUBR there); its source is the
+                          tape's MUDDLE;FIXUP, preloaded by _tree_env
+    unassm                calls SQUOZE bare; the era has it on INITIAL, ours
+                          sat on OP -- supplied by _tree_env
+    edit                  <RENTRY ... | ...>: our image read | as a MUDREF,
+                          the era's as an ATOM.  era_compiler.load kept the `
+                          and | read hacks after loading; pcomp.load's
+                          DUMP-COMP GUNASSIGNs READ-TABLE before it saves.
+                          Fixed there, not here.
+    unlink                <ENTRY PURE?> against pymdl's native on ROOT: the
+                          _ERA_UNASSIGNED_NATIVES class, withheld
+    newlf                 reads ,ITS -- unassigned on the era too.  DATA.
+    rdb, nlib             a top-level <TITLE>, which on the era too dies
+                          UNBOUND-VARIABLE NAMED (measured).  DATA.
+
+Every one of the nine loads now except the three that are the era's own.
 
 The first two things it found were not the harness's: mdllib's DATE and
 friends died STORAGE-TYPES-DIFFER because the compiler image assigned a
@@ -3090,8 +3114,8 @@ def _atom_of(ip, nm, mod=None):
 
 # Binaries the library and debugger SOURCES FLOAD by ITS name, none of which
 # the compiler's own staging needs: (archive-relative source, staged path).
-# subrad and atosq are deliberately absent -- pymdl serves HACK-NAME natively
-# and era_compiler stages its own ATOSQ; see the notes there.
+# atosq is deliberately absent -- era_compiler stages its own; subrad is
+# staged for subrfy (pymdl serves HACK-NAME natively; the RSUBR lands beside it).
 _TREE_BINARIES = (
     ("7005458/muddle/rglocs.nbin", "muddle/rglocs.nbin"),
     ("7005458/muddle/hasher.nbin", "muddle/hasher.nbin"),
@@ -3102,7 +3126,89 @@ _TREE_BINARIES = (
     ("7005401/clr/nbyter.nbin", "clr/nbyter.nbin"),
     ("100332/compil/byter.nbin.1", "clr/byter.nbin"),
     ("9004499/compil/reput.nbin.1", "muddle/reput.nbin"),
+    # the second layer (2026-09-09): what the files that would not FLOAD ask for
+    ("7005458/mudbug/dfl.cruft", "mudbug/dfl.cruft"),  # dfl: "MUDBUG;DFL CRUFT"
+    ("9006260/clr/subrad.nbin", "clr/subrad.nbin"),  # subrfy: "CLR;SUBRAD NBIN"
+    ("7005458/muddle/mudhak.2", "muddle/mudhak.mud"),  # unassm: "MUDDLE;MUDHAK >"
+    ("7005458/muddle/mudhak.2", "muddle/mudhak.2"),
+    ("7005401/btb/ophack.gbin", "btb/ophack.gbin"),  # subrfy: "BTB;OPHACK GBIN"
+    ("9006260/btb/mudref.nbin", "btb/mudref.nbin"),  # unassm: "BTB;MUDREF NBIN"
+    ("9006260/clr/mudhak.3", "clr/mudhak.mud"),  # subrfy: "CLR;MUDHAK >"
+    ("9006260/clr/mudhak.3", "clr/mudhak.3"),
+    # mend.mud reads %<FIXUP!-RSUBRS ...> literals: the era image had the
+    # RSUBRS oblist's FIXUP loaded (measured: an RSUBR on RSUBRS there); its
+    # source is the tape's own MUDDLE;FIXUP, preloaded by _tree_env below
+    ("9006255/muddle/fixup.ugp014", "muddle/fixup.mud"),
 )
+
+
+# pymdl serves these natively on ROOT; the era's ecomp image leaves them
+# UNASSIGNED until a file FLOADs the NBIN that defines them (sweep of all 351
+# root SUBRs against ecomp.55save, 2026-09-09: 73 unassigned there, of which
+# these are the library names -- the rest are pymdl's own I*/PY*/L-* internals
+# and the package system's, which the image runs on).  A native on ROOT costs
+# a library file twice: its own <ENTRY PURE?> dies ALREADY-USED-ELSEWHERE
+# against the ROOT atom, and a call to HASHER goes down coding.mud's SUBR path
+# where the era's RSUBR takes the external MCALL (HASH: 97 words once
+# withheld).  So for a tree run they are withheld, atom and all, and the
+# file's own NBINs supply them the way they did on the era.
+# ...minus the ones our INTERPRETED compiler calls itself (PUREQ, MANIFEST?):
+# the era's compiled compiler reached those through its own package oblists,
+# ours resolves them to the natives, and withholding them broke every compile
+# (measured, the first rerun).
+_ERA_UNASSIGNED_NATIVES = (
+    "PURE?",
+    "UNPURIFY",
+    "NOPURE",
+    "REPURE",
+    "SET-PUR",
+    "HASHER",
+    "RGLOC-CHTYPE",
+    "ASSOCIATED?",
+    "MUDOBJ",
+    "MYIOT",
+    "SAV-BLOCK",
+    "STR-BLT",
+    "SUBUV",
+    "ZERO",
+    "TDSKDATE",
+)
+
+
+def _tree_env(ip, root):
+    """The environment a library file finds in the era's image and not in the
+    compiler's: names measured on ecomp.55save (2026-09-09) and supplied the
+    same way here, BEFORE the file is FLOADed.
+
+      SQUOZE      an RSUBR on INITIAL there; ours is op.mud's, on OP
+      FIXUP       RSUBRS' FIXUP, from the tape's MUDDLE;FIXUP source
+    What the era does NOT have is not supplied: ,ITS is unassigned there too
+    (newlf.mud dies on it either side) and a top-level <TITLE> dies
+    UNBOUND-VARIABLE NAMED on both (rdb.mud, nlib.mud)."""
+    from pymdl.reader import Reader
+
+    def ev(src):
+        return _ev.evaluate(ip, Reader(src, ip).read())
+
+    # (the !-OP spelling would intern a NEW atom; find OP's SQUOZE directly)
+    op = ip.oblists.get("OP")
+    sq = op.table.get("SQUOZE") if op is not None else None
+    if sq is not None and ("SQUOZE", sq.oblist) in ip.gvals:
+        ip.gvals[("SQUOZE", None)] = ip.gvals[("SQUOZE", sq.oblist)]
+    else:
+        print("    (env) SQUOZE not supplied: not on OP", flush=True)
+    for nm in _ERA_UNASSIGNED_NATIVES:
+        ip.gvals.pop((nm, None), None)
+        for ob in ip.oblists.values():
+            a = ob.table.get(nm)
+            if a is not None and a.oblist is None:
+                ob.table.pop(nm, None)
+    fx = os.path.join(root, "muddle", "fixup.mud")
+    if os.path.isfile(fx):
+        try:
+            ev('<FLOAD "%s">' % fx)
+        except Exception as exc:
+            print("    (env) FIXUP not loaded: %s" % str(exc)[:60], flush=True)
 
 
 def _stage_tree(root, tree):
@@ -3127,6 +3233,17 @@ def _stage_tree(root, tree):
     # the vendored corpus (tests/data/era/mdl) holds only what the COMPILER
     # loads; these live in the archive proper, PYMDL_ERA_CORPUS or its default
     archive = os.environ.get("PYMDL_ERA_CORPUS", os.path.expanduser("~/mdl-1971-1987/mdl"))
+    # unassm FLOADs "BTB;NEW VECS": our mudbug/newvecs.mud under the ITS name
+    # subrfy READBs "DSK:OPS VEC" -- the ops table era_compiler already stages
+    # under compil/, wanted at the top of the tree too
+    for leaf in ("ops.vec", "ops.ovec"):
+        ov = os.path.join(root, "compil", leaf)
+        if os.path.isfile(ov):
+            shutil.copy(ov, os.path.join(root, leaf))
+    nv = os.path.join(mdl, "mudbug", "newvecs.mud")
+    if os.path.isfile(nv):
+        os.makedirs(os.path.join(root, "btb"), exist_ok=True)
+        shutil.copy(nv, os.path.join(root, "btb", "new.vecs"))
     for src, dest in _TREE_BINARIES:
         s = os.path.join(archive, src)
         if not os.path.isfile(s):
@@ -3181,6 +3298,7 @@ def main():
         # being compiled.
         loaded = {}
         if tree != "compil":
+            _tree_env(ip, STAGE)
             pre = dict(ip.gvals)
             ip.out = io.StringIO()
             try:

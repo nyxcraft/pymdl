@@ -4346,6 +4346,7 @@ class _Marshal:
 # FOPEN/FCLOSE are the OPEN/CLOSE SUBR entries, EVECTO/EUVECT the
 # evaluated VECTOR/UVECTOR builders; unknown names error loudly)
 _MCALL_SUBRS = {
+    "UNASSI": "UNASSIGN",  # subrad.nbin (mudbug's subrfy) calls it; eval.mcr111 MFUNCTION UNASSIGN
     "FOPEN": "OPEN",
     "FCLOSE": "CLOSE",
     "PARSE": "PARSE",

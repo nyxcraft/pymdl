@@ -1946,6 +1946,15 @@ def load(root, verbose=True):
             a = getattr(ob, "table", {}).get("HACK-NAME")
             if a is not None and not ip.gassigned(a.name, a.oblist):
                 ip.setg(a.name, hack, a.oblist)
+    # THE ERA'S POST-LOAD STATE, measured on ecomp.55save (2026-09-09): a bare
+    # | reads as an ATOM at top level (<TYPE '|> -> ATOM), and pcomp.load's
+    # DUMP-COMP does <UNASSIGN <GUNASSIGN READ-TABLE>> before it FSAVEs -- the
+    # ` and | hacks are for READING the compiler's sources, not for running
+    # the compiler, and the saved image does not carry them.  Ours kept the
+    # read table, so mudbug/edit.mud's <RENTRY ... | ...> read a MUDREF here
+    # and an ATOM there.  Same state now, once every source is in.
+    ev("<COND (<GASSIGNED? READ-TABLE> <GUNASSIGN READ-TABLE>)>")
+    ev("<COND (<ASSIGNED? READ-TABLE> <UNASSIGN READ-TABLE>)>")
     return ip, ev
 
 
