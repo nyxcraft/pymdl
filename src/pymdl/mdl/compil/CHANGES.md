@@ -497,13 +497,52 @@ setting the same variable, and the COND arm continuing after the loop.
 
 ## `spcgen.mud` -- era source plus a package wrapper
 
-Closest original `100332/compil/spcgen.mud.2`. The MDL is identical; what was
-added is the TOPS-20 package header, because 100332's copy is a bare ITS body
-(on ITS every module lived inside one `<PACKAGE "CC" "ICC">` opened by the load
-file, so the individual files declare nothing).
+Closest original `7005401/compil/spcgen.7` (byte-identical text in
+`100159/mdl/comp/spcgen.mud.1`). The MDL is identical; what was added is the
+TOPS-20 package header, because the copy is a bare ITS body (on ITS every
+module lived inside one `<PACKAGE "CC" "ICC">` opened by the load file, so the
+individual files declare nothing).
+
+**WHICH REVISION, and why it changed (2026-09-08).** The archive holds two
+texts of `SPEC-GEN`, the generator for `<PUT s n <op <n s> ...>>` clobbered in
+place:
+
+| text | copies |
+| --- | --- |
+| the 1977 one, `spcgen.mud.2` | `100332`, `1100482`, `7445`, `9006010`, `9006018`, `mitdata7202` -- **what this file used to be** |
+| the 55-era tape's, `spcgen.7` | `7005401/compil`, `100159/mdl/comp` -- **now** |
+
+They differ in ONE decision, whether the AC holding the operand may be
+clobbered so the store is `ADDB` (memory and AC) rather than `ADDM`:
 
 ```diff
---- 100332/compil/spcgen.mud.2
+-			   <EMPTY? <ACRESIDUE .AC>>
++			   <OR <EMPTY? <ACRESIDUE .AC>>
++			       <ALL-STORED? <ACRESIDUE .AC>>>
+```
+
+plus the operand generated `DONT-CARE` instead of into a `FIX` datum, and no
+`MUNG-AC`. The 1977 text refuses whenever the AC still names a variable; the
+later one also accepts an AC whose variables are all STORED -- which the
+operand of a `+` always is. MDL 55's binary does the latter: `era_oracle.py`
+case CU4 (mdllib's `CUP+` verbatim, with the editor's DECLed CURSOR NEWTYPE)
+is 81 words either way and differed in exactly one, `ADDB D,3(E)` against our
+`ADDM`; with this text it is word-for-word MDL 55's, and so are the eight
+other CU shapes and eleven structure controls measured beside it. The
+`mdllib` self-host run is where it surfaced: `CUP+` and `CUP^` would not
+compile at all.
+
+The harness route to it was longer than the fix. `PUT-GEN` binds
+`PUT-COMMON-DAT` as an unassigned SPECIAL AUX and reads it after the putter;
+on this shape the 1977 `SPEC-GEN` never SET it (`MUNG?` false), so ours died
+`LVAL of unassigned atom` where MDL 55 -- measured on compiled one-liners --
+also dies on an unassigned SPECIAL read (`NON-STRUCTURED-ARG-TO-INTERNAL...`
+out of a compiled `<MEMQ 1 .X>`). The right text SETs it, so neither side
+reads it there. A default for the unassigned read was tried and rejected: it
+made the count right and one word wrong.
+
+```diff
+--- 7005401/compil/spcgen.7
 +++ compil/spcgen.mud
 @@ -1,3 +1,6 @@
 +<PACKAGE "SPCGEN">
@@ -514,10 +553,11 @@ file, so the individual files declare nothing).
 @@ -51,4 +54,5 @@
  <DEFINE SPEC-PUT-GEN (N W)
 -	<PUT-GEN .N .W T>>
-\ No newline at end of file
 +	<PUT-GEN .N .W T>>
 +<ENDPACKAGE>
 ```
+
+Pinned by `tests/test_put_clobber_addb.py`.
 
 ## The five files with no era MDL original
 

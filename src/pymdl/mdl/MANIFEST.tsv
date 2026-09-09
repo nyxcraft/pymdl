@@ -1,5 +1,5 @@
 file	provenance	era-date	sha1-12	note
-compil/CHANGES.md	pymdl's own		7e932bda5ae6	the record of every difference between this directory and the archived originals, with the diffs; not era material
+compil/CHANGES.md	pymdl's own		6ac2f6296079	the record of every difference between this directory and the archived originals, with the diffs; not era material
 compil/advmes.mud	7005458/xcompi/advmes.ucr009	Feb 19  1980	5e57de93a1a6	
 compil/allr.mud	7005458/xcompi/allr.ucr014	Mar  5  1980	7537685aeaf1	
 compil/assem.mud	2100099/mdl/int/assem.all.7	Sep  8  1980	de5594e79f39	
@@ -51,7 +51,7 @@ compil/popwr2.mud	~/muddle/mim/development/mim/mimc/cargen.mud		e65742a3b3f3	EXT
 compil/primhk.mud	7005401/compil/primhk.1	Aug 20  1976	b39b345b501b	
 compil/prntyp.mud	7005458/xcompi/prntyp.ucr005	Feb 19  1980	e4cba2028692	
 compil/sbrnam.mud	7005458/xcompi/sbrnam.ucr001	Aug 21  1980	2db53c062593	
-compil/spcgen.mud	100332/compil/spcgen.mud.2	Mar 18  1982	33aec8351837	the era source VERBATIM, with a pymdl provenance banner ahead of it; MODIFIED HERE, not byte-equal (96.4% of that file) -- see compil/CHANGES.md
+compil/spcgen.mud	100159/mdl/comp/spcgen.mud.1	Dec 29  1982	cd8a14a82321	the era source VERBATIM, with a pymdl provenance banner ahead of it; MODIFIED HERE, not byte-equal (96.4% of that file) -- see compil/CHANGES.md
 compil/strana.mud	7005458/xcompi/strana.ucr362	Mar 19  1980	d0318a7b87a5	
 compil/strgen.mud	2100099/mdl/comp/strgen.mud.33	Dec 29  1980	c90b678fe1ae	era-derived, NOT byte-equal (100.0% of that file) -- see compil/CHANGES.md
 compil/subrty.mud	7005458/xcompi/subrty.ucr060	Mar  1  1980	4f30070d03a6	

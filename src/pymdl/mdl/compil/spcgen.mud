@@ -6,8 +6,7 @@
 		  "AUX" (K <REST <KIDS .N>>) (ABSF <==? <NODE-NAME .N> ABS>) S
 			TEM D1 OFFPT D2 AC MUNG?
 			(XX <COND (<==? .TPS UVECTOR> 1) (ELSE 2)>))
-	#DECL ((N) NODE (D) DATUM (TPS) ATOM (OFFS) FIX (K) <LIST [REST
-								   NODE]>)
+	#DECL ((N) NODE (D) DATUM (TPS) ATOM (OFFS) FIX (K) <LIST [REST NODE]>)
 	<COND (<N==? .TPS LIST> <SET OFFS <+ <* <- .OFFS 1> .XX> -2 .XX>>)>
 	<SET OFFPT <OFFPTR .OFFS .D .TPS>>
 	<SET D1 <DATUM .TPS .OFFPT>>
@@ -29,23 +28,20 @@
 				  <COND (<ASSIGNED? AC> <ACSYM .AC>) (ELSE 0)>
 				  !<ADDR:VALUE .D1>>>)
 	      (ELSE
-	       <COND (<==? <LENGTH .K> 1>
-		      <SET TEM <GEN <1 .K> <DATUM FIX ANY-AC>>>)
-		     (ELSE
-		      <PUT .N ,KIDS .K>
-		      <SET TEM <GEN .N <DATUM FIX ANY-AC>>>)>
+	       <COND (<==? <LENGTH .K> 1> <SET TEM <GEN <1 .K> DONT-CARE>>)
+		     (ELSE <PUT .N ,KIDS .K> <SET TEM <GEN .N DONT-CARE>>)>
 	       <SET AC <DATVAL <SET TEM <TOACV .TEM>>>>
 	       <COND (<AND <NOT <ACPROT .AC>>
-			   <EMPTY? <ACRESIDUE .AC>>
+			   <OR <EMPTY? <ACRESIDUE .AC>>
+			       <ALL-STORED? <ACRESIDUE .AC>>>
 			   <==? <LENGTH <ACLINK .AC>> 1>>
-		      <SET MUNG? T>
-		      <MUNG-AC .AC .TEM>)
-		     (ELSE <SET MUNG? <>>)>
-	       <EMIT <INSTRUCTION <COND (.MUNG?
-					 <COND (<==? .S ,+> `ADDB )
-					       (<==? .S ,*> `IMULB )>)
-					(<==? .S ,+> `ADDM )
-					(<==? .S ,*> `IMULM )>
+		      <SET MUNG? T>)
+		     (ELSE
+		      <SET MUNG? <>>)>
+	       <EMIT <INSTRUCTION <COND (.MUNG? <COND (<==? .S ,+> `ADDB )
+						      (<==? .S ,*> `IMULB )>)
+					(<==? .S ,+> `ADDM)
+					(<==? .S ,*> `IMULM)>
 				  <ACSYM <DATVAL .TEM>>
 				  !<ADDR:VALUE .D1>>>
 	       <COND (.MUNG? <SET PUT-COMMON-DAT .TEM>)>
