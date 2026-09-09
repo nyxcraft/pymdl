@@ -42,6 +42,24 @@ so this particular pairing is not cross-tape even though the source and the
 binary were named from different ones.  That is NOT true of eleven modules --
 see era_tape_code.py -- which is why the default tape is now 7005458.
 
+MEASURED, ALL 37 MODULES WITH AN FBIN, 2026-09-09, before and after the day's
+two codegen fixes (bitsgen's ZERQ, codgen's FUDGE marking), --seconds 300,
+each run on its own tree (a worktree at the commit before them, and HEAD):
+
+    before   84872 of 141163 words agree (60.1%)     873 functions
+    after    83729 of 138125 words agree (60.6%)     872 functions
+
+The denominators differ by HMAPFR, mapgen's 3,000-word generator, which made
+its 300-second budget in one run and not the other; on the 872 functions
+measured both sides exactly ONE moved: codgen's BIND-CODE, 769 to 774 of its
+810 words.  So the two fixes, decisive on the oracle's small functions (SP2
+and its ten SPECIAL shapes, GK137 and the PUTBITS arms), are five words in
+the compiler's own 138,000, and the 60% here is something else -- the
+revision distance between our xcompi sources and the binaries MIT shipped,
+which era_selfhost.py's provenance notes already name.  The per-function
+spread, not the total, is where to look; tape_ab.py-style diffs of two runs
+are how to see a fix move.
+
 MEASURED, peeph, 2026-09-07:
 
     2270 of 5029 words agree (45.1%)
