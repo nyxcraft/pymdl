@@ -22,3 +22,6 @@ dist/
 # authentic LUP over mudbug/ and mprog/ and installs the result here).  Every
 # file in it is an installed copy or the index itself -- nothing original.
 /src/pymdl/mdl/mdllib/
+
+# DOCTOR writes its transcript beside its script when run from demo/
+/demo/muddle/docscr*
