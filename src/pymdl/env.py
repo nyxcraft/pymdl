@@ -597,8 +597,10 @@ class Interpreter:
         # _after_input already fired when the line was opened; do not re-fire.
         if self._tyi_chars:
             rest, self._tyi_chars = self._tyi_chars, ""
-            if rest.rstrip("\n"):
-                return rest[:-1] if rest.endswith("\n") else rest
+            # READCHR's terminal buffer ends each line with the ESC that
+            # activated it (subrs/io._read_char); that too is a terminator
+            if rest.rstrip("\n\x1b"):
+                return rest.rstrip("\n\x1b")
         if self.input_lines:
             return self._after_input(self.input_lines.pop(0))
         if getattr(self, "_tty_fd", None) is not None:
@@ -648,6 +650,12 @@ class Interpreter:
         raise SystemExit(0)  # end of scripted input
 
     def _after_input(self, line):
+        # the ESC that activated this line is still owed to the terminal's
+        # character readers (subrs/io._read_char): MDL 55's <NEXTCHR> in a
+        # just-FLOADed file answers the FLOAD command's ESC, and DOCTOR flushes
+        # it before reading its first sentence.  Every terminal line -- scripted
+        # or typed -- comes through here.
+        self._activation_pending = True
         # fire "CHAR" for active characters and strip them from the stream (ch21.8.1)
         if getattr(self, "_char_armed", False):
             from .subrs.interrupts import on_input_chars

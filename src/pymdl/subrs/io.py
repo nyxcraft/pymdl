@@ -887,6 +887,35 @@ def _read_char(interp, args, peek):
             ch._filepos = pos + 1
             _sync_access(ch)
         return T.Character(data[pos])
+    if _is_terminal_chan(ch) and getattr(interp, "_active_reader", None) is None:
+        # THE TERMINAL, a character at a time: a line from the source READ
+        # uses (scripted input or the tty), handed out one character at a
+        # time with the ESC that activated it LAST -- MDL 55's READCHR sees
+        # the activation character (measured 2026-09-10: a loaded file's
+        # <NEXTCHR> answers the FLOAD command's ESC), and DOCTOR ends each
+        # sentence on exactly that character.  TYI's remainder buffer is
+        # shared, so the two agree about what has been consumed.  Before
+        # this the terminal answered an endless newline stub, and a program
+        # that read its conversation with READCHR could not run at all.
+        buf = interp.__dict__.get("_tyi_chars", "")
+        if not buf and interp.__dict__.get("_activation_pending"):
+            # the ESC that activated the last line READ took (env._read_line)
+            if not peek:
+                interp._activation_pending = False
+            return T.Character("\x1b")
+        if not buf:
+            try:
+                line = interp._read_line()
+            except SystemExit:
+                if len(args) > 1:  # end of input: the eof routine, if any
+                    from .. import eval as _ev
+
+                    return _ev.evaluate(interp, args[1])
+                raise
+            interp._activation_pending = False  # this line's ESC is in the buffer
+            buf = line.rstrip("\n") + "\x1b"
+        interp._tyi_chars = buf if peek else buf[1:]
+        return T.Character(buf[0])
     return T.Character("\n")
 
 

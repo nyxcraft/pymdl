@@ -300,6 +300,15 @@ def _file_compile_native(interp, T, MDLError, unparse, _ev, _st, inpath, inname,
     # PYMDL_PYCOMPILE_ALL harness DEFINE would compile them first and this
     # driver would refuse its own input "not a FUNCTION"
     scratch._no_pycompile_hook = True
+    # THE COMPILE-MODE GATE.  In an era compiler image FILE-COMPILE is a ROOT
+    # global (pcomp.load moves COMPILE and COMPILE-GROUP to ROOT and the batch
+    # driver puts FILE-COMPILE there), and a file that STARTS something when
+    # loaded tests for it: DOCTOR's last form is
+    #     <OR <GASSIGNED? FILE-COMPILE!-> <DOCTOR>>   ;"START IT UP."
+    # -- run the session unless we are being compiled.  The scratch load IS
+    # the compiler reading the file, so it says so; a session of DOCTOR
+    # reading the terminal in the middle of a compile was the alternative.
+    scratch.setg("FILE-COMPILE", T.Atom("T"), None)
     import io as _io
 
     scratch.out = _io.StringIO()

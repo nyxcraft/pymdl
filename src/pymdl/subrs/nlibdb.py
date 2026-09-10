@@ -486,7 +486,10 @@ def s_dskdate(interp, args):
     ITS disk-date layout so LIB-STAT's PDSKDATE prints LASTUP/LASTGC right."""
     import time
 
-    return T.Fix(_era_date(time.time()))
+    from .builtins2 import pinned_dskdate
+
+    pinned = pinned_dskdate(interp)  # one clock: a pinned date pins these too
+    return T.Fix(pinned if pinned is not None else _era_date(time.time()))
 
 
 class _WordBytes(T.Bytes):

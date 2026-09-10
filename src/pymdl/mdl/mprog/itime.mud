@@ -4,7 +4,7 @@
 <END> block, which supplies four names: ITIME, QTIME, IZONE and IDAY.
 Everything below the banner is that file verbatim -- LTIME, ZONE, ZONELIST
 and BTIME are the era's own MDL and are not touched.  The assembly block is
-replaced in place, at the end, by MDL over <DSKDATE>.
+replaced in place, at the end, by MDL over <IDSKDATE>.
 
 The representation is documented by 9006255/mudman/itime.doc (pdl 7/2/79):
 a daytime is a FIX whose left half is a day number and whose right half is
@@ -131,7 +131,7 @@ era's IITIME1 is the conversion, and its comments name each field:
 	<CAIL	B* %<* 12 3600>>
 	 <ADDI	A* 1>		;\"round the fraction half up\""
 
-<DEFINE ITIME ("OPTIONAL" (C <DSKDATE>))
+<DEFINE ITIME ("OPTIONAL" (C <IDSKDATE>))
 	#DECL (("VALUE") FIX (C) <OR FIX <PRIMTYPE WORD>>)
 	<PROG ((W <CHTYPE .C WORD>) YY MO DA SEC D F)
 	      #DECL ((YY MO DA SEC D F) FIX)

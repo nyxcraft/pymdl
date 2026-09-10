@@ -563,7 +563,7 @@ def s_fload(interp, args):
         return T.String("DONE")
     import os
 
-    from ..reader import Reader
+    from ..reader import _SKIP, Reader
     from .channels import _candidate_paths
 
     paths = _candidate_paths(interp, args)
@@ -624,34 +624,50 @@ def s_fload(interp, args):
         _set_channel_names(interp, ch, list(args), path)
     except Exception:
         pass
-    inbid = interp.bind("INCHAN", ch)
-    try:
-        while True:
-            try:
-                r._skip_ws()
-            except Exception:
-                break
-            if r.i >= len(data):
-                break
-            r.radix = chan_radix(ch)
-            try:
-                obj = r.read()
-            except Exception as exc:
-                # a file may end in control junk (^C^L tails); real content
-                # after a read error means the load would silently TRUNCATE --
-                # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
-                # lost this way, each costing a debugging round.  Fail loudly.
-                rest = data[r.i :]
-                if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
-                    raise MDLError(
-                        "READ-ERROR-IN-FLOAD %s at %d: %s"
-                        % (os.path.basename(path), r.i, str(exc)[:80])
-                    )
-                break
-            ch._filepos = r.i
-            _ev.evaluate(interp, obj)
-    finally:
-        interp.unbind("INCHAN", inbid)
+    # INCHAN is the file WHILE A FORM IS READ and the caller's channel WHILE
+    # IT IS EVALUATED.  MDL 55, measured 2026-09-10: a loaded file's <SETG CH
+    # .INCHAN> answers the TERMINAL channel (mode "READ", name INPUT, ==? the
+    # top-level .INCHAN), and its <NEXTCHR> hands back the ESC that activated
+    # the FLOAD command -- DOCTOR relies on both: its start-up line runs
+    # inside the FLOAD, its first <READCHR> is "FLUSH ALTMODE", and its
+    # conversation reads the terminal.  Yet the era's OP file switches its
+    # own radix with <PUT!- %.INCHAN!- 18 8> (muddle/op.ubd046:494): the %
+    # evaluates .INCHAN at READ time, when the reader's channel IS the file.
+    # So the binding lives around r.read() alone.  Bound around the
+    # evaluation too, DOCTOR's READCHR read the file and died END-OF-FILE.
+    while True:
+        try:
+            r._skip_ws()
+        except Exception:
+            break
+        if r.i >= len(data):
+            break
+        r.radix = chan_radix(ch)
+        inbid = interp.bind("INCHAN", ch)
+        try:
+            obj = r.read()
+        except Exception as exc:
+            # a file may end in control junk (^C^L tails); real content
+            # after a read error means the load would silently TRUNCATE --
+            # comcod's MAKE:TAG, cargen's 1?-GEN and timfcn's DAYS were all
+            # lost this way, each costing a debugging round.  Fail loudly.
+            rest = data[r.i :]
+            if rest.strip("\x00\x01\x02\x03\x0c\r\n\t \x7f\x1a"):
+                raise MDLError(
+                    "READ-ERROR-IN-FLOAD %s at %d: %s"
+                    % (os.path.basename(path), r.i, str(exc)[:80])
+                )
+            break
+        finally:
+            interp.unbind("INCHAN", inbid)
+        ch._filepos = r.i
+        if obj is _SKIP:
+            # a top-level %%form was evaluated by READ and contributes
+            # nothing (ch17.1.1); 1972's editor.8 opens with
+            # %%<BLOCK (<ROOT>)> and eval'ing the sentinel was an
+            # AttributeError, not an MDL answer
+            continue
+        _ev.evaluate(interp, obj)
     from .embed import load_sidecar  # autodetect a <path>.py sidecar
 
     load_sidecar(interp, path)

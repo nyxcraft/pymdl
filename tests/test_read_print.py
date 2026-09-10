@@ -73,8 +73,12 @@ def test_tuple_offset_and_locatives_print():
 def test_channel_radix_slot_and_fload_inchan(tmp_path):
     ip = _ip()
     ip._file_root = str(tmp_path)
+    # the era idiom, muddle/op.ubd046:494 -- <PUT!- %.INCHAN!- 18 8>: the %
+    # evaluates .INCHAN at READ time, when the reader's channel is the file
+    # (MDL 55 measured 2026-09-10: at EVAL time a loaded file's .INCHAN is the
+    # terminal; test_fload_keeps_inchan)
     (tmp_path / "radix.mud").write_text(
-        "<SETG A 10>\n<PUT .INCHAN 18 8>\n<SETG B 10>\n<SETG C <TYPE .INCHAN>>\n"
+        "<SETG A 10>\n<PUT %.INCHAN 18 8>\n<SETG B 10>\n<SETG C <TYPE %.INCHAN>>\n"
     )
     assert ev(ip, '<FLOAD "RADIX MUD">') == '"DONE"'
     assert ev(ip, ",A") == "10"

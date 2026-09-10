@@ -436,11 +436,8 @@ def s_insert(interp, args):
         if isinstance(arg, T.Atom) and _home_oblist(interp, arg) is not None:
             raise MDLError("INSERT: ATOM is already on an OBLIST", arg)
         old_tag, new_tag = getattr(arg, "oblist", None), _tag(ob)
-        if old_tag != new_tag:  # migrate value- and decl-cells
-            for table in (interp.gvals, getattr(interp, "gdecls", {})):
-                if (name, old_tag) in table:
-                    table[(name, new_tag)] = table.pop((name, old_tag))
-            arg.oblist = new_tag
+        if old_tag != new_tag:  # the atom keeps its cells: move them with it
+            _move_cells(interp, arg, new_tag)
         if getattr(arg, "_homeless", False):  # re-homed: no longer oblist-less
             arg._homeless = False
         if getattr(arg, "uninterned", False):  # an <ATOM ...> atom, now interned
@@ -543,13 +540,24 @@ def _retag_removed(interp, atom):
     assembler pseudo-op, which then died UNBOUND NAMED inside DO-ASSEMB.
     INSERT already migrates cells when it re-homes an atom, so the unique tag
     given here is undone by <INSERT <REMOVE a> ob> in the normal way."""
+    n = interp.__dict__.get("_removed_seq", 0) + 1
+    interp._removed_seq = n
+    _move_cells(interp, atom, " REMOVED-%d" % n)  # no OBLIST can be named this
+
+
+def _move_cells(interp, atom, new_tag):
+    """Re-tag ``atom`` and carry its value cells along: GVAL, global DECL and
+    the LOCAL binding stacks, which are keyed by the qualified name.  Used by
+    REMOVE (to a private tag) and by INSERT (to the new home's tag), so the
+    move idiom <INSERT <REMOVE a> ob> keeps every cell -- MDL 55's atom is one
+    object throughout.  DOCTOR's RR does <SET .A .RANK> and then moves the
+    keyword atom onto its KW oblist, and read .HOW!-KW afterwards."""
     from ..env import _lkey
 
     name = atom.name
     old_tag = atom.oblist
-    n = interp.__dict__.get("_removed_seq", 0) + 1
-    interp._removed_seq = n
-    new_tag = " REMOVED-%d" % n  # no OBLIST can be named this
+    if old_tag == new_tag:
+        return
     old_key = _lkey(atom)
     for table in (interp.gvals, getattr(interp, "gdecls", {})):
         if (name, old_tag) in table:
