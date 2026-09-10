@@ -463,8 +463,20 @@ def _load_prntyp(ev):
     return None
 
 
+def _imply_source_when_no_emulator():
+    """PYMDL_NO_PDP10 implies EC_SOURCE=all.  With the emulator off, an era
+    binary cannot be loaded (its fixups) or run, so the helpers must come from
+    the MDL stand-ins and assembler sources and the library from source; that
+    is exactly the from-source configuration, and the pymac peers registered
+    in load() (see _pymac_overrides there) carry what those would have run on
+    the machine.  Set once, here, so every EC_SOURCE test below agrees."""
+    if os.environ.get("PYMDL_NO_PDP10") and not os.environ.get("EC_SOURCE"):
+        os.environ["EC_SOURCE"] = "all"
+
+
 def stage(root):
     """Build the directory tree the compiler's own FLOADs and USEs expect."""
+    _imply_source_when_no_emulator()
     shutil.rmtree(root, ignore_errors=True)
     for d in ("compil", "mdllib", "mudsav", "muddle", "clr", "mdl.comp", "btb"):
         os.makedirs(os.path.join(root, d), exist_ok=True)
@@ -801,9 +813,17 @@ _HELPER_SOURCES = {
 # are the era's -- POPWR2 16/16, WOFCH's code 6/6, ATOSQ 20/20 against every
 # shipped atosq/natosq binary (tests/test_assembler_reconstructions.py).
 _ASSEMBLED_HELPERS = {"wofch.fbin", "popwr2.fbin"}
-# Helpers pymdl already provides as BUILTINS: staging the era binary is
-# pointless because the native SUBR is in force anyway.  Under EC_SOURCE they
-# are simply not staged, which is one less binary in the compiler.
+# Helpers pymdl already provides as BUILTINS.  Under EC_SOURCE they are not
+# staged.  In the default configuration they ARE loaded, and the note that
+# used to sit here -- "the native SUBR is in force anyway" -- was wrong:
+# pureq.nbin's RSUBR took the ROOT GVAL, ran on the emulator, and answered T
+# for EVERYTHING (a fresh list, a string, the FIX 5 -- measured 2026-09-09),
+# because marshalled objects sit above the boundary its address compare
+# uses.  So CUP's constant folding (cup.mud:573, <NOT <PUREQ .ELE>>) never
+# ran here, while on the era it runs on every impure instruction.  Now the
+# native is the apply-boundary peer (load(): _pymac_overrides) and folding
+# runs -- which is what exposed REST-of-a-FORM not sharing its cells
+# (subrs/struc._to_primtype, tests/test_rest_of_form_shares_cells.py).
 _NATIVE_HELPERS = {"pureq.nbin", "sbrnam.nbin"}
 
 # ops.vec / ops.ovec are now GENERATED from Python: pymdl.pymac.opstables holds
@@ -1155,6 +1175,7 @@ def stage_fbins(root):
 
 def load(root, verbose=True):
     """Load the compiler; returns the interpreter."""
+    _imply_source_when_no_emulator()
     signal.signal(signal.SIGALRM, _alarm)
     ip = pymdl.new_interpreter()
     # The LIBRARY set above includes DATIME, which survives only as ASSEMBLY
@@ -1692,6 +1713,38 @@ def load(root, verbose=True):
     # override map is what eval's RSUBR apply consults; the pymac peer IS
     # this machine's code for the era assembler file (see pymac/primhk.py).
     ip._pymac_overrides = {"PRIM-CODE": _primhk.prim_code, "CONVERT-SAT": _primhk.convert_sat}
+    # THE REST OF THE MACHINE CODE IN THE TREE, the same way (2026-09-09).
+    # Every RSUBR the compiler's load leaves behind that is not the compiler's
+    # own output has this machine's code beside it: WOFCH and POPWR2 (the
+    # pure-code block, pymac/wofch.py), ATOSQ (the era's assembly shell over
+    # the interpreter's routine, pymac/atosq.py), HACK-NAME and PUREQ (the
+    # native SUBRs sbrnam.nbin and pureq.nbin stand for), CONNECT-DIR
+    # (pymac/connect_dir.py, which nothing calls).  Applied by NAME at the
+    # RSUBR apply boundary, so it does not matter whether the GVAL holds the
+    # era fbin, the assembled reconstruction or a nbin's machine code --
+    # PYMDL_NO_PDP10 never enters the emulator for any of them, and the era
+    # words stay where they are for the tests that hold the peers against
+    # them.  The pymac is preferred in every configuration, as PRIM-CODE is.
+    from pymdl.pymac import atosq as _atosq
+    from pymdl.pymac import connect_dir as _cdir
+    from pymdl.pymac import wofch as _wofch
+    from pymdl.subrs.squoze import s_hack_name as _hack_name
+    from pymdl.subrs.storage import s_pureq as _pureq
+
+    # EC_NO_PYMAC_PEERS=1 leaves them out, and EC_PYMAC_PEERS=A,B registers
+    # only those -- for measuring what each one changes.
+    _peers = {
+        "WOFCH": _wofch.wofch,
+        "POPWR2": _wofch.popwr2,
+        "ATOSQ": _atosq.atosq,
+        "HACK-NAME": _hack_name,
+        "PUREQ": _pureq,
+        "CONNECT-DIR": _cdir.connect_dir,
+    }
+    if os.environ.get("EC_PYMAC_PEERS"):
+        _peers = {k: v for k, v in _peers.items() if k in os.environ["EC_PYMAC_PEERS"].split(",")}
+    if not os.environ.get("EC_NO_PYMAC_PEERS"):
+        ip._pymac_overrides.update(_peers)
     # THE OP FORKS, bound the same way.  newop.mud line 17 declares the
     # ASSEMBLER's pseudo-ops -- "defined in the assembler (CODING)": PSEUDO
     # MQUOTE DECLARE SUB-ENTRY GETYP MCALL ACALL TYPE-CODE, then SYMDEF

@@ -125,3 +125,31 @@ def test_wofch_reconstruction_reproduces_the_block_code_and_only_the_record_diff
     assert era[6] == 0 and era[7] != 0
     assert len(ours) == 9 and ours[7] == 0 and ours[8] == 2
     assert unparse(pymdl.evaluate_str("<WOFCH !\\A>", ip), ip) == "#WORD *406030140602*"
+
+
+def test_the_pymac_peers_answer_what_the_era_block_answers(coding):
+    """pymac/wofch.py against the era's own pure code, running on the emulator:
+    WOFCH on all 128 characters, POPWR2 on thirty inputs -- including 0, where
+    the block's JFFO answers 35 and the peer must too."""
+    from pymdl.pymac import wofch as peer
+
+    ip, ev = coding
+    for leaf in ("wofch.fbin", "popwr2.fbin"):
+        shutil.copy(
+            os.path.join(_CORPUS, "9006255", "ncompi", leaf),
+            os.path.join(ip._file_root, "compil", "era" + leaf),
+        )
+    ip.gvals.pop(("WOFCH", None), None)
+    ip.gvals.pop(("POPWR2", None), None)
+    ev('<FLOAD "COMPIL;ERAWOFCH FBIN">')
+    ev('<FLOAD "COMPIL;ERAPOPWR2 FBIN">')
+    assert unparse(pymdl.evaluate_str("<TYPE <1 ,WOFCH>>", ip), ip) == "PCODE"
+    for c in range(128):
+        era = unparse(pymdl.evaluate_str("<WOFCH <ASCII %d>>" % c, ip), ip)
+        ours = unparse(peer.wofch(ip, [T.Character(chr(c))]), ip)
+        assert ours == era, "WOFCH of %d: peer %s, era %s" % (c, ours, era)
+    inputs = list(range(20)) + [1 << k for k in range(20, 35)] + [255, 1023, -1, -2, -4]
+    for x in inputs:
+        era = unparse(pymdl.evaluate_str("<POPWR2 %d>" % x, ip), ip)
+        ours = unparse(peer.popwr2(ip, [T.Fix(x)]), ip)
+        assert ours == era, "POPWR2 of %d: peer %s, era %s" % (x, ours, era)

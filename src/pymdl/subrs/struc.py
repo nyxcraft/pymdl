@@ -114,6 +114,21 @@ def _to_primtype(v, prim):
     LIST, so reclass to the canonical class (sharing storage) when they differ."""
     cls = _PRIM_CLASS.get(prim)
     if cls is not None and not isinstance(v, cls):
+        if isinstance(v, T._ConsList):
+            # SHARE the cons node, never copy it.  MDL 55, measured 2026-09-09:
+            # <SET F '<A B C>> <PUTREST <REST .F> (Z)> .F  ->  <A B Z>, and
+            # <PUTREST .R <REST .R 2>> through R = <REST .F> -> <A B>.  A fresh
+            # List over the same cells took the PUTREST onto ITS cdr and the
+            # FORM's own node never saw it, so CUP's constant folding (cup.mud
+            # :573, PUTREST through <REST .ELE> of an instruction FORM) ran to
+            # completion and changed nothing -- or, when it later PUTRESTed the
+            # FORM directly, dropped the folded sum: '<MOVSI 0 *400000*> came
+            # out <MOVSI>, MOVSI 0,0 in the code where the era has MOVSI
+            # 0,400000.  _share_as is CHTYPE's sharing header (twins kept in
+            # step by putrest); only the class is the canonical one for prim.
+            r = v._share_as(prim)
+            r.__class__ = cls
+            return r
         r = object.__new__(cls)
         r.store, r.offset, r.type_name = v.store, v.offset, prim
         end = getattr(v, "_end", None)

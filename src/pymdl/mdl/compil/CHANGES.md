@@ -696,9 +696,24 @@ the MDL bootstrap `atosq.mud`, and the assembled `atosq.ucr005` then replaces
 it on every atom the bootstrap FUNCTION was on. Every other configuration
 FLOADs the shipped binaries, whose words are these.
 
-`primhk.mud`, `sbrnam.mud`, `assem.mud` and `connect-dir.mud` ARE the era's own
-files, byte-identical to the archive -- but they are PDP-10 ASSEMBLER, not MDL,
-so nothing FLOADs them. They are here as the record of what those routines did;
+THIS MACHINE'S CODE FOR ALL OF IT. Every piece of machine code in this tree
+has a Python peer, so the compiler builds and compiles with the PDP-10 emulator
+switched off (`PYMDL_NO_PDP10`, which the build takes as `EC_SOURCE=all`):
+`pymac/wofch.py` (WOFCH, POPWR2 -- held against the era block on all 128
+characters and thirty inputs), `pymac/atosq.py` (ATOSQ, the composition of the
+HACK-NAME, SUBR-LABEL and SQUOZE natives), `pymac/connect_dir.py`, and the
+natives that `sbrnam` and `pureq` stand for. `era_compiler` registers them as
+apply-boundary overrides on the RSUBR names, as PRIM-CODE already was, so the
+era words stay in the image for the tests and are never entered. Pinned by
+`tests/test_compiler_without_emulator.py`: 14/14 compile with the emulator off
+(0/14 before the peers).
+
+`primhk.mud`, `sbrnam.mud` and `connect-dir.mud` ARE the era's own files,
+byte-identical to the archive -- but they are PDP-10 ASSEMBLER, not MDL, so
+nothing FLOADs them. (`assem.mud` is also byte-identical to its original, but
+it is not assembler source of anything: it is `<mdl.int>/assem.all`, the MIDAS
+batch script that assembles the INTERPRETER's modules, staged under the name
+`assem.fbin` in the source configuration, where nothing needs it.) They are here as the record of what those routines did;
 the running code is a Python peer (`src/pymdl/pymac/primhk.py`) or a staged
 binary.
 
