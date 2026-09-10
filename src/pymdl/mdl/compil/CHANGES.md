@@ -642,11 +642,59 @@ diff against. Each says so in its own first line.
 
 | file | what the era had | what this file is |
 | --- | --- | --- |
-| `atosq.mud` | `7005401/compil/atosq.ucr005`, 448 bytes of PDP-10 assembly | a STAND-IN, answering by the era's assembly label |
-| `popwr2.mud` | only `popwr2.fbin`, whose body is `<PCODE ...>` | a reconstruction |
-| `wofch.mud` | only `wofch.fbin`, likewise | a reconstruction, diffed against the era pure code on all 128 characters |
+| `atosq.mud` | `7005401/compil/atosq.ucr005`, 448 bytes of PDP-10 assembly -- vendored beside it, verbatim, since 2026-09-09 | the BOOTSTRAP for the source build; the era's assembly replaces it once the assembler is up (below) |
+| `popwr2.mud` | only `popwr2.fbin`, whose body is `%<PCODE "WOFCH" 39>` | assembler source reconstructed from the pure-code block; assembles to its 16 words exactly (below) |
+| `wofch.mud` | only `wofch.fbin`, `%<PCODE "WOFCH" 0>` | assembler source reconstructed from the same block; its 6 code words exactly, the record not (below) |
 | `nt.mud` | `7005401/compil/nt.1`, assembler | one line: `<NEWTYPE OPCODE!-OP WORD>` |
 | `mudref.mud` | `7005401/compil/mudref.18`, assembler | one line: `<NEWTYPE MUDREF!-OP WORD>` |
+
+### The reconstructed assembly, measured (2026-09-09)
+
+`popwr2.fbin` and `wofch.fbin` are 113 and 106 bytes: a `<PCODE "WOFCH">` and a
+`SETG` of an RSUBR whose code slot points into the pure-code database. The
+block they point into (`9006255/mudsav/sav.file`, "WOFCH") was disassembled
+and holds three routines, each followed by its literals and the assembler's
+global-symbol record: WOFCH at 0, an ITS routine SNAMES at 7 (a STRING-to-SIXBIT
+loop and a `.CALL`, named by no fbin and no load file), POPWR2 at 39. JFFO,
+IMUL by a replication constant and byte-pointer loops are not things the MDL
+compiler emits, so the block was hand-written assembler whose source is lost;
+MIM's later `cargen.mud` re-implemented POPWR2 in MDL (and until this date that
+text, verbatim, was `popwr2.mud`).
+
+`wofch.mud` and `popwr2.mud` are now that code read back into the assembler's
+own language, in the style of `atosq.ucr005`, and the claim for them is a
+measurement, not an argument. Assembled with CODING's `FILE-ASSEMBLE`:
+
+| file | against | result |
+| --- | --- | --- |
+| `popwr2.mud` | block words 39-54 | 16/16 identical -- code, the literal -35, the record (squoze `POPWR2`, 0, 2) |
+| `wofch.mud` | block words 0-6 | 6/6 code and literal identical; the block's entry then ends in ONE zero word where this assembler (every revision we hold) records the `<TITLE>` name, as it did for POPWR2 in the same block -- so the block's WOFCH came from an assembler we do not have, and the file reproduces its code, not its record |
+| `atosq.ucr005` | `9006260/clr/atosq.nbin`, `natosq.nbin`, mdl55's `clr-60/natosq.nbin` and `atosqx.nbin` | 20/20 identical to all four (`100332/compil/atosq.nbin.2` is an older binary format the loader does not read) |
+
+The calibration is the third row: the era's own assembly source through our
+interpreted assembler reproduces the era's own binary word for word, which is
+what lets the first two rows mean something. Pinned by
+`tests/test_assembler_reconstructions.py`. SNAMES is not reconstructed --
+nothing loads it and its `.CALL` block is ITS-only -- so the block as a whole
+is not rebuilt, only the two entries the compiler uses.
+
+The block records no local labels, so the reconstructions' are ours, and
+one choice was measured wrong before it was right: `FOO`, the label
+`atosq.ucr005` itself uses, is also an interpreter symbol in the compiler
+image's table (4633 names), and this assembler resolves a FORWARD reference to
+a not-yet-defined label against that table at once -- `<JFFO A* FOO>` ahead of
+`FOO`'s definition assembled to the interpreter's FOO, and every compile that
+reached POPWR2 died on a zero word there. `atosq`'s FOO is a backward
+reference and never asks the table. POPWR2's forward label is `GOTBIT`.
+
+How the source build uses them (`tools/era_compiler.py`, `EC_SOURCE`): the
+two fbins are not staged; after CODING loads, the three files are
+`FILE-ASSEMBLE`d on the default path. ATOSQ needs the extra step because
+`coding.mud` line 96 FLOADs `CLR;ATOSQ NBIN` while the assembler is itself
+loading and the assembler needs an ATOSQ to assemble anything: that FLOAD gets
+the MDL bootstrap `atosq.mud`, and the assembled `atosq.ucr005` then replaces
+it on every atom the bootstrap FUNCTION was on. Every other configuration
+FLOADs the shipped binaries, whose words are these.
 
 `primhk.mud`, `sbrnam.mud`, `assem.mud` and `connect-dir.mud` ARE the era's own
 files, byte-identical to the archive -- but they are PDP-10 ASSEMBLER, not MDL,

@@ -553,6 +553,8 @@ def stage(root):
         _want = os.environ.get("EC_SOURCE", "")
         if _want and leaf in _NATIVE_HELPERS:
             continue  # pymdl has it natively
+        if _want and leaf in _ASSEMBLED_HELPERS:
+            continue  # assembled from the in-tree source at load time, see load()
         if leaf in ("ops.vec", "ops.ovec"):
             from pymdl.pymac import opstables
 
@@ -599,6 +601,14 @@ def stage(root):
         if hits:
             ext = "fbin" if ".fbin" in hits[0] else "nbin"
             shutil.copy(hits[0], os.path.join(root, "mdllib", lib + "." + ext))
+    # the assembler sources load() FILE-ASSEMBLEs under EC_SOURCE: the two
+    # reconstructions and the era's own atosq source (see _ASSEMBLED_HELPERS).
+    # Not modules, so not in BUILD; staged in every configuration so the
+    # files a reader finds beside the compiler are the files it can build.
+    for leaf in ("wofch.mud", "popwr2.mud", "atosq.ucr005"):
+        _src = os.path.join(_IN_TREE, leaf)
+        if os.path.isfile(_src):
+            shutil.copy(_src, os.path.join(root, "compil", leaf))
     for leaf in ("ncomfi.mud", "prntyp.mud", "prntyp"):  # bare-name FLOADs
         src = os.path.join(root, "compil", leaf)
         if os.path.exists(src):
@@ -709,13 +719,15 @@ _NCOMPI = os.path.join(CORPUS, "9006255", "ncompi")
 # --- EC_SOURCE: the compiler's binary helpers, from MDL source --------------
 #
 # pcomp.load.13 FLOADs eight binaries.  SIX have MDL source somewhere in the
-# archive -- and POPWR2's lives INSIDE cargen.mud (~/muddle's VAX MIM copy,
-# line 1070), which is why a search by filename calls it source-less: bits.mud
-# and cargen.mud CALL POPWR2 and no tape defines it standalone.  Of the other
-# two, WOFCH is one RSUBR of its own, CHARACTER -> WORD (an earlier note here
-# credited it with SNAME-SETTER; that was wrong, the file is two lines and
-# defines only WOFCH), and BIGANA is a glued bundle of the analysis modules
-# the next line of pcomp.load USEs by name.
+# archive.  POPWR2 and WOFCH have none: their fbins are two-line pointers
+# into one pure-code block (%<PCODE "WOFCH" 39> and 0), hand-written
+# assembler -- JFFO, an IMUL replication constant -- whose source is lost
+# (MIM's later cargen.mud:1070 re-implements POPWR2 in MDL; an earlier note
+# here took that for the source).  compil/wofch.mud and popwr2.mud are that
+# code read back into assembler source and checked by assembling it: see
+# _ASSEMBLED_HELPERS and compil/CHANGES.md.  The block's third entry, SNAMES,
+# is an ITS .CALL routine nothing loads.  BIGANA is a glued bundle of the
+# analysis modules the next line of pcomp.load USEs by name.
 #
 # ATOSQ is the one helper whose surviving "source" is PDP-10 ASSEMBLY
 # (atosq.mud.1 is <TITLE ATOSQ> / <PUSHJ P* IATOSQ> / <MOVSI A* ...>), so it
@@ -775,14 +787,20 @@ _MUDREF_MDL = "\t<NEWTYPE MUDREF!-OP WORD>\n"
 # or (None, None) for one that lives only as a file in compil/.
 _HELPER_SOURCES = {
     "assem.fbin": ("<mdl.int>/assem.all.*", None),
-    "atosq.nbin": (None, None),  # in-tree only: see atosq.mud
-    "wofch.fbin": (None, None),  # in-tree only: see wofch.mud
+    "atosq.nbin": (None, None),  # in-tree only: see atosq.mud (the bootstrap)
     "nt.nbin": (None, _NT_MDL),
     "mudref.nbin": (None, _MUDREF_MDL),
     "connect-dir.nbin": ("*/compil/connect-dir.mud.*", None),
     "primhk.nbin": ("*/compil/primhk.[0-9]*", None),
-    "popwr2.fbin": ("mim/development/mim/mimc/cargen.mud", "POPWR2"),
 }
+# Helpers whose in-tree files are MDL-ASSEMBLER source: wofch.mud and
+# popwr2.mud are reconstructions of the pure-code block the two fbins point
+# into (%<PCODE "WOFCH" 0> and 39), and atosq.ucr005 is the era's own
+# assembly, verbatim.  Under EC_SOURCE they are not staged as files the
+# FLOADs find; load() FILE-ASSEMBLEs them once CODING is up, and the words
+# are the era's -- POPWR2 16/16, WOFCH's code 6/6, ATOSQ 20/20 against every
+# shipped atosq/natosq binary (tests/test_assembler_reconstructions.py).
+_ASSEMBLED_HELPERS = {"wofch.fbin", "popwr2.fbin"}
 # Helpers pymdl already provides as BUILTINS: staging the era binary is
 # pointless because the native SUBR is in force anyway.  Under EC_SOURCE they
 # are simply not staged, which is one less binary in the compiler.
@@ -881,8 +899,6 @@ def _helper_source(leaf):
     if spec is None:
         return None
     stem = {
-        "popwr2.fbin": "popwr2",
-        "wofch.fbin": "wofch",
         "atosq.nbin": "atosq",
         "nt.nbin": "nt",
         "mudref.nbin": "mudref",
@@ -1641,8 +1657,13 @@ def load(root, verbose=True):
     # as era machine code.  CARGEN asks it whether a QUOTE-CODE multiplier is a
     # power of two (and takes the answer as the shift count); BITSGEN asks the
     # same of a mask + 1.  Bind onto COMPDEC's ENTRY ATOM, as above.
-    for _f in ("WOFCH", "POPWR2"):
-        ev('<FLOAD "COMPIL;%s FBIN">' % _f)
+    if not os.environ.get("EC_SOURCE"):
+        for _f in ("WOFCH", "POPWR2"):
+            ev('<FLOAD "COMPIL;%s FBIN">' % _f)
+    # (under EC_SOURCE no fbin is staged: the two are ASSEMBLED from the
+    # in-tree sources at the END of this function, beside SBRNAM -- a
+    # FILE-ASSEMBLE here answers TYPE-MISMATCH, as SBRNAM's did -- and bound
+    # onto these same atoms there)
     _pw = ip.gvals.get(("POPWR2", None))
     if _pw is not None:
         for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
@@ -1940,6 +1961,45 @@ def load(root, verbose=True):
             )
         except Exception:  # resilient, as everything in this prologue is
             pass
+    if _fa is not None and os.environ.get("EC_SOURCE"):
+        # THE ASSEMBLED HELPERS (2026-09-09).  wofch.mud and popwr2.mud are
+        # reconstructions of the pure-code block their fbins point into, and
+        # atosq.ucr005 is the era's own assembly source, verbatim; each
+        # assembles to the era's words (tests/test_assembler_reconstructions).
+        # Same site and same by-ATOM apply as SBRNAM, for the same reasons.
+        # The default path, so the TITLE atoms land on INITIAL where the
+        # binding below looks; then POPWR2 and WOFCH go onto every atom of
+        # the name still unassigned (COMPDEC's ENTRY atom, which cargen and
+        # bitsgen call), and the era's ATOSQ replaces the MDL bootstrap
+        # compil/atosq.mud wherever coding.mud's own FLOAD put it (IC).
+        ev("<BLOCK (<MOBLIST INITIAL> <ROOT>)>")
+        for _f, _ext in (("WOFCH", "MUD"), ("POPWR2", "MUD"), ("ATOSQ", "UCR005")):
+            try:
+                _ev.apply_evaluated(
+                    ip,
+                    _fa,
+                    [
+                        pymdl.types.String("COMPIL;%s %s" % (_f, _ext)),
+                        pymdl.types.String("COMPIL;%s NBIN" % _f),
+                        pymdl.types.Atom("T"),
+                    ],
+                )
+            except Exception as _exc:  # resilient, and SAID when asked
+                if verbose or os.environ.get("EC_VERBOSE"):
+                    print("assembled  : %-6s FAILED %s" % (_f, str(_exc)[:60]))
+        ev("<ENDBLOCK>")
+        for _f in ("WOFCH", "POPWR2", "ATOSQ"):
+            _new = ip.gvals.get((_f, None))
+            if getattr(_new, "type_name", None) != "RSUBR":
+                continue
+            for _onm, _ob in list(getattr(ip, "oblists", {}).items()):
+                _a = getattr(_ob, "table", {}).get(_f)
+                if _a is None or _a.oblist is None:
+                    continue
+                _cur = ip.gvals.get((_f, _a.oblist))
+                _boot = _f == "ATOSQ" and getattr(_cur, "type_name", None) == "FUNCTION"
+                if _cur is None or _boot:
+                    ip.setg(_a.name, _new, _a.oblist)
     hack = next((v for (nm, _ob), v in list(ip.gvals.items()) if nm == "HACK-NAME"), None)
     if hack is not None:  # the assembly named it on one OBLIST
         for _onm, ob in list(getattr(ip, "oblists", {}).items()):

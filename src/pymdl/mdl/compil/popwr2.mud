@@ -1,52 +1,49 @@
 ;"POPWR2 -- the base-2 logarithm of a power of two, FALSE for anything else.
 
-Not a module and not a reconstruction: the era text below is imported
-VERBATIM (byte for byte) from MIM's own compiler source, cargen.mud in
-~/muddle mim/development/mim/mimc, which is the only file in any tree that
-defines it.  The ncompi tree ships it as a purified RSUBR instead --
+A RECONSTRUCTION, checked by assembly.  The shipped popwr2.fbin is a
+pointer, %<PCODE \"WOFCH\" 39>, into the pure-code block described in
+wofch.mud; no assembler source for it survives.  This file is that block's
+words 39-54 read back into the MDL assembler's language, and FILE-ASSEMBLE
+turns it back into those sixteen words exactly -- code, the literal -35,
+and the global-symbol record (squoze POPWR2, 0, 2) -- measured 2026-09-09
+and pinned in tests/test_assembler_reconstructions.py.
 
-	<SETG POPWR2 %<RSUBR '[%<PCODE \"WOFCH\" 39> POPWR2
-			       #DECL (\"VALUE\" <OR FIX FALSE> FIX)]>>
+HOW IT WORKS.  (-X) AND X is X only for a power of two (and for 0); JFFO
+then counts the leading zeros of that one bit, and 35 minus the count is
+the logarithm.  Zero passes the test -- JFFO on 0 leaves the count 0 and
+does not jump -- so the era answers 35 for 0, which is nonsense nothing in
+the compiler ever asks for (cargen passes a QUOTE-CODE multiplier, bitsgen
+a mask + 1).
 
--- entry 39 of the same pure-code block whose entry 0 is WOFCH, which is why
-popwr2.fbin and wofch.fbin were always listed together.  Every configuration
-but the source-only one runs that machine code, not this text.
+THE OTHER SOURCE.  MIM's later compiler (muddle mim/development/mim/mimc/
+cargen.mud, line 1070) defines POPWR2 in MDL -- a shift loop behind the same
+two's-complement test, with a <==? .X 0> guard added in front -- and until
+2026-09-09 this file was that text verbatim.  It agrees with the block on 29
+of 30 measured inputs and differs on 0.  It is kept in that file, where it
+is era source; this one reproduces the era's CODE.
 
-THE TWO DIVERGE ON ONE INPUT, measured over 30 (0-19, powers of two through
-2^34, 255, 1023, -1, -2, -4): for X=0 the era pure code answers 35, where
-this source answers #FALSE ().  They are not different algorithms.  The
-block's own words at offset 39 are this function line for line -- 1(M) is
-the argument's value word, and the relocated address fields are elided --
+ON THE LABELS.  The block records no local labels, so GOTBIT and FALS are
+ours.  Not FOO, though atosq.ucr005 uses it: FOO is an interpreter symbol
+in the compiler image's table (4633 names; 702061 on the 55), and this
+assembler resolves a FORWARD reference to an undefined label against that
+table at once -- so <JFFO A* FOO> before FOO's definition assembled to the
+interpreter's FOO and the compile of anything calling POPWR2 died on a zero
+word there (measured 2026-09-09).  atosq's FOO is a backward reference and
+never asks the table." 
 
-	39   MOVN  A,1(M)   ; A := -X               <-  <- .X>
-	40   AND   A,1(M)   ; A := (-X) AND X       <-  <ANDB ...>
-	41   CAME  A,1(M)   ; skip if equal         <-  <==? ... .X>
-	42   JRST  ...      ; -> 48                 ->  the #FALSE exit
-	43   JFFO  A,...    ; find first one
-	...
-	48   MOVEI B,0      ;                       \\  #FALSE ()
-	49   MOVSI A,21     ;                       /   (21 octal: the type word)
+	<TITLE	POPWR2>
 
--- so the shared test for `power of two' is the two's-complement identity
-in both, and the difference is only what happens to the one value that
-identity lets through.  (-0) AND 0 IS 0, so zero passes the test; JFFO's
-architectural zero case sets the count to 0 without jumping; and the
-routine's answer is 35 minus that count, which is 35.  The same reading
-gives every other measured value: X=1 has 35 leading zeros and answers 0,
-X=2 answers 1, X=2^34 answers 34.
+	<DECLARE ("VALUE" <OR FIX FALSE> FIX)>
+	<MOVN	A* 1(AB)>
+	<AND	A* 1(AB)>
+	<CAME	A* 1(AB)>
+	<JRST	FALS>
+	<JFFO	A* GOTBIT>
+GOTBIT	<ADD	B* [-35]>
+	<MOVNS	B>
+	<MOVSI	A* <TYPE-CODE FIX>>
+	<JRST	FINIS>
 
-So MIM's <==? .X 0> first clause is not a different approach, it is a
-GUARD ADDED over the older code, excluding exactly the input the identity
-admits and the older code answers nonsense for.  Kept as written: this file
-is era source and the fbin is era code, five years apart, and neither is
-ours to correct.  Nothing in the compiler asks POPWR2 about 0 (cargen
-passes a QUOTE-CODE multiplier, bitsgen a mask + 1), so the divergence is
-latent here."
-
-<DEFINE POPWR2 (X) #DECL ((X) FIX)
-	<COND (<==? .X 0> <>)
-	      (<==? <CHTYPE <ANDB <- .X> .X> FIX> .X>
-	       <REPEAT ((Y 0)) #DECL ((Y) FIX)
-		       <COND (<==? .X 1> <RETURN .Y>)>
-		       <SET X <CHTYPE <LSH .X -1> FIX>>
-		       <SET Y <+ .Y 1>>>)>>
+FALS	<MOVEI	B* 0>
+	<MOVSI	A* <TYPE-CODE FALSE>>
+	<JRST	FINIS>

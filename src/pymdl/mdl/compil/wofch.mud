@@ -1,53 +1,42 @@
-;"WOFCH -- the word of a character.
+;"WOFCH -- the word of a character: five copies of it, one per 7-bit byte.
 
-The whole of 9006255/ncompi/wofch.fbin is two lines:
+A RECONSTRUCTION.  No source for this exists on any tape: the shipped
+wofch.fbin is two lines, <PCODE \"WOFCH\"> and a SETG of an RSUBR whose code
+slot is %<PCODE \"WOFCH\" 0> -- a pointer into the pure-code database.  What
+is written here is the block's code read back into the MDL assembler's own
+language, in the style of the one assembler source that does survive beside
+it (atosq.ucr005), and it is checked by ASSEMBLING IT: era_compiler builds
+this file with CODING's FILE-ASSEMBLE under EC_SOURCE, and
+tests/test_assembler_reconstructions.py compares the words against the block
+in 9006255/mudsav/sav.file.
 
-	<PCODE \"WOFCH\">
-	<SETG WOFCH  %<RSUBR!- '[ %<PCODE!- \"WOFCH\" 0> WOFCH
-				 #DECL (\"VALUE\" WORD CHARACTER)]>>
+THE BLOCK.  Disassembled 2026-09-09, it holds three routines, each followed
+by its literals and by the assembler's global-symbol record --
 
-so there is no MDL source to find on any tape: the file IS a reference into
-the pure-code database, and the code it points at is a handful of words.
-The other name in that same block is POPWR2, at offset 39 -- which is why
-the two were always listed together.  This file is a stand-in for the block's
-first entry, for the source-only configuration; every other configuration
-FLOADs the fbin and runs the era's own machine code.
+	  0-6	WOFCH    MOVE B,1(AB) / IMUL B,[2010040201] / LSH B,1 /
+			 MOVSI A,<TYPE-CODE WORD> / JRST FINIS; the literal; 0
+	 7-38	SNAMES   an ITS routine (ILDB/IDPB loop folding a STRING to
+			 SIXBIT, then .CALL) that nothing in the compiler names
+	39-54	POPWR2   see popwr2.mud
 
-WHAT IT DOES.  Not what the DECL alone suggests.  An earlier reading here
-took CHARACTER -> WORD to mean `the character's storage word' and rendered
-it <CHTYPE <ASCII .C> WORD>, reasoning that a CHARACTER cannot be CHTYPEd
-to a WORD (CHARACTER is its own PRIMTYPE) but a FIX can.  That is wrong.
-The era code REPLICATES the character across all five 7-bit bytes of the
-word, leaving bit 35 clear -- the name means the word OF that character,
-not the word holding it:
+so the fbins' offsets 0 and 39 are the first and third entries of one
+GROUP-GLUEd block.  SNAMES is left as it is: no fbin points at it, no load
+file mentions it, and its .CALL block is ITS-only.
 
-	<WOFCH !\\A>  =>  #WORD *406030140602*    five 0101s, not one
-	<WOFCH !\\ >  =>  #WORD *201004020100*
-	<WOFCH <ASCII 127>>  =>  #WORD *777777777776*
+WHAT IS VERIFIED AND WHAT IS NOT.  The five instructions and the literal are
+word-identical to the block (6/6).  The trailer is not: the block's WOFCH
+entry ends in ONE zero word, an assembler output with no global symbol at
+all, while every <TITLE> this assembler (and every revision of it we hold)
+emits records the name -- squoze, address, count -- as POPWR2's entry in the
+same block does.  So the block's WOFCH came out of an assembler we do not
+have, and this file reproduces its CODE, not its record.  Nothing executes
+the record; GLUE reads it, and the fbins bypass GLUE." 
 
-which is the standard PDP-10 idiom for comparing or filling five string
-bytes at a time.
+	<TITLE	WOFCH>
 
-VERIFIED against the original, over all 128 characters, with 0 mismatches:
-the era pure code is present here (9006255/mudsav/sav.file supplies the
-block, staged by tools/era_compiler.py) and runs on the emulator, so the
-two can be and were diffed directly.  The reading above is measurement,
-not argument from the DECL.  The sibling POPWR2 is the cross-check that
-the block really is the era's: its pure code agrees with MIM's independent
-MDL source (muddle mim/development/mim/mimc/cargen.mud, imported verbatim
-as popwr2.mud) on 29 of 30 inputs.  The 30th is X=0, and it is understood
-rather than outstanding -- same algorithm, MIM adding a guard for the one
-value the shared power-of-two test admits; popwr2.mud carries the reading
-and the disassembly it rests on.
-
-LSH and ORB are what render this in MDL; both answer a WORD already, so
-the outer CHTYPE only makes the DECL self-evident."
-
-<DEFINE WOFCH (C)
-	#DECL (("VALUE") WORD (C) CHARACTER)
-	<CHTYPE <ORB <LSH <ASCII .C> 29>
-		     <LSH <ASCII .C> 22>
-		     <LSH <ASCII .C> 15>
-		     <LSH <ASCII .C> 8>
-		     <LSH <ASCII .C> 1>>
-		WORD>>
+	<DECLARE ("VALUE" WORD CHARACTER)>
+	<MOVE	B* 1(AB)>
+	<IMUL	B* [<(*2010*) *40201*>]>
+	<LSH	B* 1>
+	<MOVSI	A* <TYPE-CODE WORD>>
+	<JRST	FINIS>

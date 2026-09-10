@@ -1,5 +1,19 @@
 ;"ATOSQ -- a SUBR's address to its SQUOZE name word.
 
+SINCE 2026-09-09, THE BOOTSTRAP ONLY.  The era's assembly source is vendored
+beside this file, verbatim, as atosq.ucr005 (448 bytes, byte-identical to
+7005401/compil/atosq.ucr005), and CODING's FILE-ASSEMBLE turns it into the
+same twenty words as EVERY shipped binary -- 9006260/clr/atosq.nbin and
+natosq.nbin, mdl55's clr-60/natosq.nbin and atosqx.nbin, all four identical
+to the assembled source (measured; tests/test_assembler_reconstructions.py).
+Under EC_SOURCE era_compiler stages THIS text where coding.mud's line 96
+<FLOAD "CLR;ATOSQ NBIN">s -- the assembler needs an ATOSQ to assemble
+anything, this one included -- and once CODING is loaded it assembles
+atosq.ucr005 and puts the era's own code in its place.  Every other
+configuration FLOADs the shipped binary.  So what follows describes the
+scaffolding, and the "STILL WRONG" below is the scaffolding's, in force only
+for the few forms CODING's load itself evaluates.
+
 A STAND-IN, and the only one in this directory that stands in for surviving
 ERA ASSEMBLY rather than for nothing.  7005401/compil/atosq.ucr005 and
 muddle <mdl.comp>/atosq.mud.1 are the same 448 bytes (the second carries

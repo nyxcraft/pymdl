@@ -207,12 +207,20 @@ CURATED = {
     ),
     "compil/wofch.mud": (
         "pymdl's own, over 9006255/ncompi/wofch.fbin",
-        "MDL for the one RSUBR that fbin defines, CHARACTER -> WORD; the "
-        "PCODE block behind it has no source on any tape.  It REPLICATES the "
-        "character across all five 7-bit bytes of the word -- diffed against "
-        "the era pure code on all 128 characters, 0 mismatches, which "
-        "corrected an earlier reading that answered the character's own value "
-        "and matched on 1 of 128",
+        "MDL-assembler source RECONSTRUCTED from the pure-code block that fbin "
+        'points into (%<PCODE "WOFCH" 0>; no source on any tape): FILE-ASSEMBLE '
+        "makes the block's five instructions and literal word for word (6/6), "
+        "and the block's one-word trailer -- no global-symbol record, which no "
+        "revision of the assembler we hold emits from a <TITLE> -- is not "
+        "reproduced.  It REPLICATES the character across all five 7-bit bytes",
+    ),
+    "compil/popwr2.mud": (
+        "pymdl's own, over 9006255/ncompi/popwr2.fbin",
+        "MDL-assembler source RECONSTRUCTED from words 39-54 of the same block "
+        '(%<PCODE "WOFCH" 39>): FILE-ASSEMBLE reproduces all sixteen, code, '
+        "literal and symbol record (16/16).  MIM's later MDL definition of it "
+        "(muddle mim/development/mim/mimc/cargen.mud:1070) was this file "
+        "until 2026-09-09; it differs from the block on X=0 only",
     ),
     "mprog/itime.mud": (
         "9006255/mprog2/itime.udl037, part VERBATIM",
@@ -221,17 +229,12 @@ CURATED = {
     ),
     "compil/atosq.mud": (
         "pymdl's own, for PS:<COMPIL>ATOSQ.NBIN",
-        "the surviving atosq source is PDP-10 ASSEMBLY -- 7005401/compil/"
-        "atosq.ucr005, the same 448 bytes as muddle <mdl.comp>/atosq.mud.1 -- "
-        "and it is part of the ASSEMBLER (entry 0 of the block whose other "
-        "entries are ASSEMBLE and FILE-ASSEMBLE), so it cannot be assembled "
-        "as the assembler comes up and this is MDL over the native primitives "
-        "instead.  Its real job is a SUBR's ADDRESS to its squoze name; the "
-        "third clause does that through HACK-NAME, and without it every SUBR "
-        "answered #FALSE -- the STORAGE-TYPES-DIFFER symana died of.  It "
-        "COMPILES (its DECL was malformed, and HACK-NAME had to become an "
-        "RSUBR first, as it was on the era) but does not yet RUN compiled: "
-        "the code wants SQUOZE, which lives on the OP oblist alone",
+        "the BOOTSTRAP under EC_SOURCE: coding.mud's line 96 FLOADs ATOSQ while "
+        "the assembler is itself loading, and the assembler needs an ATOSQ to "
+        "assemble anything.  Once CODING is up, era_compiler assembles the "
+        "vendored era source atosq.ucr005 and the era's own twenty words "
+        "replace this.  MDL over the native primitives; its SUBR clause goes "
+        "through HACK-NAME and SUBR-LABEL",
     ),
     "compil/mudref.mud": (
         "pymdl's own, for PS:<COMPIL>MUDREF.NBIN",

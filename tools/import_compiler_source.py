@@ -68,8 +68,10 @@ def main():
         n += 1
 
     # the converted helpers: MDL that stands in for a binary (see era_compiler)
+    # (wofch and popwr2 are not here: their .mud files are assembler-source
+    # RECONSTRUCTIONS of the pure-code block their fbins point into, and the
+    # era atosq source is vendored beside the bootstrap as atosq.ucr005)
     for leaf, name in (
-        ("popwr2.fbin", "popwr2"),
         ("atosq.nbin", "atosq"),
         ("nt.nbin", "nt"),
         ("mudref.nbin", "mudref"),
