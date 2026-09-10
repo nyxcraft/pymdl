@@ -49,8 +49,6 @@ directly -- 23851171840 is 0o261551000000, PUSH TP,0(AB).
 
 import os
 import re
-import select
-import subprocess
 import sys
 import time
 
@@ -65,6 +63,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 #   chmod -R u+w ~/scratch/pymdl/era-root
 R = os.environ.get("PYMDL_ERA_ROOT", os.path.expanduser("~/scratch/pymdl/era-root"))
 APSIM = os.path.expanduser("~/pdp10-xdev/bin/pdp10-apsim")
+SC = os.path.expanduser("~/scratch/pymdl")  # raw prints of NOCODE cases land here, not /tmp
 ANSWERS = os.path.join(ROOT, "tools", "era_oracle.tsv")
 
 # The corpus.  Each entry is (name, definition, call-or-None).  The call is
@@ -1342,65 +1341,25 @@ CASE_BY_NAME = {c[0]: c for c in CASES}
 
 
 def _session(cases, out_rows, log):
-    """One apsim session; returns the names it managed to answer."""
-    sys.path.append(os.path.expanduser("~/mdl/tools"))
-    import ask
+    """One apsim session (era_session.EraSession, the ECOMP image); returns the
+    names it managed to answer."""
+    from era_session import EraSession
 
-    p = subprocess.Popen(
-        [APSIM, "-u", "its", "-p", "u36", "-f", "pdump", R + "/mudsav/ts.mud55"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=open(os.devnull, "wb"),
-        preexec_fn=ask._memcap,
-        env=dict(
-            os.environ,
-            APSIM_ITS_ROOT=R,
-            APSIM_ITS_SNAME="mudsys",
-            APSIM_ITS_PACK="u36",
-            APSIM_TTY_ECHO="off",
-        ),
-    )
-    fd = p.stdout.fileno()
-    seq = [0]
     done = []
-
-    def rd(needles, budget):
-        got = b""
-        end = time.time() + budget
-        bn = [n.encode() for n in needles]
-        while time.time() < end:
-            if p.poll() is not None:
-                break
-            r, _, _ = select.select([fd], [], [], 2.0)
-            if r:
-                ch = os.read(fd, 4096)
-                if not ch:
-                    break
-                got += ch
-                if any(n in got for n in bn):
-                    break
-        return got.decode("ascii", "replace")
-
-    def step(form, budget=300):
-        seq[0] += 1
-        mark = "@@K%d@@" % seq[0]
-        p.stdin.write((form + "\x1b").encode())
-        p.stdin.flush()
-        p.stdin.write(('<PRINC "%s">' % mark + "\x1b").encode())
-        p.stdin.flush()
-        return rd([mark], budget)
-
     try:
-        rd(["LISTENING-AT-LEVEL 1"], 90)
-        p.stdin.write(('<RESTORE "ECOMP" "55SAVE" "DSK" "MUDSAV">' + "\x1b").encode())
-        p.stdin.flush()
-        if "NOW READY" not in rd(["NOW READY", "UNAVAILABLE"], 300):
+        s = EraSession()
+    except Exception as exc:
+        log("  apsim did not start: %s" % str(exc)[:60])
+        return done
+    step = s.step
+    try:
+        if not s.restore("ECOMP"):
             log("  restore FAILED")
             return done
         step("<RUNTIMER 30000>")
         step("<SET REDEFINE T>")
         for name, defn, _call in cases:
-            if p.poll() is not None:
+            if not s.alive:
                 log("  apsim exited before %s" % name)
                 break
             step(defn, 120)
@@ -1413,45 +1372,26 @@ def _session(cases, out_rows, log):
                 continue
             txt = step("<PRIN1 <1 ,%s>>" % name, 300)
             if "#CODE" not in txt or "!" not in txt.split("#CODE", 1)[-1]:
-                # GAS3 compiled clean and its print came back as three bytes: a
-                # transient short read.  One more sentinel round-trip gets the
-                # rest; without it the row is lost for nothing.
                 txt += step("<PRIN1 <1 ,%s>>" % name, 300)
-            # the printer WRAPS, and it will wrap between the closing "!" and "]" --
-            # MP1 (48 words) came back ending "262146! ]" and a regex wanting
-            # them adjacent rejected a perfectly good vector as NO CODE VECTOR
             m = re.search(r"#CODE\s*!\s*\[([-0-9\s]+)!\s*\]", txt)
             if not m:
-                # report what the COMPILE said too -- a bare "no code vector"
-                # hides whether the compile failed or the print did
                 log(
                     "  %-5s NO CODE VECTOR\n      compile: %s\n      print:   %s"
                     % (name, " ".join(got.split())[-160:], " ".join(txt.split())[:160])
                 )
                 out_rows[name] = ("NOCODE", " ".join(got.split())[-90:])
-                open("/tmp/oracle-%s.txt" % name, "w").write(txt)
-                log("      (raw print saved to /tmp/oracle-%s.txt)" % name)
+                open(os.path.join(SC, "oracle-%s.txt" % name), "w").write(txt)
+                log("      (raw print saved to %s/oracle-%s.txt)" % (SC, name))
                 done.append(name)
                 continue
-            # MDL prints a FIX SIGNED, so any word with bit 0 set comes
-            # back negative; mask it back to the 36-bit unsigned form.
             words = [int(w) & ((1 << 36) - 1) for w in m.group(1).split()]
             out_rows[name] = ("OK", words)
             done.append(name)
             log("  %-5s %d words" % (name, len(words)))
     except Exception as exc:
-        # MDL 55 has a per-job CPU budget and apsim simply goes away when it
-        # runs out -- a corpus this size outlives one job.  The retry loop in
-        # collect() exists for that, but an escaping BrokenPipeError defeated
-        # it and lost the whole run.  End the session cleanly instead and let
-        # the caller start another on whatever is left.
         log("  session ended early: %s: %s" % (type(exc).__name__, str(exc)[:50]))
     finally:
-        try:
-            p.stdin.close()
-            p.wait(timeout=15)
-        except Exception:
-            p.kill()
+        s.close()
     return done
 
 

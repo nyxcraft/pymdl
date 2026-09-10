@@ -1765,7 +1765,7 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                        READS TO EOF: 300 objects.
 
                     WHAT A WORKING ERA-SIDE BUILD NEEDS, as far as it now goes
-                    (tools/era_build.py in the session scratchpad):
+                    (tools/era_build.py, removed 2026-09-10 -- tools/README.md):
 
                       prologue   pre-FLOAD DOW, DATIME, TIMFCN from LIBMUD;
                                  <SNAME "COMPIL">;
@@ -1971,9 +1971,9 @@ WHAT IS ACTUALLY LEFT, measured 2026-09-05 in one image, all twelve named:
                       /COMCOD /CACS /CODGEN /STRGEN /SPCGEN /COMTEM /CARGEN
                       /CONFOR /MAPGEN /NEWREP /MMQGEN /BUILDL /BITSGEN ...
                     so the hand-computed topological order (from the modules'
-                    own <USE> lists, tools/era_build.py's sibling
-                    era_source.py) is a belt-and-braces measure rather than a
-                    requirement.
+                    own <USE> lists, era_build.py's sibling era_source.py,
+                    both removed 2026-09-10 -- tools/README.md) is a
+                    belt-and-braces measure rather than a requirement.
 
                     WHERE IT STOPS, AND WHY -- THE ERA SAYS SO ITSELF.
                     NPRINT, COMPDEC, ADVMES, ADVMSS and CHKDCL each load
