@@ -211,9 +211,9 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, "<L-COUNTP>") == "11"  # two pymacs + built-in LUP/DBMAIN/COMPILE/SQUOZE/SORTX
-    # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK
-    assert ev(ip, "<L-COUNTE>") == "31"  # their entries + LUP 7 + DBMAIN 8 + COMPILE 5
+    assert ev(ip, "<L-COUNTP>") == "10"  # two pymacs + built-in DBMAIN/COMPILE/SQUOZE/SORTX
+    # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK  (LUP is the era's MDL, not a pymac)
+    assert ev(ip, "<L-COUNTE>") == "24"  # their entries + DBMAIN 8 + COMPILE 5
     # + TEMPLATE 1 + TEMHLP 6 + TEMHAK 2
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
     assert "greet.py" in ev(ip, '<L-FILE "GREET">')
@@ -252,7 +252,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, "<L-COUNTP>") == "68"  # datfile packages + the built-in pymacs
+    assert ev(ip, "<L-COUNTP>") == "67"  # datfile packages + the built-in pymacs
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, "<VALID-TYPE? VIEW>") == "#FALSE ()"
@@ -302,36 +302,27 @@ def test_one_library_under_both_names_and_the_era_database_as_era_material():
     assert '<PACKAGE "LSRTNS">' in txt  # the only record of that vintage
 
 
-def test_lup_library_maintenance(tmp_path):
-    # ch4.1.10: the "LUP" package maintains a library -- a catalog of package ->
-    # source-file pointers (like LIBMUD, it points at files, never contains
-    # bodies).  Activation copies-and-locks; changes publish only at LUP-DCT.
+def test_use_lup_is_the_eras_package(tmp_path):
+    # ch4.1.10: <USE "LUP"> loads the era's own LUP -- libmud/nlup.72,
+    # interpreted MDL over the NLIB natives -- not a pymac.  Its entries are
+    # the era file's, and it maintains an ERA-FORMAT library (the .nlib/.dat
+    # pair test_nlib exercises in depth): create, add a package, commit, and
+    # a fresh interpreter's authentic reader finds the package through it.
     (tmp_path / "mypkg.mud").write_text(
         '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN>\n<DEFINE HELLO-FN () 123>\n<ENDPACKAGE>\n'
     )
-    lib = str(tmp_path / "testlib.cat")
     ip = pymdl.new_interpreter()
-    assert ev(ip, '<USE "LUP">') == "USE"  # a built-in library package
-    assert ev(ip, '<LUP-ACT "%s">' % lib) == "T"  # created + activated
-    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")) == "T"
-    # re-adding without update? is refused ("not otherwise allowed")
-    assert ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud")).startswith("#FALSE")
-    assert ev(ip, '<LUP-ADD-PACK "%s" T>' % (tmp_path / "mypkg.mud")) == "T"
-    # "PACKAGEs added to a library aren't available ... until it is deactivated"
-    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == "#FALSE ()"
-    assert ev(ip, "<LUP-DCT>") == "T"  # publish (rename back)
-    assert "mypkg.mud" in ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">')
-    # USE resolves through the library: the catalog points at the source file
-    assert ev(ip, '<USE "MYPKG">') == "USE"
-    assert ev(ip, "<HELLO-FN>") == "123"
-    # LUP-DEL removes the pointer (the body file is untouched)
-    ev(ip, '<LUP-ACT "%s">' % lib)
-    assert ev(ip, '<LUP-DEL "MYPKG">') == "T"
-    ev(ip, "<LUP-DCT>")
-    assert ev(ip, '<PACKAGE-FIND "MYPKG" "testlib.cat">') == "#FALSE ()"
-    assert (tmp_path / "mypkg.mud").exists()
-    # LIB-GC compacts the catalog file in place
-    assert ev(ip, '<LIB-GC "%s">' % lib) == "T"
+    ip._file_root = str(tmp_path)
+    assert ev(ip, '<USE "LUP">') == "USE"
+    for entry in ("LUP-ACT", "LUP-DCT", "LUP-ADD-PACK", "LUP-ADD-DATUM", "LUP-DEL", "LIB-GC"):
+        assert ev(ip, "<TYPE ,%s>" % entry) == "FUNCTION", entry  # the era's MDL, interpreted
+    assert ev(ip, '<LUP-ACT "TESTLIB">') == "T"
+    assert '"MYPKG"' in ev(ip, '<LUP-ADD-PACK "mypkg.mud">')
+    assert ev(ip, "<LUP-DCT>") == '"DONE"'
+    assert (tmp_path / "testlib.nlib").is_file() and (tmp_path / "testlib.dat").is_file()
+    jp = pymdl.new_interpreter()
+    jp._file_root = str(tmp_path)
+    assert "mypkg.mud" in ev(jp, '<PACKAGE-FIND "MYPKG" "TESTLIB">')  # the file it points at
 
 
 def test_internal_library_finds(tmp_path):
@@ -341,21 +332,23 @@ def test_internal_library_finds(tmp_path):
         '<PACKAGE "MYPKG">\n<ENTRY HELLO-FN SHARED-FN>\n'
         '<DEFINE HELLO-FN () 123>\n<DEFINE SHARED-FN () "a">\n<ENDPACKAGE>\n'
     )
-    lib = str(tmp_path / "lib.cat")
+    # the library is an ERA-FORMAT one, written by the era's own LUP (the MDL
+    # of libmud/nlup.72, which <USE "LUP"> loads) into the file root
     ip = pymdl.new_interpreter()
+    ip._file_root = str(tmp_path)
     ev(ip, '<USE "LUP">')
-    ev(ip, '<LUP-ACT "%s">' % lib)
-    ev(ip, '<LUP-ADD-PACK "%s">' % (tmp_path / "mypkg.mud"))
-    ev(ip, "<LUP-DCT>")
+    assert ev(ip, '<LUP-ACT "LIB">') == "T"
+    ev(ip, '<LUP-ADD-PACK "mypkg.mud">')
+    assert ev(ip, "<LUP-DCT>") == '"DONE"'
     # PACKAGE-FIND -> the file containing the package, or #FALSE
-    assert "mypkg.mud" in ev(ip, '<PACKAGE-FIND "MYPKG" "lib.cat">')
-    assert ev(ip, '<PACKAGE-FIND "NOPE" "lib.cat">') == "#FALSE ()"
+    assert "mypkg.mud" in ev(ip, '<PACKAGE-FIND "MYPKG" "LIB">')
+    assert ev(ip, '<PACKAGE-FIND "NOPE" "LIB">') == "#FALSE ()"
     # ENTRY-FIND -> a LIST of [package file rpackage? rentry?] per provider
-    r = ev(ip, '<ENTRY-FIND "HELLO-FN" "lib.cat">')
+    r = ev(ip, '<ENTRY-FIND "HELLO-FN" "LIB">')
     assert r.startswith('("MYPKG"') and "mypkg.mud" in r and "#FALSE ()" in r
-    assert ev(ip, '<ENTRY-FIND "NOPE" "lib.cat">') == "#FALSE ()"
+    assert ev(ip, '<ENTRY-FIND "NOPE" "LIB">') == "#FALSE ()"
     # DEFER-FIND -> [rpackage? name file entries rentries]
-    r = ev(ip, '<DEFER-FIND "MYPKG" "lib.cat">')
+    r = ev(ip, '<DEFER-FIND "MYPKG" "LIB">')
     assert r.startswith('[#FALSE () "MYPKG"')
     assert '("HELLO-FN" "SHARED-FN")' in r
 

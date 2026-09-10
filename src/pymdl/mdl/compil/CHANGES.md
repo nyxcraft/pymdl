@@ -38,7 +38,7 @@ rest of this file is.
 
 ### `symana.mud`
 
-Three changes, all against `7005458/xcompi/symana.ucr062`.
+Four changes, all against `7005458/xcompi/symana.ucr062`.
 
 **`"PASS1"` added to the `<USE>` list -- paired with the `pass1.mud` change
 below, and read with it.**
@@ -85,6 +85,37 @@ behind. Measured: cacs 36/55 -> 48/55, symana 85/91 -> 91/91.
 +			     <TYPE-OK? .TEM1 .RTYP>)
  			    (ELSE <TYPE-OK? ANY .RTYP>)>)
 ```
+
+**`BOOL-AN`'s empty-argument branch sets the variable it returns -- an ERA
+BUG, fixed here (2026-09-10).**
+
+```diff
+--- 7005458/xcompi/symana.ucr062
++++ compil/symana.mud
+@@ -879,1 +879,1 @@
+-      (<EMPTY? .L> <SET FTYP <TYPE-OK? FALSE .RTYP>>)
++      (<EMPTY? .L> <SET FTY <TYPE-OK? <COND (.ORER FALSE) (ELSE ATOM)> .RTYP>>)
+```
+
+`BOOL-AN` analyses `<AND ...>` and `<OR ...>` and returns `.FTY`, which the
+non-empty branch sets through the `MAPR`. With NO arguments it set `FTYP` and
+returned the unassigned `FTY`. One letter, in every copy in every corpus -- 15
+files, from `100159/symana.mud.1` through the MDL 55 tapes and the 2100099
+era-comp tree to the MIM compiler's `symana.mud`, the last lineage there is;
+nobody ever fixed it. Its effects differ by how the compiler runs: the era's
+COMPILED symana read the unassigned slot as garbage, which landed in the
+RSUBR's DECL, so MDL 55 compiles `<DEFINE FA5 () <AND>>` to 12 words and
+CALLING it dies `BAD-TYPE-SPECIFICATION DECL-ELEMENT-NOT-FORM-OR-ATOM #LOSE
+*0*` (measured on ecomp.55save, 2026-09-08); our INTERPRETED symana refused
+to compile it, `LVAL of unassigned atom: FTY`.
+
+Behind the letter sits a second one: the line types an empty AND as FALSE,
+and `<AND>` is `T` (an ATOM) -- only `<OR>` is `#FALSE`. So the type is
+`ATOM` for AND and `FALSE` for OR, and `codgen.mud`'s `BOOL-GEN` has the
+matching fix for the VALUE (below). With both, the compiled `<AND>` answers
+`T` and `<OR>` `#FALSE`, as the interpreter does. `era_oracle.py` FA5 and FA6
+record it: the era's words are the garbage-DECL build and stay in the table
+as what MDL 55 did, so both rows DIFFER by design.
 
 ### `cacs.mud`
 
@@ -244,7 +275,7 @@ calls it from another package; see `comsub.mud` below. Same kind as pass1's
 
 ### `codgen.mud`
 
-Two changes, against `7005458/xcompi/codgen.1`.
+Three changes, against `7005458/xcompi/codgen.1`.
 
 **`SETZ` restored on the OPTIONAL entry-vector words -- a RESTORATION, and the
 only change here confirmed against a real era BINARY.**
@@ -366,6 +397,28 @@ the binary MIT shipped is not any source we hold -- the same situation as the
 as SPECIAL; only `SET-GEN`'s `==? FUDGE` reads the marker, and the general loop
 already applied it to everything else bound at entry. Pinned by
 `tests/test_special_set_static_type.py`.
+
+**`BOOL-GEN`'s empty-argument value -- the codgen half of the `symana` era bug
+above (2026-09-10).**
+
+```diff
+--- 7005458/xcompi/codgen.1
++++ compil/codgen.mud
+@@ -1359,1 +1359,5 @@
+-    (<EMPTY? .PREDS> <SET LOCN <MOVE:ARG <REFERENCE .RESULT> .WHERE>>)
++    (<EMPTY? .PREDS>
++     <SET LOCN <MOVE:ARG <REFERENCE <COND (.NOTF <COND (.DIR T) (ELSE <>)>)
++				      (.DIR <>)
++				      (ELSE T)>>
++			 .WHERE>>)
+```
+
+`RESULT` is the value a boolean delivers when a clause ENDS it early -- `<>`
+for AND, `T` for OR (before `DIR` and `NOTF` turn it) -- and the era used it
+for the empty case too, so a compiled `<AND>` answered `#FALSE`. An empty
+boolean is the case where nothing ended it: `<AND>` is `T`, `<OR>` is
+`#FALSE`, and under a `NOT` the other way round. Never reached on the era,
+whose symana could not compile the form at all (above).
 
 ### `bitsgen.mud`
 

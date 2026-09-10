@@ -33,7 +33,7 @@ from pymdl.subrs.channels import _MPROG
 # the library system itself never goes in its own library: NLIB/NLUP load
 # through the careful tool loader (personality pre-setup), NEWLF declares no
 # PACKAGE
-EXCLUDE = {"NLIB", "NLUP", "NEWLF"}
+EXCLUDE = {"NLIB", "NLUP", "LUP", "NEWLF"}  # LUP and NLUP name the same era file
 
 # pymdl-only boot scaffolding era MDL never had; cleared in the BUILD
 # interpreter so the authentic (strict) ENTRY machinery sees a clean world
@@ -175,9 +175,21 @@ def main():
     # isolate the build from any INSTALLED library: while building, the
     # system-library directory IS the staging one, so the resolver can't
     # see (or touch) a previously shipped artifact
+    from pymdl.subrs import channels as _channels
     from pymdl.subrs import system as _system
 
     _system._MDLLIB = os.path.join(staging, "mdllib")
+    # ... and the resolver's own copy of the name: _candidate_paths reads
+    # channels._MDLLIB, so overriding system's alone left "MDLLIB;LIBMUD"
+    # pointing at the INSTALLED library, and every build appended to the last
+    # one's database (PACKAGE-ALREADY-EXISTS on each add; a LUP that had
+    # stopped being a pymac still answered ENTRY-FIND from it, twice).
+    _channels._MDLLIB = os.path.join(staging, "mdllib")
+    dest = os.path.join(os.path.dirname(__file__), "..", "src", "pymdl", "mdl", "mdllib")
+    dest = os.path.abspath(dest)
+    # and no installed library exists while building: a build output is
+    # rebuilt from nothing, never grown
+    shutil.rmtree(dest, ignore_errors=True)
     lib, added, refused, ents = build(staging)
     # the pymac packages: compiled-substrate peers, administered via DO-ADD
     pyms = pymac_records(staging)
@@ -196,9 +208,6 @@ def main():
             for pkg, fname, _ in refused
         ],
     )
-    dest = os.path.join(os.path.dirname(__file__), "..", "src", "pymdl", "mdl", "mdllib")
-    dest = os.path.abspath(dest)
-    shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(dest)
     for f in ("libmud.nlib", "libmud.dat"):
         shutil.copy(os.path.join(lib, f), os.path.join(dest, f))

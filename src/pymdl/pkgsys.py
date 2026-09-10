@@ -359,7 +359,7 @@ def _tool_for_file(path):
         return None
     base = os.path.basename(path).lower()
     for tool, fname in mudbug.TOOLS.items():
-        if fname == base:
+        if fname == base or os.path.abspath(mudbug._tool_path(fname)) == os.path.abspath(path):
             return tool
     return None
 
@@ -618,6 +618,16 @@ def _entry_index(interp):
                     files.add(os.path.join(d, fn))
         except OSError:
             pass
+    # the tools served from elsewhere than the MUDBUG directory (LUP is
+    # libmud/nlup.72, the era file under its ITS name): their <ENTRY>s index
+    # too, so a bare <LUP-ACT ...> autoloads the era package as <TRACE ...>
+    # autoloads TRACE.  _tool_for_file recognises the path, so the load goes
+    # through load_tool and its deps and pre-setup.
+    from .mudbug import _tool_path
+
+    for fname in TOOLS.values():
+        if "/" in fname:
+            files.add(_tool_path(fname))
     for path in files:
         try:
             text = open(path, encoding="latin-1").read()
@@ -641,12 +651,14 @@ def _entry_index(interp):
         }
     # the vendored MUDBUG tools advertise their PACKAGE name as an entry too,
     # so a bare <TRACE ...> etc. dynamically loads the tool
+    from . import mudbug as _mb
+
     for tool, fname in TOOLS.items():
         idx.setdefault(tool, set()).add(tool)
         sources.setdefault(
             tool,
             {
-                "file": os.path.join(_MUDBUG, fname),
+                "file": _mb._tool_path(fname),  # slash-form entries live under mdl/
                 "rpackage": False,
                 "entries": [tool],
                 "rentries": [],

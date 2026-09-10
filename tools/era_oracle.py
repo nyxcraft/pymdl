@@ -395,11 +395,12 @@ CASES += [
     # symana reads the unassigned slot as garbage and it lands in the RSUBR's
     # DECL: MDL 55 compiles both to 12 words and then CALLING either dies
     # "BAD-TYPE-SPECIFICATION DECL-ELEMENT-NOT-FORM-OR-ATOM #LOSE *0*"
-    # (measured on ecomp.55save, 2026-09-08).  Our interpreted symana refuses
-    # to compile them instead ("LVAL of unassigned atom: FTY").  Same root,
-    # different failure; a one-letter fix makes ours callable and returning
-    # #FALSE, which is BETTER than the era and therefore not taken -- era bugs
-    # are kept, not corrected.  Both rows will read COMPILE RAISED here.
+    # (measured on ecomp.55save, 2026-09-08).  Our interpreted symana refused
+    # to compile them instead ("LVAL of unassigned atom: FTY").  FIXED HERE
+    # 2026-09-10 (compil/CHANGES.md, symana's fourth change): the rule is
+    # now to fix era bugs and record them, so ours compile and run -- <AND>
+    # answers T, <OR> #FALSE -- and these two rows DIFFER from MDL 55 by
+    # design: the era's 12 words are the garbage-DECL build.
     ("FA5", "<DEFINE FA5 () <AND>>", "<FA5>"),
     ("FA6", "<DEFINE FA6 () <OR>>", "<FA6>"),
     # --- nested and empty literals ---

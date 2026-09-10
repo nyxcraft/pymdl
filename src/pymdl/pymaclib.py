@@ -52,7 +52,8 @@ def _read_meta(path):
 
 
 # the built-in system library directory (the LIBMUD analog): pymac packages
-# shipped with pymdl itself (e.g. "LUP", ch4.1.10) live here.
+# shipped with pymdl itself (e.g. "DBMAIN", ch4.2.2) live here.  LUP is not
+# one of them: <USE "LUP"> loads the era's own MDL (mudbug.TOOLS).
 _SYS_PYMAC = os.path.join(os.path.dirname(__file__), "pymac")
 
 

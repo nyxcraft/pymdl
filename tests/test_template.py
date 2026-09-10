@@ -190,7 +190,7 @@ def test_every_pymac_package_in_the_system_library_loads():
     from pymdl import pymaclib
 
     names = sorted(pymaclib.catalog(pymdl.new_interpreter()))
-    assert len(names) >= 9
+    assert len(names) >= 8  # LUP is the era's MDL since 2026-09-10, not a pymac
     for name in names:
         ip = pymdl.new_interpreter()
         if name == "TEMPLATE":

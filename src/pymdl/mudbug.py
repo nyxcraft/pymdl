@@ -61,16 +61,21 @@ TOOLS = {
     "EMONIT": "emonit.mud",
     "MONITOR": "monitr.mud",
     "NLIB": "nlib.mud",
-    # keyed NLUP (the era file's own name) so plain <USE "LUP"> still resolves
-    # the pymac text-catalog package; load_tool("NLUP") is the era archaeology
-    # tool -- it declares <PACKAGE "LUP">, so after loading it, USE "LUP" IS
-    # the authentic one in that interpreter
+    # LUP IS THE ERA'S MDL (2026-09-10).  Until then a pymac (pymac/lup.py,
+    # over a plain-text catalog library form of pymdl's own) answered <USE
+    # "LUP"> and this entry was keyed NLUP, the file's own name, to keep out
+    # of its way.  The era package is interpreted MDL that loads and runs
+    # here (test_nlib: it WRITES real libraries; tools/build_mdllib.py builds
+    # the system library with it), so the pymac was a second LUP over a
+    # second library format, and it is gone.  Both keys reach the same file;
+    # load_tool folds LUP onto NLUP so the deps and pre-setup below apply.
     # the VINTAGE-MATCHED source: mdl/libmud/nlup.72 is 9006255's (byte-identical
     # to 9006235's), the same tape the rest of the vendored libmud/ comes from.
     # mdl/mudbug/nlup.lup70 was 9006231's older version -- authentic, but a
     # different tape, and missing 72's binary-safe COPY-FILE (a "PRINTB" MODE
     # parameter; 70 copies a library file in TEXT mode).
     "NLUP": "mdl/libmud/nlup.72",
+    "LUP": "mdl/libmud/nlup.72",
     # DBMAIN's function library (mdllib/newlf.mud.2, pure MDL): the §4.2.2
     # user functions over the REAL pure-mapping-library databases
     # (MUDSAV;SAV FILE / MUDSAV;FIXUP FILE); loading requires both under the
@@ -368,6 +373,12 @@ def load_tool(interp, name: str) -> dict:
     that won't parse or evaluate (assembly bodies / machinery we lack).  Returns
     a report dict ``{ok, total, first_err}``.  Follow with ``<USE name>`` to make
     the tool's ENTRYs available."""
+    if name.upper() == "LUP":  # the package's name; NLUP is the file's
+        name = "NLUP"
+        if "NLUP" in interp.__dict__.get("_tools_loaded", set()):
+            # already in: an autoload of one of its entries after an explicit
+            # load_tool("NLUP") must not evaluate the file a second time
+            return {"ok": 0, "total": 0, "first_err": None}
     fname = TOOLS.get(name.upper())
     if fname is None:
         raise ValueError(f"unknown MUDBUG tool: {name}")

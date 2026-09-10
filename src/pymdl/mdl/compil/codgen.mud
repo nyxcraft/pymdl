@@ -1356,7 +1356,11 @@
    <AND .DIR <SET RESULT <NOT .RESULT>>>
    <SET WHERE <GOODACS .NOD .WHERE>>
    <COND
-    (<EMPTY? .PREDS> <SET LOCN <MOVE:ARG <REFERENCE .RESULT> .WHERE>>)
+    (<EMPTY? .PREDS>
+     <SET LOCN <MOVE:ARG <REFERENCE <COND (.NOTF <COND (.DIR T) (ELSE <>)>)
+				      (.DIR <>)
+				      (ELSE T)>>
+			 .WHERE>>)
     (ELSE
      <MAPR <>
       <FUNCTION (BRN
