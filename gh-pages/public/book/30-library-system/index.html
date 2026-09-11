@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>30. The library system | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">30. The library system</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">30. The library system</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-4-the-library-system">Chapter 4. The Library System</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#41-program-libraries">4.1. Program Libraries</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#411-library-searching">4.1.1. Library Searching</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#412-dynamic-loading">4.1.2. Dynamic Loading</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#413-use-defer">4.1.3. USE-DEFER</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#414-use-total">4.1.4. USE-TOTAL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#415-translations">4.1.5. Translations</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#416-the-library-data-file">4.1.6. The Library Data File</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#417-run-time-switches">4.1.7. Run-time Switches</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#418-library-utility-functions">4.1.8. Library Utility Functions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#419-internal-library-functions">4.1.9. Internal Library Functions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#4110-library-maintenance">4.1.10. Library Maintenance</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#42-the-pure-mapping-library">4.2. The Pure-mapping Library</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#421-the-demon">4.2.1. The Demon</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#422-user-programs">4.2.2. User Programs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#423-using-dbmain">4.2.3. Using DBMAIN</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#424-garbage-collection">4.2.4. Garbage Collection</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#425-internal-structure">4.2.5. Internal Structure</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#303-pymdls-library">30.3 pymdl&#x27;s library</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="30-the-library-system">30. The library system</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">30. The library system</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 4, reproduced;
+<code>src/pymdl/mdl/libmud/</code> (<code>npck.26</code>, the package system; <code>nl.2</code>, the <code>L</code>
+utilities; <code>nlib.17</code> and <code>nlibma.1</code>, the library reader; <code>nlup.72</code> and
+<code>nlupcr.8</code>, the librarian), <code>src/pymdl/pkgsys.py</code>, <code>src/pymdl/subrs/nlibdb.py</code>,
+<code>tools/build_mdllib.py</code>, <code>src/pymdl/pymac/dbmain.py</code>; <code>tests/test_nlib.py</code>,
+<code>tests/test_library_system.py</code>; <code>tests/data/libmud-1976.nlib</code> and <code>.dat</code>
+(MIT's 1976 library), <code>tests/data/libmud-9006255.nlib</code> and <code>.dat</code> (the 1983
+one).</em></p>
+<p>The library system is the part of the environment that turns a name into a
+file: <code>USE</code> looks a <code>PACKAGE</code> up in a library, the dynamic loader looks an
+<code>ENTRY</code> up in the same library, and the librarian <code>LUP</code> writes the library.
+On pymdl every piece of that is MIT's own MDL.  The reader (<code>LIB</code>) reads the
+era's library databases as they came off the tapes, and reads the library
+pymdl itself ships; the librarian writes one; and the library pymdl ships is
+<em>built</em> by that librarian, at build time, over the vendored packages -- the
+manual's 4.1.10 workflow run as a tool.  The manual's text follows with
+pymdl's notes; 30.3 at the end says what pymdl's library holds and how the
+search finds a package that no era library could hold, a Python one.</p>
+<h2 id="chapter-4-the-library-system">Chapter 4. The Library System</h2>
+<p>A coherent unified library system serves to facilitate the sharing of
+algorithms and data by imposing a discipline appropriate for the particular
+environment.  The MDL Library System provides:</p>
+<ul>
+<li>A uniform access method for referring to functions and data outside of the
+current logical group;</li>
+<li>Lexical blocking, eliminating difficulties arising from overlap of names
+between different logical groups;</li>
+<li>Automatic loading of functions for the user who knows only the name of the
+function which is wanted;</li>
+<li>A facility whereby functions which may be necessary only in unusual
+situations are loaded only in the event that they are needed.</li>
+</ul>
+<p>The MDL Library System may be divided into distinct parts.  These are:</p>
+<ul>
+<li>The Package System, the collection of routines used to provide lexical
+blocking for a logical group (see section 2);</li>
+<li>The 'explicit' loading facility, the routines used to explicitly indicate
+that references are being made to a particular logical group;</li>
+<li>The 'implicit' (or 'dynamic') loading facility, the machinery for
+automatically loading functions when they are needed during console
+interaction.</li>
+</ul>
+<h2 id="41-program-libraries">4.1. Program Libraries</h2>
+<p>In the previous discussion of the Package System and <code>USE</code> (see section
+2.3.2), we glossed over the mechanism by which a <code>PACKAGE</code> is loaded when
+another <code>PACKAGE</code> (or the user at his terminal) refers to it.  We will now
+give the details.</p>
+<p>There are two types of loading common in MDL programming: 'explicit' loading,
+such as <code>USE</code> may initiate, and 'implicit' or 'dynamic' loading, initiated by
+attempting to call or examine a function that is not currently loaded.</p>
+<p>In the case of 'explicit' loading, it is necessary somehow to map the name of
+a <code>PACKAGE</code> into a file name which contains the body of that <code>PACKAGE</code>.  The
+mechanism for doing so must be flexible enough to allow both 'installed'
+programs (those that have been debugged and submitted to the library) and
+developmental programs to be loaded.  It must also be tailorable for special
+needs, such as libraries for specific systems and personal libraries for
+individual users.</p>
+<p>In the case of 'implicit' loading, the further mapping from the specific
+<code>ENTRY</code> of a <code>PACKAGE</code> referenced to the <code>PACKAGE</code> itself must be performed.
+It must deal with the case of two or more <code>PACKAGE</code>s each containing an
+<code>ENTRY</code> with the same <code>PNAME</code>.</p>
+<p>For programs that are 'public' or 'installed', both of these mappings are
+performed by a library.  A library is a file which contains pointers between
+the names of <code>ENTRY</code>s of <code>PACKAGE</code>s and the <code>PACKAGE</code>s containing them, and
+from <code>PACKAGE</code> and <code>DATUM</code> names to the files containing them.</p>
+<p>The standard library is named <code>LIBMUD</code> and lives on a directory named
+<code>LIBMUD</code> (on ITS) or <code>MDLLIB</code> (on Tenex/Tops-20), but other libraries,
+personal or special purpose, may also exist; the mechanisms for creating and
+maintaining them are the same in both cases.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The standard library is here under both names.
+<code>LIBMUD;LIBMUD</code> and <code>PS:&lt;MDLLIB&gt;LIBMUD</code> resolve, first under the file root
+so that a site's own library shadows the installation as it did on the
+era, and then to the one pymdl ships, <code>src/pymdl/mdl/mdllib/libmud.nlib</code>
+with its data file beside it (chapter 2).  It is a real era library --
+the same format the 1976 and 1983 <code>LIBMUD</code>s in <code>tests/data/</code> are in, read
+by the same code -- written by the era's librarian over pymdl's vendored
+packages when the tree is built (30.3).</p>
+</blockquote>
+<h3 id="411-library-searching">4.1.1. Library Searching</h3>
+<p>When a <code>PACKAGE</code> is <code>USE</code>d, MDL first checks to see if the <code>PACKAGE</code> is
+already loaded, by looking up the <code>PACKAGE</code> name on the <code>PACKAGE</code> <code>OBLIST</code>.
+If the <code>PACKAGE</code> is not yet loaded, MDL must search for the file containing
+the body of the <code>PACKAGE</code>.</p>
+<p>When MDL searches, it does so under the direction of a search path stored as
+the <s><code>LVAL</code></s> <code>GVAL</code> of the <code>ATOM</code> <code>L-SEARCH-PATH</code>.  This value is a <code>LIST</code>,
+each element of which specifies 'a place to look' for the <code>PACKAGE</code>.  These
+elements may be:</p>
+<ul>
+<li><code>&quot;file-name&quot;</code> -- A <code>STRING</code> refers to a library file; <code>&quot;LIBMUD;LIBMUD&quot;</code> for
+example.</li>
+<li><code>[]</code> -- An empty <code>VECTOR</code> refers to the <code>&lt;SNAME&gt;</code> directory.  The directory
+will be searched for files whose names are the name of the <code>PACKAGE</code> being
+loaded (truncated to six characters on ITS) and second names from the
+<s><code>LVAL</code></s> <code>GVAL</code> of the <code>ATOM</code> <code>L-SECOND-NAMES</code>, which is a <code>VECTOR</code> of
+<code>STRING</code>s which are possible second names for the file.</li>
+<li><code>[dir:string-or-false]</code> -- A non-empty <code>VECTOR</code> specifies a directory.  The
+first element of the <code>VECTOR</code> gives the directory as a <code>STRING</code> or a
+<code>FALSE</code>, the latter case meaning <code>&lt;SNAME&gt;</code>.  If that is the only element,
+<code>L-SECOND-NAMES</code> specifies the file names to look for.  If there are other
+elements, they should be <code>STRING</code>s to use in place of <code>L-SECOND-NAMES</code>.</li>
+</ul>
+<p>A search path may consist of any number of such elements.  The loader will
+examine them sequentially, attempting to find the <code>PACKAGE</code> being loaded.</p>
+<p>The initial value of <code>L-SEARCH-PATH</code> (on ITS) is</p>
+<pre><code>~~(&quot;LIBMUD&quot; &quot;LIBMUD;LIBMUD&quot; [] [&quot;MBPROG&quot;] [&quot;MPROG&quot; &quot;&gt;&quot;])~~
+(&quot;LIBMUD&quot; [] &quot;LIBMUD;LIBMUD&quot; [&quot;DSK&quot; &quot;MBPROG&quot;] [&quot;DSK&quot; &quot;MPROG&quot; &quot;&gt;&quot;])
+</code></pre>
+<p>and on Tenex/TOPS-20, it is</p>
+<pre><code>~~(&quot;LIBMUD&quot; &quot;&lt;MDLLIB&gt;LIBMUD&quot; [] [&quot;MDLLIB&quot;])~~
+(&quot;LIBMUD&quot; [] &quot;PS:&lt;MDLLIB&gt;LIBMUD&quot; [&quot;PS&quot; &quot;MDLLIB&quot;])
+</code></pre>
+<p>This instructs the loader to first search the user's personal library (if it
+exists), then <s>the 'public' library.  Next, search the user's directory</s>
+the user's directory for a file whose first name is the <code>PACKAGE</code> name, and
+whose second name is specified by <code>L-SECOND-NAMES</code>, then the 'public'
+library.  If that fails, perform the same search on the library directory,
+and finally (on ITS), look for a source version of the <code>PACKAGE</code> on the
+source directory.</p>
+<p>The initial value of <code>L-SECOND-NAMES</code> (on ITS) is</p>
+<pre><code>[&quot;FBIN&quot; &quot;GBIN&quot; &quot;NBIN&quot; &quot;&gt;&quot;]
+</code></pre>
+<p>and on Tenex/TOPS-20, it is</p>
+<pre><code>[&quot;FBIN&quot; &quot;GBIN&quot; &quot;NBIN&quot; &quot;MUD&quot;]
+</code></pre>
+<p>To give a simple example of how this mechanism may be tailored for individual
+needs, consider a programmer debugging a subsystem.  If he wants his
+debugging versions of various <code>PACKAGE</code>s to be loaded before the installed
+versions, he <code>CONS</code>es a new element onto <code>L-SEARCH-PATH</code> so that it contains</p>
+<pre><code>([] &quot;LIBMUD&quot; &quot;LIBMUD;LIBMUD&quot; [] [&quot;MBPROG&quot;] [&quot;MPROG&quot; &quot;&gt;&quot;])
+</code></pre>
+<p>(assuming the files with his debugging versions are on the <code>&lt;SNAME&gt;</code>
+directory).</p>
+<pre><code class="language-mdl">,L-SEARCH-PATH     ⇒ (&quot;LIBMUD&quot; [] &quot;LIBMUD;LIBMUD&quot; [&quot;DSK&quot; &quot;MBPROG&quot;] [&quot;DSK&quot; &quot;MPROG&quot; &quot;&gt;&quot;])
+,L-SECOND-NAMES    ⇒ [&quot;FBIN&quot; &quot;GBIN&quot; &quot;NBIN&quot; &quot;&gt;&quot;]
+</code></pre>
+<blockquote>
+<p><strong>Found along the way.</strong>  The struck lines are what the package system's
+own source says against the manual.  <code>npck.26</code> <code>SETG</code>s both variables --
+they are <code>GVAL</code>s, and <code>USE</code>, <code>L-LOAD</code> and the rest read <code>,L-SEARCH-PATH</code>
+-- and its ITS path puts the user's directory <code>[]</code> <em>before</em> the public
+library, with the device spelled out in the directory elements
+(<code>[&quot;DSK&quot; &quot;MBPROG&quot;]</code>), while the manual's order has the library first and
+the elements bare.  The Tenex path in the file is
+<code>(&quot;LIBMUD&quot; [] &quot;PS:&lt;MDLLIB&gt;LIBMUD&quot; [&quot;PS&quot; &quot;MDLLIB&quot;])</code>, chosen on
+<code>&lt;G? ,MUDDLE 100&gt;</code>, which is how pymdl's Tenex personality gets it.  The
+manual describes the search correctly and the file's order is the one
+that ran.</p>
+</blockquote>
+<blockquote>
+<p><strong>pymdl's own.</strong>  A <code>STRING</code> element names a binary library, and pymdl's
+<code>USE</code> reads it with the era's own <code>LIB</code> package -- <code>PACKAGE-FIND</code> over the
+database's hash tables -- exactly as the era did; the file the record
+points to is then resolved under the file root, and if the record is a
+data-file entry (4.1.6) that is what loads.  A <code>VECTOR</code> element is a
+directory under the file root, searched for the second names.  So a
+checkout with a <code>LIBMUD;</code> directory of its own, or a <code>MPROG;</code> of sources,
+is searched the way the manual says.  What follows when the whole path
+yields nothing is 30.3: the places pymdl's own tree keeps packages.
+<code>PYMDL_PREFER_SOURCE</code> (Appendix D; implied by <code>PYMDL_NO_PDP10</code>) reorders
+<code>L-SECOND-NAMES</code> so <code>&quot;&gt;&quot;</code> comes before <code>&quot;FBIN&quot;</code>: on the era compiled code
+ran natively and belonged first, and here an <code>FBIN</code> has to be emulated
+where a source can be interpreted.  That is 4.1.1's own tailoring, the
+file untouched and only its value reordered, and only when asked.</p>
+</blockquote>
+<h3 id="412-dynamic-loading">4.1.2. Dynamic Loading</h3>
+<p>To ease the use of 'top level' routines from the console, a feature is
+provided whereby the Library System can load a <code>PACKAGE</code> of functions
+automatically when one of the functions which is an <code>ENTRY</code> in that
+<code>PACKAGE</code> is invoked by name.  This facility is not available for use by
+other <code>PACKAGE</code>s of functions, which must refer explicitly, via <code>USE</code>, to
+<code>PACKAGE</code>s which they require: while a human can resolve the difficulty of
+possible multiple <code>PACKAGE</code>s with <code>ENTRY</code>s of the same name, a program
+cannot.</p>
+<p>When an error is generated because a <code>FORM</code> is evaluated, and the first
+element of that <code>FORM</code> is an <code>ATOM</code> which has no value, and the particular
+<code>ATOM</code> is in the <code>INITIAL</code> <code>OBLIST</code>, an error handler established by the
+Library System determines if there are any <code>PACKAGE</code>s in the current
+libraries which contain an <code>ENTRY</code> with the same name as the <code>PNAME</code> of that
+<code>ATOM</code>.  If there is one such <code>PACKAGE</code>, it is loaded, and the evaluation
+which got the error is continued with the correct value.  If there is more
+than one such <code>PACKAGE</code>, the possible choices are displayed, the user is
+asked which is the desired <code>PACKAGE</code>, and it is loaded.  If there are no
+<code>PACKAGE</code>s with <code>ENTRY</code>s of the correct name, the error is not handled, and
+so it will fall into the standard error mechanism.  This same procedure is
+also invoked when <code>GVAL</code> is applied to an <code>ATOM</code> on the <code>INITIAL</code> <code>OBLIST</code>
+and the <code>ATOM</code> has no value.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The entry-to-package question goes to the current
+libraries first, through the era's <code>ENTRY-FIND</code>, and only when no library
+answers does pymdl's own index of the tree's package sources answer.  A
+name two packages export asks the user which, as the manual says, and
+<code>L-ALWAYS-INQUIRE</code> makes it ask always.  Chapter 28 has the case this
+produces in this checkout: the manual's own sample package names its
+entry <code>TIME-STRING</code>, which the library's <code>TIMFCN</code> exports too.</p>
+</blockquote>
+<h3 id="413-use-defer">4.1.3. USE-DEFER</h3>
+<p>It is sometimes desirable to have available functions that are rarely
+invoked, but are nonetheless available.  (One example would be certain error
+handling routines.)</p>
+<p>The <code>USE-DEFER</code> function sets up the <code>OBLIST</code> path so that, when a reference
+is made to an <code>ENTRY</code> in the specified file, the correct <code>ATOM</code> is found, but
+the <code>PACKAGE</code> is not actually loaded at that time.  When a function at a
+later time tries to call the function which is the value of one of the
+entries in this <code>PACKAGE</code>, the whole <code>PACKAGE</code> will be automatically loaded.
+<code>USE-DEFER</code> has two constraints which <code>USE</code> does not.  First, the <code>PACKAGE</code>
+must be in one of the currently active libraries; it may not simply be a file
+as in the case of <code>USE</code>.  Second, no reference may be made to <code>ATOM</code>s which
+are entries but do not have values which are applicable.  In other words,
+<code>ATOM</code>s which are entries because they are data (rather than functions) may
+not be referenced when <code>USE-DEFER</code> is employed instead of <code>USE</code>.</p>
+<p>Because <code>USE-DEFER</code> utilizes the dynamic loader, which utilizes the <code>ERROR</code>
+interrupts, <code>USE-DEFER</code> will not work in a demon or any other MDL program
+which sets up its own error handlers.  All such MDL programs should <code>SETG</code>
+the <code>ATOM</code> <code>L-NO-DEFER</code> to a non-<code>FALSE</code>, which (as explained previously)
+will cause <code>USE-DEFER</code> to behave exactly like <code>USE</code>.  Then, <code>PACKAGE</code>s
+containing a <code>USE-DEFER</code> can be used without modification in demons and the
+like.</p>
+<pre><code class="language-mdl">&lt;USE-DEFER &quot;FINDATOM&quot;&gt;                          ⇒ T
+&lt;TYPE ,FINDATOM&gt;                                ⇒ RSUBR
+&lt;LOOKUP &quot;FINDATOM&quot; &lt;GET PACKAGE OBLIST&gt;&gt;        ⇒ FINDATOM!-PACKAGE
+</code></pre>
+<p>The entry is applicable before its package has loaded -- the stub the
+library's <code>DEFER-FIND</code> record makes for it is an <code>RSUBR</code> -- and the first
+call loads <code>FINDATOM</code> and runs it.</p>
+<h3 id="414-use-total">4.1.4. USE-TOTAL</h3>
+<p><code>USE-TOTAL</code> is analogous to <code>USE</code>, but instead of splicing in only the
+<code>ENTRY</code> <code>OBLIST</code> of the <code>PACKAGE</code>, it additionally splices in the internal
+<code>OBLIST</code>.  This is useful in some debugging situations, as it reduces the
+number of trailers printed and also makes the internal identifiers of the
+<code>PACKAGE</code> more accessible.</p>
+<h3 id="415-translations">4.1.5. Translations</h3>
+<p>It is occasionally useful to have more than one copy of a particular
+<code>PACKAGE</code> loaded at once.  One example that comes to mind is the case of
+debugging a debugging <code>PACKAGE</code>.  The Library System contains a mechanism for
+'translating' a <code>PACKAGE</code> name into another one.  More specifically, it is
+possible to tell <code>USE</code>: 'If you ever load the <code>PACKAGE</code> named foo, pretend it
+was named bar instead.'  Note that this does not change the searching and
+loading procedure described above, only the names of the <code>OBLIST</code>s and so on
+used to store the <code>ATOM</code>s in the <code>PACKAGE</code>.</p>
+<pre><code>&lt;TRANSLATE old:string new:string-or-false&gt;
+</code></pre>
+<p>causes the <code>PACKAGE</code> old, when it is <code>USE</code>d, to behave as if it were named
+new.  If new is <code>FALSE</code>, it means that old should be loaded as though it were
+not a <code>PACKAGE</code> at all: its <code>ATOM</code>s will appear on the <code>DEFAULT</code> <code>OBLIST</code> or
+<code>&lt;1 .OBLIST&gt;</code> (normally <code>INITIAL</code>).</p>
+<pre><code>&lt;UNTRANSLATE old:string&gt;
+</code></pre>
+<p>causes any translation of old to be removed.</p>
+<pre><code>&lt;TRANSLATIONS&gt;
+</code></pre>
+<p>lists all translations currently in existence.</p>
+<pre><code>.L-TRANSLATIONS
+</code></pre>
+<p>is a <code>LIST</code> containing all the translations.</p>
+<pre><code class="language-mdl">&lt;TRANSLATE &quot;TRACE&quot; &quot;TRACE2&quot;&gt;        ⇒ &quot;TRACE2&quot;
+&lt;TRANSLATIONS&gt;                      ⇒ T
+&lt;UNTRANSLATE &quot;TRACE&quot;&gt;               ⇒ &quot;TRACE&quot;
+,L-TRANSLATIONS                     ⇒ ()
+</code></pre>
+<p>(<code>TRANSLATIONS</code> prints <code>TRACE--&gt;TRACE2</code> between the first two answers, and
+<code>No translations</code> when there are none.  <code>L-TRANSLATIONS</code>, like the search
+path, is a <code>GVAL</code> in the source.)</p>
+<h3 id="416-the-library-data-file">4.1.6. The Library Data File</h3>
+<p>In addition to its ability to map between <code>PACKAGE</code>s, <code>ENTRY</code>s, and the files
+which contain them, the library serves another purpose.  If a user is
+compiling a function which <code>USE</code>s a given <code>PACKAGE</code>, that <code>PACKAGE</code> is not
+usually going to be run.  All that is necessary is to examine the calling
+sequences of its functions, and make sure that all 'side-effects' (such as
+the definition of new <code>TYPE</code>s) occur.  If only these necessary parts of the
+<code>PACKAGE</code> are loaded, a great saving of time and space is effected.</p>
+<p>The library data file provides a way of achieving this end.  When a <code>PACKAGE</code>
+is added to the library, more information than the list of <code>ENTRY</code>s and the
+file containing the <code>PACKAGE</code> is collected.  In particular, <code>MANIFEST</code>
+<code>GVAL</code>s, <code>NEWTYPE</code> definitions, some <code>MACRO</code>s, and <code>RSUBR</code> <code>DECL</code>s are
+stored.  Since this is the information used by the compiler, one can save a
+great deal of space and time by using information from the library where
+possible.</p>
+<p>If <code>.L-USE-DATFILE</code> is true, <code>USE</code> of a <code>PACKAGE</code> will load from the data
+file if possible.  It is impossible if the <code>PACKAGE</code> has changed since the
+data file entry was created.  In those cases, the <code>PACKAGE</code> itself is loaded
+instead.  If <code>.L-ALWAYS-DATFILE</code> is true, an <code>ERROR</code> will result if the data
+file entry is outdated: one can <code>ERRET T</code> to cause the real <code>PACKAGE</code> to be
+loaded.</p>
+<p><code>USE-DATFILE</code> is just like <code>USE</code>, except that it temporarily <code>SETG</code>s
+<code>L-USE-DATFILE</code> and <code>L-ALWAYS-DATFILE</code> to <code>T</code>.</p>
+<p>The data file contains, for each <code>PACKAGE</code>, information for each interesting
+<code>ENTRY</code>: <code>MANIFEST</code> <code>GVAL</code>s, <code>NEWTYPE</code> definitions, <code>RSUBR</code> <code>DECL</code>s, and
+<code>MACRO</code>s.  It also has, of course, the lists of <code>ENTRY</code>s and <code>RENTRY</code>s needed
+by the dynamic loader.  It does not contain other structures, nor does it
+contain functions.  When a <code>PACKAGE</code> is loaded from the data file, it is
+effectively <code>USE-DEFER</code>ed: if you end up needing to run part of the
+<code>PACKAGE</code>, it will be loaded dynamically.</p>
+<p>Some <code>PACKAGE</code>s can not have data file entries.  If a <code>PACKAGE</code> defines
+<code>MACRO</code>s that use data not stored in the data file (if the <code>MACRO</code> calls a
+<code>FUNCTION</code>, for example), the <code>PACKAGE</code> will not get a data file entry: it
+would normally end up being loaded from the file anyway.</p>
+<p>It is possible for a data file entry to become obsolete (if a new version of
+a <code>PACKAGE</code> is created without the library entry being updated).  For this
+reason, the library is examined periodically for such entries and an attempt
+is made to update the appropriate entries.</p>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_nlib.py</code>), on MIT's 1976 library.  The data
+file mechanics run here end to end on the era's own files: <code>DEFER-FIND</code>
+supplies a package's record from <code>libmud-1976.nlib</code>, and the record's
+forms are <code>READ</code> and <code>EVAL</code>ed out of <code>libmud-1976.dat</code>, an
+evacuated-format text whose access pointers count era characters.
+<code>&lt;DATFILE-LOAD &quot;DMX&quot; &quot;LIBMUD-1976 NLIB&quot;&gt;</code> defines <code>DMX.MAKE</code>'s entry
+stub as an <code>RSUBR-ENTRY</code> carrying the 1976 <code>DECL</code>, <code>(&quot;VALUE&quot; DMX!-DMX FIX FIX &quot;OPTIONAL&quot; FIX)</code>.  For an interpreted package the era's record is
+the <code>ENTRY</code> and <code>RENTRY</code> lists alone -- the stubs with <code>DECL</code>s are
+written only for compiled entries -- and that is what pymdl's librarian
+writes for the packages it administers.</p>
+</blockquote>
+<h3 id="417-run-time-switches">4.1.7. Run-time Switches</h3>
+<p>There are a number of variables which may be set dynamically to tailor the
+Library System's performance.</p>
+<p><code>.L-SEARCH-PATH</code> as described above (see section 4.1.1) is a <code>LIST</code>
+specifying the libraries and directories to look in, and the files to look
+for when trying to load a <code>PACKAGE</code>.  This variable is used by <code>USE</code>,
+<code>USE-DEFER</code>, <code>USE-DATUM</code>, and the dynamic loader.</p>
+<p><code>.L-SECOND-NAMES</code> as described above (see section 4.1.1) is a <code>VECTOR</code> of the
+second names of files to look for when attempting to load a <code>PACKAGE</code> from a
+directory.</p>
+<p><code>.L-NOISY</code> -- If the <code>GVAL</code> of <code>L-NOISY</code> is non-<code>FALSE</code>, the names of
+<code>PACKAGE</code>s and <code>DATUM</code>s are printed whenever they are loaded, dynamically or
+otherwise.  This feature may be turned off by <code>SETG</code>ing <code>L-NOISY</code> to
+<code>#FALSE ()</code>.  <code>L-NOISY</code> has an initial <code>GVAL</code> of <code>T</code>.</p>
+<p><code>.L-NO-MAGIC</code> -- Dynamic loading may be disabled by <code>SETG</code>ing <code>L-NO-MAGIC</code>
+to a non-<code>FALSE</code>.  <code>L-NO-MAGIC</code> has an initial <code>GVAL</code> of a <code>FALSE</code>.</p>
+<p><code>.L-ALWAYS-INQUIRE</code> -- If the <code>GVAL</code> of <code>L-ALWAYS-INQUIRE</code> is non-<code>FALSE</code>,
+the dynamic loader will always ask the user before it loads anything.  The
+<code>GVAL</code> of <code>L-ALWAYS-INQUIRE</code> is initially a <code>FALSE</code>.</p>
+<p><code>.L-NO-DEFER</code> -- If the <code>GVAL</code> of <code>L-NO-DEFER</code> is non-<code>FALSE</code>, <code>USE-DEFER</code>
+will work exactly like <code>USE</code>.  <code>L-NO-DEFER</code> is initially <code>SETG</code>ed to
+<code>#FALSE ()</code>.</p>
+<pre><code class="language-mdl">,L-NOISY              ⇒ T
+,L-NO-MAGIC           ⇒ #FALSE ()
+,L-ALWAYS-INQUIRE     ⇒ #FALSE ()
+,L-NO-DEFER           ⇒ #FALSE ()
+,L-USE-DATFILE        ⇒ #FALSE ()
+</code></pre>
+<p><code>L-NOISY</code> is why a <code>USE</code> at pymdl's listener prints the loaded package's
+name after a slash -- <code>/TRACE</code> -- as the era's did.</p>
+<h3 id="418-library-utility-functions">4.1.8. Library Utility Functions</h3>
+<p>A number of functions exist which allow the user to examine libraries, list
+their contents, and retrieve their entries.  All of the functions below
+except <code>L-PATH</code> and <code>L-OBL</code> accept an optional <code>STRING</code> argument, a library
+specification.  If it is defaulted, they operate on the public library,
+specified by the string <code>&quot;LIBMUD;LIBMUD&quot;</code> or <code>&quot;&lt;MDLLIB&gt;LIBMUD&quot;</code>.</p>
+<pre><code>&lt;L-LOAD package:string library:string&gt;
+</code></pre>
+<p><code>L-LOAD</code> requires a <code>STRING</code> (the name of a <code>PACKAGE</code> or <code>DATUM</code>) and attempts
+to load it from library (if given) or the current libraries, as per
+<code>L-SEARCH-PATH</code>.</p>
+<pre><code>&lt;L-FIND function-name:string library:string&gt;
+</code></pre>
+<p><code>L-FIND</code> requires a <code>STRING</code> (the name of an <code>ENTRY</code>), returning a <code>UVECTOR</code>
+of two-element <code>VECTOR</code>s of the form:</p>
+<pre><code>[package-in-which-function-exists:string
+ library-in-which-package-exists:string]
+</code></pre>
+<p>This finds all of the entries which have the same <code>PNAME</code> but are in
+different <code>PACKAGE</code>s.</p>
+<p>The remaining functions are in the <code>PACKAGE</code> &quot;L&quot;, rather than in the
+<code>PACKAGE</code> &quot;PKG&quot;.  For each of these, the optional library argument is by
+default the library: that is, <code>&quot;LIBMUD;LIBMUD&quot;</code> or <code>&quot;&lt;MDLLIB&gt;LIBMUD&quot;</code>.</p>
+<pre><code>&lt;L-FILE package:string library:string&gt;
+</code></pre>
+<p><code>L-FILE</code> requires a <code>STRING</code> (the name of a <code>PACKAGE</code> or <code>DATUM</code>) and returns
+a <code>STRING</code> which is the file specification of the file, pointed to by the
+library, which contains the body of that <code>PACKAGE</code> or <code>DATUM</code>.</p>
+<pre><code>&lt;L-WHERE package:string library:string&gt;
+</code></pre>
+<p><code>L-WHERE</code> is similar to <code>L-FILE</code> but returns a <code>VECTOR</code> of <code>STRING</code>s which is
+the actual complete file specification of the file containing the <code>PACKAGE</code>
+(i.e., the 'real' slots in a <code>CHANNEL</code> open to the file).</p>
+<pre><code>&lt;L-LISTE library:string&gt;
+</code></pre>
+<p><code>L-LISTE</code> prints the names of all of the entries of all of the <code>PACKAGE</code>s in
+the library.</p>
+<pre><code>&lt;L-LISTP library:string&gt;
+</code></pre>
+<p><code>L-LISTP</code> prints the names of all of the <code>PACKAGE</code>s and <code>DATUM</code>s in the
+library.</p>
+<pre><code>&lt;L-COUNTE library:string&gt;
+</code></pre>
+<p><code>L-COUNTE</code> returns a <code>FIX</code>, the number of entries defined by all of the
+<code>PACKAGE</code>s in the library.</p>
+<pre><code>&lt;L-COUNTP library:string&gt;
+</code></pre>
+<p><code>L-COUNTP</code> returns a <code>FIX</code>, the number of <code>PACKAGE</code>s and <code>DATUM</code>s in the
+library.</p>
+<pre><code>&lt;L-LISTPE package:string library:string&gt;
+</code></pre>
+<p><code>L-LISTPE</code> requires a <code>STRING</code> (the name of a <code>PACKAGE</code>) and prints the names
+of all of its entries.</p>
+<pre><code>&lt;L-PATH&gt;
+</code></pre>
+<p><code>L-PATH</code> prints a list of the names of all of the <code>OBLIST</code>s in the user's
+current <code>OBLIST</code> path.</p>
+<pre><code>&lt;L-OBL atom&gt;
+</code></pre>
+<p><code>L-OBL</code> requires an <code>ATOM</code> and returns an <code>ATOM</code>, the name of the first
+<code>ATOM</code>'s <code>OBLIST</code>.  <code>L-OBL</code> is in fact</p>
+<pre><code>&lt;GET &lt;OBLIST? atom&gt; OBLIST&gt;
+</code></pre>
+<pre><code class="language-mdl">&lt;USE &quot;L&quot;&gt;
+&lt;L-COUNTP &quot;LIBMUD;LIBMUD&quot;&gt;                ⇒ 43
+&lt;L-FIND &quot;TRACE&quot; &quot;LIBMUD;LIBMUD&quot;&gt;          ⇒ ![[&quot;TRACE&quot; &quot;LIBMUD;LIBMUD&quot;]!]
+&lt;L-FILE &quot;TRACE&quot; &quot;LIBMUD;LIBMUD&quot;&gt;          ⇒ &quot;DSK:MDLLIB;TRACE MUD&quot;
+&lt;L-FILE &quot;COMPILE&quot; &quot;LIBMUD;LIBMUD&quot;&gt;        ⇒ &quot;DSK:MDLLIB;COMPILE PYM&quot;
+&lt;L-LISTPE &quot;TRACE&quot; &quot;LIBMUD;LIBMUD&quot;&gt;        ⇒ T
+&lt;L-OBL PACKAGE&gt;                           ⇒ ROOT
+&lt;L-OBL L-OBL&gt;                             ⇒ L!-PACKAGE
+&lt;L-LOAD &quot;PINFO&quot;&gt;                          ⇒ &quot;DONE&quot;
+&lt;TYPE ,PCK-INFO&gt;                          ⇒ FUNCTION
+</code></pre>
+<p><code>L-LISTPE</code> prints <code>Entries:</code> and the seventeen names of <code>TRACE</code>'s entry
+oblist; <code>L-PATH</code> prints <code>INITIAL</code>, <code>ROOT</code>, <code>PP!-PACKAGE</code>, <code>EDIT!-PACKAGE</code>,
+<code>L!-PACKAGE</code>, one per line, in a session that has <code>USE</code>d &quot;L&quot;.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Given a library, these utilities answer from it: the
+shipped one, or MIT's own 1983 index copied under the file root as
+<code>MDLLIB;LIBMUD NLIB</code>, over which <code>L-COUNTP</code> answers more than two hundred
+and <code>L-FILE &quot;PP&quot;</code> answers <code>&quot;DSK:MUDBUG;PPRINT FBIN&quot;</code>, where it lived
+(<code>tests/test_library_system.py</code>).  <em>Defaulted</em>, they answer over the
+catalogue of pymdl's own compiled packages -- the <code>pymac</code>s, 30.3 -- which
+is this installation's personal library in 4.1.1's sense: the bare
+<code>&quot;LIBMUD&quot;</code> that the search path names first.  That is a choice, and an
+earlier version got it wrong in a way worth recording: the utilities once
+printed the same nine catalogue names for every library on earth, because
+they never looked at their argument.  <code>L-WHERE</code> answers <code>FALSE</code> here; there
+is no <code>CHANNEL</code> open to an ITS file to read the 'real' slots from.</p>
+</blockquote>
+<h3 id="419-internal-library-functions">4.1.9. Internal Library Functions</h3>
+<p>There are several internal functions used for searching libraries (which is,
+after all, all the Library System ever does).</p>
+<pre><code>&lt;PACKAGE-FIND package:string library:string&gt;
+</code></pre>
+<p>searches library for package.  If there is no such <code>PACKAGE</code> or <code>DATUM</code> in
+library, it returns a <code>FALSE</code>.  Otherwise, it returns a <code>STRING</code>, which is the
+name of the file containing package.</p>
+<pre><code>&lt;ENTRY-FIND entry:string-or-atom library:string&gt;
+</code></pre>
+<p>searches library for <code>PACKAGE</code>s containing entry.  It returns a <code>FALSE</code> if
+there are none, otherwise a <code>LIST</code> some multiple of four elements long, where
+each set of four elements describes a package containing an <code>ENTRY</code> with that
+<code>PNAME</code>.  These elements are:</p>
+<ul>
+<li>
+<p>package:string is the <code>PACKAGE</code> being described.</p>
+</li>
+<li>
+<p>file-name:string is the file-name containing the package.</p>
+</li>
+<li>
+<p>rpackage?:atom-or-false indicates, if non-<code>FALSE</code>, that the package is in
+fact an <code>RPACKAGE</code>.</p>
+</li>
+<li>
+<p>rentry?:atom-or-false indicates, if non-<code>FALSE</code>, that the entry is an
+<code>RENTRY</code>.</p>
+  <DEFER-FIND package:string library:string>
+</li>
+</ul>
+<p>returns a <code>FALSE</code> if the <code>PACKAGE</code> or <code>DATUM</code> is not found, or a <code>VECTOR</code> of
+five elements describing the package:</p>
+<ul>
+<li>rpackage?:atom-or-false indicates, as above, whether the package is an
+<code>RPACKAGE</code>.</li>
+<li>name:string is the name of the package.</li>
+<li>file-name:string is the file containing the package.</li>
+<li>entries:list is a <code>LIST</code> of the <code>PNAME</code>s of the <code>ENTRY</code>s of the package.</li>
+<li>rentries:list is a <code>LIST</code> of the <code>PNAME</code>s of the <code>RENTRY</code>s of the package.</li>
+</ul>
+<p>This is all the information about the package that the library contains.</p>
+<pre><code class="language-mdl">&lt;LENGTH &lt;DEFER-FIND &quot;TRACE&quot;&gt;&gt;       ⇒ 5
+&lt;1 &lt;DEFER-FIND &quot;TRACE&quot;&gt;&gt;            ⇒ #FALSE ()
+&lt;2 &lt;DEFER-FIND &quot;TRACE&quot;&gt;&gt;            ⇒ &quot;TRACE&quot;
+&lt;LENGTH &lt;ENTRY-FIND &quot;TRACE&quot;&gt;&gt;       ⇒ 4
+&lt;PACKAGE-FIND &quot;NO-SUCH-PACKAGE&quot;&gt;    ⇒ #FALSE ()
+</code></pre>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_nlib.py</code>), on the 1976 <code>LIBMUD</code>.  The three
+functions are the era's, in <code>nlib.17</code>, and over MIT's own library they
+answer what MIT's library held: <code>PACKAGE-FIND</code> of <code>&quot;PP&quot;</code> is
+<code>&quot;DSK:MUDBUG;PPRINT FBIN&quot;</code> and of <code>&quot;HISTORY&quot;</code> is <code>&quot;DSK:LIBRM2;HISTOR NBIN&quot;</code>; <code>ENTRY-FIND</code> of <code>&quot;PPRINT&quot;</code> is <code>(&quot;PP&quot; &quot;DSK:MUDBUG;PPRINT FBIN&quot; #FALSE () T)</code>, an <code>RENTRY</code> of <code>PP</code>; <code>DEFER-FIND</code> of <code>&quot;HISTORY&quot;</code> lists its
+four entries.  The reader runs on Python stand-ins for the handful of
+hand-assembled primitives at the end of <code>nlib.mud</code> -- <code>DB-ACCESS</code>, which
+mapped the file's pages, <code>MAKE-STRING</code>, <code>HASH-NAME</code> -- and the hash was
+verified against every entry of the 1976 file: 302 of 302 packages and
+2380 of 2389 functions land in the bucket the era's own lookup would have
+searched.  The other nine are mis-bucketed <em>in the file</em>, era bit-rot,
+unreachable by the era's lookup too.  The functions on <code>ROOT</code> here, the
+ones the examples above call without a library argument, are pymdl's:
+they answer from the tree's own index and give host paths, which is why
+the examples show a <code>LENGTH</code> rather than the string.</p>
+</blockquote>
+<h3 id="4110-library-maintenance">4.1.10. Library Maintenance</h3>
+<p>The <code>PACKAGE</code> called &quot;LUP&quot; contains functions used to modify libraries, and to
+add, update and delete <code>PACKAGE</code>s and <code>DATUM</code>s.  It should be noted that
+libraries do not contain the bodies of <code>PACKAGE</code>s and <code>DATUM</code>s.  Rather, they
+point to files which contain these.</p>
+<pre><code>&lt;LUP-ACT library:string&gt;
+</code></pre>
+<p>requires one argument, a library specification <code>STRING</code>, and activates the
+library so specified.  If the library doesn't exist, it is created.  In order
+to protect the library from loss due to system or MDL crashes, activating a
+library for modification copies the library data files and locks the library
+so that no one else may modify it.  Modifications are made to the copies,
+which are renamed back over the originals only when the library is
+explicitly deactivated.  Obviously, <code>PACKAGE</code>s added to a library aren't
+available, even to the person adding them, until the library is deactivated.</p>
+<pre><code>&lt;LUP-DCT&gt;
+</code></pre>
+<p>deactivates the currently active library.</p>
+<pre><code>&lt;LUP-ADD-PACK package-file:string
+              update?:boolean
+              datfile-entry?:boolean&gt;
+</code></pre>
+<p>package-file is a file specification of the file containing the body of the
+<code>PACKAGE</code> to be added.  <code>LUP-ADD-PACK</code> will find the <code>PACKAGE</code> statement
+within the file (or complain if it can't).</p>
+<p>update? is optional, and if non-<code>FALSE</code>, it allows the <code>PACKAGE</code> to update an
+older version of itself, something which is not otherwise allowed.  Note
+that, since the library points to the file which contains the body of the
+<code>PACKAGE</code>, that file should not be deleted later, else the library won't be
+able to find it.</p>
+<p>datfile-entry? is by default <code>T</code>, but if it is <code>FALSE</code>, no entry will be
+created in the datfile for this <code>PACKAGE</code>.  Since datfile entries are
+generally useful only in the compiler (and similar environments), it doesn't
+do much good to have them for <code>PACKAGE</code>s that are only called from top level
+(e.g., <code>FINDATOM</code>).</p>
+<p>When adding a <code>PACKAGE</code> to the public library, the <code>PACKAGE</code>'s object file
+should be copied to the appropriate library directory (&quot;LIBMUD&quot; on ITS, or
+&quot;<MDLLIB>&quot; on Tops-20) and the library pointed at that copy of the file.  If
+no library is activated when <code>LUP-ADD-PACK</code> runs, it will activate
+<code>&quot;LIBMUD;LIBMUD&quot;</code> or <code>&quot;&lt;MDLLIB&gt;LIBMUD&quot;</code>.</p>
+<pre><code>&lt;LUP-ADD-DATUM name:string
+               file:string
+               update?:boolean&gt;
+</code></pre>
+<p>is analogous to <code>LUP-ADD-PACK</code>, adding a <code>DATUM</code> to the active library.
+<code>LUP-ADD-DATUM</code> requires two <code>STRING</code> arguments, the name of the <code>DATUM</code> and
+the specification of the file which contains the body of the <code>DATUM</code>.
+<code>LUP-ADD-DATUM</code> will accept the same optional argument that <code>LUP-ADD-PACK</code>
+accepts, with the same meaning and default.  The same restrictions concerning
+the file which contains the <code>DATUM</code> also apply.</p>
+<pre><code>&lt;LUP-DEL package:string&gt;
+</code></pre>
+<p><code>LUP-DEL</code> requires one <code>STRING</code> argument, the name of a <code>PACKAGE</code> or data set,
+and deletes that <code>PACKAGE</code> or <code>DATUM</code> from the currently active library.
+<code>LUP-DEL</code> does not touch the file containing the body of the <code>PACKAGE</code> or
+<code>DATUM</code>.</p>
+<pre><code>&lt;LUP-MOVE package:string file:string&gt;
+</code></pre>
+<p>causes the file pointer of package to be changed to point to file.  This is a
+faster operation than re-adding the <code>PACKAGE</code>, and it is intended for
+situations in which an existing library file has been moved for some reason.</p>
+<pre><code>&lt;LIB-GC library:string&gt;
+</code></pre>
+<p>garbage-collects the library in question, if this is required.
+Garbage-collection is occasionally useful since it causes all the elements of
+each hash bucket to live near each other in the library file, thus improving
+performance during searches.  It also allocates some free storage in each
+page of the file.</p>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_nlib.py</code>).  <code>LUP</code> is the era's <code>libmud/nlup.72</code>
+-- it was a Python stand-in until 2026-09-10, and the stand-in went when
+the era's MDL was found to run -- and it writes real libraries here.
+<code>&lt;LUP-ACT &quot;TLIB&quot;&gt;</code> creates a 1024-word database whose first word is the
+<code>SIXBIT</code> for <code>LIBMUD</code>, <code>545142556544</code> octal, with the hash tables and the
+free chain, and locks it through the copy-and-rename dance the manual
+describes; <code>LUP-ADD-PACK</code> loads the package source, finds its <code>PACKAGE</code>
+statement and adds its entries with the bucket and string surgery the
+source performs; <code>LUP-DCT</code> answers <code>&quot;DONE&quot;</code> and renames the new version
+over the old; a fresh interpreter's reader then answers from the file.
+<code>LUP-ADD-PACK</code> and <code>LUP-DEL</code> run on a copy of the real 1976 <code>LIBMUD</code>, and
+<code>LIB-GC</code> compacts it, every entry still found afterwards.  The librarian
+refuses what the manual says it refuses: a file that interns an atom
+through <code>INITIAL</code> is answered <code>ATOM, name, GOES THROUGH INITIAL</code>, which is
+how a tape artifact in the era's <code>SQUOZE</code> source was caught (chapter 28).</p>
+</blockquote>
+<h2 id="42-the-pure-mapping-library">4.2. The Pure-mapping Library</h2>
+<p>The basic idea behind MDL pure mapping is to separate out the code part of
+<code>RSUBR</code>s in compiled programs.  The <code>RSUBR</code>s themselves are kept in a file
+known as an <code>FBIN</code> (see 6.3).  These <code>RSUBR</code>s do not contain the code but
+instead point to a file which contains the code.  This scheme has several
+advantages.  First, the code can be dynamically mapped in when needed.  This
+allows MDL to use more code than will fit in the virtual address space of the
+machine it is running on.  Secondly, since the code is pure it can be shared
+between several MDLs using it.  Finally, the <code>FBIN</code> file itself is smaller
+than a corresponding <code>NBIN</code> file and therefore <code>FLOAD</code>s more rapidly.</p>
+<p>In the most basic implementation of <code>FBIN</code>s, there are three files: the
+<code>FBIN</code>, the <code>SAV</code> file (which contains the code), and the <code>FIXUP</code> file, which
+contains the information necessary to update the <code>SAV</code> file for new releases
+of MDL.  As is obvious, this entails a lot of files, and potentially a lot of
+file directories.  The MDL Pure-mapping Library reduces this storage overhead
+by collecting all of the <code>SAV</code> and <code>FIXUP</code> files together.</p>
+<p>The scheme uses two large data bases, each contained in one file.  The data
+bases are called &quot;SAV&quot; and &quot;FIXUP&quot;.  These files store all currently
+existent <code>SAV</code>s and <code>FIXUP</code>s for all existing versions of MDL.  Each data
+base is structured like a file system.  There is a main 'directory' that
+points to a number of other 'directories', each of which points to a number
+of 'files' inside the data base.  In this section the word 'file' or
+'directory' in quotes refers to an object inside a data base.  The files
+containing the data bases are named (on ITS) <code>&quot;MUDSAV;SAV FILE&quot;</code> and
+<code>&quot;MUDSAV;FIXUP FILE&quot;</code>.  On Tenex/TOPS-20, they are <code>&quot;&lt;MDL&gt;SAV.FILE&quot;</code> and
+<code>&quot;&lt;MDL&gt;FIXUP.FILE&quot;</code>.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Chapter 33 (33.13) is the pure-mapping library as pymdl
+reads it: the 1983 <code>MUDSAV;SAV FILE</code> and <code>FIXUP FILE</code> from the tape, the
+<code>&lt;PCODE &quot;name&quot; offset&gt;</code> that an <code>FBIN</code>'s <code>RSUBR</code> points into a block
+with, and <code>SAV-BLOCK</code>, which hands a block back as a <code>CODE</code>.  The compiler
+of chapter 34 runs from those blocks in its raw configuration, and the
+assembler's lost sources were read back out of one (chapter 35).  The
+whole round trip -- <code>GLUE</code> a group, <code>PDUMP</code> it into <code>SAV</code>/<code>FIXUP</code> files,
+the demon's add, <code>SAV-BLOCK</code> reading it back -- is tested end to end
+(chapter 31).</p>
+</blockquote>
+<h3 id="421-the-demon">4.2.1. The Demon</h3>
+<p>While all MDLs can read from the Pure-mapping Library, there is only one
+program which can write into it.  This is a maintainer demon which runs once
+a day to keep the Library updated.  This demon can add 'files', delete
+'files', and add 'subdirectories' to both data bases.</p>
+<p>To facilitate updating of the Library there is a directory on which to put
+files to be added as well as files to indicate what is to be deleted.  This
+is the &quot;MUDTMP&quot; directory on ITS and the &quot;<MDLLIB>&quot; directory on
+Tenex/TOPS-20.  Any file on it with the second name of <code>SAVnnn</code> or <code>FIXnnn</code>
+(where nnn is a 2 or 3 digit MDL release number) will be added to the
+appropriate data base.  If the files &quot;DELETE SAVS&quot; or &quot;DELETE FIXUPS&quot; exist,
+then they will be used to delete 'files' from the data bases.  These files
+must be ASCII files of the form</p>
+<pre><code>filename 1 [SPACE] filename 2 [CRLF]
+</code></pre>
+<p>An example of a valid delete file is as follows</p>
+<pre><code>INCODGE SAV53
+</code></pre>
+<p>The demon will ignore any deletion requests for 'files' not in the data
+base.</p>
+<p>The demon does its work in several passes.  The basic passes are the delete
+pass, the planning pass, the update pass, and the salvage pass.  The delete
+pass deletes 'files' if either a &quot;DELETE SAVS&quot; or &quot;DELETE FIXUPS&quot; file exists
+on its working directory.  The planning pass builds a plan file by examining
+the working directory and calculating where new 'files' will be placed in the
+data bases.  The planning pass builds two files using a special internal
+format.  These files will be used by the update pass to add 'files' to the
+data bases.  The planning pass also enlarges the data base files as much as
+necessary to accommodate the new 'files'.  The update phase reads the plan
+files and adds new <code>SAV</code> and <code>FIXUP</code> 'files' to the data bases.  If a
+'directory' overflows, a new 'directory' is added during this pass, and all
+the 'directories' are recreated (i.e., all the 'files' have to be rehashed,
+since they were originally placed in a 'directory' according to a hashing
+algorithm based on the number of 'directories').  The salvage pass is used to
+pick up any free storage that has been lost through system crashes or lost
+through holes created during the updating of the data bases.</p>
+<p>Throughout the entire processing of the data bases attempts are made to keep
+the data bases in a consistent state.  'Directories' are updated only after
+'files' are guaranteed to be in the data bases.  The plan files described are
+used to keep the data bases consistent in case the system crashes while the
+demon is in the update pass.</p>
+<p>A major goal in the design of the data bases is to allow recovery in case of
+demon errors or system disk crashes.  To this end the data bases are backed
+up on tape every other week.  (It would be dumped more often but the file is
+currently over two million words long).  This of course leaves the problem
+that 'files' added to the data bases between dumps could be lost in a disk
+crash.  To aid in recovery from such a crash, all 'files' added between dumps
+are copied to the &quot;MUDRST&quot; directory (on ITS) or the &quot;&lt;MDL.SAV&gt;&quot; directory
+(on Tenex/TOPS-20).  Moreover a file is kept listing all the 'files' added
+during the previous week.  This file is called &quot;ADDED FILES&quot;.  All this
+information is deleted once the data base is dumped to tape.</p>
+<h3 id="422-user-programs">4.2.2. User Programs</h3>
+<p>Occasionally it is useful for a user to list the data base 'directories', to
+see if certain 'files' are in it, and copy 'files' out of the data base.
+<code>DBMAIN</code> is a program which allows the user to do these things.</p>
+<p>The following are functions available to the user.</p>
+<h4 id="4221-listing-functions">4.2.2.1. Listing Functions</h4>
+<pre><code>&lt;CLISTF data-base:string&gt;
+</code></pre>
+<p>is used to list all the 'files' in a data base.  It takes one optional
+argument which is the name of the data base (either &quot;SAV&quot; or &quot;FIXUP&quot;).  If
+no argument is supplied, &quot;SAV&quot; is used by default.  (This is always the
+default whenever a function takes an optional argument specifying the data
+base.)  <code>CLISTF</code> prints each 'file', its length, and where it is located.
+The format of a line of listing is as follows:</p>
+<pre><code>fn1 fn2 size block
+</code></pre>
+<p>where fn1 is the first 'file' name, fn2 is the second 'file' name, size is
+the length of the 'file' in blocks (1024. words for <code>SAV</code>s, 256. words for
+<code>FIXUP</code>s), and block is the block at which the 'file' starts.  This is the
+format used whenever listing 'files'.</p>
+<pre><code>&lt;LISTF data-base:string directories&gt;
+</code></pre>
+<p>is used to list all the 'directories' of an entire data base.  It takes two
+optional arguments, the data-base to be listed, and a specification of which
+'directories' to list.  The 'directories' may be:</p>
+<ul>
+<li>
+<p>a <code>FIX</code>: list the 'directory' specified by the <code>FIX</code>;</p>
+</li>
+<li>
+<p>a <code>LIST</code> of <code>FIX</code>es: list the 'directories' specified in the <code>LIST</code>;</p>
+</li>
+<li>
+<p>the <code>ATOM</code> <code>ALL</code>: list all the 'directories' (this is the default).</p>
+  <FLIST data-base:string>
+</li>
+</ul>
+<p>lists free areas of storage in the data base.  It lists the free storage in
+the form:</p>
+<pre><code>length block
+</code></pre>
+<p>where length is the length of the area of free storage and block is the block
+number of the starting block.  This function takes one optional argument
+which is the name of the data base to be examined.  At the end of the listing
+it will tell the total amount of free storage.</p>
+<h4 id="4222-find-functions">4.2.2.2. Find Functions</h4>
+<pre><code>&lt;FIND-FILE file:string data-base:string&gt;
+</code></pre>
+<p>is used to find a specific 'file'.  It takes as its argument a 'file'
+specification and prints the 'file' name along with the information printed
+by the listing functions if the 'file' exists, otherwise it returns an object
+of type <code>FALSE</code>.  The 'file' specification must be of the form:</p>
+<pre><code>&quot;dir fn1 fn2&quot;
+</code></pre>
+<p>where dir is either <code>SAV</code> or <code>FIXUP</code> and fn1 and fn2 are the first and second
+'file' names respectively.</p>
+<pre><code>&lt;SPEC-FIND fn1:string data-base:string&gt;
+</code></pre>
+<p>is used to find all 'files' with the same basic name, disregarding the
+leading digit(s) which are added to make 'file' names unique.  It takes one
+required argument which is the fn1 to look for.  It takes an optional second
+argument which is the data-base to look in.  For example the call</p>
+<pre><code>&lt;SPEC-FIND &quot;MAIL&quot;&gt;
+</code></pre>
+<p>might print:</p>
+<pre><code>1MAIL SAV53 8 360
+</code></pre>
+<h4 id="4223-other-functions">4.2.2.3. Other Functions</h4>
+<pre><code>&lt;DELETE file:string data-base:string&gt;
+</code></pre>
+<p>allows the user to delete a 'file' from a data base.  It takes the same type
+of 'file' specification that <code>FIND-FILE</code> takes.  The 'file' you specify will
+be deleted the next time the demon that maintains the data base runs.</p>
+<pre><code>&lt;GET-FILE file:string output:string data-base:string&gt;
+</code></pre>
+<p>allows the user to retrieve a 'file' from the data base.  It takes two
+arguments.  The first is the 'file' specification of the file to retrieve
+out of the data base and the second is the output file you wish to copy it
+to.</p>
+<pre><code>&lt;STATUS&gt;
+</code></pre>
+<p>gives the information about the state of the data bases.  It tells the number
+of 'files' and the amount of free storage in each data base.  <code>STATUS</code> takes
+no arguments.</p>
+<h3 id="423-using-dbmain">4.2.3. Using DBMAIN</h3>
+<p>There are several ways to use <code>DBMAIN</code>.  It can be used by typing</p>
+<pre><code>:DBMAIN function arg1 ... argn
+</code></pre>
+<p>to DDT.  The jcl-line is of the form function arg1 ... argn, where function
+is the name of the function to be used.  For example</p>
+<pre><code>:DBMAIN FLIST &quot;FIXUP&quot;
+</code></pre>
+<p>will list the free storage block for the &quot;FIXUP&quot; data base.  <code>DBMAIN</code> will
+kill itself after finishing and can be killed earlier by typing <code>^S</code>.</p>
+<p>The jcl-line mentioned above can be modified to allow output to be routed to
+a file.  This can be done by preceding the normal jcl-line with a string
+specifying the file name of the output file.</p>
+<pre><code>:DBMAIN &quot;LISTOF SAVS&quot; CLISTF
+</code></pre>
+<p>will produce a listing of the files in the <code>SAV</code> data base and will print
+this information to the file &quot;LISTOF SAVS&quot;.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>DBMAIN</code> is two things here.  With a pure-mapping
+database pair under the file root -- a <code>MUDSAV;SAV FILE</code> and <code>FIXUP FILE</code>
+-- <code>&lt;USE &quot;DBMAIN&quot;&gt;</code> is the era's own user program, <code>newlf.mud</code> from the
+tapes, listing and finding 'files' in the real databases
+(<code>tests/test_nlib.py</code>).  Without one, <code>DBMAIN</code> is a <code>pymac</code> package that
+answers the same questions over pymdl's compiled-code base, which is the
+<code>pymac</code> library: a 'file' is a <code>pymac</code> module, fn1 its package name and
+fn2 <code>&quot;PYMAC&quot;</code>; a 'directory' is a library directory; the <code>&quot;SAV&quot;</code> data
+base is the library and the <code>&quot;FIXUP&quot;</code> data base is truthfully empty,
+since Python modules need no release patches; sizes are in 1024-byte
+blocks and the location shown is the module's path; free storage is
+truthfully zero, and <code>DELETE</code> takes effect at once because there is no
+demon.  It runs as a program too:</p>
+<pre><code>python -m pymdl.dbmain function arg ... [&quot;output-file&quot; function arg ...]
+</code></pre>
+</blockquote>
+<h3 id="424-garbage-collection">4.2.4. Garbage Collection</h3>
+<p>One problem of the MDL Pure-mapping Library is that many useless <code>SAV</code> and
+<code>FIXUP</code> 'files' remain as new revisions of user programs are created.  To
+alleviate this problem there is a garbage collection system for the data
+bases.</p>
+<p>The major goal of this scheme is to determine which 'files' in the data bases
+are no longer useful.  To do this all files in the system are scanned to see
+what <code>SAV</code> files are still pointed to (not including those pointed to only
+from within ITS archive files).  A <code>SAV</code> 'file' can be pointed to from <code>FBIN</code>
+files and <code>SAVE</code> files.  A <code>SAVE</code> file contains pointers in its <code>PURVEC</code>
+(Pure <code>VECTOR</code>).  All <code>FBIN</code> files should begin with something of the form</p>
+<pre><code>&lt;PCODE file:string&gt;
+</code></pre>
+<p>where file is the name of the <code>SAV</code> 'file' associated with this <code>FBIN</code>.  If
+an <code>FBIN</code> has more than one <code>SAV</code> 'file' associated with it then there can be
+several <code>PCODE</code> <code>FORM</code>s at the beginning of the file.  For purposes of
+garbage collection, this <code>FORM</code> (or <code>FORM</code>s) must be retained whenever an
+<code>FBIN</code> file is edited.  If these <code>PCODE</code> <code>FORM</code>s disappear, their pointers to
+the <code>SAV</code> 'files' will go with them, and the <code>SAV</code> 'files' might be garbage
+collected.</p>
+<p>Garbage collections proceed by looking at every file on the disk, building a
+list of all 'files' pointed to.  The program then examines the data bases
+and any 'files' which are not pointed to are deleted.</p>
+<p>It is possible that deletions can fragment the free area in the data bases.
+If compaction becomes necessary, there exists a routine to do in-place
+compaction of the data bases.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The <code>&lt;PCODE file&gt;</code> at the head of every <code>FBIN</code>
+is exactly what <code>tools/vendor_era_data.py</code> reads to know which blocks of
+the eleven-megabyte <code>SAV FILE</code> to vendor: the compiler's <code>FBIN</code>s name
+forty-four, collected from both stagings that load them, and the vendored
+database holds just those (chapter 38).  The manual's warning that the
+<code>FORM</code>s must be retained is the same fact from the other side.</p>
+</blockquote>
+<h3 id="425-internal-structure">4.2.5. Internal Structure</h3>
+<p>The &quot;SAV&quot; and &quot;FIXUP&quot; data bases have similar formats.  The 'files' in the
+data base are pointed to by entries in what is essentially a hash table.
+Associated with each data base is a main 'directory' (the hash table).  This
+'directory' is located in the first 1024 words of the file.  This main
+'directory' points to other 'directories' in the data base (the hashing
+buckets).  Each of these 'directories' is 1024 words long.  The first 'file'
+name is used to determine which 'directory' the 'file' is on.  The structure
+of the main 'directory' is as follows.</p>
+<pre><code>word 0/      number of entries in the main 'directory'
+words 1-n/   block number of each 'directory'
+</code></pre>
+<p>There can be up to 1023 'directories' and each of these can contain
+approximately 500 'files'.  This provides a virtually unlimited 'directory'.</p>
+<p>Word 0 of each 'directory' gives its length in words.  From Word 1 on are
+'directory' entries.  All entries have the same two word format.  The first
+word contains the first 'file' name in <code>SIXBIT</code>.  The second word contains the
+following fields:</p>
+<ul>
+<li>length of the 'file' in blocks (a block for a <code>SAV</code> 'file' is 1024 words
+long while a block for a <code>FIXUP</code> 'file' is 256 words long) (bits 1-6)</li>
+<li>version revision of MDL this 'file' belongs to (bits 8-17)</li>
+<li>block in the data base where this 'file' starts (bits 18-35)</li>
+</ul>
+<p>The 'directories' are sorted by strict numerical order (e.g., <code>AAA SAV53</code>
+comes before <code>1AAA SAV53</code>).</p>
+<p>Each data base contains a free storage table.  This table occupies the second
+1024 words of the data base.  The first word of the table is the number of
+entries in the free storage table.  The remaining entries define areas of
+free storage.  These are of the form</p>
+<pre><code>length,,block
+</code></pre>
+<p>where length is the number of blocks for this free area, and block is the
+block number at which it starts.</p>
+<p>There are two major differences between the &quot;SAV&quot; data base and the &quot;FIXUP&quot;
+data base.  The first deals with block sizes.  In the &quot;SAV&quot; data base the
+block size is 1024 words.  In the &quot;FIXUP&quot; data base the block size is 256
+words.  This smaller size allows for more compaction of these small 'files'.</p>
+<p>The second major difference is that while there can be many versions of the
+same 'file' in the &quot;SAV&quot; data base (e.g. <code>NCODGE SAV53</code> and <code>NCODGE SAV54</code>), there can only be one version in the &quot;FIXUP&quot; data base.</p>
+<h2 id="303-pymdls-library">30.3 pymdl's library</h2>
+<p><strong>What is in it.</strong>  The shipped library is built by <code>tools/build_mdllib.py</code>
+(<code>PYTHONPATH=src python tools/build_mdllib.py</code>, about forty seconds; the
+test suite builds it when it is missing).  The build loads the era's <code>LUP</code>,
+and for each vendored package -- the MUDBUG tools of chapter 29 and the small
+programs of <code>mprog/</code> -- runs the 4.1.10 workflow, one activate, add and
+commit session each: <code>&lt;LUP-ACT &quot;MDLLIB;LIBMUD&quot;&gt;</code>, <code>&lt;LUP-ADD-PACK &quot;DSK:MDLLIB;TRACE MUD&quot;&gt;</code>, <code>&lt;LUP-DCT&gt;</code>.  A file the librarian refuses to
+load-bless -- one that <code>FLOAD</code>s inside itself, or errors while loading -- is
+administered through <code>DO-ADD</code>, the maintainer's direct add, also an exported
+<code>LUP</code> entry.  The result is <code>libmud.nlib</code> (the hash-table database) and
+<code>libmud.dat</code> (the data file, holding for each interpreted package its
+<code>ENTRY</code> and <code>RENTRY</code> lists), with the package sources installed beside them
+as 4.1.10 prescribes, and <code>libmud.list</code>, a text manifest used only as a fast
+miss-probe.  Nothing in that directory is original, so nothing in it is
+tracked; it is rebuilt from nothing each time, never grown.</p>
+<pre><code class="language-mdl">&lt;USE &quot;L&quot;&gt;
+&lt;L-COUNTP &quot;LIBMUD;LIBMUD&quot;&gt;        ⇒ 43
+</code></pre>
+<p><strong>The Python packages.</strong>  Seven packages are this machine's compiled code,
+the <code>pymac</code>s of 33.14: <code>COMPILE</code> (chapter 34), <code>DBMAIN</code>, <code>SORTX</code>, <code>PRIMHK</code>,
+<code>TEMPLATE</code>, <code>TEMHLP</code>, <code>TEMHAK</code>.  They are administered into the same library
+as <code>.pym</code> 'binaries', <code>&quot;DSK:MDLLIB;COMPILE PYM&quot;</code>, because Python is the peer
+of era assembly and a compiled package belongs in the library like any other;
+and <code>USE</code> prefers a <code>pymac</code> when there is one, as the era's <code>L-SECOND-NAMES</code>
+preferred <code>FBIN</code> to source -- the compiled form first, and here also the
+one that needs no emulator.  A <code>pymac</code>'s entries are <code>RSUBR</code>s, not
+<code>SUBR</code>s: an era program can tell, since an <code>RSUBR</code> is <code>PRIMTYPE</code> <code>VECTOR</code>
+and answers <code>LENGTH</code> and <code>&lt;TYPE? x RSUBR&gt;</code> where a <code>SUBR</code> refuses, and a
+<code>SUBR</code> was something else, a primitive assembled into the interpreter.</p>
+<p><strong>How a <code>USE</code> finds a package.</strong>  In order: a package already loaded; a
+<code>pymac</code>; the search path of 4.1.1, libraries by the era's reader and
+directories by their second names; and only then the tree's own places --
+the MUDBUG tools by name, with the loads each depends on and the
+environment each expects (chapter 29), and the source directories <code>mudbug/</code>
+and <code>mprog/</code>, the era's own home for the small programs.  The dynamic
+loader's entry-to-package question goes to the libraries first
+(<code>ENTRY-FIND</code>) and to the tree's index second.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  MIT's own 1983 index, <code>libmud-9006255.nlib</code> with
+its 257-package data file, was once served here <em>as</em> the system library,
+ahead of pymdl's.  An index holds pointers, and those pointed into a
+purified group this checkout does not have: <code>&lt;USE &quot;DATIME&quot;&gt;</code> answered
+with <code>RSUBR-ENTRY</code>s that died on the first call.  It is era material now,
+read by the era's reader from <code>tests/data/</code> when a test asks, and it is
+the only surviving record of the <code>LSRTNS</code> package's vintage.  The shipped
+library is pymdl's own, under both of the era's names.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

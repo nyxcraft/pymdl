@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 6. Making It Run Faster | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 6. Making It Run Faster</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Environment</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../01-overview/index.html">Chapter 1. Overview of the MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../02-package-system/index.html">Chapter 2. The Package System</a></li>
+<li><a class="chapter-nav__link" href="../03-program-writing-debugging/index.html">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a class="chapter-nav__link" href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
+<li><a class="chapter-nav__link" href="../05-compiler/index.html">Chapter 5. The Compiler</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 6. Making It Run Faster</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#61-glue">6.1. GLUE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#611-how-to-glue">6.1.1. How to Glue</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#612-glue-as-a-program">6.1.2. GLUE as a Program</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#62-glue-bits">6.2. Glue Bits</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#63-pdump">6.3. PDUMP</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#64-subrfy">6.4. SUBRFY</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#65-purification">6.5. Purification</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#651-purifying-rsubrs">6.5.1. Purifying RSUBRs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#652-purifying-an-environment">6.5.2. Purifying an Environment</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#653-purification-summary">6.5.3. Purification Summary</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#66-templates">6.6. TEMPLATEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#661-use-of-templates">6.6.1. Use of TEMPLATEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#662-assembly-of-templates">6.6.2. Assembly of TEMPLATEs</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../07-assembler/index.html">Chapter 7. The Assembler</a></li>
+<li><a class="chapter-nav__link" href="../08-informational-aids/index.html">Chapter 8. Informational Aids</a></li>
+<li><a class="chapter-nav__link" href="../09-print-index/index.html">Printed Index</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Environment (Lebling, 1980)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-6-making-it-run-faster">Chapter 6. Making It Run Faster</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 6. Making It Run Faster</p>
+        </header>
+        <div class="prose">
+<p>Once you have a working program, you will probably want it to run fast. The most obvious way of doing
+this is to compile it. MDL provides other ways to speed up code, chiefly by eliminating mediated subroutine
+calls, and by reducing the size of garbage-collected space.</p>
+<p>Mediated subroutine calls (or 'MCALLs') are the standard method of function calling in MDL. They
+provide a great deal of information and control during program development and debugging, but the
+overhead of an MCALL is superfluous in debugged production programs. Consequently, several methods exist
+for removing this overhead.</p>
+<p>A subtle impediment to increased speed in a production program is the amount of time devoted to garbage
+collection. As this is proportional to the size of the garbage collected space, it is advantageous to make that
+space as small as possible. One way to do this is to purify as many of the static data structures in the MDL as
+possible.</p>
+<p>One by-product of the procedures mentioned above is that much of the resulting code and structure
+becomes pure and therefore shareable between many MDL processes.</p>
+<h2 id="61-glue">6.1. GLUE</h2>
+<p>A facility exists to allow separately compiled and assembled RSUBRs to be 'glued' together. This makes
+calls between RSUBRs in the group much faster, as MCALLs are replaced by PUSHJs. The many instructions
+of an MCALL are replaced by the single PUSHJ, but the mediation provided by MCALL is lost: no FRAME is
+produced. GLUEing is accomplished by the concatenation of the code and reference VECTORs of the RSUBRs
+being GLUEd, which gives them a common 'frame of reference.'
+Additionally, GLUE is interfaced with the compiler such that:</p>
+<ol>
+<li>The RSUBRs can be run unGLUEd for convenient tracing and debugging. After debugging, they
+can be GLUEd together and run much faster.</li>
+<li>An individual FUNCTION can be recompiled without the overhead of recompiling everything
+GLUEd to its RSUBR. After the recompilation, the entire set can be reGLUEd.</li>
+</ol>
+<h3 id="611-how-to-glue">6.1.1. How to Glue</h3>
+<p>&quot;GLUE&quot; is a PACKAGE and it may be obtained by doing</p>
+<pre><code>&lt;USE &quot;GLUE&quot;&gt;
+</code></pre>
+<p>The call to glue a group of RSUBRs and/or RSUBR-ENTRYs is:</p>
+<pre><code>&lt;GROUP-GLUE group-name:atom
+            substitute:boolean
+            script:channel
+            package:string-or-list
+            survivors:list
+            victims:list&gt;
+</code></pre>
+<p>where:</p>
+<p>group-name is an ATOM as returned by GROUP-LOAD, and it is the only required argument.</p>
+<p>substitute is a flag: if it is true, the current RSUBRs and RSUBR-ENTRYs will be fixed so that they may still run
+in the current MDL. This is expensive but necessary if PRINTTYPEs or interrupt handlers are among the
+RSUBRs in the group. If the flag is FALSE or not supplied, the group must be GROUP-DUMPed and
+reloaded before use.</p>
+<p>script, if supplied and a CHANNEL, is used by GROUP-GLUE to print out its progress through its task.
+Otherwise, GROUP-GLUE works silently.</p>
+<p>package, if provided and non-FALSE, implies PACKAGE mode will be used. This argument should be a
+STRING specifying the PACKAGE that is being glued. In PACKAGE mode only the ENTRYs of that
+PACKAGE will be preserved and all RSUBR-ENTRYs associated with internal functions will be removed.
+This option can also be used by setting the ATOM PKG to the name of the PACKAGE. package may also be
+a LIST of PACKAGE names, in which case the ENTRYs of all the PACKAGEs listed will be preserved.</p>
+<p>survivors, if provided, indicates that SURVIVOR mode will be used. This argument should be a list of those
+RSUBR-ENTRYs to be preserved. All other RSUBR-ENTRYs will be flushed. This option overrides
+PACKAGE mode. This option can also be used by setting the ATOM SURV to the LIST of RSUBR-ENTRYs
+being preserved.</p>
+<p>victims allows 'survivors' to be specified by default: that is, it is a LIST of those functions which should not
+survive after GLUE has run. This is sometimes more convenient to specify than explicit survivors.</p>
+<p>There are two advantages to removing unneeded RSUBR-ENTRYs. The group is made smaller by the absence
+of the RSUBR-ENTRYs. Also the code for the group is reduced, as the code for handling MCALLs to those
+RSUBR-ENTRYs is removed. In general only the ENTRYs need to be kept for a PACKAGE. This can be done
+by specifying the PACKAGE using PACKAGE mode. SURVIVOR mode should be used if the user wishes to
+explicitly state which RSUBR-ENTRYs are to be kept.</p>
+<h3 id="612-glue-as-a-program">6.1.2. GLUE as a Program</h3>
+<p>In addition to the &quot;GLUE&quot; PACKAGE, there is a program in which GLUE and PDUMP (see section 6.3) are
+preloaded. It will prompt for each of the usual arguments to GROUP-GLUE, permitting the user to
+conveniently GLUE (and PDUMP) several PACKAGEs in one session.</p>
+<h2 id="62-glue-bits">6.2. Glue Bits</h2>
+<p>GLUE is able to perform its transformations on compiled or assembled code with the aid of a data structure
+produced during assembly. This structure is called the 'GLUE Bits'. It is an association placed on the RSUBR
+by this FORM:</p>
+<pre><code>&lt;AND &lt;ASSIGNED? GLUE&gt;
+     .GLUE
+     &lt;PUT rsubr GLUE glue-bits:uvector&gt;&gt;
+</code></pre>
+<p>Thus if .GLUE is non-FALSE the association will be available to programs wishing to use it.
+Internally, the GLUE bits consist of two bits for each word of code in the CODE element of the RSUBR,
+followed by words specifying calling information. For each INTERNAL-ENTRY in the code, there is a word
+giving the number of arguments it takes and the offset of the INTERNAL-ENTRY in the CODE UVECTOR.
+The two bits for individual instructions are interpreted with the index field of the instruction as follows:</p>
+<ul>
+<li>bits 0 implies the instruction is uninteresting;</li>
+<li>Index field (M) and bits 1 implies the instruction is a reference to the code itself (a jump, perhaps);</li>
+<li>Index field (R) and bits 1 implies a reference to an impure slot of the RVECTOR (the compiler does not
+generate such references);</li>
+<li>Index field (R) and bits 2 implies the instruction is an MCALL;</li>
+<li>Index field (R) and bits 3 implies the instruction is a reference to a pure slot of the RVECTOR.</li>
+</ul>
+<p>See section 7 for more details on the format of MDL Assembly code.</p>
+<h2 id="63-pdump">6.3. PDUMP</h2>
+<p>MDL provides a mechanism for sharing compiled programs among several MDL processes, and for
+dynamically moving the compiled code in and out of the virtual address space as space is needed in the
+interpreter. This mechanism is described in detail in section 4.2. This section describes how to convert a
+compiled program into a sharable version, known as an FBIN (fast-binary) version of the program.
+First load the group-purifier. Next, GROUP-LOAD your group (or groups).</p>
+<pre><code>&lt;GROUP-LOAD binary-file:string&gt;
+</code></pre>
+<p>which returns the group-name of the group. This (and any other groups to be dumped together) is then
+passed to the pure-dumper:</p>
+<pre><code>&lt;PDUMP group-name1:atom group-name2:atom ...&gt;
+</code></pre>
+<p>This creates several files, only one of which you need be concerned with:</p>
+<pre><code>sname;group-name1 FBIN
+</code></pre>
+<p>If given more than one group-name, PDUMP will create one FBIN file for each group, but only a single FIXUP
+and a single SAV file containing the fixups and code for all of the groups named. The FIXUP and SAV files
+are put on the &quot;MUDTMP&quot; directory and eventually are inserted in the pure code library, as described in
+section 4.2.
+Alternative methods of PDUMPing are to specify that as an option to the program GLUE (see section
+6.1.2), or to use its preloaded PDUMP directly after exiting its READER with <code>^S</code>.
+A warning about combining GLUE and PDUMP: if you attempt to PDUMP several groups that have been
+GLUEd together, you will lose. This is because the references to the 'group-RSUBR' will fall on the wrong
+OBLISTs.
+PDUMP also produces a structure analogous to the GLUE bits (see section 6.2) produced by the compiler,
+but containing only information about the RVECTOR of the RSUBR, for the use of PURIFY (see section 6.5).</p>
+<h2 id="64-subrfy">6.4. SUBRFY</h2>
+<p>SUBRification is a way of getting rid of many of the MCALLs which could not be practically removed using
+GLUE. If a FUNCTION is called by many separate groups, it is difficult to GLUE it to all the groups or to GLUE
+all the groups together.
+What is really needed is to be able to allow something to be called with PUSHJ from separate groups
+without forcing it to be part of those groups. This is indeed the case with PUSHJ entries to MDL SUBRs (in
+the interpreter). A user can make his RSUBRs look like SUBRs in this respect.
+SUBRFY takes a group, which must be in NBIN format. It purifies the RSUBRs and RSUBR-ENTRYs in the
+group and changes them so that they can be called with PUSHJ. It also produces a file, known as the 'preload'
+file, which can be used by the compiler to generate PUSHJs to the functions in the SUBRified group.</p>
+<p>SUBRFY should be loaded before loading the group to be processed. The reason for this is that it
+guarantees that GLUE bits stay around. To load SUBRFY:</p>
+<pre><code>&lt;USE &quot;SUBRFY&quot;&gt;
+</code></pre>
+<p>You should then GROUP-LOAD the group. Your group should be GLUEd already, since SUBRFY does not
+GLUE the group together.
+SUBRFY can then be called in the following manner:</p>
+<pre><code>&lt;SUBRFY group:atom
+        file-name:string
+        output:channel&gt;
+</code></pre>
+<p>where:</p>
+<p>group is the name of the group.</p>
+<p>file-name is the name of the file in which SUBRFY should put the information for the compiler. This defaults
+to the name of the input file with second name &quot;PRELOD&quot;.</p>
+<p>output is an optional argument which specifies a CHANNEL on which to print information about SUBRFY's
+progress. The default is not to print anything.</p>
+<p>The file produced by SUBRFY should be FLOADed for compilations where functions in the SUBRified group
+are called. This can be done by FLOADing it in the 'Things to do' part of a COMBAT plan.
+Like purification, SUBRification changes the MDL. The only way to preserve the SUBRified group is to
+SAVE the MDL. Before SAVEing the MDL the &quot;SUBRFY&quot; PACKAGE should be removed. This can be done
+by doing a</p>
+<pre><code>&lt;KILL-SUBRFY&gt;
+</code></pre>
+<p>followed by a</p>
+<pre><code>&lt;GC 0 T&gt;
+</code></pre>
+<p>SUBRFYing a group implies that the group is not going to change at all frequently, if ever. A new
+SUBRFYed SAVE file may be created at any time, and elements of the group may be recompiled. However, if
+the calling sequences of any of the functions in that group change, you invalidate any functions compiled
+using the 'preload' file for that group. In short, think twice before tying yourself down with SUBRFY.</p>
+<h2 id="65-purification">6.5. Purification</h2>
+<p>A facility exists to permit the purification of MDL objects. Purified objects can be shared between MDL
+processes and also are not examined by the garbage collector. What follows is a description of how this
+facility can be used.</p>
+<p>The purification facility in MDL is most useful in the creation of subsystems. Non-purified RVECTORs of
+RSUBRs and tables used by subsystems are kept in garbage collected space. This means that these objects,
+which will never become garbage, are examined at each garbage collection, slowing down the garbage
+collection process. Also, if two people are using the same subsystem, they cannot share the tables and RSUBRs
+kept in garbage collected space. By using purification these two problems can be alleviated.
+To purify most objects the user can call the PURIFY SUBR. The object will be purified, and all references
+to that object in the MDL core image will be changed to point to the new pure object. This simple method
+cannot be used in the case of RSUBRs. Purification of RSUBRs is a several-step process beginning with
+compilation.</p>
+<h3 id="651-purifying-rsubrs">6.5.1. Purifying RSUBRs</h3>
+<p>Once your FBIN or NBIN is ready you can actually do purification. To do this first</p>
+<pre><code>&lt;USE &quot;PURITY&quot;&gt;
+</code></pre>
+<p>This PACKAGE contains the routines needed to purify RSUBRs. Then GROUP-LOAD the files you wish to
+have purified. Once this is done type</p>
+<pre><code>&lt;GROUP-PURIFY group:atom output:channel&gt;
+</code></pre>
+<p>This will purify and link all RSUBRs and RSUBR-ENTRYs in the group and will also attempt to purify any
+RSUBRs or RSUBR-ENTRYs called by the group. Giving the optional channel will cause GROUP-PURIFY to
+print information concerning the progress of the purification.
+GROUP-PURIFY will only purify RSUBRs and RSUBR-ENTRYs. In order to purify tables, etc. use the
+PURIFY SUBR directly. Since purification is an extremely expensive operation, it is recommended that you
+collect together the things you wish to purify into a LIST, VECTOR, etc. and purify that structured object.
+Once purification has occurred, several things may be done to recover wasted garbage collected space.
+The user can get rid of the &quot;PURITY&quot; PACKAGE by doing a</p>
+<pre><code>&lt;KILL-PURITY&gt;
+</code></pre>
+<p>The user can also remove much of the overhead of keeping a group around by UNASSIGNing the
+group-name. Removals of this type should be followed by an explicit call to the garbage collector invoking the
+'hairy' GC feature, as much of the storage to be regained is pointed to by associations. This can be done by</p>
+<pre><code>&lt;GC 0 T&gt;
+</code></pre>
+<p>In order to save a file with purified MDL objects you must SAVE. Restoring a SAVEd file with purified MDL
+objects will cause those objects to share with any other MDL RESTOREd from the same SAVE file.</p>
+<h3 id="652-purifying-an-environment">6.5.2. Purifying an Environment</h3>
+<p>Many subsystems maintain a list containing pointers to all the static data structures built by that
+subsystem: dispatch tables, data bases, and so on. The list can be given to PURIFY to move all its components
+into the pure area. However, there are other structures in garbage collected space that may be purified: e.g.,
+the RVECTORs of RSUBRs, RSUBR DECLs, and so on.
+The &quot;CLEAN&quot; PACKAGE examines these structures, looking for those which may be purified. It may also
+be used for informational purposes. To get it</p>
+<pre><code>&lt;USE &quot;CLEAN&quot;&gt;
+</code></pre>
+<p>&quot;CLEAN&quot; has one major ENTRY, CLEANUP, which examines every ATOM of every OBLIST in the MDL. It
+may perform a variety of functions, but it is most often used to make DECLs share storage and to accumulate a
+LIST of purifiable structures. All of its arguments are optional.</p>
+<pre><code>&lt;CLEANUP print?:boolean
+         reset?:boolean
+         decl?:boolean
+         gdecl?:boolean
+         pure?:boolean
+         check?:boolean
+         avoid:list-of-oblists&gt;
+</code></pre>
+<p>print? is by default FALSE. If non-FALSE, information about each ATOM examined will be printed as
+CLEANUP runs. This is a lot of information.</p>
+<p>reset? is by default T. If non-FALSE, the LISTs of objects previously collected will be reset before CLEANUP
+runs.</p>
+<p>decl? is by default T. If non-FALSE, each DECL element will be made to exist exactly once in the entire core
+image. E.g., there will be only one copy of the DECL &lt;LIST [REST FIX]&gt; in the core image.</p>
+<p>gdecl? is by default T. It is similar to decl?, but refers to GDECLs.</p>
+<p>pure? tells whether to make a LIST of all the purifiable objects in the core image. It is by default T.</p>
+<p>check? tells whether to make LISTs of all the TYPEs, RSUBRs, RSUBR-ENTRYs, etc. in the core image. It is
+by default T.</p>
+<p>avoid is a LIST of OBLISTs not to look in; it is by default the OBLISTs associated with &quot;CLEAN&quot; and
+&quot;PURITY&quot;.</p>
+<p>CLEANUP returns (if pure? is non-FALSE) a structure (also stored as the GVAL of PURELST) which may be
+given to PURIFY.
+The results of running CLEANUP may be examined by</p>
+<pre><code>&lt;PRINT-CLEANUP&gt;
+</code></pre>
+<p>As the object in running CLEANUP is to shrink the size of one's MDL and its garbage-collected space, it is
+useful to be able to remove CLEAN after it has done its work.</p>
+<pre><code>&lt;FLUSH-CLEANUP&gt;
+</code></pre>
+<p>removes everything associated with the PACKAGE from the MDL.</p>
+<h3 id="653-purification-summary">6.5.3. Purification Summary</h3>
+<p>In a simple case, one can purify a 'subsystem' of one group maximally by</p>
+<pre><code>&lt;USE &quot;PURITY&quot; &quot;CLEAN&quot;&gt;
+&lt;GROUP-LOAD &quot;foo&quot;&gt;
+&lt;CLEANUP&gt;
+&lt;GROUP-PURIFY foo&gt;
+&lt;KILL-PURITY&gt;
+&lt;FLUSH-CLEANUP&gt;
+&lt;GC 0 T&gt;
+&lt;SAVE &quot;foo&quot;&gt;
+</code></pre>
+<h2 id="66-templates">6.6. TEMPLATEs</h2>
+<p>The PRIMTYPE TEMPLATE cuts down on the need for storage by allowing the user to specify exactly what
+he wants a structured object to contain, similar to 'structures' in PL/I or C.
+To use this feature one must create a new TYPE of PRIMTYPE TEMPLATE. This can be accomplished by
+using the RSUBR TEMPLATE. The procedure for doing so is:</p>
+<pre><code>&lt;USE &quot;TEMPLATE&quot;&gt;
+
+&lt;TEMPLATE name:atom ... specs ...&gt;
+</code></pre>
+<p>where name is the name of the new TYPE and specs are specifications for each element of the TEMPLATE.
+This returns the TYPE name of the TEMPLATE and creates a creator of TEMPLATEs of TYPE name, called
+name itself, which can be applied to arguments to create objects of that TYPE of TEMPLATE.
+The specification for the elements can be of several forms. It can be one of:</p>
+<ul>
+<li>a TYPE: type:atom</li>
+<li>a 2-element LIST: (type:atom length:fix)</li>
+<li>a 3-element LIST: (type:atom length:fix count:fix)</li>
+</ul>
+<p>Below are some examples along with explanations:</p>
+<p><code>LIST</code>
+is an 18 bit LIST pointer.</p>
+<p><code>(FIX 18)</code>
+is a halfword FIX (can be both positive and negative and is checked for overflow).</p>
+<p><code>(FLOAT 18)</code>
+is an 18 bit FLOAT (which is the left halfword of a 'normal' FLOAT and therefore somewhat restricts the
+precision).</p>
+<p><code>(FIX n)</code>
+(where n is less than 18) is a positive FIX of length n bits (is not checked for overflow).</p>
+<p><code>BOOLEAN</code>
+is not a MDL TYPE, but a one bit FALSE or non-FALSE depending on whether the bit is 0 or 1.</p>
+<p><code>(UVECTOR 18 n)</code>
+is an 18 bit UVECTOR pointer. The UVECTOR is of length n. The same can be done for VECTORs.</p>
+<p><code>(STRING 36 n)</code>
+is a 36 bit string byte pointer. The STRING is of length n.</p>
+<p><code>ANY</code>
+is not a MDL TYPE, rather anything can go here. This is relatively inefficient to use in TEMPLATEs as it takes
+up 2 words.</p>
+<p>In order to provide more flexibility in using TEMPLATEs, two other fields are allowed, an optional field
+and a rest field. The optional field allows the user to create TEMPLATE TYPEs which will have the same basic
+structure but which can have optional elements determined when the actual TEMPLATE is created. The rest
+field, like the optional field, allows elements to be optional but specifies a pattern for any elements that are
+added on. It is analogous to REST in DECLs. Separation of fields is accomplished by the use of the strings
+&quot;REST&quot; and &quot;OPTIONAL&quot;. For example:</p>
+<pre><code>&lt;TEMPLATE FOO FIX &quot;OPTIONAL&quot; LIST BOOLEAN &quot;REST&quot; FLOAT&gt;
+</code></pre>
+<p>This creates a TYPE FOO of PRIMTYPE TEMPLATE which always has a FIX as the first element, can have a
+LIST as a second element, can have a one bit T or #FALSE () as the third element and can have any number
+of FLOATs from the fourth element on.</p>
+<h3 id="661-use-of-templates">6.6.1. Use of TEMPLATEs</h3>
+<p>TEMPLATE TYPEs may be thought of as primitive TYPEs, in that they each have a unique storage
+representation. On the other hand, the TYPEPRIM of any TEMPLATE TYPE is TEMPLATE. A primitive
+TEMPLATE (which cannot truly exist in the language) would look like</p>
+<pre><code>{ element-1 element-2 ... element-n }
+</code></pre>
+<p>All TEMPLATE TYPEs are represented as NEWTYPEs of this primitive TEMPLATE TYPE:</p>
+<pre><code>#type-name { ... elements ... }
+</code></pre>
+<p>This method is similar to the usual method in MDL for representing any new TYPE, in that a RESTed
+TEMPLATE will be printed 'CHTYPEd to its PRIMTYPE.' Note that a TEMPLATE so printed cannot be read by
+READ: a 'primitive TEMPLATE' cannot exist. It is best to avoid printing RESTed TEMPLATEs.
+Below are some examples of the use of TEMPLATEs.</p>
+<pre><code>&lt;TEMPLATE BAR
+          FIX
+          &quot;OPTIONAL&quot; BOOLEAN
+          &quot;REST&quot; (FIX 18) (FLOAT 18)&gt;$
+BAR
+&lt;BAR 1&gt;$
+#BAR {1}
+&lt;BAR 1 T&gt;$
+#BAR {1 T}
+&lt;BAR 1 &lt;&gt; 1 1.0&gt;$
+#BAR {1 #FALSE () 1 1.0}
+&lt;SET A &lt;BAR 1 &lt;&gt; 1 1.9 2&gt;&gt;$
+#BAR {1 #FALSE () 1 1.8984376 2}
+&lt;PUT .A 1 6&gt;$
+#BAR {6 #FALSE () 1 1.8984375 2}
+&lt;PUT .A 4 1.999&gt;$
+#BAR {6 #FALSE () 1 1.9960937 2}
+&lt;TEMPLATE BAR (STRING 36 4) &quot;REST&quot; ANY&gt;$
+#FALSE (&quot;ALREADY A TEMPLATE&quot;)
+&lt;TEMPLATE BAR1 (STRING 36 4) &quot;REST&quot; ANY&gt;$
+BAR1
+&lt;SET A &lt;BAR1 &quot;HELP&quot; 2 () &lt;&gt;&gt;&gt;$
+#BAR1 {&quot;HELP&quot; 2 () #FALSE ()}
+&lt;PUT .A 1 &quot;GOOD&quot;&gt;$
+#BAR1 {&quot;GOOD&quot; 2 () #FALSE ()}
+&lt;PUT .A 1 &quot;GOOD-BYE&quot;&gt;$
+*ERROR*
+TEMPLATE-TYPE-VIOLATION
+PUT
+</code></pre>
+<h3 id="662-assembly-of-templates">6.6.2. Assembly of TEMPLATEs</h3>
+<p>Once a set of TEMPLATE TYPEs is created, as for the TYPE definitions of a subsystem, it saves time to
+store away the 'compiled' TEMPLATE generators and not recreate them each time the definitions are to be
+used.</p>
+<p>The &quot;TEMHAK&quot; PACKAGE modifies files which define TEMPLATE TYPEs to contain the TEMPLATE
+descriptions and RSUBRs rather than the calls to TEMPLATE. It is only useful, of course, when the
+TEMPLATEs are defined in a file which will not normally be edited, since the new files are in 'NBIN' format.
+To load this PACKAGE,</p>
+<pre><code>&lt;USE &quot;TEMHAK&quot;&gt;
+</code></pre>
+<p>The PACKAGE has two entries:</p>
+<pre><code>&lt;TEMPLATE-DUMP group:atom file:string&gt;
+</code></pre>
+<p>takes the group and modifies it such that &lt;USE &quot;TEMPLATE&quot;&gt; becomes &lt;USE &quot;TEMHLP&quot;&gt;, and all
+top-level invocations of TEMPLATE are replaced by calls to BUILD-TEMPLATE (for the TEMPLATE
+descriptions), SETGs of the TEMPLATE-generating RSUBRs, and the GLUE bits for the RSUBRs.</p>
+<pre><code>&lt;FILE-TEMPLATE input:string output:string&gt;
+</code></pre>
+<p>takes an input file and performs the same service, GROUP-DUMPing the result to the optional output file (by
+default the same file with second name &quot;NBIN&quot;). This is useful for files which contain nothing but TYPE
+definitions, a common practice in large subsystems.</p>
+<p>If the TEMPLATE TYPEs are defined in a file which will be edited frequently, a different set of routines is
+used after creating the TEMPLATE TYPEs.</p>
+<pre><code>&lt;DUMP-TEMPLATES descriptions:string&gt;
+</code></pre>
+<p>places the TEMPLATE descriptions (<em>not</em> the RSUBRs) in the specified descriptions file. It does so for all
+TEMPLATE TYPEs currently defined.</p>
+<pre><code>&lt;DUMP-RSUBRS rsubrs:string template-type:atom ... &gt;
+</code></pre>
+<p>will perform the same service for the TEMPLATE-generating RSUBRs of the TYPEs given as the second and
+later arguments to DUMP-RSUBRS.</p>
+<p>There will now be two files, one containing the TEMPLATE descriptions and the other the RSUBRs. These
+may now be used to create the TEMPLATE TYPEs without USEing &quot;TEMPLATE&quot;. To do so:</p>
+<pre><code>&lt;USE &quot;TEMHLP&quot;&gt;
+</code></pre>
+<p>This defines the RSUBRs needed to take the TEMPLATE descriptions and make them useful to MDL.</p>
+<pre><code>&lt;FLOAD descriptions:string&gt;
+</code></pre>
+<p>the file of descriptions (the file created with DUMP-TEMPLATES): this <em>must</em> be loaded before the RSUBRs
+file. Then load the RSUBRs file (the file created by DUMP-RSUBRS):</p>
+<pre><code>&lt;FLOAD rsubrs:string&gt;
+</code></pre>
+<p>For maximum convenience, it may be necessary to put a FORM in files that create TEMPLATEs: if the
+TEMPLATE files described here exist, FLOAD them; otherwise, &lt;USE &quot;TEMPLATE&quot;&gt; and create the
+TEMPLATEs from scratch. It is of course possible to manually merge the two TEMPLATE definition files
+(preferably by using GROUP-LOAD and GROUP-DUMP), so long as the TEMPLATE descriptions precede the
+TEMPLATE RSUBRs.</p>
+<p>TEMPLATE RSUBRs are created with GLUE bits, so it is possible to glue them into groups and to purify
+them.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

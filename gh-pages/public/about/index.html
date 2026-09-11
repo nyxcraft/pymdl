@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About pymdl | pymdl</title>
+  <meta name="description" content="What pymdl is, how to run it, what is where in the repository, and how it is checked.">
+  <link rel="stylesheet" href="../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../index.html">
+        <img class="brand__icon" src="../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">About pymdl</span>
+    </nav>
+
+    <!-- Simple full-width page (no left rail, no section viewer) -- used for the docs index. -->
+    <main id="main-content" class="page-main" tabindex="-1">
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="pymdl">About pymdl</h1>
+          <p class="docs-article__summary">What pymdl is, how to run it, what is where in the repository, and how it is checked.</p>
+        </header>
+        <div class="prose">
+<p>An implementation of <strong>MDL</strong> (Muddle), MIT's Lisp-family language of 1970 to
+1987, in Python: the language of the two manuals, the debugging tools and the
+library system that grew up around it, and, running interpreted inside it,
+the compiler and the assembler MIT wrote in MDL for MDL.  Where the era ran
+machine code, pymdl carries a PDP-10 to run it on, and a Python peer for every
+piece of it so that the machine can be switched off.</p>
+<p>The book is <a href="../book/index.html"><code>docs/pymdl/</code></a>.  Start with
+<a href="../book/01-what-pymdl-is/index.html">What pymdl is</a>, then
+<a href="../book/02-running-pymdl/index.html">Running pymdl</a> and
+<a href="../book/03-setting-up/index.html">Setting up</a>.  The two era manuals it is built
+from are vendored beside it, <a href="../mdl/index.html"><code>docs/mdl/</code></a> and
+<a href="../mdl-environment/index.html"><code>docs/mdl-environment/</code></a>; until a chapter of
+the book is written, the manual chapter it descends from is the text to read.</p>
+<h2 id="running">Running</h2>
+<p>Python 3 standard library only (3.13 or later recommended); <code>greenlet</code> is
+optional and enables the coroutine SUBRs.</p>
+<pre><code class="language-sh">PYTHONPATH=src python tools/build_mdllib.py   # once: build the system library (~40 s)
+PYTHONPATH=src python -m pymdl.repl           # the listener; ESC evaluates
+echo '&lt;+ 1 2&gt;' | PYTHONPATH=src python -m pymdl.repl
+PYTHONPATH=src python -m pytest -q            # the test suite
+</code></pre>
+<p><code>demo/</code> holds four era programs that load, compile and run -- DOCTOR, the MDL
+ELIZA, among them; its README says how.</p>
+<h2 id="what-is-where">What is where</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/pymdl/</code></td>
+<td>the interpreter: reader, types, evaluator, the built-ins, the package system, the emulator</td>
+</tr>
+<tr>
+<td><code>src/pymdl/mdl/</code></td>
+<td>the era's MDL, byte for byte with provenance in <code>MANIFEST.tsv</code>: the MUDBUG tools, the library system, MIT's compiler (<code>compil/</code>, departures in its <code>CHANGES.md</code>), the library packages</td>
+</tr>
+<tr>
+<td><code>src/pymdl/pymac/</code></td>
+<td>this machine's code for the era's compiled code</td>
+</tr>
+<tr>
+<td><code>docs/pymdl/</code></td>
+<td>the book; <code>docs/mdl/</code>, <code>docs/mdl-environment/</code> the manuals it reproduces</td>
+</tr>
+<tr>
+<td><code>tests/</code></td>
+<td>the suite, including the manuals' worked examples, the era batteries measured on MDL 55, the compiler gate</td>
+</tr>
+<tr>
+<td><code>tools/</code></td>
+<td>the build steps and the measuring instruments (<code>tools/README.md</code>)</td>
+</tr>
+<tr>
+<td><code>demo/</code></td>
+<td>the demos</td>
+</tr>
+</tbody>
+</table>
+<p>Outside the repository: the MIT tape archive the tools measure against
+(<code>PYMDL_ERA_CORPUS</code>, default <code>~/mdl-1971-1987</code>), the apsim simulator that runs
+the real MDL 55 for the questions the manuals do not answer, and Zork, which is
+a program pymdl runs and lives in its own repository.</p>
+<h2 id="how-it-is-checked">How it is checked</h2>
+<p>The manuals' worked examples and this book's examples run in the test suite.
+Where the text is silent, MDL 55 itself is asked, under apsim, and the answer
+becomes a test.  MIT's compiler, running interpreted here, compiles 640 test
+shapes to the same machine words MDL 55 compiles them to, all but five, and
+compiles every function of its own source, of the library's and of the
+debugging tools'.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+</body>
+</html>

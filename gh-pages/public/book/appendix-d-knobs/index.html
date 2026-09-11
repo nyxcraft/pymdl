@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix D. Knobs and initial settings | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix D. Knobs and initial settings</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix D. Knobs and initial settings</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#d1-environment-variables">D.1 Environment variables</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#running-mdl">Running MDL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#the-emulator-and-compiled-code">The emulator and compiled code</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#the-native-compiler">The native compiler</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#the-era-tools">The era tools</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#d2-initial-settings">D.2 Initial settings</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="appendix-d-knobs-and-initial-settings">Appendix D. Knobs and initial settings</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Appendix D. Knobs and initial settings</p>
+        </header>
+        <div class="prose">
+<p><em>Source: every <code>os.environ</code> read in <code>src/pymdl</code> and <code>tools/</code>; the manual's
+Appendix 5.</em></p>
+<h2 id="d1-environment-variables">D.1 Environment variables</h2>
+<p>pymdl reads no configuration file.  What can be set is set in the
+environment, and each variable is read at one place in the code, named
+here.  A variable not set means its default.</p>
+<h3 id="running-mdl">Running MDL</h3>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PYMDL_OS</code></td>
+<td><code>its</code></td>
+<td>the personality: <code>its</code> is release 55, <code>tenex</code> or <code>tops20</code> release 105; <code>,MUDDLE</code> answers accordingly (chapter 3)</td>
+</tr>
+<tr>
+<td><code>PYMDL_DSKDATE</code></td>
+<td>unset</td>
+<td>pins the clock: the ITS disk-date word <code>DSKDATE</code>, <code>IDSKDATE</code> and <code>TDSKDATE</code> answer, so a session that consults the date is reproducible; <code>tests/conftest.py</code> sets it</td>
+</tr>
+<tr>
+<td><code>PYMDL_ACCUM_LIMIT</code></td>
+<td>2,000,000</td>
+<td>how large a structure a runaway accumulation may grow before the era's storage error is signalled instead of exhausting the host; the number matters less than having one (<code>subrs/control.py</code>)</td>
+</tr>
+<tr>
+<td><code>PYMDL_IPC_DIR</code></td>
+<td><code>$TMPDIR/pymdl-ipc</code></td>
+<td>where the ch23.4 IPC sockets live, one per MDL job</td>
+</tr>
+<tr>
+<td><code>PYMDL_FILE_ROOT</code></td>
+<td>the current directory</td>
+<td>the file root for <code>MUDINQ</code>, the IPC device program run on its own (chapter 32); the listener's root is always the current directory</td>
+</tr>
+<tr>
+<td><code>PYMDL_LOAD_DEBUG</code></td>
+<td>unset</td>
+<td>print what the package loader skipped and why while loading a package or a MUDBUG tool</td>
+</tr>
+<tr>
+<td><code>PYMDL_BINARY_LOG</code></td>
+<td>unset</td>
+<td>a file to which every era object file a session opens (<code>.nbin</code>, <code>.fbin</code>, <code>.gbin</code> ...) is appended: the punch list of what a run actually reaches</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-emulator-and-compiled-code">The emulator and compiled code</h3>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PYMDL_NO_PDP10</code></td>
+<td>unset</td>
+<td>switch the PDP-10 emulator off: every door into it refuses, and what still fails is what needs the machine (chapter 36).  Implies <code>PYMDL_PREFER_SOURCE</code> and, for the compiler build, <code>EC_SOURCE=all</code></td>
+</tr>
+<tr>
+<td><code>PYMDL_PREFER_SOURCE</code></td>
+<td>unset</td>
+<td>make the library look for a package's SOURCE before its compiled object file, reordering <code>L-SECOND-NAMES</code> the way ch4.1.1 allows (chapter 30)</td>
+</tr>
+<tr>
+<td><code>PYMDL_PDP10_DATA</code></td>
+<td>unset</td>
+<td>archive directories to search for era helper binaries spread over several tapes, when a program FLOADs one by its ITS name</td>
+</tr>
+<tr>
+<td><code>PYMDL_FULL_BOUNDARY</code></td>
+<td>unset</td>
+<td>make the emulator's marshal boundary re-render every structure on each crossing instead of by generation; for differential debugging only</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-native-compiler">The native compiler</h3>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PYMDL_PYCOMPILE_ALL</code></td>
+<td>unset</td>
+<td>compile every FUNCTION with the native compiler as it is DEFINEd, so the whole suite runs on compiled code (chapter 34)</td>
+</tr>
+<tr>
+<td><code>PYMDL_PYCOMPILE_ONLY</code></td>
+<td>unset</td>
+<td>with the above, restrict it to the named functions</td>
+</tr>
+<tr>
+<td><code>PYMDL_PYCOMPILE_LOG</code></td>
+<td>unset</td>
+<td>a file recording what the native compiler compiled and refused</td>
+</tr>
+<tr>
+<td><code>PYMDL_ERA_COMPILER</code></td>
+<td>unset</td>
+<td>the directory holding <code>era_compiler.py</code>; when set, <code>&lt;COMPILE&gt;</code> and <code>FILE-COMPILE</code> use MIT's compiler unless told <code>NATIVE</code> (chapter 34)</td>
+</tr>
+<tr>
+<td><code>PYMDL_ERA_SOURCE</code></td>
+<td>unset</td>
+<td>build that era compiler from source (the <code>EC_SOURCE</code> configuration)</td>
+</tr>
+<tr>
+<td><code>PYMDL_ERA_VERBOSE</code></td>
+<td>unset</td>
+<td>report the era compiler's load as it happens</td>
+</tr>
+<tr>
+<td><code>PYMDL_PCOMP_ROOT</code></td>
+<td><code>/tmp/pymdl-pcomp</code></td>
+<td>where the companion era-compiler session is staged</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-era-tools">The era tools</h3>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PYMDL_ERA_CORPUS</code></td>
+<td><code>~/mdl-1971-1987/mdl</code></td>
+<td>the archive of MIT tapes</td>
+</tr>
+<tr>
+<td><code>PYMDL_ERA_MUDDLE</code></td>
+<td><code>~/muddle/&lt;mdl.comp&gt;</code></td>
+<td>the second archive, <code>pcomp.load.13</code> among its files</td>
+</tr>
+<tr>
+<td><code>PYMDL_APSIM</code></td>
+<td><code>~/pdp10-xdev/bin/pdp10-apsim</code></td>
+<td>the PDP-10 simulator that runs MDL 55</td>
+</tr>
+<tr>
+<td><code>PYMDL_ERA_ROOT</code></td>
+<td><code>~/scratch/pymdl/era-root</code></td>
+<td>a WRITABLE copy of the ITS root for apsim (MDL writes there)</td>
+</tr>
+<tr>
+<td><code>PYMDL_SELFHOST_STAGE</code>, <code>PYMDL_TAPE_DIFF_ROOT</code></td>
+<td>under <code>~/scratch/pymdl/</code></td>
+<td>where two measurements stage, so a baseline and the tree can run side by side</td>
+</tr>
+<tr>
+<td><code>EC_SOURCE</code></td>
+<td>unset</td>
+<td>build the era compiler's helpers and library from MDL source: <code>1</code> or <code>all</code>, or a comma list of the binaries to replace</td>
+</tr>
+<tr>
+<td><code>EC_RAW</code>, <code>EC_RAW_EXCEPT</code></td>
+<td>unset</td>
+<td>stage MIT's own compiled fbins and run them on the emulator -- the authentic path -- except the modules named</td>
+</tr>
+<tr>
+<td><code>EC_ITS</code>, <code>EC_ITS_FROM</code>, <code>EC_ITS_LOAD</code></td>
+<td>unset</td>
+<td>build from the ITS-side revisions of the compiler modules instead of the vendored ones; pin the tape; use the ITS load order</td>
+</tr>
+<tr>
+<td><code>EC_NO_MUDSAV</code></td>
+<td>unset</td>
+<td>leave the pure-mapping databases (<code>SAV FILE</code>, <code>FIXUP FILE</code>) out of the staging</td>
+</tr>
+<tr>
+<td><code>EC_PEEP</code></td>
+<td><code>1</code> in the oracle</td>
+<td>the peephole optimiser on or off; the oracle image has it on and a word-level comparison must match</td>
+</tr>
+<tr>
+<td><code>EC_PYMAC_PEERS</code>, <code>EC_NO_PYMAC_PEERS</code></td>
+<td>unset</td>
+<td>register only the named pymac peers, or none, to measure what each one changes</td>
+</tr>
+<tr>
+<td><code>EC_VERBOSE</code>, <code>EC_CKPT</code></td>
+<td>unset</td>
+<td>more of the build's own reporting</td>
+</tr>
+</tbody>
+</table>
+<h2 id="d2-initial-settings">D.2 Initial settings</h2>
+<p>The manual's Appendix 5 lists the switches and variables MDL starts with.
+Here it is with pymdl's answers beside it, each one what a fresh
+interpreter says.</p>
+<pre><code>&lt;ACTIVATE-CHARS &lt;STRING &lt;ASCII 7&gt; &lt;ASCII 19&gt; &lt;ASCII 15&gt;&gt;&gt;
+                      ;&quot;Tenex and Tops-20 versions only&quot;
+&lt;DECL-CHECK T&gt;
+&lt;UNASSIGN &lt;GUNASSIGN DEV&gt;&gt;
+&lt;GC-MON &lt;&gt;&gt;
+&lt;SET INCHAN &lt;SETG INCHAN &lt;OPEN &quot;READ&quot; &quot;TTY:&quot;&gt;&gt;&gt;
+&lt;UNASSIGN KEEP-FIXUPS&gt;
+&lt;UNASSIGN &lt;GUNASSIGN NM1&gt;&gt;
+&lt;UNASSIGN &lt;GUNASSIGN NM2&gt;&gt;
+&lt;SET OBLIST &lt;SETG OBLIST (&lt;MOBLIST INITIAL 151&gt; &lt;ROOT&gt;)&gt;&gt;
+&lt;SET OUTCHAN &lt;SETG OUTCHAN &lt;OPEN &quot;PRINT&quot; &quot;TTY:&quot;&gt;&gt;&gt;
+&lt;OVERFLOW T&gt;
+&lt;UNASSIGN REDEFINE&gt;
+&lt;RSUBR-LINK T&gt;
+&lt;SETG &lt;UNASSIGN SNM&gt; &quot;working-directory&quot;&gt;
+&lt;SPECIAL-CHECK &lt;&gt;&gt;
+&lt;SPECIAL-MODE UNSPECIAL&gt;
+&lt;SET THIS-PROCESS &lt;SETG THIS-PROCESS &lt;MAIN&gt;&gt;&gt;
+&lt;ON &quot;CHAR&quot; ,QUITTER 8 0 ,INCHAN&gt;
+&lt;ON &quot;IPC&quot; ,IPC-HANDLER 1&gt;               ;&quot;ITS version only&quot;
+</code></pre>
+<pre><code class="language-mdl">&lt;GASSIGNED? ACTIVATE-CHARS&gt;   ⇒ #FALSE ()      ; the ITS personality
+&lt;DECL-CHECK&gt;                  ⇒ T
+&lt;GASSIGNED? DEV&gt;              ⇒ #FALSE ()
+&lt;GC-MON&gt;                      ⇒ #FALSE ()
+&lt;TYPE ,INCHAN&gt;                ⇒ CHANNEL
+&lt;ASSIGNED? KEEP-FIXUPS&gt;       ⇒ #FALSE ()
+&lt;GASSIGNED? NM1&gt;              ⇒ #FALSE ()
+&lt;LENGTH .OBLIST&gt;              ⇒ 4
+&lt;TYPE .OUTCHAN&gt;               ⇒ CHANNEL
+&lt;OVERFLOW&gt;                    ⇒ T
+&lt;ASSIGNED? REDEFINE&gt;          ⇒ #FALSE ()
+&lt;RSUBR-LINK&gt;                  ⇒ T
+,SNM                          ⇒ &quot;&quot;
+&lt;SPECIAL-CHECK&gt;               ⇒ #FALSE ()
+&lt;SPECIAL-MODE&gt;                ⇒ UNSPECIAL
+&lt;==? .THIS-PROCESS &lt;MAIN&gt;&gt;    ⇒ T
+</code></pre>
+<blockquote>
+<p><strong>Found along the way.</strong>  The manual's initial <code>.OBLIST</code> is <code>(INITIAL ROOT)</code>; a fresh pymdl's is four long, <code>(INITIAL ROOT PP!-PACKAGE EDIT!-PACKAGE)</code>.  That is not a departure.  MDL 55 as distributed on the
+tapes answers the same four -- the pretty-printer and the editor are in
+the saved image, and their package OBLISTs are on the path -- measured
+2026-09-09 on both the bare <code>TS MUDDLE</code> and the compiler image
+<code>ECOMP.55SAVE</code>.  pymdl's compiler build ends on exactly that path
+(<code>tools/era_compiler.py</code>, the final OBLIST reset).</p>
+</blockquote>
+<p><code>SNM</code>, the manual's &quot;working-directory&quot;, is the empty string: file names
+with no SNAME resolve to the file root itself (chapter 2).  The <code>&quot;CHAR&quot;</code>
+handler on <code>,INCHAN</code> is the quit character's, <code>^G</code> under ITS; the <code>&quot;IPC&quot;</code>
+handler is armed under the ITS personality only, as marked.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

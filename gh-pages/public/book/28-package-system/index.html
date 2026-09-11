@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>28. The package system | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">28. The package system</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">28. The package system</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#21-the-theory-of-lexical-blocking-in-mdl">2.1. The Theory of Lexical Blocking in MDL</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#22-package-system-overview">2.2. Package System Overview</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#221-sample-package">2.2.1. Sample PACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#23-package">2.3. PACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#231-entry">2.3.1. ENTRY</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#232-use">2.3.2. USE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#233-use-datum">2.3.3. USE-DATUM</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#234-drop-and-l-unuse">2.3.4. DROP and L-UNUSE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#235-endpackage">2.3.5. ENDPACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#236-package-restrictions">2.3.6. PACKAGE Restrictions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#237-entry-name-conflicts">2.3.7. ENTRY Name Conflicts</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#284-where-a-use-finds-a-package">28.4 Where a USE finds a package</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="28-the-package-system">28. The package system</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">28. The package system</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 2, reproduced;
+<code>src/pymdl/mdl/libmud/npck.26</code> (the <code>PKG</code> package, MIT's own),
+<code>src/pymdl/pkgsys.py</code> (what pymdl puts around it: the scaffolding and the
+search), <code>src/pymdl/subrs/oblist.py</code>; the manual's chapter 15 (this book's
+chapter 18) for <code>OBLIST</code>s and <code>BLOCK</code>.</em></p>
+<p>The portion of the MDL environment which provides a uniform facility for
+lexical blocking is known as the Package System.  In one sense it is the most
+basic part of the environment, since it enables many programmers to use each
+other's code without identifier conflicts.</p>
+<p>In addition, the Package System is interfaced to a library facility (see
+section 4) by which MDL code may be stored and later loaded as needed.</p>
+<p>The Package System is so basic to use of the MDL environment that (with a
+few exceptions) every subsystem or family of MDL functions described in this
+document is a 'package'.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The package system here is not an approximation of the
+manual's: it is the manual's, MIT's <code>LIBMUD;NPCK</code> (revision 26), loaded
+from its own source at boot and given the few things it expects to find
+around it (the <code>PACKAGES</code> and <code>COLLECTIONS</code> oblists, the <code>L-</code> control
+globals of chapter 30, a <code>NULL-OBLIST</code>).  What pymdl adds is what the
+source calls out to and the era got from its disk -- how a <code>USE</code> finds a
+package that is not yet loaded (28.4) -- and the <code>OBLIST</code> machinery
+underneath, which was measured against MDL 55 case by case (chapter 18).</p>
+</blockquote>
+<h2 id="21-the-theory-of-lexical-blocking-in-mdl">2.1. The Theory of Lexical Blocking in MDL</h2>
+<p>Lexical blocking is implemented in MDL by means of <code>OBLIST</code>s and <code>LIST</code>s of
+<code>OBLIST</code>s.  Changes of lexical context are performed using the <code>SUBR</code>s
+<code>BLOCK</code> and <code>ENDBLOCK</code>.  The Package System provides a high-level interface
+to these low-level constructs.</p>
+<p>The primary goal of a lexical blocking scheme is the prevention of identifier
+conflicts.  Specifically, when your program references the variable <code>X</code>, it
+should be your <code>X</code> and not that of some other program.  At the same time, it
+should not be necessary for a programmer to search every program previously
+written to verify that an identifier he wishes to use is not already 'taken'.</p>
+<p>It should be clear that the simplest solution, a single <code>OBLIST</code>, will not
+satisfy either of these goals.  With only one <code>OBLIST</code> there would
+necessarily be identifier conflicts, necessitating exhaustive searching for
+unique identifiers.</p>
+<p>Obviously, programmers could put their program's identifiers on an <code>OBLIST</code>
+unique to that program.  Unfortunately, such a solution addresses only half
+the problem.  What happens when some other programmer wishes to use some of
+this code?  He could insert the unique <code>OBLIST</code> for that program into the
+<code>OBLIST</code> path for his program; but the moment that is done he gets all the
+identifiers for that program, including local variables, internal data
+structures, and so on.</p>
+<p>Consequently, we move to a situation where each program uses two <code>OBLIST</code>s:
+one for the identifiers that are local to the program, and one for the
+identifiers that are to be used by other programs.  In the Package System,
+these are known as the 'internal' <code>OBLIST</code> and the 'entry' <code>OBLIST</code>.</p>
+<p>Most of the identifiers in a program are local to it, and want to be placed
+on the internal <code>OBLIST</code>.</p>
+<p>Therefore, in terms of an argument to the <code>BLOCK</code> <code>SUBR</code>, when a program is
+being loaded into MDL, the <code>OBLIST</code> path wants to be:</p>
+<pre><code>( internal-OBLIST
+  entry-OBLIST
+  &lt;ROOT&gt; )
+</code></pre>
+<p>With this <code>OBLIST</code> path, most <code>ATOM</code>s (identifiers) will be on the internal
+<code>OBLIST</code> (as <code>READ</code> puts unknown identifiers on <code>&lt;1 .OBLIST&gt;</code>), but the
+<code>ATOM</code>s for the entries and the <code>ATOM</code>s for the usual <code>SUBR</code>s will be
+available.</p>
+<p>The only issue yet to be addressed is that of using an entry of a different
+program in your program.  This is accomplished by adding the entry <code>OBLIST</code>s
+of any such programs to the path after <code>ROOT</code>:</p>
+<pre><code>( internal-OBLIST
+  entry-OBLIST
+  &lt;ROOT&gt;
+  other-program-entry-OBLIST
+  yet-another-program-entry-OBLIST )
+</code></pre>
+<p>As only the entry <code>OBLIST</code>, and not the internal <code>OBLIST</code>, of the program
+being used is added to the path, the chance of identifier conflict is
+lessened.</p>
+<p>All that remains is to introduce the functions by which these various
+operations are performed.</p>
+<h2 id="22-package-system-overview">2.2. Package System Overview</h2>
+<p>The functions which make up the Package System are:</p>
+<ul>
+<li><code>PACKAGE</code>.  This indicates the start of a package of functions.</li>
+<li><code>ENDPACKAGE</code>.  This indicates the end of the package of functions.</li>
+<li><code>ENTRY</code>.  This indicates an <code>ATOM</code> which is to be made available outside
+the definition of this package of functions.  All other <code>ATOM</code>s will not
+be directly available outside the package.</li>
+<li><code>USE</code>.  This indicates a reference by name to another package of
+functions.</li>
+<li><code>USE-DATUM</code>.  This indicates a reference by name to a data set.</li>
+<li><code>DROP</code> and <code>L-UNUSE</code>.  These undo the effects of <code>USE</code> and <code>USE-DATUM</code>.</li>
+</ul>
+<p>These functions are themselves part of a package named &quot;PKG&quot;, which is
+preloaded into MDL.</p>
+<h3 id="221-sample-package">2.2.1. Sample PACKAGE</h3>
+<p>A sample MDL <code>PACKAGE</code> is given with comments in order to demonstrate the
+usage of these functions.</p>
+<pre><code>&lt;PACKAGE &quot;HOUR-STRING&quot;&gt;
+&quot;PACKAGE begins the package called HOUR-STRING.&quot;
+&lt;ENTRY TIME-STRING&gt;
+;&quot;The atom TIME-STRING is an entry to this package;
+  it may be referenced by other packages by
+  USEing HOUR-STRING.&quot;
+&lt;USE &quot;DATIME&quot;&gt;
+&quot;Indicate that the package DATIME is
+  used within the current package.&quot;
+&lt;DEFINE TIME-STRING ()
+  &lt;STRING &lt;UNPARSE &lt;HOURS&gt;&gt; &quot; o'clock&quot;&gt;&gt;
+;&quot;Define this little function which returns a string
+  telling the last hour in a strange format.&quot;
+&lt;DEFINE HOURS () &lt;1 &lt;RTIME&gt;&gt;&gt;
+;&quot;Define an internal function which is available
+  only within the HOUR-STRING package, since its
+  name is not in any ENTRY statement.
+  Note that this function refers to RTIME,
+  which is an ENTRY in the DATIME package.&quot;
+&lt;ENDPACKAGE&gt;
+;&quot;The end of this little demonstration package.&quot;
+</code></pre>
+<p>The same package, typed at pymdl's listener with its entry renamed (the
+reason is in the box below), and what each step answers:</p>
+<pre><code class="language-mdl">&lt;PACKAGE &quot;HOUR-STRING&quot;&gt;                                        ⇒ HOUR-STRING!-PACKAGE
+&lt;ENTRY HOUR-TEXT&gt;                                              ⇒ HOUR-TEXT!-HOUR-STRING
+&lt;USE &quot;DATIME&quot;&gt;
+&lt;DEFINE HOUR-TEXT () &lt;STRING &lt;UNPARSE &lt;HOURS&gt;&gt; &quot; o'clock&quot;&gt;&gt;    ⇒ HOUR-TEXT!-HOUR-STRING
+&lt;DEFINE HOURS () &lt;1 &lt;RTIME&gt;&gt;&gt;                                  ⇒ HOURS!-IHOUR-STRING
+&lt;ENDPACKAGE&gt;                                                   ⇒ T
+&lt;LENGTH .OBLIST&gt;                                               ⇒ 4
+&lt;USE &quot;HOUR-STRING&quot;&gt;
+&lt;TYPE &lt;HOUR-TEXT&gt;&gt;                                             ⇒ STRING
+&lt;GET &lt;OBLIST? HOUR-TEXT&gt; OBLIST&gt;                               ⇒ HOUR-STRING!-PACKAGE
+&lt;GET &lt;OBLIST? HOURS!-IHOUR-STRING!-HOUR-STRING!-PACKAGE&gt; OBLIST&gt; ⇒ IHOUR-STRING!-HOUR-STRING
+&lt;LENGTH &lt;GET HOUR-STRING!-PACKAGE OBLIST&gt;&gt;                     ⇒ 19
+&lt;LENGTH &lt;GET IHOUR-STRING!-HOUR-STRING!-PACKAGE OBLIST&gt;&gt;       ⇒ 23
+&lt;L-UNUSE &quot;HOUR-STRING&quot;&gt;                                        ⇒ &quot;PACKAGE REMOVED&quot;
+</code></pre>
+<p>Inside the package, <code>DEFINE</code> answers the atom with the trailer the path
+gives it: the entry on the <code>HOUR-STRING</code> oblist, the internal function on
+<code>IHOUR-STRING</code>.  After <code>ENDPACKAGE</code> the path is back to the four oblists a
+session starts with (chapter 27), and only a <code>USE</code> puts <code>HOUR-STRING</code>'s
+entries within reach; <code>HOURS</code> is reachable only by its full trailer.  The
+two oblists are 19 and 23 buckets, the defaults of 2.3.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The manual's sample cannot be typed in as it
+stands, here or on an era system with the library loaded, because its
+entry name is taken.  <code>TIME-STRING</code> is an entry of <code>TIMFCN</code>, the era's
+time-formatting package (vendored from the 1983 tape, chapter 30), and a
+bare <code>&lt;TIME-STRING&gt;</code> at the listener does not reach <code>HOUR-STRING</code>'s at
+all: the dynamic loader of chapter 30 finds <code>TIMFCN</code>'s entry in the
+library, <code>USE</code>s <code>TIMFCN</code>, and the call lands there -- with
+<code>TOO-FEW-ARGUMENTS-SUPPLIED</code>, since <code>TIMFCN</code>'s takes a time.  That is
+exactly the conflict of 2.3.7, and 2.3.7's remedy, the full trailer,
+resolves it.  The example above renames the entry instead.</p>
+</blockquote>
+<h2 id="23-package">2.3. PACKAGE</h2>
+<p>This function delimits the beginning of a package of functions.  It takes
+one required argument, a <code>STRING</code>, which is the name of the package.  This
+<code>STRING</code> uniquely identifies the package within a library of packages (see
+section 4).</p>
+<p>In a <code>PACKAGE</code> those <code>ATOM</code>s which are specified as entries live in a
+separate <code>OBLIST</code> of their own, called the entry <code>OBLIST</code>.  The <code>ATOM</code> naming
+this <code>OBLIST</code> is on the <code>PACKAGE</code> <code>OBLIST</code> and has the same name as the
+<code>PACKAGE</code> itself.  Thus, an entry 'X' of a <code>PACKAGE</code> 'Y' would have as its
+'full-trailer' name: <code>X!-Y!-PACKAGE!-</code>.</p>
+<p><code>PACKAGE</code> blocks (sets up) the current <code>OBLIST</code> path so that the <code>ATOM</code>s
+which are internal to the <code>PACKAGE</code> fall into an <code>OBLIST</code> which is not
+otherwise used.  The <code>ATOM</code> naming this <code>OBLIST</code> is on the entry <code>OBLIST</code> of
+the <code>PACKAGE</code>, and is by default given a name created by putting the
+character 'I' at the beginning of the <code>PACKAGE</code>'s name.  An internal <code>ATOM</code>
+'Z' in the <code>PACKAGE</code> 'Y' previously mentioned would have as its
+'full-trailer' name: <code>Z!-IY!-Y!-PACKAGE!-</code>.</p>
+<p><code>PACKAGE</code> also keeps track of the fact that the particular <code>PACKAGE</code> named
+has been defined in this MDL process, by putting its name on the <code>PACKAGE</code>
+<code>OBLIST</code>.</p>
+<pre><code>&lt;PACKAGE name:string
+         iname:string
+         size:fix
+         isize:fix&gt;
+</code></pre>
+<p><code>PACKAGE</code> takes three optional arguments in addition to the required one
+(the optional arguments are ignored if name is already a <code>PACKAGE</code>):</p>
+<p>iname is the name of the internal <code>OBLIST</code> of the <code>PACKAGE</code>; by default it
+is the name of the <code>PACKAGE</code> with the letter 'I' prefixed.</p>
+<p>size is the number of buckets in the entry <code>OBLIST</code>; by default 19.</p>
+<p>isize is the number of buckets in the internal <code>OBLIST</code>; by default 23.</p>
+<p>In addition to <code>PACKAGE</code>, there exists the obsolete function <code>RPACKAGE</code>,
+documented here only because some programs still use it.  The difference
+between them is that the entry <code>OBLIST</code> for an <code>RPACKAGE</code> is the <code>ROOT</code>
+<code>OBLIST</code>.  The implication of inserting an entry into the <code>ROOT</code> is that this
+requires that the name of the entry be unique over all <code>PACKAGE</code>s, because
+the entry is, in effect, being promoted to the status of a <code>SUBR</code>.  It is (in
+rare cases) useful to do this, but the correct way is with the function
+<code>RENTRY</code> (see section 2.3.1).</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The era's own sources use the second argument: the
+assembler is <code>&lt;PACKAGE &quot;CODING&quot; &quot;IC&quot;&gt;</code>, so its internal oblist is <code>IC</code>
+and an assembler-private name is <code>X!-IC!-CODING!-PACKAGE</code> (chapter 35).
+The library's <code>PACKAGE</code> (<code>npck.26</code>) also consults <code>TRANSLATE?</code> first, the
+renaming table of chapter 30, so a package loaded under a translated name
+is defined under it.</p>
+</blockquote>
+<h3 id="231-entry">2.3.1. ENTRY</h3>
+<p>The <code>ENTRY</code> function applied to one or more <code>ATOM</code>s declares that these
+<code>ATOM</code>s are to be put into the <code>OBLIST</code> reserved for entries in this
+particular <code>PACKAGE</code>.  Only <code>ATOM</code>s declared in this way will be accessible
+(in the normal course of events) to functions outside this <code>PACKAGE</code>.</p>
+<p>It is possible to place some entries of a <code>PACKAGE</code> on the <code>ROOT</code> <code>OBLIST</code>
+using the function <code>RENTRY</code>.  It is recommended that instead of using
+<code>RPACKAGE</code> in those rare cases where entries must go on the <code>ROOT</code>, <code>RENTRY</code>
+be used instead.</p>
+<p>All <code>ENTRY</code> statements should appear immediately after the <code>PACKAGE</code> or
+<code>RPACKAGE</code> statement.  Note: never put a <code>USE</code> statement before the <code>ENTRY</code>
+statements; if you do, you may get the <code>ERROR</code> message
+<code>ALREADY-USED-ELSEWHERE</code>, meaning that the name of an entry is conflicting
+with an <code>ENTRY</code> in one of the <code>PACKAGE</code>s you <code>USE</code>d.  <code>ENTRY</code> will also give
+an <code>ERROR</code> if it is used outside the body of a <code>PACKAGE</code>.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  <code>ALREADY-USED-ELSEWHERE</code> is also what a <code>ROOT</code>
+atom that already has a value earns a package trying to <code>ENTRY</code> the same
+name, and pymdl met it from the other side.  A pymdl built-in that the era
+did not have on <code>ROOT</code> -- <code>GET-NAME</code>, <code>&amp;</code>, <code>&amp;1</code>, and the library names
+<code>PURE?</code> and its kin -- made the era package that defines the same name
+fail at its <code>ENTRY</code>; the loader clears such placeholders before loading
+the package that owns the name (<code>FR&amp;</code> supplies the real <code>&amp;</code>), and a sweep
+of pymdl's 426 default globals against a bare MDL 55 found 76 the era's
+<code>ROOT</code> does not hold at all (chapter 37).  The other direction bit too: a
+boot <code>SETG</code> had left a global assigned with its atom interned on <em>no</em>
+oblist, which MDL cannot express and <code>npck</code>'s <code>DO-ENTRY</code> reads as
+&quot;interned somewhere else&quot;; <code>&lt;USE &quot;PP&quot;&gt;</code> stopped on <code>ENTRY NULL</code>.  Every
+<code>ROOT</code> global's atom is interned on <code>ROOT</code> now, as MDL 55's are
+(<code>&lt;GET &lt;OBLIST? INCHAN&gt; OBLIST&gt;</code> is <code>ROOT</code> there, and for all of them).</p>
+</blockquote>
+<h3 id="232-use">2.3.2. USE</h3>
+<p>This function takes as arguments one or more <code>STRING</code>s which are the names
+(as given to <code>PACKAGE</code>) of other <code>PACKAGE</code>s.  <code>EXTERNAL</code> is a synonym of
+<code>USE</code>.  <code>USE</code> causes the entry <code>OBLIST</code>s of the <code>PACKAGE</code>s named to be
+spliced into the current <code>OBLIST</code> path.  Thus, references to entries of
+those <code>PACKAGE</code>s may be made after the <code>USE</code>, until the next <code>ENDPACKAGE</code>
+(or the next <code>DROP</code> or <code>L-UNUSE</code> if <code>USE</code> is being invoked outside a
+<code>PACKAGE</code> to load a file).</p>
+<p><code>USE</code> is consequently the mechanism for sharing code.  If the <code>PACKAGE</code>
+being used is already loaded, its entries are made available; if not, the
+<code>PACKAGE</code> is loaded first (see section 4.1 for details on how this is
+accomplished).</p>
+<h3 id="233-use-datum">2.3.3. USE-DATUM</h3>
+<p><code>USE-DATUM</code> requires one <code>STRING</code> argument, the name of a data set.  If the
+data set is not loaded, <code>USE-DATUM</code> loads it and creates an <code>ATOM</code> of the
+same name, on the <code>USE-DATUM</code> <code>OBLIST</code>, whose <code>GVAL</code> is the data set.
+<code>USE-DATUM</code> always <code>EVAL</code>s to the data set named, regardless of whether it
+had to be loaded or not.</p>
+<h3 id="234-drop-and-l-unuse">2.3.4. DROP and L-UNUSE</h3>
+<p>These functions take the same arguments as <code>USE</code> and <code>USE-DATUM</code> and undo
+their effects.</p>
+<p><code>DROP</code> simply splices the named <code>PACKAGE</code>s out of the current <code>OBLIST</code> path.
+A <code>USE</code> of a <code>DROP</code>ped <code>PACKAGE</code> will not reload the <code>PACKAGE</code> but simply
+splice it back into the <code>OBLIST</code> path.</p>
+<p><code>L-UNUSE</code> splices the <code>PACKAGE</code> out and removes its name from the <code>PACKAGE</code>
+<code>OBLIST</code>, which will cause the entire <code>PACKAGE</code> to be reloaded if it is
+<code>USE</code>d again.  <code>L-UNUSE</code> of a data set will remove its <code>ATOM</code> from the
+<code>USE-DATUM</code> <code>OBLIST</code>.</p>
+<pre><code class="language-mdl">&lt;PACKAGE &quot;P1&quot;&gt;                        ⇒ P1!-PACKAGE
+&lt;ENTRY ONE&gt;                           ⇒ ONE!-P1
+&lt;SETG ONE 1&gt;                          ⇒ 1
+&lt;ENDPACKAGE&gt;                          ⇒ T
+&lt;USE &quot;P1&quot;&gt;
+&lt;LENGTH .OBLIST&gt;                      ⇒ 5
+,ONE                                  ⇒ 1
+&lt;DROP &quot;P1&quot;&gt;
+&lt;LENGTH .OBLIST&gt;                      ⇒ 4
+&lt;USE &quot;P1&quot;&gt;
+&lt;LENGTH .OBLIST&gt;                      ⇒ 5
+&lt;L-UNUSE &quot;P1&quot;&gt;                        ⇒ &quot;PACKAGE REMOVED&quot;
+&lt;LOOKUP &quot;P1&quot; &lt;GET PACKAGE OBLIST&gt;&gt;    ⇒ #FALSE ()
+</code></pre>
+<h3 id="235-endpackage">2.3.5. ENDPACKAGE</h3>
+<p>The <code>ENDPACKAGE</code> function of no arguments terminates the definition of the
+current <code>PACKAGE</code> and undoes the lexical blocking done by the <code>PACKAGE</code>
+function.  The <code>ENDPACKAGE</code> statement should be the last one in the file.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  An <code>FLOAD</code> that errors out of a file before its
+<code>ENDPACKAGE</code> leaves the file's <code>PACKAGE</code> blocking in place.  MDL 55 does
+the same -- measured with a file that leaks a <code>BLOCK</code> and a file that
+errors inside the <code>FLOAD</code>, the top-level path going from four oblists to
+three on both machines -- so it is not an engine fault, but it has
+consequences: the compiler image built here once ended thirteen oblists
+deep, and the assembler's <code>&lt;TITLE&gt;</code> instructions then resolved to a
+redefinition of <code>TITLE</code> read through the wrong path (34.7.2).  A file
+whose load failed has left the package open; <code>ENDPACKAGE</code> by hand closes
+it.</p>
+</blockquote>
+<h3 id="236-package-restrictions">2.3.6. PACKAGE Restrictions</h3>
+<p>There are some restrictions on what the user may do inside a <code>PACKAGE</code>.
+These are enforced by the Library System when the user attempts to submit a
+<code>PACKAGE</code> to a library.</p>
+<p>A <code>PACKAGE</code> should not <code>FLOAD</code> or <code>LOAD</code> any file to obtain parts of itself.
+All such environment setup should be done with <code>USE</code> and <code>USE-DATUM</code>.</p>
+<p>A <code>PACKAGE</code> may not reference any <code>ATOM</code> whose <code>OBLIST</code> path goes through the
+<code>INITIAL</code> <code>OBLIST</code>.  All of a <code>PACKAGE</code>'s non-entry <code>ATOM</code>s should fall
+naturally into the <code>PACKAGE</code>'s internal <code>OBLIST</code>.</p>
+<p>As mentioned before, the <code>RENTRY</code>s of a <code>PACKAGE</code> have the same <code>OBLIST</code>
+status as <code>SUBR</code>s, i.e., they must be unique among both all <code>SUBR</code>s and all
+<code>PACKAGE</code> entries.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The second restriction is enforced by the era's
+librarian exactly as stated, and it rejected an era file.  The <code>SQUOZE</code>
+package's source on the 1983 tape ends, after its <code>&lt;ENDPACKAGE&gt;</code>, in five
+control characters and the letters <code>COU</code> -- a tape artifact -- and <code>LUP</code>
+refused to add it: <code>ATOM, COU, GOES THROUGH INITIAL</code>.  The vendored copy
+stops at the <code>ENDPACKAGE</code> (chapter 38).  The era's own tools break the
+first restriction freely: the assembler <code>FLOAD</code>s its <code>ATOSQ</code> binary from
+inside <code>&lt;PACKAGE &quot;CODING&quot;&gt;</code>, and the compiler's modules <code>FLOAD</code> each
+other's binaries, because those files were never meant for a library.</p>
+</blockquote>
+<h3 id="237-entry-name-conflicts">2.3.7. ENTRY Name Conflicts</h3>
+<p>It is possible to have two or more <code>PACKAGE</code>s (not <code>RPACKAGE</code>s) which have
+entries (not <code>RENTRY</code>s) with the same <code>PNAME</code>.  If the user needs both
+<code>PACKAGE</code>s at the same time, he may <code>USE</code> them both and refer to the
+ambiguous entries by their 'full trailer' names.  All of the non-ambiguous
+entries in both <code>PACKAGE</code>s may still be referenced by <code>PNAME</code> only.</p>
+<h2 id="284-where-a-use-finds-a-package">28.4 Where a USE finds a package</h2>
+<p>The manual defers this to its library chapter (30 here), and on the era the
+answer was a disk: the <code>LIBMUD</code> library, then the directories on the search
+path.  pymdl keeps that order and adds the places its own tree puts
+packages, so that <code>USE</code> finds a package wherever this checkout has it:</p>
+<ol>
+<li>A package already defined in this process is spliced in and nothing is
+loaded.</li>
+<li><code>pymac</code> packages -- this machine's compiled code, the peers of era
+<code>FBIN</code>s (33.14) -- are preferred, as the era's <code>L-SECOND-NAMES</code> put
+<code>FBIN</code> before source: the compiled form when there is one.</li>
+<li>The library search path, <code>L-SEARCH-PATH</code>, in order, exactly as the era's
+<code>USE</code> walked it: a <code>STRING</code> element is a binary library database, read by
+the era's own <code>LIB</code> reader (<code>ENTRY-FIND</code>, <code>DEFER-FIND</code>); a <code>VECTOR</code>
+element is a source directory.  <code>LIBMUD;</code> and <code>PS:&lt;MDLLIB&gt;</code> on that path
+resolve first under the file root and then to the library
+<code>tools/build_mdllib.py</code> builds from the vendored sources (chapter 2).</li>
+<li>Only when the path yields nothing do the vendored substitutes serve: the
+MUDBUG tools by name, with the loads they depend on; then the source
+directories of the tree, <code>mudbug/</code> and <code>mprog/</code>, the era's own home for
+the small programs.</li>
+</ol>
+<p>A name that is not defined at all, referenced at the listener, goes through
+the dynamic loader of 30 (4.1.2): the current libraries are asked which
+package has an entry of that name, and it is <code>USE</code>d.  <code>L-NO-MAGIC</code> turns
+that off.</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-30 and 2026-09-09.</strong>  Two <code>OBLIST</code> facts the
+package system rests on, both once wrong here.  Two atoms sharing a
+<code>PNAME</code> on different oblists are different variables with different value
+cells -- <code>&lt;SET FOO 1&gt; &lt;SET FOO!-INTERRUPTS 2&gt;</code> leaves <code>.FOO</code> 1 and
+<code>.FOO!-INTERRUPTS</code> 2 -- and a <code>BLOCK</code> that hides <code>INITIAL</code> makes a bare
+name a <em>new</em> atom, so a <code>SET</code> inside it is <code>UNBOUND-VARIABLE</code> outside
+(chapter 18 has the five measurements).  And <code>REMOVE</code> takes the atom off
+its oblist for good: a bare read afterwards interns a fresh atom, and the
+removed one keeps its own values under no name.  That second fact is what
+lets the assembler <code>&lt;REMOVE &quot;TITLE&quot; &lt;ROOT&gt;&gt;</code> and redefine <code>TITLE</code> for its
+own use without touching the compiler's (35), and pymdl gave the removed
+atom back until the 9th of September.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

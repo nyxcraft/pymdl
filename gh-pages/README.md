@@ -1,0 +1,76 @@
+# Documentation site builder
+
+The pymdl documentation is the Markdown under [`docs/`](../docs/). This directory turns it
+into the static site published at <https://nyxcraft.github.io/pymdl/>.
+
+```
+site.json           site identity, the home page's content, and the list of books
+build_site.py       the builder: docs/ -> public/
+check_links.py      fails on any broken internal link or anchor in public/
+test_build_site.py  unit tests for the builder
+templates/          home (landing), doc (book page with a chapter rail), page (plain)
+assets/             stylesheet and logo
+public/             the built site, committed so it can be read without a build
+```
+
+## Build locally
+
+```sh
+python3 -m pip install -r gh-pages/requirements.txt
+python3 gh-pages/build_site.py
+python3 gh-pages/check_links.py gh-pages/public
+python3 -m http.server -d gh-pages/public 8000
+```
+
+`public/` is committed. The Pages workflow rebuilds from source and fails if the committed
+copy is stale, so after editing anything under `docs/`, `README.md` or `gh-pages/`, rebuild
+and commit `public/` with the change.
+
+## How a book is put together
+
+A book is an entry in `site.json`'s `docs` list:
+
+| key | |
+|---|---|
+| `slug` | the book's directory in the site: `book/`, `mdl/`, `mdl-environment/` |
+| `source` | the Markdown file that becomes the book's landing page |
+| `chapters` | a directory whose other `*.md` files are auto-rendered as chapters |
+| `skip` | filenames in that directory not to publish (working files) |
+| `assets` | non-Markdown files or directories to copy to `<slug>/` |
+| `summary` | the card text on the home page |
+| `featured` | whether the home page shows a card for it |
+| `template` | `doc` (with the chapter rail) or `page` (plain, full width) |
+
+A chapter's title is its first `# heading`. Order comes from a numeric filename prefix
+(`01-`, `02-`), then by name, so `appendix-a-subrs.md` follows `38-era-artifacts.md`. The
+prefix is dropped from the URL: `10-structured-objects.md` publishes as
+`book/10-structured-objects/`.
+
+Adding a chapter needs no change here: drop the `.md` file in the book's directory, rebuild,
+commit. Adding a book means one entry in `site.json`.
+
+## Links
+
+The Markdown is written to read correctly on GitHub, and the builder keeps it that way:
+
+- A relative `.md` link is resolved against the linking file's own directory and rewritten
+  to the target page's URL. Path-aware, so two `README.md` files do not collide.
+- A relative link to a repo file that is *not* a site page -- `tests/test_book_examples.py`
+  -- is rewritten to `<github_href>/blob/<blob_ref>/<path>`, so it still goes somewhere.
+- Heading anchors use **GitHub's** slug rule exactly: lowercase, punctuation removed rather
+  than hyphenated, each remaining space its own hyphen, duplicates numbered from `-1`. The
+  manuals' index pages carry about 900 hand-written anchor links that depend on it;
+  `test_build_site.py` pins the rule and `check_links.py` catches any that break.
+
+## The home page
+
+The landing page's hero, feature strip and diagram are content, so they live in `site.json`
+under `home` rather than in `templates/home.html`. The `body` of a feature and the `what` of
+a diagram node are inserted as HTML, so they may carry `<em>` and `<code>`; every other
+value is escaped.
+
+## Publishing
+
+`.github/workflows/pages.yml` runs the tests, builds, checks every link, verifies the
+committed `public/` matches, and deploys. It needs Settings -> Pages -> Source set to
+"GitHub Actions" once.

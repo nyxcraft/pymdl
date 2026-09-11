@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The MDL Programming Environment (Lebling, 1980) | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">The MDL Programming Environment (Lebling, 1980)</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Environment</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../01-overview/index.html">Chapter 1. Overview of the MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../02-package-system/index.html">Chapter 2. The Package System</a></li>
+<li><a class="chapter-nav__link" href="../03-program-writing-debugging/index.html">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a class="chapter-nav__link" href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
+<li><a class="chapter-nav__link" href="../05-compiler/index.html">Chapter 5. The Compiler</a></li>
+<li><a class="chapter-nav__link" href="../06-making-it-run-faster/index.html">Chapter 6. Making It Run Faster</a></li>
+<li><a class="chapter-nav__link" href="../07-assembler/index.html">Chapter 7. The Assembler</a></li>
+<li><a class="chapter-nav__link" href="../08-informational-aids/index.html">Chapter 8. Informational Aids</a></li>
+<li><a class="chapter-nav__link" href="../09-print-index/index.html">Printed Index</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">The MDL Programming Environment (Lebling, 1980)</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#how-these-files-came-to-be-and-how-to-change-them">How these files came to be, and how to change them</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#transcription-and-correction-conventions">Transcription and correction conventions</a></li>
+</ul></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="the-mdl-programming-environment-lebling-1980">The MDL Programming Environment (Lebling, 1980)</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">The MDL Programming Environment (Lebling, 1980)</p>
+        </header>
+        <div class="prose">
+<p>The <strong>second</strong> MDL manual -- the companion to <code>docs/mdl/</code> (<em>The MDL Programming Language</em>, Galley &amp; Pfister). It documents what the language manual omits and defers to &quot;Lebling (1979)&quot;: the package system (<code>PACKAGE</code>/<code>ENTRY</code>/<code>USE</code>/...), the <code>EDIT</code>or, pretty-printer (<code>PPRINT</code>/<code>PP</code>), <code>TRACE</code>, monitors, <code>CRITIC</code>, the library system (<code>USE-DEFER</code>/<code>USE-TOTAL</code>/<code>DBMAIN</code>), the compiler interface (<code>COMBAT</code>/<code>COMPILE</code>), and <code>GLUE</code>/<code>PDUMP</code>/<code>SUBRFY</code>.</p>
+<ul>
+<li>Start at <a href="../index.html"><code>index.md</code></a> for the chapter split.</li>
+<li><code>MDL_Programming_Environment.pdf</code> is the original scanned PDF (P. David Lebling, MIT LCS, May 1980; 142 pp).  It is the source of record.</li>
+</ul>
+<p>The PDF is authoritative whenever a word, form, or page layout looks suspect.</p>
+<h2 id="how-these-files-came-to-be-and-how-to-change-them">How these files came to be, and how to change them</h2>
+<p>The chapters began as a tesseract OCR pass over the PDF, cleaned by a
+generator script, and were then audited page by page against the scan (audit
+completed 2026-08-28).  <strong>Both the raw OCR layer and the generator have been
+retired</strong>, because the audit left the chapter files better than any rerun of
+that pipeline produced: regenerating wholesale was tried and reverted, since it
+discarded hand corrections it could not reproduce.</p>
+<p>So the chapter files here are now <strong>the text itself, edited by hand</strong>, not the
+output of anything.  That includes <code>index.md</code>, <code>09-print-index.md</code> and this
+README, all of which the retired script used to write.</p>
+<p>If a wholesale re-transcription is ever wanted, start from a <strong>fresh scan of the
+PDF</strong> with a current OCR engine.  Do not resurrect the old layer: it encoded one
+2026 tesseract run and a thousand lines of repairs specific to that run's
+mistakes, and nothing in it is worth carrying forward.  Both files remain in git
+history if a comparison is ever needed.</p>
+<h2 id="transcription-and-correction-conventions">Transcription and correction conventions</h2>
+<ul>
+<li><strong>OCR restoration is silent.</strong> Fixing what the scanner misread -- <code>Mnt.</code> to
+<code>MDL</code>, <code>tG</code> to <code>^G</code>, dropped punctuation -- restores the print and carries no
+annotation.  The per-chapter <code>.orig</code> intermediates were removed once the
+cleaning was verified against the page images (two mis-restorations found and
+fixed in that pass: ch05 had flattened the print's &quot;you must <code>^G</code> the
+compilation&quot; into &quot;run&quot;, and ch06 had turned &quot;a creator of TEMPLATEs&quot; into &quot;a
+generator&quot;).</li>
+<li><strong>Content corrections are visible.</strong> Anywhere the text is changed to say
+something the PRINT does not say -- correcting the manual's own error,
+noting a divergence -- mark it inline as <s>original text</s> followed by the
+correction, or add a separate note box explaining what was changed and why.
+<code>09-print-index.md</code> is the one wholesale reconstruction, and it says so in
+its own header.</li>
+<li><strong>The title page</strong> in <code>00-front-matter.md</code> is page 1 of the scan, laid out to
+match the companion volume in <code>docs/mdl/</code>.  A note on the page records that.</li>
+</ul>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

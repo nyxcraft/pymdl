@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The MDL Programming Language manual (vendored) | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">The MDL Programming Language manual (vendored)</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">The MDL Programming Language manual (vendored)</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#subr-coverage-vs-appendix-2-re-measured-2026-06-30">SUBR coverage vs Appendix 2 (re-measured 2026-06-30)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#correctness-audit-manuals-worked-examples">Correctness audit (manual&#x27;s worked examples)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#whats-deliberately-different">What&#x27;s deliberately different</a></li>
+</ul></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="the-mdl-programming-language-manual-vendored">The MDL Programming Language manual (vendored)</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">The MDL Programming Language manual (vendored)</p>
+        </header>
+        <div class="prose">
+<p>The authoritative MDL/MUDDLE language reference — <em>The MDL Programming Language</em>
+by S.W. Galley and Greg Pfister (MIT LCS, 1979) — converted to Markdown.</p>
+<ul>
+<li><strong>Source:</strong> https://github.com/taradinoc/mdl-docs (vendored 2026-06-27)</li>
+<li>24 chapters + 9 appendices (<code>00-front-matter.md</code> … <code>appendix-9-*.md</code>); start
+at <a href="../index.html"><code>index.md</code></a>.</li>
+</ul>
+<p><strong>One local addition.</strong>  <code>00-front-matter.md</code> opens with a title page that is
+<em>not</em> part of the upstream transcription, which begins at the abstract.  It is a
+reconstruction, marked as such in a note on the page itself, assembled only from
+bibliographic facts the transcription already carries: title, authors,
+institution, date, the releases described, and the sponsor and distribution
+statements.  Nothing else in this directory has been changed; on a re-vendor,
+re-apply that block and drop nothing else.</p>
+<p>We use it as the spec to check pymdl's fidelity against. Most useful files:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>appendix-2-predefined-subroutines.md</code></td>
+<td>the full SUBR/FSUBR catalogue (coverage below)</td>
+</tr>
+<tr>
+<td><code>appendix-3-predefined-types.md</code></td>
+<td>the complete primitive/built-in TYPE list</td>
+</tr>
+<tr>
+<td><code>06-data-types.md</code>, <code>07-structured-objects.md</code></td>
+<td>type system, REST/BACK/TOP views</td>
+</tr>
+<tr>
+<td><code>08-truth.md</code></td>
+<td>FALSE vs everything-else semantics</td>
+</tr>
+<tr>
+<td><code>14-data-type-declarations.md</code></td>
+<td><code>#DECL</code> grammar (our <code>decl.py</code>)</td>
+</tr>
+<tr>
+<td><code>17-macro-operations.md</code></td>
+<td><code>DEFMAC</code>/macro expansion</td>
+</tr>
+<tr>
+<td><code>21-interrupts.md</code>, <code>22-storage-management.md</code></td>
+<td>interrupts (implemented), GC (stubbed)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="subr-coverage-vs-appendix-2-re-measured-2026-06-30">SUBR coverage vs Appendix 2 (re-measured 2026-06-30)</h2>
+<p><strong>273 / 275 catalogued F/SUBRs implemented (~99%).</strong> The only two missing are
+<code>PCODE</code> (the pure-code-vector builder) and <code>REP</code> (the <code>LISTEN</code>-loop function); both
+are facilities pymdl models differently rather than omits (see below).</p>
+<p>The full manual — chapters 1–24 and all nine appendices — has since been audited
+chapter by chapter. No witnessed difference remains open. The divergences that
+are accepted rather than closed are documented where each lives -- <code>matxgp.mud</code>
+for MAT's XGP switches, <code>test_mudbug.py</code> for SUBRFY's surviving source,
+<code>test_its_call.py</code> for <code>.CALL LOAD</code>, <code>builtins2.py</code> for a SAVE taken under
+opaque code -- because a tracker listing only closed and accepted items is a
+tracker with nothing to track.</p>
+<h2 id="correctness-audit-manuals-worked-examples">Correctness audit (manual's worked examples)</h2>
+<p><code>tests/test_manual_examples.py</code> runs the manual's own <code>&lt;form&gt;$</code> ⇒ result pairs
+verbatim (chapters 4, 7, 8, 13). All pass. This caught <strong>real association bugs</strong>
+now fixed: <code>PUT</code>/<code>GET</code> did not fall back to <code>PUTPROP</code>/<code>GETPROP</code> when the
+indicator wasn't a <code>FIX</code>/<code>OFFSET</code> (they errored), and <code>PUTPROP</code> returned the
+value instead of the <em>item</em> (ch.13).</p>
+<p><strong>Known gap (xfail):</strong> <code>&lt;==? .A (!.A)&gt;</code> ⇒ <code>T</code> in the manual (ch.8) — a <code>SEGMENT</code>
+in Direct Representation of a <code>LIST</code> is non-copying, so the rebuilt list shares
+storage. pymdl copies, so it returns <code>#FALSE ()</code>. Subtle representation detail,
+not exercised by Zork.</p>
+<h2 id="whats-deliberately-different">What's deliberately different</h2>
+<p>These are modelled differently rather than implemented identically, because they
+don't map onto a pure-Python host:</p>
+<ul>
+<li><strong>Compiled code / RSUBRs (ch.19):</strong> <code>RSUBR</code>/<code>RSUBR-ENTRY</code> construct and <code>CHTYPE</code>
+but don't execute PDP-10 machine code; where the game needs a compiled routine it
+is supplied as a Python substitute. No <code>PCODE</code> code generation, fixups, or linking.</li>
+<li><strong>Garbage collection (ch.22):</strong> pymdl rides on Python's GC, so <code>GC</code>/<code>BLOAT</code>/
+<code>BLOAT-STAT</code>/<code>PURIFY</code> are stubs and <code>SUBSTITUTE</code> is a no-op.</li>
+<li><strong>Internal storage model (appendix 1):</strong> Python objects, not 36-bit TYPE/value
+pairs, dope words, byte pointers, or control-stack frames; <code>TUPLE</code> shares <code>VECTOR</code>
+storage.</li>
+<li><strong>Interactive <code>LISTEN</code> loop (ch.16):</strong> no <code>REP</code>/<code>L-INS</code>/<code>L-OUTS</code>/<code>LAST-OUT</code>
+(the host is batch / line-buffered).</li>
+<li><strong>Error names (appendix 4):</strong> all 152 error atoms are interned (so <code>NAME!-ERRORS</code>
+references resolve), but errors signal with ad-hoc message strings rather than the
+canonical <code>NAME!-ERRORS</code> atoms.</li>
+</ul>
+<p>Everything else is implemented, including the areas earlier versions of this note
+listed as missing: coroutines (<code>PROCESS</code>/<code>RESUME</code>/<code>RESUMER</code>/<code>MAIN</code>/<code>ME</code>/<code>STATE</code>/
+<code>SUICIDE</code>/<code>1STEP</code>), the interrupt system (<code>EVENT</code>/<code>HANDLER</code>/<code>ON</code>/<code>OFF</code>/<code>INT-LEVEL</code>/
+<code>DISMISS</code> and READ/WRITE monitors), IPC (<code>SEND</code>/<code>SEND-WAIT</code>/<code>IPC-ON</code>/<code>IPC-OFF</code> over
+Unix-domain sockets), locatives (<code>LLOC</code>/<code>GLOC</code>/<code>AT</code>/<code>IN</code>/<code>SETLOC</code>/<code>LOCATIVE?</code>),
+<code>FREEZE</code>/<code>GROW</code>, the transcendental math SUBRs (<code>SIN</code>/<code>COS</code>/<code>ATAN</code>/<code>SQRT</code>/<code>EXP</code>/<code>LOG</code>),
+and file/decl I/O (<code>READ</code>/<code>READB</code>/<code>PRINTB</code>/<code>LISTEN</code>/<code>LOAD</code>/<code>FLOAD</code>/<code>GET-DECL</code>/
+<code>PUT-DECL</code>/<code>DECL-CHECK</code>/<code>SORT</code>/<code>REMOVE</code>/<code>CLOSURE</code>).</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 2. The Package System | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 2. The Package System</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Environment</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../01-overview/index.html">Chapter 1. Overview of the MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 2. The Package System</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#21-the-theory-of-lexical-blocking-in-mdl">2.1. The Theory of Lexical Blocking in MDL</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#22-package-system-overview">2.2. Package System Overview</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#221-sample-package">2.2.1. Sample PACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#23-package">2.3. PACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#231-entry">2.3.1. ENTRY</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#232-use">2.3.2. USE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#233-use-datum">2.3.3. USE-DATUM</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#234-drop-and-l-unuse">2.3.4. DROP and L-UNUSE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#235-endpackage">2.3.5. ENDPACKAGE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#236-package-restrictions">2.3.6. PACKAGE Restrictions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#237-entry-name-conflicts">2.3.7. ENTRY Name Conflicts</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../03-program-writing-debugging/index.html">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a class="chapter-nav__link" href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
+<li><a class="chapter-nav__link" href="../05-compiler/index.html">Chapter 5. The Compiler</a></li>
+<li><a class="chapter-nav__link" href="../06-making-it-run-faster/index.html">Chapter 6. Making It Run Faster</a></li>
+<li><a class="chapter-nav__link" href="../07-assembler/index.html">Chapter 7. The Assembler</a></li>
+<li><a class="chapter-nav__link" href="../08-informational-aids/index.html">Chapter 8. Informational Aids</a></li>
+<li><a class="chapter-nav__link" href="../09-print-index/index.html">Printed Index</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Environment (Lebling, 1980)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-2-the-package-system">Chapter 2. The Package System</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 2. The Package System</p>
+        </header>
+        <div class="prose">
+<p>The portion of the MDL environment which provides a uniform facility for lexical blocking is known as the
+Package System. In one sense it is the most basic part of the environment, since it enables many programmers
+to use each other's code without identifier conflicts.</p>
+<p>In addition, the Package System is interfaced to a library facility (see section 4) by which MDL code may
+be stored and later loaded as needed.</p>
+<p>The Package System is so basic to use of the MDL environment that (with a few exceptions) every
+subsystem or family of MDL functions described in this document is a 'package'.</p>
+<h2 id="21-the-theory-of-lexical-blocking-in-mdl">2.1. The Theory of Lexical Blocking in MDL</h2>
+<p>Lexical blocking is implemented in MDL by means of OBLISTs and LISTs of OBLISTs. Changes of
+lexical context are performed using the SUBRs BLOCK and ENDBLOCK. The Package System provides a
+high-level interface to these low-level constructs.</p>
+<p>The primary goal of a lexical blocking scheme is the prevention of identifier conflicts. Specifically, when
+your program references the variable X, it should be your X and not that of some other program. At the same
+time, it should not be necessary for a programmer to search every program previously written to verify that an
+identifier he wishes to use is not already 'taken'.</p>
+<p>It should be clear that the simplest solution, a single OBLIST, will not satisfy either of these goals. With
+only one OBLIST there would necessarily be identifier conflicts, necessitating exhaustive searching for unique
+identifiers.</p>
+<p>Obviously, programmers could put their program's identifiers on an OBLIST unique to that program.
+Unfortunately, such a solution addresses only half the problem. What happens when some other programmer
+wishes to use some of this code? He could insert the unique OBLIST for that program into the OBLIST path
+for his program; but the moment that is done he gets all the identifiers for that program, including local
+variables, internal data structures, and so on.</p>
+<p>Consequently, we move to a situation where each program uses two OBLISTs: one for the identifiers that
+are local to the program, and one for the identifiers that are to be used by other programs. In the Package
+System, these are known as the 'internal' OBLIST and the 'entry' OBLIST.</p>
+<p>Most of the identifiers in a program are local to it, and want to be placed on the internal OBLIST.</p>
+<p>Therefore, in terms of an argument to the BLOCK SUBR, when a program is being loaded into MDL, the
+OBLIST path wants to be:</p>
+<pre><code>( internal-OBLIST
+  entry-OBLIST
+  &lt;ROOT&gt; )
+</code></pre>
+<p>With this OBLIST path, most ATOMs (identifiers) will be on the internal OBLIST (as READ puts unknown
+identifiers on &lt;1 .OBLIST&gt;), but the ATOMs for the entries and the ATOMs for the usual SUBRs will be
+available.</p>
+<p>The only issue yet to be addressed is that of using an entry of a different program in your program. This is
+accomplished by adding the entry OBLISTs of any such programs to the path after ROOT:</p>
+<pre><code>( internal-OBLIST
+  entry-OBLIST
+  &lt;ROOT&gt;
+  other-program-entry-OBLIST
+  yet-another-program-entry-OBLIST )
+</code></pre>
+<p>As only the entry OBLIST, and not the internal OBLIST, of the program being used is added to the path,
+the chance of identifier conflict is lessened.</p>
+<p>All that remains is to introduce the functions by which these various operations are performed.</p>
+<h2 id="22-package-system-overview">2.2. Package System Overview</h2>
+<p>The functions which make up the Package System are:</p>
+<ul>
+<li>
+<p>PACKAGE. This indicates the start of a package of functions.</p>
+</li>
+<li>
+<p>ENDPACKAGE. This indicates the end of the package of functions.</p>
+</li>
+<li>
+<p>ENTRY. This indicates an ATOM which is to be made available outside the definition of this
+package of functions. All other ATOMs will not be directly available outside the package.</p>
+</li>
+<li>
+<p>USE. This indicates a reference by name to another package of functions.</p>
+</li>
+<li>
+<p>USE-DATUM. This indicates a reference by name to a data set.</p>
+</li>
+<li>
+<p>DROP and L-UNUSE. These undo the effects of USE and USE-DATUM.</p>
+</li>
+</ul>
+<p>These functions are themselves part of a package named &quot;PKG&quot;, which is preloaded into MDL.</p>
+<h3 id="221-sample-package">2.2.1. Sample PACKAGE</h3>
+<p>A sample MDL PACKAGE is given with comments in order to demonstrate the usage of these functions.</p>
+<pre><code>&lt;PACKAGE &quot;HOUR-STRING&quot;&gt;
+&quot;PACKAGE begins the package called HOUR-STRING.&quot;
+&lt;ENTRY TIME-STRING&gt;
+;&quot;The atom TIME-STRING is an entry to this package;
+</code></pre>
+<p>it may be referenced by other packages by
+USEing HOUR-STRING.&quot;
+&lt;USE &quot;DATIME&quot;&gt;
+&quot;Indicate that the package DATIME is
+used within the current package.&quot;
+&lt;DEFINE TIME-STRING ()
+&lt;STRING &lt;UNPARSE <HOURS>&gt; &quot; o'clock&quot;&gt;&gt;
+;&quot;Define this little function which returns a string
+telling the last hour in a strange format.&quot;
+&lt;DEFINE HOURS () &lt;1 <RTIME>&gt;&gt;
+;&quot;Define an internal function which is available
+only within the HOUR-STRING package, since its
+name is not in any ENTRY statement.
+Note that this function refers to RTIME,
+which is an ENTRY in the DATIME package.&quot;
+<ENDPACKAGE>
+;&quot;The end of this little demonstration package.&quot;</p>
+<h2 id="23-package">2.3. PACKAGE</h2>
+<p>This function delimits the beginning of a package of functions. It takes one required argument, a STRING,
+which is the name of the package. This STRING uniquely identifies the package within a library of packages
+(see section 4).</p>
+<p>In a PACKAGE those ATOMs which are specified as entries live in a separate OBLIST of their own, called
+the entry OBLIST. The ATOM naming this OBLIST is on the PACKAGE OBLIST and has the same name as
+the PACKAGE itself. Thus, an entry 'X' of a PACKAGE 'Y' would have as its 'full-trailer' name:
+X!-Y!-PACKAGE!- .</p>
+<p>PACKAGE blocks (sets up) the current OBLIST path so that the ATOMs which are internal to the PACKAGE
+fall into an OBLIST which is not otherwise used. The ATOM naming this OBLIST is on the entry OBLIST of
+the PACKAGE, and is by default given a name created by putting the character 'I' at the beginning of the
+PACKAGE's name. An internal ATOM 'Z' in the PACKAGE 'Y' previously mentioned would have as its
+'full-trailer' name: Z!-IY!-Y!-PACKAGE!- .</p>
+<p>PACKAGE also keeps track of the fact that the particular PACKAGE named has been defined in this MDL
+process, by putting its name on the PACKAGE OBLIST.</p>
+<pre><code>&lt;PACKAGE name:string
+         iname:string
+         size:fix
+         isize:fix&gt;
+</code></pre>
+<p>PACKAGE takes three optional arguments in addition to the required one (the optional arguments are
+ignored if name is already a PACKAGE):</p>
+<p>iname is the name of the internal OBLIST of the PACKAGE; by default it is the name of the PACKAGE with
+the letter 'I' prefixed.</p>
+<p>size is the number of buckets in the entry OBLIST; by default 19.</p>
+<p>isize is the number of buckets in the internal OBLIST; by default 23.</p>
+<p>In addition to PACKAGE, there exists the obsolete function RPACKAGE, documented here only because
+some programs still use it. The difference between them is that the entry OBLIST for an RPACKAGE is the
+ROOT OBLIST. The implication of inserting an entry into the ROOT is that this requires that the name of the
+entry be unique over all PACKAGEs, because the entry is, in effect, being promoted to the status of a SUBR. It
+is (in rare cases) useful to do this, but the correct way is with the function RENTRY (see section 2.3.1).</p>
+<h3 id="231-entry">2.3.1. ENTRY</h3>
+<p>The ENTRY function applied to one or more ATOMs declares that these ATOMs are to be put into the
+OBLIST reserved for entries in this particular PACKAGE. Only ATOMs declared in this way will be accessible
+(in the normal course of events) to functions outside this PACKAGE.</p>
+<p>It is possible to place some entries of a PACKAGE on the ROOT OBLIST using the function RENTRY. It is
+recommended that instead of using RPACKAGE in those rare cases where entries must go on the ROOT,
+RENTRY be used instead.</p>
+<p>All ENTRY statements should appear immediately after the PACKAGE or RPACKAGE statement. Note:
+never put a USE statement before the ENTRY statements; if you do, you may get the ERROR message
+ALREADY-USED-ELSEWHERE, meaning that the name of an entry is conflicting with an ENTRY in one of the
+PACKAGEs you USEd. ENTRY will also give an ERROR if it is used outside the body of a PACKAGE.</p>
+<h3 id="232-use">2.3.2. USE</h3>
+<p>This function takes as arguments one or more STRINGs which are the names (as given to PACKAGE) of
+other PACKAGEs. EXTERNAL is a synonym of USE. USE causes the entry OBLISTs of the PACKAGEs named
+to be spliced into the current OBLIST path. Thus, references to entries of those PACKAGEs may be made
+after the USE, until the next ENDPACKAGE (or the next DROP or L-UNUSE if USE is being invoked outside a
+PACKAGE to load a file).</p>
+<p>USE is consequently the mechanism for sharing code. If the PACKAGE being used is already loaded, its
+entries are made available; if not, the PACKAGE is loaded first (see section 4.1 for details on how this is
+accomplished).</p>
+<h3 id="233-use-datum">2.3.3. USE-DATUM</h3>
+<p>USE-DATUM requires one STRING argument, the name of a data set. If the data set is not loaded,
+USE-DATUM loads it and creates an ATOM of the same name, on the USE-DATUM OBLIST, whose GVAL is the
+data set. USE-DATUM always EVALs to the data set named, regardless of whether it had to be loaded or not.</p>
+<h3 id="234-drop-and-l-unuse">2.3.4. DROP and L-UNUSE</h3>
+<p>These functions take the same arguments as USE and USE-DATUM and undo their effects.</p>
+<p>DROP simply splices the named PACKAGEs out of the current OBLIST path. A USE of a DROPped
+PACKAGE will not reload the PACKAGE but simply splice it back into the OBLIST path.</p>
+<p>L-UNUSE splices the PACKAGE out and removes its name from the PACKAGE OBLIST, which will cause
+the entire PACKAGE to be reloaded if it is USEd again. L-UNUSE of a data set will remove its ATOM from the
+USE-DATUM OBLIST.</p>
+<h3 id="235-endpackage">2.3.5. ENDPACKAGE</h3>
+<p>The ENDPACKAGE function of no arguments terminates the definition of the current PACKAGE and
+undoes the lexical blocking done by the PACKAGE function. The ENDPACKAGE statement should be the last
+one in the file.</p>
+<h3 id="236-package-restrictions">2.3.6. PACKAGE Restrictions</h3>
+<p>There are some restrictions on what the user may do inside a PACKAGE. These are enforced by the Library
+System when the user attempts to submit a PACKAGE to a library.</p>
+<p>A PACKAGE should not FLOAD or LOAD any file to obtain parts of itself. All such environment setup
+should be done with USE and USE-DATUM.</p>
+<p>A PACKAGE may not reference any ATOM whose OBLIST path goes through the INITIAL OBLIST. All
+of a PACKAGE's non-entry ATOMs should fall naturally into the PACKAGE's internal OBLIST.</p>
+<p>As mentioned before, the RENTRYs of a PACKAGE have the same OBLIST status as SUBRs, i.e., they must
+be unique among both all SUBRs and all PACKAGE entries.</p>
+<h3 id="237-entry-name-conflicts">2.3.7. ENTRY Name Conflicts</h3>
+<p>It is possible to have two or more PACKAGEs (not RPACKAGEs) which have entries (not RENTRYs) with the
+same PNAME. If the user needs both PACKAGEs at the same time, he may USE them both and refer to the
+ambiguous entries by their 'full trailer' names. All of the non-ambiguous entries in both PACKAGEs may still
+be referenced by PNAME only.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

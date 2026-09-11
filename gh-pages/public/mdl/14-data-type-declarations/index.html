@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 14. Data-type Declarations | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 14. Data-type Declarations</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 14. Data-type Declarations</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#141-patterns">14.1. Patterns</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#142-examples">14.2. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#143-the-decl-syntax">14.3. The DECL Syntax</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#144-good-decls">14.4. Good DECLs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#145-global-decls">14.5. Global DECLs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1451-gdecl-and-manifest">14.5.1. GDECL and MANIFEST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1452-manifest-and-unmanifest">14.5.2. MANIFEST? and UNMANIFEST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1453-gbound">14.5.3. GBOUND?</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#146-newtype-again">14.6. NEWTYPE (again)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#147-controlling-decl-checking">14.7. Controlling DECL Checking</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1471-decl-check">14.7.1. DECL-CHECK</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1472-special-check-and-special-mode">14.7.2. SPECIAL-CHECK and SPECIAL-MODE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1473-get-decl-and-put-decl">14.7.3. GET-DECL and PUT-DECL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1474-decl">14.7.4. DECL?</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#148-offset">14.8. OFFSET</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#149-the-rsubr-decl">14.9. The RSUBR DECL</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-14-data-type-declarations">Chapter 14. Data-type Declarations</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 14. Data-type Declarations</p>
+        </header>
+        <div class="prose">
+<p>In MDL, it is possible to declare the permissible range of &quot;types&quot;
+and/or structures that an <code>ATOM</code>'s values or a function's arguments or
+value may have. This is done using a special <code>TYPE</code>, the <code>DECL</code>
+(&quot;declaration&quot;). A <code>DECL</code> is of <code>PRIMTYPE</code> <code>LIST</code> but has a
+complicated internal structure. <code>DECL</code>s are used by the interpreter to
+find <code>TYPE</code> errors in function calling and by the compiler to generate
+more efficient code.</p>
+<p>There are two kinds of <code>DECL</code>s. The first kind of <code>DECL</code> is the most
+common. It is called the <code>ATOM</code> <code>DECL</code> and is used most commonly to
+specify the type/structure of the <code>LVAL</code>s of the <code>ATOM</code>s in the
+argument <code>LIST</code> of a <code>FUNCTION</code> or <em>aux</em> <code>LIST</code> of a <code>PROG</code> or
+<code>REPEAT</code>. This <code>DECL</code> has the form:</p>
+<pre><code>#DECL (atoms:list Pattern ...)
+</code></pre>
+<p>where the pairing of a <code>LIST</code> of <code>ATOM</code>s and a &quot;Pattern&quot; can be
+repeated indefinitely. This declares the <code>ATOM</code>s in a <em>list</em> to be of
+the type/structure specified in the following <em>Pattern</em>. The special
+<code>ATOM</code> <code>VALUE</code>, if it appears, declares the result of a <code>FUNCTION</code>
+call or <code>PROG</code> or <code>REPEAT</code> evaluation to satisfy the Pattern
+specified. An <code>ATOM</code> <code>DECL</code> is useful in only one place: immediately
+following the argument <code>LIST</code> of a <code>FUNCTION</code>, <code>PROG</code>, or <code>REPEAT</code>. It
+normally includes <code>ATOM</code>s in the argument <code>LIST</code> and <code>ATOM</code>s whose
+<code>LVAL</code>s are otherwise used in the Function body.</p>
+<p>The second kind of <code>DECL</code> is rarely seen by the casual MDL user,
+except in appendix 2. It is called the <code>RSUBR</code> <code>DECL</code>. It is used to
+specify the type/structure of the arguments and result of an <code>RSUBR</code>
+or <code>RSUBR-ENTRY</code> (chapter 19). It is of the following form:</p>
+<pre><code>#DECL (&quot;VALUE&quot; Pattern Pattern ...)
+</code></pre>
+<p>where the <code>STRING</code> <code>&quot;VALUE&quot;</code> precedes the specification of the
+type/structure of the value of the call to the <code>RSUBR</code>, and the
+remaining <em>Patterns</em> specify the arguments to the <code>RSUBR</code> in order.
+The full specification of the <code>RSUBR</code> <code>DECL</code> will be given in section
+14.9. The <code>RSUBR</code> <code>DECL</code> is useful in only one place: as an element of
+an <code>RSUBR</code> or <code>RSUBR-ENTRY</code>.</p>
+<h2 id="141-patterns">14.1. Patterns</h2>
+<p>The simplest possible Pattern is to say that a value is exactly some
+other object, by giving that object, <code>QUOTE</code>d. For example, to declare
+that a variable is a particular <code>ATOM</code>:</p>
+<pre><code>#DECL ((X) 'T)
+</code></pre>
+<p>declares that <code>.X</code> is always the <code>ATOM</code> <code>T</code>. When variables are
+<code>DECL</code>ed as &quot;being&quot; some other object in this way, the test used is
+<code>=?</code>, not <code>==?</code>. The distinction is usually not important, since
+<code>ATOM</code>s, which are most commonly used in this construction, are <code>==?</code>
+to each other is <code>=?</code> anyway.</p>
+<p>It is more common to want to specify that a value must be of a given
+<code>TYPE</code>. This is done with the simplest non-specific Pattern, a <code>TYPE</code>
+name. For example,</p>
+<pre><code>#DECL ((X) FIX (Y) FLOAT)
+</code></pre>
+<p>declares <code>.X</code> to be of <code>TYPE</code> <code>FIX</code>, and <code>.Y</code> of <code>TYPE</code> <code>FLOAT</code>. In
+addition to the names of all of the built-in and created <code>TYPE</code>s, such
+as <code>FIX</code>, <code>FLOAT</code> and <code>LIST</code>, a few &quot;compound&quot; type names are allowed:</p>
+<ul>
+<li><code>ANY</code> allows any <code>TYPE</code>.</li>
+<li><code>STRUCTURED</code> allows any structured <code>TYPE</code>, such as <code>LIST</code>, <code>VECTOR</code>,
+<code>FALSE</code>, <code>CHANNEL</code>, etc. (appendix 3).</li>
+<li><code>LOCATIVE</code> allows any locative <code>TYPE</code>, such as are returned by
+<code>LLOC</code>, <code>GLOC</code>, <code>AT</code>, and so on (chapter 12).</li>
+<li><code>APPLICABLE</code> allows any applicable <code>TYPE</code>, such as <code>FUNCTION</code>,
+<code>SUBR</code>, <code>FIX</code> (!), etc. (appendix 3).</li>
+<li>Any other <code>ATOM</code> can be used to stand for a more complex construct,
+if an association is established on that <code>ATOM</code> and the <code>ATOM</code> <code>DECL</code>.
+A common example is to <code>&lt;PUT NUMBER DECL '&lt;OR FIX FLOAT&gt;&gt;</code> (see
+below), so that <code>NUMBER</code> can be used as a &quot;compound type name&quot;.</li>
+</ul>
+<p>The single <code>TYPE</code> name can be generalized slightly, allowing anything
+of a given <code>PRIMTYPE</code>, using the following construction:</p>
+<pre><code>#DECL ((X) &lt;PRIMTYPE WORD&gt; (Y) &lt;PRIMTYPE LIST&gt;)
+</code></pre>
+<p>This construction consists of a two-element <code>FORM</code>, where the first
+element is the <code>ATOM</code> <code>PRIMTYPE</code>, and the second the name of a
+primitive type.</p>
+<p>The next step is to specify the elements of a structure. This is done
+in the simplest way as follows:</p>
+<pre><code>&lt; structured:type Pattern Pattern ...&gt;
+</code></pre>
+<p>where there is a one-to-one correspondence between the <em>Pattern</em> and
+the elements of the structure. For example:</p>
+<pre><code>#DECL ((X) &lt;VECTOR FIX FLOAT&gt;)
+</code></pre>
+<p>declares <code>.X</code> to be a <code>VECTOR</code> having <strong>at least</strong> two elements, the
+first of which is a <code>FIX</code> and the second a <code>FLOAT</code>. It is often
+convenient to allow additional elements, so that only the elements
+being used in the local neighborhood of the <code>DECL</code> need to be
+declared. To disallow additional elements, a <code>SEGMENT</code> is used instead
+of a <code>FORM</code> (the &quot;excl-ed&quot; brackets make it look more emphatic). For
+example:</p>
+<pre><code>#DECL ((X) !&lt;VECTOR FIX FLOAT&gt;)
+</code></pre>
+<p>declares <code>.X</code> to be a <code>VECTOR</code> having <strong>exactly</strong> two elements, the
+first of which is a <code>FIX</code> and the second a <code>FLOAT</code>. Note that the
+<em>Patterns</em> given for elements can be any legal Pattern:</p>
+<pre><code>#DECL ((X) &lt;VECTOR &lt;VECTOR FIX FLOAT&gt;&gt; (Y) &lt;&lt;PRIMTYPE LIST&gt; LIST&gt;)
+</code></pre>
+<p>declares <code>.X</code> to be a <code>VECTOR</code> containing another <code>VECTOR</code> of at least
+two elements, and <code>.Y</code> to be of <code>PRIMTYPE LIST</code>, containing a <code>LIST</code>.
+In the case of a <code>BYTES</code>, the individual elements cannot be declared
+(they must be <code>FIX</code>es anyway), only the size and number of the bytes:</p>
+<pre><code>#DECL ((B) &lt;BYTES 7 3&gt;)
+</code></pre>
+<p>declares <code>.B</code> to be a <code>BYTES</code> with <code>BYTE-SIZE</code> 7 and at least three
+elements.</p>
+<p>It is possible to say that some number of elements of a structure
+satisfy a given Pattern (or sequence of Patterns). This is called an
+&quot;<code>NTH</code> construction&quot;.</p>
+<pre><code>[ number:fix Pattern Pattern ... ]
+</code></pre>
+<p>states that the sequence of <em>Patterns</em> which is <code>REST</code> of the <code>VECTOR</code>
+is repeated the <em>number</em> of times given. For example:</p>
+<pre><code>#DECL ((X) &lt;VECTOR [3 FIX] FLOAT&gt; (Y) &lt;LIST [3 FIX FLOAT]&gt;)
+</code></pre>
+<p><code>.X</code> is declared to contain three <code>FIX</code>es and a <code>FLOAT</code>, perhaps
+followed by other elements. <code>.Y</code> is declared to repeat the sequence
+<code>FIX</code>-<code>FLOAT</code> three times. Note that there may be more repetitions of
+the sequence in <code>.Y</code> (but not in <code>.X</code>): the <code>DECL</code> specifies only the
+first six elements.</p>
+<p>For indefinite repetition, the same construction is used, but, instead
+of the number of repetitions of the sequence of Patterns, the <code>ATOM</code>
+<code>REST</code> is given. This allows any number of repetitions, from zero on
+up. For example:</p>
+<pre><code>#DECL ((X) &lt;VECTOR [REST FIX]&gt; (Y) &lt;LIST [3 FIX] [REST FIX]&gt;)
+</code></pre>
+<p>A &quot;<code>REST</code> construction&quot; can contain any number of Patterns, just like
+an <code>NTH</code> construction:</p>
+<pre><code>#DECL ((X) &lt;VECTOR [REST FIX FLOAT LIST]&gt;)
+</code></pre>
+<p>declares that <code>.X</code> is a <code>VECTOR</code> wherein the sequence
+<code>FIX</code>-<code>FLOAT</code>-<code>LIST</code> repeats indefinitely. It does not declare that
+<code>&lt;LENGTH .X&gt;</code> is an even multiple of three: the <code>VECTOR</code> can end at
+any point.</p>
+<p>A variation on <code>REST</code> is <code>OPT</code> (or <code>OPTIONAL</code>), which is similar to
+<code>REST</code> except that the construction is scanned once at most instead of
+indefinitely, and further undeclared elements can follow. For example:</p>
+<pre><code>#DECL ((X) &lt;VECTOR [OPT FIX]&gt;)
+</code></pre>
+<p>declares that <code>.X</code> is a <code>VECTOR</code> which is empty or whose first element
+is a <code>FIX</code>. Only a <code>REST</code> construction can follow an &quot;<code>OPT</code>
+construction&quot;.</p>
+<p>Note that the <code>REST</code> construction must always be the last element of
+the structure declaration, since it gives a Pattern for the rest of
+the structure. Thus, the <code>REST</code> construction is different from all
+others in that it has an unlimited range. No matter how many times the
+Pattern it gives is <code>REST</code>ed off of the structure, the remainder of
+the structure still has that Pattern.</p>
+<p>This exhausts the possible single Patterns that can be given in a
+declaration. However, there is also a compound Pattern defined. It
+allows specification of several possible Patterns for one value:</p>
+<pre><code>&lt;OR Pattern Pattern ... &gt;
+</code></pre>
+<p>Any non-compound Pattern can be included as one of the elements of the
+compound Pattern. Finally, compound Patterns can be used as Patterns
+for elements of structures, and so on.</p>
+<pre><code>#DECL ((X) &lt;OR FIX FLOAT&gt;
+       (Y) &lt;OR FIX &lt;UVECTOR [REST &lt;OR FIX FLOAT&gt;]&gt;&gt;)
+</code></pre>
+<p>The <code>OR</code> construction can be extended to any level of ridiculousness,
+but the higher the level of complexity and compoundedness the less
+likely the compiler will find the <code>DECL</code> useful.</p>
+<p>At the highest level, any Pattern at top level in an <code>ATOM</code> <code>DECL</code> can
+be enclosed in the construction</p>
+<pre><code>&lt; specialty:atom Pattern &gt;
+</code></pre>
+<p>which explicitly declares the specialty of the <code>ATOM</code>(s) in the
+preceding <code>LIST</code>. <em>specialty</em> can be either <code>SPECIAL</code> or <code>UNSPECIAL</code>.
+Specialty is important only when the program is to be compiled. The
+word comes from the control stack, which is called &quot;special&quot; in Lisp
+(Moon, 1974) because the garbage collector finds objects on it and
+modifies their internal pointers when storage is compacted. (An
+internal stack is used within the interpreter and is not accessible to
+programs -- section 22.1) In an interpreted program all local values
+are inherently <code>SPECIAL</code>, because all bindings are put on the control
+stack (but see <code>SPECIAL-MODE</code> below). When the program is compiled,
+only values declared <code>SPECIAL</code> (which may or may not be the
+declaration used by default) remain in bindings on the control stack.
+All others are taken care of simply by storing objects on the control
+stack: the <code>ATOM</code>s involved are not needed and are not created on
+loading. So, a program that <code>SET</code>s an <code>ATOM</code>'s local value for another
+program to pick up must declare that <code>ATOM</code> to be <code>SPECIAL</code>. If it
+doesn't, the <code>ATOM</code>'s binding will go away during compiling, and the
+program that needs to refer to the <code>ATOM</code> will either get a no-value
+error or refer to an erroneous binding. Usually only <code>ATOM</code>s which
+have the opposite specialty from that of the current <code>SPECIAL-MODE</code>
+are explicitly declared. The usual <code>SPECIAL-MODE</code> is <code>UNSPECIAL</code>, so
+typically only <code>SPECIAL</code> declarations use this construction:</p>
+<pre><code>#DECL ((ACT)) &lt;SPECIAL ACTIVATION&gt;)
+</code></pre>
+<p>explicitly declares <code>ACT</code> to be <code>SPECIAL</code>.</p>
+<p>Most well-written, modular programs get all their information from
+their arguments and from <code>GVAL</code>s, and thus they rarely use <code>SPECIAL</code>
+<code>ATOM</code>s, except perhaps for <code>ACTIVATION</code>s and the <code>ATOM</code>s whose
+<code>LVAL</code>s MDL uses by default: <code>INCHAN</code>, <code>OUTCHAN</code>, <code>OBLIST</code>, <code>DEV</code>,
+<code>SNM</code>, <code>NM1</code>, <code>NM2</code>. <code>OUTCHAN</code> is a special case: the compiler thinks
+that all conversion-output <code>SUBR</code>s are called with an explicit
+<code>CHANNEL</code> argument, whether or not the program being compiled thinks
+so. For example, <code>&lt;CRLF&gt;</code> is compiled as though it were <code>&lt;CRLF .OUTCHAN&gt;</code>. So you may use (or see) the binding <code>(OUTCHAN .OUTCHAN)</code>
+in an argument <code>LIST</code>, however odd that may appear, because that --
+coupled with the usual <code>UNSPECIAL</code> declaration by default -- makes
+only one reference to the current binding of <code>OUTCHAN</code> and stuffs the
+result in a slot on the stack for use within the Function.</p>
+<h2 id="142-examples">14.2. Examples</h2>
+<pre><code>#DECL ((Q) &lt;OR VECTOR CHANNEL&gt;)
+</code></pre>
+<p>declares .Q to be either a <code>VECTOR</code> or a <code>CHANNEL</code>.</p>
+<pre><code>#DECL ((P Q R S) &lt;PRIMTYPE LIST&gt;)
+</code></pre>
+<p>declares <code>.P</code>, <code>.Q</code>, <code>.R</code>, and <code>.S</code> all to be of <code>PRIMTYPE</code> <code>LIST</code>.</p>
+<pre><code>#DECL ((F) &lt;FORM [3 ANY]&gt;)
+</code></pre>
+<p>declares <code>.F</code> to be a <code>FORM</code> whose length is at least three,
+containing objects of any old <code>TYPE</code>.</p>
+<pre><code>#DECL ((LL) &lt;&lt;PRIMTYPE LIST&gt; [4 &lt;LIST [REST FIX]&gt;]&gt;)
+</code></pre>
+<p>declares <code>.LL</code> to be of <code>PRIMTYPE</code> <code>LIST</code>, and to have at least four
+elements, each of which are <code>LIST</code>s of unspecified length (possibly
+empty) containing <code>FIX</code>es.</p>
+<pre><code>#DECL ((VV) &lt;VECTOR FIX ATOM CHARACTER&gt;)
+</code></pre>
+<p>declares <code>.VV</code> to be a <code>VECTOR</code> with at least three elements. Those
+elements are, in order, of <code>TYPE</code> <code>FIX</code>, <code>ATOM</code>, and <code>CHARACTER</code>.</p>
+<pre><code>#DECL ((EH) &lt;LIST ATOM [REST FLOAT]&gt;)
+</code></pre>
+<p>declares <code>.EH</code> to be a <code>LIST</code> whose first element is an <code>ATOM</code> and the
+rest of whose elements are <code>FLOAT</code>s. It also says that <code>.EH</code> is at
+least one element long.</p>
+<pre><code>#DECL ((FOO) &lt;LIST [REST 'T FIX]&gt;)
+</code></pre>
+<p>declares <code>.FOO</code> to be a <code>LIST</code> whose odd-positioned elements are the
+<code>ATOM</code> <code>T</code> and whose even-positioned elements are <code>FIX</code>es.</p>
+<pre><code>&lt;MAPR &lt;&gt;
+      &lt;FUNCTION (X)
+        #DECL ((X) &lt;VECTOR [1 FIX]&gt;)
+        &lt;PUT .X 1 0&gt;&gt;
+      .FOO&gt;
+</code></pre>
+<p>declares <code>.X</code> to be a <code>VECTOR</code> containing at least one <code>FIX</code>. The more
+restrictive <code>[REST FIX]</code> would take excessive checking time by the
+interpreter, because the <code>REST</code> of the <code>VECTOR</code> would be checked on
+each iteration of the <code>MAPR</code>. In this case both <code>DECL</code>s are equally
+powerful, because checking the first element of all the <code>REST</code>s of a
+structure eventually checks all the elements. Also, since the
+<code>FUNCTION</code> refers only to the first element of <code>X</code>, this is as much
+declaration as the compiler can effectively use. (If this <code>VECTOR</code>
+always contains only <code>FIX</code>es, it should be a <code>UVECTOR</code> instead, for
+space efficiency. Then a <code>[REST FIX]</code> <code>DECL</code> would make the
+interpreter check only the <code>UTYPE</code>. If the <code>FIX</code>es cover a small
+non-negative range, then a <code>BYTES</code> might be even better, with a <code>DECL</code>
+of <code>&lt;BYTES n 0&gt;</code>.)</p>
+<pre><code>&lt;DEFINE FACT (N)
+        #DECL ((N) &lt;UNSPECIAL FIX&gt;)
+        &lt;COND (&lt;0? .N&gt; 1) (ELSE &lt;* .N &lt;FACT &lt;- .N 1&gt;&gt;&gt;)&gt;&gt;
+</code></pre>
+<p>declares <code>.N</code> to be of <code>TYPE</code> <code>FIX</code> and <code>UNSPECIAL</code>. This specialty
+declaration ensures that, independent of <code>SPECIAL-MODE</code> during
+compiling, <code>.N</code> gets compiled into a fast control-stack reference.</p>
+<pre><code>&lt;PROG ((L (0))
+        #DECL ((L VALUE) &lt;UNSPECIAL &lt;LIST [REST FIX]&gt;&gt;
+               (N &lt;UNSPECIAL FIX&gt;))
+        &lt;COND (&lt;0? .N&gt; &lt;RETURN .L&gt;)&gt;
+        &lt;SET L (&lt;+ .N &lt;1 .L&gt;&gt; !.L)&gt;
+        &lt;SET N &lt;- .N 1&gt;&gt;&gt;
+</code></pre>
+<p>The above declares <code>L</code> and <code>N</code> to be <code>UNSPECIAL</code>, says that <code>.N</code> is a
+<code>FIX</code>, and says that <code>.L</code>, along with the value returned, is a <code>LIST</code>
+of any length composed entirely of <code>FIX</code>es.</p>
+<h2 id="143-the-decl-syntax">14.3. The DECL Syntax</h2>
+<p>This section gives quasi-BNF productions for the MDL <code>DECL</code> syntax. In
+the following table MDL type-specifiers are distinguished <em>in this
+way</em>.</p>
+<pre><code>decl    ::=     #DECL (declprs)
+
+declprs ::=     (atlist) pattern | declprs declprs
+
+atlist  ::=     atom | atom atlist
+
+pattern ::=     pat | &lt;UNSPECIAL pat&gt; | &lt;SPECIAL pat&gt;
+
+pat     ::=     unit | &lt;OR unit ... unit&gt;
+
+unit    ::=     type | &lt;PRIMTYPE type&gt; | atom | 'any
+                | ANY | STRUCTURED | LOCATIVE |APPLICABLE
+                | &lt;struc elts&gt; | &lt;&lt;OR struc ... struc&gt; elts&gt;
+                | !&lt;struc elts&gt; | !&lt;&lt;OR struc ... struc&gt; elts&gt;
+                | &lt;bstruc fix&gt; | &lt;bstruc fix fix&gt;
+                | !&lt;bstruc fix fix&gt;
+
+struc   ::=     structured-type | &lt;PRIMTYPE structured-type&gt;
+
+bstruc  ::=     BYTES | &lt;PRIMTYPE BYTES&gt;
+
+elts    ::=     pat | pat elts
+                | [fix pat ... pat]
+                | [fix pat ... pat] elts
+                | [opt pat ... pat] | [REST pat ... pat]
+                | [opt pat ... pat] [REST pat ... pat]
+
+opt     ::=     OPT | OPTIONAL
+</code></pre>
+<h2 id="144-good-decls">14.4. Good DECLs</h2>
+<p>There are some rules of thumb concerning &quot;good&quot; <code>DECL</code>s. A &quot;good&quot;
+<code>DECL</code> is one that is minimally offensive to the <code>DECL</code>-checking
+mechanism as the compiler, but that gives the maximum amount of
+information. It is simple to state what gives offense to the compiler
+and <code>DECL</code>-checking mechanism: complexity. For example, a large
+compound <code>DECL</code> like:</p>
+<pre><code>#DECL ((X) &lt;OR FIX LIST UVECTOR FALSE&gt;)
+</code></pre>
+<p>is a <code>DECL</code> that the compiler will find totally useless. It might as
+well be <code>ANY</code>. The more involved the <code>OR</code>, the less information the
+compiler will find useful in it. For example, if the function takes
+<code>&lt;OR LIST VECTOR UVECTOR&gt;</code>, maybe you should really say <code>STRUCTURED</code>.
+Also, a very general <code>DECL</code> indicates a very general program, which is
+not likely to be efficient when compiled (of course there is a
+trade-off here). Narrowing the <code>DECL</code> to one <code>PRIMTYPE</code> gives a great
+gain in compiled efficiency, to one <code>TYPE</code> still more.</p>
+<p>Another situation to be avoided is the ordinary large <code>DECL</code>, even if
+it is perfectly straightforward. If you have created a structure which
+has a very specific <code>DECL</code> and is used all over your code, it might be
+better as a <code>NEWTYPE</code> (see below). The advantage of a <code>NEWTYPE</code> over a
+large explicit <code>DECL</code> is twofold. First, the entire structure must be
+checked only when it is created, that is, <code>CHTYPE</code>d from its
+<code>PRIMTYPE</code>. As a full <code>DECL</code>, it is checked completely on entering
+each function and on each reassignment of <code>ATOM</code>s <code>DECL</code>ed to be it.
+Second, the amount of storage saved in the <code>DECL</code>s of <code>FUNCTION</code>s and
+so on is large, not to mention the effort of typing in and keeping up
+to date several instances of the full <code>DECL</code>.</p>
+<h2 id="145-global-decls">14.5. Global DECLs</h2>
+<h3 id="1451-gdecl-and-manifest">14.5.1. GDECL and MANIFEST</h3>
+<p>There are two ways to declare <code>GVAL</code>s for the <code>DECL</code>-checking
+mechanism. These are through the <code>FSUBR</code> <code>GDECL</code> (&quot;global
+declaration&quot;) and the <code>SUBR</code> <code>MANIFEST</code>.</p>
+<pre><code>&lt;GDECL atoms:list Pattern ...&gt;
+</code></pre>
+<p><code>GDECL</code> allows the type/structure of global values to be declared in
+much the same way as local values. Example:</p>
+<pre><code>&lt;GDECL (X) FIX (Y) &lt;LIST FIX&gt;&gt;
+</code></pre>
+<p>declares <code>,X</code> to be a <code>FIX</code>, and <code>,Y</code> to be a <code>LIST</code> containing at
+least one <code>FIX</code>.</p>
+<pre><code>&lt;MANIFEST atom atom ...&gt;
+</code></pre>
+<p><code>MANIFEST</code> takes as arguments <code>ATOM</code>s whose <code>GVAL</code>s are declared to be
+constants. It is used most commonly to indicate that certain <code>ATOM</code>s
+are the names of offsets in structures. For example:</p>
+<pre><code>&lt;SETG X 1&gt;
+&lt;MANIFEST X&gt;
+</code></pre>
+<p>allows the compiler to confidently open-compile applications of <code>X</code>
+(getting the first element of a structure), knowing that <code>,X</code> will not
+change. Any sort of object can be a <code>MANIFEST</code> value: if it does not
+get embedded in the compiled code, it is included in the <code>RSUBR</code>'s
+&quot;reference vector&quot;, for fast access. However, as a general rule,
+structured objects should not be made <code>MANIFEST</code>: the <code>SETG</code> will
+instead refer to a <strong>distinct</strong> copy of the object in <strong>each</strong> <code>RSUBR</code>
+that does a <code> GVAL</code>. A structured object should instead be <code>GDECL</code>ed.</p>
+<p>An attempt to <code>SETG</code> a <code>MANIFEST</code> atom will cause an error, unless
+either:</p>
+<ol>
+<li>the <code>ATOM</code> was previously globally unassigned;</li>
+<li>the old value is <code>==?</code> to the new value; or</li>
+<li><code>.REDEFINE</code> is not <code>FALSE</code>.</li>
+</ol>
+<h3 id="1452-manifest-and-unmanifest">14.5.2. MANIFEST? and UNMANIFEST</h3>
+<pre><code>&lt;MANIFEST? atom&gt;
+</code></pre>
+<p>returns <code>T</code> if <em>atom</em> is <code>MANIFEST</code>, <code>#FALSE ()</code> otherwise.</p>
+<pre><code>&lt;UNMANIFEST atom atom ...&gt;
+</code></pre>
+<p>removes the <code>MANIFEST</code> of the global value of each of its arguments so
+that the value can be changed.</p>
+<h3 id="1453-gbound">14.5.3. GBOUND?</h3>
+<pre><code>&lt;GBOUND? atom&gt;
+</code></pre>
+<p>(&quot;globally bound&quot;) returns <code>T</code> if <em>atom</em> has a global value slot (that
+is, if it has ever been <code>SETG</code>ed, <code>MANIFEST</code>, <code>GDECL</code>ed, or <code>GLOC</code>ed
+(chapter 12) with a true second argument), <code>#FALSE ()</code> otherwise.</p>
+<h2 id="146-newtype-again">14.6. NEWTYPE (again)</h2>
+<p><code>NEWTYPE</code> gives the programmer another way to <code>DECL</code> objects. The
+third (and optional) argument of <code>NEWTYPE</code> is a <code>QUOTE</code>d Pattern. If
+given, it will be saved as the value of an association (chapter 13)
+using the name of the <code>NEWTYPE</code> as the item and the <code>ATOM</code> <code>DECL</code> as
+the indicator, and it will be used to check any object that is about
+to be <code>CHTYPE</code>d to the <code>NEWTYPE</code>. For example:</p>
+<pre><code>&lt;NEWTYPE COMPLEX-NUMBER VECTOR '&lt;&lt;PRIMTYPE VECTOR&gt; FLOAT FLOAT&gt;&gt;
+</code></pre>
+<p>creates a new <code>TYPE</code>, with its first two elements declared to be
+<code>FLOAT</code>s. If later someone types:</p>
+<pre><code>#COMPLEX-NUMBER [1.0 2]
+</code></pre>
+<p>an error will result (the second element is not a <code>FLOAT</code>). The
+Pattern can be replaced by doing another <code>NEWTYPE</code> for the same
+<code>TYPE</code>, or by putting a new value in the association. Further
+examples:</p>
+<pre><code>&lt;NEWTYPE FOO LIST '&lt;&lt;PRIMTYPE LIST&gt; FIX FLOAT [REST ATOM]&gt;&gt;
+</code></pre>
+<p>causes <code>FOO</code>s to contain a <code>FIX</code> and a <code>FLOAT</code> and any number of
+<code>ATOM</code>s.</p>
+<pre><code>&lt;NEWTYPE BAR LIST&gt;
+
+&lt;SET A #BAR (#BAR () 1 1.2 GRITCH)&gt;
+
+&lt;NEWTYPE BAR LIST '&lt;&lt;PRIMTYPE LIST&gt; BAR [REST FIX FLOAT ATOM]&gt;&gt;
+</code></pre>
+<p>This is an example of a recursively <code>DECL</code>ed <code>TYPE</code>. Note that <code>&lt;1 .A&gt;</code> does not satisfy the <code>DECL</code>, because it is empty, but it was
+<code>CHTYPE</code>d before the <code>DECL</code> was associated with <code>BAR</code>. Now, even
+<code>&lt;CHTYPE &lt;1 .A&gt; &lt;TYPE &lt;1 .A&gt;&gt;&gt;</code> will cause an error.</p>
+<p>In each of these examples, the <code>&lt;&lt;PRIMTYPE ...&gt; ...&gt;</code> construction was
+used, in order to permit <code>CHTYPE</code>ing an object into itself. See what
+happens otherwise:</p>
+<pre><code>&lt;NEWTYPE OOPS LIST '&lt;LIST ATOM FLOAT&gt;&gt;$
+OOPS
+&lt;SET A &lt;CHTYPE (E 2.71828) OOPS&gt;&gt;$
+#OOPS (E 2.71828)
+</code></pre>
+<p>Now <code>&lt;CHTYPE .A OOPS&gt;</code> will cause an error. Unfortunately, you must</p>
+<pre><code>&lt;CHTYPE &lt;CHTYPE .A LIST&gt; OOPS&gt;$
+#OOPS (E 2.71828)
+</code></pre>
+<h2 id="147-controlling-decl-checking">14.7. Controlling DECL Checking</h2>
+<p>There are several <code>SUBR</code>s and <code>FSUBR</code>s in MDL that are used to control
+and interact with the <code>DECL</code>-checking mechanism.</p>
+<h3 id="1471-decl-check">14.7.1. DECL-CHECK</h3>
+<p>This entire complex checking mechanism can get in the way during
+debugging. As a result, the most commonly used <code>DECL</code>-oriented <code>SUBR</code>
+is <code>DECL-CHECK</code>. It is used to enable and disable the entire
+<code>DECL</code>-checking mechanism.</p>
+<pre><code>&lt;DECL-CHECK false-or-any&gt;
+</code></pre>
+<p>If its single argument is non-<code>FALSE</code>, <code>DECL</code> checking is turned on;
+if it is <code>FALSE</code>, <code>DECL</code> checking is turned off. The previous state is
+returned as a value. If no argument is given, <code>DECL-CHECK</code> returns the
+current state. In an initial MDL <code>DECL</code> checking is on.</p>
+<p>When <code>DECL</code> checking is on, the <code>DECL</code> of an <code>ATOM</code> is checked each
+time it is <code>SET</code>, the arguments and results of calls to <code>FUNCTION</code>s,
+<code>RSUBR</code>s, and <code>RSUBR-ENTRY</code>s are checked, and the values returned by
+<code>PROG</code> and <code>REPEAT</code> are checked. The same is done for <code>SETG</code>s and, in
+particular, attempts to change <code>MANIFEST</code> global values. Attempts to
+<code>CHTYPE</code> an object to a <code>NEWTYPE</code> (if the <code>NEWTYPE</code> has the optional
+<code>DECL</code>) are also checked. When <code>DECL</code> checking is off, none of these
+checks is performed.</p>
+<h3 id="1472-special-check-and-special-mode">14.7.2. SPECIAL-CHECK and SPECIAL-MODE</h3>
+<pre><code>&lt;SPECIAL-CHECK false-or-any&gt;
+</code></pre>
+<p>controls whether or not <code>SPECIAL</code> checking is performed at run time by
+the interpreter. It is initially off. Failure to declare an <code>ATOM</code> to
+be <code>SPECIAL</code> when it should be will produce buggy compiled code.</p>
+<pre><code>&lt;SPECIAL-MODE specialty:atom&gt;
+</code></pre>
+<p>sets the declaration used by default (for <code>ATOM</code>s not declared either
+way) and returns the previous such declaration, or the current such
+declaration if no argument is given. The initial declaration used by
+default is <code>UNSPECIAL</code>.</p>
+<h3 id="1473-get-decl-and-put-decl">14.7.3. GET-DECL and PUT-DECL</h3>
+<p><code>GET-DECL</code> and <code>PUT-DECL</code> are used to examine and change the current
+<code>DECL</code> (of either the global or the local value) of an <code>ATOM</code>.</p>
+<pre><code>&lt;GET-DECL locd&gt;
+</code></pre>
+<p>returns the <code>DECL</code> Pattern (if any, otherwise <code>#FALSE ()</code>) associated
+with the global or local value slot of an <code>ATOM</code>. For example:</p>
+<pre><code>&lt;PROG (X)
+      #DECL ((X) &lt;OR FIX FLOAT&gt;)
+      ...
+      &lt;GET-DECL &lt;LLOC X&gt;&gt;
+      ...&gt;
+</code></pre>
+<p>would return <code>&lt;OR FIX FLOAT&gt;</code> as the result of the application of
+<code>GET-DECL</code>. Note that because of the use of <code>LLOC</code> (or <code>GLOC</code>, for
+global values) the <code>ATOM</code> being examined must be bound; otherwise you
+will get an error! This can be gotten around by testing first with
+<code>BOUND?</code> (or <code>GBOUND?</code>, or by giving <code>GLOC</code> a second argument which is
+not <code>FALSE</code>).</p>
+<p>If the slot being examined is the global slot and the value is
+<code>MANIFEST</code>, then the <code>ATOM</code> <code>MANIFEST</code> is returned. If the value being
+examined is not <code>DECL</code>ed, <code>#FALSE ()</code> is returned.</p>
+<pre><code>&lt;PUT-DECL locd Pattern&gt;
+</code></pre>
+<p>makes <em>Pattern</em> be the <code>DECL</code> for the value and returns <em>locd</em>. If
+<code>&lt;DECL-CHECK&gt;</code> is true, the current value must satisfy the new
+Pattern. <code>PUT-DECL</code> is normally used in debugging, to change the
+<code>DECL</code> of an object to correspond to changes in the program. Note that
+it is not legal to <code>PUT-DECL</code> a &quot;Pattern&quot; of <code>MANIFEST</code> or <code>#FALSE ()</code>.</p>
+<h3 id="1474-decl">14.7.4. DECL?</h3>
+<pre><code>&lt;DECL? any Pattern&gt;
+</code></pre>
+<p>specifically checks <em>any</em> against <em>Pattern</em>. For example:</p>
+<pre><code>&lt;DECL? '[1 2 3] '&lt;VECTOR [REST FIX]&gt;&gt;$
+T
+&lt;DECL? '[1 2.0 3.0] '&lt;VECTOR [REST FIX]&gt;&gt;$
+#FALSE ()
+</code></pre>
+<h2 id="148-offset">14.8. OFFSET</h2>
+<p>An <code>OFFSET</code> is essentially a <code>FIX</code> with a Pattern attached, considered
+as an <code>APPLICABLE</code> rather than a number. An <code>OFFSET</code> allows a program
+to specify the type of structure that its <code>FIX</code> applies to. <code>OFFSET</code>s,
+like <code>DECL</code>s -- if used properly -- can make debugging considerably
+easier; they will eventually also help the compiler generate more
+efficient code.</p>
+<p>The <code>SUBR</code> <code>OFFSET</code> takes two arguments, a <code>FIX</code> and a Pattern, and returns an object of <code>TYPE</code> and <code>PRIMTYPE</code> <code>OFFSET</code>. An <code>OFFSET</code>, like a <code>FIX</code>, may be given as an argument to <code>NTH</code> or <code>PUT</code> and may be applied to arguments. The only difference is that the <code>STRUCTURED</code> argument must match the Pattern contained in the <code>OFFSET</code>, or an error will result. Thus:</p>
+<pre><code>&lt;SETG FOO &lt;OFFSET 1 '&lt;CHANNEL FIX&gt;&gt;&gt;$
+%&lt;OFFSET 1 '&lt;CHANNEL FIX&gt;&gt;
+&lt;FOO ,INCHAN&gt;$
+1
+&lt;FOO &lt;ROOT&gt;&gt;$
+*ERROR*
+ARG-WRONG-TYPE
+NTH
+LISTENING-AT-LEVEL 2 PROCESS 1
+</code></pre>
+<p>Note: when the compiler gets around to understanding <code>OFFSET</code>s, it
+will not do the right thing with them unless they are <code>MANIFEST</code>.
+Since there's no good reason not to <code>MANIFEST</code> them, this isn't a
+problem.</p>
+<p>The <code>SUBR</code> <code>INDEX</code>, given an <code>OFFSET</code>, returns its <code>FIX</code>:</p>
+<pre><code>&lt;INDEX ,FOO&gt;$
+1
+</code></pre>
+<p><code>GET-DECL</code> of an <code>OFFSET</code> returns the associated Pattern; <code>PUT-DECL</code>
+of an <code>OFFSET</code> and a Pattern returns a new <code>OFFSET</code> with the same
+<code>INDEX</code> as the argument, but with a new Pattern:</p>
+<pre><code>&lt;GET-DECL ,FOO&gt;$
+&lt;CHANNEL FIX&gt;
+&lt;PUT-DECL ,FOO OBLIST&gt;$
+%&lt;OFFSET 1 OBLIST&gt;
+,FOO$
+%&lt;OFFSET 1 '&lt;CHANNEL FIX&gt;&gt;
+</code></pre>
+<p>An <code>OFFSET</code> is not a structured object, as this example should make
+clear.</p>
+<h2 id="149-the-rsubr-decl">14.9. The RSUBR DECL</h2>
+<p>The <code>RSUBR</code> <code>DECL</code> is similar to the <code>ATOM</code> <code>DECL</code>, except that the
+declarations are of argument positions and value rather than of
+specific <code>ATOM</code>s. Patterns can be preceded by <code>STRING</code>s which further
+describe the argument (or value).</p>
+<p>The simplest <code>RSUBR</code> <code>DECL</code> is for an <code>RSUBR</code> or <code>RSUBR-ENTRY</code>
+(chapter 19) which has all of its arguments evaluated and returns a
+<code>DECL</code>ed value. For example:</p>
+<pre><code>#DECL (&quot;VALUE&quot; FIX FIX FLOAT)
+</code></pre>
+<p>declares that there are two arguments, a <code>FIX</code> and a <code>FLOAT</code>, and a
+result which is a <code>FIX</code>. While the <code>STRING</code> <code>&quot;VALUE&quot;</code> is not
+constrained to appear at the front of the <code>DECL</code>, it does appear there
+by custom. It need not appear at all, if the result is not to be
+declared, but (again by custom) in this case it is usually declared
+<code>ANY</code>.</p>
+<p>If any arguments are optional, the <code>STRING</code> <code>&quot;OPTIONAL&quot;</code> (or <code>&quot;OPT&quot;</code>)
+is placed before the Pattern for the first optional argument:</p>
+<pre><code>#DECL (&quot;VALUE&quot; FIX FIX &quot;OPTIONAL&quot; FLOAT)
+</code></pre>
+<p>If any of the arguments is not to be evaluated, it is preceded by the
+<code>STRING</code> <code>&quot;QUOTE&quot;</code>:</p>
+<pre><code>#DECL (&quot;VALUE&quot; FIX &quot;QUOTE&quot; FORM)
+</code></pre>
+<p>declares one argument, which is not <code>EVAL</code>ed.</p>
+<p>If the arguments are to be evaluated and gathered into a <code>TUPLE</code>, the
+Pattern for it is preceded by the <code>STRING</code> <code>&quot;TUPLE&quot;</code>:</p>
+<pre><code>#DECL (&quot;VALUE&quot; FIX &quot;TUPLE&quot; &lt;TUPLE [REST FIX]&gt;)
+</code></pre>
+<p>If the arguments are to be unevaluated and gathered into a <code>LIST</code>, or
+if the calling <code>FORM</code> is the only &quot;argument&quot;, the Pattern is preceded
+by the appropriate <code>STRING</code>:</p>
+<pre><code>#DECL (&quot;VALUE&quot; FIX &quot;ARGS&quot; LIST)
+
+#DECL (&quot;VALUE&quot; FIX &quot;CALL&quot; &lt;PRIMTYPE LIST&gt;)
+</code></pre>
+<p>In every case the special indicator <code>STRING</code> is followed by a Pattern
+which describes the argument, even though it may sometimes produce
+fairly ludicrous results, since the pattern for <code>&quot;TUPLE&quot;</code> always must
+be a <code>TUPLE</code>; for <code>&quot;ARGS&quot;</code>, a <code>LIST</code>; and for <code>&quot;CALL&quot;</code>, a <code>FORM</code> or
+<code>SEGMENT</code>.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 2. Read, Evaluate, and Print | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 2. Read, Evaluate, and Print</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 2. Read, Evaluate, and Print</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#21-general-1">2.1. General [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#22-philosophy-types-1">2.2. Philosophy (TYPEs) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#23-example-type-fix-1">2.3. Example (TYPE FIX) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#24-example-type-float-1">2.4. Example (TYPE FLOAT) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#25-example-type-atom-pname-1">2.5. Example (TYPE ATOM, PNAME) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#26-fixes-floats-and-atoms-versus-read-specifics">2.6. FIXes, FLOATs, and ATOMs versus READ: Specifics</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#261-read-and-fixed-point-numbers">2.6.1. READ and FIXed-point Numbers</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#262-read-and-print-versus-floating-point-numbers">2.6.2. READ and PRINT versus FLOATing-point Numbers</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#263-read-and-pnames">2.6.3. READ and PNAMEs</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-2-read-evaluate-and-print">Chapter 2. Read, Evaluate, and Print</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 2. Read, Evaluate, and Print</p>
+        </header>
+        <div class="prose">
+<h2 id="21-general-1">2.1. General [1]</h2>
+<p>Once you type <code>$</code> and all brackets are correctly paired and nested,
+the current contents of the input buffer go through processing by
+three functions successively: first <code>READ</code>, which passes its output to
+<code>EVAL</code> (&quot;evaluate&quot;), which passes its output to <code>PRINT</code>, whose output
+is typed on the terminal.</p>
+<p>[Actually, the sequence is more like <code>READ</code>, <code>CRLF</code>, <code>EVAL</code>, <code>PRIN1</code>,
+<code>CRLF</code> (explained in chapter 11); MDL gives you a carriage-return
+line-feed when the <code>READ</code> is complete, that is, when all brackets are
+paired.]</p>
+<p>Functionally:</p>
+<ul>
+<li><code>READ</code>: printable representations → MDL objects</li>
+<li><code>EVAL</code>: MDL objects → MDL objects</li>
+<li><code>PRINT</code>: MDL objects → printable representations</li>
+</ul>
+<p>That is, <code>READ</code> takes ASCII text, such as is typed in at a terminal,
+and creates the MDL objects represented by that text. <code>PRINT</code> takes
+MDL objects, creates ASCII text representations of them, and types
+them out. <code>EVAL</code>, which is the really important one, performs
+transformations on MDL objects.</p>
+<h2 id="22-philosophy-types-1">2.2. Philosophy (TYPEs) [1]</h2>
+<p>In a general sense, when you are interacting with MDL, you are dealing
+with a world inhabited only by a particular set of objects: MDL
+objects.</p>
+<p>MDL objects are best considered as abstract entities with abstract
+properties. The properties of a particular MDL object depend on the
+class of MDL objects to which it belongs. This class is the <code>TYPE</code> of
+the MDL object. Every MDL object has a <code>TYPE</code>, and every <code>TYPE</code> has
+its own peculiarities. There are many different <code>TYPE</code>s in MDL; they
+will gradually be introduced below, but in the meantime here is a
+representative sample: <code>SUBR</code> (the <code>TYPE</code> of <code>READ</code>, <code>EVAL</code>, and
+<code>PRINT</code>), <code>FSUBR</code>, <code>LIST</code>, <code>VECTOR</code>, <code>FORM</code>, <code>FUNCTION</code>, etc. Since
+every object has a <code>TYPE</code>, one often abbreviates &quot;an object of <code>TYPE</code>
+<em>type</em>&quot; by saying &quot;a <em>type</em>&quot;.</p>
+<p>The laws of the MDL world are defined by <code>EVAL</code>. In a very real sense,
+<code>EVAL</code> is the only MDL object which &quot;acts&quot;, which &quot;does something&quot;. In
+&quot;acting&quot;, <code>EVAL</code> is always &quot;following the directions&quot; of some MDL
+object. Every MDL object should be looked upon as supplying a set of
+directions to <code>EVAL</code>; what these directions are depends heavily on the
+<code>TYPE</code> of the MDL object.</p>
+<p>Since <code>EVAL</code> is so ever-present, an abbreviation is in order:
+&quot;evaluates to <em>something</em>&quot; or &quot;<code>EVAL</code>s to <em>something</em>&quot; should be taken
+as an abbreviation for &quot;when given to <code>EVAL</code>, causes <code>EVAL</code> to return
+<em>something</em>&quot;.</p>
+<p>As abstract entities, MDL objects are, of course, not &quot;visible&quot;. There
+is, however, a standard way of representing abstract MDL objects in
+the real world. The standard way of representing any given <code>TYPE</code> of
+MDL object will be given below when the <code>TYPE</code> is introduced. These
+standard representations are what <code>READ</code> understands, and what <code>PRINT</code>
+produces.</p>
+<h2 id="23-example-type-fix-1">2.3. Example (TYPE FIX) [1]</h2>
+<pre><code>1$
+1
+</code></pre>
+<p>The following has occurred:</p>
+<p>First, <code>READ</code> recognized the character <code>1</code> as the representation for
+an object of <code>TYPE</code> <code>FIX</code>, in particular the one which corresponds to
+the integer one. (<code>FIX</code> means integer, because the decimal point is
+understood always to be in a fixed position: at the right-hand end.)
+<code>READ</code> built the MDL object corresponding to the decimal
+representation typed, and returned it.</p>
+<p>Then <code>EVAL</code> noted that its input was of <code>TYPE</code> <code>FIX</code>. An object of
+<code>TYPE</code> <code>FIX</code> evaluates to itself, so <code>EVAL</code> returned its input
+undisturbed.</p>
+<p>Then <code>PRINT</code> saw that its input was of <code>TYPE</code> <code>FIX</code>, and printed on
+the terminal the decimal character representation of the corresponding
+integer.</p>
+<h2 id="24-example-type-float-1">2.4. Example (TYPE FLOAT) [1]</h2>
+<pre><code>1.0$
+1.0
+</code></pre>
+<p>What went on was entirely analogous to the preceding example, except
+that the MDL object was of <code>TYPE</code> <code>FLOAT</code>. (<code>FLOAT</code> means a real
+number (of limited precision), because the decimal point can float
+around to any convenient position: an internal exponent part tells
+where it &quot;really&quot; belongs.)</p>
+<h2 id="25-example-type-atom-pname-1">2.5. Example (TYPE ATOM, PNAME) [1]</h2>
+<pre><code>GEORGE$
+GEORGE
+</code></pre>
+<p>This time a lot more has happened.</p>
+<p><code>READ</code> noted that what was typed had no special meaning, and therefore
+assumed that it was the representation of an identifier, that is, an
+object of <code>TYPE</code> <code>ATOM</code>. (&quot;Atom&quot; means more or less <em>indivisible</em>.)
+<code>READ</code> therefore attempted to look up the representation in a table it
+keeps for such purposes [a <code>LIST</code> of <code>OBLISTS</code>, available as the local
+value of the <code>ATOM</code> <code>OBLIST</code>]. If <code>READ</code> finds an <code>ATOM</code> in its table
+corresponding to the representation, that <code>ATOM</code> is returned as
+<code>READ</code>'s value. If <code>READ</code> fails in looking up, it creates a new
+<code>ATOM</code>, puts it in the table with the representation read [<code>INSERT</code>
+into <code>&lt;1 .OBLIST&gt;</code> usually], and returns the new <code>ATOM</code>. Nothing which
+could in any way be referenced as a legal &quot;value&quot; is attached to the
+new <code>ATOM</code>. The initially-typed representation of an <code>ATOM</code> becomes
+its <code>PNAME</code>, meaning its name for <code>PRINT</code>. One often abbreviates
+&quot;object of <code>TYPE</code> <code>ATOM</code> with <code>PNAME</code> <em>name</em>&quot; by saying &quot;<code>ATOM</code>
+<em>name</em>&quot;.</p>
+<p><code>EVAL</code>, given an <code>ATOM</code>, returned just that <code>ATOM</code>.</p>
+<p><code>PRINT</code>, given an <code>ATOM</code>, typed out its <code>PNAME</code>.</p>
+<p>At the end of this chapter, the question &quot;what is a legal <code>PNAME</code>&quot;
+will be considered. Further on, the methods used to attach values to
+<code>ATOM</code>s will be described.</p>
+<h2 id="26-fixes-floats-and-atoms-versus-read-specifics">2.6. FIXes, FLOATs, and ATOMs versus READ: Specifics</h2>
+<h3 id="261-read-and-fixed-point-numbers">2.6.1. READ and FIXed-point Numbers</h3>
+<p><code>READ</code> considers any grouping of characters which are solely digits to
+be a <code>FIX</code>, and the radix of the representation is decimal by default.
+A <code>-</code> (hyphen) immediately preceding such a grouping represents a
+negative <code>FIX</code>. The largest <code>FIX</code> representable on the PDP-10 is two
+to the 35th power minus one, or 34,359,738,367 (decimal): the smallest
+is one less than the negative of that number. If you attempt to type
+in a <code>FIX</code> outside that range, <code>READ</code> converts it to a <code>FLOAT</code>; if a
+program you write attempts to produce a <code>FIX</code> outside that range, an
+overflow error will occur (unless it is disabled).</p>
+<p>The radix used by <code>READ</code> and <code>PRINT</code> is changeable by the user;
+however, there are two formats for representations of <code>FIX</code>es which
+cause <code>READ</code> to use a specified radix independent of the current one.
+These are as follows:</p>
+<ol>
+<li>
+<p>If a group of digits is immediately followed by a period (<code>.</code>),
+<code>READ</code> interprets that group as the decimal representation of a <code>FIX</code>.
+For example, <code>10.</code> is always interpreted by <code>READ</code> as the decimal
+representation of ten.</p>
+</li>
+<li>
+<p>If a group of digits is immediately enclosed on both sides with
+asterisks (<code>*</code>), <code>READ</code> interprets that group as the octal
+representation of a <code>FIX</code>. For example, <code>*10*</code> is always interpreted
+by <code>READ</code> as the octal representation of eight.</p>
+</li>
+</ol>
+<h3 id="262-read-and-print-versus-floating-point-numbers">2.6.2. READ and PRINT versus FLOATing-point Numbers</h3>
+<p><code>PRINT</code> can produce, and <code>READ</code> can understand, two different formats
+for objects of <code>TYPE</code> <code>FLOAT</code>. The first is &quot;decimal-point&quot; notation,
+the second is &quot;scientific&quot; notation. Decimal radix is always used for
+representations of <code>FLOAT</code>s.</p>
+<p>&quot;Decimal-point&quot; notation for a <code>FLOAT</code> consists of an arbitrarily long
+string of digits containing one <code>.</code> (period) which is followed by at
+least one digit. <code>READ</code> will make a <code>FLOAT</code> out of any such object,
+with a limit of precision of one part in 2 to the 27th power.</p>
+<p>&quot;Scientific&quot; notation consists of:</p>
+<ol>
+<li>
+<p>a number,</p>
+</li>
+<li>
+<p>immediately followed by <code>E</code> or <code>e</code> (upper or lower case letter E),</p>
+</li>
+<li>
+<p>immediately followed by an exponent,</p>
+</li>
+</ol>
+<p>where a &quot;number&quot; is an arbitrarily long string of digits, with or
+without a decimal point (see following note): an an &quot;exponent&quot; is up
+to two digits worth of <code>FIX</code>. This notation represents the &quot;number&quot; to
+the &quot;exponent&quot; power of ten. Note: if the &quot;number&quot; as above would by
+itself be a <code>FIX</code>, and if the &quot;exponent&quot; is positive, and if the
+result is within the allowed range of <code>FIX</code>es, then the result will be
+a <code>FIX</code>. For example, <code>READ</code> understands <code>10E1</code> as <code>100</code> (a <code>FIX</code>),
+but <code>10E-1</code> as <code>1.0000000</code> (a <code>FLOAT</code>).</p>
+<p>The largest-magnitude <code>FLOAT</code> which can be handled without overflow is
+<code>1.7014118E+38</code> (decimal radix). The smallest-magnitude <code>FLOAT</code> which
+can be handled without underflow is <code>.14693679E-38</code>.</p>
+<h3 id="263-read-and-pnames">2.6.3. READ and PNAMEs</h3>
+<p>The question &quot;what is a legal <code>PNAME</code>?&quot; is actually not a reasonable
+one to ask: <strong>any</strong> non-empty string of <strong>arbitrary</strong> characters can
+be the <code>PNAME</code> of an <code>ATOM</code>. However, some <code>PNAME</code>s are easier to type
+to <code>READ</code> than others. But even the question &quot;what are easily typed
+<code>PNAME</code>s?&quot; is not too reasonable, because: <code>READ</code> decides that a group
+of characters is a <code>PNAME</code> by <strong>default</strong>; if it can't possibly be
+anything else, it's a <code>PNAME</code>. So, the rules governing the
+specification of <code>PNAME</code>s are messy, and best expressed in terms of
+what is not a <code>PNAME</code>. For simplicity, you can just consider any
+uninterrupted group of upper- and lower-case letters and (customarily)
+hyphens to be a <code>PNAME</code>; that will always work. If you neither a
+perfectionist nor a masochist, skip to the next chapter.</p>
+<h4 id="2631-non-pnames">2.6.3.1. Non-PNAMEs</h4>
+<p>A group of characters is <strong>not</strong> a <code>PNAME</code> if:</p>
+<ol>
+<li>
+<p>It represents a <code>FLOAT</code> or a <code>FIX</code>, as described above -- that is,
+it is composed wholly of digits, or digits and a single <code>.</code> (period)
+or digits and a <code>.</code> and the letter <code>E</code> or <code>e</code> (with optional minus
+signs in the right places).</p>
+</li>
+<li>
+<p>It begins with a <code>.</code> (period).</p>
+</li>
+<li>
+<p>It contains -- if typed interactively -- any of the characters
+which have special interactive effects: <code>^@</code>, <code>^D</code>, <code>^L</code>, <code>^G</code>, <code>^O</code>,
+<code>$</code> (<code>ESC</code>), rubout.</p>
+</li>
+<li>
+<p>It contains a format character -- space, carriage-return,
+line-feed, form-feed, horizontal tab, vertical tab.</p>
+</li>
+<li>
+<p>It contains a <code>,</code> (comma) or a <code>#</code> (number sign) or a <code>'</code> (single
+quote) or a <code>;</code> (semicolon) or a <code>%</code> (percent sign).</p>
+</li>
+<li>
+<p>It contains any variety of bracket -- <code>(</code> or <code>)</code> or <code>[</code> or <code>]</code> or
+<code>&lt;</code> or <code>&gt;</code> or <code>{</code> or <code>}</code> or <code>&quot;</code>.</p>
+</li>
+</ol>
+<p>In addition, the character <code>\</code> (backslash) has a special
+interpretation, as mentioned below. Also the pair of characters <code>!-</code>
+(exclamation-point hyphen) has an extremely special interpretation,
+which you will reach at chapter 15.</p>
+<p>The characters mentioned in cases 4 through 6 are &quot;separators&quot; -- that
+is, they signal to <code>READ</code> that whatever it was that the preceding
+characters represented, it's done now. They can also indicate the
+start of a new object's representation (all the opening &quot;brackets&quot; do
+just that).</p>
+<h4 id="2632-examples">2.6.3.2. Examples</h4>
+<p>The following examples are not in the &quot;standard format&quot; of &quot;<em>line
+typed in</em><code>$</code> <em>result printed</em>&quot;, because they are not, in some cases,
+completed objects; hence, <code>READ</code> would continue waiting for the
+brackets to be closed. In other cases, they will produce errors during
+<code>EVAL</code>uation if other -- currently irrelevant -- conditions are not
+met. Instead, the right-hand column will be used to state just what
+<code>READ</code> thought the input in the left-hand column really was.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ABC$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ABC</code></td>
+</tr>
+<tr>
+<td><code>abc$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>abc</code></td>
+</tr>
+<tr>
+<td><code>ARBITRARILY-LONG-PNAME$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ARBITRARILY-LONG-PNAME</code></td>
+</tr>
+<tr>
+<td><code>1.2345$</code></td>
+<td>a <code>FLOAT</code>, <code>PRINT</code>ed as <code>1.2345000</code></td>
+</tr>
+<tr>
+<td><code>1.2.345$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>1.2.345</code></td>
+</tr>
+<tr>
+<td><code>A.or.B$</code></td>
+<td>a <code>ATOM</code> of <code>PNAME</code> <code>A.or.B</code></td>
+</tr>
+<tr>
+<td><code>.A.or.B$</code></td>
+<td>not an <code>ATOM</code>, but (as explained later) a <code>FORM</code> containing an <code>ATOM</code> of <code>PNAME</code> <code>A.or.B</code>.</td>
+</tr>
+<tr>
+<td><code>MORE THAN ONE$</code></td>
+<td>three <code>ATOM</code>s, with <code>PNAME</code>s <code>MORE</code>, and <code>THAN</code>, and <code>ONE</code>.</td>
+</tr>
+<tr>
+<td><code>ab(cd$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ab</code>, followed by the start of something else (The something else will contain an <code>ATOM</code> of <code>PNAME</code> beginning <code>cd.</code>)</td>
+</tr>
+<tr>
+<td><code>12345A34$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>12345A35</code> (If the A had been an E, the object would have been a <code>FLOAT</code>.)</td>
+</tr>
+</tbody>
+</table>
+<h4 id="2633--backslash-in-atoms">2.6.3.3. \ (Backslash) in ATOMs</h4>
+<p>If you have a strange, uncontrollable compulsion to have what were
+referred to as &quot;separators&quot; above as part of the <code>PNAME</code>s of your
+<code>ATOM</code>s, you can do so by preceding them with the character <code>\</code>
+(backslash). <code>\</code> will also magically turn an otherwise normal <code>FIX</code> or
+<code>FLOAT</code> into an <code>ATOM</code> if it appears amongst the digits. In fact,
+backslash in front of <strong>any</strong> character changes it from something
+special to &quot;just another character&quot; (including the character <code>\</code>). It
+is an escape character.</p>
+<p>When <code>PRINT</code> confronts an <code>ATOM</code> which had to be backslashed in order
+to be an <code>ATOM</code>, it will dutifully type out the required <code>\</code>s. They
+will not, however, necessarily be where you typed them; they will
+instead be at those positions which will cause <code>READ</code> the least grief.
+For example, <code>PRINT</code> will type out a <code>PNAME</code> which consists wholly of
+digits by first typing a <code>\</code> and then typing the digits - no matter
+where you originally typed the <code>\</code> (or <code>\</code>s).</p>
+<h4 id="2634-examples-of-awful-atoms">2.6.3.4. Examples of Awful ATOMs</h4>
+<p>The following examples illustrate the amount of insanity that can be
+perpetrated by using <code>\</code>. The format of the examples is again
+non-standard, this time not because anything is unfinished or in
+error, but because commenting is needed: <code>PRINT</code> doesn't do it full
+justice.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a\ one\ and\ a\ two$</code></td>
+<td>one <code>ATOM</code>, whose <code>PNAME</code> has four spaces in it</td>
+</tr>
+<tr>
+<td><code>1234\56789$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>123456789</code>, which <code>PRINT</code>s as <code>\1233456789</code></td>
+</tr>
+<tr>
+<td><code>123\ $</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>123space</code>, which <code>PRINT</code>s as <code>\123\ </code>, with a space on the end</td>
+</tr>
+<tr>
+<td><code>\\$</code></td>
+<td>an <code>ATOM</code> whose <code>PNAME</code> is a single backslash</td>
+</tr>
+</tbody>
+</table>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

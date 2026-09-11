@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site_name }} | {{ site_tagline }}</title>
+  <meta name="description" content="{{ site_description }}">
+  <link rel="stylesheet" href="{{ stylesheet }}">
+</head>
+<body class="site-home">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <img class="brand__icon" src="{{ logo_href }}" alt="" aria-hidden="true">
+        <span class="brand__name">{{ site_name }}</span>{{ status_badge }}
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="{{ docs_href }}">Docs</a>
+        <a href="{{ github_href }}">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section class="hero">
+        <div class="hero__copy">
+          <h1>{{ hero_title }}<span class="hero__sub">{{ hero_sub }}</span></h1>
+          {{ attribution_hero }}
+          <p class="hero__lede">{{ site_description }}</p>
+          <div class="hero__actions">
+            <a class="button button--primary" href="{{ primary_href }}">{{ hero_primary_label }}</a>
+            <a class="button" href="{{ secondary_href }}">{{ hero_secondary_label }}</a>
+          </div>
+        </div>
+{{ visual }}
+      </section>
+
+      <section class="feature-strip" aria-label="Core ideas">
+{{ features }}
+      </section>
+
+      <section class="docs-panel">
+        <div class="section-heading">
+          <p class="eyebrow">Documentation</p>
+          <h2>{{ docs_heading }}</h2>
+        </div>
+        <div class="doc-grid">
+{{ docs_cards }}
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>&#169; {{ year }} {{ copyright }} &#183; <a href="{{ home_href }}">{{ site_name }}</a>{{ license_line }}</p>
+      {{ attribution }}
+    </footer>
+  </div>
+</body>
+</html>

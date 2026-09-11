@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 22. Storage Management | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 22. Storage Management</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 22. Storage Management</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#221-movable-garbage-collected-storage">22.1. Movable Garbage-collected Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2211-stacks-and-other-internal-vectors">22.1.1. Stacks and Other Internal Vectors</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#222-immovable-storage">22.2. Immovable Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2221-garbage-collected-freeze">22.2.1. Garbage-collected: FREEZE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2222-non-garbage-collected-storage-the-primtype">22.2.2. Non-garbage-collected: STORAGE (the PRIMTYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#223-other-storage">22.3. Other Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#224-garbage-collection-details">22.4. Garbage Collection: Details</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#225-gc">22.5. GC</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#226-bloat">22.6. BLOAT</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#227-bloat-stat">22.7. BLOAT-STAT</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#228-gc-mon">22.8. GC-MON</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#229-related-subroutines">22.9. Related Subroutines</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2291-substitute">22.9.1. SUBSTITUTE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2292-purify">22.9.2. PURIFY</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-22-storage-management">Chapter 22. Storage Management</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 22. Storage Management</p>
+        </header>
+        <div class="prose">
+<p>The reason this chapter comes so late in this document is that,
+except for special cases, MDL programs have their storage needs
+handled automatically. There is usually no need even to consider
+storage management, except as it affects efficiency (chapter 24).
+This chapter gives some explanation of why this is so, and covers
+those special means by which a program can assume control of storage
+management.</p>
+<p>The MDL address space is divided into five parts, which are usually
+called</p>
+<ol>
+<li>movable garbage-collected space,</li>
+<li>immovable space (both garbage-collected and not),</li>
+<li>user pure/page space,</li>
+<li>pure-<code>RSUBR</code> mapping space, and</li>
+<li>internal storage.</li>
+</ol>
+<p>Internal storage occupies both the highest and lowest addresses in
+the address space, and its size never changes as MDL executes. The
+other spaces can vary in size according to the needs of the executing
+program. Generally the interpreter allocates a contiguous set of
+addresses for each space, and each space gradually fills up as new
+objects are created and as disk files are mapped in. The action taken
+when space becomes full varies, as discussed below.</p>
+<h2 id="221-movable-garbage-collected-storage">22.1. Movable Garbage-collected Storage</h2>
+<p>Most storage used explicitly by MDL programs is obtained from a pool
+of free storage managed by a &quot;garbage collector&quot;. Storage is obtained
+from this pool by the <code>SUBR</code>s which construct objects. When a <code>SUBR</code>
+finds that the pool of available storage is exhausted, it
+automatically calls the garbage collector.</p>
+<p>The garbage collector has two algorithms available to it: the
+&quot;copying&quot; algorithm, which is used by default, and the &quot;mark-sweep&quot;
+algorithm. Actually, one often speaks of two separate garbage
+collectors, the &quot;copying&quot; one and the &quot;mark-sweep&quot; one, because each
+is an independent module that is mapped in to the interpreter's
+internal storage from disk only during garbage collection. For
+simplicity, this document speaks of &quot;the&quot; garbage collector, which
+has two algorithms.</p>
+<p>The garbage collector examines the storage pool and <strong>marks</strong> all the
+objects there, separating them into two classes: those which cannot
+possibly be referenced by a program, and those which can. The
+&quot;copying&quot; algorithm then copies the latter into one compact section
+of the pool, and the remainder of the pool is made available for
+newly constructed objects. The &quot;mark-sweep&quot; algorithm, instead, puts
+all objects in the former class (garbage) into &quot;free lists&quot;, where
+the object-construction <code>SUBR</code>s can find them and re-use their
+storage.</p>
+<p>If the request for more storage still cannot be satisfied from
+reclaimed storage, the garbage collector will attempt to obtain more
+total storage from the operating system under which MDL runs. (Also,
+if there is a gross superfluity of storage space, the garbage
+collector will politely return some storage to the operating system.)
+Only when the total system resources are exhausted will you finally
+lose.</p>
+<p>Thus, if you just &quot;forget about&quot; an object, that is, lose all
+possible means of referencing it, its storage is automatically
+reclaimed. &quot;Object&quot; in this context includes that stack-structured
+storage space used in <code>PROCESS</code>es for functional application.</p>
+<h3 id="2211-stacks-and-other-internal-vectors">22.1.1. Stacks and Other Internal Vectors</h3>
+<p>Control stacks are used in MDL to control the changes in environment
+caused by calling and binding. Each active <code>PROCESS</code> has its own
+control stack. On this stack are stored <code>LVAL</code>s for <code>ATOM</code>s;
+<code>PRIMTYPE</code> <code>TUPLE</code>s, which are otherwise like <code>VECTOR</code>s; <code>PRIMTYPE</code>
+<code>FRAME</code>s, which are generated by calling Subroutines; and
+<code>ACTIVATION</code>s, which are generated by calling <code>FUNCTION</code>s with named
+<code>ACTIVATION</code>s, <code>PROG</code>, and <code>REPEAT</code>. <code>TAG</code> and <code>LLOC</code> can make <code>TAG</code>s
+and <code>LOCD</code>s (respectively) that refer to a specific place on a
+specific control stack. (<code>LEGAL?</code> returns <code>T</code> if and only if the
+portion of the control stack in which its argument is found or to
+which its argument refers is still active, or if its argument doesn't
+care about the control stack. The garbage collector may change a
+non-<code>LEGAL?</code> object to <code>TYPE</code> <code>ILLEGAL</code> before reclaiming it.) As the
+word &quot;stack&quot; implies, things can be put on it and removed from it at
+only one end, called the top. It has a maximum size (or depth), and
+attempting to put too many things on it will cause overflow. A stack
+is stored like a <code>VECTOR</code>, and it must be <code>GROW</code>n if and when it
+overflows.</p>
+<p>A control stack is actually two stacks in one. One section is used
+for &quot;top-level&quot; <code>LVAL</code>s -- those <code>SET</code> while the <code>ATOM</code> is not bound
+by any active Function's argument <code>LIST</code> or Subroutine's <code>SPECIAL</code>
+binding -- and the other section is used for everything else. Either
+section can overflow, of course. The top-level-<code>LVAL</code> section is
+below the other one, so that a top-level <code>LVAL</code> will be found only if
+the <code>ATOM</code> is not currently bound elsewhere, namely in the other
+section.</p>
+<p>MDL also has an internal stack, used for calling and temporary
+storage within the interpreter and compiled programs. It too is
+stored like a <code>VECTOR</code> and can overflow. There are other internal
+vectors that can overflow: the &quot;global vector&quot; holds pairs (&quot;slots&quot;)
+of <code>ATOM</code>s and corresponding <code>GVAL</code>s (&quot;globally bound&quot; or <code>GBOUND?</code>
+means that the <code>ATOM</code> in question is in this vector, whether or not
+it currently has a global value), and the &quot;<code>TYPE</code> vector&quot; holds
+<code>TYPE</code> names (predefined and <code>NEWTYPE</code>s) and how they are to be
+treated.</p>
+<h2 id="222-immovable-storage">22.2. Immovable Storage</h2>
+<h3 id="2221-garbage-collected-freeze">22.2.1. Garbage-collected: FREEZE</h3>
+<p>In very special circumstances, such as debugging <code>RSUBR</code>s, you may
+need to prevent an object from being moved by the garbage collector.
+<code>FREEZE</code> takes one argument, of <code>PRIMTYPE</code> <code>VECTOR</code>, <code>UVECTOR</code>,
+<code>STRING</code>, <code>BYTES</code> or <code>TUPLE</code>. It copies its argument into non-moving
+garbage-collected space. <code>FREEZE</code> returns the copy <code>CHTYPE</code>d to its
+<code>PRIMTYPE</code>, except in the case of a <code>TUPLE</code>, which is changed to a
+<code>VECTOR</code>.</p>
+<h3 id="2222-non-garbage-collected-storage-the-primtype">22.2.2. Non-garbage-collected: STORAGE (the PRIMTYPE)</h3>
+<p>An object of <code>PRIMTYPE</code> <code>STORAGE</code> is really a frozen <code>UVECTOR</code> whose
+<code>UTYPE</code> is of <code>PRIMTYPE</code> <code>WORD</code>, but it is always pointed to by
+something internal to MDL and thus is never garbage-collectible. The
+use of <code>FREEZE</code> is always preferable, except when for historical
+reasons a <code>STORAGE</code> is necessary.</p>
+<h2 id="223-other-storage">22.3. Other Storage</h2>
+<p>User pure/page space serves two purposes. First, when a user program
+<code>PURIFY</code>s (see below) MDL objects, they are copied into this space.
+Second, so-called hand-crafted <code>RSUBR</code>s (assembled but not compiled)
+can call on the interpreter to map pages of disk files into this
+space for arbitrary purposes.</p>
+<p>Pure-<code>RSUBR</code> mapping space is used by the interpreter to dynamically
+map pages of pure compiled programs into and out of the MDL address
+space. Pure code can refer to impure storage through the &quot;transfer
+vector&quot;, another internal vector. This space is the most vulnerable
+to being compressed in size by the long-term growth of other spaces.</p>
+<p>Internal storage has both pure and impure parts. The interpreter
+program itself is pure and sharable, while impure storage is used for
+internal pointers, counters, and flags, for example, pointers to the
+boundaries of other spaces. In the pure part of this space are most
+of the <code>ATOM</code>s in an initial MDL, along with their <code>OBLIST</code> buckets
+(<code>LIST</code>s) and <code>GVAL</code> slots (a pure extension of the global vector),
+where possible. A <code>SET</code> or <code>SETG</code> of a pure <code>ATOM</code> automatically
+impurifies the <code>ATOM</code> and as much of its <code>OBLIST</code> bucket as needs to
+be impure.</p>
+<h2 id="224-garbage-collection-details">22.4. Garbage Collection: Details</h2>
+<p>When either of the garbage-collected spaces (movable or immovable)
+becomes full, MDL goes through the following procedure:</p>
+<ol>
+<li>A <code>&quot;DIVERT-AGC&quot;</code> interrupt occurs if the garbage collection can be
+deferred temporarily by shifting boundaries between storage spaces
+slightly. The interrupt handler may postpone a garbage collection by
+moving boundaries itself with a call to <code>BLOAT</code> (below).</li>
+<li>The garbage collector begins execution. The &quot;copying&quot; algorithm
+creates an inferior operating-system process (named <code>AGC</code> in the ITS
+version) whose address space is used to hold the new copies of
+non-garbage objects. MDL accesses the inferior's address space
+through two pages (&quot;frontier&quot; and &quot;window&quot;) in its internal space
+that are shared with the inferior. If the garbage collection occurred
+because movable garbage-collected space was exhausted, then the
+&quot;mark-sweep&quot; algorithm might be used instead (see below) and no
+inferior process is created.</li>
+<li>The garbage collector marks and moves all objects that can
+possibly be referenced hereafter. It begins with the <code>&lt;MAIN&gt;</code>
+<code>PROCESS</code> and the currently running <code>PROCESS</code> <code>&lt;ME&gt;</code>, considered as
+vectors containing the control stacks, object pointers in live
+registers, etc. Every object in these &quot;<code>PROCESS</code> vectors&quot; is marked
+&quot;accessible&quot;, and every element of these objects (bindings, etc.),
+and so on recursively. The &quot;copying&quot; algorithm moves objects into the
+inferior process's address space as it marks them.</li>
+<li>If the garbage collection is &quot;exhaustive&quot; -- which is possible
+only in the &quot;copying&quot; algorithm -- then both the chain of
+associations and top-level local/global bindings are examined
+thoroughly, which takes more time but is more likely to uncover
+garbage therein. In a normal garbage collection these constructs are
+not treated specially.</li>
+<li>Finally, the &quot;mark-sweep&quot; algorithm sweeps through the storage
+space, adding unmarked objects to the internal free lists for later
+re-use. The &quot;copying&quot; algorithm maps the inferior process's address
+space into MDL's own, replacing old garbagey with the new compact
+storage, and the inferior process is destroyed.</li>
+</ol>
+<h2 id="225-gc">22.5. GC</h2>
+<pre><code>&lt;GC min:fix exh?:false-or-any ms-freq:fix&gt;
+</code></pre>
+<p>causes the garbage collector to run and returns the total number of
+words of storage reclaimed. All of its arguments are optional: if
+they are not supplied, a call to GC simply causes a &quot;copying&quot; garbage
+collection.</p>
+<p>If <em>min</em> is explicitly supplied as an argument, a garbage-collection
+parameter is changed permanently before the garbage collector runs.
+<em>min</em> is the smallest number of words of &quot;free&quot; (unclaimed, available
+for use) movable garbage-collected storage the garbage collector will
+be satisfied with having after it is done. Initially it is 8192
+words. If the total amount of reclaimed storage is less than <em>min</em>,
+the garbage collector will ask the operating system for enough
+storage (in 1024 word blocks) to make it up. N.B.: the system may be
+incivil enough not to grant the request; in that case, the garbage
+collector will be content with what it has, <strong>unless</strong> that is not
+enough to satisfy a <strong>pending</strong> request for storage. Then it will
+inform you that it is losing. A large <em>min</em> will result in fewer
+total garbage collections, but they will take longer since the total
+quantity of storage to be dealt with will generally be larger.
+Smaller <em>min</em>s result in shorter, more frequent garbage collections.</p>
+<h2 id="226-bloat">22.6. BLOAT</h2>
+<p><code>BLOAT</code> is used to cause a temporary expansion of the available
+storage space with or without changing the garbage-collection
+parameters. <code>BLOAT</code> is particularly useful for avoiding unnecessary
+garbage collections when loading a large file. It will cause (at
+most) one garbage collection, at the end of which the available
+storage will be at least the amount specified in the call to <code>BLOAT</code>.
+(Unless, of course, the operating system is cranky and will not
+provide the storage. Then you will get an error. <code>&lt;ERRET 1&gt;</code> from
+this error will cause the <code>BLOAT</code> to return <code>1</code>, which usually just
+causes you to lose at a later time -- unless the operating system
+feels nicer when the storage is absolutely necessary.)</p>
+<p>A call to BLOAT looks like this:</p>
+<pre><code>&lt;BLOAT fre stk lcl glb typ sto pstk
+       min plcl pglb ptyp imp pur dpstk dstk&gt;
+</code></pre>
+<p>where all arguments on the first line above are <code>FIX</code>, optional (<code>0</code>
+by default), and indicate the following:</p>
+<ul>
+<li><em>fre</em>: number of words of free movable storage desired (for
+<code>LIST</code>s, <code>VECTOR</code>s, <code>ATOM</code>s, etc.)</li>
+<li><em>stk</em>: number of words of free control-stack space desired (for
+functional applications and binding of <code>ATOM</code>s)</li>
+<li><em>lcl</em>: number of new top-level <code>LVAL</code>s for which to leave space
+(<code>SET</code>s of <code>ATOM</code>s which are not currently bound)</li>
+<li><em>glb</em>: number of new <code>GVAL</code>s for which to leave space (in the
+global vector)</li>
+<li><em>typ</em>: number of new <code>TYPE</code> definitions for which to leave space
+(in the <code>TYPE</code> vector)</li>
+<li><em>sto</em>: number of words of immovable garbage-collected storage
+desired</li>
+<li><em>pstk</em>: number of words of free internal-stack space desired (for
+<code>READ</code>ing large <code>STRING</code>s, and calling routines within the
+interpreter and compiled programs)</li>
+</ul>
+<p>Arguments on the second line are also <code>FIX</code> and optional, but they
+set garbage-collection parameters permanently, as follows:</p>
+<ul>
+<li><em>min</em>: as for <code>GC</code></li>
+<li><em>plcl</em>: number of slots for <code>LVAL</code>s added when the space for
+top-level <code>LVAL</code>s is expanded (initially 64)</li>
+<li><em>pglb</em>: number of slots for <code>GVAL</code>s added when the global vector is
+grown (initially 64)</li>
+<li><em>ptyp</em>: number of slots for <code>TYPE</code>s added when the <code>TYPE</code> vector is
+grown (initially 32)</li>
+<li><em>imp</em>: number of words of immovable garbage-collected storage added
+when it is expanded (initially 1024)</li>
+<li><em>pur</em>: number of words reserved for pure compiled programs, if
+possible (initially 0)</li>
+<li><em>dpstk</em>: most desirable size for the internal stack, to prevent
+repeated shrinking and <code>GROW</code>ing (initially 512)</li>
+<li><em>dstk</em>: most desirable size for the control stack (initially 4096)</li>
+</ul>
+<p><code>BLOAT</code> returns the actual number of words of free movable
+garbage-collected storage available when it is done.</p>
+<h2 id="227-bloat-stat">22.7. BLOAT-STAT</h2>
+<p><code>BLOAT-STAT</code> can be used with <code>BLOAT</code> to &quot;tune&quot; the garbage collector
+to particular program requirements.</p>
+<pre><code>&lt;BLOAT-STAT length-27:uvector&gt;
+</code></pre>
+<p>fills the <em>uvector</em> with information about the state of storage of
+MDL. The argument should be a <code>UVECTOR</code> of length 27 and <code>UTYPE</code>
+<code>FIX</code>. If <code>BLOAT-STAT</code> does not get an argument, it will provide its
+own <code>UVECTOR</code>. The information returned is as follows: the first 8
+elements indicate the number of garbage collections that are
+attributable to certain causes, and the other 19 give information
+about certain areas of storage. In detail:</p>
+<ol>
+<li>
+<p>number of garbage collections caused by exhaustion of movable
+garbage-collected storage</p>
+</li>
+<li>
+<p>ditto by overflow of control stack(s)</p>
+</li>
+<li>
+<p>ditto by overflow of top-level-<code>LVAL</code> section of control stack(s)</p>
+</li>
+<li>
+<p>ditto by overflow of global vector</p>
+</li>
+<li>
+<p>ditto by overflow of <code>TYPE</code> vector</p>
+</li>
+<li>
+<p>ditto by exhaustion of immovable garbage-collected storage</p>
+</li>
+<li>
+<p>ditto by overflow of internal stack</p>
+</li>
+<li>
+<p>ditto by overflow of both stacks at the same time (rare)</p>
+</li>
+<li>
+<p>number of words of movable storage</p>
+</li>
+<li>
+<p>number of words of movable storage used since last <code>BLOAT-STAT</code></p>
+</li>
+<li>
+<p>maximum number of words of movable storage ever existing</p>
+</li>
+<li>
+<p>number of words of movable storage used since MDL began running</p>
+</li>
+<li>
+<p>maximum size of control stack</p>
+</li>
+<li>
+<p>number of words on control stack in use</p>
+</li>
+<li>
+<p>maximum size of control stack(s) ever reached</p>
+</li>
+<li>
+<p>number of slots for top-level <code>LVAL</code>s</p>
+</li>
+<li>
+<p>number of top-level <code>LVAL</code>s existing</p>
+</li>
+<li>
+<p>number of slots for <code>GVAL</code>s in global vector</p>
+</li>
+<li>
+<p>number of <code>GVAL</code>s existing</p>
+</li>
+<li>
+<p>number of slots for <code>TYPE</code>s in <code>TYPE</code> vector</p>
+</li>
+<li>
+<p>number of <code>TYPE</code>s existing</p>
+</li>
+<li>
+<p>number of words of immovable garbage-collected storage</p>
+</li>
+<li>
+<p>number of words of immovable storage unused</p>
+</li>
+<li>
+<p>size of largest unused contiguous immovable-storage block</p>
+</li>
+<li>
+<p>number of words on internal stack</p>
+</li>
+<li>
+<p>number of words on internal stack in use</p>
+</li>
+<li>
+<p>maximum size of internal stack ever reached</p>
+</li>
+</ol>
+<h2 id="228-gc-mon">22.8. GC-MON</h2>
+<pre><code>&lt;GC-MOND pred&gt;
+</code></pre>
+<p>(&quot;garbage-collector monitor&quot;) determines whether or not the
+interpreter will hereafter print information on the terminal when a
+garbage collection starts and finishes, according to whether or not
+its argument is true. It returns the previous state. Calling it with
+no argument returns the current state. The initial state is false.</p>
+<p>When typing is enabled, the &quot;copying&quot; garbage collector prints, when
+it starts:</p>
+<pre><code>GIN reason subr-that-caused:atom
+</code></pre>
+<p>and, when it finishes:</p>
+<pre><code>GOUT seconds-needed
+</code></pre>
+<p>The &quot;mark-sweep&quot; garbage collector prints <code>MSGIN</code> and <code>MSGOUT</code>
+instead of <code>GIN</code> and <code>GOUT</code>.</p>
+<h2 id="229-related-subroutines">22.9. Related Subroutines</h2>
+<p>Two <code>SUBR</code>s, described next, use only part of the garbage-collector
+algorithm, in order to find all pointers to an object. <code>GC-DUMP</code> and
+<code>GC-READ</code>, as their names imply, also use part in order to translate
+between MDL objects and binary representation thereof.</p>
+<h3 id="2291-substitute">22.9.1. SUBSTITUTE</h3>
+<pre><code>&lt;SUBSTITUTE new:any old:any&gt;
+</code></pre>
+<p>returns <em>old</em>, after causing a miniature garbage collection to occur,
+during which <strong>all</strong> references to <em>old</em> are changed so as to refer
+to <em>new</em>. Neither argument can be of <code>PRIMTYPE</code> <code>STRING</code> or <code>BYTES</code>
+or <code>LOCD</code> or live on the control stack, unless both are of the same
+<code>PRIMTYPE</code>. One <code>TYPE</code> name cannot be substituted for another. One of
+the few legitimate uses for it is to substitute the &quot;right&quot; <code>ATOM</code>
+for the &quot;wrong&quot; one, after <code>OBLIST</code>s have been in the wrong state.
+This is more or less the way <code>ATOM</code>s are impurified. It is also
+useful for unlinking <code>RSUBR</code>s. <code>SUBSTITUTE</code> returns <em>old</em> as a favor:
+unless you hang onto <em>old</em> at that point, it will be
+garbage-collected.</p>
+<h3 id="2292-purify">22.9.2. PURIFY</h3>
+<pre><code>&lt;PURIFY any-1 ... any-N&gt;
+</code></pre>
+<p>returns its last argument, after causing a miniature garbage
+collection that results in all the arguments becoming pure and
+sharable, and ignored afterward by the garbage collector. No argument
+can live on the control stack or be of <code>PRIMTYPE</code> <code>PROCESS</code> or <code>LOCD</code>
+or <code>ASOC</code>. Sharing between operating-system processes actually occurs
+after a <code>SAVE</code>, if and when the <code>SAVE</code> file is <code>RESTORE</code>d.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

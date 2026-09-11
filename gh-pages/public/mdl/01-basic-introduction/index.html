@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 1. Basic Introduction | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 1. Basic Introduction</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 1. Basic Introduction</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#11-loading-mdl-1">1.1. Loading MDL [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#12-typing-1">1.2. Typing [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#13-loading-a-file-1">1.3. Loading a File [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#14-errors--simple-considerations-1">1.4. Errors — Simple Considerations [1]</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-1-basic-introduction">Chapter 1. Basic Introduction</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 1. Basic Introduction</p>
+        </header>
+        <div class="prose">
+<p>The purpose of this chapter is to provide you with that minimal amount
+of information needed to experiment with MDL while reading this
+document. It is strongly recommended that you do experiment,
+especially upon reaching
+<a href="../05-simple-functions/index.html">chapter 5 (Simple Functions)</a>.</p>
+<h2 id="11-loading-mdl-1">1.1. Loading MDL [1]</h2>
+<p>First, catch your rabbit. Somehow get the interpreter running -- the
+program in the file <code>SYS:TS.MDL</code> in the ITS version or <code>SYS:MDL.SAV</code>
+in the Tenex version or <code>SYS:MDL.EXE</code> in the Tops-20 version. The
+interpreter will first type out some news relating to MDL, if any,
+then type</p>
+<pre><code>LISTENING-AT-LEVEL 1 PROCESS 1
+</code></pre>
+<p>and then wait for you to type something.</p>
+<p>The program which you are now running is an interpreter for the
+language MDL. <strong>All</strong> it knows how to do is interpret MDL expressions.
+There is no special &quot;command language&quot;; you communicate with the
+program -- make it do things for you -- by actually typing legal MDL
+expressions, which it then interprets. <strong>Everything</strong> you can do at a
+terminal can be done in a program, and vice versa, in exactly the same
+way.</p>
+<p>The program will be referred to as just &quot;MDL&quot; (or &quot;the interpreter&quot;)
+from here on. There is no ambiguity, since the program is just an
+incarnation of the concept &quot;MDL&quot;.</p>
+<h2 id="12-typing-1">1.2. Typing [1]</h2>
+<p>Typing a character at MDL normally just causes that character to be
+echoed (printed on your terminal) and remembered in a buffer. The only
+characters for which this is normally not true act as follows:</p>
+<p>Typing <code>$</code> (<kbd>ESC</kbd>) causes MDL to echo dollar-sign and causes
+the contents of the buffer (the characters which you've typed) to be
+interpreted as an expression(s) in MDL. When this interpretation is
+done, the result will be printed and MDL will wait for more typing.
+<kbd>ESC</kbd> will be represented by the glyph <code>$</code> in this document.</p>
+<p>Typing the rubout character (<kbd>DEL</kbd> in the ITS and Top-20
+versions, <kbd>CTRL</kbd>+<kbd>A</kbd> in the Tenex version) causes
+the last character in the buffer -- the one most recently typed -- to
+be thrown away (deleted). If you now immediately type another rubout,
+once again the last character is deleted -- namely the second most
+recently typed. Etc. The character deleted is echoed, so you can see
+what you're doing. On some &quot;display&quot; terminals, rubout will &quot;echo&quot; by
+causing the deleted character to disappear. If no characters are in
+the buffer, rubout echoes as a carriage-return line-feed.</p>
+<p>Typing <kbd>^@</kbd> (<kbd>CTRL</kbd>+<kbd>@</kbd>) deletes everything
+you have typed since the last <code>$</code>, and prints a carriage-return
+line-feed.</p>
+<p>Typing <kbd>^D</kbd> (<kbd>CTRL</kbd>+<kbd>D</kbd>) causes the current
+input buffer to be typed back out at you. This allows you to see what
+you really have, without the confusing re-echoed characters produced
+by rubout.</p>
+<p>Typing <kbd>^L</kbd> (<kbd>CTRL</kbd>+<kbd>L</kbd>) produces the same
+effect as typing <kbd>^D</kbd>, except that, if your terminal is a
+&quot;display&quot; terminal (for example, IMLAC, ARDS, Datapoint), it firsts
+clears the screen.</p>
+<p>Typing <kbd>^G</kbd> (<kbd>CTRL</kbd>+<kbd>G</kbd>) causes MDL to stop
+whatever it is doing and act as if an error had occurred (<a href="#14-errors--simple-considerations-1">section
+1.4</a>). <kbd>^G</kbd> is generally
+most useful for temporary interruptions to check the progress of a
+computation. <kbd>^G</kbd> is &quot;reversible&quot; -- that is, it does not
+destroy any of the &quot;state&quot; of the computation it interrupts. To &quot;undo&quot;
+a <kbd>^G</kbd>, type the characters</p>
+<pre><code>&lt;ERRET T&gt;$
+</code></pre>
+<p>(This is discussed more fully far below, in section 16.4.)</p>
+<p>Typing <kbd>^S</kbd> (<kbd>CTRL</kbd>+<kbd>S</kbd>) causes MDL to
+<strong>throw away</strong> what it is currently doing and return to a normal
+&quot;listening&quot; state. (In the Tenex and Tops-20 versions, <kbd>^O</kbd>
+also should have the same effect.) <kbd>^S</kbd> is generally most
+useful for aborting infinite loops and similar terrible things.
+<kbd>^S</kbd> <strong>destroys</strong> whatever is going on, and so it is <strong>not</strong>
+reversible.</p>
+<p>Most expressions in MDL include &quot;brackets&quot; (generically meant) that
+must be correctly paired and nested. If you end your typing with the
+pair of characters <code>!$</code> (<kbd>!</kbd>+<kbd>ESC</kbd>), all currently
+unpaired brackets (but not double-quotes, which bracket strings of
+characters) will automatically be paired and interpretation will
+start. Without the <kbd>!</kbd>, MDL will just sit there waiting for
+you to pair them. If you have improperly nested parentheses, brackets,
+etc., within the expression you typed, an error will occur, and MDL
+will tell you what is wrong.</p>
+<p>Once the brackets are properly paired, MDL will immediately echo
+carriage-return and line-feed, and the next thing it prints will be
+the result of the evaluation. Thus, if a plain <code>$</code> is not so echoed,
+you have some expression unclosed. In that case, if you have not typed
+any characters beyond the <code>$</code>, you can usually rub out the <code>$</code> and
+other characters back to the beginning of the unclosed expression.
+Otherwise, what you have typed is beyond the help of rubout and
+<kbd>^@</kbd>; if you want to abort it, use <kbd>^S</kbd>.</p>
+<p>MDL accepts and distinguishes between upper and lower case. All
+&quot;built-in functions&quot; must be referenced in upper case.</p>
+<h2 id="13-loading-a-file-1">1.3. Loading a File [1]</h2>
+<p>If you have a program in MDL that you have written as an ASCII file on
+some device, you can &quot;load&quot; it by typing</p>
+<pre><code>&lt;FLOAD file&gt;$
+</code></pre>
+<p>where <em>file</em> is the name of the file, in standard operating-system
+syntax, enclosed in &quot;s (double-quotes). Omitted parts of the file name
+are taken by default from the file name <code>DSK: INPUT &gt;</code> (in the ITS
+version) or <code>DSK: INPUT.MUD</code> (in the Tenex and Tops-20 versions) in
+the current disk directory.</p>
+<p>Once you type <code>$</code>, MDL will process the text in the file (including
+<code>FLOAD</code>s) exactly as if you had typed it on a terminal and followed it
+with <code>$</code>, except that &quot;values&quot; produced by the computations are not
+printed. When MDL is finished processing the file, it will print
+<code>DONE</code>.</p>
+<p>When MDL starts running, it will <code>FLOAD</code> the file <code>MUDDLE INIT</code> (ITS
+version) or <code>MUDDLE.INIT</code> (Tenex and Tops-20 versions), if it exists.</p>
+<h2 id="14-errors--simple-considerations-1">1.4. Errors — Simple Considerations [1]</h2>
+<p>When MDL decides for some reason that something is wrong, the standard
+sequence of evaluation is interrupted and an error function is called.
+This produces the following terminal output:</p>
+<pre><code>*ERROR*
+often-hyphenated-reason
+function-in-which-error-occurred
+LISTENING-AT-LEVEL integer PROCESS integer
+</code></pre>
+<p>You can now interact with MDL as usual, typing expressions and having
+them evaluated. There exist facilities (built-in functions) allowing
+you to find out what went wrong, restart, or abandon whatever was
+going on. In particular, you can recover from an error -- that is,
+undo everything but side effects and return to the initial typing
+phase -- by typing the following first line, to which MDL will respond
+with the second line:</p>
+<pre><code>&lt;ERRET&gt;$
+LISTENING-AT-LEVEL 1 PROCESS 1
+</code></pre>
+<p>If you type the following first line while still in the error state
+(before <code>&lt;ERRET&gt;</code>), MDL will print, as shown, the arguments (or
+&quot;parameters or &quot;inputs&quot; or &quot;independent variables&quot;) which gave
+indigestion to the unhappy function:</p>
+<pre><code>&lt;ARGS &lt;FRAME &lt;FRAME&gt;&gt;&gt;$
+[ arguments to unhappy function ]
+</code></pre>
+<p>This will be explained by and by.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

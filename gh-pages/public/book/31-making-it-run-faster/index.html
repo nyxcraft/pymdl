@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>31. Making it run faster | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">31. Making it run faster</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">31. Making it run faster</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-6-making-it-run-faster">Chapter 6. Making It Run Faster</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#61-glue">6.1. GLUE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#611-how-to-glue">6.1.1. How to Glue</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#612-glue-as-a-program">6.1.2. GLUE as a Program</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#62-glue-bits">6.2. Glue Bits</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#63-pdump">6.3. PDUMP</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#64-subrfy">6.4. SUBRFY</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#65-purification">6.5. Purification</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#651-purifying-rsubrs">6.5.1. Purifying RSUBRs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#652-purifying-an-environment">6.5.2. Purifying an Environment</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#653-purification-summary">6.5.3. Purification Summary</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#66-templates">6.6. TEMPLATEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#661-use-of-templates">6.6.1. Use of TEMPLATEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#662-assembly-of-templates">6.6.2. Assembly of TEMPLATEs</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="31-making-it-run-faster">31. Making it run faster</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">31. Making it run faster</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 6, reproduced (including
+its last page, which the vendored transcription had dropped);
+<code>src/pymdl/mdl/mudbug/glue.mud</code> (MIT's <code>ELMER</code>), <code>pdump.mud</code>, <code>subrfy.mud</code>,
+<code>purity.mud</code>, <code>clean.mud</code>, <code>gluer.mud</code>; <code>src/pymdl/pymac/templt.py</code>,
+<code>temhlp.py</code>, <code>temhak.py</code>; <code>src/pymdl/ndem.py</code> (the maintainer demon);
+<code>tests/test_mudbug.py</code>, <code>tests/test_template.py</code>.</em></p>
+<p>Everything in this chapter is about the PDP-10: mediated calls, <code>PUSHJ</code>s,
+pure pages, garbage-collected space.  pymdl carries the era's tools for all
+of it -- <code>GLUE</code>, <code>PDUMP</code>, <code>SUBRFY</code>, <code>PURITY</code>, <code>CLEAN</code> are MIT's MDL, running
+interpreted -- and the machine they act on is the emulator of chapter 36, so
+a glued group runs, a <code>PDUMP</code>ed group comes back out of the pure-mapping
+library word for word, and a <code>SUBRFY</code>ed group answers what it answered
+before.  What none of it buys here is speed.  A <code>PUSHJ</code> emulated is no faster
+than an <code>MCALL</code> emulated, and the way to make an MDL program run faster on
+pymdl is chapter 34's native compiler.  The chapter is reproduced because the
+files it describes are the files the tapes hold, and because the procedures
+are how those files were made.</p>
+<h2 id="chapter-6-making-it-run-faster">Chapter 6. Making It Run Faster</h2>
+<p>Once you have a working program, you will probably want it to run fast.  The
+most obvious way of doing this is to compile it.  MDL provides other ways to
+speed up code, chiefly by eliminating mediated subroutine calls, and by
+reducing the size of garbage-collected space.</p>
+<p>Mediated subroutine calls (or 'MCALLs') are the standard method of function
+calling in MDL.  They provide a great deal of information and control during
+program development and debugging, but the overhead of an MCALL is
+superfluous in debugged production programs.  Consequently, several methods
+exist for removing this overhead.</p>
+<p>A subtle impediment to increased speed in a production program is the amount
+of time devoted to garbage collection.  As this is proportional to the size
+of the garbage collected space, it is advantageous to make that space as
+small as possible.  One way to do this is to purify as many of the static
+data structures in the MDL as possible.</p>
+<p>One by-product of the procedures mentioned above is that much of the
+resulting code and structure becomes pure and therefore shareable between
+many MDL processes.</p>
+<h2 id="61-glue">6.1. GLUE</h2>
+<p>A facility exists to allow separately compiled and assembled <code>RSUBR</code>s to be
+'glued' together.  This makes calls between <code>RSUBR</code>s in the group much
+faster, as <code>MCALL</code>s are replaced by <code>PUSHJ</code>s.  The many instructions of an
+<code>MCALL</code> are replaced by the single <code>PUSHJ</code>, but the mediation provided by
+<code>MCALL</code> is lost: no <code>FRAME</code> is produced.  <code>GLUE</code>ing is accomplished by the
+concatenation of the code and reference <code>VECTOR</code>s of the <code>RSUBR</code>s being
+<code>GLUE</code>d, which gives them a common 'frame of reference.'</p>
+<p>Additionally, <code>GLUE</code> is interfaced with the compiler such that:</p>
+<ol>
+<li>The <code>RSUBR</code>s can be run un<code>GLUE</code>d for convenient tracing and debugging.
+After debugging, they can be <code>GLUE</code>d together and run much faster.</li>
+<li>An individual <code>FUNCTION</code> can be recompiled without the overhead of
+recompiling everything <code>GLUE</code>d to its <code>RSUBR</code>.  After the recompilation,
+the entire set can be re<code>GLUE</code>d.</li>
+</ol>
+<h3 id="611-how-to-glue">6.1.1. How to Glue</h3>
+<p>&quot;GLUE&quot; is a <code>PACKAGE</code> and it may be obtained by doing</p>
+<pre><code>&lt;USE &quot;GLUE&quot;&gt;
+</code></pre>
+<p>The call to glue a group of <code>RSUBR</code>s and/or <code>RSUBR-ENTRY</code>s is:</p>
+<pre><code>&lt;GROUP-GLUE group-name:atom
+            substitute:boolean
+            script:channel
+            package:string-or-list
+            survivors:list
+            victims:list&gt;
+</code></pre>
+<p>where:</p>
+<p>group-name is an <code>ATOM</code> as returned by <code>GROUP-LOAD</code>, and it is the only
+required argument.</p>
+<p>substitute is a flag: if it is true, the current <code>RSUBR</code>s and <code>RSUBR-ENTRY</code>s
+will be fixed so that they may still run in the current MDL.  This is
+expensive but necessary if <code>PRINTTYPE</code>s or interrupt handlers are among the
+<code>RSUBR</code>s in the group.  If the flag is <code>FALSE</code> or not supplied, the group must
+be <code>GROUP-DUMP</code>ed and reloaded before use.</p>
+<p>script, if supplied and a <code>CHANNEL</code>, is used by <code>GROUP-GLUE</code> to print out its
+progress through its task.  Otherwise, <code>GROUP-GLUE</code> works silently.</p>
+<p>package, if provided and non-<code>FALSE</code>, implies <code>PACKAGE</code> mode will be used.
+This argument should be a <code>STRING</code> specifying the <code>PACKAGE</code> that is being
+glued.  In <code>PACKAGE</code> mode only the <code>ENTRY</code>s of that <code>PACKAGE</code> will be
+preserved and all <code>RSUBR-ENTRY</code>s associated with internal functions will be
+removed.  This option can also be used by setting the <code>ATOM</code> <code>PKG</code> to the
+name of the <code>PACKAGE</code>.  package may also be a <code>LIST</code> of <code>PACKAGE</code> names, in
+which case the <code>ENTRY</code>s of all the <code>PACKAGE</code>s listed will be preserved.</p>
+<p>survivors, if provided, indicates that <code>SURVIVOR</code> mode will be used.  This
+argument should be a list of those <code>RSUBR-ENTRY</code>s to be preserved.  All other
+<code>RSUBR-ENTRY</code>s will be flushed.  This option overrides <code>PACKAGE</code> mode.  This
+option can also be used by setting the <code>ATOM</code> <code>SURV</code> to the <code>LIST</code> of
+<code>RSUBR-ENTRY</code>s being preserved.</p>
+<p>victims allows 'survivors' to be specified by default: that is, it is a
+<code>LIST</code> of those functions which should not survive after <code>GLUE</code> has run.
+This is sometimes more convenient to specify than explicit survivors.</p>
+<p>There are two advantages to removing unneeded <code>RSUBR-ENTRY</code>s.  The group is
+made smaller by the absence of the <code>RSUBR-ENTRY</code>s.  Also the code for the
+group is reduced, as the code for handling <code>MCALL</code>s to those <code>RSUBR-ENTRY</code>s
+is removed.  In general only the <code>ENTRY</code>s need to be kept for a <code>PACKAGE</code>.
+This can be done by specifying the <code>PACKAGE</code> using <code>PACKAGE</code> mode.
+<code>SURVIVOR</code> mode should be used if the user wishes to explicitly state which
+<code>RSUBR-ENTRY</code>s are to be kept.</p>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_mudbug.py</code>, the round trip of 6.1 through 6.3
+and 4.2 with the era's programs).  <code>GLUE</code> here is MIT's <code>ELMER</code>
+(<code>muddle/elmer.ubt149</code>, 1981).  A real 1981 <code>NBIN</code>, <code>MUDBUG;FINDAT</code>, is
+<code>GROUP-LOAD</code>ed with <code>.GLUE</code> set so the compiler's glue bits attach (6.2);
+<code>&lt;GROUP-GLUE FINDAT&gt;</code> answers <code>&quot;DONE&quot;</code> and the group's <code>FINDATOM</code> is one
+<code>RSUBR</code> of more than a thousand words, the whole package concatenated;
+<code>&lt;PDUMP FINDAT&gt;</code> answers <code>&quot;DUMPED&quot;</code> and writes <code>findat.fbin</code>, which begins
+<code>'&lt;PCODE &quot;FINDAT&quot;&gt;</code>, with <code>findat.sav55</code> and <code>findat.fix55</code> on <code>MUDTMP</code>;
+the maintainer demon adds them to the pure-mapping databases -- <code>ADDING FILE FINDAT SAV55</code> -- and <code>&lt;SAV-BLOCK &quot;FINDAT&quot; &quot;MUDSAV;SAV FILE&quot;&gt;</code> in a
+fresh interpreter hands back the glued code word for word.  A second
+<code>PDUMP</code> into the same library walks <code>pdump.mud</code>'s uniquifier to its next
+candidate, <code>1FINDA</code> -- the digit the manual's <code>1MAIL SAV53</code> carries, and
+the six-character truncation of ITS names -- which is the only way that
+loop has ever been put under a test deliberately.  The databases the test
+dumps into are built empty rather than copied from an era library, because
+what is being checked is the round trip and not a mutation of an era
+artifact.</p>
+</blockquote>
+<h3 id="612-glue-as-a-program">6.1.2. GLUE as a Program</h3>
+<p>In addition to the &quot;GLUE&quot; <code>PACKAGE</code>, there is a program in which <code>GLUE</code> and
+<code>PDUMP</code> (see section 6.3) are preloaded.  It will prompt for each of the
+usual arguments to <code>GROUP-GLUE</code>, permitting the user to conveniently <code>GLUE</code>
+(and <code>PDUMP</code>) several <code>PACKAGE</code>s in one session.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  That program's driver survives as <code>muddle/gluer.18</code> and
+is here as the <code>GLUER</code> tool; the <code>GLUE</code> and <code>PDUMP</code> it preloads are the
+same packages.</p>
+</blockquote>
+<h2 id="62-glue-bits">6.2. Glue Bits</h2>
+<p><code>GLUE</code> is able to perform its transformations on compiled or assembled code
+with the aid of a data structure produced during assembly.  This structure is
+called the 'GLUE Bits'.  It is an association placed on the <code>RSUBR</code> by this
+<code>FORM</code>:</p>
+<pre><code>&lt;AND &lt;ASSIGNED? GLUE&gt;
+     .GLUE
+     &lt;PUT rsubr GLUE glue-bits:uvector&gt;&gt;
+</code></pre>
+<p>Thus if <code>.GLUE</code> is non-<code>FALSE</code> the association will be available to programs
+wishing to use it.</p>
+<p>Internally, the GLUE bits consist of two bits for each word of code in the
+<code>CODE</code> element of the <code>RSUBR</code>, followed by words specifying calling
+information.  For each <code>INTERNAL-ENTRY</code> in the code, there is a word giving
+the number of arguments it takes and the offset of the <code>INTERNAL-ENTRY</code> in
+the <code>CODE</code> <code>UVECTOR</code>.  The two bits for individual instructions are
+interpreted with the index field of the instruction as follows:</p>
+<ul>
+<li>bits 0 implies the instruction is uninteresting;</li>
+<li>Index field (<code>M</code>) and bits 1 implies the instruction is a reference to the
+code itself (a jump, perhaps);</li>
+<li>Index field (<code>R</code>) and bits 1 implies a reference to an impure slot of the
+<code>RVECTOR</code> (the compiler does not generate such references);</li>
+<li>Index field (<code>R</code>) and bits 2 implies the instruction is an <code>MCALL</code>;</li>
+<li>Index field (<code>R</code>) and bits 3 implies the instruction is a reference to a
+pure slot of the <code>RVECTOR</code>.</li>
+</ul>
+<p>See section 7 for more details on the format of MDL Assembly code.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The <code>FORM</code> above is what an <code>NBIN</code> carries after each
+<code>RSUBR</code> (33.11), and <code>GLUE</code> the atom is a <code>ROOT</code> atom interned before the
+glue package loads, so that the package's reads, the loader's <code>&lt;PUT rsubr GLUE bits&gt;</code> and a user's <code>&lt;SET GLUE T&gt;</code> all resolve to one atom.  The
+assembler of chapter 35 writes glue bits for what it assembles, and the
+compiler of chapter 34 for what it compiles; <code>tools/era_tape_diff.py</code>
+reads them to tell a glued sibling call from a standalone <code>MCALL</code> when it
+compares our words with the tape's (38.3).</p>
+</blockquote>
+<h2 id="63-pdump">6.3. PDUMP</h2>
+<p>MDL provides a mechanism for sharing compiled programs among several MDL
+processes, and for dynamically moving the compiled code in and out of the
+virtual address space as space is needed in the interpreter.  This mechanism
+is described in detail in section 4.2.  This section describes how to convert
+a compiled program into a sharable version, known as an <code>FBIN</code> (fast-binary)
+version of the program.</p>
+<p>First load the group-purifier.  Next, <code>GROUP-LOAD</code> your group (or groups).</p>
+<pre><code>&lt;GROUP-LOAD binary-file:string&gt;
+</code></pre>
+<p>which returns the group-name of the group.  This (and any other groups to be
+dumped together) is then passed to the pure-dumper:</p>
+<pre><code>&lt;PDUMP group-name1:atom group-name2:atom ...&gt;
+</code></pre>
+<p>This creates several files, only one of which you need be concerned with:</p>
+<pre><code>sname;group-name1 FBIN
+</code></pre>
+<p>If given more than one group-name, <code>PDUMP</code> will create one <code>FBIN</code> file for
+each group, but only a single <code>FIXUP</code> and a single <code>SAV</code> file containing the
+fixups and code for all of the groups named.  The <code>FIXUP</code> and <code>SAV</code> files are
+put on the &quot;MUDTMP&quot; directory and eventually are inserted in the pure code
+library, as described in section 4.2.</p>
+<p>Alternative methods of <code>PDUMP</code>ing are to specify that as an option to the
+program <code>GLUE</code> (see section 6.1.2), or to use its preloaded <code>PDUMP</code> directly
+after exiting its <code>READER</code> with <code>^S</code>.</p>
+<p>A warning about combining <code>GLUE</code> and <code>PDUMP</code>: if you attempt to <code>PDUMP</code>
+several groups that have been <code>GLUE</code>d together, you will lose.  This is
+because the references to the 'group-RSUBR' will fall on the wrong <code>OBLIST</code>s.</p>
+<p><code>PDUMP</code> also produces a structure analogous to the GLUE bits (see section
+6.2) produced by the compiler, but containing only information about the
+<code>RVECTOR</code> of the <code>RSUBR</code>, for the use of <code>PURIFY</code> (see section 6.5).</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>PDUMP</code> is <code>muddle/pdump.22</code>, and the demon of 4.2.1
+that takes its <code>SAVnn</code> and <code>FIXnn</code> files off <code>MUDTMP</code> into the databases
+is <code>ndem.py</code>: the era demon survives only as MIDAS assembly
+(<code>mudsys/ndem.46</code>, &quot;MUDDLE SAV-FIXUP MAINTAINER&quot;), and this is its cycle
+reimplemented from that source against the database formats -- the delete
+pass with its free-area coalescing, the planning pass placing 'files'
+first-fit in 1024-word or 256-word blocks, the update pass, the salvage
+pass -- validated by reading the result back with the era's own <code>DBMAIN</code>
+(chapter 30).  <code>PDUMP</code> checks its names against the site <code>SAV</code> database
+the way the manual's 4.2 implies and <code>pdump.mud</code> does: <code>FINDAT</code> taken
+means <code>1FINDA</code>.  The era's <code>SAV</code> and <code>FIXUP</code> files pymdl reads are the
+1983 tape's; the ones it writes are its own, in the same format.</p>
+</blockquote>
+<h2 id="64-subrfy">6.4. SUBRFY</h2>
+<p>SUBRification is a way of getting rid of many of the <code>MCALL</code>s which could not
+be practically removed using <code>GLUE</code>.  If a <code>FUNCTION</code> is called by many
+separate groups, it is difficult to <code>GLUE</code> it to all the groups or to <code>GLUE</code>
+all the groups together.</p>
+<p>What is really needed is to be able to allow something to be called with
+<code>PUSHJ</code> from separate groups without forcing it to be part of those groups.
+This is indeed the case with <code>PUSHJ</code> entries to MDL <code>SUBR</code>s (in the
+interpreter).  A user can make his <code>RSUBR</code>s look like <code>SUBR</code>s in this
+respect.</p>
+<p><code>SUBRFY</code> takes a group, which must be in <code>NBIN</code> format.  It purifies the
+<code>RSUBR</code>s and <code>RSUBR-ENTRY</code>s in the group and changes them so that they can be
+called with <code>PUSHJ</code>.  It also produces a file, known as the 'preload' file,
+which can be used by the compiler to generate <code>PUSHJ</code>s to the functions in
+the SUBRified group.</p>
+<p><code>SUBRFY</code> should be loaded before loading the group to be processed.  The
+reason for this is that it guarantees that GLUE bits stay around.  To load
+<code>SUBRFY</code>:</p>
+<pre><code>&lt;USE &quot;SUBRFY&quot;&gt;
+</code></pre>
+<p>You should then <code>GROUP-LOAD</code> the group.  Your group should be <code>GLUE</code>d already,
+since <code>SUBRFY</code> does not <code>GLUE</code> the group together.</p>
+<p><code>SUBRFY</code> can then be called in the following manner:</p>
+<pre><code>&lt;SUBRFY group:atom
+        file-name:string
+        output:channel&gt;
+</code></pre>
+<p>where:</p>
+<p>group is the name of the group.</p>
+<p>file-name is the name of the file in which <code>SUBRFY</code> should put the information
+for the compiler.  This defaults to the name of the input file with second
+name &quot;PRELOD&quot;.</p>
+<p>output is an optional argument which specifies a <code>CHANNEL</code> on which to print
+information about <code>SUBRFY</code>'s progress.  The default is not to print anything.</p>
+<p>The file produced by <code>SUBRFY</code> should be <code>FLOAD</code>ed for compilations where
+functions in the SUBRified group are called.  This can be done by <code>FLOAD</code>ing
+it in the 'Things to do' part of a COMBAT plan.</p>
+<p>Like purification, SUBRification changes the MDL.  The only way to preserve
+the SUBRified group is to <code>SAVE</code> the MDL.  Before <code>SAVE</code>ing the MDL the
+&quot;SUBRFY&quot; <code>PACKAGE</code> should be removed.  This can be done by doing a</p>
+<pre><code>&lt;KILL-SUBRFY&gt;
+</code></pre>
+<p>followed by a</p>
+<pre><code>&lt;GC 0 T&gt;
+</code></pre>
+<p>SUBRFYing a group implies that the group is not going to change at all
+frequently, if ever.  A new SUBRFYed <code>SAVE</code> file may be created at any time,
+and elements of the group may be recompiled.  However, if the calling
+sequences of any of the functions in that group change, you invalidate any
+functions compiled using the 'preload' file for that group.  In short, think
+twice before tying yourself down with <code>SUBRFY</code>.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The surviving <code>SUBRFY</code> source is not the program
+MIT ran.  Run end to end here over a 1983 library <code>NBIN</code> -- <code>GROUP-LOAD</code>,
+<code>SUBRFY</code>, the group rewired to the <code>SUBR</code> calling tier and purified, the
+preload file <code>GROUP-DUMP</code>ed -- the source reports <code>DONE</code> and the
+transformed code then fails to execute, because its glue pass &quot;skips one
+glue code per internal entry&quot;, compensating for a code-removal pass the
+era itself had retired, and the desynchronised glue relocates the wrong
+words.  Remove that one <code>&lt;SET GLUE-BITS &lt;REST .GLUE-BITS&gt;&gt;</code> from a copy
+and the identical flow is behaviour-preserving: the rewired code executes
+on the emulator and answers exactly what it answered before, for every
+case.  The era's own compiled <code>SUBRFY</code> (<code>muddle/subrfy.nbin</code>) does not
+desynchronise -- its <code>UNRELATE</code>, fed six words and alternating bits,
+answers <code>(101 2 103 4 105 6)</code> for every internal-entry list, where the
+source's answer shifts with the list -- so MIT's binary was built from a
+revision that did not survive.  This is <em>not</em> the <code>FRAMES</code> case of
+chapter 29, where the binary carried the same fault and compilation made
+it harmless; here a <code>REST</code> compiles to a <code>REST</code>.  pymdl runs the era
+source as it is; the test that demonstrates the one step patches a copy
+in a temporary directory and says what it would take, not what is done.</p>
+</blockquote>
+<h2 id="65-purification">6.5. Purification</h2>
+<p>A facility exists to permit the purification of MDL objects.  Purified
+objects can be shared between MDL processes and also are not examined by the
+garbage collector.  What follows is a description of how this facility can be
+used.</p>
+<p>The purification facility in MDL is most useful in the creation of
+subsystems.  Non-purified <code>RVECTOR</code>s of <code>RSUBR</code>s and tables used by
+subsystems are kept in garbage collected space.  This means that these
+objects, which will never become garbage, are examined at each garbage
+collection, slowing down the garbage collection process.  Also, if two people
+are using the same subsystem, they cannot share the tables and <code>RSUBR</code>s kept
+in garbage collected space.  By using purification these two problems can be
+alleviated.</p>
+<p>To purify most objects the user can call the <code>PURIFY</code> <code>SUBR</code>.  The object
+will be purified, and all references to that object in the MDL core image
+will be changed to point to the new pure object.  This simple method cannot
+be used in the case of <code>RSUBR</code>s.  Purification of <code>RSUBR</code>s is a several-step
+process beginning with compilation.</p>
+<h3 id="651-purifying-rsubrs">6.5.1. Purifying RSUBRs</h3>
+<p>Once your <code>FBIN</code> or <code>NBIN</code> is ready you can actually do purification.  To do
+this first</p>
+<pre><code>&lt;USE &quot;PURITY&quot;&gt;
+</code></pre>
+<p>This <code>PACKAGE</code> contains the routines needed to purify <code>RSUBR</code>s.  Then
+<code>GROUP-LOAD</code> the files you wish to have purified.  Once this is done type</p>
+<pre><code>&lt;GROUP-PURIFY group:atom output:channel&gt;
+</code></pre>
+<p>This will purify and link all <code>RSUBR</code>s and <code>RSUBR-ENTRY</code>s in the group and
+will also attempt to purify any <code>RSUBR</code>s or <code>RSUBR-ENTRY</code>s called by the
+group.  Giving the optional channel will cause <code>GROUP-PURIFY</code> to print
+information concerning the progress of the purification.</p>
+<p><code>GROUP-PURIFY</code> will only purify <code>RSUBR</code>s and <code>RSUBR-ENTRY</code>s.  In order to
+purify tables, etc. use the <code>PURIFY</code> <code>SUBR</code> directly.  Since purification is
+an extremely expensive operation, it is recommended that you collect together
+the things you wish to purify into a <code>LIST</code>, <code>VECTOR</code>, etc. and purify that
+structured object.</p>
+<p>Once purification has occurred, several things may be done to recover wasted
+garbage collected space.  The user can get rid of the &quot;PURITY&quot; <code>PACKAGE</code> by
+doing a</p>
+<pre><code>~~&lt;KILL-PURITY&gt;~~ &lt;KILL:PURITY&gt;
+</code></pre>
+<p>The user can also remove much of the overhead of keeping a group around by
+<code>UNASSIGN</code>ing the group-name.  Removals of this type should be followed by an
+explicit call to the garbage collector invoking the 'hairy' <code>GC</code> feature, as
+much of the storage to be regained is pointed to by associations.  This can
+be done by</p>
+<pre><code>&lt;GC 0 T&gt;
+</code></pre>
+<p>In order to save a file with purified MDL objects you must <code>SAVE</code>.  Restoring
+a <code>SAVE</code>d file with purified MDL objects will cause those objects to share
+with any other MDL <code>RESTORE</code>d from the same <code>SAVE</code> file.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The surviving <code>purity.mud</code> (<code>muddle/purity.28</code>,
+1976) spells its entry <code>KILL:PURITY</code>, with a colon -- <code>&lt;ENTRY GROUP-PURIFY KILL:PURITY&gt;</code> -- and it answers <code>&quot;KILLED&quot;</code>; there is no <code>KILL-PURITY</code> in
+the file, so the struck name above is the manual's.  <code>SUBRFY</code>'s is
+<code>KILL-SUBRFY</code>, as printed.  Purity itself is chapter 24's: <code>PURIFY</code> is a
+<code>SUBR</code> here as there, and what pymdl keeps of purification is the
+observable -- <code>PURE?</code> answers, <code>UNPURIFY</code> makes an object writable (29,
+3.10.4) -- with no pages to move, since there is no address space for
+them to be pure in.</p>
+</blockquote>
+<h3 id="652-purifying-an-environment">6.5.2. Purifying an Environment</h3>
+<p>Many subsystems maintain a list containing pointers to all the static data
+structures built by that subsystem: dispatch tables, data bases, and so on.
+The list can be given to <code>PURIFY</code> to move all its components into the pure
+area.  However, there are other structures in garbage collected space that
+may be purified: e.g., the <code>RVECTOR</code>s of <code>RSUBR</code>s, <code>RSUBR</code> <code>DECL</code>s, and so
+on.</p>
+<p>The &quot;CLEAN&quot; <code>PACKAGE</code> examines these structures, looking for those which may
+be purified.  It may also be used for informational purposes.  To get it</p>
+<pre><code>&lt;USE &quot;CLEAN&quot;&gt;
+</code></pre>
+<p>&quot;CLEAN&quot; has one major <code>ENTRY</code>, <code>CLEANUP</code>, which examines every <code>ATOM</code> of every
+<code>OBLIST</code> in the MDL.  It may perform a variety of functions, but it is most
+often used to make <code>DECL</code>s share storage and to accumulate a <code>LIST</code> of
+purifiable structures.  All of its arguments are optional.</p>
+<pre><code>&lt;CLEANUP print?:boolean
+         reset?:boolean
+         decl?:boolean
+         gdecl?:boolean
+         pure?:boolean
+         check?:boolean
+         avoid:list-of-oblists&gt;
+</code></pre>
+<p>print? is by default <code>FALSE</code>.  If non-<code>FALSE</code>, information about each <code>ATOM</code>
+examined will be printed as <code>CLEANUP</code> runs.  This is a lot of information.</p>
+<p>reset? is by default <code>T</code>.  If non-<code>FALSE</code>, the <code>LIST</code>s of objects previously
+collected will be reset before <code>CLEANUP</code> runs.</p>
+<p>decl? is by default <code>T</code>.  If non-<code>FALSE</code>, each <code>DECL</code> element will be made to
+exist exactly once in the entire core image.  E.g., there will be only one
+copy of the <code>DECL</code> <code>&lt;LIST [REST FIX]&gt;</code> in the core image.</p>
+<p>gdecl? is by default <code>T</code>.  It is similar to decl?, but refers to <code>GDECL</code>s.</p>
+<p>pure? tells whether to make a <code>LIST</code> of all the purifiable objects in the
+core image.  It is by default <code>T</code>.</p>
+<p>check? tells whether to make <code>LIST</code>s of all the <code>TYPE</code>s, <code>RSUBR</code>s,
+<code>RSUBR-ENTRY</code>s, etc. in the core image.  It is by default <code>T</code>.</p>
+<p>avoid is a <code>LIST</code> of <code>OBLIST</code>s not to look in; it is by default the
+<code>OBLIST</code>s associated with &quot;CLEAN&quot; and &quot;PURITY&quot;.</p>
+<p><code>CLEANUP</code> returns (if pure? is non-<code>FALSE</code>) a structure (also stored as the
+<code>GVAL</code> of <code>PURELST</code>) which may be given to <code>PURIFY</code>.</p>
+<p>The results of running <code>CLEANUP</code> may be examined by</p>
+<pre><code>&lt;PRINT-CLEANUP&gt;
+</code></pre>
+<p>As the object in running <code>CLEANUP</code> is to shrink the size of one's MDL and its
+garbage-collected space, it is useful to be able to remove <code>CLEAN</code> after it
+has done its work.</p>
+<pre><code>&lt;FLUSH-CLEANUP&gt;
+</code></pre>
+<p>removes everything associated with the <code>PACKAGE</code> from the MDL.</p>
+<h3 id="653-purification-summary">6.5.3. Purification Summary</h3>
+<p>In a simple case, one can purify a 'subsystem' of one group maximally by</p>
+<pre><code>&lt;USE &quot;PURITY&quot; &quot;CLEAN&quot;&gt;
+&lt;GROUP-LOAD &quot;foo&quot;&gt;
+&lt;CLEANUP&gt;
+&lt;GROUP-PURIFY foo&gt;
+&lt;KILL:PURITY&gt;
+&lt;FLUSH-CLEANUP&gt;
+&lt;GC 0 T&gt;
+&lt;SAVE &quot;foo&quot;&gt;
+</code></pre>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_mudbug.py</code>), the recipe run on a small group:
+<code>CLEANUP</code> answers its census summary, a <code>VECTOR</code>, and leaves <code>,PURELST</code> a
+<code>LIST</code>; <code>&lt;GROUP-PURIFY MYGRP ,OUTCHAN&gt;</code> prints <code>BEGINNING PURIFICATION</code>
+and answers <code>&quot;DONE&quot;</code>; <code>&lt;KILL:PURITY&gt;</code> answers <code>&quot;KILLED&quot;</code> and
+<code>&lt;FLUSH-CLEANUP&gt;</code> <code>&quot;PACKAGE REMOVED&quot;</code>.  The compiled-only primitives the
+two packages <code>FLOAD</code> from <code>NBIN</code>s on the era, <code>PUREQ</code> and <code>HASHER</code>, are
+pymdl built-ins here (33.14).</p>
+</blockquote>
+<h2 id="66-templates">6.6. TEMPLATEs</h2>
+<p>The <code>PRIMTYPE</code> <code>TEMPLATE</code> cuts down on the need for storage by allowing the
+user to specify exactly what he wants a structured object to contain, similar
+to 'structures' in PL/I or C.</p>
+<p>To use this feature one must create a new <code>TYPE</code> of <code>PRIMTYPE</code> <code>TEMPLATE</code>.
+This can be accomplished by using the <code>RSUBR</code> <code>TEMPLATE</code>.  The procedure for
+doing so is:</p>
+<pre><code>&lt;USE &quot;TEMPLATE&quot;&gt;
+
+&lt;TEMPLATE name:atom ... specs ...&gt;
+</code></pre>
+<p>where name is the name of the new <code>TYPE</code> and specs are specifications for
+each element of the <code>TEMPLATE</code>.  This returns the <code>TYPE</code> name of the
+<code>TEMPLATE</code> and creates a creator of <code>TEMPLATE</code>s of <code>TYPE</code> name, called name
+itself, which can be applied to arguments to create objects of that <code>TYPE</code> of
+<code>TEMPLATE</code>.</p>
+<p>The specification for the elements can be of several forms.  It can be one
+of:</p>
+<ul>
+<li>a <code>TYPE</code>: type:atom</li>
+<li>a 2-element <code>LIST</code>: (type:atom length:fix)</li>
+<li>a 3-element <code>LIST</code>: (type:atom length:fix count:fix)</li>
+</ul>
+<p>Below are some examples along with explanations:</p>
+<p><code>LIST</code> is an 18 bit <code>LIST</code> pointer.</p>
+<p><code>(FIX 18)</code> is a halfword <code>FIX</code> (can be both positive and negative and is
+checked for overflow).</p>
+<p><code>(FLOAT 18)</code> is an 18 bit <code>FLOAT</code> (which is the left halfword of a 'normal'
+<code>FLOAT</code> and therefore somewhat restricts the precision).</p>
+<p><code>(FIX n)</code> (where n is less than 18) is a positive <code>FIX</code> of length n bits (is
+not checked for overflow).</p>
+<p><code>BOOLEAN</code> is not a MDL <code>TYPE</code>, but a one bit <code>FALSE</code> or non-<code>FALSE</code> depending
+on whether the bit is 0 or 1.</p>
+<p><code>(UVECTOR 18 n)</code> is an 18 bit <code>UVECTOR</code> pointer.  The <code>UVECTOR</code> is of length
+n.  The same can be done for <code>VECTOR</code>s.</p>
+<p><code>(STRING 36 n)</code> is a 36 bit string byte pointer.  The <code>STRING</code> is of length
+n.</p>
+<p><code>ANY</code> is not a MDL <code>TYPE</code>, rather anything can go here.  This is relatively
+inefficient to use in <code>TEMPLATE</code>s as it takes up 2 words.</p>
+<p>In order to provide more flexibility in using <code>TEMPLATE</code>s, two other fields
+are allowed, an optional field and a rest field.  The optional field allows
+the user to create <code>TEMPLATE</code> <code>TYPE</code>s which will have the same basic
+structure but which can have optional elements determined when the actual
+<code>TEMPLATE</code> is created.  The rest field, like the optional field, allows
+elements to be optional but specifies a pattern for any elements that are
+added on.  It is analogous to <code>REST</code> in <code>DECL</code>s.  Separation of fields is
+accomplished by the use of the strings <code>&quot;REST&quot;</code> and <code>&quot;OPTIONAL&quot;</code>.  For
+example:</p>
+<pre><code>&lt;TEMPLATE FOO FIX &quot;OPTIONAL&quot; LIST BOOLEAN &quot;REST&quot; FLOAT&gt;
+</code></pre>
+<p>This creates a <code>TYPE</code> <code>FOO</code> of <code>PRIMTYPE</code> <code>TEMPLATE</code> which always has a <code>FIX</code>
+as the first element, can have a <code>LIST</code> as a second element, can have a one
+bit <code>T</code> or <code>#FALSE ()</code> as the third element and can have any number of
+<code>FLOAT</code>s from the fourth element on.</p>
+<h3 id="661-use-of-templates">6.6.1. Use of TEMPLATEs</h3>
+<p><code>TEMPLATE</code> <code>TYPE</code>s may be thought of as primitive <code>TYPE</code>s, in that they each
+have a unique storage representation.  On the other hand, the <code>TYPEPRIM</code> of
+any <code>TEMPLATE</code> <code>TYPE</code> is <code>TEMPLATE</code>.  A primitive <code>TEMPLATE</code> (which cannot
+truly exist in the language) would look like</p>
+<pre><code>{ element-1 element-2 ... element-n }
+</code></pre>
+<p>All <code>TEMPLATE</code> <code>TYPE</code>s are represented as <code>NEWTYPE</code>s of this primitive
+<code>TEMPLATE</code> <code>TYPE</code>:</p>
+<pre><code>#type-name { ... elements ... }
+</code></pre>
+<p>This method is similar to the usual method in MDL for representing any new
+<code>TYPE</code>, in that a <code>REST</code>ed <code>TEMPLATE</code> will be printed '<code>CHTYPE</code>d to its
+<code>PRIMTYPE</code>.'  Note that a <code>TEMPLATE</code> so printed cannot be read by <code>READ</code>: a
+'primitive <code>TEMPLATE</code>' cannot exist.  It is best to avoid printing <code>REST</code>ed
+<code>TEMPLATE</code>s.</p>
+<p>Below are some examples of the use of <code>TEMPLATE</code>s.</p>
+<pre><code class="language-mdl">&lt;USE &quot;TEMPLATE&quot;&gt;
+&lt;TEMPLATE BAR FIX &quot;OPTIONAL&quot; BOOLEAN &quot;REST&quot; (FIX 18) (FLOAT 18)&gt;   ⇒ BAR
+&lt;BAR 1&gt;                                     ⇒ #BAR {1}
+&lt;BAR 1 T&gt;                                   ⇒ #BAR {1 T}
+&lt;BAR 1 &lt;&gt; 1 1.0&gt;                            ⇒ #BAR {1 #FALSE () 1 1.0}
+&lt;SET A &lt;BAR 1 &lt;&gt; 1 1.9 2&gt;&gt;                  ⇒ #BAR {1 #FALSE () 1 1.8984375 2}
+&lt;PUT .A 1 6&gt;                                ⇒ #BAR {6 #FALSE () 1 1.8984375 2}
+&lt;PUT .A 4 1.999&gt;                            ⇒ #BAR {6 #FALSE () 1 1.9960937 2}
+&lt;TEMPLATE BAR (STRING 36 4) &quot;REST&quot; ANY&gt;     ⇒ #FALSE (&quot;ALREADY A TEMPLATE&quot;)
+&lt;TEMPLATE BAR1 (STRING 36 4) &quot;REST&quot; ANY&gt;    ⇒ BAR1
+&lt;SET A &lt;BAR1 &quot;HELP&quot; 2 () &lt;&gt;&gt;&gt;               ⇒ #BAR1 {&quot;HELP&quot; 2 () #FALSE ()}
+&lt;PUT .A 1 &quot;GOOD&quot;&gt;                           ⇒ #BAR1 {&quot;GOOD&quot; 2 () #FALSE ()}
+&lt;PUT .A 1 &quot;GOOD-BYE&quot;&gt;                       ⇒ *ERROR* TEMPLATE-TYPE-VIOLATION
+&lt;TYPEPRIM BAR&gt;                              ⇒ TEMPLATE
+&lt;TEMPLATE-DATA BAR&gt;                         ⇒ (FIX &quot;OPTIONAL&quot; BOOLEAN &quot;REST&quot; (FIX 18) (FLOAT 18))
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  These are the manual's own examples, and the answers
+are the manual's to the digit: an 18-bit <code>FLOAT</code> field holds <code>1.9</code> as
+<code>1.8984375</code> and <code>1.999</code> as <code>1.9960937</code>, because pymdl's <code>TEMPLATE</code> stores
+a halfword float as the left half of a PDP-10 float (chapter 21), and a
+four-character <code>(STRING 36 4)</code> refuses <code>&quot;GOOD-BYE&quot;</code> with the era's
+<code>TEMPLATE-TYPE-VIOLATION</code>.  The manual's printed transcript of the last
+line shows <code>*ERROR* TEMPLATE-TYPE-VIOLATION PUT LISTENING-AT-LEVEL 2 PROCESS 1</code>, the 55's shape.  The <code>TEMPLATE</code> package itself was compiled
+code on the era (<code>muddle/templt.fbin</code>, an <code>RPACKAGE</code>), so here it is a
+<code>pymac</code>, this machine's compiled form of the same package (33.14), over
+the interpreter's own <code>TEMPLATE</code> machinery; <code>TEMPLATE-DATA</code>, from
+<code>TEMHLP</code>, gives back the raw element specification a type was made from.</p>
+</blockquote>
+<h3 id="662-assembly-of-templates">6.6.2. Assembly of TEMPLATEs</h3>
+<p>Once a set of <code>TEMPLATE</code> <code>TYPE</code>s is created, as for the <code>TYPE</code> definitions of
+a subsystem, it saves time to store away the 'compiled' <code>TEMPLATE</code> generators
+and not recreate them each time the definitions are to be used.</p>
+<p>The &quot;TEMHAK&quot; <code>PACKAGE</code> modifies files which define <code>TEMPLATE</code> <code>TYPE</code>s to
+contain the <code>TEMPLATE</code> descriptions and <code>RSUBR</code>s rather than the calls to
+<code>TEMPLATE</code>.  It is only useful, of course, when the <code>TEMPLATE</code>s are defined
+in a file which will not normally be edited, since the new files are in
+'<code>NBIN</code>' format.  To load this <code>PACKAGE</code>,</p>
+<pre><code>&lt;USE &quot;TEMHAK&quot;&gt;
+</code></pre>
+<p>The <code>PACKAGE</code> has two entries:</p>
+<pre><code>&lt;TEMPLATE-DUMP group:atom file:string&gt;
+</code></pre>
+<p>takes the group and modifies it such that <code>&lt;USE &quot;TEMPLATE&quot;&gt;</code> becomes
+<code>&lt;USE &quot;TEMHLP&quot;&gt;</code>, and all top-level invocations of <code>TEMPLATE</code> are replaced
+by calls to <code>BUILD-TEMPLATE</code> (for the <code>TEMPLATE</code> descriptions), <code>SETG</code>s of
+the <code>TEMPLATE</code>-generating <code>RSUBR</code>s, and the GLUE bits for the <code>RSUBR</code>s.</p>
+<pre><code>&lt;FILE-TEMPLATE input:string output:string&gt;
+</code></pre>
+<p>takes an input file and performs the same service, <code>GROUP-DUMP</code>ing the result
+to the optional output file (by default the same file with second name
+&quot;NBIN&quot;).  This is useful for files which contain nothing but <code>TYPE</code>
+definitions, a common practice in large subsystems.</p>
+<p>If the <code>TEMPLATE</code> <code>TYPE</code>s are defined in a file which will be edited
+frequently, a different set of routines is used after creating the <code>TEMPLATE</code>
+<code>TYPE</code>s:</p>
+<pre><code>&lt;DUMP-TEMPLATES descriptions:string&gt;
+</code></pre>
+<p>places the <code>TEMPLATE</code> descriptions (<em>not</em> the <code>RSUBR</code>s) in the specified
+descriptions file.  It does so for all <code>TEMPLATE</code> <code>TYPE</code>s currently defined.</p>
+<pre><code>&lt;DUMP-RSUBRS rsubrs:string template-type:atom ... &gt;
+</code></pre>
+<p>will perform the same service for the <code>TEMPLATE</code>-generating <code>RSUBR</code>s of the
+<code>TYPE</code>s given as the second and later arguments to <code>DUMP-RSUBRS</code>.</p>
+<p>There will now be two files, one containing the <code>TEMPLATE</code> descriptions and
+the other the <code>RSUBR</code>s.  These may now be used to create the <code>TEMPLATE</code>
+<code>TYPE</code>s without <code>USE</code>ing &quot;TEMPLATE&quot;.  To do so:</p>
+<pre><code>&lt;USE &quot;TEMHLP&quot;&gt;
+</code></pre>
+<p>This defines the <code>RSUBR</code>s needed to take the <code>TEMPLATE</code> descriptions and make
+them useful to MDL.</p>
+<pre><code>&lt;FLOAD descriptions:string&gt;
+</code></pre>
+<p>the file of descriptions (the file created with <code>DUMP-TEMPLATES</code>): this
+<em>must</em> be loaded before the <code>RSUBR</code>s file.  Then load the <code>RSUBR</code>s file (the
+file created by <code>DUMP-RSUBRS</code>):</p>
+<pre><code>&lt;FLOAD rsubrs:string&gt;
+</code></pre>
+<p>For maximum convenience, it may be necessary to put a <code>FORM</code> in files that
+create <code>TEMPLATE</code>s: if the <code>TEMPLATE</code> files described here exist, <code>FLOAD</code>
+them; otherwise, <code>&lt;USE &quot;TEMPLATE&quot;&gt;</code> and create the <code>TEMPLATE</code>s from scratch.
+It is of course possible to manually merge the two <code>TEMPLATE</code> definition
+files (preferably by using <code>GROUP-LOAD</code> and <code>GROUP-DUMP</code>), so long as the
+<code>TEMPLATE</code> descriptions precede the <code>TEMPLATE</code> <code>RSUBR</code>s.</p>
+<p><code>TEMPLATE</code> <code>RSUBR</code>s are created with GLUE bits, so it is possible to glue them
+into groups and to purify them.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The vendored transcription of this chapter
+ended at &quot;a different set of routines is used after creating the
+<code>TEMPLATE</code> <code>TYPE</code>s:&quot; -- its page range stopped one scanned page short, and
+everything from <code>DUMP-TEMPLATES</code> on was missing.  The text above is
+restored from the page image (printed page 114) and the transcription's
+last page has been put back.</p>
+<p><strong>pymdl's own.</strong>  <code>TEMHAK</code>'s two entries are here, and <code>FILE-TEMPLATE</code>
+round-trips: a file of <code>TEMPLATE</code> calls comes back as <code>&lt;USE &quot;TEMHLP&quot;&gt;</code> and
+<code>BUILD-TEMPLATE</code> forms that a fresh interpreter loads to the same types
+(<code>tests/test_template.py</code>).  <code>TEMHLP</code>'s <code>BUILD-TEMPLATE</code> rebuilds a type
+from its description unconditionally, since a dumped file must be
+re-loadable; the era file also carried the generator <code>RSUBR</code>s as machine
+code, and here the generator is rebuilt from the description, which is
+this machine's compiled form of the same thing.  <code>DUMP-TEMPLATES</code> and
+<code>DUMP-RSUBRS</code> -- the routines of the restored page -- are not defined
+here: no surviving source or binary carries them, and the file-based
+<code>TEMHAK</code> covers the case they served.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

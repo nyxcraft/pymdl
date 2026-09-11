@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>15. Locatives | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">15. Locatives</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">15. Locatives</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#121-obtaining-locatives">12.1. Obtaining Locatives</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1211-lloc">12.1.1. LLOC</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1212-gloc">12.1.2. GLOC</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1213-at">12.1.3. AT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1214-getpl-and-getl">12.1.4. GETPL and GETL</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#122-locative">12.2. LOCATIVE?</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#123-using-locatives">12.3. Using Locatives</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1231-in">12.3.1. IN</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1232-setloc">12.3.2. SETLOC</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#124-note-on-locatives">12.4. Note on Locatives</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="15-locatives">15. Locatives</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">15. Locatives</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 12, reproduced;
+<code>src/pymdl/types.py</code> (<code>Locative</code> and the seven locative <code>TYPE</code>s),
+<code>src/pymdl/subrs/spec_subrs.py</code> (<code>LLOC</code>, <code>GLOC</code>, <code>AT</code>, <code>IN</code>, <code>SETLOC</code>);
+<code>tests/test_locatives.py</code>.</em></p>
+<p>There is in MDL a facility for obtaining and working directly with objects
+which roughly correspond to &quot;pointers&quot; in assembly language or &quot;lvals&quot; in BCPL
+or PAL.  In MDL, these are generically known as <strong>locatives</strong> (from &quot;location&quot;)
+and are of several <code>TYPE</code>s, as mentioned below.  Locatives exist to provide
+efficient means for altering structures: direct replacement as opposed to
+re-copying.</p>
+<p>Locatives <strong>always</strong> refer to elements in structures.  It is not possible to
+obtain a locative to something (for example, an <code>ATOM</code>) which is not part of
+any structure.  It is possible to obtain a locative to any element in any
+structured object in MDL -- even to associations (chapter 16) and to the values
+of <code>ATOM</code>s, structurings which are normally &quot;hidden&quot;.</p>
+<p>In the following, the object occupying the structured position to which you
+have obtained a locative will be referred to as the object <strong>pointed to</strong> by
+the locative.</p>
+<h2 id="121-obtaining-locatives">12.1. Obtaining Locatives</h2>
+<h3 id="1211-lloc">12.1.1. LLOC</h3>
+<pre><code>&lt;LLOC atom env&gt;
+</code></pre>
+<p>returns a locative (<code>TYPE</code> <code>LOCD</code>, &quot;locative to iDentifier&quot;) to the <code>LVAL</code> of
+atom in env.  If atom is not bound in env, an error occurs.  env is optional,
+with the current <code>ENVIRONMENT</code> used by default.  The locative returned by
+<code>LLOC</code> is <strong>independent of future re-bindings</strong> of atom.  That is, <code>IN</code> (see
+below) of that locative will return the same thing even if atom is re-bound to
+something else; <code>SETLOC</code> (see below) will affect only that particular binding of
+atom.</p>
+<p>Since bindings are kept on a stack (tra la), any attempt to use a locative to an
+<code>LVAL</code> which has become unbound will fetch up an error.  (It breaks just like a
+<code>TUPLE</code>....)  <code>LEGAL?</code> can, once again, be used to see if a <code>LOCD</code> is valid.
+Caution: <code>&lt;SET A &lt;LLOC A&gt;&gt;</code> creates a self-reference and can make <code>PRINT</code> very
+unhappy.</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;IN &lt;LLOC A&gt;&gt;              ⇒ 1
+&lt;TYPE &lt;LLOC A&gt;&gt;            ⇒ LOCD
+</code></pre>
+<p>And &quot;it breaks just like a <code>TUPLE</code>&quot; is exact:</p>
+<pre><code class="language-mdl">&lt;DEFINE F (X) &lt;LLOC X&gt;&gt;    ⇒ F
+&lt;SET L &lt;F 5&gt;&gt;              ⇒ #LOCD #OBJECT
+&lt;LEGAL? .L&gt;                ⇒ #FALSE ()
+&lt;IN .L&gt;                    ⇒ *ERROR* ILLEGAL-LOCATIVE
+</code></pre>
+<blockquote>
+<p><strong>Found along the way.</strong>  That banner was pymdl's own English until
+2026-09-10, and the era's name for it was found where you would hope: the
+interpreter's own <code>mudsys/primit</code> carries <code>ILLEGAL-ARGUMENT-BLOCK</code>,
+<code>ILLEGAL-FRAME</code> and <code>ILLEGAL-LOCATIVE</code> together, one for each of the three
+things that die when a Function returns -- the <code>TUPLE</code> of section 9.2.1,
+the <code>ACTIVATION</code> of section 9.8, and the <code>LOCD</code> here.  pymdl already said
+the first two correctly, so the third was simply a gap.  <code>&lt;AT struc n&gt;</code>
+out of range moved to <code>OUT-OF-BOUNDS</code> in the same pass, which is the
+banner <code>NTH</code> already gave for the identical mistake.</p>
+</blockquote>
+<h3 id="1212-gloc">12.1.2. GLOC</h3>
+<pre><code>&lt;GLOC atom pred&gt;
+</code></pre>
+<p>returns a locative (<code>TYPE</code> <code>LOCD</code>) to the <code>GVAL</code> of atom.  If atom has no <code>GVAL</code>
+<strong>slot</strong>, an error occurs, unless pred (optional) is given and not <code>FALSE</code>, in
+which case a slot is created (chapter 24).  Caution: <code>&lt;SETG A &lt;GLOC A&gt;&gt;</code> creates
+a self-reference and can make <code>PRINT</code> very unhappy.</p>
+<pre><code class="language-mdl">&lt;SETG G 5&gt;                 ⇒ 5
+&lt;TYPE &lt;GLOC G&gt;&gt;            ⇒ LOCD
+&lt;IN &lt;GLOC G&gt;&gt;              ⇒ 5
+&lt;TYPE &lt;GLOC NEVER-SET T&gt;&gt;  ⇒ LOCD
+</code></pre>
+<p>The last line is the pred argument doing its work: <code>NEVER-SET</code> has no global
+value at all, and asking for a locative to it would be an error without the <code>T</code>.</p>
+<h3 id="1213-at">12.1.3. AT</h3>
+<pre><code>&lt;AT structured N:fix-or-offset&gt;
+</code></pre>
+<p>returns a locative to the Nth element in structured.  N is optional, <code>1</code> by
+default.  The exact <code>TYPE</code> of the locative returned depends on the <code>PRIMTYPE</code> of
+structured: <code>LOCL</code> for <code>LIST</code>, <code>LOCV</code> for <code>VECTOR</code>, <code>LOCU</code> for <code>UVECTOR</code>, <code>LOCS</code>
+for <code>STRING</code>, <code>LOCB</code> for <code>BYTES</code>, <code>LOCT</code> for <code>TEMPLATE</code>, and <code>LOCA</code> for <code>TUPLE</code>.
+If N is greater than <code>&lt;LENGTH structured&gt;</code> or less than <code>1</code>, or an <code>OFFSET</code> with
+a Pattern that doesn't match structured, an error occurs.  The locative is
+unaffected by applications of <code>REST</code>, <code>BACK</code>, <code>TOP</code>, <code>GROW</code>, etc. to structured.</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;AT '(1 2) 1&gt;&gt;       ⇒ LOCL
+&lt;TYPE &lt;AT '[1 2] 1&gt;&gt;       ⇒ LOCV
+&lt;TYPE &lt;AT '![1 2] 1&gt;&gt;      ⇒ LOCU
+&lt;TYPE &lt;AT &quot;ab&quot; 1&gt;&gt;         ⇒ LOCS
+&lt;AT '(1 2) 9&gt;              ⇒ *ERROR* OUT-OF-BOUNDS
+</code></pre>
+<p>Seven locative <code>TYPE</code>s for seven structured <code>PRIMTYPE</code>s, and each one is its own
+<code>PRIMTYPE</code> -- there is no <code>PRIMTYPE</code> <code>LOCATIVE</code>, which is what the next section
+is about.</p>
+<h3 id="1214-getpl-and-getl">12.1.4. GETPL and GETL</h3>
+<pre><code>&lt;GETPL item:any indicator:any default:any&gt;
+</code></pre>
+<p>returns a locative (<code>TYPE</code> <code>LOCAS</code>) to the association of item under indicator.
+(See chapter 16 for information about associations.)  If no such association
+exists, <code>GETPL</code> returns <code>EVAL</code> of default.  default is optional, <code>#FALSE ()</code> by
+default.</p>
+<p><code>GETPL</code> corresponds to <code>GETPROP</code> amongst the association machinery.  There also
+exists <code>GETL</code>, which corresponds to <code>GET</code>, returning either a <code>LOCAS</code> or a
+locative to the indicatorth element of a structured item.  <code>GETL</code> is like <code>AT</code>
+if item is a structure and indicator is a <code>FIX</code> or <code>OFFSET</code>, and like <code>GETPL</code> if
+not.</p>
+<pre><code class="language-mdl">&lt;PUTPROP FOO BAR 1&gt;        ⇒ FOO
+&lt;TYPE &lt;GETPL FOO BAR&gt;&gt;     ⇒ LOCAS
+&lt;IN &lt;GETPL FOO BAR&gt;&gt;       ⇒ 1
+&lt;GETPL FOO NO-SUCH&gt;        ⇒ #FALSE ()
+&lt;GETPL FOO NO-SUCH DEFAULT&gt;    ⇒ DEFAULT
+&lt;TYPE &lt;GETL '(1 2) 1&gt;&gt;     ⇒ LOCL
+&lt;TYPE &lt;GETL FOO BAR&gt;&gt;      ⇒ LOCAS
+</code></pre>
+<p>The two <code>GETL</code> answers are the whole of its description: given a structure and a
+<code>FIX</code> it behaved like <code>AT</code>, and given anything else it behaved like <code>GETPL</code>.</p>
+<h2 id="122-locative">12.2. LOCATIVE?</h2>
+<p>This <code>SUBR</code> is a predicate that tells whether or not its argument is a locative.
+It is cheaper than <code>&lt;MEMQ &lt;PRIMTYPE arg&gt; '![LOCD LOCL ...]&gt;</code>.</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;LOCATIVE? &lt;LLOC A&gt;&gt;       ⇒ T
+&lt;LOCATIVE? 1&gt;              ⇒ #FALSE ()
+&lt;LOCATIVE? '(1)&gt;           ⇒ #FALSE ()
+</code></pre>
+<h2 id="123-using-locatives">12.3. Using Locatives</h2>
+<p>The following two <code>SUBR</code>s provide the means for working with locatives.  They
+are independent of the specific <code>TYPE</code> of the locative.  The notation locative
+indicates anything which could be returned by <code>LLOC</code>, <code>GLOC</code>, <code>AT</code>, <code>GETPL</code> or
+<code>GETL</code>.</p>
+<h3 id="1231-in">12.3.1. IN</h3>
+<pre><code>&lt;IN locative&gt;
+</code></pre>
+<p>returns the object to which locative points.  The only way you can get an error
+using <code>IN</code> is when locative points to an <code>LVAL</code> which has become unbound from an
+<code>ATOM</code>.  This is the same as the problem in referencing <code>TUPLE</code>s as mentioned in
+section 9.2, and it can be avoided by first testing <code>&lt;LEGAL? locd&gt;</code>.</p>
+<p>Example:</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;IN &lt;LLOC A&gt;&gt;              ⇒ 1
+</code></pre>
+<h3 id="1232-setloc">12.3.2. SETLOC</h3>
+<pre><code>&lt;SETLOC locative any&gt;
+</code></pre>
+<p>returns any, after having made any the contents of that position in a structure
+pointed to by locative.  The structure itself is not otherwise disturbed.  An
+error occurs if locative is to a non-<code>LEGAL?</code> <code>LVAL</code> or if you try to put an
+object of the wrong <code>TYPE</code> into a <code>PRIMTYPE</code> <code>UVECTOR</code>, <code>STRING</code>, <code>BYTES</code>, or
+<code>TEMPLATE</code>.</p>
+<p>Example:</p>
+<pre><code class="language-mdl">&lt;SET A (1 2 3)&gt;            ⇒ (1 2 3)
+&lt;SETLOC &lt;AT .A 2&gt; HI&gt;      ⇒ HI
+.A                         ⇒ (1 HI 3)
+</code></pre>
+<p>Through a <code>LOCD</code> it reaches a variable rather than a structure element, and the
+type restriction is real:</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;SET L &lt;LLOC A&gt;&gt;
+&lt;SETLOC .L 99&gt;             ⇒ 99
+.A                         ⇒ 99
+&lt;SET U '![1 2]&gt;            ⇒ ![1 2!]
+&lt;SETLOC &lt;AT .U 1&gt; &quot;s&quot;&gt;     ⇒ *ERROR* TYPES-DIFFER-IN-UNIFORM-VECTOR
+</code></pre>
+<p><code>SETLOC</code> through a <code>LOCD</code> did what <code>&lt;SET A 99&gt;</code> would have done, with no mention
+of the name <code>A</code> anywhere in the call.  That is the point of the next section.</p>
+<h2 id="124-note-on-locatives">12.4. Note on Locatives</h2>
+<p>You may have noticed that locatives are, strictly speaking, unnecessary; you can
+do everything locatives allow by appropriate use of, for example, <code>SET</code>, <code>LVAL</code>,
+<code>PUT</code>, <code>NTH</code>, etc.  What locatives provide is generality.</p>
+<p>Basically, how you obtained a locative is irrelevant to <code>SETLOC</code> and <code>IN</code>; thus
+the same program can play with <code>GVAL</code>s, <code>LVAL</code>s, objects in explicit structures,
+etc., without being bothered by what function it should use to do so.  This is
+particularly true with respect to locatives to <code>LVAL</code>s; the fact that they are
+independent of changes in binding can save a lot of fooling around with <code>EVAL</code>
+and <code>ENVIRONMENT</code>s.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Two things about this chapter are worth setting down,
+because a reimplementation could easily get either wrong.</p>
+<p>First, a locative is a <strong>reference into a live container</strong>, not a copy of
+what it found.  pymdl represents one as the container plus a key, so
+<code>SETLOC</code> writes where the manual says it writes and a locative obtained
+before a <code>REST</code> still points at the same element afterwards, exactly as
+12.1.3 requires.  Chapter 10's <code>REST</code> box is the same fact seen from the
+structure's side.</p>
+<p>Second, the &quot;hidden structurings&quot; of the opening paragraph are the ones
+that make locatives interesting and are also the ones that carry the most
+era detail: a <code>LOCD</code> reaches into the binding stack, which means it has to
+know when its frame has died (hence <code>ILLEGAL-LOCATIVE</code>), and a <code>LOCAS</code>
+reaches into the association table of chapter 16.  Chapter 34's compiler
+declines to compile a <code>FUNCTION</code> that takes an <code>LLOC</code> of one of its own
+unspecial locals, for the same reason it declines a <code>FUNCTION</code> literal
+that closes over one -- a Python local has no address the interpreter can
+hand out.  The <code>SPECIAL</code> declaration of chapter 17 is what makes it
+compilable, and that is not a pymdl restriction: the era's compiler needed
+the same declaration, for the same reason, about a machine register.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

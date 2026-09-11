@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 19. Compiled Programs | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 19. Compiled Programs</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 19. Compiled Programs</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#191-rsubr-the-type">19.1. RSUBR (the TYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#192-the-reference-vector">19.2. The Reference Vector</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#193-rsubr-linking">19.3. RSUBR Linking</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#194-pure-and-impure-code">19.4. Pure and Impure Code</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#195-type-c-and-type-w">19.5. TYPE-C and TYPE-W</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#196-rsubr-the-subr">19.6. RSUBR (the SUBR)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#197-rsubr-entry">19.7. RSUBR-ENTRY</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#198-rsubrs-in-files">19.8. RSUBRs in Files</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#199-fixups">19.9. Fixups</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-19-compiled-programs">Chapter 19. Compiled Programs</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 19. Compiled Programs</p>
+        </header>
+        <div class="prose">
+<h2 id="191-rsubr-the-type">19.1. RSUBR (the TYPE)</h2>
+<p><code>RSUBR</code>s (&quot;relocatable subroutines&quot;) are machine-language programs
+written to run in the MDL environment. They are usually produced by
+the MDL assembler (often from output produced by the compiler)
+although this is not necessary. All <code>RSUBR</code>s have two components: the
+&quot;reference vector&quot; and the &quot;code vector&quot;. In some cases the code
+vector is in pure storage. There is also a set of &quot;fixups&quot; associated
+with every <code>RSUBR</code>, although it may not be available in the running
+MDL.</p>
+<h2 id="192-the-reference-vector">19.2. The Reference Vector</h2>
+<p>An <code>RSUBR</code> is basically a <code>VECTOR</code> that has been <code>CHTYPE</code>d to <code>TYPE</code>
+<code>RSUBR</code> via the <code>SUBR</code> <code>RSUBR</code> (see below). This ex-<code>VECTOR</code> is the
+reference vector. The first three elements of the reference vector
+have predefined meanings:</p>
+<ul>
+<li>The first element is of <code>TYPE</code> <code>CODE</code> or <code>PCODE</code> and is the impure
+or pure code vector respectively.</li>
+<li>The second element is an <code>ATOM</code> and specifies the name of the
+<code>RSUBR</code>.</li>
+<li>The third element is of <code>TYPE</code> <code>DECL</code> and declares the
+type/structure of the <code>RSUBR</code>'s arguments and result.</li>
+</ul>
+<p>The rest of the elements of the reference vector are objects in
+garbage-collected storage that the <code>RSUBR</code> needs to reference and any
+impure slots that the <code>RSUBR</code> needs to use.</p>
+<p>When the <code>RSUBR</code> is running, one of the PDP-10 accumulators (with
+symbolic name <code>R</code>) is always pointing to the reference vector, to
+permit rapid access to the various elements.</p>
+<h2 id="193-rsubr-linking">19.3. RSUBR Linking</h2>
+<p><code>RSUBR</code>s can call any <code>APPLICABLE</code> object, all in a uniform manner. In
+general, a call to an F/SUBR is linked up at assembly/compile time so
+that the calling instruction (UUO) points directly at the code in the
+interpreter for the F/SUBR. However, the locations of most other
+<code>APPLICABLE</code>s are not known at assembly/compile time. Therefore, the
+calling UUO is set up to point at a slot in the reference vector (by
+indexing off accumulator <code>R</code>). This slot initially contains the <code>ATOM</code>
+whose G/LVAL is the called object. The calling mechanism (UUO handler)
+causes control to be transferred to the called object and, depending
+on the state of the <code>RSUBR</code>-link flag, the <code>ATOM</code> will be replaced by
+its G/LVAL. (If the call is of the &quot;quick&quot; variety, the called <code>RSUBR</code>
+or <code>RSUBR-ENTRY</code> will be <code>CHTYPE</code>d to a <code>QUICK-RSUBR</code> or
+<code>QUICK-ENTRY</code>, respectively, before replacement.) Regardless of the
+<code>RSUBR</code>-link flag's state, calls to <code>FUNCTION</code>s are never permanently
+linked. A call to a non-Subroutine generates an extra <code>FRAME</code>, whose
+<code>FUNCT</code> is the dummy <code>ATOM</code> <code>CALLER</code>.</p>
+<p><code>RSUBR</code>s are linked together for faster execution, but linking may not
+be desirable if the <code>RSUBR</code>s are being debugged, and various revisions
+are being re-loaded. A linked call will forever after go to the same
+code, regardless of the current G/LVAL of the called <code>ATOM</code>. Thus,
+while testing <code>RSUBR</code>s, you may want to disable linking, by calling
+the <code>RSUBR-LINK</code> <code>SUBR</code> with a <code>FALSE</code> argument. Calling it with a
+non-<code>FALSE</code> argument enables linking thereafter. It returns the
+previous state of the link flag, either <code>T</code> or <code>#FALSE ()</code>. Calling it
+with no argument returns the current state.</p>
+<h2 id="194-pure-and-impure-code">19.4. Pure and Impure Code</h2>
+<p>The first element of an <code>RSUBR</code> is the code vector, of <code>TYPE</code> <code>CODE</code>
+or <code>PCODE</code>. <code>TYPE</code> <code>CODE</code> is of <code>PRIMTYPE</code> <code>UVECTOR</code>, and the <code>UTYPE</code>
+should be of <code>PRIMTYPE</code> <code>WORD</code>. The code vector is simply a block of
+words that are the instructions which comprise the <code>RSUBR</code>. Since the
+code vector is stored just like a standard <code>UVECTOR</code>, it will be moved
+around by the garbage collector. Therefore, all <code>RSUBR</code> code is
+required to be location-insensitive. The compiler guarantees the
+location-insensitivity of its output. The assembler helps to make the
+code location-insensitive by defining all labels as offsets relative
+to the beginning of the code vector and causing instructions that
+refer to labels to index automatically off the PDP-10 accumulator
+symbolically named <code>M</code>. <code>M</code>, like <code>R</code>, is set up by the UUO handler,
+but it points to the code vector instead of the reference vector. The
+code vector of an <code>RSUBR</code> can be frozen (using the <code>FREEZE</code> <code>SUBR</code>) to
+prevent it from moving during debugging by DDT in the superior
+operating-system process.</p>
+<p>If the first element of an <code>RSUBR</code> is of <code>TYPE</code> <code>PCODE</code> (&quot;pure code&quot;),
+the code vector of the <code>RSUBR</code> is pure and sharable. <code>TYPE</code> <code>PCODE</code> is
+of <code>PRIMTYPE</code> <code>WORD</code>. The left half of the word specifies an offset
+into an internal table of pure <code>RSUBR</code>s, and the right half specifies
+an offset into the block of code where this <code>RSUBR</code> starts. The
+<code>PCODE</code> prints out as:</p>
+<pre><code>%&lt;PCODE name:string offset:fix&gt;
+</code></pre>
+<p>where <em>name</em> names the entry in the user's pure-<code>RSUBR</code> table, and
+<em>offset</em> is the offset. (Obviously, <code>PCODE</code> is also the name of a
+<code>SUBR</code>, which generates a pure code vector.) Pure <code>RSUBR</code>s may also
+move around, but only by being included in MDL's page map at different
+places. Once again <code>M</code> can be used exactly as before to do
+location-independent address referencing. Individual pure code vectors
+can be &quot;unmapped&quot; (marked as being not in primary storage but in their
+original pure-code disk files) if the space in storage allocated for
+pure code is exhausted. An unmapped <code>RSUBR</code> is mapped in again
+whenever needed. All pure <code>RSUBR</code>s are unmapped before a <code>SAVE</code> file
+is written, so that the code is not duplicated on disk. A purified
+<code>RSUBR</code> must use <code>RGLOC</code> (&quot;relative GLOC&quot;) instead of <code>GLOC</code>. <code>RGLOC</code>
+produces objects of <code>TYPE</code> <code>LOCR</code> instead of <code>LOCD</code>.</p>
+<h2 id="195-type-c-and-type-w">19.5. TYPE-C and TYPE-W</h2>
+<p>In order to handle user <code>NEWTYPE</code>s reasonably, the internal <code>TYPE</code>
+codes for them have to be able to be different from one MDL run to
+another. Therefore, references to the <code>TYPE</code> codes must be in the
+reference vector rather than the code vector. To help handle this
+problem, two <code>TYPE</code>s exist, <code>TYPE-C</code> (&quot;type code&quot;) and <code>TYPE-W</code> (&quot;type
+word&quot;), both of <code>PRIMTYPE</code> <code>WORD</code>. They print as:</p>
+<pre><code>%&lt;TYPE-C type primtype:atom&gt;
+%&lt;TYPE-W type primtype:atom&gt;
+</code></pre>
+<p>The <code>SUBR</code> <code>TYPE-C</code> produces an internal <code>TYPE</code> code for the <em>type</em>,
+and <code>TYPE-W</code> produces a prototype &quot;<code>TYPE</code> word&quot; (appendix 1) for an
+object of that <code>TYPE</code>. The <em>primtype</em> argument is optional, included
+only as a check against the call to <code>NEWTYPE</code>. <code>TYPE-W</code> can also take
+a third argument, of <code>PRIMTYPE</code> <code>WORD</code>, whose right half is included
+in the generated &quot;<code>TYPE</code> word&quot;. If <em>type</em> is not a valid <code>TYPE</code>, a
+<code>NEWTYPE</code> is automatically done.</p>
+<p>To be complete, a similar <code>SUBR</code> and <code>TYPE</code> should be mentioned here.</p>
+<pre><code>&lt;PRIMTYPE-C type&gt;
+</code></pre>
+<p>produces an internal &quot;storage allocation code&quot; (appendix 1) for the
+<em>type</em>. The value is of <code>TYPE</code> <code>PRIMTYPE-C</code>, <code>PRIMTYPE</code> <code>WORD</code>. In
+almost all cases the <code>SUBR</code> <code>TYPEPRIM</code> gives just as much information,
+except in the case of <code>TEMPLATE</code>s: all <code>TYPE</code>s of <code>TEMPLATE</code>s have the
+same <code>TYPEPRIM</code>, but they all have different <code>PRIMTYPE-C</code>s.</p>
+<h2 id="196-rsubr-the-subr">19.6. RSUBR (the SUBR)</h2>
+<pre><code>&lt;RSUBR [code name decl ref ref ...]&gt;
+</code></pre>
+<p><code>CHTYPE</code>s its argument to an <code>RSUBR</code>, after checking it for legality.
+<code>RSUBR</code> is rarely called other than in the MDL Assembler (Lebling,
+1979). It can be used if changes must be made to an <code>RSUBR</code> that are
+prohibited by MDL's built-in safety mechanisms. For example, if the
+<code>GVAL</code> of <em>name</em> is an <code>RSUBR</code>:</p>
+<pre><code>&lt;SET FIXIT &lt;CHTYPE ,name VECTOR&gt;&gt;$
+[...]
+
+...(changes to .FIXIT)...
+
+&lt;SETG name &lt;RSUBR .FIXIT&gt;&gt;$
+#RSUBR [...]
+</code></pre>
+<h2 id="197-rsubr-entry">19.7. RSUBR-ENTRY</h2>
+<p><code>RSUBR</code>s can have multiple entry points. An <code>RSUBR-ENTRY</code> can be
+applied to arguments exactly like an <code>RSUBR</code>.</p>
+<pre><code>&lt;RSUBR-ENTRY [rsubr-or-atom name:atom decl] offset:fix&gt;
+</code></pre>
+<p>returns the <code>VECTOR</code> argument <code>CHTYPE</code>d to an <code>RSUBR-ENTRY</code> into the
+<em>rsubr</em> at the specified <em>offset</em>. If the <code>RSUBR-ENTRY</code> is to have a
+<code>DECL</code> (<code>RSUBR</code> style), it should come as shown.</p>
+<pre><code>&lt;ENTRY-LOC rsubr-entry&gt;
+</code></pre>
+<p>(&quot;entry location&quot;) returns the <em>offset</em> into the <code>RSUBR</code> of this
+entry.</p>
+<h2 id="198-rsubrs-in-files">19.8. RSUBRs in Files</h2>
+<p>There are three kinds of files that can contain <code>RSUBR</code>s, identified
+by second names <code>BINARY</code>, <code>NBIN</code> and <code>FBIN</code>. There is nothing magic
+about these names, but they are used by convention.</p>
+<p>A <code>BINARY</code> file is a completely ASCII file containing complete impure
+<code>RSUBR</code>s in character representation. Even a code vector appears as
+<code>#CODE</code> followed by a <code>UVECTOR</code> of <code>PRIMTYPE</code> <code>WORD</code>s. <code>BINARY</code> files
+are generally slow to load, because of all the parsing that must be
+done.</p>
+<p>An <code>NBIN</code> file contains a mixture of ASCII characters and binary code.
+The start of a binary portion is signalled to <code>READ</code> by the character
+control-C, so naive readers of an <code>NBIN</code> file under ITS may
+incorrectly assume that it ends before any binary code appears. An
+<code>NBIN</code> file cannot be edited with a text editor. An <code>RSUBR</code> is written
+in <code>NBIN</code> format by being <code>PRINT</code>ed on a <code>&quot;PRINTB&quot;</code> <code>CHANNEL</code>. The
+<code>RSUBR</code>s in <code>NBIN</code> files are not purified either.</p>
+<p>An <code>FBIN</code> file is actually part of a triad of files. The <code>FBIN</code>
+file(s) itself is the impure part of a collection of purified
+<code>RSUBR</code>s. It is simply ASCII and can be edited at will. (Exception: in
+the ITS and Tops-20 versions, the first object in the file should not
+be removed or changed in any way, lest a &quot;grim reaper&quot; program for
+<code>FBIN</code> files think that the other files in the triad are obsolete and
+delete them.) The pure code itself resides (in the ITS and Tops-20
+versions) in a special large file that contains all currently-used
+pure code, or (in the Tenex version) in a file in a special disk
+directory with first name the same as the <em>name</em> argument to <code>PCODE</code>
+for the <code>RSUBR</code>. The pure-code file is page-mapped directly into MDL
+storage in read-only mode. It can be unmapped when the pure storage
+must be reclaimed, and it can be mapped at a different storage address
+when pure storage must be compacted. There is also a &quot;fixup&quot; file (see
+below) or portion of a file associated with the <code>FBIN</code> to round out
+the triad.</p>
+<p>An initial MDL can have pure <code>RSUBR</code>s in it that were &quot;loaded&quot; during
+the initialization procedure. The files are not page-mapped in until
+they are actually needed. The &quot;loading&quot; has other side effects, such
+as the creation of <code>OBLIST</code>s (chapter 15). Exactly what is pre-loaded
+is outside the scope of this document.</p>
+<h2 id="199-fixups">19.9. Fixups</h2>
+<p>The purpose of &quot;fixups&quot; is to correct references in the <code>RSUBR</code> to
+parts of the interpreter that change from one release of MDL to the
+next. The reason the fixups contain a release number is so that they
+can be completely ignored when an <code>RSUBR</code> is loaded into the same
+release of MDL as that from which it was last written out.</p>
+<p>There are three forms of fixups, corresponding to the three kinds of
+<code>RSUBR</code> files. ASCII <code>RSUBR</code>s, found in <code>BINARY</code> files, have ASCII
+fixups. The fixups are contained in a <code>LIST</code> that has the following
+format:</p>
+<pre><code>(MDL-release:fix
+    name:atom value:fix (use:fix use:fix ...)
+    name:atom value:fix (use:fix use:fix ...)
+    ...)
+</code></pre>
+<p>The fixups in <code>NBIN</code> files and the fixup files associated with <code>FBIN</code>
+files are in a fast internal format that looks like a <code>UVECTOR</code> of
+<code>PRIMTYPE</code> <code>WORD</code>s.</p>
+<p>Fixups are usually discarded after they are used during the loading
+procedure. However, if, while reading a <code>BINARY</code> or <code>NBIN</code> file the
+<code>ATOM</code> <code>KEEP-FIXUPS!-</code> has a non-<code>FALSE</code> <code>LVAL</code>, the fixups will be
+kept, via an association between the <code>RSUBR</code> and the <code>ATOM</code> <code>RSUBR</code>.
+It should be noted that, besides correcting the code, the fixups
+themselves are corrected when <code>KEEP-FIXUPS</code> is bound and true. Also,
+the assembler and compiler make the same association when they first
+create an <code>RSUBR</code>, so that it can be written out with its fixups.</p>
+<p>In the case of pure <code>RSUBR</code>s (<code>FBIN</code> files), things are a little
+different. If a pure-code file exists for this release of MDL, it is
+used immediately, and the fixups are completely ignored. If a
+pure-code file for this release doesn't exist, the fixup file is used
+to create a new copy of the file from an old one, and also a new
+version of the fixup file is created to go with the new pure-code
+file. This all goes on automatically behind the user's back.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8. Simple functions | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">8. Simple functions</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">8. Simple functions</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#51-general">5.1. General</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#52-representation">5.2. Representation</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#53-application-of-functions-binding">5.3. Application of FUNCTIONs: Binding</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#54-defining-functions-function-and-define">5.4. Defining FUNCTIONs (FUNCTION and DEFINE)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#55-examples-comments">5.5. Examples (Comments)</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="8-simple-functions">8. Simple functions</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">8. Simple functions</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 5, reproduced;
+<code>src/pymdl/types.py</code> (the <code>FUNCTION</code> layout), <code>src/pymdl/eval.py</code> (binding
+and application), <code>src/pymdl/subrs/control.py</code> (<code>DEFINE</code>, <code>FUNCTION</code>);
+<code>tests/test_manual_examples.py</code>, <code>tests/test_control_bindings.py</code>.</em></p>
+<h2 id="51-general">5.1. General</h2>
+<p>The MDL equivalent of a &quot;program&quot; (uncompiled) is an object of <code>TYPE</code>
+<code>FUNCTION</code>.  Actually, full-blown &quot;programs&quot; are usually composed of sets of
+<code>FUNCTION</code>s, with most <code>FUNCTION</code>s in the set acting as &quot;subprograms&quot;.</p>
+<p>A <code>FUNCTION</code> may be considered to be a <code>SUBR</code> or <code>FSUBR</code> which you yourself
+define.  It is &quot;run&quot; by using a <code>FORM</code> to apply it to arguments (for example,
+<code>&lt;function arg-1 arg-2 ...&gt;</code>), and it always &quot;returns&quot; a single object, which
+is used as the value of the <code>FORM</code> that applied it.  The single object may be
+ignored by whatever &quot;ran&quot; the <code>FUNCTION</code> -- equivalent to &quot;returning no
+value&quot; -- or it may be a structured object containing many objects --
+equivalent to &quot;returning many values&quot;.  MDL is an &quot;applicative&quot; language, in
+contrast to &quot;imperative&quot; languages like Fortran.  In MDL it is impossible to
+return values through arguments in the normal case; they can be returned only
+as the value of the <code>FORM</code> itself, or as side effects to structured objects or
+global values.</p>
+<p>In this chapter a simple subset of the <code>FUNCTION</code>s you can write is presented,
+namely <code>FUNCTION</code>s which &quot;act like&quot; <code>SUBR</code>s with a fixed number of arguments.
+While this class corresponds to about 90% of the <code>FUNCTION</code>s ever written, you
+won't be able to do very much with them until you read further and learn more
+about MDL's control and manipulatory machinery.  However, all that machinery
+is just a bunch of <code>SUBR</code>s and <code>FSUBR</code>s, and you already know how to &quot;use&quot;
+them; you just need to be told what they do.  Once you have <code>FUNCTION</code>s under
+your belt, you can immediately make use of everything presented from this point
+on in the document.  In fact, we recommend that you do so.</p>
+<h2 id="52-representation">5.2. Representation</h2>
+<p>A <code>FUNCTION</code> is just another data object in MDL, of <code>TYPE</code> <code>FUNCTION</code>.  It can
+be manipulated like any other data object.  <code>PRINT</code> represents a <code>FUNCTION</code>
+like this:</p>
+<pre><code>#FUNCTION (elements)
+</code></pre>
+<p>that is, a number sign, the <code>ATOM</code> <code>FUNCTION</code>, a left parenthesis, each of the
+elements of the <code>FUNCTION</code>, and a right parenthesis.  Since <code>PRINT</code> represents
+<code>FUNCTION</code>s like this, you can type them in to <code>READ</code> this way.  (But there
+are a few <code>TYPE</code>s for which that implication is false.)</p>
+<p>The elements of a <code>FUNCTION</code> can be &quot;any number of anythings&quot;; however, when
+you <strong>use</strong> a <code>FUNCTION</code> (apply it with a <code>FORM</code>), <code>EVAL</code> will complain if the
+<code>FUNCTION</code> does not look like</p>
+<pre><code>#FUNCTION (act:atom arguments:list decl body)
+</code></pre>
+<p>where act and decl are optional (section 9.8 and chapter 17); body is <strong>at
+least one</strong> MDL object -- any old MDL object; and, in this simple case,
+arguments is</p>
+<pre><code>(any number of ATOMs)
+</code></pre>
+<p>that is, something <code>READ</code> and <code>PRINT</code>ed as: left parenthesis, any number --
+including zero -- of <code>ATOM</code>s, right parenthesis.  (This is actually a normal
+MDL object of <code>TYPE</code> <code>LIST</code>, containing only <code>ATOM</code>s.)</p>
+<p>Thus, these <code>FUNCTION</code>s will cause errors -- but only <strong>when used</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>input</th>
+<th>explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#FUNCTION ()</code></td>
+<td>no argument <code>LIST</code> or body</td>
+</tr>
+<tr>
+<td><code>#FUNCTION ((1) 2 7.3)</code></td>
+<td>non-<code>ATOM</code> in argument <code>LIST</code></td>
+</tr>
+<tr>
+<td><code>#FUNCTION ((A B C D))</code></td>
+<td>no body</td>
+</tr>
+<tr>
+<td><code>#FUNCTION (&lt;+ 1 2&gt; A C)</code></td>
+<td>no argument <code>LIST</code></td>
+</tr>
+</tbody>
+</table>
+<p>These <code>FUNCTION</code>s will never cause errors because of format:</p>
+<pre><code>#FUNCTION (() 1 2 3 4 5)
+#FUNCTION ((A) A)
+#FUNCTION (()()()()()()()())
+#FUNCTION ((A B C D EE F G H HIYA) &lt;+ .A .HIYA&gt;)
+#FUNCTION ((Q) &lt;SETG C &lt;* .Q ,C&gt;&gt; &lt;+ &lt;MOD ,C 3&gt; .Q&gt;)
+</code></pre>
+<p>and the last two actually do something which might be useful.  (The first
+three are rather pathological, but legal.)</p>
+<pre><code class="language-mdl">&lt;TYPE #FUNCTION ((X) .X)&gt;          ⇒ FUNCTION
+&lt;LENGTH #FUNCTION ((X) .X)&gt;        ⇒ 2
+&lt;1 #FUNCTION ((X) .X)&gt;             ⇒ (X)
+&lt;TYPE &lt;1 #FUNCTION ((X) .X)&gt;&gt;      ⇒ LIST
+&lt;TYPEPRIM FUNCTION&gt;                ⇒ LIST
+&lt;#FUNCTION ((A B C D))&gt;            ⇒ *ERROR* apply
+</code></pre>
+<blockquote>
+<p><strong>Measured, MDL 55.</strong>  &quot;It can be manipulated like any other data object&quot;
+is not a figure of speech, and the compiler depends on it: chapter 34's
+pass 1 <em>walks the <code>FUNCTION</code> as a structure</em>.  So the layout matters.  A
+<code>FUNCTION</code> is <code>PRIMTYPE</code> <code>LIST</code> and its first element is the argument
+list -- except when it names its own activation (<code>&lt;DEFINE F ACT (A) ...&gt;</code>, section 9.8), and then it is three elements long with the <code>ATOM</code>
+first:</p>
+<pre><code>&lt;LENGTH ,AR10&gt;    3
+&lt;1 ,AR10&gt;         ACT
+&lt;2 ,AR10&gt;         (A)
+&lt;PRIN1 ,AR10&gt;     #FUNCTION (ACT (A) &lt;RETURN .A .ACT&gt;)
+</code></pre>
+<p>pymdl carried that activation atom in a Python attribute instead, which
+made the <code>FUNCTION</code> two elements long and the activation invisible to any
+MDL program that walked it.  The era compiler is exactly such a program:
+it compiled <code>&lt;RETURN .A .ACT&gt;</code> as a return through a free variable, 21
+machine words against MDL 55's 16, and the result died <code>LVAL of unbound atom: ACT</code>.  The layout is the era's now.</p>
+</blockquote>
+<h2 id="53-application-of-functions-binding">5.3. Application of FUNCTIONs: Binding</h2>
+<p><code>FUNCTION</code>s, like <code>SUBR</code>s and <code>FSUBR</code>s, are applied using <code>FORM</code>s.  So,</p>
+<pre><code class="language-mdl">&lt;#FUNCTION ((X) &lt;* .X .X&gt;) 5&gt;      ⇒ 25
+</code></pre>
+<p>applied the indicated <code>FUNCTION</code> to 5 and returned 25.</p>
+<p>What <code>EVAL</code> does when applying a <code>FUNCTION</code> is the following:</p>
+<ol>
+<li>Create a &quot;world&quot; in which the <code>ATOM</code>s of the argument <code>LIST</code> have been
+<strong><code>SET</code></strong> to the values applied to the <code>FUNCTION</code>, and all other <code>ATOM</code>s
+have their original values.  This is called &quot;binding&quot;.
+<ul>
+<li>In the above, this is a &quot;world&quot; in which <code>X</code> is <code>SET</code> to <code>5</code>.</li>
+</ul>
+</li>
+<li>In that new &quot;world&quot;, evaluate all the objects in the body of the
+<code>FUNCTION</code>, one after the other, from first to last.
+<ul>
+<li>In the above, this means evaluate <code>&lt;* .X .X&gt;</code> in a &quot;world&quot; where <code>X</code> is
+<code>SET</code> to <code>5</code>.</li>
+</ul>
+</li>
+<li>Throw away the &quot;world&quot; created, and restore the <code>LVAL</code>s of all <code>ATOM</code>s
+bound in this application of the <code>FUNCTION</code> to their originals (if any).
+This is called &quot;unbinding&quot;.
+<ul>
+<li>In the above, this simply gives <code>X</code> back the local value, if any, that it
+had before binding.</li>
+</ul>
+</li>
+<li>Return as a value the <strong>last value obtained</strong> when the <code>FUNCTION</code>'s body
+was evaluated in step (2).
+<ul>
+<li>In the above, this means return <code>25</code> as the value.</li>
+</ul>
+</li>
+</ol>
+<p>The &quot;world&quot; mentioned above is actually an object of <code>TYPE</code> <code>ENVIRONMENT</code>.
+The fact that such &quot;worlds&quot; are separate from the <code>FUNCTION</code>s which cause
+their generation means that <strong>all</strong> MDL <code>FUNCTION</code>s can be used recursively.</p>
+<p>The only thing that is at all troublesome in this sequence is the effect of
+creating these new &quot;worlds&quot;, in particular, the fact that the <strong>previous</strong>
+world is completely restored.  This means that if, inside a <code>FUNCTION</code>, you
+<code>SET</code> one of its argument <code>ATOM</code>s to something, that new <code>LVAL</code> will <strong>not</strong>
+be remembered when <code>EVAL</code> leaves the <code>FUNCTION</code>.  However, if you <code>SET</code> an
+<code>ATOM</code> which is <strong>not</strong> in the argument <code>LIST</code> (or <code>SETG</code> <strong>any</strong> <code>ATOM</code>) the
+new local (or global) value <strong>will</strong> be remembered.  Examples:</p>
+<pre><code class="language-mdl">&lt;SET X 0&gt;                                  ⇒ 0
+&lt;#FUNCTION ((X) &lt;SET X &lt;* .X .X&gt;&gt;) 5&gt;      ⇒ 25
+.X                                         ⇒ 0
+</code></pre>
+<p>On the other hand,</p>
+<pre><code class="language-mdl">&lt;SET Y 0&gt;                                  ⇒ 0
+&lt;#FUNCTION ((X) &lt;SET Y &lt;* .X .X&gt;&gt;) 5&gt;      ⇒ 25
+.Y                                         ⇒ 25
+</code></pre>
+<p>By using <code>PRINT</code> as a <code>SUBR</code>, we can &quot;see&quot; that an argument's <code>LVAL</code> really is
+changed while <code>EVAL</code>uating the body of a <code>FUNCTION</code>:</p>
+<pre><code class="language-mdl">&lt;SET X 5&gt;                                          ⇒ 5
+&lt;#FUNCTION ((X) &lt;PRINT .X&gt; &lt;+ .X 10&gt;) 3&gt;           ⇒ 13   ; prints 3
+.X                                                 ⇒ 5
+</code></pre>
+<p>The number typed out by the <code>PRINT</code> is 3; the value of the application is 13.</p>
+<p>Remembering that <code>LVAL</code>s of <code>ATOM</code>s <strong>not</strong> in argument <code>LIST</code>s are not
+changed, we can reference them within <code>FUNCTION</code>s, as in</p>
+<pre><code class="language-mdl">&lt;SET Z 100&gt;                                ⇒ 100
+&lt;#FUNCTION ((Y) &lt;/ .Z .Y&gt;) 5&gt;              ⇒ 20
+</code></pre>
+<p><code>ATOM</code>s used like <code>Z</code> or <code>Y</code> in the above examples are referred to as &quot;free
+variables&quot;.  The use of free variables, while often quite convenient, is
+rather dangerous unless you know <strong>exactly</strong> how a <code>FUNCTION</code> will <strong>always</strong>
+be used: if a <code>FUNCTION</code> containing free variables is used within a <code>FUNCTION</code>
+within a <code>FUNCTION</code> within ..., one of those <code>FUNCTION</code>s might just happen to
+use your free variable in its argument <code>LIST</code>, binding it to some unknown
+value and possibly causing your use of it to be erroneous.  Please note that
+&quot;dangerous&quot;, as used above, really means that it may be effectively
+<strong>impossible</strong> (1) for other people to use your <code>FUNCTION</code>s, and (2) for
+<strong>you</strong> to use your <code>FUNCTION</code>s a month (two weeks?) later.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The manual's warning about free variables has a
+second life it could not have anticipated: it is exactly the shape the
+compiler cannot preserve.  A compiled <code>FUNCTION</code>'s bindings are <em>locals</em>
+unless declared <code>SPECIAL</code> (chapter 34), so a callee that reads its
+caller's free <code>.Z</code> finds a different value compiled from interpreted -- on
+the era too.  That is the one documented divergence between compiled and
+interpreted MDL, and it is why pymdl's own compiler declares <code>SPECIAL</code>
+for itself every local it can see a callee might need, and refuses what it
+cannot decide.  A whole instrument exists to keep the two honest:
+<code>era_refusals</code> asks MIT's compiler, per shape, whether it compiled the
+shape <em>and kept the answer</em> (34.11), with <code>DIVG</code> -- this very pattern --
+as the control that must come back &quot;compiled, and different&quot;.</p>
+</blockquote>
+<h2 id="54-defining-functions-function-and-define">5.4. Defining FUNCTIONs (FUNCTION and DEFINE)</h2>
+<p>Obviously, typing <code>#FUNCTION (...)</code> all the time is neither reasonable nor
+adequate for many purposes.  Normally, you just want a <code>FUNCTION</code> to be the
+<code>GVAL</code> of some <code>ATOM</code> -- the way <code>SUBR</code>s and <code>FSUBR</code>s are -- so you can use it
+repeatedly (and recursively).  Note that you generally do <strong>not</strong> want a
+<code>FUNCTION</code> to be the <code>LVAL</code> of an <code>ATOM</code>; this has the same problems as free
+variables.  (Of course, there are always cases where you are being clever and
+<strong>want</strong> the <code>ATOM</code> to be re-bound....)</p>
+<p>One way to &quot;name&quot; a <code>FUNCTION</code> is</p>
+<pre><code class="language-mdl">&lt;SETG SQUARE #FUNCTION ((X) &lt;* .X .X&gt;)&gt;    ⇒ #FUNCTION ((X) &lt;* .X .X&gt;)
+&lt;SQUARE 5&gt;                                 ⇒ 25
+&lt;SQUARE 100&gt;                               ⇒ 10000
+</code></pre>
+<p>Another way, which is somewhat cleaner in its typing:</p>
+<pre><code class="language-mdl">&lt;SETG SQUARE &lt;FUNCTION (X) &lt;* .X .X&gt;&gt;&gt;     ⇒ #FUNCTION ((X) &lt;* .X .X&gt;)
+</code></pre>
+<p><code>FUNCTION</code> is an <code>FSUBR</code> which simply makes a <code>FUNCTION</code> out of its arguments
+and returns the created <code>FUNCTION</code>.</p>
+<p>This, however, is generally the <strong>best</strong> way:</p>
+<pre><code class="language-mdl">&lt;DEFINE SQUARE (X) &lt;* .X .X&gt;&gt;              ⇒ SQUARE
+,SQUARE                                    ⇒ #FUNCTION ((X) &lt;* .X .X&gt;)
+</code></pre>
+<p>The last two lines immediately above are just to prove that <code>DEFINE</code> did the
+&quot;right thing&quot;.</p>
+<p><code>DEFINE</code> is an <code>FSUBR</code> which <code>SETG</code>s <code>EVAL</code> of its first argument to the
+<code>FUNCTION</code> it makes from the rest of its arguments, and then returns <code>EVAL</code> of
+its first argument.  <code>DEFINE</code> obviously requires the least typing of the above
+methods, and is &quot;best&quot; from that standpoint.  However, the real reason for
+using <code>DEFINE</code> is the following: if <code>EVAL</code> of <code>DEFINE</code>'s first argument
+<strong>already has</strong> a <code>GVAL</code>, <code>DEFINE</code> produces an error.  This helps to keep you
+from accidentally redefining things -- like MDL <code>SUBR</code>s and <code>FSUBR</code>s.  The
+<code>SETG</code> constructions should be used only when you really do want to redefine
+something.  <code>DEFINE</code> will be used in the rest of this document.</p>
+<p>[Actually, if it is absolutely necessary to use <code>DEFINE</code> to &quot;redefine&quot; things,
+there is a &quot;switch&quot; which can be used: if the <code>LVAL</code> of the <code>ATOM</code> <code>REDEFINE</code>
+is <code>T</code> (or anything not of <code>TYPE</code> <code>FALSE</code>), <code>DEFINE</code> will produce no errors.
+The normal state can be restored by evaluating <code>&lt;SET REDEFINE &lt;&gt;&gt;</code>.  See
+chapter 11.]</p>
+<pre><code class="language-mdl">&lt;DEFINE SQ (X) &lt;* .X .X&gt;&gt;       ⇒ SQ
+&lt;DEFINE SQ (X) 1&gt;               ⇒ *ERROR* ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE
+&lt;SET REDEFINE T&gt;                ⇒ T
+&lt;DEFINE SQ (X) 1&gt;               ⇒ SQ
+&lt;SQ 5&gt;                          ⇒ 1
+</code></pre>
+<p>The error's name is its own instruction: <code>ERRET</code> a non-<code>FALSE</code> and the
+<code>DEFINE</code> goes through this once, or <code>SET REDEFINE</code> and it goes through until
+you set it back.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  That guard is load-bearing in this project, not a
+convenience.  Every era tree pymdl loads -- the compiler, the library, the
+debugging tools -- is full of files that redefine each other's names on
+purpose, and the harness that compiles them all (chapter 34) turns
+<code>REDEFINE</code> on and puts the image's own definitions back afterwards,
+because the compiler is <em>running on</em> some of the names it is compiling.
+<code>DFL</code> (chapter 29) meets the same guard from the other side: loading one
+function out of a file over its own definition stops here exactly as it
+would have there.</p>
+</blockquote>
+<h2 id="55-examples-comments">5.5. Examples (Comments)</h2>
+<p>Using <code>SQUARE</code> as defined above:</p>
+<pre><code class="language-mdl">&lt;DEFINE SQUARE (X) &lt;* .X .X&gt;&gt;       ⇒ SQUARE
+&lt;DEFINE HYPOT (SIDE-1 SIDE-2)
+        ;&quot;This is a comment.  This FUNCTION finds the
+          length of the hypotenuse of a right triangle
+          of sides SIDE-1 and SIDE-2.&quot;
+    &lt;SQRT &lt;+ &lt;SQUARE .SIDE-1&gt; &lt;SQUARE .SIDE-2&gt;&gt;&gt;&gt;     ⇒ HYPOT
+&lt;HYPOT 3 4&gt;                         ⇒ 5.0
+</code></pre>
+<p>Note that carriage-returns, line-feeds, tabs, etc. are just separators, like
+spaces.  A comment is <strong>any single</strong> MDL object which follows a <code>;</code>
+(semicolon).  A comment can appear between any two MDL objects.  A comment is
+totally ignored by <code>EVAL</code> but remembered and associated by <code>READ</code> with the
+place in the <code>FUNCTION</code> (or any other structured object) where it appeared.
+(This will become clearer after chapter 16.)  The <code>&quot;</code>s (double-quotes) serve
+to make everything between them a single MDL object, whose <code>TYPE</code> is <code>STRING</code>
+(chapter 10).  (<code>SQRT</code> is the <code>SUBR</code> which returns the square root of its
+argument.  It always returns a <code>FLOAT</code>.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  &quot;Remembered and associated by <code>READ</code>&quot; is implemented,
+and it is what lets the pretty-printer put a comment back where it was
+(chapter 29) and <code>GROUP-DUMP</code> copy an unedited function out of the source
+text character for character (29, 3.4).  The comment is attached by an
+association, which is chapter 16's machinery.</p>
+</blockquote>
+<p>A whimsical <code>FUNCTION</code>:</p>
+<pre><code class="language-mdl">&lt;DEFINE SQUARE (X) &lt;* .X .X&gt;&gt;       ⇒ SQUARE
+&lt;DEFINE ONE (THETA) ;&quot;This FUNCTION always returns 1.&quot;
+        &lt;+ &lt;SQUARE &lt;SIN .THETA&gt;&gt;
+           &lt;SQUARE &lt;COS .THETA&gt;&gt;&gt;&gt;  ⇒ ONE
+&lt;ONE 5&gt;                             ⇒ 0.99999999
+&lt;ONE 0.23&gt;                          ⇒ 0.99999999
+</code></pre>
+<p><code>ONE</code> always returns (approximately) one, since the sum of the squares of
+sin(x) and cos(x) is unity for any x.  (<code>SIN</code> and <code>COS</code> always return
+<code>FLOAT</code>s, and each takes its argument in radians.  <code>ATAN</code> (arctangent) returns
+its value in radians.  Any other trigonometric function can be compounded from
+these three.)</p>
+<p>MDL doesn't have a general &quot;to the power&quot; <code>SUBR</code>, so let's define one using
+<code>LOG</code> and <code>EXP</code> (log base e, and e to a power, respectively; again, they
+return <code>FLOAT</code>s).</p>
+<pre><code class="language-mdl">&lt;DEFINE ** (NUM PWR) &lt;EXP &lt;* .PWR &lt;LOG .NUM&gt;&gt;&gt;&gt;   ⇒ **
+&lt;** 2 2&gt;                            ⇒ 4.0
+&lt;** 5 3&gt;                            ⇒ 125.00000
+&lt;** 25 0.5&gt;                         ⇒ 5.0
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Here the manual's printed answers and this
+implementation's differ, and the difference is the one chapter 5
+described: 27 bits of fraction against 53.  The manual's session printed
+<code>0.99999994</code> for <code>&lt;ONE 5&gt;</code>, <code>4.0000001</code> for <code>&lt;** 2 2&gt;</code> and <code>5.0000001</code>
+for <code>&lt;** 25 0.5&gt;</code>; pymdl prints <code>0.99999999</code>, <code>4.0</code> and <code>5.0</code>, because
+its <code>FLOAT</code> is a double and the accumulated error falls below the seventh
+figure the printer shows.  <code>&lt;** 5 3&gt;</code> agrees at <code>125.00000</code>, error and
+all.  This is the one place in Part II where a printed answer is not the
+era's, and the reason is arithmetic width rather than behaviour;
+compiled code, which computes in the real 36-bit format on the emulator,
+gets the era's digits back (chapter 36).</p>
+</blockquote>
+<p>Two <code>FUNCTION</code>s which use a single global variable (since the <code>GVAL</code> is used,
+it cannot be rebound):</p>
+<pre><code class="language-mdl">&lt;DEFINE START () &lt;SETG GV 0&gt;&gt;       ⇒ START
+&lt;DEFINE STEP () &lt;SETG GV &lt;+ ,GV 1&gt;&gt;&gt;   ⇒ STEP
+&lt;START&gt;                             ⇒ 0
+&lt;STEP&gt;                              ⇒ 1
+&lt;STEP&gt;                              ⇒ 2
+&lt;STEP&gt;                              ⇒ 3
+</code></pre>
+<p><code>START</code> and <code>STEP</code> take no arguments, so their argument <code>LIST</code>s are empty.</p>
+<p>An interesting, but pathological, <code>FUNCTION</code>:</p>
+<pre><code class="language-mdl">&lt;DEFINE INC (ATM) &lt;SET .ATM &lt;+ ..ATM 1&gt;&gt;&gt;   ⇒ INC
+&lt;SET A 0&gt;                           ⇒ 0
+&lt;INC A&gt;                             ⇒ 1
+&lt;INC A&gt;                             ⇒ 2
+.A                                  ⇒ 2
+</code></pre>
+<p><code>INC</code> takes an <strong><code>ATOM</code></strong> as an argument, and <code>SET</code>s that <code>ATOM</code> to its
+current <code>LVAL</code> plus <code>1</code>.  Note that inside <code>INC</code>, the <code>ATOM</code> <code>ATM</code> is <code>SET</code> to
+the <code>ATOM</code> which is its argument; thus <code>..ATM</code> returns the <code>LVAL</code> of the
+<strong>argument</strong>.  However, there is a problem:</p>
+<pre><code class="language-mdl">&lt;DEFINE INC (ATM) &lt;SET .ATM &lt;+ ..ATM 1&gt;&gt;&gt;   ⇒ INC
+&lt;SET ATM 0&gt;                         ⇒ 0
+&lt;INC ATM&gt;                           ⇒ *ERROR* ARG-WRONG-TYPE
+</code></pre>
+<p>The era's banner for it names <code>+</code> as the unhappy function and
+<code>&lt;ARGS &lt;FRAME &lt;FRAME&gt;&gt;&gt;</code> answers <code>[ATM 1]</code>.</p>
+<p>The error occurred because <code>.ATM</code> was <code>ATM</code>, the argument to <code>INC</code>, and thus
+<code>..ATM</code> was <code>ATM</code> also.  We really want the outermost <code>.</code> in <code>..ATM</code> to be
+done in the &quot;world&quot; (<code>ENVIRONMENT</code>) which existed <strong>just before</strong> <code>INC</code> was
+entered -- and this definition of <code>INC</code> does both applications of <code>LVAL</code> in
+its own &quot;world&quot;.  Techniques for doing <code>INC</code> &quot;correctly&quot; will be covered
+below.  Read on.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Chapter 12's <code>&quot;BIND&quot;</code> and the optional <code>ENVIRONMENT</code>
+argument are the technique the manual is promising, and chapter 15's
+locatives are the other one; both work here, and chapter 15 does this
+exact example with <code>LLOC</code>.  The trap itself -- an argument name colliding
+with the name it was handed -- is the free-variable danger of 5.3 turned
+inside out, and it is the reason the era's own style guide (chapter 26)
+is as insistent as it is.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

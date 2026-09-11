@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 6. Data Types | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 6. Data Types</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 6. Data Types</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#61-general-1">6.1. General [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#62-printed-representation-1">6.2. Printed Representation [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#63-subrs-related-to-types">6.3. SUBRs Related to TYPEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#631-type-1">6.3.1. TYPE [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#632-primtype-1">6.3.2. PRIMTYPE [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#633-typeprim-1">6.3.3. TYPEPRIM [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#634-chtype-1">6.3.4. CHTYPE [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#64-more-subrs-related-to-types">6.4. More SUBRs Related to TYPEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#641-alltypes">6.4.1. ALLTYPES</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#642-valid-type">6.4.2. VALID-TYPE?</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#643-newtype">6.4.3. NEWTYPE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#644-printtype-evaltype-and-applytype">6.4.4. PRINTTYPE, EVALTYPE and APPLYTYPE</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-6-data-types">Chapter 6. Data Types</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 6. Data Types</p>
+        </header>
+        <div class="prose">
+<h2 id="61-general-1">6.1. General [1]</h2>
+<p>A MDL object consists of two parts: its <code>TYPE</code> and its &quot;data part&quot;
+(appendix 1). The interpretation of the &quot;data part&quot; of an object
+depends of course on its <code>TYPE</code>. The structural organization of an
+object, that is, the way it is organized in storage, is referred to as
+its &quot;primitive type&quot;. While there are many different <code>TYPE</code>s of
+objects in MDL, there are fewer primitive types.</p>
+<p>All structured objects in MDL are ordered sequences of elements. As
+such, there are <code>SUBR</code>s which operate on all of them uniformly, as
+ordered sequences. On the other hand, the reason for having different
+primitive types of structured objects is that there are useful
+qualities of structured objects which are mutually incompatible. There
+are, therefore, <code>SUBR</code>s which do not work on all structured objects:
+these <code>SUBR</code>s exist to take full advantage of those mutually
+incompatible qualities. The most-commonly-used primitive types of
+structured objects are discussed in chapter 7, along with those
+special <code>SUBR</code>s operating on them.</p>
+<p>It is very easy to make a new MDL object that differs from an old one
+only in <code>TYPE</code>, as long as the primitive type is unchanged. It is
+relatively difficult to make a new structured object that differs from
+an old one in primitive type, even if it has the same elements.</p>
+<p>Before talking any more about structured objects, some information
+needs to be given about <code>TYPE</code>s in general.</p>
+<h2 id="62-printed-representation-1">6.2. Printed Representation [1]</h2>
+<p>There are many <code>TYPE</code>s for which MDL has no specific representation.
+There aren't enough different kinds of brackets. The representation
+used for <code>TYPE</code>s without any special representation is</p>
+<pre><code>#type representation-as-if-it-were-its-primitive-type
+</code></pre>
+<p><code>READ</code> will understand that format for <strong>any</strong> <code>TYPE</code>, and <code>PRINT</code>
+will use it by default. This representational format will be referred
+to below as &quot;# notation&quot;. It was used above to represent <code>FUNCTION</code>s.</p>
+<h2 id="63-subrs-related-to-types">6.3. SUBRs Related to TYPEs</h2>
+<h3 id="631-type-1">6.3.1. TYPE [1]</h3>
+<pre><code>&lt;TYPE any&gt;
+</code></pre>
+<p>returns an <strong><code>ATOM</code></strong> whose <code>PNAME</code> corresponds to the <code>TYPE</code> of
+<em>any</em>. There is no <code>TYPE</code> &quot;TYPE&quot;. To type a <code>TYPE</code> (aren't homonyms
+wonderful?), just type the appropriate <code>ATOM</code>, like <code>FIX</code> or <code>FLOAT</code>
+or <code>ATOM</code> etc. However, in this document we will use the convention
+that a metasyntactic variable can have <em>type</em> for a &quot;data type&quot;: for
+example, <em>foo:type</em> means that the <code>TYPE</code> of <em>foo</em> is <code>ATOM</code>, but the
+<code>ATOM</code> must be something that the <code>SUBR</code> <code>TYPE</code> can return.</p>
+<p>Examples:</p>
+<pre><code>&lt;TYPE 1&gt;$
+FIX
+&lt;TYPE 1.0&gt;$
+FLOAT
+&lt;TYPE +&gt;$
+ATOM
+&lt;TYPE ,+&gt;$
+SUBR
+&lt;TYPE GEORGE&gt;$
+ATOM
+</code></pre>
+<h3 id="632-primtype-1">6.3.2. PRIMTYPE [1]</h3>
+<pre><code>&lt;PRIMTYPE any&gt;
+</code></pre>
+<p>evaluates to the primitive type of <em>any</em>. The <code>PRIMTYPE</code> of <em>any</em> is
+an <code>ATOM</code> which also represents a <code>TYPE</code>. The way an object can be
+<strong>manipulated</strong> depends solely upon its <code>PRIMTYPE</code>; the way it is
+<strong>evaluated</strong> depends upon its <code>TYPE</code>.</p>
+<p>Examples:</p>
+<pre><code>&lt;PRIMTYPE 1&gt;$
+WORD
+&lt;PRIMTYPE 1.0&gt;$
+WORD
+&lt;PRIMTYPE ,+&gt;$
+WORD
+&lt;PRIMTYPE GEORGE&gt;$
+ATOM
+</code></pre>
+<h3 id="633-typeprim-1">6.3.3. TYPEPRIM [1]</h3>
+<pre><code>&lt;TYPEPRIM type&gt;
+</code></pre>
+<p>returns the <code>PRIMTYPE</code> of an object whose <code>TYPE</code> is <em>type</em>. <em>type</em> is,
+as usual, an <code>ATOM</code> used to designate a <code>TYPE</code>.</p>
+<p>Examples:</p>
+<pre><code>&lt;TYPEPRIM FIX&gt;$
+WORD
+&lt;TYPEPRIM FLOAT&gt;$
+WORD
+&lt;TYPEPRIM SUBR&gt;$
+WORD
+&lt;TYPEPRIM ATOM&gt;$
+ATOM
+&lt;TYPEPRIM FORM&gt;$
+LIST
+</code></pre>
+<h3 id="634-chtype-1">6.3.4. CHTYPE [1]</h3>
+<pre><code>&lt;CHTYPE any type&gt;
+</code></pre>
+<p>(&quot;change type&quot;) returns a new object that has <code>TYPE</code> <em>type</em> and the
+same &quot;data part&quot; as <em>any</em> (appendix 1).</p>
+<pre><code>&lt;CHTYPE (+ 2 2) FORM&gt;$
+&lt;+ 2 2&gt;
+</code></pre>
+<p>An error is generated if the <code>PRIMTYPE</code> of <em>any</em> is not the same as
+the <code>TYPEPRIM</code> of <em>type</em>. An error will also be generated if the
+attempted <code>CHTYPE</code> is dangerous and/or senseless, for example,
+<code>CHTYPE</code>ing a <code>FIX</code> to a <code>SUBR</code>. Unfortunately, there are few useful
+examples we can do at this point.</p>
+<p>[<code>CHTYPE</code>ing a <code>FIX</code> to a <code>FLOAT</code> or vice versa produces, in general,
+nonsense, since the bit formats for <code>FIX</code>es and <code>FLOAT</code>s are
+different. The <code>SUBR</code>s <code>FIX</code> and <code>FLOAT</code> convert between those
+formats. Useful obscurity: because of their internal representations
+on the PDP-10, <code>&lt;CHTYPE &lt;MAX&gt; FIX&gt;</code> gives the least possible <code>FIX</code>,
+and analogously for <code>MIN</code>.]</p>
+<p>Passing note: &quot;# notation&quot; is just an instruction to <code>READ</code> saying
+&quot;<code>READ</code> the representation of the <code>PRIMTYPE</code> normally and (literally)
+<code>CHTYPE</code> it to the specified <code>TYPE</code>&quot;. [Or, if the <code>PRIMTYPE</code> is
+<code>TEMPLATE</code>, &quot;apply the <code>GVAL</code> of the <code>TYPE</code> name (which should be a
+<code>TEMPLATE</code> constructor) to the given elements of the <code>PRIMTYPE</code>
+<code>TEMPLATE</code> as arguments.&quot;]</p>
+<h2 id="64-more-subrs-related-to-types">6.4. More SUBRs Related to TYPEs</h2>
+<h3 id="641-alltypes">6.4.1. ALLTYPES</h3>
+<pre><code>&lt;ALLTYPES&gt;
+</code></pre>
+<p>returns a <code>VECTOR</code> (chapter 7) containing just those <code>ATOM</code>s which can
+currently be returned by <code>TYPE</code> or <code>PRIMTYPE</code>. This is the very
+&quot;<code>TYPE</code> vector&quot; (section 22.1) that the interpreter uses: look, but
+don't touch. No examples: try it, or see appendix 3.</p>
+<h3 id="642-valid-type">6.4.2. VALID-TYPE?</h3>
+<pre><code>&lt;VALID-TYPE? atom&gt;
+</code></pre>
+<p>returns <code>#FALSE ()</code> if <em>atom</em> is not the name of a <code>TYPE</code>, and the
+same object that <code>&lt;TYPE-C atom&gt;</code> (section 19.5) returns if it is.</p>
+<h3 id="643-newtype">6.4.3. NEWTYPE</h3>
+<p>MDL is a type-extensible language, in the sense that the programmer
+can invent new <code>TYPE</code>s and use them in every way that the predefined
+<code>TYPE</code>s can be used. A program-defined <code>TYPE</code> is called a <code>NEWTYPE</code>.
+New <code>PRIMTYPE</code>s cannot be invented except by changing the interpreter;
+thus the <code>TYPEPRIM</code> of a <code>NEWTYPE</code> must be chosen from those already
+available. But the name of a <code>NEWTYPE</code> (an <code>ATOM</code> of course) can be
+chosen freely -- so long as it does not conflict with an existing
+<code>TYPE</code> name. More importantly, the program that defines a <code>NEWTYPE</code>
+can be included in a set of programs for manipulating objects of the
+<code>NEWTYPE</code> in ways that are more meaningful than the predefined <code>SUBR</code>s
+of MDL.</p>
+<p>Typically an object of a <code>NEWTYPE</code> is a structure that is a model of
+some entity in the real world -- or whatever world the program is
+concerned with -- and the elements of the structure are models of
+parts or aspects of the real-world entity. A <code>NEWTYPE</code> definition is a
+convenient way of formalizing this correspondence, of writing it down
+for all to see and use rather than keeping it in your head. If the
+defining set of programs provides functions for manipulating the
+<code>NEWTYPE</code> objects in all ways that are meaningful for the intended
+uses of the <code>NEWTYPE</code>, then any other program that wants to use the
+<code>NEWTYPE</code> can call the manipulation functions for all its needs, and
+it need never know or care about the internal details of the <code>NEWTYPE</code>
+objects. This technique is a standard way of providing modularity and
+abstraction.</p>
+<p>For example, suppose you wanted to deal with airline schedules. If you
+were to construct a set of programs that define and manipulate a
+<code>NEWTYPE</code> called <code>FLIGHT</code>, then you could make that set into a
+standard package of programs and call on it to handle all information
+pertaining to scheduled airline flights. Since all <code>FLIGHT</code>s would
+have the same quantity of information (more or less) and you would
+want quick access to individual elements, you would not want the
+<code>TYPEPRIM</code> to be <code>LIST</code>. Since the elements would be of various
+<code>TYPE</code>s, you would not want the <code>TYPEPRIM</code> to be <code>UVECTOR</code> -- nor its
+variations <code>STRING</code> or <code>BYTES</code>. The natural choice would be a
+<code>TYPEPRIM</code> of <code>VECTOR</code> (although you could gain space and lose time
+with <code>TEMPLATE</code> instead).</p>
+<p>Now, the individual elements of a <code>FLIGHT</code> would, no doubt, have
+<code>TYPE</code>s and meanings that don't change. The elements of a <code>FLIGHT</code>
+might be airline code, flight number, originating-airport code, list
+of intermediate stops, destination-airport code, type of aircraft,
+days of operation, etc. Each and every <code>FLIGHT</code> would have the airline
+code for its first element (say), the flight number for its second,
+and so on. It is natural to invent names (<code>ATOM</code>s) for these elements
+and always refer to the elements by name. For example, you could
+<code>&lt;SETG AIRLINE 1&gt;</code> or <code>&lt;SETG AIRLINE &lt;OFFSET 1 FLIGHT&gt;&gt;</code> -- and in
+either case <code>&lt;MANIFEST AIRLINE&gt;</code> so the compiler can generate more
+efficient code. Then, if the local value of <code>F</code> were a <code>FLIGHT</code>,
+<code>&lt;AIRLINE .F&gt;</code> would return the airline code, and <code>&lt;AIRLINE .F AA&gt;</code>
+would set the airline code to <code>AA</code>. Once that is done, you can forget
+about which element comes first: all you need to know are the names of
+the offsets.</p>
+<p>The next step is to notice that, outside the package of <code>FLIGHT</code>
+functions, no one needs to know whether <code>AIRLINE</code> is just an offset or
+in fact a function of some kind. For example, the scheduled duration
+of a flight might not be explicitly stored in a <code>FLIGHT</code>, just the
+scheduled times of departure and arrival. But, if the package had the
+proper <code>DURATION</code> function for calculating the duration, then the call
+<code>&lt;DURATION .F&gt;</code> could return the duration, no matter how it is found.
+In this way the internal details of the package are conveniently
+hidden from view and abstracted away.</p>
+<p>The form of <code>NEWTYPE</code> definition allows for the <code>TYPE</code>s of all
+components of a <code>NEWTYPE</code> to be declared (chapter 14), for use both by
+a programmer while debugging programs that use the <code>NEWTYPE</code> and by
+the compiler for generating faster code. It is very convenient to have
+the type declaration in the <code>NEWTYPE</code> definition itself, rather than
+replicating it everywhere the <code>NEWTYPE</code> is used. (If you think this
+declaration might be obtrusive while debugging the programs in the
+<code>NEWTYPE</code> package, when inconsistent improvements are being made to
+various programs, you can either dissociate any declaration from the
+<code>NEWTYPE</code> or turn off MDL type-checking completely. Actually this
+declaration is typically more useful to a programmer during
+development than it is to the compiler.)</p>
+<pre><code>&lt;NEWTYPE atom type&gt;
+</code></pre>
+<p>returns <em>atom</em>, after causing it to become the representation of a
+brand-new <code>TYPE</code> whose <code>PRIMTYPE</code> is <code>&lt;TYPEPRIM type&gt;</code>. What <code>NEWTYPE</code>
+actually does is make <em>atom</em> a legal argument to <code>CHTYPE</code> and
+<code>TYPEPRIM</code>. (Note that names of new <code>TYPE</code>s can be blocked lexically
+to prevent collision with other names, just like any other <code>ATOM</code>s --
+chapter 15.) Objects of a <code>NEWTYPE</code>-created <code>TYPE</code> can be generated by
+creating an object of the appropriate <code>PRIMTYPE</code> and using <code>CHTYPE</code>.
+They will be <code>PRINT</code>ed (initially), and can be directly typed in, by
+the use of &quot;# notation&quot; as described above. <code>EVAL</code> of any object whose
+<code>TYPE</code> was created by <code>NEWTYPE</code> is initially the object itself, and,
+initially, you cannot <code>APPLY</code> something of a generated <code>TYPE</code> to
+arguments. But see below.</p>
+<p>Examples:</p>
+<pre><code>&lt;NEWTYPE GARGLE FIX&gt;$
+GARGLE
+&lt;TYPEPRIM GARGLE&gt;$
+WORD
+&lt;SET A &lt;CHTYPE 1 GARGLE&gt;&gt;$
+#GARGLE *000000000001*
+&lt;SET B #GARGLE 100&gt;$
+#GARGLE *000000000144*
+&lt;TYPE .B&gt;$
+GARGLE
+&lt;PRIMTYPE .B&gt;$
+WORD
+</code></pre>
+<h3 id="644-printtype-evaltype-and-applytype">6.4.4. PRINTTYPE, EVALTYPE and APPLYTYPE</h3>
+<pre><code>&lt;PRINTTYPE type how&gt;
+
+&lt;EVALTYPE type how&gt;
+
+&lt;APPLYTYPE type how&gt;
+</code></pre>
+<p>all return <em>type</em>, after specifying <em>how</em> MDL is to deal with it.</p>
+<p>These three <code>SUBR</code>s can be used to make newly-generated <code>TYPE</code>s behave
+in arbitrary ways, or to change the characteristics of standard MDL
+<code>TYPE</code>s. <code>PRINTTYPE</code> tells MDL how to print <em>type</em>, <code>EVALTYPE</code> how to
+evaluate it, and <code>APPLYTYPE</code> how to apply it in a <code>FORM</code>.</p>
+<p><em>how</em> can be either a <code>TYPE</code> or something that can be applied to
+arguments.</p>
+<p>If <em>how</em> is a <code>TYPE</code>, MDL will treat <em>type</em> just like the <code>TYPE</code> given
+as <em>how</em>. <em>how</em> must have the same <code>TYPEPRIM</code> as <em>type</em>.</p>
+<p>If <em>how</em> is applicable, it will be used in the following way:</p>
+<p>For <code>PRINTTYPE</code>, <em>how</em> should take one argument: the object being
+output. <em>how</em> should output something without formatting
+(<code>PRIN1</code>-style); its result is ignored. (Note: <em>how</em> cannot use an
+output <code>SUBR</code> on <em>how</em>'s own <em>type</em>: endless recursion will result.
+<code>OUTCHAN</code> is bound during the application to the <code>CHANNEL</code> in use, or
+to a pseudo-internal channel for <code>FLATSIZE</code> -- chapter 11.) If <em>how</em>
+is the <code>SUBR</code> <code>PRINT</code>, <em>type</em> will receive no special treatment in
+printing, that is, it will be printed as it was in an initial MDL or
+immediately after its defining <code>NEWTYPE</code>.</p>
+<p>For <code>EVALTYPE</code>, <em>how</em> should take one argument: the object being
+evaluated. The value returned by <em>how</em> will be used as <code>EVAL</code> of the
+object. If <em>how</em> is the <code>SUBR</code> <code>EVAL</code>, <em>type</em> will receive no special
+treatment in its evaluation.</p>
+<p>For <code>APPLYTYPE</code>, <em>how</em> should take at least one argument. The first
+argument will be the object being applied: the rest will be the
+objects it was given as arguments. The result returned by <em>how</em> will
+be used as the result of the application. If <em>how</em> is the <code>SUBR</code>
+<code>APPLY</code>, <em>type</em> will receive no special treatment in application to
+arguments.</p>
+<p>If any of these <code>SUBR</code>s is given only one argument, that is if <em>how</em>
+is omitted, it returns the currently active <em>how</em> (a <code>TYPE</code> or an
+applicable object), or else <code>#FALSE ()</code> if <em>type</em> is receiving no
+special treatment in that operation.</p>
+<p>Unfortunately, these examples are fully understandable only after you
+have read through chapter 11.</p>
+<pre><code>&lt;DEFINE ROMAN-PRINT (NUMB)
+&lt;COND (&lt;OR &lt;L=? .NUMB 0&gt; &lt;G? .NUMB 3999&gt;&gt;
+       &lt;PRINC &lt;CHTYPE .NUMB TIME&gt;&gt;)
+      (T
+       &lt;RCPRINT &lt;/ .NUMB 1000&gt; '![!\M]&gt;
+       &lt;RCPRINT &lt;/ .NUMB  100&gt; '![!\C !\D !\M]&gt;
+       &lt;RCPRINT &lt;/ .NUMB   10&gt; '![!\X !\L !\C]&gt;
+       &lt;RCPRINT    .NUMB       '![!\I !\V !\X]&gt;)&gt;&gt;$
+ROMAN-PRINT
+
+&lt;DEFINE RCPRINT (MODN V)
+&lt;SET MODN &lt;MOD .MODN 10&gt;&gt;
+&lt;COND (&lt;==? 0 .MODN&gt;)
+      (&lt;==? 1 .MODN&gt; &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 2 .MODN&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 3 .MODN&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 4 .MODN&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;2 .V&gt;&gt;)
+      (&lt;==? 5 .MODN&gt; &lt;PRINC &lt;2 .V&gt;&gt;)
+      (&lt;==? 6 .MODN&gt; &lt;PRINC &lt;2 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 7 .MODN&gt; &lt;PRINC &lt;2 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 8 .MODN&gt;
+       &lt;PRINC &lt;2 .V&gt;&gt;
+       &lt;PRINC &lt;1 .V&gt;&gt;
+       &lt;PRINC &lt;1 .V&gt;&gt;
+       &lt;PRINC &lt;1 .V&gt;&gt;)
+      (&lt;==? 9 .MODN&gt; &lt;PRINC &lt;1 .V&gt;&gt; &lt;PRINC &lt;3 .V&gt;&gt;)&gt;&gt;$
+RCPRINT
+
+&lt;PRINTTYPE TIME FIX&gt; ;&quot;fairly harmless but necessary here&quot;$
+TIME
+&lt;PRINTTYPE FIX ,ROMAN-PRINT&gt;    ;&quot;hee hee!&quot;$
+FIX
+&lt;+ 2 2&gt;$
+IV
+1984$
+MCMLXXXIV
+&lt;PRINTTYPE FIX ,PRINT&gt;$
+FIX
+
+&lt;NEWTYPE GRITCH LIST&gt;   ;&quot;a new TYPE of PRIMTYPE LIST&quot;$
+GRITCH
+&lt;EVALTYPE GRITCH&gt;$
+#FALSE ()
+&lt;EVALTYPE GRITCH LIST&gt;  ;&quot;evaluated like a LIST&quot;$
+GRITCH
+&lt;EVALTYPE GRITCH&gt;$
+LIST
+#GRITCH (A &lt;+ 1 2 3&gt; !&lt;SET A &quot;ABC&quot;&gt;)    ;&quot;Type in one.&quot;$
+#GRTICH (A 6 !\A !\B !\C)
+
+&lt;NEWTYPE HARRY VECTOR&gt;  ;&quot;a new TYPE of PRIMTYPE VECTOR&quot;$
+HARRY
+&lt;EVALTYPE HARRY #FUNCTION ((X) &lt;1 .X&gt;)&gt;
+    ;&quot;When a HARRY is EVALed, return its first element.&quot;$
+HARRY
+#HARRY [1 2 3 4]$
+1
+
+&lt;NEWTYPE WINNER LIST&gt;   ;&quot;a TYPE with funny application&quot;$
+WINNER
+&lt;APPLYTYPE WINNER&gt;$
+#FALSE ()
+&lt;APPLYTYPE WINNER &lt;FUNCTION (W &quot;TUPLE&quot; T) (!.W !.T)&gt;&gt;$
+WINNER
+&lt;APPLYTYPE WINNER&gt;$
+#FUNCTION ((W &quot;TUPLE&quot; T (!.W !.T))
+&lt;#WINNER (A B C) &lt;+ 1 2&gt; q&gt;$
+(A B C 3 q)
+</code></pre>
+<p>The following sequence makes MDL look just like Lisp. (This example is
+understandable only if you know Lisp (Moon, 1974); it is included only
+because it is so beautiful.)</p>
+<pre><code>&lt;EVALTYPE LIST FORM&gt;$
+LIST
+&lt;EVALTYPE ATOM ,LVAL&gt;$
+ATOM
+</code></pre>
+<p>So now:</p>
+<pre><code>(+ 1 2)$
+3
+(SET 'A 5)$
+5
+A$
+5
+</code></pre>
+<p>To complete the job, of course, we would have to do some <code>SETG</code>'s:
+<code>car</code> is <code>1</code>, <code>cdr</code> is <code>,REST</code>, and <code>lambda</code> is <code>,FUNCTION</code>. If you
+really do this example, you should &quot;undo&quot; it before continuing:</p>
+<pre><code>&lt;EVALTYPE 'ATOM ,EVAL&gt;$
+ATOM
+&lt;EVALTYPE LIST ,EVAL&gt;$
+LIST
+</code></pre>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

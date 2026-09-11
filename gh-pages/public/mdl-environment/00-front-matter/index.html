@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The MDL Programming Environment | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">The MDL Programming Environment</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Environment</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link is-active" href="index.html">The MDL Programming Environment</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l3" href="#p-david-lebling">P. David Lebling</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#contents">Contents</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#introduction">Introduction</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#acknowledgments">Acknowledgments</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#notation">Notation</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../01-overview/index.html">Chapter 1. Overview of the MDL Programming Environment</a></li>
+<li><a class="chapter-nav__link" href="../02-package-system/index.html">Chapter 2. The Package System</a></li>
+<li><a class="chapter-nav__link" href="../03-program-writing-debugging/index.html">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a class="chapter-nav__link" href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
+<li><a class="chapter-nav__link" href="../05-compiler/index.html">Chapter 5. The Compiler</a></li>
+<li><a class="chapter-nav__link" href="../06-making-it-run-faster/index.html">Chapter 6. Making It Run Faster</a></li>
+<li><a class="chapter-nav__link" href="../07-assembler/index.html">Chapter 7. The Assembler</a></li>
+<li><a class="chapter-nav__link" href="../08-informational-aids/index.html">Chapter 8. Informational Aids</a></li>
+<li><a class="chapter-nav__link" href="../09-print-index/index.html">Printed Index</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Environment (Lebling, 1980)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="the-mdl-programming-environment">The MDL Programming Environment</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">The MDL Programming Environment</p>
+        </header>
+        <div class="prose">
+<div align="center">
+<br>
+<br>
+<br>
+<h3 id="p-david-lebling">P. David Lebling</h3>
+<br>
+<p>May, 1980</p>
+<br>
+<br>
+<br>
+<br>
+<p><strong>Laboratory for Computer Science</strong><br>
+<strong>Massachusetts Institute of Technology</strong><br>
+Cambridge, Massachusetts 02139</p>
+</div>
+<hr />
+<blockquote>
+<p><strong>Note on this page.</strong>  This is the document's own title page: page 1 of
+<code>MDL_Programming_Environment.pdf</code> carries exactly these lines and nothing
+else.  It is laid out to match the companion volume, <a href="../../mdl/00-front-matter/index.html"><em>The MDL Programming
+Language</em></a>, whose title page had to be
+reconstructed; this one did not.  The blocks that page carries and this one
+does not -- the releases described, the sponsor and the distribution statement
+-- have no counterpart here, because this document states none.</p>
+<p>The chapters that follow are cleaned from the OCR text layer of that PDF.  The
+scanned PDF remains the authority for unclear readings.</p>
+</blockquote>
+<h2 id="contents">Contents</h2>
+<ul>
+<li><a href="index.html">Front Matter</a></li>
+<li><a href="../01-overview/index.html">Chapter 1. Overview of the MDL Programming Environment</a></li>
+<li><a href="../02-package-system/index.html">Chapter 2. The Package System</a></li>
+<li><a href="../03-program-writing-debugging/index.html">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
+<li><a href="../05-compiler/index.html">Chapter 5. The Compiler</a></li>
+<li><a href="../06-making-it-run-faster/index.html">Chapter 6. Making It Run Faster</a></li>
+<li><a href="../07-assembler/index.html">Chapter 7. The Assembler</a></li>
+<li><a href="../08-informational-aids/index.html">Chapter 8. Informational Aids</a></li>
+<li><a href="../09-print-index/index.html">Printed Index</a></li>
+</ul>
+<h2 id="introduction">Introduction</h2>
+<p>The MDL language is described in &quot;The MDL Programming Language&quot; [3], but in addition to the language
+itself, there is a rich and varied collection of software written in the language which facilitates the writing of
+programs and systems of programs in MDL. The information describing this programming environment has
+been contained in various documents, some out of print or out of date, and in supplemental disk files
+describing changes and additions. Some of the packages of functions used to deal with MDL code have never
+been formally documented. This manual brings together some of that scattered documentation.</p>
+<p>The document's purpose is to flesh out the description of the language contained in &quot;The MDL
+Programming Language,&quot; giving a fuller description of the program writing and debugging aids available to
+MDL users, to describe the methods for producing code usable by others, to describe the MDL compiler and
+the many other techniques for producing and speeding up MDL object code,</p>
+<p>The imagined reader of this document is someone who has read &quot;The MDL Programming Language,&quot; and
+now proposes to write programs in MDL, possibly even very large programs. MDL packages that he would
+find useful in the process of doing so are documented here: editors, debuggers, etc. Packages that he might
+wish to use within his program are not included: data-management systems, command interpreters, etc.</p>
+<p>This document is of necessity highly self-referent, as many of the components of the MDL programming
+environment refer to each other and adhere to the same conventions. Additionally, this document assumes
+that the reader is familiar with the language itself (at least to some degree), and with the ITS, TENEX, or
+TOPS-20 operating systems.</p>
+<h2 id="acknowledgments">Acknowledgments</h2>
+<p>The programs described in this document are the products of many man-years of effort by many people.
+Most have been &quot;touched&quot; by several programmers, added to and improved over the years.</p>
+<p>Some of the people responsible for the programs mentioned in this document are: Chris Reeve (MDL, the
+compiler, GLUE): Brian Berkowitz (MDL, the compiler, TEMPLATE, SUBRFY): Bruce Daniels (MDL, the
+compiler. PACKAGE. PPRINT. DEBUGR. ASSEM): 'Tim Anderson (PACKAGE, the Library. FINDATOM, DFL.
+COMBAT, MUDINO): Neal Ryan (EDIT, PDUMP, the IPC interface); Marc Blank (MAT. MUDCOM, MONTTR,
+ComBAT. EDIT. CURSOR): David Lebling (CRITIC. EDIT): Michael Broos (the Library); Roger Banks
+(TRACE): Greg Pfister (PPRINT); Joel Beres (EDIT).</p>
+<p>(Most of the documentation subsumed in this manual is from published and unpublished memos of the
+Programming Technology Division of the M.I.T. Laboratory for Computer Science, As a general rule,
+updates and revisions to this and other MDL documents concerning MDL are available online in the directory
+&quot;MUDMAN&quot; at MIT-DMS).</p>
+<h2 id="notation">Notation</h2>
+<p>Anything which is written in the MDL language or which is typed on a computer console appears herein in
+a typewriter font, as in PPRINT. A metasyntactic variable -- something to be replaced in actual use by
+something else -- appears as channel. in an italic font. Where a meta-syntactic variable is being used to denote
+a required argument to some function, it appears as before, but underlined, as channel.</p>
+<p>In the argument templates of MDL functions, the individual arguments are often given in the form
+argument: type, where argument is a descriptive name for the argument, and type is its MDL type (or range of
+types). In such cases, the 'type' boolean indicates an argument that is only examined for truth or falsity, and
+not for any of its other qualities. Such arguments in MDL are often declared *<OR ATOM FALSE>'.</p>
+<p>Finally, file names are given as though for the ITS operating system:</p>
+<p>device: sname:fnm1 fnm2
+The analogous specification for TENEX or TOPS-20 would be
+device: <sname> fnm1 fnm2 /
+Note that in the TENEX/TOPS-20 version of MDL, the fnm2 (which may include the generation number,
+protection and access fields) is by default &quot;MUD&quot; as opposed to &quot;&gt;&quot; for the ITS version.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

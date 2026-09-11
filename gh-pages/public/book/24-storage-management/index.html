@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>24. Storage management | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">24. Storage management</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">24. Storage management</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#221-movable-garbage-collected-storage">22.1. Movable Garbage-collected Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2211-stacks-and-other-internal-vectors">22.1.1. Stacks and Other Internal Vectors</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#222-immovable-storage">22.2. Immovable Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2221-garbage-collected-freeze">22.2.1. Garbage-collected: FREEZE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2222-non-garbage-collected-storage-the-primtype">22.2.2. Non-garbage-collected: STORAGE (the PRIMTYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#223-other-storage">22.3. Other Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#224-garbage-collection-details">22.4. Garbage Collection: Details</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#225-gc">22.5. GC</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#226-bloat">22.6. BLOAT</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#227-bloat-stat">22.7. BLOAT-STAT</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#228-gc-mon">22.8. GC-MON</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#229-related-subroutines">22.9. Related Subroutines</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2291-substitute">22.9.1. SUBSTITUTE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2292-purify">22.9.2. PURIFY</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="24-storage-management">24. Storage management</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">24. Storage management</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 22, reproduced;
+<code>src/pymdl/subrs/storage.py</code> (<code>GC</code>, <code>BLOAT</code>, <code>BLOAT-STAT</code>, <code>GC-MON</code>,
+<code>FREEZE</code>, <code>SUBSTITUTE</code>, <code>PURIFY</code>), <code>src/pymdl/purify.py</code> (the pure/page
+space chapter 33 actually uses); <code>tests/test_storage.py</code>.</em></p>
+<p>The reason this chapter comes so late in this document is that, except for
+special cases, MDL programs have their storage needs handled automatically.
+There is usually no need even to consider storage management, except as it
+affects efficiency (chapter 27).  This chapter gives some explanation of why this
+is so, and covers those special means by which a program can assume control of
+storage management.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  This is the chapter with the widest gap between what the
+manual describes and what actually happens here, and it is worth being
+exact about the gap rather than glossing it.  The era's five address
+spaces, the copying collector, the two stacks, the global vector and the
+<code>TYPE</code> vector are a description of a <strong>PDP-10 program's memory</strong>, and
+pymdl's memory is Python's.  There is no address space to divide and no
+collector of pymdl's own to tune.</p>
+<p>What pymdl keeps is every <strong>observable</strong> in the chapter: the <code>SUBR</code>s all
+exist, take the documented arguments, and answer objects of the documented
+shape -- <code>BLOAT-STAT</code> really does fill a 27-element <code>UVECTOR</code> of <code>FIX</code>es,
+<code>GC</code> really does answer a word count, <code>GC-MON</code> really does toggle and
+return the previous state.  The numbers describe pymdl's own storage rather
+than a PDP-10's, and a program that merely <em>reports</em> them works unchanged
+while a program that <em>tunes</em> against them is tuning something else.</p>
+<p>Two sections are exceptions, and they are the two that matter most for the
+rest of the book: <code>SUBSTITUTE</code> (22.9.1) and <code>PURIFY</code> (22.9.2) do exactly
+what they say, because chapter 33's <code>RSUBR</code>s and chapter 31's pure-mapping
+library are built on them.  Where the era's collector is genuinely
+reachable is chapter 36, which has a real address space because it is
+running a real machine.</p>
+</blockquote>
+<p>The MDL address space is divided into five parts, which are usually called</p>
+<ol>
+<li>movable garbage-collected space,</li>
+<li>immovable space (both garbage-collected and not),</li>
+<li>user pure/page space,</li>
+<li>pure-<code>RSUBR</code> mapping space, and</li>
+<li>internal storage.</li>
+</ol>
+<p>Internal storage occupies both the highest and lowest addresses in the address
+space, and its size never changes as MDL executes.  The other spaces can vary in
+size according to the needs of the executing program.  Generally the interpreter
+allocates a contiguous set of addresses for each space, and each space gradually
+fills up as new objects are created and as disk files are mapped in.  The action
+taken when space becomes full varies, as discussed below.</p>
+<h2 id="221-movable-garbage-collected-storage">22.1. Movable Garbage-collected Storage</h2>
+<p>Most storage used explicitly by MDL programs is obtained from a pool of free
+storage managed by a &quot;garbage collector&quot;.  Storage is obtained from this pool by
+the <code>SUBR</code>s which construct objects.  When a <code>SUBR</code> finds that the pool of
+available storage is exhausted, it automatically calls the garbage collector.</p>
+<p>The garbage collector has two algorithms available to it: the &quot;copying&quot;
+algorithm, which is used by default, and the &quot;mark-sweep&quot; algorithm.  Actually,
+one often speaks of two separate garbage collectors, the &quot;copying&quot; one and the
+&quot;mark-sweep&quot; one, because each is an independent module that is mapped in to the
+interpreter's internal storage from disk only during garbage collection.  For
+simplicity, this document speaks of &quot;the&quot; garbage collector, which has two
+algorithms.</p>
+<p>The garbage collector examines the storage pool and <strong>marks</strong> all the objects
+there, separating them into two classes: those which cannot possibly be
+referenced by a program, and those which can.  The &quot;copying&quot; algorithm then
+copies the latter into one compact section of the pool, and the remainder of the
+pool is made available for newly constructed objects.  The &quot;mark-sweep&quot;
+algorithm, instead, puts all objects in the former class (garbage) into &quot;free
+lists&quot;, where the object-construction <code>SUBR</code>s can find them and re-use their
+storage.</p>
+<p>If the request for more storage still cannot be satisfied from reclaimed
+storage, the garbage collector will attempt to obtain more total storage from the
+operating system under which MDL runs.  (Also, if there is a gross superfluity of
+storage space, the garbage collector will politely return some storage to the
+operating system.)  Only when the total system resources are exhausted will you
+finally lose.</p>
+<p>Thus, if you just &quot;forget about&quot; an object, that is, lose all possible means of
+referencing it, its storage is automatically reclaimed.  &quot;Object&quot; in this context
+includes that stack-structured storage space used in <code>PROCESS</code>es for functional
+application.</p>
+<p>That last paragraph is the one sentence of this chapter that is unconditionally
+true here, and it is the only one a normal program needs.</p>
+<h3 id="2211-stacks-and-other-internal-vectors">22.1.1. Stacks and Other Internal Vectors</h3>
+<p>Control stacks are used in MDL to control the changes in environment caused by
+calling and binding.  Each active <code>PROCESS</code> has its own control stack.  On this
+stack are stored <code>LVAL</code>s for <code>ATOM</code>s; <code>PRIMTYPE</code> <code>TUPLE</code>s, which are otherwise
+like <code>VECTOR</code>s; <code>PRIMTYPE</code> <code>FRAME</code>s, which are generated by calling Subroutines;
+and <code>ACTIVATION</code>s, which are generated by calling <code>FUNCTION</code>s with named
+<code>ACTIVATION</code>s, <code>PROG</code>, and <code>REPEAT</code>.  <code>TAG</code> and <code>LLOC</code> can make <code>TAG</code>s and
+<code>LOCD</code>s (respectively) that refer to a specific place on a specific control
+stack.  (<code>LEGAL?</code> returns <code>T</code> if and only if the portion of the control stack in
+which its argument is found or to which its argument refers is still active, or if
+its argument doesn't care about the control stack.  The garbage collector may
+change a non-<code>LEGAL?</code> object to <code>TYPE</code> <code>ILLEGAL</code> before reclaiming it.)  As the
+word &quot;stack&quot; implies, things can be put on it and removed from it at only one
+end, called the top.  It has a maximum size (or depth), and attempting to put too
+many things on it will cause overflow.  A stack is stored like a <code>VECTOR</code>, and it
+must be <code>GROW</code>n if and when it overflows.</p>
+<p>This paragraph is the one to read if chapters 12, 13, 15 and 22 left you wondering
+why <code>TUPLE</code>s, <code>ACTIVATION</code>s, <code>TAG</code>s and <code>LOCD</code>s all die the same death.  They are
+all the same kind of object -- entries on one stack -- and <code>LEGAL?</code> is one
+question asked of all four.</p>
+<p>A control stack is actually two stacks in one.  One section is used for
+&quot;top-level&quot; <code>LVAL</code>s -- those <code>SET</code> while the <code>ATOM</code> is not bound by any active
+Function's argument <code>LIST</code> or Subroutine's <code>SPECIAL</code> binding -- and the other
+section is used for everything else.  Either section can overflow, of course.  The
+top-level-<code>LVAL</code> section is below the other one, so that a top-level <code>LVAL</code> will
+be found only if the <code>ATOM</code> is not currently bound elsewhere, namely in the other
+section.</p>
+<p>MDL also has an internal stack, used for calling and temporary storage within the
+interpreter and compiled programs.  It too is stored like a <code>VECTOR</code> and can
+overflow.  There are other internal vectors that can overflow: the &quot;global
+vector&quot; holds pairs (&quot;slots&quot;) of <code>ATOM</code>s and corresponding <code>GVAL</code>s (&quot;globally
+bound&quot; or <code>GBOUND?</code> means that the <code>ATOM</code> in question is in this vector, whether
+or not it currently has a global value), and the &quot;<code>TYPE</code> vector&quot; holds <code>TYPE</code>
+names (predefined and <code>NEWTYPE</code>s) and how they are to be treated.</p>
+<p>The &quot;global vector&quot; sentence is the definition chapter 17's <code>GBOUND?</code> was reaching
+for: a slot, not a value, which is why <code>&lt;GBOUND? X&gt;</code> can be <code>T</code> while <code>&lt;GASSIGNED? X&gt;</code> is <code>#FALSE ()</code>.</p>
+<h2 id="222-immovable-storage">22.2. Immovable Storage</h2>
+<h3 id="2221-garbage-collected-freeze">22.2.1. Garbage-collected: FREEZE</h3>
+<p>In very special circumstances, such as debugging <code>RSUBR</code>s, you may need to
+prevent an object from being moved by the garbage collector.  <code>FREEZE</code> takes one
+argument, of <code>PRIMTYPE</code> <code>VECTOR</code>, <code>UVECTOR</code>, <code>STRING</code>, <code>BYTES</code> or <code>TUPLE</code>.  It
+copies its argument into non-moving garbage-collected space.  <code>FREEZE</code> returns the
+copy <code>CHTYPE</code>d to its <code>PRIMTYPE</code>, except in the case of a <code>TUPLE</code>, which is
+changed to a <code>VECTOR</code>.</p>
+<pre><code class="language-mdl">&lt;FREEZE '[1 2 3]&gt;          ⇒ [1 2 3]
+&lt;TYPE &lt;FREEZE '[1 2 3]&gt;&gt;   ⇒ VECTOR
+&lt;DEFINE FT (&quot;TUPLE&quot; T) &lt;FREEZE .T&gt;&gt;    ⇒ FT
+&lt;FT 1 2&gt;                   ⇒ [1 2]
+&lt;TYPE &lt;FT 1 2&gt;&gt;            ⇒ VECTOR
+</code></pre>
+<p>The <code>TUPLE</code> clause is the useful one, and section 9.2.1 is why: <code>FREEZE</code> is a
+second way to get a <code>TUPLE</code> safely out of the Function that made it, alongside
+segment-evaluating it into a <code>VECTOR</code>.  Here it is the only part of the section
+with an effect, since nothing moves in the first place.</p>
+<h3 id="2222-non-garbage-collected-storage-the-primtype">22.2.2. Non-garbage-collected: STORAGE (the PRIMTYPE)</h3>
+<p>An object of <code>PRIMTYPE</code> <code>STORAGE</code> is really a frozen <code>UVECTOR</code> whose <code>UTYPE</code> is of
+<code>PRIMTYPE</code> <code>WORD</code>, but it is always pointed to by something internal to MDL and
+thus is never garbage-collectible.  The use of <code>FREEZE</code> is always preferable,
+except when for historical reasons a <code>STORAGE</code> is necessary.</p>
+<pre><code class="language-mdl">&lt;TYPEPRIM STORAGE&gt;         ⇒ STORAGE
+</code></pre>
+<p><code>STORAGE</code> is its own <code>PRIMTYPE</code>, which is what chapter 10 meant when it called it
+&quot;an archaic kind of <code>UVECTOR</code> that is not garbage-collected&quot;.</p>
+<h2 id="223-other-storage">22.3. Other Storage</h2>
+<p>User pure/page space serves two purposes.  First, when a user program maps a file
+into memory, the pages occupied are taken from this space.  Second, objects that
+have been <code>PURIFY</code>ed (section 22.9.2) live here, so that they can be shared
+between operating-system processes and need never be examined by the garbage
+collector.</p>
+<p>Pure-<code>RSUBR</code> mapping space is used for compiled programs that live in files and
+are mapped into memory when needed (chapter 33).</p>
+<h2 id="224-garbage-collection-details">22.4. Garbage Collection: Details</h2>
+<p>The garbage collector is called when storage is exhausted, and it can also be
+called explicitly.  Which algorithm it uses, and how it obtains more storage from
+the operating system, are described in the sections above; the mechanism by which
+the &quot;copying&quot; algorithm obtains a second copy of the address space -- an inferior
+operating-system process whose memory is mapped into MDL's own, then destroyed --
+is the kind of detail that makes this chapter a period document.</p>
+<h2 id="225-gc">22.5. GC</h2>
+<pre><code>&lt;GC min:fix exh?:false-or-any ms-freq:fix&gt;
+</code></pre>
+<p>causes the garbage collector to run and returns the total number of words of
+storage reclaimed.  All of its arguments are optional: if they are not supplied, a
+call to <code>GC</code> simply causes a &quot;copying&quot; garbage collection.</p>
+<p>If min is explicitly supplied as an argument, a garbage-collection parameter is
+changed permanently before the garbage collector runs.  min is the smallest
+number of words of &quot;free&quot; (unclaimed, available for use) movable
+garbage-collected storage the garbage collector will be satisfied with having
+after it is done.  Initially it is 8192 words.  If the total amount of reclaimed
+storage is less than min, the garbage collector will ask the operating system for
+enough storage (in 1024 word blocks) to make it up.  N.B.: the system may be
+incivil enough not to grant the request; in that case, the garbage collector will
+be content with what it has, <strong>unless</strong> that is not enough to satisfy a
+<strong>pending</strong> request for storage.  Then it will inform you that it is losing.  A
+large min will result in fewer total garbage collections, but they will take
+longer since the total quantity of storage to be dealt with will generally be
+larger.  Smaller mins result in shorter, more frequent garbage collections.</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;GC&gt;&gt;                ⇒ FIX
+</code></pre>
+<p>The answer is a word count, as documented, but its value is not quoted here for
+the reason the box at the top gives: it is pymdl's own accounting, and it differs
+from run to run.  A program that prints it works; a program that compares it
+against a number from 1979 does not.</p>
+<h2 id="226-bloat">22.6. BLOAT</h2>
+<p><code>BLOAT</code> is used to cause a temporary expansion of the available storage space with
+or without changing the garbage-collection parameters.  <code>BLOAT</code> is particularly
+useful for avoiding unnecessary garbage collections when loading a large file.  It
+will cause (at most) one garbage collection, at the end of which the available
+storage will be at least the amount specified in the call to <code>BLOAT</code>.  (Unless, of
+course, the operating system is cranky and will not provide the storage.  Then you
+will get an error.  <code>&lt;ERRET 1&gt;</code> from this error will cause the <code>BLOAT</code> to return
+<code>1</code>, which usually just causes you to lose at a later time -- unless the operating
+system feels nicer when the storage is absolutely necessary.)</p>
+<p>A call to <code>BLOAT</code> looks like this:</p>
+<pre><code>&lt;BLOAT fre stk lcl glb typ sto pstk
+       min plcl pglb ptyp imp pur dpstk dstk&gt;
+</code></pre>
+<p>where all arguments on the first line above are <code>FIX</code>, optional (<code>0</code> by default),
+and indicate the following:</p>
+<ul>
+<li>fre: number of words of free movable storage desired (for <code>LIST</code>s, <code>VECTOR</code>s,
+<code>ATOM</code>s, etc.)</li>
+<li>stk: number of words of free control-stack space desired (for functional
+applications and binding of <code>ATOM</code>s)</li>
+<li>lcl: number of new top-level <code>LVAL</code>s for which to leave space (<code>SET</code>s of
+<code>ATOM</code>s which are not currently bound)</li>
+<li>glb: number of new <code>GVAL</code>s for which to leave space (in the global vector)</li>
+<li>typ: number of new <code>TYPE</code> definitions for which to leave space (in the <code>TYPE</code>
+vector)</li>
+<li>sto: number of words of immovable garbage-collected storage desired</li>
+<li>pstk: number of words of free internal-stack space desired (for <code>READ</code>ing large
+<code>STRING</code>s, and calling routines within the interpreter and compiled programs)</li>
+</ul>
+<p>Arguments on the second line are also <code>FIX</code> and optional, but they set
+garbage-collection parameters permanently, as follows:</p>
+<ul>
+<li>min: as for <code>GC</code></li>
+<li>plcl: number of slots for <code>LVAL</code>s added when the space for top-level <code>LVAL</code>s is
+expanded (initially 64)</li>
+<li>pglb: number of slots for <code>GVAL</code>s added when the global vector is grown
+(initially 64)</li>
+<li>ptyp: number of slots for <code>TYPE</code>s added when the <code>TYPE</code> vector is grown
+(initially 32)</li>
+<li>imp: number of words of immovable garbage-collected storage added when it is
+expanded (initially 1024)</li>
+<li>pur: number of words reserved for pure compiled programs, if possible
+(initially 0)</li>
+<li>dpstk: most desirable size for the internal stack, to prevent repeated
+shrinking and <code>GROW</code>ing (initially 512)</li>
+<li>dstk: most desirable size for the control stack (initially 4096)</li>
+</ul>
+<p><code>BLOAT</code> returns the actual number of words of free movable garbage-collected
+storage available when it is done.</p>
+<pre><code class="language-mdl">&lt;BLOAT&gt;                    ⇒ 8192
+&lt;BLOAT 10000&gt;              ⇒ 10000
+</code></pre>
+<p><code>8192</code> with no arguments is the initial min of section 22.5, answered back; asking
+for more gets it.  Fifteen optional arguments in one <code>SUBR</code> is a record even for
+this manual, and the honest summary is that <code>BLOAT</code> here accepts them all and acts
+on the first.</p>
+<h2 id="227-bloat-stat">22.7. BLOAT-STAT</h2>
+<p><code>BLOAT-STAT</code> can be used with <code>BLOAT</code> to &quot;tune&quot; the garbage collector to
+particular program requirements.</p>
+<pre><code>&lt;BLOAT-STAT length-27:uvector&gt;
+</code></pre>
+<p>fills the uvector with information about the state of storage of MDL.  The
+argument should be a <code>UVECTOR</code> of length 27 and <code>UTYPE</code> <code>FIX</code>.  If <code>BLOAT-STAT</code>
+does not get an argument, it will provide its own <code>UVECTOR</code>.  The information
+returned is as follows: the first 8 elements indicate the number of garbage
+collections that are attributable to certain causes, and the other 19 give
+information about certain areas of storage.  In detail:</p>
+<ol>
+<li>number of garbage collections caused by exhaustion of movable
+garbage-collected storage</li>
+<li>ditto by overflow of control stack(s)</li>
+<li>ditto by overflow of top-level-<code>LVAL</code> section of control stack(s)</li>
+<li>ditto by overflow of global vector</li>
+<li>ditto by overflow of <code>TYPE</code> vector</li>
+<li>ditto by exhaustion of immovable garbage-collected storage</li>
+<li>ditto by overflow of internal stack</li>
+<li>ditto by overflow of both stacks at the same time (rare)</li>
+<li>number of words of movable storage</li>
+<li>number of words of movable storage used since last <code>BLOAT-STAT</code></li>
+<li>maximum number of words of movable storage ever existing</li>
+<li>number of words of movable storage used since MDL began running</li>
+<li>maximum size of control stack</li>
+<li>number of words on control stack in use</li>
+<li>maximum size of control stack(s) ever reached</li>
+<li>number of slots for top-level <code>LVAL</code>s</li>
+<li>number of top-level <code>LVAL</code>s existing</li>
+<li>number of slots for <code>GVAL</code>s in global vector</li>
+<li>number of <code>GVAL</code>s existing</li>
+<li>number of slots for <code>TYPE</code>s in <code>TYPE</code> vector</li>
+<li>number of <code>TYPE</code>s existing</li>
+<li>number of words of immovable garbage-collected storage</li>
+<li>number of words of immovable storage unused</li>
+<li>size of largest unused contiguous immovable-storage block</li>
+<li>number of words on internal stack</li>
+<li>number of words on internal stack in use</li>
+<li>maximum size of internal stack ever reached</li>
+</ol>
+<pre><code class="language-mdl">&lt;TYPE &lt;BLOAT-STAT&gt;&gt;        ⇒ UVECTOR
+&lt;LENGTH &lt;BLOAT-STAT&gt;&gt;      ⇒ 27
+&lt;UTYPE &lt;BLOAT-STAT&gt;&gt;       ⇒ FIX
+&lt;SET V &lt;IUVECTOR 27 0&gt;&gt;
+&lt;==? &lt;BLOAT-STAT .V&gt; .V&gt;   ⇒ T
+</code></pre>
+<p>The shape is exact, including the &quot;if it does not get an argument it provides its
+own&quot; clause and the fact that with an argument it fills <strong>that</strong> <code>UVECTOR</code> and
+returns it -- not a copy, which the <code>==?</code> proves.  Entries 19 and 21, the counts
+of existing <code>GVAL</code>s and <code>TYPE</code>s, are the ones most likely to be useful here; the
+garbage-collection tallies in 1-8 are about a collector that is not running.</p>
+<h2 id="228-gc-mon">22.8. GC-MON</h2>
+<pre><code>&lt;GC-MON pred&gt;
+</code></pre>
+<p>(&quot;garbage-collector monitor&quot;) determines whether or not the interpreter will
+hereafter print information on the terminal when a garbage collection starts and
+finishes, according to whether or not its argument is true.  It returns the
+previous state.  Calling it with no argument returns the current state.  The
+initial state is false.</p>
+<pre><code class="language-mdl">&lt;GC-MON&gt;                   ⇒ #FALSE ()
+&lt;GC-MON T&gt;                 ⇒ #FALSE ()
+&lt;GC-MON&gt;                   ⇒ T
+&lt;GC-MON &lt;&gt;&gt;                ⇒ T
+&lt;GC-MON&gt;                   ⇒ #FALSE ()
+</code></pre>
+<p>(The manual spells the <code>SUBR</code> <code>GC-MOND</code> in its call line; it is <code>GC-MON</code>, as its
+own heading says.)  Each answer is the <strong>previous</strong> state, the same convention as
+<code>DECL-CHECK</code> and <code>OVERFLOW</code>.</p>
+<p>When typing is enabled, the &quot;copying&quot; garbage collector prints, when it starts:</p>
+<pre><code>GIN reason subr-that-caused:atom
+</code></pre>
+<p>and, when it finishes:</p>
+<pre><code>GOUT seconds-needed
+</code></pre>
+<p>The &quot;mark-sweep&quot; garbage collector prints <code>MSGIN</code> and <code>MSGOUT</code> instead of <code>GIN</code>
+and <code>GOUT</code>.</p>
+<h2 id="229-related-subroutines">22.9. Related Subroutines</h2>
+<p>Two <code>SUBR</code>s, described next, use only part of the garbage-collector algorithm, in
+order to find all pointers to an object.  <code>GC-DUMP</code> and <code>GC-READ</code>, as their names
+imply, also use part in order to translate between MDL objects and binary
+representation thereof.</p>
+<h3 id="2291-substitute">22.9.1. SUBSTITUTE</h3>
+<pre><code>&lt;SUBSTITUTE new:any old:any&gt;
+</code></pre>
+<p>returns old, after causing a miniature garbage collection to occur, during which
+<strong>all</strong> references to old are changed so as to refer to new.  Neither argument can
+be of <code>PRIMTYPE</code> <code>STRING</code> or <code>BYTES</code> or <code>LOCD</code> or live on the control stack,
+unless both are of the same <code>PRIMTYPE</code>.  One <code>TYPE</code> name cannot be substituted for
+another.  One of the few legitimate uses for it is to substitute the &quot;right&quot;
+<code>ATOM</code> for the &quot;wrong&quot; one, after <code>OBLIST</code>s have been in the wrong state.  This is
+more or less the way <code>ATOM</code>s are impurified.  It is also useful for unlinking
+<code>RSUBR</code>s.  <code>SUBSTITUTE</code> returns old as a favor: unless you hang onto old at that
+point, it will be garbage-collected.</p>
+<pre><code class="language-mdl">&lt;SET OLD '(1 2)&gt;           ⇒ (1 2)
+&lt;SET NEW '(9 9)&gt;           ⇒ (9 9)
+&lt;SET HOLDER (.OLD)&gt;        ⇒ ((1 2))
+&lt;SUBSTITUTE .NEW .OLD&gt;     ⇒ (1 2)
+.HOLDER                    ⇒ ((9 9))
+&lt;==? &lt;1 .HOLDER&gt; .NEW&gt;     ⇒ T
+</code></pre>
+<p>&quot;<strong>All</strong> references&quot; means all of them: <code>HOLDER</code> never mentioned <code>NEW</code> and was
+never written to, and it now holds <code>NEW</code> itself -- <code>==?</code>, not merely equal.  This
+is the most violent <code>SUBR</code> in MDL and the only one that reaches inside objects a
+program never named.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>SUBSTITUTE</code> is reproduced fully, and it has to be,
+because &quot;useful for unlinking <code>RSUBR</code>s&quot; is chapter 33's routine business: a
+linked compiled routine has cached the object it calls, and <code>SUBSTITUTE</code> is
+how the cache is undone.  Chapter 7's box noted that a linked call is the
+one place <code>SETG</code>ing over a built-in does not reach; this is the tool that
+reaches it.</p>
+</blockquote>
+<h3 id="2292-purify">22.9.2. PURIFY</h3>
+<pre><code>&lt;PURIFY any-1 ... any-N&gt;
+</code></pre>
+<p>returns its last argument, after causing a miniature garbage collection that
+results in all the arguments becoming pure and sharable, and ignored afterward by
+the garbage collector.  No argument can live on the control stack or be of
+<code>PRIMTYPE</code> <code>PROCESS</code> or <code>LOCD</code> or <code>ASOC</code>.  Sharing between operating-system
+processes actually occurs after a <code>SAVE</code>, if and when the <code>SAVE</code> file is
+<code>RESTORE</code>d.</p>
+<pre><code class="language-mdl">&lt;SET P '(1 2)&gt;             ⇒ (1 2)
+&lt;PURE? .P&gt;                 ⇒ #FALSE ()
+&lt;PURIFY .P&gt;                ⇒ (1 2)
+&lt;PURE? .P&gt;                 ⇒ T
+</code></pre>
+<p><code>PURE?</code> is not in this chapter but belongs beside <code>PURIFY</code>: it answers whether an
+object has been purified, and the pair is how a program can tell.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>PURIFY</code> is the other section that is fully real here,
+and it is the foundation of chapter 31's pure-mapping library: purified
+objects go into a page space that a <code>SAVE</code> can write and a later session can
+map back, which is what makes an era <code>.SAV</code> file meaningful at all.
+Chapter 5's warning against modifying a <code>QUOTE</code>d object is this section
+arriving -- &quot;the compiler will one day put it in read-only (pure) storage&quot;
+-- and chapter 33 is the day.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

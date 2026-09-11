@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 10. Looping | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 10. Looping</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 10. Looping</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#101-prog-and-repeat-1">10.1. PROG and REPEAT [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1011-basic-evaluation-1">10.1.1. Basic EVALuation [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1012-again-and-return-in-prog-and-repeat-1">10.1.2. AGAIN and RETURN in PROG and REPEAT [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1013-examples-1">10.1.3. Examples [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#102-mapf-and-mapr-basics-1">10.2. MAPF and MAPR: Basics [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1021-mapf-1">10.2.1. MAPF [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1022-mapr-1">10.2.2. MAPR [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1023-examples-1">10.2.3. Examples [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#103-more-on-mapf-and-mapr">10.3. More on MAPF and MAPR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1031-mapret">10.3.1. MAPRET</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1032-mapstop">10.3.2. MAPSTOP</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1033-mapleave">10.3.3. MAPLEAVE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1034-only-two-arguments">10.3.4. Only two arguments</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1035-stackform">10.3.5. STACKFORM</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#104-go-and-tag">10.4. GO and TAG</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#105-looping-versus-recursion">10.5. Looping versus Recursion</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-10-looping">Chapter 10. Looping</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 10. Looping</p>
+        </header>
+        <div class="prose">
+<h2 id="101-prog-and-repeat-1">10.1. PROG and REPEAT [1]</h2>
+<p><code>PROG</code> and <code>REPEAT</code> are almost identical <code>FSUBR</code>s which make it
+possible to vary the order of <code>EVAL</code>uation arbitrarily -- that is, to
+have &quot;jumps&quot;. The syntax of <code>PROG</code> (&quot;program&quot;) is</p>
+<pre><code>&lt;PROG act:atom aux:list body&gt;
+</code></pre>
+<p>where</p>
+<ul>
+<li><em>act</em> is an optional <code>ATOM</code>, which is bound to the <code>ACTIVATION</code> of
+the <code>PROG</code>.</li>
+<li><em>aux</em> is a <code>LIST</code> which looks exactly like that part of a
+<code>FUNCTION</code>'s argument <code>LIST</code> which follows an <code>&quot;AUX&quot;</code>, and serves
+exactly the same purpose. It is not optional. If you need no temporary
+variables of <code>&quot;ACT&quot;</code>, make it <code>()</code>.</li>
+<li><em>body</em> is a non-zero number of arbitrary MDL expressions.</li>
+</ul>
+<p>The syntax of <code>REPEAT</code> is identical, except that, of course, <code>REPEAT</code>
+is the first element of the <code>FORM</code>, not <code>PROG</code>.</p>
+<h3 id="1011-basic-evaluation-1">10.1.1. Basic EVALuation [1]</h3>
+<p>Upon entering a <code>PROG</code>, an <code>ACTIVATION</code> is <strong>always</strong> generated. If
+there is an <code>ATOM</code> in the right place, the <code>ACTIVATION</code> is also bound
+to that <code>ATOM</code>. The variables in the <em>aux</em> (if any) are then bound as
+indicated in the <em>aux</em>. All of the expressions in <em>body</em> are then
+<code>EVAL</code>uated in their order of occurrence. If nothing untoward happens,
+you leave the <code>PROG</code> upon evaluating the last expression in <em>body</em>,
+returning the value of that last expression.</p>
+<p><code>PROG</code> thus provides a way to package together a group of things you
+wish to do, in a somewhat more limited way than can be done with a
+<code>FUNCTION</code>. But <code>PROG</code>s are generally used for their other properties.</p>
+<p><code>REPEAT</code> acts in all ways <strong>exactly</strong> like a <code>PROG</code> whose last
+expression is <code>&lt;AGAIN&gt;</code>. The only way to leave a <code>REPEAT</code> is to
+explicitly use <code>RETURN</code> (or <code>GO</code> with a <code>TAG</code> -- section 10.4).</p>
+<h3 id="1012-again-and-return-in-prog-and-repeat-1">10.1.2. AGAIN and RETURN in PROG and REPEAT [1]</h3>
+<p>Within a <code>PROG</code> or <code>REPEAT</code>, you always have a defined <code>ACTIVATION</code>,
+whether you bind it to an <code>ATOM</code> or not. [In fact the interpreter
+binds it to the <code>ATOM</code> <code>LPROG\ !-INTERRUPTS</code> (&quot;last PROG&quot;). The
+<code>FSUBR</code> <code>BIND</code> is identical to <code>PROG</code> except that <code>BIND</code> does not bind
+that <code>ATOM</code>, so that <code>AGAIN</code> and <code>RETURN</code> with no <code>ACTIVATION</code>
+argument will not refer to it. This feature could be useful within
+<code>MACRO</code>s.]</p>
+<p>If <code>AGAIN</code> is used with no arguments, it uses the <code>ACTIVATION</code> of the
+closest surrounding <code>PROG</code> or <code>REPEAT</code> <strong>within the current function</strong>
+(an error occurs if there is none) and re-starts the <code>PROG</code> or
+<code>REPEAT</code> without rebinding the <em>aux</em> variables, just the way it works
+in a <code>FUNCTION</code>. With an argument, it can of course re-start any
+Function (<code>PROG</code> or <code>REPEAT</code> or <code>FUNCTION</code>) within which it is
+embedded at run time.</p>
+<p>As with <code>AGAIN</code>, if <code>RETURN</code> is given no <code>ACTIVATION</code> argument, it
+uses the <code>ACTIVATION</code> of the closest surrounding <code>PROG</code> or <code>REPEAT</code>
+within the current function and causes that <code>PROG</code> or <code>REPEAT</code> to
+terminate and return <code>RETURN</code>'s first argument. If <code>RETURN</code> is given
+<strong>no</strong> arguments, it causes the closest surrounding <code>PROG</code> or <code>REPEAT</code>
+to return the <code>ATOM</code> <code>T</code>. Also like <code>AGAIN</code>, it can, with an
+<code>ACTIVATION</code> argument, terminate any Function within which it is
+embedded at run time.</p>
+<h3 id="1013-examples-1">10.1.3. Examples [1]</h3>
+<p>Examples of the use of <code>PROG</code> are difficult to find, since it is
+almost never necessary, and it slows down the interpreter (chapter
+24). <code>PROG</code> can be useful as a point of return from the middle of a
+computation, or inside a <code>COND</code> (which see), but we won't exemplify
+those uses. Instead, what follows is an example of a typically poor
+use of <code>PROG</code> which has been observed among Lisp (Moon, 1974)
+programmers using MDL. Then, the same thing is done using <code>REPEAT</code>. In
+both cases, the example <code>FUNCTION</code> just adds up all its arguments and
+returns the sum. (The <code>SUBR</code> <code>GO</code> is discussed in section 10.4.)</p>
+<pre><code>;&quot;Lisp style&quot;
+    &lt;DEFINE MY+ (&quot;TUPLE&quot; TUP)
+            &lt;PROG (SUM)
+                    &lt;SET SUM 0&gt;
+              LP    &lt;COND (&lt;EMPTY? .TUP&gt; &lt;RETURN .SUM&gt;)&gt;
+                    &lt;SET SUM &lt;+ .SUM &lt;1 .TUP&gt;&gt;&gt;
+                    &lt;SET TUP &lt;REST .TUP&gt;&gt;
+                    &lt;GO LP&gt;&gt;&gt;
+
+;&quot;MDL style&quot;
+    &lt;DEFINE MY+ (&quot;TUPLE&quot; TUP)
+            &lt;REPEAT ((SUM 0))
+                    &lt;COND (&lt;EMPTY? .TUP&gt; &lt;RETURN .SUM&gt;)&gt;
+                    &lt;SET SUM &lt;+ .SUM &lt;1 .TUP&gt;&gt;
+                    &lt;SET TUP &lt;REST .TUP&gt;&gt;&gt;&gt;
+</code></pre>
+<p>Of course, neither of the above is optimal MDL code for this problem,
+since <code>MY+</code> can be written using <code>SEGMENT</code> evaluation as</p>
+<pre><code>&lt;DEFINE MY+ (&quot;TUPLE&quot; TUP) &lt;+ !.TUP&gt;&gt;
+</code></pre>
+<p>There are, of course, lots of problems which can't be handled so
+simply, and lots of uses for <code>REPEAT</code>.</p>
+<h2 id="102-mapf-and-mapr-basics-1">10.2. MAPF and MAPR: Basics [1]</h2>
+<p><code>MAPF</code> (&quot;map first&quot;) and <code>MAPR</code> (&quot;map rest&quot;) are two <code>SUBR</code>s which
+take care of a majority of cases which require loops over data. The
+basic idea is the following:</p>
+<p>Suppose you have a <code>LIST</code> (or other structure) of data, and you want
+to apply a particular function to each element. That is exactly what
+<code>MAPF</code> does: you give it the function and the structure, and it
+applies the function to each element of the structure, starting with
+the first.</p>
+<p>On the other hand, suppose you want to <strong>change</strong> each element of a
+structure according to a particular algorithm. This can be done only
+with great pain using <code>MAPF</code>, since you don't have easy access to the
+<strong>structure</strong> inside the function: you have only the structure's
+elements. <code>MAPR</code> solves the problem by applying a function to <code>REST</code>s
+of a structure: first to <code>&lt;REST structure 0&gt;</code>, then to
+<code>&lt;REST structure 1&gt;</code>, etc. Thus, the function can change the structure
+by changing its argument, for example, by a
+<code>&lt;PUT argument 1 something&gt;</code>. It can even <code>PUT</code> a new element farther
+down the structure, which will be seen by the function on subsequent
+applications.</p>
+<p>Now suppose, in addition to applying a function to a structure, you
+want to record the results -- the values returned by the function --
+in another structure. Both <code>MAPF</code> and <code>MAPR</code> can do this: they both
+take an additional function as an argument, and, when the looping is
+over, apply the additional function to <strong>all</strong> the results, and then
+return the results of that application. Thus, if the additional
+function is <code>,LIST</code>, you get a <code>LIST</code> of the previous results; if it
+is <code>.VECTOR</code>, you get a <code>VECTOR</code> of results; etc.</p>
+<p>Finally, it might be the case that you really want to loop a function
+over more than one structure simultaneously. For instance, consider
+creating a <code>LIST</code> whose elements are the element-by-element sum of the
+contents of two other <code>LIST</code>s. Both <code>MAPF</code> and <code>MAPR</code> allow this; you
+can, in fact, give each of them any number of structures full of
+arguments for your looping function.</p>
+<p>This was all mentioned because <code>MAPF</code> and <code>MAPR</code> appear to be complex
+when seen baldly, due to the fact that the argument descriptions must
+take into account the general case. Simpler, degenerate cases are
+usually the ones used.</p>
+<h3 id="1021-mapf-1">10.2.1. MAPF [1]</h3>
+<pre><code>&lt;MAPF finalf loopf s1 s2 ... sN&gt;
+</code></pre>
+<p>where (after argument evaluation)</p>
+<ul>
+<li><em>finalf</em> is something applicable that evaluates all its arguments,
+or a <code>FALSE</code>;</li>
+<li><em>loopf</em> is something applicable to <em>N</em> arguments that evaluates all
+its arguments; and</li>
+<li><em>s1</em> through <em>sN</em> are structured objects (any <code>TYPE</code>)</li>
+</ul>
+<p>does the following:</p>
+<ol>
+<li>First, it applies <em>loopf</em> to <em>N</em> arguments: the first element of
+each of the structures. Then it <code>REST</code>s each of the structures, and
+does the application again, looping until <strong>any</strong> of the structures
+runs out of elements. Each of the values returned by <em>loopf</em> is
+recorded in a <code>TUPLE</code>.</li>
+<li>Then, it applies <em>finalf</em> to all the recorded values
+simultaneously, and returns the result of that application. If
+<em>finalf</em> is a <code>FALSE</code>, the recorded values are &quot;thrown away&quot; (actually
+never recorded in the first place) and the <code>MAPF</code> returns only the
+last value returned by <em>loopf</em>. If any of the <em>si</em> structures is
+empty, to that <em>loopf</em> is never invoked, <em>finalf</em> is applied to <strong>no</strong>
+arguments; if <em>finalf</em> is a <code>FALSE</code>, <code>MAPF</code> returns <code>#FALSE ()</code>.</li>
+</ol>
+<h3 id="1022-mapr-1">10.2.2. MAPR [1]</h3>
+<pre><code>&lt;MAPR finalf loopf s1 s2 ... sN&gt;
+</code></pre>
+<p>acts just like <code>MAPF</code>, but, instead of applying <em>loopf</em> to <code>NTH</code>s of
+the structures -- that is, <code>&lt;NTH si 1&gt;</code>, <code>&lt;NTH si 2&gt;</code>, etc. -- it
+applies it to <code>REST</code>s of the structures -- that is, <code>&lt;REST si 0&gt;</code>,
+<code>&lt;REST si 1&gt;</code>, etc.</p>
+<h3 id="1023-examples-1">10.2.3. Examples [1]</h3>
+<p>Make the element-wise sum of two <code>LIST</code>s:</p>
+<pre><code>&lt;MAPF .LIST .+ '(1 2 3 4) '(10 11 12 13)&gt;$
+(11 13 15 17)
+</code></pre>
+<p>Change a <code>UVECTOR</code> to contain double its values:</p>
+<pre><code>&lt;SET UV '![5 6 7 8 9]&gt;$
+![5 6 7 8 9!]
+&lt;MAPR &lt;&gt;
+       #FUNCTION ((L) &lt;PUT .L 1 &lt;* &lt;1 .L&gt; 2&gt;&gt;)
+       .UV&gt;$
+![18!]
+.UV$
+![10 12 14 16 18!]
+</code></pre>
+<p>Create a <code>STRING</code> from <code>CHARACTER</code>s:</p>
+<pre><code>&lt;MAPF ,STRING 1 '[&quot;MODELING&quot; &quot;DEVELOPMENT&quot; &quot;LIBRARY&quot;]&gt;$
+&quot;MDL&quot;
+</code></pre>
+<p>Sum the squares of the elements of a <code>UVECTOR</code>:</p>
+<pre><code>&lt;MAPF ,+ #FUNCTION ((N) &lt;* .N .N&gt;) '![3 4]&gt;$
+25
+</code></pre>
+<p>A parallel assignment <code>FUNCTION</code> (Note that the arguments to <code>MAPF</code>
+are of different lengths.):</p>
+<pre><code>&lt;DEFINE PSET (&quot;TUPLE&quot; TUP)
+        &lt;MAPF &lt;&gt;
+              ,SET
+              .TUP
+              &lt;REST .TUP &lt;/ &lt;LENGTH .TUP&gt; 2&gt;&gt;&gt;&gt;$
+PSET
+&lt;PSET A B C 1 2 3&gt;$
+3
+.A$
+1
+.B$
+2
+.C$
+3
+</code></pre>
+<p>Note: it is easy to forget that <em>finalf</em> <strong>must</strong> evaluate its
+arguments, which precludes the use of an <code>FSUBR</code>. It is primarily for
+this reason that the <code>SUBR</code>s <code>AND?</code> and <code>OR?</code> were invented. As an
+example, the predicate <code>=?</code> could have been defined this way:</p>
+<pre><code>&lt;DEFINE =? (A B)
+        &lt;COND (&lt;MONAD? .A&gt; &lt;==? .A .B&gt;)
+              (&lt;AND &lt;NOT &lt;MONAD? .B&gt;&gt;
+                    &lt;==? &lt;TYPE .A&gt; &lt;TYPE .B&gt;&gt;
+                    &lt;==? &lt;LENGTH .A&gt; &lt;LENGTH .B&gt;&gt;&gt;
+               &lt;MAPF ,AND? ,=? .A .B&gt;)&gt;&gt;
+</code></pre>
+<p>[By the way, the following shows how to construct a value that has the
+same <code>TYPE</code> as an argument.</p>
+<pre><code>&lt;DEFINE MAP-NOT (S)
+ &lt;COND (&lt;MEMQ &lt;PRIMTYPE .S&gt; '![LIST VECTOR UVECTOR STRING]&gt;
+        &lt;CHTYPE &lt;MAPF ,&lt;PRIMTYPE .S&gt; ,NOT .S&gt;
+                &lt;TYPE .S&gt;&gt;)&gt;&gt;
+</code></pre>
+<p>It works because the <code>ATOM</code>s that name the common <code>STRUCTURED</code>
+<code>PRIMTYPS</code>s (<code>LIST</code>, <code>VECTOR</code>, <code>UVECTOR</code> and <code>STRING</code>) have as <code>GVAL</code>s
+the corresponding <code>SUBR</code>s to build objects of those <code>TYPE</code>s.]</p>
+<h2 id="103-more-on-mapf-and-mapr">10.3. More on MAPF and MAPR</h2>
+<h3 id="1031-mapret">10.3.1. MAPRET</h3>
+<p><code>MAPRET</code> is a <code>SUBR</code> that enables the <em>loopf</em> being used in a <code>MAPR</code>
+or <code>MAPF</code> (and lexically within it, that is, not separated from it by
+a function call) to return from zero to any number of values as
+opposed to just one. For example, suppose a <code>MAPF</code> of the following
+form is used:</p>
+<pre><code>&lt;MAPF ,LIST &lt;FUNCTION (E) ...&gt; ...&gt;
+</code></pre>
+<p>Now suppose that the programmer wants to add no elements to the final
+<code>LIST</code> on some calls to the <code>FUNCTION</code> and add many on other calls to
+the <code>FUNCTION</code>. To accomplish this, the <code>FUNCTION</code> simply calls
+<code>MAPRET</code> with the elements it wants added to the <code>LIST</code>. More
+generally, <code>MAPRET</code> causes its arguments to be added to the final
+<code>TUPLE</code> of arguments to which the <em>finalf</em> will be applied.</p>
+<p>Warning: <code>MAPRET</code> is guaranteed to work only if it is called from an
+explicit <code>FUNCTION</code> which is the second argument to a <code>MAPF</code> or
+<code>MAPR</code>. In other words, the second argument to <code>MAPF</code> or <code>MAPR</code> must
+be <code>#FUNCTION (...)</code> or <code>&lt;FUNCTION ...&gt;</code> if <code>MAPRET</code> is to be used.</p>
+<p>Example: the following returns a <code>LIST</code> of all the <code>ATOM</code>s in an
+<code>OBLIST</code> (chapter 15):</p>
+<pre><code>&lt;DEFINE ATOMS (OB)
+        &lt;MAPF .LIST
+              &lt;FUNCTION (BKT) &lt;MAPRET !.BKT&gt;&gt;
+              .OB&gt;&gt;
+</code></pre>
+<h3 id="1032-mapstop">10.3.2. MAPSTOP</h3>
+<p><code>MAPSTOP</code> is the same as <code>MAPRET</code>, except that, after adding its
+arguments, if any, to the final <code>TUPLE</code>, it forces the application of
+<em>finalf</em> to occur, whether or not the structured objects have run out
+of objects. Example: the following copies the first ten (or all)
+elements of its argument into a <code>LIST</code>:</p>
+<pre><code>&lt;DEFINE FIRST-TEN (STRUC &quot;AUX&quot; (I 10))
+ &lt;MAPF ,LIST
+      &lt;FUNCTION (E)
+          &lt;COND (&lt;0? &lt;SET I &lt;- .I 1&gt;&gt;&gt; &lt;MAPSTOP .E&gt;)&gt;
+          .E&gt;
+      .STRUC&gt;&gt;
+</code></pre>
+<h3 id="1033-mapleave">10.3.3. MAPLEAVE</h3>
+<p><code>MAPLEAVE</code> is analogous to <code>RETURN</code>, except that it works in
+(lexically within) <code>MAPF</code> or <code>MAPR</code> instead of <code>PROG</code> or <code>REPEAT</code>. It
+flushes the accumulated <code>TUPLE</code> of results and returns its argument
+(optional, <code>T</code> by default) as the value of the <code>MAPF</code> or <code>MAPR</code>. (It
+finds the MAPF/R that should returns in the current binding of the
+<code>ATOM</code> <code>LMAP\ !-INTERRUPTS</code> (&quot;last map&quot;).) Example: the following
+finds and returns the first non-zero element of its argument, or
+<code>#FALSE ()</code> if there is none:</p>
+<pre><code>&lt;DEFINE FIRST-N0 (STRUC)
+        &lt;MAPF &lt;&gt;
+              &lt;FUNCTION (X)
+                &lt;COND (&lt;N==? .X 0&gt; &lt;MAPLEAVE .X&gt;)&gt;&gt;
+              .STRUC&gt;&gt;
+</code></pre>
+<h3 id="1034-only-two-arguments">10.3.4. Only two arguments</h3>
+<p>If <code>MAPF</code> or <code>MAPR</code> is given only two arguments, the iteration
+function <em>loopf</em> is applied to no arguments each time, and the looping
+continues indefinitely until a <code>MAPLEAVE</code> or <code>MAPSTOP</code> is invoked.
+Example: the following returns a <code>LIST</code> of the integers from one less
+than its argument to zero.</p>
+<pre><code>&lt;DEFINE LNUM (N)
+        &lt;MAPF ,LIST
+              &lt;FUNCTION ()
+                &lt;COND (&lt;=? &lt;SET N &lt;- .N 1&gt;&gt;&gt; &lt;MAPSTOP 0&gt;)
+                      (ELSE .N)&gt;&gt;&gt;&gt;
+</code></pre>
+<p>One principle use of this form of MAPF/R involves processing input
+characters, in cases where you don't know how many characters are
+going to arrive. The example below demonstrates this, using <code>SUBR</code>s
+which are more fully explained in chapter 11. Another example can be
+found in chapter 13.</p>
+<p>Example: the following <code>FUNCTION</code> reads characters from the current
+input channel until an <code>$</code> (<kbd>ESC</kbd>) is read, and then returns
+what was read as one <code>STRING</code>. (The <code>SUBR</code> <code>READCHR</code> reads one
+character from the input channel and returns it. <code>NEXTCHR</code> returns the
+next <code>CHARACTER</code> which <code>READCHR</code> will return -- chapter 11.)</p>
+<pre><code>&lt;DEFINE RDSTR ()
+  &lt;MAPF .STRING
+        &lt;FUNCTION () &lt;COND (&lt;NOT &lt;==? &lt;NEXTCHR&gt; &lt;ASCII 27&gt;&gt;&gt;
+                            &lt;READCHR&gt;)
+                           (T
+                            &lt;MAPSTOP&gt;)&gt;&gt;&gt;&gt;$
+RDSTR
+
+&lt;PROG () &lt;READCHR&gt; ;&quot;Flush the ESC ending this input.&quot;
+             &lt;RDSTR&gt;&gt;$
+ABC123&lt;+ 3 4&gt;$&quot;ABC123&lt;+ 3 4&gt;&quot;
+</code></pre>
+<h3 id="1035-stackform">10.3.5. STACKFORM</h3>
+<p>The <code>FSUBR</code> <code>STACKFORM</code> is archaic, due to improvements in the
+implementation of MAPF/R, and it should not be used in new programs.</p>
+<pre><code>&lt;STACKFORM function arg pred&gt;
+</code></pre>
+<p>is exactly equivalent to</p>
+<pre><code>&lt;MAPF function
+      &lt;FUNCTION () &lt;COND (pred arg) (T &lt;MAPSTOP&gt;)&gt;&gt;&gt;
+</code></pre>
+<p>In fact MAPF/R is more powerful, because <code>MAPRET</code>, <code>MAPSTOP</code>, and
+<code>MAPLEAVE</code> provide flexibility not available with <code>STACKFORM</code>.</p>
+<h2 id="104-go-and-tag">10.4. GO and TAG</h2>
+<p><code>GO</code> is provided in MDL for people who can't recover from a youthful
+experience with Basic, Fortran, PL/I, etc. The <code>SUBR</code>s previously
+described in this chapter are much more tasteful for making good,
+clean, &quot;structured&quot; programs. <code>GO</code> just bollixes things.</p>
+<p><code>GO</code> is a <code>SUBR</code> which allows you to break the normal order of
+evaluation and re-start just before any top-level expression in a
+<code>PROG</code> or <code>REPEAT</code>. It can take two <code>TYPE</code>s of arguments: <code>ATOM</code> or
+<code>TAG</code>.</p>
+<p>Given an <code>ATOM</code>, <code>GO</code> searches the <em>body</em> of the immediately
+surrounding <code>PROG</code> or <code>REPEAT</code> within the current Function, starting
+after <em>aux</em>, for an occurrence of that <code>ATOM</code> at the top level of
+<em>body</em>. (This search is effectively a <code>MEMQ</code>.) If it doesn't find the
+<code>ATOM</code>, an error occurs. If it does, evaluation is resumed at the
+expression following the <code>ATOM</code>.</p>
+<p>The <code>SUBR</code> <code>TAG</code> generates and returns objects of <code>TYPE</code> <code>TAG</code>. This
+<code>SUBR</code> takes one argument: an <code>ATOM</code> which would be a legal argument
+for a <code>GO</code>. An object of <code>TYPE</code> <code>TAG</code> contains sufficient information
+to allow you to <code>GO</code> to any top-level position in a <code>PROG</code> or <code>REPEAT</code>
+from within any function called inside the <code>PROG</code> or <code>REPEAT</code>. <code>GO</code>
+with a <code>TAG</code> is vaguely like <code>AGAIN</code> with an <code>ACTIVATION</code>; it allows
+you to &quot;go back&quot; to the middle of any <code>PROG</code> or <code>REPEAT</code> which called
+you. Also like <code>ACTIVATION</code>s, <code>TAG</code>s into a <code>PROG</code> or <code>REPEAT</code> can no
+longer be used after the <code>PROG</code> or <code>REPEAT</code> has returned. <code>LEGAL?</code> can
+be used to see if a <code>TAG</code> is still valid.</p>
+<h2 id="105-looping-versus-recursion">10.5. Looping versus Recursion</h2>
+<p>Since any program in MDL can be called recursively, champions of &quot;pure
+Lisp&quot; (Moon, 1974) or somesuch may be tempted to implement any
+repetitive algorithm using recursion. The advantage of the looping
+techniques described in this chapter over recursion is that the
+overhead of calls is eliminated. However, a long program (say, bigger
+than half a printed page) may be more difficult to write iteratively
+than recursively and hence more difficult to maintain. A program whose
+repetition is controlled by a structured object (for example, &quot;walking
+a tree&quot; to visit each monad in the object) often should use looping
+for covering one &quot;level&quot; of the structure and recursion to change
+&quot;levels&quot;.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

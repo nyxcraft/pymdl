@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 11. Input/Output | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 11. Input/Output</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 11. Input/Output</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#111-conversion-io">11.1. Conversion I/O</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1111-input">11.1.1. Input</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1112-output">11.1.2. Output</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#112-channel-the-type">11.2. CHANNEL (the TYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1121-open">11.2.1. OPEN</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1122-open-nr">11.2.2. OPEN-NR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1123-channel-the-subr">11.2.3. CHANNEL (the SUBR)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1124-file-exists">11.2.4. FILE-EXISTS?</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1125-close">11.2.5. CLOSE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1126-chanlist">11.2.6. CHANLIST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1127-inchan-and-outchan">11.2.7. INCHAN and OUTCHAN</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1128-contents-of-channels">11.2.8. Contents of CHANNELs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#113-end-of-file-routine">11.3. End-of-File &quot;Routine&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#114-imaged-io">11.4. Imaged I/O</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1141-input">11.4.1. Input</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1142-output">11.4.2. Output</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#115-dumped-io">11.5. Dumped I/O</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1151-output-gc-dump">11.5.1. Output: GC-DUMP</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1152-input-gc-read">11.5.2. Input: GC-READ</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#116-save-files">11.6. SAVE Files</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1161-save">11.6.1. SAVE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1162-restore">11.6.2. RESTORE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#117-other-io-functions">11.7. Other I/O Functions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1171-load">11.7.1. LOAD</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1172-fload">11.7.2. FLOAD</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1173-sname">11.7.3. SNAME</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1174-access">11.7.4. ACCESS</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1175-file-length">11.7.5. FILE-LENGTH</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1176-filecopy">11.7.6. FILECOPY</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1177-reset">11.7.7. RESET</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1178-bufout">11.7.8. BUFOUT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1179-rename">11.7.9. RENAME</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#118-terminal-channels">11.8. Terminal CHANNELs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1181-echopair">11.8.1. ECHOPAIR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1182-ttyecho">11.8.2. TTYECHO</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1183-tyi">11.8.3. TYI</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#119-internal-channels">11.9. Internal CHANNELs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#1110-the-net-device-the-arpa-network">11.10. The &quot;NET&quot; Device: the ARPA Network</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#11101-netstate">11.10.1. NETSTATE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#11102-netacc">11.10.2. NETACC</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#11103-nets">11.10.3. NETS</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-11-inputoutput">Chapter 11. Input/Output</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 11. Input/Output</p>
+        </header>
+        <div class="prose">
+<p>The MDL interpreter can transmit information between an object in MDL
+and an external device in three ways. Historically, the first way was
+to <strong>convert</strong> an object into a string of characters, or vice versa.
+The transformation is nearly one-to-one (although some MDL objects,
+for example <code>TUPLE</code>s, cannot be input in this way) and is similar in
+style to Fortran's formatted I/O. It is what <code>READ</code> and <code>PRINT</code> do,
+and it is the normal method for terminal I/O.</p>
+<p>The second way is used for the contents of MDL objects rather than
+the objects themselves. Here an <strong>image</strong> of numbers or characters
+within an object is transmitted, similar in style to Fortran's
+unformatted I/O.</p>
+<p>The third way is to <strong>dump</strong> an object in a clever format so that it
+can be reproduced exactly when input the next time. Exact
+reproduction means that any sharing between structures or
+self-reference is preserved: only the garbage collector itself can do
+I/O in this way.</p>
+<h2 id="111-conversion-io">11.1. Conversion I/O</h2>
+<p>All conversion-I/O <code>SUBR</code>s in MDL take an optional argument which
+directs their attention to a specific I/O channel. This section will
+describe <code>SUBR</code>s without their optional arguments. In this situation,
+they all refer to a particular channel by default, initially the
+terminal running the MDL. When given an optional argument, that
+argument follows any arguments indicated here. Some of these <code>SUBR</code>s
+also have additional optional arguments, relevant to conversion,
+discussion of which will be deferred until later.</p>
+<h3 id="1111-input">11.1.1. Input</h3>
+<p>All of the following input Subroutines, when directed at a terminal,
+hang until <code>$</code> (<kbd>ESC</kbd>) is typed and allow normal use of
+<kbd>rubout</kbd>, <kbd>^D</kbd>, <kbd>^L</kbd> and <kbd>^@</kbd>.</p>
+<h4 id="11111-read">11.1.1.1. READ</h4>
+<pre><code>&lt;READ&gt;
+</code></pre>
+<p>This returns the entire MDL object whose character representation is
+next in the input stream. Successive <code>&lt;READ&gt;</code>s return successive
+objects. This is precisely the <code>SUBR</code> <code>READ</code> mentioned in chapter 2.
+See also sections 11.3, 15.7.1, and 17.1.3 for optional arguments.</p>
+<h4 id="11112-readchr">11.1.1.2. READCHR</h4>
+<pre><code>&lt;READCHR&gt;
+</code></pre>
+<p>(&quot;read character&quot;) returns the next <code>CHARACTER</code> in the input stream.
+Successive <code>&lt;READCHR&gt;</code>s return successive <code>CHARACTER</code>s.</p>
+<h4 id="11113-nextchr">11.1.1.3. NEXTCHR</h4>
+<pre><code>&lt;NEXTCHR&gt;
+</code></pre>
+<p>(&quot;next character&quot;) returns the <code>CHARACTER</code> which <code>READCHR</code> will
+return the next time <code>READCHR</code> is called. Multiple <code>&lt;NEXTCHR&gt;</code>s, with
+no input operations between them, all return the same thing.</p>
+<h3 id="1112-output">11.1.2. Output</h3>
+<p>If an object to be output requires (or can tolerate) separators
+within it (for example, between the elements in a structured object
+or after the <code>TYPE</code> name in &quot;# notation&quot;), these conversion-output
+<code>SUBR</code>s will use a carriage-return/line-feed separator to prevent
+overflowing a line. Overflow is detected in advance from elements of
+the <code>CHANNEL</code> in use (section 11.2.8).</p>
+<h4 id="11121-print">11.1.2.1. PRINT</h4>
+<pre><code>&lt;PRINT any&gt;
+</code></pre>
+<p>This outputs, in order,</p>
+<ol>
+<li>a carriage-return line-feed,</li>
+<li>the character representation of <code>EVAL</code> of its argument (<code>PRINT</code> is
+a <code>SUBR</code>), and</li>
+<li>a space</li>
+</ol>
+<p>and then returns <code>EVAL</code> of its argument. This is precisely the <code>SUBR</code>
+<code>PRINT</code> mentioned in chapter 2.</p>
+<h4 id="11122-prin1">11.1.2.2. PRIN1</h4>
+<pre><code>&lt;PRIN1 any&gt;
+</code></pre>
+<p>outputs just the representation of, and returns, <code>EVAL</code> of <em>any</em>.</p>
+<h4 id="11123-princ">11.1.2.3. PRINC</h4>
+<pre><code>&lt;PRINC any&gt;
+</code></pre>
+<p>(&quot;print characters&quot;) acts exactly like <code>PRIN1</code>, except that</p>
+<ol>
+<li>if its argument is a <code>STRING</code> or a <code>CHARACTER</code>, it suppresses the
+surrounding <code>&quot;</code>s or initial <code>!\</code> respectively; or</li>
+<li>if its argument is an <code>ATOM</code>, it suppresses any <code>\</code>s or <code>OBLIST</code>
+trailers (chapter 15) which would otherwise be necessary.</li>
+</ol>
+<p>If <code>PRINC</code>'s argument is a structure containing <code>STRING</code>s,
+<code>CHARACTER</code>s, or <code>ATOM</code>s, the service mentioned will be done for all
+of them. Ditto for the <code>ATOM</code> used to name the <code>TYPE</code> in &quot;#
+notation&quot;.</p>
+<h4 id="11124-terpri">11.1.2.4. TERPRI</h4>
+<pre><code>&lt;TERPRI&gt;
+</code></pre>
+<p>(&quot;terminate printing&quot;) outputs a carriage-return line-feed and then
+returns <code># FALSE ()</code>!</p>
+<h4 id="11125-crlf">11.1.2.5. CRLF</h4>
+<p>(&quot;carriage-return line-feed&quot;) outputs a carriage-return line-feed and
+then returns <code>T</code>.</p>
+<h4 id="11126-flatsize">11.1.2.6. FLATSIZE</h4>
+<pre><code>&lt;FLATSIZE any max:fix radix:fix&gt;
+</code></pre>
+<p>does not actually cause any output to occur and does not take a
+<code>CHANNEL</code> argument. Instead, or compares <em>max</em> with the number of
+characters <code>PRIN1</code> would take to print <em>any</em>. If <em>max</em> is less than
+the number of characters needed (including the case where <em>any</em> is
+self-referencing, <code>FLATSIZE</code> returns <code>#FALSE ()</code>; otherwise, it
+returns the number of characters needed by <code>PRIN1</code> <em>any</em>. <em>radix</em>
+(optional, ten by default) is used for converting any <code>FIX</code>es that
+occur.</p>
+<p>This <code>SUBR</code> is especially useful in conjunction with (section 11.2.8)
+those elements of a <code>CHANNEL</code> which specify the number of characters
+per output line and the current position on an input line.</p>
+<h2 id="112-channel-the-type">11.2. CHANNEL (the TYPE)</h2>
+<p>I/O channels are dynamically assigned in MDL, and are represented by
+an object of <code>TYPE</code> <code>CHANNEL</code>, which is of <code>PRIMTYPE</code> <code>VECTOR</code>. The
+format of a <code>CHANNEL</code> will be explained later, in section 11.2.8.
+First, how to generate and use them.</p>
+<h3 id="1121-open">11.2.1. OPEN</h3>
+<pre><code>&lt;OPEN mode file-spec&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;OPEN mode name1 name2 device dir&gt;
+</code></pre>
+<p><code>OPEN</code> is a <code>SUBR</code> which creates and returns a <code>CHANNEL</code>. All its
+arguments must be of <code>TYPE</code> <code>STRING</code>, and <strong>all</strong> are optional. The
+preceding statement is false when the <em>device</em> is <code>&quot;INT&quot;</code> or <code>&quot;NET&quot;</code>;
+see sections 11.9 and 11.10. If the attempted opening of an
+operating-system I/O channel fails, <code>OPEN</code> returns <code>#FALSE (reason:string file-spec:string status:fix)</code>, where the <em>reason</em> and
+the <em>status</em> are supplied by the operating system, and the
+<code>file-spec</code> is the standard name of the file (after any name
+transformations by the operating system) that MDL was trying to open.</p>
+<p>The choice of <em>mode</em> is usually determined by which <code>SUBR</code>s will be
+used on the <code>CHANNEL</code>, and whether or not the <em>device</em> is a terminal.
+The following table tells which <code>SUBR</code>s can be used with which modes,
+where <code>OK</code> indicates an allowed use:</p>
+<table>
+<thead>
+<tr>
+<th>&quot;READ&quot;</th>
+<th>&quot;PRINT&quot;</th>
+<th>&quot;READB&quot;</th>
+<th>&quot;PRINTB&quot;, &quot;PRINTO&quot;</th>
+<th>mode / SUBRs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OK</td>
+<td></td>
+<td>OK</td>
+<td></td>
+<td><code>READ</code> <code>READCHR</code> <code>NEXTCHR</code> <code>READSTRING</code> <code>FILECOPY</code> <code>FILE-LENGTH LOAD</code></td>
+</tr>
+<tr>
+<td></td>
+<td>OK</td>
+<td></td>
+<td>OK*</td>
+<td><code>PRINT</code> <code>PRIN1</code> <code>PRINC</code> <code>IMAGE</code> <code>CRLF</code> <code>TERPRI</code> <code>FILECOPY</code> <code>PRINTSTRING</code> <code>BUFOUT</code> <code>NETS</code> <code>RENAME</code></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>OK</td>
+<td></td>
+<td><code>READB</code> <code>GC-READ</code></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td>OK</td>
+<td><code>PRINTB</code> <code>GC-DUMP</code></td>
+</tr>
+<tr>
+<td>OK</td>
+<td></td>
+<td>OK</td>
+<td>OK</td>
+<td><code>ACCESS</code></td>
+</tr>
+<tr>
+<td>OK</td>
+<td>OK</td>
+<td>OK</td>
+<td>OK</td>
+<td><code>RESET</code></td>
+</tr>
+<tr>
+<td>OK</td>
+<td>OK</td>
+<td></td>
+<td></td>
+<td><code>ECHOPAIR</code></td>
+</tr>
+<tr>
+<td>OK</td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>TTYECHO</code> <code>TYI</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>*</code> PRINTing (or <code>PRIN1</code>ing) an <code>RSUBR</code> (chapter 19) on a <code>&quot;PRINTB&quot;</code>
+or <code>&quot;PRINTO&quot;</code> <code>CHANNEL</code> has special effects.</p>
+<p><code>&quot;PRINTB&quot;</code> differs from <code>&quot;PRINTO&quot;</code> in that the latter mode is used to
+update a <code>&quot;DSK&quot;</code> file without copying it. <code>&quot;READB&quot;</code> and <code>&quot;PRINTB&quot;</code>
+are not used with terminals. <code>&quot;READ&quot;</code> is the mode used by default.</p>
+<p>The next one to four arguments to <code>OPEN</code> specify the file involved.
+If only one <code>STRING</code> is used, it can contain the entire
+specification, according to standard operating-system syntax.
+Otherwise, the string(s) are interpreted as follows:</p>
+<p><em>name1</em> is the first file name, that part to the left of the space
+(in the ITS version) or period (in the Tenex and Tops-20 versions).
+The name used by default is <code>&lt;VALUE NM1&gt;</code>, if any, otherwise
+<code>&quot;INPUT&quot;</code>.</p>
+<p><em>name2</em> is the second fail name, that part to the right of the space
+(ITS) or period (Tenex and Tops-20). The name used by default is
+<code>&lt;VALUE NM2&gt;</code>, if any, otherwise <code>&quot;&gt;&quot;</code> or <code>&quot;MUD&quot;</code> and highest version
+number (Tenex) or generation number (Tops-20).</p>
+<p><em>device</em> is the device name. The name used by default is <code>&lt;VALUE DEV&gt;</code>, if any, otherwise <code>&quot;DSK&quot;</code>. (Devices about which MDL has no
+special knowledge are assumed to behave like <code>&quot;DSK&quot;</code>.)</p>
+<p><em>dir</em> is the disk-directory name. The name used by default is <code>&lt;VALUE SNM&gt;</code>, if any, otherwise the &quot;working-directory&quot; name as defined by
+her operating system.</p>
+<p>Examples:</p>
+<p><code>&lt;OPEN &quot;PRINT&quot; &quot;TPL:&quot;&gt;</code> opens a conversion-output channel to the TPL
+device.</p>
+<p><code>&lt;OPEN &quot;PRINT&quot; &quot;DUMMY&quot; &quot;NAMES&quot; &quot;IPL&quot;&gt;</code> does the same.</p>
+<p><code>&lt;OPEN &quot;PRINT&quot; &quot;TPL&quot;&gt;</code> opens a <code>CHANNEL</code> to the file <code>DSK:TPL &gt;</code> (ITS
+version) or <code>DSK:TPL.MUD</code> (Tenex and Tops-20 versions).</p>
+<p><code>&lt;OPEN &quot;READ&quot; &quot;FOO&quot; &quot;&gt;&quot; &quot;DSK&quot; &quot;GUEST&quot;&gt;</code> opens up a conversion-input
+<code>CHANNEL</code> to the given file.</p>
+<p><code>&lt;OPEN &quot;READ&quot; &quot;GUEST;FOO&quot;&gt;</code> does the same in the ITS version.</p>
+<h3 id="1122-open-nr">11.2.2. OPEN-NR</h3>
+<p><code>OPEN-NR</code> is the same as <code>OPEN</code>, except that the date and time of
+last reference of the opened file are not changes.</p>
+<h3 id="1123-channel-the-subr">11.2.3. CHANNEL (the SUBR)</h3>
+<p><code>CHANNEL</code> is called exactly like <code>OPEN</code>, but it <strong>always</strong> return an
+unopened <code>CHANNEL</code>, which can later be opened by <code>RESET</code> (below) just
+as if it had once been open.</p>
+<h3 id="1124-file-exists">11.2.4. FILE-EXISTS?</h3>
+<p><code>FILE-EXISTS?</code> tests for the existence of a file without creating a
+<code>CHANNEL</code>, which occupies about a hundred machine words of storage.
+It takes file-name arguments just like <code>OPEN</code> (but no <em>mode</em>
+argument) and returns either T, `#FALSE (reason:string status:fix),</p>
+<h3 id="1125-close">11.2.5. CLOSE</h3>
+<pre><code>&lt;CLOSE channel&gt;
+</code></pre>
+<p>closes <em>channel</em> and returns its argument, with its &quot;state&quot; changed
+to &quot;closed&quot;. If <em>channel</em> is for output, all buffered output is
+written out first. No harm is done if <em>channel</em> is already <code>CLOSE</code>d.</p>
+<h3 id="1126-chanlist">11.2.6. CHANLIST</h3>
+<pre><code>&lt;CHANLIST&gt;
+</code></pre>
+<p>returns a <code>LIST</code> whose elements are all the currently open
+<code>CHANNEL</code>s. The first two elements are usually <code>.INCHAN</code> and
+<code>.OUTCHAN</code> (see below). A <code>CHANNEL</code> not referenced by anything except
+<code>&lt;CHANLIST&gt;</code> will be <code>CLOSEd</code> during garbage collection.</p>
+<h3 id="1127-inchan-and-outchan">11.2.7. INCHAN and OUTCHAN</h3>
+<p>The channel used by default for input <code>SUBR</code>s is the local value of
+the <code>ATOM</code> <code>INCHAN</code>. The channel used by default for output SUBRs is
+the local value of the <code>ATOM</code> <code>OUTCHAN</code>.</p>
+<p>You can direct I/O to a <code>CHANNEL</code> by <code>SET</code>ting <code>INCHAN</code> or <code>OUTCHAN</code>
+(remembering their old values somewhere), or by giving the <code>SUBR</code> you
+with to use an argument of <code>TYPE</code> <code>CHANNEL</code>. (These actually have the
+same effect, because <code>READ</code> binds <code>INCHAN</code> to an explicit argument,
+and <code>PRINT</code> binds <code>OUTCHAN</code> similarly. Thus the <code>CHANNEL</code> being used
+is available for <code>READ</code> macros (section 17.1), or by giving the
+<code>SUBR</code> you wish to use an argument of <code>TYPE</code> <code>CHANNEL</code>. Thus the
+<code>CHANNEL</code> being used is available for <code>READ</code> macros (section 17.1)
+and <code>PRINTTYPE</code>s (section 6.4.4).)</p>
+<p>By the way, a good trick for playing with <code>INCHAN</code> and <code>OUTCHAN</code>
+values within a function is to use the <code>ATOM</code>s <code>INCHAN</code> and <code>OUTCHAN</code>
+as <code>&quot;AUX&quot;</code> variables, re-binding their local values to the <code>CHANNEL</code>
+you want. When you leave , of course, the old <code>LVAL</code>s are expanded
+(which is the whole point). The <code>ATOM</code>s must be declared <code>SPECIAL</code>
+(chapter 14) for this trick to compile correctly.</p>
+<p><code>INCHAN</code> and <code>OUTCHAN</code> also have global values, initially the
+<code>CHANNEL</code>s directed at the terminal running <code>MDL</code>. Initially,
+<code>INCHAN</code>'s and <code>OUTCHAN</code>s local and global values are the same.</p>
+<h3 id="1128-contents-of-channels">11.2.8. Contents of CHANNELs</h3>
+<p>The contents of an object of <code>TYPE</code> <code>CHANNEL</code> are referred to by the
+I/O <code>SUBR</code>s each time such a <code>SUBR</code> is used. If you change the
+contents of a <code>CHANNEL</code> (for example, with <code>PUT</code>), the next use of
+that <code>CHANNEL</code> will be changed accordingly. Some elements of
+<code>CHANNEL</code>s, however, should be played with seldom, if ever, and only
+at your own peril. These are marked below with an <code>*</code> (asterisk).
+Caveat user.</p>
+<p>There follows a table of the contents of a <code>CHANNEL</code>, the <code>TYPE</code> of
+each element, and an interpretation. The format used is the
+following:</p>
+<p><em>element-number: type interpretation</em></p>
+<h4 id="11281-output-channels">11.2.8.1 Output CHANNELs</h4>
+<p>The contents of a CHANNEL used for output are as follows:</p>
+<table>
+<thead>
+<tr>
+<th>element-number</th>
+<th>type</th>
+<th>interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-1</td>
+<td><code>LIST</code></td>
+<td>transcript channel(s) (see below)</td>
+</tr>
+<tr>
+<td>* 0</td>
+<td>varies</td>
+<td>device-dependent information</td>
+</tr>
+<tr>
+<td>* 1</td>
+<td><code>FIX</code></td>
+<td>channel number (ITS) or JFN (Tenex and Tops-20), <code>0</code> for internal or closed</td>
+</tr>
+<tr>
+<td>* 2</td>
+<td><code>STRING</code></td>
+<td>mode</td>
+</tr>
+<tr>
+<td>* 3</td>
+<td><code>STRING</code></td>
+<td>first file name argument</td>
+</tr>
+<tr>
+<td>* 4</td>
+<td><code>STRING</code></td>
+<td>second file name argument</td>
+</tr>
+<tr>
+<td>* 5</td>
+<td><code>STRING</code></td>
+<td>device name argument</td>
+</tr>
+<tr>
+<td>* 6</td>
+<td><code>STRING</code></td>
+<td>directory name argument</td>
+</tr>
+<tr>
+<td>* 7</td>
+<td><code>STRING</code></td>
+<td>real first file name</td>
+</tr>
+<tr>
+<td>* 8</td>
+<td><code>STRING</code></td>
+<td>real second file name</td>
+</tr>
+<tr>
+<td>* 9</td>
+<td><code>STRING</code></td>
+<td>real device name</td>
+</tr>
+<tr>
+<td>* 10</td>
+<td><code>STRING</code></td>
+<td>real directory name</td>
+</tr>
+<tr>
+<td>* 11</td>
+<td><code>FIX</code></td>
+<td>various status bits</td>
+</tr>
+<tr>
+<td>* 12</td>
+<td><code>FIX</code></td>
+<td>PDP-10 instruction used to do one I/O operation</td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>FIX</code></td>
+<td>number of characters per line of output</td>
+</tr>
+<tr>
+<td>14</td>
+<td><code>FIX</code></td>
+<td>current character position on a line</td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>FIX</code></td>
+<td>number of lines per page</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>FIX</code></td>
+<td>current line number on a page</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>FIX</code></td>
+<td>access pointer for file-oriented devices</td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>FIX</code></td>
+<td>radix for <code>FIX</code> conversion</td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>FIX</code></td>
+<td>sink for an internal <code>CHANNEL</code></td>
+</tr>
+</tbody>
+</table>
+<p>N.B.: The elements of a <code>CHANNEL</code> below number 1 are usually
+invisible but are obtainable via <code>&lt;NTH &lt;TOP channel&gt; fix&gt;</code>, for some
+appropriate <em>fix</em>.</p>
+<p>The transcript-channels slot has this meaning: if this slot contains
+a <code>LIST</code> of <code>CHANNEL</code>s, then anything input or output on the original
+<code>CHANNEL</code> is output on these <code>CHANNEL</code>s. Caution: do not use a
+<code>CHANNEL</code> as its own transcript channel; you probably won't live to
+tell about it.</p>
+<h4 id="11282-input-channels">11.2.8.2. Input CHANNELs</h4>
+<p>The contents of the elements up to number 12 of a <code>CHANNEL</code> used for
+input are the same as that for output. The remaining elements are as
+follows ((same) indicates that the use is the same as that for
+output):</p>
+<table>
+<thead>
+<tr>
+<th>element-number</th>
+<th>type</th>
+<th>interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>13</td>
+<td>varies</td>
+<td>object evaluated when end of file is reached</td>
+</tr>
+<tr>
+<td>* 14</td>
+<td><code>FIX</code></td>
+<td>one &quot;look-ahead&quot; character, used by <code>READ</code></td>
+</tr>
+<tr>
+<td>* 15</td>
+<td><code>FIX</code></td>
+<td>PDP-10 instruction executed waiting for input</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>LIST</code></td>
+<td>queue of buffers for input from a terminal</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>FIX</code></td>
+<td>access pointer for file-oriented devices (same)</td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>FIX</code></td>
+<td>radix for <code>FIX</code> conversion (same)</td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>STRING</code></td>
+<td>buffer for input or source for internal <code>CHANNEL</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="113-end-of-file-routine">11.3. End-of-File &quot;Routine&quot;</h2>
+<p>As mentioned above, an explicit <code>CHANNEL</code> is the first optional
+argument of all <code>SUBR</code>s used for conversion I/O. The second optional
+argument for conversion-<strong>input</strong> <code>SUBR</code>s is an &quot;end-of-file routine&quot;
+-- that is, something for the input <code>SUBR</code> to <code>EVAL</code> and return, if
+it reaches the end of the file it is reading. A typical end-of-file
+argument is a <code>QUOTE</code>d <code>FORM</code> which applies a function of yours. The
+value of this argument used by default is a call to <code>ERROR</code>. Note:
+the <code>CHANNEL</code> has been <code>CLOSE</code>d by the time this argument is
+evaluated.</p>
+<p>Example: the following <code>FUNCTION</code> counts the occurrences of a
+character in a file, according to its arguments. The file names,
+device, and directory are optional, with the usual names used by
+default.</p>
+<pre><code>&lt;DEFINE COUNT-CHAR
+        (CHAR &quot;TUPLE&quot; FILE &quot;AUX&quot; (CNT 0) (CHN &lt;OPEN &quot;READ&quot; !.FILE&gt;))
+    &lt;COND (.CHN                 ;&quot;If CHN is FALSE, bad OPEN: return the FALSE
+                                so result can be tested by another FUNCTION.&quot;
+           &lt;REPEAT ()
+                &lt;AND &lt;==? .CHAR &lt;READCHR .CHN '&lt;RETURN&gt;&gt;&gt;
+                     &lt;SET CNT &lt;+ 1 .CNT&gt;&gt;&gt;&gt;
+                ;&quot;Until EOF, keep reading and testing a character at a time.&quot;
+            .CNT                ;&quot;Then return the count.&quot;)&gt;&gt;
+</code></pre>
+<h2 id="114-imaged-io">11.4. Imaged I/O</h2>
+<h3 id="1141-input">11.4.1. Input</h3>
+<h4 id="11411-readb">11.4.1.1. READB</h4>
+<pre><code>&lt;READB buffer:uvector-or-storage channel eof:any&gt;
+</code></pre>
+<p>The <em>channel</em> must be open in <code>&quot;READB&quot;</code> mode. <code>READB</code> will read as
+many 36-bit binary words as necessary to fill the <em>buffer</em> (whose
+<code>UTYPE</code> must be of <code>PRIMTYPE</code> <code>WORD</code>), unless it hits the end of the
+file. <code>READB</code> returns the number of words actually read, as a
+<code>FIX</code>ed-point number. This will normally be the length of the
+<em>buffer</em>, unless the end of file was read, in which case it will be
+less, and only the beginning of <em>buffer</em> will have been filled
+(<code>SUBSTRUC</code> may help). An attempt to <code>READB</code> again, after <em>buffer</em> is
+not filled, will evaluate the end-of-file routine <em>eof</em>, which is
+optional, a call to <code>ERROR</code> by default.</p>
+<h4 id="11412-readstring">11.4.1.2. READSTRING</h4>
+<pre><code>&lt;READSTRING buffer:string channel stop:fix-or-string eof&gt;
+</code></pre>
+<p>is the <code>STRING</code> analog to <code>READB</code>, where <em>buffer</em> and <em>eof</em> are as in
+<code>READB</code>, and <em>channel</em> is any input <code>CHANNEL</code> (<code>.INCHAN</code> by default).
+<em>stop</em> tells when to stop inputting: if a <code>FIX</code>, read this many
+<code>CHARACTER</code>s (fill up <em>buffer</em> by default); if a <code>STRING</code>, stop
+reading if any <code>CHARACTER</code> in this <code>STRING</code> is read (don't include
+this <code>CHARACTER</code> in final <code>STRING</code>).</p>
+<h3 id="1142-output">11.4.2. Output</h3>
+<h4 id="11421-printb">11.4.2.1. PRINTB</h4>
+<pre><code>&lt;PRINTB buffer:uvector-or-storage channel&gt;
+</code></pre>
+<p>This call writes the entire contents of the <em>buffer</em> into the
+specified channel open in <code>&quot;PRINTB&quot;</code> or <code>&quot;PRINTO&quot;</code> mode. It returns
+<em>buffer</em>.</p>
+<h4 id="11422-printstring">11.4.2.2. PRINTSTRING</h4>
+<pre><code>&lt;PRINTSTRING buffer:string channel count:fix&gt;
+</code></pre>
+<p>is analogous to <code>READSTRING</code>. It outputs <em>buffer</em> on <em>channel</em>,
+either the whole thing or the first <em>count</em> characters, and returns
+the number of characters output.</p>
+<h4 id="11423-image">11.4.2.3. IMAGE</h4>
+<pre><code>&lt;IMAGE fix channel&gt;
+</code></pre>
+<p>is a rather special-purpose <code>SUBR</code>. When any conversion-output
+routine outputs an ASCII control character (with special exceptions
+like carriage-returns, line-feeds, etc.), it actually outputs two
+characters: <code>^</code> (circumflex), followed by the upper-case character
+which has been control-shifted. <code>IMAGE</code>, on the other hand, always
+outputs the real thing: that ASCII character whose ASCII 7-bit code
+is <em>fix</em>. It is guaranteed not to give any gratuitous linefeeds or
+such. <em>channel</em> is optional, <code>.OUTCHAN</code> by default, and its slots for
+current character position (number 14) and current line number (16)
+are not updated. <code>IMAGE</code> returns <em>fix</em>.</p>
+<h2 id="115-dumped-io">11.5. Dumped I/O</h2>
+<h3 id="1151-output-gc-dump">11.5.1. Output: GC-DUMP</h3>
+<pre><code>&lt;GC-DUMP any printb:channel-or-false&gt;
+</code></pre>
+<p>dumps <em>any</em> on <em>printb</em> in a clever format so that <code>GC-READ</code> (below)
+can reproduce <em>any</em> exactly, including sharing. <em>any</em> cannot live on
+the control stack, nor can it be of <code>PRIMTYPE</code> <code>PROCESS</code> or <code>LOCD</code> or
+<code>ASOC</code> (which see). <em>any</em> is returned as a value.</p>
+<p>If <em>printb</em> is a <code>CHANNEL</code>, it must be open in <code>&quot;PRINTB&quot;</code> or
+<code>&quot;PRINTO&quot;</code> mode. If <em>printb</em> is a <code>FALSE</code>, <code>GC-DUMP</code> instead returns
+a <code>UVECTOR</code> (of <code>UTYPE</code> <code>PRIMTYPE</code> <code>WORD</code>) that contains what it
+would have output on a <code>CHANNEL</code>. This <code>UVECTOR</code> can be <code>PRINTB</code>ed
+anywhere you desire, but, if it is changed <strong>in any way</strong>, <code>GC-READ</code>
+will not be able to input it. Probably the only reason to get it is
+to check its length before output.</p>
+<p>Except for the miniature garbage collection required, <code>GC-DUMP</code> is
+about twice as fast as <code>PRINT</code>, but the amount of external storage
+used is two or three times as much.</p>
+<h3 id="1152-input-gc-read">11.5.2. Input: GC-READ</h3>
+<pre><code>&lt;GC-READ readb:channel eof:any&gt;
+</code></pre>
+<p>returns one object from the <em>channel</em>, which must be open in
+<code>&quot;READB&quot;</code> mode. The file must have been produced by <code>GC-DUMP</code>. <em>eof</em>
+is optional. <code>GC-READ</code> is about ten times faster than <code>READ</code>.</p>
+<h2 id="116-save-files">11.6. SAVE Files</h2>
+<p>The entire state of MDL can be saved away in a file for later
+restoration: this is done with the <code>SUBR</code>s <code>SAVE</code> and <code>RESTORE</code>. This
+is a very different form of I/O from any mentioned up to now; the
+file used contains an actual image of your MDL address space and is
+not, in general, &quot;legible&quot; to other MDL routines. <code>RESTORE</code>ing a
+<code>SAVE</code> file is <strong>much</strong> faster than re-<code>READ</code>ing the objects it
+contains.</p>
+<p>Since a <code>SAVE</code> file does not contain all extant MDL objects, only the
+impure and <code>PURIFY</code>ed (section 22.9.2) ones, a change to the
+interpreter has the result of making all previous <code>SAVE</code> files
+unusable. To prevent errors from arising from this, the interpreter
+has a release number, which is incremented whenever changes are
+installed. The current release number is printed out on initially
+starting up the program and is available as the <code>GVAL</code> of the <code>ATOM</code>
+<code>MUDDLE</code>. This release number is written out as the very first part
+of each <code>SAVE</code> file. If <code>RESTORE</code> attempts to re-load a <code>SAVE</code> file
+whose release number is not the same as the interpreter being used,
+an error is produced. If desired, the release number of a <code>SAVE</code> file
+can be obtained by doing a <code>READ</code> of that file. Only that initial
+<code>READ</code> will work; the rest of the file is not ASCII.</p>
+<h3 id="1161-save">11.6.1. SAVE</h3>
+<pre><code>&lt;SAVE file-spec:string gc?:false-or-any&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;SAVE name1 name2 device dir gc?:false-or-any&gt;
+</code></pre>
+<p>saves the entire state of your MDL away in the file specified by its
+arguments, and then returns <code>&quot;SAVED&quot;</code>. All <code>STRING</code> arguments are
+optional, with <code>&quot;MUDDLE&quot;</code>, <code>&quot;SAVE&quot;</code>, <code>&quot;DSK&quot;</code>, and <code>&lt;VALUE SNM&gt;</code> used
+by default. <em>gc?</em> is optional and, if supplied and of <code>TYPE</code> <code>FALSE</code>,
+causes no garbage collection to occur before <code>SAVE</code>ing. (<code>FSAVE</code> is
+an alias for <code>SAVE</code> that may be seen in old programs.)</p>
+<p>If, after restoring, <code>RESTORE</code> finds that <code>&lt;VALUE SNM&gt;</code> is the null
+<code>STRING</code> (<code>&quot;&quot;</code>), it will ask the operating system for the name of the
+&quot;working directory&quot; and call <code>SNAME</code> with the result. This mechanism
+is handy for &quot;public&quot; <code>SAVE</code> files, which should not point the user
+at a particular disk directory.</p>
+<p>In the ITS version, the file is actually written with the name
+<code>_MUDS_ &gt;</code> and renamed to the argument(s) only when complete, to
+prevent losing a previous <code>SAVE</code> file if a crash occurs. In the Tenex
+and Tops-20 versions, version/generation numbers provide the same
+safety.</p>
+<p>Example:</p>
+<pre><code>&lt;DEFINE SAVE-IT (&quot;OPTIONAL&quot;
+                 (FILE '(&quot;PUBLIC&quot; &quot;SAVE&quot; &quot;DSK&quot; &quot;GUEST&quot;))
+                 &quot;AUX&quot; (SNM &quot;&quot;))
+        &lt;SETUP&gt;
+        &lt;COND (&lt;=? &quot;SAVED&quot; &lt;SAVE !.FILE&gt;&gt;   ;&quot;See below.&quot;
+               &lt;CLEANUP&gt;
+               &quot;Saved.&quot;)
+              (T
+               &lt;CRLF&gt;
+               &lt;PRINC &quot;Amazing program at your service.&quot;&gt;
+               &lt;CRLF&gt;
+               &lt;START-RUNNING&gt;)&gt;&gt;
+</code></pre>
+<h3 id="1162-restore">11.6.2. RESTORE</h3>
+<pre><code>&lt;RESTORE file-spec&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;RESTORE name1 name2 device dir&gt;
+</code></pre>
+<p><strong>replaces</strong> the entire current state of your MDL with that <code>SAVE</code>d
+in the file specified. All arguments are optional, with the same
+values used by default as by <code>SAVE</code>.</p>
+<p><code>RESTORE</code> completely replaces the contents of the MDL, including the
+state of execution existing when the <code>SAVE</code> was done and the state of
+all open I/O <code>CHANNEL</code>s. If a file which was open when the <code>SAVE</code> was
+done does not exist when the <code>RESTORE</code> is done, a message to that
+effect will appear on the terminal.</p>
+<p>A <code>RESTORE</code> <strong>never</strong> returns (unless it gets an error): it causes a
+<code>SAVE</code> done some time ago to return <strong>again</strong> (this time with the
+value <code>&quot;RESTORED&quot;</code>), even if the <code>SAVE</code> was done in the midst of
+running a program. In the latter case, the program will continue its
+execution upon <code>RESTORE</code>ation.</p>
+<h2 id="117-other-io-functions">11.7. Other I/O Functions</h2>
+<h3 id="1171-load">11.7.1. LOAD</h3>
+<pre><code>&lt;LOAD input:channel look-up&gt;
+</code></pre>
+<p>eventually returns <code>&quot;DONE&quot;</code>. First, however, it <code>READ</code>s and <code>EVAL</code>s
+every MDL object in the file pointed to by <em>input</em>, and then <code>CLOSE</code>s
+<em>input</em>. Any occurrences of <kbd>rubout</kbd>, <kbd>^@</kbd>,
+<kbd>^D</kbd>, <kbd>^L</kbd>, etc., in the file are given no special
+meaning; they are simply <code>ATOM</code> constituents.</p>
+<p><em>look-up</em> is optional, used to specify a <code>LIST</code> of <code>OBLIST</code>s for the
+<code>READ</code>. <code>.OBLIST</code> is used by default (chapter 15).</p>
+<h3 id="1172-fload">11.7.2. FLOAD</h3>
+<pre><code>&lt;FLOAD file-spec look-up&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;FLOAD name1 name2 device dir look-up&gt;
+</code></pre>
+<p>(&quot;file load&quot;) acts just like <code>LOAD</code>, except that it takes arguments
+(with values used by default) like <code>OPEN</code>, <code>OPEN</code>s the <code>CHANNEL</code>
+itself for reading, and <code>CLOSE</code>s the <code>CHANNEL</code> when done. <em>look-up</em>
+is optional, as in <code>LOAD</code>. If the <code>OPEN</code> fails, an error occurs,
+giving the reason for failure.</p>
+<h3 id="1173-sname">11.7.3. SNAME</h3>
+<p><code>&lt;SNAME string&gt;</code> (&quot;system name&quot;, a hangover from ITS) is identical in
+effect with <code>&lt;SETG SNM string&gt;</code>, that is, it causes <em>string</em> to
+become the <em>dir</em> argument used by default by all <code>SUBR</code>s which want
+file specifications (in the absence of a local value for <code>SNM</code>).
+<code>SNAME</code> returns its argument.</p>
+<p><code>&lt;SNAME&gt;</code> is identical in effect with <code>&lt;GVAL SNM&gt;</code>, that is, it
+returns the current <em>dir</em> used by default.</p>
+<h3 id="1174-access">11.7.4. ACCESS</h3>
+<pre><code>&lt;ACCESS channel fix&gt;
+</code></pre>
+<p>returns <em>channel</em>, after making the next character or binary word
+(depending on the mode of <em>channel</em>, which should not be <code>&quot;PRINT&quot;</code>)
+which will be input from or output to <em>channel</em> the (<em>fix</em>+1)st one
+from the beginning of the file. <em>channel</em> must be open to a randomly
+accessible device (<code>&quot;DSK&quot;</code>, <code>&quot;USR&quot;</code>, etc.). A <em>fix</em> of <code>0</code> positions
+<em>channel</em> at the beginning of the file.</p>
+<h3 id="1175-file-length">11.7.5. FILE-LENGTH</h3>
+<pre><code>&lt;FILE-LENGTH input:channel&gt;
+</code></pre>
+<p>returns a <code>FIX</code>, the length of the file open on <em>input</em>. This
+information is supplied by the operating system, and it may not be
+available, for example, with the <code>&quot;NET&quot;</code> device (section 11.10). If
+<em>input</em>'s mode is <code>&quot;READ&quot;</code>, the length is in characters (rounded up
+to a multiple of five); if <code>&quot;READB&quot;</code>, in binary words. If <code>ACCESS</code> is
+applied to <em>input</em> and this length or more, then the next input
+operation will detect the end of file.</p>
+<h3 id="1176-filecopy">11.7.6. FILECOPY</h3>
+<pre><code>&lt;FILECOPY input:channel output:channel&gt;
+</code></pre>
+<p>copies characters from <em>input</em> to <em>output</em> until the end of file on
+<em>input</em> (thus closing <em>input</em>) and returns the number of characters
+copied. Both arguments are optional, with <code>.INCHAN</code> and <code>.OUTCHAN</code>
+used by default, respectively. The operation is essentially a
+<code>READSTRING</code> -- <code>PRINTSTRING</code> loop. Neither <code>CHANNEL</code> need be freshly
+<code>OPEN</code>ed, and <em>output</em> need not be immediately <code>CLOSE</code>d. Restriction:
+internally a <code>&lt;FILE-LENGTH input&gt;</code> is done, which must succeed; thus
+<code>FILECOPY</code> might lose if <em>input</em> is a <code>&quot;NET&quot;</code> <code>CHANNEL</code>.</p>
+<h3 id="1177-reset">11.7.7. RESET</h3>
+<pre><code>&lt;RESET channel&gt;
+</code></pre>
+<p>returns <em>channel</em>, after &quot;resetting&quot; it. Resetting a <code>CHANNEL</code> is
+like <code>OPEN</code>ing it afresh, with only the file-name slots preserved.
+For an input <code>CHANNEL</code>, this means emptying all input buffers and, if
+it is a <code>CHANNEL</code> to a file, doing an <code>ACCESS</code> to <code>0</code> on it. For an
+output <code>CHANNEL</code>, this means returning to the beginning of the file
+-- which implies, if the mode is not <code>&quot;PRINTO&quot;</code>, destroying any
+output done to it so far. If the opening fails (for example, if the
+mode slot of <em>channel</em> says input, and if the file specified in its
+real-name slots does not exist), <code>RESET</code> (like <code>OPEN</code>) returns
+<code>#FALSE (reason:string file-spec:string status:fix)</code>.</p>
+<h3 id="1178-bufout">11.7.8. BUFOUT</h3>
+<pre><code>&lt;BUFOUT output:channel&gt;
+</code></pre>
+<p>causes all internal MDL buffers for <em>output</em> to be written out and
+returns its argument. This is helpful if the operating system or MDL
+is flaky and you want to attempt to minimize your losses. The output
+may be padded with up to four extra spaces, if <em>output</em>'s mode is
+<code>&quot;PRINT&quot;</code>.</p>
+<h3 id="1179-rename">11.7.9. RENAME</h3>
+<p><code>RENAME</code> is for renaming and deleting files. It takes three kinds of
+arguments:</p>
+<ul>
+<li>(a) two file names, in either single- or multi-<code>STRING</code> format,
+separated by the <code>ATOM</code> <code>TO</code>,</li>
+<li>(b) one file name in either format, or</li>
+<li>(c) a <code>CHANNEL</code> and a file name in either format (only in the ITS
+version).</li>
+</ul>
+<p>Omitted file-name parts use the same values by default as does
+<code>OPEN</code>. If the operation is successful, <code>RENAME</code> returns <code>T</code>,
+otherwise <code>#FALSE (reason:string status:fix)</code>.</p>
+<p>In case (a) the file specified by the first argument is renamed to
+the second argument. For example:</p>
+<pre><code>&lt;RENAME &quot;FOO 3&quot; TO &quot;BAR&quot;&gt;       ;&quot;Rename FOO 3 to BAR &gt;.&quot;
+</code></pre>
+<p>In case (b) the single file name specifies a file to be deleted. For
+example:</p>
+<pre><code>&lt;RENAME &quot;FOO FOO DSK:HARRY;&quot;&gt;  ;&quot;Rename FOO 3 to BAR &gt;.&quot;
+</code></pre>
+<p>In case (c) the <code>CHANNEL</code> must be open in either <code>&quot;PRINT&quot;</code> or
+<code>&quot;PRINTB&quot;</code> mode, and a rename while open for writing is attempted.
+The real-name slots in the <code>CHANNEL</code> are updated to reflect any
+successful change.</p>
+<h2 id="118-terminal-channels">11.8. Terminal CHANNELs</h2>
+<p>MDL behaves like the ITS version of the text editor Teco with respect
+to typing in carriage-return, in that it automatically adds a
+line-feed. In order to type in a lone carriage-return, a
+carriage-return followed by a rubout must be typed. Also <code>PRINT</code>,
+<code>PRINT1</code> and <code>PRINC</code> do not automatically add a line-feed when a
+carriage-return is output. This enables overstriking on a terminal
+that lacks backspacing capability. It also means that what goes on a
+terminal and what goes in a file are more likely to look the same.</p>
+<p>In the ITS version, MDL's primary terminal output channel (usually
+<code>,OUTCHAN</code>) is normally not in &quot;display&quot; mode, except when <code>PRINC</code>ing
+a <code>STRING</code>. Thus errors will rarely occur when a user is typing in
+text containing display-mode control codes.</p>
+<p>In the ITS version, MDL can start up without a terminal, give control
+of the terminal away to an inferior operating-system process or get
+it back while running. Doing a <code>RESET</code> on either of the terminal
+channels causes MDL to find out if it now has the terminal; if it
+does, the terminal is reopened and the current screen size and device
+parameters are updated. If it doesn't have the terminal, an internal
+flag is set, causing output to the terminal to be ignored and
+attempted input from the terminal to make the operating-system
+process go to sleep.</p>
+<p>In the ITS version, there are some peculiarities associated with
+pseudo-terminals (<code>&quot;STY&quot;</code> and <code>&quot;STn&quot;</code> devices). If the <code>CHANNEL</code>
+given to <code>READCHR</code> is open in <code>&quot;READ&quot;</code> mode to a pseudo-terminal, and
+if no input is available, <code>READCHR</code> returns <code>-1</code>, <code>TYPE</code> <code>FIX</code>. If
+the <code>CHANNEL</code> given to <code>READSTRING</code> is open in <code>&quot;READ&quot;</code> mode to a
+pseudo-terminal, reading also stops if and when no more characters
+are available, that is, when <code>READCHR</code> would return <code>-1</code>.</p>
+<h3 id="1181-echopair">11.8.1. ECHOPAIR</h3>
+<pre><code>&lt;ECHOPAIR terminal-in:channel terminal-out:channel&gt;
+</code></pre>
+<p>returns its first argument, after making the two <code>CHANNEL</code>s &quot;know
+about each other&quot; so that <kbd>rubout</kbd>, <kbd>^@</kbd>,
+<kbd>^D</kbd> and <kbd>^L</kbd> on <em>terminal-in</em> will cause the
+appropriate output on <em>terminal-out</em>.</p>
+<h3 id="1182-ttyecho">11.8.2. TTYECHO</h3>
+<pre><code>&lt;TTYECHO terminal-input:channel pred&gt;
+</code></pre>
+<p>turns the echoing of typed characters on <em>channel</em> off or on,
+according to whether or not <em>pred</em> is <code>TYPE</code> <code>FALSE</code>, and returns
+<em>channel</em>. It is useful in conjunction with <code>TYI</code> (below) for a
+program that wants to do character input and echoing in its own
+fashion.</p>
+<h3 id="1183-tyi">11.8.3. TYI</h3>
+<pre><code>&lt;TYI terminal-input:channel&gt;
+</code></pre>
+<p>returns one <code>CHARACTER</code> from <em>channel</em> (optional, <code>.INCHAN</code> by
+default) when it is typed, rather than after <code>$</code> (<kbd>ESC</kbd>) is
+typed, as is the case with <code>READCHR</code>. The following example echos
+input characters as their ASCII values, until a carriage-return is
+typed:</p>
+<pre><code>&lt;REPEAT ((FOO &lt;TTYECHO .INCHAN &lt;&gt;&gt;))
+   &lt;AND &lt;==? 13 &lt;PRINC &lt;ASCII &lt;TYI .INCHAN&gt;&gt;&gt;&gt;
+        &lt;RETURN &lt;TTYECHO .INCHAN T&gt;&gt;&gt;&gt;
+</code></pre>
+<h2 id="119-internal-channels">11.9. Internal CHANNELs</h2>
+<p>If the <em>device</em> specified in an <code>OPEN</code> is <code>&quot;INT&quot;</code>, a <code>CHANNEL</code> is
+created which does not refer to any I/O device outside MDL. In this
+case, the mode must be <code>&quot;READ&quot;</code> or <code>&quot;PRINT&quot;</code>, and there is another
+argument, which must be a function.</p>
+<p>For a <code>&quot;READ&quot;</code> <code>CHANNEL</code>, the function must take no arguments.
+Whenever a <code>CHARACTER</code> is desired from this <code>CHANNEL</code>, the function
+will be applied to no arguments and must return a <code>CHARACTER</code>. This
+will occur once per call to <code>READCHR</code> using this <code>CHANNEL</code>, and
+several times per call to <code>READ</code>. In the ITS version, the function
+can signal that its &quot;end-of-file&quot; has been reached by returning
+<code>&lt;CHTYPE *777777000003* CHARACTER&gt;</code> (-1 in left half, control-C in
+right), which is the standard ITS end-of-file signal. In the Tenex
+and Tops-20 versions, the function should return either that or
+<code>&lt;CHTYPE *777777000032* CHARACTER&gt;</code> (-1 and control-Z), the latter
+being their standard end-of-file signal.</p>
+<p>For a <code>&quot;PRINT&quot;</code> <code>CHANNEL</code>, the function must take one argument, which
+will be a <code>CHARACTER</code>. It can dispose of its argument in any way it
+pleases. The value returned by the function is ignored.</p>
+<p>Example: <code>&lt;OPEN &quot;PRINT&quot; &quot;INT:&quot; ,FCN&gt;</code> opens an internal output
+<code>CHANNEL</code> with <code>,FCN</code> as its character-gobbler.</p>
+<h2 id="1110-the-net-device-the-arpa-network">11.10. The &quot;NET&quot; Device: the ARPA Network</h2>
+<p>The <code>&quot;NET&quot;</code> device is different in many ways from conventional
+devices. In the ITS version, it is the only device besides <code>&quot;INT&quot;</code>
+that does not take all strings as its arguments to <code>OPEN</code>, and it
+must take an additional optional argument to specify the byte size of
+the socket. The format of a call to open a network socket is</p>
+<pre><code>&lt;OPEN mode:string local-socket:fix &quot;NET&quot; foreign-host:fix byte-size:fix&gt;
+</code></pre>
+<p>where:</p>
+<ul>
+<li><em>mode</em> is the mode of the desired <code>CHANNEL</code>. This must be either
+<code>&quot;READ&quot;</code>, <code>&quot;PRINT&quot;</code>, <code>&quot;READB&quot;</code> or <code>&quot;PRINTB&quot;</code>.</li>
+<li><em>local-socket</em> is the local socket number. If it is <code>-1</code>, the
+operating system will generate a unique local socket number. If it
+is not, in the Tenex and Tops-20 versions, the socket number is
+&quot;fork-relative&quot;.</li>
+<li><em>foreign-socket</em> is the foreign socket number. If it is <code>-1</code>, this
+is an <code>OPEN</code> for &quot;listening&quot;.</li>
+<li><em>foreign-host</em> is the foreign host number. If it is an <code>OPEN</code> for
+listening, this argument is ignored.</li>
+<li><em>byte-size</em> is the optional byte size. For <code>&quot;READ&quot;</code> or <code>&quot;PRINT&quot;</code>
+this must be either <code>7</code> (used by default) or <code>8</code>. For <code>&quot;READB&quot;</code> or
+<code>&quot;PRINTB&quot;</code>, it can be any integer from <code>1</code> to <code>36</code> (used by
+default).</li>
+</ul>
+<p>In the Tenex and Tops-20 versions, <code>OPEN</code> can instead be given a
+<code>STRING</code> argument of the form <code>&quot;NET:...&quot;</code>. In this case the local
+socket number can be &quot;directory-relative&quot;.</p>
+<p>Like any other <code>OPEN</code>, either a <code>CHANNEL</code> or a <code>FALSE</code> is returned.
+Once open, a network <code>CHANNEL</code> can be used like any other <code>CHANNEL</code>,
+except that <code>FILE-LENGTH</code>, <code>ACCESS</code>, <code>RENAME</code>, etc., cannot be done.
+The &quot;argument&quot; first-name, second-name, and directory-name slots in
+the <code>CHANNEL</code> are used for local socket, foreign socket, and foreign
+host (as specified in the call to <code>OPEN</code>), respectively. The
+corresponding &quot;real&quot; slots are used somewhat differently. If a
+channel is <code>OPEN</code>ed with local socket <code>-1</code>, the &quot;real&quot; first-name
+slot will contain the unique socket number generated by the operating
+system. If a listening socket is <code>OPEN</code>ed, the foreign socket and
+host numbers of the answering host are stored in the &quot;real&quot;
+second-name and directory-name slots of the <code>CHANNEL</code> when the
+Request For Connection is received.</p>
+<p>An interrupt (chapter 21) can be associated with a <code>&quot;NET&quot;</code>-device
+<code>CHANNEL</code>, so that a program will know that the <code>CHANNEL</code> has or
+needs data, according to its <em>mode</em>.</p>
+<p>There also exist several special-purpose <code>SUBR</code>s for the <code>&quot;NET&quot;</code>
+device. These are described next.</p>
+<h3 id="11101-netstate">11.10.1. NETSTATE</h3>
+<pre><code>&lt;NETSTATE network:channel&gt;
+</code></pre>
+<p>returns a <code>UVECTOR</code> of three <code>FIX</code>es. The first is the state of the
+connection, the second is a code specifying why a connection was
+closed, and the last is the number of bits available on the
+connection for input. The meaning of the state and close codes are
+installation-dependent and so are not included here.</p>
+<h3 id="11102-netacc">11.10.2. NETACC</h3>
+<pre><code>&lt;NETACC network:channel&gt;
+</code></pre>
+<p>accepts a connection to a socket that is open for listening and
+returns its argument. It will return a <code>FALSE</code> if the connection is
+in the wrong state.</p>
+<h3 id="11103-nets">11.10.3. NETS</h3>
+<pre><code>&lt;NETS network:channel&gt;
+</code></pre>
+<p>returns its argument, after forcing any system-buffered network
+output to be sent. ITS normally does this every half second anyway.
+Tenex and Tops-20 do not do it unless and until <code>NETS</code> is called.
+<code>NETS</code> is similar to <code>BUFOUT</code> for normal <code>CHANNEL</code>s, except that even
+operating-system buffers are emptied <strong>now</strong>.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

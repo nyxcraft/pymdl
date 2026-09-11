@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>5. Read, evaluate, and print | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">5. Read, evaluate, and print</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">5. Read, evaluate, and print</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#21-general">2.1. General</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#22-philosophy-types">2.2. Philosophy (TYPEs)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#23-example-type-fix">2.3. Example (TYPE FIX)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#24-example-type-float">2.4. Example (TYPE FLOAT)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#25-example-type-atom-pname">2.5. Example (TYPE ATOM, PNAME)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#26-fixes-floats-and-atoms-versus-read-specifics">2.6. FIXes, FLOATs, and ATOMs versus READ: Specifics</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#261-read-and-fixed-point-numbers">2.6.1. READ and FIXed-point Numbers</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#262-read-and-print-versus-floating-point-numbers">2.6.2. READ and PRINT versus FLOATing-point Numbers</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#263-read-and-pnames">2.6.3. READ and PNAMEs</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="5-read-evaluate-and-print">5. Read, evaluate, and print</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">5. Read, evaluate, and print</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 2, reproduced;
+<code>src/pymdl/reader.py</code>, <code>src/pymdl/eval.py</code>, <code>src/pymdl/printer.py</code>;
+<code>tests/test_reader_printer.py</code>, <code>tests/test_manual_examples.py</code>,
+<code>tests/test_validation.py</code>.</em></p>
+<h2 id="21-general">2.1. General</h2>
+<p>Once you type <code>$</code> and all brackets are correctly paired and nested, the
+current contents of the input buffer go through processing by three functions
+successively: first <code>READ</code>, which passes its output to <code>EVAL</code> (&quot;evaluate&quot;),
+which passes its output to <code>PRINT</code>, whose output is typed on the terminal.</p>
+<p>[Actually, the sequence is more like <code>READ</code>, <code>CRLF</code>, <code>EVAL</code>, <code>PRIN1</code>, <code>CRLF</code>
+(explained in chapter 11); MDL gives you a carriage-return line-feed when the
+<code>READ</code> is complete, that is, when all brackets are paired.]</p>
+<p>Functionally:</p>
+<ul>
+<li><code>READ</code>: printable representations → MDL objects</li>
+<li><code>EVAL</code>: MDL objects → MDL objects</li>
+<li><code>PRINT</code>: MDL objects → printable representations</li>
+</ul>
+<p>That is, <code>READ</code> takes ASCII text, such as is typed in at a terminal, and
+creates the MDL objects represented by that text.  <code>PRINT</code> takes MDL objects,
+creates ASCII text representations of them, and types them out.  <code>EVAL</code>,
+which is the really important one, performs transformations on MDL objects.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Those are three modules here: <code>reader.py</code>, <code>eval.py</code>,
+<code>printer.py</code>, and the loop that joins them is <code>repl.py</code>.  The three are
+also <code>SUBR</code>s an MDL program can call, exactly as the manual means them,
+and chapter 14 is where the manual documents them as such.</p>
+</blockquote>
+<h2 id="22-philosophy-types">2.2. Philosophy (TYPEs)</h2>
+<p>In a general sense, when you are interacting with MDL, you are dealing with a
+world inhabited only by a particular set of objects: MDL objects.</p>
+<p>MDL objects are best considered as abstract entities with abstract
+properties.  The properties of a particular MDL object depend on the class of
+MDL objects to which it belongs.  This class is the <code>TYPE</code> of the MDL object.
+Every MDL object has a <code>TYPE</code>, and every <code>TYPE</code> has its own peculiarities.
+There are many different <code>TYPE</code>s in MDL; they will gradually be introduced
+below, but in the meantime here is a representative sample: <code>SUBR</code> (the
+<code>TYPE</code> of <code>READ</code>, <code>EVAL</code>, and <code>PRINT</code>), <code>FSUBR</code>, <code>LIST</code>, <code>VECTOR</code>, <code>FORM</code>,
+<code>FUNCTION</code>, etc.  Since every object has a <code>TYPE</code>, one often abbreviates &quot;an
+object of <code>TYPE</code> type&quot; by saying &quot;a type&quot;.</p>
+<p>The laws of the MDL world are defined by <code>EVAL</code>.  In a very real sense, <code>EVAL</code>
+is the only MDL object which &quot;acts&quot;, which &quot;does something&quot;.  In &quot;acting&quot;,
+<code>EVAL</code> is always &quot;following the directions&quot; of some MDL object.  Every MDL
+object should be looked upon as supplying a set of directions to <code>EVAL</code>; what
+these directions are depends heavily on the <code>TYPE</code> of the MDL object.</p>
+<p>Since <code>EVAL</code> is so ever-present, an abbreviation is in order: &quot;evaluates to
+something&quot; or &quot;<code>EVAL</code>s to something&quot; should be taken as an abbreviation for
+&quot;when given to <code>EVAL</code>, causes <code>EVAL</code> to return something&quot;.</p>
+<p>As abstract entities, MDL objects are, of course, not &quot;visible&quot;.  There is,
+however, a standard way of representing abstract MDL objects in the real
+world.  The standard way of representing any given <code>TYPE</code> of MDL object will
+be given below when the <code>TYPE</code> is introduced.  These standard representations
+are what <code>READ</code> understands, and what <code>PRINT</code> produces.</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-12.</strong>  &quot;Depends heavily on the <code>TYPE</code>&quot; is
+exact, and exactly implemented: <code>EVAL</code> dispatches on an object's <code>TYPE</code>,
+not on the Python class that carries it, because the era's <code>EVAL</code> is a
+dispatch on the type word.  So a <code>LIST</code> <code>CHTYPE</code>d to <code>FORM</code> evaluates <em>as
+a form</em>, and a user <code>TYPE</code> whose <code>PRIMTYPE</code> is one of the element-wise
+ones is evaluated element-wise and rebuilt <em>under its own type</em>, while one
+whose <code>PRIMTYPE</code> is not evaluates to itself -- which is what keeps a
+cyclic structure of a user type from recursing for ever.  Chapters 9 and
+10 have the rules.</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;EVAL &lt;CHTYPE (+ 1 2) FORM&gt;&gt;&gt;     ⇒ FIX
+&lt;EVAL &lt;CHTYPE (+ 1 2) FORM&gt;&gt;            ⇒ 3
+&lt;NEWTYPE GRITCH LIST&gt;                   ⇒ GRITCH
+&lt;EVAL &lt;CHTYPE (A &lt;+ 1 5&gt;) GRITCH&gt;&gt;      ⇒ #GRITCH (A 6)
+&lt;NEWTYPE TXT STRING&gt;                    ⇒ TXT
+&lt;EVAL &lt;CHTYPE &quot;ab&quot; TXT&gt;&gt;                ⇒ #TXT &quot;ab&quot;
+</code></pre>
+</blockquote>
+<p>The listener's own place in this is chapter 19's, not this chapter's: the
+banner, the levels, and <code>ERRET</code> are the error handler's, and <code>READ</code> at a
+terminal is chapter 14's.</p>
+<h2 id="23-example-type-fix">2.3. Example (TYPE FIX)</h2>
+<pre><code class="language-mdl">1                    ⇒ 1
+&lt;TYPE 1&gt;             ⇒ FIX
+</code></pre>
+<p>The following has occurred:</p>
+<p>First, <code>READ</code> recognized the character <code>1</code> as the representation for an object
+of <code>TYPE</code> <code>FIX</code>, in particular the one which corresponds to the integer one.
+(<code>FIX</code> means integer, because the decimal point is understood always to be in
+a fixed position: at the right-hand end.)  <code>READ</code> built the MDL object
+corresponding to the decimal representation typed, and returned it.</p>
+<p>Then <code>EVAL</code> noted that its input was of <code>TYPE</code> <code>FIX</code>.  An object of <code>TYPE</code>
+<code>FIX</code> evaluates to itself, so <code>EVAL</code> returned its input undisturbed.</p>
+<p>Then <code>PRINT</code> saw that its input was of <code>TYPE</code> <code>FIX</code>, and printed on the
+terminal the decimal character representation of the corresponding integer.</p>
+<h2 id="24-example-type-float">2.4. Example (TYPE FLOAT)</h2>
+<pre><code class="language-mdl">1.0                  ⇒ 1.0
+&lt;TYPE 1.0&gt;           ⇒ FLOAT
+</code></pre>
+<p>What went on was entirely analogous to the preceding example, except that the
+MDL object was of <code>TYPE</code> <code>FLOAT</code>.  (<code>FLOAT</code> means a real number (of limited
+precision), because the decimal point can float around to any convenient
+position: an internal exponent part tells where it &quot;really&quot; belongs.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  A <code>FLOAT</code> is a Python double here, where the era's was a
+PDP-10 single-precision word: 27 bits of fraction against 52.  That is
+platform substrate, like the machine word of chapter 21, and it is
+visible in exactly two places -- the precision of a printed value, and
+the <code>FLOAT</code>s that pass through an 18-bit <code>TEMPLATE</code> field (chapter 31).
+The emulator of chapter 36 does carry the real 36-bit format, because
+compiled code computes in it.</p>
+</blockquote>
+<h2 id="25-example-type-atom-pname">2.5. Example (TYPE ATOM, PNAME)</h2>
+<pre><code class="language-mdl">GEORGE               ⇒ GEORGE
+&lt;TYPE GEORGE&gt;        ⇒ ATOM
+&lt;SPNAME GEORGE&gt;      ⇒ &quot;GEORGE&quot;
+</code></pre>
+<p>This time a lot more has happened.</p>
+<p><code>READ</code> noted that what was typed had no special meaning, and therefore assumed
+that it was the representation of an identifier, that is, an object of <code>TYPE</code>
+<code>ATOM</code>.  (&quot;Atom&quot; means more or less <em>indivisible</em>.)  <code>READ</code> therefore
+attempted to look up the representation in a table it keeps for such purposes
+[a <code>LIST</code> of <code>OBLIST</code>s, available as the local value of the <code>ATOM</code> <code>OBLIST</code>].
+If <code>READ</code> finds an <code>ATOM</code> in its table corresponding to the representation,
+that <code>ATOM</code> is returned as <code>READ</code>'s value.  If <code>READ</code> fails in looking up, it
+creates a new <code>ATOM</code>, puts it in the table with the representation read
+[<code>INSERT</code> into <code>&lt;1 .OBLIST&gt;</code> usually], and returns the new <code>ATOM</code>.  Nothing
+which could in any way be referenced as a legal &quot;value&quot; is attached to the new
+<code>ATOM</code>.  The initially-typed representation of an <code>ATOM</code> becomes its <code>PNAME</code>,
+meaning its name for <code>PRINT</code>.  One often abbreviates &quot;object of <code>TYPE</code> <code>ATOM</code>
+with <code>PNAME</code> name&quot; by saying &quot;<code>ATOM</code> name&quot;.</p>
+<p><code>EVAL</code>, given an <code>ATOM</code>, returned just that <code>ATOM</code>.</p>
+<p><code>PRINT</code>, given an <code>ATOM</code>, typed out its <code>PNAME</code>.</p>
+<p>At the end of this chapter, the question &quot;what is a legal <code>PNAME</code>&quot; will be
+considered.  Further on, the methods used to attach values to <code>ATOM</code>s will be
+described.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  &quot;That <code>ATOM</code> is returned&quot; is a stronger
+statement than it looks, and pymdl was wrong about it for a long time.  An
+<code>ATOM</code> is an object with an identity, and two atoms that share a <code>PNAME</code>
+on different oblists are <em>different variables with different value cells</em>:
+MDL 55, measured, answers 1 to <code>.FOO</code> and 2 to <code>.FOO!-INTERRUPTS</code> after
+<code>&lt;SET FOO 1&gt;</code> and <code>&lt;SET FOO!-INTERRUPTS 2&gt;</code>.  pymdl keyed local values by
+the bare name, so it had one <code>FOO</code>; it keys by the atom's qualified name
+now.  Chapter 18 has the five measurements that settled it, and chapter
+28 the consequences for packages.</p>
+</blockquote>
+<h2 id="26-fixes-floats-and-atoms-versus-read-specifics">2.6. FIXes, FLOATs, and ATOMs versus READ: Specifics</h2>
+<h3 id="261-read-and-fixed-point-numbers">2.6.1. READ and FIXed-point Numbers</h3>
+<p><code>READ</code> considers any grouping of characters which are solely digits to be a
+<code>FIX</code>, and the radix of the representation is decimal by default.  A <code>-</code>
+(hyphen) immediately preceding such a grouping represents a negative <code>FIX</code>.
+The largest <code>FIX</code> representable on the PDP-10 is two to the 35th power minus
+one, or 34,359,738,367 (decimal); the smallest is one less than the negative
+of that number.  <s>If you attempt to type in a <code>FIX</code> outside that range,
+<code>READ</code> converts it to a <code>FLOAT</code>;</s> if a program you write attempts to produce
+a <code>FIX</code> outside that range, an overflow error will occur (unless it is
+disabled).</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-16.</strong>  The struck clause is wrong about the
+implementation the manual describes.  Typing a <code>FIX</code> outside the range does
+not convert it to a <code>FLOAT</code> there; it refuses to read it:</p>
+<pre><code>34359738368     *ERROR* NUMBER-OUT-OF-RANGE READ
+-34359738368    *ERROR* NUMBER-OUT-OF-RANGE READ
+</code></pre>
+<p>-- the second because the digits are read as a magnitude first, and 2^35
+is already past the largest <code>FIX</code>, so the smallest <code>FIX</code> cannot be typed
+in decimal at all (chapter 21 has the octal that reaches it).
+<code>34359738367</code> and <code>-34359738367</code> read as <code>FIX</code>es and <code>1e20</code> reads as a
+<code>FLOAT</code>, so it is the integer path alone that refuses.  pymdl followed the
+manual and answered <code>3.4359738E+10</code> until that was measured; where the
+manual and the era disagree, this project follows the era.</p>
+<pre><code class="language-mdl">34359738367          ⇒ 34359738367
+-34359738367         ⇒ -34359738367
+34359738368          ⇒ *ERROR* NUMBER-OUT-OF-RANGE
+&lt;TYPE 1e20&gt;          ⇒ FLOAT
+</code></pre>
+</blockquote>
+<p>The radix used by <code>READ</code> and <code>PRINT</code> is changeable by the user; however, there
+are two formats for representations of <code>FIX</code>es which cause <code>READ</code> to use a
+specified radix independent of the current one.  These are as follows:</p>
+<ol>
+<li>If a group of digits is immediately followed by a period (<code>.</code>), <code>READ</code>
+interprets that group as the decimal representation of a <code>FIX</code>.  For
+example, <code>10.</code> is always interpreted by <code>READ</code> as the decimal
+representation of ten.</li>
+<li>If a group of digits is immediately enclosed on both sides with asterisks
+(<code>*</code>), <code>READ</code> interprets that group as the octal representation of a
+<code>FIX</code>.  For example, <code>*10*</code> is always interpreted by <code>READ</code> as the octal
+representation of eight.</li>
+</ol>
+<pre><code class="language-mdl">10.                  ⇒ 10
+*10*                 ⇒ 8
+*377*                ⇒ 255
+</code></pre>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-16.</strong>  The changeable radix is not symmetric,
+and the asymmetry is arithmetic rather than tabular.  <code>PRINT</code>'s digits are
+<code>'0' + d</code> with no letter table, so a radix above ten prints characters
+that are not digits at all; <code>READ</code>'s digits are <code>0</code> to <code>9</code> at <em>every</em>
+radix, so it cannot read those characters back.</p>
+<pre><code class="language-mdl">&lt;UNPARSE 10 16&gt;          ⇒ &quot;:&quot;
+&lt;UNPARSE 26 16&gt;          ⇒ &quot;1:&quot;
+&lt;UNPARSE 255 16&gt;         ⇒ &quot;??&quot;
+&lt;TYPE &lt;PARSE &quot;FF&quot; 16&gt;&gt;   ⇒ ATOM
+&lt;TYPE &lt;PARSE &quot;1:&quot; 16&gt;&gt;   ⇒ ATOM
+</code></pre>
+<p>ASCII <code>0</code> is 060 octal, so ten lands on <code>:</code> and fifteen on <code>?</code>.  A radix
+above ten is therefore print-only on both machines: the era can print a
+<code>FIX</code> it cannot read back.  And the reading arithmetic checks nothing at
+all -- not that a digit is below the radix, not that the radix is sane:</p>
+<pre><code class="language-mdl">&lt;PARSE &quot;123&quot; 3&gt;      ⇒ 18
+&lt;PARSE &quot;123&quot; 1&gt;      ⇒ 6
+&lt;PARSE &quot;123&quot; 0&gt;      ⇒ 3
+</code></pre>
+<p>which is <code>val = val*radix + (ch - '0')</code> run over the token and nothing
+else: for radix 3, <code>1*3+2</code> is 5 and <code>5*3+3</code> is 18, the digit <code>3</code> taken
+though it is not a digit in radix 3.  pymdl clamped a radix below two up
+to ten and rejected an out-of-range digit until this was measured.</p>
+</blockquote>
+<h3 id="262-read-and-print-versus-floating-point-numbers">2.6.2. READ and PRINT versus FLOATing-point Numbers</h3>
+<p><code>PRINT</code> can produce, and <code>READ</code> can understand, two different formats for
+objects of <code>TYPE</code> <code>FLOAT</code>.  The first is &quot;decimal-point&quot; notation, the second
+is &quot;scientific&quot; notation.  Decimal radix is always used for representations of
+<code>FLOAT</code>s.</p>
+<p>&quot;Decimal-point&quot; notation for a <code>FLOAT</code> consists of an arbitrarily long string
+of digits containing one <code>.</code> (period) which is followed by at least one digit.
+<code>READ</code> will make a <code>FLOAT</code> out of any such object, with a limit of precision
+of one part in 2 to the 27th power.</p>
+<p>&quot;Scientific&quot; notation consists of:</p>
+<ol>
+<li>a number,</li>
+<li>immediately followed by <code>E</code> or <code>e</code> (upper or lower case letter E),</li>
+<li>immediately followed by an exponent,</li>
+</ol>
+<p>where a &quot;number&quot; is an arbitrarily long string of digits, with or without a
+decimal point (see following note), and an &quot;exponent&quot; is up to two digits
+worth of <code>FIX</code>.  This notation represents the &quot;number&quot; to the &quot;exponent&quot; power
+of ten.  Note: if the &quot;number&quot; as above would by itself be a <code>FIX</code>, and if the
+&quot;exponent&quot; is positive, and if the result is within the allowed range of
+<code>FIX</code>es, then the result will be a <code>FIX</code>.  For example, <code>READ</code> understands
+<code>10E1</code> as <code>100</code> (a <code>FIX</code>), but <code>10E-1</code> as <code>1.0000000</code> (a <code>FLOAT</code>).</p>
+<p>The largest-magnitude <code>FLOAT</code> which can be handled without overflow is
+<code>1.7014118E+38</code> (decimal radix).  The smallest-magnitude <code>FLOAT</code> which can be
+handled without underflow is <code>.14693679E-38</code>.</p>
+<pre><code class="language-mdl">1.2345               ⇒ 1.2345000
+10E1                 ⇒ 100
+&lt;TYPE 10E1&gt;          ⇒ FIX
+10E-1                ⇒ 1.0
+&lt;TYPE 10E-1&gt;         ⇒ FLOAT
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>1.2345</code> prints as <code>1.2345000</code> because the printer
+writes the era's seven significant figures, which is what a 27-bit
+fraction is worth; the value behind it is a double (2.4).  The two
+magnitude limits are the PDP-10 single-precision format's and are not
+enforced here, since a double reaches far past both.</p>
+</blockquote>
+<h3 id="263-read-and-pnames">2.6.3. READ and PNAMEs</h3>
+<p>The question &quot;what is a legal <code>PNAME</code>?&quot; is actually not a reasonable one to
+ask: <strong>any</strong> non-empty string of <strong>arbitrary</strong> characters can be the <code>PNAME</code>
+of an <code>ATOM</code>.  However, some <code>PNAME</code>s are easier to type to <code>READ</code> than
+others.  But even the question &quot;what are easily typed <code>PNAME</code>s?&quot; is not too
+reasonable, because <code>READ</code> decides that a group of characters is a <code>PNAME</code> by
+<strong>default</strong>; if it can't possibly be anything else, it's a <code>PNAME</code>.  So, the
+rules governing the specification of <code>PNAME</code>s are messy, and best expressed in
+terms of what is not a <code>PNAME</code>.  For simplicity, you can just consider any
+uninterrupted group of upper- and lower-case letters and (customarily) hyphens
+to be a <code>PNAME</code>; that will always work.  If you are neither a perfectionist
+nor a masochist, skip to the next chapter.</p>
+<h4 id="2631-non-pnames">2.6.3.1. Non-PNAMEs</h4>
+<p>A group of characters is <strong>not</strong> a <code>PNAME</code> if:</p>
+<ol>
+<li>It represents a <code>FLOAT</code> or a <code>FIX</code>, as described above -- that is, it is
+composed wholly of digits, or digits and a single <code>.</code> (period), or digits
+and a <code>.</code> and the letter <code>E</code> or <code>e</code> (with optional minus signs in the right
+places).</li>
+<li>It begins with a <code>.</code> (period).</li>
+<li>It contains -- if typed interactively -- any of the characters which have
+special interactive effects: <code>^@</code>, <code>^D</code>, <code>^L</code>, <code>^G</code>, <code>^O</code>, <code>$</code> (ESC),
+rubout.</li>
+<li>It contains a format character -- space, carriage-return, line-feed,
+form-feed, horizontal tab, vertical tab.</li>
+<li>It contains a <code>,</code> (comma) or a <code>#</code> (number sign) or a <code>'</code> (single quote) or
+a <code>;</code> (semicolon) or a <code>%</code> (percent sign).</li>
+<li>It contains any variety of bracket -- <code>(</code> or <code>)</code> or <code>[</code> or <code>]</code> or <code>&lt;</code> or
+<code>&gt;</code> or <code>{</code> or <code>}</code> or <code>&quot;</code>.</li>
+</ol>
+<p>In addition, the character <code>\</code> (backslash) has a special interpretation, as
+mentioned below.  Also the pair of characters <code>!-</code> (exclamation-point hyphen)
+has an extremely special interpretation, which you will reach at chapter 18.</p>
+<p>The characters mentioned in cases 4 through 6 are &quot;separators&quot; -- that is,
+they signal to <code>READ</code> that whatever it was that the preceding characters
+represented, it's done now.  They can also indicate the start of a new
+object's representation (all the opening &quot;brackets&quot; do just that).</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-16.</strong>  Case 3 is about interactive effects,
+but one of those characters separates tokens wherever it is read, not only
+at a terminal: ESC.  Reading <code>1&lt;ESC&gt;C</code> from a file channel, the era gives
+the <code>FIX</code> 1 and then the <code>ATOM</code> <code>C</code>; reading <code>1^AC</code> from the same channel
+gives the single <code>ATOM</code> <code>1C</code>, so the other control characters do not
+break a token there.  ESC is the activation character, and the editor's
+macro facility depends on its separating (&quot;put an ESC between commands&quot;,
+chapter 29).</p>
+</blockquote>
+<h4 id="2632-examples">2.6.3.2. Examples</h4>
+<p>The following examples are not in the &quot;standard format&quot; of &quot;line typed in<code>$</code>
+result printed&quot;, because they are not, in some cases, completed objects; hence
+<code>READ</code> would continue waiting for the brackets to be closed.  In other cases,
+they will produce errors during <code>EVAL</code>uation if other -- currently irrelevant
+-- conditions are not met.  Instead, the right-hand column states just what
+<code>READ</code> thought the input in the left-hand column really was.</p>
+<table>
+<thead>
+<tr>
+<th>input</th>
+<th>explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ABC$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ABC</code></td>
+</tr>
+<tr>
+<td><code>abc$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>abc</code></td>
+</tr>
+<tr>
+<td><code>ARBITRARILY-LONG-PNAME$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ARBITRARILY-LONG-PNAME</code></td>
+</tr>
+<tr>
+<td><code>1.2345$</code></td>
+<td>a <code>FLOAT</code>, <code>PRINT</code>ed as <code>1.2345000</code></td>
+</tr>
+<tr>
+<td><code>1.2.345$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>1.2.345</code></td>
+</tr>
+<tr>
+<td><code>A.or.B$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>A.or.B</code></td>
+</tr>
+<tr>
+<td><code>.A.or.B$</code></td>
+<td>not an <code>ATOM</code>, but (as explained later) a <code>FORM</code> containing an <code>ATOM</code> of <code>PNAME</code> <code>A.or.B</code></td>
+</tr>
+<tr>
+<td><code>MORE THAN ONE$</code></td>
+<td>three <code>ATOM</code>s, with <code>PNAME</code>s <code>MORE</code>, and <code>THAN</code>, and <code>ONE</code></td>
+</tr>
+<tr>
+<td><code>ab(cd$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>ab</code>, followed by the start of something else (the something else will contain an <code>ATOM</code> of <code>PNAME</code> beginning <code>cd</code>)</td>
+</tr>
+<tr>
+<td><code>12345A34$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <s><code>12345A35</code></s> <code>12345A34</code> (if the <code>A</code> had been an <code>E</code>, the object would have been a <code>FLOAT</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The struck <code>12345A35</code> is a typographical error in the print: the input has a
+<code>4</code> at the end.</p>
+<pre><code class="language-mdl">&lt;TYPE 1.2.345&gt;            ⇒ ATOM
+&lt;SPNAME 1.2.345&gt;          ⇒ &quot;1.2.345&quot;
+&lt;TYPE A.or.B&gt;             ⇒ ATOM
+&lt;TYPE 12345A34&gt;           ⇒ ATOM
+&lt;SPNAME 12345A34&gt;         ⇒ &quot;12345A34&quot;
+&lt;TYPE '.A.or.B&gt;           ⇒ FORM
+&lt;TYPE &lt;1 '.A.or.B&gt;&gt;       ⇒ ATOM
+&lt;SPNAME &lt;2 '.A.or.B&gt;&gt;     ⇒ &quot;A.or.B&quot;
+</code></pre>
+<h4 id="2633--backslash-in-atoms">2.6.3.3. <code>\</code> (Backslash) in ATOMs</h4>
+<p>If you have a strange, uncontrollable compulsion to have what were referred to
+as &quot;separators&quot; above as part of the <code>PNAME</code>s of your <code>ATOM</code>s, you can do so
+by preceding them with the character <code>\</code> (backslash).  <code>\</code> will also magically
+turn an otherwise normal <code>FIX</code> or <code>FLOAT</code> into an <code>ATOM</code> if it appears amongst
+the digits.  In fact, backslash in front of <strong>any</strong> character changes it from
+something special to &quot;just another character&quot; (including the character <code>\</code>).
+It is an escape character.</p>
+<p>When <code>PRINT</code> confronts an <code>ATOM</code> which had to be backslashed in order to be an
+<code>ATOM</code>, it will dutifully type out the required <code>\</code>s.  They will not, however,
+necessarily be where you typed them; they will instead be at those positions
+which will cause <code>READ</code> the least grief.  For example, <code>PRINT</code> will type out a
+<code>PNAME</code> which consists wholly of digits by first typing a <code>\</code> and then typing
+the digits -- no matter where you originally typed the <code>\</code> (or <code>\</code>s).</p>
+<h4 id="2634-examples-of-awful-atoms">2.6.3.4. Examples of Awful ATOMs</h4>
+<p>The following examples illustrate the amount of insanity that can be
+perpetrated by using <code>\</code>.  The format of the examples is again non-standard,
+this time not because anything is unfinished or in error, but because
+commenting is needed: <code>PRINT</code> doesn't do it full justice.</p>
+<table>
+<thead>
+<tr>
+<th>input</th>
+<th>explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a\ one\ and\ a\ two$</code></td>
+<td>one <code>ATOM</code>, whose <code>PNAME</code> has four spaces in it</td>
+</tr>
+<tr>
+<td><code>1234\56789$</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>123456789</code>, which <code>PRINT</code>s as <code>\123456789</code></td>
+</tr>
+<tr>
+<td><code>123\ $</code></td>
+<td>an <code>ATOM</code> of <code>PNAME</code> <code>123</code>space, which <code>PRINT</code>s as <code>\123\ </code>, with a space on the end</td>
+</tr>
+<tr>
+<td><code>\\$</code></td>
+<td>an <code>ATOM</code> whose <code>PNAME</code> is a single backslash</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-mdl">&lt;LENGTH &lt;SPNAME a\ one\ and\ a\ two&gt;&gt;   ⇒ 15
+&lt;SPNAME 1234\56789&gt;                     ⇒ &quot;123456789&quot;
+&lt;SPNAME \\&gt;                             ⇒ &quot;\\&quot;
+&lt;TYPE 1234\56789&gt;                       ⇒ ATOM
+</code></pre>
+<p>(<code>&lt;SPNAME \\&gt;</code> answers a one-character <code>STRING</code> holding a backslash; the
+printed representation doubles it, as a <code>STRING</code>'s printed representation
+must.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The printer's rule -- put the backslashes where <code>READ</code>
+will have least grief, not where they were typed -- is implemented, and so
+is the harder half of it: an <code>ATOM</code> printed at a moment when the oblist
+path does not reach its home gets the <em>minimal trailer</em> that would read it
+back (chapter 18), which is a property of the path and not of the atom.
+The reader is the place where an interpreter can silently stop being
+faithful, so it is measured hard: the manual's own examples are tests, the
+era batteries of chapter 37 compared 710 forms against MDL 55, and the
+read tables and macro characters of chapter 20 have their own.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

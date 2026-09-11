@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 18. Machine Words and Bits | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 18. Machine Words and Bits</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 18. Machine Words and Bits</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#181-words">18.1. WORDs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#182-bits">18.2. BITS</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#183-getbits">18.3. GETBITS</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#184-putbits">18.4. PUTBITS</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#185-bitwise-boolean-operations">18.5. Bitwise Boolean Operations</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#186-bitwise-shifting-operations">18.6. Bitwise Shifting Operations</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-18-machine-words-and-bits">Chapter 18. Machine Words and Bits</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 18. Machine Words and Bits</p>
+        </header>
+        <div class="prose">
+<p>The MDL facility for dealing with uninterpreted machine words and bits
+involves two data TYPEs: WORD and BITS. A WORD is simply an
+uninterpreted machine word, while a BITS is a &quot;pointer&quot; to a set of
+bits within a WORD. Operating on WORDs is usually done only when
+compiled programs are used (chapter 19).</p>
+<h2 id="181-words">18.1. WORDs</h2>
+<p>A <code>WORD</code> in MDL is a PDP-10 machine word of 36 bits. A <code>WORD</code> always
+<code>PRINT</code>s in &quot;# format&quot;, and its contents are always printed in octal
+(hence preceded and followed by <code>*</code>). Examples:</p>
+<pre><code>#WORD 0                  ;&quot;all 0s&quot;$
+#WORD *000000000000*
+
+#WORD *2000*             ;&quot;one bit 1&quot;$
+#WORD *000000002000*
+
+#WORD *525252525252*     ;&quot;every other bit 1&quot;$
+#WORD *525252525252*
+</code></pre>
+<p><code>WORD</code> is its own <code>PRIMTYPE</code>; it is also the <code>PRIMTYPE</code> of <code>FIX</code>,
+<code>FLOAT</code>, <code>CHARACTER</code>, and any other <code>TYPE</code> which can fit its data into
+one machine word.</p>
+<p>A <code>WORD</code> cannot be an argument to <code>+</code>, <code>-</code>, or indeed any <code>SUBR</code>s
+except for <code>CHTYPE</code>, <code>GETBITS</code>, <code>PUTBITS</code> and several bit-manipulating
+functions, all to be described below. Thus any arithmetic bit
+manipulation must be done by <code>CHTYPE</code>ing a <code>WORD</code> to <code>FIX</code>, doing the
+arithmetic, and then <code>CHTYPE</code>ing back to <code>WORD</code>. However, bit
+manipulation can be done without <code>CHTYPE</code>ing the thing to be played
+with to a <code>WORD</code>, so long as it is of <code>PRIMTYPE</code> <code>WORD</code>; the result of
+the manipulation will be of the same <code>TYPE</code> as the original object or
+can be <code>CHTYPE</code>d to it.</p>
+<h2 id="182-bits">18.2. BITS</h2>
+<p>An object of <code>TYPE</code> <code>BITS</code> is of <code>PRIMTYPE</code> <code>WORD</code>, and <code>PRINT</code>s just
+like a <code>WORD</code>. The internal form of a <code>BITS</code> is precisely that of a
+PDP-10 &quot;byte pointer&quot;, which is, in fact, just what a <code>BITS</code> is.</p>
+<p>For purposes of explaining what a <code>BITS</code> is, assume that the bits in a
+<code>WORD</code> are numbered from <strong>right</strong> to <strong>left</strong>, with the rightmost bit
+numbered 0 and the leftmost numbered 35, as in</p>
+<pre><code>35 34 33 ... 2 1 0
+</code></pre>
+<p>(This is not the &quot;standard&quot; ordering: the &quot;standard&quot; one goes from
+left to right.)</p>
+<p>A <code>BITS</code> is most conveniently created via the <code>SUBR</code> <code>BITS</code>:</p>
+<pre><code>&lt;BITS width:fix right-edge:fix&gt;
+</code></pre>
+<p>returns a <code>BITS</code> which &quot;points to&quot; a set of bits <em>width</em> wide, with
+rightmost bit <em>right-edge</em>. Both arguments must be of <code>TYPE</code> <code>FIX</code>,
+and the second is optional, 0 by default.</p>
+<p>Examples: the indicated application of <code>BITS</code> returns an object of
+<code>TYPE</code> <code>BITS</code> which points to the indicated set of bits in a <code>WORD</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;BITS 7&gt;</code></td>
+<td>35 ... 7 <strong>6 ... 0</strong></td>
+</tr>
+<tr>
+<td><code>&lt;BITS 4 18&gt;</code></td>
+<td>35 ... 22 <strong>21 20 19 18</strong> 17 ... 0</td>
+</tr>
+<tr>
+<td><code>&lt;BITS 36&gt;</code></td>
+<td><em><strong>35 ... 0</strong></em></td>
+</tr>
+</tbody>
+</table>
+<h2 id="183-getbits">18.3. GETBITS</h2>
+<pre><code>&lt;GETBITS from:primtype-word bits&gt;
+</code></pre>
+<p>where <em>from</em> is an object of <code>PRIMTYPE</code> <code>WORD</code>, returns a <strong>new</strong>
+object whose <code>TYPE</code> is <code>WORD</code>. This object is constructed in the
+following way: the set of bits in <em>from</em> pointed to by <em>bits</em> is
+copied into the new object, right-adjusted, that is, lined up against
+the right end (bit number 0) of the new object. All those bits of the
+new object which are not copied are set to zero. In other words,
+<code>GETBITS</code> takes bits from an arbitrary place in <em>from</em> and puts them
+at the right of a new object. The <em>from</em> argument to <code>GETBITS</code> is not
+affected.</p>
+<p>Examples:</p>
+<pre><code>&lt;GETBITS #WORD *777777777777* &lt;BITS 3&gt;&gt;$
+#WORD *000000000007*
+&lt;GETBITS *012345670123* &lt;BITS 6 18&gt;&gt;$
+#WORD *000000000045*
+</code></pre>
+<h2 id="184-putbits">18.4. PUTBITS</h2>
+<pre><code>&lt;PUTBITS to:primtype-word bits from:primtype-word&gt;
+</code></pre>
+<p>where <em>to</em> and <em>from</em> are of <code>PRIMTYPE</code> <code>WORD</code>, returns a <strong>copy</strong> of
+<em>to</em>, modified as follows: the set of bits in <em>to</em> which are pointed
+to by <em>bits</em> are replaced by the appropriate number of rightmost bits
+copied from <em>from</em> (optional, 0 by default). In other words: <code>PUTBITS</code>
+takes bits from the right of <em>from</em> and stuffs them into an arbitrary
+position in a copy of <em>to</em>. <strong>None</strong> of the arguments to <code>PUTBITS</code> is
+affected.</p>
+<p>Examples:</p>
+<pre><code>&lt;PUTBITS #WORD *777777777777* &lt;BITS 6 3&gt;&gt;$
+#WORD *777777777007*
+&lt;PUTBITS #WORD *666777000111* &lt;BITS 5 15&gt; #WORD *123*&gt;$
+#WORD *666776300111*
+&lt;PUTBITS #WORD *765432107654* &lt;BITS 18&gt;&gt;$
+#WORD *765432000000*
+</code></pre>
+<h2 id="185-bitwise-boolean-operations">18.5. Bitwise Boolean Operations</h2>
+<p>Each of the <code>SUBR</code>s <code>ANDB</code>, <code>ORB</code>, <code>XORB</code>, and <code>EQVB</code> takes arguments
+of <code>PRIMTYPE</code> <code>WORD</code> and returns a <code>WORD</code> which is the bitwise Boolean
+&quot;and&quot;, inclusive &quot;or&quot;, exclusive &quot;or&quot;, or &quot;equivalence&quot; (inverse of
+exclusive &quot;or&quot;), respectively, of its arguments. Each takes any number
+of arguments. If no argument is given, a <code>WORD</code> with all bits off
+(<code>ORB</code> and <code>XORB</code>) or on (<code>ANDB</code> and <code>EQVB</code>) is returned. If only one
+argument is given, it is returned unchanged but <code>CHTYPE</code>d to a <code>WORD</code>.
+If more than two arguments are given, the operator is applied to the
+first two, then applied to that result and the third, etc. Be sure not
+to confuse <code>AND</code> and <code>OR</code> with <code>ANDB</code> and <code>ORB</code>.</p>
+<h2 id="186-bitwise-shifting-operations">18.6. Bitwise Shifting Operations</h2>
+<pre><code>&lt;LSH from:primtype-word amount:fix&gt;
+</code></pre>
+<p>returns a <strong>new</strong> <code>WORD</code> containing the bits in <em>from</em>, shifted the
+number of bits specified by <em>amount</em> (mod 256, says the hardware).
+Zero bits are brought in at the end being vacated; bits shifted out at
+the other end are lost. If <em>amount</em> is positive, shifting is to the
+left; if <em>amount</em> is negative, shifting is to the right. Examples:</p>
+<pre><code>&lt;LSH 8 6&gt;$
+#WORD *000000001000*
+&lt;LSH 8 -6&gt;$
+#WORD *000000000000*
+
+&lt;ROT from:primtype-word amount:fix&gt;
+</code></pre>
+<p>returns a <strong>new</strong> <code>WORD</code> containing the bits from <em>from</em>, rotated the
+number of bits specified by <em>amount</em> (mod 256, says the hardware).
+Rotation is a cyclic bitwise shift where bits shifted out at one end
+are put back in at the other. If <em>amount</em> is positive, rotation is to
+the left; if <em>amount</em> is negative, rotation is to the right. Examples:</p>
+<pre><code>&lt;ROT 8 6&gt;$
+#WORD *000000001000*
+&lt;ROT 8 -6&gt;$
+#WORD *100000000000*
+</code></pre>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

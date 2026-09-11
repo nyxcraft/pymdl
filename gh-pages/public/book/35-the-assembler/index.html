@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>35. The assembler | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">35. The assembler</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">35. The assembler</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-7-the-assembler">Chapter 7. The Assembler</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#71-the-assembler">7.1. The Assembler</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#711-general-organization">7.1.1. General Organization</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#712-the-assembler-as-a-program">7.1.2. The Assembler as a Program</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#713-format-of-assemblers-source">7.1.3. Format of Assembler&#x27;s Source</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#714-instruction-assembly">7.1.4. Instruction Assembly</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#715-initial-symbols">7.1.5. Initial Symbols</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#716-macro-writing">7.1.6. Macro Writing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#717-pseudo-operations">7.1.7. Pseudo Operations</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#718-the-type-rsubr">7.1.8. The Type RSUBR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#719-writing-gluable-rsubrs">7.1.9. Writing Gluable RSUBRs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#352-what-survives-only-as-assembly">35.2 What survives only as assembly</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#72-debugging-binary-code">7.2. Debugging Binary Code</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#73-unassembling-binary-code">7.3. Unassembling Binary Code</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="35-the-assembler">35. The assembler</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">35. The assembler</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 7, reproduced;
+<code>src/pymdl/mdl/mudbug/coding.mud</code> (the assembler, MIT's <code>mprog/assem.undr88</code>
+of January 1979), <code>mudbug/op.mud</code> (the opcode table), <code>mudbug/unassm.mud</code>,
+<code>mudbug/rdb.mud</code>, <code>src/pymdl/mudbug.py</code> (how the tools are loaded),
+<code>src/pymdl/subrs/squoze.py</code> (SQUOZE, SQUOTA, MUDOBJ, the MUDREF reader and
+printer), <code>src/pymdl/ddt.py</code> (the superior DDT), <code>src/pymdl/mdl/compil/</code>
+(<code>atosq.ucr005</code>, <code>wofch.mud</code>, <code>popwr2.mud</code>) and its <code>CHANGES.md</code>,
+<code>tests/test_assembler_listener.py</code>, <code>tests/test_assembler_reconstructions.py</code>,
+<code>tests/test_rdb.py</code>.</em></p>
+<p>The MDL assembler is an MDL program, and pymdl runs the era's own: the
+<code>CODING</code> package, byte for byte, interpreted.  It turns a file of <code>FORM</code>s
+into <code>RSUBR</code>s whose code vectors are PDP-10 words, and those words are what
+the emulator of chapter 36 executes, or what the Python peers of chapter 33
+stand in for when the machine is off.  The manual's chapter 7 follows in
+full, with pymdl's notes; then the parts the manual could not have: what
+pymdl supplies the assembler with (the opcode table, the interpreter's
+symbols, the pseudo-op oblist), the sources in this tree that survive only as
+assembly and how they were read back, and the two tools of 7.2 and 7.3 as
+they run here.</p>
+<h2 id="chapter-7-the-assembler">Chapter 7. The Assembler</h2>
+<p>It is occasionally necessary to write MDL routines in assembly language,
+usually to interface with a feature of the operating system not available in
+the interpreter.  The MDL assembler (which is also used by the MDL compiler)
+provides this ability.</p>
+<h2 id="71-the-assembler">7.1. The Assembler</h2>
+<p>The MDL assembler provides the MDL user with a means of writing <code>RSUBR</code>s
+directly in machine language.  The assembler is also used as the object
+language of the compiler.  This section is a description of the assembler,
+its use, and some of its pseudo-operations.</p>
+<h3 id="711-general-organization">7.1.1. General Organization</h3>
+<p>The MDL assembler is written in MDL to produce code that runs in the MDL
+environment.  It takes arguments in the following form:</p>
+<pre><code>&lt;FILE-ASSEMBLE input-file:string
+               output-file:string
+               quick:boolean&gt;
+</code></pre>
+<p>The arguments are an input-file containing MDL assembly code (possibly for
+several <code>RSUBR</code>s), an optional output-file in which to put the binary output
+(by default the same file as input but with second file name <code>&quot;NBIN&quot;</code>), and
+an optional third argument which tells whether to use <code>NBIN</code> format output,
+and which under normal circumstances should always be <code>T</code>.  There are four
+other optional arguments which are the same as the second through fifth
+arguments of <code>ASSEMBLE</code>.</p>
+<pre><code>&lt;ASSEMBLE body
+          locals
+          messages
+          list
+          symbols&gt;
+</code></pre>
+<p>(All the arguments are optional with the exception of body.)</p>
+<p>body may be a <code>CHANNEL</code>, in which case all instructions in the file
+associated with the <code>CHANNEL</code> are assembled, or it may be a structured
+object, in which case all instructions in the object are assembled.</p>
+<p>locals specifies the <code>OBLIST</code> to use for local symbol lookup when the body is
+a <code>CHANNEL</code>.  The default is <code>&lt;1 .OBLIST&gt;</code> when the assembler is called.</p>
+<p>messages is a <code>CHANNEL</code> to receive error messages, etc.  It defaults to
+<code>.MESSAGE-CHANNEL</code>.</p>
+<p>list is a <code>CHANNEL</code> to receive an assembly listing.  If list is not supplied,
+no listing is generated.  If list is a non-<code>FALSE</code> non-<code>CHANNEL</code>, and
+messages is a <code>CHANNEL</code>, then the messages <code>CHANNEL</code> will receive the address
+of each label.  If list is a <code>FALSE</code>, then no listing is produced.  The
+default is <code>.LINE-CHANNEL</code> (Initially <code>LINE-CHANNEL</code> is <code>FALSE</code>.)</p>
+<p>symbols indicates if true that a DDT symbol table of all the labels for use
+with &quot;RDB&quot; (see section 7.2) will be generated.  The default is
+<code>.MAKE-SYM-TABLE</code> (Initially <code>MAKE-SYM-TABLE</code> is <code>FALSE</code>.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>&lt;USE &quot;CODING&quot;&gt;</code> loads the assembler; it is one of the
+MUDBUG tools (chapter 29) and is loaded on demand by a bare
+<code>&lt;FILE-ASSEMBLE ...&gt;</code> as well.  A first assembly, from the file
+<code>add1.mud</code> that the book ships beside its examples:</p>
+<pre><code class="language-mdl">&lt;USE &quot;CODING&quot;&gt;
+&lt;FILE-ASSEMBLE &quot;add1.mud&quot; &quot;add1.nbin&quot; T&gt;   ⇒ (ADD1)
+&lt;TYPE ,ADD1&gt;                               ⇒ RSUBR
+&lt;ADD1 41&gt;                                  ⇒ 42
+&lt;TYPE &lt;1 ,ADD1&gt;&gt;                           ⇒ CODE
+&lt;LENGTH &lt;1 ,ADD1&gt;&gt;                         ⇒ 7
+&lt;3 ,ADD1&gt;                                  ⇒ #DECL (&quot;VALUE&quot; FIX FIX)
+&lt;FLOAD &quot;add1.nbin&quot;&gt;                        ⇒ &quot;DONE&quot;
+&lt;ADD1 1&gt;                                   ⇒ 2
+</code></pre>
+<p>The file is the seven-line <code>RSUBR</code> of 7.1.7's examples -- <code>TITLE</code>,
+<code>DECLARE</code>, <code>MOVE B* 1 (AB)</code>, <code>ADDI B* 1</code>, <code>MOVSI A* &lt;TYPE-CODE FIX&gt;</code>,
+<code>JRST FINIS</code>, <code>END</code> -- and <code>FILE-ASSEMBLE</code> answers the <code>LIST</code> of names it
+assembled, prints <code>TITLE:  ADD1</code> and <code>DONE IN ... SECONDS</code> on the messages
+channel, and writes an <code>NBIN</code> (33.11) a fresh interpreter <code>FLOAD</code>s.  The
+code vector is four instructions, the assembler's global-symbol record
+(the <code>SQUOZE</code> of the name, its address, a count) and nothing else; the
+<code>DECLARE</code> becomes the third element of the <code>RSUBR</code>.  The result runs on the
+emulator.  With the emulator off (<code>PYMDL_NO_PDP10</code>) the assembly still
+succeeds -- it is MDL -- and it is the <em>call</em> that refuses, <code>NoEmulator</code>,
+because a code slot of machine <code>CODE</code> has nothing to run it (chapter 36).</p>
+<p><strong>Found along the way.</strong>  <code>MESSAGE-CHANNEL</code> comes up in this revision of
+the assembler as the <code>STRING</code> <code>&quot;TTY:&quot;</code>, and <code>ASSEMBLE</code>'s own declaration
+of it is <code>&lt;OR CHANNEL FALSE&gt;</code>.  The era ran the assembler compiled, where
+declarations are not checked; interpreted, a plain <code>FILE-ASSEMBLE</code> with
+the default died <code>TYPE-MISMATCH</code> before assembling anything.  The era's
+own documentation of the package (<code>mudman/assem.info</code>) says what the
+initial value is meant to be -- &quot;what <code>.OUTCHAN</code> was when loaded&quot; -- and
+pymdl sets it to that as the package loads; <code>FILE-ASSEMBLE</code> itself
+converts a <code>&quot;TTY:&quot;</code> passed as an <em>argument</em> to <code>,OUTCHAN</code>, with the
+comment &quot;CRETIN TOPS-20 MUDDLE&quot;.  <code>&lt;SET MESSAGE-CHANNEL &lt;&gt;&gt;</code> silences the
+assembler, which is what the compiler build does.</p>
+</blockquote>
+<h3 id="712-the-assembler-as-a-program">7.1.2. The Assembler as a Program</h3>
+<p>The assembler also exists as a program called ASSEM, which encapsulates
+<code>FILE-ASSEMBLE</code>.</p>
+<h3 id="713-format-of-assemblers-source">7.1.3. Format of Assembler's Source</h3>
+<p>The MDL assembler's equivalent of a line of code is a <code>FORM</code>.  It assembles
+<code>FORM</code>s into instructions in much the same way that a typical assembler
+treats lines of source code.  <code>ATOM</code>s at the top level (i.e. not in <code>FORM</code>s)
+are treated as labels.  The <code>FORM</code>s are assembled based on the <code>TYPE</code> of the
+<code>GVAL</code> of the first <code>ATOM</code> in the <code>FORM</code>.  The <code>GVAL</code>s of <code>ATOM</code>s whose
+<code>PNAME</code>s are the PDP-10 instructions are of <code>TYPE</code> <code>OPCODE</code> (<code>PRIMTYPE</code>
+<code>WORD</code>); the 'value word' has the 36 bit value of the instruction.  For
+example, in</p>
+<pre><code>&lt;MOVE A* 1 (B)&gt;
+</code></pre>
+<p>the value of <code>MOVE</code> (in the <code>OP</code> <code>OBLIST</code>) is <code>#OPCODE *200000000000*</code>.  This
+<code>FORM</code> is assembled directly into an instruction.</p>
+<p>If the <code>GVAL</code> of the first <code>ATOM</code> in a <code>FORM</code> is something applicable
+(<code>SUBR</code>, <code>FUNCTION</code>, <code>RSUBR</code> etc.) the <code>FORM</code> is <code>EVAL</code>ed and the resulting
+<code>SPLICE</code> of <code>FORM</code>s is assembled.  This is how macros and pseudo-ops are
+implemented.  Notice that a pseudo-op or macro may produce no code by
+returning an empty <code>SPLICE</code>.</p>
+<pre><code class="language-mdl">&lt;USE &quot;CODING&quot;&gt;
+&lt;TYPE ,MOVE!-OP!-PACKAGE&gt;       ⇒ OPCODE!-OP
+,MOVE!-OP!-PACKAGE              ⇒ #OPCODE *200000000000*
+,A*!-OP!-PACKAGE                ⇒ #OPCODE *000040000000*
+&lt;GASSIGNED? SIXBIT!-OP!-PACKAGE&gt;    ⇒ T
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The <code>OP</code> <code>OBLIST</code> is the one the manual names, and the
+table is the era's: <code>mudbug/op.mud</code> (MIT's <code>muddle/op.ubd047</code>), every
+PDP-10 mnemonic as an <code>OPCODE</code> word, the accumulators in both fields, and
+the pseudo-ops.  The oblist's full name is <code>OP!-PACKAGE</code>, because the
+package system made it (<code>&lt;MOBLIST OP!-PACKAGE&gt;</code> is how the assembler asks
+for it); in a session that has not <code>USE</code>d anything the trailer <code>!-OP</code> alone
+names a fresh oblist, which is MDL 55's behaviour too (chapter 18).  The
+<code>OPCODE</code> <code>TYPE</code> itself lives there, hence <code>OPCODE!-OP</code>.</p>
+</blockquote>
+<h3 id="714-instruction-assembly">7.1.4. Instruction Assembly</h3>
+<p>Having determined that a <code>FORM</code> is going to assemble into an instruction,
+the assembler basically adds up the values of all the items in the <code>FORM</code>.
+In the case of items of <code>TYPE</code> <code>OPCODE</code>, a full 36 bit add is performed.
+Items of <code>TYPE</code> <code>ADDRESS</code> refer to labels in the program.  Since the code is
+all location insensitive and will move around during garbage collection,
+references to labels must be indexed by accumulator <code>M</code>, the base register.
+Therefore, label symbols include an <code>M</code> in the left half and must also be
+added in with a full-word add.  Items of <code>PRIMTYPE</code> <code>WORD</code> other than
+<code>OPCODE</code>s and <code>ADDRESS</code>es are <code>ANDB</code>ed with <code>*777777*</code> before being added,
+and the carry from right half to left half is suppressed.  When <code>ATOM</code>s are
+found in <code>FORM</code>s that are being assembled into instructions, special lookup
+rules are in effect.  If the <code>ATOM</code> has a global value, that value is used.
+If the <code>ATOM</code> does not have a global value but has a local value, it is
+used.  If the <code>ATOM</code> has neither a local nor global value, it is assumed to
+be a local symbol for this assembly.  In this case the symbol value is used
+if it has already been defined, otherwise it is added to a list of as yet
+undefined symbols.</p>
+<p>Objects other than <code>ATOM</code>s or <code>PRIMTYPE</code> <code>WORD</code>s cause the assembler to take
+special action.</p>
+<ul>
+<li><code>LIST</code>s are used to indicate swapping left and right halves.  For example
+<code>&lt;MOVE (1)&gt;</code> would put the 1 in the index field of the <code>MOVE</code> instruction
+(similar to MIDAS).</li>
+<li>A <code>VECTOR</code> indicates a constant.  The <code>VECTOR</code> may contain any number of
+<code>FORM</code>s to be assembled at the end of the program.  For example:
+<code>&lt;PUSH TP* [&lt;1 (1)&gt;]&gt;</code> pushes a constant containing 1 in the right and
+left halves.</li>
+<li>A <code>FORM</code> is simply <code>EVAL</code>ed and the value returned is used.</li>
+</ul>
+<blockquote>
+<p><strong>Found along the way.</strong>  &quot;If the <code>ATOM</code> has a global value, that value is
+used&quot; is the rule that made one reconstruction wrong before it was right.
+A <em>forward</em> reference to a label not yet defined asks the interpreter's
+symbol table first: <code>atosq.ucr005</code> uses the label <code>FOO</code>, which is also an
+interpreter symbol in the compiler image's table of 4633 names, and
+<code>atosq</code> gets away with it because its <code>FOO</code> is a backward reference,
+already defined when met.  <code>popwr2.mud</code>, written in the same style, put
+<code>&lt;JFFO A* FOO&gt;</code> ahead of <code>FOO</code>'s definition, the assembler resolved it to
+the interpreter's <code>FOO</code> at once, and every compile that reached <code>POPWR2</code>
+died on a zero word there.  Its forward label is <code>GOTBIT</code>.  The same rule
+is why an assigned <code>GVAL</code> outranks a file's own forward-referenced label:
+a stand-in <code>DSKDATE</code> registered as a global once stopped a 1977 <code>TELL</code>
+from assembling its <code>&lt;INTERNAL-ENTRY IDSKDATE 0&gt;</code>, which is one reason the
+name is withheld from the interpreter (Appendix D).</p>
+</blockquote>
+<h3 id="715-initial-symbols">7.1.5. Initial Symbols</h3>
+<p>The <code>OBLIST</code> structure in effect during assembly is</p>
+<pre><code>(op mud! DEFAULT local root)
+</code></pre>
+<p>The <code>OBLIST</code> op is named <code>OP</code> and contains the PDP-10 opcodes, the MDL
+accumulator definitions (in both accumulator and address fields), and the
+pseudo-ops.  The <code>OBLIST</code> mud! is named <code>MUDDLE</code> and contains values of many
+labels in the interpreter.  This enables programs to do things like
+<code>&lt;JRST FINIS&gt;</code>, the standard way to exit from an <code>RSUBR</code>.  When an
+instruction is assembled using a symbol from the <code>MUDDLE</code> <code>OBLIST</code>, a fixup
+is also generated so that, if the symbol gets a different value in a new
+MDL, the code can be fixed up when it is loaded.  local is the user's local
+symbol <code>OBLIST</code> and root is the <code>ROOT</code> <code>OBLIST</code>.</p>
+<p>As stated earlier, every accumulator has two symbols associated with it, one
+for the address field and one for the accumulator field.  This is because
+there is no syntax to specify which field is intended.  The address symbol
+is simply the accumulator's name, and the accumulator symbol is the name
+with an asterisk (<code>*</code>) appended to it; e.g. <code>A</code> versus <code>A*</code>.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The <code>MUDDLE</code> oblist's values are the release's own.  MDL
+55 shipped the export of its DDT symbol table as <code>MUDSAV;SQUOZE TAB55</code>,
+1031 symbols, the same table that validated fixup records at load time
+(33.9), and pymdl carries it (<code>mdl/mudsav/squoze.tab55.txt</code>, the era's
+binary transcribed to octal and verified word-identical).  The assembler
+asks <code>SQUOTA</code> for every atom it cannot otherwise place; <code>SQUOTA</code> answers
+the address for a symbol the table has and <code>FALSE</code> for one it does not,
+and that <code>FALSE</code> is load-bearing, because only it lets an opcode or a
+register fall through to its <code>OP</code> value.  So <code>&lt;JRST FINIS&gt;</code> assembles to
+<code>JRST 703120</code> with a fixup on <code>FINIS</code>, and the emulator keys its
+interpreter services on those same addresses (chapter 36): a jump to
+<code>703120</code> in era-linked code <em>means</em> <code>FINIS</code> because this table says so.
+Three symbols the assembler reads as <code>GVAL</code>s off the <code>MUDDLE</code> oblist are
+set as it loads, from the same table: <code>$TLOSE</code> (the type-table base,
+<code>700000</code>), <code>NUMPRI</code> (82, the number of primitive types) and <code>GLOTOP</code>
+(890, the top of the global vector).  A site's own <code>MUDSAV;SQUOZE TAB55</code>
+under the file root wins over the shipped one, as it should: a
+differently linked interpreter needs its table.</p>
+<p><strong>Found along the way.</strong>  A structured body handed to <code>ASSEMBLE</code> must have
+been <em>read</em> with this oblist path in effect.  <code>&lt;ASSEMBLE '(&lt;TITLE TWO&gt; &lt;MOVSI A* &lt;TYPE-CODE FIX&gt;&gt; ...)&gt;</code> typed at the listener assembles nothing
+and reports <code>UNDEFINED SYMBOL MOVSI</code>, <code>A*</code>, <code>TYPE-CODE</code>: the reader
+interned those atoms on <code>INITIAL</code> when the quote was read, and they are
+not the <code>OP</code> atoms the assembler knows.  A <code>CHANNEL</code> body has no such
+problem, because the assembler reads it itself, and it is what the
+compiler hands over.</p>
+</blockquote>
+<h3 id="716-macro-writing">7.1.6. Macro Writing</h3>
+<p>Whenever an element or subelement of an instruction is a <code>FORM</code> and the
+first element of the <code>FORM</code> has an <code>APPLICABLE</code> <code>GVAL</code>, the <code>FORM</code> is
+evaluated and the result (unless it is a <code>SPLICE</code>) is re-evaluated as if it
+were in place of the <code>FORM</code>.  This feature constitutes the assembler's macro
+facility.</p>
+<p>For compatibility between 'top-level' macros, which generate whole
+instructions, and macros which generate parts of an instruction, top-level
+macros may wish to return several instructions.  To indicate that what is
+returned is several instructions, it is necessary to return an object of
+type <code>SPLICE</code> (<code>PRIMTYPE</code> <code>LIST</code>).  The elements of the <code>SPLICE</code> are treated
+as individual instructions.  An empty <code>SPLICE</code> may be returned from a macro
+which is part of an instruction, and the effect is as if a 0 were returned.
+This is the only <code>SPLICE</code> which may be returned from a macro which is a part
+of an instruction.</p>
+<h3 id="717-pseudo-operations">7.1.7. Pseudo Operations</h3>
+<p>The next part of this document will describe pseudo-ops available in the MDL
+assembler.  There is no difference between a pseudo-op and a macro in the
+assembler except that the pseudo-operations are supplied by the system.</p>
+<pre><code>&lt;TITLE name:string&gt;
+</code></pre>
+<p>This is about the only required pseudo-op.  It must be the first instruction
+to be assembled.  It takes one argument, the name of the <code>RSUBR</code> being
+assembled.  If additional <code>TITLE</code>s are found in a file being assembled, they
+are assumed to both end the previous <code>RSUBR</code> and begin the next.  The
+assembler prints each <code>TITLE</code> on the messages <code>CHANNEL</code> as it is
+encountered.</p>
+<pre><code>&lt;SUB-ENTRY entry:atom decl&gt;
+</code></pre>
+<p>This pseudo-op is used to define additional <code>RSUBR-ENTRY</code>s for the <code>RSUBR</code>
+being assembled.  The entry argument is the name of the <code>RSUBR-ENTRY</code> and
+the optional decl argument is a <code>DECL</code> for the entry.</p>
+<pre><code>&lt;INTERNAL-ENTRY entry:atom nargs:fix&gt;
+</code></pre>
+<p>is used to create an <code>INTERNAL-ENTRY</code> for a <code>GLUE</code>able <code>RSUBR</code>.  Its
+arguments are the name of the <code>INTERNAL-ENTRY</code> and the number of arguments
+that will have been pushed on the stack for it when it is called.  See also
+section 7.1.9 for details on writing <code>GLUE</code>able <code>RSUBR</code>s.</p>
+<pre><code>&lt;DECLARE (&quot;VALUE&quot; decl decl decl ....)&gt;
+</code></pre>
+<p>is used to supply declarations for the <code>RSUBR</code> named in the <code>TITLE</code>.  It
+must occur before any code-generating instructions.  <code>DECLARE</code> takes a
+<code>LIST</code> as its one argument.  The format of the <code>LIST</code> is as described in
+[3].  The string <code>&quot;VALUE&quot;</code> is optional; if supplied it causes the first decl
+to declare the <code>TYPE</code> of the value of the <code>RSUBR</code>.  Each additional decl is
+associated with one argument.  Special <code>STRING</code>s may also appear in the
+<code>LIST</code> with the following meanings:</p>
+<ul>
+<li><code>&quot;QUOTE&quot;</code> The next argument is <code>QUOTE</code>d (not <code>EVAL</code>ed).</li>
+<li><code>&quot;OPTIONAL&quot;</code> The rest of the arguments are optional (the <code>RSUBR</code> must
+supply any defaults for these).</li>
+<li><code>&quot;CALL&quot;</code> If this appears, it must be directly after the <code>&quot;VALUE&quot;</code> decl.
+It says there is one argument and it is the <code>FORM</code> generating the call
+(see <code>&quot;CALL&quot;</code> for <code>FUNCTION</code>s in [3]).</li>
+<li><code>&quot;ARGS&quot;</code> This must be the last <code>STRING</code>.  It says treat the rest of the
+arguments in the <code>FORM</code> as a <code>LIST</code> and pass it as the argument (see
+<code>&quot;ARGS&quot;</code> for <code>FUNCTION</code>s in [3]).</li>
+<li><code>&quot;TUPLE&quot;</code> <code>EVAL</code> the rest of the arguments and pass them.</li>
+</ul>
+<blockquote>
+<p><strong>pymdl's own.</strong>  These markers are honoured by the <em>caller</em> too.  When
+the interpreter applies an <code>RSUBR</code> it reads the <code>DECL</code> in the third slot
+exactly as it reads a <code>FUNCTION</code>'s argument list: a <code>&quot;QUOTE&quot;</code>d parameter
+receives the <code>FORM</code>, <code>&quot;ARGS&quot;</code> the remaining forms as one <code>LIST</code>, <code>&quot;TUPLE&quot;</code>
+the rest evaluated.  That is MDL 55's behaviour, measured: its compiled
+<code>&lt;DEFINE QU1 ('A) &lt;TYPE .A&gt;&gt;</code> answers <code>FORM</code>, and an <code>&quot;ARGS&quot;</code> routine is
+entered at its one-argument entry with the <code>LIST</code> (33.10).</p>
+</blockquote>
+<pre><code>&lt;END&gt;
+</code></pre>
+<p>indicates the end of an <code>RSUBR</code> or group of <code>RSUBR</code>s.  Only the text between
+<code>TITLE</code> and <code>END</code> pseudo-ops will be processed by the assembler.  This makes
+it possible to intermix assembler source code and normal MDL source code in
+the same file (although assembly must be done before compilation in such
+cases).</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Two of the debugging tools pymdl carries end
+this way.  <code>rdb.mud</code> and <code>nlib.mud</code> are MDL for most of their length and
+then <code>&lt;TITLE ...&gt;</code> sections -- <code>ADR</code>, <code>SYM-TO-DDT</code>, <code>DB-BUF-INIT</code> and
+their kin are assembly -- and on the era they were never <code>FLOAD</code>ed: they
+went through <code>FILE-ASSEMBLE</code>, which <code>EVAL</code>s the MDL statements as it goes
+and assembles the rest.  A top-level <code>&lt;TITLE ...&gt;</code> under <code>FLOAD</code> dies
+<code>UNBOUND-VARIABLE NAMED</code> on MDL 55, measured, and here.  So a file with a
+top-level <code>TITLE</code> is a file for the assembler, and that is how the
+self-hosting harness of 34.9 loads such files.</p>
+</blockquote>
+<pre><code>&lt;TYPE-CODE type:atom&gt;
+</code></pre>
+<p>allows references to the internal <code>TYPE</code> codes for both system and user
+defined <code>TYPE</code>s.  It takes one argument, the MDL <code>TYPE</code> name.  For example:</p>
+<pre><code>&lt;MOVSI A* &lt;TYPE-CODE FIX&gt;&gt;
+</code></pre>
+<p>puts the <code>TYPE</code> code for <code>FIX</code> into the left half of accumulator <code>A</code>.</p>
+<pre><code>&lt;TYPE-WORD type:atom any ...&gt;
+</code></pre>
+<p>generates a reference to a word containing the <code>TYPE</code> code for type in the
+left half and possibly other junk in the right half.  The first argument is
+the <code>TYPE</code> name and the rest of the arguments are optional but if supplied
+are added into the right half.  If the <code>TYPE</code> is an initial <code>TYPE</code> and no
+right half is generated, a reference to the 'ST type' location in the
+interpreter is generated.  For example,</p>
+<pre><code>&lt;PUSH TP* &lt;TYPE-WORD FIX&gt;&gt;
+&lt;PUSH TP* [0]&gt;
+</code></pre>
+<p>would push a <code>FIX</code> 0 on the stack.</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-09-10.</strong>  A type code is a position in
+<code>&lt;ALLTYPES&gt;</code>: element k+1 of that <code>VECTOR</code> is the <code>TYPE</code> whose code is k,
+<code>LOSE</code> first (code 0), <code>FIX</code> (1), <code>FLOAT</code> (2), <code>CHARACTER</code> (3), and the
+codes no <code>TYPE</code> is named for -- 4, 8, 18 and eighteen more below <code>NUMPRI</code>
+-- hold the <code>ATOM</code> <code>INTERNAL</code>.  The 83 built-ins end at <code>OFFSET</code>, code
+82; the image's <code>NEWTYPE</code>s follow in the order they were made.  pymdl's
+<code>ALLTYPES</code> had been in an order of its own, which nothing noticed until
+the unassembler (7.3) named every <code>TYPE-CODE</code> one type off; it is MDL 55's
+vector now, and every named built-in's <code>&lt;CHTYPE &lt;TYPE-C x&gt; FIX&gt;</code> is its
+position less one (<code>tests/test_assembler_listener.py</code>, and the whole
+census in <code>tests/test_type_codes_era.py</code>).</p>
+<pre><code class="language-mdl">&lt;1 &lt;ALLTYPES&gt;&gt;     ⇒ LOSE
+&lt;2 &lt;ALLTYPES&gt;&gt;     ⇒ FIX
+&lt;5 &lt;ALLTYPES&gt;&gt;     ⇒ INTERNAL
+&lt;57 &lt;ALLTYPES&gt;&gt;    ⇒ WORD
+&lt;83 &lt;ALLTYPES&gt;&gt;    ⇒ OFFSET
+&lt;CHTYPE &lt;TYPE-C WORD&gt; FIX&gt;   ⇒ 56
+</code></pre>
+<p><code>TYPE-CODE</code> of a <code>NEWTYPE</code>, whose code is above <code>NUMPRI</code>, is not a
+constant the assembler can write into an instruction; the assembler
+<code>PQUOTE</code>s the type instead, and <code>TYPE-WORD</code> of one builds the type word in
+the reference vector.  Both are why a type word for a user <code>TYPE</code> is a
+reference-vector slot and not an immediate.</p>
+</blockquote>
+<pre><code>&lt;GETYP ac type:atom&gt;
+</code></pre>
+<p>has the same form as a PDP-10 instruction.  It gets the <code>TYPE</code> code for type
+into the right half of its accumulator from its address.  This is done by
+generating an appropriate <code>LDB</code> (load byte) instruction.</p>
+<pre><code>&lt;MQUOTE object:any&gt;
+</code></pre>
+<p>allows the <code>RSUBR</code> to reference garbage collected space.  It adds its
+argument to the <code>RVECTOR</code> (if it isn't already there) and evaluates to an
+address of the form <code>offset(R)</code>, pointing to the value word for object.</p>
+<pre><code>&lt;PQUOTE object:any&gt;
+</code></pre>
+<p>is identical to <code>&lt;&lt;MQUOTE object:any&gt; -1&gt;</code>, i.e. it points to the type-word,
+not the value-word.  This is a more consistent way to look at things.</p>
+<pre><code>&lt;IQUOTE object:any label:atom&gt;
+</code></pre>
+<p>is like <code>PQUOTE</code> except that this will add a new element to the reference
+<code>VECTOR</code> each time called.  The optional label if given defines the <code>ATOM</code>
+to be a label referring to that element.  This is the only way to refer to
+that element again.</p>
+<pre><code>&lt;PSEUDO arg:any&gt;
+</code></pre>
+<p>evaluates its argument for its side effects and assembles no code.</p>
+<pre><code>&lt;SIXBIT string&gt;
+</code></pre>
+<p>makes <code>SIXBIT</code> of the legal characters of string.</p>
+<pre><code>&lt;SQUOZE string sqbits:word&gt;
+</code></pre>
+<p>makes <code>SQUOZE</code> of the legal characters of string and sticks the low-order
+four bits of the optional sqbits in the high-order four bits of the value.
+See the MIDAS Manual [4] for an explanation of the <code>SQUOZE</code> code.</p>
+<pre><code class="language-mdl">&lt;USE &quot;SQUOZE&quot;&gt;
+&lt;SQUOZE &quot;FOO&quot;&gt;                ⇒ #WORD *014544175000*
+&lt;SQUOZE &quot;FOO&quot; *17*&gt;           ⇒ #WORD *754544175000*
+&lt;SQUOTA &lt;SQUOZE &quot;FINIS&quot;&gt;&gt;     ⇒ 230992
+&lt;==? &lt;MUDOBJ 230992&gt; &lt;CHTYPE &lt;SQUOZE &quot;FINIS&quot;&gt; FIX&gt;&gt;   ⇒ T
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>SQUOZE</code> is radix 40 over the alphabet space, the
+digits, the letters, <code>.</code>, <code>$</code>, <code>%</code> -- six characters to a word, with four
+flag bits above -- and it exists three times over, as it did on the era.
+The interpreter has one; the assembler defines its own on the <code>OP</code> oblist
+(the three-argument form the compiler calls, <code>&lt;SQUOZE name 0 T&gt;</code>); and the
+library has the <code>SQUOZE</code> <em>package</em>, MIT's <code>mprog/squoze.undr04</code>, a
+<code>FUNCTION</code>, which is what <code>&lt;USE &quot;SQUOZE&quot;&gt;</code> gives a program.  The three
+agree.  <code>SQUOTA</code> is the inverse over the release symbol table, squoze in
+and address out, and <code>MUDOBJ</code> (7.3) is the same table the other way.</p>
+<p><strong>Found along the way.</strong>  The assembler <em>moves</em> the atoms <code>*INSERT</code>, <code>ARG</code>,
+<code>SQUOZE</code> and <code>END</code> from the oblist it finds them on to <code>OP</code>, by
+<code>&lt;INSERT &lt;REMOVE .X&gt; ...&gt;</code>, and then defines its own <code>SQUOZE</code> there.  On
+the era those were fresh atoms; here the first was pymdl's interpreter
+<code>SQUOZE</code>, which the move took off <code>ROOT</code>.  It is why the <code>SQUOZE</code> package
+must be a real package with an <code>ENTRY</code> and not a shell over the builtin:
+<code>UNASSM</code> <code>USE</code>s it after <code>CODING</code> has loaded, and with a shell it found
+nothing, left <code>$TLOSE</code> unset, and could not unassemble a type word.</p>
+</blockquote>
+<pre><code>&lt;BYTE bound:fix byte-size:fix location&gt;
+</code></pre>
+<p>Example: <code>&lt;BYTE 1 36 (C)&gt;</code> is like <code>&lt;(*014300*) (C)&gt;</code>.</p>
+<pre><code>&lt;ARG argnum:fix&gt;
+</code></pre>
+<p>is like <code>&lt;(AB) &lt;* 2 &lt;- .argnum 1&gt;&gt;&gt;</code>.  <code>ARG</code> should not be used in
+<code>GLUE</code>able code.</p>
+<pre><code>&lt;STACK sym1:atom sym2:atom sym3:atom ...&gt;
+</code></pre>
+<p>makes sym1 a symbol for <code>&lt;(TB) 0&gt;</code>, sym2 a symbol for <code>&lt;(TB) 2&gt;</code>, sym3 a
+symbol for <code>&lt;(TB) 4&gt;</code>, etc.  <code>STACK</code> should not be used in <code>GLUE</code>able code.</p>
+<pre><code>&lt;DPUSH ac args&gt;
+&lt;DPOP ac args&gt;
+&lt;DMOVE ac args&gt;
+&lt;DMOVEM ac args&gt;
+</code></pre>
+<p>are the double-word PDP-10 instructions.  For example,</p>
+<pre><code>&lt;DPUSH ac args&gt;
+</code></pre>
+<p>expands into</p>
+<pre><code>#SPLICE (&lt;PUSH ac args&gt; &lt;PUSH ac args 1&gt;)
+
+&lt;UNDEF? symbol:atom&gt;
+</code></pre>
+<p>evaluates to true only if the symbol has previously in the code been used as
+a symbol, but has not been defined.</p>
+<pre><code>&lt;IF-NEEDED symbol:atom instructions ...&gt;
+</code></pre>
+<p>If <code>&lt;UNDEF? symbol&gt;</code> evaluates to true, then all the instructions are
+inserted at the current location, otherwise they are not.</p>
+<pre><code>&lt;*INSERT file-spec:string&gt;
+</code></pre>
+<p>takes a file and reads instructions from it and inserts the instructions
+read at the current place.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The vendored assembler defines pseudo-ops the
+manual does not list, and the compiler's output uses several of them:
+<code>PUTYP</code> (the <code>DPB</code> twin of <code>GETYP</code>), <code>CQUOTE</code> (a reference-vector
+constant), <code>SYMDEF</code> and <code>SYMDEF?</code> (define and test an assembly-time
+symbol), <code>INTGO</code> (the interrupt check the compiler plants at the head of
+a routine: <code>SKIPGE INTFLG</code> / <code>JSR LCKINT</code>), <code>MCALL</code> and <code>ACALL</code> (the
+calling UUOs of 33.3 with their argument counts), <code>DSAVAC</code>, <code>IFOPSYS</code> and
+<code>GOPSYS</code> (assemble differently for ITS and Tenex), and <code>CONV-AC</code>.  The
+compiler's own <code>newop.mud</code> declares which of these it expects &quot;defined in
+the assembler (CODING)&quot;, and eighteen of its modules make 147 references
+to them by the <code>!-OP</code> trailer without a <code>&lt;USE &quot;OP&quot;&gt;</code>; read through
+<code>PACKAGE</code>, each such module interns its <em>own</em> <code>OP</code> atom and the trailer
+forks a fresh oblist -- MDL 55 does the same, measured -- so the
+compiler build binds the forks to the one table (<code>tools/era_compiler.py</code>).
+A fork left unbound assembled to <code>UNDEFINED SYMBOL GETYP USED AT 5</code> and a
+hole in the code.</p>
+</blockquote>
+<h3 id="718-the-type-rsubr">7.1.8. The Type RSUBR</h3>
+<p>An <code>RSUBR</code> is a MDL object of <code>PRIMTYPE</code> <code>VECTOR</code>.  The first element of an
+<code>RSUBR</code> is always of <code>TYPE</code> <code>CODE</code> (or <code>PCODE</code>).  <code>CODE</code> is of <code>PRIMTYPE</code>
+<code>UVECTOR</code>, consisting of words or instructions.  The second element of an
+<code>RSUBR</code> is an <code>ATOM</code> which is the <code>RSUBR</code>'s name.  If the <code>RSUBR</code> has
+declarations they are the third element.  The rest of the <code>RSUBR</code> contains
+MDL objects which must be referenced by the code.</p>
+<p>An <code>RSUBR-ENTRY</code> is a <code>VECTOR</code> of two or three items.  The first item is
+either an <code>RSUBR</code> or an <code>ATOM</code> whose <code>GVAL</code> is an <code>RSUBR</code>, the second is an
+<code>ATOM</code> which is the entry's name and the third is a <code>DECL</code> for the entry.
+The difference between an <code>RSUBR</code> and an <code>RSUBR-ENTRY</code> is that an <code>RSUBR</code>
+always starts running at the beginning of the code when it is called while
+an <code>RSUBR-ENTRY</code> usually starts running somewhere in the middle of the code.</p>
+<p>Chapter 33 has the rest: the reference vector, pure and impure code, the
+linking flag, the fixups, and the files.</p>
+<h3 id="719-writing-gluable-rsubrs">7.1.9. Writing Gluable RSUBRs</h3>
+<p>Certain conventions must be followed when writing hand coded <code>RSUBR</code>s in
+order to get the most benefit from <code>GLUE</code>ing.  If the <code>RSUBR</code> (or
+<code>RSUBR-ENTRY</code>) has <code>&quot;TUPLE&quot;</code> in its <code>DECL</code>, it is already in the best shape
+possible.  In all other cases, the code after the <code>TITLE</code> or <code>SUB-ENTRY</code>
+pseudo-operation should simply push the arguments onto the <code>TP</code> stack and
+<code>PUSHJ P*</code> to one of the internal entries based on the number of items on
+the stack.  After the <code>PUSHJ</code> it should do a <code>&lt;JRST FINIS&gt;</code>.  An internal
+entry is set up by using the <code>INTERNAL-ENTRY</code> pseudo-op which takes two
+arguments: an atom and a fix.  The atom acts as if it were a label on the
+next instruction and may be used as a label.  The fix specifies how many
+items (type-value pairs) are on the stack at this internal entry.  In the
+simple case where there are no optional arguments, only one internal entry
+exists and its number argument is exactly the required number of arguments.
+If optional arguments exist, some kind of dispatch will have to be done.</p>
+<p>In the rest of the body of the <code>RSUBR</code>, no references to <code>AB</code> or <code>TB</code>
+(through the <code>ARG</code> or <code>STACK</code> pseudo-ops or directly) can be made, because
+after <code>GLUE</code>ing their contents may be meaningless.  All references to the
+<code>TP</code> stack must be indexed by <code>TP</code>.  The usual precautions concerning the
+possible movement of code if an <code>INTGO</code> or <code>MCALL</code> is done also apply (i.e.
+the use of <code>&lt;SUBM M* (P)&gt;</code> at the beginning and <code>&lt;JRST MPOPJ&gt;</code> at the end of
+the code are essentially mandatory).</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The surviving era assembly in this tree is written to
+exactly this recipe, and <code>atosq.ucr005</code> is the smallest complete example:
+<code>DPUSH TP* (AB)</code>, <code>PUSHJ P* IATOSQ</code>, <code>JRST FINIS</code>, then
+<code>&lt;INTERNAL-ENTRY IATOSQ 1&gt;</code>, <code>SUBM M* (P)</code>, the body, <code>JRST MPOPJ</code>.  The
+era's <code>MUDOBJ</code> and <code>OUTPUT-MUDREF</code> (<code>muddle/mudhck.ubtb01</code>) have the same
+shape.  <code>GLUE</code> itself is chapter 31.</p>
+</blockquote>
+<h2 id="352-what-survives-only-as-assembly">35.2 What survives only as assembly</h2>
+<p>Every piece of machine code in the tree has a source, or a record of why it
+has none, and <code>compil/CHANGES.md</code> keeps the ledger.  Three routines of the
+compiler's are the interesting cases (33.13):</p>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>what the era left</th>
+<th>what the file is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atosq.ucr005</code></td>
+<td>the era's own assembler source, 448 bytes, and four shipped binaries</td>
+<td>vendored verbatim; assembles to the same 20 words as every one of the binaries</td>
+</tr>
+<tr>
+<td><code>popwr2.mud</code></td>
+<td>only a <code>&lt;PCODE &quot;WOFCH&quot; 39&gt;</code> pointing into a pure-code block</td>
+<td>assembler source read back from the block's disassembly; 16 of 16 words identical, the literal -35 and the symbol record included</td>
+</tr>
+<tr>
+<td><code>wofch.mud</code></td>
+<td>only a <code>&lt;PCODE &quot;WOFCH&quot; 0&gt;</code></td>
+<td>read back the same way; the six code words identical, and the block's entry then ends in one zero word where every revision of this assembler records the <code>TITLE</code> name, so the block's <code>WOFCH</code> came from an assembler we do not have</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Measured, 2026-09-09</strong> (<code>tests/test_assembler_reconstructions.py</code>).
+The calibration is the first row: the era's own source through this
+interpreted assembler reproduces the era's own binary word for word, and
+that is what lets the other two rows mean something.  The block itself
+(<code>9006255/mudsav/sav.file</code>, &quot;WOFCH&quot;) holds a third routine at words 7-38,
+<code>SNAMES</code>, an ITS routine folding a <code>STRING</code> to <code>SIXBIT</code> for a <code>.CALL</code>,
+which nothing names and nothing loads; it is not reconstructed.  <code>JFFO</code>,
+<code>IMUL</code> by a replication constant and byte-pointer loops are not things the
+compiler emits, so the block was hand-written and its source is lost.
+Every one of the three has a Python peer (33.14) that is held against the
+era words -- <code>WOFCH</code> on all 128 characters, <code>POPWR2</code> on thirty inputs,
+zero included -- so the compiler builds and compiles with the emulator
+off.</p>
+</blockquote>
+<p><code>ATOSQ</code> has one more part to its story, because the assembler needs an
+<code>ATOSQ</code> to assemble anything: <code>coding.mud</code> <code>FLOAD</code>s <code>CLR;ATOSQ NBIN</code> while
+it is itself loading.  In the from-source build that <code>FLOAD</code> gets a bootstrap
+written in MDL, <code>atosq.mud</code>, and the assembled <code>atosq.ucr005</code> replaces it on
+every atom the bootstrap was on once the assembler is up.  <code>primhk.mud</code>,
+<code>sbrnam.mud</code> and <code>connect-dir.mud</code> are the era's own files too, byte for
+byte, but they are assembler and nothing <code>FLOAD</code>s them; what runs is a
+Python peer or a staged binary.  And <code>assem.mud</code>, also byte-identical to its
+original, is not assembler source of anything: it is <code>assem.all</code>, the MIDAS
+batch script that assembled the <em>interpreter's</em> modules.</p>
+<h2 id="72-debugging-binary-code">7.2. Debugging Binary Code</h2>
+<p>Binary code produced by the MDL assembler or the MDL compiler may be
+debugged with DDT, like any other binary code.  However, an interface
+between that code and the DDT environment must exist.  That interface is the
+&quot;RDB&quot; <code>PACKAGE</code>.  It is obtained by</p>
+<pre><code>&lt;USE &quot;RDB&quot;&gt;
+</code></pre>
+<p>The symbol table optionally produced by the assembler can be passed to DDT
+and at the same time the <code>RSUBR</code> frozen (moved out of normal
+garbage-collected space) by:</p>
+<pre><code>&lt;RFREEZE name-of-rsubr:atom&gt;
+</code></pre>
+<p>Note that name-of-rsubr may also refer to an <code>RSUBR-ENTRY</code>.</p>
+<pre><code>&lt;RBREAK name-of-rsubr:atom&gt;
+</code></pre>
+<p>is similar, but in addition causes DDT to put a breakpoint at the first
+instruction of the <code>RSUBR</code>.</p>
+<p>If there is no symbol table, <code>RFREEZE</code> and <code>RBREAK</code> merely freeze the
+<code>RSUBR</code> and pass up symbols for the <code>RSUBR</code> name and any sub-entries.</p>
+<p>In all cases the symbols passed up are made up of the legal <code>SQUOZE</code>
+characters (letters, digits, <code>$</code>, <code>%</code>, <code>.</code>) of the name, up to six
+characters.  For example the <code>ATOM</code> <code>FOO-BLECH</code> becomes the symbol
+<code>FOOBLE</code>.</p>
+<pre><code>&lt;ADR object:any&gt;
+</code></pre>
+<p>returns the address of object as a <code>FIX</code>.  For example, <code>&lt;ADR rsubr&gt;</code> would
+return the location of the rsubr in core.</p>
+<pre><code>&lt;RUNBREAK name-of-rsubr:atom&gt;
+</code></pre>
+<p>clears the breakpoint(s) at the beginning of the <code>RSUBR</code> and of any of its
+sub-entries.</p>
+<pre><code class="language-mdl">&lt;USE &quot;CODING&quot;&gt;
+&lt;FILE-ASSEMBLE &quot;add1.mud&quot; &quot;add1.nbin&quot; T&gt;   ⇒ (ADD1)
+&lt;USE &quot;RDB&quot;&gt;
+&lt;RFREEZE ADD1&gt;                             ⇒ &quot;FROZEN&quot;
+&lt;RFREEZE ADD1&gt;                             ⇒ &quot;FROZEN&quot;
+&lt;TYPE &lt;ADR &lt;1 ,ADD1&gt;&gt;&gt;                     ⇒ FIX
+&lt;ADD1 41&gt;                                  ⇒ 42
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  On ITS, MDL ran as an inferior of DDT, and <code>rdb.mud</code> is
+a thin client of its superior: it <code>VALRET</code>s DDT command strings --
+<code>addr$B</code> for a breakpoint, <code>addr$0B</code> to clear it, <code>addr/SYM::</code> to define a
+label -- and inserts symbols pair by pair with <code>SYM-TO-DDT</code>.  pymdl plays
+the superior.  <code>ddt.py</code> owns the symbol table and the breakpoint set the
+emulator consults, parses exactly the command shapes <code>rdb.mud</code> emits, and
+serves the stop: a small examine, deposit, step and proceed loop over the
+live core, with addresses rendered through the symbols it has been taught.
+Its table starts as the era developer's did, with the release's full DDT
+symbol table -- globals and local labels, from MIT's own dumped image
+(<code>mdl/mudsav/ddt.syms55</code>) -- so interpreter locations read as <code>FINIS</code>,
+<code>MPOPJ</code>, <code>STACKF+3</code> from the first stop.</p>
+<p><strong>Measured</strong> (<code>tests/test_rdb.py</code>), on a <code>TOY</code> assembled with a symbol
+table (<code>ASSEMBLE ... T</code>): <code>&lt;RBREAK TOY&gt;</code> answers <code>&quot;BROKEN&quot;</code> and sets one
+breakpoint at <code>TOY</code>'s address, which the symbols <code>TOY</code> and its first label
+<code>START</code> both name and <code>LAST</code> names two words on; running <code>&lt;TOY&gt;</code> then
+stops with <code>$B  TOY&gt;&gt;</code>, <code>TOY/</code> examines <code>205040000001</code> (<code>MOVSI A,TFIX</code>),
+<code>^N</code> steps to <code>TOY+1/ 201100000052</code>, and <code>$P</code> proceeds to the answer 42.
+<code>&lt;RUNBREAK TOY&gt;</code> answers <code>&quot;UNBROKEN&quot;</code> and the call runs straight through.
+A deposit at the stop patches the running machine code, which is what RDB
+exists for.  The <code>rdb.mud</code> in the tree is MIT's <code>mudbug/rdb.ur&amp;t39</code>; its
+own <code>TITLE</code> sections are the assembly of 7.1.7's box.</p>
+</blockquote>
+<h2 id="73-unassembling-binary-code">7.3. Unassembling Binary Code</h2>
+<p>Converting compiled or assembled binary code back into something resembling
+the original assembler source code is an operation that is performed
+primarily in one situation: tracking down a MDL compiler bug.  It is,
+however, almost invaluable in that situation.  The <code>PACKAGE</code> containing the
+unassembler is &quot;UNASSM&quot;.  The main entry is</p>
+<pre><code>&lt;UNASSEMBLE code:rsubr-or-group
+            output:channel-or-string
+            glue?:boolean&gt;
+</code></pre>
+<p>code is the object being unassembled.  It is either an <code>RSUBR</code> (not an
+<code>RSUBR-ENTRY</code>, note), or an <code>ATOM</code> whose <code>LVAL</code> is a group (as created by
+<code>GROUP-LOAD</code>).</p>
+<p>output is where to put the output.  If it is a <code>STRING</code>, then the output is
+put in a file with that name.  If output is a <code>CHANNEL</code>, then output is done
+on that <code>CHANNEL</code>.  The file is <code>&quot;code UNASSM&quot;</code> by default.</p>
+<p>glue? (by default <code>T</code>) tells whether there are glue bits for the code
+loaded.  If there are none, this argument should be given as a <code>FALSE</code>.</p>
+<p>The output produced by <code>UNASSEMBLE</code> is like the MDL compiler's assembler
+input, with the addition of comments which give code and stack offsets for
+stack slots referenced.  This information is useful in tracing exactly what
+is going on in the code, but it is not always accurate, since the compiler's
+stack model is sometimes too complex for the unassembler to understand.</p>
+<pre><code class="language-mdl">&lt;USE &quot;CODING&quot;&gt;
+&lt;FILE-ASSEMBLE &quot;add1.mud&quot; &quot;add1.nbin&quot; T&gt;   ⇒ (ADD1)
+&lt;USE &quot;UNASSM&quot;&gt;
+&lt;UNASSEMBLE ,ADD1 ,OUTCHAN &lt;&gt;&gt;             ⇒ T
+</code></pre>
+<p>which prints</p>
+<pre><code class="language-mdl-x">	&lt;TITLE ADD1&gt;
+
+	&lt;DECLARE (&quot;VALUE&quot; FIX FIX)&gt;
+	&lt;MOVE	B* (AB) 1&gt;
+	&lt;ADDI	B* 1 &gt;
+	&lt;MOVSI	A* &lt;TYPE-CODE FIX&gt;&gt;
+	&lt;JRST	|FINIS &gt;
+	&lt;(*50525*) *14200*&gt;
+	&lt;0&gt;
+	&lt;2&gt;
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The unassembler is MIT's <code>mudbug/unassm.ubtb25</code>, with
+its 512-entry instruction table, and three of the interpreter primitives
+it leans on are pymdl's.  <code>MUDOBJ</code> gives it the name of an interpreter
+address: the era's <code>MUDOBJ</code> (<code>muddle/mudhck.ubtb01</code>) was <code>ATOSQ</code>'s own
+internal entry, address in and <code>SQUOZE</code> word out or <code>FALSE</code>, and pymdl's
+answers from the release symbol table read backwards, so <code>JRST 703120</code>
+comes out as <code>FINIS</code>.  The unassembler <code>CHTYPE</code>s that word to <code>MUDREF</code>
+and prints it, and the <code>MUDREF</code> printer is the era's <code>OUTPUT-MUDREF</code>
+shape from the same file: a bar, the name decoded radix 40, a space --
+<code>|FINIS </code> -- which the <code>|</code> reader takes straight back to a <code>MUDREF</code>.  And
+a type code is named by indexing <code>&lt;ALLTYPES&gt;</code> by code, which is why that
+vector is in MDL 55's order (7.1.7's box).  The last three words of the
+listing are the assembler's global-symbol record for <code>ADD1</code>, printed as
+data.</p>
+<p><strong>Found along the way.</strong>  All three of those were wrong on 2026-09-10,
+and one small listing showed it.  <code>MUDOBJ</code> answered <code>FALSE</code> for every
+address, on the reasoning that pymdl has no core for an address to point
+into -- but the symbol table is not core -- and the printer compared its
+word against a table nothing filled, so every interpreter reference was a
+bare octal number; the <code>SQUOZE</code> package was a shell, so after <code>CODING</code>
+had moved the interpreter's <code>SQUOZE</code> onto <code>OP</code> the unassembler's <code>$TLOSE</code>
+was never set and any type word stopped it; and <code>ALLTYPES</code> named <code>FIX</code>'s
+code <code>FLOAT</code>.  The listing above is the corrected one, and
+<code>tests/test_assembler_listener.py</code> keeps it so.</p>
+</blockquote>
+<p><code>tools/era_oracle.py show CASE</code> is the same idea across two machines: MDL
+55's words for an oracle case beside ours, disassembled and aligned, which
+is how a one-word difference in 34.8 is read.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

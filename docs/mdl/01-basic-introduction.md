@@ -68,7 +68,7 @@ clears the screen.
 
 Typing <kbd>^G</kbd> (<kbd>CTRL</kbd>+<kbd>G</kbd>) causes MDL to stop 
 whatever it is doing and act as if an error had occurred ([section 
-1.4](#14-errors-simple-considerations-1)). <kbd>^G</kbd> is generally 
+1.4](#14-errors--simple-considerations-1)). <kbd>^G</kbd> is generally 
 most useful for temporary interruptions to check the progress of a 
 computation. <kbd>^G</kbd> is "reversible" -- that is, it does not
 destroy any of the "state" of the computation it interrupts. To "undo" 

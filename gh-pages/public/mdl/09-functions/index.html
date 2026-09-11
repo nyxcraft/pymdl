@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 9. Functions | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 9. Functions</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 9. Functions</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#91-optional-1">9.1. &quot;OPTIONAL&quot; [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#92-tuples">9.2. TUPLEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#921-tuple-and-tuple-the-type-1">9.2.1. &quot;TUPLE&quot; and TUPLE (the TYPE) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#922-tuple-the-subr-and-ituple">9.2.2. TUPLE (the SUBR) and ITUPLE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#93-aux-1">9.3. &quot;AUX&quot; [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#94-quoted-arguments">9.4. QUOTEd arguments</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#95-args">9.5. &quot;ARGS&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#96-call">9.6. &quot;CALL&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#97-eval-and-bind">9.7. EVAL and &quot;BIND&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#971-local-values-versus-environments">9.7.1. Local Values versus ENVIRONMENTs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#98-activation-name-act-again-and-return-1">9.8. ACTIVATION, &quot;NAME&quot;, &quot;ACT&quot;, AGAIN, and RETURN [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#99-argument-list-summary">9.9. Argument List Summary</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#910-apply-1">9.10. APPLY [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#911-closure">9.11. CLOSURE</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-9-functions">Chapter 9. Functions</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 9. Functions</p>
+        </header>
+        <div class="prose">
+<p>This chapter could be named &quot;fun and games with argument <code>LIST</code>s&quot;. Its
+purpose is to explain the more complicated things which can be done
+with <code>FUNCTION</code>s, and this involves, basically, explaining all the
+various tokens which can appear in the argument <code>LIST</code> of a
+<code>FUNCTION</code>. Topics are covered in what is approximately an order of
+increasing complexity. This order has little to do with the order in
+which tokens can actually appear in an argument <code>LIST</code>, so what an
+argument <code>LIST</code> &quot;looks like&quot; overall gets rather lost in the shuffle.
+To alleviate this problem, section 9.9 is a summary of everything that
+can go into an argument <code>LIST</code>, in the correct order. If you find
+yourself getting lost, please refer to that summary.</p>
+<h2 id="91-optional-1">9.1. &quot;OPTIONAL&quot; [1]</h2>
+<p>MDL provides very convenient means for allowing optional arguments.
+The <code>STRING</code> <code>&quot;OPTIONAL&quot;</code> (or <code>&quot;OPT&quot;</code> -- they're totally equivalent)
+in the argument <code>LIST</code> allows the specification of optional arguments
+with values to be assigned by default. The syntax of the <code>&quot;OPTIONAL&quot;</code>
+part of the argument <code>LIST</code> is as follows:</p>
+<pre><code>&quot;OPTIONAL&quot; al-1 al-2 ... al-N
+</code></pre>
+<p>First, there is the <code>STRING</code> <code>&quot;OPTIONAL&quot;</code>. Then there is any number of
+either <code>ATOM</code>s or two-element <code>LIST</code>s, intermixed, one per optional
+argument. The first element of each two-element <code>LIST</code> must be an
+<code>ATOM</code>; this is the dummy variable. The second element is an arbitrary
+MDL expression. If there are required arguments, they must come before
+the <code>&quot;OPTIONAL&quot;</code>.</p>
+<p>When <code>EVAL</code> is binding the variables of a <code>FUNCTION</code> and sees
+<code>&quot;OPTIONAL&quot;</code>, the following happens:</p>
+<ul>
+<li>If an explicit argument was given in the position of an optional
+one, the explicit argument is bound to the corresponding dummy <code>ATOM</code>.</li>
+<li>If there is no explicit argument and the <code>ATOM</code> stands alone, that
+is, it is not the first element of a two-element <code>LIST</code>, that <code>ATOM</code>
+becomes &quot;bound&quot;, but no local value is assigned to it [see below]. A
+local value can be assigned to it by using <code>SET</code>.</li>
+<li>If there is no explicit argument and the <code>ATOM</code> is the first element
+of a two-element <code>LIST</code>, the MDL expression in the <code>LIST</code> with the
+<code>ATOM</code> is evaluated and bound to the <code>ATOM</code>.</li>
+</ul>
+<p>[Until an <code>ATOM</code> is assigned, any attempt to reference its <code>LVAL</code> will
+produce an error. The predicate <code>SUBR</code>s <code>BOUND?</code> and <code>ASSIGNED?</code> can
+be used to check for such situations. <code>BOUND?</code> returns <code>T</code> if its
+argument is currently bound via an argument <code>LIST</code> or has ever been
+<code>SET</code> while not bound via an argument <code>LIST</code>. The latter kind of
+binding is called &quot;top-level binding&quot;, because it is done outside all
+active argument-<code>LIST</code> binding. <code>ASSIGNED?</code> will return <code>#FALSE ()</code> if
+its argument is <strong>either</strong> unassigned <strong>or</strong> unbound. By the way,
+there are two predicates for global values similar to <code>BOUND?</code> and
+<code>ASSIGNED?</code>, namely <code>GBOUND?</code> and <code>GASSIGNED?</code>. Each returns <code>T</code> only
+if its argument, which (as in <code>BOUND?</code> and <code>ASSIGNED?</code>) must be an
+<code>ATOM</code>, has a global value &quot;slot&quot; (chapter 22) or a global value,
+respectively.]</p>
+<p>Example:</p>
+<pre><code>&lt;DEFINE INC1 (A &quot;OPTIONAL&quot; (N 1)) &lt;SET .A &lt;+ ..A .N&gt;&gt;&gt;$
+INC1
+&lt;SET B 0&gt;$
+0
+&lt;INC1 B&gt;$
+1
+&lt;INC1 B 5&gt;$
+0
+</code></pre>
+<p>Here we defined another (not quite working) increment <code>FUNCTION</code>. It
+now takes an optional argument specifying how much to increment the
+<code>ATOM</code> it is given. If not given, the increment is <code>1</code>. Now, <code>1</code> is a
+pretty simple MDL expression: there is no reason why the optional
+argument cannot be complicated -- for example, a call to a <code>FUNCTION</code>
+which reads a file on an I/O device.</p>
+<h2 id="92-tuples">9.2. TUPLEs</h2>
+<h3 id="921-tuple-and-tuple-the-type-1">9.2.1. &quot;TUPLE&quot; and TUPLE (the TYPE) [1]</h3>
+<p>There are also times when you want to be able to have an arbitrary
+number of arguments. You can always do this by defining the <code>FUNCTION</code>
+as having a structure as its argument, with the arbitrary number of
+arguments as elements of the structure. This can, however, lead to
+inelegant-looking <code>FORM</code>s and extra garbage to be collected. The
+<code>STRING</code> <code>&quot;TUPLE&quot;</code> appearing in the argument <code>LIST</code> allows you to
+avoid that. It must follow explicit and optional dummy arguments (if
+there are any of either) and must be followed by an <code>ATOM</code>.</p>
+<p>The effect of <code>&quot;TUPLE&quot;</code> appearing in an argument <code>LIST</code> is the
+following: any arguments left in the <code>FORM</code>, after satisfying explicit
+and optional arguments, are <code>EVAL</code>ed and made sequential elements of
+an object of <code>TYPE</code> and <code>PRIMTYPE</code> <code>TUPLE</code>. The <code>TUPLE</code> is the bound
+to the <code>ATOM</code> following <code>&quot;TUPLE&quot;</code> in the argument <code>LIST</code>. If there
+were no arguments left by the time the <code>&quot;TUPLE&quot;</code> was reached, an empty
+<code>TUPLE</code> is bound to the <code>ATOM</code>.</p>
+<p>An object of <code>TYPE</code> <code>TUPLE</code> is exactly the same as a <code>VECTOR</code> except
+that a <code>TUPLE</code> is not held in garbage-collected storage. It is instead
+held with <code>ATOM</code> bindings in a control stack. This does not affect
+manipulation of the <code>TUPLE</code> within the function generating it or any
+function called within that one: it can be treated just like a
+<code>VECTOR</code>. Note, however, that a <code>TUPLE</code> ceases to exist when the
+function which generated it returns. Returning a <code>TUPLE</code> as a value is
+a good way to generate an error. (A copy of a <code>TUPLE</code> can easily be
+generated by segment-evaluating the <code>TUPLE</code> into something; that copy
+can be returned.) The predicate <code>LEGAL?</code> returns <code>#FALSE ()</code> if it is
+given a <code>TUPLE</code> generated by an <code>APPLICABLE</code> object which has already
+returned, and <code>T</code> if it is given a <code>TUPLE</code> which is still &quot;good&quot;.</p>
+<p>Example:</p>
+<pre><code>&lt;DEFINE NTHARG (N &quot;TUPLE&quot; T)
+                ;&quot;Get all but first argument into T.&quot;
+    &lt;COND (&lt;==? 1 .N&gt; 1)
+                ;&quot;If N is 1, return 1st arg, i.e., .N,
+                  i.e., 1.  Note that &lt;1? .N&gt; would be
+                  true even if .N were 1.0.&quot;
+          (&lt;L? &lt;LENGTH .T&gt; &lt;SET N &lt;- .N 1&gt;&gt;&gt;
+           #FALSE (&quot;DUMMY&quot;))
+                ;&quot;Check to see if there is an Nth arg,
+                  and make N a good index into T while
+                  you're at it.
+                  If there isn't an Nth arg, complain.&quot;
+          (ELSE &lt;NTH .T .N&gt;)&gt;&gt;
+</code></pre>
+<p><code>NTHARG</code>, above, takes any number of arguments. Its first argument
+must be of <code>TYPE</code> <code>FIX</code>. It returns <code>EVAL</code> of its Nth argument, if it
+has an Nth argument. If it doesn't, it returns <code>#FALSE (&quot;DUMMY&quot;)</code>.
+(The <code>ELSE</code> is not absolutely necessary in the last clause. If the Nth
+argument is a <code>FALSE</code>, the <code>COND</code> will return that <code>FALSE</code>.) Exercise
+for the reader: <code>NTHARG</code> will generate an error if its first argument
+is not <code>FIX</code>. Where and why? (How about <code>&lt;NTHARG 1.5 2 3&gt;</code>?) Fix it.</p>
+<h3 id="922-tuple-the-subr-and-ituple">9.2.2. TUPLE (the SUBR) and ITUPLE</h3>
+<p>These <code>SUBR</code>s are the same as <code>VECTOR</code> and <code>IVECTOR</code>, except that they
+build <code>TUPLE</code>s (that is, vectors on the control stack). They can be
+used only at top level in an <code>&quot;OPTIONAL&quot;</code> list or <code>&quot;AUX&quot;</code> list (see
+below). The clear advantage of <code>TUPLE</code> and <code>ITUPLE</code> (&quot;implicit tuple&quot;)
+is in storage-management efficiency. They produce no garbage, since
+they are flushed automatically upon function return.</p>
+<p>Examples:</p>
+<pre><code>&lt;DEFINE F (A B &quot;AUX&quot; (C &lt;ITUPLE 10 3&gt;)) ...&gt;
+</code></pre>
+<p>creates a 10-element <code>TUPLE</code> and <code>SET</code>s <code>C</code> to it.</p>
+<pre><code>&lt;DEFINE H (&quot;OPTIONAL&quot; (A &lt;ITUPLE 10 '&lt;I&gt;&gt;)
+                &quot;AUX&quot; (B &lt;TUPLE !.A 1 2 3&gt;))
+                ...&gt;
+</code></pre>
+<p>These are valid uses of <code>TUPLE</code> and <code>ITUPLE</code>. However, the following
+is <strong>not</strong> a valid use of <code>TUPLE</code>, because it is not called at top
+level of the <code>&quot;AUX&quot;</code>:</p>
+<pre><code>&lt;DEFINE NO (A B &quot;AUX&quot; (C &lt;REST &lt;TUPLE !.A&gt;&gt;)) ...&gt;
+</code></pre>
+<p>However, the desired effect could be achieved by</p>
+<pre><code>&lt;DEFINE OK (A B &quot;AUX&quot; (D &lt;TUPLE !.A&gt;) (C &lt;REST .D&gt;)) ...&gt;
+</code></pre>
+<h2 id="93-aux-1">9.3. &quot;AUX&quot; [1]</h2>
+<p><code>&quot;AUX&quot;</code> (or <code>&quot;EXTRA&quot;</code> -- they're totally equivalent) are <code>STRING</code>s
+which, placed in an argument <code>LIST</code>, serve to dynamically allocate
+temporary variables for the use of a Function.</p>
+<p><code>&quot;AUX&quot;</code> must appear in the argument <code>LIST</code> after any information about
+explicit arguments. It is followed by <code>ATOM</code>s or two-element <code>LIST</code>s
+as if it were <code>&quot;OPTIONAL&quot;</code>. <code>ATOM</code>s in the two-element <code>LIST</code>s are
+bound to <code>EVAL</code> of the second element in the <code>LIST</code>. Atoms not in such
+<code>LIST</code>s are initially <strong>unassigned</strong>: they are explicitly given &quot;no&quot;
+<code>LVAL</code>.</p>
+<p>All binding specified in an argument <code>LIST</code> is done sequentially from
+first to last, so initialization expressions for <code>&quot;AUX&quot;</code> (or
+<code>&quot;OPTIONAL&quot;</code>) can refer to objects which have just been bound. For
+example, this works:</p>
+<pre><code>&lt;DEFINE AUXEX (&quot;TUPLE&quot; T
+                 &quot;AUX&quot; (A &lt;LENGTH .T&gt;) (B &lt;* 2 .A&gt;))
+        ![.A .B]&gt;$
+AUXEX
+&lt;AUXEX 1 2 &quot;FOO&quot;&gt;$
+![3 6!]
+</code></pre>
+<h2 id="94-quoted-arguments">9.4. QUOTEd arguments</h2>
+<p>If an <code>ATOM</code> in an argument <code>LIST</code> which is to be bound to a required
+or optional argument is surrounded by a call to <code>QUOTE</code>, that <code>ATOM</code>
+is bound to the <strong>unevaluated</strong> argument. Example:</p>
+<pre><code>&lt;DEFINE Q2 (A 'B) (.A .B)&gt;$
+Q2
+&lt;Q2 &lt;+ 1 2&gt; &lt;+ 1 2&gt;&gt;$
+(3 &lt;+ 1 2&gt;)
+</code></pre>
+<p>It is not often appropriate for a function to take its arguments
+unevaluated, because such a practice makes it less modular and harder
+to maintain: it and the programs that call it tend to need to know
+more about each other, and a change in its argument structure would
+tend to require more changes in the programs that call it. And, since
+few functions, in practice, do take unevaluated arguments, users tend
+to assume that no functions do (except <code>FSUBR</code>s of course), and
+confusion inevitably results.</p>
+<h2 id="95-args">9.5. &quot;ARGS&quot;</h2>
+<p>The indicator <code>&quot;ARGS&quot;</code> can appear in an argument <code>LIST</code> with precisely
+the same syntax as <code>&quot;TUPLE&quot;</code>. However, <code>&quot;ARGS&quot;</code> causes the <code>ATOM</code>
+following it to be bound to a <code>LIST</code> of the remaining <strong>unevaluated</strong>
+arguments.</p>
+<p><code>&quot;ARGS&quot;</code> does not cause any copying to take place. It simply gives you</p>
+<pre><code>&lt;REST application:form fix&gt;
+</code></pre>
+<p>with an appropriate <em>fix</em>. The <code>TYPE</code> change to <code>LIST</code> is a result of
+the <code>REST</code>. Since the <code>LIST</code> shares all its elements with the original
+<code>FORM</code>, <code>PUT</code>s into the <code>LIST</code> will change the calling program,
+however dangerous that may be.</p>
+<p>Examples:</p>
+<pre><code>&lt;DEFINE QIT (N &quot;ARGS&quot; L) &lt;.N .L&gt;&gt;$
+QIT
+&lt;QIT 2 &lt;+ 3 4 &lt;LENGTH ,QALL&gt; FOO&gt;$
+&lt;LENGTH ,QALL&gt;
+
+&lt;DEFINE FUNCT1 (&quot;ARGS&quot; ARGL-AND-BODY)
+        &lt;CHTYPE .ARGL-AND-BODY FUNCTION&gt;&gt;$
+FUNCT1
+&lt;FUNCT1 (A B) &lt;+ .A .B&gt;&gt;$
+#FUNCTION ((A B) &lt;+ .A .B&gt;)
+</code></pre>
+<p>The last example is a perfectly valid equivalent of the <code>FSUBR</code>
+<code>FUNCTION</code>.</p>
+<h2 id="96-call">9.6. &quot;CALL&quot;</h2>
+<p>The indicator <code>&quot;CALL&quot;</code> is an ultimate <code>&quot;ARGS&quot;</code>. If it appears in an
+argument <code>LIST</code>, it must be followed by an <code>ATOM</code> and must be the only
+thing used to gather arguments. <code>&quot;CALL&quot;</code> causes the <code>ATOM</code> which
+follows it to become bound to the actual <code>FORM</code> that is being
+evaluated -- that is, you get the &quot;function call&quot; itself. Since
+<code>&quot;CALL&quot;</code> binds to the <code>FORM</code> itself, and not a copy, <code>PUT</code>s into that
+<code>FORM</code> will change the calling code.</p>
+<p><code>&quot;CALL&quot;</code> exists as a Catch-22 for argument manipulation. If you can't
+do it with <code>&quot;CALL&quot;</code>, it can't be done.</p>
+<h2 id="97-eval-and-bind">9.7. EVAL and &quot;BIND&quot;</h2>
+<p>Obtaining unevaluated arguments, for example, for <code>QUOTE</code> and
+<code>&quot;ARGS&quot;</code>, very often implies that you wish to evaluate them at some
+point. You can do this by explicitly calling <code>EVAL</code>, which is a
+<code>SUBR</code>. Example:</p>
+<pre><code>&lt;SET F '&lt;+ 1 2&gt;&gt;$
+&lt;+ 1 2&gt;
+&lt;EVAL .F&gt;$
+3
+</code></pre>
+<p><code>EVAL</code> can take a second argument, of <code>TYPE</code> <code>ENVIRONMENT</code> (or others,
+see section 20.8). An <code>ENVIRONMENT</code> consists basically of a state of
+<code>ATOM</code> bindings; it is the &quot;world&quot; mentioned in chapter 5. Now, since
+binding changes the <code>ENVIRONMENT</code>, if you wish to use <code>EVAL</code> within a
+<code>FUNCTION</code>, you probably want to get hold of the environment which
+existed <strong>before</strong> that <code>FUNCTION</code>'s binding took place. The indicator
+<code>&quot;BIND&quot;</code>, which must, if it is used, be the first thing in an argument
+<code>LIST</code>, provides this information. It binds the <code>ATOM</code> immediately
+following it to the <code>ENVIRONMENT</code> existing &quot;at call time&quot; -- that is,
+just before any binding is done for its <code>FUNCTION</code>. Example:</p>
+<pre><code>&lt;SET A 0&gt;$
+0
+&lt;DEFINE WRONG ('B &quot;AUX&quot; (A 1)) &lt;EVAL .B&gt;&gt;$
+WRONG
+&lt;WRONG .A&gt;
+1
+&lt;DEFINE RIGHT (&quot;BIND&quot; E 'B &quot;AUX&quot; (A 1)) &lt;EVAL .B .E&gt;&gt;$
+RIGHT
+&lt;RIGHT .A&gt;$
+0
+</code></pre>
+<h3 id="971-local-values-versus-environments">9.7.1. Local Values versus ENVIRONMENTs</h3>
+<p><code>SET</code>, <code>LVAL</code>, <code>VALUE</code>, <code>BOUND?</code>, <code>ASSIGNED?</code>, and <code>UNASSIGN</code> all take
+a final optional argument which has not previously been mentioned: an
+<code>ENVIRONMENT</code> (or other <code>TYPE</code>s, see section 20.8). If this argument
+is given, the <code>SET</code> or <code>LVAL</code> is done in the <code>ENVIRONMENT</code> specified.
+<code>LVAL</code> cannot be abbreviated by <code>.</code> (period) if it is given an
+explicit second argument.</p>
+<p>This feature is just what is needed to cure the <code>INC</code> bug mentioned in
+chapter 5. A &quot;correct&quot; <code>INC</code> can be defined as follows:</p>
+<pre><code>&lt;DEFINE INC (&quot;BIND&quot; OUTER ATM)
+        &lt;SET .ATM &lt;+ 1 &lt;LVAL .ATM .OUTER&gt;&gt; .OUTER&gt;&gt;
+</code></pre>
+<h2 id="98-activation-name-act-again-and-return-1">9.8. ACTIVATION, &quot;NAME&quot;, &quot;ACT&quot;, AGAIN, and RETURN [1]</h2>
+<p><code>EVAL</code>uation of a <code>FUNCTION</code>, after the argument <code>LIST</code> has been taken
+care of, normally consists of <code>EVAL</code>uating each of the objects in the
+body in the order given, and returning the value of the last thing
+<code>EVAL</code>ed. If you want to vary this sequence, you need to know, at
+least, where the <code>FUNCTION</code> begins. Actually, <code>EVAL</code> normally hasn't
+the foggiest idea of where its current <code>FUNCTION</code> began. &quot;Where'd I
+start&quot; information is bundled up with a <code>TYPE</code> called <code>ACTIVATION</code>. In
+&quot;normal&quot; <code>FUNCTION</code> <code>EVAL</code>uation, <code>ACTIVATION</code>s are not generated: one
+can be generated, and bound to an <code>ATOM</code>, in either of the two
+following ways:</p>
+<ol>
+<li>Put an <code>ATOM</code> immediately before the argument <code>LIST</code>. The
+<code>ACTIVATION</code> of the Function will be bound to that <code>ATOM</code>.</li>
+<li>As the last thing in the argument <code>LIST</code>, insert either of the
+<code>STRING</code>s <code>&quot;NAME&quot;</code> or <code>&quot;ACT&quot;</code> and follow it with an <code>ATOM</code>. The <code>ATOM</code>
+will be bound to the <code>ACTIVATION</code> of the Function.</li>
+</ol>
+<p>In this document &quot;Function&quot; (capitalized) will designate anything that
+can generate an <code>ACTIVATION</code>; besides <code>TYPE</code> <code>FUNCTION</code>, this class
+includes the <code>FSUBR</code>s <code>PROG</code>, <code>BIND</code>, and <code>REPEAT</code>, yet to be
+discussed.</p>
+<p>Each <code>ACTIVATION</code> refers explicitly to a particular evaluation of a
+Function. For example, if a recursive <code>FUNCTION</code> generates an
+<code>ACTIVATION</code>, a new <code>ACTIVATION</code> referring explicitly to each
+recursion step is generated on every recursion.</p>
+<p>Like <code>TUPLE</code>s, <code>ACTIVATION</code>s are held in a control stack. Unlike
+<code>TUPLE</code>s, there is <strong>no way</strong> to get a copy of an <code>ACTIVATION</code> which
+can usefully be returned as a value. (This is a consequence of the
+fact that <code>ACTIVATION</code>s refer to evaluations; when the evaluation is
+finished, the <code>ACTIVATION</code> no longer exists.) <code>ACTIVATION</code>s can be
+tested, like <code>TUPLE</code>s, by <code>LEGAL?</code> for legality. They are used by the
+<code>SUBR</code>s <code>AGAIN</code> and <code>RETURN</code>.</p>
+<p><code>AGAIN</code> can take one argument: an <code>ACTIVATION</code>. It means &quot;start doing
+this again&quot;, where &quot;this&quot; is specified by the <code>ACTIVATION</code>.
+Specifically, <code>AGAIN</code> causes <code>EVAL</code> to return to where it started
+working on the <strong>body</strong> of the Function in the evaluation specified by
+the <code>ACTIVATION</code>. The evaluation is not redone completely: in
+particular, no re-binding (of arguments, <code>&quot;AUX&quot;</code> variables, etc.) is
+done.</p>
+<p><code>RETURN</code> can take two arguments: an arbitrary expression and an
+<code>ACTIVATION</code>, in that order. It causes the Function evaluation whose
+<code>ACTIVATION</code> it is given to terminate and return <code>EVAL</code> of <code>RETURN</code>'s
+first argument. That is, <code>RETURN</code> means &quot;quit doing this and return
+that&quot;, where &quot;this&quot; is the <code>ACTIVATION</code> -- its second argument -- and
+&quot;that&quot; is the expression -- its first argument. Example:</p>
+<pre><code>&lt;DEFINE MY+ (&quot;TUPLE&quot; T &quot;AUX&quot; (M 0) &quot;NAME&quot; NM)
+        &lt;COND (&lt;EMPTY? .T&gt; &lt;RETURN .M .NM&gt;)&gt;
+        &lt;SET M &lt;+ .M &lt;1 .T&gt;&gt;&gt;
+        &lt;SET T &lt;REST .T&gt;&gt;
+        &lt;AGAIN .NM&gt;&gt;$
+MY+
+&lt;MY+ 1 3 &lt;LENGTH &quot;FOO&quot;&gt;&gt;$
+7
+&lt;MY+&gt;$
+0
+</code></pre>
+<p>Note: suppose an <code>ACTIVATION</code> of one Function (call it <code>F1</code>) is passed
+to another Function (call it <code>F2</code>) -- for example, via an application
+of <code>F2</code> within <code>F1</code> with <code>F1</code>'s <code>ACTIVATION</code> as an argument. If <code>F2</code>
+<code>RETURN</code>s to <code>F1</code>'s <code>ACTIVATION</code>, <code>F2</code> <strong>and</strong> <code>F1</code> terminate
+immediately, and <strong><code>F1</code></strong> returns the <code>RETURN</code>'s first argument. This
+technique is suitable for error exits. <code>AGAIN</code> can clearly pull a
+similar trick. In the following example, <code>F1</code> computes the sum of <code>F2</code>
+applied to each of its arguments; <code>F2</code> computes the product of the
+elements of its structured argument, but it aborts if it finds an
+element that is not a number.</p>
+<pre><code>&lt;DEFINE F1 ACT (&quot;TUPLE&quot; T &quot;AUX&quot; (T1 .T))
+        &lt;COND (&lt;NOT &lt;EMPTY? .T1&gt;&gt;
+               &lt;PUT .T1 1 &lt;F2 &lt;1 .T1&gt; .ACT&gt;&gt;
+               &lt;SET T1 &lt;REST .T1&gt;&gt;
+               &lt;AGAIN .ACT&gt;)
+              (ELSE &lt;+ !.T&gt;)&gt;&gt;$
+F1
+&lt;DEFINE F2 (S A &quot;AUX&quot; (S1 .S))
+        &lt;REPEAT MY-ACT ((PRD 1))
+           &lt;COND (&lt;NOT &lt;EMPTY? .S1&gt;&gt;
+                  &lt;COND (&lt;NOT &lt;TYPE? 1 .S1&gt; FIX FLOAT&gt;&gt;
+                         &lt;RETURN #FALSE (&quot;NON-NUMBER&quot;) .A&gt;)
+                        (ELSE &lt;SET PRD &lt;* .PRD &lt;1 .S1&gt;&gt;&gt;)&gt;
+                  &lt;SET S1 &lt;REST .S1&gt;&gt;)
+                 (ELSE &lt;RETURN .PRD&gt;)&gt;&gt;&gt;$
+F2
+
+&lt;F1 '(1 2) '(3 4)&gt;$
+14
+&lt;F1 '(T 2) '(3 4)&gt;$
+#FALSE (&quot;NON-NUMBER&quot;)
+</code></pre>
+<h2 id="99-argument-list-summary">9.9. Argument List Summary</h2>
+<p>The following is a listing of all the various tokens which can appear
+in the argument <code>LIST</code> of a <code>FUNCTION</code>, in the order in which they can
+occur. Short descriptions of their effects are included. <strong>All</strong> of
+them are <strong>optional</strong> -- that is, any of them (in any position) can be
+left out or included -- but the order in which they appear <strong>must</strong> be
+that of this list. &quot;<code>QUOTE</code>d <code>ATOM</code>&quot;, &quot;matching object&quot;, and &quot;2-list&quot;
+are defined below.</p>
+<p>(1) <code>&quot;BIND&quot;</code></p>
+<p>must be followed by an <code>ATOM</code>. It binds that <code>ATOM</code> to the
+<code>ENVIRONMENT</code> which existed when the <code>FUNCTION</code> was applied.</p>
+<p>(2) <code>ATOM</code>s and <code>QUOTE</code>d <code>ATOM</code>s (any number)</p>
+<p>are required arguments. <code>QUOTE</code>d <code>ATOM</code>s are bound to the matching
+object. <code>ATOM</code>s are bound to <code>EVAL</code> of the matching object in the
+<code>ENVIRONMENT</code> existing when the <code>FUNCTION</code> was applied.</p>
+<p>(3) <code>&quot;OPTIONAL&quot;</code> or <code>&quot;OPT&quot;</code> (they're equivalent)</p>
+<p>is followed by any number of <code>ATOM</code>s, <code>QUOTE</code>d <code>ATOM</code>s, or 2-lists.
+These are optional arguments. If a matching object exists, an <code>ATOM</code>
+-- either standing alone or the first element of a 2-list -- is bound
+to <code>EVAL</code> of the object, performed in the <code>ENVIRONMENT</code> existing when
+the <code>FUNCTION</code> was applied. A <code>QUOTE</code>d <code>ATOM</code> -- alone or in a 2-list
+-- is bound to the matching object itself. If no such object exists,
+<code>ATOM</code>s and <code>QUOTE</code>d <code>ATOM</code>s are left unbound, and the first element
+of each 2-list is bound to <code>EVAL</code> of the corresponding second element.
+(This <code>EVAL</code> is done in the new <code>ENVIRONMENT</code> of the Function as it is
+being constructed.)</p>
+<p>(4) <code>&quot;ARGS&quot;</code> (and <strong>not</strong> <code>&quot;TUPLE&quot;</code>)</p>
+<p>must be followed by an <code>ATOM</code>. The <code>ATOM</code> is bound to a <code>LIST</code> of
+<strong>all</strong> the remaining arguments, <strong>unevaluated</strong>. (If there are no
+more arguments, the <code>LIST</code> is empty.) This <code>LIST</code> is actually a <code>REST</code>
+of the <code>FORM</code> applying the <code>FUNCTION</code>. If <code>&quot;ARGS&quot;</code> appears in the
+argument <code>LIST</code>, <code>&quot;TUPLE&quot;</code> should not appear.</p>
+<p>(4) <code>&quot;TUPLE&quot;</code> (and <strong>not</strong> <code>&quot;ARGS&quot;</code>)</p>
+<p>must be followed by an <code>ATOM</code>. The <code>ATOM</code> is bound to a <code>TUPLE</code>
+(&quot;<code>VECTOR</code> on the control stack&quot;) of all the remaining arguments,
+<strong>evaluated</strong> in the environment existing when the <code>FUNCTION</code> was
+applied. (If no arguments remain, the <code>TUPLE</code> is empty.) If <code>&quot;TUPLE&quot;</code>
+appears in the argument <code>LIST</code>, <code>&quot;ARGS&quot;</code> should not appear.</p>
+<p>(5) <code>&quot;AUX&quot;</code> or <code>&quot;EXTRA&quot;</code> (they're equivalent)</p>
+<p>is followed by any number of <code>ATOM</code>s or 2-lists. These are auxiliary
+variables, bound away from the previous environment for the use of
+this Function. <code>ATOM</code>s are bound in the <code>ENVIRONMENT</code> of the Function,
+but they are unassigned; the first element of each 2-list is both
+bound and assigned to <code>EVAL</code> of the corresponding second element.
+(This <code>EVAL</code> is done in the new <code>ENVIRONMENT</code> of the Function as it is
+being constructed.)</p>
+<p>(6) <code>&quot;NAME&quot;</code> or <code>&quot;ACT&quot;</code> (they're equivalent)</p>
+<p>must be followed by an <code>ATOM</code>. The <code>ATOM</code> is bound to the <code>ACTIVATION</code>
+of the current evaluation of the Function.</p>
+<p><strong>ALSO</strong> -- in place of sections (2) (3) <strong>and</strong> (4), you can have</p>
+<p>(2-3-4) <code>&quot;CALL&quot;</code></p>
+<p>which must be followed by an <code>ATOM</code>. The <code>ATOM</code> is bound to the <code>FORM</code>
+which caused application of this <code>FUNCTION</code>.</p>
+<p>The special terms used above mean this:</p>
+<p>&quot;<code>QUOTE</code>d <code>ATOM</code>&quot; -- a two-element <code>FORM</code> whose first element is the
+<code>ATOM</code> <code>QUOTE</code>, and whose second element is any <code>ATOM</code>. (Can be typed
+-- and will be <code>PRINT</code>ed -- as <code>'atom</code>.)</p>
+<p>&quot;Matching object&quot; -- that element of a <code>FORM</code> whose position in the
+<code>FORM</code> matches the position of a required or optional argument in an
+argument <code>LIST</code>.</p>
+<p>&quot;2-list&quot; -- a two-element <code>LIST</code> whose first element is an <code>ATOM</code> (or
+<code>QUOTE</code>d <code>ATOM</code>: see below) and whose second element can be anything
+but a <code>SEGMENT</code>. <code>EVAL</code> of the second element is assigned to a new
+binding of the first element (the <code>ATOM</code>) as the &quot;value by default&quot; in
+<code>&quot;OPTIONAL&quot;</code> or the &quot;initial value&quot; in <code>&quot;AUX&quot;</code>. In the case of
+<code>&quot;OPTIONAL&quot;</code>, the first element of a 2-list can be a <code>QUOTE</code>d <code>ATOM</code>;
+in this case, an argument which is supplied is not <code>EVAL</code>ed, but if it
+is not supplied the second element of the <code>LIST</code> <strong>is</strong> <code>EVAL</code>ed and
+assigned to the <code>ATOM</code>.</p>
+<h2 id="910-apply-1">9.10. APPLY [1]</h2>
+<p>Occasionally there is a valid reason for the first element of a <code>FORM</code>
+not to be an <code>ATOM</code>. For example, the object to be applied to
+arguments may be chosen at run time, or it may depend on the arguments
+in some way. While <code>EVAL</code> is perfectly happy in this case to
+<code>EVAL</code>uate the first element and go on from there, the compiler
+(Lebling, 1979) can generate more efficient code if it knows whether
+the result of the evaluation will (1) always be of <code>TYPE</code> <code>FIX</code>, (2)
+always be an applicable non-<code>FIX</code> object that evaluates all its
+arguments, or (3) neither. The easiest way to tell the compiler if (1)
+or (2) is true is to use the <code>ATOM</code> <code>NTH</code> (section 7.1.2) or <code>PUT</code>
+(section 7.1.4) in case (1) or <code>APPLY</code> in case (2) as the first
+element of the <code>FORM</code>. (Note: case (1) can compile into in-line code,
+but case (2) compiles into a fully mediated call into the
+interpreter.)</p>
+<pre><code>&lt;APPLY object arg-1 ... arg-N&gt;
+</code></pre>
+<p>evaluates <em>object</em> and all the <em>arg-i</em>'s and then applies the former
+to all the latter. An error occurs if <em>object</em> evaluates to something
+not applicable, or to an <code>FSUBR</code>, or to a <code>FUNCTION</code> (or user
+Subroutine -- chapter 19) with <code>&quot;ARGS&quot;</code> or <code>&quot;CALL&quot;</code> or <code>QUOTE</code>d
+arguments.</p>
+<p>Example:</p>
+<pre><code>&lt;APPLY &lt;NTH .ANALYZERS
+            &lt;LENGTH &lt;MEMQ &lt;TYPE .ARG&gt; .ARGTYPES&gt;&gt;&gt;
+       .ARG&gt;
+</code></pre>
+<p>calls a function to analyze <code>.ARG</code>. Which function is called depends
+on the <code>TYPE</code> of the argument; this represents the idea of a dispatch
+table.</p>
+<h2 id="911-closure">9.11. CLOSURE</h2>
+<pre><code>&lt;CLOSURE function a1 ... aN&gt;
+</code></pre>
+<p>where <em>function</em> is a <code>FUNCTION</code>, and <em>a1</em> through <em>aN</em> are any number
+of <code>ATOM</code>s, returns an object of <code>TYPE</code> <code>CLOSURE</code>. This can be applied
+like any other function, but, whenever it is applied, the <code>ATOM</code>s
+given in the call to <code>CLOSURE</code> are <strong>first</strong> bound to the <code>VALUE</code>s
+they had when the <code>CLOSURE</code> was generated, then the <em>function</em> is
+applied as normal. This is a &quot;poor man's <code>funarg</code>&quot;.</p>
+<p>A <code>CLOSURE</code> is useful when a <code>FUNCTION</code> must have state information
+remembered between calls to it, especially in these two cases: when
+the <code>LVAL</code>s of external state <code>ATOM</code>s might be compromised by other
+programs, or when more than one distinct sequence of calls are active
+concurrently. Example of the latter: each object of a structured
+<code>NEWTYPE</code> might have an associated <code>CLOSURE</code> that coughs up one
+element at a time, with a value in the <code>CLOSURE</code> that is a structure
+containing all the relevant information.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>37. Asking the era | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">37. Asking the era</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">37. Asking the era</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#371-what-the-era-is-here">37.1 What &quot;the era&quot; is, here</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#372-three-instruments">37.2 Three instruments</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#373-three-ways-to-measure-nothing">37.3 Three ways to measure nothing</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#374-from-a-measurement-to-a-line-in-this-book">37.4 From a measurement to a line in this book</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#375-what-cannot-be-asked">37.5 What cannot be asked</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#376-running-it-yourself">37.6 Running it yourself</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="37-asking-the-era">37. Asking the era</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">37. Asking the era</p>
+        </header>
+        <div class="prose">
+<p><em>Source: <code>tools/era_session.py</code>, <code>tools/era_oracle.py</code>, <code>tests/test_mdl55_oracle.py</code>,
+<code>tests/era_battery/</code> (its README and the five generators),
+<code>tools/mdl55_errhandler.py</code>, <code>tools/mdl55_errors.py</code>, <code>tools/era_saves.py</code>,
+<code>tools/book_harvest.py</code>; the <strong>Measured</strong> and <strong>Found along the way</strong> boxes
+throughout this book.  No era manual has a chapter like this, because on the
+era the machine was in the next room.</em></p>
+<p>The two manuals are the best description of MDL that exists, and they are
+not enough.  They are silent where their authors saw no question (what
+<code>&lt;1 &lt;ALLTYPES&gt;&gt;</code> is), they describe a revision that is not quite the one on
+the tapes (<code>COMPILE</code>'s second argument, 34's 5.1.1), and here and there they
+are wrong about the machine they describe (the struck lines in Part II).  The
+implementation those manuals describe still runs.  This chapter is how pymdl
+asks it, what the instruments are, how a measurement becomes a test and then
+a line in this book, and the ways an instrument can report an answer while
+having measured nothing, each of which happened here at least once.</p>
+<p>The rule the whole project works under is one sentence: ask the 55, do not
+reason.  A claim about MDL in this book is measured or it is marked as the
+manual's.</p>
+<h2 id="371-what-the-era-is-here">37.1 What &quot;the era&quot; is, here</h2>
+<p><strong>MDL 55.</strong>  MIT's interpreter, release 55, is the ITS <code>TS MUDDLE</code> on the
+August 1981 tape (<code>7005458/mudsav/ts.mud55</code>), and it boots under <code>pdp10-apsim</code>,
+a PDP-10 and ITS simulation from the <code>pdp10-xdev</code> toolchain outside this
+repository (<code>PYMDL_APSIM</code>).  It runs on a <em>writable</em> copy of an ITS root,
+because MDL writes into its disk -- <code>RESTORE</code>, <code>PRINTB</code>, <code>GC-DUMP</code> -- and the
+copy is of the 1983 tape <code>9006255</code>, 37 megabytes, kept under
+<code>~/scratch/pymdl/era-root</code> (<code>PYMDL_ERA_ROOT</code>) and not under <code>/tmp</code>, which was
+reset without warning and took the root with it in the middle of a session.
+The same directory holds the saved compiler images <code>ecomp.55save</code>,
+<code>pcomp.55save</code> and <code>npcomp.55save</code>, which a session can <code>RESTORE</code> to become
+the compiler of chapter 34.</p>
+<pre><code>cp -r ~/mdl-1971-1987/mdl/9006255 ~/scratch/pymdl/era-root
+chmod -R u+w ~/scratch/pymdl/era-root
+</code></pre>
+<p><strong>MDL 55 from source.</strong>  A second MDL 55, assembled from MIT's own sources by
+the user in a provenance-controlled tree (<code>~/mdl/src/mdl55</code>, <code>PYMDL_MDL55</code>),
+is what <code>tests/test_mdl55_oracle.py</code> asks.  Its driver, <code>ask.py</code>, lives with
+that tree and has moved twice; the test walks up from the tree to find it
+rather than encode a path that rots.</p>
+<p><strong>The simulator is not the oracle.</strong>  apsim is itself an unverified program
+where MDL's behaviour depends on the operating system, and 36.5 has the case
+that cost three sessions: its terminal calls are stubs.  An answer that
+depends on ITS is confirmed against the ITS and MDL sources in the archive
+before anything is changed to match it.</p>
+<h2 id="372-three-instruments">37.2 Three instruments</h2>
+<p>They do not overlap, and each is shaped by what it can and cannot see.</p>
+<p><strong>Values, in batch.</strong>  <code>tests/test_mdl55_oracle.py</code> writes a list of
+expressions into <code>MUDSYS;MUDDLE INIT</code>, boots MDL 55 with no terminal, and
+reads back what each printed; pymdl is asked the same expressions and the two
+must never disagree.  About 122 expressions in under a second, part of the
+quick gate, and usable by hand for one:</p>
+<pre><code>PYTHONPATH=src python3 tests/test_mdl55_oracle.py -e '&lt;FIX -3.7&gt;'
+</code></pre>
+<p>It never compares the wording of an error, and it cannot ask anything
+stateful, because the driver it uses abandons the rest of the file on an
+error and starts a fresh interpreter (37.4).  It skips, and says which piece
+is missing, when apsim or the tree is not there; it used to be run by hand,
+which is how it rotted three ways at once without anything noticing.</p>
+<p><strong>Banners, one boot per form.</strong>  <code>tests/era_battery/</code> is one instrument in
+four parts.  Five generators write forms -- 720 unique -- of five kinds:
+illegal calls at the documented arity (259), legal calls and what the 55
+answers (134), two mechanisms meeting (112, the cases the other two are
+blind to by construction), one argument too many from a legal baseline
+(66), and the same without a baseline (151), using the finding that the 55
+checks the argument <em>count</em> before the <em>types</em>, so a row of zeros one past
+the documented maximum asks the arity question by itself.  The sweep boots
+the era interpreter per form, about six seconds each, so the whole battery
+is over an hour; the post-processors print a table and emit entries for
+<code>subrs/argcheck.py</code> with the error atom taken <em>from the oracle</em>, because
+adding an argument check by hand means guessing which atom the 55 names, and
+this project was wrong about that often enough to build a machine to stop.
+This is the only instrument that can see that the 55 says
+<code>FIRST-ARG-WRONG-TYPE</code> where pymdl said <code>ARG-WRONG-TYPE</code>.  A battery row is a
+lead, not a finding: some of what it flags is the era's own quirk, and four
+rounds were spent learning that.</p>
+<p><strong>A session, form by form.</strong>  <code>tools/era_session.py</code> is the era terminal:
+boot the ITS image, wait for the listener, perhaps <code>RESTORE</code> a compiler, then
+type forms and read each answer back, in one interpreter that keeps its
+state.  Four tools carried their own copy of that driver until it was made
+the one copy; <code>era_oracle</code>'s <code>collect</code> (34.8), <code>era_saves</code> (the same case
+compiled with every archived compiler image, to tell an engine property from
+a revision property), <code>mdl55_errhandler</code> (the error handler's <em>behaviour</em>:
+which level you land at, whether a nested error stacks, what a bare <code>ERRET</code>
+does), and the one-off probes that measured <code>FLOAD</code>'s <code>INCHAN</code> (chapter 2),
+<code>REMOVE</code>'s new atom (chapter 18) and, today, <code>ALLTYPES</code> (chapter 35) all run
+through it.</p>
+<pre><code class="language-mdl-x">$ PYTHONPATH=src python tools/era_session.py --save ECOMP '&lt;1 &lt;ALLTYPES&gt;&gt;' '&lt;CHTYPE &lt;TYPE-C LOSE&gt; FIX&gt;'
+  &lt;1 &lt;ALLTYPES&gt;&gt;                               -&gt; LOSE
+  &lt;CHTYPE &lt;TYPE-C LOSE&gt; FIX&gt;                   -&gt; 0
+</code></pre>
+<blockquote>
+<p><strong>Found along the way, driving the terminal.</strong>  Each fact below cost a
+wrong measurement first.  MDL 55 activates a form on ESC, not newline: a
+newline-fed session sits at <code>LISTENING-AT-LEVEL 1</code> having read nothing,
+which a harness once reported as &quot;the era evaluated nothing&quot;.  Every form
+is followed by a second form that <code>PRINC</code>s a unique marker, built as
+<code>&lt;STRING &quot;@@K&quot; &quot;n@@&quot;&gt;</code> so its text never appears in an echoed input line,
+and the answer is everything up to the marker.  <code>&lt;RESTORE&gt;</code> flushes
+read-ahead console input, so its marker would be eaten; the driver waits
+for the compiler's own <code>NOW READY</code> instead.  <code>&lt;RUNTIMER 30000&gt;</code> goes first,
+because the default is &quot;about 8 cpu minutes&quot; and a corpus run is longer.
+A second <code>DEFINE</code> of a name errors unless <code>&lt;SET REDEFINE T&gt;</code>.  An error
+drops the listener to <code>LISTENING-AT-LEVEL 2</code> and every later answer is
+suspect, so the level is checked after each form and unwound with
+<code>&lt;ERRET&gt;</code>.  Long values come back folded at 80 columns unless the init
+file widens the channel, <code>&lt;PUT ,OUTCHAN 13 10000&gt;</code>.  And apsim simply goes
+away partway through a large corpus -- at case 216 of 369, once -- so the
+collector restarts a session on what is left, which is why a 369-case run
+still completes in under a minute.</p>
+</blockquote>
+<h2 id="373-three-ways-to-measure-nothing">37.3 Three ways to measure nothing</h2>
+<p>An instrument that can report agreement without having looked is worse than
+no instrument, and this project has built several.  They are kept in the
+record because the shape recurs.</p>
+<ul>
+<li><strong>Fresh interpreters that look like one.</strong>  Asked through the batch driver,
+<code>&lt;+ 1 FOO&gt;</code> <code>&lt;+ 2 BAR&gt;</code> <code>&lt;+ 3 BAZ&gt;</code> answers <code>LEVEL 2</code> three times, which
+reads exactly like &quot;MDL 55 never stacks levels&quot; and is three fresh
+interpreters each erring once.  Two versions of the error-handler
+comparison were built on that reading and measured nothing; the second
+found eleven differences that were all the oracle restarting.  The third
+feeds forms to the terminal, ESC-terminated, in one session, and found
+that levels are counted per process and the banner names the process.</li>
+<li><strong>A comparison of one field.</strong>  The first apsim instruction differential
+(36.1) reported &quot;354 opcodes swept, 0 differing&quot;.  Its key normaliser
+matched <code>'ac '</code> where the parser produced <code>'ac0'</code>, so every case compared
+the program counter alone.  It now refuses to run unless at least
+seventeen fields compare.</li>
+<li><strong>A configuration that could not run.</strong>  <code>EC_RAW=1</code> was read only inside a
+function the driver never called, so the authentic path passed its
+fourteen samples for weeks while running the default build under another
+name (34.7.3).  The gate now demands evidence that the staging happened,
+not only the score; and a configuration whose sources are absent <em>skips</em>
+and says so, because a skip is a statement that something could not run,
+not that it would pass.</li>
+<li><strong>A stub that looked like a fact.</strong>  apsim's <code>TTYGET</code> returns zeros, which
+happen to describe a particular terminal, and three sessions reasoned
+about a case-folding difference from them before the cause turned up in
+apsim's own input path (36.5).</li>
+</ul>
+<p>The countermeasures are ordinary and are used: controls that must fail
+(<code>era_refusals</code> aborts unless <code>ADD1</code> compiles the same and <code>DIVG</code> compiles
+<em>differently</em>, 34.11), mutation testing of a probe before believing its
+verdict (the error-handler probes were mutation-tested twice), asserting the
+<em>answer</em> of a compiled case and not only its word count (34.8), and naming
+the machine a floating-point result was measured on, because a KS10 and a
+KL10 answer differently (36.1).</p>
+<h2 id="374-from-a-measurement-to-a-line-in-this-book">37.4 From a measurement to a line in this book</h2>
+<p>The chain has four links and every <strong>Measured</strong> box in this book has walked
+them.</p>
+<ol>
+<li><strong>Ask.</strong>  A question the manual does not answer, or a divergence a test
+or a program surfaced, is put to MDL 55 as forms, through whichever
+instrument fits: a value in batch, a banner, a stateful session.  The
+35th chapter's <code>ALLTYPES</code> question was one form and one answer.</li>
+<li><strong>Pin.</strong>  The answer becomes a test in <code>tests/</code>, with the date and the
+image it was measured on, so the engine cannot drift from it silently.
+Many tests' docstrings begin with the measurement; the harvest (below)
+reads them.</li>
+<li><strong>Change, and record.</strong>  The engine is made to agree.  Where the change is
+to an era <em>source</em> pymdl carries -- a bug in the compiler's own MDL -- the
+fix goes into the vendored file and its diff into <code>compil/CHANGES.md</code>
+(34.10), and any oracle row it moves is marked as differing by design.
+Where the answer is an era program's own property rather than the
+interpreter's (the <code>CELEST</code> declaration of chapter 2), it is documented
+and left.</li>
+<li><strong>Write.</strong>  The box says what was measured, when, on which image, and
+what pymdl does about it.  A box begins <strong>Measured</strong> when it pins a fact
+the manual states or implies, <strong>Found along the way</strong> when the manual is
+silent and the fact was discovered doing something else, <strong>pymdl's own</strong>
+when there was no era behaviour to measure.  Appendix E gathers them.</li>
+</ol>
+<p><code>tools/book_harvest.py</code> exists so step 4 is selection rather than
+rediscovery: it collects every &quot;MDL 55, measured&quot; comment in the source,
+every test docstring that states a measurement, the tools' docstrings, the
+<code>CHANGES.md</code> sections and the commits that record a measurement into one
+working file (<code>docs/pymdl/harvest.md</code>), each tagged with a first guess at the
+chapter it belongs to.</p>
+<h2 id="375-what-cannot-be-asked">37.5 What cannot be asked</h2>
+<ul>
+<li><strong>The Tenex personality.</strong>  MDL 105's manual describes it (chapter 3), and
+a TOPS-20 MDL 104 exists outside this repository, but no harness here
+drives it; the Tenex behaviours in this book are the manual's, and are
+marked so.</li>
+<li><strong>What the image does not have.</strong>  A bare MDL 55 has no <code>DSKDATE</code> -- 76 of
+pymdl's 426 default globals are absent from it, of which only four are
+ever probed for by era code -- and no <code>ACTIVATE-CHARS</code>; a question about
+those is a question about the library or the game, not the interpreter.</li>
+<li><strong>The operating system.</strong>  Where the answer depends on ITS, apsim's answer
+is checked against the ITS and MDL sources before it counts (37.1).</li>
+<li><strong>Time.</strong>  A full oracle collection, a full self-host tree run and a full
+tape diff are hours each and disturb the machine they run on; they are run
+when someone decides to, and the checked-in answers (<code>tools/era_oracle.tsv</code>,
+the numbers in <code>tools/era_selfhost.py</code>) carry their dates so a reader knows
+what they were measured against.  A targeted case -- <code>python tools/era_oracle.py collect W1 ZO</code> -- is cheap and is the normal way.</li>
+</ul>
+<h2 id="376-running-it-yourself">37.6 Running it yourself</h2>
+<table>
+<thead>
+<tr>
+<th>piece</th>
+<th>where</th>
+<th>knob</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the tape archive</td>
+<td><code>~/mdl-1971-1987/mdl</code></td>
+<td><code>PYMDL_ERA_CORPUS</code></td>
+</tr>
+<tr>
+<td>the second archive (TOPS-20 compiler sources, <code>pcomp.load.13</code>)</td>
+<td><code>~/muddle/&lt;mdl.comp&gt;</code></td>
+<td><code>PYMDL_ERA_MUDDLE</code></td>
+</tr>
+<tr>
+<td>apsim</td>
+<td><code>~/pdp10-xdev/bin/pdp10-apsim</code></td>
+<td><code>PYMDL_APSIM</code></td>
+</tr>
+<tr>
+<td>a writable ITS root with <code>mudsav/ts.mud55</code> and the <code>.55save</code> images</td>
+<td><code>~/scratch/pymdl/era-root</code></td>
+<td><code>PYMDL_ERA_ROOT</code></td>
+</tr>
+<tr>
+<td>MDL 55 built from source, with <code>ask.py</code></td>
+<td><code>~/mdl/src/mdl55</code></td>
+<td><code>PYMDL_MDL55</code></td>
+</tr>
+</tbody>
+</table>
+<p>Every test that needs one of these skips without it and names what is
+missing.  The tools that ask the era are listed in <code>tools/README.md</code>; the
+one to start with is <code>era_session.py</code>, and the one question to ask first is
+the one you were about to reason about.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,102 @@
+{
+  "site_name": "pymdl",
+  "site_tagline": "MDL (Muddle), MIT's Lisp-family language of 1970-1987, in Python.",
+  "site_description": "An implementation of MDL in Python: the language of the two manuals, the debugging tools and the library system that grew up around it, and, running interpreted inside it, the compiler and the assembler MIT wrote in MDL for MDL. A superset of ITS release 55 and Tenex release 105.",
+  "github_href": "https://github.com/nyxcraft/pymdl",
+  "blob_ref": "master",
+  "copyright": "Nicholas J. Kisseberth",
+  "license_line": ".",
+  "attribution": [
+    "Software architecture, design and engineering by Nicholas J. Kisseberth."
+  ],
+  "home": {
+    "title": "MDL, in Python",
+    "subtitle": "The language of <em>The MDL Programming Language</em> and <em>The MDL Programming Environment</em>, running today",
+    "primary_label": "Read the book",
+    "secondary_label": "The 1979 manual",
+    "docs_heading": "One book written around the implementation, and the two era manuals it reproduces.",
+    "features": [
+      {
+        "title": "The language of the manuals",
+        "body": "Both era manuals are vendored here and reproduced in the book: <em>The MDL Programming Language</em> (Galley &amp; Pfister, 1979) and <em>The MDL Programming Environment</em> (Lebling, 1980). pymdl is a superset of ITS release 55 and Tenex release 105, and boots as 55. Where the manuals are silent, MDL 55 itself is asked under a simulator and the answer becomes a test."
+      },
+      {
+        "title": "The era's own tools, running",
+        "body": "MIT's MDL is carried byte for byte with its provenance: the MUDBUG debugging tools, the library system, and the compiler and assembler MIT wrote in MDL for MDL. They are not reimplemented &mdash; they are loaded and run. The compiler compiles every function of its own source, of the library's, and of the debugging tools'."
+      },
+      {
+        "title": "A PDP-10 when the era needs one",
+        "body": "Era RSUBRs are real PDP-10 machine code, so pymdl carries a KA10/KL10 to run them on &mdash; and a Python peer for every piece of that code, so the machine can be switched off and the same programs still run."
+      }
+    ],
+    "visual": {
+      "alt": "How pymdl runs MDL, top to bottom: source read by the MDL reader through its read tables and OBLIST path; the evaluator applying SUBRs, FSUBRs and MACROs over frames and activations; two compilers, MIT's own written in MDL and a native Python one; and a PDP-10 emulator for compiled era code, each piece of which also has a Python peer.",
+      "nodes": [
+        {
+          "name": "Source .mud",
+          "what": "the MDL <em>reader</em>",
+          "detail": "read tables, macro characters, the OBLIST path"
+        },
+        {
+          "name": "Evaluator",
+          "what": "SUBRs, FSUBRs and MACROs",
+          "detail": "frames, activations, LVALs keyed by atom identity"
+        },
+        {
+          "name": "Compilers",
+          "what": "MIT's own, in MDL &#183; and a native Python one",
+          "detail": "the era compiler runs interpreted here; pycomp emits Python"
+        },
+        {
+          "name": "PDP-10",
+          "what": "compiled RSUBRs, as machine code",
+          "detail": "KA10/KL10 emulator &#183; or the Python peer, machine off"
+        }
+      ]
+    }
+  },
+  "docs": [
+    {
+      "slug": "book",
+      "title": "The pymdl book",
+      "source": "docs/pymdl/index.md",
+      "chapters": "docs/pymdl",
+      "skip": ["PLAN.md", "harvest.md"],
+      "assets": ["docs/pymdl/examples"],
+      "summary": "The manual for pymdl: 38 chapters and 7 appendices. Part I is pymdl itself, Part II the language as pymdl has it, Part III the environment, and Part IV the parts no era manual could describe -- the emulator, the compilers, the assembler, and how the era is asked. Every fenced mdl example is run as a test, so a printed answer is an answer pymdl gives.",
+      "featured": true
+    },
+    {
+      "slug": "mdl",
+      "title": "The MDL Programming Language",
+      "source": "docs/mdl/index.md",
+      "chapters": "docs/mdl",
+      "summary": "Galley and Pfister, MIT LCS, May 1979 -- the language manual, releases 55 (ITS) and 105 (Tenex), transcribed in full with its 24 chapters and 9 appendices. The source of record for what MDL is, and the final authority on what it said.",
+      "featured": true
+    },
+    {
+      "slug": "mdl-environment",
+      "title": "The MDL Programming Environment",
+      "source": "docs/mdl-environment/index.md",
+      "chapters": "docs/mdl-environment",
+      "summary": "Lebling, MIT LCS, May 1980 -- the second manual, and the one the language manual defers to: the package system, the EDITor and pretty-printer, TRACE and the monitors, the library system, the compiler interface, and GLUE/PDUMP/SUBRFY.",
+      "featured": true
+    },
+    {
+      "slug": "docs",
+      "title": "Documentation",
+      "source": "docs/README.md",
+      "summary": "Index of the pymdl documentation: the book, the two era manuals, and what each is for.",
+      "template": "page",
+      "featured": false
+    },
+    {
+      "slug": "about",
+      "title": "About pymdl",
+      "source": "README.md",
+      "summary": "What pymdl is, how to run it, what is where in the repository, and how it is checked.",
+      "template": "page",
+      "featured": false
+    }
+  ]
+}

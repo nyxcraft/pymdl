@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>18. Lexical blocking | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">18. Lexical blocking</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">18. Lexical blocking</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#151-basic-considerations">15.1. Basic Considerations</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#152-oblists">15.2. OBLISTs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1521-oblist-names">15.2.1. OBLIST Names</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1522-moblist">15.2.2. MOBLIST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1523-oblist">15.2.3. OBLIST?</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#153-read-and-oblists">15.3. READ and OBLISTs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#154-print-and-oblists">15.4. PRINT and OBLISTs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#155-initial-state">15.5. Initial State</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#156-block-and-endblock">15.6. BLOCK and ENDBLOCK</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#157-subrs-associated-with-lexical-blocking">15.7. SUBRs Associated with Lexical Blocking</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1571-read-again">15.7.1. READ (again)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1572-parse-and-lparse-again">15.7.2. PARSE and LPARSE (again)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1573-lookup">15.7.3. LOOKUP</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1574-atom">15.7.4. ATOM</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1575-remove">15.7.5. REMOVE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1576-insert">15.7.6. INSERT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1577-pname">15.7.7. PNAME</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1578-spname">15.7.8. SPNAME</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#158-example-another-solution-to-the-inc-problem">15.8. Example: Another Solution to the INC Problem</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="18-lexical-blocking">18. Lexical blocking</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">18. Lexical blocking</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 15, reproduced;
+<code>src/pymdl/oblist.py</code> (<code>TYPE</code> <code>OBLIST</code> and the hashing buckets),
+<code>src/pymdl/subrs/oblist.py</code> (<code>MOBLIST</code>, <code>LOOKUP</code>, <code>INSERT</code>, <code>REMOVE</code>,
+<code>BLOCK</code>/<code>ENDBLOCK</code>), <code>src/pymdl/reader.py</code> and <code>src/pymdl/printer.py</code> (the
+<code>!-</code> trailer); <code>tests/test_oblists.py</code>.</em></p>
+<p>Lexical, or static, blocking is another means of preventing identifier
+collisions in MDL.  (The first was dynamic blocking -- binding and
+<code>ENVIRONMENT</code>s.)  By using a subset of the MDL lexical blocking facilities, the
+&quot;block structure&quot; of such languages as Algol, PL/I, SAIL, etc., can be
+simulated, should you wish to do so.</p>
+<h2 id="151-basic-considerations">15.1. Basic Considerations</h2>
+<p>Since what follows appears to be rather complex, a short discussion of the basic
+problem lexical blocking solves and MDL's basic solution will be given first.</p>
+<p><code>ATOM</code>s are identifiers.  It is thus essential that whenever you type an <code>ATOM</code>,
+<code>READ</code> should respond with the unique identifier you wish to designate.  The
+problem is that it is unreasonable to expect the <code>PNAME</code>s of all <code>ATOM</code>s to be
+unique.  When you use an <code>ATOM</code> <code>A</code> in a program, do you mean the <code>A</code> you typed
+two minutes ago, the <code>A</code> you used in another one of your programs, or the <code>A</code>
+used by some library program?</p>
+<p>Dynamic blocking (pushing down of <code>LVAL</code>s) solves many such problems.  However,
+there are some which it does not solve -- such as state variables (whether they
+are impure or pure).  Major problems with a system having only dynamic blocking
+usually arise only when attempts are made to share large numbers of significant
+programs among many people.</p>
+<p>The solution used in MDL is basically as follows: <code>READ</code> must maintain at least
+one table of <code>ATOM</code>s to guarantee any uniqueness.  So, MDL allows many such
+tables and makes it easy for the user to specify which one is wanted.  Such a
+table is an object of <code>TYPE</code> <code>OBLIST</code> (&quot;object list&quot;).  All the complication
+which follows arises out of a desire to provide a powerful, easily used method of
+working with <code>OBLIST</code>s, with reasonable values used by default.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  This chapter is the one whose absence would have been
+hardest to notice and most expensive to repair, so it is worth saying
+plainly what it establishes: <strong>an <code>ATOM</code> is not its <code>PNAME</code>.</strong>  Two atoms
+spelled alike on different <code>OBLIST</code>s are different identifiers with
+different values, and chapter 7's box shows the consequence for <code>SET</code>.
+pymdl keyed local values by bare name until that was measured against MDL
+55, which meant it had one <code>FOO</code> where the era has as many as there are
+oblists; the repair reached into the binder, the compiler and the package
+system at once.  Chapter 30's whole library system is this chapter used in
+earnest, and chapter 34's compiler carries the <code>!-</code> trailer through every
+name it emits.</p>
+</blockquote>
+<h2 id="152-oblists">15.2. OBLISTs</h2>
+<p>An <code>OBLIST</code> is of <code>PRIMTYPE</code> <code>UVECTOR</code> with <code>UTYPE</code> <code>LIST</code>; the <code>LIST</code>s hold
+<code>ATOM</code>s.  (The <code>ATOM</code>s are ordered by a hash coding on their <code>PNAME</code>s: each
+<code>LIST</code> is a hashing bucket.)</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;ROOT&gt;&gt;              ⇒ OBLIST
+&lt;TYPEPRIM OBLIST&gt;          ⇒ UVECTOR
+&lt;UTYPE &lt;ROOT&gt;&gt;             ⇒ LIST
+</code></pre>
+<p>An <code>OBLIST</code> is exactly what it says: a <code>UVECTOR</code> of buckets you can take the
+<code>LENGTH</code> of and <code>NTH</code> into, with all of chapter 10 available on it.</p>
+<h3 id="1521-oblist-names">15.2.1. OBLIST Names</h3>
+<p>Every normally constituted <code>OBLIST</code> has a name.  The name of an <code>OBLIST</code> is an
+<code>ATOM</code> associated with the <code>OBLIST</code> under the indicator <code>OBLIST</code>.  Thus,</p>
+<pre><code>&lt;GETPROP oblist OBLIST&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;GET oblist OBLIST&gt;
+</code></pre>
+<p>returns the name of oblist.</p>
+<p>Similarly, every name of an <code>OBLIST</code> is associated with its <code>OBLIST</code>, again under
+the indicator <code>OBLIST</code>, so that</p>
+<pre><code>&lt;GETPROP oblist-name:atom OBLIST&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;GET oblist-name:atom OBLIST&gt;
+</code></pre>
+<p>returns the <code>OBLIST</code> whose name is oblist-name.</p>
+<pre><code class="language-mdl">&lt;GET &lt;ROOT&gt; OBLIST&gt;        ⇒ ROOT
+&lt;GET &lt;1 .OBLIST&gt; OBLIST&gt;   ⇒ INITIAL
+&lt;GET &lt;ERRORS&gt; OBLIST&gt;      ⇒ ERRORS
+&lt;GET &lt;INTERRUPTS&gt; OBLIST&gt;  ⇒ INTERRUPTS
+&lt;==? &lt;GET ROOT OBLIST&gt; &lt;ROOT&gt;&gt;     ⇒ T
+</code></pre>
+<p>The association runs both ways, and it is chapter 16's ordinary machinery --
+which is why the next paragraph can talk about removing it with <code>PUTPROP</code>.</p>
+<p>Since there is nothing special about the association of <code>OBLIST</code>s and their
+names, the name of an <code>OBLIST</code> can be changed by the use of <code>PUTPROP</code>, both on
+the <code>OBLIST</code> and its name.  It is not wise to change the <code>OBLIST</code> association
+without changing the name association, since you are likely to confuse <code>READ</code> and
+<code>PRINT</code> terribly.</p>
+<p>You can also use <code>PUT</code> or <code>PUTPROP</code> to remove the association between an <code>OBLIST</code>
+and its name completely.  If you want the <code>OBLIST</code> to go away (be garbage
+collected), <strong>and</strong> you want to keep its name around, this must be done:
+otherwise the association will force it to stay, even if there are no other
+references to it.  (If you have no references to either the name or the <code>OBLIST</code>
+(an <code>ATOM</code> -- including a <code>TYPE</code> name -- points to its <code>OBLIST</code>), both of them --
+and their association -- will go away without your having to remove the
+association, of course.)  It is not recommended that you remove the name of an
+<code>OBLIST</code> without having it go away, since then <code>ATOM</code>s in that <code>OBLIST</code> will
+<code>PRINT</code> the name as if they were in no <code>OBLIST</code> -- which is defeating the purpose
+of this whole exercise.</p>
+<h3 id="1522-moblist">15.2.2. MOBLIST</h3>
+<pre><code>&lt;MOBLIST atom fix&gt;
+</code></pre>
+<p>(&quot;make oblist&quot;) creates and returns a new <code>OBLIST</code>, containing no <code>ATOM</code>s, whose
+name is atom, unless there already exists an <code>OBLIST</code> of that name, in which case
+it returns the existing <code>OBLIST</code>.  fix is the size of the <code>OBLIST</code> created -- the
+number of hashing buckets.  fix is optional (ignored if the <code>OBLIST</code> already
+exists), 13 by default.  If specified, fix should be a prime number, since that
+allows the hashing to work better.</p>
+<pre><code class="language-mdl">&lt;LENGTH &lt;MOBLIST OB&gt;&gt;      ⇒ 13
+&lt;LENGTH &lt;MOBLIST OB2 1&gt;&gt;   ⇒ 1
+&lt;==? &lt;MOBLIST OB&gt; &lt;GET OB OBLIST&gt;&gt;     ⇒ T
+</code></pre>
+<p>The default really is 13 buckets, and asking twice gets the same <code>OBLIST</code> rather
+than a fresh one.</p>
+<h3 id="1523-oblist">15.2.3. OBLIST?</h3>
+<pre><code>&lt;OBLIST? atom&gt;
+</code></pre>
+<p>returns <code>#FALSE ()</code> if atom is not in any <code>OBLIST</code>.  If atom is in an <code>OBLIST</code>,
+it returns that <code>OBLIST</code>.</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;GET &lt;OBLIST? A&gt; OBLIST&gt;   ⇒ INITIAL
+&lt;GET &lt;OBLIST? +&gt; OBLIST&gt;   ⇒ ROOT
+&lt;OBLIST? &lt;ATOM &quot;NEVER-INSERTED&quot;&gt;&gt;      ⇒ #FALSE ()
+</code></pre>
+<p>The first two lines are the initial state of section 15.5 seen from below: an
+<code>ATOM</code> you type goes on <code>INITIAL</code>, and a built-in's <code>ATOM</code> lives on <code>ROOT</code>.</p>
+<h2 id="153-read-and-oblists">15.3. READ and OBLISTs</h2>
+<p><code>READ</code> can be explicitly told to look up an <code>ATOM</code> in a particular <code>OBLIST</code> by
+giving the <code>ATOM</code> a <strong>trailer</strong>.  A trailer consists of the characters <code>!-</code>
+(exclamation-point dash) following the <code>ATOM</code>, immediately followed by the name
+of the <code>OBLIST</code>.  For example,</p>
+<pre><code>A!-OB
+</code></pre>
+<p>specifies the unique <code>ATOM</code> of <code>PNAME</code> <code>A</code> which is in the <code>OBLIST</code> whose name is
+the <code>ATOM</code> <code>OB</code>.</p>
+<p>Note that the name of the <code>OBLIST</code> must follow the <code>!-</code> with <strong>no</strong> separators
+(like space, tab, carriage-return, etc.).  There is a name used by default
+(section 15.5) which types out and is typed in as <code>!-</code>separator.</p>
+<p>Trailers can be used recursively:</p>
+<pre><code>B!-A!-OB
+</code></pre>
+<p>specifies the unique <code>ATOM</code> of <code>PNAME</code> <code>B</code> which is in the <code>OBLIST</code> whose name is
+the unique <code>ATOM</code> of <code>PNAME</code> <code>A</code> which is in the <code>OBLIST</code> whose name is <code>OB</code>.
+(Whew!)  The repetition is terminated by the look-up and insertion described
+below.</p>
+<p>If an <code>ATOM</code> with a given <code>PNAME</code> is not found in the <code>OBLIST</code> specified by a
+trailer, a new <code>ATOM</code> with that <code>PNAME</code> is created and inserted into that
+<code>OBLIST</code>.</p>
+<p>If an <code>OBLIST</code> whose name is given in a trailer does not exist, <code>READ</code> creates
+one, of length 13 buckets.</p>
+<p>Both of those last two rules fire in a single line, which is why the following
+works with no preparation at all:</p>
+<pre><code class="language-mdl">&lt;GET &lt;OBLIST? A!-BRAND-NEW&gt; OBLIST&gt;    ⇒ BRAND-NEW
+&lt;LENGTH &lt;GET BRAND-NEW OBLIST&gt;&gt;        ⇒ 13
+</code></pre>
+<p>And the whole point of the chapter, in four lines:</p>
+<pre><code class="language-mdl">&lt;SET A 1&gt;                  ⇒ 1
+&lt;SET A!-OB 2&gt;              ⇒ 2
+.A                         ⇒ 1
+.A!-OB                     ⇒ 2
+</code></pre>
+<p>If trailer notation is not used (the &quot;normal&quot; case), and for an <code>ATOM</code> that
+terminates a trailer, <code>READ</code> looks up the <code>PNAME</code> of the <code>ATOM</code> in a <code>LIST</code> of
+<code>OBLIST</code>s, the <code>LVAL</code> of the <code>ATOM</code> <code>OBLIST</code> by default.  This look-up starts
+with <code>&lt;1 .OBLIST&gt;</code> and continues until <code>.OBLIST</code> is exhausted.  If the <code>ATOM</code> is
+not found, <code>READ</code> usually inserts it into <code>&lt;1 .OBLIST&gt;</code>.  (It is possible to force
+<code>READ</code> to use a different element of the <code>LIST</code> of <code>OBLIST</code>s for new insertions.
+If the <code>ATOM</code> <code>DEFAULT</code> is in that <code>LIST</code>, the <code>OBLIST</code> following that <code>ATOM</code> will
+be used.)</p>
+<h2 id="154-print-and-oblists">15.4. PRINT and OBLISTs</h2>
+<p>When <code>PRINT</code> is given an <code>ATOM</code> to output, it outputs as little of the trailer as
+is necessary to specify the <code>ATOM</code> uniquely to <code>READ</code>.  That is, if the <code>ATOM</code> is
+the <strong>first</strong> <code>ATOM</code> of that <code>PNAME</code> which <code>READ</code> would find in its normal
+look-up in the current <code>.OBLIST</code>, no trailer is output.  Otherwise, <code>!-</code> is
+output and the name of the <code>OBLIST</code> is recursively <code>PRIN1</code>ed.</p>
+<p>That rule is why <code>A</code> above printed bare and <code>A!-OB</code> printed with its trailer:
+both are the truth, and which one you see depends on where you are standing.</p>
+<p>Warning: there are obscure cases, which do not occur in normal practice, for
+which the <code>PRINT</code> trailer does not terminate.  For instance, if an <code>ATOM</code> must
+have a trailer printed, and the name of the <code>OBLIST</code> is an <code>ATOM</code> in that very
+same <code>OBLIST</code>, death.  Any similar case will also give <code>PRINT</code> a hernia.</p>
+<h2 id="155-initial-state">15.5. Initial State</h2>
+<p>In an initial MDL, <code>.OBLIST</code> contains two <code>OBLIST</code>s.  <code>&lt;1 .OBLIST&gt;</code> initially
+contains no <code>ATOM</code>s, and <code>&lt;2 .OBLIST&gt;</code> contains all the <code>ATOM</code>s whose <code>GVAL</code>s are
+<code>SUBR</code>s or <code>FSUBR</code>s, as well as <code>OBLIST</code>, <code>DEFAULT</code>, <code>T</code>, etc.  It is difficult
+to lose track of the latter; the specific trailer <code>!-</code>separator will <strong>always</strong>
+cause references to that <code>OBLIST</code>.  In addition, the <code>SUBR</code> <code>ROOT</code>, which takes
+no arguments, always returns that <code>OBLIST</code>.</p>
+<p>The name of <code>&lt;ROOT&gt;</code> is <code>ROOT</code>; this <code>ATOM</code> is in <code>&lt;ROOT&gt;</code> and would cause
+infinite recursion were it not for the use of <code>!-</code>separator.  The name of the
+initial <code>&lt;1 .OBLIST&gt;</code> is <code>INITIAL</code> (really <code>INITIAL!- </code>).</p>
+<p>The <code>ATOM</code> <code>OBLIST</code> also has a <code>GVAL</code>.  <code>,OBLIST</code> is initially the same as
+<code>.OBLIST</code>; however, <code>,OBLIST</code> is not affected by the <code>SUBR</code>s used to manipulate
+the <code>OBLIST</code> structure.  It is instead used only when errors occur.</p>
+<pre><code class="language-mdl">&lt;==? .OBLIST ,OBLIST&gt;      ⇒ T
+</code></pre>
+<p>In the case of an error, the current <code>.OBLIST</code> is checked to see if it is
+&quot;reasonable&quot; -- that is, contains nothing of the wrong <code>TYPE</code>.  (It is
+reasonable, but not standard, for <code>.OBLIST</code> to be a single <code>OBLIST</code> instead of a
+<code>LIST</code> of them.)  If it is reasonable, that value stays current.  Otherwise,
+<code>OBLIST</code> is <code>SET</code> to <code>,OBLIST</code>.  Note that changes made to the <code>OBLIST</code>s on
+<code>,OBLIST</code> -- for example, new <code>ATOM</code>s added -- remain.  If even <code>,OBLIST</code> is
+unreasonable, <code>OBLIST</code> is <code>SET</code> and <code>SETG</code>ed to its initial value.  <code>&lt;ERRET&gt;</code>
+(section 19.4) always assumes that <code>.OBLIST</code> is unreasonable.</p>
+<p>Three other <code>OBLIST</code>s exist in a virgin MDL: their names and purposes are as
+follows:</p>
+<p><code>ERRORS!-</code> contains <code>ATOM</code>s whose <code>PNAME</code>s are used as error messages.  It is
+returned by <code>&lt;ERRORS&gt;</code>.</p>
+<p><code>INTERRUPTS!-</code> is used by the interrupt system (section 21.5.1).  It is returned
+by <code>&lt;INTERRUPTS&gt;</code>.</p>
+<p><code>MUDDLE!-</code> is used infrequently by the interpreter when loading compiled programs
+to fix up references to locations within the interpreter.</p>
+<p>The pre-loading of compiled programs may create other <code>OBLIST</code>s in an initialized
+MDL (Lebling, 1979).</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  That last sentence is not a footnote here; it is
+the reason a fresh pymdl answers <code>4</code> and not <code>2</code>:</p>
+<pre><code class="language-mdl">&lt;LENGTH .OBLIST&gt;                   ⇒ 4
+&lt;GET &lt;1 .OBLIST&gt; OBLIST&gt;           ⇒ INITIAL
+&lt;GET &lt;2 .OBLIST&gt; OBLIST&gt;           ⇒ ROOT
+&lt;GET &lt;3 .OBLIST&gt; OBLIST&gt;           ⇒ PP!-PACKAGE
+&lt;GET &lt;4 .OBLIST&gt; OBLIST&gt;           ⇒ EDIT!-PACKAGE
+</code></pre>
+<p>The extra two are the <strong>internal</strong> oblists of the pretty-printer and the
+editor, which pymdl loads at start-up because the era's own initialized MDL
+did.  Chapter 29 is what those packages are -- <code>PPRINT</code> and <code>EDIT</code>, whose
+section 3.1 says in as many words that &quot;<code>PPRINT</code> is pre-loaded in most
+initial MDLs&quot; -- and chapter 30 has the <code>PACKAGE</code> oblist their names hang
+from.  So &quot;an initial MDL&quot; in the manual's sense is the bare interpreter,
+and the thing you actually sit down in front of has more in it.</p>
+<p>Note what is and is not on the path.  The two entries are <code>IPP!-PP</code> and
+<code>IEDIT!-EDIT</code>, the packages' private oblists left behind by their own
+<code>BLOCK</code>s; the packages' <strong>entry</strong> names live on the <code>PACKAGE</code> oblist
+instead, which is why chapter 29 reaches them through <code>USE</code> rather than by
+typing them bare.  This chapter's machinery is doing exactly what 15.8
+recommends, on the interpreter's own furniture.</p>
+</blockquote>
+<h2 id="156-block-and-endblock">15.6. BLOCK and ENDBLOCK</h2>
+<p>These <code>SUBR</code>s are analogous to <strong>begin</strong> and <strong>end</strong> in Algol, etc., in the way
+they manipulate static blocking (and in <strong>no</strong> other way).</p>
+<pre><code>&lt;BLOCK look-up:list-of-oblists&gt;
+</code></pre>
+<p>returns its argument after &quot;pushing&quot; the current <code>LVAL</code> of the <code>ATOM</code> <code>OBLIST</code>
+and making its argument the current <code>LVAL</code>.  You usually want <code>&lt;ROOT&gt;</code> to be an
+element of look-up, normally its last.</p>
+<pre><code>&lt;ENDBLOCK&gt;
+</code></pre>
+<p>&quot;pops&quot; the <code>LVAL</code> of the <code>ATOM</code> <code>OBLIST</code> and returns the resultant <code>LIST</code> of
+<code>OBLIST</code>s.</p>
+<pre><code class="language-mdl">&lt;LENGTH .OBLIST&gt;           ⇒ 4
+&lt;LENGTH &lt;BLOCK (&lt;ROOT&gt;)&gt;&gt;  ⇒ 1
+&lt;LENGTH .OBLIST&gt;           ⇒ 1
+&lt;LENGTH &lt;ENDBLOCK&gt;&gt;        ⇒ 4
+</code></pre>
+<p>Note that this &quot;pushing&quot; and &quot;popping&quot; of <code>.OBLIST</code> is entirely independent of
+functional application, binding, etc.</p>
+<h2 id="157-subrs-associated-with-lexical-blocking">15.7. SUBRs Associated with Lexical Blocking</h2>
+<h3 id="1571-read-again">15.7.1. READ (again)</h3>
+<pre><code>&lt;READ channel eof-routine look-up&gt;
+</code></pre>
+<p>This is a fuller call to <code>READ</code>.  look-up is an <code>OBLIST</code> or a <code>LIST</code> of them,
+used as stated in section 15.3 to look up <code>ATOM</code>s and insert them in <code>OBLIST</code>s.
+If not specified, <code>.OBLIST</code> is used.  See also sections 11.1.1.1, 11.3, and
+20.1.3 for other arguments.</p>
+<h3 id="1572-parse-and-lparse-again">15.7.2. PARSE and LPARSE (again)</h3>
+<pre><code>&lt;PARSE string radix:fix look-up&gt;
+</code></pre>
+<p>as was previously mentioned, applies <code>READ</code>'s algorithm to string and returns the
+first MDL object resulting.  This <strong>includes</strong> looking up prospective <code>ATOM</code>s on
+look-up, if given, or <code>.OBLIST</code>.  <code>LPARSE</code> can be called in the same way.  See
+also sections 7.6.6.2 and 20.1.3 for other arguments.</p>
+<h3 id="1573-lookup">15.7.3. LOOKUP</h3>
+<pre><code>&lt;LOOKUP string oblist&gt;
+</code></pre>
+<p>returns the <code>ATOM</code> of <code>PNAME</code> string in the <code>OBLIST</code> oblist, if there is such an
+<code>ATOM</code>; otherwise, it returns <code>#FALSE ()</code>.  If string would <code>PARSE</code> into an
+<code>ATOM</code> anyway, <code>LOOKUP</code> is faster, although it looks in only one <code>OBLIST</code> instead
+of a <code>LIST</code> of them.</p>
+<pre><code class="language-mdl">&lt;LOOKUP &quot;PRINT&quot; &lt;ROOT&gt;&gt;            ⇒ PRINT
+&lt;LOOKUP &quot;NO-SUCH-NAME&quot; &lt;ROOT&gt;&gt;     ⇒ #FALSE ()
+</code></pre>
+<p><code>LOOKUP</code> is the one that does <strong>not</strong> create, which is what makes it the right
+half of the idiom in 15.7.6.</p>
+<h3 id="1574-atom">15.7.4. ATOM</h3>
+<pre><code>&lt;ATOM string&gt;
+</code></pre>
+<p>creates and returns a spanking new <code>ATOM</code> of <code>PNAME</code> string which is guaranteed
+not to be on <strong>any</strong> <code>OBLIST</code>.</p>
+<p>An <code>ATOM</code> which is not on any <code>OBLIST</code> is <code>PRINT</code>ed with a trailer of
+<code>!-#FALSE ()</code>.</p>
+<pre><code class="language-mdl">&lt;ATOM &quot;FRESH&quot;&gt;             ⇒ FRESH!-#FALSE ()
+&lt;OBLIST? &lt;ATOM &quot;FRESH&quot;&gt;&gt;   ⇒ #FALSE ()
+</code></pre>
+<p>That trailer is section 15.4's rule taken to its conclusion: <code>PRINT</code> prints the
+name of the atom's <code>OBLIST</code>, and the atom's <code>OBLIST</code> is <code>#FALSE ()</code>.</p>
+<h3 id="1575-remove">15.7.5. REMOVE</h3>
+<pre><code>&lt;REMOVE string oblist&gt;
+</code></pre>
+<p>removes the <code>ATOM</code> of <code>PNAME</code> string from oblist and returns that <code>ATOM</code>.  If
+there is no such <code>ATOM</code>, <code>REMOVE</code> returns <code>#FALSE ()</code>.  Also,</p>
+<pre><code>&lt;REMOVE atom&gt;
+</code></pre>
+<p>removes atom from its <code>OBLIST</code>, if it is on one.  It returns atom if it was on an
+<code>OBLIST</code>; otherwise it returns <code>#FALSE ()</code>.</p>
+<h3 id="1576-insert">15.7.6. INSERT</h3>
+<pre><code>&lt;INSERT string-or-atom oblist&gt;
+</code></pre>
+<p>creates an <code>ATOM</code> of <code>PNAME</code> string, inserts it into oblist and returns it.  If
+there is already an <code>ATOM</code> with the same <code>PNAME</code> as atom in oblist, an error
+occurs.  The standard way to avoid the error and always get your atom is</p>
+<pre><code>&lt;OR &lt;LOOKUP string oblist&gt; &lt;INSERT string oblist&gt;&gt;
+</code></pre>
+<p>As with <code>REMOVE</code>, <code>INSERT</code> can also take an <code>ATOM</code> as its first argument; this
+<code>ATOM</code> must not be on any <code>OBLIST</code> -- it must have been <code>REMOVE</code>d, or just
+created by <code>ATOM</code> -- else an error occurs.  The <code>OBLIST</code> argument is <strong>never</strong>
+optional.  If you would like the new <code>ATOM</code> to live in the <code>OBLIST</code> that <code>READ</code>
+would have chosen, you can <code>&lt;PARSE string&gt;</code> instead.</p>
+<p>The full life cycle of an <code>ATOM</code>, in one block:</p>
+<pre><code class="language-mdl">&lt;SET N &lt;ATOM &quot;FRESH&quot;&gt;&gt;     ⇒ FRESH!-#FALSE ()
+&lt;OBLIST? .N&gt;               ⇒ #FALSE ()
+&lt;INSERT .N &lt;1 .OBLIST&gt;&gt;    ⇒ FRESH
+&lt;GET &lt;OBLIST? .N&gt; OBLIST&gt;  ⇒ INITIAL
+&lt;REMOVE .N&gt;                ⇒ FRESH!-#FALSE ()
+&lt;OBLIST? .N&gt;               ⇒ #FALSE ()
+&lt;REMOVE .N&gt;                ⇒ #FALSE ()
+&lt;OR &lt;LOOKUP &quot;FRESH&quot; &lt;1 .OBLIST&gt;&gt; &lt;INSERT &quot;FRESH&quot; &lt;1 .OBLIST&gt;&gt;&gt;     ⇒ FRESH
+</code></pre>
+<p>Watch how it prints: bare <code>FRESH</code> while it is on an <code>OBLIST</code>, and
+<code>FRESH!-#FALSE ()</code> before and after.  It is the same <code>ATOM</code> throughout, with the
+same value if it had one -- section 15.4 is describing the printing, not the
+identity.</p>
+<h3 id="1577-pname">15.7.7. PNAME</h3>
+<pre><code>&lt;PNAME atom&gt;
+</code></pre>
+<p>returns a <code>STRING</code> (newly created) which is atom's <code>PNAME</code> (&quot;printed name&quot;).  If
+trailers are not needed, <code>PNAME</code> is much faster than <code>UNPARSE</code> on atom.  (In
+fact, <code>UNPARSE</code> has to go all the way through the <code>PRINT</code> algorithm <strong>twice</strong>,
+the first time to see how long a <code>STRING</code> is needed.)</p>
+<h3 id="1578-spname">15.7.8. SPNAME</h3>
+<p><code>SPNAME</code> (&quot;shared printed name&quot;) is identical to <code>PNAME</code>, except that the
+<code>STRING</code> it returns shares storage with atom (appendix 1), which is more
+efficient if the <code>STRING</code> will not be modified.  <code>PUT</code>ting into such a <code>STRING</code>
+will cause an error.</p>
+<pre><code class="language-mdl">&lt;PNAME +&gt;                  ⇒ &quot;+&quot;
+&lt;SPNAME +&gt;                 ⇒ &quot;+&quot;
+&lt;PNAME &lt;ATOM &quot;ABC&quot;&gt;&gt;       ⇒ &quot;ABC&quot;
+</code></pre>
+<p><code>PNAME</code> gives the name <strong>without</strong> the trailer, which is exactly the difference
+between it and <code>UNPARSE</code> and the reason both exist.</p>
+<h2 id="158-example-another-solution-to-the-inc-problem">15.8. Example: Another Solution to the INC Problem</h2>
+<p>What follows is an example of the way <code>OBLIST</code>s are &quot;normally&quot; used to provide
+&quot;externally available&quot; <code>ATOM</code>s and &quot;local&quot; <code>ATOM</code>s which are not so readily
+available externally.  Lebling (1979) describes a systematic way to accomplish the
+same thing and more -- which is chapter 28 of this book.</p>
+<pre><code class="language-mdl">&lt;MOBLIST INCO 1&gt;
+        ;&quot;Create an OBLIST to hold your external symbols.
+        Its name is INCO!-INITIAL!- .&quot;
+
+INC!-INCO
+        ;&quot;Put your external symbols into that OBLIST.
+        If you have many, just write them successively.&quot;
+
+&lt;BLOCK (&lt;MOBLIST INCI!-INCO 1&gt; &lt;GET INCO OBLIST&gt; &lt;ROOT&gt;)&gt;
+        ;&quot;Create a local OBLIST, naming it INCI!-INCO, and set up
+        .OBLIST for reading in your program.&quot;
+
+&lt;DEFINE INC     ;&quot;INC is found in the INCO OBLIST.&quot;
+        (A)     ;&quot;A is not found and is therefore put into INCI by READ.&quot;
+        #DECL ((VALUE) &lt;OR FIX FLOAT&gt; (A) ATOM)
+        &lt;SET .A &lt;+ ..A 1&gt;&gt;&gt;     ;&quot;All other ATOMs are found in the ROOT.&quot;
+
+&lt;ENDBLOCK&gt;
+&lt;SET Q 5&gt;                  ⇒ 5
+&lt;INC!-INCO Q&gt;              ⇒ 6
+.Q                         ⇒ 6
+&lt;1 &lt;1 ,INC!-INCO&gt;&gt;         ⇒ A!-INCI
+</code></pre>
+<p>The manual writes the declaration as <s><code>#DECL ((VALUE A) &lt;OR FIX FLOAT&gt;)</code></s>,
+which cannot be right and which stops the example from running: <code>A</code> is bound to
+the <strong><code>ATOM</code></strong> <code>Q</code>, not to a number, so with <code>DECL</code> checking on (its initial
+state, section 14.7.1) the call is a <code>TYPE-MISMATCH</code> before the body ever runs.
+It is <code>VALUE</code> that is a <code>FIX</code> or <code>FLOAT</code>; <code>A</code> is an <code>ATOM</code>.  With the two
+separated, as above, every line runs.</p>
+<p>This example is rather trivial, but it contains all of the issues, of which there
+are three.</p>
+<p>The first idea is that you should create two <code>OBLIST</code>s, one to hold <code>ATOM</code>s which
+are to be known to other users (<code>INCO</code>), and the other to hold internal <code>ATOM</code>s
+which are not normally of interest to others (<code>INCI</code>).  The case above has one
+<code>ATOM</code> in each category.</p>
+<p>Second, <code>INCO</code> is explicitly used <strong>without</strong> trailers so that surrounding
+<code>BLOCK</code>s and <code>ENDBLOCK</code>s will have an effect on it.  Thus <code>INCO</code> will be in the
+<code>OBLIST</code> desired by the user; <code>INC</code> will be in <code>INCO</code>, and the user can refer to
+it by saying <code>INC!-INCO</code>; <code>INCI</code> will also be in <code>INCO</code>, and can be referred to in
+the same way; finally, <code>A</code> is really <code>A!-INCI!-INCO</code>.  The point of all this is to
+structure the nesting of <code>OBLIST</code>s.</p>
+<p>The <code>&lt;1 &lt;1 ,INC!-INCO&gt;&gt;</code> above is that claim demonstrated: reaching into the
+<code>FUNCTION</code>'s argument <code>LIST</code> retrieves the very <code>ATOM</code> <code>READ</code> made, and it prints
+as <code>A!-INCI</code>, showing the nesting from the outside.</p>
+<p>Finally, if for some reason (like saving storage space) you wish to throw <code>INCI</code>
+away, you can follow the <code>ENDBLOCK</code> with</p>
+<pre><code class="language-mdl">&lt;MOBLIST INCO 1&gt;
+&lt;BLOCK (&lt;MOBLIST INCI!-INCO 1&gt; &lt;GET INCO OBLIST&gt; &lt;ROOT&gt;)&gt;
+&lt;ENDBLOCK&gt;
+&lt;REMOVE &quot;INCI&quot; &lt;GET INCO OBLIST&gt;&gt;          ⇒ INCI!-#FALSE ()
+&lt;LOOKUP &quot;INCI&quot; &lt;GET INCO OBLIST&gt;&gt;          ⇒ #FALSE ()
+</code></pre>
+<p>and thus remove all references to it.  The ability to do such pruning is one
+reason for structuring <code>OBLIST</code> references.  (The removed <code>ATOM</code> prints with the
+<code>!-#FALSE ()</code> of section 15.7.4, since it is now on no <code>OBLIST</code> -- which is the
+whole point.)</p>
+<p>Note that, even after removing <code>INCI</code>, you can &quot;get <code>A</code> back&quot; -- that is, be able
+to type it in -- by saying something of the form</p>
+<pre><code>&lt;INSERT &lt;1 &lt;1 ,INC!-INCO&gt;&gt; &lt;1 .OBLIST&gt;&gt;
+</code></pre>
+<p>thereby grabbing <code>A</code> out of the structure of <code>INC</code> and re-inserting it into an
+<code>OBLIST</code>.  However, this resurrects the name collision caused by <code>&lt;INC!-INCO A&gt;</code>.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Everything in 15.8 works here, and it is worth saying
+why that is not a small thing: it requires the reader to consult the
+<code>OBLIST</code> search path while reading, the printer to compute the shortest
+distinguishing trailer while printing, <code>DEFINE</code> to capture the atoms <code>READ</code>
+chose rather than their spellings, and the binder to key values by atom
+identity.  Get any one of those wrong and the example produces something
+that looks almost right.  Chapter 28 is this done properly and
+systematically, and chapter 30 is a whole library built on it; but this
+little <code>INC</code> is the seed of both, and the manual was right to end the
+chapter with it.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

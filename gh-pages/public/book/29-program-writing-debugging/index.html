@@ -1,0 +1,2537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>29. Program writing and debugging aids | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">29. Program writing and debugging aids</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">29. Program writing and debugging aids</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-3-program-writing-and-debugging-aids">Chapter 3. Program Writing and Debugging Aids</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#31-pretty-printing">3.1. Pretty-Printing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#311-pprint-control-switches">3.1.1. PPRINT Control Switches</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#312-lower-level-pretty-printing">3.1.2. Lower-level Pretty Printing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#313-ampersand-printing">3.1.3. Ampersand Printing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#314-examining-the-stack">3.1.4. Examining the Stack</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#32-the-mdl-editor">3.2. The MDL Editor</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#321-the-edit-listen-loop">3.2.1. The Edit &#x27;LISTEN Loop&#x27;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#322-edit-commands">3.2.2. Edit Commands</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#323-examples">3.2.3. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#324-edit-command-summary">3.2.4. Edit Command Summary</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#33-debugging-and-the-interpreter">3.3. Debugging and the Interpreter</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#34-loading-and-dumping">3.4. Loading and Dumping</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#35-the-one-step-debugger">3.5. The One-step Debugger</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#351-mdl-debugger-command-summary">3.5.1. MDL Debugger Command Summary</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#352-mdl-debugger-special-features">3.5.2. MDL Debugger Special Features</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#36-execution-tracing">3.6. Execution Tracing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#361-using-trace">3.6.1. Using TRACE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#362-understanding-trace">3.6.2. Understanding TRACE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#37-monitors">3.7. Monitors</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#371-monitor-internals">3.7.1. Monitor Internals</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#372-creating-monitors">3.7.2. Creating MONITORs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#373-monitor-events">3.7.3. Monitor Events</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#374-killing-monitors">3.7.4. Killing Monitors</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#375-other-monitor-routines">3.7.5. Other Monitor Routines</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#376-what-you-cant-do-with-monitors">3.7.6. What You Can&#x27;t Do with Monitors</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#38-findatom">3.8. FINDATOM</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#39-pinfo">3.9. &quot;PINFO&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#310-debugging-in-a-run-time-environment">3.10. Debugging in a Run-time Environment</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3101-dfl">3.10.1. DFL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3102-rdfl">3.10.2. RDFL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3103-un-dfl">3.10.3. UN-DFL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3104-unlink">3.10.4. UNLINK</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#311-critic">3.11. CRITIC</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3111-global-problems-with-the-group">3.11.1. Global Problems with the Group</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3112-parameter-list-problems">3.11.2. Parameter List Problems</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3113-unused-atoms">3.11.3. Unused ATOMs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3114-function-calling-errors">3.11.4. Function Calling Errors</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3115-specialunspecial-problems">3.11.5. SPECIAL/UNSPECIAL Problems</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3116-decling-problems">3.11.6. DECLing Problems</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3117-miscellaneous">3.11.7. Miscellaneous</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#312-program-environments">3.12. Program Environments</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="29-program-writing-and-debugging-aids">29. Program writing and debugging aids</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">29. Program writing and debugging aids</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 3, reproduced (the scan's
+text layer restored against the page images where the transcription had
+failed, chiefly in the <code>EDIT</code> transcripts and the command summary);
+<code>src/pymdl/mdl/mudbug/</code> (the tools themselves: <code>pprint.mud</code>, <code>edit.mud</code>,
+<code>debugr.mud</code>, <code>trace.mud</code>, <code>monitr.mud</code>, <code>findatom.mud</code>, <code>pinfo.mud</code>,
+<code>dfl.mud</code>, <code>unlink.mud</code>, <code>critic.mud</code>, <code>grload.mud</code>, <code>env.mud</code>, <code>frmsp.mud</code>,
+<code>frand.mud</code>, <code>cursor.mud</code>, <code>emonit.mud</code>, <code>mend.mud</code>), <code>src/pymdl/mudbug.py</code>
+(how they are loaded), <code>tests/test_mudbug.py</code>, <code>tests/test_rdb.py</code>.</em></p>
+<p>Every tool in this chapter is MIT's own MDL, from the 1981 and 1983 tapes,
+running interpreted on pymdl: <code>&lt;USE &quot;TRACE&quot;&gt;</code> loads <code>trace.mud</code> as it loaded
+<code>MUDBUG;TRACE</code> on ITS.  Two of them, <code>PP</code> and <code>EDIT</code>, are loaded at boot,
+because the MDL 55 a user sat down at was a saved environment with both
+already in it (chapter 27).  Where a tool's behaviour here is the manual's,
+the manual's text stands; where a tool was written to be compiled and does
+something else interpreted, or where pymdl had to supply a piece of the
+machine underneath it, a box says so.  The examples in this chapter that run
+work on a group the book ships, <code>fact.mud</code>: a global <code>LIMIT</code>, a <code>FACT</code> and a
+<code>FACTS</code> that builds a <code>LIST</code> of factorials.</p>
+<h2 id="chapter-3-program-writing-and-debugging-aids">Chapter 3. Program Writing and Debugging Aids</h2>
+<p>This chapter concentrates on editing and debugging aids for MDL programming.
+The basis for editing and debugging in MDL is twofold: First, MDL is an
+interpreter, which permits interactive testing and debugging of software.
+Secondly, MDL programs (even compiled MDL programs) are structures and
+therefore may be manipulated by other MDL programs.</p>
+<p>Packages useful in editing and debugging range from <code>EDIT</code> and <code>PPRINT</code>, which
+are preloaded, and which form the core of most editing or debugging systems,
+to more sophisticated aids such as <code>DEBUGR</code> and <code>TRACE</code>, which are more
+powerful, and useful for more complicated debugging.</p>
+<p>It should be noted that, in addition to the editors discussed below, RMODE
+[5] and EMACS [2], TECO based text editors, understand much of the syntax and
+many of the conventions of MDL programs.</p>
+<h2 id="31-pretty-printing">3.1. Pretty-Printing</h2>
+<p>The purpose of pretty printing is to clarify the structure of MDL objects by
+printing them in a more human-readable format than that provided by the
+<code>SUBR</code>s <code>PRINT</code>, <code>PRIN1</code>, etc.  Objects are pretty-printed through the
+judicious insertion of spaces, tabs, and new-lines between tokens.
+Pretty-printed objects are readable by the MDL Reader.  Pretty printing is an
+aid to understanding and debugging MDL <code>FUNCTION</code>s or other objects.  You
+will probably find pretty printing to be extremely helpful, especially if you
+are working without a listing or with an old listing.  In fact,
+pretty-printing is one way to make a new pretty listing after editing.
+<code>PPRINT</code> is pre-loaded in most initial MDLs.  The name of the package
+containing <code>PPRINT</code> is &quot;PP&quot;.</p>
+<pre><code>&lt;PPRINT any channel&gt;
+</code></pre>
+<p>pretty-prints any on channel.  The second argument is optional, by default
+<code>.OUTCHAN</code>.  If any is an <code>ATOM</code>, <code>PPRINT</code> will enclose it in an application
+of <code>DEFINE</code>, <code>DEFMAC</code>, <code>SETG</code>, or <code>SET</code>, as seems appropriate.  <code>COMMENT</code>s
+found inside any are right-justified.  <code>PPRINT</code> cannot output an <code>RSUBR</code>
+without <code>FIXUP</code>s (that is, one that was <code>READ</code> in while <code>KEEP-FIXUPS</code> (see
+section 3.4) had no <code>LVAL</code> or had a <code>FALSE</code> <code>LVAL</code>); it will give the <code>ERROR</code>
+message <code>CAN-NOT-BE-DUMPED</code>.  <code>PPRINT</code> returns <code>,NULL</code>, which is an <code>ATOM</code>
+whose <code>PNAME</code> is a single rubout, invisible on normal consoles.</p>
+<pre><code>&lt;PPRINF in:string-or-atom-or-list outfile:string
+        width:fix eval?:boolean&gt;
+</code></pre>
+<p>pretty-prints all the contents of in into outfile.</p>
+<p>If in is an <code>ATOM</code> or a <code>LIST</code> of <code>ATOM</code>s, its <code>VALUE</code>(s) are the objects to
+be <code>PPRINT</code>ed.  In this case, outfile is by default a file whose first name
+is produced by taking the <code>PNAME</code> of in (or in's first element, if in is a
+<code>LIST</code>).</p>
+<p>If in is a <code>STRING</code>, it specifies a file containing objects to <code>PPRINT</code>.  In
+this case, outfile is by default <code>&quot;TPL:&quot;</code>.</p>
+<p>width is the maximum width of output lines (although output lines are
+prevented from being extremely long); it is optional, by default
+<code>&lt;13 ,OUTCHAN&gt;</code>.</p>
+<p>eval? tells <code>PPRINF</code> whether or not to <code>EVAL</code> everything in the file; it is
+optional, by default a <code>FALSE</code> (don't <code>EVAL</code>).  eval? is meaningless if in is
+not a <code>STRING</code>.</p>
+<p><code>PPRINF</code> returns either <code>&quot;DONE&quot;</code> or a <code>FALSE</code> if it couldn't open infile or
+outfile.  <code>PPRINF</code> inserts page boundaries in outfile, between objects, every
+60 lines or fewer; you may want to move these afterward to more logical
+places.  <code>PPRINF</code> binds <code>KEEP-FIXUPS</code> and <code>REDEFINE</code> to <code>T</code>, and <code>QUICKPRINT</code>
+(see below) to a <code>FALSE</code>.</p>
+<pre><code class="language-mdl">&lt;GROUP-LOAD &quot;fact.mud&quot; FACTG&gt;     ⇒ FACTG
+&lt;==? &lt;PPRINT FACT&gt; ,NULL&gt;         ⇒ T
+&lt;ASCII &lt;1 &lt;SPNAME ,NULL&gt;&gt;&gt;        ⇒ 127
+</code></pre>
+<p>which prints, between the two answers,</p>
+<pre><code class="language-mdl-x">&lt;DEFINE FACT (N)
+	#DECL ((N) FIX)
+	&lt;COND (&lt;L? .N 2&gt; 1) (ELSE &lt;* .N &lt;FACT &lt;- .N 1&gt;&gt;&gt;)&gt;&gt;
+</code></pre>
+<blockquote>
+<p><strong>Measured, MDL 55.</strong>  <code>,NULL</code> is the <code>ATOM</code> the manual describes -- its
+<code>PNAME</code> is <code>&lt;ASCII 127&gt;</code>, and <code>PPRINT</code> returns it -- and it lives on
+<code>ROOT</code> there, so a program that names it finds the interpreter's; pymdl
+once handed it back without interning it, which <code>&lt;USE &quot;PP&quot;&gt;</code> noticed:
+the package's <code>ENTRY NULL</code> stopped with <code>ALREADY-USED-ELSEWHERE</code>
+(chapter 28).</p>
+</blockquote>
+<h3 id="311-pprint-control-switches">3.1.1. PPRINT Control Switches</h3>
+<p><code>PPRINT</code>'s output is affected by the local values of several <code>ATOM</code>s.  Each
+value is examined only for truth.</p>
+<pre><code>.QUICKPRINT
+</code></pre>
+<p>If this <code>ATOM</code>'s <code>LVAL</code> is a <code>FALSE</code>, you are in slow mode; otherwise
+(including the case of no <code>LVAL</code>), you are in fast mode.  The behavioral
+difference is this: in fast mode, there may be <code>COMMENT</code>s in the
+pretty-printed object(s) which <code>PPRINT</code> misses.  Also, fast mode is indeed
+faster than slow mode.  Fast mode is the default, that is, <code>QUICKPRINT</code> is
+initially true.  The modes are really distinguished by the depth of
+recursion to which <code>PPRINT</code> resorts.  In slow mode, it recurses all the way
+down to every monad in the thing pretty-printed; in fast mode, it goes down
+only far enough to find something that will fit on a line.</p>
+<pre><code>.LOOKAHEAD
+</code></pre>
+<p><code>PPRINT</code> uses full recursive lookahead to avoid packing things against the
+right margin and, as a result, not being able to fit things within the right
+margin.  The lookahead results in very good formatting of deeply-nested
+<code>MAPF</code>ed and <code>FUNCTION</code>s; all but the most bizarre cases should be very
+legible.  However, it can result in noticeable 'pauses' in the printing
+operation and, in some cases, a net speed slightly less than with limited
+lookahead.  Since this can be a disadvantage when using <code>PPRINT</code>
+interactively on a heavily-loaded system, the lookahead can be disabled: if
+the <code>LVAL</code> of <code>LOOKAHEAD</code> is a <code>FALSE</code>, no lookahead will be performed;
+otherwise it happens.  <code>LOOKAHEAD</code> is initially true, that is, lookahead
+happens by default.</p>
+<pre><code>.VERTICAL
+</code></pre>
+<p>If <code>LOOKAHEAD</code> is a <code>FALSE</code>, the formatting can cause too many objects to be
+squeezed against the right margin.  So that particular cases can be made
+legible, the format when lookahead is not in use can be manually set: if the
+<code>LVAL</code> of <code>VERTICAL</code> is non-<code>FALSE</code>, <code>PPRINT</code> will indent very little
+whenever indenting is called for.  (<code>VERTICAL</code> being true means a 'more
+vertical' format.)  <code>VERTICAL</code> is initially <code>FALSE</code>.  The value of <code>VERTICAL</code>
+is ignored when <code>LOOKAHEAD</code> is true; the lookahead effectively chooses
+different values for <code>VERTICAL</code> for different parts of the object
+pretty-printed.</p>
+<h3 id="312-lower-level-pretty-printing">3.1.2. Lower-level Pretty Printing</h3>
+<p>It is sometimes desirable to use some of the functions that <code>PPRINT</code> uses,
+but in a different way.  For example, a specialized pretty-printer for
+Program Abstracts would want to insert indented field names into the output
+and pretty-print field values with the same indentation.  The names of
+lower-level pretty-print functions are included in the <code>ROOT</code> <code>OBLIST</code> for
+such purposes.</p>
+<pre><code>&lt;EPRINT any left-margin:fix&gt;
+</code></pre>
+<p>pretty-prints any on <code>.OUTCHAN</code> to the right of left-margin.  The second
+argument is optional, by default <code>&lt;VALUE LEFT-MARGIN&gt;</code> (see below).</p>
+<pre><code>&lt;EPRIN1 any left-margin:fix&gt;
+</code></pre>
+<p><code>EPRIN1</code> is to <code>EPRINT</code> as <code>PRIN1</code> is to <code>PRINT</code>.</p>
+<pre><code>.LEFT-MARGIN
+</code></pre>
+<p>This is the <code>ATOM</code> that <code>EPRINT</code> binds to its second argument.  You can <code>SET</code>
+it outside calls to <code>EPRINT</code> in order to make a permanent left margin.  Its
+initial <code>LVAL</code> is <code>0</code>.</p>
+<pre><code>&lt;INDENT-TO column:fix channel&gt;
+</code></pre>
+<p>outputs tabs and/or spaces to advance the output column (<code>&lt;14 channel&gt;</code>) to
+column, if it is not already past.</p>
+<pre><code>&lt;COLPP any
+       channel
+       left-margin:fix
+       right-margin:fix&gt;
+</code></pre>
+<p>pretty-prints any on channel (by default <code>.OUTCHAN</code>) between the margins
+left-margin (by default <code>&lt;14 channel&gt;</code>, the current column) and right-margin
+(by default <code>&lt;13 channel&gt;</code>, the rightmost column).  All arguments but the
+first are optional.  <code>COLPP</code> returns <code>,NULL</code>.  For example,
+<code>&lt;COLPP any .OUTCHAN 10 70&gt;</code> would leave a 10-character margin at left and
+right on an 80-column <code>OUTCHAN</code>.  Also,</p>
+<pre><code>&lt;PROG () &lt;PRINT AAAAAAAAAAAAAAA&gt; &lt;COLPP ,FOO&gt;&gt;
+</code></pre>
+<p>would result in output like</p>
+<pre><code>AAAAAAAAAAAAAAA #FUNCTION ((X GGGGGGGGGGGGGGGGGGGGGGGG)
+                          &lt;+ X 1&gt;)
+</code></pre>
+<p><code>EPRINT</code>, <code>EPRIN1</code>, and <code>COLPP</code> are affected by the truth of <code>.QUICKPRINT</code>,
+<code>.LOOKAHEAD</code>, and <code>.VERTICAL</code>.</p>
+<h3 id="313-ampersand-printing">3.1.3. Ampersand Printing</h3>
+<p>'Ampersand printing' consists of printing any object on a single line by
+using the character <code>&amp;</code> (ampersand) to mean &quot;There's more stuff here.&quot;  (This
+technique is borrowed from the InterLisp editor.)</p>
+<p>There are two ways in which <code>&amp;</code> is used by this printer as an abbreviation:</p>
+<ol>
+<li>An <code>&amp;</code> appearing between some variety of brackets indicates that there is
+a big object of the indicated <code>TYPE</code> there.</li>
+<li>The characters <code>..&amp;</code> or <code>&amp;..</code> on the left or right of a structure mean
+that there are more objects to the left or right which have not been
+printed.</li>
+</ol>
+<p>Examples:</p>
+<pre><code>#FUNCTION ((A B C D) &lt;&amp;&gt;)
+</code></pre>
+<p>This is a <code>FUNCTION</code> with four arguments in its argument <code>LIST</code>, and the
+<code>FUNCTION</code> body contains one <code>FORM</code> which was too big to print in the
+remainder of the line.</p>
+<pre><code>&lt;PROG () &lt;KRK &lt;+ .A 5&gt;&gt; &lt;PRINC .Q&gt; &lt;SET BAR &lt;ORG&gt;&gt; &lt;&amp;&gt; &amp;..&gt;
+</code></pre>
+<p>This is a large <code>FORM</code>, namely, a <code>PROG</code>.  In addition to the elements
+printed, there are more elements to the right, and there is one <code>FORM</code> which
+was too big to fit.</p>
+<p>Ampersand printing is effected by two pure <code>RSUBR</code>s: <code>&amp;</code>, analogous to
+<code>PRINT</code>, and <code>&amp;1</code>, analogous to <code>PRIN1</code>.  A related <code>RSUBR</code>, <code>&amp;LIS</code>, can be
+applied to no arguments to put you into an endless <code>READ-EVAL-&amp;</code> loop,
+instead of the normal <code>READ-EVAL-PRINT</code> loop.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>&amp;</code> and <code>&amp;1</code> were pure <code>RSUBR</code>s on the era, compiled
+from <code>MUDBUG;FRAND</code>, and here they are <code>frand.mud</code> interpreted, loaded as
+the <code>FR&amp;</code> tool.  A minimal <code>&amp;</code> is built in for a bare interpreter, and the
+loader clears it before <code>FR&amp;</code> loads so the package's <code>ENTRY</code> can take the
+name (chapter 28).  The 1975 compiled <code>FR&amp;</code> itself, <code>MUDBUG;FR&amp; NBIN</code>,
+also runs here on the emulator, end to end over the bridged <code>FRAME</code>
+internals (<code>tests/test_era_binaries.py</code>), which is how one of the
+boundary's coherence rules was found: it reads a <code>CHANNEL</code>'s column back
+out of the channel vector with <code>MOVE AC2,33(AC1)</code> to decide on a second
+tab (36.4).</p>
+<pre><code class="language-mdl">&lt;GROUP-LOAD &quot;fact.mud&quot; FACTG&gt;     ⇒ FACTG
+&lt;&amp;1 ,FACTS&gt;                       ⇒ #FUNCTION ((&quot;OPTIONAL&quot; (TOP ,LIMIT) &quot;AUX&quot; (L ())) #DECL ((TOP) FIX (L) LIST) &lt;REPEAT ((I .TOP)) &lt;COND (&lt;0? .I&gt; &lt;RETURN .L&gt;)&gt; &lt;SET L (&lt;FACT .I&gt; !.L)&gt; &lt;SET I &lt;- .I 1&gt;&gt;&gt;)
+</code></pre>
+<p>prints <code>#FUNCTION((&quot;OPTIONAL&quot; (TOP ,LIMIT) &quot;AUX&quot; (L ())) #DECL(&amp;) &lt;&amp;&gt;)</code>
+and answers its argument.</p>
+</blockquote>
+<h3 id="314-examining-the-stack">3.1.4. Examining the Stack</h3>
+<pre><code>&lt;FRM fix&gt;
+</code></pre>
+<p>returns the fixth <code>FRAME</code> down from the top application of <code>ERROR</code> or
+<code>LISTEN</code>.</p>
+<pre><code>&lt;FRAMES how-many:fix start:fix&gt;
+</code></pre>
+<p>pretty-prints how-many <code>FRAME</code>s (by printing the <code>FRAME</code> number (suitable as
+an argument to <code>FRM</code>), <code>FUNCT</code>, and <code>ARGS</code> of the <code>FRAME</code>), starting with
+<code>&lt;FRM start&gt;</code>.  Both arguments are optional; start defaults to 0, and
+how-many defaults to a large integer.  A <code>FRAME</code> whose <code>FUNCT</code> is an <code>ATOM</code>
+whose <code>VALUE</code> is an <code>FSUBR</code> is not printed, if the same information is found
+in the next lower <code>FRAME</code>.</p>
+<pre><code>&lt;FR&amp; how-many:fix start:fix&gt;
+</code></pre>
+<p>is like <code>FRAMES</code> but uses ampersand printing instead of pretty printing.  It
+is handy for summarizing <code>FUNCT</code>s and <code>ARGS</code> that are large or unprintable
+(like <code>RSUBR</code>s with no fixups).</p>
+<pre><code>&lt;FRATM how-many:fix start:fix&gt;
+</code></pre>
+<p>is like <code>FRAMES</code> but gives an abbreviated view of the stack.  It prints
+<code>FUNCT</code>s only, and only for <code>FRAME</code>s connected with named <code>FUNCTION</code>s,
+<code>RSUBR</code>s, and <code>RSUBR-ENTRY</code>s.  It is handy when a <code>FRAME</code> contains a
+non-<code>LEGAL?</code> object.</p>
+<pre><code>&lt;FRLVAL atom
+        how-many:fix
+        start:fix&gt;
+</code></pre>
+<p>prints out the stacked bindings of atom, going through how-many <code>FRAME</code>s,
+starting with <code>&lt;FRM start&gt;</code>.  The two numeric arguments are optional;
+how-many defaults to a large integer, and start defaults to <code>0</code>.  The format
+of the printing is two columns: the first column is the number of the <code>FRAME</code>
+in which atom has a binding; the second column is the value bound, or a
+message proclaiming the lack of a value.</p>
+<pre><code>&lt;FR&amp;VAL atom
+        how-many:fix
+        start:fix&gt;
+</code></pre>
+<p>is precisely the same as <code>FRLVAL</code>, except that the values are ampersand
+printed instead of <code>PRINT</code>ed.</p>
+<p>Finally, the &quot;FRMSP&quot; <code>PACKAGE</code> contains analogues of many of the preceding
+functions, but each takes as its first argument a <code>PROCESS</code>, by default
+<code>&lt;ME&gt;</code>.  These are all named by adding a 'P' to the end of the usual name.
+For example,</p>
+<pre><code>&lt;FR&amp;P &lt;MAIN&gt;&gt;
+</code></pre>
+<p>does a <code>&lt;FR&amp;&gt;</code> in the <code>PROCESS</code> <code>MAIN</code>.</p>
+<p>There is one additional function of interest in &quot;FRMSP&quot;.</p>
+<pre><code>&lt;FRTYPE how-many:fix start:fix&gt;
+</code></pre>
+<p>is like <code>FRAMES</code>, but gives only the <code>TYPE</code>s of the arguments to each.  This
+is useful in those situations when the stack shows illegal <code>FRAME</code>s or other
+unprintable objects.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The era's <code>FRAMES</code> worked, and it worked
+because it was compiled.  The surviving <code>PPRINT</code> source reads
+<code>&lt;TYPE? ,FUNF FSUBR&gt;</code> where the line after it reads
+<code>&lt;AND &lt;ASSIGNED? .FUNF&gt; &lt;TYPE? ..FUNF FSUBR&gt;&gt;</code> -- the <code>LVAL</code> of the
+<code>LVAL</code> -- and nothing in the archive ever <code>SETG</code>s <code>FUNF</code>; every revision
+from 1976 to 1983 carries the line.  Interpreted, <code>FRAMES</code> therefore
+signals <code>UNASSIGNED-VARIABLE FUNF</code> on the first frame whose function is a
+global, which is every one of them, here and on MDL 55.  Disassembling
+MIT's <code>pprint.nbin</code> with the era's own <code>UNASSM</code> (chapter 35) showed the
+binary is not a fix -- the compiled <code>FRAMES</code> carries the very same
+<code>,FUNF</code> -- and showed what saves it: <code>&lt;TYPE? ,FUNF FSUBR&gt;</code> compiles to a
+test on the value cell's type word, so the value never materialises,
+nothing checks assignment, and the unassigned cell simply reads as &quot;not
+an <code>FSUBR</code>&quot;.  pymdl reproduces both halves.  Compiled with the native
+compiler (<code>&lt;PYCOMPILE FRAMES&gt;</code>, chapter 34), <code>FRAMES</code> walks the chain and
+prints what MDL 55 printed, measured at an error level (its real use: the
+walk starts at the last <code>ERROR</code> or <code>LISTEN</code> frame, so a bare
+mid-computation <code>&lt;FRAMES&gt;</code> sees only <code>TOPLEVEL</code> below); interpreted, it
+still signals, and a test keeps it so, because if that ever changed it
+would mean era source had been patched on the way in, which this project
+does not do.  <code>FR&amp;</code>, <code>FRATM</code>, <code>FRTYPE</code> and <code>FRLVAL</code> have no such line and
+work either way:</p>
+<pre><code class="language-mdl">&lt;USE &quot;FRMSP&quot;&gt;
+&lt;FR&amp; 2&gt;              ⇒ TOPLEVEL
+&lt;SET X 3&gt;            ⇒ 3
+&lt;FRLVAL X 5&gt;
+&lt;TYPE &lt;FRM 0&gt;&gt;       ⇒ FRAME
+</code></pre>
+<p>(<code>FR&amp;</code> prints <code>0  LISTEN  []</code> before answering; <code>FRLVAL</code> prints its
+two-column table under a <code>Frame----Value</code> heading, and at the listener
+<code>X</code>'s top-level value is not a stacked binding.)</p>
+</blockquote>
+<h2 id="32-the-mdl-editor">3.2. The MDL Editor</h2>
+<p><code>EDIT</code> allows a MDL user to make incremental changes in MDL structured
+objects, without leaving MDL and with the ability to save the results in a
+file, and to set or clear conditional breakpoints of various sorts in objects
+that will be evaluated, such as <code>FUNCTION</code>s.</p>
+<p><code>EDIT</code> is an editor/debugger written in, written for, and running under MDL.
+It comprises the package &quot;EDIT&quot; and several smaller packages which will be
+mentioned later in this section.  <code>EDIT</code> is preloaded in most initial MDLs.</p>
+<p>To start editing, apply <code>EDIT</code> to no arguments or to the name of the object
+you wish to edit: <code>&lt;EDIT&gt;</code> causes entry into <code>EDIT</code> and opens the last object
+edited; <code>&lt;EDIT object&gt;</code> causes entry into <code>EDIT</code> and opens object for
+editing.  Permissible objects include:</p>
+<ul>
+<li><code>ATOM</code>s.  The <code>GVAL</code> (preferably) or the <code>LVAL</code> of the <code>ATOM</code> is opened.
+If it has no value, <code>EDIT</code> returns a <code>FALSE</code>.</li>
+<li>A <code>PRIMTYPE</code> <code>LIST</code>.  The <code>PRIMTYPE</code> <code>LIST</code> is opened.</li>
+<li>A <code>FIX</code>.  The stack frame with that number is opened (i.e.,
+<code>&lt;ARGS &lt;FRM fix&gt;&gt;</code>).</li>
+</ul>
+<p>Part of <code>EDIT</code>'s efficiency comes from forbidding it to delve into objects
+that are not of <code>PRIMTYPE</code> <code>LIST</code>, that is, not <code>LIST</code>s, <code>FORM</code>s,
+<code>FUNCTION</code>s, etc.  Attempts to edit objects of other <code>PRIMTYPE</code>s will result
+in error messages.  These objects can, however, be treated as units when
+inserting, searching, etc.; or they can be changed into <code>LIST</code>s, edited, and
+then changed back to their original types.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>EDIT</code> reads its commands from <code>.INCHAN</code> like any MDL
+program, so it runs at pymdl's listener, and it runs headless from a
+channel of text, which is how the tests drive it: <code>PT</code> then <code>Q</code> on a
+<code>FUNCTION</code> prints the function with the cursor; <code>R 1 C 99 Q</code> on <code>(1 2 3)</code>
+leaves <code>,L</code> as <code>(1 99 3)</code>, the change made in place; a macro string runs
+through <code>M</code>.  Under the ITS personality <code>edit.mud</code> sets <code>E-OVERPRINT</code>,
+and the cursor glyph is the era's overstrike -- <code>Z</code>, backspace, <code>N</code>,
+backspace, <code>Z</code>, backspace, <code>N</code> -- which a modern terminal shows as a
+smudge and which the manual's scanned transcripts below print as a black
+block.  Under the Tenex personality it is <code>|</code>.  The cursor is written
+here as <code>▮</code>.</p>
+</blockquote>
+<h3 id="321-the-edit-listen-loop">3.2.1. The Edit 'LISTEN Loop'</h3>
+<h4 id="3211-the-reader">3.2.1.1. The Reader</h4>
+<p>When in <code>EDIT</code>, you are typing at a special, non-standard, input function:
+The <code>EDIT</code> Reader.</p>
+<p>The Reader allows you to type <code>EDIT</code> commands and have them executed, and
+also to evaluate MDL expressions normally.  Its characteristics are as
+follows:</p>
+<ul>
+<li>
+<p>As in the normal MDL Reader, nothing is done until you type ESC.  DEL,
+<code>^L</code>, <code>^D</code>, <code>^G</code>, and <code>^S</code> also work normally.</p>
+</li>
+<li>
+<p>All <code>EDIT</code> commands are terminated when an ESC is encountered in the input
+stream.  In addition, most commands will terminate whenever the maximum
+number of arguments required has been input or whenever an argument of the
+wrong type is encountered.  In the former case the next object is taken as
+a new command; in the latter case the object of the wrong type is taken as
+a new command.  <code>EDIT</code> commands may be typed in either upper or lower
+case.</p>
+</li>
+<li>
+<p>If you type something that <code>EDIT</code> does not recognize as a command, normal
+MDL evaluation and printing are performed on that something.  This
+evaluation will have no effect on your position in the object you are
+editing.</p>
+</li>
+<li>
+<p>While editing a function which is part of a <code>PACKAGE</code> (determined from an
+examination of the <code>OBLIST</code> containing the <code>ATOM</code> whose value is the
+function), <code>EDIT</code> causes the <code>OBLIST</code> path to be set up to what it was in
+the environment of that <code>PACKAGE</code>.  This has the advantage of reducing the
+number of trailers printed, and causes newly entered <code>ATOM</code>s to fall on
+the correct <code>OBLIST</code> (the internal <code>OBLIST</code> of the <code>PACKAGE</code>).  It has the
+slight disadvantage that it disables the dynamic loader (which depends on
+unbound variables falling on the <code>INITIAL</code> <code>OBLIST</code>).  If the <code>GVAL</code> of
+<code>E-PKG</code> is a <code>FALSE</code>, this feature is disabled, and the normal <code>OBLIST</code>
+path is in effect during editing.</p>
+<p>R 5$</p>
+</li>
+</ul>
+<p>Causes execution of <code>EDIT</code> command <code>R</code>, with argument 5.</p>
+<pre><code>&lt;R 5&gt;$
+</code></pre>
+<p>Causes application of the function <code>R</code> to 5.</p>
+<h4 id="3212-the-ampersand-printer">3.2.1.2. The Ampersand Printer</h4>
+<p>Your current position is displayed by 'ampersand printing' (see section
+3.1.3).  This consists of printing any object on a single line by using the
+character <code>&amp;</code> (ampersand) to mean &quot;There's more stuff here.&quot;</p>
+<p>The ampersand printer used in <code>EDIT</code> is much like the standard one, with the
+addition that your current position (see below) is displayed by the glyph
+<code>▮</code>.</p>
+<p>When you initially enter <code>EDIT</code>, you are in a mode called &quot;non-verbose,&quot; in
+which ampersand printing is not automatically done following execution of
+<code>EDIT</code> commands.  The <code>V</code> command is used to toggle you in and out of verbose
+mode (see below).</p>
+<pre><code>#FUNCTION ( ▮ (A B C D) &lt;&amp;&gt;)
+</code></pre>
+<p>Indicates that your position is just to the left of a <code>FUNCTION</code>'s argument
+list, and the <code>FUNCTION</code> body contains one <code>FORM</code> which was too big to
+print.</p>
+<pre><code>&lt;..&amp; &lt;KRK &lt;+ .A 5&gt;&gt; ▮ &lt;SET BAR &lt;ORG&gt;&gt; &lt;&amp;&gt; &amp;..&gt;
+</code></pre>
+<p>Indicates that you are in the middle of a large <code>FORM</code> (e.g., a <code>REPEAT</code> or
+a <code>PROG</code>), positioned just to the left of the <code>&lt;SET BAR &lt;ORG&gt;&gt;</code>.  In
+addition to the objects printed, there are more objects to both the left and
+the right, and there is one <code>FORM</code> which was too large to fit on the line.</p>
+<h3 id="322-edit-commands">3.2.2. Edit Commands</h3>
+<h4 id="3221-general">3.2.2.1. General</h4>
+<p>A sequence of <code>EDIT</code> commands is executed as soon as you type ESC.  If one
+command fails, subsequent commands up to the ESC are ignored, and <code>EDIT</code>
+types out an appropriate error message.  A failing <code>EDIT</code> command generally
+has no effect whatsoever; but see individual descriptions.</p>
+<p>Note that all arguments to <code>EDIT</code> functions must be legal MDL objects.  In
+particular, you can't search for <code>&lt;SET</code>, since the <code>&lt;&gt;</code>'s aren't balanced.
+Nor can you insert it.  (But you can, for instance, search for and insert
+<code>&lt;SET THING 1&gt;</code>.)</p>
+<p>If a command expects an argument and doesn't get one, an error message will
+be printed.</p>
+<p>Many <code>EDIT</code> commands take <code>FIX</code>es as arguments.  Those that do interpret the
+<code>ATOM</code> <code>*</code> as an argument to mean 'as many as possible'.</p>
+<p>Whenever you are in <code>EDIT</code>, you have a well-defined 'position'.  A position
+is a 'place' inside a MDL structure; this 'place' is either between two
+elements of the structure, or between an element and either end of the
+structure, or inside an empty structure.  All editing, movement and printing
+commands operate relative to your current position.  The term 'cursor' is
+used in the following descriptions to refer to an embodiment of a position.</p>
+<p>The format used in each of the following command descriptions is:</p>
+<pre><code>Command as Typed                                    English Name
+Description
+</code></pre>
+<h4 id="3222-general-commands">3.2.2.2. General Commands</h4>
+<p><strong><code>?</code></strong> -- duh?</p>
+<p>Causes a short summary of all <code>EDIT</code> commands to be typed out.  The same
+summary appears later in this chapter.</p>
+<p><strong><code>??</code></strong> -- huh?</p>
+<p>Similar to the above, but the summary is even shorter, and should fit
+entirely on the screen of an Imlac terminal.</p>
+<p><strong><code>Q</code></strong> -- Quit</p>
+<p>Leave <code>EDIT</code> and return to MDL.  (Causes <code>EDIT</code> to return the <code>ATOM</code> <code>T</code>.)</p>
+<p><strong><code>QR fix</code></strong> -- Quit and Retry</p>
+<p>Quit from <code>EDIT</code> and then retry the frame specified, or by default, the one
+originally given to an open command or, if none was given, the frame beneath
+the last <code>ERROR</code> or <code>LISTEN</code> frame.</p>
+<p><strong><code>^F</code></strong> -- Control-F</p>
+<p>This is not really an <code>EDIT</code> command; rather, it is a character, obtained
+from the input stream at interrupt level, which is used to return you to the
+<code>EDIT</code> Reader from some higher level of application, e.g., an <code>ERROR</code>'s
+<code>LISTEN</code>.  It is the <code>EDIT</code> equivalent of <code>ERRET</code> with no arguments.</p>
+<p><code>^F</code> (or <code>^S</code>) typed during execution of an <code>EDIT</code> command is similar to
+normal MDL <code>^S</code> but returns to the <code>EDIT</code> Reader instead of the MDL <code>LISTEN</code>
+loop.</p>
+<p><strong><code>O object</code></strong> -- Open</p>
+<p>Equivalent to <code>Q</code> followed by <code>&lt;EDIT object&gt;</code>.  Positions the cursor just to
+the left of the first element of the entire object specified.</p>
+<p><strong><code>OT</code></strong> -- Open This</p>
+<p>If the object to the right of the cursor is an <code>ATOM</code>, or a <code>FORM</code> whose
+first element is an <code>ATOM</code>, and the <code>ATOM</code>'s value is openable, then it is
+opened.  This command is useful when tracing a calling sequence through
+several functions.</p>
+<h4 id="3223-movement-commands">3.2.2.3. Movement Commands</h4>
+<p><strong><code>UT</code></strong> -- Up to the Top</p>
+<p>Places the cursor at the position it had following an <code>O</code>.</p>
+<p><strong><code>R fix</code></strong> -- Right</p>
+<p>Moves the cursor fix objects to the right, by default one.  If fix is too
+large, i.e., there are not that many positions to the right of the current
+position, <code>EDIT</code> prints an error comment and the cursor stays where it is.</p>
+<p><strong><code>B</code></strong> -- Back</p>
+<p>Moves the cursor as far to the right as possible.</p>
+<p><strong><code>L fix</code></strong> -- Left</p>
+<p>Moves the cursor fix positions to the left, by default one.  If fix is too
+large, <code>EDIT</code> prints an error message.</p>
+<p><strong><code>F</code></strong> -- Front</p>
+<p>Moves the cursor as far to the left as possible.</p>
+<p><strong><code>DL</code></strong> -- Down Left</p>
+<p>Positions the cursor just to the right of the rightmost element within the
+object to the left of the cursor, if that object is of <code>PRIMTYPE</code> <code>LIST</code>.
+Visually, the cursor moves left over one 'close bracket'.</p>
+<p><strong><code>DR</code></strong> -- Down Right</p>
+<p>Positions the cursor just to the left of the leftmost element within the
+object to the right of the cursor, if that object is of <code>PRIMTYPE</code> <code>LIST</code>.
+Visually, the cursor moves right over one 'open bracket'.  If the cursor is
+to the left of an element that is not of <code>PRIMTYPE</code> <code>LIST</code>, <code>EDIT</code> prints an
+error message.</p>
+<p><strong><code>D</code></strong> -- Down</p>
+<p>Equivalent to <code>DR</code>.</p>
+<p><strong><code>UR fix</code></strong> -- Up Right</p>
+<p>Positions the cursor just to the right of the object the cursor is currently
+within.  Does so fix times, by default once.</p>
+<p><strong><code>UL fix</code></strong> -- Up Left</p>
+<p>Positions the cursor just to the left of the object the cursor is currently
+within.  Does so fix times, by default once.</p>
+<p><strong><code>U fix</code></strong> -- Up</p>
+<p>Identical to <code>UL</code>.</p>
+<p><strong><code>S object</code></strong> -- Search</p>
+<p>Does a depth-first, left-first tree-walk, (i.e., left-to-right) starting
+with the object to the right of the cursor, until the cursor is just to the
+right of an object structurally equal (i.e., <code>=?</code>) to its argument.  An
+occurrence of the object will not be found if it is inside anything not of
+<code>PRIMTYPE</code> <code>LIST</code>.  On failure, the cursor does not move.  If the argument
+is omitted, the last object searched for is used.</p>
+<p><strong><code>SR object</code></strong> -- Search Right</p>
+<p>Same as <code>S</code>.</p>
+<p><strong><code>SL object</code></strong> -- Search Left</p>
+<p>Same as <code>S</code>, but the tree-walk is depth-first, right-first (i.e.,
+right-to-left) and you end up to the left of the object for which you were
+searching.</p>
+<h4 id="3224-printing-commands">3.2.2.4. Printing Commands</h4>
+<p><strong>(the empty command)</strong></p>
+<p>Causes the normal 'ampersand print' to be done.  This is principally useful
+when you are in 'silent' mode: see the <code>V</code> command.  By the way, an 'empty'
+command is typed by typing ESC without having typed any visible characters
+before it.</p>
+<p><strong><code>P</code></strong> -- Print</p>
+<p><code>PPRINT</code>s (not 'ampersand prints') the object to the right of the cursor.</p>
+<p><strong><code>PU</code></strong> -- Print Up</p>
+<p><code>PPRINT</code>s the object the cursor is in.  This is similar to doing a <code>U</code> and
+then a <code>P</code>, although the cursor is not moved.</p>
+<p><strong><code>PT</code></strong> -- Print Top</p>
+<p><code>PPRINT</code>s the whole object you have open.</p>
+<p><strong><code>V</code></strong> -- Verbosity</p>
+<p>Toggles the verbosity mode between 'verbose' (most commands cause ampersand
+printing) and 'silent' (printing of any sort is done only when some explicit
+print command is used, or when an error occurs).  The current state of
+verbosity is the <code>GVAL</code> of <code>E-VERBOSE</code>.</p>
+<p>In silent mode, absolutely nothing is printed after each command, not even
+new-lines or prompts.  However, normal MDL evaluation still causes normal
+MDL printing.</p>
+<h4 id="3225-editing-commands">3.2.2.5. Editing Commands</h4>
+<p><strong><code>I any ...</code></strong> -- Insert</p>
+<p>Inserts all its arguments immediately to the right of the cursor.  None of
+its arguments are evaluated; you can insert unevaluated <code>FORM</code>s without
+using <code>QUOTE</code>.  The cursor ends up to the right of the last object inserted.</p>
+<p><strong><code>G any ...</code></strong> -- Get</p>
+<p>Same as <code>I</code>, but its arguments are evaluated.  This is useful in conjunction
+with the <code>X</code> command (see below).</p>
+<p><strong><code>I: type:atom fix</code></strong> -- Insert Type</p>
+<p>Grabs fix objects to the right of the cursor, inserts them into a newly
+created object of <code>TYPE</code> type, deletes them from the original structure, and
+inserts the newly created object in their place.  In other words, it
+'inserts' the appropriate open and close brackets for type at the cursor and
+fix objects to the right.</p>
+<p>By default fix is one, type is <code>LIST</code>.  An error message is printed if fix is
+larger than the number of objects to the right of the cursor.</p>
+<p>There is no way to directly insert or delete single parentheses, brackets,
+etc., using <code>EDIT</code>.  Instead, use <code>K:</code> (see below) to remove pairs of
+brackets, and <code>I:</code> to insert them.</p>
+<p><strong><code>I* indicator:atom new-structure</code></strong> -- Imbed</p>
+<p>Imbed looks for all occurrences of indicator in new-structure and replaces
+these occurrences with objects taken and deleted from the right of the
+cursor.  It then inserts the result.</p>
+<p>If only new-structure is given, the indicator is the <code>ATOM</code> <code>*</code>.  If there
+aren't enough objects to the right of the cursor to replace each indicator,
+remaining indicators are left untouched and a warning message is printed.
+If no indicators are found, the new structure is inserted, but a warning
+message is printed.</p>
+<p><code>I*</code> is generally used to insert one or more structures into another complex
+structure in one operation, instead of several.  For example:</p>
+<pre><code>&lt;SET X ▮ &lt;12 .Y&gt;&gt;
+I* &lt;COND (&lt;NOT &lt;LENGTH? .Y 11&gt;&gt; *)&gt;$
+&lt;SET X &lt;COND (&lt;NOT &lt;LENGTH? .Y 11&gt;&gt; &lt;12 .Y&gt;)&gt; ▮&gt;
+</code></pre>
+<p>places a protective conditional around an <code>NTH</code> to prevent an out-of-bounds
+error.</p>
+<p><strong><code>IG any ...</code></strong> -- Insert into Group</p>
+<p>Inserts into a group.  <code>IG</code> is similar to <code>I</code>, but assumes that the object
+you are in is a group (as produced by <code>GROUP-LOAD</code>).  Arguments to <code>IG</code> which
+are not <code>ATOM</code>s are inserted as in <code>I</code>.  Objects which are <code>ATOM</code>s and which
+have a value insert a <code>FORM</code> which <code>DEFINE</code>s, <code>SETG</code>s, or <code>SET</code>s the <code>ATOM</code>
+as appropriate.  Thus, to add a new function <code>F</code> to a group <code>G</code>, one could
+type</p>
+<pre><code>O G$IG F$Q$
+</code></pre>
+<p><strong><code>K fix</code></strong> -- Kill</p>
+<p>Deletes fix objects to the right of the cursor.  Defaults to one.  Negative
+fix causes deletion to the left of the cursor.</p>
+<p><strong><code>C any</code></strong> -- Change</p>
+<p>Changes the one object to the right of the cursor to its single argument.
+Does not move the cursor.  Does not evaluate its argument.  <code>C</code> is more
+efficient than <code>K</code> plus <code>I</code>.</p>
+<p><strong><code>C: type:atom</code></strong> -- Change Type</p>
+<p>Changes the type of object to the right of the cursor to type.  Attempts to
+do something reasonable for every type change.  If you tell it to change a
+<code>STRING</code> to a <code>LIST</code>, you get a <code>LIST</code> of <code>CHARACTER</code>s.  If you attempt to
+change a structure whose elements are other than <code>CHARACTER</code>s and <code>STRING</code>s
+to a <code>STRING</code>, you will get a MDL error.</p>
+<p><strong><code>K:</code></strong> -- Kill Type</p>
+<p>Deletes the brackets around the object to the right of the cursor.  I.e.,
+kills the object and inserts its elements into the structure of which it was
+a part.</p>
+<p><strong><code>SU new old</code></strong> -- Substitute</p>
+<p>The Substitute command takes two arguments.  All occurrences of old from the
+current location to the end of the open object (actually a search-right is
+done) are replaced by new.  Once the search for old fails, the command
+terminates, and the number of substitutions performed is printed.  The
+cursor is left after the last object replaced.</p>
+<p><strong><code>X atom</code></strong> -- Transfer</p>
+<p><code>SET</code>s the atom to the object to the right of the cursor.  <code>X</code> can be used
+with <code>K</code> and <code>G</code> to move things around within the object being edited.</p>
+<p><strong><code>SW</code></strong> -- Swap</p>
+<p>Swaps the two objects to right of the cursor, leaving the cursor pointing at
+the same object.  The effect is to move the cursor and the object it points
+at one object to the right.  Repeated <code>SW</code>s move cursor and object further
+and further to the right.</p>
+<h4 id="3226-macro-facility">3.2.2.6. Macro Facility</h4>
+<p><strong><code>M macro</code></strong> -- Macro</p>
+<p>Takes either a <code>STRING</code> or something which <code>EVAL</code>s to a <code>STRING</code> and
+performs all of the commands in the <code>STRING</code>.  For complete assurance that
+your commands will be done properly, put an ESC between commands.</p>
+<p><strong><code>IT fix macro</code></strong> -- Iterate</p>
+<p>This command (also called <code>DO</code>) takes a fix and macro as if an argument to
+<code>M</code>.  This command will loop through the macro fix times or until an error
+is generated.  When the iteration ends, the user is told how many complete
+passes have been made of the macro.</p>
+<p>In both of the above commands, if an <code>EDIT</code> error is generated, the macro
+will be terminated, and the macro itself will be printed, with an arrow
+pointing to the offending command.  The cursor will remain at the place where
+the last legal command left it.</p>
+<p>The <code>SU</code> command is, internally:</p>
+<pre><code>DO * &quot;S old$L$C new$&quot;
+</code></pre>
+<h4 id="3227-cursors">3.2.2.7. Cursors</h4>
+<p>Cursors are locations in objects being <code>EDIT</code>ed.  In addition to the main
+cursor, which is where editing occurs, other locations (also called cursors)
+may be remembered.  The main cursor may be moved to another cursor in a
+single operation, potentially saving many motion commands.  In large
+<code>FUNCTION</code>s cursors may also reduce confusion by distinguishing among
+several similar areas of code.</p>
+<p><strong><code>UC</code></strong> -- Use Cursors</p>
+<p>The <code>PACKAGE</code> for dealing with cursors is not normally loaded in an initial
+MDL, so the <code>UC</code> command loads it and makes the cursor commands available.
+The <code>PACKAGE</code> loaded is &quot;CURSOR&quot;.</p>
+<p><strong><code>CU atom</code></strong> -- Cursor</p>
+<p><code>CU</code> takes an <code>ATOM</code> argument and <code>SET</code>s the <code>ATOM</code> to an object of type
+<code>CURSOR</code>, which tries to be clever in the event you change the object.
+Also, if you use the <code>X</code> command to name a substructure and then move copy
+it with <code>G</code> or <code>I</code>, the cursors in the substructure will follow to the new
+location.</p>
+<p>There are some restrictions.  Cursors in empty <code>LIST</code>s are okay but they
+will not follow the object to new locations.  Also this 'following' feature
+is effective only at the first <code>G</code> or <code>I</code> after the <code>X</code>.  To move the
+substructure again you have to <code>X</code> again.</p>
+<p><code>I*</code> is somewhat incompatible with <code>CURSOR</code>s.  Cursors in Imbedded
+structures will sometimes disappear.</p>
+<p><strong><code>GO cursor</code></strong> -- Go</p>
+<p><code>GO</code> takes a cursor (normally the <code>LVAL</code> of an <code>ATOM</code> previously given as an
+argument to <code>CU</code>) and <code>GO</code>es to that position.  If the cursor is illegal
+(not in the current top-level structure), an error message will be printed
+and you will remain in your previous position.</p>
+<p><strong><code>KC atom</code></strong> -- Kill Cursor</p>
+<p>Kill the cursor assigned to atom.</p>
+<p><strong><code>PC</code></strong> -- Print Cursors</p>
+<p>Prints all cursors in the structure to the right of the main cursor.</p>
+<p><strong><code>PA</code></strong> -- Print All Cursors</p>
+<p>Prints all cursors in the currently open structure.</p>
+<h4 id="3228-breakpoints">3.2.2.8. Breakpoints</h4>
+<p><strong><code>BK predicate any ...</code></strong> -- Breakpoint</p>
+<p>Inserts a breakpoint 'around' the object to the right of the cursor.  Takes
+any number of arguments.  Subsequently, whenever that object would have been
+evaluated, you instead hit a breakpoint function which:</p>
+<ol>
+<li>Evaluates predicate.  If the value is <code>FALSE</code>, evaluation continues as if
+there were no breakpoint.  If the value is non-<code>FALSE</code>, or if <code>BK</code> was
+given no arguments:</li>
+<li>Types <code>**BREAK**</code>.</li>
+<li>For each argument after the first that you gave <code>BK</code>, types
+<code>arg = EVAL of arg</code></li>
+<li>Enters <code>LISTEN</code>.</li>
+</ol>
+<p>You continue by applying <code>ERRET</code> to one argument, just as from an <code>ERROR</code>;
+the argument's value is ignored.</p>
+<p>Breakpoints are implemented by inserting a <code>BREAKR</code> (a <code>PRIMTYPE</code> <code>LIST</code>
+with <code>APPLYTYPE</code> <code>FORM</code>) which consists of the function <code>BREAKR</code> and
+arguments, including the object breakpointed.  A breakpoint prints as a
+glyph similar to the cursor:</p>
+<pre><code>▯object
+</code></pre>
+<p>If the <code>ATOM</code> <code>SHORT-PRINT</code> is assigned and <code>FALSE</code>, the actual <code>BREAKR</code>
+<code>LIST</code> is printed.</p>
+<p>The breakpoint function returns <code>EVAL</code> of the thing it is put 'around,' and
+there are cases where this does not work.  There are always equivalent
+places that do work.</p>
+<ol>
+<li>Breakpoint on the first element of a <code>FORM</code> does not work.  Put it on the
+whole <code>FORM</code>.</li>
+<li>Breakpoint on a <code>LIST</code> which is an argument to a <code>COND</code> does not work.
+Put it on the first <code>FORM</code> in the <code>LIST</code>.</li>
+</ol>
+<p><strong><code>BA predicate any ...</code></strong> -- Break After</p>
+<p>Similar to <code>BK</code>, but puts the break point after the object at the cursor.
+Its action is like that of <code>BK</code> except that the break occurs after the object
+it is on is <code>EVAL</code>ed.</p>
+<p>This sort of breakpoint prints like the 'before' sort, but with the glyph
+after the object broken:</p>
+<pre><code>object▯
+</code></pre>
+<p>The predicate for a <code>BA</code> breakpoint may check the value returned by <code>EVAL</code>
+for the object the breakpoint is on.  This value is assigned by <code>BREAKR</code> to
+the <code>ATOM</code> <code>VALUE</code>.</p>
+<p><strong><code>KT</code></strong> -- Kill This</p>
+<p>Removes the breakpoint (if any) from the object to the right of the cursor.</p>
+<p><strong><code>KB</code></strong> -- Kill Breakpoints</p>
+<p>Removes all breakpoints in the currently open object.</p>
+<h4 id="3229-edit-monitors">3.2.2.9. Edit Monitors</h4>
+<p>There are several commands in <code>EDIT</code> which provide a simple interface to the
+&quot;MONITOR&quot; <code>PACKAGE</code>.  These allow placing of monitors on references to or
+modifications of <code>LVAL</code>s in interpreted MDL code.</p>
+<p>For a more complete discussion of the use of monitors, see section 3.7.</p>
+<p><strong><code>UM</code></strong> -- Use Monitors</p>
+<p>The <code>PACKAGE</code>s for dealing with monitors are not normally loaded in an
+initial MDL, so the <code>UM</code> command loads them and makes the three commands for
+creating monitors available.  The <code>PACKAGE</code>s loaded are &quot;MONITR&quot;, which is
+the general monitor <code>PACKAGE</code>, and &quot;EMONIT&quot;, which is the interface between
+<code>EDIT</code> and &quot;MONITR&quot;.</p>
+<p><strong><code>RW atom predicate any ...</code></strong> -- Read-write Monitor</p>
+<p>The most general type of monitor that can be set is a read-write monitor.
+It will catch any reference to or attempt to modify the <code>LVAL</code> of the atom
+specified.  The restrictions on placement of breakpoints also apply to
+monitors, with the addition that a monitor on an <code>LVAL</code> must be placed after
+that <code>LVAL</code> has become <code>ASSIGNED?</code>.</p>
+<p>The second, third (and so on) arguments to <code>RW</code> are the same as those for
+<code>BK</code>.  The predicate may be dependent on either the new or old value of the
+variable: These are available as the <code>LVAL</code>s of <code>NEWVAL</code> and <code>OLDVAL</code>,
+respectively.</p>
+<p>When a monitor is triggered, it prints the type of monitor, the variable
+being monitored, and any other information requested by the user, and then
+calls <code>LISTEN</code>.</p>
+<p>A monitor prints as yet another glyph:</p>
+<pre><code>▯[atom]object
+</code></pre>
+<p>where atom is the <code>ATOM</code> being monitored, and object is the object on which
+the call to <code>MONITOR</code> is placed.</p>
+<p>Edit monitors are objects of type <code>BREAKR</code>, and thus they are killed by the
+same commands that kill normal breakpoints: <code>KB</code>, <code>KT</code>, and so on.</p>
+<p><strong><code>RM atom predicate any ...</code></strong> -- Read Monitor</p>
+<p><code>RM</code> is analogous to <code>RW</code>, but is only triggered by reading the variable.</p>
+<p><strong><code>WM atom predicate any ...</code></strong> -- Write Monitor</p>
+<p><code>WM</code> is analogous to <code>RW</code>, but is only triggered by writing the variable.</p>
+<h4 id="32210-user-defined-edit-commands">3.2.2.10. User-defined Edit Commands</h4>
+<p>It is possible to add user-defined commands to <code>EDIT</code>.  The value of
+<code>EDIT-TABLE</code> should be a <code>VECTOR</code> of <code>STRING</code>s (commands) and <code>APPLICABLE</code>
+objects.  <code>EDIT</code> will search <code>EDIT-TABLE</code> before its own command table.  If a
+match is found, the <code>APPLICABLE</code> will be applied to three arguments: the
+command string, the <code>LOCATIVE</code> containing the item currently being edited
+(the immediately surrounding object) and the position in that item.</p>
+<p>Note that user-defined commands should not be added except by constructing a
+new value of <code>EDIT-TABLE</code> from the commands to be added <em>and</em> the old value.
+Otherwise, any existing user-defined commands may be lost when new ones are
+added.</p>
+<p>The Monitor commands described in section 3.2.2.9 are effectively
+'installed' user-defined commands.  They add elements to <code>EDIT-TABLE</code> when
+loaded by the <code>UM</code> command.</p>
+<h3 id="323-examples">3.2.3. Examples</h3>
+<h4 id="3231-simple-editing">3.2.3.1. Simple Editing</h4>
+<p>Suppose you have the <code>FUNCTION</code></p>
+<pre><code>#FUNCTION (('A) &lt;EVAL .A&gt;)
+</code></pre>
+<p>as the global value of the <code>ATOM</code> <code>SIMP</code>, and you wish to change it to</p>
+<pre><code>#FUNCTION ((&quot;BIND&quot; B 'A) (&lt;EVAL .A .B&gt; .A))
+</code></pre>
+<p>using <code>EDIT</code>.  The following example does just that; it includes doing the
+editing and applying of <code>SIMP</code> to an argument.  Console input and output are
+shown below exactly as they would be in non-silent mode.  (Console input
+consists of those characters to the left of every <code>$</code>).  Note that there is
+nothing in <code>SIMP</code> which is big enough to warrant use of an <code>&amp;</code>.</p>
+<pre><code class="language-mdl-x">&lt;EDIT SIMP&gt;$
+V$
+#FUNCTION ( ▮ ('A) &lt;EVAL .A&gt;)
+D$
+( ▮ 'A)
+I &quot;BIND&quot; B$
+(&quot;BIND&quot; B ▮ 'A)
+S .A$
+&lt;EVAL .A ▮ &gt;
+I .B$
+&lt;EVAL .A .B ▮ &gt;
+UR$
+#FUNCTION ((&quot;BIND&quot; B 'A) &lt;EVAL .A .B&gt; ▮ )
+I .A$
+#FUNCTION ((&quot;BIND&quot; B 'A) &lt;EVAL .A .B&gt; .A ▮ )
+L 2$
+#FUNCTION ((&quot;BIND&quot; B 'A) ▮ &lt;EVAL .A .B&gt; .A)
+I: LIST 2$
+#FUNCTION ((&quot;BIND&quot; B 'A) ▮ (&lt;EVAL .A .B&gt; .A))
+&lt;SIMP &lt;+ 1 2&gt;&gt;$
+(3 &lt;+ 1 2&gt;)
+#FUNCTION ((&quot;BIND&quot; B 'A) ▮ (&lt;EVAL .A .B&gt; .A))
+Q$T
+</code></pre>
+<h4 id="3232-x-and-g-commands">3.2.3.2. X and G Commands</h4>
+<p>In this example we have the <code>FUNCTION</code></p>
+<pre><code>&lt;DEFINE F (X)
+    &lt;G .X 10&gt;
+    &lt;H 23 &lt;- .X 1&gt;&gt;&gt;$
+</code></pre>
+<p>By applying the <code>X</code> and <code>G</code> commands to the appropriate <code>FORM</code>s, we are able
+to swap the <code>FORM</code>s within the <code>FUNCTION</code>.</p>
+<pre><code class="language-mdl-x">&lt;DEFINE F (X)
+        &lt;G .X 10&gt;
+        &lt;H 23 &lt;- .X 1&gt;&gt;&gt;$
+F
+&lt;EDIT F&gt;$
+$
+#FUNCTION ( ▮ (X) &lt;G .X 10&gt; &lt;H 23 &lt;- .X 1&gt;&gt;)
+R$$
+#FUNCTION ((X) ▮ &lt;G .X 10&gt; &lt;H 23 &lt;- .X 1&gt;&gt;)
+X MOVER$
+#FUNCTION ((X) ▮ &lt;G .X 10&gt; &lt;H 23 &lt;- .X 1&gt;&gt;)
+K$$
+#FUNCTION ((X) ▮ &lt;H 23 &lt;- .X 1&gt;&gt;)
+R$$
+#FUNCTION ((X) &lt;H 23 &lt;- .X 1&gt;&gt; ▮ )
+G .MOVER$$
+#FUNCTION ((X) &lt;H 23 &lt;- .X 1&gt;&gt; &lt;G .X 10&gt; ▮ )
+Q$T
+.MOVER$
+&lt;G .X 10&gt;
+</code></pre>
+<h4 id="3233-unconditional-breakpoints">3.2.3.3. Unconditional Breakpoints</h4>
+<p>To insert unconditional breakpoints into the <code>FUNCTION</code> in the next example,
+do the following:</p>
+<ol>
+<li>Define <code>FIB</code> and test the <code>FUNCTION</code> a few times.</li>
+<li>Enter <code>EDIT</code> and position the cursor appropriately.</li>
+<li>Insert the breakpoint.</li>
+<li>Leave <code>EDIT</code> and run the <code>FUNCTION</code> again for the value 3.  The
+breakpoint is exercised 5 times during this run.</li>
+</ol>
+<pre><code class="language-mdl-x">&lt;DEFINE FIB (X)
+        &lt;COND (&lt;L=? .X 1&gt; .X)
+              (ELSE &lt;+ &lt;FIB &lt;- .X 2&gt;&gt; &lt;FIB &lt;- .X 1&gt;&gt;&gt;)&gt;&gt;$
+FIB
+&lt;FIB 5&gt;$
+5
+&lt;FIB 6&gt;$
+8
+&lt;FIB 10&gt;$
+55
+&lt;EDIT FIB&gt;$
+R$$
+#FUNCTION ((X) ▮ &lt;&amp;&gt;)
+BK T .X$Q$T
+&lt;FIB 3&gt;$
+**BREAK**
+.X = 3
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ERRET T&gt;$
+**BREAK**
+.X = 1
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ERRET T&gt;$
+**BREAK**
+.X = 2
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ERRET T&gt;$
+**BREAK**
+.X = 0
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ERRET T&gt;$
+**BREAK**
+.X = 1
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ERRET T&gt;$
+2
+</code></pre>
+<h4 id="3234-conditional-breakpoints">3.2.3.4. Conditional Breakpoints</h4>
+<p>We continue from the previous example and demonstrate conditional
+breakpoints with the following:</p>
+<ol>
+<li>Enter <code>EDIT</code> and kill the breakpoint from the previous example.</li>
+<li>Position the cursor and insert a conditional breakpoint with a predicate
+of <code>&lt;0? .X&gt;</code>.</li>
+<li>Leave <code>EDIT</code> and run the <code>FUNCTION</code> again for the value 10.</li>
+<li>Enter <code>EDIT</code> and remove the breakpoint.</li>
+</ol>
+<pre><code class="language-mdl-x">&lt;EDIT&gt;$
+$
+#FUNCTION ((X) ▮ ▯&lt;&amp;&gt;)
+KB$$
+#FUNCTION ((X) ▮ &lt;&amp;&gt;)
+BK &lt;0? .X&gt; &lt;TIME&gt;$Q$T
+&lt;FIB 10&gt;$
+**BREAK**
+&lt;TIME&gt; = 14.794538
+LISTENING-AT-LEVEL 2 PROCESS 1
+.X$
+0
+&lt;ERRET T&gt;$
+**BREAK**
+&lt;TIME&gt; = 15.252382
+LISTENING-AT-LEVEL 2 PROCESS 1
+.X$
+0
+&lt;ERRET T&gt;$
+**BREAK**
+&lt;TIME&gt; = 15.716037
+LISTENING-AT-LEVEL 2 PROCESS 1
+</code></pre>
+<p>and so on.  Eventually we reach the last breakpoint, and re-enter <code>EDIT</code></p>
+<pre><code class="language-mdl-x">&lt;EDIT&gt;$
+$
+#FUNCTION ((X) ▮ ▯&lt;&amp;&gt;)
+KB$Q$T
+&lt;ERRET T&gt;$
+55
+</code></pre>
+<h3 id="324-edit-command-summary">3.2.4. Edit Command Summary</h3>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>?</code></td>
+<td>none</td>
+<td>type out short summary</td>
+</tr>
+<tr>
+<td><code>??</code></td>
+<td>none</td>
+<td>type out this summary</td>
+</tr>
+<tr>
+<td><code>O</code></td>
+<td>any</td>
+<td>Open object or the value of an atom</td>
+</tr>
+<tr>
+<td><code>OT</code></td>
+<td>none</td>
+<td>Open object at the cursor</td>
+</tr>
+<tr>
+<td><code>Q</code></td>
+<td>none</td>
+<td>Quit and return to MDL</td>
+</tr>
+<tr>
+<td><code>QR</code></td>
+<td>fix</td>
+<td>Quit and Retry frame</td>
+</tr>
+<tr>
+<td><code>V</code></td>
+<td>none</td>
+<td>toggle Verbosity</td>
+</tr>
+</tbody>
+</table>
+<p>Movement commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L</code></td>
+<td>fix</td>
+<td>move Left fix objects</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td>fix</td>
+<td>move Right fix objects</td>
+</tr>
+<tr>
+<td><code>U</code></td>
+<td>fix</td>
+<td>move Up fix levels</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>none</td>
+<td>move Down one level</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td>none</td>
+<td>move to Back of object</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>none</td>
+<td>move to Front of object</td>
+</tr>
+<tr>
+<td><code>UR</code></td>
+<td>fix</td>
+<td>move Up fix objects and to the Right</td>
+</tr>
+<tr>
+<td><code>DL</code></td>
+<td>fix</td>
+<td>move Down fix objects and to the Left</td>
+</tr>
+<tr>
+<td><code>UT</code></td>
+<td>none</td>
+<td>Up Top -- go to the place you were after you did <code>O</code></td>
+</tr>
+</tbody>
+</table>
+<p>Editing commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I</code></td>
+<td>any...</td>
+<td>Insert arguments to the right of cursor</td>
+</tr>
+<tr>
+<td><code>I:</code></td>
+<td>type,fix</td>
+<td>make next n objects into a type</td>
+</tr>
+<tr>
+<td><code>I*</code></td>
+<td>atom,object</td>
+<td>Imbed command: replace all occurrences of atom (default <code>*</code>) in object with objects to right of cursor</td>
+</tr>
+<tr>
+<td><code>IG</code></td>
+<td>any...</td>
+<td>Insert into group</td>
+</tr>
+<tr>
+<td><code>SU</code></td>
+<td>new,old</td>
+<td>SUbstitute new for old</td>
+</tr>
+<tr>
+<td><code>X</code></td>
+<td>atom</td>
+<td>set the atom to the object to right of cursor</td>
+</tr>
+<tr>
+<td><code>G</code></td>
+<td>any...</td>
+<td>Get <code>EVAL</code> of arguments, insert to right of cursor</td>
+</tr>
+<tr>
+<td><code>SW</code></td>
+<td>none</td>
+<td>SWap the two objects to the right of cursor</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>any</td>
+<td>Change the next object to arg</td>
+</tr>
+<tr>
+<td><code>C:</code></td>
+<td>type</td>
+<td>Change the type of the next object to type</td>
+</tr>
+<tr>
+<td><code>K</code></td>
+<td>fix</td>
+<td>Kill (delete) the next fix objects</td>
+</tr>
+<tr>
+<td><code>K:</code></td>
+<td>none</td>
+<td>Kill (remove) the 'brackets' around the next object</td>
+</tr>
+</tbody>
+</table>
+<p>Search commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>S</code>/<code>SR</code></td>
+<td>any</td>
+<td>Search (Right) until match (<code>=?</code>) is found for any</td>
+</tr>
+<tr>
+<td><code>SL</code></td>
+<td>any</td>
+<td>Search Left as above</td>
+</tr>
+</tbody>
+</table>
+<p>Macro commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>M</code></td>
+<td>string</td>
+<td>execute the string as if typed to <code>EDIT</code></td>
+</tr>
+<tr>
+<td><code>IT</code>/<code>DO</code></td>
+<td>fix,string</td>
+<td>ITerate the execute string fix times</td>
+</tr>
+</tbody>
+</table>
+<p>Printing commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>P</code></td>
+<td>none</td>
+<td><code>PPRINT</code> the next object</td>
+</tr>
+<tr>
+<td><code>PU</code></td>
+<td>none</td>
+<td><code>PPRINT</code> the next Upper level</td>
+</tr>
+<tr>
+<td><code>PT</code></td>
+<td>none</td>
+<td><code>PPRINT</code> the whole object open</td>
+</tr>
+</tbody>
+</table>
+<p>Cursor commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UC</code></td>
+<td>none</td>
+<td>Use Cursors</td>
+</tr>
+<tr>
+<td><code>CU</code></td>
+<td>atom</td>
+<td>set atom to CUrrent cursor position</td>
+</tr>
+<tr>
+<td><code>GO</code></td>
+<td>cursor</td>
+<td>GO to the specified cursor position</td>
+</tr>
+<tr>
+<td><code>PC</code></td>
+<td>none</td>
+<td>Print Cursor positions in the current object</td>
+</tr>
+<tr>
+<td><code>PA</code></td>
+<td>none</td>
+<td>Print All cursor positions in the top-level object</td>
+</tr>
+<tr>
+<td><code>KC</code></td>
+<td>atom</td>
+<td>Kill the Cursor assigned to the atom</td>
+</tr>
+</tbody>
+</table>
+<p>Debugging commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BK</code></td>
+<td>pred,any...</td>
+<td>set BreaKpoint at next object; if pred evaluates to <code>FALSE</code>, don't break; rest of arguments are printed out at break</td>
+</tr>
+<tr>
+<td><code>BA</code></td>
+<td>pred,any...</td>
+<td>set Breakpoint After next object</td>
+</tr>
+<tr>
+<td><code>KB</code></td>
+<td>none</td>
+<td>Kill all Breakpoints in open object</td>
+</tr>
+<tr>
+<td><code>KT</code></td>
+<td>none</td>
+<td>Kill This breakpoint in the object to the right of cursor</td>
+</tr>
+</tbody>
+</table>
+<p>Monitor commands</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>args</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UM</code></td>
+<td>none</td>
+<td>Use Monitors</td>
+</tr>
+<tr>
+<td><code>RW</code></td>
+<td>atom,pred,any...</td>
+<td>set Read-Write monitor on atom</td>
+</tr>
+<tr>
+<td><code>RM</code></td>
+<td>atom,pred,any...</td>
+<td>set Read Monitor on atom</td>
+</tr>
+<tr>
+<td><code>WM</code></td>
+<td>atom,pred,any...</td>
+<td>set Write Monitor on atom</td>
+</tr>
+</tbody>
+</table>
+<p><code>^F</code> and <code>^S</code> return you to <code>EDIT</code> from a higher level.</p>
+<p>The <code>ATOM</code> <code>*</code> may be used as a fix argument whose value is the largest
+legal value for that command.</p>
+<h2 id="33-debugging-and-the-interpreter">3.3. Debugging and the Interpreter</h2>
+<p>Before continuing the discussion of the various packages that are used in
+the debugging of MDL code, we will expand on the discussion of <code>ERROR</code>,
+<code>FRAME</code>, (and so on) in Chapter 16 of [3].  To summarize that chapter,
+whenever an <code>ATOM</code> is bound or a <code>FUNCTION</code> or <code>RSUBR</code> is <code>MCALL</code>ed in MDL,
+information is added to the control stack.  This information, normally
+'invisible', may be examined using the functions described in a previous
+section (<code>FRAMES</code>, <code>FR&amp;</code>, <code>FRLVAL</code>, etc.).  An invocation of <code>ERROR</code> puts MDL
+into a <code>LISTEN</code>-like loop.  Successive <code>ERROR</code>s stack up and are reflected in
+the <code>LISTENING-AT-LEVEL</code> message printed whenever <code>ERROR</code> or <code>LISTEN</code> is
+called.</p>
+<p>In addition to being examined, the stack may be modified as part of the
+debugging procedure.  For example, the <code>SUBR</code>s <code>SET</code> and <code>LVAL</code> take an
+optional second argument which may be (among several possible <code>TYPE</code>s) a
+<code>FRAME</code>.  <code>EVAL</code>ing</p>
+<pre><code>&lt;SET X 10 &lt;FRM n&gt;&gt;
+</code></pre>
+<p>would change the <code>LVAL</code> of <code>X</code> in the nearest binding lower in the stack than
+the <code>FRAME</code> n <code>FRAME</code>s lower than the most recent call to <code>ERROR</code> or
+<code>LISTEN</code>.  Similarly</p>
+<pre><code>&lt;LVAL X &lt;FRM n&gt;&gt;
+</code></pre>
+<p>examines the <code>LVAL</code> in a particular <code>FRAME</code>.</p>
+<p>The most common use of the MDL interpreter in debugging is to invoke the
+<code>SUBR</code> <code>ERRET</code>.  With no arguments, it drops all the way to the bottom of the
+stack and then calls <code>LISTEN</code>: It says 'I give up' (although side effects are
+not undone).  More commonly, <code>ERRET</code> is given a single argument, which causes
+the last invocation of <code>ERROR</code> or <code>LISTEN</code> to return that argument.  For
+example, suppose a program contains <code>,FOO</code> but <code>FOO</code> has no <code>GVAL</code>.  MDL would
+respond</p>
+<pre><code>*ERROR*
+UNASSIGNED-VARIABLE
+FOO
+GVAL
+LISTENING-AT-LEVEL 2 PROCESS 1
+</code></pre>
+<p>You could give up, saying <code>&lt;ERRET&gt;</code>, but it is often more reasonable to say
+'Oh, yes, <code>FOO</code> was supposed to be 1000', and then</p>
+<pre><code>&lt;ERRET 1000&gt;
+</code></pre>
+<p>Still better is</p>
+<pre><code>&lt;ERRET &lt;SETG FOO 1000&gt;&gt;
+</code></pre>
+<p>which will prevent future <code>ERROR</code>s from the same cause.</p>
+<p>Finally, <code>ERRET</code> may be given a second argument of a <code>FRAME</code>, which means to
+return the first argument as the value of the invocation of that <code>FRAME</code>.  In
+the previous example, the programmer might look at the stack (with <code>FR&amp;</code> or
+<code>FRAMES</code>) and see</p>
+<pre><code>1  GVAL      [FOO]
+2  EVAL      [,FOO]
+3  EVAL      [&lt;+ .X .Y ,FOO&gt;]
+4  EVAL      [&lt;LOSER .A .B&gt;]
+5  EVAL      [&lt;/ ,GOOD-GVAL &lt;LOSER .A .B&gt;&gt;]
+6  EVAL      [&lt;WINNER 1.0 2.0&gt;]
+7  LISTEN    []
+</code></pre>
+<p>After some thought, he may just say 'Well, <code>LOSER</code> apparently needs some
+debugging, but for now I'm interested in <code>WINNER</code>', in which case he can
+'fake' a reasonable return from <code>LOSER</code> by typing</p>
+<pre><code>&lt;ERRET 342.0 &lt;FRM 4&gt;&gt;
+</code></pre>
+<p>which returns <code>342.0</code> exactly as though <code>LOSER</code> had returned it.</p>
+<p>More complex errors are sometimes more difficult to fix, requiring the use of
+<code>EDIT</code> (at least).  In the above example, the programmer might decide to
+debug <code>LOSER</code> after all.  There are two ways to go about this: First, if the
+problem is localized, the <code>FRAME</code> itself may be edited (which is to say, the
+<em>contents</em> of the <code>FRAME</code> may be edited).  Changes will show up in the
+<code>FUNCTION</code> from which the <code>FRAME</code>'s contents were derived.  The newly
+corrected <code>FRAME</code> may then be <code>RETRY</code>ed.  For example,</p>
+<pre><code>&lt;EDIT 3&gt;$
+...various editing commands
+QR$
+</code></pre>
+<p>Second, the function itself may be edited.  In the process, it may be so
+changed that the <code>FORM</code> which caused the <code>ERROR</code> no longer even exists.
+Often, the easiest solution is to retry the invocation of the <code>EDIT</code>ed
+<code>FUNCTION</code> from scratch: in this case</p>
+<pre><code>&lt;RETRY &lt;FRM 4&gt;&gt;$
+</code></pre>
+<p>As always, the major restriction to remember is that side-effects are not
+undone by <code>RETRY</code>.</p>
+<blockquote>
+<p><strong>Measured, MDL 55, 2026-08-31.</strong>  Chapter 19 has the error handler's
+behaviour form by form, measured in one stateful session (chapter 37):
+levels are counted per process and the banner names the process, so an
+error in a fresh process is <code>LISTENING-AT-LEVEL 1 PROCESS 2</code>; <code>RETRY</code>
+re-signals rather than re-evaluates; and <code>^G</code> at the listener is a real
+error, <code>*ERROR* CONTROL-G?</code> and a new level, not a printed imitation of
+one.  The banner's <code>LISTENING-AT-LEVEL 2 PROCESS 1</code> in this chapter's
+transcripts is the 55's own shape.</p>
+</blockquote>
+<h2 id="34-loading-and-dumping">3.4. Loading and Dumping</h2>
+<p><code>GROUP-LOAD</code> and <code>GROUP-DUMP</code> are used to load and dump files of MDL programs
+in such a way that the contents of the file are made available in a MDL
+structure called a <em>group</em>.  Many other <code>PACKAGE</code>s in the MDL environment
+operate on or change groups: Among them are &quot;EDIT&quot;, &quot;GLUE&quot;, &quot;PDUMP&quot;, and the
+MDL compiler.</p>
+<p><code>GROUP-LOAD</code> and <code>GROUP-DUMP</code> are almost as widely used as <code>FLOAD</code> as a way
+of dealing with groups of MDL functions.  Consequently, they are already
+loaded in most initial MDLs, as part of the package &quot;GRLOAD&quot;.</p>
+<pre><code>&lt;GROUP-LOAD file-name:string
+            group-name:atom&gt;
+</code></pre>
+<p>file-name:string is the file to load.</p>
+<p>group-name:atom is the name to give the group.  It is optional and by
+default the <code>ATOM</code> formed by <code>PARSE</code> of the first name of the file to load.
+The group will be stored as the <code>LVAL</code> of group-name.</p>
+<p><code>GROUP-DUMP</code> is the opposite of <code>GROUP-LOAD</code>.  It outputs the group from the
+MDL to the file given as its first argument.  Functions unchanged since the
+last <code>GROUP-LOAD</code> are copied from the original input file.  Functions that
+have been edited are output using the routine given as the third argument to
+<code>GROUP-DUMP</code>.</p>
+<pre><code>&lt;GROUP-DUMP file-name:string
+            group-name:atom
+            print-routine
+            kill-breakpoints?&gt;
+</code></pre>
+<p>file-name:string is the only required argument.  It is the file to which to
+output the group.</p>
+<p>group-name:atom is optional, and defaults as it does for <code>GROUP-LOAD</code>, but
+of course gives an <code>ERROR</code> if the group doesn't already exist.</p>
+<p>print-routine is optional, and defaults to <code>,PPRINT</code> unless the group
+contained <code>NBIN</code> format <code>RSUBR</code>s, in which case <code>,PRINC</code> is used.</p>
+<p>kill-breakpoints? is optional, by default <code>T</code>, in which case <code>GROUP-DUMP</code>
+kills all <code>EDIT</code> breakpoints and monitors in objects being dumped.  Giving a
+fourth argument of a <code>FALSE</code> to <code>GROUP-DUMP</code> prevents this.</p>
+<p>On the surface, it appears that little happens in the process of loading a
+file and making it into a group.  However, a great deal of information about
+the group has been stored away in associations for later use.  Some of this
+information is of use to the MDL programmer:</p>
+<ol>
+<li>On an association between group-name and the <code>ATOM</code> <code>CHANNEL</code> is stored a
+<code>LIST</code> giving the name of the file that was <code>GROUP-LOAD</code>ed to form the
+group.  Removing this association before <code>GROUP-DUMP</code>ing has the effect
+of making the entire group be output from core rather than copied from
+the original source.</li>
+<li>On an association between group-name and the <code>ATOM</code> <code>MAGIC-RSUBR</code> the
+<code>ATOM</code> <code>T</code> is stored if the group contained any <code>RSUBR</code>s in fast (<code>NBIN</code>)
+format.  It is this association which is used to determine the default
+print-routine in <code>GROUP-DUMP</code>.</li>
+<li>The <code>OBLIST</code> path in effect at any time during the load is available.
+The original path is stored on an association between group-name and the
+<code>ATOM</code> <code>BLOCK</code>.  Within the group, the path changes are stored in an
+association between the group <code>REST</code>ed to the point of change and the
+<code>ATOM</code> <code>BLOCK</code>.</li>
+<li>If the second element of a <code>FUNCTION</code> definition is not an <code>ATOM</code>, the
+actual <code>FUNCTION</code> name gotten by <code>EVAL</code> of that element is stored as an
+association between the original element and the <code>ATOM</code> <code>VALUE</code>.</li>
+<li>The location of a function within the input file is stored as a <code>LIST</code> of
+the starting and ending offsets (in characters) of the function, under an
+association between a locative to the <code>GVAL</code> of the <code>FUNCTION</code> name and
+the indicator <code>DEFINE</code>.  This association is removed by <code>EDIT</code> (and other
+editors) to indicate that the <code>FUNCTION</code> has been changed.</li>
+</ol>
+<p>There are additionally several switches that affect the operation of
+<code>GROUP-LOAD</code>:</p>
+<pre><code>.KEEP-FIXUPS
+</code></pre>
+<p>If the <code>LVAL</code> of <code>KEEP-FIXUPS</code> is true (and <code>GROUP-LOAD</code> binds it that way
+during loading), the fixups of <code>RSUBR</code>s <code>GROUP-LOAD</code>ed will be kept.</p>
+<pre><code>.EXPFLOAD
+</code></pre>
+<p>If the <code>LVAL</code> of <code>EXPFLOAD</code> is true, <code>FLOAD</code>s will be expanded.  That is, the
+objects in the file <code>FLOAD</code>ed will be added to the group in place of the
+<code>FLOAD</code>.  The initial setting of <code>EXPFLOAD</code> is a <code>FALSE</code>.</p>
+<pre><code>.EXPSPLICE
+</code></pre>
+<p>If the <code>LVAL</code> of <code>EXPSPLICE</code> is true, any objects returned within <code>SPLICE</code>s
+will be inserted directly into the group as described above.  The initial
+setting of <code>EXPSPLICE</code> is a <code>FALSE</code>.</p>
+<pre><code class="language-mdl">&lt;GROUP-LOAD &quot;fact.mud&quot; FACTG&gt;        ⇒ FACTG
+&lt;TYPE .FACTG&gt;                        ⇒ LIST
+&lt;LENGTH .FACTG&gt;                      ⇒ 3
+&lt;1 .FACTG&gt;                           ⇒ &lt;SETG LIMIT 10&gt;
+&lt;GET FACTG CHANNEL&gt;                  ⇒ (&quot;fact&quot; &quot;mud&quot; &quot;DSK&quot; &quot;&quot;)
+&lt;GET FACTG MAGIC-RSUBR&gt;              ⇒ #FALSE ()
+&lt;TYPE &lt;1 &lt;GET FACTG BLOCK&gt;&gt;&gt;         ⇒ OBLIST
+&lt;FACT 5&gt;                             ⇒ 120
+&lt;FACTS 4&gt;                            ⇒ (1 2 6 24)
+&lt;GROUP-DUMP &quot;fact2.mud&quot; FACTG&gt;       ⇒ FACTG
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The group is <code>grload.mud</code>, the era's, and the
+associations are the ones the manual lists; the <code>CHANNEL</code> association
+holds the file name as the channel parsed it under pymdl's file root
+(chapter 2), so the &quot;device&quot; is <code>DSK</code> and the directory is empty.
+<code>GROUP-DUMP</code> copies unchanged functions from the source text by the
+character offsets of item 5, exactly as described, and the dumped
+<code>fact2.mud</code> is the source again.  <code>GROUP-LOAD</code> is also the front door of
+the era compiler here: <code>FILE-COMPILE</code> <code>GROUP-LOAD</code>s the input in the
+compiler session and <code>GROUP-DUMP</code>s the result as an <code>NBIN</code> (34.7).</p>
+</blockquote>
+<h2 id="35-the-one-step-debugger">3.5. The One-step Debugger</h2>
+<p>The MDL One-step debugger allows the user to step through the evaluation of
+any MDL expression one 'operation' at a time.  Between steps, variables may
+be examined or changed, functions edited, and so on.  This is possible
+because the debugger runs in a different MDL <code>PROCESS</code> than the expression
+being stepped, and a MDL <code>PROCESS</code> may <code>1STEP</code> another [3].  To load the
+Debugger, <code>&lt;USE &quot;DEBUGR&quot;&gt;</code>.</p>
+<p>The MDL Debugger can be in any of three states.  In the initial state, <code>OFF</code>,
+no one-stepping occurs and the Debugger does not listen for any special
+interrupt characters.  The Debugger is, therefore, completely inactive.  By
+typing <code>&lt;DEBUG&gt;</code> to MDL, you leave the <code>OFF</code> state and enter the <code>READY</code>
+state.  In the <code>READY</code> state no one-stepping occurs, however the Debugger
+does listen for interrupt characters.  By typing the interrupt character
+<code>^B</code>, you enter the <code>ON</code> state and one-stepping begins.  In addition, if you
+were stopped at an <code>EDIT</code> breakpoint when the <code>^B</code> was typed, the breakpoint
+will automatically be exited and evaluation continued in the one-stepping
+state.</p>
+<p>While in the <code>ON</code> state, the Debugger will proceed through the execution of
+any MDL objects one step at a time.  In essence, the Debugger stops just
+before and just after every call to <code>EVAL</code>.  At each step the Debugger will
+indicate its current condition as follows.  If <code>EVAL</code> is recursively entered
+at level, n, with input, object, the display will be:</p>
+<pre><code>n=&gt; object
+</code></pre>
+<p>(where object is ampersand printed).  If <code>EVAL</code> is returning from level, n,
+with result, object, the display will be:</p>
+<pre><code>n&lt;= object
+</code></pre>
+<p>(where object is ampersand printed).</p>
+<p>The Debugger will stop at each such step and wait for directions.  There are
+four interrupt characters that may be typed to proceed further in the
+program: <code>^N</code>, <code>^O</code>, <code>^R</code> and <code>^A</code>.  They each take an optional prefix
+argument that serves as a repeat count.</p>
+<p><code>^N</code> causes the Debugger to perform the next step of the current evaluation.</p>
+<p><code>^O</code> causes the current object to be completely evaluated without any
+one-stepping and then stops with the result of that evaluation.  <code>^O</code> is
+useful for stepping over <code>COND</code> predicates that you know will not succeed, or
+more generally, uninteresting parts of a program.</p>
+<p><code>^A</code> is similar to <code>^O</code>, but specific to the evaluation of the argument list
+of a <code>FUNCTION</code>, <code>PROG</code>, or <code>REPEAT</code>.  Typing <code>^A</code> during such evaluation
+allows the rest of the argument list to be evaluated without one-stepping and
+then stops before evaluating the body of a <code>FUNCTION</code>, <code>PROG</code>, or <code>REPEAT</code> or
+returning of a result.</p>
+<p><code>^R</code> is most effectively used in a <code>REPEAT</code> or <code>PROG</code> loop.  Typing <code>^R</code>
+causes evaluation to proceed until control returns to the point in the body
+of the <code>REPEAT</code>/<code>PROG</code> at which <code>^R</code> was typed.  It thus allows you to go
+once around a loop.</p>
+<p>It should be noticed that, when stopped at one of these steps, you can
+examine and modify program variables, do a <code>FRAMES</code> or <code>FR&amp;</code>, <code>EDIT</code>
+<code>FUNCTION</code>s and set breakpoints, and in general perform any valid MDL
+operations.  Also, when you stop, the <code>LVAL</code> of the <code>ATOM</code> <code>LAST-OUT</code> will be
+set to the object the Debugger last typed out.  This is useful if the <code>&amp;</code>
+performed by the Debugger did not show a particular detail that you are
+interested in.</p>
+<p>Use the interrupt character <code>^E</code> to leave the <code>ON</code> state and return to the
+<code>READY</code> state.  Use the interrupt character <code>^Q</code> to leave either the <code>ON</code>
+state or the <code>READY</code> state and return to the <code>OFF</code> state.  When leaving the
+<code>ON</code> state as described, the execution currently being one-stepped will be
+finished in the usual manner.</p>
+<p>The function <code>REPAIR</code> attempts to fix any errors in the Debugger that you
+might happen to invoke.  These errors are easily distinguished since they
+never occur in MDL's <code>MAIN</code> <code>PROCESS</code>.  Therefore, you will see:</p>
+<pre><code>LISTENING-AT-LEVEL m PROCESS n
+</code></pre>
+<p>(where n is not 1).  <code>REPAIR</code> turns off the Debugger and returns you to
+running in the <code>MAIN</code> <code>PROCESS</code> (no longer one-stepping).  Because <code>REPAIR</code>
+turns off the Debugger, you must do <code>&lt;DEBUG&gt;</code> again if you wish to try any
+further one-stepping.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>DEBUGR</code> is complete here: <code>debugr.mud</code> loads, <code>DEBUG</code>
+makes it ready, and the one-step display -- <code>n=&gt; object</code>, <code>n&lt;= result</code>,
+the <code>n:  short = value</code> lines of 3.5.2 -- appears at real frame depths
+with a stop at each step.  It is driven headless in the tests by handing
+each stop's listener the interrupt the <code>^N</code> key would raise
+(<code>&lt;INTERRUPT ,CHAR-INT!-IDEBUGR ,NEXT-CHAR!-IDEBUGR ,INCHAN&gt;</code>).  Getting
+the era's debugger to run on pymdl took six engine repairs, each a fact
+about MDL in its own right: <code>EVLIN</code> and <code>EVLOUT</code> are <code>ROOT</code> atoms; a
+<code>#TYPE atom</code> literal read from source <code>CHTYPE</code>s a copy, so <code>#DISMISS T</code>
+does not retype <code>T</code> itself; <code>&lt;DISMISS value&gt;</code> with no activation exits
+the handler's application; a handler given a <code>PROCESS</code> runs on that
+process's stack (chapter 23); <code>&lt;FRAME process&gt;</code> is that process's
+topmost frame (chapter 22); and a stepped evaluation pushes real
+<code>EVAL</code>-named frames so <code>FRAME-COUNT</code> is the depth the display shows.  An
+older stepper, <code>MEND</code> (<code>mend.mud</code>), is in the tree too: it spawns a
+process, <code>1STEP</code>s the resumer, and shows each level with a <code>|</code> cursor at
+the argument being evaluated and evaluated arguments substituted in
+place -- <code>&lt;* | .X&gt;</code>, <code>&lt;* 6 |&gt;</code>, <code>&lt;* 6 6&gt;</code>, <code>36</code>.</p>
+</blockquote>
+<h3 id="351-mdl-debugger-command-summary">3.5.1. MDL Debugger Command Summary</h3>
+<ul>
+<li><code>&lt;USE &quot;DEBUGR&quot;&gt;</code> loads the Debugger.</li>
+<li><code>&lt;DEBUG&gt;</code> makes the Debugger ready.</li>
+<li><code>^B</code> <em>begins</em> one-stepping.</li>
+<li><code>^N</code> performs the <em>next</em> step of the computation.</li>
+<li><code>^O</code> steps completely <em>over</em> the next computation, then stops and
+continues one-stepping.</li>
+<li><code>^A</code> evaluates the <em>arguments</em> of the current object then stops and
+continues one-stepping through the body.</li>
+<li><code>^R</code> continues evaluation until you <em>return</em> to this point.</li>
+<li><code>^E</code> <em>ends</em> one-stepping.</li>
+<li><code>^Q</code> <em>quits</em> one-stepping and makes the Debugger <em>unready</em> (turned off).</li>
+<li><code>&lt;HELP&gt;</code> prints a command summary.</li>
+<li><code>&lt;REPAIR&gt;</code> attempts to repair any Debugger errors you might invoke.</li>
+</ul>
+<h3 id="352-mdl-debugger-special-features">3.5.2. MDL Debugger Special Features</h3>
+<p>The following flags have special importance to the Debugger:</p>
+<pre><code>,INDENT-INC
+</code></pre>
+<p>is the amount by which to indent for each level (by default 2 spaces).</p>
+<pre><code>,INDENT-MOD
+</code></pre>
+<p>The indentation-level is the real level taken modulo this number.  The
+default is 10.  Indentation 'restarts' when level gets here.  If you don't
+like this feature, make the number large.</p>
+<pre><code>,INDENT-DIF
+</code></pre>
+<p>is the minimum amount of free space to reserve on each line that indentation
+must not touch (by default 20).  Therefore at level L the indentation is
+exactly:</p>
+<pre><code>&lt;MIN &lt;* ,INDENT-INC &lt;MOD .L ,INDENT-MOD&gt;&gt;
+     &lt;- &lt;13 ,OUTCHAN&gt; ,INDENT-DIF&gt;&gt;
+
+,OUT-FAST
+</code></pre>
+<p>if true the Debugger will not stop when leaving a level with a result.  The
+default is <code>T</code>.</p>
+<pre><code>,OUT-UNIQUE
+</code></pre>
+<p>if both this and previous flag are true successive 'outs' of the same item
+will not be displayed (defaults to <code>T</code>).</p>
+<pre><code>,SELF-FAST
+</code></pre>
+<p>if true the Debugger will not stop when entering a level with an object
+which <code>EVAL</code>s to itself (e.g. <code>ATOM</code>s, <code>FIX</code>es, <code>STRING</code>s).  The default is
+<code>T</code>.  The display will be:</p>
+<pre><code>n:  object
+
+,FORM-FAST
+</code></pre>
+<p>if true the Debugger will not stop when entering a level with any of the
+'short' <code>FORM</code>s (e.g. <code>&lt;&gt;</code>, <code>.FOO</code>, <code>,BAR</code>, <code>'ANYTHING</code>).  The default is
+<code>T</code>.  The display will be:</p>
+<pre><code>n:  .FOO = lval
+</code></pre>
+<p>Any of these flags can be <code>SETG</code>ed by you to tailor the Debugger to your own
+tastes.</p>
+<h2 id="36-execution-tracing">3.6. Execution Tracing</h2>
+<p>The &quot;TRACE&quot; <code>PACKAGE</code> provides a facility for observing the arguments and
+returned values of selected <code>FUNCTION</code>s and <code>RSUBR</code>s.  It is possible to
+print the arguments on entry to the function, print the value returned, and
+to break on entry to and exit from the function.  All actions may be
+performed conditionally.  To load <code>TRACE</code>, type</p>
+<pre><code>&lt;USE &quot;TRACE&quot;&gt;
+</code></pre>
+<h3 id="361-using-trace">3.6.1. Using TRACE</h3>
+<p><code>TRACE</code> is invoked by</p>
+<pre><code>&lt;TRACE what options&gt;
+</code></pre>
+<p>what is either an <code>ATOM</code> or a <code>LIST</code> of <code>ATOM</code>s, naming the things to be
+traced.  These may include <code>SUBR</code>s, <code>FUNCTION</code>s, and <code>RSUBR</code>s; however,
+anything which is traced must <code>EVAL</code> all of its arguments.  options
+specifies the behavior of <code>TRACE</code> with respect to the specified function.
+There are five switches, as follows:</p>
+<p><code>IN-BREAK</code> means break (cause a MDL <code>ERROR</code>) before calling the function.
+Normally off.</p>
+<p><code>IN-PRINT</code> means <code>&amp;</code> function arguments on entry.  Normally on.</p>
+<p><code>OUT-PRINT</code> means <code>&amp;</code> function value on exit.  Normally on.</p>
+<p><code>OUT-BREAK</code> break after executing the function call.  Normally off.</p>
+<p><code>VERBOSE</code> means <code>&amp;</code> the arguments to the function one per line.  This is
+useful if the arguments are long.  Normally off.</p>
+<p>To cause a given option to be unconditionally on, include its name (an
+<code>ATOM</code>) in the options <code>TUPLE</code>.  To cause an option to be unconditionally
+off, include a two-element <code>LIST</code>, composed of the option name and a
+<code>FALSE</code>.  If the second element of the <code>LIST</code> is neither <code>FALSE</code> nor an
+<code>ATOM</code>, it will be <code>EVAL</code>ed each time <code>TRACE</code> examines the setting of the
+given option for the function.  This allows conditional breakpoints, for
+example.</p>
+<p>Thus:</p>
+<pre><code>&lt;TRACE FOO (OUT-PRINT &lt;&gt;)&gt;
+</code></pre>
+<p>will cause <code>FOO</code>'s arguments to be printed on entry, but the value will not
+be printed.</p>
+<pre><code>&lt;TRACE FOO (OUT-PRINT '&lt;G? &lt;TIME&gt; 4.0&gt;)&gt;
+</code></pre>
+<p>will cause printing of the value after four seconds of cpu time have been
+used.  Printing of the arguments will occur each time <code>FOO</code> is called.</p>
+<p><code>UNTRACE</code> turns off tracing of the specified functions:</p>
+<pre><code>&lt;UNTRACE what:atom-or-list&gt;
+</code></pre>
+<p>what defaults to a <code>LIST</code> of all functions which have been traced.</p>
+<pre><code class="language-mdl">&lt;GROUP-LOAD &quot;fact.mud&quot; FACTG&gt;   ⇒ FACTG
+&lt;USE &quot;TRACE&quot;&gt;
+&lt;TRACE FACT&gt;                    ⇒ FACT
+&lt;FACT 2&gt;                        ⇒ 2
+&lt;UNTRACE&gt;                       ⇒ (FACT)
+&lt;FACT 2&gt;                        ⇒ 2
+</code></pre>
+<p>The traced call prints, in the era package's own words,</p>
+<pre><code class="language-mdl-x">Entering FACT with [2]
+Entering FACT with [1]
+Leaving FACT with 1
+Leaving FACT with 2
+</code></pre>
+<h3 id="362-understanding-trace">3.6.2. Understanding TRACE</h3>
+<p><code>TRACE</code> works by <code>CHTYPE</code>ing the specified functions to new types which have
+an <code>APPLYTYPE</code> associated with them.  This means that one cannot trace calls
+to <code>RSUBR</code>s or <code>RSUBR-ENTRY</code>s which are already linked.  In addition, it
+means that <code>UNTRACE</code> must be used to get the old value back.  To determine
+the status of a function with respect to tracing, say</p>
+<pre><code>&lt;GET applicable TRACE&gt;
+</code></pre>
+<p>This returns <code>FALSE</code> if applicable is not traced; otherwise, it returns an
+object which describes the settings of the various options.  The object has
+a <code>PRINTTYPE</code> which associates the name of each option with its setting:</p>
+<pre><code>&lt;GET ,FOO TRACE&gt;$
+
+FOO
+IN-BREAK:  #FALSE ()
+IN-PRINT:  T
+OUT-PRINT:  &lt;G? &lt;TIME&gt; 4.0&gt;
+OUT-BREAK:  #FALSE ()
+VERBOSE:  #FALSE ()
+</code></pre>
+<p>Individual settings for a particular function may be changed by <code>PUT</code>ting
+into this structure:</p>
+<pre><code>&lt;PUT &lt;GET ,FOO TRACE&gt; ,IN-BREAK T&gt;
+</code></pre>
+<p>causes a break whenever <code>FOO</code> is called.</p>
+<h2 id="37-monitors">3.7. Monitors</h2>
+<p>A common problem in debugging is the mysterious 'clobbering' of some value
+or element of a data structure.  MDL has imbedded in it a mechanism for
+triggering interrupts on references, either for reading or writing, to
+values of variables and elements of structures.</p>
+<p>The &quot;MONITOR&quot; <code>PACKAGE</code> is designed to be a readily accessible user interface
+to these &quot;READ&quot; and &quot;WRITE&quot; interrupts in the MDL interpreter.</p>
+<p>To obtain &quot;MONITOR&quot;,</p>
+<pre><code>&lt;USE &quot;MONITOR&quot;&gt;
+</code></pre>
+<p>There are three basic kinds of 'things' which can be monitored: values of
+<code>ATOM</code>s, elements of <code>STRUCTURED</code>s (the <code>TYPE</code> of the element is not
+important), and <code>ASSOCIATION</code>s.</p>
+<p>For <code>ATOM</code>s, the <code>LVAL</code> or the <code>GVAL</code> may be monitored.  If the <code>LVAL</code> is to
+be monitored, the <code>ATOM</code> must be <code>ASSIGNED?</code>.  For the <code>GVAL</code>, the <code>ATOM</code>
+must be <code>GBOUND?</code>.  If these conditions cannot be met, a monitor cannot be
+generated.</p>
+<p>For <code>STRUCTURED</code>s, the monitor is on the nth element, where n is specified
+when the monitor is created.  Remember, the monitor is on a slot of the
+<code>STRUCTURED</code>, not on the contents of that slot!</p>
+<p>For <code>ASSOCIATION</code>s, the monitor is on the association itself.</p>
+<h3 id="371-monitor-internals">3.7.1. Monitor Internals</h3>
+<p>This section expands on the discussion of monitors in the MDL document
+itself [3].</p>
+<p>MDL defines two types of monitors: Read and Write.  These are implemented in
+the language by two interrupts, <code>READ!-INTERRUPTS</code> and <code>WRITE!-INTERRUPTS</code>,
+respectively.  In addition, the &quot;MONITOR&quot; <code>PACKAGE</code> can allow read-write
+monitors.  The &quot;MONITOR&quot; <code>PACKAGE</code> is at base a set of functions to create
+and handle these interrupts.  A monitor is triggered in the following cases:</p>
+<p>Read monitor:</p>
+<ul>
+<li>For <code>LVAL</code>s -- via <code>LVAL</code></li>
+<li>For <code>GVAL</code>s -- via <code>GVAL</code></li>
+<li>For <code>STRUCTURED</code>s -- via <code>NTH</code></li>
+<li>For <code>ASSOCIATION</code>s -- via <code>GET</code> and <code>GETPROP</code></li>
+</ul>
+<p>Write monitor:</p>
+<ul>
+<li>For <code>LVAL</code>s -- via <code>SET</code> or <code>&quot;AUX&quot;</code> bindings</li>
+<li>For <code>GVAL</code>s -- via <code>SETG</code></li>
+<li>For <code>STRUCTURED</code>s -- via <code>PUT</code>, <code>SUBSTRUC</code></li>
+<li>For <code>ASSOCIATION</code>s -- via <code>PUT</code> and <code>PUTPROP</code></li>
+</ul>
+<p>Note that <code>PUTREST</code>s of <code>LIST</code>s which may alter the nth element of a <code>LIST</code>,
+do not access the old nth element of the <code>LIST</code> and therefore do not cause a
+write monitor to trigger.</p>
+<p>Internally, MDL performs monitoring on <code>LOCATIVE</code>s to <code>STRUCTURED</code>s.  In
+fact, <code>LVAL</code> and <code>GVAL</code> are really pointers to an internal structure.  This
+need not concern the user except in the case of <code>LVAL</code>s of <code>ATOM</code>s.  In this
+case, MDL will monitor a <code>LOCATIVE</code> to <em>that</em> (exactly that unique) binding
+of the <code>ATOM</code>.  When that binding becomes invalid, or more precisely,</p>
+<pre><code>&lt;NOT &lt;LEGAL? locative&gt;&gt;
+</code></pre>
+<p>a function in the &quot;MONITOR&quot; <code>PACKAGE</code> will make the monitor vanish.  Illegal
+monitors print as <code>#MONITOR [ILLEGAL]</code> (if you ever get a pointer to one).
+Remember that if you want to monitor the <code>LVAL</code> of an <code>ATOM</code> bound in a
+<code>FUNCTION</code> (or <code>PROG</code>, etc.), you must create a new monitor each time, as a
+new binding is created each time.  One way to do this is to edit into the
+<code>FUNCTION</code> a call to <code>MONITOR</code> (see below) after the <code>ATOM</code> becomes
+<code>ASSIGNED?</code>.  Fortunately, <code>EDIT</code> (see section 3.2.2.9) has commands to do
+exactly that.</p>
+<h3 id="372-creating-monitors">3.7.2. Creating MONITORs</h3>
+<p>Creation of all monitors is done through a call to <code>MONITOR</code> (which returns
+an object of <code>TYPE</code> <code>MONITOR</code>), as follows:</p>
+<pre><code>&lt;MONITOR type:string
+         object
+         where
+         predicate
+         todo:tuple&gt;
+</code></pre>
+<p>where:</p>
+<p>type is one of <code>&quot;READ&quot;</code>, <code>&quot;WRITE&quot;</code>, or <code>&quot;RW&quot;</code>.</p>
+<p>object is either an <code>ATOM</code> or a <code>STRUCTURED</code>, or an <code>ASSOCIATION</code> item.</p>
+<p>where is either <code>LVAL</code> or <code>GVAL</code> (if object is an <code>ATOM</code>) or a <code>FIX</code> (if
+object is a <code>STRUCTURED</code>), or an <code>ASSOCIATION</code> <code>INDICATOR</code>.</p>
+<p>predicate is something which is <code>EVAL</code>ed to determine whether the monitor is
+to be triggered; this defaults to <code>T</code>.  The &quot;MONITOR&quot; <code>PACKAGE</code> defines
+three variables which can be referenced in the test:</p>
+<ul>
+<li><code>OLDVAL</code> is the old value of the object monitored.</li>
+<li><code>NEWVAL</code> is the new value of the object monitored.</li>
+<li><code>MONOBJ</code> is the object monitored (<code>ATOM</code> or <code>STRUCTURED</code>).</li>
+</ul>
+<p>Here value means <code>LVAL</code>, <code>GVAL</code>, or element.  Obviously, <code>NEWVAL</code> is not set
+for <code>&quot;READ&quot;</code> monitors.</p>
+<p>todo is any number of things to be <code>EVAL</code>ed and <code>PRINT</code>ed when the monitor
+is triggered.</p>
+<p>Note that predicate and todo are identical to the analogous arguments of the
+<code>EDIT</code> <code>BK</code> command.</p>
+<h3 id="373-monitor-events">3.7.3. Monitor Events</h3>
+<p>When a monitor is triggered, the following is printed (remember the
+predicate is evaluated before this), and then <code>LISTEN</code> is called.  To
+continue, <code>&lt;ERRET T&gt;</code>.</p>
+<p>Read:</p>
+<pre><code>**READ of where of object**
+Value: oldval
+todo1 = result1
+todo2 = result2
+...
+</code></pre>
+<p>Write:</p>
+<pre><code>**WRITE of where of object**
+Old value: oldval
+New value: newval
+todo1 = result1
+todo2 = result2
+...
+</code></pre>
+<p>A slightly different first line format is used for associations.</p>
+<h3 id="374-killing-monitors">3.7.4. Killing Monitors</h3>
+<p>Killing a <code>MONITOR</code> is accomplished by calling <code>KILL-MONITOR</code> as follows:</p>
+<pre><code>&lt;KILL-MONITOR monitor&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;KILL-MONITOR type object where&gt;
+</code></pre>
+<p>In the latter case, type, object, and where are as given in the original
+call to <code>MONITOR</code>.</p>
+<p>To kill all <code>MONITOR</code>s, use</p>
+<pre><code>&lt;KILL-ALL-MONITORS&gt;
+</code></pre>
+<h3 id="375-other-monitor-routines">3.7.5. Other Monitor Routines</h3>
+<pre><code>&lt;MONOBJ monitor&gt;
+</code></pre>
+<p>returns the object monitored.</p>
+<pre><code>&lt;MONSPEC monitor&gt;
+</code></pre>
+<p>returns the where of the <code>MONITOR</code>.</p>
+<pre><code>&lt;CLEAN-MONITORS&gt;
+</code></pre>
+<p>flushes invalid <code>MONITOR</code>s from the <code>MONITOR</code> <code>LIST</code>.  This is done
+internally and need not be called routinely.</p>
+<pre><code>,MONITORS
+</code></pre>
+<p>is a <code>LIST</code> of all current <code>MONITOR</code>s.</p>
+<h3 id="376-what-you-cant-do-with-monitors">3.7.6. What You Can't Do with Monitors</h3>
+<p>You can't monitor the <code>LVAL</code> of something <code>BOUND?</code> but not <code>ASSIGNED?</code>.
+E.g.,</p>
+<pre><code>&lt;DEFINE WRONG (&quot;AUX&quot; BAR)
+        &lt;MONITOR &quot;READ&quot; BAR LVAL&gt;
+        ..&amp;.. &gt;
+</code></pre>
+<p>You can't expect compiled code to cause monitors to be triggered.
+Naturally, you can't place monitors in compiled code; however, a compiled
+reference to a monitored <code>ATOM</code> will not usually cause the monitor to trigger
+either.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The <code>&quot;READ&quot;</code> and <code>&quot;WRITE&quot;</code> interrupts monitors rest on
+are the interpreter's (chapter 23), and the package is <code>monitr.mud</code> over
+them, loaded by <code>&lt;USE &quot;MONITOR&quot;&gt;</code>; <code>EMONIT</code>, the <code>EDIT</code> interface,
+loads with <code>PP</code>, <code>EDIT</code> and <code>MONITOR</code> before it, as the <code>UM</code> command
+loads them.  The last paragraph holds here for era-compiled code on the
+emulator, which reads a value cell directly, and for the native
+compiler's code, which reads a local as a Python local (34.5.3); a
+compiled <code>GVAL</code> read does pass through the interpreter's cell and will
+trigger a <code>GVAL</code> monitor, which is one more thing compiled code does
+here that it did not there.</p>
+</blockquote>
+<h2 id="38-findatom">3.8. FINDATOM</h2>
+<p>The &quot;FINDATOM&quot; <code>PACKAGE</code> is intended to reduce the problems caused by
+multiple <code>OBLIST</code>s and lengthy <code>ATOM</code> names in MDL.  It allows one to find
+all <code>ATOM</code>s whose <code>PNAME</code>s match some specification, which need not be
+exact; in addition, one may place constraints on the values of the <code>ATOM</code>s
+found.</p>
+<p><code>FINDATOM</code> is invoked as:</p>
+<pre><code>&lt;FINDATOM specstr:string
+          searchlist
+          constraints
+          outobl:list&gt;
+</code></pre>
+<p>specstr is a <code>STRING</code> describing the <code>PNAME</code>s of the <code>ATOM</code>s one wishes to
+find.  Three special characters are recognized in this <code>STRING</code>:</p>
+<ul>
+<li><code>*</code>: matches anything, including an empty string</li>
+<li><code>=</code>: matches any single character</li>
+<li><code>^Q</code>: quotes the following character</li>
+</ul>
+<p>Search strings may be an arbitrary concatenation of normal and special
+characters.  For example:</p>
+<ul>
+<li><code>&quot;*SDM*&quot;</code>: matches any <code>ATOM</code> containing &quot;SDM&quot; anywhere in its <code>PNAME</code>.</li>
+<li><code>&quot;*=SDM*&quot;</code>: matches any <code>ATOM</code> containing &quot;SDM&quot; in its <code>PNAME</code>, provided
+that at least one character precedes the &quot;SDM&quot;.</li>
+<li><code>&quot;^Q*&quot;</code>: matches any <code>ATOM</code> with <code>PNAME</code> &quot;*&quot;.</li>
+<li><code>&quot;*&quot;</code>: matches any <code>ATOM</code>.</li>
+</ul>
+<p>If <code>^Q</code> is the only special character in the string, it need not be quoted:
+<code>&quot;^Q&quot;</code> searches for <code>ATOM</code>s with <code>PNAME</code> &quot;^Q&quot;.</p>
+<p>searchlist specifies the <code>OBLIST</code>s to search.  Possible values are:</p>
+<ul>
+<li><code>#FALSE ()</code>: search all <code>OBLIST</code>s in <code>.OBLIST</code></li>
+<li><code>#FALSE (oblists-or-forms)</code>: search all but the <code>OBLIST</code>s specified.</li>
+<li>oblist: search only this <code>OBLIST</code>.</li>
+<li>list-of-oblists: search only the <code>OBLIST</code>s in this list.</li>
+<li>else: search all <code>OBLIST</code>s.  This is the default.</li>
+</ul>
+<p>constraints is a <code>TUPLE</code> describing the value of each <code>ATOM</code> found.  It may
+consist of any number of valid <code>TYPE</code> names, along with arbitrary structures
+and the following special objects:</p>
+<ul>
+<li><code>T</code>: if present, overrides any other constraints; if no other constraints
+are specified, this is assumed.  Any <code>ATOM</code> matching specstr will be
+accepted.</li>
+<li><code>ANY</code>: overrides any constraint other than <code>T</code>.  Any <code>ATOM</code> matching
+specstr which has a value (either <code>GVAL</code> or <code>LVAL</code>) will be accepted.</li>
+<li><code>&lt;&gt;</code>: any <code>ATOM</code> which has no value will be accepted.  Note that giving
+both <code>ANY</code> and <code>&lt;&gt;</code> is equivalent to giving <code>T</code>.</li>
+<li><code>LINK</code>: any <code>LINK</code> will be accepted.</li>
+<li>If other constraints are provided, they work as follows: all valid <code>TYPE</code>
+names given (ones for whom <code>VALID-TYPE?</code> returns <code>T</code>) are stored in a
+structure; when a value is encountered, its <code>TYPE</code> is <code>MEMQ</code>ed on this
+structure.  If the <code>ATOM</code> does not succeed here, it is next checked
+against the 'arbitrary structures.'</li>
+<li>Anything in constraints which is neither one of the above 'special
+objects' nor a valid type is treated as a <code>DECL</code> specification.  All such
+objects are put in a <code>FORM</code> starting with <code>OR</code>, which has the effect of
+generating a single <code>DECL</code> specification.  When a value is found, <code>DECL?</code>
+is called with the value as its first argument and the generated <code>FORM</code> as
+its second.  If <code>DECL?</code> returns <code>T</code>, meaning that the <code>FORM</code> is valid as a
+<code>DECL</code> for the <code>VALUE</code>, the <code>ATOM</code> is accepted.</li>
+</ul>
+<p>Examples:</p>
+<pre><code>ATOM FALSE '&lt;LIST [REST FIX]&gt;
+</code></pre>
+<p>specifies that any <code>ATOM</code> accepted must have either a <code>GVAL</code> or an <code>LVAL</code>
+which is of type <code>ATOM</code> or <code>FALSE</code>, or which is a <code>LIST</code> of <code>FIX</code>es.</p>
+<pre><code>'&lt;OR ATOM FALSE&gt; '&lt;LIST [REST OBLIST]&gt;
+</code></pre>
+<p>specifies that any <code>ATOM</code> accepted must match the <code>DECL</code></p>
+<pre><code>&lt;OR &lt;OR ATOM FALSE&gt; &lt;LIST [REST OBLIST]&gt;&gt;
+</code></pre>
+<p>outobl, if present, is a <code>LIST</code> of <code>OBLIST</code>s which is the <code>LVAL</code> of <code>OBLIST</code>
+when <code>FINDATOM</code> prints things.  Thus, one may force all <code>ATOM</code>s to be
+printed with full trailers by providing an empty <code>LIST</code> here.  The last
+argument given to <code>FINDATOM</code>, provided it is a <code>LIST</code>, is assumed to be
+outobl.</p>
+<p><code>FINDATOM</code> prints the name of each <code>ATOM</code> it accepts, followed by the
+<code>STRING</code> &quot;Gassigned&quot; and the type of <code>GVAL</code> if the <code>ATOM</code> has one; this will
+be followed by the <code>STRING</code> &quot;Assigned&quot; and the type of the <code>LVAL</code> if the
+<code>ATOM</code> has one.  It prints the number of <code>ATOM</code>s found when it finishes.</p>
+<pre><code class="language-mdl-x">&lt;GROUP-LOAD &quot;fact.mud&quot; FACTG&gt;$
+FACTG
+&lt;USE &quot;FINDATOM&quot;&gt;$
+&lt;FINDATOM &quot;FACT*&quot;&gt;$
+FACTS Gassigned FUNCTION
+FACT Gassigned FUNCTION
+
+(Found 2)
+</code></pre>
+<h2 id="39-pinfo">3.9. &quot;PINFO&quot;</h2>
+<p>&quot;PINFO&quot; is an informational <code>PACKAGE</code>.  It is used to examine the <code>OBLIST</code>s
+of the <code>PACKAGE</code>s loaded into an MDL.  There are two major entries in
+<code>PINFO</code>.</p>
+<pre><code>&lt;PCK-INFO package:string
+          internal?:boolean&gt;
+</code></pre>
+<p>Both arguments to <code>PCK-INFO</code> are optional.  If neither argument is given,
+the names of the <code>PACKAGE</code>s loaded into the MDL are listed.  If a package is
+given, the contents of the package's <code>ENTRY</code> <code>OBLIST</code> are listed, as well as
+information about the <code>VALUE</code> of each <code>ENTRY</code>.  If internal? is provided and
+non-<code>FALSE</code> the contents of the internal <code>OBLIST</code> are also listed.
+<code>PCK-INFO</code> prints an error message if package is not loaded.</p>
+<pre><code>&lt;PCK-USES package:string&gt;
+</code></pre>
+<p>lists the names of <code>PACKAGE</code>s <code>USE</code>d by package or returns a <code>FALSE</code> if
+package is not loaded.</p>
+<pre><code class="language-mdl-x">&lt;USE &quot;TRACE&quot; &quot;PINFO&quot;&gt;$
+&lt;PCK-INFO &quot;TRACE&quot;&gt;$
+PACKAGE TRACE
+  Uses nothing.
+TRACE!-PACKAGE Oblist:
+  IN-BREAK	Gassigned FIX
+  IN-PRINT	Gassigned FIX
+  INDENT
+  INDENT-MOD	Gassigned FIX
+  ITRACE
+  OUT-BREAK	Gassigned FIX
+  OUT-PRINT	Gassigned FIX
+  TFUNCTION
+  TRACE		Gassigned FUNCTION
+  TRACE-ARGS
+  TRACE-VAL
+  TRACELIST	Gassigned LIST
+  TRSUBR
+  TRSUBR-ENTRY
+  TSTRUC
+  TSUBR
+  UNTRACE	Gassigned FUNCTION
+  VERBOSE	Gassigned FIX
+18
+</code></pre>
+<h2 id="310-debugging-in-a-run-time-environment">3.10. Debugging in a Run-time Environment</h2>
+<p>A fairly common occurrence when running 'debugged' code is to find that it
+was not after all <em>completely</em> debugged.  It is useful to be able to load
+interpreted versions of some <code>FUNCTION</code>s in a <code>PACKAGE</code> into the compiled
+environment for debugging.  &quot;DFL&quot;, &quot;RDFL&quot;, and &quot;UNLINK&quot; are <code>PACKAGE</code>s
+written to simplify this procedure.</p>
+<h3 id="3101-dfl">3.10.1. DFL</h3>
+<p>The &quot;DFL&quot; ('Debugging Fload') <code>PACKAGE</code> is a set of routines for loading and
+dumping of small numbers of <code>FUNCTION</code>s from a larger file.  It is useful in
+debugging already running systems, or ones which have not been
+<code>GROUP-LOAD</code>ed.  To get &quot;DFL&quot;</p>
+<pre><code>&lt;USE &quot;DFL&quot;&gt;
+</code></pre>
+<p>The main entry of the &quot;DFL&quot; <code>PACKAGE</code> is <code>DFL</code>:</p>
+<pre><code>&lt;DFL func-names file-name:string unlink?:boolean&gt;
+</code></pre>
+<p>where all arguments are optional and</p>
+<p>func-names is the name(s) of the <code>DEFINE</code>d <code>FUNCTION</code>(s) to be obtained from
+this file.  It may be an <code>ATOM</code>, a <code>STRING</code>, or a structure of <code>ATOM</code>s or
+<code>STRING</code>s; if <code>ATOM</code>s are given, their <code>SPNAME</code>s are used.  The default is
+the argument last given to <code>DFL</code> or <code>RDFL</code>.</p>
+<p>file-name is the file to obtain the <code>FUNCTION</code>(s) from.  The default is the
+last file <code>DFL</code>ed or <code>RDFL</code>ed.  An <code>ATOM</code> may be given, in which case its
+<code>SPNAME</code> is used for the first file name.</p>
+<p>unlink? If this is true, and if one or more of the values replaced by the
+<code>DFL</code>ed <code>FUNCTION</code>s were <code>RSUBR</code>s or <code>RSUBR-ENTRY</code>s, the reference <code>VECTOR</code>s
+of <em>all</em> <code>RSUBR</code>s, including pure ones, will be searched for occurrences of
+the old value; such occurrences will be replaced by the <code>ATOM</code>.  This is the
+inverse of <code>RSUBR-LINK</code>ing.  Pure structures will be unpurified; this does
+not change their address in core, but simply makes the page they live in
+read/write.</p>
+<p>In the normal case, if an <code>RSUBR</code> or <code>RSUBR-ENTRY</code> is being replaced,
+unlinking will occur automatically in garbage-collector space only if
+<code>RSUBR-LINK</code> is <code>T</code>.  Also, remember that unlinking is not the same as
+substituting: only <code>RSUBR</code>s stored at top level in reference <code>VECTOR</code>s are
+found; if the old value itself was in a structure (such as a dispatch table),
+it will not be replaced.</p>
+<h3 id="3102-rdfl">3.10.2. RDFL</h3>
+<p><code>RDFL</code> is similar to <code>DFL</code> but is for reloading <code>RSUBR</code>s rather than
+<code>FUNCTION</code>s.  <code>RDFL</code> is contained in the <code>PACKAGE</code> &quot;RDFL&quot;.</p>
+<pre><code>&lt;RDFL func-names file-name unlink? glue?&gt;
+</code></pre>
+<p>The first three arguments are as for <code>DFL</code>.  The only difference between
+<code>RDFL</code> and <code>DFL</code> (barring the effect of the fourth argument) is that <code>RDFL</code>
+searches in the file for <code>'&lt;SETG '</code> rather than <code>'&lt;DEFINE '</code>.</p>
+<p>glue? If non-<code>FALSE</code>, <code>RDFL</code> will <code>READ</code> and <code>EVAL</code> the next object in the
+file following each <code>RSUBR</code> read.  This will in the normal case obtain the
+'glue bits' for the <code>RSUBR</code> (see section 6.1).  The default for glue? is</p>
+<pre><code>&lt;AND &lt;ASSIGNED? GLUE!- &gt; .GLUE!- &gt;
+</code></pre>
+<p>This is the <code>FORM</code> used in <code>NBIN</code> files to determine whether glue bits should
+be kept.</p>
+<p>Note that <code>RDFL</code> will work to reload any <code>SETG</code>ed object, not just <code>RSUBR</code>s.</p>
+<p><code>RDFL</code>ing an <code>RSUBR-ENTRY</code> does not work and may well be fatal: you must
+<code>RDFL</code> the <code>RSUBR</code> in which the <code>RSUBR-ENTRY</code> is an entry, as well.</p>
+<h3 id="3103-un-dfl">3.10.3. UN-DFL</h3>
+<p><code>UN-DFL</code> is for writing out <code>DFL</code>ed <code>FUNCTION</code>s after <code>EDIT</code>ing.</p>
+<pre><code>&lt;UN-DFL atoms filnam force?&gt;
+</code></pre>
+<p>atoms is an <code>ATOM</code> or a list of <code>ATOM</code>s, which will be <code>UN-DFL</code>ed.  The
+<code>FUNCTION</code>s defined must all be from the same file, or <code>UN-DFL</code> will not
+work.  <code>UN-DFL</code> can only <code>UN-DFL</code> things which were previously loaded by
+<code>DFL</code>.</p>
+<p>filnam The default is the file the <code>ATOM</code>s originally came from.</p>
+<p>force? Normally, <code>UN-DFL</code> will object if there is a version between the file
+the <code>FUNCTION</code>s came from and the file which <code>UN-DFL</code> will create: it thinks
+it will likely destroy useful information.  Providing an <code>ATOM</code> here causes
+this scruple to be ignored.  It is almost always unwise to do so.  For
+example:</p>
+<pre><code>&lt;DFL (FOO BAR)&gt; &lt;UN-DFL FOO&gt; &lt;UN-DFL BAR&gt;
+</code></pre>
+<p>will cause <code>UN-DFL</code> to fail.  Moral: <code>DFL</code> and <code>UN-DFL</code> your <code>FUNCTION</code>s
+together.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>DFL</code>, <code>RDFL</code> and <code>UN-DFL</code> are the era's <code>dfl.mud</code>,
+and all three work on pymdl's files: <code>DFL</code> finds a <code>&lt;DEFINE </code> by name in
+the source and loads just that function, <code>RDFL</code> reloads a <code>SETG</code>ed
+object, and <code>UN-DFL</code> writes an edited function back over its place in
+the file (<code>tests/test_mudbug.py</code>).  Loading <code>dfl.mud</code> wanted a helper
+the era got from a hand-assembled <code>READST</code>, and <code>dfl.fbin</code>'s pure code
+for it runs here on the emulator -- it is the <code>1DFL</code> block whose
+disassembly chapter 35 checks -- with a Python stand-in only if the
+binary is not reachable.  <code>DFL</code> of a name that is already defined stops
+at <code>ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE</code>, exactly as a second
+<code>DEFINE</code> does (chapter 12): set <code>REDEFINE</code> first, or <code>ERRET</code> past it.</p>
+</blockquote>
+<h3 id="3104-unlink">3.10.4. UNLINK</h3>
+<p>The &quot;UNLINK&quot; <code>PACKAGE</code> contains three entries: <code>UNLINK</code>, <code>PURE?</code>, and
+<code>UNPURIFY</code>.  <code>UNLINK</code> is sometimes called by <code>DFL</code>; <code>PURE?</code> and <code>UNPURIFY</code>
+are good ways to figuratively defeat the safety 'interlock' of MDL.</p>
+<p><code>UNLINK</code> is used to unlink <code>RSUBR</code>s after they have been linked.  (See the
+discussion of <code>RSUBR-LINK</code> in [3]).</p>
+<pre><code>&lt;UNLINK atoms pure?&gt;
+</code></pre>
+<p>atoms is a list of the <code>ATOM</code>s to be unlinked, or a <code>FALSE</code>, meaning unlink
+every <code>RSUBR</code> in the MDL, or a group-name, meaning unlink calls to all
+<code>FUNCTION</code>s and <code>RSUBR</code>s in the group.</p>
+<p>pure? is optional and defaults to <code>FALSE</code>, but if true, even pure <code>RSUBR</code>s
+will be searched.  <code>UNLINK</code> examines all the <code>OBLIST</code>s in the MDL, looking
+for <code>RSUBR</code>s; if an <code>RSUBR</code> exists only in a structure, and not at top level
+in any <code>RSUBR</code>'s reference <code>VECTOR</code>, it will not be found.</p>
+<pre><code>&lt;PURE? object:any&gt;
+</code></pre>
+<p><code>PURE?</code> takes an object and determines if the right half of the value word
+is greater than the number contained in the MDL location <code>PURBOT</code>, which is
+the lowest pure location in MDL.  Ergo, 'Is the object I gave you pure?'  It
+is only meaningful for structures.</p>
+<pre><code>&lt;UNPURIFY pure-object:any&gt;
+</code></pre>
+<p><code>UNPURIFY</code> takes a single argument, which must be of <code>PRIMTYPE</code> <code>VECTOR</code> or
+<code>UVECTOR</code> (i.e., it must have an <code>AOBJN</code> pointer for its value word).  It
+causes the pages in which that object lives to become impure, and returns
+<code>T</code>.</p>
+<p>Because there is no way on ITS to make a read-only page an impure page
+directly, the following algorithm is used by <code>UNPURIFY</code>:</p>
+<ol>
+<li>Is the object pure, according to <code>PURE?</code>  If not, leave.</li>
+<li>Is <code>UNPURIFY-PAGE!-IUNLINK</code> <code>GASSIGNED?</code>  If not, get a page from the
+interpreter, and <code>SETG</code> the aforementioned <code>ATOM</code> to its number.  I.e.,
+the page is more or less permanently taken for use of <code>UNPURIFY</code>.</li>
+<li>For each page occupied by the object: a) If the page is already impure,
+do nothing; b) otherwise, map the page on top of <code>UNPURIFY-PAGE</code>; c)
+create a new, impure page where the old page was.  d) copy the contents
+of <code>UNPURIFY-PAGE</code> back to the old, now impure page.</li>
+</ol>
+<p>Thus, no pointers are changed: as far as MDL is concerned, in fact, nothing
+has changed.  The unpurified pages are still pure, according to its page
+map.  However, you may freely change the unpurified object.</p>
+<p>If your change to the newly unpurified object consists of <code>PUT</code>ing a pointer
+into garbage-collected space into the object, you may lose completely unless
+the pointer points to a frozen object.  The MDL garbage collector does <em>not</em>
+examine unpurified objects.  <code>UNLINK</code> can only use <code>UNPURIFY</code> because all
+<code>ATOM</code>s referenced by pure <code>RSUBR</code>s are indeed frozen.</p>
+<p>For the above reason, use of <code>UNPURIFY</code> is not recommended for the general
+user.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Purity is a fact about the era's address space: pure
+code lived above <code>PURBOT</code> in read-only pages shared from the <code>SAV</code> files
+(33.13).  pymdl keeps the <em>observable</em>: an <code>RSUBR</code> loaded from the pure
+code database answers <code>PURE?</code> true, <code>UNPURIFY</code> makes it writable and
+answers <code>T</code>, and <code>UNLINK</code> puts the <code>ATOM</code>s back into reference vectors an
+<code>RSUBR-LINK</code> had replaced (<code>tests/test_mudbug.py</code>); the page games of
+step 3 have nothing to act on and are not performed.  The library's own
+<code>PURE?</code> is a package <code>ENTRY</code>; a pymdl built-in of the same name once sat
+on <code>ROOT</code> and made <code>&lt;USE &quot;UNLINK&quot;&gt;</code> fail at that <code>ENTRY</code>, which is the
+<code>ALREADY-USED-ELSEWHERE</code> of chapter 28.</p>
+</blockquote>
+<h2 id="311-critic">3.11. CRITIC</h2>
+<p>&quot;CRITIC&quot; is a <code>PACKAGE</code> designed to aid the user in debugging (and perhaps
+increasing the efficiency of) his programs.  It accumulates and prints in a
+readable format information about the interactions of the various
+<code>FUNCTION</code>s (and <code>LVAL</code>s and <code>GVAL</code>s) in a group.  It also warns the user
+about various conditions it considers to be either non-optimal or erroneous,
+such as incorrect use of <code>SPECIAL</code>, forgetting to <code>QUOTE</code> some structure,
+and so on.  Like most critics, it is sometimes wrong, but it tries to
+perform a useful service.  To load &quot;CRITIC&quot; say</p>
+<pre><code>&lt;USE &quot;CRITIC&quot;&gt;
+</code></pre>
+<p>There are two major entries, one of which prints more information than the
+other.</p>
+<pre><code>&lt;CRITIC group-name
+        output-file&gt;
+</code></pre>
+<p>where group-name is the <code>ATOM</code> returned by a <code>GROUP-LOAD</code>, and the optional
+output-file is a <code>STRING</code> giving the name of the file to output to (by
+default with second file name &quot;CRITIC&quot;).  This can also be a <code>CHANNEL</code> if
+you are planning to do several <code>CRITIC</code>s into one file.  <code>CRITIC</code> prints
+information about interactions among the <code>FUNCTION</code>s in a group (as
+described below).</p>
+<pre><code>&lt;CRITIC-NOTES group-name
+              output-file&gt;
+</code></pre>
+<p>is similar but only prints 'errors' and 'warnings' -- things that might be
+problems with the <code>FUNCTION</code>s in the group.</p>
+<p>The output format (for each <code>FUNCTION</code> and for the group as a whole) is as
+follows:</p>
+<pre><code>function (object number of function in group)
+
+Called-by: a list of all the functions which call function
+Calls: a list of all the functions called by function
+SETG: external globals SETGed by function
+GVAL: external globals referenced by function
+SET: external variables SET by function
+LVAL: external variables referenced by function
+SPECIAL: variables declared SPECIAL by function
+USE-DATUM: DATUMs used by function
+</code></pre>
+<p>The above table is printed by <code>CRITIC</code> but not by <code>CRITIC-NOTES</code>.  'External'
+as used above means 'External to function'.</p>
+<p><code>CRITIC-NOTES</code> and <code>CRITIC</code> both print information about possible defects or
+errors in each <code>FUNCTION</code>.  These can be any or all of the following
+(explanations follow where needed).</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  <code>CRITIC</code> never ran under declaration checking
+on real MDL, and cannot here either: its own source declares
+<code>FATHER-LIST</code> with a <code>#DECL</code> that names the <code>FATHER</code> <code>NEWTYPE</code> before that
+<code>NEWTYPE</code> exists, so with <code>DECL-CHECK</code> on -- pymdl's default -- the
+first analysis dies <code>TYPE-MISMATCH</code> inside the critic.  <code>&lt;DECL-CHECK &lt;&gt;&gt;</code>
+before <code>&lt;CRITIC MYGRP ,OUTCHAN&gt;</code> is the era's own working condition, and
+then the review prints as the manual describes: <code>CRITIC's Review of Group</code>, the call graph with <code>Called-by</code>, <code>Internal Functions never called</code>, <code>Internal Globals never used</code>, <code>Calls undefined function NOSUCH-FN</code>, <code>FUNCTION has no DECL</code> (<code>tests/test_mudbug.py</code>).  The same
+class of file property as <code>CELEST</code>'s in chapter 2: an era program that
+depended on a checker being off.</p>
+</blockquote>
+<h3 id="3111-global-problems-with-the-group">3.11.1. Global Problems with the Group</h3>
+<p><code>FLOAD in file.</code></p>
+<p>This is pretty minor: <code>FLOAD</code>s at top level are discouraged if you can avoid
+them.</p>
+<p><code>BLOCK or ENDBLOCK at top level in PACKAGE.</code></p>
+<p><code>PACKAGE</code>s should not have to resort to this.</p>
+<p><code>atom-name: MANIFESTed structure.</code></p>
+<p>The <code>ATOM</code> given is a structure but was <code>MANIFEST</code>ed.  Since a <code>MANIFEST</code> is
+copied within the reference <code>VECTOR</code> of any <code>RSUBR</code> that uses it, it is
+usually not a good idea.</p>
+<p><code>ENTRYs not bound, assumed locals: atom-list</code></p>
+<p>The <code>ATOM</code>s given were made <code>ENTRY</code>s in the <code>PACKAGE</code>, but were not bound,
+so <code>CRITIC</code> has assumed they are locals, for lack of something better to do.</p>
+<p><code>Packages USEd but never referenced: package-names</code></p>
+<p>These <code>PACKAGE</code>s were in <code>USE</code> statements but no <code>ATOM</code> was ever found which
+fell on their <code>OBLIST</code>s.  There will sometimes be incorrect entries in this
+list if you <code>USE</code> a <code>PACKAGE</code> which sets up a funny <code>ENTRY</code> <code>OBLIST</code>
+(<code>RPACKAGE</code>s included) or no <code>OBLIST</code>s at all.</p>
+<p><code>Internal functions unused: atom-list</code></p>
+<p>These are <code>FUNCTION</code>s <code>DEFINE</code>d but apparently never referenced and not
+entries.  There will sometimes be incorrect entries in this list if you have
+<code>FUNCTION</code>s invoked only by funny dispatching methods, such as <code>APPLY</code>ing or
+<code>EVAL</code>ing an element of a structure.</p>
+<p><code>Internal globals unused: atom-list</code></p>
+<p><code>ATOM</code>s <code>SETG</code>ed at top level but never referenced.</p>
+<p><code>Internal manifests unused: atom-list</code></p>
+<p><code>ATOM</code>s <code>SETG</code>ed and <code>MANIFEST</code>ed at top level but never referenced.</p>
+<h3 id="3112-parameter-list-problems">3.11.2. Parameter List Problems</h3>
+<p><code>ATOM atom-name used twice in parameter list.</code></p>
+<p>The <code>ATOM</code> named was bound twice in the same parameter <code>LIST</code> within the
+<code>FUNCTION</code>.  MDL doesn't worry about this, but you might.</p>
+<p><code>Untasteful re-use of ATOM atom-name in ROOT.</code></p>
+<p>An <code>ATOM</code> was bound which happened to be in the <code>ROOT</code> <code>OBLIST</code> and happened
+to have a <code>GVAL</code> that is a <code>SUBR</code> or <code>FSUBR</code>.  This is reported because the
+<code>ATOM</code> will have to be unpurified, which is expensive.</p>
+<p><code>&quot;BIND&quot; illegally located.</code></p>
+<p>A <code>&quot;BIND&quot;</code> was found other than at the beginning of a parameter <code>LIST</code>.</p>
+<p><code>&quot;CALL&quot;/&quot;ARGS&quot; illegally located.</code></p>
+<p>A <code>&quot;CALL&quot;</code> or <code>&quot;ARGS&quot;</code> was found after the <code>&quot;AUX&quot;</code> in a parameter <code>LIST</code>.</p>
+<p><code>&quot;OPTIONAL&quot; illegally located.</code></p>
+<p><code>&quot;OPTIONAL&quot;</code> was found after <code>&quot;AUX&quot;</code> in a parameter <code>LIST</code>.</p>
+<p><code>&quot;TUPLE&quot; illegally located.</code></p>
+<p><code>&quot;TUPLE&quot;</code> was found after <code>&quot;AUX&quot;</code> in a parameter <code>LIST</code>.</p>
+<p><code>atom &quot;AUX&quot; illegally QUOTEd.</code></p>
+<p>The <code>ATOM</code> named was given as a quoted argument in the <code>&quot;AUX&quot;</code> part of the
+parameter <code>LIST</code>.</p>
+<p><code>External locals set but unbound and unDECLed: atom-list</code></p>
+<p><code>External locals set but unbound: atom-list</code></p>
+<p>Two different classes of hacking an external local.  In both cases it means
+that the <code>ATOM</code>s did not appear to be improperly <code>SPECIAL</code>ed, since no one
+bound them higher in the call tree (or at top level).  These are most often
+indications of misspelling or forgetting to put a temporary in the parameter
+<code>LIST</code>.</p>
+<p><code>External locals used but unbound and unDECLed: atom-list</code></p>
+<p><code>External locals used but unbound: atom-list</code></p>
+<p>A reference to an external local which was not bound anywhere is probably a
+misspelling of a <code>SPECIAL</code> bound elsewhere or the result of forgetting to
+put the <code>ATOM</code>s in the <code>FUNCTION</code>'s parameter <code>LIST</code>.</p>
+<p><code>External locals set but unDECLed: atom-list</code></p>
+<p><code>External locals used but unDECLed: atom-list</code></p>
+<p>An external used but not <code>DECL</code>ed usually means that the compiler will
+produce poorer code.</p>
+<h3 id="3113-unused-atoms">3.11.3. Unused ATOMs</h3>
+<p><code>Argument unused: atom-list</code></p>
+<p>The arguments listed were never referenced.</p>
+<p><code>Unused: atom-list</code></p>
+<p>The <code>ATOM</code>s listed were bound at top level of the <code>FUNCTION</code> and never
+referenced.</p>
+<p><code>Unused in PROG: atom-list</code></p>
+<p>Similar to the above, but the <code>ATOM</code>s were bound within a <code>PROG</code>.</p>
+<p><code>Unused in REPEAT: atom-list</code></p>
+<p>Similar to the above, but the <code>ATOM</code>s were bound within a <code>REPEAT</code>.</p>
+<p><code>Unused in FUNCTION: atom-list</code></p>
+<p>Similar to the above, but the <code>ATOM</code>s were bound within a nameless
+<code>FUNCTION</code>, such as the second argument to a <code>MAPF</code>/<code>MAPR</code>.</p>
+<p><code>Unused SPECIALs: atom-list</code></p>
+<p>The same as above (including '... in FUNCTION', etc.), except that the
+<code>ATOM</code> was <code>SPECIAL</code>.  This message results from really looking down the
+call tree, so it is more accurate about this problem than the compiler,
+which only looks at the <code>FUNCTION</code> in which the <code>ATOM</code> is bound.</p>
+<h3 id="3114-function-calling-errors">3.11.4. Function Calling Errors</h3>
+<p><code>Calls undefined function atom.</code></p>
+<p>The <code>FUNCTION</code> calls an undefined <code>FUNCTION</code> (undefined at the time <code>CRITIC</code>
+ran).</p>
+<p><code>Calls function with too few arguments.</code></p>
+<p><code>Calls function with too many arguments.</code></p>
+<p><code>External FUNCTION function</code></p>
+<p>The <code>FUNCTION</code> named is called but doesn't seem to fall on any of the
+<code>OBLIST</code>s associated with the group.</p>
+<h3 id="3115-specialunspecial-problems">3.11.5. SPECIAL/UNSPECIAL Problems</h3>
+<p><code>SPECIALs never used as SPECIALs: atom-list</code></p>
+<p>The <code>ATOM</code>s were made <code>SPECIAL</code> but never used outside the <code>FUNCTION</code> in
+which they were bound.</p>
+<p><code>atom-name is unused or should be SPECIAL.</code></p>
+<p>A very specific error which means that the <code>ATOM</code> given (always one of
+<code>INCHAN</code>, <code>OUTCHAN</code>, or <code>OBLIST</code>) was bound but never referenced within the
+<code>FUNCTION</code>, and was not <code>SPECIAL</code>: Either you bound it for effect and forgot
+to <code>SPECIAL</code> it, or you didn't need to bind it.</p>
+<p><code>atom unbound in paths: path-list</code></p>
+<p>If the <code>FUNCTION</code> is called by one of the paths given, the atom will be
+unbound.  A path is just a list of calls <code>CRITIC</code> has found are possible,
+such as <code>(FOO BAR BLECH)</code>, meaning '<code>FOO</code> is called by <code>BAR</code> which is called
+by <code>BLECH</code>'.</p>
+<p><code>The ATOM atom used in fcn1 should be special in fcn2.</code></p>
+<p>This note will appear with both <code>FUNCTION</code>s mentioned.  It means that atom
+is referenced in fcn1 and the nearest <code>FUNCTION</code> that binds it and calls
+down to fcn1 is fcn2.</p>
+<h3 id="3116-decling-problems">3.11.6. DECLing Problems</h3>
+<p><code>RSUBR has no DECL.</code></p>
+<p><code>FUNCTION has no DECL.</code></p>
+<p><code>Parameters not DECLed: atom-list</code></p>
+<p>The <code>ATOM</code>s given were bound but not <code>DECL</code>ed in the parameter list of a
+<code>FUNCTION</code>, <code>PROG</code>, or <code>REPEAT</code>.</p>
+<p><code>No DECL in DECL for: atom-list</code></p>
+<p>The <code>ATOM</code>s in the atom-list given had no associated declarations.</p>
+<p><code>NEWTYPE not DECLed: type-name</code></p>
+<p>A <code>NEWTYPE</code> of a structured type was made but no <code>DECL</code> argument was
+included.  In a structured <code>NEWTYPE</code>, including a <code>DECL</code> of the interior can
+greatly increase the efficiency of compiled code.</p>
+<p><code>Illegal DECL: atom-list decl reason</code></p>
+<p>The <code>DECL</code> pair given had illegal syntax for the reason given.  These can
+include:</p>
+<ul>
+<li><code>&quot;Not a legal type&quot;</code>: An object appeared in a <code>DECL</code> that was not an
+<code>ATOM</code>, <code>FORM</code>, or <code>SEGMENT</code>.</li>
+<li><code>&quot;Type-name not a type: atom&quot;</code>: Something other than a type-name or
+special symbol (such as <code>ANY</code>) appeared where a type was expected.  This
+is sometimes caused by not having your environment completely set up when
+<code>CRITIC</code> is run.</li>
+<li><code>&quot;FORM/SEGMENT too short&quot;</code>: A <code>FORM</code>/<code>SEGMENT</code> construction of only one
+element was found.</li>
+<li><code>&quot;SPECIAL/UNSPECIAL with three or more elements&quot;</code></li>
+<li><code>&quot;Bad PRIMTYPE type&quot;</code>: The type given in a <code>PRIMTYPE</code> was not a type-name.</li>
+<li><code>&quot;PRIMTYPE with three or more elements&quot;</code></li>
+<li><code>&quot;Bad type of structured type&quot;</code>: The type-name given as the type of a
+structured type was not a type.  For example, <code>&lt;FOO FIX&gt;</code> where <code>FOO</code> is
+not a type.</li>
+<li><code>&quot;Bad BYTES specification&quot;</code>: A <code>BYTES</code> specification was not of the form
+<code>&lt;BYTES fix fix&gt;</code>, or the byte size was greater than 36.</li>
+<li><code>&quot;BYTES DECL too short&quot;</code>: A <code>BYTES</code> construction of only one element was
+encountered.</li>
+<li><code>&quot;BYTES DECL too long&quot;</code>: A <code>BYTES</code> construction of more than three
+elements was encountered.</li>
+<li><code>&quot;VECTOR in OR specification&quot;</code>: An <code>NTH</code>/<code>REST</code>/<code>OPT</code> construction was
+found at top level of an <code>OR</code>.</li>
+<li><code>&quot;Nth/REST/OPT too short&quot;</code>: A one-element <code>NTH</code>/<code>REST</code>/<code>OPT</code>.</li>
+<li><code>&quot;Only REST or OPT may follow OPT&quot;</code>: Something other than a <code>REST</code> or
+<code>OPT</code> was found after an <code>OPT</code>.</li>
+<li><code>&quot;REST must terminate DECL&quot;</code>: Something was found after a <code>REST</code> in the
+<code>DECL</code>.</li>
+</ul>
+<h3 id="3117-miscellaneous">3.11.7. Miscellaneous</h3>
+<p><code>Possibly should be QUOTEd: structure.</code></p>
+<p>The structure given will be <code>=?</code> to itself if <code>EVAL</code>ed.  <code>CRITIC</code> lists
+these under the assumption that you might have forgotten to <code>QUOTE</code> a
+structure that should have been.  It says &quot;possibly&quot; because you obviously
+want to build new structure sometimes.  One way to do this without offending
+<code>CRITIC</code> is to build new structure with explicit calls to <code>LIST</code>, <code>VECTOR</code>,
+etc.</p>
+<h2 id="312-program-environments">3.12. Program Environments</h2>
+<p>The <code>ENV</code> <code>PACKAGE</code> makes it easier to load programs into different
+environments.  It allows certain actions to be taken during loading only if
+a given 'feature' is present.  <code>ENV</code> has three <code>ENTRY</code>s, and is preloaded.</p>
+<pre><code>&lt;FEATURES features:tuple&gt;
+</code></pre>
+<p>If given no arguments, <code>FEATURES</code> returns the current feature <code>LIST</code>.  If its
+first argument is not a <code>FALSE</code>, the arguments are added to the feature
+<code>LIST</code>.  If the first argument is <code>FALSE</code>, the remaining arguments are
+removed from the feature <code>LIST</code>.  Thus,</p>
+<pre><code>&lt;FEATURES &quot;COMPILER&quot;&gt;
+</code></pre>
+<p>says that we are currently in a compiler.  All of the 'feature' arguments
+may be either <code>STRING</code>s or <code>ATOM</code>s; internally features are stored as
+<code>STRING</code>s to avoid <code>OBLIST</code> problems.</p>
+<pre><code>&lt;FEATURE? features:tuple&gt;
+</code></pre>
+<p>returns <code>T</code> if any of its arguments is on the feature <code>LIST</code>.</p>
+<pre><code>&lt;EVAL-WHEN features
+           consequences:tuple&gt;
+</code></pre>
+<p>uses the first argument to decide whether to evaluate the remaining
+arguments.</p>
+<p>features specifies which feature(s) to look for.  It may be a single feature
+or a <code>LIST</code> of features.  In the latter case, if the first element is a
+<code>FALSE</code>, what is checked for is the absence of the features listed.  Note
+that this argument is often a <code>LIST</code> created out of arguments to <code>FEATURE?</code>.</p>
+<p>consequences are things to be evaluated only if the features are present (or
+absent, in the <code>FALSE</code> case).</p>
+<p>For example,</p>
+<pre><code>&lt;EVAL-WHEN GLUE &lt;SETG FOO 1&gt;&gt;
+</code></pre>
+<p>would perform the <code>SETG</code> only if it's evaluated in a <code>GLUE</code> (or some other
+environment defining that feature).</p>
+<pre><code>&lt;EVAL-WHEN (&lt;&gt; COMPILER) &lt;SETG BAR 2&gt;&gt;
+</code></pre>
+<p>would not perform the <code>SETG</code> in the compiler environment.</p>
+<p>Unfortunately, the <code>ENV</code> <code>PACKAGE</code> is a relatively recent innovation, and so
+many programs do not set up appropriate environments.</p>
+<pre><code class="language-mdl">&lt;FEATURES&gt;                             ⇒ ()
+&lt;FEATURE? &quot;COMPILER&quot;&gt;                  ⇒ #FALSE ()
+&lt;EVAL-WHEN (&lt;&gt; COMPILER) 42&gt;           ⇒ 42
+&lt;FEATURES &quot;COMPILER&quot;&gt;                  ⇒ (&quot;COMPILER&quot;)
+&lt;FEATURE? &quot;COMPILER&quot;&gt;                  ⇒ T
+&lt;EVAL-WHEN COMPILER 42&gt;                ⇒ 42
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  A fresh pymdl declares no features; <code>ENV</code> is
+<code>env.mud</code>, loaded on first reference as the era's &quot;preloaded&quot; allows.
+The era compiler's image declares <code>&quot;COMPILER&quot;</code> for itself, which is what
+the second example of the manual is for, and pymdl's <code>FILE-COMPILE</code>
+marks its scratch load the era's other way, with <code>FILE-COMPILE</code> on
+<code>ROOT</code> (34.5.2), because that is the test the surviving programs make.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

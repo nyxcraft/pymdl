@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>19. Errors, frames, etc. | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">19. Errors, frames, etc.</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">19. Errors, frames, etc.</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#161-listen">16.1. LISTEN</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#162-error">16.2. ERROR</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#163-frame-the-type">16.3. FRAME (the TYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1631-args">16.3.1. ARGS</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1632-funct">16.3.2. FUNCT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1633-frame-the-subr">16.3.3. FRAME (the SUBR)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1634-examples">16.3.4. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#164-erret">16.4. ERRET</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#165-retry">16.5. RETRY</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#166-unwind">16.6. UNWIND</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#167-control-g-g">16.7. Control-G (^G)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#168-control-s-s">16.8. Control-S (^S)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#169-overflow">16.9. OVERFLOW</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="19-errors-frames-etc">19. Errors, frames, etc.</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">19. Errors, frames, etc.</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 16, reproduced;
+<code>src/pymdl/listener.py</code> (the <code>READ</code>-<code>EVAL</code>-<code>PRINT</code> loop and its levels),
+<code>src/pymdl/env.py</code> (<code>TYPE</code> <code>FRAME</code> and the control stack),
+<code>src/pymdl/subrs/control.py</code> (<code>ERRET</code>, <code>RETRY</code>, <code>UNWIND</code>, <code>OVERFLOW</code>);
+<code>tests/test_errors.py</code>, <code>tests/test_listener.py</code>.</em></p>
+<h2 id="161-listen">16.1. LISTEN</h2>
+<p>This <code>SUBR</code> takes any number of arguments.  It first checks the <code>LVAL</code>s of
+<code>INCHAN</code>, <code>OUTCHAN</code>, and <code>OBLIST</code> for reasonability and terminal usability.  In
+each case, if the value is unreasonable, the <code>ATOM</code> is rebound to the
+corresponding <code>GVAL</code>, if reasonable, or to an invented reasonable value.
+<code>LISTEN</code> then does <code>&lt;TTYECHO .INCHAN T&gt;</code> and <code>&lt;ECHOPAIR .INCHAN .OUTCHAN&gt;</code>.
+Next, it <code>PRINT</code>s its arguments, then <code>PRINT</code>s</p>
+<pre><code>LISTENING-AT-LEVEL i PROCESS p
+</code></pre>
+<p>where i is an integer (<code>FIX</code>) which is incremented each time <code>LISTEN</code> is called
+recursively, and p is an integer identifying the <code>PROCESS</code> (chapter 23) in which
+the <code>LISTEN</code> was <code>EVAL</code>ed.  <code>LISTEN</code> then does <code>&lt;APPLY &lt;VALUE REP&gt;&gt;</code>, if there is
+one, and if it is <code>APPLICABLE</code>.  If not, it applies the <code>SUBR</code> <code>REP</code> (without
+making a new <code>FRAME</code> -- see below).  This <code>SUBR</code> drops into an infinite
+<code>READ</code>-<code>EVAL</code>-<code>PRINT</code> loop, which can be left via <code>ERRET</code> (section 16.4).</p>
+<p>The standard <code>LISTEN</code> loop has two features for getting a handle on objects that
+you have typed in and MDL has typed out.  If the <code>ATOM</code> <code>L-INS</code> has a local value
+that is a <code>LIST</code>, <code>LISTEN</code> will keep recent inputs (what <code>READ</code> returns) in it,
+most recent first.  Similarly, if the <code>ATOM</code> <code>L-OUTS</code> has a local value that is a
+<code>LIST</code>, <code>LISTEN</code> will keep recent outputs (what <code>EVAL</code> returns) in it, most
+recent first.  The keeping is done before the <code>PRINT</code>ing, so that <code>^S</code> does not
+defeat its purpose.  The user can decide how much to keep around by setting the
+length of each <code>LIST</code>.  Even if <code>L-OUTS</code> is not used, the atom <code>LAST-OUT</code> is
+always <code>SET</code> to the last object returned by <code>EVAL</code> in the standard <code>LISTEN</code> loop.
+Example:</p>
+<pre><code class="language-mdl-x">&lt;SET L-INS (NEWEST NEWER NEW)&gt;$
+(NEWEST NEWER NEW)
+.L-INS$
+(.L-INS NEWEST NEWER)
+&lt;SET FOO 69&gt;$
+69
+&lt;SET FIXIT &lt;2 .L-INS&gt;&gt;  ;&quot;grab the last input&quot;$
+&lt;SET FOO 69&gt;
+.L-INS$
+(.L-INS &lt;SET FIXIT &lt;2 .L-INS&gt;&gt; &lt;SET FOO 69&gt;)
+&lt;PUT .FIXIT 3 105&gt;$
+&lt;SET FOO 105&gt;
+&lt;EVAL .FIXIT&gt;$
+105
+.L-INS$
+(.L-INS &lt;EVAL .FIXIT&gt; &lt;PUT .FIXIT 3 105&gt;)
+.FOO$
+105
+</code></pre>
+<p>That transcript is shown rather than run, because it is a conversation with a
+listener rather than a sequence of evaluations -- <code>.L-INS</code> only fills up because
+a <strong>listener</strong> is reading the lines.  It is worth reading closely all the same:
+the <code>LIST</code> never grows, each new input pushes the oldest off the end, and <code>FIXIT</code>
+ends up holding the actual <code>FORM</code> that was typed, so <code>PUT</code>ting into it edits a
+command you already gave and <code>EVAL</code> runs the edited version.  That is a command
+history you can <code>PUT</code> into, in 1979, in eight <code>SUBR</code>s.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The listener here is the same loop, including the level
+counter and the <code>PROCESS</code> number in the banner, because chapter 37 needs
+pymdl's banners to be comparable with MDL 55's word for word.  What differs
+is the terminal: <code>^S</code> and <code>^G</code> below are real keys on a real terminal, and
+a pymdl session is as often a pipe.  Chapter 2 has what the driver does
+instead, and chapter 29's debugger is a program that drives this loop
+deliberately.</p>
+</blockquote>
+<h2 id="162-error">16.2. ERROR</h2>
+<p>This <code>SUBR</code> is the same as <code>LISTEN</code>, except that (1) it generates an interrupt
+(chapter 24), if enabled, and (2) it <code>PRINT</code>s <code>*ERROR*</code> before <code>PRINT</code>ing its
+arguments.</p>
+<p>When any <code>SUBR</code> or <code>FSUBR</code> detects an anomalous condition (for example, its
+arguments are of the wrong <code>TYPE</code>), it calls <code>ERROR</code> with at least two arguments,
+including:</p>
+<ol>
+<li>an <code>ATOM</code> whose <code>PNAME</code> describes the problem, normally from the <code>OBLIST</code>
+<code>ERRORS!-</code> (appendix 4),</li>
+<li>the <code>ATOM</code> that names the <code>SUBR</code> or <code>FSUBR</code>, and</li>
+<li>any other information of interest,</li>
+</ol>
+<p>and <strong>then returns whatever the call to <code>ERROR</code> returns</strong>.  Exception: a few (for
+example <code>DEFINE</code>) will take further action that depends on the value returned.
+This nonstandard action is specified in the error message (first <code>ERROR</code>
+argument).</p>
+<p>Point 1 is literally true, and it is the reason chapter 18 listed <code>ERRORS!-</code>
+among the initial <code>OBLIST</code>s:</p>
+<pre><code class="language-mdl">&lt;GET &lt;ERRORS&gt; OBLIST&gt;                      ⇒ ERRORS
+&lt;LOOKUP &quot;OUT-OF-BOUNDS&quot; &lt;ERRORS&gt;&gt;          ⇒ OUT-OF-BOUNDS!-ERRORS
+&lt;LOOKUP &quot;NOT-AN-ERROR-NAME&quot; &lt;ERRORS&gt;&gt;      ⇒ #FALSE ()
+</code></pre>
+<p>An error message is not a string; it is an <code>ATOM</code> on a particular <code>OBLIST</code>, which
+is why a program can compare against it and why the trailer prints.</p>
+<blockquote>
+<p><strong>Measured, MDL 55.</strong>  Which <code>ATOM</code>, and which extra arguments, is the
+single most heavily measured thing in this project.  The banner a <code>SUBR</code>
+prints is the most visible way an interpreter can be subtly wrong, so
+pymdl's table of them was not derived from this chapter or from appendix 4
+-- every entry was obtained by running the offending form through MDL 55
+under the emulator and through pymdl and diffing the output, over 720
+generated forms.  Chapter 6's box has what that turned up about how
+irregular the era's own choices are, chapter 37 has how the measuring is
+done, and appendix E has the differences that remain.</p>
+</blockquote>
+<h2 id="163-frame-the-type">16.3. FRAME (the TYPE)</h2>
+<p>A <code>FRAME</code> is the object placed on a <code>PROCESS</code>'s control stack (chapter 23)
+whenever a <code>SUBR</code>, <code>FSUBR</code>, <code>RSUBR</code>, or <code>RSUBR-ENTRY</code> (chapter 33) is applied.
+(These objects are herein collectively called &quot;Subroutines&quot;.)  It contains
+information describing what was applied, plus a <code>TUPLE</code> whose elements are the
+arguments to the Subroutine applied.  If any of the Subroutine's arguments are to
+be evaluated, they will have been by the time the <code>FRAME</code> is generated.</p>
+<p>A <code>FRAME</code> is an anomalous <code>TYPE</code> in the following ways:</p>
+<ol>
+<li>It cannot be typed in.  It can be generated only by applying a Subroutine.</li>
+<li>It does not type out in any standard format, but rather as <code>#FRAME</code> followed
+by the <code>PNAME</code> of the Subroutine applied.</li>
+</ol>
+<h3 id="1631-args">16.3.1. ARGS</h3>
+<pre><code>&lt;ARGS frame&gt;
+</code></pre>
+<p>(&quot;arguments&quot;) returns the argument <code>TUPLE</code> of frame.</p>
+<h3 id="1632-funct">16.3.2. FUNCT</h3>
+<pre><code>&lt;FUNCT frame&gt;
+</code></pre>
+<p>(&quot;function&quot;) returns the <code>ATOM</code> whose G/LVAL is being applied in frame.</p>
+<h3 id="1633-frame-the-subr">16.3.3. FRAME (the SUBR)</h3>
+<pre><code>&lt;FRAME frame&gt;
+</code></pre>
+<p>returns the <code>FRAME</code> stacked <strong>before</strong> frame or, if there is none, it will
+generate an error.  The oldest (lowest) <code>FRAME</code> that can be returned without
+error has a <code>FUNCT</code> of <code>TOPLEVEL</code>.  If called with no arguments, <code>FRAME</code> returns
+the topmost <code>FRAME</code> used in an application of <code>ERROR</code> or <code>LISTEN</code>, which was
+bound by the interpreter to the <code>ATOM</code> <code>LERR\ !-INTERRUPTS</code> (&quot;last error&quot;).</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;FRAME&gt;&gt;             ⇒ FRAME
+&lt;FUNCT &lt;FRAME&gt;&gt;            ⇒ LISTEN
+&lt;TYPE &lt;ARGS &lt;FRAME&gt;&gt;&gt;      ⇒ TUPLE
+</code></pre>
+<p><code>LERR\ !-INTERRUPTS</code> is the third of the interpreter's own backslashed <code>ATOM</code>s,
+after <code>LPROG\</code> and <code>LMAP\</code> in chapter 13, and it works the same way: an ordinary
+local value on the <code>INTERRUPTS</code> oblist, rebound by each <code>ERROR</code> or <code>LISTEN</code>.</p>
+<h3 id="1634-examples">16.3.4. Examples</h3>
+<p>Say you have gotten an error.  You can now type at <code>ERROR</code>'s <code>LISTEN</code> loop and
+get things <code>EVAL</code>ed.  For example,</p>
+<pre><code class="language-mdl-x">&lt;FUNCT &lt;FRAME&gt;&gt;$
+ERROR
+&lt;FUNCT &lt;FRAME &lt;FRAME&gt;&gt;&gt;$
+the-name-of-the-Subroutine-which-called-ERROR:atom
+&lt;ARGS &lt;FRAME &lt;FRAME&gt;&gt;&gt;$
+the-arguments-to-the-Subroutine-which-called-ERROR:tuple
+</code></pre>
+<h2 id="164-erret">16.4. ERRET</h2>
+<pre><code>&lt;ERRET any frame&gt;
+</code></pre>
+<p>This <code>SUBR</code> (&quot;error return&quot;) (1) causes the control stack to be stripped down to
+the level of frame, and (2) <strong>then</strong> returns any.  The net result is that the
+application which generated frame is forced to return any.  Additional side
+effects that would have happened in the absence of an error may not have
+happened.</p>
+<p>The second argument to <code>ERRET</code> is optional, by default the <code>FRAME</code> of the last
+invocation of <code>ERROR</code> or <code>LISTEN</code>.</p>
+<p>If <code>ERRET</code> is called with <strong>no</strong> arguments, it drops you <strong>all</strong> the way down to
+the <strong>bottom</strong> of the control stack -- <strong>before</strong> the level-1 <code>LISTEN</code> loop --
+and then calls <code>LISTEN</code>.  As always, <code>LISTEN</code> first ensures that MDL is
+receptive.</p>
+<p>Examples:</p>
+<pre><code class="language-mdl-x">&lt;* 3 &lt;+ a 1&gt;&gt;$
+*ERROR*
+ARG-WRONG-TYPE
++
+LISTENING-AT-LEVEL 2 PROCESS 1
+&lt;ARGS &lt;FRAME &lt;FRAME&gt;&gt;&gt;$
+[a 1]
+&lt;ERRET 5&gt;$      ;&quot;This causes the + to return 5.&quot;
+15              ;&quot;finally returned by the *&quot;
+</code></pre>
+<p>Note that when you are in a call to <code>ERROR</code>, the most recent set of bindings is
+still in effect.  This means that you can examine values of dummy variables while
+still in the error state.  For example,</p>
+<pre><code class="language-mdl-x">&lt;DEFINE F (A &quot;AUX&quot; (B &quot;a string&quot;))
+        #DECL ((VALUE) LIST (A) STRUCTURED (B) STRING)
+        (.B &lt;REST .A 2&gt;)        ;&quot;Return this LIST.&quot;&gt;$
+F
+&lt;F '(1)&gt;$
+
+*ERROR*
+OUT-OF-BOUNDS
+REST
+LISTENING-AT-LEVEL 2 PROCESS 1
+.A$
+(1)
+.B$
+&quot;a string&quot;
+&lt;ERRET '(5)&gt;    ;&quot;Make the REST return (5).&quot;$
+(&quot;a string&quot; (5))
+</code></pre>
+<p>Both transcripts are shown rather than run, since each is a dialogue with an
+error listener.  The second is the more important one to understand: after the
+error, <code>.A</code> and <code>.B</code> still answer, because the error did not unwind anything --
+<code>ERROR</code> is an ordinary Subroutine call stacked on top of the failing one.  That
+is what makes MDL's error handling a debugger rather than a report.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The whole of section 16.4 works here, and chapter 29 is
+where it is put to work: the debugger of the environment manual is built
+out of <code>FRAME</code>, <code>ARGS</code>, <code>FUNCT</code>, <code>ERRET</code> and <code>RETRY</code> and nothing else.
+Driving an error listener from a script rather than a terminal is what
+<code>tools/mdl55_errhandler.py</code> exists for on the measuring side, since a
+stateful error handler is the only way to ask MDL 55 seven hundred
+questions without restarting it seven hundred times (chapter 37).</p>
+</blockquote>
+<h2 id="165-retry">16.5. RETRY</h2>
+<pre><code>&lt;RETRY frame&gt;
+</code></pre>
+<p>causes the control stack to be stripped down just beyond frame, and then causes
+the Subroutine call that generated frame to be done again.  frame is optional, by
+default the <code>FRAME</code> of the last invocation of <code>ERROR</code> or <code>LISTEN</code>.  <code>RETRY</code>
+differs from <code>AGAIN</code> in that (1) it is not intended to be used in programs; (2) it
+can retry any old frame (any Subroutine call), whereas <code>AGAIN</code> requires an
+<code>ACTIVATION</code> (<code>PROG</code> or <code>REPEAT</code> or <code>&quot;ACT&quot;</code>); and (3) if it retries the <code>EVAL</code> of
+a <code>FORM</code> that makes an <code>ACTIVATION</code>, it will cause rebinding in the argument
+<code>LIST</code>, thus duplicating side effects.</p>
+<h2 id="166-unwind">16.6. UNWIND</h2>
+<p><code>UNWIND</code> is an <code>FSUBR</code> that takes two arguments, usually <code>FORM</code>s.  It <code>EVAL</code>s the
+first one, and, if the <code>EVAL</code> returns normally, the value of the <code>EVAL</code> call is
+the value of <code>UNWIND</code>.  If, however, during the <code>EVAL</code> a non-local return
+attempts to return below the <code>UNWIND</code> <code>FRAME</code> in the control stack, the second
+argument is <code>EVAL</code>ed, its value is ignored, and the non-local return is
+completed.  The second argument is evaluated in the environment that was present
+when the call to <code>UNWIND</code> was made.  This facility is useful for cleaning up data
+bases that are in inconsistent states and for closing temporary <code>CHANNEL</code>s that
+may be left around.  <code>FLOAD</code> sets up an <code>UNWIND</code> to close its <code>CHANNEL</code> if the
+user attempts to <code>ERRET</code> without finishing the <code>FLOAD</code>.  Example:</p>
+<pre><code>&lt;DEFINE CLEAN ACT (&quot;AUX&quot; (C &lt;OPEN &quot;READ&quot; &quot;A FILE&quot;&gt;))
+    #DECL ((C) &lt;OR CHANNEL FALSE&gt; ...)
+    &lt;COND (.C
+            &lt;UNWIND &lt;PROG () ... &lt;CLOSE .C&gt;&gt;
+                    &lt;CLOSE .C&gt;&gt;)&gt;&gt;
+</code></pre>
+<p>Both halves are testable, and both hold:</p>
+<pre><code class="language-mdl">&lt;SETG CLEANED &lt;&gt;&gt;          ⇒ #FALSE ()
+&lt;UNWIND &lt;+ 1 2&gt; &lt;SETG CLEANED T&gt;&gt;      ⇒ 3
+,CLEANED                   ⇒ #FALSE ()
+</code></pre>
+<p>-- a normal return gives the first argument's value and the cleanup does <strong>not</strong>
+run.  And:</p>
+<pre><code class="language-mdl">&lt;SETG CLEANED &lt;&gt;&gt;          ⇒ #FALSE ()
+&lt;PROG OUT () &lt;UNWIND &lt;RETURN 9 .OUT&gt; &lt;SETG CLEANED T&gt;&gt;&gt;    ⇒ 9
+,CLEANED                   ⇒ T
+</code></pre>
+<p>-- a <code>RETURN</code> past the <code>UNWIND</code> runs the cleanup and then completes the return.
+It reaches across a function call too, which is the case that matters for the
+<code>CLEAN</code> above:</p>
+<pre><code class="language-mdl">&lt;SETG CLEANED &lt;&gt;&gt;          ⇒ #FALSE ()
+&lt;DEFINE INNER (A) &lt;RETURN 7 .A&gt;&gt;       ⇒ INNER
+&lt;DEFINE OUTER ACT () &lt;UNWIND &lt;INNER .ACT&gt; &lt;SETG CLEANED T&gt;&gt;&gt;   ⇒ OUTER
+&lt;OUTER&gt;                    ⇒ 7
+,CLEANED                   ⇒ T
+</code></pre>
+<h2 id="167-control-g-g">16.7. Control-G (^G)</h2>
+<p>Typing control-G (<code>^G</code>, <code>&lt;ASCII 7&gt;</code>) at MDL causes it to act just as if an error
+had occurred in whatever was currently being done.  You can then examine the
+values of variables as above, continue by applying <code>ERRET</code> to one argument (which
+is ignored), <code>RETRY</code> a <code>FRAME</code> lower on the control stack, or flush everything by
+applying <code>ERRET</code> to no arguments.</p>
+<h2 id="168-control-s-s">16.8. Control-S (^S)</h2>
+<p>Typing control-S (<code>^S</code>, <code>&lt;ASCII 19&gt;</code>) at MDL causes it to stop what is happening
+and return to the <code>FRAME</code> <code>.LERR\ !-INTERRUPTS</code>, returning the <code>ATOM</code> <code>T</code>.  (In
+the Tenex and Tops-20 versions, <code>^O</code> also has the same effect.)</p>
+<p>These are the two keys chapter 10 told you to know before trying its
+self-referencing structures, and now they can be stated exactly: <code>^G</code> stops and
+<strong>keeps</strong> the stack so you can look around, <code>^S</code> stops and <strong>abandons</strong> the
+computation back to the last listener.</p>
+<h2 id="169-overflow">16.9. OVERFLOW</h2>
+<pre><code>&lt;OVERFLOW false-or-any&gt;
+</code></pre>
+<p>There is one error that can be disabled: numeric overflow and underflow caused by
+the arithmetic <code>SUBR</code>s (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>).  The <code>SUBR</code> <code>OVERFLOW</code> takes one
+argument: if it is of <code>TYPE</code> <code>FALSE</code>, under/overflow errors are disabled;
+otherwise they are enabled.  The initial state is enabled.  <code>OVERFLOW</code> returns <code>T</code>
+or <code>#FALSE ()</code>, reflecting the previous state.  Calling it with no argument
+returns the current state.</p>
+<pre><code class="language-mdl">&lt;OVERFLOW&gt;                 ⇒ T
+&lt;* 34359738367 2&gt;          ⇒ *ERROR* ARITHMETIC-OVERFLOW
+&lt;OVERFLOW &lt;&gt;&gt;              ⇒ T
+&lt;OVERFLOW&gt;                 ⇒ #FALSE ()
+&lt;* 34359738367 2&gt;          ⇒ -2
+&lt;OVERFLOW T&gt;               ⇒ #FALSE ()
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  With overflow disabled the answer is <code>-2</code>, which is the
+<strong>PDP-10 word</strong> wrapping, not Python's unbounded integers.  That is
+deliberate and it is the whole reason this section is interesting here:
+chapter 9 established that a <code>FIX</code> is 36 bits, and this section is the only
+documented way to see the wrap-around a 36-bit machine actually did.  pymdl
+therefore carries the era's word width through <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code> rather
+than letting a big integer escape.  Chapter 21's <code>WORD</code> arithmetic is the
+same width made explicit, and chapter 36 is where the words are real.</p>
+<p>&quot;The initial state is enabled&quot; is also why the arithmetic of chapter 6
+signals rather than silently growing: an era program that relies on
+overflow being an error gets an error.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

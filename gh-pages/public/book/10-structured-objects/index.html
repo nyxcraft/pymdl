@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10. Structured objects | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">10. Structured objects</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">10. Structured objects</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#71-manipulation">7.1. Manipulation</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#711-length">7.1.1. LENGTH</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#712-nth">7.1.2. NTH</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#713-rest">7.1.3. REST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#714-put">7.1.4. PUT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#715-get">7.1.5. GET</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#716-applying-a-fix">7.1.6. APPLYing a FIX</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#717-substruc">7.1.7. SUBSTRUC</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#72-representation-of-basic-structures">7.2. Representation of Basic Structures</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#721-list">7.2.1. LIST</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#722-vector">7.2.2. VECTOR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#723-uvector">7.2.3. UVECTOR</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#724-string">7.2.4. STRING</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#725-bytes">7.2.5. BYTES</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#726-template">7.2.6. TEMPLATE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#73-evaluation-of-basic-structures">7.3. Evaluation of Basic Structures</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#74-examples">7.4. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#75-generation-of-basic-structures">7.5. Generation of Basic Structures</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#751-direct-representation">7.5.1. Direct Representation</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#752-quote">7.5.2. QUOTE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#753-list-vector-uvector-and-string-the-subrs">7.5.3. LIST, VECTOR, UVECTOR, and STRING (the SUBRs)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#754-ilist-ivector-iuvector-and-istring">7.5.4. ILIST, IVECTOR, IUVECTOR, and ISTRING</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#755-form-and-iform">7.5.5. FORM and IFORM</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#76-unique-properties-of-primitive-types">7.6. Unique Properties of Primitive TYPEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#761-list-the-primtype">7.6.1. LIST (the PRIMTYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#762-array-primtypes">7.6.2. &quot;Array&quot; PRIMTYPEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#763-vector-primtypes">7.6.3. &quot;Vector&quot; PRIMTYPEs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#764-vector-the-primtype">7.6.4. VECTOR (the PRIMTYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#765-uvector-the-primtype">7.6.5. UVECTOR (the PRIMTYPE)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#766-string-the-primtype-and-character">7.6.6. STRING (the PRIMTYPE) and CHARACTER</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#767-bytes">7.6.7. BYTES</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#768-template">7.6.8. TEMPLATE</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#77-segments">7.7. SEGMENTs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#771-representation">7.7.1. Representation</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#772-evaluation">7.7.2. Evaluation</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#773-examples">7.7.3. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#774-note-on-efficiency">7.7.4. Note on Efficiency</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#775-segments-in-forms">7.7.5. SEGMENTs in FORMs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#78-self-referencing-structures">7.8. Self-referencing Structures</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#781-self-subset">7.8.1. Self-subset</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#782-self-element">7.8.2. Self-element</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="10-structured-objects">10. Structured objects</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">10. Structured objects</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 7, reproduced;
+<code>src/pymdl/types.py</code> (the five structured primitive types),
+<code>src/pymdl/subrs/struc.py</code>, <code>src/pymdl/subrs/spec_subrs.py</code> (<code>SORT</code>,
+<code>SUBSTRUC</code>), <code>src/pymdl/printer.py</code>; <code>tests/test_manual_examples.py</code>,
+<code>tests/test_equal_predicates.py</code>.</em></p>
+<p>This chapter discusses structured objects in general and the five basic
+structured <code>PRIMTYPE</code>s.  [We defer detailed discussion of the structured
+<code>PRIMTYPE</code>s <code>TUPLE</code> (section 12.2) and <code>STORAGE</code> (section 22.2.2).]</p>
+<h2 id="71-manipulation">7.1. Manipulation</h2>
+<p>The following <code>SUBR</code>s operate uniformly on all structured objects and generate
+an error if not applied to a structured object.  Hereafter, structured
+represents a structured object.</p>
+<h3 id="711-length">7.1.1. LENGTH</h3>
+<pre><code>&lt;LENGTH structured&gt;
+</code></pre>
+<p>evaluates to the number of elements in structured.</p>
+<h3 id="712-nth">7.1.2. NTH</h3>
+<pre><code>&lt;NTH structured fix&gt;
+</code></pre>
+<p>evaluates to the fix'th element of structured.  An error occurs if fix is less
+than 1 or greater than <code>&lt;LENGTH structured&gt;</code>.  fix is optional, 1 by default.</p>
+<h3 id="713-rest">7.1.3. REST</h3>
+<pre><code>&lt;REST structured fix&gt;
+</code></pre>
+<p>evaluates to structured without its first fix elements.  fix is optional, 1 by
+default.</p>
+<p>Obscure but important side effect: <code>REST</code> actually returns structured
+&quot;<code>CHTYPE</code>d&quot; (but not through application of <code>CHTYPE</code>) to its <code>PRIMTYPE</code>.  For
+example, <code>REST</code> of a <code>FORM</code> is a <code>LIST</code>.  <code>REST</code> with an explicit second
+argument of <code>0</code> has no effect except for this <code>TYPE</code> change.</p>
+<pre><code class="language-mdl">&lt;LENGTH '(1 2 3)&gt;          ⇒ 3
+&lt;NTH '(1 2 3) 2&gt;           ⇒ 2
+&lt;REST '(1 2 3)&gt;            ⇒ (2 3)
+&lt;REST '&lt;+ 1 2&gt;&gt;            ⇒ (1 2)
+&lt;REST '&lt;+ 1 2&gt; 0&gt;          ⇒ (+ 1 2)
+&lt;TYPE &lt;REST '&lt;+ 1 2&gt; 0&gt;&gt;   ⇒ LIST
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  &quot;Obscure but important&quot; is right on both counts, and
+there is a third thing <code>REST</code> does not do that the section never says: it
+does not copy.  The <code>REST</code> of a <code>PRIMTYPE</code> <code>LIST</code> shares cells with the
+original, so writing through one is visible through the other:</p>
+<pre><code class="language-mdl">&lt;SET L (1 2 3)&gt;            ⇒ (1 2 3)
+&lt;SET R &lt;REST .L&gt;&gt;          ⇒ (2 3)
+&lt;PUT .R 1 99&gt;              ⇒ (99 3)
+.L                         ⇒ (1 99 3)
+</code></pre>
+<p>That is exact here, and it has to be, because the era's own programs are
+built on it.  Section 7.7.4 states the same fact from the other side, for
+<code>SEGMENT</code>s.</p>
+</blockquote>
+<h3 id="714-put">7.1.4. PUT</h3>
+<pre><code>&lt;PUT structured fix anything-legal&gt;
+</code></pre>
+<p>first makes anything-legal the fix'th element of structured, then evaluates to
+structured.  anything-legal is anything which can legally be an element of
+structured; often, this is synonymous with &quot;any MDL object&quot;, but see below.  An
+error occurs if fix is less than 1 or greater than <code>&lt;LENGTH structured&gt;</code>.
+(<code>PUT</code> is actually more general than this -- chapter 16.)</p>
+<h3 id="715-get">7.1.5. GET</h3>
+<pre><code>&lt;GET structured fix&gt;
+</code></pre>
+<p>evaluates the same as <code>&lt;NTH structured fix&gt;</code>.  It is more general than <code>NTH</code>,
+however (chapter 16), and is included here only for symmetry with <code>PUT</code>.</p>
+<h3 id="716-applying-a-fix">7.1.6. APPLYing a FIX</h3>
+<p><code>EVAL</code> understands the application of an object of <code>TYPE</code> <code>FIX</code> as a
+&quot;shorthand&quot; call to <code>NTH</code> or <code>PUT</code>, depending on whether it is given one or
+two arguments, respectively [unless the <code>APPLYTYPE</code> of <code>FIX</code> is changed].  That
+is, <code>EVAL</code> considers the following two to be identical:</p>
+<pre><code>&lt;fix structured&gt;
+&lt;NTH structured fix&gt;
+</code></pre>
+<p>and these:</p>
+<pre><code>&lt;fix structured object&gt;
+&lt;PUT structured fix object&gt;
+</code></pre>
+<p>[However, the compiler cannot generate efficient code from the longer forms
+unless it is sure that fix is a <code>FIX</code> (section 9.10).  The two constructs are
+not identical even to <code>EVAL</code>, if the order of evaluation is significant: for
+example, these two:</p>
+<pre><code>&lt;NTH .X &lt;LENGTH &lt;SET X .Y&gt;&gt;&gt;        &lt;&lt;LENGTH &lt;SET X .Y&gt;&gt; .X&gt;
+</code></pre>
+<p>are <strong>not</strong> identical.]</p>
+<pre><code class="language-mdl">&lt;SET V [10 20 30]&gt;         ⇒ [10 20 30]
+&lt;2 .V&gt;                     ⇒ 20
+&lt;2 .V 99&gt;                  ⇒ [10 99 30]
+</code></pre>
+<h3 id="717-substruc">7.1.7. SUBSTRUC</h3>
+<p><code>SUBSTRUC</code> (&quot;substructure&quot;) facilitates the construction of structures that
+are composed of sub-parts of existing structures.  A special case of this
+would be a &quot;substring&quot; function.</p>
+<pre><code>&lt;SUBSTRUC from:structured rest:fix amount:fix to:structured&gt;
+</code></pre>
+<p>copies the first amount elements of <code>&lt;REST from rest&gt;</code> into another object and
+returns the latter.  All arguments are optional except from, which must be of
+<code>PRIMTYPE</code> <code>LIST</code>, <code>VECTOR</code>, <code>TUPLE</code> (treated like a <code>VECTOR</code>), <code>STRING</code>,
+<code>BYTES</code>, or <code>UVECTOR</code>.  rest is <code>0</code> by default, and amount is all the elements
+by default.  to, if given, receives the copied elements, starting at its
+beginning; it must be an object whose <code>TYPE</code> is the <code>PRIMTYPE</code> of from (a
+<code>VECTOR</code> if from is a <code>TUPLE</code>).  If to is not given, a new object is returned,
+of <code>TYPE</code> <code>&lt;PRIMTYPE from&gt;</code> (a <code>VECTOR</code> if from is a <code>TUPLE</code>), which <strong>never</strong>
+shares with from.  The copying is done in one fell swoop, not an element at a
+time.  Note: due to an implementation restriction, if from is of <code>PRIMTYPE</code>
+<code>LIST</code>, it must not share any elements with to.</p>
+<h2 id="72-representation-of-basic-structures">7.2. Representation of Basic Structures</h2>
+<h3 id="721-list">7.2.1. LIST</h3>
+<pre><code>( element-1 element-2 ... element-N )
+</code></pre>
+<p>represents a <code>LIST</code> of N elements.</p>
+<h3 id="722-vector">7.2.2. VECTOR</h3>
+<pre><code>[ element-1 element-2 ... element-N ]
+</code></pre>
+<p>represents a <code>VECTOR</code> of N elements.  [A <code>TUPLE</code> is just like a <code>VECTOR</code>, but
+it lives on the control stack.]</p>
+<h3 id="723-uvector">7.2.3. UVECTOR</h3>
+<pre><code>![ element-1 element-2 ... element-N !]
+</code></pre>
+<p>represents a <code>UVECTOR</code> (uniform vector) of N elements.  The second <code>!</code>
+(exclamation-point) is optional for input.  [A <code>STORAGE</code> is an archaic kind of
+<code>UVECTOR</code> that is not garbage-collected.]</p>
+<h3 id="724-string">7.2.4. STRING</h3>
+<pre><code>&quot;characters&quot;
+</code></pre>
+<p>represents a <code>STRING</code> of ASCII text.  A <code>STRING</code> containing the character <code>&quot;</code>
+(double-quote) is represented by placing a <code>\</code> (backslash) before the
+double-quote inside the <code>STRING</code>.  A <code>\</code> in a <code>STRING</code> is represented by two
+consecutive backslashes.</p>
+<h3 id="725-bytes">7.2.5. BYTES</h3>
+<pre><code>#n {element-1 element-2 ... element-N}
+</code></pre>
+<p>represents a string of N uniformly-sized bytes of size n bits.</p>
+<h3 id="726-template">7.2.6. TEMPLATE</h3>
+<pre><code>{ element-1 element-2 ... element-N }
+</code></pre>
+<p>represents a <code>TEMPLATE</code> of N elements when output, not input -- when input, a
+<code>#</code> and a <code>TYPE</code> must precede it.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Chapter 31 is where <code>TEMPLATE</code>s are made, since the
+interpreter cannot make them (7.6.8) and the package that can was compiled
+code.</p>
+</blockquote>
+<h2 id="73-evaluation-of-basic-structures">7.3. Evaluation of Basic Structures</h2>
+<p>This section and the next two describe how <code>EVAL</code> treats the basic structured
+<code>TYPE</code>s [in the absence of any modifying <code>EVALTYPE</code> calls (section 6.4.4)].</p>
+<p><code>EVAL</code> of a <code>STRING</code> [or <code>BYTES</code> or <code>TEMPLATE</code>] is just the original object.</p>
+<p><code>EVAL</code> acts exactly the same with <code>LIST</code>s, <code>VECTOR</code>s, and <code>UVECTOR</code>s: it
+generates a <strong>new</strong> object with elements equal to <code>EVAL</code> of the elements it is
+given.  This is one of the simplest means of constructing a structure.
+However, see section 7.7.</p>
+<h2 id="74-examples">7.4. Examples</h2>
+<pre><code class="language-mdl">(1 2 &lt;+ 3 4&gt;)                       ⇒ (1 2 7)
+&lt;SET FOO [5 &lt;- 3&gt; &lt;TYPE &quot;ABC&quot;&gt;]&gt;    ⇒ [5 -3 STRING]
+&lt;2 .FOO&gt;                            ⇒ -3
+&lt;TYPE &lt;3 .FOO&gt;&gt;                     ⇒ ATOM
+&lt;SET BAR ![(&quot;meow&quot;) (.FOO)]&gt;        ⇒ ![(&quot;meow&quot;) ([5 -3 STRING])!]
+&lt;LENGTH .BAR&gt;                       ⇒ 2
+&lt;REST &lt;1 &lt;2 .BAR&gt;&gt;&gt;                 ⇒ [-3 STRING]
+[&lt;SUBSTRUC &lt;1 &lt;2 .BAR&gt;&gt; 0 2&gt;]       ⇒ [[5 -3]]
+&lt;PUT .FOO 1 SNEAKY&gt;                 ⇒ [SNEAKY -3 STRING]
+.BAR                                ⇒ ![(&quot;meow&quot;) ([SNEAKY -3 STRING])!]
+&lt;SET FOO &lt;REST &lt;1 &lt;1 .BAR&gt;&gt; 2&gt;&gt;     ⇒ &quot;ow&quot;
+.BAR                                ⇒ ![(&quot;meow&quot;) ([SNEAKY -3 STRING])!]
+</code></pre>
+<p>The <code>PUT</code> is the one to watch, as the manual's own comment says: <code>.FOO</code> was an
+element of <code>.BAR</code>, not a copy of one, so changing <code>.FOO</code> changed <code>.BAR</code> too.
+The last two lines make the opposite point -- <code>SET</code>ting <code>FOO</code> to something else
+does not disturb <code>.BAR</code>, because <code>SET</code> rebinds a name and does not write
+through a structure.</p>
+<h2 id="75-generation-of-basic-structures">7.5. Generation of Basic Structures</h2>
+<p>Since <code>LIST</code>s, <code>VECTOR</code>s, <code>UVECTOR</code>s, and <code>STRING</code>s [and <code>BYTES</code>es] are all
+generated in a fairly uniform manner, methods of generating them will be
+covered together here.  [<code>TEMPLATE</code>s cannot be generated by the interpreter
+itself.]</p>
+<h3 id="751-direct-representation">7.5.1. Direct Representation</h3>
+<p>Since <code>EVAL</code> of a <code>LIST</code>, <code>VECTOR</code>, or <code>UVECTOR</code> is a new <code>LIST</code>, <code>VECTOR</code>, or
+<code>UVECTOR</code> with elements which are <code>EVAL</code> of the original elements, simply
+evaluating a representation of the object you want will generate it.  (Care
+must be taken when representing a <code>UVECTOR</code> that all elements have the same
+<code>TYPE</code>.)  This method of generation was exclusively used in the examples of
+section 7.4.  Note that new <code>STRING</code>s [and <code>BYTES</code>es] will not be generated in
+this manner, since the contents of a <code>STRING</code> are not interpreted or copied by
+<code>EVAL</code>.  The same is true of any other <code>TYPE</code> whose <code>TYPEPRIM</code> happens to be
+<code>LIST</code>, <code>VECTOR</code>, or <code>UVECTOR</code> [again, assuming it neither has been <code>EVALTYPE</code>d
+nor has a built-in <code>EVALTYPE</code>, as do <code>FORM</code> and <code>SEGMENT</code>].</p>
+<h3 id="752-quote">7.5.2. QUOTE</h3>
+<p><code>QUOTE</code> is an <code>FSUBR</code> of one argument which returns its argument unevaluated.
+<code>READ</code> and <code>PRINT</code> understand the character <code>'</code> (single-quote) as an
+abbreviation for a call to <code>QUOTE</code>, the way period and comma work for <code>LVAL</code>
+and <code>GVAL</code>.  Examples:</p>
+<pre><code class="language-mdl">&lt;+ 1 2&gt;                    ⇒ 3
+'&lt;+ 1 2&gt;                   ⇒ &lt;+ 1 2&gt;
+</code></pre>
+<p>Any <code>LIST</code>, <code>VECTOR</code>, or <code>UVECTOR</code> in a program that is constant and need not
+have its elements evaluated should be represented directly and <strong>inside a call
+to <code>QUOTE</code>.</strong>  This technique prevents the structure from being copied each
+time that portion of the program is executed.  Examples hereafter will adhere
+to this dictum.  (Note: one should <strong>never</strong> modify a <code>QUOTE</code>d object.  The
+compiler will one day put it in read-only (pure) storage.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  It did: chapter 31's purification is that day arriving,
+and chapter 33's pure-code database is where such storage ended up.  The
+warning is still exactly as sharp here, for a reason the manual could not
+give -- a modified quoted constant is a modified <em>program</em>, and pymdl runs
+era programs whose constants must stay as the tape has them.</p>
+</blockquote>
+<h3 id="753-list-vector-uvector-and-string-the-subrs">7.5.3. LIST, VECTOR, UVECTOR, and STRING (the SUBRs)</h3>
+<p>Each of the <code>SUBR</code>s <code>LIST</code>, <code>VECTOR</code>, <code>UVECTOR</code>, and <code>STRING</code> takes any number
+of arguments and returns an object of the appropriate <code>TYPE</code> whose elements are
+<code>EVAL</code> of its arguments.  There are limitations on what the arguments to
+<code>UVECTOR</code> and <code>STRING</code> may <code>EVAL</code> to, due to the nature of the objects
+generated.  See sections 7.6.5 and 7.6.6.</p>
+<p><code>LIST</code>, <code>VECTOR</code>, and <code>UVECTOR</code> are generally used only in special cases, since
+Direct Representation usually produces exactly the same effect (in the absence
+of errors), and the intention is more apparent.  [Note: if <code>.L</code> is a <code>LIST</code>,
+<code>&lt;LIST !.L&gt;</code> makes a copy of <code>.L</code> whereas <code>(!.L)</code> doesn't; see section 7.7.]
+<code>STRING</code>, on the other hand, produces effects very different from literal
+<code>STRING</code>s.</p>
+<p>Examples:</p>
+<pre><code class="language-mdl">&lt;LIST 1 &lt;+ 2 3&gt; ABC&gt;                              ⇒ (1 5 ABC)
+(1 &lt;+ 2 3&gt; ABC)                                   ⇒ (1 5 ABC)
+&lt;STRING &quot;A&quot; &lt;2 &quot;QWERT&quot;&gt; &lt;REST &quot;ABC&quot;&gt; &quot;hello&quot;&gt;     ⇒ &quot;AWBChello&quot;
+&quot;A &lt;+ 2 3&gt; (5)&quot;                                   ⇒ &quot;A &lt;+ 2 3&gt; (5)&quot;
+</code></pre>
+<h3 id="754-ilist-ivector-iuvector-and-istring">7.5.4. ILIST, IVECTOR, IUVECTOR, and ISTRING</h3>
+<p>Each of the <code>SUBR</code>s <code>ILIST</code>, <code>IVECTOR</code>, <code>IUVECTOR</code>, and <code>ISTRING</code> (&quot;implicit&quot;
+or &quot;iterated&quot; whatever) creates and returns an object of the obvious <code>TYPE</code>.
+The format of an application of any of them is</p>
+<pre><code>&lt; Ithing number-of-elements:fix expression:any &gt;
+</code></pre>
+<p>where Ithing is one of <code>ILIST</code>, <code>IVECTOR</code>, <code>IUVECTOR</code>, or <code>ISTRING</code>.  An object
+of <code>LENGTH</code> number-of-elements is generated, whose elements are <code>EVAL</code> of
+expression.</p>
+<p>expression is optional.  When it is not specified, <code>ILIST</code>, <code>IVECTOR</code>, and
+<code>IUVECTOR</code> return objects filled with objects of <code>TYPE</code> <code>LOSE</code> (<code>PRIMTYPE</code>
+<code>WORD</code>) as place holders, a <code>TYPE</code> which can be passed around and have its
+<code>TYPE</code> checked, but otherwise is an illegal argument.  If expression is not
+specified in <code>ISTRING</code>, you get a <code>STRING</code> made up of <code>^@</code> characters.</p>
+<p>When expression is supplied as an argument, it is re-<code>EVAL</code>uated each time a
+new element is generated.  (Actually, <code>EVAL</code> of expression is re-<code>EVAL</code>uated,
+since all of these are <code>SUBR</code>s.)  See the last example for how this argument
+may be used.</p>
+<p>[By the way, in a construct like <code>&lt;IUVECTOR 9 '.X&gt;</code>, even if the <code>LVAL</code> of <code>X</code>
+evaluates to itself, so that the <code>'</code> could be omitted without changing the
+result, the compiler is much happier with the <code>'</code> in place.]</p>
+<p><code>IUVECTOR</code> and <code>ISTRING</code> again have limitations on what expression may <code>EVAL</code>
+to; again, see sections 7.6.5 and 7.6.6.</p>
+<p>Examples:</p>
+<pre><code class="language-mdl">&lt;ILIST 5 6&gt;                          ⇒ (6 6 6 6 6)
+&lt;IVECTOR 2&gt;                          ⇒ [#LOSE *000000000000* #LOSE *000000000000*]
+&lt;SET A 0&gt;                            ⇒ 0
+&lt;IUVECTOR 9 '&lt;SET A &lt;+ .A 1&gt;&gt;&gt;       ⇒ ![1 2 3 4 5 6 7 8 9!]
+</code></pre>
+<h3 id="755-form-and-iform">7.5.5. FORM and IFORM</h3>
+<p>Sometimes the need arises to create a <code>FORM</code> without <code>EVAL</code>ing it or making it
+the body of a <code>FUNCTION</code>.  In such cases the <code>SUBR</code>s <code>FORM</code> and <code>IFORM</code>
+(&quot;implicit form&quot;) can be used (or <code>QUOTE</code> can be used).  They are entirely
+analogous to <code>LIST</code> and <code>ILIST</code>.  Example:</p>
+<pre><code class="language-mdl">&lt;DEFINE INC-FORM (A)
+        &lt;FORM SET .A &lt;FORM + 1 &lt;FORM LVAL .A&gt;&gt;&gt;&gt;    ⇒ INC-FORM
+&lt;INC-FORM FOO&gt;                       ⇒ &lt;SET FOO &lt;+ 1 .FOO&gt;&gt;
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Building a <code>FORM</code> and evaluating it later is what a
+<code>MACRO</code> does (chapter 20), and it is how the assembler's pseudo-operations
+work (chapter 35): <code>&lt;DPUSH ac args&gt;</code> is a <code>FUNCTION</code> that returns a
+<code>SPLICE</code> of two <code>FORM</code>s.  It is worth noticing here how small the
+machinery is.</p>
+</blockquote>
+<h2 id="76-unique-properties-of-primitive-types">7.6. Unique Properties of Primitive TYPEs</h2>
+<h3 id="761-list-the-primtype">7.6.1. LIST (the PRIMTYPE)</h3>
+<p>An object of <code>PRIMTYPE</code> <code>LIST</code> may be considered as a &quot;pointer chain&quot;
+(appendix 1).  Any MDL object may be an element of a <code>PRIMTYPE</code> <code>LIST</code>.  It is
+easy to add and remove elements of a <code>PRIMTYPE</code> <code>LIST</code>, but the higher N is,
+the longer it takes to refer to the Nth element.  The <code>SUBR</code>s which work only
+on objects of <code>PRIMTYPE</code> <code>LIST</code> are these:</p>
+<h4 id="7611-putrest">7.6.1.1. PUTREST</h4>
+<pre><code>&lt;PUTREST head:primtype-list tail:primtype-list&gt;
+</code></pre>
+<p>changes head so that <code>&lt;REST head&gt;</code> is tail (actually <code>&lt;CHTYPE tail LIST&gt;</code>),
+then evaluates to head.  Note that this actually changes head; it also changes
+anything having head as an element or a value.  For example:</p>
+<pre><code class="language-mdl">&lt;SET BOW [&lt;SET ARF (B W)&gt;]&gt;          ⇒ [(B W)]
+&lt;PUTREST .ARF '(3 4)&gt;                ⇒ (B 3 4)
+.BOW                                 ⇒ [(B 3 4)]
+</code></pre>
+<p><code>PUTREST</code> is probably most often used to splice lists together.  For example,
+given that <code>.L</code> is of <code>PRIMTYPE</code> <code>LIST</code>, to leave the first m elements of it
+intact and take out the next n elements of it,
+<code>&lt;PUTREST &lt;REST .L &lt;- m 1&gt;&gt; &lt;REST .L &lt;+ m n&gt;&gt;&gt;</code>.  Specifically,</p>
+<pre><code class="language-mdl">&lt;SET NUMS (1 2 3 4 5 6 7 8 9)&gt;                    ⇒ (1 2 3 4 5 6 7 8 9)
+&lt;PUTREST &lt;REST .NUMS 3&gt; &lt;REST .NUMS 7&gt;&gt;           ⇒ (4 8 9)
+.NUMS                                             ⇒ (1 2 3 4 8 9)
+</code></pre>
+<h4 id="7612-cons">7.6.1.2. CONS</h4>
+<pre><code>&lt;CONS new list&gt;
+</code></pre>
+<p>(&quot;construct&quot;) adds new to the front of list, without copying list, and returns
+the resulting <code>LIST</code>.  References to list are not affected.</p>
+<p>[Evaluating <code>&lt;CONS .E .LIST&gt;</code> is equivalent to evaluating <code>(.E !.LIST)</code>
+(section 7.7) but is less preferable to the compiler.]</p>
+<pre><code class="language-mdl">&lt;CONS 1 '(2 3)&gt;            ⇒ (1 2 3)
+</code></pre>
+<h3 id="762-array-primtypes">7.6.2. &quot;Array&quot; PRIMTYPEs</h3>
+<p><code>VECTOR</code>s, <code>UVECTOR</code>s, and <code>STRING</code>s [and <code>BYTES</code>es and <code>TEMPLATE</code>s] may be
+considered as &quot;arrays&quot; (appendix 1).  It is easy to refer to the Nth element
+irrespective of how large N is, and it is relatively difficult to add and
+delete elements.  The following <code>SUBR</code>s can be used only with an object of
+<code>PRIMTYPE</code> <code>VECTOR</code>, <code>UVECTOR</code>, or <code>STRING</code> [or <code>BYTES</code> or <code>TEMPLATE</code>].  (In
+this section array represents an object of such a <code>PRIMTYPE</code>.)</p>
+<h4 id="7621-back">7.6.2.1. BACK</h4>
+<pre><code>&lt;BACK array fix&gt;
+</code></pre>
+<p>This is the opposite of <code>REST</code>.  It evaluates to array, with fix elements put
+back onto its front end, and changed to its <code>PRIMTYPE</code>.  fix is optional, 1 by
+default.  If fix is greater than the number of elements which have been
+<code>REST</code>ed off, an error occurs.  Example:</p>
+<pre><code class="language-mdl">&lt;SET ZOP &lt;REST '![1 2 3 4] 3&gt;&gt;       ⇒ ![4!]
+&lt;BACK .ZOP 2&gt;                        ⇒ ![2 3 4!]
+&lt;SET S &lt;REST &quot;Right is might.&quot; 15&gt;&gt;  ⇒ &quot;&quot;
+&lt;BACK .S 6&gt;                          ⇒ &quot;might.&quot;
+</code></pre>
+<h4 id="7622-top">7.6.2.2. TOP</h4>
+<pre><code>&lt;TOP array&gt;
+</code></pre>
+<p>&quot;<code>BACK</code>s up all the way&quot; -- that is, evaluates to array, with all the elements
+which have been <code>REST</code>ed off put back onto it, and changed to its <code>PRIMTYPE</code>.
+Example:</p>
+<pre><code class="language-mdl">&lt;SET ZOP &lt;REST '![1 2 3 4] 3&gt;&gt;       ⇒ ![4!]
+&lt;TOP .ZOP&gt;                           ⇒ ![1 2 3 4!]
+</code></pre>
+<h3 id="763-vector-primtypes">7.6.3. &quot;Vector&quot; PRIMTYPEs</h3>
+<h4 id="7631-grow">7.6.3.1. GROW</h4>
+<pre><code>&lt;GROW vu end:fix beg:fix&gt;
+</code></pre>
+<p>adds/removes elements to/from either or both ends of vu, and returns the
+entire (<code>TOP</code>ped) resultant object.  vu can be of <code>PRIMTYPE</code> <code>VECTOR</code> or
+<code>UVECTOR</code>.  end specifies a lower bound for the number of elements to be added
+to the <strong>end</strong> of vu; beg specifies the same for the <strong>beginning</strong>.  A negative
+fix specifies removal of elements.</p>
+<p>The number of elements added to each respective end is end or beg <strong>increased</strong>
+to an integral multiple of X, where X is 32 for <code>PRIMTYPE</code> <code>VECTOR</code> and 64 for
+<code>PRIMTYPE</code> <code>UVECTOR</code> (<code>1</code> produces 32 or 64; <code>-1</code> produces 0).  The elements
+added will be <code>LOSE</code>s if vu is of <code>PRIMTYPE</code> <code>VECTOR</code>, and &quot;empty&quot;
+whatever-they-are's if vu is of <code>PRIMTYPE</code> <code>UVECTOR</code>.  An &quot;empty&quot; object of
+<code>PRIMTYPE</code> <code>WORD</code> contains zero.  An &quot;empty&quot; object of any other <code>PRIMTYPE</code> has
+zero in its &quot;value word&quot; (appendix 1) and is not safe to play with: it should
+be replaced via <code>PUT</code>.</p>
+<p>Note that, if elements are added to the beginning of vu, previously-existing
+references to vu will have to use <code>TOP</code> or <code>BACK</code> to get at the added elements.</p>
+<p><strong>Caution:</strong> <code>GROW</code> is a <strong>very</strong> expensive operation; it <strong>requires</strong> a
+garbage collection (section 22.4) <strong>every</strong> time it is used.  It should be
+reserved for <strong>very special</strong> circumstances, such as where the pattern of
+shared elements is terribly important.</p>
+<pre><code class="language-mdl">&lt;SET A '![1]&gt;                        ⇒ ![1!]
+&lt;LENGTH &lt;GROW .A 0 1&gt;&gt;               ⇒ 65
+&lt;LENGTH &lt;GROW &lt;IVECTOR 1&gt; 1 0&gt;&gt;      ⇒ 33
+.A                                   ⇒ ![1!]
+</code></pre>
+<p>The manual prints the first <code>GROW</code>'s whole answer -- sixty-four zeros and then
+the <code>1</code> -- which is quoted here only by its <code>LENGTH</code>.  The last line is the
+point of the note above: the reference in <code>.A</code> still sees the old front.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The rounding is the era's, 64 for a <code>UVECTOR</code> and 32 for
+a <code>VECTOR</code>, because those are the storage quanta the collector worked in.
+pymdl has no such quanta, and keeps the arithmetic anyway: a program that
+<code>GROW</code>s and then indexes by the resulting <code>LENGTH</code> gets the answer it got
+there.  The &quot;requires a garbage collection&quot; half is not reproduced --
+nothing here needs one -- which makes <code>GROW</code> merely expensive rather than
+catastrophic, the only way this chapter is kinder than the original.</p>
+</blockquote>
+<h4 id="7632-sort">7.6.3.2. SORT</h4>
+<p>This <code>SUBR</code> will sort <code>PRIMTYPE</code>s <code>VECTOR</code>, <code>UVECTOR</code> and <code>TUPLE</code> (section
+12.2).  It works most efficiently if the sort keys are of <code>PRIMTYPE</code> <code>WORD</code>,
+<code>ATOM</code> or <code>STRING</code>.  However, the keys may be of any <code>TYPE</code>, and <code>SORT</code> will
+still work.  <code>SORT</code> acts on fixed-length records which consist of one or more
+contiguous elements in the structure being sorted.  One element in the record
+is declared to be the sort key.  Also, any number of additional structures can
+be rearranged based on how the main structure is sorted.</p>
+<pre><code>&lt;SORT pred s1 l1 off s2 l2 s3 l3 sN lN&gt;
+</code></pre>
+<p>where:</p>
+<p>pred is either (see chapter 11 for information about predicates):</p>
+<ol>
+<li><code>TYPE</code> <code>FALSE</code>, in which case the <code>TYPE</code>s of all the sort keys must be the
+same; they must be of <code>PRIMTYPE</code> <code>WORD</code>, <code>STRING</code> or <code>ATOM</code>; and a
+radix-exchange sort is used; or</li>
+<li>something applicable to two sort keys which returns <code>TYPE</code> <code>FALSE</code> if the
+first is not bigger than the second, in which case a shell sort is used.
+For example, <code>,G?</code> sorts numbers in ascending order, <code>,L?</code> in descending
+order.  Note: if your pred is buggy, the <code>SORT</code> may never terminate.</li>
+</ol>
+<p>s1 ... sN are the (<code>PRIMTYPE</code>) <code>VECTOR</code>s, <code>UVECTOR</code>s or <code>TUPLE</code>s being sorted,
+and s1 contains the sort keys;</p>
+<p>l1 ... lN are the corresponding lengths of sort records (optional, one by
+default); and</p>
+<p>off is the offset from start of record to sort key (optional, zero by default).</p>
+<p><code>SORT</code> returns the sorted s1 as a value.</p>
+<p>Note: the <code>SUBR</code> <code>SORT</code> calls the <code>RSUBR</code> (chapter 33) <code>SORTX</code>; if the <code>RSUBR</code>
+must be loaded, you may see some output from the loader on your terminal.</p>
+<p>Examples:</p>
+<pre><code class="language-mdl">&lt;SET V [1 MONEY 2 SHOW 3 READY 4 GO]&gt;       ⇒ [1 MONEY 2 SHOW 3 READY 4 GO]
+&lt;SORT &lt;&gt; .V 2 1&gt;                            ⇒ [4 GO 1 MONEY 3 READY 2 SHOW]
+&lt;SORT ,L? .V 2&gt;                             ⇒ [4 GO 3 READY 2 SHOW 1 MONEY]
+.V                                          ⇒ [4 GO 3 READY 2 SHOW 1 MONEY]
+&lt;SORT &lt;&gt; ![2 1 4 3 6 5 8 7] 1 0 .V&gt;         ⇒ ![1 2 3 4 5 6 7 8!]
+.V                                          ⇒ [GO 4 READY 3 SHOW 2 MONEY 1]
+</code></pre>
+<p>The first sort was based on the <code>ATOM</code>s' <code>PNAME</code>s, considering records to be
+two elements.  The second one sorted based on the <code>FIX</code>es.  The third
+interchanged pairs of elements of each of its structured arguments.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>SORT</code> is a <code>SUBR</code> here, as the manual says, and it is
+the <em>only</em> documented primitive among the names pymdl's compiled packages
+supply -- so it stays a <code>SUBR</code> where they are <code>RSUBR</code>s (chapter 30).  The
+loader chatter the note warns of does not appear, since nothing has to be
+loaded.</p>
+</blockquote>
+<h3 id="764-vector-the-primtype">7.6.4. VECTOR (the PRIMTYPE)</h3>
+<p>Any MDL object may be an element of a <code>PRIMTYPE</code> <code>VECTOR</code>.  A <code>PRIMTYPE</code>
+<code>VECTOR</code> takes two words of storage more than an equivalent <code>PRIMTYPE</code> <code>LIST</code>,
+but takes it all in a contiguous chunk, whereas a <code>PRIMTYPE</code> <code>LIST</code> may be
+physically spread out in storage (appendix 1).  There are no <code>SUBR</code>s or
+<code>FSUBR</code>s which operate only on <code>PRIMTYPE</code> <code>VECTOR</code>.</p>
+<h3 id="765-uvector-the-primtype">7.6.5. UVECTOR (the PRIMTYPE)</h3>
+<p>The difference between <code>PRIMTYPE</code>s <code>UVECTOR</code> and <code>VECTOR</code> is that every element
+of a <code>PRIMTYPE</code> <code>UVECTOR</code> must be of the same <code>TYPE</code>.  A <code>PRIMTYPE</code> <code>UVECTOR</code>
+takes approximately half the storage of a <code>PRIMTYPE</code> <code>VECTOR</code> or <code>PRIMTYPE</code>
+<code>LIST</code> and, like a <code>PRIMTYPE</code> <code>VECTOR</code>, takes it in a contiguous chunk
+(appendix 1).</p>
+<p>[Note: due to an implementation restriction (appendix 1), <code>PRIMTYPE</code> <code>STRING</code>s,
+<code>BYTES</code>es, <code>LOCD</code>s (chapter 15), and objects on the control stack (chapter 24)
+may <strong>not</strong> be elements of <code>PRIMTYPE</code> <code>UVECTOR</code>s.]</p>
+<p>The &quot;same <code>TYPE</code>&quot; restriction causes an equivalent restriction to apply to
+<code>EVAL</code> of the arguments to either of the <code>SUBR</code>s <code>UVECTOR</code> or <code>IUVECTOR</code>.  Note
+that attempting to say</p>
+<pre><code>![1 .A!]
+</code></pre>
+<p>will cause <code>READ</code> to produce an error, since you're attempting to put a <code>FORM</code>
+and a <code>FIX</code> into the same <code>UVECTOR</code>.  On the other hand,</p>
+<pre><code>&lt;UVECTOR 1 .A&gt;
+</code></pre>
+<p>is legal, and will <code>EVAL</code> to the appropriate <code>UVECTOR</code> without error if <code>.A</code>
+<code>EVAL</code>s to a <code>TYPE</code> <code>FIX</code>.</p>
+<p>The following <code>SUBR</code>s work on <code>PRIMTYPE</code> <code>UVECTOR</code>s alone.</p>
+<h4 id="7651-utype">7.6.5.1. UTYPE</h4>
+<pre><code>&lt;UTYPE primtype-uvector&gt;
+</code></pre>
+<p>(&quot;uniform type&quot;) evaluates to the <code>TYPE</code> of every element in its argument.
+Example:</p>
+<pre><code class="language-mdl">&lt;UTYPE '![A B C]&gt;          ⇒ ATOM
+</code></pre>
+<h4 id="7652-chutype">7.6.5.2. CHUTYPE</h4>
+<pre><code>&lt;CHUTYPE uv:primtype-uvector type&gt;
+</code></pre>
+<p>(&quot;change uniform type&quot;) changes the <code>UTYPE</code> of uv to type, simultaneously
+changing the <code>TYPE</code> of all elements of uv, and returns the new, changed, uv.
+This works only when the <code>PRIMTYPE</code> of the elements of uv can remain the same
+through the whole procedure.  (Exception: a uv of <code>UTYPE</code> <code>LOSE</code> can be
+<code>CHUTYPE</code>d to any type (legal in a <code>UVECTOR</code> of course); the resulting elements
+are &quot;empty&quot;, as for <code>GROW</code>.)</p>
+<p><code>CHUTYPE</code> actually changes uv; hence <strong>all</strong> references to that object will
+reflect the change.  This is quite different from <code>CHTYPE</code>.</p>
+<p>Examples:</p>
+<pre><code class="language-mdl">&lt;SET LOST &lt;IUVECTOR 2&gt;&gt;    ⇒ ![#LOSE *000000000000* #LOSE *000000000000*!]
+&lt;UTYPE .LOST&gt;              ⇒ LOSE
+&lt;CHUTYPE .LOST FORM&gt;       ⇒ ![&lt;&gt; &lt;&gt;!]
+.LOST                      ⇒ ![&lt;&gt; &lt;&gt;!]
+&lt;CHUTYPE .LOST LIST&gt;       ⇒ ![() ()!]
+</code></pre>
+<blockquote>
+<p><strong>Found along the way.</strong>  That last line was <code>![#LIST &lt;&gt; #LIST &lt;&gt;!]</code> here
+until 2026-09-10, and finding it is what this chapter was for.  The
+elements really were <code>LIST</code>s -- <code>&lt;TYPE &lt;1 .LOST&gt;&gt;</code> said so -- but the
+printer chose their brackets from the <em>Python class</em> carrying them, which
+was still the one <code>CHUTYPE</code>ing to <code>FORM</code> had left.  So the same value
+printed two different ways depending on how it had been made: built
+straight from <code>LOSE</code> to <code>LIST</code> it printed <code>()</code>.  The printer dispatches on
+the <code>TYPE</code> now, which is the rule <code>EVAL</code> has always followed (chapter 5)
+and which 6.2 states for printing too: the <code>#type</code> prefix is for a <code>TYPE</code>
+with no representation of its own, and <code>LIST</code>, <code>FORM</code> and <code>SEGMENT</code> each
+have one.</p>
+</blockquote>
+<h3 id="766-string-the-primtype-and-character">7.6.6. STRING (the PRIMTYPE) and CHARACTER</h3>
+<p>The best mental image of a <code>PRIMTYPE</code> <code>STRING</code> is a <code>PRIMTYPE</code> <code>UVECTOR</code> of
+<code>CHARACTER</code>s -- where <code>CHARACTER</code> is the MDL <code>TYPE</code> for a single ASCII
+character.  The representation of a <code>CHARACTER</code>, by the way, is</p>
+<pre><code>!\any-ASCII-character
+</code></pre>
+<p>That is, the characters <code>!\</code> (exclamation-point backslash) preceding a single
+ASCII character represent the corresponding object of <code>TYPE</code> <code>CHARACTER</code>
+(<code>PRIMTYPE</code> <code>WORD</code>).  (The characters <code>!&quot;</code> (exclamation-point double-quote)
+preceding a character are also acceptable for inputting a <code>CHARACTER</code>, for
+historical reasons.)</p>
+<p>The <code>SUBR</code> <code>ISTRING</code> will produce an error if you give it an argument that
+produces a non-<code>CHARACTER</code>.  <code>STRING</code> can take either <code>CHARACTER</code>s or
+<code>STRING</code>s.</p>
+<p>There are no <code>SUBR</code>s which uniquely manipulate <code>PRIMTYPE</code> <code>STRING</code>s, but some
+are particularly useful in connection with them:</p>
+<h4 id="7661-ascii">7.6.6.1. ASCII</h4>
+<pre><code>&lt;ASCII fix-or-character&gt;
+</code></pre>
+<p>If its argument is of <code>TYPE</code> <code>FIX</code>, <code>ASCII</code> evaluates to the <code>CHARACTER</code> with
+the 7-bit ASCII code of its argument.  If its argument is of <code>TYPE</code>
+<code>CHARACTER</code>, <code>ASCII</code> evaluates to the <code>FIX</code>ed-point number which is its
+argument's 7-bit ASCII code.</p>
+<p>[Actually, a <code>FIX</code> can be <code>CHTYPE</code>d to a <code>CHARACTER</code> (or vice versa) directly,
+but <code>ASCII</code> checks in the former case that the <code>FIX</code> is within the permissible
+range.]</p>
+<pre><code class="language-mdl">&lt;ASCII 65&gt;                 ⇒ !\A
+&lt;ASCII !\Z&gt;                ⇒ 90
+</code></pre>
+<h4 id="7662-parse">7.6.6.2. PARSE</h4>
+<pre><code>&lt;PARSE string radix:fix&gt;
+</code></pre>
+<p><code>PARSE</code> applies to its argument <code>READ</code>'s algorithm for converting ASCII
+representations to MDL objects and returns the <strong>first</strong> object created.  The
+remainder of string, after the first object represented, is ignored.  radix
+(optional, ten by default) is used for converting any <code>FIX</code>es that occur.  [See
+also sections 15.7.2 and 17.1.3 for additional arguments.]</p>
+<h4 id="7663-lparse">7.6.6.3. LPARSE</h4>
+<p><code>LPARSE</code> (&quot;list parse&quot;) is exactly like <code>PARSE</code> (above), except that it parses
+the <strong>entire</strong> string and returns a <code>LIST</code> of <strong>all</strong> objects created.  If
+given an empty <code>STRING</code> or one containing only separators, <code>LPARSE</code> returns an
+empty <code>LIST</code>, whereas <code>PARSE</code> gets an error.</p>
+<pre><code class="language-mdl">&lt;PARSE &quot;1 2 3&quot;&gt;            ⇒ 1
+&lt;LPARSE &quot;1 2 3&quot;&gt;           ⇒ (1 2 3)
+&lt;LPARSE &quot;&quot;&gt;                ⇒ ()
+</code></pre>
+<h4 id="7664-unparse">7.6.6.4. UNPARSE</h4>
+<pre><code>&lt;UNPARSE any radix:fix&gt;
+</code></pre>
+<p><code>UNPARSE</code> applies to its argument <code>PRINT</code>'s algorithm for converting MDL
+objects to ASCII representations and returns a <code>STRING</code> which contains the
+<code>CHARACTER</code>s <code>PRINT</code> would have typed out.  [However, this <code>STRING</code> will
+<strong>not</strong> contain any of the gratuitous carriage-returns <code>PRINT</code> adds to
+accommodate a <code>CHANNEL</code>'s finite line-width (section 11.2.8).]  radix
+(optional, ten by default) is used for converting any <code>FIX</code>es that occur.</p>
+<p>Chapter 5 has what the radix argument does above ten, which is not what one
+would guess.</p>
+<h3 id="767-bytes">7.6.7. BYTES</h3>
+<p>A (<code>PRIMTYPE</code>) <code>BYTES</code> is a string of uniformly-sized bytes.  The bytes can be
+any size between 1 and 36 bits inclusive.  A <code>BYTES</code> is similar in some ways to
+a <code>UVECTOR</code> of <code>FIX</code>es and in some ways to a <code>STRING</code> of non-seven-bit bytes.
+The elements of a <code>BYTES</code> are always of <code>TYPE</code> <code>FIX</code>.</p>
+<p>The <code>SUBR</code>s <code>BYTES</code> and <code>IBYTES</code> are similar to <code>STRING</code> and <code>ISTRING</code>,
+respectively, except that each of the former takes a first argument giving the
+size of the bytes in the generated <code>BYTES</code>.  <code>BYTES</code> takes one required
+argument which is a <code>FIX</code> specifying a byte size and any number of <code>PRIMTYPE</code>
+<code>WORD</code>s.  It returns an object of <code>TYPE</code> <code>BYTES</code> with that byte size containing
+the objects as elements.  These objects will be <code>ANDB</code>ed with the appropriate
+mask of 1-bits to fit in the byte size.  <code>IBYTES</code> takes two required <code>FIX</code>es
+and one optional argument.  It uses the first <code>FIX</code> to specify the byte size
+and the second to specify the number of elements.  The third argument is
+repeatedly evaluated to generate <code>FIX</code>es that become elements of the <code>BYTES</code>
+(if it is omitted, bytes filled with zeros are generated).  The analog to
+<code>UTYPE</code> is <code>BYTE-SIZE</code>.  Examples:</p>
+<pre><code class="language-mdl">&lt;BYTES 3 &lt;+ 2 2&gt; 9 -1&gt;               ⇒ #3 {4 1 7}
+&lt;SET A 0&gt;                            ⇒ 0
+&lt;IBYTES 3 9 '&lt;SET A &lt;+ .A 1&gt;&gt;&gt;       ⇒ #3 {1 2 3 4 5 6 7 0 1}
+&lt;IBYTES 3 4&gt;                         ⇒ #3 {0 0 0 0}
+&lt;BYTE-SIZE &lt;BYTES 1&gt;&gt;                ⇒ 1
+</code></pre>
+<p>The masking is worth reading off the first example: in three-bit bytes, <code>4</code>
+stays <code>4</code>, <code>9</code> becomes <code>1</code> and <code>-1</code> becomes <code>7</code>.  In the second, the count
+runs <code>1</code> to <code>7</code> and then wraps.</p>
+<h3 id="768-template">7.6.8. TEMPLATE</h3>
+<p>A <code>TEMPLATE</code> is similar to a PL/I &quot;structure&quot; of one level: the elements are
+packed together and reduced in size to save storage space, while an auxiliary
+internal data structure describes the packing format and the elements' real
+<code>TYPE</code>s (appendix 1).  The interpreter is not able to create objects of
+<code>PRIMTYPE</code> <code>TEMPLATE</code>; however, it can apply the standard built-in Subroutines
+to them, with the same effects as with other &quot;arrays&quot;.</p>
+<h2 id="77-segments">7.7. SEGMENTs</h2>
+<p>Objects of <code>TYPE</code> <code>SEGMENT</code> (whose <code>TYPEPRIM</code> is <code>LIST</code>) look very much like
+<code>FORM</code>s.  <code>SEGMENT</code>s, however, undergo a non-standard evaluation designed to
+ease the construction of structured objects from elements of other structured
+objects.</p>
+<h3 id="771-representation">7.7.1. Representation</h3>
+<p>The representation of an object of <code>TYPE</code> <code>SEGMENT</code> is the following:</p>
+<pre><code>!&lt; func arg-1 arg-2 ... arg-N !&gt;
+</code></pre>
+<p>where the second <code>!</code> (exclamation-point) is optional, and func and arg-1
+through arg-N are any legal constituents of a <code>FORM</code> (that is, anything).  The
+pointed brackets can be implicit, as in the period and comma notation for
+<code>LVAL</code> and <code>GVAL</code>.</p>
+<p>All of the following are <code>SEGMENT</code>s:</p>
+<pre><code>!&lt;3 .FOO&gt;    !.FOO    !,FOO
+</code></pre>
+<h3 id="772-evaluation">7.7.2. Evaluation</h3>
+<p>A <code>SEGMENT</code> is evaluated in exactly the same manner as a <code>FORM</code>, with the
+following three exceptions:</p>
+<ol>
+<li>It had better be done inside an <code>EVAL</code> of a structure; otherwise an error
+occurs.  (See special case of <code>FORM</code>s in section 7.7.5.)</li>
+<li>It had better <code>EVAL</code> to a structured object; otherwise an error occurs.</li>
+<li>What actually gets inserted into the structure being built are the elements
+of the structure returned by the <code>FORM</code>-like evaluation.</li>
+</ol>
+<h3 id="773-examples">7.7.3. Examples</h3>
+<pre><code class="language-mdl">&lt;SET ZOP '![2 3 4]&gt;        ⇒ ![2 3 4!]
+&lt;SET ARF (B 3 4)&gt;          ⇒ (B 3 4)
+(.ARF !.ZOP)               ⇒ ((B 3 4) 2 3 4)
+![!.ZOP !&lt;REST .ARF&gt;!]     ⇒ ![2 3 4 3 4!]
+&lt;SET S &quot;STRUNG.&quot;&gt;          ⇒ &quot;STRUNG.&quot;
+(!.S)                      ⇒ (!\S !\T !\R !\U !\N !\G !\.)
+&lt;SET NIL ()&gt;               ⇒ ()
+[!.NIL]                    ⇒ []
+</code></pre>
+<h3 id="774-note-on-efficiency">7.7.4. Note on Efficiency</h3>
+<p>Most of the cases in which it is possible to use <code>SEGMENT</code>s require <code>EVAL</code> to
+generate an entire new object.  Naturally, this uses up both storage and time.
+However, there is one case which it is possible to handle without copying, and
+<code>EVAL</code> uses it.  When the structure being built is a <code>PRIMTYPE</code> <code>LIST</code>, and the
+segment value of a <code>PRIMTYPE</code> <code>LIST</code> is the last (rightmost) element being
+concatenated, that last <code>PRIMTYPE</code> <code>LIST</code> is not copied.  This case is similar
+to <code>CONS</code> and is the principal reason why <code>PRIMTYPE</code> <code>LIST</code>s have their
+structures more easily varied than <code>PRIMTYPE</code> <code>VECTOR</code> or <code>UVECTOR</code>.</p>
+<p>This does not copy <code>ARF</code>:</p>
+<pre><code class="language-mdl">&lt;SET ARF (B 3 4)&gt;          ⇒ (B 3 4)
+(1 2 !.ARF)                ⇒ (1 2 B 3 4)
+</code></pre>
+<p>These do:</p>
+<pre><code class="language-mdl">&lt;SET ARF (B 3 4)&gt;              ⇒ (B 3 4)
+(1 !.ARF 2)                    ⇒ (1 B 3 4 2)
+[1 2 !.ARF]                    ⇒ [1 2 B 3 4]
+(1 2 !.ARF !&lt;REST '(1)&gt;)       ⇒ (1 2 B 3 4)
+</code></pre>
+<p>-- respectively because the segment is not the last element, because the
+structure being built is not a <code>PRIMTYPE</code> <code>LIST</code>, and because the segment is
+still not the last element.</p>
+<p>Note the following, which occurs because copying does <strong>not</strong> take place:</p>
+<pre><code class="language-mdl">&lt;SET ARF (B 3 4)&gt;          ⇒ (B 3 4)
+&lt;SET DOG (A !.ARF)&gt;        ⇒ (A B 3 4)
+&lt;PUT .ARF 1 &quot;BOWOW&quot;&gt;       ⇒ (&quot;BOWOW&quot; 3 4)
+.DOG                       ⇒ (A &quot;BOWOW&quot; 3 4)
+&lt;PUT .DOG 3 &quot;WOOF&quot;&gt;        ⇒ (A &quot;BOWOW&quot; &quot;WOOF&quot; 4)
+.ARF                       ⇒ (&quot;BOWOW&quot; &quot;WOOF&quot; 4)
+</code></pre>
+<p>Since <code>ARF</code> was not copied, it was literally part of <code>DOG</code>.  Hence, when an
+element of <code>ARF</code> was changed, <code>DOG</code> was changed.  Similarly, when an element of
+<code>DOG</code> which <code>ARF</code> shared was changed, <code>ARF</code> was changed too.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The sharing is exact here, and it has to be: the era's
+own programs are built on it, and so is the <code>REST</code> note of 7.1.3.  Chapter
+36 is where sharing stops being free -- an object crossing into the
+emulator is <em>rendered into machine words</em>, and keeping the two sides in
+step is the whole of that chapter's boundary section, <code>LIST</code> cells
+included (they are rendered read-only, and the chapter says why).</p>
+</blockquote>
+<h3 id="775-segments-in-forms">7.7.5. SEGMENTs in FORMs</h3>
+<p>When a <code>SEGMENT</code> appears as an element of a <code>FORM</code>, the effect is approximately
+the same as if the elements of the <code>EVAL</code> of the <code>SEGMENT</code> were in the <code>FORM</code>.
+Example:</p>
+<pre><code class="language-mdl">&lt;SET A '![1 2 3 4]&gt;        ⇒ ![1 2 3 4!]
+&lt;+ !.A 5&gt;                  ⇒ 15
+</code></pre>
+<p>Note: the elements of the structure segment-evaluated in a <code>FORM</code> are <strong>not</strong>
+re-evaluated if the thing being applied is a <code>SUBR</code>.  Thus if <code>.A</code> were
+<code>(1 2 &lt;+ 3 4&gt; 5)</code>, the above example would produce an error: you can't add up
+<code>FORM</code>s.</p>
+<p>You could perform the same summation of <code>5</code> and the elements of <code>A</code> by using</p>
+<pre><code class="language-mdl">&lt;SET A '![1 2 3 4]&gt;                ⇒ ![1 2 3 4!]
+&lt;EVAL &lt;CHTYPE (+ !.A 5) FORM&gt;&gt;     ⇒ 15
+</code></pre>
+<p>(Note that <code>EVAL</code> must be explicitly called as a <code>SUBR</code>; if it were not so
+called, you would just get the <code>FORM</code> <code>&lt;+ 1 2 3 4 5&gt;</code> -- not its &quot;value&quot;.)
+However, the latter is more expensive both in time and in storage: when you use
+the <code>SEGMENT</code> directly in the <code>FORM</code>, a new <code>FORM</code> is, in fact, <strong>not</strong>
+generated as it is in the latter case.  (The elements are put on &quot;the control
+stack&quot; with the other arguments.)</p>
+<h2 id="78-self-referencing-structures">7.8. Self-referencing Structures</h2>
+<p>It is possible for a structured object to &quot;contain&quot; itself, either as a subset
+or as an element, as an element of a structured element, etc.  Such an object
+cannot be <code>PRINT</code>ed, because recursion begins and never terminates.  Warning:
+if you try the examples in this section with a live MDL, be sure you know how
+to use <code>^S</code> (section 4.2) to save <code>PRINT</code> from endless agony.  (Certain
+constructs with <code>ATOM</code>s can give <code>PRINT</code> similar trouble: see chapters 15 and
+18.)</p>
+<h3 id="781-self-subset">7.8.1. Self-subset</h3>
+<p>If head is a subset of tail, that is, if <code>&lt;REST tail fix&gt;</code> is the same object
+as <code>&lt;REST head 0&gt;</code> for some fix, then both head and tail will be &quot;circular&quot;
+(and thus self-referencing) after the <code>PUTREST</code>.  Example:</p>
+<pre><code class="language-mdl-x">&lt;SET WALTZ (1 2 3)&gt;$
+(1 2 3)
+&lt;PUTREST &lt;REST .WALTZ 2&gt; .WALTZ&gt;$
+(3 1 2 3 1 2 3 1 2 3 1 2 3 ...
+</code></pre>
+<h3 id="782-self-element">7.8.2. Self-element</h3>
+<p>If s1 is the same object as s2, then it will &quot;contain&quot; itself (and thus be
+self-referencing) after the <code>PUT</code>.  Examples:</p>
+<pre><code class="language-mdl-x">&lt;SET S &lt;LIST 1 2 3&gt;&gt;        ;&quot;or VECTOR&quot;$
+(1 2 3)
+&lt;PUT .S 3 .S&gt;$
+(1 2 (1 2 (1 2 (1 2 ...
+&lt;SET U ![![]]&gt;$
+![![!]!]
+&lt;PUT .U 1 .U&gt;$
+![![![![![![...
+</code></pre>
+<p>Test your reaction time or your terminal's bracket-maker.  Amaze your friends.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The two sections loop for two different reasons, and
+pymdl reproduces them differently.</p>
+<p>The self-subset of 7.8.1 is circular in <em>width</em>: printing it emits <code>3 1 2 3 1 2</code> forever in constant memory, exactly as there, and <code>&lt;LENGTH&gt;</code> of it
+never terminates either.  Nothing catches that here, because there is
+nothing to catch -- no recursion is deepening.  <code>NTH</code> and <code>REST</code> walk the
+cycle transparently (<code>&lt;NTH .WALTZ 7&gt;</code> is <code>1</code>), and the manual's own
+bounded escape is <code>LENGTH?</code> (section 8.2.4), which answers <code>#FALSE ()</code>
+rather than counting forever.</p>
+<p>The self-element of 7.8.2 is circular in <em>depth</em>, and that one pymdl
+stops: the printer has a depth limit, and reaching it signals an error
+where the era reached the same place by exhausting its stack.  The limit
+is a knob, <code>set_print_limit</code>, which can instead truncate with <code>...</code> or be
+turned off for the era's own unbounded descent.  It is a limit on
+recursion and not on size -- a legitimate deep structure prints in full,
+and <code>&lt;LENGTH &lt;ILIST 100000&gt;&gt;</code> is 100000 with no false cycle reported.</p>
+<p>So <code>^S</code> is still the remedy for the first kind, and the second fails
+loudly instead of quietly forever, which is the better default when the
+session is likelier to be a pipe than a terminal.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

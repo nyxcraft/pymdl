@@ -25,3 +25,6 @@ dist/
 
 # DOCTOR writes its transcript beside its script when run from demo/
 /demo/muddle/docscr*
+
+# documentation site builder
+gh-pages/__pycache__/

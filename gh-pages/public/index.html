@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pymdl | MDL (Muddle), MIT&#x27;s Lisp-family language of 1970-1987, in Python.</title>
+  <meta name="description" content="An implementation of MDL in Python: the language of the two manuals, the debugging tools and the library system that grew up around it, and, running interpreted inside it, the compiler and the assembler MIT wrote in MDL for MDL. A superset of ITS release 55 and Tenex release 105.">
+  <link rel="stylesheet" href="assets/site.css?v=170293ae">
+</head>
+<body class="site-home">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <img class="brand__icon" src="assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section class="hero">
+        <div class="hero__copy">
+          <h1>MDL, in Python<span class="hero__sub">The language of <em>The MDL Programming Language</em> and <em>The MDL Programming Environment</em>, running today</span></h1>
+          <div class="hero__attr"><p>Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p></div>
+          <p class="hero__lede">An implementation of MDL in Python: the language of the two manuals, the debugging tools and the library system that grew up around it, and, running interpreted inside it, the compiler and the assembler MIT wrote in MDL for MDL. A superset of ITS release 55 and Tenex release 105.</p>
+          <div class="hero__actions">
+            <a class="button button--primary" href="book/index.html">Read the book</a>
+            <a class="button" href="book/01-what-pymdl-is/index.html">The 1979 manual</a>
+          </div>
+        </div>
+<div class="hero__visual" role="img" aria-label="How pymdl runs MDL, top to bottom: source read by the MDL reader through its read tables and OBLIST path; the evaluator applying SUBRs, FSUBRs and MACROs over frames and activations; two compilers, MIT&#x27;s own written in MDL and a native Python one; and a PDP-10 emulator for compiled era code, each piece of which also has a Python peer.">
+<div class="flow">
+<div class="flow__node"><span>Source .mud</span><strong>the MDL <em>reader</em></strong><small class="flow__tech">read tables, macro characters, the OBLIST path</small></div>
+<div class="flow__arrow" aria-hidden="true">&#8595;</div>
+<div class="flow__node"><span>Evaluator</span><strong>SUBRs, FSUBRs and MACROs</strong><small class="flow__tech">frames, activations, LVALs keyed by atom identity</small></div>
+<div class="flow__arrow" aria-hidden="true">&#8595;</div>
+<div class="flow__node"><span>Compilers</span><strong>MIT's own, in MDL &#183; and a native Python one</strong><small class="flow__tech">the era compiler runs interpreted here; pycomp emits Python</small></div>
+<div class="flow__arrow" aria-hidden="true">&#8595;</div>
+<div class="flow__node"><span>PDP-10</span><strong>compiled RSUBRs, as machine code</strong><small class="flow__tech">KA10/KL10 emulator &amp;#183; or the Python peer, machine off</small></div>
+</div>
+</div>
+      </section>
+
+      <section class="feature-strip" aria-label="Core ideas">
+<article>
+  <h2>The language of the manuals</h2>
+  <p>Both era manuals are vendored here and reproduced in the book: <em>The MDL Programming Language</em> (Galley &amp; Pfister, 1979) and <em>The MDL Programming Environment</em> (Lebling, 1980). pymdl is a superset of ITS release 55 and Tenex release 105, and boots as 55. Where the manuals are silent, MDL 55 itself is asked under a simulator and the answer becomes a test.</p>
+</article>
+<article>
+  <h2>The era&#x27;s own tools, running</h2>
+  <p>MIT's MDL is carried byte for byte with its provenance: the MUDBUG debugging tools, the library system, and the compiler and assembler MIT wrote in MDL for MDL. They are not reimplemented &mdash; they are loaded and run. The compiler compiles every function of its own source, of the library's, and of the debugging tools'.</p>
+</article>
+<article>
+  <h2>A PDP-10 when the era needs one</h2>
+  <p>Era RSUBRs are real PDP-10 machine code, so pymdl carries a KA10/KL10 to run them on &mdash; and a Python peer for every piece of that code, so the machine can be switched off and the same programs still run.</p>
+</article>
+      </section>
+
+      <section class="docs-panel">
+        <div class="section-heading">
+          <p class="eyebrow">Documentation</p>
+          <h2>One book written around the implementation, and the two era manuals it reproduces.</h2>
+        </div>
+        <div class="doc-grid">
+<article class="doc-card">
+  <h3><a href="book/index.html">The pymdl book</a></h3>
+  <p>The manual for pymdl: 38 chapters and 7 appendices. Part I is pymdl itself, Part II the language as pymdl has it, Part III the environment, and Part IV the parts no era manual could describe -- the emulator, the compilers, the assembler, and how the era is asked. Every fenced mdl example is run as a test, so a printed answer is an answer pymdl gives.</p>
+  <a class="doc-card__link" href="book/index.html">Open</a>
+</article>
+<article class="doc-card">
+  <h3><a href="mdl/index.html">The MDL Programming Language</a></h3>
+  <p>Galley and Pfister, MIT LCS, May 1979 -- the language manual, releases 55 (ITS) and 105 (Tenex), transcribed in full with its 24 chapters and 9 appendices. The source of record for what MDL is, and the final authority on what it said.</p>
+  <a class="doc-card__link" href="mdl/index.html">Open</a>
+</article>
+<article class="doc-card">
+  <h3><a href="mdl-environment/index.html">The MDL Programming Environment</a></h3>
+  <p>Lebling, MIT LCS, May 1980 -- the second manual, and the one the language manual defers to: the package system, the EDITor and pretty-printer, TRACE and the monitors, the library system, the compiler interface, and GLUE/PDUMP/SUBRFY.</p>
+  <a class="doc-card__link" href="mdl-environment/index.html">Open</a>
+</article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>&#169; 2026 Nicholas J. Kisseberth &#183; <a href="index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+</body>
+</html>

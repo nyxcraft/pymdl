@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 21. Interrupts | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 21. Interrupts</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 21. Interrupts</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#211-definitions-of-terms">21.1. Definitions of Terms</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#212-event">21.2. EVENT</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#213-handler-the-subr">21.3. HANDLER (the SUBR)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#214-off">21.4. OFF</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#215-iheader-and-handler-the-types">21.5. IHEADER and HANDLER (the TYPEs)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2151-iheader">21.5.1. IHEADER</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2152-handler">21.5.2. HANDLER</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#216-other-subrs">21.6. Other SUBRs</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#217-priorities-and-interrupt-levels">21.7. Priorities and Interrupt Levels</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2171-interrupt-processing">21.7.1. Interrupt Processing</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2172-int-level">21.7.2. INT-LEVEL</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2173-dismiss">21.7.3. DISMISS</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#218-specific-interrupts">21.8. Specific Interrupts</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2181-char-received">21.8.1. &quot;CHAR&quot; received</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2182-char-wanted">21.8.2. &quot;CHAR&quot; wanted</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2183-char-for-new-line">21.8.3. &quot;CHAR&quot; for new line</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2184-gc">21.8.4. &quot;GC&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2185-divert-agc">21.8.5. &quot;DIVERT-AGC&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2186-clock">21.8.6. &quot;CLOCK&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2187-blocked">21.8.7. &quot;BLOCKED&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2188-unblocked">21.8.8. &quot;UNBLOCKED&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2189-read-and-write">21.8.9. &quot;READ&quot; and &quot;WRITE&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21810-sysdown">21.8.10. &quot;SYSDOWN&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21811-error">21.8.11. &quot;ERROR&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21812-ipc">21.8.12. &quot;IPC&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21813-inferior">21.8.13. &quot;INFERIOR&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21814-runt-and-realt">21.8.14. &quot;RUNT and &quot;REALT&quot;</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21815-dangerous-interrupts">21.8.15. &quot;Dangerous&quot; Interrupts</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#219-user-defined-interrupts">21.9. User-Defined Interrupts</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#2110-waiting-for-interrupts">21.10. Waiting for Interrupts</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21101-hang">21.10.1. HANG</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#21102-sleep">21.10.2. SLEEP</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-21-interrupts">Chapter 21. Interrupts</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 21. Interrupts</p>
+        </header>
+        <div class="prose">
+<p>The MDL interrupt handling facilities provide the ability to say the
+following: whenever &quot;this event&quot; occurs, stop whatever is being done
+at the time and perform &quot;this action&quot;; when &quot;this action&quot; is finished,
+continue with whatever was originally being done. &quot;This event&quot; can be
+things like the typing of a character at a terminal, a time interval
+ending, a <code>PROCESS</code> becoming blocked, or a program-defined and
+-generated &quot;event&quot;. &quot;This action&quot; is the application of a specified
+<code>APPLICABLE</code> object to arguments provided by the MDL interrupt system.
+The sets of events and actions can be changed in extremely flexible
+ways, which accounts for both the variety of <code>SUBR</code>s and arguments,
+and the rich interweaving of the topics in this chapter. Interrupt
+handling is a kind of parallel processing: a program can be divided
+into a &quot;main-level&quot; part and one or more interrupt handlers that
+execute only when conditions are ripe.</p>
+<h2 id="211-definitions-of-terms">21.1. Definitions of Terms</h2>
+<p>An <strong>interrupt</strong> is not an object in MDL, but rather a class of
+events, for example, &quot;ticks&quot; of a clock, garbage collections, the
+typing of a character at a terminal, etc.</p>
+<p>An interrupt is said to <strong>occur</strong> when one of the events in its class
+takes place.</p>
+<p>An <strong>external</strong> interrupt is one whose occurrences are signaled to MDL
+by the operating system, for example, &quot;ticks&quot; of a clock. An
+<strong>internal</strong> interrupt is one whose occurrences are detected by MDL
+itself, for example, garbage collections. MDL can arrange for the
+operating system to not signal occurrences of an external interrupt to
+it; then, as far as MDL is concerned, that interrupt does not occur.</p>
+<p>Each interrupt has a <strong>name</strong> which is either a <code>STRING</code> (for example,
+<code>&quot;GC&quot;</code>, <code>&quot;CHAR&quot;</code>, <code>&quot;WRITE&quot;</code>) or an <code>ATOM</code> with that <code>PNAME</code> in a
+special <code>OBLIST</code>, named <code>INTERRUPTS!-</code>. (This <code>OBLIST</code> is returned by
+<code>&lt;INTERRUPTS&gt;</code>.) Certain names must always be further specified by a
+<code>CHANNEL</code> or a <code>LOCATIVE</code> to tell <strong>which</strong> interrupt by that name is
+meant.</p>
+<p>When an interrupt occurs, the interpreter looks for an association on
+the interrupt's name. If there is an association, its <code>AVALUE</code> should
+be an <code>IHEADER</code>, which heads a list of actions to be performed. In
+each <code>IHEADER</code> is the name of the interrupt with which the <code>IHEADER</code>
+is or was associated.</p>
+<p>In each <code>IHEADER</code> is an element telling whether it is disabled. If an
+<code>IHEADER</code> is <strong>disabled</strong>, then none of its actions is performed.
+The opposite of disabled is <strong>enabled</strong>. It is sometimes useful to
+disable an <code>IHEADER</code> temporarily, but removing its association with
+the interrupt's name is better than long-term disabling. There are
+<code>SUBR</code>s for creating an <code>IHEADER</code>, associating it with an interrupt,
+and later removing the association.</p>
+<p>In each <code>IHEADER</code> is a <strong>priority</strong>, a <code>FIX</code> greater than <code>0</code> which
+specifies the interrupt's &quot;importance&quot;. The processing of a
+higher-priority (larger-numbered) interrupt will supersede the
+processing of a lower-priority (smaller-numbered) interrupt until the
+high-priority interrupt has been handled.</p>
+<p>In each <code>IHEADER</code> is a (possibly empty) list of <code>HANDLER</code>s. (This list
+is not a MDL <code>LIST</code>.) Each <code>HANDLER</code> corresponds to an action to
+perform. There are <code>SUBR</code>s for creating a <code>HANDLER</code>, adding it to an
+<code>IHEADER</code>'s list, and later removing it.</p>
+<p>In each <code>HANDLER</code> is a function that we will call a <strong>handler</strong> (in
+lower case), despite possible confusion, because that is really the
+best name for it. An <strong>action</strong> consists of applying a handler to
+arguments supplied by the interrupt system. The number and meaning of
+the arguments depend on the name of the interrupt. In each <code>HANDLER</code>
+is an element telling in which <code>PROCESS</code> the action should be
+performed.</p>
+<h2 id="212-event">21.2. EVENT</h2>
+<pre><code>&lt;EVENT name priority which&gt;
+</code></pre>
+<p>creates and returns an enabled <code>IHEADER</code> with no <code>HANDLER</code>s. The
+<em>name</em> may be an <code>ATOM</code> in the <code>INTERRUPTS</code> <code>OBLIST</code> or a <code>STRING</code>; if
+it is a <code>STRING</code>, <code>EVENT</code> does a <code>LOOKUP</code> or <code>INSERT</code> in
+<code>&lt;INTERRUPTS&gt;</code>. If there already is an <code>IHEADER</code> associated with
+<em>name</em>, <code>EVENT</code> just returns it, ignoring the given <em>priority</em>.</p>
+<p><em>which</em> must be given only for certain <em>name</em>s:</p>
+<ul>
+<li>It must be a <code>CHANNEL</code> if and only if <em>name</em> is <code>&quot;CHAR&quot;</code> (or
+<code>CHAR!-INTERRUPTS</code>). In this case it is the input <code>CHANNEL</code> from the
+(pseudo-)terminal or Network socket whose received characters will
+cause the interrupt to occur, or the output <code>CHANNEL</code> to the
+pseudo-terminal or Network socket whose desired characters will cause
+the interrupt to occur. (See below. Pseudo-terminals are not available
+in the Tenex and Tops-20 versions.)</li>
+<li>The argument must be a <code>LOCATIVE</code> if and only if <em>name</em> is <code>&quot;READ&quot;</code>
+(or <code>READ!-INTERRUPTS</code>) or <code>&quot;WRITE&quot;</code> (or <code>WRITE!-INTERRUPTS</code>). In this
+case it specifies an object to be &quot;monitored&quot; for usage by
+(interpreted) MDL programs (section 21.8.9).</li>
+</ul>
+<p>If the interrupt is external, MDL arranges for the operating system to
+signal its occurrences.</p>
+<h2 id="213-handler-the-subr">21.3. HANDLER (the SUBR)</h2>
+<pre><code>&lt;HANDLER iheader applicable process&gt;
+</code></pre>
+<p>creates a <code>HANDLER</code>, adds it to the front of <em>iheader</em>'s <code>HANDLER</code>
+list (first action to be performed), and returns it as a value.
+<em>applicable</em> may be any <code>APPLICABLE</code> object that takes the proper
+number of arguments. (None of the arguments can be <code>QUOTE</code>d; they must
+all be evaluated at call time.) <em>process</em> is the <code>PROCESS</code> in which
+the handler will be applied, by default whatever <code>PROCESS</code> was running
+when the interrupt occurred.</p>
+<p>The value returned by the handler is ignored, unless it is of <code>TYPE</code>
+<code>DISMISS</code> (<code>PRIMTYPE</code> <code>ATOM</code>), in which case none of the remaining
+actions in the list will be performed.</p>
+<p>The processing of an interrupt's actions can terminate prematurely if
+a handler calls the <code>SUBR</code> <code>DISMISS</code> (see below.)</p>
+<h2 id="214-off">21.4. OFF</h2>
+<pre><code>&lt;OFF iheader&gt;
+</code></pre>
+<p>removes the association between <em>iheader</em> and the name of its
+interrupt, and then disables <em>iheader</em> and returns it. (An error
+occurs if there is no association.) If the interrupt is external, MDL
+arranges for the operating system not to signal its occurrences.</p>
+<pre><code>&lt;OFF name which&gt;
+</code></pre>
+<p>finds the <code>IHEADER</code> associated with <em>name</em> and proceeds as above,
+returning the <code>IHEADER</code>. <em>which</em> must be given only for certain
+<em>names</em>, as for <code>EVENT</code>. Caution: if you <code>&lt;OFF &quot;CHAR&quot; ,INCHAN&gt;</code>, MDL
+will become deaf.</p>
+<pre><code>&lt;OFF handler&gt;
+</code></pre>
+<p>returns <em>handler</em> after removing it from its list of actions. There is
+no effect on any other <code>HANDLER</code>s in the list.</p>
+<p>Now that you know how to remove <code>IHEADER</code>s and <code>HANDLER</code>s from their
+normal places, you need to know how to put them back:</p>
+<pre><code>&lt;EVENT iheader&gt;
+</code></pre>
+<p>If <em>iheader</em> was previously disabled or disassociated from its name,
+<code>EVENT</code> will associate and enable it.</p>
+<pre><code>&lt;HANDLER iheader handler&gt;
+</code></pre>
+<p>If <em>handler</em> was previously removed from its list, <code>HANDLER</code> will add
+it to the front of <em>iheader</em>'s list of actions. Note that <em>process</em>
+cannot be specified.</p>
+<h2 id="215-iheader-and-handler-the-types">21.5. IHEADER and HANDLER (the TYPEs)</h2>
+<p>Both these <code>TYPE</code>s are of <code>PRIMTYPE</code> <code>VECTOR</code>, but they do not <code>PRINT</code>
+that way, since they are self-referencing. Instead they <code>PRINT</code> as</p>
+<pre><code>#type most-interesting-component
+</code></pre>
+<p>The contents of <code>IHEADER</code>s and <code>HANDLER</code>s can be changed by <code>PUT</code>, and
+the new values will then determine the behavior of MDL.</p>
+<p>Before describing the elements of these <code>TYPE</code>s in detail, here are a
+picture and a Pattern, both purporting to show how they look:</p>
+<pre><code>#IHEADER [name:atom or which
+          disabled?
+          *-----------&gt; #HANDLER [*-----------&gt; #HANDLER [#HANDLER []
+          priority] &lt;-------------*                +------*
+                                  applicable       |      applicable
+                                  process] &lt;-------+      process]
+
+&lt;IHEADER &lt;OR ATOM CHANNEL LOCATIVE&gt;
+         &lt;OR '#LOSE 0 '#LOSE -1&gt;
+         &lt;HANDLER HANDLER &lt;OR HANDLER IHEADER&gt; APPLICABLE PROCESS&gt;
+         FIX&gt;
+</code></pre>
+<h3 id="2151-iheader">21.5.1. IHEADER</h3>
+<p>The elements of an <code>IHEADER</code> are as follows:</p>
+<ol>
+<li>name of interrupt (<code>ATOM</code>, or <code>CHANNEL</code> if the name is <code>&quot;CHAR&quot;</code>, or
+<code>LOCATIVE</code> if the name is <code>&quot;READ&quot;</code> or <code>&quot;WRITE&quot;</code>)</li>
+<li>non-zero if and only if disabled</li>
+<li>first <code>HANDLER</code>, if any, else a zero-length <code>HANDLER</code></li>
+<li>priority</li>
+</ol>
+<p>If you lose track of an <code>IHEADER</code>, you can get it via the association:</p>
+<ul>
+<li>For <code>&quot;CHAR&quot;</code> interrupts, <code>&lt;GET channel INTERRUPT&gt;</code> returns the
+<code>IHEADER</code> or <code>#FALSE ()</code> if there is no association; <code>&lt;EVENT &quot;CHAR&quot; 0 channel&gt;</code> returns the <code>IHEADER</code>, creating it if there is no
+association.</li>
+<li>For <code>&quot;READ&quot;</code> interrupts, <code>&lt;GET locative READ!-INTERRUPTS&gt;</code> returns
+the <code>IHEADER</code> or <code>#FALSE ()</code> if there is no association; <code>&lt;EVENT &quot;READ&quot; 0 locative&gt;</code> returns the <code>IHEADER</code>, creating it if there is no
+association.</li>
+<li>For <code>&quot;WRITE&quot;</code> interrupts, <code>&lt;GET locative WRITE!-INTERRUPTS&gt;</code> returns
+the <code>IHEADER</code> or <code>#FALSE ()</code> if there is no association: <code>&lt;EVENT &quot;WRITE&quot; 0 locative&gt;</code> returns the <code>IHEADER</code>, creating it if there is no
+association.</li>
+<li>Otherwise, the <code>IHEADER</code> is <code>PUT</code> on the name <code>ATOM</code> with the
+indicator <code>INTERRUPT</code>. Thus, for example, <code>&lt;GET CLOCK!-INTERRUPTS INTERRUPT&gt;</code> returns the <code>IHEADER</code> for the clock interrupt or <code>#FALSE ()</code> if there is no association; <code>&lt;EVENT &quot;CLOCK&quot; 0&gt;</code> returns the
+<code>IHEADER</code>, creating it if there is no association.</li>
+</ul>
+<h3 id="2152-handler">21.5.2. HANDLER</h3>
+<p>A <code>HANDLER</code> specifies a <strong>particular</strong> action for a <strong>particular</strong>
+interrupt. The elements of a <code>HANDLER</code> are as follows:</p>
+<ol>
+<li>next <code>HANDLER</code> if any, else a zero-length <code>HANDLER</code></li>
+<li>previous <code>HANDLER</code> or the <code>IHEADER</code> (Thus the <code>HANDLER</code>s of a given
+interrupt form a &quot;doubly-linked list&quot; chaining between each other and
+back to the <code>IHEADER</code>.)</li>
+<li>handler to be applied (anything but <code>APPLICABLE</code> that evaluates its
+arguments -- the application is done not by <code>APPLY</code> but by <code>RUNINT</code>,
+which can take a <code>PROCESS</code> argument: see next line)</li>
+<li><code>PROCESS</code> in which the handler will be applied, or <code>#PROCESS 0</code>,
+meaning whatever <code>PROCESS</code> was running when the interrupt occurred (In
+the former case, <code>RUNINT</code> is applied to the handler and its arguments
+in the currently running <code>PROCESS</code>, which causes an <code>APPLY</code> in the
+<code>PROCESS</code> stored in the <code>HANDLER</code>, which <code>PROCESS</code> must be
+<code>RESUMABLE</code>. The running <code>PROCESS</code> becomes <code>RESUMABLE</code>, and the stored
+<code>PROCESS</code> becomes <code>RUNNING</code>, but no other <code>PROCESS</code> variables (for
+example <code>RESUMER</code>) are changed.)</li>
+</ol>
+<h2 id="216-other-subrs">21.6. Other SUBRs</h2>
+<pre><code>&lt;ON name applicable priority:fix process which&gt;
+</code></pre>
+<p>is equivalent to</p>
+<pre><code>&lt;HANDLER &lt;EVENT name priority which&gt;
+         applicable process&gt;
+</code></pre>
+<p><code>ON</code> is a combination of <code>EVENT</code> and <code>HANDLER</code>: it creates (or finds)
+the <code>IHEADER</code>, associates and enables it, adds a <code>HANDLER</code> to the
+front the list (first to be performed), and returns the <code>HANDLER</code>.</p>
+<pre><code>&lt;DISABLE iheader&gt;
+</code></pre>
+<p>is effectively <code>&lt;PUT iheader 2 #LOSE -1&gt;</code>. Actually the <code>TYPE</code> <code>LOSE</code>
+is unimportant, but the <code>-1</code> signifies that <em>iheader</em> is disabled.</p>
+<pre><code>&lt;ENABLE iheader&gt;
+</code></pre>
+<p>is effectively <code>&lt;PUT iheader 2 #LOSE 0&gt;</code>. Actually the <code>TYPE</code> <code>LOSE</code>
+is unimportant, but the <code>0</code> signfies that <em>iheader</em> is enabled.</p>
+<h2 id="217-priorities-and-interrupt-levels">21.7. Priorities and Interrupt Levels</h2>
+<p>At any given time there is a defined <strong>interrupt level</strong>. This is a
+<code>FIX</code> which determines which interrupts can really &quot;interrupt&quot; -- that
+is, cause the current processing to be suspended while their wants are
+satisfied. Normal, non-interrupt programs operate at an interrupt
+level of 0 (zero.) An interrupt is processed at an interrupt level
+equal to the interrupt's priority.</p>
+<h3 id="2171-interrupt-processing">21.7.1. Interrupt Processing</h3>
+<p>Interrupts &quot;actually&quot; only occur at well-defined points in time:
+during a call to a Subroutine, or at critical places within
+Subroutines (for example, during each iteration of <code>MAPF</code> on a <code>LIST</code>,
+which may be circular), or while a <code>PROCESS</code> is <code>&quot;BLOCKED&quot;</code> (see
+below). No interrupts can occur during garbage collection.</p>
+<p>What actually happens when an enabled interrupt occurs is that the
+priority of the interrupt is compared with the current interrupt
+level, and the following is done:</p>
+<p>If the priority is <strong>greater than</strong> the current interrupt level, the
+current processing is &quot;frozen in its tracks&quot; and processing of the
+action(s) specified for that interrupt begins.</p>
+<p>If the priority is less than or equal to the current interrupt level,
+the interrupt occurrence is <strong>queued</strong> -- that is, the fact that it
+occurred is saved away for processing when the interrupt level becomes
+low enough.</p>
+<p>When the processing of an interrupt's actions is completed, MDL
+usually (1) &quot;acts as if&quot; the previously-existing interrupt level is
+restored, and processing continues on what was left off (perhaps for
+no time duration); and (2) &quot;acts as if&quot; any queued interrupt
+occurrences actually occurred right then, in their original order of
+occurrence.</p>
+<h3 id="2172-int-level">21.7.2. INT-LEVEL</h3>
+<p>The <code>SUBR</code> <code>INT-LEVEL</code> is used to examine and change the current
+interrupt level directly.</p>
+<pre><code>&lt;INT-LEVEL&gt;
+</code></pre>
+<p>simply returns the current interrupt level.</p>
+<pre><code>&lt;INT-LEVEL fix&gt;
+</code></pre>
+<p>changes the interrupt level to its argument and returns the
+<strong>previously</strong>-existing interrupt level.</p>
+<p>If <code>INT-LEVEL</code> lowers the priority of the interrupt level, it does not
+&quot;really&quot; return until all queued occurrences of interrupts of higher
+priority than the target priority have been processed.</p>
+<p>Setting the <code>INT-LEVEL</code> extremely high (for example, <code>&lt;INT-LEVEL &lt;CHTPE &lt;MIN&gt; FIX&gt;&gt;</code>) effectively disables all interrupts (but
+occurrences of enabled interrupts will still be queued).</p>
+<p>If <code>LISTEN</code> or <code>ERROR</code> is called when the <code>INT-LEVEL</code> is not zero,
+then the typeout will be</p>
+<pre><code>LISTENING-AT-LEVEL I PROCESS p INT-LEVEL i
+</code></pre>
+<h3 id="2173-dismiss">21.7.3. DISMISS</h3>
+<p><code>DISMISS</code> permits a handler to return an arbitrary value for an
+arbitrary <code>ACTIVATION</code> at an arbitrary interrupt level. The call is as
+follows:</p>
+<pre><code>&lt;DISMISS value:any activation int-level:fix&gt;
+</code></pre>
+<p>where only the <em>value</em> is required. If <em>activation</em> is omitted, return
+is to the place interrupted from, and <em>value</em> is ignored. If
+<em>int-level</em> is omitted, the <code>INT-LEVEL</code> prior to the current interrupt
+is restored.</p>
+<h2 id="218-specific-interrupts">21.8. Specific Interrupts</h2>
+<p>Descriptions of the characteristics of particular &quot;built-in&quot; MDL
+interrupts follow. Each is named by its <code>STRING</code> name. Expect this
+list to be incomplete yesterday.</p>
+<p><code>&quot;CHAR&quot;</code> is currently the most complex built-in interrupt, because it
+serves duty in several ways. These different ways will be described in
+several different sections. All ways are concerned with characters or
+machine words that arrive or depart at unpredictable times, because
+MDL is communicating with a person or another processor. Each <code>&quot;CHAR&quot;</code>
+<code>IHEADER</code> has a <code>CHANNEL</code> for the element that names the interrupt,
+and the mode of the <code>CHANNEL</code> tells what kinds of <code>&quot;CHAR&quot;</code> interrupts
+occur to be handled through that <code>IHEADER</code>.</p>
+<ol>
+<li>If the <code>CHANNEL</code> is for <code>INPUT</code>, &quot;CHAR&quot; occurs every time an
+&quot;interesting&quot; character (see below) is received from the <code>CHANNEL</code>'s
+real terminal, or any character is received from the <code>CHANNEL</code>'s
+pseudo-terminal, or a character or word is received from the
+<code>CHANNEL</code>'s Network socket, or indeed (in the ITS version) the
+operating system generates an interrupt for any reason.</li>
+<li>If the <code>CHANNEL</code> is for output to a pseudo-terminal or Network
+socket, <code>&quot;CHAR&quot;</code> occurs every time a character or word is wanted.</li>
+<li>If the <code>CHANNEL</code> is for output to a terminal, <code>&quot;CHAR&quot;</code> occurs every
+time a line-feed character is output or (in the ITS version) the
+operating system generates a screen-full interrupt for the terminal.</li>
+</ol>
+<h3 id="2181-char-received">21.8.1. &quot;CHAR&quot; received</h3>
+<p>A handler for an input <code>&quot;CHAR&quot;</code> interrupt on a real terminal must take
+two arguments: the <code>CHARACTER</code> which was typed, and the <code>CHANNEL</code> on
+which it was typed.</p>
+<p>In the ITS version, the &quot;interesting&quot; characters are those &quot;enabled
+for interrupts&quot; on a real terminal, namely <kbd>^@</kbd> through
+<kbd>^G</kbd>, <kbd>^K</kbd> through <kbd>^_</kbd>, and
+<kbd>DEL</kbd> (that is, ASCII codes 0-7, 13-37, and 177 octal.)</p>
+<p>In the Tenex and Tops-20 versions, the operating system can be told
+which characters typed on a terminal should cause this interrupt to
+occur, by calling the <code>SUBR</code> <code>ACTIVATE-CHARS</code> with a <code>STRING</code>
+argument containing those characters (no more than six, all with
+ASCII codes less than 33 octal). If called with no argument,
+<code>ACTIVATE-CHARS</code> returns a <code>STRING</code> containing the characters that
+currently interrupt. Initially, only <kbd>^G</kbd>, <kbd>^S</kbd>,
+and <kbd>^O</kbd> interrupt.</p>
+<p>An initial MDL already has <code>&quot;CHAR&quot;</code> enabled on <code>,INCHAN</code> with a
+priority 8 (eight), the <code>SUBR</code> <code>QUITTER</code> for a handler to run in
+<code>#PROCESS 0</code> (the running <code>PROCESS</code>); this is how <kbd><code>^G</code></kbd> and
+<kbd><code>^S</code></kbd> are processed. In addition, every time a new
+<code>CHANNEL</code> is <code>OPEN</code>ed in <code>&quot;READ&quot;</code> mode to a terminal, a similar
+<code>IHEADER</code> and <code>HANDLER</code> are associated with that new <code>CHANNEL</code>
+automatically. These automatically-generated <code>IHEADER</code>s and
+<code>HANDLER</code>s use the standard machinery, and they can be <code>DISABLE</code>d or
+<code>OFF</code>ed at will. <strong>However</strong>, the <code>IHEADER</code> for <code>,INCHAN</code> should not
+be <code>OFF</code>ed: MDL knows that <code>$</code> is typed only by an interrupt!</p>
+<p>Example: the following causes the given message to be printed out
+whenever a <kbd><code>^Y</code></kbd> is typed on <code>.INCHAN</code>:</p>
+<pre><code>&lt;SET H &lt;HANDLER &lt;GET .INCHAN INTERRUPT&gt;
+     #FUNCTION ((CHAR CHAN)
+      #DECL ((VALUE) ANY (CHAR) CHARACTER (CHAN) CHANNEL)
+      &lt;AND &lt;==? .CHAR !\^Y&gt;
+           &lt;PRINC &quot; [Some of the best friends are ^Ys.] &quot;&gt;&gt;)&gt;&gt;$
+#HANDLER #FUNCTION **CHAR CHAN) ...)
+&lt;+ 2 ^Y [Some of my best friends are ^Ys.] 2&gt;$
+4
+&lt;OFF .H&gt;$
+#HANDLER #FUNCTION (...)
+</code></pre>
+<p>Note that occurrences of <code>&quot;CHAR&quot;</code> do <strong>not</strong> wait for the <code>$</code> to be
+typed, and the interrupting character is omitted from the input
+stream.</p>
+<p>A <code>&quot;CHAR&quot;</code> interrupt can also be associated with an input <code>CHANNEL</code>
+open to a Network socket (<code>&quot;NET&quot;</code> device). A handler gets applied to
+a <code>NETSTATE</code> array (which see) and the <code>CHANNEL</code>.</p>
+<p>In the ITS version, a <code>&quot;CHAR&quot;</code> interrupt can also be associated with
+an input <code>CHANNEL</code> open to a pseudo-terminal (&quot;STY&quot; device and
+friends). An interrupt occurs when a character is available for
+input. These interrupts are set up in exactly the same way as
+real-terminal interrupts, except that a handler gets applied to only
+<strong>one</strong> argument, the <code>CHANNEL</code>. Pseudo-terminal are not available in
+the Tenex and Tops-20 versions.</p>
+<p>For any other flavor of ITS channel interrupt, a handler gets applied
+to only <strong>one</strong> argument, the <code>CHANNEL</code>.</p>
+<h3 id="2182-char-wanted">21.8.2. &quot;CHAR&quot; wanted</h3>
+<p>A <code>&quot;CHAR&quot;</code> interrupt can be associated with an output <code>CHANNEL</code> open
+to a Network socket (<code>&quot;NET&quot;</code> device). A handlers gets applied to a
+<code>NETSTATE</code> array (which see) and the <code>CHANNEL</code>.</p>
+<p>In the ITS version, a <code>&quot;CHAR&quot;</code> interrupt can also be associated with
+an output <code>CHANNEL</code> open to a pseudo-terminal (<code>&quot;STY&quot;</code> device and
+friends). An interrupt occurs when the program at the other end needs
+a character (and the operating-system buffer is empty). A handler gets
+applied to one argument, the <code>CHANNEL</code>. Pseudo-terminals are not
+available in the Tenex and Tops-20 versions.</p>
+<h3 id="2183-char-for-new-line">21.8.3. &quot;CHAR&quot; for new line</h3>
+<p>A handler for an output <code>&quot;CHAR&quot;</code> interrupt on a real terminal must
+take <strong>one or two</strong> arguments (using <code>&quot;OPTIONAL&quot;</code> or <code>&quot;TUPLE&quot;</code>): if
+two arguments are supplied by the interrupt system, they are the line
+number (<code>FIX</code>) and the <code>CHANNEL</code>, respectively, and the interrupt is
+for a line-feed; if only one argument is supplied (only in the ITS
+version), it is the <code>CHANNEL</code>, and the interrupt is for a full
+terminal screen. Note: the supplied line number comes from the
+<code>CHANNEL</code>, and it may not be accurate if the program alters it in
+subtle ways, for example, via <code>IMAGE</code> calls or special control
+characters. (The program can compensate by putting the proper line
+number into the <code>CHANNEL</code>.)</p>
+<h3 id="2184-gc">21.8.4. &quot;GC&quot;</h3>
+<p><code>&quot;GC&quot;</code> occurs just <strong>after</strong> every garbage collection. Enabling this
+interrupt is the only way a program can know that a garbage collection
+has occurred. A handler for <code>&quot;GC&quot;</code> takes three arguments. The first is
+a FLOAT indicating the number of seconds the garbage collection took.
+The second argument is a FIX indicating the cause of the garbage
+collection, as follows (chapter 22):</p>
+<ol start="0">
+<li>Program called GC.</li>
+<li>Movable storage was exhausted.</li>
+<li>Control stack overflowed.</li>
+<li>Top-level LVALs overflowed.</li>
+<li>GVAL vector overflowed.</li>
+<li>TYPE vector overflowed.</li>
+<li>Immovable garbage-collected storage was exhausted.</li>
+<li>Internal stack overflowed.</li>
+<li>Both control and internal stacks overflowed (rare).</li>
+<li>Pure storage was exhausted.</li>
+<li>Second, exhaustive garbage collection occurred.</li>
+</ol>
+<p>The third argument is an ATOM indicating what initiated the garbage
+collection: <code>GC-READ</code>, <code>BLOAT</code>, <code>GROW</code>, <code>LIST</code>, <code>VECTOR</code>, <code>SET</code>,
+<code>SETG</code>, <code>FREEZE</code>, <code>GC</code>, <code>NEWTYPE</code>, <code>PURIFY</code>, <code>PURE-PAGE-LOADER</code> (pure
+storage was exhausted), or <code>INTERRUPT-HANDLER</code> (stack overflow,
+unfortunately).</p>
+<h3 id="2185-divert-agc">21.8.5. &quot;DIVERT-AGC&quot;</h3>
+<p><code>&quot;DIVERT-AGC&quot;</code> (&quot;Automatic Garbage Collection&quot;) occurs just <strong>before</strong>
+a deferrable garbage collection that is needed because of exhausted
+movable garbage-collected storage. Enabling this interrupt is the only
+way a program can know that a garbage collection is about to occur. A
+handler takes two arguments: A <code>FIX</code> telling the number of machine
+words needed and an <code>ATOM</code> telling what initiated the garbage
+collection (see above). If it wishes, a handler can try to prevent a
+garbage collection by calling <code>BLOAT</code> with the <code>FIX</code> argument. If the
+pending request for garbage-collected storage cannot then be
+satisfied, a garbage collection occurs anyway. <code>AGC-FLAG</code> is <code>SET</code> to
+<code>T</code> while the handler is running, so that new storage requests do not
+try to cause a garbage collection.</p>
+<h3 id="2186-clock">21.8.6. &quot;CLOCK&quot;</h3>
+<p><code>&quot;CLOCK&quot;</code>, when enabled, occurs every half second (the ITS
+&quot;slow-clock&quot; tick.) It is not available in the Tenex or Tops-20
+versions. It wants handlers which take no arguments. Example:</p>
+<pre><code>&lt;ON &quot;CLOCK&quot; &lt;FUNCTION () &lt;PRINC &quot;TICK &quot;&gt;&gt; 1&gt;
+</code></pre>
+<h3 id="2187-blocked">21.8.7. &quot;BLOCKED&quot;</h3>
+<p><code>&quot;BLOCKED&quot;</code> occurs whenever <strong>any</strong> <code>PROCESS</code> (not only the <code>PROCESS</code>
+which may be in a <code>HANDLER</code>) starts waiting or terminal input: that
+is, an occurrence indicates that somewhere, somebody did a <code>READ</code>,
+<code>READCHR</code>, <code>NEXTCHR</code>, <code>TYI</code>, etc. to a console. The handler for a
+<code>&quot;BLOCKED&quot;</code> interrupt should take one argument, namely the <code>PROCESS</code>
+which started waiting (which will also be the <code>PROCESS</code> in which the
+handler runs, if no specific one is in the <code>HANDLER</code>).</p>
+<p>Example: the following will cause MDL to acquire a <code>*</code> prompting
+character.</p>
+<pre><code>&lt;ON &quot;BLOCKED&quot; #FUNCTION ((IGNORE) &lt;PRINC !\*&gt;) 5&gt;
+</code></pre>
+<h3 id="2188-unblocked">21.8.8. &quot;UNBLOCKED&quot;</h3>
+<p><code>&quot;UNBLOCKED&quot;</code> occurs whenever a <code>$</code> (<kbd><code>ESC</code></kbd>) is typed on a
+terminal if a program was hanging and waiting for input, or when a
+TYI call (which see) is satisfied. A handler takes one argument: the
+<code>CHANNEL</code> via which the <code>$</code> or character is input.</p>
+<h3 id="2189-read-and-write">21.8.9. &quot;READ&quot; and &quot;WRITE&quot;</h3>
+<p><code>&quot;READ&quot;</code> and <code>&quot;WRITE&quot;</code> are associated with read or write references to
+MDL objects. These interrupts are often called &quot;monitors&quot;, and
+enabling the interrupt is often called &quot;monitoring&quot; the associated
+object. A &quot;read reference&quot; to an <code>ATOM</code>'s local value includes
+applying <code>BOUND?</code> or <code>ASSIGNED?</code> to the <code>ATOM</code>; similarly for a global
+value and <code>GASSIGNED?</code>. If the <code>INT-LEVEL</code> is too high when <code>&quot;READ&quot;</code>
+or <code>&quot;WRITE&quot;</code> occurs, an error occurs, because occurrences of these
+interrupts cannot be queued.</p>
+<p>Monitors are set up with <code>EVENT</code> or <code>ON</code>, using a locative to the
+object being monitored as the extra <em>which</em> argument, just as a
+<code>CHANNEL</code> is given for <code>&quot;CHAR&quot;</code>. A handler for <code>&quot;READ&quot;</code> takes two
+arguments: the locative and the <code>FRAME</code> of the function application
+that make the reference. A handler for <code>&quot;WRITE&quot;</code> takes three
+arguments: the locative, the new value, and the <code>FRAME</code>. For example:</p>
+<pre><code>&lt;SET A (1 2 3)&gt;$
+(1 2 3)
+&lt;SET B &lt;AT .A 2&gt;&gt;$
+#LOCL 2
+&lt;ON &quot;WRITE&quot; &lt;FUNCTION (OBJ VAL FRM)
+        #DECL ((VALUE VAL ANY (OBJ) LOCATIVE (FRM) FRAME)
+        &lt;CRLF&gt;
+        &lt;PRINC &quot;Program changed &quot;&gt;
+        &lt;PRIN1 .OBJ&gt;
+        &lt;PRINC &quot; to &quot;&gt;
+        &lt;PRIN1 .VAL&gt;
+        &lt;PRINC &quot; via &quot;&gt;
+        &lt;PRINC .FRM&gt;
+        &lt;CRLF&gt;&gt;
+        4 0 .B&gt;$
+#HANDLER FUNCTION (...)
+&lt;1 .A 10&gt;$
+(10 2 3)
+&lt;2 .A 20&gt;$
+Program changed #LOCL 2 to 20 via #FRAME PUT
+(10 20 3)
+&lt;OFF &quot;WRITE&quot; .B&gt;$
+#IHEADER #LOCL 20
+</code></pre>
+<h3 id="21810-sysdown">21.8.10. &quot;SYSDOWN&quot;</h3>
+<p><code>&quot;SYSDOWN&quot;</code> occurs when a system-going-down or system-revived signal
+is received from ITS. It is not available in the Tenex or Tops-20
+versions. If no <code>IHEADER</code> is associated and enabled, a warning message
+is printed on the terminal. A handler takes one argument: a <code>FIX</code>
+giving the number of thirtieths of a second until the shutdown (-1
+for a reprieve).</p>
+<h3 id="21811-error">21.8.11. &quot;ERROR&quot;</h3>
+<p>In an effort to simplify error handling by programs, MDL has a
+facility allowing errors to be handled like interrupts. <code>SETG</code>ing
+<code>ERROR</code> to a user function is a distasteful method, not safe if any
+bugs are around. An <code>&quot;ERROR&quot;</code> interrupt wants a handler that takes any
+number of arguments, via <code>&quot;TUPLE&quot;</code>. When an error occurs, handlers are
+applied to the <code>FRAME</code> of the <code>ERROR</code> call and the <code>TUPLE</code> of <code>ERROR</code>
+arguments. If a given handler &quot;takes care of the error&quot;, it can
+<code>ERRET</code> with a value from the <code>ERROR</code> <code>FRAME</code>, after having done
+<code>&lt;INT-LEVEL 0&gt;</code>. If no handler takes care of the error, it falls into
+the normal <code>ERROR</code>.</p>
+<p>If an error occurs at an <code>INT-LEVEL</code> greater than or equal to that of
+the <code>&quot;ERROR&quot;</code> interrupt, real <code>ERROR</code> will be called, because
+<code>&quot;ERROR&quot;</code>interrupts cannot be queued.</p>
+<h3 id="21812-ipc">21.8.12. &quot;IPC&quot;</h3>
+<p><code>&quot;IPC&quot;</code> occurs when a message is received on the ITS IPC device
+(chapter 23). It is not available in the Tenex and Tops-20 versions.</p>
+<h3 id="21813-inferior">21.8.13. &quot;INFERIOR&quot;</h3>
+<p><code>&quot;INFERIOR&quot;</code> occurs when an inferior ITS process interrupts the MDL
+process. It is not available in the Tenex and Tops-20 versions. A
+handler takes one argument: A <code>FIX</code> between <code>0</code> and <code>7</code> inclusive,
+telling which inferior process is interrupting.</p>
+<h3 id="21814-runt-and-realt">21.8.14. &quot;RUNT and &quot;REALT&quot;</h3>
+<p>These are not available in the Tenex and Tops-20 versions.</p>
+<p><code>&quot;RUNT&quot;</code>, if enabled, occurs <strong>once</strong>, <em>N</em> seconds of MDL running
+time (CPU time) after calling <code>&lt;RUNTIMER N:fix-or-float&gt;</code>, which
+returns its argument. A handler takes no arguments. If <code>RUNTIMER</code> is
+called with no argument, it returns a <code>FIX</code>, the number of run-time
+seconds left until the interrupt occurs, or <code>#FALSE ()</code> if the
+interrupt is not going to occur.</p>
+<p><code>&quot;REALT&quot;</code>, if enabled, occurs <strong>every</strong> <em>N</em> seconds of real-world time
+after calling <code>&lt;REALTIMER N:fix-or-float&gt;</code>, which returns its
+argument. A handler takes no arguments. <code>&lt;REALTIMER 0&gt;</code> tells the
+operating system not to generate real-time interrupts. If <code>REALTIMER</code>
+is called with no argument, it returns a <code>FIX</code>, the number of
+real-time seconds given in the most recent call to <code>REALTIMER</code> with an
+argument, or <code>#FALSE ()</code> if <code>REALTIMER</code> has not been called.</p>
+<h3 id="21815-dangerous-interrupts">21.8.15. &quot;Dangerous&quot; Interrupts</h3>
+<p><code>&quot;MPV&quot;</code> (&quot;memory protection violation&quot;) occurs if MDL tries to refer
+to a storage address not in its address space. <code>&quot;PURE&quot;</code> occurs if MDL
+tries to alter read-only storage. <code>&quot;ILOPR&quot;</code> occurs if MDL executes and
+illegal instruction (&quot;operator&quot;). <code>&quot;PARITY&quot;</code> occurs if the CPU detects
+a parity error in MDL's address space. All of these require a handler
+that takes one argument: the address (<code>TYPE</code> <code>WORD</code>) following the
+instruction that was being executed at the time.</p>
+<p><code>&quot;IOC&quot;</code> occurs if MDL tries to deal illegally with an I/O channel. A
+handler must take two arguments: a three-element <code>FALSE</code> like one
+that <code>OPEN</code> might return, and the <code>CHANNEL</code> that got the error.</p>
+<p>Ideally these interrupts should never occur. In fact, in the Tenex and
+Tops-20 versions, these interrupts always go to the superior operating
+system process instead of to MDL. In the ITS version, if and when a
+&quot;dangerous&quot; interrupt does occur:</p>
+<ul>
+<li>If no <code>IHEADER</code> is associated with the interrupt, then the interrupt
+goes to the superior operating system process.</li>
+<li>If an <code>IHEADER</code> is associated but disabled, the error
+<code>DANGEROUS-INTERRUPT-NOT-HANDLED</code> occurs (<code>FILE-SYSTEM-ERROR</code> for
+`&quot;IOC&quot;).</li>
+<li>If an <code>IHEADER</code> is associated and enabled, but the <code>INT-LEVEL</code> is
+too high, the error <code>ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT</code> occurs.</li>
+</ul>
+<h2 id="219-user-defined-interrupts">21.9. User-Defined Interrupts</h2>
+<p>If the interrupt name given to <code>EVENT</code> or <code>ON</code> is <strong>not</strong> one of the
+standard predefined interrupts of MDL, they will gleefully create an
+<code>ATOM</code> in <code>&lt;INTERRUPTS&gt;</code> and an associated <code>IHEADER</code> anyway, making
+the assumption that you are setting up a &quot;program-defined&quot; interrupt.</p>
+<p>Program-defined interrupts are made to occur by applying the <code>SUBR</code>
+<code>INTERRUPT</code>, as in</p>
+<pre><code>&lt;INTERRUPT name arg1 ... argN&gt;
+</code></pre>
+<p>where <em>name</em> is a <code>STRING</code>, <code>ATOM</code> or <code>IHEADER</code>, and <em>arg1</em> through
+<em>argN</em> are the arguments wanted by the handlers for the interrupt.</p>
+<p>If the interrupt specified by <code>INTERRUPT</code> is enabled, <code>INTERRUPT</code>
+returns <code>T</code>; otherwise it returns <code>#FALSE ()</code>. All the usual priority
+and queueing rules hold, so that even if <code>INTERRUPT</code> returns <code>T</code>, it
+is possible that nothing &quot;really happened&quot; (yet).</p>
+<p><code>INTERRUPT</code> can also be used to cause &quot;artificial&quot; occurrences of
+standard predefined MDL interrupts.</p>
+<p>Making a program-defined interrupt occur is similar to calling a
+handler directly, but there are differences. The value returned by a
+handler is ignored, so side effects must be used in order to
+communicate information back to the caller, other than whether any
+handler ran or will run. One good use for a program-defined interrupt
+is to use the priority and queueing machinery of <code>INT-LEVEL</code> to
+control the execution of functions that must not run concurrently. For
+example, if a <code>&quot;CHAR&quot;</code> handler just deposits characters in a buffer,
+then a function to process the buffered characters should probably run
+at a higher priority level -- to prevent unpredictable changes to the
+buffer during the processing -- and it is natural to invoke the
+processing with <code>INTERRUPT</code>.</p>
+<p>In more exotic applications, <code>INTERRUPT</code> can signal a condition to be
+handled by an unknown number of independent and &quot;nameless&quot; functions.
+The functions are &quot;nameless&quot; because the caller doesn't know their
+name, only the name of the interrupt. This programming style is
+modular and event-driven, and it is one way of implementing
+&quot;heuristic&quot; algorithms. In addition, each <code>HANDLER</code> has a <code>PROCESS</code>
+in which to run its handler, and so the different handlers for a
+given condition can do their thing in different environments quite
+easily, with less explicit control than when using <code>RESUME</code>.</p>
+<h2 id="2110-waiting-for-interrupts">21.10. Waiting for Interrupts</h2>
+<h3 id="21101-hang">21.10.1. HANG</h3>
+<pre><code>&lt;HANG pred&gt;
+</code></pre>
+<p>hangs interruptibly, without consuming any CPU time, potentially
+forever. <code>HANG</code> is nice for a program that cannot do anything until an
+interrupt occurs. If the optional <em>pred</em> is given, it is evaluated
+every time an interrupt occurs and is dismissed back into the <code>HANG</code>;
+if the result of evaluation is not <code>FALSE</code>, <code>HANG</code> unhangs and returns
+it as a value. If <em>pred</em> is not given, there had better be a named
+<code>ACTIVATION</code> somewhere to which a handler can return.</p>
+<h3 id="21102-sleep">21.10.2. SLEEP</h3>
+<pre><code>&lt;SLEEP time:fix-or-float pred&gt;
+</code></pre>
+<p>suspends execution, interruptibly, without consuming any CPU time,
+for <em>time</em> seconds, where <em>time</em> is non-negative, and then returns
+<code>T</code>. <em>pred</em> is the same as for <code>HANG</code>.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

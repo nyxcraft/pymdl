@@ -180,8 +180,8 @@ number refers to a secondary description.
 | `ENTRY-LOC`         | **[19.7](19-compiled-programs.md#197-rsubr-entry)**
 | `ENVIRONMENT`       | [5.3](05-simple-functions.md#53-application-of-functions-binding-1) **[9.7](09-functions.md#97-eval-and-bind)** [9.7.1](09-functions.md#971-local-values-versus-environments)
 | `EQVB`              | **[18.5](18-machine-words-and-bits.md#185-bitwise-boolean-operations)**
-| `ERRET`             | [1.4](01-basic-introduction.md#14-errors-simple-considerations-1) **[16.4](16-errors-frames-etc.md#164-erret)** [20.8](20-coroutines.md#208-sneakiness-with-processes) [Appendix 1](appendix-1-a-look-inside.md#the-control-stack)
-| `ERROR`             | [1.4](01-basic-introduction.md#14-errors-simple-considerations-1) **[16.2](16-errors-frames-etc.md#162-error)** [21.7.2](21-interrupts.md#2172-int-level) [24.1.1](24-efficiency-and-tastefulness.md#2411-example)
+| `ERRET`             | [1.4](01-basic-introduction.md#14-errors--simple-considerations-1) **[16.4](16-errors-frames-etc.md#164-erret)** [20.8](20-coroutines.md#208-sneakiness-with-processes) [Appendix 1](appendix-1-a-look-inside.md#the-control-stack)
+| `ERROR`             | [1.4](01-basic-introduction.md#14-errors--simple-considerations-1) **[16.2](16-errors-frames-etc.md#162-error)** [21.7.2](21-interrupts.md#2172-int-level) [24.1.1](24-efficiency-and-tastefulness.md#2411-example)
 | `ERRORS`            | **[15.5](15-lexical-blocking.md#155-initial-state)** [16.2](16-errors-frames-etc.md#162-error) [24.1.1](24-efficiency-and-tastefulness.md#2411-example)
 | `EVAL`              | **[2.1](02-read-evaluate-print.md#21-general-1)** [6.4.4](06-data-types.md#644-printtype-evaltype-and-applytype) **[9.7](09-functions.md#97-eval-and-bind)** [20.7.6](20-coroutines.md#2076-1step)
 | `EVALTYPE`          | **[6.4.4](06-data-types.md#644-printtype-evaltype-and-applytype)**

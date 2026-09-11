@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix B. The TYPEs | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix B. The TYPEs</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="appendix-b-the-types">Appendix B. The TYPEs</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Appendix B. The TYPEs</p>
+        </header>
+        <div class="prose">
+<!-- GENERATED by tools/book_gen.py from the code; do not edit by hand -->
+<p><code>&lt;ALLTYPES&gt;</code> of a fresh pymdl, each with its <code>PRIMTYPE</code> and, where the
+PDP-10 bridge carries one, the era's type code (octal) -- the number a
+compiled RSUBR sees in the left half of a type word.  Generated by
+<code>tools/book_gen.py</code>; 66 types.  The vector is MDL 55's own order --
+element k+1 is the TYPE with code k, the built-ins first -- and the
+codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</p>
+<table>
+<thead>
+<tr>
+<th>TYPE</th>
+<th>PRIMTYPE</th>
+<th>era code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LOSE</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FIX</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FLOAT</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CHARACTER</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SUBR</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FSUBR</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>UNBOUND</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ILLEGAL</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TIME</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LIST</code></td>
+<td><code>LIST</code></td>
+<td>13</td>
+</tr>
+<tr>
+<td><code>FORM</code></td>
+<td><code>LIST</code></td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>SEGMENT</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FUNCTION</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CLOSURE</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCL</code></td>
+<td><code>LOCL</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FALSE</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>UVECTOR</code></td>
+<td><code>UVECTOR</code></td>
+<td>23</td>
+</tr>
+<tr>
+<td><code>OBLIST</code></td>
+<td><code>UVECTOR</code></td>
+<td>24</td>
+</tr>
+<tr>
+<td><code>VECTOR</code></td>
+<td><code>VECTOR</code></td>
+<td>25</td>
+</tr>
+<tr>
+<td><code>CHANNEL</code></td>
+<td><code>VECTOR</code></td>
+<td>26</td>
+</tr>
+<tr>
+<td><code>LOCV</code></td>
+<td><code>LOCV</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TAG</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PROCESS</code></td>
+<td><code>PROCESS</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>MACRO</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TUPLE</code></td>
+<td><code>TUPLE</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FRAME</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>STRING</code></td>
+<td><code>STRING</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ATOM</code></td>
+<td><code>ATOM</code></td>
+<td>47</td>
+</tr>
+<tr>
+<td><code>LOCD</code></td>
+<td><code>LOCD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>BYTES</code></td>
+<td><code>BYTES</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ENVIRONMENT</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ACTIVATION</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ASOC</code></td>
+<td><code>ASOC</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCU</code></td>
+<td><code>LOCU</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCS</code></td>
+<td><code>LOCS</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCA</code></td>
+<td><code>LOCA</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TEMPLATE</code></td>
+<td><code>TEMPLATE</code></td>
+<td>25</td>
+</tr>
+<tr>
+<td><code>LOCT</code></td>
+<td><code>LOCT</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCR</code></td>
+<td><code>LOCR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>QUICK-RSUBR</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>QUICK-ENTRY</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>WORD</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RSUBR</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CODE</code></td>
+<td><code>UVECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PRIMTYPE-C</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>BITS</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>STORAGE</code></td>
+<td><code>STORAGE</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PICTURE</code></td>
+<td><code>STORAGE</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LINK</code></td>
+<td><code>ATOM</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>IHEADER</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>HANDLER</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCAS</code></td>
+<td><code>LOCAS</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DECL</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DISMISS</code></td>
+<td><code>ATOM</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RSUBR-ENTRY</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SPLICE</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PCODE</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TYPE-W</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TYPE-C</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>READA</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCB</code></td>
+<td><code>LOCB</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OFFSET</code></td>
+<td><code>OFFSET</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PYCODE</code></td>
+<td><code>WORD</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DATA-BASE!-LIB</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CURSOR!-IEDIT</code></td>
+<td><code>VECTOR</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>BREAK</code></td>
+<td><code>LIST</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix C. The error names | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix C. The error names</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="appendix-c-the-error-names">Appendix C. The error names</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Appendix C. The error names</p>
+        </header>
+        <div class="prose">
+<!-- GENERATED by tools/book_gen.py from the code; do not edit by hand -->
+<p>The ATOMs interned on the <code>ERRORS</code> OBLIST when pymdl starts
+(<code>src/pymdl/errnames.py</code>, from the manual's Appendix 4).  <code>&lt;ERRORS&gt;</code>
+answers that oblist; an error's name is the first argument the handler
+sees.  Generated by <code>tools/book_gen.py</code>; 172 names.</p>
+<ul>
+<li><code>ACCESS-FAILURE</code></li>
+<li><code>ALREADY-DEFINED-ERRET-NON-FALSE-TO-REDEFINE</code></li>
+<li><code>APPLY-OR-STACKFORM-OF-FSUBR</code></li>
+<li><code>ARG-WRONG-TYPE</code></li>
+<li><code>ARGUMENT-OUT-OF-RANGE</code></li>
+<li><code>ATOM-ALREADY-THERE</code></li>
+<li><code>ATOM-NOT-TYPE-NAME-OR-SPECIAL-SYMBOL</code></li>
+<li><code>ATOM-ON-DIFFERENT-OBLIST</code></li>
+<li><code>ATTEMPT-TO-BREAK-OWN-SEQUENCE</code></li>
+<li><code>ATTEMPT-TO-CHANGE-MANIFEST-VARIABLE</code></li>
+<li><code>ATTEMPT-TO-CLOSE-TTY-CHANNEL</code></li>
+<li><code>ATTEMPT-TO-DEFER-UNDEFERABLE-INTERRUPT</code></li>
+<li><code>ATTEMPT-TO-GROW-VECTOR-TOO-MUCH</code></li>
+<li><code>ATTEMPT-TO-MUNG-ATOMS-PNAME</code></li>
+<li><code>ATTEMPT-TO-MUNG-PURE-STRUCTURE</code></li>
+<li><code>ATTEMPT-TO-SUICIDE-TO-SELF</code></li>
+<li><code>BAD-ARGUMENT-LIST</code></li>
+<li><code>BAD-ASCII-CHARACTER</code></li>
+<li><code>BAD-BYTES-DECL</code></li>
+<li><code>BAD-CHANNEL</code></li>
+<li><code>BAD-CLAUSE</code></li>
+<li><code>BAD-DECLARATION-LIST</code></li>
+<li><code>BAD-DEFAULT-OBLIST-SPECIFICATION</code></li>
+<li><code>BAD-ENTRY-BLOCK</code></li>
+<li><code>BAD-ENVIRONMENT</code></li>
+<li><code>BAD-FIXUPS</code></li>
+<li><code>BAD-FUNARG</code></li>
+<li><code>BAD-GC-READ-FILE</code></li>
+<li><code>BAD-INPUT-BUFFER</code></li>
+<li><code>BAD-LINK</code></li>
+<li><code>BAD-MACRO-TABLE</code></li>
+<li><code>BAD-OBLIST-OR-LIST-THEREOF</code></li>
+<li><code>BAD-PARSE-STRING</code></li>
+<li><code>BAD-PNAME</code></li>
+<li><code>BAD-PRIMTYPEC</code></li>
+<li><code>BAD-TEMPLATE-DATA</code></li>
+<li><code>BAD-TYPE-CODE</code></li>
+<li><code>BAD-TYPE-NAME</code></li>
+<li><code>BAD-TYPE-SPECIFICATION</code></li>
+<li><code>BAD-USE-OF-BYTE-STRING</code></li>
+<li><code>BAD-USE-OF-MACRO</code></li>
+<li><code>BAD-USE-OF-SQUIGGLY-BRACKETS</code></li>
+<li><code>BAD-VECTOR</code></li>
+<li><code>BYTE-SIZE-BAD</code></li>
+<li><code>CANT-CHTYPE-INTO</code></li>
+<li><code>CANT-FIND-TEMPLATE</code></li>
+<li><code>CANT-OPEN-OUTPUT-FILE</code></li>
+<li><code>CANT-RETRY-ENTRY-GONE</code></li>
+<li><code>CANT-SUBSTITUTE-WITH-STRING-OR-TUPLE-AND-OTHER</code></li>
+<li><code>CAN'T-PARSE</code></li>
+<li><code>CHANNEL-CLOSED</code></li>
+<li><code>CONTROL-G?</code></li>
+<li><code>COUNT-GREATER-THAN-STRING-SIZE</code></li>
+<li><code>DANGEROUS-INTERRUPT-NOT-HANDLED</code></li>
+<li><code>DATA-CANT-GO-IN-UNIFORM-VECTOR</code></li>
+<li><code>DATA-CAN'T-GO-IN-STORAGE</code></li>
+<li><code>DECL-ELEMENT-NOT-FORM-OR-ATOM</code></li>
+<li><code>DECL-VIOLATION</code></li>
+<li><code>DEVICE-OR-SNAME-DIFFERS</code></li>
+<li><code>ELEMENT-TYPE-NOT-ATOM-FORM-OR-VECTOR</code></li>
+<li><code>EMPTY-FORM-IN-DECL</code></li>
+<li><code>EMPTY-OR/PRIMTYPE-FORM</code></li>
+<li><code>EMPTY-STRING</code></li>
+<li><code>END-OF-FILE</code></li>
+<li><code>ERRET-TYPE-NAME-DESIRED</code></li>
+<li><code>ERROR-IN-COMPILED-CODE</code></li>
+<li><code>FILE-NOT-FOUND</code></li>
+<li><code>FILE-SYSTEM-ERROR</code></li>
+<li><code>FIRST-ARG-WRONG-TYPE</code></li>
+<li><code>FIRST-ELEMENT-OF-VECTOR-NOT-CODE</code></li>
+<li><code>FIRST-VECTOR-ELEMENT-NOT-REST-OR-A-FIX</code></li>
+<li><code>FRAME-NO-LONGER-EXISTS</code></li>
+<li><code>HANDLER-ALREADY-IN-USE</code></li>
+<li><code>HAS-EMPTY-BODY</code></li>
+<li><code>ILLEGAL</code></li>
+<li><code>ILLEGAL-ARGUMENT-BLOCK</code></li>
+<li><code>ILLEGAL-FRAME</code></li>
+<li><code>ILLEGAL-LOCATIVE</code></li>
+<li><code>ILLEGAL-SEGMENT</code></li>
+<li><code>ILLEGAL-TENEX-FILE-NAME</code></li>
+<li><code>INT-DEVICE-WRONG-TYPE-EVALUATION-RESULT</code></li>
+<li><code>INTERNAL-BACK-OR-TOP-OF-A-LIST</code></li>
+<li><code>INTERNAL-INTERRUPT</code></li>
+<li><code>INTERRUPT-UNAVAILABLE-ON-TENEX</code></li>
+<li><code>ITS-CHANNELS-EXHAUSTED</code></li>
+<li><code>MEANINGLESS-PARAMETER-DECLARATION</code></li>
+<li><code>MESSAGE-TOO-BIG</code></li>
+<li><code>MUDDLE-VERSIONS-DIFFER</code></li>
+<li><code>NEGATIVE-ARGUMENT</code></li>
+<li><code>NIL-LIST-OF-OBLISTS</code></li>
+<li><code>NO-FIXUP-FILE</code></li>
+<li><code>NO-ITS-CHANNELS-FREE</code></li>
+<li><code>NO-MORE-PAGES</code></li>
+<li><code>NO-PROCESS-TO-RESUME</code></li>
+<li><code>NO-ROOM-AVAILABLE</code></li>
+<li><code>NO-SAV-FILE</code></li>
+<li><code>NO-STORAGE</code></li>
+<li><code>NON-6-BIT-CHARACTER-IN-FILE-NAME</code></li>
+<li><code>NON-APPLICABLE-REP</code></li>
+<li><code>NON-APPLICABLE-TYPE</code></li>
+<li><code>NON-ATOMIC-ARGUMENT</code></li>
+<li><code>NON-ATOMIC-OBLIST-NAME</code></li>
+<li><code>NON-DSK-DEVICE</code></li>
+<li><code>NON-EVALUATEABLE-TYPE</code></li>
+<li><code>NON-EXISTENT-TAG</code></li>
+<li><code>NON-STRUCTURED-ARG-TO-INTERNAL-PUT-REST-NTH-TOP-OR-BACK</code></li>
+<li><code>NON-TYPE-FOR-PRIMTYPE-ARG</code></li>
+<li><code>NOT-A-TTY-TYPE-CHANNEL</code></li>
+<li><code>NOT-HANDLED</code></li>
+<li><code>NOT-IN-ARG-LIST</code></li>
+<li><code>NOT-IN-MAP-FUNCTION</code></li>
+<li><code>NOT-IN-PROG</code></li>
+<li><code>NTH-BY-A-NEGATIVE-NUMBER</code></li>
+<li><code>NTH-REST-PUT-OUT-OF-RANGE</code></li>
+<li><code>NULL-STRING</code></li>
+<li><code>NUMBER-OUT-OF-RANGE</code></li>
+<li><code>ON-AN-OBLIST-ALREADY</code></li>
+<li><code>OUT-OF-BOUNDS</code></li>
+<li><code>OVERFLOW</code></li>
+<li><code>PDL-OVERFLOW-BUFFER-EXHAUSTED</code></li>
+<li><code>PROCESS-NOT-RESUMABLE</code></li>
+<li><code>PROCESS-NOT-RUNABLE-OR-RESUMABLE</code></li>
+<li><code>PURE-LOAD-FAILURE</code></li>
+<li><code>READER-SYNTAX-ERROR-ERRET-ANYTHING-TO-GO-ON</code></li>
+<li><code>RSUBR-ENTRY-UNLINKED</code></li>
+<li><code>RSUBR-IN-BAD-FORMAT</code></li>
+<li><code>RSUBR-LACKS-FIXUPS</code></li>
+<li><code>SECOND-ARG-WRONG-TYPE</code></li>
+<li><code>STORAGE-TYPES-DIFFER</code></li>
+<li><code>STRUCTURE-CONTAINS-UNDUMPABLE-TYPE</code></li>
+<li><code>SUBSTITUTE-TYPE-FOR-TYPE</code></li>
+<li><code>TEMPLATE-TYPE-NAME-NOT-OF-TYPE-TEMPLATE</code></li>
+<li><code>TEMPLATE-TYPE-VIOLATION</code></li>
+<li><code>THIRD-ARG-WRONG-TYPE</code></li>
+<li><code>TOO-FEW-ARGUMENTS-SUPPLIED</code></li>
+<li><code>TOO-MANY-ARGS-TO-PRIMTYPE-DECL</code></li>
+<li><code>TOO-MANY-ARGS-TO-SPECIAL-UNSPECIAL-DECL</code></li>
+<li><code>TOO-MANY-ARGUMENTS-SUPPLIED</code></li>
+<li><code>TOP-LEVEL-FRAME</code></li>
+<li><code>TYPE-ALREADY-EXISTS</code></li>
+<li><code>TYPE-MISMATCH</code></li>
+<li><code>TYPE-UNDEFINED</code></li>
+<li><code>TYPES-DIFFER-IN-STORAGE-OBJECT</code></li>
+<li><code>TYPES-DIFFER-IN-UNIFORM-VECTOR</code></li>
+<li><code>UNASSIGNED-VARIABLE</code></li>
+<li><code>UNATTACHED-PATH-NAME-SEPARATOR</code></li>
+<li><code>UNBOUND-VARIABLE</code></li>
+<li><code>UNMATCHED</code></li>
+<li><code>UVECTOR-PUT-TYPE-VIOLATION</code></li>
+<li><code>VECTOR-LESS-THAN-2-ELEMENTS</code></li>
+<li><code>WRONG-DIRECTION-CHANNEL</code></li>
+<li><code>WRONG-NUMBER-OF-ARGUMENTS</code></li>
+<li><code>KEY-OFFSET-OUTSIDE-RECORD</code></li>
+<li><code>KEY-TYPES-DIFFER</code></li>
+<li><code>KEYS-WRONG-TYPE</code></li>
+<li><code>NON-INTEGER-NO.-OF-RECORDS</code></li>
+<li><code>UNIFORM-VECTORS-TYPE-DIFFERS</code></li>
+<li><code>VECTOR-LENGTHS-DIFFER</code></li>
+<li><code>ALREADY-USED-ELSEWHERE</code></li>
+<li><code>ARGUMENT-NOT-A-GROUP</code></li>
+<li><code>BAD-CALL-TO-INTERNAL-RSUBR</code></li>
+<li><code>CAN-NOT-BE-DUMPED</code></li>
+<li><code>CANT-PPRINT</code></li>
+<li><code>CANT-PRINT-INTERNAL-RSUBR</code></li>
+<li><code>CANT-PURIFY-RSUBR-WITH-IMPURE-LOCATION</code></li>
+<li><code>CANT-PURIFY-RSUBR-WITHOUT-GLUE-BITS</code></li>
+<li><code>NOT-FOUND</code></li>
+<li><code>NOT-IN-PACKAGE-OR-COLLECTION</code></li>
+<li><code>NOT-PACKAGE-OR-COLLECTION</code></li>
+<li><code>UNKNOWN-SYMBOL</code></li>
+<li><code>UNKNOWN-TYPE</code></li>
+<li><code>UNMATCHED-ENDPACKAGE-OR-ENDCOLLECTION</code></li>
+</ul>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

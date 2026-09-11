@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 17. Macro-operations | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 17. Macro-operations</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 17. Macro-operations</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#171-read-macros">17.1. READ Macros</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1711--and-">17.1.1. % and %%</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1712-link">17.1.2. LINK</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1713-program-defined-macro-characters">17.1.3. Program-defined Macro-characters</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#172-eval-macros">17.2. EVAL Macros</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1721-defmac-and-expand">17.2.1. DEFMAC and EXPAND</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#1722-example">17.2.2. Example</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-17-macro-operations">Chapter 17. Macro-operations</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 17. Macro-operations</p>
+        </header>
+        <div class="prose">
+<h2 id="171-read-macros">17.1. READ Macros</h2>
+<h3 id="1711--and-">17.1.1. % and %%</h3>
+<p>The tokens <code>%</code> and <code>%%</code> are interpreted by <code>READ</code> in such a way as to
+give a &quot;macro&quot; capability to MDL similar to PL/I's.</p>
+<p>Whenever <code>READ</code> encounters a single <code>%</code> -- anywhere, at any depth of
+recursion -- it <strong>immediately</strong>, without looking at the rest of the
+input, evaluates the object following the <code>%</code>.  The result of that
+evaluation is used by <code>READ</code> in place of the object following the
+<code>%</code>.  That is, <code>%</code> means &quot;don't really <code>READ</code> this, use <code>EVAL</code> of it
+instead.&quot; <code>%</code> is often used in files in front of calls to <code>ASCII</code>,
+<code>BITS</code> (which see), etc., although when the <code>FUNCTION</code> is compiled
+the compiler will do the evaluation if the arguments are constant.
+Also seen is <code>%.INCHAN</code>, read as the <code>CHANNEL</code> in use during <code>LOAD</code>
+or <code>FLOAD</code>; for example, <code>&lt;PUT %.INCHAN 18 8&gt;</code> causes succeeding
+<code>FIX</code>es to be read as octal.</p>
+<p>Whenever <code>READ</code> encounters <code>%%</code>, it likewise immediately evaluates
+the object following the <code>%%</code>.  However, it completely ignores the
+result of that evaluation.  Side effects of that evaluation remain,
+of course.</p>
+<p>Example:</p>
+<pre><code>&lt;DEFINE SETUP () &lt;SET A 0&gt;&gt;$
+SETUP
+&lt;DEFINE NXT () &lt;SET A &lt;+ .A 1&gt;&gt;&gt;$
+NXT
+[%%&lt;SETUP&gt; %&lt;NXT&gt; %&lt;NXT&gt; (%%&lt;SETUP&gt;) %&lt;NXT&gt;]$
+[1 2 () 1]
+</code></pre>
+<h3 id="1712-link">17.1.2. LINK</h3>
+<pre><code>&lt;LINK exp:any string oblist&gt;
+</code></pre>
+<p>creates an object of <code>TYPE</code> <code>LINK</code>, <code>PRIMTYPE</code> <code>ATOM</code>.  A <code>LINK</code>
+looks vaguely like an <code>ATOM</code>; it has a <code>PNAME</code> (the <em>string</em>
+argument), resides in an <code>OBLIST</code> (the <em>oblist</em> argument) and has a
+&quot;value&quot; (the <em>exp</em> argument).  A <code>LINK</code> has the strange property
+that, whenever it is encountered by <code>READ</code> (that is, its <code>PNAME</code> is
+read, just like an <code>ATOM</code>, possibly with <code>OBLIST</code> trailers), <code>READ</code>
+substitutes the <code>LINK</code>'s &quot;value&quot; for the <code>LINK</code> immediately.  The
+effect of <code>READ</code>ing a <code>LINK</code>'s <code>PNAME</code> is exactly the same as the
+effect of reading its &quot;value&quot;.</p>
+<p>The <em>oblist</em> argument is optional, <code>&lt;1 .OBLIST&gt;</code> by default.  <code>LINK</code>
+returns its first argument.  The <code>LINK</code> is created via <code>INSERT</code>, so
+an error results if there is already an <code>ATOM</code> or <code>LINK</code> in <em>oblist</em>
+with the same <code>PNAME</code>.</p>
+<p>The primary use of <code>LINK</code>s is in interactive work with MDL:
+expressions which are commonly used, but annoyingly long to type, can
+be &quot;linked&quot; to <code>PNAME</code>s which are shorter.  The standard example is
+the following:</p>
+<pre><code>&lt;LINK '&lt;ERRET&gt; &quot;^E&quot; &lt;ROOT&gt;&gt;
+</code></pre>
+<p>which links the <code>ATOM</code> of <code>PNAME</code> <code>^E</code> in the <code>ROOT</code> <code>OBLIST</code> to the
+expression <code>&lt;ERRET&gt;</code>.</p>
+<h3 id="1713-program-defined-macro-characters">17.1.3. Program-defined Macro-characters</h3>
+<p>During <code>READ</code>ing from an input <code>CHANNEL</code> or <code>PARSE</code>ing a <code>STRING</code>,
+any character can be made to have a special meaning.  A character can
+cause an arbitrary routine to be invoked, which can then return any
+number of elements to be put into the object being built by <code>READ</code>,
+<code>PARSE</code>, or <code>LPARSE</code>.  Translation of characters is also possible.
+This facility was designed for those persons who want to use MDL
+<code>READ</code> to do large parts of their input but have to modify its
+actions for some areas: for example, one might want to treat left and
+right parentheses as tokens, rather than as delimiters indicating a
+<code>LIST</code>.</p>
+<h4 id="17131-read-finally">17.1.3.1. READ (finally)</h4>
+<p>Associated with <code>READ</code> is an <code>ATOM</code>, <code>READ-TABLE!-</code>, whose local
+value, if any, must be a <code>VECTOR</code> of elements, one for each character
+up to and including all characters to be treated specially.  Each
+element indicates, if not <code>0</code>, the action to be taken upon <code>READ</code>'s
+encounter with that character.  A similar <code>VECTOR</code>, the local value
+of <code>PARSE-TABLE!-</code>, if any, is used to find the action to take for
+characters encountered when <code>PARSE</code> or <code>LPARSE</code> is applied to a
+<code>STRING</code>.</p>
+<p>These tables can have up to 256 elements, one for each ASCII
+character and one for each possible exclamation-point/ASCII-character
+pair.  In MDL, the exclamation-point is used as a method of expanding
+the ASCII character set, and an exclamation-point/character pair is
+treated as one logical character when not reading a <code>STRING</code>.</p>
+<p>The element corresponding to a character is <code>&lt;NTH table &lt;+ 1 &lt;ASCII char&gt;&gt;&gt;</code>.  The element corresponding to an
+exclamation-point/ASCII-character pair is <code>&lt;NTH table &lt;+ 129 &lt;ASCII char&gt;&gt;&gt;</code>.  The table can be shorter than 256 elements, in which case
+it is treated as if it were 256 long with <code>0</code> elements beyond its
+actual length.</p>
+<p>An element of the tables must satisfy one of the following <code>DECL</code>
+Patterns:</p>
+<blockquote>
+<p><code>'0</code> indicates that no special action is to be taken when this
+character is encountered.</p>
+<p><code>CHARACTER</code> indicates that the encountered character is to be
+translated into the given <code>CHARACTER</code> whenever it appears, except
+when as an object of <code>TYPE</code> <code>CHARACTER</code>, or in a <code>STRING</code>, or
+immediately following a <code>\</code>.</p>
+<p><code>FIX</code> indicates that the character is to be given the same treatment
+as the character with the ASCII value of the <code>FIX</code>.  This allows you
+to cause other characters to be treated in the same way as A-Z for
+example.  The same exceptions apply as for a <code>CHARACTER</code>.</p>
+<p><code>&lt;LIST FIX&gt;</code> indicates the same thing, except that the character
+does not by itself cause a break.  Therefore, if it occurs when
+reading an <code>ATOM</code> or number, it will be treated as part of that
+<code>ATOM</code> or number.</p>
+<p><code>APPLICABLE</code> (to one argument) indicates that the character is to be
+a break character.  Whenever it is encountered, the reading of the
+current object is finished, and the corresponding element of the
+table is <code>APPLY</code>ed to the ASCII <code>CHARACTER</code>.  (If <code>READ</code> is called
+during the application, the end-of-file slot of the <code>CHANNEL</code>
+temporarily contains a special kind of <code>ACTIVATION</code> (<code>TYPE</code> <code>READA</code>)
+so that end-of-file can be signalled properly to the original
+<code>READ</code>.  Isn't that wonderful?) The value returned is taken to be
+what was read, unless an object of <code>TYPE</code> <code>SPLICE</code> is returned.  If
+so, the elements of this object, which is of <code>PRIMTYPE</code> <code>LIST</code>, are
+spliced in at the point where MDL is reading.  An empty <code>SPLICE</code>
+allows one to return nothing.  If a structured object is not being
+built, and a <code>SPLICE</code> is returned, elements after the first will be
+ignored.  A <code>SPLICE</code> says &quot;expand me&quot;, whereas the structure
+containing a <code>SEGMENT</code> says &quot;I will expand you&quot;.</p>
+<p><code>&lt;LIST APPLICABLE&gt;</code> indicates the same thing, except that the
+character does not by itself cause a break.  Therefore, if it occurs
+when reading an <code>ATOM</code> or number, it will be treated as part of that
+<code>ATOM</code> or number.</p>
+</blockquote>
+<p><code>READ</code> takes an additional optional argument, which is what to use
+instead of the local value of the <code>ATOM</code> <code>READ-TABLE</code> as the <code>VECTOR</code>
+of read-macro characters.  If this argument is supplied, <code>READ-TABLE</code>
+is rebound to it within the call to <code>READ</code>.  <code>READ</code> takes from zero
+to four arguments.  The fullest call to <code>READ</code> is thus:</p>
+<pre><code>&lt;READ channel eof-routine look-up read-table:vector&gt;
+</code></pre>
+<p>The other arguments are explained in sections 11.1.1.1, 11.3, and
+15.7.1.</p>
+<p><code>ERROR</code> and <code>LISTEN</code> rebind <code>READ-TABLE</code> to the <code>GVAL</code> of
+<code>READ-TABLE</code>, if any, else <code>UNASSIGN</code> it.</p>
+<h4 id="17132-examples">17.1.3.2. Examples</h4>
+<p>Examples of each of the different kinds of entries in macro tables:</p>
+<pre><code>&lt;SET READ-TABLE &lt;IVECTOR 256 0&gt;&gt;$
+[...]
+
+&lt;PUT .READ-TABLE &lt;+ 1 &lt;ASCII !\a&gt;&gt; !\A&gt;
+                ;&quot;CHARACTER: translate a to A.&quot;$
+[...]
+abc$
+Abc
+
+&lt;PUT .READ-TABLE &lt;+ 1 &lt;ASCII !\%&gt;&gt; &lt;ASCII !\A&gt;&gt;
+        ;&quot;FIX: make % just a normal ASCII character.&quot;$
+[...]
+A%BC$
+A\%BC
+
+&lt;PUT .READ-TABLE &lt;+ 1 &lt;ASCII !\.&gt;&gt; (&lt;ASCII !\.&gt;)&gt;
+        ;&quot;&lt;LIST FIX&gt;: make comma no longer a break
+          character, but still special if at a break.&quot;$
+[...]
+A,B$
+A\,B
+;&quot;That was an ATOM with PNAME A,B .&quot;
+',B$
+,B
+;&quot;That was the FORM &lt;GVAL B&gt; .&quot;
+
+&lt;PUT .READ-TABLE &lt;+ 1 &lt;ASCII !\:&gt;&gt;
+    #FUNCTION ((X) &lt;LIST COLON &lt;READ&gt;&gt;)&gt;
+        ;&quot;APPLICABLE: make a new thing like ( &lt; and [ .&quot;$
+[...]
+B:A$
+B
+(COLON A)
+:::FOO$
+(COLON (COLON (COLON FOO)))
+
+&lt;PUT .READ-TABLE &lt;+ 1 &lt;ASCII !\:&gt;&gt;
+    '(#FUNCTION ((X) &lt;LIST COLON &lt;READ&gt;&gt;))&gt;
+        ;&quot;&lt;LIST APPLICABLE&gt;: like above, but not a break
+          now.&quot;$
+[...]
+B:A$
+B:A
+;&quot;That was an ATOM.&quot;
+:::FOO$
+(COLON (COLON (COLON FOO)))
+</code></pre>
+<h4 id="17133-parse-and-lparse-finally">17.1.3.3. PARSE and LPARSE (finally)</h4>
+<pre><code>&lt;PARSE string radix look-up parse-table:vector look-ahead:character&gt;
+</code></pre>
+<p>is the fullest call to <code>PARSE</code>.  <code>PARSE</code> can take from zero to five
+arguments.  If <code>PARSE</code> is given no arguments, it returns the first
+object parsed from the local value of the <code>STRING</code> <code>PARSE-STRING</code> and
+additionally <code>SET</code>s <code>PARSE-STRING</code> to the <code>STRING</code> having those
+<code>CHARACTER</code>s which were parsed <code>REST</code>ed off.  If <code>PARSE</code> is given a
+<code>STRING</code> to parse, the <code>ATOM</code> <code>PARSE-STRING</code> is rebound to the
+<code>STRING</code> within that call.  If the <em>parse-table</em> argument is given to
+<code>PARSE</code>, <code>PARSE-TABLE</code> is rebound to it within that call to <code>PARSE</code>.
+Finally, <code>PARSE</code> can take a <em>look-ahead</em> <code>CHARACTER</code>, which is
+treated as if it were logically concatenated to the front of the
+<em>string</em> being parsed.  Other arguments are described in sections
+7.6.6.2 and 15.7.2.</p>
+<p><code>LPARSE</code> is exactly like <code>PARSE</code>, except that it tries to parse the
+whole <code>STRING</code>, returning a <code>LIST</code> of the objects created.</p>
+<h2 id="172-eval-macros">17.2. EVAL Macros</h2>
+<p>An <code>EVAL</code> macro provides the convenience of a <code>FUNCTION</code> without the
+overhead of calling, <code>SPECIAL</code>s, etc.  in the <strong>compiled</strong> version.
+A special-purpose function that is called often by <code>FUNCTION</code>s that
+will be compiled is a good candidate for an <code>EVAL</code> macro.</p>
+<h3 id="1721-defmac-and-expand">17.2.1. DEFMAC and EXPAND</h3>
+<p><code>DEFMAC</code> (&quot;define macro&quot;) is syntactically exactly the same as
+<code>DEFINE</code>.  However, instead of creating a <code>FUNCTION</code>, <code>DEFMAC</code>
+creates a <code>MACRO</code>.  A <code>MACRO</code> is of <code>PRIMTYPE</code> <code>LIST</code> and in fact has
+a <code>FUNCTION</code> (or other <code>APPLICABLE</code> <code>TYPE</code>) as its single element.</p>
+<p>A <code>MACRO</code> can itself be applied to arguments.  A <code>MACRO</code> is applied
+in a funny way, however: it is <code>EVAL</code>ed twice.  The first <code>EVAL</code>
+causes the <code>MACRO</code>'s element to be applied to the <code>MACRO</code>'s
+arguments.  Whatever that application returns (usually another
+<code>FORM</code>) is also <code>EVAL</code>ed.  The result of the second <code>EVAL</code>uation is
+the result of applying the <code>MACRO</code>.  <code>EXPAND</code> is used to perform the
+first <code>EVAL</code> without the second.</p>
+<p>To avoid complications, the first <code>EVAL</code> (by <code>EXPAND</code>, to create the
+object to be <code>EVAL</code>ed the second time around) is done in a top-level
+environment.  The result of this policy is that two syntactically
+identical invocations of a <code>MACRO</code> always return the same expansion
+to be <code>EVAL</code>ed in the second step.  The first <code>EVAL</code> generates two
+extra <code>FRAME</code>s: one for a call to <code>EXPAND</code>, and one for a call to
+<code>EVAL</code> the <code>MACRO</code> application in a top-level environment.</p>
+<p>Example:</p>
+<pre><code>&lt;DEFMAC INC (ATM &quot;OPTIONAL&quot; (N 1))
+        #DECL ((VALUE) FORM (ATM) ATOM (N) &lt;OR FIX FLOAT&gt;)
+        &lt;FORM SET .ATM &lt;FORM + &lt;FORM LVAL .ATM&gt; .N&gt;&gt;&gt;$
+INC
+,INC$
+#MACRO (#FUNCTION ((ATM &quot;OPTIONAL&quot; (N 1)) ...))
+&lt;SET X 1&gt;$
+1
+&lt;INC X&gt;$
+2
+.X$
+2
+&lt;EXPAND '&lt;INC X&gt;&gt;$
+&lt;SET X &lt;+ .X 1&gt;&gt;
+</code></pre>
+<p>Perhaps the intention is clearer if <code>PARSE</code> and <code>%</code> are used:</p>
+<pre><code>&lt;DEFMAC INC (ATM &quot;OPTIONAL&quot; (N 1))
+        #DECL (...)
+        &lt;PARSE &quot;&lt;SET %.ATM &lt;+ .%.ATM %.N&gt;&gt;&quot;&gt;&gt;
+</code></pre>
+<p>(Editorial correction: the second occurrence is <code>.%.ATM</code>, not <code>%.ATM</code>.  <code>%.ATM</code>
+substitutes the <code>ATOM</code> itself, so <code>&lt;+ %.ATM %.N&gt;</code> would expand to <code>&lt;+ X 1&gt;</code>;
+since a bare <code>ATOM</code> <code>EVAL</code>s to itself -- not to its <code>LVAL</code> -- that would be an
+error.  <code>.%.ATM</code> reads as <code>&lt;LVAL &lt;! %.ATM&gt;&gt;</code>, expanding to <code>&lt;+ .X 1&gt;</code> and
+matching the <code>&lt;FORM + &lt;FORM LVAL .ATM&gt; .N&gt;</code> version above.)</p>
+<p><code>MACRO</code>s really exhibit their advantages when they are compiled.  The
+compiler will simply cause the first <code>EVAL</code>uation to occur (via
+<code>EXPAND</code>) and compile the result.  The single element of a compiled
+<code>MACRO</code> is an <code>RSUBR</code> or <code>RSUBR-ENTRY</code>.</p>
+<h3 id="1722-example">17.2.2. Example</h3>
+<p>Suppose you want to change the following simple <code>FUNCTION</code> to a
+<code>MACRO</code>:</p>
+<pre><code>&lt;DEFINE DOUBLE (X) #DECL ((X) FIX) &lt;+ .X .X&gt;&gt;
+</code></pre>
+<p>You may be tempted to write:</p>
+<pre><code>&lt;DEFMAC DOUBLE (X) #DECL ((X) FIX) &lt;FORM + .X .X&gt;&gt;
+</code></pre>
+<p>This <code>MACRO</code> works, but only when the argument does not use temporary
+bindings.  Consider</p>
+<pre><code>&lt;DEFINE TRIPLE (Y) &lt;+ .Y &lt;DOUBLE .Y&gt;&gt;&gt;
+</code></pre>
+<p>If this <code>FUNCTION</code> is applied, the top-level binding of <code>Y</code> is used,
+not the binding just created by the application.  Compilation of this
+<code>FUNCTION</code> would probably fail, because the compiler probably would
+have no top-level binding for <code>Y</code>.  Well, how about</p>
+<pre><code>&lt;DEFMAC DOUBLE ('X) &lt;FORM + .X .X&gt;&gt;  ;&quot;The DECL has to go.&quot;
+</code></pre>
+<p>Now this is more like the original <code>FUNCTION</code>, because no longer is
+the argument evaluated and the result evaluated again.  And <code>TRIPLE</code>
+works.  But now consider</p>
+<pre><code>&lt;DEFINE INC-AND-DOUBLE (Y) &lt;DOUBLE &lt;SET Y &lt;+ 1 .Y&gt;&gt;&gt;&gt;
+</code></pre>
+<p>You might hope that</p>
+<pre><code>&lt;INC-AND-DOUBLE 1&gt; -&gt; &lt;DOUBLE &lt;SET Y &lt;+ 1 1&gt;&gt;&gt;
+                   -&gt; &lt;DOUBLE 2&gt;
+                   -&gt; &lt;+ 2 2&gt;
+                   -&gt; 4
+</code></pre>
+<p>But, when <code>DOUBLE</code> is applied to that <code>FORM</code>, the argument is
+<code>QUOTE</code>d, so:</p>
+<pre><code>&lt;INC-AND-DOUBLE 1&gt; -&gt; &lt;DOUBLE &lt;SET Y &lt;+ 1 1&gt;&gt;&gt;
+                   -&gt; &lt;FORM + &lt;SET Y &lt;+ 1 .Y&gt;&gt; &lt;SET Y &lt;1 .Y&gt;&gt;&gt;
+                   -&gt; &lt;+ 2 3&gt;
+                   -&gt; 5
+</code></pre>
+<p>So, since the evaluation of <code>DOUBLE</code>'s argument has a side effect,
+you should ensure that the evaluation is done exactly once, say by
+<code>FORM</code>:</p>
+<pre><code>&lt;DEFMAC DOUBLE ('ANY)
+        &lt;FORM PROG ((X .ANY)) #DECL ((X) FIX) '&lt;+ .X .X&gt;&gt;&gt;
+</code></pre>
+<p>As a bonus, the <code>DECL</code> can once more be used.</p>
+<p>This example is intended to show that writing good <code>MACRO</code>s is a
+little trickier than writing good <code>FUNCTION</code>s.  But the effort may be
+worthwhile if the compiled program must be speedy.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 3. Built-in Functions | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 3. Built-in Functions</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 3. Built-in Functions</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#31-representation-1">3.1. Representation [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#32-evaluation-1">3.2. Evaluation [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#33-built-in-functions-type-subr-type-fsubr-1">3.3. Built-in Functions (TYPE SUBR, TYPE FSUBR) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#34-examples--and-fix-arithmetic-1">3.4. Examples (+ and FIX; Arithmetic) [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#35-arithmetic-details">3.5. Arithmetic Details</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-3-built-in-functions">Chapter 3. Built-in Functions</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 3. Built-in Functions</p>
+        </header>
+        <div class="prose">
+<h2 id="31-representation-1">3.1. Representation [1]</h2>
+<p>Up to this point, all the objects we have been concerned with have had
+no internal structure discernible in MDL. While the characteristics of
+objects with internal structure differ greatly, the way <code>READ</code> and
+<code>PRINT</code> handle them is uniform, to wit:</p>
+<ul>
+<li>
+<p><code>READ</code>, when applied to the representation of a structured object,
+builds and returns an object of the indicated <code>TYPE</code> with elements
+formed by applying <code>READ</code> to each of their representations in turn.</p>
+</li>
+<li>
+<p><code>PRINT</code>, when applied to a structured object, produces a
+representation of the object, with its elements represented as <code>PRINT</code>
+applied to each of them in turn.</p>
+</li>
+</ul>
+<p>A MDL object which is used to represent the application of a function
+to its arguments is an argument of <code>TYPE</code> <code>FORM</code>. Its printed
+representation is</p>
+<pre><code>&lt; func arg-1 arg-2 ... arg-N &gt;
+</code></pre>
+<p>where <em>func</em> is an object which designates the function to be applied,
+and <em>arg-1</em> through <em>arg-N</em> are object which designate the arguments
+or &quot;actual parameters&quot; or &quot;inputs&quot;. A <code>FORM</code> is just a structured
+object which is stored and can be manipulated like a <code>LIST</code> (its
+&quot;primitive type&quot; is <code>LIST</code> -- chapter 6). The application of the
+function to the arguments is done by <code>EVAL</code>. The usual meaning of
+&quot;function&quot; (uncapitalized) in this document will be anything
+applicable to arguments.</p>
+<h2 id="32-evaluation-1">3.2. Evaluation [1]</h2>
+<p><code>EVAL</code> applied to a <code>FORM</code> acts as if following these directions:</p>
+<p>First, example the <em>func</em> (first element) of the <code>FORM</code>. If it is an
+<code>ATOM</code>, look at its &quot;value&quot; (global or local, in that order -- see
+next chapter). If it is not an <code>ATOM</code>, <code>EVAL</code> it and look at the
+result of the evaluation. If what you are looking at is not something
+which can be applied to arguments, complain (via the <code>ERROR</code>
+function). Otherwise, inspect what you are looking at and follow its
+directions in evaluating or not evaluating the arguments (chapters 9
+and 19) and then &quot;apply the function&quot; -- that is, <code>EVAL</code> the body of
+the object gotten from <em>func</em>.</p>
+<h2 id="33-built-in-functions-type-subr-type-fsubr-1">3.3. Built-in Functions (TYPE SUBR, TYPE FSUBR) [1]</h2>
+<p>The built-in functions of MDL come in two varieties: those which have
+all their arguments <code>EVAL</code>ed before operating on them (<code>TYPE</code> <code>SUBR</code>,
+for &quot;subroutine&quot;, pronounced &quot;subber&quot;) and those which have none of
+their arguments <code>EVAL</code>ed (<code>TYPE</code> <code>FSUBR</code>, historically from Lisp
+(Moon, 1974), pronounced &quot;effsubber&quot;). Collectively they will be
+called <code>F/SUBR</code>s, although that term is not meaningful to the
+interpreter. See appendix 2 for a listing of all <code>F/SUBR</code>s and short
+descriptions. The term &quot;Subroutine&quot; will be used herein to mean both
+<code>F/SUBR</code>s and compiled user programs (<code>RSUBR</code>s and <code>RSUBR-ENTRY</code>s --
+chapter 19).</p>
+<p>Unless otherwise stated, <strong>every</strong> MDL built-in Subroutine is of
+<code>TYPE</code> <strong><code>SUBR</code></strong>. Also, when it is stated that an argument of a
+<code>SUBR</code> must be of a particular <code>TYPE</code>, note that this means that
+<code>EVAL</code> of what is there must be of the particular <code>TYPE</code>.</p>
+<p>Another convenient abbreviation which will be used is &quot;the <code>SUBR</code>
+<em>pname</em>&quot; in place of &quot;the <code>SUBR</code> which is initially the 'value' of the
+<code>ATOM</code> of <code>PNAME</code> <em>pname</em>&quot;. &quot;The <code>FSUBR</code> <em>pname</em>&quot; will be used with a
+similar meaning.</p>
+<h2 id="34-examples--and-fix-arithmetic-1">3.4. Examples (+ and FIX; Arithmetic) [1]</h2>
+<pre><code>&lt;+ 2 4 6&gt;$
+12
+</code></pre>
+<p>The <code>SUBR</code> <code>+</code> adds numbers. Most of the usual arithmetic functions
+are MDL <code>SUBR</code>s: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>MIN</code>, <code>MAX</code>, <code>MOD</code>, <code>SIN</code>,
+<code>COS</code>, <code>ATAN</code>, <code>SQRT</code>, <code>LOG</code>, <code>EXP</code>, <code>ABS</code>. (See appendix 2 for short
+descriptions of these.) All except <code>MOD</code>, which wants <code>FIX</code>es, are
+indifferent as to whether their arguments are <code>FLOAT</code> or <code>FIX</code> or a
+mixture. In the last case they exhibit &quot;contagious <code>FLOAT</code>ing&quot;: one
+argument of <code>TYPE</code> <code>FLOAT</code> forces the result to be of <code>TYPE</code> <code>FLOAT</code>.</p>
+<pre><code>&lt;FIX 1.0&gt;$
+1
+</code></pre>
+<p>The <code>SUBR</code> <code>FIX</code> explicitly returns a <code>FIX</code>ed-point number
+corresponding to a <code>FLOAT</code>ing-point number. <code>FLOAT</code> does the opposite.</p>
+<pre><code>&lt;+ 5 &lt;* 2 3&gt;&gt;$
+11
+&lt;SQRT &lt;+ &lt;* 3 3&gt; &lt;* 4 4&gt;&gt;&gt;$
+5.0
+&lt;- 5 3 2&gt;$
+0
+&lt;- 5&gt;$
+-5
+&lt;MIN 1 2.0&gt;$
+1.0
+&lt;/ 11 7 2.0&gt;$
+0.5
+</code></pre>
+<p>Note this last result: the division of two <code>FIX</code>es gives a <code>FIX</code> with
+truncation, not rounding, of the remainder: the intermediate result
+remains a <code>FIX</code> until a <code>FLOAT</code> argument is encountered.</p>
+<h2 id="35-arithmetic-details">3.5. Arithmetic Details</h2>
+<p><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>MIN</code>, and <code>MAX</code> all take any number of arguments,
+doing the operation with the first argument and the second, then with
+that result and the third argument, etc. If called with no arguments,
+each returns the identity for its operation (<code>0</code>, <code>0</code>, <code>1</code>, <code>1</code>, the
+greatest <code>FLOAT</code>, and the least <code>FLOAT</code>, respectively); if called with
+one argument, each acts as if the identity and the argument has been
+supplied. They all will cause an overflow or underflow error if any
+result, intermediate or final, is too large or too small for the
+machine's capacity. (That error can be disabled if necessary --
+section 16.9).</p>
+<p>One arithmetic function that always requires some discussion is the
+pseudo-random-number generator. MDL's is named <code>RANDOM</code>, and it always
+returns a <code>FIX</code>, uniformly distributed over the whole range of
+<code>FIX</code>es. If <code>RANDOM</code> is never called with arguments, it always returns
+the exact same sequence of numbers, for convenience in debugging.
+&quot;Debugged&quot; programs should give <code>RANDOM</code> two arguments on the first
+call, which become seeds for a new sequence. Popular choices of new
+seeds are the numbers given by <code>TIME</code> (which see), possibly with bits
+modified (chapter 18). Example (&quot;pick a number from one to ten&quot;):</p>
+<pre><code>&lt;+ 1 &lt;MOD &lt;RANDOM&gt; 10&gt;&gt;$
+4
+</code></pre>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

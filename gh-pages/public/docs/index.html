@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation | pymdl</title>
+  <meta name="description" content="Index of the pymdl documentation: the book, the two era manuals, and what each is for.">
+  <link rel="stylesheet" href="../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../index.html">
+        <img class="brand__icon" src="../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Documentation</span>
+    </nav>
+
+    <!-- Simple full-width page (no left rail, no section viewer) -- used for the docs index. -->
+    <main id="main-content" class="page-main" tabindex="-1">
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="pymdl-documentation">Documentation</h1>
+          <p class="docs-article__summary">Index of the pymdl documentation: the book, the two era manuals, and what each is for.</p>
+        </header>
+        <div class="prose">
+<p>Three books. The first is written around the implementation; the other two are
+the era manuals it reproduces, vendored here as the sources and the final
+authority on what they said.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../book/index.html">The pymdl book</a></td>
+<td>38 chapters and 7 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe -- the PDP-10 emulator, the compilers, the assembler, and how the era is asked.</td>
+</tr>
+<tr>
+<td><a href="../mdl/index.html">The MDL Programming Language</a></td>
+<td>Galley &amp; Pfister, MIT LCS, May 1979. Releases 55 (ITS) and 105 (Tenex). The language manual.</td>
+</tr>
+<tr>
+<td><a href="../mdl-environment/index.html">The MDL Programming Environment</a></td>
+<td>Lebling, MIT LCS, May 1980. The package system, the editor, the debugging tools, the library system, the compiler and the assembler.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="which-to-read">Which to read</h2>
+<p>Read the <strong>book</strong> to use pymdl. It reproduces both manuals rather than
+summarising them, so it is complete on its own, and it says where pymdl
+differs from the era and what running the manuals' own examples discovered --
+<a href="../book/appendix-e-measured/index.html">appendix E</a> collects both.</p>
+<p>Read a <strong>manual</strong> when the question is what the era said, exactly. The book
+marks its corrections visibly (<s>struck text</s> followed by the correction), so
+the manuals are where the uncorrected print is.</p>
+<h2 id="how-these-files-are-checked">How these files are checked</h2>
+<p>Every fenced <code>mdl</code> block in the book is executed against a fresh interpreter by
+<code>tests/test_book_examples.py</code>; a block marked <code>mdl-x</code> is shown but not run. The
+manuals' own worked examples run in <code>tests/test_manual_examples.py</code>. Where a
+manual is silent, MDL 55 itself is asked under a simulator and the answer
+becomes a test.</p>
+<h2 id="the-site">The site</h2>
+<p>These files are the source. The site at
+<a href="https://nyxcraft.github.io/pymdl/">https://nyxcraft.github.io/pymdl/</a> is built from them by
+<a href="../about/index.html"><code>gh-pages/</code></a>; see that README for the layout, how to
+build locally, and how a book is put together.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+</body>
+</html>

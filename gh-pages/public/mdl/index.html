@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The MDL Programming Language | pymdl</title>
+  <meta name="description" content="Galley and Pfister, MIT LCS, May 1979 -- the language manual, releases 55 (ITS) and 105 (Tenex), transcribed in full with its 24 chapters and 9 appendices. The source of record for what MDL is, and the final authority on what it said.">
+  <link rel="stylesheet" href="../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../index.html">
+        <img class="brand__icon" src="../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">The MDL Programming Language</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home is-active" href="index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="the-mdl-programming-language">The MDL Programming Language</h1>
+          <p class="docs-article__summary">Galley and Pfister, MIT LCS, May 1979 -- the language manual, releases 55 (ITS) and 105 (Tenex), transcribed in full with its 24 chapters and 9 appendices. The source of record for what MDL is, and the final authority on what it said.</p>
+          <p class="docs-article__source">The MDL Programming Language</p>
+        </header>
+        <div class="prose">
+<p>S. W. Galley and Greg Pfister</p>
+<h2 id="transcribers-notes">Transcriber's notes</h2>
+<p>This document has been transcribed by <a href="https://marktrapp.com">Mark
+Trapp</a> and <a href="https://github.com/taradinoc">Tara
+McGrew</a> from a <a href="https://apps.dtic.mil/sti/citations/ADA070930">PDF maintained by the
+Defense Technical Information
+Center</a>.  It attempts
+to be as faithful to the original as possible deviating only to adopt
+modern formatting techniques, account for limitations of Markdown and
+the web, and add links where appropriate.</p>
+<p>To this end, the original language has been maintained as much as
+humanly possible.  When we've noticed an error in the original text,
+we've indicated it with <em>[sic]</em>.  If the text requires clarification,
+the notes will be marked clearly like so:</p>
+<p>!!! note &quot;Transcriber's note&quot;
+This is a transcriber's note.</p>
+<p>If you do notice an error in this current version, feel free to
+<a href="https://github.com/taradinoc/mdl-docs/issues">create an issue</a> or
+<a href="https://github.com/taradinoc/mdl-docs/pulls">submit a pull request</a>.</p>
+<h2 id="copyright">Copyright</h2>
+<p>Copyright didn't used to be automatic, as it is in today's world.</p>
+<p>Various factors need to be considered and determining the copyright
+status of a work can be involved: What country or countries was it
+published in?  When was it published?  Was an appropriate copyright
+noticed included (even though they are not required anymore, proper
+copyright notices used to be required and if they were either missing
+or inadequate in some way, it could result in loss of copyright on
+the work involved.) Another factor to consider is if any required
+filings were made with the U.S. Copyright Office, and more.</p>
+<p>Due to the various factors, which have changed over time, <a href="http://copyright.cornell.edu/">Cornell's
+Copyright Information Center</a>
+publishes a guide that can be useful in helping to determine the
+copyright status of a work:
+<a href="http://copyright.cornell.edu/resources/publicdomain.cfm">http://copyright.cornell.edu/resources/publicdomain.cfm</a>.</p>
+<p>For some background of the MDL Programming Language document: Various
+versions of it were published from 1972 to at least 1979.  Some had a
+copyright notice and some did not.  Greg Pfister, the original author
+of the document, says the 1972 version does not.  Also, the 1979
+version that was submitted to the U.S. Government and that is on
+file with the Defense Technical Information Center, and linked to
+above, does not.  In addition, this document was not registered with
+the U.S. Copyright Office at any point.</p>
+<p>However, a copy of the 1979 version from the MIT Library does contain
+a copyright notice.  This shows that it was originally published
+without a copyright notice and that it was added by MIT to other
+copies later.  It seems that at least 7 years had gone by (and
+possibly longer since it is not known when MIT actually stamped their
+copy with a notice about 1979) since the earlier versions do not have
+this.</p>
+<p>The chart provided by Cornell's Copyright Information Center
+indicates that publishing with a copyright notice was required for
+the 1972 version, and with either a notice or subsequent registration
+with the U.S. Copyright Office within 5 years (for the later
+versions) and that loss of copyright would result if this were not
+done.</p>
+<p>In addition, this document is the result of work first produced in
+the performance of a contract to the U.S. Government.  While a work
+prepared by an officer or employee of the federal government as part
+of that person's official duties is free of copyright this does not
+necessarily extend to contractors.</p>
+<p>Indeed, FAR 52.227-14(c)(1)(ii) lets contractors assert copyright
+when it says that &quot;when authorized to assert copyright to the data,
+the Contractor shall affix the applicable copyright notices of 17
+U.S.C. 401 or 402, and an acknowledgment of Government sponsorship
+(including contract number).&quot;</p>
+<p>While the MDL Programming Language document submitted to the U.S.
+Government does include an acknowledgment of Government sponsorship
+(including contract number) it does not contain the required copyight
+notice (assuming that MIT was authorized to assert copyright on the
+data submitted to the government in the first place because FAR does
+say &quot;when authorized to assert copyright.&quot;)</p>
+<p>This also shows that, if MIT wanted to claim a copyright on what they
+sent to the U.S. Government, assuming that their contract permitted
+them to, they needed to include a copyright notice.  This backs up
+the information provided by Cornell's Copyright Information Center
+that a copyright notice was required (again, assuming they were
+authorized to assert copyright in the first place.)</p>
+<p>At the very least this means we can say that the MDL Programming
+Language as submitted to the U.S. Government (and very probably all
+of the other versions that did not contain copyright notices) are
+therefore in the public domain in the United States for failure to
+comply with the required formalities.  This means you're free to
+download, modify and redistribute this document.  People outside of
+the United States must check the copyright laws of their country
+before downloading or redistributing.</p>
+<p>However: Even if it should be found that this document is somehow
+under copyright, the U.S. Government's copy has the <a href="https://www.dodcui.mil/Distribution-Statements/">distribution
+statement
+&quot;A&quot;</a>,
+meaning that it is approved for public release and distribution is
+unlimited.  This classification and the information above is the
+basis under which a good-faith effort to preserve an otherwise-public
+document has been made.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

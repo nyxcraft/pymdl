@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>6. Built-in functions | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">6. Built-in functions</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">6. Built-in functions</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#31-representation">3.1. Representation</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#32-evaluation">3.2. Evaluation</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#33-built-in-functions-type-subr-type-fsubr">3.3. Built-in Functions (TYPE SUBR, TYPE FSUBR)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#34-examples--and-fix-arithmetic">3.4. Examples (+ and FIX; Arithmetic)</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#35-arithmetic-details">3.5. Arithmetic Details</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="6-built-in-functions">6. Built-in functions</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">6. Built-in functions</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 3, reproduced;
+<code>src/pymdl/subrs/</code> (the built-ins, one module per family),
+<code>src/pymdl/subrs/arith.py</code>, <code>src/pymdl/subrs/registry.py</code>,
+<code>src/pymdl/subrs/argcheck.py</code>; Appendix A of this book, which is the
+catalogue.</em></p>
+<h2 id="31-representation">3.1. Representation</h2>
+<p>Up to this point, all the objects we have been concerned with have had no
+internal structure discernible in MDL.  While the characteristics of objects
+with internal structure differ greatly, the way <code>READ</code> and <code>PRINT</code> handle them
+is uniform, to wit:</p>
+<ul>
+<li><code>READ</code>, when applied to the representation of a structured object, builds
+and returns an object of the indicated <code>TYPE</code> with elements formed by
+applying <code>READ</code> to each of their representations in turn.</li>
+<li><code>PRINT</code>, when applied to a structured object, produces a representation of
+the object, with its elements represented as <code>PRINT</code> applied to each of them
+in turn.</li>
+</ul>
+<p>A MDL object which is used to represent the application of a function to its
+arguments is an object of <code>TYPE</code> <code>FORM</code>.  Its printed representation is</p>
+<pre><code>&lt; func arg-1 arg-2 ... arg-N &gt;
+</code></pre>
+<p>where func is an object which designates the function to be applied, and arg-1
+through arg-N are objects which designate the arguments or &quot;actual parameters&quot;
+or &quot;inputs&quot;.  A <code>FORM</code> is just a structured object which is stored and can be
+manipulated like a <code>LIST</code> (its &quot;primitive type&quot; is <code>LIST</code> -- chapter 9).  The
+application of the function to the arguments is done by <code>EVAL</code>.  The usual
+meaning of &quot;function&quot; (uncapitalized) in this document will be anything
+applicable to arguments.</p>
+<pre><code class="language-mdl">&lt;TYPE '&lt;+ 1 2&gt;&gt;            ⇒ FORM
+&lt;TYPEPRIM FORM&gt;            ⇒ LIST
+&lt;LENGTH '&lt;+ 1 2&gt;&gt;          ⇒ 3
+&lt;1 '&lt;+ 1 2&gt;&gt;               ⇒ +
+&lt;REST '&lt;+ 1 2&gt;&gt;            ⇒ (1 2)
+</code></pre>
+<p>The last line is chapter 10's rule arriving early: a <code>REST</code>ed structure whose
+<code>TYPE</code> is not its <code>PRIMTYPE</code> prints <code>CHTYPE</code>d to that <code>PRIMTYPE</code>, so the
+remainder of a <code>FORM</code> prints as a <code>LIST</code>.</p>
+<h2 id="32-evaluation">3.2. Evaluation</h2>
+<p><code>EVAL</code> applied to a <code>FORM</code> acts as if following these directions:</p>
+<p>First, examine the func (first element) of the <code>FORM</code>.  If it is an <code>ATOM</code>,
+look at its &quot;value&quot; (global or local, in that order -- see next chapter).  If
+it is not an <code>ATOM</code>, <code>EVAL</code> it and look at the result of the evaluation.  If
+what you are looking at is not something which can be applied to arguments,
+complain (via the <code>ERROR</code> function).  Otherwise, inspect what you are looking
+at and follow its directions in evaluating or not evaluating the arguments
+(chapters 12 and 33) and then &quot;apply the function&quot; -- that is, <code>EVAL</code> the body
+of the object gotten from func.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  &quot;Global or local, in that order&quot; is the rule the
+manual names the G/LVAL in the next chapter, and it is the <em>opposite</em> of
+<code>VALUE</code>'s order.  It is also the rule that makes chapter 30's dynamic
+loader possible: a <code>FORM</code> whose first element is an <code>ATOM</code> with no value
+at all, on the <code>INITIAL</code> oblist, is what the library system's error
+handler catches.</p>
+</blockquote>
+<h2 id="33-built-in-functions-type-subr-type-fsubr">3.3. Built-in Functions (TYPE SUBR, TYPE FSUBR)</h2>
+<p>The built-in functions of MDL come in two varieties: those which have all
+their arguments <code>EVAL</code>ed before operating on them (<code>TYPE</code> <code>SUBR</code>, for
+&quot;subroutine&quot;, pronounced &quot;subber&quot;) and those which have none of their
+arguments <code>EVAL</code>ed (<code>TYPE</code> <code>FSUBR</code>, historically from Lisp, pronounced
+&quot;effsubber&quot;).  Collectively they will be called <code>F/SUBR</code>s, although that term
+is not meaningful to the interpreter.  See appendix 2 for a listing of all
+<code>F/SUBR</code>s and short descriptions.  The term &quot;Subroutine&quot; will be used herein
+to mean both <code>F/SUBR</code>s and compiled user programs (<code>RSUBR</code>s and
+<code>RSUBR-ENTRY</code>s -- chapter 33).</p>
+<p>Unless otherwise stated, <strong>every</strong> MDL built-in Subroutine is of <code>TYPE</code>
+<strong><code>SUBR</code></strong>.  Also, when it is stated that an argument of a <code>SUBR</code> must be of a
+particular <code>TYPE</code>, note that this means that <code>EVAL</code> of what is there must be
+of the particular <code>TYPE</code>.</p>
+<p>Another convenient abbreviation which will be used is &quot;the <code>SUBR</code> pname&quot; in
+place of &quot;the <code>SUBR</code> which is initially the 'value' of the <code>ATOM</code> of <code>PNAME</code>
+pname&quot;.  &quot;The <code>FSUBR</code> pname&quot; will be used with a similar meaning.</p>
+<pre><code class="language-mdl">&lt;TYPE ,+&gt;                  ⇒ SUBR
+&lt;TYPE ,COND&gt;               ⇒ FSUBR
+&lt;APPLICABLE? ,+&gt;           ⇒ T
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Appendix A of this book is the manual's appendix 2,
+generated from the running interpreter: every built-in with the manual's
+own entry beside it, its kind, the module it lives in and whether its
+arguments are checked.  All 275 of the manual's entries have a built-in
+here, and there are 349 built-ins in all -- the surplus is the era's own
+unlisted machinery (<code>ATOSQ</code>, <code>SQUOTA</code>, <code>PUREQ</code> and their kin, chapter 33)
+plus pymdl's own doors, <code>PYCODE</code> and the <code>PYCOMPILE</code> family (chapter 34),
+each named so it cannot be mistaken for MDL's.</p>
+<p>A <code>SUBR</code> here is a Python function, where the era's was PDP-10 code
+assembled into the interpreter.  That is the substrate, and it shows in
+one place a program can see: what a compiled MDL routine is.  On the era a
+<code>SUBR</code> was not loadable and not a package; an <code>RSUBR</code> -- compiled MDL --
+was a <code>VECTOR</code> you could take the <code>LENGTH</code> of.  pymdl keeps that
+distinction, so a package's compiled entry is an <code>RSUBR</code> and only a
+genuine primitive is a <code>SUBR</code> (chapter 30).</p>
+</blockquote>
+<blockquote>
+<p><strong>Measured, MDL 55.</strong>  &quot;When it is stated that an argument must be of a
+particular <code>TYPE</code>&quot; understates how irregular the checking is, and the
+irregularity is the era's, not a simplification here.  <code>&lt;REST 5&gt;</code> names
+the argument's <em>position</em> while <code>&lt;SUBSTRUC &quot;AB&quot; &quot;X&quot;&gt;</code> does not; <code>BACK</code>
+blames its second argument even when the structure is what you got wrong;
+<code>&lt;EVAL&gt;</code> and <code>&lt;BYTE-SIZE&gt;</code> say <code>WRONG-NUMBER-OF-ARGUMENTS</code> where
+everything else says <code>TOO-FEW-ARGUMENTS-SUPPLIED</code>; <code>&lt;INSERT 5 &lt;ROOT&gt;&gt;</code> is
+<code>FIRST-ARG-WRONG-TYPE</code> while <code>&lt;LOOKUP 5 &lt;ROOT&gt;&gt;</code> is a plain
+<code>ARG-WRONG-TYPE</code>.  pymdl's table of checks was not derived from the
+manual: every entry was measured by running the form through both MDL 55
+and pymdl and diffing the error banners, 720 forms over five generated
+batteries (chapter 37).  Appendix A's last column says which built-ins
+that table covers.</p>
+</blockquote>
+<h2 id="34-examples--and-fix-arithmetic">3.4. Examples (+ and FIX; Arithmetic)</h2>
+<pre><code class="language-mdl">&lt;+ 2 4 6&gt;                  ⇒ 12
+</code></pre>
+<p>The <code>SUBR</code> <code>+</code> adds numbers.  Most of the usual arithmetic functions are MDL
+<code>SUBR</code>s: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>MIN</code>, <code>MAX</code>, <code>MOD</code>, <code>SIN</code>, <code>COS</code>, <code>ATAN</code>,
+<code>SQRT</code>, <code>LOG</code>, <code>EXP</code>, <code>ABS</code>.  (See appendix 2 for short descriptions of
+these.)  All except <code>MOD</code>, which wants <code>FIX</code>es, are indifferent as to whether
+their arguments are <code>FLOAT</code> or <code>FIX</code> or a mixture.  In the last case they
+exhibit &quot;contagious <code>FLOAT</code>ing&quot;: one argument of <code>TYPE</code> <code>FLOAT</code> forces the
+result to be of <code>TYPE</code> <code>FLOAT</code>.</p>
+<pre><code class="language-mdl">&lt;FIX 1.0&gt;                  ⇒ 1
+&lt;FLOAT 1&gt;                  ⇒ 1.0
+</code></pre>
+<p>The <code>SUBR</code> <code>FIX</code> explicitly returns a <code>FIX</code>ed-point number corresponding to a
+<code>FLOAT</code>ing-point number.  <code>FLOAT</code> does the opposite.</p>
+<pre><code class="language-mdl">&lt;+ 5 &lt;* 2 3&gt;&gt;                  ⇒ 11
+&lt;SQRT &lt;+ &lt;* 3 3&gt; &lt;* 4 4&gt;&gt;&gt;     ⇒ 5.0
+&lt;- 5 3 2&gt;                      ⇒ 0
+&lt;- 5&gt;                          ⇒ -5
+&lt;MIN 1 2.0&gt;                    ⇒ 1.0
+&lt;/ 11 7 2.0&gt;                   ⇒ 0.5
+</code></pre>
+<p>Note this last result: the division of two <code>FIX</code>es gives a <code>FIX</code> with
+truncation, not rounding, of the remainder; the intermediate result remains a
+<code>FIX</code> until a <code>FLOAT</code> argument is encountered.</p>
+<h2 id="35-arithmetic-details">3.5. Arithmetic Details</h2>
+<p><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>MIN</code>, and <code>MAX</code> all take any number of arguments, doing
+the operation with the first argument and the second, then with that result
+and the third argument, etc.  If called with no arguments, each returns the
+identity for its operation (<code>0</code>, <code>0</code>, <code>1</code>, <code>1</code>, the greatest <code>FLOAT</code>, and the
+least <code>FLOAT</code>, respectively); if called with one argument, each acts as if the
+identity and the argument had been supplied.  They all will cause an overflow
+or underflow error if any result, intermediate or final, is too large or too
+small for the machine's capacity.  (That error can be disabled if necessary --
+section 19.9.)</p>
+<pre><code class="language-mdl">&lt;+&gt;                        ⇒ 0
+&lt;-&gt;                        ⇒ 0
+&lt;*&gt;                        ⇒ 1
+&lt;/&gt;                        ⇒ 1
+&lt;MIN&gt;                      ⇒ 1.7014118E+38
+&lt;MAX&gt;                      ⇒ -1.7014118E+38
+&lt;MOD 17 5&gt;                 ⇒ 2
+&lt;ABS -3&gt;                   ⇒ 3
+</code></pre>
+<p><code>MIN</code> and <code>MAX</code> with no arguments really do answer the identities the manual
+gives, which is to say the <em>wrong way round</em> from what their names suggest:
+the identity for &quot;smallest so far&quot; is the largest <code>FLOAT</code> there is.  Those two
+values are the PDP-10 single-precision limits of 5.2.2, and pymdl answers them
+though its <code>FLOAT</code>s reach further.</p>
+<blockquote>
+<p><strong>Measured, MDL 55.</strong>  Overflow is on by default and is a real error, so
+<code>&lt;* 34359738367 2&gt;</code> signals rather than wrapping; <code>&lt;OVERFLOW &lt;&gt;&gt;</code> turns it
+off (chapter 19).  Chapter 21 has the arithmetic that is <em>supposed</em> to
+wrap -- the machine word -- and the octal literal that reaches the
+smallest <code>FIX</code>, which chapter 5 showed cannot be typed in decimal.</p>
+</blockquote>
+<p>One arithmetic function that always requires some discussion is the
+pseudo-random-number generator.  MDL's is named <code>RANDOM</code>, and it always
+returns a <code>FIX</code>, uniformly distributed over the whole range of <code>FIX</code>es.  If
+<code>RANDOM</code> is never called with arguments, it always returns the exact same
+sequence of numbers, for convenience in debugging.  &quot;Debugged&quot; programs should
+give <code>RANDOM</code> two arguments on the first call, which become seeds for a new
+sequence.  Popular choices of new seeds are the numbers given by <code>TIME</code> (which
+see), possibly with bits modified (chapter 21).  Example (&quot;pick a number from
+one to ten&quot;):</p>
+<pre><code class="language-mdl">&lt;+ 1 &lt;MOD &lt;RANDOM&gt; 10&gt;&gt;    ⇒ 5
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>RANDOM</code> here is MDL's own generator, not Python's: the
+two-word shift-and-exclusive-or of the interpreter's <code>arith.mbd092</code>,
+ported instruction for instruction, so a fresh interpreter walks the same
+default sequence the manual promises and <code>&lt;RANDOM seed1 seed2&gt;</code> sets the
+two words.  The example answers <code>5</code> rather than the manual's <code>4</code> because
+the answer depends on how far into the sequence you are, and the book's
+examples each start from a fresh interpreter.  <code>--random=SEED</code> on the
+command line (chapter 2) seeds it before anything runs, which is how a
+program that consults <code>RANDOM</code> is made reproducible from outside.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

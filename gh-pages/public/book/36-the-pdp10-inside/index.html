@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>36. The PDP-10 inside | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">36. The PDP-10 inside</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">36. The PDP-10 inside</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#361-the-machine">36.1 The machine</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#362-the-address-space-and-the-interpreter">36.2 The address space and the interpreter</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#363-the-calling-convention">36.3 The calling convention</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#364-the-boundary">36.4 The boundary</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#365-the-operating-system-underneath">36.5 The operating system underneath</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#366-the-files">36.6 The files</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#367-switching-it-off">36.7 Switching it off</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#368-the-debugger">36.8 The debugger</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="36-the-pdp-10-inside">36. The PDP-10 inside</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">36. The PDP-10 inside</p>
+        </header>
+        <div class="prose">
+<p><em>Source: <code>src/pymdl/pdp10.py</code> (the processor and the interpreter services),
+<code>src/pymdl/pdp10_word.py</code> (the word), <code>src/pymdl/pdp10_its.py</code> (the
+operating system underneath), <code>src/pymdl/its36.py</code> (the 36-bit file
+format), <code>src/pymdl/ddt.py</code>; <code>tests/test_pdp10.py</code>, <code>tests/test_its_call.py</code>,
+<code>tests/test_its36_decode.py</code>, <code>tests/test_type_codes_era.py</code>,
+<code>tests/pdp10census.py</code>; <code>tools/emubench.py</code>, <code>tools/apsim_difftest.py</code>,
+<code>tools/kl10_difftest.py</code>.  No era manual describes this chapter's subject,
+because on the era it was the machine.</em></p>
+<p>MDL's compiled code is PDP-10 machine code (chapter 33), and the era's
+binaries -- the compiler's own modules, the library's, the debugger's --
+survive as that and nothing else.  pymdl runs them rather than reimplementing
+them: it carries a PDP-10 emulator, in process, whose memory is a view of
+pymdl's own heap and whose &quot;interpreter&quot; is pymdl itself.  A compiled
+<code>RSUBR</code> is applied by loading its code vector into that machine and jumping
+to it; when the code calls back into the interpreter, the call lands in
+Python.  This chapter is what that machine is, how MDL objects cross into it
+and back, what operating system it thinks it is running under, and how it is
+switched off.</p>
+<p>The emulator exists for fidelity, not speed.  Every emulated instruction is a
+Python step, so era-compiled code runs slower here than pymdl interpreting
+the same <code>FUNCTION</code>; what it buys is that MIT's compiler runs on its own
+compiled output (34.7.3's raw configuration), that the era's hand-written
+assembly runs as written, and that every claim about a compiled program can
+be checked against the words rather than argued.</p>
+<h2 id="361-the-machine">36.1 The machine</h2>
+<p>The model is a PDP-10 as MDL used it: 36-bit words, sixteen accumulators
+(addresses 0 to 15 read the accumulators, as on the real machine), 18-bit
+effective addresses with indexing and indirection, no paging and no priority
+interrupt system.  The instruction families MDL code uses are implemented
+whole: the full-word and half-word moves, the sixty-four booleans, the
+sixty-four tests, fixed and floating arithmetic, shifts, skips and jumps, the
+stack and byte instructions.  Dispatch is a table of thirty-five family
+handlers claiming 309 of the 512 opcodes, disjoint, each a method you can
+find by its octal opcode the way a PDP-10 reference is indexed.  Anything
+else raises <code>UnimplementedInstruction</code> with the opcode and the PC, which is
+the signal to grow the set, and has been: the <code>UNWIND</code> protocol's
+<code>IUNWIN</code>, <code>POPUNW</code> and <code>UNWIN2</code> arrived when the era compiler's output for
+<code>UNWIND</code> could not run (34.5.4).</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Two claims about the dispatch's speed were made
+and both were wrong.  The table replaced a 317-line chain of 83
+comparisons; the chain was said to cost &quot;about 40 tests per instruction&quot;
+(it was frequency-ordered, so it never did) and the table was then
+reported 25% slower (from two samples).  Measured properly, interleaved
+A/B over the era compiles, sixteen runs each: median +0.2%, permutation
+p = 0.43, nothing.  Across those compiles the emulator executes 1,860,240
+instructions and dispatch plus every handler is 5.8% of the total, so no
+dispatch change could move the total more than about 1.5% either way.
+The lesson kept in the docstring: measure before believing either claim.</p>
+</blockquote>
+<blockquote>
+<p><strong>Measured, 2026-08-29</strong> (<code>tools/emubench.py</code>).  A callback-free
+instruction loop runs at 0.62 microseconds per emulated instruction,
+about 1.6 million a second.  A raw era-compiler build executes 972,593
+instructions, so the whole emulator is about 0.6 seconds of a ten-second
+build -- 6%, not the half that a profile suggests.  The profile misleads
+because <code>step</code> is re-entrant: emulated code calls back into MDL, which
+re-enters the machine, and cumulative time charges every callback's
+interpreter work to the emulator.  An infinitely fast emulator would win
+6%, which is why the emulator is not where pymdl optimises.</p>
+</blockquote>
+<p><strong>Which PDP-10.</strong>  The default is a KL10, the machine the era compiler's
+output was built for, and the default is load-bearing: the models differ in
+<code>POP</code> into its own pointer, in the long-form floating arithmetic (software
+format on the KA10, register-level on the KL10), in an alignment guard at
+long range that splits KS10 from KL10.  A KA10 model exists (<code>cpu_ka</code>), with
+its own flags differential.  Floating point began as a port of apsim's
+implementation and is now, for the whole 140-177 set, a register-level port
+of the KL10 algorithms out of SIMH's <code>kx10_cpu.c</code>, validated at zero
+divergence against a local <code>pdp10-kl</code> build over every form.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The oracles for floating point changed twice,
+because &quot;checked against apsim&quot; and &quot;checked against SIMH&quot; mean different
+things per opcode and per processor.  The long forms <code>FADL</code>, <code>FSBL</code>,
+<code>FMPL</code>, <code>FDVL</code> were said to trap on a KL10 -- apsim's comment, inherited
+-- and a <code>pdp10-kl</code> build executes them; they are KS10 MUUOs.  Floating
+divide followed apsim's exact guard-bit arithmetic until reading the KL10
+algorithm showed the machine develops a 29-bit quotient and rounds it
+through a specific shift sequence, so the hardware is inexact and exact
+division was unfaithful: pymdl now sides with SIMH against apsim in the
+two cases in five where they differ by one unit in the last place.  The
+rate was first recorded as &quot;one in a hundred&quot; from a sweep that drew each
+divide two or three times per run; a rarely drawn instruction reads as a
+rarely failing one.  <code>tools/apsim_difftest.py</code> drives apsim's single-step
+mode and pymdl's <code>Machine</code> on the same generated operands;
+<code>tools/kl10_difftest.py</code> drives a <code>pdp10-kl</code> build through its console
+for values and KLH10 for the flags word, which found the sticky carries,
+the nine-bit shift count, the <code>PUSH</code> order and the <code>MOVN</code> family's
+missing flags.  The first version of the apsim harness compared the
+program counter alone -- a key-normalising bug -- and reported &quot;354
+opcodes swept, 0 differing&quot;; it now refuses to run unless at least
+seventeen fields compare.</p>
+</blockquote>
+<h2 id="362-the-address-space-and-the-interpreter">36.2 The address space and the interpreter</h2>
+<p>The address space is virtual over pymdl.  User space -- code, the stacks,
+argument blocks, rendered data -- lies below the interpreter.  The heap grows
+down from the top of that region and the code region grows up, so the two
+share one span and collide only when the machine is genuinely full (a fixed
+split could not serve both the raw build, which loads some 83,000 words of
+<code>FBIN</code> code, and a data-heavy compile).  Addresses in interpreter space are
+the release's own: the symbol addresses of <code>MUDSAV;SQUOZE TAB55</code>, the same
+table <code>SQUOTA</code> answers from and the assembler resolves against (35, 7.1.5).
+Jumping or <code>PUSHJ</code>ing to one of those addresses traps into a Python
+<em>service</em> operating on pymdl's real objects.  <code>JRST 703120</code> is <code>FINIS</code>
+because the table says so, and <code>FINIS</code> pops the frame and hands the result
+in <code>A</code> and <code>B</code> back to the interpreter; <code>MPOPJ</code> undoes the <code>SUBM M,(P)</code>
+return convention of a <code>GLUE</code>able internal entry; the frame services
+(<code>CFRAME</code>, <code>CARGS</code>, <code>CFUNCT</code>) answer what the era's interpreter answered
+about the running frame.  There are some ninety of them, methods of one
+<code>_Services</code> object (they were eighty-two closures nested in a 1,683-line
+function once, invisible to a search for <code>def</code>).</p>
+<pre><code class="language-mdl">&lt;SQUOTA &lt;SQUOZE &quot;FINIS&quot;&gt;&gt;   ⇒ 230992
+&lt;SETG ADD1 &lt;RSUBR [#CODE ![17199005697 24847056897 17859346433 23085680208!] ADD1 #DECL (&quot;VALUE&quot; FIX FIX)]&gt;&gt;
+&lt;TYPE ,ADD1&gt;                ⇒ RSUBR
+&lt;ADD1 41&gt;                   ⇒ 42
+</code></pre>
+<p>Those four words are the hand-built <code>RSUBR</code> of <code>tests/test_pdp10.py</code> -- <code>MOVE B,1(AB)</code>, <code>ADDI B,1</code>, <code>MOVSI A,1</code> (the type code of <code>FIX</code>, 35's 7.1.7),
+<code>JRST 703120</code> -- and 230992 is 703120 octal.  A <code>CODE</code> prints and reads in
+decimal (33.11).</p>
+<p><strong>Calls out of compiled code.</strong>  A compiled call to an interpreter <code>SUBR</code> is
+an <code>MCALL</code> UUO naming the routine by its assembly label, and the label is not
+always the MDL name: the interpreter's MIDAS sources declare <code>MFUNCTION MRETUR,SUBR,[RETURN]</code> and <code>MFUNCTION GASCII,SUBR,ASCII</code>, so the symbol table
+knows <code>MRETUR</code> and <code>GASCII</code> where MDL knows <code>RETURN</code> and <code>ASCII</code>, and 108 of
+the built-ins are like that.  The bridge maps the labels the era compiler
+emits to pymdl's built-ins (<code>UNASSI</code> to <code>UNASSIGN</code>, <code>EVECTO</code> to <code>VECTOR</code>,
+<code>FREAD</code> to <code>READ</code> and so on) and the call runs the Python <code>SUBR</code> with the
+arguments unmarshalled from the stack.  Code built against a <em>different</em>
+interpreter image calls entries at that image's absolute addresses; a host
+may register them.</p>
+<blockquote>
+<p><strong>Measured, 2026-08-29.</strong>  July 1977's Zork <code>TELL</code>, assembled against MDL
+54, jumps to <code>FINIS</code> at 703036 and <code>MPOPJ</code> at 760454 and <code>MCALL</code>s
+<code>PSTRNG</code> at 757151, where release 55's table places the same entries at
+703120, 763432 and 762000.  <code>register_era_symbols</code> with the 54 addresses
+makes that <code>RSUBR</code> run: the <code>MCALL</code> reaches pymdl's <code>PRINTSTRING</code> and the
+<code>MPOPJ</code> returns (<code>tests/test_pdp10.py</code>).</p>
+</blockquote>
+<h2 id="363-the-calling-convention">36.3 The calling convention</h2>
+<p>The convention is the assembler's own output (35's 7.1.9), and the emulator
+keeps it exactly:</p>
+<table>
+<thead>
+<tr>
+<th>register</th>
+<th>holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AB</code></td>
+<td>the argument block: two words per argument, a type word <code>[type,,extra]</code> and a value word</td>
+</tr>
+<tr>
+<td><code>TP</code></td>
+<td>the value stack</td>
+</tr>
+<tr>
+<td><code>TB</code></td>
+<td>the frame pointer (one word above the frame's last word)</td>
+</tr>
+<tr>
+<td><code>M</code></td>
+<td>the code base; label references are <code>M</code>-indexed, which is what lets code move</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td>the reference vector (33.2)</td>
+</tr>
+<tr>
+<td><code>P</code></td>
+<td>the machine stack</td>
+</tr>
+<tr>
+<td><code>A</code>, <code>B</code></td>
+<td>the result's type word and value word, through <code>FINIS</code></td>
+</tr>
+<tr>
+<td><code>FRM</code></td>
+<td>the compiled <code>FRAME</code> register the <code>FMPOPJ</code> family unwinds</td>
+</tr>
+</tbody>
+</table>
+<p>The frame layout on <code>TB</code> is the interpreter's -- seven words, <code>FSAV</code>,
+<code>OTBSAV</code>, <code>ABSAV</code>, <code>SPSAV</code>, <code>PSAV</code>, <code>TPSAV</code>, <code>PCSAV</code> at offsets -7 to -1 --
+and <code>OTBSAV</code> = -6 is confirmed for this release by the symbol table itself,
+which exports it, because compiled code bakes it in (<code>newrep</code>'s <code>MOVE TB,OTBSAV(TB)</code> resolves through <code>SQUOTA</code>).  One value is marked as <em>not</em>
+measured: <code>TCBLK</code>, the type code <code>BFRAME</code> writes into a funny frame's <code>FSAV</code>,
+appears in no source or export at hand and nothing in a compiled run reads it
+back, so the emulator holds a placeholder for the frame's shape and says so.</p>
+<p>Type words carry the codes of 35's 7.1.7, pinned to MDL 55's answers for
+every built-in (<code>tests/test_type_codes_era.py</code>).  The one that went wrong is
+instructive: <code>UNBOUND</code> was missing from the code table, so it drew a fresh
+code past <code>NUMPRI</code>, and every <code>&quot;OPTIONAL&quot;</code> argument without a default --
+whose unsupplied slot is the <code>UNBOUND</code> type word -- compiled to <code>PUSH TP,7(R)</code> where MDL 55 emits <code>PUSH TP,-77771</code>: same word count, one word
+different, correct answer, invisible to every size check until the oracle
+(34.8) compared words.</p>
+<p><strong>Re-entrancy.</strong>  A compiled routine calls the interpreter, which may apply
+another compiled routine, which pushes its frame on the <em>same</em> stacks, as an
+era <code>MCALL</code> did.  Each interpreter has one persistent <code>Machine</code>, built
+lazily, and <code>execute_rsubr</code> re-enters it per call with the register file, the
+running <code>RSUBR</code>'s identity and the bottom-frame marker saved and restored
+around each entry.  Under pymdl's resumable-frame machinery (chapter 24) the
+machine's state is opaque, and a <code>SAVE</code> beneath it falls back honestly.</p>
+<h2 id="364-the-boundary">36.4 The boundary</h2>
+<p>MDL objects have to become words for the code to touch them, and words have
+to become objects again.  The persistent machine changed how: the per-call
+model before it re-rendered every reachable object into a fresh heap on each
+call, so identity, mutation and cross-call state survived only as well as the
+reflection covered them, and nine engine bugs fell in that seam.  Now an
+object marshals <em>once</em> and its machine words are its long-term
+representation, with a handle map from word address back to object.  On each
+outermost entry the words of registered vectors and uvectors and the
+<code>GLOTOP</code> cells (the global-value slots compiled <code>SETG</code>s write) are refreshed
+from interpreter state, skipping any structure whose store generation has
+not moved; on each outermost exit the run's journal of core writes is walked
+and only the owners actually touched are reflected back -- a compiled <code>SETG</code>
+through a <code>GLOTOP</code> cell, a vector element, a uvector element resolved through
+the handle map and the element type rather than blindly as a <code>FIX</code>.
+<code>PYMDL_FULL_BOUNDARY</code> restores the full sweeps for differential debugging.</p>
+<p>One limit is documented rather than hidden.  <code>LIST</code> cells are rendered
+read-only, once: an interpreter-side <code>PUT</code> into a list is invisible to
+compiled code still running in the same machine entry, which the constant
+folder's compiled <code>PASS:1</code> and <code>PASS:2</code> hit.  Vectors and uvectors are
+refreshed because their element words are addressable; coherent lists would
+need a dirty set with mutation hooks on the objects, which is the standing
+next step and has not been needed.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The generic compiled loop over a structure of
+unknown type (<code>MAPF ,STRING</code> over anything, oracle case MQ6) writes its
+saved type word straight back over the pair's type word after each
+element and re-enters the type dispatch on it.  The boundary once stored
+the bare count in that word; a zero left half reads as <code>LIST</code> to the
+dispatch, and the walk fell apart after one character.  The whole type
+word, count in the right half, is what the era stored, and what the
+emulator stores now.</p>
+</blockquote>
+<h2 id="365-the-operating-system-underneath">36.5 The operating system underneath</h2>
+<p>A machine is not a system.  MDL's compiled code, and MDL itself, reach ITS
+through the <code>.CALL</code> UUO (opcode 043), and the emulator dispatches that one
+trap to a separate module, <code>pdp10_its.py</code>, which is the whole boundary
+between the processor and the system it runs under.  The layer serves the
+calls the era code pymdl runs actually makes -- <code>OPEN</code>, <code>CLOSE</code>, <code>IOT</code>,
+<code>SIOT</code>, <code>ACCESS</code>, <code>FILLEN</code>, <code>RFNAME</code>, <code>RQDATE</code>, <code>RFDATE</code>, <code>CORBLK</code>, the
+terminal calls <code>TTYGET</code> and <code>TTYSET</code>, and their kin -- against pymdl's
+channels and file root (chapter 2), and for a call it does not implement it
+<em>stops with the call named</em>: an invented answer would be worse than a stop
+that says what is missing.  A <code>.CALL</code> argument word is an effective-address
+specification unless its <code>CIMM</code> flag says the right half is the value, and
+both shapes are live in the corpus (<code>tests/test_its_call.py</code>).  The Tenex
+door is present too: <code>JSYS</code> (opcode 104) is to a TOPS-20 program what
+<code>.CALL</code> is to an ITS one, and it has the same shape, a hook a host installs
+and a named fault when none has.  pymdl is the superset of both systems
+(chapter 3); the engine supplies the instruction and a Tenex-side host would
+supply the monitor.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  MDL's own <code>mudsys</code> makes 23 distinct <code>.CALL</code>s
+(through a <code>DOTCAL</code> macro, so a search for the literal finds almost
+nothing).  Surveyed against apsim, the other ITS simulation these
+projects run era code on: thirteen both implement, six apsim alone, four
+neither.  Where both implement one and differ, the difference matters
+more than the coverage.  apsim's <code>TTYGET</code> writes zeros to every output
+word and pymdl returns the stored terminal status, including &quot;this is a
+console&quot;; apsim's <code>TTYSET</code> advances the PC and discards the request,
+pymdl stores it, and MDL's <code>readch</code> reads then sets, so its request
+survives here and is dropped there.  Those zeros from <code>TTYGET</code> were an
+invented answer that happened to describe a specific terminal, and they
+looked authoritative enough to carry three sessions of reasoning about a
+case-folding difference that turned out to live in apsim's own terminal
+input.  A stub is a fact about the simulator, not the machine.</p>
+</blockquote>
+<h2 id="366-the-files">36.6 The files</h2>
+<p>Every era binary pymdl reads -- <code>NBIN</code>, <code>FBIN</code>, the library databases,
+<code>SAV FILE</code> -- came off DUMP tapes through Alan Bawden's <code>itstar</code>, which
+stores each 36-bit word in 8-bit bytes: five 7-bit ASCII bytes when the word
+is text, so PDP-10 ASCII reads directly, and otherwise a five-byte escape
+whose lead byte carries the top four bits.  <code>its36.py</code> decodes and encodes
+that format, transcribed from the note in <code>itstar</code>'s <code>pack.c</code>, and the
+decoder is held against the reference implementation on random encodings
+(<code>tests/test_its36_decode.py</code>).  It is the reader under 33.11 and 33.12 and
+the writer under <code>FILE-ASSEMBLE</code>'s <code>NBIN</code>.</p>
+<h2 id="367-switching-it-off">36.7 Switching it off</h2>
+<p><code>PYMDL_NO_PDP10=1</code> disables the emulator.  Every door into it -- applying an
+<code>RSUBR</code> whose code slot is machine <code>CODE</code>, executing a pure-code entry,
+building a machine, an ITS call -- refuses with <code>NoEmulator</code> and names the
+door, so what then fails is exactly what needs the machine and nothing else.
+The assembler still assembles (chapter 35); the library still loads, because
+the library's compiled <code>RSUBR</code>s have Python peers at the apply boundary
+(33.14); MIT's compiler still builds, from source, and still compiles all
+fourteen of its gate samples (34.7.3), because every piece of machine code
+in its tree has a peer held against the era words.  Only the running of a
+compiled <code>RSUBR</code> with no peer is lost.</p>
+<p><code>tests/pdp10census.py</code> is a pytest plugin that records, per test, which of
+the doors it went through, so &quot;does this test need the machine&quot; is a
+measurement.  Appendix D has the knobs: <code>PYMDL_NO_PDP10</code>,
+<code>PYMDL_FULL_BOUNDARY</code>, <code>PYMDL_PDP10_DATA</code> for the archive directories a
+program's <code>FLOAD</code> of an era helper binary may need to search.</p>
+<h2 id="368-the-debugger">36.8 The debugger</h2>
+<p>Above the machine sits a small DDT, <code>ddt.py</code>, because on ITS MDL ran as an
+inferior of DDT and the <code>RDB</code> package of chapter 35 (7.2) talks to its
+superior.  It owns the symbol table the <code>RSUBR</code>s are frozen into and the
+breakpoint set the machine consults at each step, seeded from the release's
+own full symbol table (<code>mdl/mudsav/ddt.syms55</code>), and it serves the stop: an
+examine, deposit, step and proceed loop over the live core, with addresses
+rendered symbolically.  A deposit at a stop patches the running code, which
+is the reason <code>RDB</code> existed.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

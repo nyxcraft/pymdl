@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 8. Truth | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 8. Truth</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link" href="../04-values-of-atoms/index.html">Chapter 4. Values of Atoms</a></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 8. Truth</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#81-truth-values-1">8.1. Truth Values [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#82-predicates-1">8.2. Predicates [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#821-arithmetic-1">8.2.1. Arithmetic [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#822-equality-and-membership-1">8.2.2. Equality and Membership [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#823-boolean-operators-1">8.2.3. Boolean Operators [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#824-object-properties-1">8.2.4. Object Properties [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#83-cond-1">8.3. COND [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#831-examples">8.3.1. Examples</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#84-shortcuts-with-conditionals">8.4. Shortcuts with Conditionals</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#841-and-and-or-as-short-conds">8.4.1. AND and OR as Short CONDs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#842-embedded-unconditionals">8.4.2. Embedded Unconditionals</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-8-truth">Chapter 8. Truth</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 8. Truth</p>
+        </header>
+        <div class="prose">
+<h2 id="81-truth-values-1">8.1. Truth Values [1]</h2>
+<p>MDL represents &quot;false&quot; with an object of a particular <code>TYPE</code>: <code>TYPE</code>
+<code>FALSE</code> (unsurprisingly). <code>TYPE</code> <code>FALSE</code> is structured: its <code>PRIMTYPE</code>
+is <code>LIST</code>. Thus, you can give reasons or excuses by making them
+elements of a <code>FALSE</code>. (Again, <code>EVAL</code>ing a <code>FALSE</code> neither copies it
+nor <code>EVAL</code>s its elements, so it is not necessary to <code>QUOTE</code> a <code>FALSE</code>
+appearing in a program.) Objects of <code>TYPE</code> <code>FALSE</code> are represented in
+&quot;# notation&quot;:</p>
+<pre><code>#FALSE list-of-its-elements
+</code></pre>
+<p>The empty <code>FORM</code> evaluates to the empty <code>FALSE</code>:</p>
+<pre><code>&lt;&gt;$
+#FALSE ()
+</code></pre>
+<p>Anything which is not <code>FALSE</code>, is, reasonably enough, true. In this
+document the &quot;data type&quot; <em>false-or-any</em> in metasyntactic variables
+means that the only significant attribute of the object in that
+context is whether its <code>TYPE</code> is <code>FALSE</code> or not.</p>
+<h2 id="82-predicates-1">8.2. Predicates [1]</h2>
+<p>There are numerous MDL F/SUBRs which can return a <code>FALSE</code> or a true.
+See appendix 2 to find them all. Most return either <code>#FALSE ()</code> or the
+<code>ATOM</code> with <code>PNAME</code> <code>T</code>. (The latter is for historical reasons, namely
+Lisp (Moon, 1974).) Some predicates which are meaningful now are
+described next.</p>
+<h3 id="821-arithmetic-1">8.2.1. Arithmetic [1]</h3>
+<pre><code>&lt;0? fix-or-float&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if its argument is identically equal to <code>0</code> or
+<code>0.0</code>.</p>
+<pre><code>&lt;1? fix-or-float&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if its argument is identically equal to <code>1</code> or
+<code>1.0</code>.</p>
+<pre><code>&lt;G? n:fix-or-float m:fix-or-float&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>n</em> is algebraically greater than <em>m</em>. <code>L=?</code>
+is the Boolean complement of <code>G?</code>; that is, it is <code>T</code> only if <em>n</em> is
+not algebraically greater than <em>m</em>.</p>
+<pre><code>&lt;L? n:fix-or-float m:fix-or-float&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>n</em> is algebraically less than <em>m</em>. <code>G=?</code> is
+the Boolean complement of <code>L?</code>.</p>
+<h3 id="822-equality-and-membership-1">8.2.2. Equality and Membership [1]</h3>
+<pre><code>&lt;==? e1:any e2:any&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>e1</em> is the <strong>same object</strong> as <em>e2</em> (appendix
+1). Two objects that look the same when <code>PRINT</code>ed may not be <code>==?</code>.
+Two <code>FIX</code>es of the same &quot;value&quot; are &quot;the same object&quot;; so are two
+<code>FLOAT</code>s of <strong>exactly</strong> the same &quot;value&quot;. Empty objects of <code>PRIMTYPE</code>
+<code>LIST</code> (and no other structured <code>PRIMTYPE</code>) are <code>==?</code> if their <code>TYPE</code>s
+are the same. Example:</p>
+<pre><code>&lt;==? &lt;SET X &quot;RANDOM STRING&quot;&gt; &lt;TOP &lt;REST .X 6&gt;&gt;&gt;$
+T
+&lt;==? .X &quot;RANDOM STRING&quot;&gt;$
+#FALSE ()
+</code></pre>
+<p><code>N==?</code> is the Boolean complement of <code>==?</code>.</p>
+<pre><code>&lt;=? e1:any e2:any&gt;
+</code></pre>
+<p>evaluates to <code>T</code> if <em>e1</em> and <em>e2</em> have the same <code>TYPE</code> and are
+structurally equal -- that is, they &quot;look the same&quot;, their printed
+representations are the same. <code>=?</code> is much slower than <code>==?</code>. <code>=?</code>
+should be used only when its characteristics are necessary: they are
+not in any comparisons of unstructured objects. <code>==?</code> and <code>=?</code> always
+return the same value for <code>FIX</code>es, <code>FLOAT</code>s, <code>ATOM</code>s, etc.
+(Mnemonically, <code>==?</code> tests for &quot;more equality&quot; than <code>=?</code>; in fact, it
+tests for actual physical identity.)</p>
+<p>Example, illustrating non-copying of a <code>SEGMENT</code> in Direct
+Representation of a <code>LIST</code>:</p>
+<pre><code>&lt;SET A '(1 2 3)&gt;$
+(1 2 3)
+&lt;==? .A (!.A)&gt;$
+T
+&lt;==? .A &lt;SET B &lt;LIST !.A&gt;&gt;&gt;$
+#FALSE ()
+&lt;=? .A .B&gt;$
+T
+</code></pre>
+<p><code>N=?</code> is the Boolean complement of <code>=?</code>.</p>
+<pre><code>&lt;MEMBER object:any structured&gt;
+</code></pre>
+<p>runs down <em>structured</em> from first to last element, comparing each
+element of <em>structured</em> with <em>object</em>. If it finds an element of
+<em>structured</em> which is <code>=?</code> to <em>object</em>, it returns
+<code>&lt;REST structured i&gt;</code> (which is of <code>TYPE</code> <code>&lt;PRIMTYPE structured&gt;</code>),
+where the (<em>i</em>+1)th element of <em>structured</em> is <code>=?</code> to <em>object</em>. That
+is, the first element of what it returns is the <strong>first</strong> element of
+<em>structured</em> that is <code>=?</code> to <em>object</em>.</p>
+<p>If no element of <em>structured</em> is <code>=?</code> to <em>object</em>, <code>MEMBER</code> returns
+<code>#FALSE ()</code>.</p>
+<p>The search is more efficient if <em>structured</em> is of <code>PRIMTYPE</code> <code>VECTOR</code>
+(or <code>UVECTOR</code>, if possible) than if it is of <code>PRIMTYPE</code> <code>LIST</code>. As
+usual, if <em>structured</em> is constant, it should be <code>QUOTE</code>d.</p>
+<p>If <em>object</em> and <em>structured</em> are of <code>PRIMTYPE</code> <code>STRING</code> [or <code>BYTES</code>],
+<code>MEMBER</code> does a substring search. Example:</p>
+<pre><code>&lt;MEMBER &quot;PART&quot; &quot;SUM OF PARTS&quot;&gt;$
+&quot;PARTS&quot;
+</code></pre>
+<p><code>&lt;MEMQ object:any structured&gt;</code> (&quot;member quick&quot;) is exactly the same as
+<code>MEMBER</code>, except that the comparison test is <code>==?</code>.</p>
+<pre><code>&lt;STRCOMP s1 s2&gt;
+</code></pre>
+<p>(&quot;string comparison&quot;) can be given either two <code>STRING</code>s or two <code>ATOM</code>s
+as arguments. In the latter case the <code>PNAME</code>s are used. It actually
+isn't a predicate, since it can return three possible values: <code>0</code> if
+<em>s1</em> is <code>=?</code> to <em>s2</em>; <code>1</code> if <em>s1</em> sorts alphabetically after <em>s2</em>; and
+<code>-1</code> if <em>s1</em> sorts alphabetically before <em>s2</em>. &quot;Alphabetically&quot; means,
+in this case, according to the numeric order of ASCII, with the
+standard alphabetizing rules.</p>
+<p>[A predicate suitable for an ascending <code>SORT</code> (which see) is
+<code>&lt;G? &lt;STRCOMP .ARG1 .ARG2&gt; 0&gt;</code>.]</p>
+<h3 id="823-boolean-operators-1">8.2.3. Boolean Operators [1]</h3>
+<pre><code>&lt;NOT e:false-or-any&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>e</em> evaluates to a <code>FALSE</code>, and to
+<code>#FALSE ()</code> otherwise.</p>
+<pre><code>&lt;AND e1 e2 ... eN&gt;
+</code></pre>
+<p><code>AND</code> is an <code>FSUBR</code>. It evaluates its arguments from first to last as
+they appear in the <code>FORM</code>. As soon as one of them evaluates to a
+<code>FALSE</code>, it returns that <code>FALSE</code>, ignoring any remaining arguments. If
+none of them evaluate to <code>FALSE</code>, it returns <code>EVAL</code> of its last
+argument. <code>&lt;AND&gt;</code> returns <code>T</code>. <code>AND?</code> is the <code>SUBR</code> equivalent to
+<code>AND</code>, that is, all its arguments are evaluated before any of them is
+tested.</p>
+<pre><code>&lt;OR e1 e2 ... eN&gt;
+</code></pre>
+<p><code>OR</code> is an <code>FSUBR</code>. It evaluates its arguments from first to last as
+they appear in the <code>FORM</code>. As soon as one of them evaluates to a
+non-<code>FALSE</code>, it returns that non-<code>FALSE</code> value, ignoring any remaining
+arguments. If this never occurs, it returns the last <code>FALSE</code> it saw.
+<code>&lt;OR&gt;</code> returns <code>#FALSE ()</code>. <code>OR?</code> is the <code>SUBR</code> equivalent to <code>OR</code>.</p>
+<h3 id="824-object-properties-1">8.2.4. Object Properties [1]</h3>
+<pre><code>&lt;TYPE? any type-1 ... type-N&gt;
+</code></pre>
+<p>evaluates to <em>type-i</em> only if <code>&lt;==? type-i &lt;TYPE any&gt;&gt;</code> is true. It is
+faster and gives more information than <code>OR</code>ing tests for each <code>TYPE</code>.
+If the test fails for all <em>type-i</em>'s, <code>TYPE?</code> returns <code>#FALSE ()</code>.</p>
+<pre><code>&lt;APPLICABLE? e&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>e</em> is of a <code>TYPE</code> that can legally be
+applied to arguments in a <code>FORM</code>, that is, be (<code>EVAL</code> of) the first
+element of a <code>FORM</code> being evaluated (appendix 3).</p>
+<pre><code>&lt;MONAD? e&gt;
+</code></pre>
+<p>evaluates to <code>#FALSE ()</code> only if <code>NTH</code> and <code>REST</code> (with non-zero
+second argument) can be performed on its argument without error. An
+unstructured or empty structured object will cause <code>MONAD?</code> to return
+<code>T</code>.</p>
+<pre><code>&lt;STRUCTURED? e&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if <em>e</em> is a structured object. It is <strong>not</strong> the
+inverse of <code>MONAD?</code>, since each returns <code>T</code> if its argument is an
+empty structure.</p>
+<pre><code>&lt;EMPTY? structured&gt;
+</code></pre>
+<p>evaluates to <code>T</code> only if its argument, which must be a structured
+object, has no elements.</p>
+<pre><code>&lt;LENGTH? structured fix&gt;
+</code></pre>
+<p>evaluates to <code>&lt;LENGTH structured&gt;</code> only if that is less than or equal
+to <em>fix</em>; otherwise, it evaluates to <code>#FALSE ()</code>. Mnemonically, you
+can think of the first two letters of <code>LENGTH?</code> as signifying the
+&quot;less than or equal to&quot; sense of the test.</p>
+<p>This <code>SUBR</code> was invented to use on lists, because MDL can determine
+their lengths only by stepping along the list, counting the elements.
+If a program needs to know only how the length compares with a given
+number, <code>LENGTH?</code> will tell without necessarily stepping all the way
+to the end of the list, in contrast to <code>LENGTH</code>.</p>
+<p>[If <em>structured</em> is a circular <code>PRIMTYPE</code> <code>LIST</code>, <code>LENGTH?</code> will
+return a value, whereas <code>LENGTH</code> will execute forever. To see if you
+can do <code>&lt;REST structured &lt;+ 1 fix&gt;&gt;</code> without error, do the test
+<code>&lt;NOT &lt;LENGTH? structured fix&gt;&gt;</code>.]</p>
+<h2 id="83-cond-1">8.3. COND [1]</h2>
+<p>The MDL Subroutine which is most used for varying evaluation depending
+on a truth value is the <code>FSUBR</code> <code>COND</code> (&quot;conditional&quot;). A call to
+<code>COND</code> has this format:</p>
+<pre><code>&lt;COND clause-1:list ... clause-N:list&gt;
+</code></pre>
+<p>where <em>N</em> is at least one.</p>
+<p><code>COND</code> always returns the result of the <strong>last</strong> evaluation it
+performs. The following rules determine the order of evaluations
+performed.</p>
+<ol>
+<li>Evaluate the first element of each clause (from first to last)
+until either a non-<code>FALSE</code> object results or the clauses are
+exhausted.</li>
+<li>If a non-<code>FALSE</code> object is found in (1), immediately evaluate the
+remaining elements (if any) of that clause and ignore any remaining
+clauses.</li>
+</ol>
+<p>In other words, <code>COND</code> goes walking down its clauses, <code>EVAL</code>ing the
+first element of each clause, looking for a non-<code>FALSE</code> result. As
+soon as it finds a non-<code>FALSE</code>, it forgets about all the other clauses
+and evaluates, in order, the other elements of the current clause and
+returns the last thing it evaluates. If it can't find a non-<code>FALSE</code>,
+it returns the last <code>FALSE</code> it saw.</p>
+<h3 id="831-examples">8.3.1. Examples</h3>
+<pre><code>&lt;SET F '(1)&gt;$
+(1)
+&lt;COND (&lt;EMPTY? .F&gt; EMP) (&lt;1? &lt;LENGTH .F&gt;&gt; ONE)&gt;$
+ONE
+&lt;SET F ()&gt;$
+()
+&lt;COND (&lt;EMPTY? .F&gt; EMP) (&lt;1? &lt;LENGTH .F&gt;&gt; ONE)&gt;$
+EMP
+&lt;SET F '(1 2 3)&gt;$
+(1 2 3)
+&lt;COND (&lt;EMPTY? .F&gt; EMP) (&lt;1? &lt;LENGTH .F&gt;&gt; ONE)&gt;$
+#FALSE ()
+&lt;COND (&lt;LENGTH? .F 2&gt; SMALL) (BIG)&gt;$
+BIG
+
+&lt;DEFINE FACT (N)        ;&quot;the standard recursive factorial&quot;
+        &lt;COND (&lt;0? .N&gt; 1)
+              (ELSE &lt;* .N &lt;FACT &lt;- .N 1&gt;&gt;&gt;)&gt;&gt;$
+FACT
+&lt;FACT 5&gt;$
+120
+</code></pre>
+<h2 id="84-shortcuts-with-conditionals">8.4. Shortcuts with Conditionals</h2>
+<h3 id="841-and-and-or-as-short-conds">8.4.1. AND and OR as Short CONDs</h3>
+<p>Since <code>AND</code> and <code>OR</code> are <code>FSUBR</code>s, they can be used as miniature
+<code>COND</code>s. A construct of the form</p>
+<pre><code>&lt;AND pre-conditions action(s)&gt;
+</code></pre>
+<p>or</p>
+<pre><code>&lt;OR pre-exclusions action(s)&gt;
+</code></pre>
+<p>will allow <em>action(s)</em> to be evaluated only if all the
+<em>pre-conditions</em> are true or only if all the <em>pre-exclusions</em> are
+false, respectively. By nesting and using both <code>AND</code> and <code>OR</code>, fairly
+powerful constructs can be made. Of course, if <em>action(s)</em> are more
+than one thing, you must be careful that none but the last returns
+false or true, respectively. Watch out especially for <code>TERPRI</code>
+(chapter 11). Examples:</p>
+<pre><code>&lt;AND &lt;ASSIGNED? FLAG&gt; .FLAG &lt;FCN .ARG&gt;&gt;
+</code></pre>
+<p>applies <code>FCN</code> only if someone else has <code>SET</code> <code>FLAG</code> to true.
+(<code>ASSIGNED?</code> is true if its argument <code>ATOM</code> has an <code>LVAL</code>.) No error
+can occur in the testing of <code>FLAG</code> because of the order of evaluation.</p>
+<pre><code>&lt;AND &lt;SET C &lt;OPEN &quot;READ&quot; &quot;A FILE&quot;&gt;&gt; &lt;LOAD .C&gt; &lt;CLOSE .C&gt;&gt;
+</code></pre>
+<p>effectively <code>FLOAD</code>s the file (chapter 11) without the possibility of
+getting an error if the file cannot be opened.</p>
+<h3 id="842-embedded-unconditionals">8.4.2. Embedded Unconditionals</h3>
+<p>One of the disadvantages of <code>COND</code> is that there is no straightforward
+way to do things unconditionally in between tests. One way around this
+problem is to insert a dummy clause that never succeeds, because its
+only <code>LIST</code> element is an <code>AND</code> that returns a <code>FALSE</code> for the test.
+Example:</p>
+<pre><code>&lt;COND   (&lt;0? .N&gt; &lt;F0 .N&gt;)
+        (&lt;1? .N&gt; &lt;F1 .N&gt;)
+        (&lt;AND &lt;SET N &lt;* 2 &lt;FIX &lt;/ .N 2&gt;&gt;&gt;&gt;
+                        ;&quot;Round .N down to even number.&quot;
+              &lt;&gt;&gt;)
+        (&lt;LENGTH? .VEC .N&gt; '[])
+        (T &lt;REST .VEC &lt;+ 1 .N&gt;&gt;)&gt;
+</code></pre>
+<p>A variation is to make the last <code>AND</code> argument into the test for the
+<code>COND</code> clause. (That is, the third and fourth clauses in the above
+example can be combined.) Of course, you must be careful that no other
+<code>AND</code> argument evaluates to a <code>FALSE</code>; most Subroutines do not return
+a <code>FALSE</code> without a very good reason for it. (A notable exception is
+<code>TERPRI</code> (which see).) Even safer is to use <code>PROG</code> (section 10.1)
+instead of <code>AND</code>.</p>
+<p>Another variation is to increase the nesting with a new <code>COND</code> after
+the unconditional part. At least this method does not make the code
+appear to a human reader as though it does something other than what
+it really does. The above example could be done this way:</p>
+<pre><code>&lt;COND   (&lt;0? .N&gt; &lt;F0 .N&gt;)
+        (&lt;1? .N&gt; &lt;F1 .N&gt;)
+        (T
+         &lt;SET N &lt;* 2 &lt;FIX &lt;/ .N 2&gt;&gt;&gt;&gt;
+         &lt;COND  (&lt;LENGTH? .VEC .N&gt; '[])
+                (T &lt;REST .VEC &lt;+ 1 .N&gt;&gt;)&gt;)&gt;
+</code></pre>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

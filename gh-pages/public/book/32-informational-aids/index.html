@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>32. Informational aids | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">32. Informational aids</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">32. Informational aids</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-8-informational-aids">Chapter 8. Informational Aids</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#81-file-comparison-and-checking-with-mudcom">8.1. File Comparison and Checking with MUDCOM</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#82-the-mdl-listing-program-mat">8.2. The MDL Listing Program MAT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#821-mat-switches">8.2.1. MAT Switches</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#822-subtitles">8.2.2. Subtitles</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#823-mat-definition">8.2.3. MAT Definition</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#824-mat-record-files">8.2.4. MAT Record Files</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#83-the-mdl-ipc-device-interface-mudinq">8.3. The MDL-IPC Device Interface MUDINQ</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#references">References</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="32-informational-aids">32. Informational aids</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">32. Informational aids</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 8, reproduced;
+<code>src/pymdl/mdl/mat.mud</code> (MAT, MIT's 1982 source), <code>src/pymdl/mdl/matxgp.mud</code>
+(pymdl's extension), <code>src/pymdl/mdl/inquire.mud</code> (the MDL side of MUDINQ,
+1976); <code>tests/test_mat.py</code>.</em></p>
+<p>The manual's last chapter is about programs that were not MDL: <code>MUDCOM</code>, an
+assembly-language comparer of MDL source files; <code>MAT</code>, the listing program;
+<code>MUDINQ</code>, the IPC interface.  Two of the three have MDL in them, and pymdl
+carries what survives.  <code>MAT</code> is MDL from end to end and runs here from
+its 1982 source, the only revision the archive holds; the MDL half of
+<code>MUDINQ</code> -- the <code>INQUIRE</code> package that formulates the message and handles
+the acknowledgement -- is here too, though the ITS inter-process device it
+talks over is not.  <code>MUDCOM</code> was assembly and is not.</p>
+<h2 id="chapter-8-informational-aids">Chapter 8. Informational Aids</h2>
+<p>This chapter discusses a few programs, most written in assembly language
+rather than MDL, which are nonetheless of use to MDL programmers.  Most are
+informational aids of one sort or another.  They include:</p>
+<p><code>MUDCOM</code>, a program for comparing versions of a MDL program.  It is used by
+COMBAT (see section 5.2) to aid in the preparation of compiler plan files.
+It has several useful aliases.</p>
+<p><code>MAT</code>, the MDL 'atsign' program, produces listings, indexes and
+cross-reference files for MDL programs.  <code>@</code>, a similar program which is not
+MDL-specific, will perform approximately the same tasks.</p>
+<p><code>MUDINQ</code> is an interface to the ITS IPC device and is therefore a means of
+interacting with any MDL that has the IPC device enabled.  It has an alias,
+<code>STATUS</code>, which is particularly useful for determining the progress of
+compilations.</p>
+<h2 id="81-file-comparison-and-checking-with-mudcom">8.1. File Comparison and Checking with MUDCOM</h2>
+<p><code>MUDCOM</code> is an assembly language program (not written in MDL), which
+nonetheless understands the syntax of MDL programs.  It is used for comparing
+two versions of the same program, and also (under the name <code>MUDCHK</code>) for
+checking the syntax of MDL source files more rapidly than they can be loaded
+into a MDL.  <code>MUDCOM</code> is not interactive; all instructions must be passed on
+the jcl line.</p>
+<p><code>MUDCOM</code> understands the following MDL structures at top level:</p>
+<ul>
+<li><code>FUNCTION</code>s -- <code>&lt;DEFINE FOO ...&gt;</code></li>
+<li><code>MACRO</code>s -- <code>&lt;DEFMAC BAR .....&gt;</code></li>
+<li><code>GVAL</code>s -- <code>&lt;SETG MUMBLE ....&gt;</code></li>
+<li><code>LVAL</code>s -- <code>&lt;SET MUMBLE ....&gt;</code></li>
+<li><code>MANIFEST</code></li>
+<li><code>ENDPACKAGE</code></li>
+<li><code>MSETG</code> -- <code>&lt;MSETG FOO 1&gt;</code> is <code>&lt;SETG FOO 1&gt; &lt;MANIFEST FOO&gt;</code></li>
+</ul>
+<p>The jcl for <code>MUDCOM</code> in the simplest case is filename1, filename2.  <code>MUDCOM</code>
+will compare the two files and print out information concerning those
+structures it understands which have been removed, changed, or inserted.</p>
+<p><code>MUDCOM</code> has a number of switches which can be set.  They are given as
+/switch, where switch is the name of the switch.  Currently the following
+switches are useful:</p>
+<ul>
+<li><code>T</code> prints totals at the end of the comparison.</li>
+<li><code>L</code> prints all <code>FUNCTION</code>s and <code>GVAL</code>s in the file.</li>
+<li><code>C</code> checks the file given for syntax (only one file name at a time).</li>
+<li><code>M</code> checks the files for changed <code>MACRO</code>s and <code>MANIFEST</code>s.  In this mode,
+<code>MUDCOM</code> will make a second pass through the first file given in the jcl,
+looking for all occurrences of calls to changed <code>MACRO</code>s and <code>MANIFEST</code>s.
+<code>MUDCOM</code> will consider <code>FUNCTION</code>s making such calls as having been
+'changed' and will tell which <code>MACRO</code> or <code>MANIFEST</code> caused the 'change'.</li>
+</ul>
+<p>The following other jcl is understood by <code>MUDCOM</code>:</p>
+<ul>
+<li><code>(atom ... )</code> appearing before the file names in the jcl will cause
+<code>MUDCOM</code> to think that those <code>FUNCTION</code>s have been changed and will print
+them as such.</li>
+<li><code>&quot;filename&quot;</code> appearing anywhere in the jcl causes commands to be read from
+that file until the end-of-file is reached.</li>
+<li><code>{filename ... }</code> is used to specify files to search in calls to <code>MUDFND</code>
+(see below).</li>
+</ul>
+<p>Aliases of <code>MUDCOM</code>:</p>
+<ol>
+<li>
+<p><code>MUDCHK</code>.  <code>MUDCHK filename</code> checks a file for MDL syntax errors.  This is
+the same as <code>MUDCOM /C filename</code>.</p>
+</li>
+<li>
+<p><code>MUDLST</code>.  <code>MUDLST filename</code> lists all <code>FUNCTION</code>s and <code>GVAL</code>s found in
+the file.  This is the same as <code>MUDCOM /L filename</code>.</p>
+</li>
+<li>
+<p><code>MUDFND</code>.  <code>MUDFND atom... {file file}</code> searches files for
+<code>FUNCTION</code>s/<code>GVAL</code>s called atoms.  It can be used for finding a <code>FUNCTION</code>
+in a haystack.  This is the same as <code>MUDCOM (atom atom) {file file}</code>.
+Since typing this can be tedious, it is easier to use the <code>&quot;filename&quot;</code>
+convention and have a disk file containing the files to be searched
+(surrounded by <code>{}</code>s).  Thus,</p>
+<pre><code>MUDFND FOO BAR BLETCH &quot;MARC;ZORK FILES&quot;
+</code></pre>
+<p>will look for the typical <code>FUNCTION</code> names in the files specified in
+<code>MARC;ZORK FILES</code>.</p>
+</li>
+</ol>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>MUDCOM</code> is not here; it was MIDAS, and no source or
+binary of it is in the archive pymdl draws on.  What it did for COMBAT --
+tell a compilation which functions changed since the last one -- pymdl's
+<code>FILE-COMPILE</code> does not need, since it compiles the whole file (34.5.2);
+what <code>MUDCHK</code> did, a syntax check faster than a load, <code>GROUP-LOAD</code> with the
+evaluation left out is the nearest thing here (chapter 29); and what
+<code>MUDFND</code> did, <code>FINDATOM</code> does over a loaded image rather than over files.</p>
+</blockquote>
+<h2 id="82-the-mdl-listing-program-mat">8.2. The MDL Listing Program MAT</h2>
+<p><code>MAT</code> is a program for producing listings of MDL programs on the Xerox
+Graphics Printer (XGP) or a lineprinter.  (<code>MAT</code> is short for &quot;MDL Atsign&quot;,
+after the general listing program named <code>@</code>).</p>
+<p>Besides a listing of the program itself, <code>MAT</code> includes a symbol table -- a
+list of defined objects (arguments to <code>DEFINE</code>, <code>SETG</code>, etc.) and optionally
+a cross-reference listing -- a list of every place in the program each <code>ATOM</code>
+is used.  <code>MAT</code> can also produce a record file, so that the next time <code>MAT</code>
+is run on the same program, only pages that have changed will be printed.</p>
+<p><code>MAT</code> is invoked with a jcl line in the following format:</p>
+<pre><code>MAT /rec=output input-files ... /switches ...
+</code></pre>
+<p>More specifically, it takes any number of input files (separated on the jcl
+line by commas) and produces a listing of them in the output file, with
+options specified by the switches (each preceded by a /), and optionally a
+record file /rec (see section 8.2.4).</p>
+<p>The output file name defaults on ITS to sname;input @ or @XGP depending on
+whether the X switch is used, and on Tenex/TOPS-20 to input.@ or input.XGP
+in the connected directory.</p>
+<pre><code class="language-mdl">&lt;USE &quot;MAT&quot;&gt;
+&lt;MAT &quot;fact.mud/C&quot;&gt;        ⇒ &quot;DONE&quot;
+</code></pre>
+<blockquote>
+<p><strong>pymdl's own.</strong>  <code>MAT</code> was MDL -- &quot;A portable cross reference listing
+program for the MDL programming language&quot;, K. Shane Hartman, version 1.4,
+April 1982 -- and it is here as the tape holds it, the one <code>mat</code> source in
+the whole archive (<code>5609/mdllib/mat.mud.1</code>).  Its jcl line is the
+argument <code>STRING</code>.  Run over the book's <code>fact.mud</code>, it prints its
+big-letter banner for the file name to the terminal and writes the
+listing to <code>foo.mat</code>, named from its default title, <code>FOO</code>/<code>MAT</code>: the
+banner &quot;Muddle Atsign Listing for&quot;, a page header rebuilt from the
+channel's name slots (<code>DSK:&lt;...&gt;fact.mud</code>), the numbered source with each
+line's cross-references in the left margin -- line 4 of the example
+group references <code>LIMIT</code>, defined on line 1 -- and the symbol table with
+each symbol's definition and kind.  It is a one-run program: a second
+<code>&lt;MAT ...&gt;</code> in the same interpreter signals <code>OUT-OF-BOUNDS</code>, which is the
+era program's own state and is left so; start a fresh one.</p>
+</blockquote>
+<h3 id="821-mat-switches">8.2.1. MAT Switches</h3>
+<p>The specific sorts of options available in <code>MAT</code> are controlled by a variety
+of switches which determine such things as whether to produce a
+cross-reference listing, whether to use the XGP as the output device, and so
+on.  The following switches are implemented:</p>
+<ul>
+<li><code>/C</code> causes a cross-reference listing to be produced.  This is a table
+showing each reference to each <code>ATOM</code> (other than <code>SUBR</code>s, <code>FSUBR</code>s, and
+locals) in the input files.</li>
+<li><code>/D[file-name]</code> specifies file-name as the file containing the user's
+definitions.  Definitions are discussed in detail below.</li>
+<li><code>/F[text-font, header-font, comment-font]</code> specifies the XGP fonts to use
+in the output file.  They are respectively the font to use for the program
+itself, the font for subtitles and other headers, and the font for MDL
+<code>COMMENT</code>s and top-level <code>STRING</code>s.  The default directory is <code>FONTS</code> and
+the default second file name is <code>KST</code>.  The default font is <code>20FG</code>.  <code>/F</code>
+also causes a <code>/X</code> to be performed.</li>
+<li><code>/I[file-name]</code> specifies a file which contains the names of input files.
+This is in lieu of typing them all in each time <code>MAT</code> is run, useful for
+large subsystems incorporating many files.  The input files listed should
+be separated by commas or carriage-returns.</li>
+<li><code>/W</code> causes output of only the symbol tables and cross-reference listing
+(if specified).  No heading or title pages are produced.</li>
+<li><code>/P</code> On ITS, <code>VALRET</code>s a <code>:PROCED</code> to DDT and continues.  Useful for long
+<code>MAT</code> runs.</li>
+<li><code>/Q[message]</code> prints message at the bottom of each page.  The default is a
+copyright message.</li>
+<li><code>/R</code> creates a record file (this is automatic if /rec= is used).  See below
+for details about record files.</li>
+<li><code>/S</code> outputs each file in a multiple file listing separately.</li>
+<li><code>/T[name1 name2]</code> specifies names to use on the title page (in lieu of the
+file names of the first input file).</li>
+<li><code>/U</code> prints a separate symbol table for each type of defined item in the
+input file(s) (e.g. <code>FUNCTION</code>, <code>GVAL</code>, etc.).</li>
+<li><code>/X</code> declares that output is to be for the XGP.  This changes the default
+output file second name to @XGP.  If <code>/F</code> is used, <code>/X</code> is done
+automatically.</li>
+</ul>
+<blockquote>
+<p><strong>Found along the way.</strong>  The manual describes a later <code>MAT</code> than any
+tape preserved.  The 1982 source has no <code>/X</code> and no <code>/F</code> -- the string
+<code>XGP</code> does not occur in it -- nor <code>/D</code>, <code>/R</code> or <code>/W</code>, and it has a <code>/N</code>
+the manual does not mention; given <code>/X</code> it stops with <code>Unrecognized Switch</code>.  pymdl once added the two XGP switches to the vendored file, which
+was the wrong direction: it edited the corpus to implement something the
+corpus never had, and hid the fact.  The file is the tape's again, and the
+<code>/X</code> and <code>/F</code> of this section are supplied by a separate package of
+pymdl's own, <code>matxgp.mud</code>, loaded over the era <code>MAT</code> when wanted, whose
+header says exactly what it adds and why.</p>
+</blockquote>
+<h3 id="822-subtitles">8.2.2. Subtitles</h3>
+<p>Subtitles can be used by including <code>STRING</code>s in an input file which begin
+with the word <code>SUBTITLE</code>.  The remainder of the <code>STRING</code> will be used as part
+of the header of each output page until another subtitle is found.  The
+<code>STRING</code> need not be a <code>COMMENT</code>.  Subtitles may have a maximum of 79
+characters.</p>
+<p>Any file containing subtitles will have a table of contents at the beginning
+of the listing.</p>
+<h3 id="823-mat-definition">8.2.3. MAT Definition</h3>
+<p>The facility exists in <code>MAT</code> to cause user specified actions to occur at the
+time a specific <code>ATOM</code> is about to be cross-referenced.  The most important
+use of this is for functions which define things which the user would like
+<code>MAT</code> to recognize, for example, a function one of whose side-effects is to
+<code>SETG</code> one of its arguments.</p>
+<p>When <code>MAT</code> encounters an invocation of the function <code>FOO</code>, where <code>FOO</code> has
+been defined to <code>MAT</code>, it runs code generated by the user's <code>MAT</code> definition
+for <code>FOO</code>, which causes various actions to be performed.</p>
+<p><code>MAT</code> definitions are always located in a disk file which is specified by the
+<code>/D</code> switch.  Each definition must be of the form:</p>
+<pre><code>[name arg1 arg2 arg3 ...]
+</code></pre>
+<p>where name is the name of the item which is being defined and the args are
+action specifications as described below.</p>
+<p>The syntax of a <code>MAT</code> definition is somewhat complex.  Basically, there are
+two types of actions which can take place: 'setting' an <code>ATOM</code> to be
+equivalent to a specified type (i.e., <code>FUNCTION</code>, <code>MACRO</code>, etc.) or
+'cross-referencing' the <code>ATOM</code> (i.e., making it appear in the cross-reference
+listing).</p>
+<p>The actual definition for an <code>ATOM</code> is a string of <code>MAT</code> action
+specifications, one for each argument in a call to that <code>ATOM</code>.  For example,
+defining <code>FOO</code> to be</p>
+<pre><code>[FOO SETG SKIP SETG]
+</code></pre>
+<p>implies at least three arguments to <code>FOO</code>, the first and third of which
+should be treated as if they were <code>SETG</code>ed.  Thus, if <code>&lt;FOO FROB 1 MUMBLE&gt;</code>
+were encountered in an input file, it would be treated as though</p>
+<pre><code>&lt;SETG FROB any&gt;
+&lt;SETG MUMBLE any&gt;
+</code></pre>
+<p>had been encountered.  The symbol table would then point to the line on which
+the application of <code>FOO</code> appeared as the location of the definitions of
+<code>FROB</code> and <code>MUMBLE</code>.</p>
+<p>The following tokens are meaningful action specifications:</p>
+<ul>
+<li><code>CREF</code> means to cross-reference this <code>ATOM</code>.</li>
+<li><code>SKIP</code> means to do nothing with this argument (a place holder).</li>
+<li>name (where name is the name of a MDL <code>SUBR</code> which causes some action to be
+routinely performed) means to act as though the <code>ATOM</code> had had that <code>SUBR</code>
+applied to it.  For example, <code>SETG</code> will cause <code>MAT</code> to treat the item as
+if a <code>SETG</code> had been performed on it; similarly, <code>MANIFEST</code> will cause <code>MAT</code>
+to believe it <code>MANIFEST</code>ed.</li>
+<li><code>ALSO</code> means to do another thing to this <code>ATOM</code>.  Thus, <code>[SETG ALSO MANIFEST]</code> specifies that the argument should be treated as though it were
+both <code>SETG</code>ed and <code>MANIFEST</code>ed.</li>
+<li><code>=xy</code> where xy are two characters, causes a user defined symbol type to be
+created.  In the cross-reference, this will appear as xy in front of the
+name of the <code>ATOM</code>.</li>
+</ul>
+<p>Any of the preceding tokens may have <code>!-OBLIST</code> added.  This means that
+instead of the <code>ATOM</code> being set to the specified type, atom<code>!-OBLIST</code> will be
+set.  Thus, for example,</p>
+<pre><code>REST SETG!-FLAGS
+</code></pre>
+<p>might specify a function which takes a <code>LIST</code> of <code>ATOM</code>s and performs</p>
+<pre><code>&lt;SETG &lt;INSERT atom &lt;GET FLAGS OBLIST&gt;&gt; any&gt;
+</code></pre>
+<p>on each of them.</p>
+<p><code>[SPEC xy name]</code> specifies name to be the expansion of xy for purposes of the
+symbol table.  name cannot have spaces in it.</p>
+<p>Since not all items to be recognized within a function call are at top level,
+there is a facility for telling <code>MAT</code> to recognize structures.  This is done
+by inserting the correct bracket (which <code>MAT</code> will encounter) around the part
+of the action specification referring to a structure.  For example, a
+definition for <code>GDECL</code> (which is handled internally, however) might be</p>
+<pre><code>REST (REST GDECL) SKIP
+</code></pre>
+<p>which specifies that the arguments are alternately a <code>LIST</code> of things to
+<code>GDECL</code> and an argument which is unimportant.</p>
+<p>A special case of bracketing is when the location of the structure is not
+known.  In this case, bracket<code>!</code> means 'find the next object that starts with
+this bracket'.  An example later demonstrates this.</p>
+<p>What follows are some examples from a real definition file.</p>
+<pre><code>[NEWSTRUC NEWTYPE SKIP REST SETG SKIP]
+</code></pre>
+<p><code>NEWSTRUC</code> takes an <code>ATOM</code> which becomes the name of a <code>NEWTYPE</code>, the <code>DECL</code>
+for that <code>TYPE</code> (which is not interesting to <code>MAT</code>) and an arbitrary number
+of pairs of <code>ATOM</code>s (names of offsets in the structure) and their <code>DECL</code>s
+(again, not interesting).</p>
+<pre><code>[FLAGWORD REST SETG]
+</code></pre>
+<p><code>FLAGWORD</code> takes an arbitrary number of <code>ATOM</code>s and <code>SETG</code>s them something.</p>
+<pre><code>[SPEC PG Pure-Gval]
+[SPEC OB Object]
+[SPEC AC Action]
+[SPEC VB Verb]
+[SPEC OS Object-Synonym]
+[SPEC AD Adjective]
+</code></pre>
+<p>These define the long descriptions for the newly defined symbol types created
+in the examples.</p>
+<pre><code>[PSETG =PG]
+</code></pre>
+<p><code>PSETG</code> takes an <code>ATOM</code> and a value and <code>SETG</code>s the <code>ATOM</code> (also putting it
+in a <code>LIST</code> of <code>ATOM</code>s to purify).</p>
+<pre><code>[GET-OBJ &quot;CREF&quot;]
+</code></pre>
+<p><code>GET-OBJ</code> takes a <code>STRING</code> <code>PNAME</code> of an object and returns the object.  This
+definition allows &quot;object&quot; to be cross-referenced here.  Note that <code>CREF</code> is
+in quotes because the element being dealt with is a <code>STRING</code>.</p>
+<pre><code>[OBJECT [&quot;=OB&quot; REST &quot;=OS&quot;] [REST &quot;=AD&quot;]]
+</code></pre>
+<p><code>OBJECT</code> creates objects which are referenced by <code>GET-OBJ</code>.  <code>OBJECT</code> first
+takes a <code>VECTOR</code> of <code>STRING</code>s, the first of which is the true object specifier
+(OB) and the rest of which are synonyms (OS).  The second argument is a
+<code>VECTOR</code> of <code>STRING</code>s, which are <code>PNAME</code>s of adjectives referring to the
+object (AD).</p>
+<pre><code>[ADD-ACTION &quot;=AC!-ACTIONS&quot; SKIP REST [[!&quot;=VB!-WORDS&quot; SKIP]]]
+</code></pre>
+<p><code>ADD-ACTION</code> creates 'verbs'.  The name of the verb is the first argument,
+which is a <code>STRING</code>.  <code>ADD-ACTION</code> <code>SETG</code>s string<code>!-ACTIONS</code> to an item of
+type <code>ACTION</code> (AC).  The second argument is not interesting.  The rest of the
+arguments are <code>VECTOR</code>s, somewhere in which is a <code>VECTOR</code> of a <code>STRING</code> and
+an uninteresting object.  <code>ADD-ACTION</code> <code>SETG</code>s this latter <code>STRING</code> (the
+<code>PNAME</code> of an <code>ATOM</code> in the <code>WORDS</code> <code>OBLIST</code>) to something of type verb (VB).
+This is about as complicated as a <code>MAT</code> type specification is likely to get.</p>
+<pre><code>[ADD-ACTION &quot;=AC!-ACTIONS ALSO =VB!-WORDS&quot;]
+</code></pre>
+<p><code>ADD-ACTION</code> takes as its first argument a <code>STRING</code> which is <code>SETG</code>ed both in
+the <code>ACTIONS</code> <code>OBLIST</code> and in the <code>WORDS</code> <code>OBLIST</code>, to an <code>ACTION</code> (AC) and a
+verb (VB), respectively.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The &quot;real definition file&quot; the manual quotes
+from is Zork's.  <code>NEWSTRUC</code>, <code>FLAGWORD</code>, <code>PSETG</code>, <code>GET-OBJ</code>, <code>OBJECT</code> and
+<code>ADD-ACTION</code> are the 1977-1979 game's own definers, and the symbol kinds
+-- Object, Action, Verb, Object-Synonym, Adjective, Pure-Gval -- are its
+vocabulary; <code>NEWSTRUC</code>, <code>FLAGWORD</code>, <code>PSETG</code> and <code>MSETG</code> are the four
+game-prelude names pymdl's interpreter still knows as shims for that
+reason (Appendix D).  The game itself lives in its own repository now
+(chapter 38).</p>
+</blockquote>
+<h3 id="824-mat-record-files">8.2.4. MAT Record Files</h3>
+<p>Listing Record (or LREC) files, akin to <code>@</code> LREC files, can be produced in
+<code>MAT</code> by including files in the jcl line.  Use of an LREC file has the
+advantage that future invocations of <code>MAT</code> using it need only output the
+changed pages of the listing.  The LREC file produced will be placed in file
+and contains all relevant jcl information, so that future calls to <code>MAT</code> for
+comparison listings need only have files in the jcl line.  Additional jcl may
+then be appended.  There is, however, no way to turn off flags once set up.
+Wherefore, if a cross-reference file is to be used only occasionally, leaving
+the cross-reference (<code>/C</code>) flag off for the initial listing and appending it
+at other times is preferable.</p>
+<p>An alternate way of creating a Listing Record file is to use <code>/R</code> which is
+equivalent to</p>
+<pre><code>input-file-first-file-name LREC=
+</code></pre>
+<p>in the jcl.  Obviously, <code>/R</code> is not sufficient for future comparisons.</p>
+<h2 id="83-the-mdl-ipc-device-interface-mudinq">8.3. The MDL-IPC Device Interface MUDINQ</h2>
+<p><code>MUDINQ</code> is a small program that formulates, sends, and receives messages to
+and from MDLs over the ITS IPC ('Inter-process Communication') device.  The
+user specifies a target MDL process by its uname and jname, either on the jcl
+line or to <code>MUDINQ</code> directly.  He then inputs the message to be sent to that
+MDL.  The message sent is enclosed in an invisible protective shield (an
+<code>ERROR</code> handler and so forth) to prevent it from interfering in the operation
+of the target.  The message is <code>PARSE</code>d and <code>EVAL</code>ed by the target, and the
+result put in a file which is printed by <code>MUDINQ</code> when it appears.</p>
+<p>The most common use of this program is to answer the question &quot;What could my
+compilation (or whatever) be doing after all this time?&quot;  The answer may be
+obtained by <code>MUDINQ</code>ing a <code>&lt;FR&amp;&gt;</code> or <code>&lt;FRAMES&gt;</code> at it.</p>
+<p>Inquiring after the state of a compilation is such a common use of <code>MUDINQ</code>
+that there is an alias of it, <code>STATUS</code>, which <code>MUDINQ</code>s a <code>&lt;STATUS&gt;</code> (see
+section 5.1.1) at a compiler process and waits for a response.</p>
+<p>Finally, an alias of <code>MUDINQ</code> called <code>WHOM</code> lists those MDL jobs listening on
+the IPC device.</p>
+<p>For more details on the operation of the MDL IPC interface, see [3].</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The MDL end of this is in the tree: <code>inquire.mud</code>
+(<code>9006255/mprog2/inquir.1</code>, 1976) is the <code>INQUIRE</code> package, and it is the
+&quot;invisible protective shield&quot; in source.  <code>&lt;INQUIRE uname jname 'form&gt;</code>
+<code>SEND</code>s the target a <code>PROG</code> that opens an output file, binds <code>OUTCHAN</code> to
+it, installs an <code>ERROR</code> handler that prints the banner and returns, <code>PARSE</code>s
+and <code>EVAL</code>s the form, closes the file, and <code>SEND</code>s the file name back with
+a message type the sender's own <code>IPC</code> handler recognises, at which point
+that handler announces <code>ACKNOWLEDGEMENT FROM</code> the target and <code>FILECOPY</code>s
+the file to the terminal.  <code>&lt;USE &quot;INQUIRE&quot;&gt;</code> loads it.  What is not here
+is the device: <code>SEND</code> and the <code>&quot;IPC&quot;</code> interrupt exist with the manual's
+meanings (chapter 23), but there is no second MDL job on the other end of
+an ITS IPC device, so an <code>INQUIRE</code> has no one to reach.  The question it
+was for -- what is my compilation doing -- has its answer in the same
+process here: <code>&lt;STATUS&gt;</code> (34, 5.1.1) reports on a <code>FILE-COMPILE</code> that has
+run, since a compilation here runs to completion in the caller.</p>
+</blockquote>
+<h2 id="references">References</h2>
+<p>[1] Edward H. Black.  <em>Using MDL's Calico User Interface.</em>  Technical Report
+SYS.11.21, MIT LCS Programming Technology Division, 1976.</p>
+<p>[2] Richard M. Stallman.  <em>EMACS.</em>  Technical Report 519, MIT AI Laboratory,
+August, 1979.</p>
+<p>[3] S. W. Galley and Greg Pfister.  <em>The MDL Programming Language.</em>  M.I.T.
+Laboratory for Computer Science, 1979.</p>
+<p>[4] Peter Samson.  <em>MIDAS.</em>  Technical Report 90, MIT AI Laboratory, October,
+1965.</p>
+<p>[5] P. David Lebling, R. V. Baron and Bruce K. Daniels.  <em>RMODE: A Real-time
+Edit Facility.</em>  Technical Report SYS.04.07-1, MIT LCS Programming Technology
+Division, October, 1977.</p>
+<p>These are the environment manual's own references; the book's are Appendix
+G.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

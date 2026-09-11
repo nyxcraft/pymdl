@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter 4. Values of Atoms | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Chapter 4. Values of Atoms</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The MDL Programming Language</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../00-front-matter/index.html">The MDL Programming Language</a></li>
+<li><a class="chapter-nav__link" href="../01-basic-introduction/index.html">Chapter 1. Basic Introduction</a></li>
+<li><a class="chapter-nav__link" href="../02-read-evaluate-print/index.html">Chapter 2. Read, Evaluate, and Print</a></li>
+<li><a class="chapter-nav__link" href="../03-built-in-functions/index.html">Chapter 3. Built-in Functions</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Chapter 4. Values of Atoms</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#41-general-1">4.1. General [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#42-global-values">4.2. Global Values</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#421-setg-1">4.2.1. SETG [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#422-gval-1">4.2.2. GVAL [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#423-note-on-subrs-and-fsubrs">4.2.3. Note on SUBRs and FSUBRs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#424-gunassign">4.2.4. GUNASSIGN</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#43-local-values">4.3. Local Values</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#431-set-1">4.3.1. SET [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#432-lval-1">4.3.2. LVAL [1]</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#433-unassign">4.3.3. UNASSIGN</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#44-value">4.4. VALUE</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../05-simple-functions/index.html">Chapter 5. Simple Functions</a></li>
+<li><a class="chapter-nav__link" href="../06-data-types/index.html">Chapter 6. Data Types</a></li>
+<li><a class="chapter-nav__link" href="../07-structured-objects/index.html">Chapter 7. Structured Objects</a></li>
+<li><a class="chapter-nav__link" href="../08-truth/index.html">Chapter 8. Truth</a></li>
+<li><a class="chapter-nav__link" href="../09-functions/index.html">Chapter 9. Functions</a></li>
+<li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
+<li><a class="chapter-nav__link" href="../11-input-output/index.html">Chapter 11. Input/Output</a></li>
+<li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
+<li><a class="chapter-nav__link" href="../14-data-type-declarations/index.html">Chapter 14. Data-type Declarations</a></li>
+<li><a class="chapter-nav__link" href="../15-lexical-blocking/index.html">Chapter 15. Lexical Blocking</a></li>
+<li><a class="chapter-nav__link" href="../16-errors-frames-etc/index.html">Chapter 16. Errors, Frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../17-macro-operations/index.html">Chapter 17. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../18-machine-words-and-bits/index.html">Chapter 18. Machine Words and Bits</a></li>
+<li><a class="chapter-nav__link" href="../19-compiled-programs/index.html">Chapter 19. Compiled Programs</a></li>
+<li><a class="chapter-nav__link" href="../20-coroutines/index.html">Chapter 20. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../21-interrupts/index.html">Chapter 21. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../22-storage-management/index.html">Chapter 22. Storage Management</a></li>
+<li><a class="chapter-nav__link" href="../23-mdl-as-a-system-process/index.html">Chapter 23. MDL as a System Process</a></li>
+<li><a class="chapter-nav__link" href="../24-efficiency-and-tastefulness/index.html">Chapter 24. Efficiency and Tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../appendix-1-a-look-inside/index.html">Appendix 1. A Look Inside</a></li>
+<li><a class="chapter-nav__link" href="../appendix-2-predefined-subroutines/index.html">Appendix 2. Predefined Subroutines</a></li>
+<li><a class="chapter-nav__link" href="../appendix-3-predefined-types/index.html">Appendix 3. Predefined Types</a></li>
+<li><a class="chapter-nav__link" href="../appendix-4-error-messages/index.html">Appendix 4. Error Messages</a></li>
+<li><a class="chapter-nav__link" href="../appendix-5-initial-settings/index.html">Appendix 5. Initial Settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-6-references/index.html">References</a></li>
+<li><a class="chapter-nav__link" href="../appendix-7-topic-index/index.html">Topic Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-8-name-index/index.html">Name Index</a></li>
+<li><a class="chapter-nav__link" href="../appendix-9-official-distribution-list/index.html">OFFICIAL DISTRIBUTION LIST</a></li>
+<li><a class="chapter-nav__link" href="../README/index.html">The MDL Programming Language manual (vendored)</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="chapter-4-values-of-atoms">Chapter 4. Values of Atoms</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Chapter 4. Values of Atoms</p>
+        </header>
+        <div class="prose">
+<h2 id="41-general-1">4.1. General [1]</h2>
+<p>There are two kinds of &quot;value&quot; which can be attached to an <code>ATOM</code>. An
+<code>ATOM</code> can have either, both, or neither. They interact in no way
+(except that alternately referring to one and then the other is
+inefficient). These two values are referred to as the <strong>local value</strong>
+and the <strong>global value</strong> of an <code>ATOM</code>. The terms &quot;local&quot; and &quot;global&quot;
+are relative to <code>PROCESS</code>es (chapter 20), not functions or programs.
+The <code>SUBR</code>s which reference the local and global values of an <code>ATOM</code>,
+and some of the characteristics of local versus global values, follow.</p>
+<h2 id="42-global-values">4.2. Global Values</h2>
+<h3 id="421-setg-1">4.2.1. SETG [1]</h3>
+<p>A global value can be assigned to an <code>ATOM</code> by the <code>SUBR</code> <code>SETG</code> (&quot;set
+global&quot;), as in</p>
+<pre><code>&lt;SETG atom any&gt;
+</code></pre>
+<p>where <em>atom</em> must <code>EVAL</code> to an <code>ATOM</code>, and <em>any</em> can <code>EVAL</code> to
+anything. <code>EVAL</code> of the second argument becomes the global value of
+<code>EVAL</code> of the first argument. The value returned by the <code>SETG</code> is its
+second argument, namely the new global value of <em>atom</em>.</p>
+<p>Examples:</p>
+<pre><code>&lt;SETG FOO &lt;SETG BAR 500&gt;&gt;$
+500
+</code></pre>
+<p>The above made the global values of both the <code>ATOM</code> <code>FOO</code> and the
+<code>ATOM</code> <code>BAR</code> equal to the <code>FIX</code>ed-point number 500.</p>
+<pre><code>&lt;SETG BAR FOO&gt;$
+FOO
+</code></pre>
+<p>That made the global value of the <code>ATOM</code> <code>BAR</code> equal to the <code>ATOM</code>
+<code>FOO</code>.</p>
+<h3 id="422-gval-1">4.2.2. GVAL [1]</h3>
+<p>The <code>SUBR</code> <code>GVAL</code> (&quot;global value&quot;) is used to reference the global
+value of an <code>ATOM</code>.</p>
+<pre><code>&lt;GVAL atom&gt;
+</code></pre>
+<p>returns as a value the global value of <em>atom</em>. If <em>atom</em> does not
+evaluate to an <code>ATOM</code>, or if the <code>ATOM</code> to which it evaluates has no
+global value, an error occurs.</p>
+<p><code>GVAL</code> applied to an <code>ATOM</code> anywhere, in any <code>PROCESS</code>, in any
+function, will return the same value. Any <code>SETG</code> anywhere changes the
+global value for everybody. Global values are context-independent.</p>
+<p><code>READ</code> understands the character <code>,</code> (comma) as an abbreviation for an
+application of <code>GVAL</code> to whatever follows it. <code>PRINT</code> always
+translates an application of <code>GVAL</code> into the comma format. The
+following are absolutely equivalent:</p>
+<pre><code>,atom        &lt;GVAL atom&gt;
+</code></pre>
+<p>Assuming the examples in section 4.2.1 were carried out in the order
+given, the following will evaluate as indicated:</p>
+<pre><code>,FOO$
+500
+&lt;GVAL FOO&gt;$
+500
+,BAR$
+FOO
+,,BAR$
+500
+</code></pre>
+<h3 id="423-note-on-subrs-and-fsubrs">4.2.3. Note on SUBRs and FSUBRs</h3>
+<p>The initial <code>GVAL</code>s of the <code>ATOM</code>s used to refer to MDL &quot;built-in&quot;
+Subroutines are the <code>SUBR</code>s and <code>FSUBR</code>s which actually get applied
+when those <code>ATOM</code>s are referenced. If you don't like the way those
+supplied routines work, you are perfectly free to <code>SETG</code> the <code>ATOM</code>s
+to your own versions.</p>
+<h3 id="424-gunassign">4.2.4. GUNASSIGN</h3>
+<pre><code>&lt;GUNASSIGN atom&gt;
+</code></pre>
+<p>(&quot;global unassign&quot;) causes <em>atom</em> to have no assigned global value,
+whether or not it had one previously. The storage used for the global
+value can become free for other uses.</p>
+<h2 id="43-local-values">4.3. Local Values</h2>
+<h3 id="431-set-1">4.3.1. SET [1]</h3>
+<p>The <code>SUBR</code> <code>SET</code> is used to assign a local value to an <code>ATOM</code>.
+Applications of <code>SET</code> are of the form</p>
+<pre><code>&lt;SET atom any&gt;
+</code></pre>
+<p><code>SET</code> returns <code>EVAL</code> of <em>any</em> just like <code>SETG</code>.</p>
+<p>Examples:</p>
+<pre><code>&lt;SET BAR &lt;SET FOO 100&gt;&gt;$
+100
+</code></pre>
+<p>Both <code>BAR</code> and <code>FOO</code> have been given local values equal to the
+<code>FIX</code>ed-point number 100.</p>
+<pre><code>&lt;SET FOO BAR&gt;$
+BAR
+</code></pre>
+<p><code>FOO</code> has been given the local value <code>BAR</code>.</p>
+<p>Note that neither of the above did anything to any global values <code>FOO</code>
+and <code>BAR</code> might have had.</p>
+<h3 id="432-lval-1">4.3.2. LVAL [1]</h3>
+<p>The <code>SUBR</code> used to extract the local value of an <code>ATOM</code> is named
+<code>LVAL</code>. As with <code>GVAL</code>, <code>READ</code> understands an abbreviation for an
+application of <code>LVAL</code>: the character <code>.</code> (period), and <code>PRINT</code>
+produces it. The following two representations are equivalent, and
+when <code>EVAL</code> operates on the corresponding MDL object, it returns the
+current local value of <em>atom</em>:</p>
+<pre><code>&lt;LVAL atom&gt;        .atom
+</code></pre>
+<p>The local value of an <code>ATOM</code> is unique within a <code>PROCESS</code>. <code>SET</code>ting
+an <code>ATOM</code> in one <code>PROCESS</code> has no effect on its <code>LVAL</code> in another
+<code>PROCESS</code>, because each <code>PROCESS</code> has its own &quot;control stack&quot;
+(chapters 20 and 22).</p>
+<p>Assume <strong>all</strong> of the previous examples in this chapter have been
+done. Then the following evaluate as indicated:</p>
+<pre><code>.BAR$
+100
+&lt;LVAL BAR&gt;$
+100
+.FOO$
+BAR
+,.FOO$
+FOO
+</code></pre>
+<h3 id="433-unassign">4.3.3. UNASSIGN</h3>
+<pre><code>&lt;UNASSIGN atom&gt;
+</code></pre>
+<p>causes <em>atom</em> to have no assigned local value, whether or not it had
+one previously.</p>
+<h2 id="44-value">4.4. VALUE</h2>
+<p><code>VALUE</code> is a <code>SUBR</code> which takes an <code>ATOM</code> as an argument, and then:</p>
+<ol>
+<li>if the <code>ATOM</code> has an <code>LVAL</code>, returns the <code>LVAL</code>;</li>
+<li>if the <code>ATOM</code> has no <code>LVAL</code> but has a <code>GVAL</code>, returns the <code>GVAL</code>;</li>
+<li>if the <code>ATOM</code> has neither a <code>GVAL</code> nor an <code>LVAL</code>, calls the <code>ERROR</code>
+function.</li>
+</ol>
+<p>This order of seeking a value is the <strong>opposite</strong> of that used when an
+<code>ATOM</code> is the first element of a <code>FORM</code>. The latter will be called the
+G/LVAL, even though that name is not used in MDL.</p>
+<p>Example:</p>
+<pre><code>&lt;UNASSIGN A&gt;$
+A
+&lt;SETG A 1&gt;$
+1
+&lt;VALUE A&gt;$
+1
+&lt;SET A 2&gt;$
+2
+&lt;VALUE A&gt;$
+2
+,A$
+1
+</code></pre>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

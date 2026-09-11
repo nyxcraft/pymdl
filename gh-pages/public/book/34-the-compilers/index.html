@@ -1,0 +1,1905 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>34. The compilers | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">34. The compilers</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">34. The compilers</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#chapter-5-the-compiler">Chapter 5. The Compiler</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#51-interfacing-to-the-compiler">5.1. Interfacing to the Compiler</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#511-compiler-functions">5.1.1. Compiler Functions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#512-compiler-switches">5.1.2. Compiler Switches</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#52-combat">5.2. COMBAT</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#521-user-interface">5.2.1. User Interface</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#522-combat-questions">5.2.2. Combat Questions</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#523-requesting-compilations">5.2.3. Requesting Compilations</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#524-how-to-run-options">5.2.4. &#x27;How to Run&#x27; Options</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#525-user-tailoring">5.2.5. User Tailoring</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#53-the-compiler-internals">5.3. The Compiler (Internals)</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#531-how-it-works">5.3.1. How It Works</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#532-modeling-pass">5.3.2. Modeling Pass</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#533-analysis-pass">5.3.3. Analysis Pass</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#534-the-type-analysis-model">5.3.4. The Type Analysis Model</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#535-life-and-death-analysis">5.3.5. Life-and-Death Analysis</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#536-the-variable-allocation-pass">5.3.6. The Variable Allocation Pass</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#537-the-code-generation-pass">5.3.7. The Code Generation Pass</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#344-two-compilers">34.4 Two compilers</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#345-the-native-compiler">34.5 The native compiler</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3451-compile">34.5.1 COMPILE</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3452-file-compile-and-the-object-file">34.5.2 FILE-COMPILE and the object file</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3453-what-the-code-means">34.5.3 What the code means</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3454-what-it-refuses-and-why">34.5.4 What it refuses, and why</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3455-the-compile-vs-interpret-gate">34.5.5 The compile-vs-interpret gate</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#346-embedding-python">34.6 Embedding Python</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#347-mits-compiler-running-interpreted">34.7 MIT&#x27;s compiler, running interpreted</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3471-from-the-listener">34.7.1 From the listener</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3472-what-the-staging-reconciles">34.7.2 What the staging reconciles</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#3473-four-configurations">34.7.3 Four configurations</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#348-word-for-word-the-oracle">34.8 Word for word: the oracle</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#349-compiling-itself">34.9 Compiling itself</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#3410-changesmd-the-record">34.10 CHANGES.md: the record</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#3411-how-the-two-compilers-refuse">34.11 How the two compilers refuse</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="34-the-compilers">34. The compilers</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">34. The compilers</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Environment, chapter 5, reproduced;
+<code>src/pymdl/pymac/compile.py</code> (the COMPILE package), <code>src/pymdl/pycomp.py</code>
+(the native compiler), <code>src/pymdl/subrs/embed.py</code> (PYCODE, PYDEFINE, the
+PYCOMPILE family, the object-file sidecar), <code>tools/era_compiler.py</code>,
+<code>tools/era_oracle.py</code>, <code>tools/era_selfhost.py</code>, <code>tools/era_refusals.py</code>,
+<code>src/pymdl/mdl/compil/</code> and its <code>CHANGES.md</code>.</em></p>
+<p>pymdl has two compilers.  One is MIT's own: the fifty-six MDL modules of the
+1981 compiler, vendored under <code>src/pymdl/mdl/compil/</code>, loaded the way its own
+load file loads them and run interpreted, producing PDP-10 machine words for
+the emulator of chapter 36.  The other is pymdl's: a compiler from MDL to
+Python, this machine's code, which needs no emulator and is the default.
+Both are reached through the interface this chapter reproduces first, the
+<code>COMPILE</code> package of the environment manual's chapter 5, and both keep its
+contract: a <code>FUNCTION</code> that does not compile is left as it was, and the reason
+is written down.</p>
+<p>The manual's text follows, section by section, with pymdl's notes in place.
+The rest of the chapter, from 34.4 on, is what no era manual could have said:
+the native compiler and what it refuses, embedding Python, how MIT's compiler
+is made to run here, the word-for-word comparison of its output against MDL 55,
+its compilation of its own source, and the record of what was changed in it.</p>
+<h2 id="chapter-5-the-compiler">Chapter 5. The Compiler</h2>
+<p>The purpose of the MDL compiler is to transform interpreted MDL code into
+assembly language.  The compiler comes in several incarnations for various
+purposes.</p>
+<p>PCOMP is a program which runs the 'installed' compiler -- that is, the one
+which is most debugged, supported, and otherwise official.  The &quot;P&quot; stands for
+'purified,' incidentally.</p>
+<p>NPCOMP is a program which runs a newer, less well-debugged compiler, if there
+is one.  NPCOMP is often where development work of one sort or another is
+being debugged.</p>
+<p>The 'Batch Compiler', often called COMBAT, though strictly speaking the name
+refers to a different program (see section 5.2) is a program that compiles, at
+night, those compilations that have been queued for it.</p>
+<p>The remainder of this chapter describes the specifics of interaction with the
+compiler, including a section on its internals.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  There is one incarnation here, and it is a package:
+<code>&lt;USE &quot;COMPILE&quot;&gt;</code> brings in <code>COMPILE</code>, <code>COMPILE-GROUP</code>, <code>FILE-COMPILE</code>,
+<code>FCOMP</code> and <code>STATUS</code>, and nothing else of the compiler exists before that,
+as the real compiler was a separately loaded MDL and not part of the
+interpreter.  The package does not autoload; a program that says
+<code>&lt;COMPILE ...&gt;</code> without the <code>USE</code> gets the unbound atom it would have got
+on an era MDL that was not a PCOMP.  The package's entries live on its own
+<code>OBLIST</code>, so <code>&lt;LOOKUP &quot;COMPILE&quot; &lt;ROOT&gt;&gt;</code> stays <code>#FALSE ()</code> after the <code>USE</code>,
+which matters to programs that test that very thing (34.5.5).  There is no
+demon and no queue: a compilation runs when it is asked for, in the asking
+process.</p>
+</blockquote>
+<h2 id="51-interfacing-to-the-compiler">5.1. Interfacing to the Compiler</h2>
+<p>The operation of the MDL compiler is controlled by a few very high-level
+functions and a sometimes bewildering array of <code>ATOM</code>s whose values are
+switches and data.  This section will describe each such <code>ATOM</code> and its use.
+The reader should bear in mind that in the normal case he will be using COMBAT
+to set up his compilations and thus will not have to deal directly with these
+<code>ATOM</code>s and calls.</p>
+<h3 id="511-compiler-functions">5.1.1. Compiler Functions</h3>
+<pre><code>&lt;COMPILE source:function-or-list output:channel&gt;
+</code></pre>
+<p>is the lowest level call to the compiler.  It compiles exactly one <code>FUNCTION</code>
+(or a <code>LIST</code> of them) and prints the generated code on the <code>CHANNEL</code> given as
+the second argument.  <code>COMPILE</code> is used primarily for compiler debugging.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The <code>COMPILE</code> in the compiler source pymdl
+carries, <code>cdrive.mud</code> from the April 1981 tape, does not take a channel.
+Its argument list is</p>
+<pre><code>(FCNS &quot;OPTIONAL&quot; (SRC-FLG &lt;&gt;) (BIN-FLG T) (CAREFUL T) (GLOSP &lt;&gt;)
+      (REASONABLE T) (GLUE T) (ANALY-OK T) (VERBOSE &lt;&gt;) ...)
+</code></pre>
+<p>so the second argument is a <em>source flag</em>: true means print the assembler
+source instead of assembling it.  The output goes to <code>,OUTCHAN</code>.  What
+<code>COMPILE</code> returns is the <code>STRING</code> <code>&quot;DONE&quot;</code>, after <code>PRINC</code>ing a message of the
+form <code>Job done in:  ...</code> for each function; the compiled <code>RSUBR</code> is not
+returned but <em>stored</em>, by <code>SETLOC</code> into the <code>GLOC</code> of the function's atom,
+so that <code>,NAME</code> is the compiled code afterwards.  pymdl's <code>COMPILE</code> keeps
+the manual's two positional arguments -- a source, then a channel or <code>&lt;&gt;</code>
+for <code>,OUTCHAN</code> -- prints the <code>RSUBR</code> there, returns it, and stores it under
+the atom as <code>cdrive</code> does, on both compilers (measured on both, 2026-09-10,
+<code>tests/test_compile_package_native.py</code>).</p>
+</blockquote>
+<pre><code>&lt;FILE-COMPILE input:string output:string&gt;
+</code></pre>
+<p><code>FILE-COMPILE</code> attempts to provide a convenient interface between the user and
+the compiler.  The user simply gives <code>FILE-COMPILE</code> the name of an input file,
+and it can do all the rest.  The user may specify other information about
+output files, compiler modes, etc., but if he doesn't, reasonable assumptions
+are made.</p>
+<p><code>FILE-COMPILE</code> works in the following way.  First it reads in the input file
+and collects into a <code>LIST</code> the names of all of the defined <code>FUNCTION</code>s that it
+finds.  It sorts this <code>LIST</code> based on which <code>FUNCTION</code>s call which other
+<code>FUNCTION</code>s.  The <code>FUNCTION</code>s which call no other <code>FUNCTION</code>s are at the
+beginning of the <code>LIST</code>, followed by those that only call <code>FUNCTION</code>s that
+call no other <code>FUNCTION</code>s, and so on.  Groups of <code>FUNCTION</code>s that are mutually
+recursive are collected in <code>LIST</code>s subordinate to the main <code>LIST</code>.</p>
+<p>Each <code>FUNCTION</code> will produce a separate <code>RSUBR</code>.  <code>COMPILE</code> is called
+successively on each member of the <code>LIST</code> of <code>FUNCTION</code>s.  <code>LIST</code>s of
+mutually recursive <code>FUNCTION</code>s are also passed to <code>COMPILE</code>.</p>
+<p>After each <code>FUNCTION</code> or <code>LIST</code> of <code>FUNCTION</code>s is compiled, the resulting
+<code>RSUBR</code> is written into a temporary file to enable more convenient crash
+recovery.  This file is written in such a way that, no matter when the system
+crashes, the contents of the temporary file are guaranteed to be in a
+consistent state.</p>
+<p>When all is compiled, <code>FILE-COMPILE</code> writes out an output file which is
+identical to the input file except that all <code>FUNCTION</code>s have been replaced
+with their compiled counterparts.  If any of the <code>FUNCTION</code>s did not compile
+due to programmer errors or compiler bugs, those <code>FUNCTION</code>s are left
+unchanged in the output file.</p>
+<p>During its operation, <code>FILE-COMPILE</code> maintains a &quot;RECORD&quot; file which contains
+all of the messages, warnings and error messages produced by the compiler.  It
+may optionally produce a listing of the object code produced, in MDL assembler
+format.  This is primarily useful for compiler debugging.  (Note that a
+somewhat less complete listing may be made at a later time.  See section 7.3.)</p>
+<p>On ITS, <code>FILE-COMPILE</code> usually runs as a demon called COMBAT ZONE.  In this
+case another interface called <code>FCOMP</code> resides above <code>FILE-COMPILE</code>.  This
+interface reads files that are compilation specifications and passes them to
+<code>FILE-COMPILE</code>.</p>
+<pre><code>&lt;FCOMP %.INCHAN input-file output-file&gt;
+</code></pre>
+<p>As most compiler usage is based on COMBAT plan files, <code>FCOMP</code> is the
+most-seen driver of the compiler.  (Note that the <code>%</code> in front of <code>.INCHAN</code>
+causes the <code>CHANNEL</code> the PLAN file is being read from to be passed as one
+argument to <code>FCOMP</code>.)</p>
+<pre><code>&lt;STATUS&gt;
+</code></pre>
+<p>is an informational function; it tells how far the compilation of a given
+group has progressed, which <code>FUNCTION</code> is being worked on, and how many
+<code>FUNCTION</code>s remain to be compiled.  It also prints the accumulated real time
+and cpu time since the beginning of the compilation.  Obviously, you must <code>^G</code>
+the compilation to use it, but see section 8.3.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  All four exist and follow this flow on either compiler:
+the input is read, its <code>DEFINE</code>d names collected and ordered leaves first
+with the mutually recursive remainder grouped at the end; each is compiled
+in turn; a RECORD file, <code>name.record</code> beside the output, receives one line
+per function, <code>compiled NAME</code> or <code>failed NAME: reason</code>, and a final
+<code>done: n of m</code>; the output file is the input with the compiled functions
+replaced and the failures left as they were.  What the output file <em>is</em>
+differs: the native compiler writes a Python object file (34.5.2), MIT's
+compiler a real <code>NBIN</code> (34.7).  There is no temporary file, because nothing
+here crashes in a way a temporary file would help.  <code>FCOMP</code> takes the
+channel the manual passes it and ignores it, so a plan file written for
+COMBAT is still a file pymdl can <code>FLOAD</code>.  <code>STATUS</code> prints
+<code>No compilation.</code> before any, and afterwards the group, the function in
+hand with its ordinal, or <code>Compiled n of m</code>, and the real and cpu seconds;
+since a compilation here runs to completion in the calling process there is
+no <code>^G</code> to type, and <code>STATUS</code> is what you call after.</p>
+</blockquote>
+<h3 id="512-compiler-switches">5.1.2. Compiler Switches</h3>
+<p>The calls to the various compiler drivers are rather short, for the simple
+reason that the controlling information is passed to the compiler as the
+<code>LVAL</code>s of a set of <code>ATOM</code>s.</p>
+<pre><code>&lt;SET DEBUG-COMPILE!- boolean&gt;
+</code></pre>
+<p>(by default <code>FALSE</code>) causes the compiler to generate extra information about
+what it's doing.  This information is in the form of 'warnings' produced when
+the compiler was forced to generate less than optimal code.  For example,
+invocations of the arithmetic <code>SUBR</code>s can be open-compiled if the variables
+used can be determined to be exclusively <code>FIX</code>es.  The debugging compiler will
+warn you if it is forced to resort to less efficient arithmetic calls.</p>
+<pre><code>&lt;SET PRECOMPILED!- file:string&gt;
+</code></pre>
+<p>Often, a file of <code>FUNCTION</code>s has been compiled before, and now only a few
+<code>FUNCTION</code>s have been updated and need to be compiled again.  Most of the file
+is already correctly compiled: it is quite wasteful to recompile the entire
+thing.  If a <code>PRECOMPILED</code> is given, the file is loaded before compilation:
+any functions which have corresponding <code>RSUBR</code>s in the precompilation, and
+which are not on the <code>REDO</code> list, are not recompiled.  It is appropriate to
+specify the temporary file as a precompilation if your previous compilation
+was interrupted by a system crash.</p>
+<pre><code>&lt;SET REDO!- list-of-atoms&gt;
+</code></pre>
+<p><code>REDO</code> is a <code>LIST</code> of <code>FUNCTION</code> names to be recompiled, regardless of whether
+or not they are compiled in the precompilation.  In conjunction with
+<code>PRECOMPILED</code> and <code>PACKAGE-MODE</code>, <code>REDO</code> allows compilation of precisely those
+<code>FUNCTION</code>s which have been changed since the last compilation.  Note that
+COMBAT will set up these values more-or-less automatically in most situations.</p>
+<pre><code>&lt;SET PACKAGE-MODE!- string&gt;
+</code></pre>
+<p>This should be the name of a <code>PACKAGE</code>, which is assumed to be the <code>PACKAGE</code>
+being compiled.  <code>FUNCTION</code> names in the <code>REDO</code> <code>LIST</code> will be looked up in
+the appropriate <code>PACKAGE</code> <code>OBLIST</code>s if this flag is set, thereby saving some
+typing of trailers.</p>
+<pre><code>&lt;SET TEMPNAME!- file:string&gt;
+</code></pre>
+<p>The compiler writes intermediate results to the temporary file, which is
+normally the file <code>&quot;sname;fnm &gt;&quot;</code> on ITS, where fnm is the first name of the
+input file.  It is rarely (if ever) necessary to change that default.</p>
+<pre><code>&lt;SET SOURCE!- file:string&gt;
+</code></pre>
+<p>Setting this switch causes the compiler to write out the assembler input it
+generates.  This is sometimes useful for compiler debugging.  On ITS, such
+output normally goes to <code>&quot;sname;fnm SOURCE&quot;</code>, where fnm is the first name of
+the input file.</p>
+<pre><code>&lt;SET SPECIAL!- boolean&gt;
+</code></pre>
+<p>The compiler normally assumes that variables which aren't declared <code>SPECIAL</code>
+aren't <code>SPECIAL</code>.  This means that they will be available only to the <code>RSUBR</code>
+in which they are declared: <code>SPECIAL</code> variables are bound on the control
+stack, just as all variables are in interpreted code.  If this flag is <code>T</code> (by
+default <code>FALSE</code>), all variables will be assumed to be <code>SPECIAL</code> unless
+declared otherwise.  This is analogous to <code>SPECIAL-MODE</code> being <code>SPECIAL</code>, and
+it is not recommended that any code be written using this convention.</p>
+<pre><code>&lt;SET EXPFLOAD!- boolean&gt;
+</code></pre>
+<p>If true, <code>FLOAD</code>s in the file being compiled will be expanded at load time:
+what was <code>FLOAD</code>ed before will be treated as part of the file.  <code>EXPFLOAD</code> is
+examined by <code>GROUP-LOAD</code>, and not the compiler itself.  The default is
+<code>FALSE</code>.</p>
+<pre><code>&lt;SET EXPSPLICE!- boolean&gt;
+</code></pre>
+<p>If true, objects of type <code>SPLICE</code> (<code>PRIMTYPE</code> <code>LIST</code>) which are encountered in
+the course of <code>EVAL</code>ing the forms processed by <code>GROUP-LOAD</code> will be spliced
+directly into the group; it is therefore a lot like <code>EXPFLOAD</code>.  <code>EXPSPLICE</code>
+is examined by <code>GROUP-LOAD</code>, and not the compiler itself.  The default is
+therefore <code>FALSE</code>.  Its only known use has been to make functions at load time
+and have them compiled.</p>
+<pre><code>&lt;SET CAREFUL!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>T</code>.  If <code>FALSE</code>, the compiler will omit most of the
+bounds-checking code it normally generates for <code>NTH</code>s, <code>PUT</code>s, and so on.
+This obviously will make the compiled code run faster, but also makes
+debugging the compiled code nearly impossible.</p>
+<pre><code>&lt;SET REASONABLE!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>T</code>.  If <code>FALSE</code>, the compiler will generate reasonable code only
+if everything ever called from the functions being compiled is loaded into
+the compiler.  A call to a function not loaded produces an <code>EVAL</code> of a <code>FORM</code>,
+thereby ensuring that such constructs as <code>&quot;CALL&quot;</code> in the called function will
+work correctly.  This is admittedly pretty unreasonable (if not paranoid),
+whence the name of the switch.</p>
+<pre><code>&lt;SET GLUE!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>T</code>.  If <code>FALSE</code>, the compiler will not generate GLUE bits.  As
+you always want GLUE bits, there is no reason to ever change this.</p>
+<pre><code>&lt;SET MACRO-COMPILE!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>FALSE</code>.  If non-<code>FALSE</code>, the compiler will compile <code>MACRO</code>s into
+<code>RSUBR</code>s.  This doesn't change anything produced by macro expansions, but does
+cause the expansion to speed up.  Since the compiler expands the macro and
+then compiles the expansion, this is rarely useful.</p>
+<pre><code>&lt;SET MACRO-FLUSH!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>FALSE</code>.  If non-<code>FALSE</code>, <code>MACRO</code>s which appear in the file being
+compiled will not appear in the resulting <code>NBIN</code>.  This saves space, at the
+expense of making debugging harder.</p>
+<pre><code>&lt;SET MAX-SPACE!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>FALSE</code>.  If non-<code>FALSE</code>, the compiler flushes from core most of
+each <code>RSUBR</code> once it has been compiled; only the <code>DECL</code> is needed to help
+compile other functions.  Since the entire <code>RSUBR</code> is written out in the
+temporary file, no information is lost.  This can, for compilations which are
+too large, result in considerable improvements in speed, primarily because
+more space is available in the MDL and less time is spent in the garbage
+collector.</p>
+<pre><code>&lt;SET HAIRY-ANALYSIS!- boolean&gt;
+</code></pre>
+<p>Defaults to <code>T</code>.  If this is not set, the compiler will not perform the
+complex type checking it usually does.  If <code>HAIRY-ANALYSIS</code> is <code>FALSE</code>, the
+code will be generated faster, as type-analysis is expensive, but will not
+execute as fast.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  These switches belong to MIT's compiler, and when it is
+the compiler running (34.7) they are its own <code>LVAL</code>s inside the companion
+session that hosts it -- <code>CAREFUL</code>, <code>REASONABLE</code>, <code>GLUE</code> and the rest are
+the very <code>&quot;OPTIONAL&quot;</code>s of <code>cdrive</code>'s <code>COMPILE</code> quoted above.  pymdl's
+<code>FILE-COMPILE</code> does not forward the caller's settings of them into that
+session, so a compilation from the listener runs with the compiler's own
+defaults: <code>CAREFUL</code> and <code>GLUE</code> on, <code>DEBUG-COMPILE</code> off, no precompilation,
+no <code>SOURCE</code> file.  The native compiler has no use for most of them: there
+is no temporary file, no assembler input to write out, no GLUE bits and no
+macro <code>RSUBR</code>s.  Two have counterparts in its behaviour.  <code>SPECIAL</code> off is
+the only mode it has -- an undeclared local is a Python local, invisible to
+callees -- with the difference described in 34.5.3 that the compiler
+declares <code>SPECIAL</code> for itself the locals it can see need it.  <code>CAREFUL</code> is
+on and cannot be turned off: a <code>#DECL</code> is enforced in compiled code because
+the interpreter enforces it, and turning that off would be the era's
+<code>CAREFUL &lt;&gt;</code> as a default rather than a setting.  <code>EXPFLOAD</code> and
+<code>EXPSPLICE</code> are <code>GROUP-LOAD</code>'s (chapter 29) and behave as described when
+the era compiler's <code>GROUP-LOAD</code> reads the input.</p>
+</blockquote>
+<h2 id="52-combat">5.2. COMBAT</h2>
+<p>The usual method of dealing with the compiler is through the program COMBAT,
+whose specialty is the preparation of 'plan files' to be loaded by the
+compiler.  COMBAT is a program which knows about each of the previously
+described compiler switches and the interactions among them.  It has an
+easy-to-use interface, an ability to store commonly used 'plan files' as
+compilation types, and in general is designed to make using the MDL compiler
+a less-cumbersome task.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  COMBAT is not in pymdl.  It was an ITS program of its own
+whose product, the plan file, is a file of MDL forms ending in a call to
+<code>FCOMP</code>; pymdl reads such a file with <code>FLOAD</code>, and that is the whole of
+COMBAT's contract that survives.  The section is reproduced because the
+plan files it describes are what the era's compilations were made of, and
+the questions it asked are the switches of 5.1.2 in a second guise.</p>
+</blockquote>
+<h3 id="521-user-interface">5.2.1. User Interface</h3>
+<p>COMBAT's user interface is patterned after, though not identical to, a CALICO
+interface [1].  In particular, it expects in response to any given prompt a
+particular type of input from the user, which may be a file name, a 'symbol',
+or text.  Ordinarily, the type of input expected is indicated by the
+'syntactic prompt' which follows the normal prompt; this is one of
+'(FILESPEC)', '(SYM)', and '(TEXT)'.  The 'Toggle verbosity' compilation type
+turns the printing of the syntactic prompt on and off, and causes a tailor
+file to be written out when used.</p>
+<p>A number of special characters are defined for any of these types of input:</p>
+<ul>
+<li><code>^@</code>: Clears the input buffer, as in MDL.</li>
+<li><code>^D</code>: Redisplays the input buffer, as in MDL.</li>
+<li><code>^L</code>: Clears the screen and redisplays the input buffer, as in MDL.</li>
+<li><code>^G</code>: When given as the first character of an answer, allows one to get the
+answer from a user-defined type.  See the section on tailoring.</li>
+<li><code>^Q</code>: Has special effects when a compilation plan is being made (see
+below).  See also the section on file name input.</li>
+<li><code>^R</code>: Causes COMBAT to 'back up'.  Typically this means go to the previous
+question asked, but in certain modes it may have a slightly different
+effect.  When a MUDCOM is running, this kills it and backs up to the last
+question asked.</li>
+<li><code>^S</code>: Abnormally ends whatever is being done, and returns to the 'Type of
+compilation' question.  If a MUDCOM is running, it will be killed.  When a
+long compilation plan ('How to run' is 'Many') is being made, the portions
+already made will be saved.  See the 'Flush many' compilation type.</li>
+<li><code>?</code>: When given as the first character of an answer, this causes a more
+detailed description of what is expected to be printed, along with the
+current default and how to obtain it.</li>
+<li><code>\</code>: This quotes whatever character follows it, including DEL, ESC, etc.
+It does not have the effect of quoting strange characters in file names:
+see the section on file name input.  <code>\</code>, used as a quote character, never
+echoes, and cannot be rubbed out.</li>
+</ul>
+<p>In addition, when the syntactic prompt is (SYM), <code>^F</code> is useful (see below).</p>
+<h4 id="5211-symbolic-input">5.2.1.1. Symbolic Input</h4>
+<p>If you are familiar with CALICO, this section can probably be skipped.  When
+entering symbolic input, one need only type the characters required to
+uniquely specify the desired choice: the interface will complete the
+response, and in addition can display the available choices at any point.</p>
+<p>SPACE completes the response as far as it can.  If the response is uniquely
+specified, it will be displayed in its entirety, followed by '!'; if more
+than one choice is still possible, then the portion of those choices which is
+unambiguously specified will be displayed, followed by '?'.  For instance, if
+'Expand floads' and 'Expand splices' are among the choices, and &quot;Ex SPACE&quot;
+has been typed, 'Expand ?' will be displayed if the &quot;Ex&quot; reduces the choices
+to those two.</p>
+<p>In some cases, if SPACE is the first character typed, it will select the
+default (first) choice and terminate.</p>
+<p>When <code>^F</code> is typed, all remaining choices will be displayed.</p>
+<p>To terminate responses in this mode, either ESC or CRLF may be used.  In
+either case, the current response is completed as far as it can be.  If only
+one choice then remains, the answer is terminated and the single choice will
+be used.  If more than one choice is possible, it is just as if SPACE had
+been typed.</p>
+<p>Typing ESC or CRLF before any other characters have been entered causes the
+default answer to be used.</p>
+<h4 id="5212-filenames">5.2.1.2. Filenames</h4>
+<p>File names are expected in the standard dev:sname;fname1 fname2 format on
+ITS; on Tenex/TOPS-20, standard file name recognition is used.  Typically,
+typing simply ESC or CRLF answers 'no' to the question, while SPACE ESC says
+'use the default'.  In certain special cases ('Input file' and 'Output
+file'), when some answer to the question is imperative, the default will be
+used in either case.  File names should not be surrounded by quotes in this
+mode; they are not MDL <code>STRING</code>s!</p>
+<p>It is rather painful to get funny characters (such as SPACE) into file names.
+When the file-name parser sees <code>^Q</code>, it uses the following character in the
+name being generated regardless.  Unfortunately, the <code>^Q</code> must be quoted to
+get it past the reader, since it has special effects in the normal case.
+Thus, the file name given to MDL as <code>&quot;AA; FOO&gt;&quot;</code> has to be typed to COMBAT as
+<code>AA: \^Q FOO&gt;</code>.</p>
+<h4 id="5213-text">5.2.1.3. Text</h4>
+<p>Text is just that: relatively arbitrary characters, terminated by ESC.  Since
+CRLF is allowed in text, it does not terminate input.  Text type input is
+used in a number of cases where it isn't quite appropriate, such as the 'Redo
+list' and 'Package mode' questions.  If it is known that the expected
+response is a <code>LIST</code> of <code>STRING</code>, as in those cases, the appropriate brackets
+or quotes should never be typed.</p>
+<h3 id="522-combat-questions">5.2.2. Combat Questions</h3>
+<p>This section discusses the questions that can be asked of the user during the
+preparation of a COMBAT plan file, which is <code>FLOAD</code>ed by the COMBAT demon or
+by PCOMP to effect a compilation.  The perceptive reader will notice a strong
+resemblance to section 5.1.2, in which the switches relevant to the compiler
+are listed.  Questions asked by the pre-existing compilation types ('Verbose'
+and 'Short') are so indicated.  All questions are available in user-defined
+compilation types (see section 5.2.5).</p>
+<p>'Sname': sets the default directory for questions that want a file name as an
+answer; also causes the <code>FORM</code> <code>&lt;SNAME sname&gt;</code>, where sname is the answer
+given, to be included in the plan.  This sets the default directory for files
+referenced by the compiler; it also causes the temporary file (see below) to
+go to the sname directory.</p>
+<p>'Use new compiler?' (Verbose and Short): specifies whether the 'new' compiler
+or the 'old' compiler should be used.  Often, when there is only one
+compiler, this question will not be asked.  If answered affirmatively, it
+causes the <code>FORM</code> <code>&lt;OR &lt;GASSIGNED? EXPERIMENTAL!-&gt; &lt;NEWCOMP!-&gt;&gt;</code> to be
+included in the plan.  This <code>FORM</code> will load a new compiler on top of the old
+if necessary.</p>
+<p>'Debugging compiler?' (Verbose): causes <code>DEBUG-COMPILE!-</code> to be set to <code>T</code>,
+which causes the new compiler to generate extra information about what it's
+doing.  This currently is asked only if the new-compiler question is answered
+affirmatively.</p>
+<p>'Input from' (Verbose and Short): the file to be compiled.  This appears in
+two places in the plan: as <code>&lt;SETG COMBAT!- input-file&gt;</code> and in the call to
+<code>FCOMP</code> described below.</p>
+<p>'Output to' (Verbose): the file name to be used for the <code>NBIN</code>.  The default
+is the input file name, with <code>NBIN</code> as the second file name instead of
+whatever it was for the input.  This completes the call to <code>FCOMP</code> that ends
+every plan:</p>
+<pre><code>&lt;FCOMP %.INCHAN input-file output-file&gt;
+</code></pre>
+<p>This call is what actually invokes the compiler.</p>
+<p>'Precompilation from' (Verbose): specifies a file containing a previously
+compiled version of the input file.  Any <code>FUNCTION</code>s which have corresponding
+<code>RSUBR</code>s in the precompilation, and which are not on the 'Redo' list, are not
+recompiled.  It is appropriate to specify the temporary file as a
+precompilation if your previous compilation was interrupted by a system
+crash.  Sets <code>PRECOMPILED!-</code>.</p>
+<p>'Compare with' (Verbose): This question is asked only if a precompilation
+file is specified.  If answered affirmatively (user types either SPACE ESC or
+a file name) MUDCOM (see section 8.1) will be run with jcl of the input file
+name, and the file name provided here (the default is as for
+precompilation), plus some extra stuff specified below.  If 'FOO NBIN' is
+given here, then MUDCOM will look for the newest revision of FOO which was
+created before the <code>NBIN</code>.  MUDCOM determines which <code>FUNCTION</code>s in the file
+have changed and therefore need to be recompiled.  It also determines whether
+the file is a <code>PACKAGE</code>, and answers the 'Package mode' question
+appropriately.  It is therefore not usually necessary for the user to answer
+the 'Redo' and 'Package mode' questions directly.</p>
+<p>'Check macros?' (Verbose): asked only if 'Compare with' is answered
+affirmatively.  This adds '/M' to the jcl passed to MUDCOM, which causes it
+to check for <code>MACRO</code>s and <code>MANIFEST</code>s which have changed: if a <code>FUNCTION</code> uses
+a <code>MACRO</code> or <code>MANIFEST</code> which has changed, the <code>FUNCTION</code> will be listed as
+changed.  MUDCOM does not normally check for this.</p>
+<p>'Extra JCL' (Verbose): asked only if 'Compare with' is answered
+affirmatively.  Whatever is supplied here will be passed to MUDCOM as jcl,
+before the files to compare.  This can be used to load macro files: see
+section 8.1.</p>
+<p>'Redo' (Verbose): asked only if a precompilation file was given.  Takes a
+bunch of <code>FUNCTION</code> names, which will be recompiled.  Note that the names
+supplied here will be appended to the list returned by MUDCOM, if any, and
+that duplications in the list are ignored.  Sets <code>REDO!-</code>.</p>
+<p>'Package mode' (Verbose): asked if a precompilation file was given and
+MUDCOM was not run (MUDCOM will set this if run).  This should be the name
+of a <code>PACKAGE</code>, which is assumed to be the <code>PACKAGE</code> being compiled.
+<code>FUNCTION</code> names in the 'Redo' list will be looked up in the appropriate
+<code>PACKAGE</code> <code>OBLIST</code>s if this flag is set, thereby saving some typing of
+trailers.  Sets <code>PACKAGE-MODE!-</code>.</p>
+<p>'Temporary file to': The compiler writes intermediate results to the
+temporary file, which is normally</p>
+<pre><code>&quot;sname;fname1 &gt;&quot;        (on ITS)
+&quot;&lt;sname&gt;fname.TEMP&quot;     (on Tenex/TOPS-20)
+</code></pre>
+<p>You may change that by answering this question; there is rarely a good reason
+to do so.  Sets <code>TEMPNAME!-</code>.</p>
+<p>'Source file to': The compiler can be caused to write out the assembler input
+it generates by answering this question.  Assembler output normally goes to</p>
+<pre><code>&quot;sname;fname SOURCE&quot;     (on ITS)
+&quot;&lt;sname&gt;fname.SOURCE&quot;    (on Tenex/TOPS-20)
+</code></pre>
+<p>which is the default for this question; another name may be provided if
+desired.  Sets <code>SOURCE!-</code>.</p>
+<p>'Special?': The compiler normally assumes that variables which aren't
+<code>DECL</code>ed <code>SPECIAL</code> aren't <code>SPECIAL</code>.  If this flag is <code>T</code> (defaults to
+<code>FALSE</code>), all variables will be assumed to be <code>SPECIAL</code> unless declared
+otherwise.  Sets <code>SPECIAL!-</code>.</p>
+<p>'Expand floads?' (Verbose): If true, <code>FLOAD</code>s in the file being compiled will
+be expanded at load time.  Sets <code>EXPFLOAD!-</code>.</p>
+<p>'Expand splices': If true, objects of type <code>SPLICE</code> (<code>PRIMTYPE</code> <code>LIST</code>) will
+be expanded and inserted into the group.  Sets <code>EXPSPLICE!-</code>.</p>
+<p>'Careful?' (Verbose): By default <code>T</code>, but if <code>FALSE</code>, the compiler will omit
+most of the bounds-checking code it normally generates for <code>NTH</code>s, <code>PUT</code>s,
+and so on.  This obviously will make the compiled code run faster; it also
+makes debugging the compiled code nearly impossible.  Sets <code>CAREFUL!-</code>.</p>
+<p>'Reasonable': By default <code>T</code>, but if <code>FALSE</code>, the compiler will generate
+reasonable code only if everything you call from the functions being
+compiled is loaded into the compiler.  Sets <code>REASONABLE!-</code>.</p>
+<p>'Glue?': By default <code>T</code>, but if <code>FALSE</code>, the compiler will not generate GLUE
+bits.  There is no good reason to ever answer this.  Sets <code>GLUE!-</code>.</p>
+<p>'Macro compile': By default <code>FALSE</code>, but if true, the compiler will compile
+<code>MACRO</code>s.  Sets <code>MACRO-COMPILE!-</code>.</p>
+<p>'Macro flush': By default <code>FALSE</code>, but if true, <code>MACRO</code>s which appear in the
+file being compiled will not appear in the <code>NBIN</code>.  Sets <code>MACRO-FLUSH!-</code>.</p>
+<p>'Max space?': By default <code>FALSE</code>, but if true, the compiler flushes from core
+most of each <code>RSUBR</code> once it has been compiled; only the <code>DECL</code> is needed to
+help compile other functions.  This can, for compilations which are very
+large, result in considerable improvements in speed.  Sets <code>MAX-SPACE!-</code>.</p>
+<p>'First things to do', 'Things to do' (Verbose), and 'Last things to do': It
+frequently is necessary to perform some actions before a compilation can be
+run: definitions files must be loaded, special environment setup might have
+to be performed, and so on.  All three of these questions are designed to
+allow that: whatever you supply is put out after everything else in the plan
+but before the call to <code>FCOMP</code>.  There are three questions, instead of one,
+to allow some things to be specified in a tailored compilation type, while
+others are provided at compile time, or possibly from another tailored type.
+The three questions do not depend on each other, they are asked in the order
+given here, and the answers appear in the plan in the same order.</p>
+<h3 id="523-requesting-compilations">5.2.3. Requesting Compilations</h3>
+<p>The first question asked by COMBAT is 'Type of compilation'.  In addition to
+a number of special possibilities described later, there are two answers to
+this question (in addition to any provided by the user through the tailoring
+facility) which request pre-defined tailored compilation types.  These are
+'Verbose' and 'Short'.</p>
+<p>'Verbose' causes all the normal questions to be asked: 'New compiler?',
+'Input file', 'Precompilation', switches, 'Things to do', and so on.
+'Short', on the other hand, defaults the answers to all questions except 'New
+compiler', 'Input file', and 'How to run'.</p>
+<p>When requesting a compilation, one may type <code>^Q</code> at any time.  This has the
+same immediate effect as an ESC, but in addition causes all questions between
+the one just answered and the 'Things to do' question to be defaulted.  This
+is particularly useful in the 'Verbose' sequence of questions.</p>
+<p>If 'Many' was given as 'How to run' for a previous compilation request, and
+the resulting plan has not yet been written out, subsequent plans will be
+appended to it.  Using 'Many' will sometimes effect a major savings of time
+if several compilations wish to perform the same environmental setup; if they
+<code>USE</code> many of the same <code>PACKAGE</code>s, for example.  When using 'Many' in
+combination with predefined compilation types, it is useful to remember that
+whatever is specified under 'Things to do' may end up being performed for
+each plan.  You might modify your compilation types to reflect this, or
+alternatively, edit the plan file produced by COMBAT to remove redundant
+operations.</p>
+<p>The only way to get rid of the 'Many' plan is to answer 'Many flush' to the
+'Type' question.  Typing <code>^S</code> or answering 'Abort' to the 'How to run'
+question will abort the current portion of the 'Many' compilation, but not
+the whole thing.</p>
+<p>If 'Many' was mistakenly given as 'How to run', and you don't wish to destroy
+the plan you have already generated, it is possible to (in essence) go back
+to the 'How to run' question by answering 'Many print' for the compilation
+type.  In this case, you are not back in the plan-making loop; <code>^R</code> acts just
+like <code>^S</code>.</p>
+<p><code>^R</code>, here, backs up to the last question asked.  There are two
+qualifications.  First, if <code>^Q</code> has been typed, then it backs up to the last
+question that would have been asked if <code>^Q</code> had not been typed.  Second, the
+four questions 'Precompilation', 'Compare', 'Redo', and 'Package mode' are
+treated as a group: if the 'Package mode' question has not yet been answered,
+it is possible to back up normally; but once that question has been answered,
+backing up to it will go to the first member of the group, 'Precompilation'.</p>
+<p><code>^G</code> allows one to obtain the answer to the current question from any
+user-defined compilation type.  It requests a type name, and uses the answer
+or default supplied therein, printing the information so obtained.  The <code>^G</code>
+must be typed as the first character of the answer for this to occur.  This
+allows one to use parts of a defined type without either using the type
+itself or altering it for the occasion.  For 'Text' type input (such as
+'Things to do'), the string is placed in the input buffer but not completed,
+so it may be edited before an ESC is typed.  See also the 'Xerox type'
+command.</p>
+<p>Note that there is a distinction made between 'Compare' and 'Redo': the
+former causes a MUDCOM to be run, and the latter asks for the names of
+<code>FUNCTION</code>s to be recompiled.  It is possible to do both, in which case the
+two groups of <code>FUNCTION</code>s are appended to form the 'Redo' list for the
+compilation.  Note also that if a MUDCOM has been run, the 'Package mode'
+question will not be asked, since the answer is supplied by the MUDCOM.
+Either <code>^R</code> or <code>^S</code> may be used to kill a running MUDCOM.</p>
+<p>One of the responses to the 'How to run' question is 'Abort', which returns
+directly to the 'Type of compilation' question without writing out a plan,
+starting up a PCOMP, or anything else.  Its effect is exactly that of a <code>^S</code>.
+In particular, if you are making a long plan, only the portion just
+completed, not the entire compilation, will be aborted.</p>
+<p>It is also possible at the 'How to run' question to supply an answer to any
+of the compilation questions (Input file, etc.).  The 'Question' response
+asks for the name of a question, then asks that question.  Any number of
+questions can be asked in this manner, one at a time.  This is particularly
+useful for filling in the blanks left by a 'Short' type compilation, or by
+user-defined compilation types.</p>
+<p>When a compilation request has been finished, COMBAT normally loops back to
+the 'Type of compilation' question, but changes the default from 'Verbose' to
+'None' (meaning 'Quit'), unless another compilation may reasonably be
+expected.  Thus, one may leave by typing a single ESC.</p>
+<p>It is possible to modify COMBAT's behavior such that it either kills itself
+after finishing the compilation plan, or loops back with 'Verbose' as the
+default for the 'Type of compilation' question.</p>
+<p>COMBAT first decides whether a long compilation plan is being made; if so,
+the default remains 'Verbose'.  If not, it then examines the current
+compilation type: if 'Another compilation?' has been set to 'Yes', the
+question will be asked with default 'Verbose'; if it has been set to 'No',
+COMBAT will kill itself; if to 'Ask', further consideration is required.</p>
+<p>If the user is in 'Multiple' mode (the 'Multiple' compilation type), the type
+of compilation will be asked with the 'Verbose' default.  Otherwise, COMBAT
+examines the state of two tailorable switches, set by the 'Another
+compilation?' compilation type.  If 'Another compilation?' has been set to
+'No', COMBAT will die; if to 'Yes', the type question will be asked with
+default 'Verbose'; if to 'Ask', the type question will be asked with default
+'None'.  Normally this is 'Ask'.</p>
+<p>Note that 'Another compilation?' is like 'Toggle verbosity' in that it will
+have no effect unless user-defined compilation types exist.</p>
+<h3 id="524-how-to-run-options">5.2.4. 'How to Run' Options</h3>
+<p>There are four options available when answering the 'How to Run' question
+which determine where your plan file will be written and when the
+compilation it specifies will be run.</p>
+<p>'Pcomp' places the plan file on the <code>&lt;SNAME&gt;</code> directory, and names it
+<code>&quot;&lt;PCOMP&gt;&quot;</code>.  Additionally, COMBAT will start a PCOMP (or NPCOMP, as
+appropriate) process if it is exited after writing the <code>&lt;PCOMP</code> file.
+'Pcomp' is the standard method for running a compilation in one's own
+process.</p>
+<p>'COMBAT' writes the plan file to <code>&quot;COMBAT;PLAN&gt;&quot;</code>.  The COMBAT demon
+successively compiles all such plans at night, informing the persons who
+submitted them of the result.</p>
+<p>'Waste' is like 'COMBAT', except that the plan is written to
+<code>&quot;COMBAT;WASTE&gt;&quot;</code>.  The 'waste' queue is only run after midnight, which is
+usually sufficient for those who are doing 'overnight' compilations.  'Waste'
+is the answer used by default for 'How to Run'.</p>
+<p>'File' places the plan file on the <code>&lt;SNAME&gt;</code> directory, and names it
+<code>&quot;&lt;PLAN&gt;&quot;</code>.  This means that it will not be run until you explicitly load it
+into a compiler process.</p>
+<h3 id="525-user-tailoring">5.2.5. User Tailoring</h3>
+<p>It is often the case that a particular file is compiled quite often, or that
+some sequence of actions must be performed as the 'Things to do' before many
+compilations.  COMBAT allows the user to define his own 'Compilation types',
+each of which specifies exactly those questions which should be asked and the
+answers for those which should not.  For example, one could have a type named
+'Esign', which says that the input file is always <code>&quot;SEND;ESIGN&gt;&quot;</code> and in
+addition provides for the <code>FLOAD</code>ing of two files in 'Things to do'.</p>
+<p>Further, since most questions are defaulted, one might choose to answer only
+those questions which are interesting, such as 'Precompilation'.  It is also
+possible to supply a default answer for a question which will be asked.</p>
+<p>In addition, there are some questions which are not asked by the 'Verbose'
+compilation type, but which nevertheless are available to user-defined types.
+These are: 'Macro compile', 'Macro flush', 'Max space', 'Expand splices',
+'Special mode', 'Glue', and others.</p>
+<p>One can select any of one's own defined compilation types as an answer to the
+'Type of compilation' question, just like 'Verbose' and 'Short'.  Except that
+the questions asked may differ, user-defined types are identical to the
+predefined types.</p>
+<h4 id="5251-tailor-files">5.2.5.1. Tailor Files</h4>
+<p>User-defined types are saved (and loaded) from the file <code>&quot;sname;%COMBT TAILOR&quot;</code>.  It is possible to load other tailor files, but the <code>&quot;%COMBT&quot;</code> file
+in sname is loaded during startup.  Tailor files are quite similar to MDL
+<code>GC-DUMP</code>ed files and thus cannot be edited other than with COMBAT.</p>
+<h4 id="5252-create-type">5.2.5.2. Create Type</h4>
+<p>This special compilation type requests a name for the type being made, then
+enters a loop with the prompt 'Question'.  One may choose any of the
+available questions, and either supply an answer or (by default) request that
+the question be asked when a compilation of this type is being submitted.
+Note that only the 'How to run' and the following 'Type of compilation?'
+questions will be asked unless others are explicitly supplied; but one may
+supply answers to 'How to run' when creating a type.</p>
+<p>In this mode, <code>^R</code> will return to the 'Question' loop if one is about to
+supply an answer; otherwise, it returns to the 'Type of compilation' loop,
+aborting the type creation.</p>
+<p><code>^G</code> behaves exactly as it does in the normal loop.  To indicate that one is
+finished, one should answer 'Finis' to the 'Question' prompt.  It is possible
+to supply several different versions of the answer to a particular question:
+the last one given will be used.  One may wish to default a particular
+question, after specifying that it was to be asked or after supplying some
+different default.  This may be done by answering 'Delete question' to the
+'Question' prompt, whereupon one will be asked for a particular question to
+ignore.  This question will then be completely ignored.  Note that all
+interesting questions are initially in this state.</p>
+<p>There is also a 'Set question default' 'Question'.  This requests a question
+name, then asks the user to supply an answer.  The question will be asked,
+with the default supplied.  Thus default settings of switches can be changed,
+and one can supply a file name for the precompilation while still being asked
+whether precompilation is desired.  Unfortunately, user-supplied defaults for
+'Text'-type questions are used if ESC is answered; to get rid of the default,
+type SPACE ESC.  Note that this is exactly the inverse of the convention for
+defaulting file names.</p>
+<p>When 'Finis' has been typed, a new copy of one's tailor file is written out.
+This may, in combination with 'Load tailor' and 'Replace tailor', have
+undesirable side effects.</p>
+<h4 id="5253-print-type">5.2.5.3. Print Type</h4>
+<p>This requests the name of one of the types currently loaded, and prints out
+for it all questions which either will be asked when a compilation is being
+submitted or which have user-supplied defaults.  If a particular question has
+been globally 'turned off' (such as the 'New compiler?' question, when there
+is no new compiler), an asterisk will be printed on the appropriate line to
+indicate that the information there is currently not used.</p>
+<h4 id="5254-delete-type">5.2.5.4. Delete Type</h4>
+<p>This requests the name of one of the currently-loaded types, and deletes it.
+A new copy of the tailor file is written out so all trace of the type will
+vanish when this command is used.</p>
+<h4 id="5255-alter-type">5.2.5.5. Alter Type</h4>
+<p>This requests a type name, then becomes identical to 'Create type', except
+that some questions already have answers.  Again, 'Finis' must be typed to
+leave the loop and cause the modifications to be filed; typing <code>^R</code> or <code>^S</code>
+will leave the loop, but the modifications will be forgotten.</p>
+<h4 id="5256-load-tailor-replace-tailor">5.2.5.6. Load Tailor, Replace Tailor</h4>
+<p>Both of these request a file name, defaulting to the last one used for either
+a 'Load tailor' or 'Replace tailor' command.  Initially this is
+<code>&quot;sname;%COMBT TAILOR&quot;</code>.  'Load tailor' appends the types defined in the
+specified file to those already loaded, while 'Replace tailor' first throws
+away those already loaded.  The types defined in this way are not
+distinguished from those loaded from one's own COMBAT tailor file; in
+particular, using 'Toggle verbosity' or any of 'Create', 'Alter', and 'Delete
+type' will cause all the types currently loaded to be written out to the
+COMBAT tailor file.  If, therefore, one has done a 'Replace tailor', one can
+easily lose all of one's own types in this manner.  I.e., it is very easy to
+destroy yourself.</p>
+<h4 id="5257-xerox-tailor">5.2.5.7. Xerox Tailor</h4>
+<p>This requests the name of an existing user-defined type, and a new type name.
+The new type becomes an exact copy of the previously-existing type.  This is
+particularly useful when one has several different types which do almost the
+same thing.</p>
+<h2 id="53-the-compiler-internals">5.3. The Compiler (Internals)</h2>
+<p>The compiler's job is to take an MDL <code>FUNCTION</code> or group of <code>FUNCTION</code>s and
+produce an operationally equivalent machine-language subroutine (<code>RSUBR</code>)
+using whatever information can be extracted from the source code and whatever
+additional information the user wishes to supply.  The efficiency of the
+output code produced is directly proportional to the amount of information
+supplied by the programmer and inversely proportional to the generality of
+the source program.</p>
+<p>The information supplied by the programmer is usually in the form of optional
+data-type declarations (<code>DECL</code>s) and the use of programmer-defined data types
+(<code>NEWTYPE</code>s) that have built-in declarations.  Unlike many programming
+languages, however, declarations are never required.  The compiler will
+compile programs with no declarations at all, but the resulting output will
+not run as fast as with well-declared code.</p>
+<p>The current compiler can achieve speed-up factors of anywhere from about 4 to
+100.  The factor of 4 represents the speed-up for a very general program with
+very poor declarations.  On the other hand, the factor of 100 represents a
+program with a very narrow range of application that has very good (that is,
+restrictive) declarations.  Typical programs can expect to achieve factors of
+20-40.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Those factors are the era's, machine code against the
+interpreter on the same PDP-10.  Here they invert for MIT's compiler: its
+output runs on an emulated PDP-10, every instruction a Python step, so
+era-compiled code is <em>slower</em> than pymdl interpreting the same <code>FUNCTION</code>.
+That path exists for fidelity -- it is how the era's binaries run and how
+the compiler is measured (34.8) -- not for speed.  Speed is the native
+compiler's business, and even there the factor is modest, because pymdl's
+interpreter and the code the native compiler emits run on the same Python.</p>
+</blockquote>
+<h3 id="531-how-it-works">5.3.1. How It Works</h3>
+<p>The compiler as it currently exists is really two distinct programs.
+GETORDER is basically an interface between files of MDL functions and the
+compiler.  It is a relatively small program that reads in the file, sets up
+the various compiler switches, calls the compiler one or more times and
+writes out the final file of <code>RSUBR</code>s.</p>
+<p><code>COMPILE</code> itself is basically a compiler with three major and three minor
+passes.  Pass 1 builds a model of the program, pass 2 analyzes each node of
+the tree and does data type analysis, pass 2.5 (minor) allocates stack space
+for variables and temporaries, pass 3 generates output code, and two minor
+passes do final stack allocation and peep-hole optimization.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The passes are files.  The fifty-six modules under
+<code>src/pymdl/mdl/compil/</code> are the compiler's <code>PACKAGE</code>s, one per file, and by
+their entries they fall onto this description:</p>
+<table>
+<thead>
+<tr>
+<th>manual</th>
+<th>modules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GETORDER and the drivers</td>
+<td><code>cdrive</code> (<code>COMPILE</code>, <code>COMPILE-GROUP</code>, <code>COMP2</code>, <code>COMPILE-FUNCTION</code>), <code>ncomfi</code></td>
+</tr>
+<tr>
+<td>Pass 1, the model</td>
+<td><code>pass1</code>, <code>mapps1</code> (the <code>MAPF</code>/<code>MAPR</code> special case), <code>compdec</code> (the <code>NODE</code> type and the 320 shared <code>ENTRY</code>s)</td>
+</tr>
+<tr>
+<td>Pass 2, analysis</td>
+<td><code>symana</code> (<code>ANA</code>), with <code>strana</code>, <code>carana</code>, <code>bitana</code>, <code>notana</code>, <code>mapana</code>, <code>varana</code>, <code>backan</code>, <code>chkdcl</code>, <code>subrty</code> (the <code>SUBR</code> tables the analyzer consults), <code>infcmp</code> (the <code>OBLIST</code> and <code>ERRORS</code> <code>SUBR</code>s, analyzers and generators both)</td>
+</tr>
+<tr>
+<td>Pass 2.5, the stack and the AC pool</td>
+<td><code>cup</code> (<code>STORE:VAR</code>, <code>CREATE-TMP</code>, <code>END-FRAME</code>: the temporaries and the stack state), <code>cacs</code> (<code>GETREG</code>, <code>SGETREG</code>, the residue and preference slots of 5.3.7)</td>
+</tr>
+<tr>
+<td>Pass 3, code generation</td>
+<td><code>codgen</code> (<code>GEN</code>), with <code>strgen</code>, <code>cargen</code>, <code>bitsgen</code>, <code>notgen</code>, <code>mapgen</code>, <code>lnqgen</code>, <code>mmqgen</code>, <code>spcgen</code>, <code>allr</code>, <code>istruc</code>, <code>buildl</code>, <code>case</code>, <code>newrep</code> (<code>PROG</code>/<code>REPEAT</code>/<code>RETURN</code>/<code>AGAIN</code>, the saved control states), <code>comcod</code> (<code>EMIT</code>), <code>comtem</code>, <code>cback</code>, <code>confor</code></td>
+</tr>
+<tr>
+<td>the minor passes</td>
+<td><code>peeph</code> (the peephole optimiser)</td>
+</tr>
+<tr>
+<td>messages and printing</td>
+<td><code>advmes</code>, <code>nprint</code>, <code>cprint</code>, <code>prntyp</code></td>
+</tr>
+<tr>
+<td>opcode tables, hacks and helpers</td>
+<td><code>assem</code> (the MIDAS build script), <code>newop</code>, <code>nt</code>, <code>mudref</code>, <code>bophac</code>, <code>mudhak</code>, <code>primhk</code>, <code>sbrnam</code>, <code>eupdat</code>, <code>connect-dir</code></td>
+</tr>
+<tr>
+<td>assembly, in MDL assembler source</td>
+<td><code>atosq</code>, <code>wofch</code>, <code>popwr2</code> (chapter 35)</td>
+</tr>
+</tbody>
+</table>
+<p><code>FILE-COMPILE</code> and <code>FCOMP</code> are not among them: they belonged to the batch
+driver, and pymdl supplies them in the package of 34.5.</p>
+</blockquote>
+<h4 id="5311-compile-and-compile-group">5.3.1.1. COMPILE and COMPILE-GROUP</h4>
+<p>There are two distinct modes of compilation available.  They are simple and
+multiple.  Simple compilation occurs when <code>COMPILE</code> is called with one
+<code>FUNCTION</code>.  It simply compiles that <code>FUNCTION</code> and returns.  Multiple
+compilation occurs when <code>COMPILE</code> is called with a list of <code>FUNCTION</code>s.  It
+compiles each <code>FUNCTION</code> into a separate <code>RSUBR</code>.  It differs from multiple
+calls to <code>COMPILE</code> in that it sometimes partially compiles a <code>FUNCTION</code> out of
+order to determine its calling sequence and do argument type-checking.  This
+behavior is necessary when compiling mutually recursive <code>FUNCTION</code>s.</p>
+<p>In all modes of compilation, <code>COMPILE-FUNCTION</code> is called to actually compile
+the individual <code>FUNCTION</code>s.  It calls the various compiler passes.</p>
+<h3 id="532-modeling-pass">5.3.2. Modeling Pass</h3>
+<p>The first pass of the compiler takes the input <code>FUNCTION</code> and builds an
+expanded model of it.  In the process of doing this, it produces a symbol
+table entry for every local variable bound and/or declared in the <code>FUNCTION</code>,
+any of its <code>PROG</code>s/<code>REPEAT</code>s or <code>MAPF</code>/<code>MAPR</code> <code>FUNCTION</code>s.  It also produces
+the <code>RSUBR</code> <code>DECL</code> for the final output.  Pass 1 also tries to decide if an
+internal entry (that is, an entry which can be called efficiently (see
+section 6.1)) can be used with this <code>FUNCTION</code>.  If an internal entry turns
+out to be possible, Pass 1 generates an appropriate calling sequence for
+internal calls to use.</p>
+<p>The model built by Pass 1 looks like the original <code>FUNCTION</code> with all of the
+nodes in the <code>FUNCTION</code>'s structure replaced with objects of type <code>NODE</code> (a
+new type defined for the compiler).  A node in the model may have anywhere
+from 5 to 30 elements; the 5 element node is for simple quoted objects like
+fixed-point numbers, <code>ATOM</code>s etc.  The 30 element nodes are for major
+elements of the program such as the node for the <code>FUNCTION</code> itself and nodes
+for <code>PROG</code>s and <code>REPEAT</code>s.  The majority of the nodes are general <code>SUBR</code>
+nodes, which have 10 elements.</p>
+<p>The Pass 1 structure is built in the following way.  The top level program
+in Pass 1 generates a node for the entire <code>FUNCTION</code>.  This node gets the
+following information put into it:</p>
+<ol>
+<li>A code specifying that this is a <code>FUNCTION</code> node.</li>
+<li>The data type that this <code>FUNCTION</code> is declared to return (or <code>ANY</code>).</li>
+<li>A <code>LIST</code> that will eventually contain the nodes comprising the body of the
+<code>FUNCTION</code>.</li>
+<li>A <code>UVECTOR</code> of internal names for internal calls to this <code>FUNCTION</code>.</li>
+<li>A symbol table for the variables declared and/or bound in this
+<code>FUNCTION</code>.</li>
+<li>A list of entries in the symbol table specifying how the arguments are to
+be set up (whether they are optional, <code>QUOTE</code>d, <code>TUPLE</code> etc.).</li>
+<li>The final <code>RSUBR</code> <code>DECL</code>s.</li>
+<li>A specification of how to pass arguments to this <code>FUNCTION</code> when it is
+compiled (whether the arguments should be in registers or on the stack).</li>
+<li>The number of required arguments and the total number of possible
+arguments.</li>
+</ol>
+<p>In addition to the above information, slots exist in the node for additional
+information to be supplied by later compiler passes.</p>
+<p>After the main node for the <code>FUNCTION</code> is built, the sub-nodes for the
+<code>FORM</code>s comprising the body of the <code>FUNCTION</code> are built.  This is done by
+first dispatching to special Pass 1 code for the first element of the <code>FORM</code>.
+If no special code exists for this first element, a dispatch is made on the
+<code>TYPE</code> of the first element of the <code>FORM</code> (that is, <code>ATOM</code>, <code>FIX</code>, <code>FUNCTION</code>
+etc.).  If no special code exists for either the first element or its <code>TYPE</code>,
+a general <code>FORM</code> node is built.  In the case of an <code>ATOM</code> as the first
+element of the <code>FORM</code>, the normal lookup rules are invoked on the <code>ATOM</code> and
+it is dispatched again based on its value.  <code>ATOM</code>s with no values either
+cause compilation warnings or are assumed to be <code>RSUBR</code>s (depending on
+compiler switch <code>REASONABLE</code>).</p>
+<p>All <code>FSUBR</code>s (<code>COND</code>, <code>AND</code>, <code>OR</code>, <code>FUNCTION</code>, <code>PROG</code>, <code>REPEAT</code>, <code>UNWIND</code>,
+etc.) have special Pass 1 code and produce very specific nodes.  Most <code>SUBR</code>s
+don't dispatch to specific code during this pass.  The exceptions are things
+like <code>MAPF</code>, <code>ILIST</code>, <code>GET</code> etc., which have somewhat non-standard treatment
+of their arguments.  (Actually, <code>MAPF</code> and <code>MAPR</code> don't treat their arguments
+non-standardly, but they are treated specially in Pass 1 so that the inner
+<code>FUNCTION</code> may be open compiled.)</p>
+<p>As mentioned previously, all nodes have at least 5 elements.  These are as
+follows:</p>
+<ol>
+<li>A node type code.</li>
+<li>A pointer to the parent node (if one exists).</li>
+<li>A specification of the data type the node will generate.</li>
+<li>A list of sub-nodes referred to as Kids.</li>
+<li>A name for the node, which may have different meanings for different
+nodes.</li>
+</ol>
+<p>In addition, nodes other than nodes for <code>QUOTE</code>d objects have additional
+elements that are filled in during later passes of the compiler.</p>
+<p>After Pass 1 all additional passes work on the model built during Pass 1.
+The original <code>FUNCTION</code> is no longer even considered.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Pass 1 walks the <code>FUNCTION</code> as a structure, and
+it expects the structure MDL 55 builds.  A <code>FUNCTION</code> that names its own
+activation, <code>&lt;DEFINE F ACT (A) ...&gt;</code>, is three elements long on the era
+machine: the <code>ATOM</code>, then the argument list, then the body
+(<code>&lt;1 ,AR10&gt;</code> is <code>ACT</code> and <code>&lt;PRIN1 ,AR10&gt;</code> is <code>#FUNCTION (ACT (A) ...)</code>,
+measured on MDL 55).  pymdl once carried that atom in a Python attribute
+instead, which made the <code>FUNCTION</code> two elements long and the activation
+invisible to any MDL code that walked it; the compiler is exactly such
+code, and compiled <code>&lt;RETURN .A .ACT&gt;</code> as a <code>RETURN</code> through a free
+variable, 21 words against MDL 55's 16.  The layout is the era's now
+(<code>tools/era_oracle.py</code> case AR10; chapter 12).</p>
+</blockquote>
+<h3 id="533-analysis-pass">5.3.3. Analysis Pass</h3>
+<p>During Pass 1, very little information is determined regarding the resulting
+data types of various nodes.  Indeed, with the exception of nodes produced by
+quoted objects, structured objects which will produce code to build copies of
+themselves, and <code>FUNCTION</code>s, <code>PROG</code>s and <code>REPEAT</code>s with declared values, no
+type information is produced.  Even in the cases where type information is
+produced during Pass 1, it is usually not as detailed as other passes would
+like.  The Analysis Pass has the job of refining the result type of each
+individual node based on various criteria:</p>
+<ol>
+<li>
+<p>The declared types of the variables used in the program including
+<code>GDECL</code>s and <code>MANIFEST</code>s.</p>
+</li>
+<li>
+<p>The known type transformations produced by various <code>SUBR</code>s.  (For example,
+it is known that <code>LENGTH</code> always produces a <code>FIX</code> result.)</p>
+</li>
+<li>
+<p>Some analysis of the context of the nodes within the program.  (For
+example, in the following code:</p>
+<pre><code> &lt;COND (&lt;AND &lt;TYPE? .X LIST&gt; &lt;NOT &lt;EMPTY? .X&gt;&gt;&gt;
+        &lt;1 .X&gt;)&gt;
+</code></pre>
+<p>regardless of how <code>X</code> is declared, it is obviously a <code>LIST</code> when the
+<code>EMPTY?</code> is run, and it is obviously not empty when the <code>&lt;1 .X&gt;</code> is run.)</p>
+</li>
+</ol>
+<p>The Analysis Pass performs a standard depth-first left-to-right tree walk on
+the Pass 1 model.  The main dispatch function during this pass is called
+<code>ANA</code>.  It does an initial dispatch based on the node type of each node.
+Since most nodes are still considered '<code>SUBR</code> nodes', most of the dispatches
+end up at the <code>SUBR</code> call analyzer.  The <code>SUBR</code> call analyzer has two types
+of further dispatch available.  First it looks in a table for <code>SUBR</code>s that
+are capable of being completely open-coded: if it finds an entry in the
+table, the analyzer for that <code>SUBR</code> is invoked.  If this <code>SUBR</code> is incapable
+of being open-coded, <code>ANA</code> checks another table to see if this <code>SUBR</code> has an
+internal entry available.  If it does, the node is changed from a <code>SUBR</code> node
+to an internal <code>SUBR</code> node.  If both dispatches fail, another table is
+checked to see if the object type returned by this <code>SUBR</code> is known, and if it
+is the result is put into the <code>SUBR</code> node.</p>
+<p>Most of the work done by the Analysis Pass happens when the first dispatch
+occurs and special <code>SUBR</code> analyzers are invoked.  Generally speaking, these
+analyzers check to see if they know enough about their arguments to
+transform their nodes to an open-code specification.  For example, an
+invocation of the <code>SUBR</code> <code>REST</code> only transforms to an open-code node if both
+the <code>PRIMTYPE</code> of the first argument is known at compile time and there are
+no <code>SEGMENT</code>s in the call to <code>REST</code>.  If a special <code>SUBR</code> analyzer decides
+that it can't open-compile in this case, it either leaves the node as a
+<code>SUBR</code> node or transforms it to an internal <code>SUBR</code> node.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Two analyzers in <code>symana.mud</code> carried bugs that
+every surviving revision shares, and both were found by this pass
+disagreeing with the code generator about a shape.  <code>BOOL-AN</code>, the
+analyzer for <code>AND</code> and <code>OR</code>, typed an empty <code>&lt;AND&gt;</code> as <code>FALSE</code>, where the
+language (chapter 11) and MDL 55's own compiled output say <code>T</code>; and
+<code>GVAL-ANA</code> set one temporary and tested another.  Both are fixed in the
+vendored source and recorded with diffs in <code>compil/CHANGES.md</code> (34.10);
+the oracle cases FA5 and FA6 differ from MDL 55 by exactly those repairs
+(34.8).</p>
+</blockquote>
+<h3 id="534-the-type-analysis-model">5.3.4. The Type Analysis Model</h3>
+<p>In addition to the model of the <code>FUNCTION</code> built in Pass 1, the Analysis
+Pass adds additional information to the model concerning the current states
+of local variables.  As the analyzer plunges down into the tree, it tries to
+keep track of the current <code>DECL</code> of each variable.  Specifically, there's a
+slot in each symbol table entry called <code>CURRENT-TYPE</code>.  The analyzer updates
+that slot based on its current knowledge.  A call to <code>SET</code> causes the
+<code>CURRENT-TYPE</code> slot to be changed to the analyzed type of <code>SET</code>'s second
+argument.  When multiple control paths meet, the <code>CURRENT-TYPE</code> slots of a
+variable are <code>OR</code>'d together at the joining point.</p>
+<p>Conditional control structure nodes for <code>COND</code>, <code>AND</code> and <code>OR</code> also maintain
+two lists of transient information.  These are called <code>TRUTH</code> and <code>UNTRUTH</code>.
+They specify what information will be valid if the true or false branches
+are taken respectively.  For instance, a <code>COND</code> clause compilation can assume
+that any <code>TRUTH</code> information generated in the predicate of the <code>COND</code> will be
+valid for the rest of the clause.</p>
+<p>Some of the analyzers for the more widely used predicates have special code
+in them to add information to the current <code>TRUTH</code> and <code>UNTRUTH</code> values.
+These predicates include <code>TYPE?</code>, <code>EMPTY?</code>, <code>LENGTH?</code> and <code>NOT</code>.</p>
+<p>Looping control structures pose additional problems for the type analysis
+model.  The approach taken by the type analyzer is to build a copy of the
+current types of all variables before analyzing the loop structure.  This
+copy of the local type information constitutes the assumptions currently in
+effect.  After the loop analysis is complete, the assumptions are checked
+against the current state of the variables.  If any of the assumptions have
+been violated, the assumptions are updated and the loop is re-analyzed.</p>
+<h3 id="535-life-and-death-analysis">5.3.5. Life-and-Death Analysis</h3>
+<p>The Analysis Pass also performs a life-and-death analysis on the local
+variables.  This is done by assuming that the variable's value is dead at
+each <code>LVAL</code> node for that variable.  If another <code>LVAL</code> node for this variable
+is discovered that is reachable from this one before any intervening <code>SET</code>
+nodes for this variable, the original node is updated to be alive.  This
+life-and-death information is used during the Code Generation Pass.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The variable that carries this analysis is
+<code>LIFE</code>, <code>DEFINE</code>d in <code>symana</code> and read as a caller-bound <code>SPECIAL</code> by
+<code>mapana</code>, a different <code>PACKAGE</code>.  In the revision pymdl's source descends
+from, <code>LIFE</code> is missing from <code>symana</code>'s <code>ENTRY</code> list, so under the package
+system the two files' <code>LIFE</code>s are different atoms and the <code>MAPF</code> analyzer
+read an unbound one.  The era never met this: its compiler was built from
+flattened <code>FBIN</code>s with bare atoms, one <code>LIFE</code> by default.  Every other
+lineage of the file has <code>LIFE</code> in the list, and it is restored here
+(<code>compil/CHANGES.md</code>, <code>symana.mud</code>).</p>
+</blockquote>
+<h3 id="536-the-variable-allocation-pass">5.3.6. The Variable Allocation Pass</h3>
+<p>The Variable Allocation Pass (VAP) is a relatively simple one.  Its purpose
+is to allocate stack space for all of the variables bound in the <code>FUNCTION</code>,
+its <code>PROG</code>s and <code>REPEAT</code>s and its <code>MAPF</code>/<code>MAPR</code> <code>FUNCTION</code>s.  There are
+various switches that control the manner in which this allocation is
+performed.</p>
+<p>The most important switch specifies whether or not this <code>FUNCTION</code> needs a
+<code>FRAME</code> or not.  The VAP always starts out assuming it does not need to build
+a <code>FRAME</code>.  This assumption will be changed if it is discovered that
+externally accessible named <code>ACTIVATION</code>s exist in the <code>FUNCTION</code> or any of
+its inner blocks (<code>PROG</code>s or <code>REPEAT</code>s or <code>FUNCTION</code>s) or if at any time it
+is discovered that the address of a variable cannot be specified as a fixed
+offset from the top of the stack.  Whenever this assumption is changed, the
+VAP starts over again with the new assumption in effect.</p>
+<p>Another switch that controls the behavior of the VAP specifies whether or not
+the stack slots for inner blocks will be pre-allocated because the stack will
+be in a 'fuzzy' state when these blocks are running.  The stack is said to be
+in a 'fuzzy' state when the number of slots currently being used cannot be
+determined at compile time.  This usually occurs when a <code>TUPLE</code> is being
+constructed for a <code>MAPF</code>.  For instance, in</p>
+<pre><code>&lt;DEFINE F (X Z)
+   &lt;MAPF ,VECTOR &lt;FUNCTION (Y) &lt;G? .Y .Z&gt;&gt; ...&gt;&gt;
+</code></pre>
+<p>the elements of the <code>VECTOR</code> will be between the top of the stack and the
+location of variable <code>Z</code>.  Even if <code>F</code> has a <code>FRAME</code>, the location of <code>Y</code>
+will not be known relative to the <code>FRAME</code> pointer at compile time.
+Therefore, the initialization code for <code>F</code> will pre-allocate the stack space
+for <code>Y</code>.</p>
+<p>During the VAP, each symbol table entry gets its address field set based on
+where that variable will be on the stack.  Also nodes for <code>PROG</code>s, <code>REPEAT</code>s
+and <code>MAPF</code>/<code>MAPR</code> <code>FUNCTION</code>s that have bound variables get additional
+information inserted in themselves.  This information includes where the
+<code>SPECIAL</code> variables start and where the <code>UNSPECIAL</code> variables start.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  A <code>MAPF</code> with <em>no</em> structure arguments -- a loop
+that runs until <code>MAPSTOP</code>, which <code>mat.mud</code>'s <code>GET-FILENAMES-FROM-FILE</code>
+writes -- hands the allocator a sentinel slot count of -1.  MDL 55 refuses
+some of these shapes outright at compile time (<code>BAD-SYNTAX</code>, for a
+<code>MAPSTOP</code> with an argument in a zero-structure <code>MAPF</code>) and compiles the
+rest; pymdl's compiler died <code>NEGATIVE-ARGUMENT</code> allocating -1 frame slots
+until <code>mapgen</code> was given the guard the 55-era tape's revision of it
+carries.  With the guard every instruction word is the era's, and the
+constant pool is one dead literal shorter, which is why oracle cases MF4,
+MF5 and MF8 differ from MDL 55 by one word each (34.8).</p>
+</blockquote>
+<h3 id="537-the-code-generation-pass">5.3.7. The Code Generation Pass</h3>
+<p>The Code Generation Pass (CGP) is probably the most complicated of all the
+passes.  Fortunately, the Analysis Pass has already refined the model so that
+the CGP can dispatch immediately to the special-purpose code generators.
+Besides building a list of assembly-language instructions as output, the CGP
+keeps track of the current state of the stack, the contents of the
+registers, the current state of variables (whether they are in registers or
+on the stack or both) and the contents of the temporaries.</p>
+<p>The general dispatch routine during the CGP is called <code>GEN</code>.  It takes two
+arguments: a <code>NODE</code> and a specification of where to leave the result.  The
+second argument can be any of the following:</p>
+<ol>
+<li>The <code>ATOM</code> <code>FLUSHED</code>, meaning that the code will be executed for effect
+rather than value.</li>
+<li>The <code>ATOM</code> <code>DONT-CARE</code>, meaning that the caller of <code>GEN</code> is leaving the
+decision up to the specific generator as to where to leave the result.</li>
+<li>An object of type <code>DATUM</code> which specifies a place for the type and value
+of the result to be left.</li>
+</ol>
+<p>Type <code>DATUM</code> is of <code>PRIMTYPE</code> <code>LIST</code> and contains two elements, one for the
+type and the other for the value.  The elements of a <code>DATUM</code> may take on a
+variety of values in different circumstances.  These include:</p>
+<ol>
+<li>A <code>TYPE</code> name.  This can only occur in the type slot and it means that the
+type of the object is known at compile time and this is it.  It indicates
+that the code generator need not put the type-code anywhere.</li>
+<li>The <code>ATOM</code> <code>DONT-CARE</code>.  This means that the caller doesn't care where the
+result for this field is left.</li>
+<li>The <code>ATOM</code> <code>ANY-AC</code>.  This tells the generator to leave the result in any
+available AC.</li>
+<li>An object of type <code>AC</code>.  This tells the generator to force the result into
+a specific AC.</li>
+<li>An object of type <code>ADDRESS:C</code> or <code>ADDRESS:PAIR</code>.  Both of these specify
+addresses on the stack or in the interpreter.</li>
+<li>An object of type <code>OFFPTR</code>.  An <code>OFFPTR</code> has three fields: a <code>DATUM</code>, an
+offset (a <code>FIX</code>), and a <code>PRIMTYPE</code>.  An <code>OFFPTR</code> tells the generator to
+leave the result in the word pointed to by the inner <code>DATUM</code> and offset by
+the offset.</li>
+</ol>
+<p>If an element of a <code>DATUM</code> is <code>ANY-AC</code> or <code>DONT-CARE</code>, the generator is
+required to update the <code>DATUM</code> to reflect the actual location of the result.
+If the element is a <code>TYPE</code>, the generator may change it to an AC which means
+that it happened to end up with the <code>TYPE</code> in that AC.</p>
+<p>The generators always return a <code>DATUM</code> specifying where the result was
+actually left, unless the caller wanted the result <code>FLUSHED</code>.  There is one
+special <code>DATUM</code> that can be returned.  It is the <code>GVAL</code> of the <code>ATOM</code>
+<code>NO-DATUM</code> and it means that the specified node will not return a value (that
+is, it is a <code>RETURN</code> or an <code>AGAIN</code> or something).</p>
+<p>There are six objects of type <code>AC</code> in the compiler, corresponding to ACs 0,
+A, B, C, D and E.  AC 0 is special since it can't be used as a pointer, and
+it always contains very transient information.  It is never used to fill in
+an <code>ANY-AC</code> slot in a <code>DATUM</code>.  The other five ACs are in the pool of
+available ACs.  Objects of type <code>AC</code> have about ten different slots
+associated with them.  They are used for finding available ACs and generating
+output code that uses them.  The slots used in AC allocation are as follows:</p>
+<ol>
+<li><code>ACLINK</code>.  If this is <code>FALSE</code>, the AC contains no temporary value for the
+current computation.  Otherwise, it is a list of active <code>DATUM</code>s that
+contain it.</li>
+<li><code>ACAGE</code>.  This is only used when the <code>ACLINK</code> is non-<code>FALSE</code>.  It is
+updated to a higher number at each use of the AC and is used in an LRU
+algorithm when an active AC must be flushed.</li>
+<li><code>ACRESIDUE</code>.  If this AC is currently equivalent to some local variables,
+this slot contains a list of the symbol-table entries for these
+variables.  The symbol-table entries themselves have a slot called
+<code>INACS</code> that points back to the ACs that contain its type and/or value.
+They also contain a slot called <code>STORED</code> that specifies whether the only
+copy of the variable is in the ACs or it is also in memory.</li>
+<li><code>ACPROT</code>.  This slot is a boolean saying whether this AC is protected or
+not.  If the AC is protected, it can't be allocated for any reason.
+Protection is only invoked for very short stretches of code.</li>
+<li><code>ACPREF</code>.  This slot says that this AC deserves slightly preferential
+treatment.  It means, all other things equal, don't choose this AC.</li>
+</ol>
+<p>The AC allocation algorithm consists primarily of trying to find the best
+possible candidate when an AC is needed.  The routine <code>GETREG</code> is used to
+find an available AC.  First it rejects all ACs that are protected (if they
+all are protected, the compiler generates an internal error since this should
+never happen).  If there are one or more ACs with their <code>ACLINK</code>s <code>FALSE</code>,
+<code>GETREG</code> will choose from among them.  It will prefer ACs with no
+<code>ACRESIDUE</code>, that are numerically adjacent to another free AC (because some
+PDP-10 instructions destroy the next AC), and which do not have their
+<code>ACPREF</code>s on.  If the AC chosen has an <code>ACRESIDUE</code>, code is generated if
+necessary to store any of the variables that are only in ACs.</p>
+<p>If no AC exists with an <code>ACLINK</code> that is <code>FALSE</code>, <code>GETREG</code> finds the AC with
+the smallest <code>ACAGE</code>.  Code is generated to store the contents of the AC in a
+temporary so that it is available.  The <code>DATUM</code>s that were in the <code>ACLINK</code>
+are updated to indicate that they are now pointing to temporaries as opposed
+to ACs.  Thus it is possible that a generator could need sub-results in ACs,
+and after causing one to be generated in an AC, find that while generating
+the second one the first slipped back into a temporary.  The generator would
+then have to generate code to reload an AC from the temporary.</p>
+<p>The CGP invokes various special-case optimizations by passing information up
+and down the tree as code is generated.  The generators for conditional
+branching <code>FSUBR</code>s like <code>OR</code>, <code>AND</code> and <code>COND</code> employ a predicate generator
+whenever possible.  This generator is like <code>GEN</code> except that it takes three
+additional arguments: a label to branch to, a flag saying whether to branch
+on truth or falseness, and a flag saying whether this predicate is being
+<code>NOT</code>ed.  The general predicate generator then looks at the predicate node to
+see if it can take the additional arguments for predicate generation.  If it
+can, the general predicate generator just passes all the arguments down;
+otherwise it calls <code>GEN</code> and generates the additional testing and branching
+code itself.  Currently <code>AND</code>, <code>OR</code>, <code>COND</code>, <code>==?</code>, <code>N==?</code>, <code>G?</code>, <code>G=?</code>,
+<code>L?</code>, <code>L=?</code>, <code>0?</code>, <code>1?</code>, <code>TYPE?</code>, <code>NOT</code>, <code>ASSIGNED?</code>, <code>MEMQ</code>, <code>LENGTH?</code> and
+<code>EMPTY?</code> have special predicate code associated with their generators.
+Others may be added as the need develops.</p>
+<p>Other optimizations are invoked by simply recognizing common patterns of MDL
+code.  For instance, the compiler recognizes <code>&lt;SET X &lt;+ .A 1&gt;&gt;</code> as a PDP-10
+<code>AOS</code> instruction and it generates very efficient code for
+<code>&lt;REST .X &lt;- &lt;LENGTH .X&gt; 1&gt;&gt;</code> by recognizing the pattern of code.</p>
+<p>The compiler always takes advantage of as much knowledge as it has about the
+types generated by particular nodes to generate good code.  This is
+especially the case when it is handling the code for <code>NTH</code>, <code>REST</code> and <code>PUT</code>
+in structures.  It uses type information concerning the length of the
+structure and the amount being <code>REST</code>ed for the <code>NTH</code>, <code>REST</code> or <code>PUT</code>, to
+figure out whether or not to generate bounds checks in the compiled code.  It
+also uses information about the current type of the slot being read or
+written to decide whether or not to read or write the type word.  Obviously,
+a lot of this type information was the same information obtained during the
+Analysis Pass of the compilation.</p>
+<p>Some code generation routines are capable of changing the order of
+generation of the sub-nodes.  This is done to try to get the node requiring
+the most ACs compiled first so that it won't interfere with any AC
+requirements of the current node.  This obviously requires that the commuted
+nodes have no interacting side effects.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  The generator for loops stores a variable back
+to its stack slot at each point a loop can leave an AC, and decides where
+by replaying saved control states (<code>newrep.mud</code>: <code>LOOP-REPEAT</code>,
+<code>LOOP-RETURN</code>, <code>MERGE-RETURNS</code>).  Get that wrong by one store and the code
+still assembles, still runs, and quietly returns the wrong <code>LIST</code>, which is
+how one oracle case (W5) spent a whole arc described as &quot;one extra word&quot;
+when it was a miscompilation.  Since then the oracle checks the <em>answer</em> of
+every case as well as its words (34.8), and the loop-store shapes are a
+test of their own (<code>tests/test_compiled_loop_stores.py</code>).</p>
+</blockquote>
+<h2 id="344-two-compilers">34.4 Two compilers</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>native</th>
+<th>MIT's, interpreted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>where</td>
+<td><code>pycomp.py</code>, in the interpreter</td>
+<td><code>src/pymdl/mdl/compil/</code>, 56 MDL modules, loaded by <code>tools/era_compiler.py</code></td>
+</tr>
+<tr>
+<td>produces</td>
+<td>a Python callable in an <code>RSUBR</code>'s code slot (<code>#PYCODE</code>)</td>
+<td>PDP-10 words in an <code>RSUBR</code>'s code slot (<code>#CODE</code>), and a real <code>NBIN</code></td>
+</tr>
+<tr>
+<td>runs on</td>
+<td>Python</td>
+<td>the emulator of chapter 36</td>
+</tr>
+<tr>
+<td>needs</td>
+<td>nothing beyond pymdl</td>
+<td>the compiler's helpers from the tape (<code>tests/data/era</code> or the archive), and <code>PYMDL_ERA_COMPILER</code> set</td>
+</tr>
+<tr>
+<td>when it cannot compile</td>
+<td>refuses, leaves the <code>FUNCTION</code> interpreted, writes the reason down</td>
+<td>compiles nearly anything and warns; where the scoping rules of 5.1.2 bite, the code answers differently and the programmer was expected to have written <code>&lt;SPECIAL X&gt;</code></td>
+</tr>
+<tr>
+<td>measured against</td>
+<td>the interpreter: the whole suite run with every <code>FUNCTION</code> compiled, zero differing answers</td>
+<td>MDL 55 itself: 640 shapes compiled on both, word for word (34.8)</td>
+</tr>
+<tr>
+<td>chosen by</td>
+<td>the default</td>
+<td>an <code>ERA</code> argument, <code>&lt;SETG COMPILER ERA&gt;</code>, or <code>PYMDL_ERA_COMPILER</code> in the environment</td>
+</tr>
+</tbody>
+</table>
+<p>The switch is the era's own idiom, an optional argument defaulted from a
+<code>GVAL</code>, the way <code>GROUP-DUMP</code>'s printer is <code>(PRINTER ,PPRINT)</code>:</p>
+<pre><code class="language-mdl-x">&lt;FILE-COMPILE &quot;prog.mud&quot;&gt;                   the default: native
+&lt;FILE-COMPILE &quot;prog.mud&quot; &quot;prog.nbin&quot; ERA&gt;   this call, MIT's compiler
+&lt;COMPILE FOO &lt;&gt; ERA&gt;                        likewise, for one FUNCTION
+&lt;SETG COMPILER ERA&gt;                         every call after it
+&lt;SETG COMPILER NATIVE&gt;                      and back
+</code></pre>
+<p>With nothing said, the compiler is MIT's when <code>PYMDL_ERA_COMPILER</code> names the
+directory holding <code>era_compiler.py</code> and native otherwise.  Asking for <code>ERA</code>
+without that variable set is an error, not a silent fallback: <code>COMPILER is ERA but the era compiler is not available</code>.  <code>&lt;PYCOMPILE FOO&gt;</code> is always
+native and never consults the switch.</p>
+<h2 id="345-the-native-compiler">34.5 The native compiler</h2>
+<h3 id="3451-compile">34.5.1 COMPILE</h3>
+<pre><code class="language-mdl">&lt;USE &quot;COMPILE&quot;&gt;
+&lt;DEFINE SQUARE (N) #DECL ((N) FIX) &lt;* .N .N&gt;&gt;   ⇒ SQUARE
+&lt;COMPILE SQUARE &lt;&gt;&gt;        ⇒ #RSUBR [#PYCODE SQUARE SQUARE #FALSE ()]
+&lt;TYPE ,SQUARE&gt;             ⇒ RSUBR
+&lt;SQUARE 7&gt;                 ⇒ 49
+&lt;DEFINE QU ('A) .A&gt;        ⇒ QU
+&lt;COMPILE QU &lt;&gt;&gt;            ⇒ #FALSE (&quot;a QUOTEd parameter&quot;)
+&lt;TYPE ,QU&gt;                 ⇒ FUNCTION
+&lt;LOOKUP &quot;COMPILE&quot; &lt;ROOT&gt;&gt;  ⇒ #FALSE ()
+</code></pre>
+<p>The result is a chapter 33 <code>RSUBR</code>: <code>APPLICABLE</code>, <code>TYPE?</code> <code>RSUBR</code>, applied
+through its code slot, which holds a <code>PYCODE</code> rather than a <code>CODE</code> because
+the code is Python and an era <code>RSUBR</code>'s code slot answers <code>CODE</code> rather than
+the type a built-in answers.  The third element is <code>#FALSE ()</code> where the era
+compiler writes the <code>DECL</code>: the native compiler enforces the <code>#DECL</code> inside
+the generated code instead (34.5.3).  A refusal prints <code>failed NAME: reason</code>
+on the channel, answers <code>#FALSE</code> with the reason, and changes nothing.  The
+same <code>RSUBR</code> can be had without the package and without the switch:</p>
+<pre><code class="language-mdl">&lt;DEFINE CUBE (N) &lt;* .N .N .N&gt;&gt;      ⇒ CUBE
+&lt;PYCOMPILE CUBE&gt;                    ⇒ CUBE
+&lt;TYPE ,CUBE&gt;                        ⇒ RSUBR
+&lt;CUBE 3&gt;                            ⇒ 27
+&lt;PYCOMPILE &lt;FUNCTION ('X) .X&gt;&gt;      ⇒ #FALSE (&quot;a QUOTEd parameter&quot;)
+</code></pre>
+<p><code>PYCOMPILE</code> of an <code>ATOM</code> compiles its <code>GVAL</code> and rebinds it, answering the
+atom; of a <code>FUNCTION</code>, answers the <code>RSUBR</code> and binds nothing.  Two
+companions serve the manual's listing and RECORD.  <code>&lt;PYCOMPILE-SOURCE name&gt;</code>
+is the Python a compile would emit, as a <code>STRING</code>, without compiling or
+binding anything -- the era's assembler listing, and the way a mis-compile is
+read; an already-compiled <code>RSUBR</code> answers the source it was compiled from.
+<code>&lt;PYCOMPILE-RECORD&gt;</code> is what the native compiler has done in this
+interpreter, oldest first, each entry a name, whether it compiled, and the
+reason if not; <code>&lt;PYCOMPILE-RECORD T&gt;</code> reads and clears it.</p>
+<h3 id="3452-file-compile-and-the-object-file">34.5.2 FILE-COMPILE and the object file</h3>
+<pre><code class="language-mdl-x">&lt;USE &quot;COMPILE&quot;&gt;$
+&lt;FILE-COMPILE &quot;sq.mud&quot;&gt;$
+&quot;sq.mud.py&quot;
+&lt;STATUS&gt;$
+Group: SQ
+Compiled 3 of 3
+Real time: 0.0  CPU time: 0.0
+T
+</code></pre>
+<p>For a source <code>sq.mud</code> holding <code>SQUARE</code>, <code>SUMSQ</code> (which maps <code>SQUARE</code>) and
+the <code>QU</code> above, the RECORD file <code>sq.record</code> reads</p>
+<pre><code>FILE-COMPILE sq.mud
+compiled SQUARE
+compiled SUMSQ
+failed QU: a QUOTEd parameter
+done: 2 of 3
+</code></pre>
+<p>and the output file is <code>sq.mud.py</code>: the source's full name with <code>.py</code>
+appended, because that is the name of a <em>sidecar</em>, the per-file Python that
+<code>FLOAD</code> runs automatically after reading the source it sits beside.  The
+object file is therefore loaded by loading the source.  <code>&lt;FLOAD &quot;sq.mud&quot;&gt;</code>
+in a fresh interpreter reads the three <code>DEFINE</code>s, then the sidecar's
+<code>install</code> rebinds <code>SQUARE</code> and <code>SUMSQ</code> to their compiled <code>RSUBR</code>s, and <code>QU</code>
+stays the <code>FUNCTION</code> the source defined: the manual's &quot;identical to the
+input file except that all <code>FUNCTION</code>s have been replaced with their compiled
+counterparts&quot;, with the failures unchanged, done by the loader rather than
+by rewriting the file (<code>tests/test_compile_package_native.py</code>).</p>
+<p>The object file is text.  Each compiled function is the generated Python as
+a string, its constant table and its <code>#DECL</code> patterns as MDL text that is
+re-read at load, because an MDL object is not a Python literal; the header
+says what wrote it and that reading the source runs it.  A second <code>STRING</code>
+argument names the output file instead; the RECORD goes beside it either
+way.</p>
+<p>The source is loaded into a <em>scratch</em> interpreter to be compiled -- the era
+compiled in a separate PCOMP job for the same reason, that compiling must
+not disturb the session asking for it -- and that scratch load is the
+compiler reading the file.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  In an era compiler image <code>FILE-COMPILE</code> is a
+<code>ROOT</code> global, and a file that starts something when loaded tests for it.
+DOCTOR's last form is <code>&lt;OR &lt;GASSIGNED? FILE-COMPILE!-&gt; &lt;DOCTOR&gt;&gt;</code>,
+commented &quot;START IT UP&quot;: run the session unless we are being compiled.
+pymdl's scratch load sets <code>FILE-COMPILE</code> on <code>ROOT</code> for exactly that test,
+and the alternative -- a session of DOCTOR reading the terminal in the
+middle of a compile -- is what it did before it did (<code>demo/doctor.mud</code>,
+<code>tests/test_demos.py</code>).</p>
+</blockquote>
+<h3 id="3453-what-the-code-means">34.5.3 What the code means</h3>
+<p>Two choices in the generated code are semantics and not accidents, and both
+are the era's.</p>
+<p><strong>Calls stay late bound.</strong>  A call to a named function looks the callee up
+through its <code>GVAL</code> when the call runs, so redefining it takes effect exactly
+as in interpreted code.  This is the era's unlinked mode of chapter 33;
+<code>RSUBR-LINK</code> is where a linked mode would cache the callee.</p>
+<p><strong>Arguments and locals become Python locals.</strong>  This is the compiler's
+documented scoping change (5.1.2, <code>SPECIAL</code>): an undeclared local is
+invisible to callees.  A <code>FUNCTION</code> whose callee reads its caller's <code>.X</code>
+behaves differently compiled, on the era too, and the compiler does not
+pretend otherwise.  What it does, and the era compiler did not, is <em>declare</em>
+<code>SPECIAL</code> for itself: a local that a <code>FUNCTION</code> literal, a <code>QUOTE</code>d form, a
+retyped structure literal or a binding <code>SUBR</code> (<code>ASSIGNED?</code> and its kin)
+names is put on the control stack where the interpreter resolves it -- the
+remedy an era programmer wrote <code>&lt;SPECIAL X&gt;</code> for, applied because the
+compiler can see which locals need it.  <code>OUTCHAN</code> and <code>INCHAN</code> are promoted
+wherever a function binds them, because the I/O <code>SUBR</code>s read them implicitly
+and no scan of the source can find the use.  When one binding of a
+<code>FUNCTION</code>'s parameters is <code>SPECIAL</code> they are bound in sequence, in the
+order of chapter 12, so a later initialiser reads an earlier <code>SPECIAL</code>
+through the interpreter.</p>
+<blockquote>
+<p><strong>Measured, 2026-08-31.</strong>  Over the library's 439 top-level <code>DEFINE</code>s, the
+automatic <code>SPECIAL</code> took the native compiler from 299 compiled (68.1%) to
+372 (84.7%) in one round; the largest refusal, a <code>FUNCTION</code> literal
+reading a local of the function it sits in, went from 54 to zero.  The
+era compiler was asked about that shape first, and compiled it <em>and kept
+the answer</em> -- <code>&lt;MAPF &lt;&gt; &lt;FUNCTION (X) &lt;SET ANY .X&gt;&gt; (1 2 3)&gt; .ANY&gt;</code> is 3
+interpreted and 3 era-compiled -- so the refusal had been a limitation
+here, not a semantic the era shared.  Later rounds took it to 413 (94.1%).</p>
+</blockquote>
+<p><strong>Declarations are enforced.</strong>  A <code>#DECL</code> is checked in compiled code as the
+interpreter checks it, because <code>DECL-CHECK</code> is on by default and a violating
+argument is a <code>TYPE-MISMATCH</code> there; ignoring it would be the era's
+<code>CAREFUL &lt;&gt;</code> as a default rather than a setting.</p>
+<h3 id="3454-what-it-refuses-and-why">34.5.4 What it refuses, and why</h3>
+<p>The compiler is deliberately partial, and that is what makes a partial
+compiler safe: everything it cannot compile <em>without changing the answer</em> it
+refuses, the <code>FUNCTION</code> stays interpreted, and the RECORD says so.  The
+refusals that remain over the library are a floor, each defensible on its own
+line:</p>
+<table>
+<thead>
+<tr>
+<th>refused</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>an <code>&quot;ARGS&quot;</code> parameter</td>
+<td>needs the argument <code>FORM</code>s at the callee, which the <code>RSUBR</code> calling convention does not carry; the interpreter itself calls evaluated application of one <code>MEANINGLESS-PARAMETER-DECLARATION</code> (chapter 12)</td>
+</tr>
+<tr>
+<td>a <code>QUOTE</code>d parameter</td>
+<td>the same forms; MIT's compiler compiles it, and pymdl's call path honours the <code>&quot;QUOTE&quot;</code> marker in the <code>RSUBR</code>'s <code>DECL</code> (33.10), so the era-compiled <code>QU</code> above answers the <code>FORM</code> -- this is a limitation here</td>
+</tr>
+<tr>
+<td><code>&lt;READ chan '&lt;RETURN&gt;&gt;</code></td>
+<td><code>READ</code>'s end-of-file form reaches for the enclosing <code>PROG</code> through a <code>SUBR</code> call; interpreted <code>PROG</code>s bind it and compiled ones deliberately do not, so compiling the caller would change where the end of file lands</td>
+</tr>
+<tr>
+<td>a <code>TUPLE</code>/<code>ITUPLE</code> initialiser in an <code>&quot;AUX&quot;</code> list</td>
+<td>the dummy of chapter 12</td>
+</tr>
+<tr>
+<td><code>&quot;CALL&quot;</code>, <code>&quot;BIND&quot;</code> and the other argument-list markers, a second <code>&quot;NAME&quot;</code> activation, a required parameter with an initialiser</td>
+<td>outside the compiled subset; each is rare in the library corpus and stays interpreted</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Measured, 2026-09-09.</strong>  The whole test suite run with <em>every</em>
+<code>FUNCTION</code> compiled as it is <code>DEFINE</code>d -- <code>PYMDL_PYCOMPILE_ALL=1</code>, the
+bar in <code>tests/test_comprehensive_bars.py</code> -- stays at zero differing
+answers, banners and printed output included.  <code>PYMDL_PYCOMPILE_ONLY</code>
+restricts the hook to named functions for bisecting, and
+<code>PYMDL_PYCOMPILE_LOG</code> writes what a run compiled (Appendix D).</p>
+</blockquote>
+<h3 id="3455-the-compile-vs-interpret-gate">34.5.5 The compile-vs-interpret gate</h3>
+<p>Era source that behaves differently under the compiler tests for the
+compiler's presence, and it tests two ways.  A file that starts something
+looks for <code>FILE-COMPILE!-</code> on <code>ROOT</code> (34.5.2).  The library's own sources
+look for <code>COMPILE</code> there -- <code>&lt;LOOKUP &quot;COMPILE&quot; &lt;ROOT&gt;&gt;</code> -- because
+<code>pcomp.load</code> moved <code>COMPILE</code> and <code>COMPILE-GROUP</code> to <code>ROOT</code> in a compiler
+image.  pymdl's package keeps its entries on the package <code>OBLIST</code>, so that
+gate stays <code>#FALSE ()</code> in an ordinary session even after <code>&lt;USE &quot;COMPILE&quot;&gt;</code>,
+and the library loads as it does on an interpreter that is not a PCOMP.</p>
+<h2 id="346-embedding-python">34.6 Embedding Python</h2>
+<p>On the PDP-10 an <code>RSUBR</code>'s code vector was machine code.  In pymdl the host
+language is Python, so the faithful analog of hand-written machine code is a
+Python callable, and two <code>SUBR</code>s let new MDL source embed one inline:</p>
+<pre><code class="language-mdl">&lt;TYPE &lt;SETG SQ2 &lt;PYCODE &quot;lambda interp, args: T.Fix(args[0].value ** 2)&quot;&gt;&gt;&gt;  ⇒ RSUBR
+&lt;SQ2 7&gt;                                                                      ⇒ 49
+&lt;PYDEFINE CUBE2 (N) &quot;return T.Fix(args[0].value ** 3)&quot;&gt;                      ⇒ CUBE2
+&lt;CUBE2 3&gt;                                                                    ⇒ 27
+&lt;TYPE ,CUBE2&gt;                                                                ⇒ RSUBR
+</code></pre>
+<p>The result is a genuine <code>RSUBR</code>, applied via its code slot, and nothing else
+in the interpreter can tell it from a compiled one.  The embedded code takes
+<code>(interp, args)</code>, the arguments already evaluated, and returns an MDL
+object; in scope are <code>interp</code>, <code>args</code>, <code>T</code> (the types module) and
+<code>MDLError</code>.  <code>PYDEFINE</code> takes a parameter list for the <code>RSUBR</code>'s <code>DECL</code> and a
+body whose <code>return</code> is the value.  No era file uses either, so every
+authentic load is unaffected; a host that loads untrusted source sets the
+interpreter's <code>allow_pycode</code> false and both refuse, as do the <code>PYCOMPILE</code>
+family, which use the same door.  The pymac peers of chapter 33 are the same
+mechanism at the module level: a Python file per era <code>RSUBR</code> name, installed
+at the apply boundary.</p>
+<h2 id="347-mits-compiler-running-interpreted">34.7 MIT's compiler, running interpreted</h2>
+<p>The compiler is an MDL program, so pymdl can run it.  The difficulty was
+never the running; it was the sources.  They are scattered across tape
+snapshots that disagree with one another, a few helpers survive only as
+compiled binaries, and the load file assumes an ITS disk.
+<code>tools/era_compiler.py</code> stages a workable tree, loads it the way
+<code>pcomp.load</code> does, and hands it a function; <code>pymac/compile.py</code> drives the
+same thing from the listener.</p>
+<h3 id="3471-from-the-listener">34.7.1 From the listener</h3>
+<p>With <code>PYMDL_ERA_COMPILER=tools</code> in the environment, or an <code>ERA</code> argument,
+<code>COMPILE</code> and <code>FILE-COMPILE</code> boot a <em>companion session</em> -- a second
+interpreter holding the compiler image, one per process, booted on first use
+and kept, accumulating code-region and heap use across compilations as one
+PCOMP job did -- and talk to it in MDL.  <code>COMPILE</code> <code>DEFINE</code>s the function
+there and applies the compiler's <code>COMPILE</code> to it; <code>FILE-COMPILE</code> writes the
+input under a <code>WORK;</code> directory the session can see, <code>GROUP-LOAD</code>s it,
+compiles the functions leaves first, and <code>GROUP-DUMP</code>s the group, which is
+a real <code>NBIN</code> (33.11) with each <code>&lt;DEFINE ...&gt;</code> become <code>&lt;SETG name '#RSUBR ...&gt;</code> over a binary portion.</p>
+<blockquote>
+<p><strong>Measured, 2026-09-10, on the <code>sq.mud</code> of 34.5.2.</strong></p>
+<pre><code class="language-mdl-x">&lt;COMPILE SQUARE &lt;&gt; ERA&gt;$
+#RSUBR [#CODE ![23851171840 23851171841 23751557124 ... 262146!] SQUARE #DECL (&quot;VALUE&quot; FIX FIX)]
+&lt;TYPE ,SQUARE&gt;$          ; stored, as cdrive's COMP2 stores it
+RSUBR
+&lt;SQUARE 7&gt;$
+49
+&lt;FILE-COMPILE &quot;sq.mud&quot; &quot;sq.nbin&quot; ERA&gt;$
+&quot;sq.nbin&quot;
+</code></pre>
+<p><code>SQUARE</code> is 17 words of PDP-10 code, printed in decimal as a <code>CODE</code> prints
+(33.11), with the <code>DECL</code> the compiler derived, <code>(&quot;VALUE&quot; FIX FIX)</code>.  Three
+seconds for the one function and two for the file of three: the compiler
+is being interpreted.  The RECORD reads <code>compiled</code> for all three, <code>QU</code>
+included, and in a fresh interpreter <code>&lt;FLOAD &quot;sq.nbin&quot;&gt;</code> answers <code>&quot;DONE&quot;</code>,
+<code>,SUMSQ</code> is an <code>RSUBR</code> whose first element is a <code>CODE</code>, <code>&lt;SUMSQ (1 2 3)&gt;</code>
+is 14, and <code>&lt;QU &lt;+ 1 2&gt;&gt;</code> is <code>&lt;+ 1 2&gt;</code>: the compiled <code>QU</code> receives the
+<code>FORM</code> because the <code>RSUBR</code>'s <code>DECL</code> says <code>&quot;QUOTE&quot;</code> and pymdl's caller
+honours it (33.10).  The compiler's own switches, 5.1.2, are <code>LVAL</code>s in
+the companion session and are not forwarded from the caller.</p>
+</blockquote>
+<h3 id="3472-what-the-staging-reconciles">34.7.2 What the staging reconciles</h3>
+<p>Each of these was learned the hard way, and each is a fact about the era's
+sources rather than about pymdl:</p>
+<ul>
+<li>Prefer a source that declares <code>&lt;PACKAGE ...&gt;</code>: only a package answers
+<code>USE</code>, and the snapshots disagree (one tree's <code>CONFOR</code> is a bare file of
+<code>DEFINE</code>s where another's is a package).</li>
+<li>A module is staged under both its declared name and the one the load file
+asks for: <code>symana</code> <code>USE</code>s <code>&quot;ADVMESS&quot;</code> while the load file says <code>&quot;ADVMES&quot;</code>,
+and a <code>USE</code> that misses aborts the whole form, taking its siblings with it.</li>
+<li>A file is staged under every path a snapshot <code>FLOAD</code>s it by --
+<code>CLR;MUDREF NBIN</code> and <code>PS:&lt;COMPIL&gt;MUDREF.NBIN</code> -- and at the root as well,
+because <code>CONNECT-DIR</code> never runs here and bare-name <code>FLOAD</code>s resolve at
+<code>&lt;SNAME&gt;</code>.</li>
+<li><code>COMPDEC</code> declares 320 <code>ENTRY</code>s, and any module that interns one of those
+names first takes it, so <code>COMPDEC</code> precedes every other module; <code>SYMANA</code>
+sets its analyzer table only if <code>ARITH-ANA</code> is assigned, and that is a
+<code>CARANA</code> entry, so the analyzers precede <code>SYMANA</code>.</li>
+<li><code>SBRNAM</code> is an assembler source the load file never names, because the era
+shipped a compiled <code>SBRNAM.NBIN</code>; it supplies <code>HACK-NAME</code>, and pymdl's
+assembler (chapter 35) builds it at the end of the load, along with the
+three routines of 33.13 that survive only as assembly.</li>
+<li>The image's top-level <code>.OBLIST</code> is reset to <code>(INITIAL ROOT PP EDIT)</code>, four
+long as the era's is, at the end of the load.  An <code>FLOAD</code> that errors out
+of a file leaves that file's <code>&lt;PACKAGE&gt;</code> binding in place -- on MDL 55 as
+here, both measured going 4 to 3 -- and the compiler's own re-<code>FLOAD</code>s of
+<code>SYMANA</code> and <code>CODGEN</code> had left the image thirteen deep, which is how
+<code>&lt;TITLE ...&gt;</code> instructions inside a compile of the assembler came to
+resolve to a redefinition of <code>TITLE</code> with the wrong <code>.NAMED</code>.</li>
+</ul>
+<h3 id="3473-four-configurations">34.7.3 Four configurations</h3>
+<p>The compiler can be built four ways, and the gate test
+(<code>tests/test_era_compiler_gate.py</code>) runs each on fourteen sample functions,
+compiles them, runs the result and checks the answer:</p>
+<table>
+<thead>
+<tr>
+<th>configuration</th>
+<th>what it is</th>
+<th>14 samples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>default</td>
+<td>the tree as it ships: the modules from MDL source, the helpers and the library as era <code>FBIN</code>s where the era had them</td>
+<td>14/14</td>
+</tr>
+<tr>
+<td><code>EC_RAW=1</code></td>
+<td>MIT's own compiled <code>FBIN</code>s of the compiler modules, staged and executed on the emulator -- the authentic path, 35 era binaries</td>
+<td>14/14</td>
+</tr>
+<tr>
+<td><code>EC_SOURCE=all EC_NO_MUDSAV=1</code></td>
+<td>every module from MDL source, the pure-code database left out</td>
+<td>14/14; also with the emulator off (<code>PYMDL_NO_PDP10</code>, <code>tests/test_compiler_without_emulator.py</code>)</td>
+</tr>
+<tr>
+<td><code>EC_ITS=all</code></td>
+<td>every module from its ITS-side revision</td>
+<td>0/14, a known failure: every sample dies <code>LVAL of unbound atom: TAG:COUNT!-</code>; the test is a strict expected failure where those sources are present and skips where they are not, and says which</td>
+</tr>
+</tbody>
+</table>
+<p>Two of the four were once the default build wearing another name, and both
+passed 14/14 while doing nothing, which is why the gate now requires
+evidence that the staging happened -- the count of wrapped <code>FBIN</code>s -- and
+not only the score.  <code>EC_RAW_EXCEPT</code> names modules to build from source
+inside a raw build, one at a time, so a difference can be laid at a module
+or, if none carries it, at the interpreter.  <code>EC_PEEP</code> matters for the
+oracle: MDL 55's compiler prints <code>Peephole 0%</code> on every compile, so the
+image compared against has the peephole pass on, and a word-level
+comparison has to match.  <code>EC_PYMAC_PEERS</code> and <code>EC_NO_PYMAC_PEERS</code> register
+only the named Python peers of 33.14, or none, to measure what each changes.
+Appendix D has the whole list.</p>
+<blockquote>
+<p><strong>Measured, 2026-09-10.</strong>  The default build had, until that day, loaded
+the era's <code>pureq.nbin</code> and asked it whether each emitted instruction was
+a pure constant.  <code>cup.mud</code>'s <code>EXP-MAC</code> walks an instruction that is <em>not</em>
+pure and evaluates its operand sub-forms in place -- a <code>&lt;- ...&gt;</code> or a
+<code>&lt;GVAL ...&gt;</code> becomes its value -- and the era binary, run on the emulator,
+answered <code>T</code> for everything, so no instruction was ever walked.  The
+native <code>PUREQ</code> answers honestly, the walk ran for the first time, and it
+exposed a real interpreter defect: <code>REST</code> of a <code>FORM</code> was copying where
+the era shares cells (chapter 10), so an operand rewritten through a
+<code>REST</code> did not change the instruction it was part of.  Fixed in
+<code>struc.py</code>, and the oracle rows that had moved came back identical.</p>
+</blockquote>
+<h2 id="348-word-for-word-the-oracle">34.8 Word for word: the oracle</h2>
+<p>A compiler's output can be compared to the era's two ways, and only one of
+them means anything.  The tape binaries are not a code-generation reference:
+a compiled module on the tape is the output of the compiler <em>generation
+before</em> the one it contains, so a byte difference against it can be version
+drift.  <code>ecomp.55save</code>, the compiler image on both MDL 55 tapes, is a
+compiler that ran, byte-identical on both, and it compiles <em>our</em> source --
+which holds the source fixed and leaves only the engine varying.  That is
+the arrangement in which a disagreement is a finding.</p>
+<p><code>tools/era_oracle.py</code> holds a corpus of 640 shapes, deliberately systematic
+rather than interesting: argument forms, control shapes, structure building,
+arithmetic with the <code>DECL</code> as an axis, mapping, mutation and access, type
+operations, strings, vectors, globals and recursion, <code>SPECIAL</code>, nested and
+anonymous functions, <code>UNWIND</code>, associations, bits, atoms and oblists,
+predicates, conversions, <code>FORM</code>/<code>EVAL</code>/<code>APPLY</code>, deep nesting, <code>TUPLE</code>
+access, <code>FALSE</code> as a type, many arguments, activations across a <code>PROG</code>
+boundary -- one axis at a time, so a divergence lands on a named feature.
+<code>collect</code> compiles them on MDL 55 under apsim and writes the words to
+<code>tools/era_oracle.tsv</code>; <code>compare</code> compiles them here and diffs, and needs
+neither apsim nor the archive because the era's answers are checked in.
+Each case carries a call, and <code>compare</code> checks the answer as well as the
+words, because an answer is the cheaper and the sharper test (5.3.7's box).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>cases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>in the corpus</td>
+<td>640</td>
+</tr>
+<tr>
+<td>MDL 55 produced code</td>
+<td>629</td>
+</tr>
+<tr>
+<td>MDL 55 refused at compile time (kept as <code>NOCODE</code> rows: a refusal is data about MDL 55)</td>
+<td>5</td>
+</tr>
+<tr>
+<td>MDL 55 errored</td>
+<td>6</td>
+</tr>
+<tr>
+<td>ours identical, word for word</td>
+<td><strong>624</strong></td>
+</tr>
+<tr>
+<td>ours differ</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>The five that differ, each by design and each explained where it happens:
+FA5 and FA6 are the empty <code>&lt;AND&gt;</code> and <code>&lt;OR&gt;</code> shapes, 12 words on both sides
+but different words, because <code>symana</code>'s and <code>codgen</code>'s era bugs are fixed
+here and not in MDL 55 (5.3.3's box, 34.10); MF4, MF5 and MF8 are the
+zero-structure <code>MAPF</code> shapes, one word shorter here because the guarded
+<code>mapgen</code> leaves one dead literal out of the constant pool (5.3.6's box).
+Every instruction word in all five is the era's.</p>
+<blockquote>
+<p><strong>Found along the way, driving MDL 55.</strong>  Forms are activated with ESC,
+not newline.  <code>&lt;RESTORE&gt;</code> flushes read-ahead console input, so a sentinel
+sent after it is eaten; the driver waits for the compiler's own <code>NOW READY</code> instead.  Every other form gets a <code>&lt;PRINC &quot;@@Kn@@&quot;&gt;</code> sentinel so
+the reader knows where the answer stops.  <code>&lt;RUNTIMER 30000&gt;</code> comes first,
+because the default is &quot;about 8 cpu minutes&quot; and a corpus run is longer.
+The second <code>DEFINE</code> of a name errors unless <code>&lt;SET REDEFINE T&gt;</code>.  An error
+drops MDL to <code>LISTENING-AT-LEVEL 2</code> and every later answer is suspect, so
+the level is checked after each case and unwound with <code>&lt;ERRET&gt;</code>.  And
+apsim simply goes away partway through a big corpus -- at case 216 of 369
+once -- so the collector restarts a session on whatever is left.  A <code>CODE</code>
+prints as <code>#CODE ![n n n ...!]</code> in decimal (33.11), which parses directly:
+23851171840 is <code>261551000000</code> octal, <code>PUSH TP,0(AB)</code>, the first word of
+nearly every <code>RSUBR</code>.</p>
+</blockquote>
+<p>Every one of these is in <code>tools/era_session.py</code>, the one driver the other
+tools share (chapter 37).</p>
+<h2 id="349-compiling-itself">34.9 Compiling itself</h2>
+<p>The surviving <code>FBIN</code>s are proof by artifact that MIT's compiler compiled its
+own fifty-six modules.  <code>tools/era_selfhost.py</code> asks the same question of
+the compiler running on pymdl, and of the other trees pymdl carries, and the
+answer is a number that moves when the engine gets better.</p>
+<table>
+<thead>
+<tr>
+<th>tree</th>
+<th>functions compiled</th>
+<th>note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>compil</code> (the compiler)</td>
+<td>891 / 894</td>
+<td>the three are era binaries in the image, not <code>FUNCTION</code>s: <code>atosq</code>, <code>popwr2</code>, <code>wofch</code></td>
+</tr>
+<tr>
+<td><code>mdllib</code> (the library, chapter 30)</td>
+<td>442 / 442</td>
+<td></td>
+</tr>
+<tr>
+<td><code>mudbug</code> (the debugging tools, chapter 29)</td>
+<td>468 / 468</td>
+<td></td>
+</tr>
+<tr>
+<td><code>mprog</code> (the small programs)</td>
+<td>20 / 20</td>
+<td></td>
+</tr>
+<tr>
+<td>the loose files (<code>mat</code>, <code>matxgp</code>, <code>inquire</code>)</td>
+<td>34 / 34</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Measured, 2026-09-09</strong>, the five trees in parallel with a 600-second
+budget per function: 159, 71 and 75 minutes for the compiler, the library
+and the debugger; no timeouts, every file loads, every <code>FUNCTION</code>
+compiles.  The compiler's modules <em>are</em> the image; any other tree's file
+is <code>FLOAD</code>ed into a fresh image first, its <code>DEFINE</code>s taken, and everything
+the image had under those names put back, because the compiler must keep
+running on its own runtime -- <code>datime.mud</code> redefines the <code>RTIME</code> that
+formats <code>Job done in:</code>, and with the interpreted one installed every
+compile after the load died <code>UNBOUND DSKDATE</code> inside the printout, on MDL
+55 exactly as here.</p>
+</blockquote>
+<p>The two slowest functions are worth knowing.  <code>glue</code>'s <code>PASS-1</code> compiles in
+247 seconds: some 2.3 million <code>COND</code> evaluations of interpreted compiler,
+nothing wrong.  <code>coding</code>'s <code>DO-ASSEMB</code>, the assembler compiling itself,
+took 420 seconds and two engine fixes -- the <code>.OBLIST</code> reset of 34.7.2 and
+<code>REMOVE</code> making a new atom (chapter 18) -- because <code>coding.mud</code> is the era's
+recipe for compiling the assembler with itself: it <code>REMOVE</code>s <code>TITLE</code> from
+<code>ROOT</code> and re-<code>DEFINE</code>s it at top level, and the compiler's own <code>&lt;TITLE&gt;</code>
+instructions kept finding the redefinition.</p>
+<h2 id="3410-changesmd-the-record">34.10 CHANGES.md: the record</h2>
+<p><code>src/pymdl/mdl/compil/CHANGES.md</code> is the record of every way the vendored
+compiler differs from the tapes, and it is exact because the directory is no
+longer a transcript.  Six repairs were once applied at stage time, by a tool
+that copied the directory and edited the copy; that kept the files pristine
+and meant the file you opened was not the file the compiler ran.  They are
+in the files now, with the diffs.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.mud</code> files byte-identical to an archived original</td>
+<td>39</td>
+</tr>
+<tr>
+<td>modified, with the diff recorded</td>
+<td>11 (<code>symana</code>, <code>cacs</code>, <code>newrep</code>, <code>cdrive</code>, <code>codgen</code>, <code>pass1</code>, <code>strgen</code>, <code>bitsgen</code>, <code>comsub</code>, <code>backan</code>, <code>mapgen</code>)</td>
+</tr>
+<tr>
+<td>era source plus a package wrapper</td>
+<td>1 (<code>spcgen</code>: the 1977 body under the 55-era header, because the one revision is damaged tape and the other predates the package system)</td>
+</tr>
+<tr>
+<td>no era MDL original at all: reconstructions</td>
+<td>5 (<code>atosq</code>, <code>popwr2</code>, <code>wofch</code>, chapter 35; <code>nt</code> and <code>mudref</code>, one <code>NEWTYPE</code> each)</td>
+</tr>
+</tbody>
+</table>
+<p>The modifications are of three kinds, and the file says which each is:</p>
+<ul>
+<li><strong>Restorations</strong> from sibling revisions of the same file, where pymdl's
+lineage (the <code>xcompi</code> tree, the worst match to MIT's own binaries) lacks
+something the others have, each with the roll call of the tapes that
+agree: <code>symana</code>'s <code>LIFE</code> entry (5.3.5's box), <code>cacs</code>'s <code>UNPREFER</code> entry,
+<code>codgen</code>'s <code>SETZ</code> on the optional-argument entry words, <code>strgen</code>'s
+list-counting loop in <code>LNTH-GEN</code>, <code>bitsgen</code>'s <code>ZERQ</code> answer for a
+two-argument <code>PUTBITS</code>, <code>comsub</code>'s <code>SUBSTRUC-GEN</code>, the <code>newrep</code> clause
+present in ten of the eleven archived revisions, and <code>mapgen</code>'s guard from
+the 55-era tape's revision.</li>
+<li><strong>Era bugs fixed</strong>, present in every revision, measured against MDL 55
+and against the language: <code>symana</code>'s <code>BOOL-AN</code> and <code>GVAL-ANA</code>, <code>codgen</code>'s
+<code>BOOL-GEN</code> (5.3.3's box).  With them, the repairs no archived revision
+has, each recorded with its evidence and the limit of that evidence:
+<code>cacs</code>'s <code>RET-TMP-AC</code> reading an unsupplied optional, <code>cdrive</code>'s <code>FCN</code>
+declared <code>SPECIAL</code> in <code>COMPILE-FUNCTION</code>, <code>codgen</code>'s marking of a
+<code>SPECIAL</code> argument as it is bound, and a second <code>newrep</code> clause whose live
+risk the file states.  The rule is that an era bug in vendored source is
+fixed and recorded, and the oracle rows it changes are marked as differing
+by design.</li>
+<li><strong>Package-system adjustments</strong>, because the era built flattened <code>FBIN</code>s
+with bare atoms and pymdl builds a package per module: <code>&quot;PASS1&quot;</code> in
+<code>symana</code>'s <code>USE</code> list, <code>SPECIALIZE</code> on <code>pass1</code>'s entry list, and the
+<code>RCHK</code> and <code>GET-SUB-DATA</code> exports of <code>strgen</code> and <code>comsub</code> that <code>backan</code>
+calls across the package boundary.</li>
+</ul>
+<p>Each entry gives the archived original, the diff, the measurement that
+found it and the oracle rows it moved.  <code>tools/mdl_manifest.py</code> records the
+provenance of every file under <code>src/pymdl/mdl/</code> and <code>--check</code> fails when it
+is stale; <code>tools/era_source_outliers.py</code> lists where our revision is a
+minority against the archive and <code>tools/era_source_audit.py</code> checks our
+signatures against the <code>#DECL</code>s in MIT's own <code>FBIN</code>s.</p>
+<h2 id="3411-how-the-two-compilers-refuse">34.11 How the two compilers refuse</h2>
+<p>A bare percentage of &quot;how much we compile&quot; compares apples to oranges,
+because the two compilers refuse differently: the native one refuses what it
+cannot compile without changing the answer, and MIT's compiles nearly
+anything and warns.  <code>tools/era_refusals.py</code> asks, for every shape the
+native compiler still refuses, the pair that <em>is</em> comparable: did the era
+compiler produce an <code>RSUBR</code> at all, and does that <code>RSUBR</code>, run on the
+emulator, give the answer the interpreted function gives.  A shape the era
+compiled and kept the answer on is a limitation here, ordinary work; a shape
+the era compiled with a changed answer is one the refusal is right about.
+Two controls run first and abort the run if either misbehaves: <code>ADD1</code> must
+come back compiled and same, or the era compiler did not load and every
+&quot;the era refused it too&quot; would be a lie of omission; and <code>DIVG</code>, the
+documented divergence of 5.1.2 (a callee reading its caller's undeclared
+local), must come back compiled and <em>different</em>, or a fault that made the
+answer column always say &quot;same&quot; would be invisible.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

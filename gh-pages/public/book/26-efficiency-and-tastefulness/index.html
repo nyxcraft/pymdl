@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>26. Efficiency and tastefulness | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">26. Efficiency and tastefulness</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">26. Efficiency and tastefulness</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#241-efficiency">24.1. Efficiency</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#2411-example">24.1.1. Example</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#242-creating-a-list-in-forward-order">24.2. Creating a LIST in Forward Order</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#243-read-only-free-variables">24.3. Read-only Free Variables</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#244-global-and-local-values">24.4. Global and Local Values</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#245-making-offsets-for-arrays">24.5. Making Offsets for Arrays</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#246-tables">24.6. Tables</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#247-nesting">24.7. Nesting</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="26-efficiency-and-tastefulness">26. Efficiency and tastefulness</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">26. Efficiency and tastefulness</p>
+        </header>
+        <div class="prose">
+<p><em>Source: The MDL Programming Language, chapter 24, reproduced.  This chapter
+is advice rather than machinery, so its &quot;pymdl's own&quot; boxes say which pieces
+of the advice still bind and which were about a PDP-10.</em></p>
+<h2 id="241-efficiency">24.1. Efficiency</h2>
+<p>Actually, you make MDL programs efficient by thinking hard about what they
+really make the interpreter <strong>do</strong>, and making them do less.  Some guidelines, in
+order of decreasing expense:</p>
+<ol>
+<li>Free storage is expensive.</li>
+<li>Calling functions is expensive.</li>
+<li><code>PROG</code> and <code>REPEAT</code> are expensive, except when compiled.</li>
+</ol>
+<p>Explanation:</p>
+<ol>
+<li>Unnecessary use of free storage (creating needless <code>LIST</code>s, <code>VECTOR</code>s,
+<code>UVECTOR</code>s, etc.) will cause the garbage collector to run more often.  This is
+<strong>expensive!</strong>  A fairly large MDL (for example, 60,000 36-bit words) can take
+ten seconds of PDP-10 CPU time for a garbage collection.  Be especially wary of
+constructions like <code>(0)</code>.  Every time that is evaluated, it creates a new
+one-element <code>LIST</code>; it is too easy to write such things when they aren't really
+necessary.  Unless you are doing <code>PUT</code>s or <code>PUTREST</code>s on it, use <code>'(0)</code>
+instead.</li>
+<li>Sad, but true.  Also generally ignored.  If you call a function only once, or
+if it is short (less than one line), you are much better off in speed if you
+substitute its body in by hand.  On the other hand, you may be much worse off
+in modularity.  There are techniques for combining several <code>FUNCTION</code>s into one
+<code>RSUBR</code> (with <code>RSUBR-ENTRY</code>s), either during or after compilation, and for
+changing <code>FUNCTION</code>s into <code>MACRO</code>s.</li>
+<li><code>PROG</code> is almost never necessary, given (a) <code>&quot;AUX&quot;</code> in <code>FUNCTION</code>s; (b) the
+fact that <code>FUNCTION</code>s can contain any number of <code>FORM</code>s; (c) the fact that
+<code>COND</code> clauses can contain any number of <code>FORM</code>s; and (d) the fact that new
+variables can be generated and initialized by <code>REPEAT</code>.  However, <code>PROG</code> may be
+useful when an error occurs, to establish bindings needed for cleaning things
+up or interacting with a human.</li>
+</ol>
+<blockquote>
+<p><strong>pymdl's own.</strong>  Guideline 1 survives the change of machine with its sign
+intact and its magnitude changed.  Python allocates too, and a program that
+builds a fresh <code>LIST</code> per iteration still makes work -- but the ten seconds
+is gone, and with it the reason to contort a program around it.  What is
+<strong>not</strong> gone is the part of the advice that was never really about speed:
+<code>'(0)</code> and <code>(0)</code> differ in whether the object is shared, and chapter 10's
+sharing rules make that a correctness question.  Write <code>'(0)</code> because you
+mean a constant, and take the efficiency as a bonus.</p>
+<p>Guideline 3 inverts here.  <code>PROG</code> and <code>REPEAT</code> are not especially expensive
+in pymdl, and chapter 13's box notes that a <code>REPEAT</code> is what the compiler
+turns into a Python loop while recursion stays recursion -- so on deep
+iteration a <code>REPEAT</code> is the <strong>cheap</strong> choice, not the dear one.  The
+stylistic half of guideline 3 stands unchanged: <code>PROG</code> is almost never
+necessary, for the four reasons given.</p>
+</blockquote>
+<p>The use of <code>PROG</code> may be sensible when the normal flow of control can be cut
+short by unusual conditions, so that the program wants to <code>RETURN</code> before reaching
+the end of <code>PROG</code>.  Of course, nested <code>COND</code>s can accomplish the same end, but
+deep nesting may tend to make the program unreadable.  For example:</p>
+<pre><code class="language-mdl-x">&lt;PROG (TEMP)
+      &lt;OR &lt;SET TEMP &lt;OK-FOR-STEP-1?&gt;&gt;
+          &lt;RETURN .TEMP&gt;&gt;
+      &lt;STEP-1&gt;
+      &lt;OR &lt;SET TEMP &lt;OK-FOR-STEP-2?&gt;&gt;
+          &lt;RETURN .TEMP&gt;&gt;
+      &lt;STEP-2&gt;&gt;
+</code></pre>
+<p>could instead be written</p>
+<pre><code class="language-mdl">&lt;DEFINE OK-FOR-STEP-1? () T&gt;       ⇒ OK-FOR-STEP-1?
+&lt;DEFINE STEP-1 () DID-1&gt;           ⇒ STEP-1
+&lt;DEFINE OK-FOR-STEP-2? () T&gt;       ⇒ OK-FOR-STEP-2?
+&lt;DEFINE STEP-2 () DID-2&gt;           ⇒ STEP-2
+&lt;COND (&lt;OK-FOR-STEP-1?&gt;
+       &lt;STEP-1&gt;
+       &lt;COND (&lt;OK-FOR-STEP-2?&gt;
+              &lt;STEP-2&gt;)&gt;)&gt;         ⇒ DID-2
+</code></pre>
+<p>Note what the <code>COND</code> version gives up: chapter 11's rule says a failing <code>COND</code>
+answers the last <code>FALSE</code> it saw, so the &quot;why did it stop&quot; information the <code>PROG</code>
+version <code>RETURN</code>ed by hand comes back anyway, for free.</p>
+<p>By the way, <code>REPEAT</code> is faster than <code>GO</code> in a <code>PROG</code>.  The <code>&lt;GO x&gt;</code> <code>FORM</code> has to
+be separately interpreted, right?  In fact, if you organize things properly you
+<strong>very</strong> seldom need a <code>GO</code>; using <code>GO</code> is generally considered &quot;bad style&quot;, but
+in some cases it's needed.  Very few.</p>
+<p>In many cases, a <code>REPEAT</code> can be replaced with a <code>MAPF</code> or <code>MAPR</code>, or an <code>ILIST</code>,
+<code>IVECTOR</code>, etc. of the form</p>
+<pre><code class="language-mdl">&lt;SET X 0&gt;                  ⇒ 0
+&lt;ILIST 5 '&lt;SET X &lt;+ .X 1&gt;&gt;&gt;    ⇒ (1 2 3 4 5)
+</code></pre>
+<p>which generates an N-element <code>LIST</code> of successive numbers starting at X+1.  (The
+manual's version of that line is missing its closing <code>&gt;</code>.)</p>
+<p>Whether a program is interpreted or compiled, the first two considerations
+mentioned above hold: garbage collection and function calling remain expensive.
+Garbage collection is, clearly, exactly the same.  Function calling is relatively
+more expensive.  However, the compiler careth not whether you use <code>REPEAT</code>, <code>GO</code>,
+<code>PROG</code>, <code>ILIST</code>, <code>MAPF</code>, or whatnot: it all gets compiled into practically the
+same thing.  However, the <code>REPEAT</code> or <code>PROG</code> will be slower if it has an
+<code>ACTIVATION</code> that is <code>SPECIAL</code> or used other than by <code>RETURN</code> or <code>AGAIN</code>.</p>
+<h3 id="2411-example">24.1.1. Example</h3>
+<p>There follows an example of a <code>FUNCTION</code> that does many things wrong.  It is
+accompanied by commentary, and two better versions of the same thing.  (This
+function actually occurred in practice.  Needless to say, names are withheld to
+protect the guilty.)</p>
+<p>Blunt comment: this is terrible.  Its purpose is to output the characters needed
+by a graphics terminal to draw lines connecting a set of points.  The points are
+specified by two input lists: <code>X</code> values and <code>Y</code> values.  The output channel is
+the third argument.  The actual characters for each line are returned in a <code>LIST</code>
+by the function <code>TRANS</code>.</p>
+<pre><code class="language-mdl-x">&lt;DEFINE PLOTVDSK (X Y CHN &quot;AUX&quot; L LIST)
+   &lt;COND (&lt;NOT &lt;==? &lt;SET L &lt;LENGTH .X&gt;&gt;&lt;LENGTH .Y&gt; &gt;&gt;
+          &lt;ERROR &quot;LENGTHS NOT EQUAL&quot;&gt;)&gt;
+   &lt;SET LIST (29)&gt;
+   &lt;REPEAT ((N 1))
+       &lt;SET LIST (!.LIST !&lt;TRANS &lt;.N .X&gt; &lt;.N .Y&gt;&gt;)&gt;
+       &lt;COND (&lt;G? &lt;SET N &lt;+ .N 1&gt;&gt; .L&gt;&lt;RETURN .N&gt;)&gt; &gt;
+   &lt;REPEAT ((N 1) (L1 &lt;LENGTH .LIST&gt;))
+       &lt;PRINC &lt;ASCII &lt;.N .LIST&gt;&gt; .CHN&gt;
+       &lt;COND (&lt;G? &lt;SET N &lt;+ .N 1&gt;&gt; .L1&gt;
+              &lt;RETURN &quot;DONE&quot;&gt;)&gt; &gt;&gt;
+</code></pre>
+<p>Comments:</p>
+<ol>
+<li><code>LIST</code> is only temporarily necessary.  It is just created and then thrown away.</li>
+<li>Worse, the construct <code>(!.LIST !&lt;TRANS ...&gt;)</code> <strong>copies</strong> the previous elements
+of <code>LIST</code> every time it is executed!</li>
+<li>Indexing down the elements of <code>LIST</code> as in <code>&lt;.N .LIST&gt;</code> takes a long time, if
+the <code>LIST</code> is long.  <code>&lt;3 ...&gt;</code> or <code>&lt;4 ...&gt;</code> is not worth worrying about, but
+<code>&lt;10 ...&gt;</code> is, and <code>&lt;100 ...&gt;</code> takes quite a while.  Even if the indexing were
+not phased out, the compiler would be happier with <code>&lt;NTH .LIST .N&gt;</code>.</li>
+<li>The variable <code>CHN</code> is unnecessary if <code>OUTCHAN</code> is bound to the argument
+<code>CHANNEL</code>.</li>
+<li>It is tasteful to call <code>ERROR</code> in the same way that <code>F/SUBR</code>s do.  This includes
+using an <code>ATOM</code> from the <code>ERRORS</code> <code>OBLIST</code> (if one is appropriate) to tell what
+is wrong, and it includes identifying yourself.</li>
+</ol>
+<p>Comment 2 is chapter 10's section 7.7.4 turned into a bug report, and it is the
+one to internalize: a trailing <code>LIST</code> segment is free, a leading one copies.
+<code>(!.LIST !&lt;TRANS ...&gt;)</code> puts the growing <code>LIST</code> <strong>first</strong>, so every iteration
+copies everything accumulated so far.  Comment 5 is chapter 19's section 16.2 as
+a style rule, and it is why every error in this book names an <code>ATOM</code> on the
+<code>ERRORS</code> oblist and the <code>SUBR</code> that complained.</p>
+<p>So, do it this way:</p>
+<pre><code class="language-mdl-x">&lt;DEFINE PLOTVDSK (X Y OUTCHAN)
+  #DECL ((OUTCHAN) &lt;SPECIAL CHANNEL&gt;)
+  &lt;COND (&lt;NOT &lt;==? &lt;LENGTH .X&gt; &lt;LENGTH .Y&gt;&gt;&gt;
+         &lt;ERROR VECTOR-LENGTHS-DIFFER!-ERRORS PLOTVDSK&gt;)&gt;
+  &lt;PRINC &lt;ASCII 29&gt;&gt;
+  &lt;REPEAT ()
+          &lt;COND (&lt;EMPTY? .X&gt; &lt;RETURN &quot;DONE&quot;&gt;)&gt;
+          &lt;REPEAT ((OL &lt;TRANS &lt;1 .X&gt; &lt;1 .Y&gt;&gt;))
+                  &lt;PRINC &lt;ASCII &lt;1 .OL&gt;&gt;&gt;
+                  &lt;COND (&lt;EMPTY? &lt;SET OL &lt;REST .OL&gt;&gt;&gt;
+                         &lt;RETURN&gt;)&gt;&gt;
+          &lt;SET X &lt;REST .X&gt;&gt;
+          &lt;SET Y &lt;REST .Y&gt;&gt;&gt;&gt;
+</code></pre>
+<p>Of course, if you know how long is the <code>LIST</code> that <code>TRANS</code> returns, you can avoid
+using the inner <code>REPEAT</code> loop and have explicit <code>PRINC</code>s for each element.  This
+can be done even better by using <code>MAPF</code>, as in the next version, which does
+exactly the same thing as the previous one, but uses <code>MAPF</code> to do the <code>REST</code>ing
+and the end conditional:</p>
+<pre><code class="language-mdl-x">&lt;DEFINE PLOTVDSK (X Y OUTCHAN)
+  #DECL ((OUTCHAN) &lt;SPECIAL CHANNEL&gt;)
+  &lt;COND (&lt;NOT &lt;==? &lt;LENGTH .X&gt; &lt;LENGTH .Y&gt;&gt;&gt;
+         &lt;ERROR VECTOR-LENGTHS-DIFFER!-ERRORS PLOTVDSK&gt;)&gt;
+  &lt;PRINC &lt;ASCII 29&gt;&gt;
+  &lt;MAPF &lt;&gt;
+        #FUNCTION ((XE YE)
+                   &lt;MAPF &lt;&gt; #FUNCTION (TE &lt;PRINC &lt;ASCII .TE&gt;&gt;) &lt;TRANS .XE .YE&gt;&gt;)
+        .X
+        .Y&gt;
+  &quot;DONE&quot;&gt;
+</code></pre>
+<p>All three versions are shown rather than run, since <code>TRANS</code> and the graphics
+terminal are both absent.  The manual writes the <code>DECL</code> in both improved versions
+as <s><code>#DECL ((OUTCHAN &lt;SPECIAL CHANNEL&gt;)</code></s>, which is unbalanced and puts the
+Pattern inside the <code>ATOM</code> <code>LIST</code>; section 14.3's syntax wants
+<code>((OUTCHAN) &lt;SPECIAL CHANNEL&gt;)</code>, as above.  The final <code>MAPF</code>'s inner <code>FUNCTION</code>
+also binds a variable named <code>T</code> in the manual, which chapter 11 shows is a
+perfectly ordinary <code>ATOM</code> but a poor choice of name; it is <code>TE</code> above.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The <code>&lt;SPECIAL CHANNEL&gt;</code> on <code>OUTCHAN</code> is the single most
+reusable thing in this chapter, and chapter 14's section 11.2.7 explains
+why: rebinding <code>OUTCHAN</code> in the argument <code>LIST</code> redirects every output
+<code>SUBR</code> in the body with no further ceremony, and the <code>SPECIAL</code> is what
+makes it survive compilation.  Chapter 17's box has the general rule.</p>
+</blockquote>
+<h2 id="242-creating-a-list-in-forward-order">24.2. Creating a LIST in Forward Order</h2>
+<p>If you must create the elements of a <code>LIST</code> in sequence from first to last, you
+can avoid copying earlier ones when adding a later one to the end.  One way is to
+use <code>MAPF</code> or <code>MAPR</code> with a first argument of <code>,LIST</code>: the elements are put on the
+control stack rather than in free storage, until the final call to <code>LIST</code>.  If you
+know how many elements there will be, you can put them on the control stack
+yourself, in a <code>TUPLE</code> built for that purpose.  Another way is used when <code>REPEAT</code>
+is necessary:</p>
+<pre><code class="language-mdl">&lt;REPEAT ((FIRST (T)) (LAST .FIRST) (N 0))
+        #DECL ((VALUE FIRST LAST) LIST (N) FIX)
+        &lt;SET N &lt;+ .N 1&gt;&gt;
+        &lt;SET LAST &lt;REST &lt;PUTREST .LAST (.N)&gt;&gt;&gt;
+        &lt;COND (&lt;==? .N 4&gt; &lt;RETURN &lt;REST .FIRST&gt;&gt;)&gt;&gt;   ⇒ (1 2 3 4)
+</code></pre>
+<p>Here, <code>.LAST</code> always points to the current last element of the <code>LIST</code>.  Because of
+the order of evaluation, the <code>&lt;SET LAST ...&gt;</code> could also be written
+<code>&lt;PUTREST .LAST &lt;SET LAST (.NEW)&gt;&gt;</code>.  (The manual prints that alternative with a
+mismatched bracket.)</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  This idiom is the payoff for chapter 10's two hardest
+facts, and it is worth naming them: <code>PUTREST</code> changes the <code>LIST</code> in place
+rather than building a new one, and <code>REST</code> shares rather than copies, so
+<code>.FIRST</code> sees everything <code>.LAST</code> appends without ever being touched.  The
+<code>(T)</code> at the start is a throwaway head that <code>&lt;REST .FIRST&gt;</code> discards at the
+end.  pymdl reproduces all of it, which it must, since the era's own
+programs are written this way.</p>
+</blockquote>
+<h2 id="243-read-only-free-variables">24.3. Read-only Free Variables</h2>
+<p>If a Function uses the value of a free variable (<code>&lt;GVAL unmanifest:atom&gt;</code> or
+<code>&lt;LVAL special:atom&gt;</code>) without changing it, the compiled version may be more
+efficient if the value is assigned to a dummy <code>UNSPECIAL</code> <code>ATOM</code> in the Function's
+<code>&quot;AUX&quot;</code> list.  This is true because an <code>UNSPECIAL</code> <code>ATOM</code> gets compiled into a slot
+on the control stack, which is accessible very quickly.  The tradeoff is probably
+worthwhile if a special is referenced more than once, or if an unmanifest is
+referenced more than twice.  Example:</p>
+<pre><code class="language-mdl">&lt;SETG DATA-BASE (A B C)&gt;   ⇒ (A B C)
+&lt;DEFINE MAP-LOOKUP (THINGS &quot;AUX&quot; (DB ,DATA-BASE))
+        #DECL ((VALUE) VECTOR (THINGS DB) &lt;UNSPECIAL &lt;PRIMTYPE LIST&gt;&gt;)
+        &lt;MAPF ,VECTOR &lt;FUNCTION (TE) &lt;MEMQ .TE .DB&gt;&gt; .THINGS&gt;&gt;   ⇒ MAP-LOOKUP
+&lt;MAP-LOOKUP '(B Z)&gt;        ⇒ [(B C) #FALSE ()]
+</code></pre>
+<p>(The manual's inner <code>FUNCTION</code> again binds <code>T</code>; <code>TE</code> above.)  The answer shows
+<code>MEMQ</code> returning a <code>REST</code> for the element it found and a <code>FALSE</code> for the one it
+did not, gathered into a <code>VECTOR</code> by the finalf -- section 10.2.1 and section
+8.2.2 doing a day's work between them.</p>
+<h2 id="244-global-and-local-values">24.4. Global and Local Values</h2>
+<p>In the interpreter the sequence <code>,X .X ,X .X</code> is slower than <code>,X ,X .X .X</code>
+because of interference between the <code>GVAL</code> and <code>LVAL</code> mechanisms (appendix 1).
+Thus it is not good to use both the <code>GVAL</code> and <code>LVAL</code> of the same <code>ATOM</code>
+frequently, unless references to the <code>LVAL</code> will be compiled away (made into
+control stack references).</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  This one is genuinely obsolete: the interference it
+describes was a cache in the era's atom block, and pymdl has no such cache,
+so alternating costs nothing here.  It is left in because it explains a
+shape you will meet in era sources -- a program that hoists <code>,X</code> into an
+<code>&quot;AUX&quot;</code> variable for no visible reason is obeying this paragraph.  Chapter
+7's two orders are the part of that story that is still live.</p>
+</blockquote>
+<h2 id="245-making-offsets-for-arrays">24.5. Making Offsets for Arrays</h2>
+<p>It is often the case that you want to attach some meaning to each element of an
+array and access it independently of other elements.  Firstly, it is a good idea to
+use names (<code>ATOM</code>s) rather than integers (<code>FIX</code>es or even <code>OFFSET</code>s) for offsets
+into the array, to make future changes easier.  Secondly, it is a good idea to use
+the <code>GVAL</code>s of the name <code>ATOM</code>s to remember the actual <code>FIX</code>es, so that the
+<code>ATOM</code>s can be <code>MANIFEST</code> for the compiler's benefit.  Thirdly, to establish the
+<code>GVAL</code>s, both the interpreter and the compiler will be happier with
+<code>&lt;SETG name offset&gt;</code> rather than <code>&lt;DEFINE name (&quot;TUPLE&quot; T) &lt;offset !.T&gt;&gt;</code>.</p>
+<pre><code class="language-mdl">&lt;SETG NAME-OFFSET 2&gt;       ⇒ 2
+&lt;MANIFEST NAME-OFFSET&gt;     ⇒ T
+&lt;NAME-OFFSET '[A B C]&gt;     ⇒ B
+</code></pre>
+<p>That last line is the whole recipe working: the <code>ATOM</code> is a <code>MANIFEST</code> <code>FIX</code>, and
+applying it indexes the array by section 7.1.6's shorthand.  A program written
+this way reads as <code>&lt;NAME-OFFSET .RECORD&gt;</code> rather than <code>&lt;2 .RECORD&gt;</code>, and changing
+the layout is one <code>SETG</code>.</p>
+<h2 id="246-tables">24.6. Tables</h2>
+<p>There are several ways in MDL to store a table, that is, a collection of (names
+and) values that will be searched.  Unsurprisingly, choosing the best way is often
+dictated by the size of the table and/or the nature of the (names and) values.</p>
+<p>For a small table, the names and values can be put in (separate) structures --
+the choice of <code>LIST</code> or array being determined by volatility and limitability --
+which are searched using <code>MEMQ</code> or <code>MEMBER</code>.  This method is very space-efficient.
+If the table gets larger, and if the elements are completely orderable, a
+(uniform) vector can be used, kept sorted, and searched with a binary search.</p>
+<p>For a large table, where reasonably efficient searches are required, a hashing
+scheme is probably best.  Two methods are available in MDL: associations and
+<code>OBLIST</code>s.</p>
+<p>In the first method, <code>PUTPROP</code> and <code>GETPROP</code> are used, which are very fast.  The
+number of hashing buckets is fixed.  Duplicates are eliminated by <code>==?</code> testing.
+If it is necessary to use <code>=?</code> testing, or to find all the entries in the table,
+you can duplicate the table in a <code>LIST</code> or array, to be used only for those
+purposes.</p>
+<p>In the second method, <code>INSERT</code> and <code>LOOKUP</code> on a specially-built <code>OBLIST</code> are
+used.  (If the names are not <code>STRING</code>s, they can be converted to <code>STRING</code>s using
+<code>UNPARSE</code>, which takes a little time.)  The number of hashing buckets can be
+chosen for best efficiency.  Duplicates are eliminated by <code>=?</code> testing.
+<code>MAPF</code>/<code>MAPR</code> can be used to find all the entries in the table.</p>
+<pre><code class="language-mdl">&lt;MOBLIST TBL 13&gt;
+&lt;INSERT &quot;KEY&quot; &lt;GET TBL OBLIST&gt;&gt;            ⇒ KEY!-TBL
+&lt;LOOKUP &quot;KEY&quot; &lt;GET TBL OBLIST&gt;&gt;            ⇒ KEY!-TBL
+&lt;LOOKUP &quot;NO-SUCH&quot; &lt;GET TBL OBLIST&gt;&gt;        ⇒ #FALSE ()
+</code></pre>
+<p>The <code>!-TBL</code> trailer is chapter 18's printing rule reporting that the <code>ATOM</code> lives
+somewhere off the search path -- which is exactly what you want from a table.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  The choice between the two hashing methods turns on the
+<code>==?</code>/<code>=?</code> difference of section 8.2.2, and that difference is real here,
+so the advice transfers directly.  What has changed is the reason to care
+about bucket counts: <code>MOBLIST</code>'s prime-number argument tuned a real hash
+table on a real machine, and pymdl's oblists do not need the help.  Ask for
+whatever number makes the <code>OBLIST</code> print legibly.</p>
+<p>Both methods are in use in this book's own machinery.  Chapter 16's box
+found the interrupt system keeping its handler table by association;
+chapter 18's section 15.8 and chapter 30's library are the <code>OBLIST</code> method
+at full scale.</p>
+</blockquote>
+<h2 id="247-nesting">24.7. Nesting</h2>
+<p>The beauty of deeply-nested control structures in a single <code>FUNCTION</code> is
+definitely in the eye of the beholder.  (<code>PPRINT</code>, a preloaded <code>RSUBR</code>, finds them
+trying.  However, the compiler often produces better code from them.)  <strong>If</strong> you
+don't like excessive nesting, then you will agree that</p>
+<pre><code>&lt;SET X ...&gt;
+&lt;COND (&lt;0? .X&gt; ...) ...&gt;
+</code></pre>
+<p>looks better than</p>
+<pre><code>&lt;COND (&lt;0? &lt;SET X ...&gt;&gt; ...) ...&gt;
+</code></pre>
+<p>and that</p>
+<pre><code class="language-mdl-x">&lt;REPEAT ...
+        &lt;COND ...
+              (... &lt;RETURN ...&gt;)&gt;
+        ...
+        ...&gt;
+</code></pre>
+<p>looks better than</p>
+<pre><code class="language-mdl-x">&lt;REPEAT ...
+        &lt;COND ...
+              (... &lt;RETURN ...&gt;)
+              (ELSE ...)&gt;
+        ...&gt;
+</code></pre>
+<p>You can see the nature of the choices.  Nesting is still and all better than <code>GO</code>.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong>  It is a fitting end to the language manual that its last
+word is a matter of taste, offered without a ruling.  The one thing this
+book can add is that the parenthetical about <code>PPRINT</code> is still true and
+still checkable: chapter 29's pretty-printer is the same program, and
+feeding it a deeply nested <code>FUNCTION</code> still produces something trying.</p>
+<p>Part III picks up where this leaves off, with the second manual -- the one
+about the environment a program is written <strong>in</strong> rather than the language
+it is written in -- and Part IV with the machine underneath.</p>
+</blockquote>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>38. Era artifacts | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">38. Era artifacts</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">38. Era artifacts</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#381-the-archive">38.1 The archive</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#382-what-pymdl-carries-and-where">38.2 What pymdl carries, and where</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#383-the-formats">38.3 The formats</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#384-provenance">38.4 Provenance</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#385-what-is-not-here-and-why">38.5 What is not here, and why</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="38-era-artifacts">38. Era artifacts</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">38. Era artifacts</p>
+        </header>
+        <div class="prose">
+<p><em>Source: <code>src/pymdl/mdl/MANIFEST.tsv</code> and <code>tools/mdl_manifest.py</code>,
+<code>tests/data/era/MANIFEST.tsv</code> and <code>tools/vendor_era_data.py</code>,
+<code>src/pymdl/mdlsave.py</code>, <code>src/pymdl/gcdump.py</code>, <code>src/pymdl/its36.py</code>,
+<code>src/pymdl/subrs/nlibdb.py</code>, <code>tools/era_tape_code.py</code>,
+<code>tools/era_tape_diff.py</code>, <code>tools/era_source_audit.py</code>,
+<code>tools/era_source_outliers.py</code>, <code>tools/era_source_ab.py</code>;
+<code>tests/test_mdlsave.py</code>, <code>tests/test_era_binaries.py</code>, <code>tests/test_its36_decode.py</code>.</em></p>
+<p>Everything in this book that is the era's rather than pymdl's came off a
+tape.  This chapter is about the tapes: what the archive is, what pymdl took
+from it and where that lives, the formats those files are in and how they
+are read, and the discipline that keeps a copy honest about where it came
+from and whether it still matches.</p>
+<h2 id="381-the-archive">38.1 The archive</h2>
+<p><em>MDL files, 1971-1987</em> is a collection published by MIT's Department of
+Distinctive Collections from the Tapes of Tech Square (ToTS, MC-0741): the
+MDL-specific files from 64 tape images, extracted with <code>itstar</code> (for ITS
+DUMP tapes) or the TOPS-20 equivalent, laid out as
+<code>mdl/&lt;tape&gt;/&lt;directory&gt;/&lt;name&gt;.&lt;version&gt;</code>, with the tape's own file
+timestamps preserved in <code>tree.txt</code> and a catalogue in <code>mdl-files.csv</code>.  It
+holds the interpreter's sources (<code>mudsys</code>), three generations of compiler
+(<code>compil</code>, <code>ncompi</code>, <code>xcompi</code>), the assembler and the small programs
+(<code>mprog</code>), the debugging tools (<code>mudbug</code>), the library (<code>libmud</code>), the pure
+code databases (<code>mudsav</code>), saved images, and forty-one of the compiler's own
+<code>.record</code> files.  Its preferred citation is in Appendix G; its licence is
+MIT's.</p>
+<p>The tapes this book cites most, by their archive numbers:</p>
+<table>
+<thead>
+<tr>
+<th>tape</th>
+<th>reel date</th>
+<th>what pymdl takes from it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>7005458</code></td>
+<td>1981-08-03</td>
+<td><code>TS MUDDLE</code> release 55; the <code>xcompi</code> compiler sources pymdl's <code>compil/</code> descends from; the debugging tools; <code>MUDSAV;SQUOZE TAB55</code>, the release symbol table</td>
+</tr>
+<tr>
+<td><code>9006255</code></td>
+<td>1983-08-04</td>
+<td>the <code>ncompi</code> compiler binaries (38 <code>FBIN</code>s), <code>SAV FILE</code> and <code>FIXUP FILE</code>, the library, <code>MPROG</code> sources including the <code>SQUOZE</code> package and <code>TIMFCN</code>; the ITS root the era sessions run on</td>
+</tr>
+<tr>
+<td><code>9006231</code></td>
+<td>1983-05-17</td>
+<td>the assembler source (<code>mprog/assem.undr88</code>)</td>
+</tr>
+<tr>
+<td><code>9006260</code></td>
+<td>1983-03-02</td>
+<td><code>CLR;</code> helper binaries (<code>atosq.nbin</code>, <code>mudhak</code>) and the <code>BTB;</code> opcode tables</td>
+</tr>
+<tr>
+<td><code>7005401</code></td>
+<td>1983-08-02</td>
+<td>an earlier <code>compil</code> tree: <code>atosq.ucr005</code>, the era's own assembly source; <code>ops.vec</code></td>
+</tr>
+<tr>
+<td><code>2100099</code></td>
+<td>1981-09-03</td>
+<td>the April 1981 compiler sources, the coherent late set closest to the <code>ncompi</code> binaries</td>
+</tr>
+<tr>
+<td><code>100332</code></td>
+<td>1982-12-29</td>
+<td><code>connect-dir.mud</code>; a 106-series compiler save</td>
+</tr>
+<tr>
+<td><code>9005183</code>, <code>9000679</code></td>
+<td>1980, 1982</td>
+<td>interpreter and compiler helpers the tests load</td>
+</tr>
+</tbody>
+</table>
+<p>A second archive, <code>~/muddle</code>, is the TOPS-20 side: <code>&lt;mdl.comp&gt;</code> with the
+compiler's load file <code>pcomp.load.13</code>, and the 1977 manuals.  Both are read
+and never written: the rule for every file in them is that pymdl copies, it
+does not edit, and where a copy had to change the change is recorded (38.4).</p>
+<h2 id="382-what-pymdl-carries-and-where">38.2 What pymdl carries, and where</h2>
+<p><strong>MDL source, in the package.</strong>  <code>src/pymdl/mdl/</code> holds 116 files of the
+era's MDL -- the compiler (60), the debugging tools (37), the library system
+(7), the small programs (7), the two symbol tables and three loose programs
+-- each a copy of an archived original except where <code>MANIFEST.tsv</code> says
+otherwise.  This is what pymdl runs interpreted: chapters 29, 30, 34 and 35.
+The library directory <code>mdllib/</code> beside them is a <em>build output</em>, the
+installed copies <code>tools/build_mdllib.py</code> makes by running the era's own
+librarian over those sources (chapter 30), and nothing in it is tracked.</p>
+<p><strong>Era binaries, for the tests.</strong>  <code>tests/data/era/</code> mirrors the archive's
+layout: 109 files, 2.7 megabytes, every one either a <em>copy</em> -- an <code>FBIN</code>,
+<code>NBIN</code>, <code>SAVE</code> or symbol table, byte for byte, which nothing can regenerate
+because MIT's compiler emitted it -- or an <em>extract</em>: the pure-code database
+<code>MUDSAV;SAV FILE</code> is 11 megabytes and its <code>FIXUP FILE</code> three, and the
+compiler's <code>FBIN</code>s reference forty-four blocks between them, so the vendored
+database holds just those blocks.  <code>tools/vendor_era_data.py --build</code>
+refreshes what is vendored from the archive and writes the manifest;
+<code>--verify</code> asks the archive whether every copy still matches, and skips when
+there is no archive.  Vendoring is what let the suite stop skipping on a
+machine without the tapes -- before it, the suite reported green while
+testing a fraction of what it claimed.</p>
+<p><strong>Oracle corpora.</strong>  <code>tests/data/oracle/</code> holds 710 self-contained MDL
+expressions written to be asked of MDL 55 and of pymdl, and a golden file of
+pymdl's own answers.  That golden file compares pymdl against <em>itself</em>: it
+cannot say pymdl is right, only that it has not changed silently across 710
+forms; the era side is re-derived by the oracle test of chapter 37 when it
+runs.</p>
+<p><strong>One saved world.</strong>  <code>tests/data/madadv-1977.save</code> is <code>MADMAN;MADADV SAVE</code>
+from the last MIT-DDC dump, December 1977: a saved interpreter with a game
+in it, read as an object world by <code>mdlsave.py</code> (38.3).</p>
+<h2 id="383-the-formats">38.3 The formats</h2>
+<p><strong>36-bit words in 8-bit bytes.</strong>  Every binary came through Bawden's
+evacuated format (36.6): five 7-bit bytes for a text word, a five-byte escape
+otherwise.  <code>its36.py</code> decodes and encodes it and is the reader under every
+other format here.</p>
+<p><strong>Object files.</strong>  <code>NBIN</code>, <code>FBIN</code> and <code>GBIN</code> are chapter 33's: MDL text with
+a binary portion for the <code>RSUBR</code>s (33.11, 33.12).</p>
+<p><strong>The pure-code database.</strong>  <code>SAV FILE</code> holds the purified code blocks a
+whole <code>GROUP-GLUE</code>d package shares, <code>FIXUP FILE</code> their chapter 33 fixup
+records, and an <code>FBIN</code> keeps <em>no</em> code of its own: its <code>RSUBR</code>'s first slot
+is a read-time <code>%&lt;PCODE &quot;name&quot; offset&gt;</code> into a block (33.13).  The record
+used to say those binaries were unreadable, that &quot;the machine words live in
+the pure database and do not resolve in a bare image&quot;; <code>tools/era_tape_code.py</code>
+is the proof that they resolve, recovering MIT's own compiled words per
+function straight off the tape.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  A pure block is the output of the compiler
+<em>generation before</em> the one it contains -- <code>ncompi</code>'s binaries were
+compiled by the compiler before <code>ncompi</code> -- so a byte difference between
+our compiler's words and the tape's can be version drift rather than a
+defect, which is why the oracle of 34.8 compiles our source on MDL 55
+instead of diffing against the tape.  <code>tools/era_tape_diff.py</code> does diff
+against the tape, and has to account for four kinds of difference the same
+source compiled the same way <em>must</em> show: an <code>M</code>-relative offset (package
+base there, function base here), an index into a shared reference vector,
+a call to a sibling that is a direct <code>PUSHJ</code> when glued and an <code>MCALL</code>
+when standalone, and pooled constants.  Only a word outside those four is
+unexplained, and an unexplained word is either a real divergence or a
+source-revision difference, which is the whole question.</p>
+</blockquote>
+<p><strong>Saved images.</strong>  <code>SAVE</code> (chapter 14) wrote the interpreter's core, and
+<code>mdlsave.py</code> reads one back, format from <code>mudsys/save.mcr159</code>: word 0 the
+version string (<code>54 </code>, <code>55 </code>), word 3 the top of garbage-collected space,
+words 5 onward memory at their own addresses, then the purified pages.  The
+interpreter's high segment -- its code, and every built-in atom that lived
+there -- is <em>not</em> in the file; it was shared from the <code>TS MUDDLE</code> executable,
+so pointers above the pure region resolve to nothing.  What is there is
+walked with the in-core layouts of <code>muddle.mcr324</code> and <code>atomhk</code>: a value is
+two words, <code>[type,,flags][value]</code>; the type vector is pairs indexed by type
+code (the census of 35's 7.1.7); an atom is a value cell, a link word and an
+ASCIZ name.</p>
+<blockquote>
+<p><strong>Measured</strong> (<code>tests/test_mdlsave.py</code>).  The December 1977 <code>MADADV</code> save
+is release 54, its purified region starts at <code>502000</code>, it holds sixteen
+oblists (the package system's) and more than 1,800 atoms, among them
+<code>LIVING-ROOM</code>, <code>DIAGNOSE</code>, <code>CAROUSEL-OUT</code>.  The four surviving saved
+games order themselves by atom count: about 960, then 1,220 (July 1977),
+then this one at 1,608 -- the <code>ROOM</code>-type rework, the volcano, the
+balloon.</p>
+</blockquote>
+<p><strong>GC-DUMP files.</strong>  <code>GC-DUMP</code> and <code>GC-READ</code> (chapter 14, the manual's 11.5)
+promise to reproduce an object &quot;exactly, including sharing&quot;.  The PDP-10's
+format was a relocated copy of the garbage-collector graph; pymdl's is its
+own byte stream, one entry per backing store, so <code>REST</code>-sharing, shared
+tails and cycles round-trip, and it survives a <code>PRINTB</code> channel.  The
+restrictions are the manual's and were measured: MDL 55 refuses a <code>FRAME</code>, a
+<code>LOCD</code> and a <code>TUPLE</code> with <code>STRUCTURE-CONTAINS-UNDUMPABLE-TYPE</code>, naming the
+type.  pymdl does not read the era's <code>GC-DUMP</code> files; none survive that
+anything here needs.</p>
+<p><strong>Symbol tables.</strong>  <code>MUDSAV;SQUOZE TAB55</code>, the release's export of its DDT
+symbols, is carried as text in octal (<code>mdl/mudsav/squoze.tab55.txt</code>),
+verified word-identical to the tape's binary, and <code>ddt.syms55</code> is the fuller
+table -- globals and local labels -- extracted from MIT's own dumped image.
+The assembler, the emulator and the debugger all answer from them (35, 36).
+The <code>BTB;</code> opcode tables <code>ops.vec</code> and <code>ops.ovec</code> are transcribed the same
+way.</p>
+<p><strong>Records.</strong>  The compiler's <code>.record</code> files (34, 5.1.1) survive on the
+tapes, forty-one of them, and are what a compilation's messages looked like;
+pymdl's <code>FILE-COMPILE</code> writes the same kind of file.</p>
+<h2 id="384-provenance">38.4 Provenance</h2>
+<p>A copy can drift, be quietly edited, or be a stand-in that only looks like
+the original, so provenance here is <em>derived</em>, never asserted.
+<code>tools/mdl_manifest.py</code> matches every file under <code>src/pymdl/mdl/</code> by content
+against both archives, whitespace normalised and evacuated files decoded
+first, and writes <code>MANIFEST.tsv</code>: the archived original, its era date, a hash
+and a note.  A file that matches nothing is pymdl's own -- a stand-in, an
+extract or a conversion -- and keeps the note it had.  <code>--check</code> fails when
+the manifest is stale; it is run when material is vendored, not on every test
+run, because it needs the archives.  <code>tests/data/era/MANIFEST.tsv</code> does the
+same for the binaries, with <code>--verify</code> against the tape.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Two things a search by filename cannot catch,
+and a content match did.  An ITS first name is six characters, so
+<code>bitsgen</code> is <code>bitsge.ucr002</code> on the tape and <code>compdec</code> is <code>compde.ucr030</code>,
+and both were once recorded as having no ITS source at all.  And a file
+can live <em>inside</em> another: <code>POPWR2</code>'s <code>DEFINE</code> was found inside
+<code>cargen.mud</code>, and the era's <code>SQUOZE</code> package vendored today matches 99.4%
+of <code>9006231/mprog/squoze.undr04</code> -- the remainder being five control
+characters and the letters <code>COU</code> after <code>&lt;ENDPACKAGE&gt;</code>, a tape artifact the
+era's own librarian refuses (it interns an atom on <code>INITIAL</code>), so the copy
+stops at the end of the package and the manifest says so.  The match has a
+floor: a 27-byte stand-in once &quot;matched&quot; inside a binary, a false
+provenance, so a substring shorter than 200 characters means nothing.</p>
+</blockquote>
+<p>Provenance is also <em>sticky</em>: once a file has been matched to one original,
+a later run does not silently move it to another tape that happens to hold
+the same text, because the archive holds many identical copies and which one
+is named should not depend on directory order.</p>
+<p>For the compiler the record goes further, because its source was changed
+(34.10).  <code>compil/CHANGES.md</code> carries every diff against the archived
+original and the measurement that justified it, and four instruments watch
+the source's standing against the archive: <code>era_source_audit.py</code> checks our
+functions' names and <code>#DECL</code>s against the ~780 signatures carried by MIT's
+own <code>FBIN</code>s; <code>era_source_outliers.py</code> reports the functions where every
+archived revision agrees and ours alone differs, which is the shape the
+<code>CSTORED-SLOT</code> defect had; <code>era_source_ab.py</code> swaps one module's source for
+another archived revision and re-measures, the one arm of a tape difference
+that can be manipulated; and <code>era_tape_code.py</code> with <code>era_tape_diff.py</code>
+compares words.  Their standing finding is worth stating plainly: pymdl's
+<code>compil/</code> descends from the <code>xcompi</code> tree, which is the <em>worst</em> match to
+MIT's shipped binaries among the revisions the archive holds, and the
+restorations in <code>CHANGES.md</code> are what closed the gap.</p>
+<blockquote>
+<p><strong>Found along the way.</strong>  Copies rot on the tape too.  Nine of the ten
+surviving copies of <code>prcod.nbin</code> descend from one damaged master with the
+low bit of <em>every word</em> zeroed: <code>PUSH TP,1(AB)</code>, <code>ASH A,1</code> and <code>MOVSI A,1</code>
+collapse to their zero-address forms, the type-vector name in the fixup
+record stops resolving, and a fixup location slides off its <code>JRST</code> onto the
+instruction before it.  The <code>7005401</code> copy is the intact original -- its
+words match the assembler source <code>primhk.1</code> and its fixup locations land on
+the reference sites -- so that is the one staged and vendored, and the
+nine &quot;byte-identical&quot; copies agree only with each other.  And
+<code>100332/compil/atosq.nbin.2</code>
+is an older binary format the loader does not read, which is why the
+<code>ATOSQ</code> reconstruction of chapter 35 was checked against the four newer
+binaries and not five.</p>
+</blockquote>
+<h2 id="385-what-is-not-here-and-why">38.5 What is not here, and why</h2>
+<ul>
+<li><strong>The interpreter.</strong>  <code>mudsys</code>, MIT's MIDAS source for MDL itself, is not
+vendored and never runs here: pymdl <em>is</em> the interpreter, and the sources
+are read as evidence (<code>eval.mcr111</code>, <code>readch.mcr187</code>, <code>save.mcr159</code> are
+cited by line throughout the code) rather than executed.</li>
+<li><strong>The games.</strong>  Zork, in all its dated trees, is a program pymdl runs and
+lives in its own repository; the game corpus that once sat under <code>src/</code>
+was removed on 2026-08-28 and a synthetic program stands in for it in the
+tests.</li>
+<li><strong>The simulator.</strong>  apsim, the KL10 and KA10 builds, and the ITS build
+that hosts MDL 55 are separate projects (chapter 37); pymdl points at them
+and skips without them.</li>
+<li><strong>Most of the tapes.</strong>  Of the archive's thousands of files pymdl carries
+116 sources and 109 binaries.  Everything else is reached, when a
+measurement needs it, through <code>PYMDL_ERA_CORPUS</code>, read-only.</li>
+</ul>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

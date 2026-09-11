@@ -1,0 +1,3090 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix A. The SUBRs and FSUBRs | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix A. The SUBRs and FSUBRs</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix A. The SUBRs and FSUBRs</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#section">`&amp;`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#1">`&amp;1`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#section-1">`*`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#section-2">`+`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#-">`-`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#section-3">`/`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#0">`0?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#1-1">`1?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#1step">`1STEP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#section-4">`==?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#section-5">`=?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#abs">`ABS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#access">`ACCESS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#activate-chars">`ACTIVATE-CHARS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#again">`AGAIN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#alltypes">`ALLTYPES`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#and">`AND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#and-1">`AND?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#andb">`ANDB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#applicable">`APPLICABLE?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#apply">`APPLY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#applytype">`APPLYTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#args">`ARGS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ascii">`ASCII`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#assigned">`ASSIGNED?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#associated">`ASSOCIATED?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#associations">`ASSOCIATIONS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#at">`AT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#atan">`ATAN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#atom">`ATOM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#avalue">`AVALUE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#back">`BACK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bind">`BIND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bits">`BITS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bloat">`BLOAT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bloat-stat">`BLOAT-STAT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#block">`BLOCK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bound">`BOUND?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#break-seq">`BREAK-SEQ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bufout">`BUFOUT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#byte-size">`BYTE-SIZE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#bytes">`BYTES`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#chanlist">`CHANLIST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#channel">`CHANNEL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#chtype">`CHTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#chutype">`CHUTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#close">`CLOSE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#closure">`CLOSURE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#cond">`COND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#cons">`CONS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#cos">`COS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#crlf">`CRLF`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#datfile-load">`DATFILE-LOAD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#decl-check">`DECL-CHECK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#decl">`DECL?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#define">`DEFINE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#defmac">`DEFMAC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#demsig">`DEMSIG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#disable">`DISABLE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#dismiss">`DISMISS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#dskdate">`DSKDATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#echopair">`ECHOPAIR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#empty">`EMPTY?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#enable">`ENABLE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#end-package">`END-PACKAGE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#endblock">`ENDBLOCK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#endpackage">`ENDPACKAGE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#entry">`ENTRY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#entry-loc">`ENTRY-LOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#eqvb">`EQVB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#erret">`ERRET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#error">`ERROR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#errors">`ERRORS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#eval">`EVAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#evaltype">`EVALTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#event">`EVENT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#exp">`EXP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#expand">`EXPAND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#file-exists">`FILE-EXISTS?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#file-length">`FILE-LENGTH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#filecopy">`FILECOPY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#fix">`FIX`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#flagword">`FLAGWORD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#flatsize">`FLATSIZE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#fload">`FLOAD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#float">`FLOAT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#form">`FORM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#frame">`FRAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#free-run">`FREE-RUN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#freeze">`FREEZE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#fsave">`FSAVE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#funct">`FUNCT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#function">`FUNCTION`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#g">`G=?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#g-1">`G?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gassigned">`GASSIGNED?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gbound">`GBOUND?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gc">`GC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gc-dump">`GC-DUMP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gc-mon">`GC-MON`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gc-mond">`GC-MOND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gc-read">`GC-READ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gdecl">`GDECL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#get">`GET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#get-decl">`GET-DECL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#get-muddle-subr">`GET-MUDDLE-SUBR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#getbits">`GETBITS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#getl">`GETL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#getpl">`GETPL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#getprop">`GETPROP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gloc">`GLOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#go">`GO`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#grow">`GROW`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gunassign">`GUNASSIGN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#gval">`GVAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#hack-name">`HACK-NAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#handler">`HANDLER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#hang">`HANG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#hasher">`HASHER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iaccess">`IACCESS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iadr">`IADR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iatm">`IATM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ibegin-hack">`IBEGIN-HACK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ibegin-mhack">`IBEGIN-MHACK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ibyter">`IBYTER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ibytes">`IBYTES`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#icr">`ICR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#idbinit">`IDBINIT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#idskdate">`IDSKDATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iend-hack">`IEND-HACK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iend-mhack">`IEND-MHACK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ifixmung">`IFIXMUNG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iflush">`IFLUSH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iform">`IFORM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ihash">`IHASH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ihasher">`IHASHER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ilist">`ILIST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iloc">`ILOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#image">`IMAGE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#imake-code">`IMAKE-CODE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#imakst">`IMAKST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#in">`IN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#index">`INDEX`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#indicator">`INDICATOR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#insert">`INSERT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#int-level">`INT-LEVEL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#interrupt">`INTERRUPT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#interrupts">`INTERRUPTS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iopcs">`IOPCS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ipc-handler">`IPC-HANDLER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ipc-off">`IPC-OFF`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ipc-on">`IPC-ON`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#isbyter">`ISBYTER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#isquota">`ISQUOTA`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#istorage">`ISTORAGE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#istring">`ISTRING`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#isubrad">`ISUBRAD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#isymddt">`ISYMDDT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#item">`ITEM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ituple">`ITUPLE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#iuvector">`IUVECTOR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ivector">`IVECTOR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#jname">`JNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#l">`L=?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#l-1">`L?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#legal">`LEGAL?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#length">`LENGTH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#length-1">`LENGTH?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#link">`LINK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#linpos">`LINPOS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#list">`LIST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#listen">`LISTEN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#lloc">`LLOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#load">`LOAD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#locative">`LOCATIVE?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#log">`LOG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#logout">`LOGOUT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#lookup">`LOOKUP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#lparse">`LPARSE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#lsh">`LSH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#lval">`LVAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#main">`MAIN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#manifest">`MANIFEST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#manifest-1">`MANIFEST?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mapf">`MAPF`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mapleave">`MAPLEAVE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mapr">`MAPR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mapret">`MAPRET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mapstop">`MAPSTOP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#max">`MAX`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#me">`ME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#member">`MEMBER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#memq">`MEMQ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#min">`MIN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#moblist">`MOBLIST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mod">`MOD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#monad">`MONAD?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#msetg">`MSETG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mudobj">`MUDOBJ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mudref-printer">`MUDREF-PRINTER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#mudrefin">`MUDREFIN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#myiot">`MYIOT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#n">`N==?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#n-1">`N=?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#netacc">`NETACC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#nets">`NETS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#netstate">`NETSTATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#newstruc">`NEWSTRUC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#newtype">`NEWTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#next">`NEXT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#nextchr">`NEXTCHR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#nopure">`NOPURE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#not">`NOT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#nth">`NTH`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#oblist">`OBLIST?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#off">`OFF`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#offset">`OFFSET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#on">`ON`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#open">`OPEN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#open-nr">`OPEN-NR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#or">`OR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#or-1">`OR?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#orb">`ORB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#overflow">`OVERFLOW`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#package">`PACKAGE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#parse">`PARSE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pcode">`PCODE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pname">`PNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#primtype">`PRIMTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#primtype-c">`PRIMTYPE-C`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#prin1">`PRIN1`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#princ">`PRINC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#print">`PRINT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#printb">`PRINTB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#printstring">`PRINTSTRING`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#printtype">`PRINTTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#process">`PROCESS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#prog">`PROG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#psetg">`PSETG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pure">`PURE?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pureq">`PUREQ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#purify">`PURIFY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#put">`PUT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#put-decl">`PUT-DECL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#putbits">`PUTBITS`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#putprop">`PUTPROP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#putrest">`PUTREST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pycode">`PYCODE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pycompile">`PYCOMPILE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pycompile-record">`PYCOMPILE-RECORD`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pycompile-source">`PYCOMPILE-SOURCE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pydefine">`PYDEFINE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#quit">`QUIT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#quitter">`QUITTER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#quote">`QUOTE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#random">`RANDOM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#read">`READ`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#readb">`READB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#readchr">`READCHR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#readstring">`READSTRING`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#realtimer">`REALTIMER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#remove">`REMOVE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rename">`RENAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rentry">`RENTRY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rep">`REP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#repeat">`REPEAT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#repure">`REPURE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#reset">`RESET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rest">`REST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#restore">`RESTORE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#resume">`RESUME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#resumer">`RESUMER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#retry">`RETRY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#return">`RETURN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rgloc">`RGLOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rgloc-chtype">`RGLOC-CHTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#root">`ROOT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rot">`ROT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rsubr">`RSUBR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rsubr-entry">`RSUBR-ENTRY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#rsubr-link">`RSUBR-LINK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#runint">`RUNINT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#runtimer">`RUNTIMER`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sav-block">`SAV-BLOCK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#save">`SAVE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#send">`SEND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#send-wait">`SEND-WAIT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#set">`SET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#set-pur">`SET-PUR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#setg">`SETG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#setloc">`SETLOC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sin">`SIN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sleep">`SLEEP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sname">`SNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sort">`SORT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sortx">`SORTX`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#special">`SPECIAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#special-check">`SPECIAL-CHECK`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#special-mode">`SPECIAL-MODE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#spname">`SPNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#sqrt">`SQRT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#squota">`SQUOTA`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#squoze">`SQUOZE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#stackform">`STACKFORM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#state">`STATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#str-blt">`STR-BLT`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#strcomp">`STRCOMP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#string">`STRING`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#structured">`STRUCTURED?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#subr-label">`SUBR-LABEL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#substitute">`SUBSTITUTE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#substruc">`SUBSTRUC`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#subuv">`SUBUV`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#suicide">`SUICIDE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#tag">`TAG`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#tdskdate">`TDSKDATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#template">`TEMPLATE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#terpri">`TERPRI`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#time">`TIME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#top">`TOP`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#ttyecho">`TTYECHO`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#tuple">`TUPLE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#tyi">`TYI`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#type">`TYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#type-c">`TYPE-C`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#type-w">`TYPE-W`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#type-1">`TYPE?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#typeprim">`TYPEPRIM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#uname">`UNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unassign">`UNASSIGN`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unmanifest">`UNMANIFEST`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unparse">`UNPARSE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unpurify">`UNPURIFY`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unspecial">`UNSPECIAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unuse">`UNUSE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#unwind">`UNWIND`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#use">`USE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#use-datum">`USE-DATUM`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#use-total">`USE-TOTAL`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#utype">`UTYPE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#uvector">`UVECTOR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#valid-type">`VALID-TYPE?`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#valret">`VALRET`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#value">`VALUE`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#vector">`VECTOR`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#xjname">`XJNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#xorb">`XORB`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#xuname">`XUNAME`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#zero">`ZERO`</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#manual-entries-with-no-pymdl-builtin">Manual entries with no pymdl builtin</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#pymdl-builtins-the-manual-does-not-list">pymdl builtins the manual does not list</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="appendix-a-the-subrs-and-fsubrs">Appendix A. The SUBRs and FSUBRs</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Appendix A. The SUBRs and FSUBRs</p>
+        </header>
+        <div class="prose">
+<!-- GENERATED by tools/book_gen.py from the code; do not edit by hand -->
+<p>Every built-in pymdl has, in the order the manual's Appendix 2 uses
+(ASCII order of the name).  The manual's entry -- its argument list,
+<code>DECL</code> and one-line description, from <em>The MDL Programming Language</em>
+Appendix 2 -- is reproduced first; pymdl's line follows: SUBR or FSUBR,
+the module that defines it, the first line of that definition's docstring,
+and whether the 55's own argument checks are tabled for it
+(<code>subrs/argcheck.py</code>: a checked SUBR refuses what MDL 55 refused, by name).</p>
+<p>Generated from the registry of a fresh interpreter by <code>tools/book_gen.py</code>;
+349 builtins, 275 manual entries.</p>
+<h2 id="section"><code>&amp;</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.</p>
+<h2 id="1"><code>&amp;1</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.</p>
+<h2 id="section-1"><code>*</code></h2>
+<pre><code>* (&quot;TUPLE&quot; FACTORS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (FACTORS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>multiplies all arguments together (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="section-2"><code>+</code></h2>
+<pre><code>+ (&quot;TUPLE&quot; TERMS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (TERMS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>adds all arguments together (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="-"><code>-</code></h2>
+<pre><code>- (&quot;OPTIONAL&quot; MINUEND &quot;TUPLE&quot; SUBTRAHENDS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (MINUEND) &lt;OR FIX FLOAT&gt;
+        (SUBTRAHENDS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>subtracts other arguments from first argument (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="section-3"><code>/</code></h2>
+<pre><code>/ (&quot;OPTIONAL&quot; DIVIDEND &quot;TUPLE&quot; DIVISORS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (DIVIDEND) &lt;OR FIX FLOAT&gt;
+        (DIVISORS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>divides first argument by other arguments (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="0"><code>0?</code></h2>
+<pre><code>0? (NUMBER)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether a number is zero (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="1-1"><code>1?</code></h2>
+<pre><code>1? (NUMBER)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether a number is one (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="1step"><code>1STEP</code></h2>
+<pre><code>1STEP (PROCESS)
+ #DECL ((VALUE PROCESS) PROCESS)
+</code></pre>
+<p>causes a <code>PROCESS</code> to enter single-step mode</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  &lt;1STEP process&gt; -- put <em>process</em> into single-step mode and return it</p>
+<h2 id="section-4"><code>==?</code></h2>
+<pre><code>==? (OBJECT-1 OBJECT-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT-1 OBJECT-2) ANY)
+</code></pre>
+<p>tells whether two objects are &quot;exactly&quot; equal (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="section-5"><code>=?</code></h2>
+<pre><code>=? (OBJECT-1 OBJECT-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT-1 OBJECT-2) ANY)
+</code></pre>
+<p>tells whether two objects are &quot;structurally&quot; equal (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="abs"><code>ABS</code></h2>
+<pre><code>ABS (NUMBER)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns absolute value of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>; the 55's argument checks apply.</p>
+<h2 id="access"><code>ACCESS</code></h2>
+<pre><code>ACCESS (CHANNEL ACCESS-POINTER)
+ #DECL ((VALUE CHANNEL) CHANNEL
+        (ACCESS-POINTER) FIX)
+</code></pre>
+<p>sets access pointer for next I/O transfer via a <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <ACCESS channel n> — seek to byte n (random access; RECORD positions the</p>
+<h2 id="activate-chars"><code>ACTIVATE-CHARS</code></h2>
+<pre><code>ACTIVATE-CHARS (&quot;OPTIONAL&quot; STRING)
+ #DECL ((VALUE STRING) STRING)
+</code></pre>
+<p>sets or returns interrupt characters for terminal typing (Tenex and</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  <ACTIVATE-CHARS string> -- set the characters that cause a &quot;CHAR&quot; input</p>
+<h2 id="again"><code>AGAIN</code></h2>
+<pre><code>AGAIN (&quot;OPTIONAL&quot; (ACTIVATION .LPROG\ !-INTERRUPTS))
+ #DECL ((VALUE) ANY
+        (ACTIVATION) ACTIVATION)
+</code></pre>
+<p>resumes execution at the given <code>ACTIVATION</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="alltypes"><code>ALLTYPES</code></h2>
+<pre><code>ALLTYPES ()
+ #DECL ((VALUE) &lt;VECTOR [REST ATOM]&gt;)
+</code></pre>
+<p>returns the <code>VECTOR</code> of all type names</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="and"><code>AND</code></h2>
+<pre><code>AND (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) &lt;OR FALSE ANY&gt;
+        (ARGS) LIST)
+</code></pre>
+<p>computes logical &quot;and&quot; of truth-values, evaluated by the Subroutine</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="and-1"><code>AND?</code></h2>
+<pre><code>AND? (&quot;TUPLE&quot; TUPLE)
+ #DECL ((VALUE) &lt;OR FALSE ANY&gt;
+        (TUPLE) TUPLE)
+</code></pre>
+<p>computes logical &quot;and&quot; of truth-values, evaluated at call time</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>.</p>
+<h2 id="andb"><code>ANDB</code></h2>
+<pre><code>ANDB (&quot;TUPLE&quot; WORDS)
+ #DECL ((VALUE) WORD
+        (WORDS) &lt;TUPLE [REST &lt;PRIMTYPE WORD&gt;]&gt;)
+</code></pre>
+<p>computes bitwise &quot;and&quot; of machine words</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="applicable"><code>APPLICABLE?</code></h2>
+<pre><code>APPLICABLE? (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) ANY)
+</code></pre>
+<p>tells whether argument is applicable (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="apply"><code>APPLY</code></h2>
+<pre><code>APPLY (APPLICABLE &quot;TUPLE&quot; ARGUMENTS)
+ #DECL ((VALUE) ANY
+        (APPLICABLE) APPLICABLE (ARGUMENTS) TUPLE)
+</code></pre>
+<p>applies first argument to the other arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="applytype"><code>APPLYTYPE</code></h2>
+<pre><code>APPLYTYPE (TYPE &quot;OPTIONAL&quot; HOW)
+ #DECL ((VALUE) &lt;OR ATOM APPLICABLE '#FALSE ()&gt;
+        (TYPE) ATOM (HOW) &lt;OR ATOM APPLICABLE&gt;)
+</code></pre>
+<p>specifies or returns how a data type is applied</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  &lt;APPLYTYPE type [how]&gt; (ch6.4.4): declare how a TYPE is applied -- as</p>
+<h2 id="args"><code>ARGS</code></h2>
+<pre><code>ARGS (CALL)
+ #DECL ((VALUE) TUPLE
+        (CALL) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns arguments of a given un-returned Subroutine call</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  <ARGS frame> -- the argument TUPLE of that frame's call (ch16): a</p>
+<h2 id="ascii"><code>ASCII</code></h2>
+<pre><code>ASCII (CODE-OR-CHARACTER)
+ #DECL ((VALUE) &lt;OR CHARACTER FIX&gt;
+        (CODE-OR-CHARACTER) &lt;OR FIX CHARACTER&gt;)
+</code></pre>
+<p>returns <code>CHARACTER</code> with given ASCII code or vice versa</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/core</code>; the 55's argument checks apply.  <ASCII fix> -&gt; CHARACTER for that code; <ASCII char> -&gt; its FIX code.</p>
+<h2 id="assigned"><code>ASSIGNED?</code></h2>
+<pre><code>ASSIGNED? (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (ATOM) ATOM (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>tells whether an <code>ATOM</code> has a local value (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="associated"><code>ASSOCIATED?</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>.</p>
+<h2 id="associations"><code>ASSOCIATIONS</code></h2>
+<pre><code>ASSOCIATIONS ()
+ #DECL ((VALUE) &lt;OR ASOC '#FALSE ()&gt;)
+</code></pre>
+<p>returns the first object in the association chain</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.  The first ASOC in the global association chain, or #FALSE.  The chain is</p>
+<h2 id="at"><code>AT</code></h2>
+<pre><code>AT (STRUCTURED &quot;OPTIONAL&quot; (N 1))
+ #DECL ((VALUE) LOCATIVE
+        (STRUCTURED) STRUCTURED (N) &lt;OR FIX OFFSET&gt;)
+</code></pre>
+<p>returns a locative to the Nth element of a structure</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  Locative to the Nth element of a structure (LOCL/LOCV/LOCU/LOCS/LOCA).</p>
+<h2 id="atan"><code>ATAN</code></h2>
+<pre><code>ATAN (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns arc tangent of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="atom"><code>ATOM</code></h2>
+<pre><code>ATOM (PNAME)
+ #DECL ((VALUE) ATOM
+        (PNAME) STRING)
+</code></pre>
+<p>creates an <code>ATOM</code> with a given name</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/core</code>; the 55's argument checks apply.  <ATOM string> -- a brand-new ATOM of that PNAME, guaranteed on no OBLIST</p>
+<h2 id="avalue"><code>AVALUE</code></h2>
+<pre><code>AVALUE (ASSOCIATION)
+ #DECL ((VALUE) ANY
+        (ASSOCIATION) ASOC)
+</code></pre>
+<p>returns the &quot;value&quot; field of an association</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.</p>
+<h2 id="back"><code>BACK</code></h2>
+<pre><code>BACK (STRUCTURE &quot;OPTIONAL&quot; N)
+ #DECL ((VALUE) &lt;OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE&gt;
+        (N) FIX
+        (STRUCTURE) &lt;OR &lt;PRIMTYPE VECTOR&gt;  &lt;PRIMTYPE TUPLE&gt;
+                        &lt;PRIMTYPE UVECTOR&gt; &lt;PRIMTYPE STORAGE&gt;
+                        &lt;PRIMTYPE STRING&gt;  &lt;PRIMTYPE BYTES&gt;
+                        &lt;PRIMTYPE TEMPLATE&gt;&gt;)
+</code></pre>
+<p>replaces some elements removed from a non-list structure by <code>REST</code>ing and changes to primitive data type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="bind"><code>BIND</code></h2>
+<pre><code>BIND (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>executes sequential expressions without providing a bound <code>ACTIVATION</code></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="bits"><code>BITS</code></h2>
+<pre><code>BITS (WIDTH &quot;OPTIONAL&quot; (RIGHT-EDGE 0))
+ #DECL ((VALUE) BITS
+        (WIDTH RIGHT-EDGE) FIX)
+</code></pre>
+<p>creates a bit mask for <code>PUTBITS</code> and <code>GETBITS</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <BITS width right-edge> -&gt; a BITS (ch18.2): a PDP-10 byte pointer, PRIMTYPE</p>
+<h2 id="bloat"><code>BLOAT</code></h2>
+<pre><code>BLOAT (&quot;OPTIONAL&quot;
+       (FREE 0) (STACK 0) (LOCALS 0) (GLOBALS 0) (TYPES 0) (STORAGE 0) (P-STACK 0)
+       MIN GROW-LOCAL GROW-GLOBAL GROW-TYPE GROW-STORAGE PURE P-STACK-SIZE STACK-SIZE)
+ #DECL ((VALUE) FIX
+        (FREE STACK LOCALS GLOBALS TYPES STORAGE P-STACK MIN GROW-LOCAL GROW-GLOBAL
+         GROW-TYPE GROW-STORAGE PURE P-STACK-SIZE STACK-SIZE) FIX)
+</code></pre>
+<p>allocates extra storage temporarily</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <BLOAT fre stk lcl glb typ sto pstk min plcl pglb ptyp imp pur dpstk dstk></p>
+<h2 id="bloat-stat"><code>BLOAT-STAT</code></h2>
+<pre><code>BLOAT-STAT (&quot;OPTIONAL&quot; STATS)
+ #DECL ((VALUE) &lt;UVECTOR [27 FIX]&gt;
+        (STATS) &lt;UVECTOR [27 ANY]&gt;)
+</code></pre>
+<p>gives garbage-collector and storage statistics</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <BLOAT-STAT uvector> (ch22.7) -- fill a length-27 UTYPE-FIX UVECTOR</p>
+<h2 id="block"><code>BLOCK</code></h2>
+<pre><code>BLOCK (LOOK-UP)
+ #DECL ((VALUE LOOK-UP) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p><code>SET</code>s <code>OBLIST</code> for looking up <code>ATOM</code>s during <code>READ</code>ing and <code>PARSE</code>ing</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  &lt;BLOCK (oblist ...)&gt; -- bind the reader's current OBLIST path (<code>.OBLIST</code>).</p>
+<h2 id="bound"><code>BOUND?</code></h2>
+<pre><code>BOUND? (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (ATOM) ATOM (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>tells whether an <code>ATOM</code> is locally bound (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="break-seq"><code>BREAK-SEQ</code></h2>
+<pre><code>BREAK-SEQ (OBJECT PROCESS)
+ #DECL ((VALUE PROCESS) PROCESS
+        (OBJECT) ANY)
+</code></pre>
+<p>modifies execution sequence of another <code>PROCESS</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  <BREAK-SEQ any process> -- arrange that when <em>process</em> (RESUMABLE) is next</p>
+<h2 id="bufout"><code>BUFOUT</code></h2>
+<pre><code>BUFOUT (&quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE CHANNEL) CHANNEL)
+</code></pre>
+<p>writes out all internal MDL buffers for an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  <BUFOUT channel> — flush a write channel's buffered output to disk without</p>
+<h2 id="byte-size"><code>BYTE-SIZE</code></h2>
+<pre><code>BYTE-SIZE (BYTES)
+ #DECL ((VALUE) FIX
+        (BYTES) BYTES)
+</code></pre>
+<p>returns size of bytes in a byte-string</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <BYTE-SIZE byte-string> — the bit-width of each byte.</p>
+<h2 id="bytes"><code>BYTES</code></h2>
+<pre><code>BYTES (SIZE &quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) BYTES
+        (SIZE) FIX (ELEMENTS) &lt;TUPLE [REST FIX]&gt;)
+</code></pre>
+<p>creates a byte-string from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  &lt;BYTES size byte ...&gt; — a byte-string of SIZE-bit FIX bytes (masked).</p>
+<h2 id="chanlist"><code>CHANLIST</code></h2>
+<pre><code>CHANLIST ()
+ #DECL ((VALUE) &lt;LIST [REST CHANNEL]&gt;)
+</code></pre>
+<p>returns a <code>LIST</code> of currently open I/O <code>CHANNEL</code>s</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>; the 55's argument checks apply.  <CHANLIST> — a LIST of the currently-open CHANNELs; &quot;the first two</p>
+<h2 id="channel"><code>CHANNEL</code></h2>
+<pre><code>CHANNEL (&quot;OPTIONAL&quot; (MODE &quot;READ&quot;) &quot;TUPLE&quot; FILE-NAME)
+ #DECL ((VALUE) CHANNEL
+        (MODE) STRING (FILE-NAME) TUPLE)
+</code></pre>
+<p>creates an unopened I/O <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  <CHANNEL mode spec...> -- a CHANNEL created WITHOUT opening (ch11.2.1):</p>
+<h2 id="chtype"><code>CHTYPE</code></h2>
+<pre><code>CHTYPE (OBJECT TYPE)
+ #DECL ((VALUE) ANY
+        (OBJECT) ANY (TYPE) ATOM)
+</code></pre>
+<p>makes a new pair with a given data type from an old one</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="chutype"><code>CHUTYPE</code></h2>
+<pre><code>CHUTYPE (UVECTOR TYPE)
+ #DECL ((VALUE UVECTOR) &lt;PRIMTYPE UVECTOR&gt;
+        (TYPE) ATOM)
+</code></pre>
+<p>changes the data type of the elements of a uniform vector</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="close"><code>CLOSE</code></h2>
+<pre><code>CLOSE (CHANNEL)
+ #DECL ((VALUE CHANNEL) CHANNEL)
+</code></pre>
+<p>closes an I/O <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>; the 55's argument checks apply.</p>
+<h2 id="closure"><code>CLOSURE</code></h2>
+<pre><code>CLOSURE (FUNCTION &quot;TUPLE&quot; VARIABLES)
+ #DECL ((VALUE) CLOSURE
+        (FUNCTION) FUNCTION (VARIABLES) &lt;TUPLE [REST ATOM]&gt;)
+</code></pre>
+<p>&quot;binds&quot; the free variables of a <code>FUNCTION</code> to current values</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  <CLOSURE function atom...> — a CLOSURE that captures each ATOM's current</p>
+<h2 id="cond"><code>COND</code></h2>
+<pre><code>COND (&quot;ARGS&quot; CLAUSES)
+ #DECL ((VALUE) ANY
+        (CLAUSES) &lt;LIST &lt;LIST &lt;OR FALSE ANY&gt;&gt; [REST &lt;LIST &lt;OR FALSE ANY&gt;&gt;]&gt;)
+</code></pre>
+<p>evaluates conditions and selected expression</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="cons"><code>CONS</code></h2>
+<pre><code>CONS (NEW-ELEMENT LIST)
+ #DECL ((VALUE) LIST
+        (NEW-ELEMENT) ANY (LIST) LIST)
+</code></pre>
+<p>adds an element to the front of a <code>LIST</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="cos"><code>COS</code></h2>
+<pre><code>COS (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns cosine of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="crlf"><code>CRLF</code></h2>
+<pre><code>CRLF (&quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE) 'T
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>prints a carriage-return and line-feed via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.</p>
+<h2 id="datfile-load"><code>DATFILE-LOAD</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  &lt;DATFILE-LOAD package library-spec [datfile-spec]&gt; -- the core of</p>
+<h2 id="decl-check"><code>DECL-CHECK</code></h2>
+<pre><code>DECL-CHECK (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (SWITCH) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>enables or disables type-declaration checking</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  <DECL-CHECK boolean> — turn DECL enforcement on/off and return the previous</p>
+<h2 id="decl"><code>DECL?</code></h2>
+<pre><code>DECL? (OBJECT PATTERN)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) ANY (PATTERN) &lt;OR ATOM FORM&gt;)
+</code></pre>
+<p>tells whether an object matches a type declaration (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  True if OBJECT matches the type-declaration PATTERN (ch14).  DECL? checks</p>
+<h2 id="define"><code>DEFINE</code></h2>
+<pre><code>DEFINE ('NAME &quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ATOM
+        (NAME) ANY (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>sets the global value of an <code>ATOM</code> to a <code>FUNCTION</code></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="defmac"><code>DEFMAC</code></h2>
+<pre><code>DEFMAC ('NAME &quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ATOM
+        (NAME) ANY (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>sets the global value of an <code>ATOM</code> to a <code>MACRO</code></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="demsig"><code>DEMSIG</code></h2>
+<pre><code>DEMSIG (NAME)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NAME) STRING)
+</code></pre>
+<p>signals an ITS daemon</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <DEMSIG daemon:string> -- signal a system daemon to run; T if it exists,</p>
+<h2 id="disable"><code>DISABLE</code></h2>
+<pre><code>DISABLE (INTERRUPT)
+ #DECL ((VALUE INTERRUPT) IHEADER)
+</code></pre>
+<p>disables an interrupt</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.</p>
+<h2 id="dismiss"><code>DISMISS</code></h2>
+<pre><code>DISMISS (VAL &quot;OPTIONAL&quot; ACTIVATION INT-LEVEL)
+ #DECL ((VALUE VAL) ANY
+        (ACTIVATION) ACTIVATION (INT-LEVEL) FIX)
+</code></pre>
+<p>dismisses an interrupt occurrence</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  <DISMISS value activation int-level> (ch21.7.3).  With an <em>activation</em>, it</p>
+<h2 id="dskdate"><code>DSKDATE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  <DSKDATE> -- the current date-time as an ITS disk-date word.</p>
+<h2 id="echopair"><code>ECHOPAIR</code></h2>
+<pre><code>ECHOPAIR (IN OUT)
+ #DECL ((VALUE IN) CHANNEL
+        (OUT) CHANNEL)
+</code></pre>
+<p>coordinates I/O <code>CHANNEL</code>s for echoing characters on rubout</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>; the 55's argument checks apply.  <ECHOPAIR in out> -- tie an input CHANNEL to the output CHANNEL its editing</p>
+<h2 id="empty"><code>EMPTY?</code></h2>
+<pre><code>EMPTY? (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) STRUCTURED)
+</code></pre>
+<p>tells whether a structure has zero elements (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="enable"><code>ENABLE</code></h2>
+<pre><code>ENABLE (INTERRUPT)
+ #DECL ((VALUE INTERRUPT) IHEADER)
+</code></pre>
+<p>enables an interrupt</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.</p>
+<h2 id="end-package"><code>END-PACKAGE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <ENDPACKAGE> -- end the current package, restoring the prior .OBLIST.</p>
+<h2 id="endblock"><code>ENDBLOCK</code></h2>
+<pre><code>ENDBLOCK ()
+ #DECL ((VALUE) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p>restores the .OBLIST that existed before corresponding call to <code>BLOCK</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <ENDBLOCK> -- restore the OBLIST path bound by the matching <BLOCK> and</p>
+<h2 id="endpackage"><code>ENDPACKAGE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <ENDPACKAGE> -- end the current package, restoring the prior .OBLIST.</p>
+<h2 id="entry"><code>ENTRY</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/oblist</code>.  <ENTRY atom...> -- declare ATOMs as the package's external entries: move</p>
+<h2 id="entry-loc"><code>ENTRY-LOC</code></h2>
+<pre><code>ENTRY-LOC (ENTRY)
+ #DECL ((VALUE) FIX
+        (ENTRY) RSUBR-ENTRY)
+</code></pre>
+<p>returns the offset in the code vector of an <code>RSUBR-ENTRY</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.  <ENTRY-LOC rsubr-entry> -&gt; the entry's offset into its RSUBR (ch19.7).</p>
+<h2 id="eqvb"><code>EQVB</code></h2>
+<pre><code>EQVB (&quot;TUPLE&quot; WORDS)
+ #DECL ((VALUE) WORD
+        (WORDS) &lt;TUPLE [REST &lt;PRIMTYPE WORD&gt;]&gt;)
+</code></pre>
+<p>computes bitwise &quot;equivalence&quot; of machine words</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.  EQV folded LEFT, not &quot;NOT of the XOR of all&quot; -- the two agree at two</p>
+<h2 id="erret"><code>ERRET</code></h2>
+<pre><code>ERRET (&quot;OPTIONAL&quot; VAL (FRAME .LERR\ !-INTERRUPTS))
+ #DECL ((VALUE) ANY
+        (VAL) ANY (FRAME) FRAME)
+</code></pre>
+<p>continues evaluation from the last <code>ERROR</code> or <code>LISTEN</code> or from a given <code>FRAME</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>.  &lt;ERRET value [frame]&gt; -- strip the control stack to <code>frame</code> (default: the</p>
+<h2 id="error"><code>ERROR</code></h2>
+<pre><code>ERROR (&quot;TUPLE&quot; INFO)
+ #DECL ((VALUE) ANY
+        (INFO) TUPLE)
+</code></pre>
+<p>stops and informs user of an error</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>.  &lt;ERROR ...&gt; -- signal an error.  It first fires the &quot;ERROR&quot; interrupt</p>
+<h2 id="errors"><code>ERRORS</code></h2>
+<pre><code>ERRORS ()
+ #DECL ((VALUE) OBLIST)
+</code></pre>
+<p>returns the <code>OBLIST</code> where error messages are located</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <ERRORS> -&gt; the OBLIST where error-message names are kept (ch16/appendix-4).</p>
+<h2 id="eval"><code>EVAL</code></h2>
+<pre><code>EVAL (ANY &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) ANY
+        (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>evaluates an expression in a given environment</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="evaltype"><code>EVALTYPE</code></h2>
+<pre><code>EVALTYPE (TYPE &quot;OPTIONAL&quot; HOW)
+ #DECL ((VALUE) &lt;OR ATOM APPLICABLE '#FALSE ()&gt;
+        (TYPE) ATOM (HOW) &lt;OR ATOM APPLICABLE&gt;)
+</code></pre>
+<p>specifies or returns how a data type is evaluated</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  &lt;EVALTYPE type [how]&gt; (ch6.4.4): declare how a TYPE is EVALuated -- as</p>
+<h2 id="event"><code>EVENT</code></h2>
+<pre><code>EVENT (NAME &quot;OPTIONAL&quot; PRIORITY WHICH)
+ #DECL ((VALUE) IHEADER
+        (NAME) &lt;OR STRING ATOM IHEADER&gt; (PRIORITY) FIX (WHICH) &lt;OR CHANNEL LOCATIVE&gt;)
+</code></pre>
+<p>sets up an interrupt</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <EVENT name priority which> -&gt; an enabled IHEADER (created+associated, or</p>
+<h2 id="exp"><code>EXP</code></h2>
+<pre><code>EXP (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns &quot;e&quot; to the power of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="expand"><code>EXPAND</code></h2>
+<pre><code>EXPAND (ANY)
+ #DECL ((VALUE) ANY
+        (ANY) ANY)
+</code></pre>
+<p>evaluates its argument (only once if a <code>MACRO</code> is involved) in the top-level environment</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.  <EXPAND form> — the FIRST of a MACRO's two EVALs (ch17.2.1): if FORM is a</p>
+<h2 id="file-exists"><code>FILE-EXISTS?</code></h2>
+<pre><code>FILE-EXISTS? (&quot;TUPLE&quot; FILE-NAME)
+ #DECL ((VALUE) &lt;OR 'T &lt;FALSE STRING FIX&gt;&gt;
+        (FILE-NAME) TUPLE)
+</code></pre>
+<p>tests for existence of a file (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  &lt;FILE-EXISTS? name1 name2 dev snm&gt; — T if the named file exists under the</p>
+<h2 id="file-length"><code>FILE-LENGTH</code></h2>
+<pre><code>FILE-LENGTH (INCH)
+ #DECL ((VALUE) FIX
+        (INCH) CHANNEL)
+</code></pre>
+<p>returns the system-provided length of a file open on an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.</p>
+<h2 id="filecopy"><code>FILECOPY</code></h2>
+<pre><code>FILECOPY (&quot;OPTIONAL&quot; (INCH .INCHAN) (OUCH .OUTCHAN))
+ #DECL ((VALUE) FIX
+        (INCH OUCH) CHANNEL)
+</code></pre>
+<p>copies characters from one <code>CHANNEL</code> to another until end-of-file on the input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  <FILECOPY input output> — copy characters from input to output until EOF on</p>
+<h2 id="fix"><code>FIX</code></h2>
+<pre><code>FIX (NUMBER)
+ #DECL ((VALUE) FIX
+        (NUMBER) &lt;OR FLOAT FIX&gt;)
+</code></pre>
+<p>returns integer part of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>; the 55's argument checks apply.  <FIX x>: MDL 55 FLOORS -- its KA10 has no FIX instruction, and</p>
+<h2 id="flagword"><code>FLAGWORD</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/prelude</code>.  &lt;FLAGWORD NAME1 tester1 NAME2 tester2 ...&gt; — bind each NAMEi to bit i.</p>
+<h2 id="flatsize"><code>FLATSIZE</code></h2>
+<pre><code>FLATSIZE (ANY MAX &quot;OPTIONAL&quot; (RADIX 10))
+ #DECL ((VALUE) &lt;OR FIX '#FALSE ()&gt;
+        (ANY) ANY (MAX RADIX) FIX)
+</code></pre>
+<p>returns number of characters needed to <code>PRIN1</code> an object, if not greater than given maximum</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  &lt;FLATSIZE object max [radix]&gt; (11.1.2.5) -- the printed length, or</p>
+<h2 id="fload"><code>FLOAD</code></h2>
+<pre><code>FLOAD (&quot;TUPLE&quot; FILE-NAME-AND-LOOK-UP)
+ #DECL ((VALUE) '&quot;DONE&quot;
+        (FILE-NAME-AND-LOOK-UP) TUPLE)
+</code></pre>
+<p>reads and evaluates all objects in a file</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  <FLOAD name1 name2 dev snm> — READ and EVAL every object in the named file,</p>
+<h2 id="float"><code>FLOAT</code></h2>
+<pre><code>FLOAT (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns floating-point value of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>; the 55's argument checks apply.</p>
+<h2 id="form"><code>FORM</code></h2>
+<pre><code>FORM (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) FORM
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>creates a <code>FORM</code> from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>.</p>
+<h2 id="frame"><code>FRAME</code></h2>
+<pre><code>FRAME (&quot;OPTIONAL&quot; (FRAME .LERR\ !-INTERRUPTS))
+ #DECL ((VALUE) FRAME
+        (FRAME) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns a previous Subroutine call</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  &lt;FRAME [frame]&gt; -- given a FRAME, the one stacked BEFORE it (a level</p>
+<h2 id="free-run"><code>FREE-RUN</code></h2>
+<pre><code>FREE-RUN (PROCESS)
+ #DECL ((VALUE) &lt;OR PROCESS '#FALSE ()&gt;
+        (PROCESS) PROCESS)
+</code></pre>
+<p>causes a <code>PROCESS</code> to leave single-step mode</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  <FREE-RUN process> -- take <em>process</em> out of single-step mode (ch20.7.7).</p>
+<h2 id="freeze"><code>FREEZE</code></h2>
+<pre><code>FREEZE (STRUCTURE)
+ #DECL ((VALUE) &lt;OR VECTOR UVECTOR STRING BYTES&gt;
+        (STRUCTURE) &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE TUPLE&gt; &lt;PRIMTYPE UVECTOR&gt;
+                        &lt;PRIMTYPE STRING&gt; &lt;PRIMTYPE BYTES&gt;&gt;)
+</code></pre>
+<p>makes copy of argument in non-moving garbage-collected space</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>.  <FREEZE vu> (ch22.2.1) -- COPY the argument (PRIMTYPE VECTOR/UVECTOR/</p>
+<h2 id="fsave"><code>FSAVE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  &lt;SAVE [filespec] [gc?]&gt; -&gt; snapshot the whole state; return &quot;SAVED&quot;.</p>
+<h2 id="funct"><code>FUNCT</code></h2>
+<pre><code>FUNCT (FRAME)
+ #DECL ((VALUE) ATOM
+        (FRAME) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns Subroutine name of a given previous Subroutine call</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  <FUNCT frame> -- the ATOM whose value was applied in that frame (ch16).</p>
+<h2 id="function"><code>FUNCTION</code></h2>
+<pre><code>FUNCTION (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) FUNCTION
+        (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>creates a <code>FUNCTION</code></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="g"><code>G=?</code></h2>
+<pre><code>G=? (NUMBER-1 NUMBER-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER-1 NUMBER-2) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether first argument is greater than or equal to second (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="g-1"><code>G?</code></h2>
+<pre><code>G? (NUMBER-1 NUMBER-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER-1 NUMBER-2) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether first argument is greater than second (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="gassigned"><code>GASSIGNED?</code></h2>
+<pre><code>GASSIGNED? (ATOM)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (ATOM) ATOM)
+</code></pre>
+<p>tells whether an <code>ATOM</code> has a global value (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="gbound"><code>GBOUND?</code></h2>
+<pre><code>GBOUND? (ATOM)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (ATOM) ATOM)
+</code></pre>
+<p>tells whether an <code>ATOM</code> ever had a global value (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="gc"><code>GC</code></h2>
+<pre><code>GC (&quot;OPTIONAL&quot; MIN (EXHAUSTIVE? &lt;&gt;) MS-FREQ)
+ #DECL ((VALUE) FIX
+        (MIN MS-FREQ) FIX (EXHAUSTIVE?) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>causes a garbage collection and changes garbage-collection parameters</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  &lt;GC min exh? ms-freq&gt; (ch22.5) -- run the garbage collector now; returns</p>
+<h2 id="gc-dump"><code>GC-DUMP</code></h2>
+<pre><code>GC-DUMP (ANY PRINTB)
+ #DECL ((VALUE) &lt;OR ANY &lt;UVECTOR &lt;PRIMTYPE WORD&gt;&gt;&gt;
+        (ANY) ANY (PRINTB) &lt;OR CHANNEL FALSE&gt;)
+</code></pre>
+<p>dumps an object so that it can be reproduced exactly</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  <GC-DUMP object printb:channel-or-false> — dump an object for GC-READ</p>
+<h2 id="gc-mon"><code>GC-MON</code></h2>
+<pre><code>GC-MON (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (SWITCH) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>turns garbage-collection monitoring off or on</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  <GC-MON pred> (ch22.8) -- toggle printing monitor lines when a garbage</p>
+<h2 id="gc-mond"><code>GC-MOND</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  <GC-MON pred> (ch22.8) -- toggle printing monitor lines when a garbage</p>
+<h2 id="gc-read"><code>GC-READ</code></h2>
+<pre><code>GC-READ (READB &quot;OPTIONAL&quot; (EOF-ROUTINE '&lt;ERROR ...&gt;))
+ #DECL ((VALUE) ANY
+        (READB) CHANNEL (EOF-ROUTINE) ANY)
+</code></pre>
+<p>inputs an object that was previously <code>GC-DUMP</code>ed</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  <GC-READ channel eof> — read one object dumped by GC-DUMP (ch11.5.2).</p>
+<h2 id="gdecl"><code>GDECL</code></h2>
+<pre><code>GDECL (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) &lt;LIST [REST &lt;LIST [REST ATOM]&gt; &lt;OR ATOM FORM&gt;]&gt;)
+</code></pre>
+<p>declares the type/structure of the global value of <code>ATOM</code>s</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/oblist</code>.  &lt;GDECL (atom...) decl (atom...) decl ...&gt; — record the DECL of each atom's</p>
+<h2 id="get"><code>GET</code></h2>
+<pre><code>GET (ITEM INDICATOR &quot;OPTIONAL&quot; (IF-NONE &lt;&gt;))
+ #DECL ((VALUE) ANY
+        (ITEM) &lt;OR STRUCTURED ANY&gt; (INDICATOR) &lt;OR FIX OFFSET ANY&gt; (IF-NONE) ANY)
+</code></pre>
+<p>does <code>NTH</code> or <code>GETPROP</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  &lt;GET item indicator [exp]&gt;: uses NTH if item is structured and indicator</p>
+<h2 id="get-decl"><code>GET-DECL</code></h2>
+<pre><code>GET-DECL (ATOM-OR-OFFSET)
+ #DECL ((VALUE) &lt;OR ATOM FORM '#FALSE ()&gt;
+        (ATOM-OR-OFFSET) &lt;OR LOCD OFFSET&gt;)
+</code></pre>
+<p>gets the type declaration for an <code>ATOM</code>'s value or an <code>OFFSET</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <GET-DECL loc-or-offset> — the DECL Pattern of an OFFSET, of an ATOM's</p>
+<h2 id="get-muddle-subr"><code>GET-MUDDLE-SUBR</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  <GET-MUDDLE-SUBR address> -- the ATOM naming the interpreter SUBR whose</p>
+<h2 id="getbits"><code>GETBITS</code></h2>
+<pre><code>GETBITS (FROM FIELD)
+ #DECL ((VALUE) WORD
+        (FROM) &lt;OR &lt;PRIMTYPE WORD&gt; &lt;PRIMTYPE STORAGE&gt;&gt; (FIELD) BITS)
+</code></pre>
+<p>returns a bit field of a machine word or <code>STORAGE</code> address</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.</p>
+<h2 id="getl"><code>GETL</code></h2>
+<pre><code>GETL (ITEM INDICATOR &quot;OPTIONAL&quot; (IF-NONE &lt;&gt;))
+ #DECL ((VALUE) &lt;OR LOCATIVE LOCAS ANY&gt;
+        (ITEM) &lt;OR STRUCTURED ANY&gt; (INDICATOR) &lt;OR FIX OFFSET ANY&gt; (IF-NONE) ANY)
+</code></pre>
+<p>does <code>AT</code> or <code>GETPL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.  &lt;GETL item indicator [if-none]&gt; — like GET: a structure-element locative</p>
+<h2 id="getpl"><code>GETPL</code></h2>
+<pre><code>GETPL (ITEM INDICATOR &quot;OPTIONAL&quot; (IF-NONE &lt;&gt;))
+ #DECL ((VALUE) &lt;OR LOCAS ANY&gt;
+        (ITEM INDICATOR IF-NONE) ANY)
+</code></pre>
+<p>returns a locative to an association</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.  &lt;GETPL item indicator [if-none]&gt; — a locative (LOCAS) to the association's</p>
+<h2 id="getprop"><code>GETPROP</code></h2>
+<pre><code>GETPROP (ITEM INDICATOR &quot;OPTIONAL&quot; (IF-NONE &lt;&gt;))
+ #DECL ((VALUE) ANY
+        (ITEM INDICATOR IF-NONE) ANY)
+</code></pre>
+<p>returns the value associated with an item under an indicator</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.</p>
+<h2 id="gloc"><code>GLOC</code></h2>
+<pre><code>GLOC (ATOM &quot;OPTIONAL&quot; (MAKE-SLOT &lt;&gt;))
+ #DECL ((VALUE) LOCD
+        (ATOM) ATOM (MAKE-SLOT) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>returns a locative to the global-value cell of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  Locative (LOCD) to an ATOM's GVAL slot.  With a true 2nd arg, create the</p>
+<h2 id="go"><code>GO</code></h2>
+<pre><code>GO (LABEL)
+ #DECL ((VALUE) ANY
+        (LABEL) &lt;OR ATOM TAG&gt;)
+</code></pre>
+<p>goes to a label and continues evaluation from there</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  &lt;GO atom|tag&gt; — resume the enclosing PROG/REPEAT just after the named label</p>
+<h2 id="grow"><code>GROW</code></h2>
+<pre><code>GROW (U/VECTOR END BEG)
+ #DECL ((VALUE)    &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE UVECTOR&gt;&gt;
+        (U/VECTOR) &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE UVECTOR&gt;&gt; (END BEG) FIX)
+</code></pre>
+<p>increases the size of a vector or uniform vector</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  <GROW vu end beg> — add END elements at the end and BEG at the beginning of</p>
+<h2 id="gunassign"><code>GUNASSIGN</code></h2>
+<pre><code>GUNASSIGN (ATOM)
+ #DECL ((VALUE ATOM) ATOM)
+</code></pre>
+<p>causes an <code>ATOM</code> to have no global value</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.</p>
+<h2 id="gval"><code>GVAL</code></h2>
+<pre><code>GVAL (ATOM)
+ #DECL ((VALUE) ANY
+        (ATOM) ATOM)
+</code></pre>
+<p>returns the global value of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="hack-name"><code>HACK-NAME</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  <HACK-NAME subr> -- the ATOM naming an applicable.</p>
+<h2 id="handler"><code>HANDLER</code></h2>
+<pre><code>HANDLER (IHEADER HANDLER &quot;OPTIONAL&quot; (PROCESS #PROCESS 0))
+ #DECL ((VALUE) HANDLER
+        (IHEADER) IHEADER (HANDLER) &lt;OR HANDLER APPLICABLE&gt; (PROCESS) PROCESS)
+</code></pre>
+<p>creates an interrupt <code>HANDLER</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <HANDLER iheader applicable process> -&gt; a new HANDLER at the front of the</p>
+<h2 id="hang"><code>HANG</code></h2>
+<pre><code>HANG (&quot;OPTIONAL&quot; (UNHANG &lt;&gt;))
+ #DECL ((VALUE) ANY
+        (UNHANG) ANY)
+</code></pre>
+<p>does nothing, interruptibly, potentially forever</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  <HANG pred> -- hang interruptibly until <em>pred</em> (evaluated on each emulated</p>
+<h2 id="hasher"><code>HASHER</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  The compiled hash primitive (ITS &quot;MUDDLE;HASHER NBIN&quot;, FLOADed by</p>
+<h2 id="iaccess"><code>IACCESS</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <DB-ACCESS data-base addr> — a UVECTOR pointing at word <em>addr</em> of the</p>
+<h2 id="iadr"><code>IADR</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ddtsubs</code>.  <ADR object> -&gt; the object's absolute machine address as a FIX</p>
+<h2 id="iatm"><code>IATM</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  &lt;ATOM=? uv pname&gt; — does this function entry's name field equal the</p>
+<h2 id="ibegin-hack"><code>IBEGIN-HACK</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  OPHACK's bracket, under an I- name so era source can own BEGIN-HACK.</p>
+<h2 id="ibegin-mhack"><code>IBEGIN-MHACK</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  MUDHAK's bracket -- the real behavior, from its surviving interpreted</p>
+<h2 id="ibyter"><code>IBYTER</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <BYTER uvector> -- the 2-bit glue-bits BYTES view over a UVECTOR's</p>
+<h2 id="ibytes"><code>IBYTES</code></h2>
+<pre><code>IBYTES (SIZE LENGTH &quot;OPTIONAL&quot; (ELEMENT 0))
+ #DECL ((VALUE) BYTES
+        (SIZE LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a byte-string from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  &lt;IBYTES size length [element]&gt; — a byte-string of LENGTH SIZE-bit bytes,</p>
+<h2 id="icr"><code>ICR</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <CRDATE channel> — the open file's creation date (ITS RFDATE).  The</p>
+<h2 id="idbinit"><code>IDBINIT</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <DB-BUF-INIT data-base> — get buffer pages (nlib).  Nothing to map:</p>
+<h2 id="idskdate"><code>IDSKDATE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <TDSKDATE>/<IDSKDATE> -- the current date-time as a FIX (NLUPCRF /</p>
+<h2 id="iend-hack"><code>IEND-HACK</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.</p>
+<h2 id="iend-mhack"><code>IEND-MHACK</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  The closing MUDHAK bracket (muddle/mudhak.2): remove the '|' read-macro</p>
+<h2 id="ifixmung"><code>IFIXMUNG</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <FIXMUNG rested-fixups delta> -- relocate a fixup UVECTOR's code</p>
+<h2 id="iflush"><code>IFLUSH</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <DB-BUF-FLUSH data-base> — unmap and give back the buffer (nlib).</p>
+<h2 id="iform"><code>IFORM</code></h2>
+<pre><code>IFORM (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) FORM
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a <code>FORM</code> from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  &lt;IFORM n [init]&gt; — an implicit FORM of n elements, analogous to ILIST</p>
+<h2 id="ihash"><code>IHASH</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <HASH-NAME string uv hlen-offset> — the library hash (nlib): XOR the</p>
+<h2 id="ihasher"><code>IHASHER</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <HASHER atom-or-string> -&gt; WORD: the era hashing RSUBR, reimplemented</p>
+<h2 id="ilist"><code>ILIST</code></h2>
+<pre><code>ILIST (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) LIST
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a <code>LIST</code> from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="iloc"><code>ILOC</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <LOC object> -- the object's core address as a FIX (the BTB;LOC</p>
+<h2 id="image"><code>IMAGE</code></h2>
+<pre><code>IMAGE (CODE &quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE CODE) FIX
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>sends an image-mode character via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  &lt;IMAGE fix-or-char [channel]&gt; (11.1.2.4) -- output the character</p>
+<h2 id="imake-code"><code>IMAKE-CODE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <MAKE-CODE size ocod syms qword> -- build the final glued #CODE</p>
+<h2 id="imakst"><code>IMAKST</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <MAKE-STRING uv len> — a STRING of <em>len</em> characters ASCII-packed five</p>
+<h2 id="in"><code>IN</code></h2>
+<pre><code>IN (POINTER)
+ #DECL ((VALUE) ANY
+        (POINTER) LOCATIVE)
+</code></pre>
+<p>returns the object pointed to by a locative</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="index"><code>INDEX</code></h2>
+<pre><code>INDEX (OFFSET)
+ #DECL ((VALUE) FIX
+        (OFFSET) OFFSET)
+</code></pre>
+<p>fetches the integral part of an <code>OFFSET</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  The integral part (index) of an OFFSET (ch12).</p>
+<h2 id="indicator"><code>INDICATOR</code></h2>
+<pre><code>INDICATOR (ASSOCIATION)
+ #DECL ((VALUE) ANY
+        (ASSOCIATION) ASOC)
+</code></pre>
+<p>returns the &quot;indicator&quot; field of an association</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.</p>
+<h2 id="insert"><code>INSERT</code></h2>
+<pre><code>INSERT (PNAME OBLIST)
+ #DECL ((VALUE) ATOM
+        (PNAME) &lt;OR ATOM STRING&gt; (OBLIST) OBLIST)
+</code></pre>
+<p>adds an <code>ATOM</code> to an <code>OBLIST</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.</p>
+<h2 id="int-level"><code>INT-LEVEL</code></h2>
+<pre><code>INT-LEVEL (&quot;OPTIONAL&quot; NEW-INT-LEVEL)
+ #DECL ((VALUE) FIX
+        (NEW-INT-LEVEL) FIX)
+</code></pre>
+<p>returns and/or sets current interrupt level</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  &lt;INT-LEVEL [fix]&gt; -&gt; the previous interrupt level; sets it if given.</p>
+<h2 id="interrupt"><code>INTERRUPT</code></h2>
+<pre><code>INTERRUPT (NAME &quot;TUPLE&quot; HANDLER-ARGS)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NAME) &lt;OR STRING ATOM IHEADER&gt; (HANDLER-ARGS) TUPLE)
+</code></pre>
+<p>causes an interrupt to occur</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <INTERRUPT name arg...> -- fire a (usually program-defined) interrupt: run</p>
+<h2 id="interrupts"><code>INTERRUPTS</code></h2>
+<pre><code>INTERRUPTS ()
+ #DECL ((VALUE) OBLIST)
+</code></pre>
+<p>returns the <code>OBLIST</code> on which interrupt names are kept</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <INTERRUPTS> -&gt; the OBLIST where interrupt names are kept (ch21.1).</p>
+<h2 id="iopcs"><code>IOPCS</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  BTB;OPHACK's backquote read-macro, a pymac peer of the compiled</p>
+<h2 id="ipc-handler"><code>IPC-HANDLER</code></h2>
+<pre><code>IPC-HANDLER (BODY TYPE OTHER-NAME-1 OTHER-NAME-2
+             &quot;OPTIONAL&quot; (MY-NAME-1 &lt;UNAME&gt;) (MY-NAME-2 &lt;JNAME&gt;))
+ #DECL ((VALUE) 'T
+        (BODY) &lt;OR STRING UVECTOR&gt; (TYPE) FIX
+        (OTHER-NAME-1 OTHER-NAME-2 MY-NAME-1 MY-NAME-2) STRING)
+</code></pre>
+<p>is the built-in handler for &quot;IPC&quot; (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ipc</code>.  The built-in &quot;IPC&quot; handler (ch23.4.2): print the <em>body</em>, sender, and <em>type</em></p>
+<h2 id="ipc-off"><code>IPC-OFF</code></h2>
+<pre><code>IPC-OFF ()
+ #DECL ((VALUE) 'T)
+</code></pre>
+<p>stops all listening on the IPC device (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ipc</code>.  <IPC-OFF> -- stop listening on the IPC device (ch23.4.3).</p>
+<h2 id="ipc-on"><code>IPC-ON</code></h2>
+<pre><code>IPC-ON (&quot;OPTIONAL&quot; (MY-NAME-1 &lt;UNAME&gt;) (MY-NAME-2 &lt;JNAME&gt;))
+ #DECL ((VALUE) 'T
+        (MY-NAME-1 MY-NAME-2) STRING)
+</code></pre>
+<p>listens on the IPC device (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ipc</code>.  <IPC-ON n1 n2> -- listen for IPC messages as (n1, n2) (ch23.4.4).</p>
+<h2 id="isbyter"><code>ISBYTER</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <BYTER uvector> as SUBRFY's flavor wants it: a STRING whose k-th</p>
+<h2 id="isquota"><code>ISQUOTA</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <SQUOTA squoze-word> -&gt; the symbol's address (FIX), or FALSE when the</p>
+<h2 id="istorage"><code>ISTORAGE</code></h2>
+<pre><code>ISTORAGE (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) STORAGE
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a non-garbage-collected <code>STORAGE</code> from implicit arguments (archaic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  &lt;ISTORAGE n [init]&gt; -- a STORAGE: &quot;really a frozen UVECTOR&quot; of its own</p>
+<h2 id="istring"><code>ISTRING</code></h2>
+<pre><code>ISTRING (LENGTH &quot;OPTIONAL&quot; (ELEMENT !\^@))
+ #DECL ((VALUE) STRING
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a character-string from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="isubrad"><code>ISUBRAD</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <SUBRAD subr> -- the interpreter address of a SUBR (CLR;SUBRAD):</p>
+<h2 id="isymddt"><code>ISYMDDT</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ddtsubs</code>.  <SYM-TO-DDT symtab:uvector nwords:fix base:fix> -- insert each</p>
+<h2 id="item"><code>ITEM</code></h2>
+<pre><code>ITEM (ASSOCIATION)
+ #DECL ((VALUE) ANY
+        (ASSOCIATION) ASOC)
+</code></pre>
+<p>returns the &quot;item&quot; field of an association</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.</p>
+<h2 id="ituple"><code>ITUPLE</code></h2>
+<pre><code>ITUPLE (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) TUPLE
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a <code>TUPLE</code> from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  The era's is a DUMMY sharing TUPLE's NOT-IN-ARG-LIST error</p>
+<h2 id="iuvector"><code>IUVECTOR</code></h2>
+<pre><code>IUVECTOR (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) UVECTOR
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a <code>UVECTOR</code> from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="ivector"><code>IVECTOR</code></h2>
+<pre><code>IVECTOR (LENGTH &quot;OPTIONAL&quot; (ELEMENT #LOSE 0))
+ #DECL ((VALUE) VECTOR
+        (LENGTH) FIX (ELEMENT) ANY)
+</code></pre>
+<p>creates a <code>VECTOR</code> from implicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="jname"><code>JNAME</code></h2>
+<pre><code>JNAME ()
+ #DECL ((VALUE) STRING)
+</code></pre>
+<p>returns the &quot;job name&quot; of MDL's process</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  <JNAME> -&gt; the process's job name (ch23.2); pymdl's IPC identity name2.</p>
+<h2 id="l"><code>L=?</code></h2>
+<pre><code>L=? (NUMBER-1 NUMBER-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER-1 NUMBER-2) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether first argument is less than or equal to second (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="l-1"><code>L?</code></h2>
+<pre><code>L? (NUMBER-1 NUMBER-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (NUMBER-1 NUMBER-2) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>tells whether first argument is less than second (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="legal"><code>LEGAL?</code></h2>
+<pre><code>LEGAL? (STACK-OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (STACK-OBJECT) ANY)
+</code></pre>
+<p>tells whether argument (which might live on the control stack) is still legal (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="length"><code>LENGTH</code></h2>
+<pre><code>LENGTH (OBJECT)
+ #DECL ((VALUE) FIX
+        (OBJECT) STRUCTURED)
+</code></pre>
+<p>returns the number of elements in a structure</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="length-1"><code>LENGTH?</code></h2>
+<pre><code>LENGTH? (OBJECT MAX)
+ #DECL ((VALUE) &lt;OR FIX '#FALSE ()&gt;
+        (OBJECT) STRUCTURED (MAX) FIX)
+</code></pre>
+<p>tells whether length of structure is less than or equal to an integer (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="link"><code>LINK</code></h2>
+<pre><code>LINK (EXPR PNAME &quot;OPTIONAL&quot; (OBLIST &lt;1 .OBLIST&gt;))
+ #DECL ((VALUE EXPR) ANY
+        (PNAME) STRING (OBLIST) OBLIST)
+</code></pre>
+<p>creates a symbolic <code>LINK</code> to any expression for <code>READ</code>ing</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <LINK exp string oblist> (ch17.1.2): create a LINK with PNAME <em>string</em> in</p>
+<h2 id="linpos"><code>LINPOS</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  <LINPOS channel> -- the current character position on the output line</p>
+<h2 id="list"><code>LIST</code></h2>
+<pre><code>LIST (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) LIST
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>creates a <code>LIST</code> from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>.</p>
+<h2 id="listen"><code>LISTEN</code></h2>
+<pre><code>LISTEN (&quot;TUPLE&quot; INFO)
+ #DECL ((VALUE) ANY
+        (INFO) TUPLE)
+</code></pre>
+<p>stops and informs user that MDL is listening</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>.  &lt;LISTEN ...&gt; -- enter a new READ-EVAL-PRINT level (ch16.1); returns the</p>
+<h2 id="lloc"><code>LLOC</code></h2>
+<pre><code>LLOC (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) LOCD
+        (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns a locative to the local-value cell of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  &lt;LLOC atom [frame]&gt; -- locative (LOCD) to an ATOM's LVAL binding: the</p>
+<h2 id="load"><code>LOAD</code></h2>
+<pre><code>LOAD (CHANNEL &quot;OPTIONAL&quot; (LOOK-UP .OBLIST))
+ #DECL ((VALUE) '&quot;DONE&quot;
+        (LOOK-UP) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p>reads and evaluates all objects via an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.  &lt;LOAD channel [oblist]&gt; — READ and EVAL every object remaining on the</p>
+<h2 id="locative"><code>LOCATIVE?</code></h2>
+<pre><code>LOCATIVE? (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) ANY)
+</code></pre>
+<p>tells whether an object is a locative (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="log"><code>LOG</code></h2>
+<pre><code>LOG (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns natural logarithm of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="logout"><code>LOGOUT</code></h2>
+<pre><code>LOGOUT ()
+ #DECL ((VALUE) '#FALSE ())
+</code></pre>
+<p>logs out of the operating system (useful for background processes)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <LOGOUT> -- only succeeds for a top-level/disowned process; pymdl is not,</p>
+<h2 id="lookup"><code>LOOKUP</code></h2>
+<pre><code>LOOKUP (PNAME OBLIST)
+ #DECL ((VALUE) &lt;OR ATOM '#FALSE ()&gt;
+        (PNAME) STRING (OBLIST) OBLIST)
+</code></pre>
+<p>returns an <code>ATOM</code> found on a given <code>OBLIST</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <LOOKUP string oblist> -- the lineage's ILOOK (ch15.2.1): the ITS</p>
+<h2 id="lparse"><code>LPARSE</code></h2>
+<pre><code>LPARSE (&quot;OPTIONAL&quot;
+        (STRING .PARSE-STRING) (RADIX 10) (LOOK-UP .OBLIST) PARSE-TABLE LOOK-AHEAD)
+ #DECL ((VALUE) LIST
+        (STRING) STRING (RADIX) FIX (PARSE-TABLE) VECTOR (LOOK-AHEAD) CHARACTER
+        (LOOK-UP) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p>returns a <code>LIST</code> of the objects parsed from a <code>STRING</code> (sections 7.6.6.3, 15.7.2, 17.1.3)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.</p>
+<h2 id="lsh"><code>LSH</code></h2>
+<pre><code>LSH (WORD AMOUNT)
+ #DECL ((VALUE) WORD
+        (WORD) &lt;PRIMTYPE WORD&gt; (AMOUNT) FIX)
+</code></pre>
+<p>shifts bits in a machine word</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>; the 55's argument checks apply.  <LSH from amount> (ch18.6) -- the hardware takes the shift count from</p>
+<h2 id="lval"><code>LVAL</code></h2>
+<pre><code>LVAL (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) ANY
+        (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns the local value of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="main"><code>MAIN</code></h2>
+<pre><code>MAIN ()
+ #DECL ((VALUE) PROCESS)
+</code></pre>
+<p>returns <code>#PROCESS 1</code> (the main <code>PROCESS</code>)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>; the 55's argument checks apply.  <MAIN> -&gt; the initial PROCESS, #PROCESS 1 (ch20.7.2).</p>
+<h2 id="manifest"><code>MANIFEST</code></h2>
+<pre><code>MANIFEST (&quot;TUPLE&quot; ATOMS)
+ #DECL ((VALUE) 'T
+        (ATOMS) &lt;TUPLE [REST ATOM]&gt;)
+</code></pre>
+<p>declares the global values of <code>ATOM</code>s to be constant</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  Declare globals constant; we record the set so MANIFEST? can answer.</p>
+<h2 id="manifest-1"><code>MANIFEST?</code></h2>
+<pre><code>MANIFEST? (ATOM)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (ATOM) ATOM)
+</code></pre>
+<p>tells whether the global value of an <code>ATOM</code> is constant (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="mapf"><code>MAPF</code></h2>
+<pre><code>MAPF (FINAL-FCN LOOP-FCN &quot;TUPLE&quot; STRUCTURES)
+ #DECL ((VALUE) ANY
+        (FINAL-FCN) &lt;OR APPLICABLE FALSE&gt; (LOOP-FCN) APPLICABLE
+        (STRUCTURES) &lt;TUPLE [REST STRUCTURED]&gt;)
+</code></pre>
+<p>maps function onto elements of structures</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="mapleave"><code>MAPLEAVE</code></h2>
+<pre><code>MAPLEAVE (&quot;OPTIONAL&quot; (VAL T))
+ #DECL (
+        (VAL) ANY)
+</code></pre>
+<p>leaves the most recent <code>MAPF/R</code> with a value</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="mapr"><code>MAPR</code></h2>
+<pre><code>MAPR (FINAL-FCN LOOP-FCN &quot;TUPLE&quot; STRUCTURES)
+ #DECL ((VALUE) ANY
+        (FINAL-FCN) &lt;OR APPLICABLE FALSE&gt; (LOOP-FCN) APPLICABLE
+        (STRUCTURES) &lt;TUPLE [REST STRUCTURED]&gt;)
+</code></pre>
+<p>maps function onto <code>REST</code>s of structures</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="mapret"><code>MAPRET</code></h2>
+<pre><code>MAPRET (&quot;TUPLE&quot; ELEMENTS)
+ #DECL (
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>returns a variable number of objects to the current <code>MAPF/R</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="mapstop"><code>MAPSTOP</code></h2>
+<pre><code>MAPSTOP (&quot;TUPLE&quot; ELEMENTS)
+ #DECL (
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p><code>MAPRET</code>s, then stops looping of <code>MAPF/R</code> and causes application</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="max"><code>MAX</code></h2>
+<pre><code>MAX (&quot;TUPLE&quot; NUMBERS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (NUMBERS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>returns the greatest of its arguments (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="me"><code>ME</code></h2>
+<pre><code>ME ()
+ #DECL ((VALUE) PROCESS)
+</code></pre>
+<p>returns the current <code>PROCESS</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>; the 55's argument checks apply.  <ME> -&gt; the PROCESS in which it is evaluated (ch20.7.3).</p>
+<h2 id="member"><code>MEMBER</code></h2>
+<pre><code>MEMBER (OBJECT STRUCTURE)
+ #DECL ((VALUE) &lt;OR STRUCTURED '#FALSE ()&gt;
+        (OBJECT) ANY (STRUCTURE) STRUCTURED)
+</code></pre>
+<p>tells whether an object is &quot;structurally&quot; equal to some element of a structure (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="memq"><code>MEMQ</code></h2>
+<pre><code>MEMQ (OBJECT STRUCTURE)
+ #DECL ((VALUE) &lt;OR STRUCTURED '#FALSE ()&gt;
+        (OBJECT) ANY (STRUCTURE) STRUCTURED)
+</code></pre>
+<p>tells whether an object is &quot;exactly&quot; equal to some element of a structure (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="min"><code>MIN</code></h2>
+<pre><code>MIN (&quot;TUPLE&quot; NUMBERS)
+ #DECL ((VALUE) &lt;OR FIX FLOAT&gt;
+        (NUMBERS) &lt;TUPLE [REST &lt;OR FIX FLOAT&gt;]&gt;)
+</code></pre>
+<p>returns the least of its arguments (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="moblist"><code>MOBLIST</code></h2>
+<pre><code>MOBLIST (NAME &quot;OPTIONAL&quot; (LENGTH 13))
+ #DECL ((VALUE) OBLIST
+        (NAME) ATOM (LENGTH) FIX)
+</code></pre>
+<p>creates or gets an <code>OBLIST</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  &lt;MOBLIST atom [fix]&gt; -- find-or-create the OBLIST named ATOM and associate</p>
+<h2 id="mod"><code>MOD</code></h2>
+<pre><code>MOD (NUMBER MODULUS)
+ #DECL ((VALUE) FIX
+        (NUMBER MODULUS) FIX)
+</code></pre>
+<p>returns number-theoretic remainder (fixed-point residue) (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>; the 55's argument checks apply.</p>
+<h2 id="monad"><code>MONAD?</code></h2>
+<pre><code>MONAD? (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) ANY)
+</code></pre>
+<p>tells whether an object is either unstructured or an empty structure (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  True if OBJECT is unstructured or an empty structure (ch7, appendix-2).</p>
+<h2 id="msetg"><code>MSETG</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/prelude</code>.</p>
+<h2 id="mudobj"><code>MUDOBJ</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  <MUDOBJ address> -- the SQUOZE name word of the interpreter symbol at</p>
+<h2 id="mudref-printer"><code>MUDREF-PRINTER</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD).</p>
+<h2 id="mudrefin"><code>MUDREFIN</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  MUDHAK's '|' read-macro (muddle/mudhak.2): a SQUOZE symbol literal.</p>
+<h2 id="myiot"><code>MYIOT</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  &lt;MYIOT buf channel [count]&gt; -- raw block word I/O (NLUPCRF's IOT):</p>
+<h2 id="n"><code>N==?</code></h2>
+<pre><code>N==? (OBJECT-1 OBJECT-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT-1 OBJECT-2) ANY)
+</code></pre>
+<p>tells whether two objects are NOT &quot;exactly&quot; equal (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="n-1"><code>N=?</code></h2>
+<pre><code>N=? (OBJECT-1 OBJECT-2)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT-1 OBJECT-2) ANY)
+</code></pre>
+<p>tells whether two objects are NOT &quot;structurally&quot; equal (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="netacc"><code>NETACC</code></h2>
+<pre><code>NETACC (CHANNEL)
+ #DECL ((VALUE) &lt;OR CHANNEL '#FALSE ()&gt;
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>accepts a network connection</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <NETACC channel> — accept a connection on a listening NET channel; returns</p>
+<h2 id="nets"><code>NETS</code></h2>
+<pre><code>NETS (CHANNEL)
+ #DECL ((VALUE CHANNEL) CHANNEL)
+</code></pre>
+<p>forces operating-system network-<code>CHANNEL</code> buffer to be sent</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <NETS channel> — force buffered network output out (ch11.10.3).  TCP</p>
+<h2 id="netstate"><code>NETSTATE</code></h2>
+<pre><code>NETSTATE (CHANNEL)
+ #DECL ((VALUE) &lt;UVECTOR FIX FIX FIX&gt;
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>returns state information for a network <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <NETSTATE channel> -&gt; [state close-code bits-available] (ch11.10.1).</p>
+<h2 id="newstruc"><code>NEWSTRUC</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/prelude</code>.  &lt;NEWSTRUC NAME PRIMTYPE  FIELD1 DECL1  FIELD2 DECL2 ...&gt;</p>
+<h2 id="newtype"><code>NEWTYPE</code></h2>
+<pre><code>NEWTYPE (NEW-TYPE OLD-TYPE &quot;OPTIONAL&quot; PATTERN)
+ #DECL ((VALUE NEW-TYPE) ATOM
+        (OLD-TYPE) ATOM (PATTERN) &lt;OR ATOM FORM&gt;)
+</code></pre>
+<p>defines a new data type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="next"><code>NEXT</code></h2>
+<pre><code>NEXT (ASSOCIATION)
+ #DECL ((VALUE) &lt;OR ASOC '#FALSE ()&gt;
+        (ASSOCIATION) ASOC)
+</code></pre>
+<p>returns the next object in the association chain</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.  The next ASOC after the given one in the chain (newest-first), or #FALSE</p>
+<h2 id="nextchr"><code>NEXTCHR</code></h2>
+<pre><code>NEXTCHR (&quot;OPTIONAL&quot; (CHANNEL .INCHAN) (EOF-ROUTINE '&lt;ERROR ...&gt;))
+ #DECL ((VALUE) &lt;OR CHARACTER FIX&gt;
+        (CHANNEL) CHANNEL (EOF-ROUTINE) ANY)
+</code></pre>
+<p>returns the character that will next be read via an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  &lt;NEXTCHR channel [eof]&gt; — the next character WITHOUT consuming it (ch11.1.1.3).</p>
+<h2 id="nopure"><code>NOPURE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <NOPURE> -- keep pure space unmapped/writable while purification</p>
+<h2 id="not"><code>NOT</code></h2>
+<pre><code>NOT (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>computes logical &quot;not&quot; of a truth-value</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>; the 55's argument checks apply.</p>
+<h2 id="nth"><code>NTH</code></h2>
+<pre><code>NTH (STRUCTURED &quot;OPTIONAL&quot; N)
+ #DECL ((VALUE) ANY
+        (N) &lt;OR FIX OFFSET&gt;)
+</code></pre>
+<p>fetches the Nth element of a structure</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="oblist"><code>OBLIST?</code></h2>
+<pre><code>OBLIST? (ATOM)
+ #DECL ((VALUE) &lt;OR OBLIST '#FALSE ()&gt;
+        (ATOM) ATOM)
+</code></pre>
+<p>returns an <code>ATOM</code>'s <code>OBLIST</code> or false if none (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  &lt;OBLIST? atom&gt; -- the OBLIST containing ATOM, or #FALSE if it is on none</p>
+<h2 id="off"><code>OFF</code></h2>
+<pre><code>OFF (INTERRUPT &quot;OPTIONAL&quot; WHICH)
+ #DECL ((VALUE) &lt;OR HANDLER IHEADER '#FALSE ()&gt;
+        (INTERRUPT) &lt;OR HANDLER IHEADER STRING ATOM&gt; (WHICH) &lt;OR CHANNEL LOCATIVE&gt;)
+</code></pre>
+<p>removes an interrupt <code>HANDLER</code> or destroys an interrupt</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <OFF handler> removes one action; <OFF iheader> or <OFF name which></p>
+<h2 id="offset"><code>OFFSET</code></h2>
+<pre><code>OFFSET (N PATTERN)
+ #DECL ((VALUE) OFFSET
+        (N) FIX (PATTERN) &lt;OR ATOM FORM&gt;)
+</code></pre>
+<p>creates an integer with attached type declaration</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="on"><code>ON</code></h2>
+<pre><code>ON (NAME APPLICABLE PRIORITY &quot;OPTIONAL&quot; (PROCESS 0) WHICH)
+ #DECL ((VALUE) HANDLER
+        (NAME) &lt;OR STRING ATOM&gt; (APPLICABLE) APPLICABLE (PRIORITY) FIX
+        (PROCESS) &lt;OR FIX PROCESS&gt; (WHICH) &lt;OR CHANNEL LOCATIVE&gt;)
+</code></pre>
+<p>turns on an interrupt and creates an interrupt <code>HANDLER</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <ON name applicable priority process which> = HANDLER over EVENT (ch21.6).</p>
+<h2 id="open"><code>OPEN</code></h2>
+<pre><code>OPEN (&quot;OPTIONAL&quot; (MODE &quot;READ&quot;) &quot;TUPLE&quot; FILE-NAME)
+ #DECL ((VALUE) &lt;OR CHANNEL &lt;FALSE STRING STRING FIX&gt;&gt;
+        (MODE) STRING (FILE-NAME) TUPLE)
+</code></pre>
+<p>creates and opens an I/O <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  <OPEN mode name1 name2 dev snm>.  Serves real files under the version's</p>
+<h2 id="open-nr"><code>OPEN-NR</code></h2>
+<pre><code>OPEN-NR (&quot;OPTIONAL&quot; (MODE &quot;READ&quot;) &quot;TUPLE&quot; FILE-NAME)
+ #DECL ((VALUE) &lt;OR CHANNEL &lt;FALSE STRING STRING FIX&gt;&gt;
+        (MODE) STRING (FILE-NAME) TUPLE)
+</code></pre>
+<p>creates and opens an I/O <code>CHANNEL</code> without changing file's reference date</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  &lt;OPEN-NR ...&gt; — like OPEN but does not RESET the channel (ch11.2.2).  Our</p>
+<h2 id="or"><code>OR</code></h2>
+<pre><code>OR (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) &lt;OR FALSE ANY&gt;
+        (ARGS) LIST)
+</code></pre>
+<p>computes logical inclusive &quot;or&quot; of truth-values, evaluated by the Subroutine</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="or-1"><code>OR?</code></h2>
+<pre><code>OR? (&quot;TUPLE&quot; TUPLE)
+ #DECL ((VALUE) &lt;OR FALSE ANY&gt;
+        (TUPLE) TUPLE)
+</code></pre>
+<p>compares logical inclusive &quot;or&quot; of truth-values, evaluated at call time</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>.</p>
+<h2 id="orb"><code>ORB</code></h2>
+<pre><code>ORB (&quot;TUPLE&quot; WORDS)
+ #DECL ((VALUE) WORD
+        (WORDS) &lt;TUPLE [REST &lt;PRIMTYPE WORD&gt;]&gt;)
+</code></pre>
+<p>computes bitwise inclusive &quot;or&quot; of machine words</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="overflow"><code>OVERFLOW</code></h2>
+<pre><code>OVERFLOW (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (SWITCH) &lt;OR ANY FALSE&gt;)
+</code></pre>
+<p>enables or disables overflow error (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>; the 55's argument checks apply.  <OVERFLOW false-or-any> — enable/disable arithmetic over/underflow errors;</p>
+<h2 id="package"><code>PACKAGE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <PACKAGE name internal-name sizes...> -- begin a package: bind .OBLIST</p>
+<h2 id="parse"><code>PARSE</code></h2>
+<pre><code>PARSE (&quot;OPTIONAL&quot;
+        (STRING .PARSE-STRING) (RADIX 10) (LOOK-UP .OBLIST) PARSE-TABLE LOOK-AHEAD)
+ #DECL ((VALUE) ANY
+        (STRING) STRING (RADIX) FIX (PARSE-TABLE) VECTOR (LOOK-AHEAD) CHARACTER
+        (LOOK-UP) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p>parses a <code>STRING</code> into an object (sections 7.6.6.2, 15.7.2, 17.1.3)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.</p>
+<h2 id="pcode"><code>PCODE</code></h2>
+<pre><code>PCODE (NAME OFFSET)
+ #DECL ((VALUE) PCODE
+        (NAME) STRING (OFFSET) FIX)
+</code></pre>
+<p>creates pointer to pure <code>RSUBR</code> code</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.  <PCODE name:string offset:fix> -&gt; a pure-code pointer (TYPE PCODE, PRIMTYPE</p>
+<h2 id="pname"><code>PNAME</code></h2>
+<pre><code>PNAME (ATOM)
+ #DECL ((VALUE) STRING
+        (ATOM) ATOM)
+</code></pre>
+<p>returns the print-name of an <code>ATOM</code> as a distinct copy</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/core</code>; the 55's argument checks apply.  <PNAME atom> -- a fresh copy of the ATOM's PNAME (15.7.3).</p>
+<h2 id="primtype"><code>PRIMTYPE</code></h2>
+<pre><code>PRIMTYPE (OBJECT)
+ #DECL ((VALUE) ATOM
+        (OBJECT) ANY)
+</code></pre>
+<p>returns the primitive data type of an object</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="primtype-c"><code>PRIMTYPE-C</code></h2>
+<pre><code>PRIMTYPE-C (TYPE)
+ #DECL ((VALUE) PRIMTYPE-C
+        (TYPE) ATOM)
+</code></pre>
+<p>gets a &quot;storage allocation code&quot; for a data type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  <PRIMTYPE-C type> — a storage-allocation code (a PRIMTYPE-C, PRIMTYPE</p>
+<h2 id="prin1"><code>PRIN1</code></h2>
+<pre><code>PRIN1 (OBJECT &quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE OBJECT) ANY
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>prints an object via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.</p>
+<h2 id="princ"><code>PRINC</code></h2>
+<pre><code>PRINC (OBJECT &quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE OBJECT) ANY
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>prints an object via an output <code>CHANNEL</code> without <code>STRING</code> or <code>CHARACTER</code> brackets or <code>ATOM</code> trailers</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.</p>
+<h2 id="print"><code>PRINT</code></h2>
+<pre><code>PRINT (OBJECT &quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE OBJECT) ANY
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>prints an object via an output <code>CHANNEL</code> between new-line and space</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.</p>
+<h2 id="printb"><code>PRINTB</code></h2>
+<pre><code>PRINTB (BUFFER CHANNEL)
+ #DECL ((VALUE BUFFER) &lt;&lt;OR UVECTOR STORAGE&gt; [REST &lt;PRIMTYPE WORD&gt;]&gt;
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>writes binary information via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.  <PRINTB buffer channel> — binary write: emit each FIX of the UVECTOR as a</p>
+<h2 id="printstring"><code>PRINTSTRING</code></h2>
+<pre><code>PRINTSTRING (BUFFER &quot;OPTIONAL&quot; (CHANNEL .OUTCHAN) (COUNT &lt;LENGTH .BUFFER&gt;))
+ #DECL ((VALUE COUNT) FIX
+        (BUFFER) STRING (CHANNEL) CHANNEL)
+</code></pre>
+<p>writes contents of a <code>STRING</code> via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.  &lt;PRINTSTRING str [channel] [count]&gt; — write (up to count chars of) str;</p>
+<h2 id="printtype"><code>PRINTTYPE</code></h2>
+<pre><code>PRINTTYPE (TYPE &quot;OPTIONAL&quot; HOW)
+ #DECL ((VALUE) &lt;OR ATOM APPLICABLE '#FALSE ()&gt;
+        (TYPE) ATOM (HOW) &lt;OR ATOM APPLICABLE&gt;)
+</code></pre>
+<p>specifies or returns how a data type is printed</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  &lt;PRINTTYPE type [how]&gt; (ch6.4.4): declare how a TYPE PRINTs -- as</p>
+<h2 id="process"><code>PROCESS</code></h2>
+<pre><code>PROCESS (STARTUP)
+ #DECL ((VALUE) PROCESS
+        (STARTUP) APPLICABLE)
+</code></pre>
+<p>creates a new <code>PROCESS</code> with given startup function</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>; the 55's argument checks apply.  <PROCESS starter> -&gt; a new RUNABLE PROCESS (not yet run); starter is</p>
+<h2 id="prog"><code>PROG</code></h2>
+<pre><code>PROG (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>executes sequential expressions</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="psetg"><code>PSETG</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/prelude</code>.</p>
+<h2 id="pure"><code>PURE?</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  &lt;PURE? any&gt; (env-manual 3.10.4, the UNLINK package's compiled UNPURE</p>
+<h2 id="pureq"><code>PUREQ</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  The compiled purity predicate (ITS &quot;MUDDLE;PUREQ NBIN&quot;, FLOADed by the</p>
+<h2 id="purify"><code>PURIFY</code></h2>
+<pre><code>PURIFY (&quot;TUPLE&quot; TUPLE)
+ #DECL ((VALUE) ANY
+        (TUPLE) TUPLE)
+</code></pre>
+<p>purifies objects for sharing by different operating-system processes</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  &lt;PURIFY any-1 ... any-N&gt; (ch22.9.2) -- make the arguments (and their</p>
+<h2 id="put"><code>PUT</code></h2>
+<pre><code>PUT (ITEM INDICATOR &quot;OPTIONAL&quot; VAL)
+ #DECL ((VALUE) ANY
+        (ITEM) &lt;OR STRUCTURED ANY&gt; (INDICATOR) &lt;OR FIX OFFSET ANY&gt; (VAL) ANY)
+</code></pre>
+<p>stores into structure or does <code>PUTPROP</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  <PUT item indicator value>: index-sets if item is structured and</p>
+<h2 id="put-decl"><code>PUT-DECL</code></h2>
+<pre><code>PUT-DECL (IDENTIFIER PATTERN)
+ #DECL ((VALUE IDENTIFIER) &lt;OR LOCD OFFSET&gt;
+        (PATTERN) &lt;OR ATOM FORM&gt;)
+</code></pre>
+<p>changes the type declaration for an <code>ATOM</code>'s value or an <code>OFFSET</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  <PUT-DECL loc-or-offset pattern> — set the DECL of an OFFSET, an ATOM's</p>
+<h2 id="putbits"><code>PUTBITS</code></h2>
+<pre><code>PUTBITS (TO FIELD &quot;OPTIONAL&quot; (FROM 0))
+ #DECL ((VALUE) &lt;PRIMTYPE WORD&gt;
+        (TO FROM) &lt;PRIMTYPE WORD&gt; (FIELD) BITS)
+</code></pre>
+<p>sets a bit field in a machine word</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.</p>
+<h2 id="putprop"><code>PUTPROP</code></h2>
+<pre><code>PUTPROP (ITEM INDICATOR &quot;OPTIONAL&quot; VAL)
+ #DECL ((VALUE) ANY
+        (ITEM INDICATOR VAL) ANY)
+</code></pre>
+<p>(dis)associates a value with an item under an indicator</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/assoc</code>; the 55's argument checks apply.</p>
+<h2 id="putrest"><code>PUTREST</code></h2>
+<pre><code>PUTREST (HEAD TAIL)
+ #DECL ((VALUE HEAD) &lt;PRIMTYPE LIST&gt;
+        (TAIL) &lt;PRIMTYPE LIST&gt;)
+</code></pre>
+<p>replaces the rest of a list</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="pycode"><code>PYCODE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/embed</code>.  <PYCODE expr-string> -- EVAL a Python expression that yields a callable</p>
+<h2 id="pycompile"><code>PYCOMPILE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/embed</code>.  <PYCOMPILE atom-or-function> -- compile to PYTHON (pymdl/pycomp.py).</p>
+<h2 id="pycompile-record"><code>PYCOMPILE-RECORD</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/embed</code>.  &lt;PYCOMPILE-RECORD [flush?]&gt; -- what the native compiler has done here.</p>
+<h2 id="pycompile-source"><code>PYCOMPILE-SOURCE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/embed</code>.  <PYCOMPILE-SOURCE atom-or-function> -- the Python a compile WOULD emit,</p>
+<h2 id="pydefine"><code>PYDEFINE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/embed</code>.  &lt;PYDEFINE name (params) body-string&gt; -- like DEFINE, but BODY is Python.</p>
+<h2 id="quit"><code>QUIT</code></h2>
+<pre><code>QUIT ()
+ #DECL ((VALUE) '#FALSE ())
+</code></pre>
+<p>exits from MDL gracefully</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.</p>
+<h2 id="quitter"><code>QUITTER</code></h2>
+<pre><code>QUITTER (WAS-TYPED CHANNEL)
+ #DECL ((VALUE WAS-TYPED) CHARACTER
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>is the interrupt handler for ^G and ^S quit features</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  The built-in &quot;CHAR&quot; handler for ^S/^O/^G on ,INCHAN (ch21.8.1 / ch1.2).</p>
+<h2 id="quote"><code>QUOTE</code></h2>
+<pre><code>QUOTE (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) LIST)
+</code></pre>
+<p>returns the first argument unevaluated</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="random"><code>RANDOM</code></h2>
+<pre><code>RANDOM (&quot;OPTIONAL&quot; SEED-1 SEED-2)
+ #DECL ((VALUE) FIX
+        (SEED-1 SEED-2) FIX)
+</code></pre>
+<p>generates a uniform pseudo-random integer (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  &lt;RANDOM [seed1 [seed2]]&gt; -&gt; a FIX uniformly over the whole (signed) FIX range</p>
+<h2 id="read"><code>READ</code></h2>
+<pre><code>READ (&quot;OPTIONAL&quot;
+        (CHANNEL .INCHAN) (EOF-ROUTINE '&lt;ERROR ...&gt;) (LOOK-UP .OBLIST) READ-TABLE)
+ #DECL ((VALUE) ANY
+        (CHANNEL) CHANNEL (EOF-ROUTINE) ANY (READ-TABLE) VECTOR
+        (LOOK-UP) &lt;OR OBLIST &lt;LIST [REST &lt;OR OBLIST 'DEFAULT&gt;]&gt;&gt;)
+</code></pre>
+<p>reads one object via an input <code>CHANNEL</code> (sections 11.1.1.1, 11.3, 15.7.1, 17.1.3)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  &lt;READ [channel] [eof-routine] ...&gt; — read one MDL object (ch11).  From an</p>
+<h2 id="readb"><code>READB</code></h2>
+<pre><code>READB (BUFFER CHANNEL &quot;OPTIONAL&quot; (EOF-ROUTINE '&lt;ERROR ...&gt;))
+ #DECL ((VALUE) FIX
+        (BUFFER) &lt;&lt;OR UVECTOR STORAGE&gt; [REST &lt;PRIMTYPE WORD&gt;]&gt;
+        (CHANNEL) CHANNEL (EOF-ROUTINE) ANY)
+</code></pre>
+<p>reads binary information via an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.  &lt;READB buffer channel [eof]&gt; — binary read: fill the UVECTOR with</p>
+<h2 id="readchr"><code>READCHR</code></h2>
+<pre><code>READCHR (&quot;OPTIONAL&quot; (CHANNEL .INCHAN) (EOF-ROUTINE '&lt;ERROR ...&gt;))
+ #DECL ((VALUE) &lt;OR CHARACTER FIX&gt;
+        (CHANNEL) CHANNEL (EOF-ROUTINE) ANY)
+</code></pre>
+<p>reads one character via an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  &lt;READCHR channel [eof]&gt; — read and consume the next character (ch11.1.1.2).</p>
+<h2 id="readstring"><code>READSTRING</code></h2>
+<pre><code>READSTRING (BUFFER &quot;OPTIONAL&quot; (CHANNEL .INCHAN) (STOP &lt;LENGTH .BUFFER&gt;)
+                              (EOF-ROUTINE '&lt;ERROR ...&gt;))
+ #DECL ((VALUE) FIX
+        (BUFFER) STRING (CHANNEL) CHANNEL (STOP) &lt;OR FIX STRING&gt; (EOF-ROUTINE) ANY)
+</code></pre>
+<p>reads into a <code>STRING</code> via an input <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.  &lt;READSTRING buffer channel breakchars [eof-routine]&gt; — read into the STRING</p>
+<h2 id="realtimer"><code>REALTIMER</code></h2>
+<pre><code>REALTIMER (&quot;OPTIONAL&quot; INTERVAL)
+ #DECL ((VALUE) &lt;OR FIX FLOAT '#FALSE ()&gt;
+        (INTERVAL) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>sets or fetches interval for real-time interrupts (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <REALTIMER N> -- after this, &quot;REALT&quot; occurs every N real seconds; &lt;REALTIMER</p>
+<h2 id="remove"><code>REMOVE</code></h2>
+<pre><code>REMOVE (PNAME &quot;OPTIONAL&quot; OBLIST)
+ #DECL ((VALUE) &lt;OR ATOM '#FALSE ()&gt;
+        (PNAME) &lt;OR ATOM STRING&gt; (OBLIST) OBLIST)
+</code></pre>
+<p>removes an <code>ATOM</code> from an <code>OBLIST</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.  &lt;REMOVE pname [oblist]&gt; — remove an ATOM from an OBLIST (ch15.7.5).</p>
+<h2 id="rename"><code>RENAME</code></h2>
+<pre><code>RENAME (&quot;TUPLE&quot; FILE-NAME/S)
+ #DECL ((VALUE) &lt;OR 'T &lt;FALSE STRING FIX&gt;&gt;
+        (FILE-NAME/S) &lt;TUPLE &lt;OR STRING CHANNEL&gt;&gt;)
+</code></pre>
+<p>renames or deletes a disk file</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>.  <RENAME old TO new> renames; <RENAME name> deletes; &lt;RENAME channel</p>
+<h2 id="rentry"><code>RENTRY</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/oblist</code>.  <ENTRY atom...> -- declare ATOMs as the package's external entries: move</p>
+<h2 id="rep"><code>REP</code></h2>
+<pre><code>REP ()
+ #DECL ((VALUE) ANY)
+</code></pre>
+<p>is the built-in function for <code>READ-EVAL-PRINT</code> loop</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>.  <REP> -- the READ-EVAL-PRINT loop of the current LISTEN level (16.1).</p>
+<h2 id="repeat"><code>REPEAT</code></h2>
+<pre><code>REPEAT (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) &lt;LIST [OPT ATOM] LIST [OPT DECL] ANY&gt;)
+</code></pre>
+<p>executes sequential expressions repeatedly</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.</p>
+<h2 id="repure"><code>REPURE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <REPURE> -- write modified pure pages back (the PURITY companion of</p>
+<h2 id="reset"><code>RESET</code></h2>
+<pre><code>RESET (CHANNEL)
+ #DECL ((VALUE) &lt;OR CHANNEL &lt;FALSE STRING STRING FIX&gt;&gt;
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>reopens an I/O <code>CHANNEL</code> at its beginning</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>; the 55's argument checks apply.  <RESET channel> — &quot;like OPENing it afresh, with only the file-name slots</p>
+<h2 id="rest"><code>REST</code></h2>
+<pre><code>REST (STRUCTURED &quot;OPTIONAL&quot; (N 1))
+ #DECL ((VALUE) STRUCTURED
+        (N) FIX)
+</code></pre>
+<p>removes the first <code>N</code> elements from a structure and changes to primitive data type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="restore"><code>RESTORE</code></h2>
+<pre><code>RESTORE (&quot;OPTIONAL&quot; NAME-1 NAME-2 NAME-3 NAME-4)
+ #DECL ((VALUE) '&quot;RESTORED&quot;
+        (NAME-1 NAME-2 NAME-3 NAME-4) STRING)
+</code></pre>
+<p>restores MDL's state from a file</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  &lt;RESTORE [filespec]&gt; -- replace the entire current state with the SAVEd</p>
+<h2 id="resume"><code>RESUME</code></h2>
+<pre><code>RESUME (VAL &quot;OPTIONAL&quot; (PROCESS &lt;RESUMER&gt;))
+ #DECL ((VALUE) ANY
+        (VAL) ANY (PROCESS) PROCESS)
+</code></pre>
+<p>transfers execution to another <code>PROCESS</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  &lt;RESUME retval [process]&gt; -- start/continue <em>process</em>, handing it <em>retval</em>;</p>
+<h2 id="resumer"><code>RESUMER</code></h2>
+<pre><code>RESUMER (&quot;OPTIONAL&quot; (PROCESS &lt;ME&gt;))
+ #DECL ((VALUE) &lt;OR PROCESS '#FALSE ()&gt;
+        (PROCESS) PROCESS)
+</code></pre>
+<p>returns the <code>PROCESS</code> that last resumed the given <code>PROCESS</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  &lt;RESUMER [process]&gt; -&gt; the PROCESS that last RESUMEd it (<ME> by default),</p>
+<h2 id="retry"><code>RETRY</code></h2>
+<pre><code>RETRY (&quot;OPTIONAL&quot; FRAME)
+ #DECL (
+        (FRAME) FRAME)
+</code></pre>
+<p>retries a previous Subroutine call, usually from the error level</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/errctl</code>.  &lt;RETRY [frame]&gt; -- strip the stack to <code>frame</code> (default: the innermost</p>
+<h2 id="return"><code>RETURN</code></h2>
+<pre><code>RETURN (&quot;OPTIONAL&quot; (VAL T) (ACTIVATION .LPROG\ !-INTERRUPTS))
+ #DECL ((VALUE) ANY
+        (VAL) ANY (ACTIVATION) ACTIVATION)
+</code></pre>
+<p>leaves a <code>PROG</code>/<code>REPEAT</code> with a value</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>.</p>
+<h2 id="rgloc"><code>RGLOC</code></h2>
+<pre><code>RGLOC (ATOM &quot;OPTIONAL&quot; (MAKE-SLOT &lt;&gt;))
+ #DECL ((VALUE) LOCR
+        (ATOM) ATOM (MAKE-SLOT) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>returns a locative to the global-value cell of an <code>ATOM</code> for pure-program use</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.  &lt;RGLOC atom [make?]&gt; -- &quot;relative GLOC&quot;, used by purified RSUBRs (ch19.4).</p>
+<h2 id="rgloc-chtype"><code>RGLOC-CHTYPE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  <RGLOC-CHTYPE locr> -- the LOCR reinterpreted as its machine WORD</p>
+<h2 id="root"><code>ROOT</code></h2>
+<pre><code>ROOT ()
+ #DECL ((VALUE) OBLIST)
+</code></pre>
+<p>returns the <code>OBLIST</code> containing names of primitives</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>; the 55's argument checks apply.</p>
+<h2 id="rot"><code>ROT</code></h2>
+<pre><code>ROT (WORD AMOUNT)
+ #DECL ((VALUE) WORD
+        (WORD) &lt;PRIMTYPE WORD&gt; (AMOUNT) FIX)
+</code></pre>
+<p>rotates bits in a machine word</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  <ROT from amount> (ch18.6): rotate the 36 bits of FROM left by AMOUNT</p>
+<h2 id="rsubr"><code>RSUBR</code></h2>
+<pre><code>RSUBR (CANDIDATE)
+ #DECL ((VALUE) RSUBR
+        (CANDIDATE) &lt;VECTOR &lt;OR CODE PCODE&gt; ATOM DECL [REST ANY]&gt;)
+</code></pre>
+<p>creates an <code>RSUBR</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.  &lt;RSUBR [code name decl ref...]&gt; -&gt; the VECTOR CHTYPEd to RSUBR (ch19.6).</p>
+<h2 id="rsubr-entry"><code>RSUBR-ENTRY</code></h2>
+<pre><code>RSUBR-ENTRY (CANDIDATE OFFSET)
+ #DECL ((VALUE) RSUBR-ENTRY
+        (CANDIDATE) &lt;VECTOR &lt;OR ATOM RSUBR&gt; ATOM DECL&gt; (OFFSET) FIX)
+</code></pre>
+<p>adds an entry point to an <code>RSUBR</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.  &lt;RSUBR-ENTRY [rsubr-or-atom name decl] offset&gt; -&gt; an RSUBR-ENTRY (ch19.7).</p>
+<h2 id="rsubr-link"><code>RSUBR-LINK</code></h2>
+<pre><code>RSUBR-LINK (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (SWITCH) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>enables or disables the automatic <code>RSUBR</code> linking feature</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/rsubrs</code>; the 55's argument checks apply.</p>
+<h2 id="runint"><code>RUNINT</code></h2>
+<pre><code>RUNINT (&quot;TUPLE&quot; TUPLE)
+ #DECL ((VALUE) ANY
+        (TUPLE) TUPLE)
+</code></pre>
+<p>applies interrupt handler (for internal use only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  <RUNINT handler arg...> -- apply an interrupt <em>handler</em> to its arguments</p>
+<h2 id="runtimer"><code>RUNTIMER</code></h2>
+<pre><code>RUNTIMER (&quot;OPTIONAL&quot; INTERVAL)
+ #DECL ((VALUE) &lt;OR FIX FLOAT '#FALSE ()&gt;
+        (INTERVAL) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>sets or fetches interval for run-time interrupt (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>; the 55's argument checks apply.  <RUNTIMER N> -- &quot;RUNT&quot; occurs once, N seconds of run time later; <RUNTIMER></p>
+<h2 id="sav-block"><code>SAV-BLOCK</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <SAV-BLOCK name sav-spec> -- a pure-code block from an era SAV file</p>
+<h2 id="save"><code>SAVE</code></h2>
+<pre><code>SAVE (&quot;TUPLE&quot; FILE-NAME-AND-GC?)
+ #DECL ((VALUE) '&quot;SAVED&quot;
+        (FILE-NAME-AND-GC?) &lt;TUPLE [OPT STRING] [OPT STRING]
+                                   [OPT STRING] [OPT STRING] [OPT &lt;OR FALSE ANY&gt;]&gt;)
+</code></pre>
+<p>writes the entire state of MDL to a file</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  &lt;SAVE [filespec] [gc?]&gt; -&gt; snapshot the whole state; return &quot;SAVED&quot;.</p>
+<h2 id="send"><code>SEND</code></h2>
+<pre><code>SEND (OTHER-NAME-1 OTHER-NAME-2 BODY
+      &quot;OPTIONAL&quot; (TYPE 0) (MY-NAME-1 &lt;UNAME&gt;) (MY-NAME-2 &lt;JNAME&gt;))
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OTHER-NAME-1 OTHER-NAME-2 MY-NAME-1 MY-NAME-2) STRING (TYPE) FIX
+        (BODY) &lt;OR STRING STORAGE &lt;UVECTOR [REST &lt;PRIMTYPE WORD&gt;]&gt;&gt;)
+</code></pre>
+<p>sends an IPC message (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ipc</code>.  <SEND on1 on2 body type mn1 mn2> -- send an IPC message; T if delivered,</p>
+<h2 id="send-wait"><code>SEND-WAIT</code></h2>
+<pre><code>SEND-WAIT (OTHER-NAME-1 OTHER-NAME-2 BODY
+           &quot;OPTIONAL&quot; (TYPE 0) (MY-NAME-1 &lt;UNAME&gt;) (MY-NAME-2 &lt;JNAME&gt;))
+ #DECL ((VALUE) 'T
+        (OTHER-NAME-1 OTHER-NAME-2 MY-NAME-1 MY-NAME-2) STRING (TYPE) FIX
+        (BODY) &lt;OR STRING STORAGE &lt;UVECTOR [REST &lt;PRIMTYPE WORD&gt;]&gt;&gt;)
+</code></pre>
+<p>sends an IPC message and waits for it to be received (ITS version only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/ipc</code>.  <SEND-WAIT othern1 othern2 body type myn1 myn2> -- like SEND, but block</p>
+<h2 id="set"><code>SET</code></h2>
+<pre><code>SET (ATOM LVAL &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE LVAL) ANY
+        (ATOM) ATOM (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>changes the local value of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="set-pur"><code>SET-PUR</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <SET-PUR> -- restore pure-page mapping mode (NOPURE's inverse);</p>
+<h2 id="setg"><code>SETG</code></h2>
+<pre><code>SETG (ATOM GVAL)
+ #DECL ((VALUE GVAL) ANY
+        (ATOM) ATOM)
+</code></pre>
+<p>changes (the global value of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="setloc"><code>SETLOC</code></h2>
+<pre><code>SETLOC (POINTER OBJECT)
+ #DECL ((VALUE OBJECT) ANY
+        (POINTER) LOCATIVE)
+</code></pre>
+<p>changes the contents pointed to by a locative</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="sin"><code>SIN</code></h2>
+<pre><code>SIN (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns sine of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="sleep"><code>SLEEP</code></h2>
+<pre><code>SLEEP (&lt;OR FIX FLOAT&gt; &quot;OPTIONAL&quot; (UNHANG &lt;&gt;))
+ #DECL ((VALUE) ANY
+        (UNHANG) ANY)
+</code></pre>
+<p>does nothing, interruptibly, the given number of seconds</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/interrupts</code>.  <SLEEP time pred> -- suspend for <em>time</em> seconds, then return T (ch21.10.2);</p>
+<h2 id="sname"><code>SNAME</code></h2>
+<pre><code>SNAME (&quot;OPTIONAL&quot; DIRECTORY)
+ #DECL ((VALUE DIRECTORY) STRING)
+</code></pre>
+<p>sets or returns the directory name used by default for new I/O <code>CHANNEL</code>s</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  &lt;SNAME [string]&gt; -- the default file directory (11.1.1): with an</p>
+<h2 id="sort"><code>SORT</code></h2>
+<pre><code>SORT (PRED KEY-STRUC &quot;OPTIONAL&quot; (RECORD-LENGTH 1) (KEY-OFFSET 0)
+                     &quot;TUPLE&quot; OTHER-STRUCS-AND-RECORD-LENGTHS)
+ #DECL ((VALUE KEY-STRUC) &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE TUPLE&gt; &lt;PRIMTYPE UVECTOR&gt;&gt;
+        (PRED) &lt;OR FALSE APPLICABLE&gt; (RECORD-LENGTH KEY-OFFSET) FIX
+        (OTHER-STRUCS-AND-RECORD-LENGTHS)
+        &lt;TUPLE [REST &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE TUPLE&gt; &lt;PRIMTYPE UVECTOR&gt;&gt; FIX]&gt;)
+</code></pre>
+<p>sorts elements of a structure and rearranges other structures</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  &lt;SORT PRED KEY-STRUC [REC-LEN [KEY-OFFSET [OTHER-STRUC OTHER-LEN ...]]]&gt;</p>
+<h2 id="sortx"><code>SORTX</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.  &lt;SORT PRED KEY-STRUC [REC-LEN [KEY-OFFSET [OTHER-STRUC OTHER-LEN ...]]]&gt;</p>
+<h2 id="special"><code>SPECIAL</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.</p>
+<h2 id="special-check"><code>SPECIAL-CHECK</code></h2>
+<pre><code>SPECIAL-CHECK (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (SWITCH) &lt;OR ANY FALSE&gt;)
+</code></pre>
+<p>turns interpreter special-checking on or off</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <SPECIAL-CHECK false-or-any> — turn run-time SPECIAL checking on/off</p>
+<h2 id="special-mode"><code>SPECIAL-MODE</code></h2>
+<pre><code>SPECIAL-MODE (&quot;OPTIONAL&quot; SWITCH)
+ #DECL ((VALUE) &lt;OR 'SPECIAL 'UNSPECIAL&gt;
+        (SWITCH) &lt;OR 'SPECIAL 'UNSPECIAL&gt;)
+</code></pre>
+<p>sets specialty declaration used by default</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <SPECIAL-MODE specialty:atom> — set the default specialty for undeclared</p>
+<h2 id="spname"><code>SPNAME</code></h2>
+<pre><code>SPNAME (ATOM)
+ #DECL ((VALUE) STRING
+        (ATOM) ATOM)
+</code></pre>
+<p>returns the print-name of an <code>ATOM</code> by sharing it</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/core</code>; the 55's argument checks apply.  <SPNAME atom> -- the ATOM's PNAME as a STRING that shares its</p>
+<h2 id="sqrt"><code>SQRT</code></h2>
+<pre><code>SQRT (NUMBER)
+ #DECL ((VALUE) FLOAT
+        (NUMBER) &lt;OR FIX FLOAT&gt;)
+</code></pre>
+<p>returns square root of a number (arithmetic)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/transcend</code>; the 55's argument checks apply.</p>
+<h2 id="squota"><code>SQUOTA</code></h2>
+<pre><code>SQUOTA (SYMBOL)
+ #DECL ((VALUE) &lt;OR FIX '#FALSE ()&gt;
+        (SYMBOL) &lt;PRIMTYPE WORD&gt;)
+</code></pre>
+<p>gets the address of an internal interpreter symbol (for internal use only)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>; the 55's argument checks apply.  <SQUOTA symbol> -- the address of the interpreter-internal symbol with</p>
+<h2 id="squoze"><code>SQUOZE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  &lt;SQUOZE string [flags [only-good?]]&gt; -- the DDT &quot;squoze&quot; (radix-40)</p>
+<h2 id="stackform"><code>STACKFORM</code></h2>
+<pre><code>STACKFORM (&quot;ARGS&quot; ARGS)
+ #DECL ((VALUE) ANY
+        (ARGS) LIST)
+</code></pre>
+<p>applies a function to stacked arguments (archaic)</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/control</code>.  <STACKFORM function arg pred> (archaic, ch10.3.5) -- equivalent to</p>
+<h2 id="state"><code>STATE</code></h2>
+<pre><code>STATE (PROCESS)
+ #DECL ((VALUE) ATOM
+        (PROCESS) PROCESS)
+</code></pre>
+<p>returns a <code>PROCESS</code>'s current state</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>; the 55's argument checks apply.  <STATE process> -&gt; RUNABLE / RUNNING / RESUMABLE / DEAD (an ATOM, ch20.2).</p>
+<h2 id="str-blt"><code>STR-BLT</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <STR-BLT uv string word-offset lenfield-offset> -- pack the STRING's</p>
+<h2 id="strcomp"><code>STRCOMP</code></h2>
+<pre><code>STRCOMP (STRING-1 STRING-2)
+ #DECL ((VALUE) &lt;OR '1 '0 '-1&gt;
+        (STRING-1 STRING-2) &lt;OR ATOM STRING&gt;)
+</code></pre>
+<p>compares two character-strings or two print-names</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="string"><code>STRING</code></h2>
+<pre><code>STRING (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) STRING
+        (ELEMENTS) &lt;TUPLE [REST &lt;OR STRING CHARACTER&gt;]&gt;)
+</code></pre>
+<p>creates a character-string from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>.</p>
+<h2 id="structured"><code>STRUCTURED?</code></h2>
+<pre><code>STRUCTURED? (OBJECT)
+ #DECL ((VALUE) &lt;OR 'T '#FALSE ()&gt;
+        (OBJECT) ANY)
+</code></pre>
+<p>tells whether an object is structured (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="subr-label"><code>SUBR-LABEL</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/squoze</code>.  <SUBR-LABEL atom-or-string> -- the era symbol that names it.</p>
+<h2 id="substitute"><code>SUBSTITUTE</code></h2>
+<pre><code>SUBSTITUTE (NEW OLD)
+ #DECL ((VALUE OLD) ANY
+        (NEW) ANY)
+</code></pre>
+<p>substitutes one object for another in the entire address space</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.  <SUBSTITUTE new old> -&gt; old (ch22.9.1), after a miniature garbage</p>
+<h2 id="substruc"><code>SUBSTRUC</code></h2>
+<pre><code>SUBSTRUC (FROM &quot;OPTIONAL&quot; (REST 0) (AMOUNT &lt;- &lt;LENGTH .OBJECT&gt; .REST&gt;) TO)
+ #DECL ((VALUE TO) &lt;OR LIST VECTOR UVECTOR STRING BYTES&gt;
+        (FROM) &lt;OR &lt;PRIMTYPE LIST&gt; &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE TUPLE&gt;
+                   &lt;PRIMTYPE UVECTOR&gt; &lt;PRIMTYPE STRING&gt; &lt;PRIMTYPE BYTES&gt;&gt;
+        (REST AMOUNT) FIX)
+</code></pre>
+<p>copies (part of) a structure into another</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.  &lt;SUBSTRUC src [rest [amount [dest]]]&gt; — copy a slice of src.</p>
+<h2 id="subuv"><code>SUBUV</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <SUBUV uvector len> -- a fresh UVECTOR of the first <em>len</em> elements</p>
+<h2 id="suicide"><code>SUICIDE</code></h2>
+<pre><code>SUICIDE (VAL &quot;OPTIONAL&quot; (PROCESS &lt;RESUMER&gt;))
+ #DECL ((VALUE) ANY
+        (VAL) ANY (PROCESS) PROCESS)
+</code></pre>
+<p>causes the current <code>PROCESS</code> to die and resumes another</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/process</code>.  &lt;SUICIDE retval [process]&gt; -- like RESUME, but mark the current PROCESS</p>
+<h2 id="tag"><code>TAG</code></h2>
+<pre><code>TAG (LABEL)
+ #DECL ((VALUE) TAG
+        (LABEL) ATOM)
+</code></pre>
+<p>creates a <code>TAG</code> for use by <code>GO</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.  <TAG atom> — a TAG for that label in the immediately surrounding PROG/</p>
+<h2 id="tdskdate"><code>TDSKDATE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <TDSKDATE>/<IDSKDATE> -- the current date-time as a FIX (NLUPCRF /</p>
+<h2 id="template"><code>TEMPLATE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/template</code>.  <TEMPLATE name spec...> (ch6.6): define a TYPE <code>name</code> of PRIMTYPE TEMPLATE</p>
+<h2 id="terpri"><code>TERPRI</code></h2>
+<pre><code>TERPRI (&quot;OPTIONAL&quot; (CHANNEL .OUTCHAN))
+ #DECL ((VALUE) '#FALSE ()
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>prints a carriage-return and line-feed via an output <code>CHANNEL</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>; the 55's argument checks apply.</p>
+<h2 id="time"><code>TIME</code></h2>
+<pre><code>TIME (&quot;TUPLE&quot; IGNORED)
+ #DECL ((VALUE) FLOAT
+        (IGNORED) TUPLE)
+</code></pre>
+<p>returns the elapsed execution time in seconds</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  &lt;TIME ...&gt; — elapsed execution (CPU) time in seconds, as a FLOAT (ch23).</p>
+<h2 id="top"><code>TOP</code></h2>
+<pre><code>TOP (STRUCTURE)
+ #DECL ((VALUE) &lt;OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE&gt;
+        (STRUCTURE) &lt;OR &lt;PRIMTYPE VECTOR&gt; &lt;PRIMTYPE TUPLE&gt;
+                        &lt;PRIMTYPE UVECTOR&gt; &lt;PRIMTYPE STORAGE&gt;
+                        &lt;PRIMTYPE STRING&gt; &lt;PRIMTYPE BYTES&gt; &lt;PRIMTYPE TEMPLATE&gt;&gt;)
+</code></pre>
+<p>replaces all elements removed from a non-list structure by <code>REST</code>ing and changes to primitive data type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>; the 55's argument checks apply.</p>
+<h2 id="ttyecho"><code>TTYECHO</code></h2>
+<pre><code>TTYECHO (CHANNEL SWITCH)
+ #DECL ((VALUE CHANNEL) CHANNEL
+        (SWITCH) &lt;OR FALSE ANY&gt;)
+</code></pre>
+<p>turns echoing (of characters typed on a terminal) on or off</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/channels</code>; the 55's argument checks apply.  <TTYECHO channel pred> -- turn typed-character echo off/on (ch11.8.2),</p>
+<h2 id="tuple"><code>TUPLE</code></h2>
+<pre><code>TUPLE (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) TUPLE
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>creates a <code>TUPLE</code> from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.  The era's is a DUMMY: eval.mcr111:1294 &quot;DUMMY TUPLE AND ITUPLE&quot; is</p>
+<h2 id="tyi"><code>TYI</code></h2>
+<pre><code>TYI (&quot;OPTIONAL&quot; CHANNEL)
+ #DECL ((VALUE) CHARACTER
+        (CHANNEL) CHANNEL)
+</code></pre>
+<p>inputs a <code>CHARACTER</code> from a terminal immediately</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/io</code>.  &lt;TYI [channel] [eof]&gt; — read one CHARACTER immediately, without waiting for</p>
+<h2 id="type"><code>TYPE</code></h2>
+<pre><code>TYPE (OBJECT)
+ #DECL ((VALUE) ATOM
+        (OBJECT) ANY)
+</code></pre>
+<p>returns the data type of an object</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/type_ops</code>; the 55's argument checks apply.</p>
+<h2 id="type-c"><code>TYPE-C</code></h2>
+<pre><code>TYPE-C (TYPE &quot;OPTIONAL&quot; PRIMTYPE)
+ #DECL ((VALUE) TYPE-C
+        (TYPE PRIMTYPE) ATOM)
+</code></pre>
+<p>makes a data type code for pure-program use</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  &lt;TYPE-C type [primtype]&gt; — an internal TYPE code (a TYPE-C, PRIMTYPE</p>
+<h2 id="type-w"><code>TYPE-W</code></h2>
+<pre><code>TYPE-W (TYPE &quot;OPTIONAL&quot; PRIMTYPE RIGHT-HALF)
+ #DECL ((VALUE) TYPE-W
+        (TYPE PRIMTYPE) ATOM (RIGHT-HALF) &lt;PRIMTYPE WORD&gt;)
+</code></pre>
+<p>makes a data-type machine word for pure-program use</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  &lt;TYPE-W type [primtype] [right-half]&gt; — a prototype TYPE word (a TYPE-W,</p>
+<h2 id="type-1"><code>TYPE?</code></h2>
+<pre><code>TYPE? (OBJECT &quot;TUPLE&quot; TYPES)
+ #DECL ((VALUE) &lt;OR ATOM '#FALSE ()&gt;
+        (OBJECT) ANY (TYPES) &lt;TUPLE ATOM [REST ATOM]&gt;)
+</code></pre>
+<p>tells whether an object's data type is one of the given types (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/pred</code>.</p>
+<h2 id="typeprim"><code>TYPEPRIM</code></h2>
+<pre><code>TYPEPRIM (TYPE)
+ #DECL ((VALUE) ATOM
+        (TYPE) ATOM)
+</code></pre>
+<p>returns a data type's primitive type</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="uname"><code>UNAME</code></h2>
+<pre><code>UNAME ()
+ #DECL ((VALUE) STRING)
+</code></pre>
+<p>returns the &quot;user name&quot; of MDL's process</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  <UNAME> -&gt; the process's user name (ch23.2); pymdl's IPC identity name1.</p>
+<h2 id="unassign"><code>UNASSIGN</code></h2>
+<pre><code>UNASSIGN (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE ATOM) ATOM
+        (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>causes an <code>ATOM</code> to have no local value</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="unmanifest"><code>UNMANIFEST</code></h2>
+<pre><code>UNMANIFEST (&quot;TUPLE&quot; ATOMS)
+ #DECL ((VALUE) 'T
+        (ATOMS) &lt;TUPLE [REST ATOM]&gt;)
+</code></pre>
+<p>declares the global values of <code>ATOM</code>s not to be constants</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>.</p>
+<h2 id="unparse"><code>UNPARSE</code></h2>
+<pre><code>UNPARSE (OBJECT &quot;OPTIONAL&quot; RADIX)
+ #DECL ((VALUE) STRING
+        (OBJECT) ANY (RADIX) FIX)
+</code></pre>
+<p>creates a <code>STRING</code> representation of an object</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>; the 55's argument checks apply.</p>
+<h2 id="unpurify"><code>UNPURIFY</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/storage</code>.  <UNPURIFY pure-object> (env-manual 3.10.4) -- make the storage of a</p>
+<h2 id="unspecial"><code>UNSPECIAL</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/builtins2</code>.</p>
+<h2 id="unuse"><code>UNUSE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <UNUSE pkg...> -- remove each package's OBLIST from the .OBLIST path.</p>
+<h2 id="unwind"><code>UNWIND</code></h2>
+<pre><code>UNWIND ('NORMAL 'CLEAN-UP)
+ #DECL ((VALUE) ANY
+        (NORMAL CLEAN-UP) ANY)
+</code></pre>
+<p>specifies cleaning-up during non-local return</p>
+<p><strong>pymdl:</strong> FSUBR in <code>subrs/errctl</code>; the 55's argument checks apply.  <UNWIND normal cleanup> -- run cleanup ONLY on a non-local exit below</p>
+<h2 id="use"><code>USE</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <USE pkg...> -- add each package's OBLIST to the current .OBLIST search</p>
+<h2 id="use-datum"><code>USE-DATUM</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <USE pkg...> -- add each package's OBLIST to the current .OBLIST search</p>
+<h2 id="use-total"><code>USE-TOTAL</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/oblist</code>.  <USE pkg...> -- add each package's OBLIST to the current .OBLIST search</p>
+<h2 id="utype"><code>UTYPE</code></h2>
+<pre><code>UTYPE (UVECTOR)
+ #DECL ((VALUE) ATOM
+        (UVECTOR) &lt;PRIMTYPE UVECTOR&gt;)
+</code></pre>
+<p>returns the data type of all elements of a uniform vector</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.  The data type (an ATOM) of a uniform vector's elements (ch7).</p>
+<h2 id="uvector"><code>UVECTOR</code></h2>
+<pre><code>UVECTOR (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) UVECTOR
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>creates a <code>UVECTOR</code> from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>.</p>
+<h2 id="valid-type"><code>VALID-TYPE?</code></h2>
+<pre><code>VALID-TYPE? (TYPE)
+ #DECL ((VALUE) &lt;OR TYPE-C '#FALSE ()&gt;
+        (TYPE) ATOM)
+</code></pre>
+<p>tells whether an <code>ATOM</code> is the name of a type (predicate)</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/spec_subrs</code>; the 55's argument checks apply.</p>
+<h2 id="valret"><code>VALRET</code></h2>
+<pre><code>VALRET (MESSAGE)
+ #DECL ((VALUE) '#FALSE ()
+        (MESSAGE) &lt;OR STRING FIX&gt;)
+</code></pre>
+<p>passes a message to the superior operating-system process</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>.  <VALRET string-or-fix> -- pass a message to MDL's superior (ch23.3).</p>
+<h2 id="value"><code>VALUE</code></h2>
+<pre><code>VALUE (ATOM &quot;OPTIONAL&quot; ENV)
+ #DECL ((VALUE) ANY
+        (ATOM) ATOM (ENV) &lt;OR FRAME ENVIRONMENT ACTIVATION PROCESS&gt;)
+</code></pre>
+<p>returns the local or else the global value of an <code>ATOM</code></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/control</code>; the 55's argument checks apply.</p>
+<h2 id="vector"><code>VECTOR</code></h2>
+<pre><code>VECTOR (&quot;TUPLE&quot; ELEMENTS)
+ #DECL ((VALUE) VECTOR
+        (ELEMENTS) TUPLE)
+</code></pre>
+<p>creates a <code>VECTOR</code> from explicit arguments</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/struc</code>.</p>
+<h2 id="xjname"><code>XJNAME</code></h2>
+<pre><code>XJNAME ()
+ #DECL ((VALUE) STRING)
+</code></pre>
+<p>returns the &quot;intended job name&quot; of MDL's process</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  <XJNAME> -&gt; intended job name; == <JNAME> off ITS (ch23.2).</p>
+<h2 id="xorb"><code>XORB</code></h2>
+<pre><code>XORB (&quot;TUPLE&quot; WORDS)
+ #DECL ((VALUE) WORD
+        (WORDS) &lt;TUPLE [REST &lt;PRIMTYPE WORD&gt;]&gt;)
+</code></pre>
+<p>computes bitwise exclusive &quot;or&quot; of machine word:</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/arith</code>.</p>
+<h2 id="xuname"><code>XUNAME</code></h2>
+<pre><code>XUNAME ()
+ #DECL ((VALUE) STRING)
+</code></pre>
+<p>returns the &quot;intended user name&quot; of MDL's process</p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/system</code>; the 55's argument checks apply.  <XUNAME> -&gt; the job's ACCOUNTING name (ch23.2).  On ITS it is normally</p>
+<h2 id="zero"><code>ZERO</code></h2>
+<p><em>Not in the manual's Appendix 2.</em></p>
+<p><strong>pymdl:</strong> SUBR in <code>subrs/nlibdb</code>.  <ZERO data-base addr len> -- zero <em>len</em> words of the database at word</p>
+<h2 id="manual-entries-with-no-pymdl-builtin">Manual entries with no pymdl builtin</h2>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>manual says</th>
+<th>pymdl</th>
+</tr>
+</thead>
+</table>
+<h2 id="pymdl-builtins-the-manual-does-not-list">pymdl builtins the manual does not list</h2>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>kind</th>
+<th>module</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&amp;</code></td>
+<td>SUBR</td>
+<td><code>subrs/io</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>&amp;1</code></td>
+<td>SUBR</td>
+<td><code>subrs/io</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ASSOCIATED?</code></td>
+<td>SUBR</td>
+<td><code>subrs/assoc</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DATFILE-LOAD</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td>&lt;DATFILE-LOAD package library-spec [datfile-spec]&gt; -- the core of</td>
+</tr>
+<tr>
+<td><code>DSKDATE</code></td>
+<td>SUBR</td>
+<td><code>subrs/builtins2</code></td>
+<td><DSKDATE> -- the current date-time as an ITS disk-date word.</td>
+</tr>
+<tr>
+<td><code>END-PACKAGE</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><ENDPACKAGE> -- end the current package, restoring the prior .OBLIST.</td>
+</tr>
+<tr>
+<td><code>ENDPACKAGE</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><ENDPACKAGE> -- end the current package, restoring the prior .OBLIST.</td>
+</tr>
+<tr>
+<td><code>ENTRY</code></td>
+<td>FSUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><ENTRY atom...> -- declare ATOMs as the package's external entries: move</td>
+</tr>
+<tr>
+<td><code>FLAGWORD</code></td>
+<td>FSUBR</td>
+<td><code>subrs/prelude</code></td>
+<td>&lt;FLAGWORD NAME1 tester1 NAME2 tester2 ...&gt; — bind each NAMEi to bit i.</td>
+</tr>
+<tr>
+<td><code>FSAVE</code></td>
+<td>SUBR</td>
+<td><code>subrs/builtins2</code></td>
+<td>&lt;SAVE [filespec] [gc?]&gt; -&gt; snapshot the whole state; return &quot;SAVED&quot;.</td>
+</tr>
+<tr>
+<td><code>GC-MOND</code></td>
+<td>SUBR</td>
+<td><code>subrs/spec_subrs</code></td>
+<td><GC-MON pred> (ch22.8) -- toggle printing monitor lines when a garbage</td>
+</tr>
+<tr>
+<td><code>GET-MUDDLE-SUBR</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td><GET-MUDDLE-SUBR address> -- the ATOM naming the interpreter SUBR whose</td>
+</tr>
+<tr>
+<td><code>HACK-NAME</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td><HACK-NAME subr> -- the ATOM naming an applicable.</td>
+</tr>
+<tr>
+<td><code>HASHER</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td>The compiled hash primitive (ITS &quot;MUDDLE;HASHER NBIN&quot;, FLOADed by</td>
+</tr>
+<tr>
+<td><code>IACCESS</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><DB-ACCESS data-base addr> — a UVECTOR pointing at word <em>addr</em> of the</td>
+</tr>
+<tr>
+<td><code>IADR</code></td>
+<td>SUBR</td>
+<td><code>subrs/ddtsubs</code></td>
+<td><ADR object> -&gt; the object's absolute machine address as a FIX</td>
+</tr>
+<tr>
+<td><code>IATM</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td>&lt;ATOM=? uv pname&gt; — does this function entry's name field equal the</td>
+</tr>
+<tr>
+<td><code>IBEGIN-HACK</code></td>
+<td>SUBR</td>
+<td><code>subrs/system</code></td>
+<td>OPHACK's bracket, under an I- name so era source can own BEGIN-HACK.</td>
+</tr>
+<tr>
+<td><code>IBEGIN-MHACK</code></td>
+<td>SUBR</td>
+<td><code>subrs/system</code></td>
+<td>MUDHAK's bracket -- the real behavior, from its surviving interpreted</td>
+</tr>
+<tr>
+<td><code>IBYTER</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><BYTER uvector> -- the 2-bit glue-bits BYTES view over a UVECTOR's</td>
+</tr>
+<tr>
+<td><code>ICR</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><CRDATE channel> — the open file's creation date (ITS RFDATE).  The</td>
+</tr>
+<tr>
+<td><code>IDBINIT</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><DB-BUF-INIT data-base> — get buffer pages (nlib).  Nothing to map:</td>
+</tr>
+<tr>
+<td><code>IDSKDATE</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><TDSKDATE>/<IDSKDATE> -- the current date-time as a FIX (NLUPCRF /</td>
+</tr>
+<tr>
+<td><code>IEND-HACK</code></td>
+<td>SUBR</td>
+<td><code>subrs/system</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>IEND-MHACK</code></td>
+<td>SUBR</td>
+<td><code>subrs/system</code></td>
+<td>The closing MUDHAK bracket (muddle/mudhak.2): remove the '|' read-macro</td>
+</tr>
+<tr>
+<td><code>IFIXMUNG</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><FIXMUNG rested-fixups delta> -- relocate a fixup UVECTOR's code</td>
+</tr>
+<tr>
+<td><code>IFLUSH</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><DB-BUF-FLUSH data-base> — unmap and give back the buffer (nlib).</td>
+</tr>
+<tr>
+<td><code>IHASH</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><HASH-NAME string uv hlen-offset> — the library hash (nlib): XOR the</td>
+</tr>
+<tr>
+<td><code>IHASHER</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><HASHER atom-or-string> -&gt; WORD: the era hashing RSUBR, reimplemented</td>
+</tr>
+<tr>
+<td><code>ILOC</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><LOC object> -- the object's core address as a FIX (the BTB;LOC</td>
+</tr>
+<tr>
+<td><code>IMAKE-CODE</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><MAKE-CODE size ocod syms qword> -- build the final glued #CODE</td>
+</tr>
+<tr>
+<td><code>IMAKST</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><MAKE-STRING uv len> — a STRING of <em>len</em> characters ASCII-packed five</td>
+</tr>
+<tr>
+<td><code>IOPCS</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td>BTB;OPHACK's backquote read-macro, a pymac peer of the compiled</td>
+</tr>
+<tr>
+<td><code>ISBYTER</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><BYTER uvector> as SUBRFY's flavor wants it: a STRING whose k-th</td>
+</tr>
+<tr>
+<td><code>ISQUOTA</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><SQUOTA squoze-word> -&gt; the symbol's address (FIX), or FALSE when the</td>
+</tr>
+<tr>
+<td><code>ISUBRAD</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><SUBRAD subr> -- the interpreter address of a SUBR (CLR;SUBRAD):</td>
+</tr>
+<tr>
+<td><code>ISYMDDT</code></td>
+<td>SUBR</td>
+<td><code>subrs/ddtsubs</code></td>
+<td><SYM-TO-DDT symtab:uvector nwords:fix base:fix> -- insert each</td>
+</tr>
+<tr>
+<td><code>LINPOS</code></td>
+<td>SUBR</td>
+<td><code>subrs/channels</code></td>
+<td><LINPOS channel> -- the current character position on the output line</td>
+</tr>
+<tr>
+<td><code>MSETG</code></td>
+<td>SUBR</td>
+<td><code>subrs/prelude</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>MUDOBJ</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td><MUDOBJ address> -- the SQUOZE name word of the interpreter symbol at</td>
+</tr>
+<tr>
+<td><code>MUDREF-PRINTER</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td>The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD).</td>
+</tr>
+<tr>
+<td><code>MUDREFIN</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td>MUDHAK's '|' read-macro (muddle/mudhak.2): a SQUOZE symbol literal.</td>
+</tr>
+<tr>
+<td><code>MYIOT</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td>&lt;MYIOT buf channel [count]&gt; -- raw block word I/O (NLUPCRF's IOT):</td>
+</tr>
+<tr>
+<td><code>NEWSTRUC</code></td>
+<td>FSUBR</td>
+<td><code>subrs/prelude</code></td>
+<td>&lt;NEWSTRUC NAME PRIMTYPE  FIELD1 DECL1  FIELD2 DECL2 ...&gt;</td>
+</tr>
+<tr>
+<td><code>NOPURE</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td><NOPURE> -- keep pure space unmapped/writable while purification</td>
+</tr>
+<tr>
+<td><code>PACKAGE</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><PACKAGE name internal-name sizes...> -- begin a package: bind .OBLIST</td>
+</tr>
+<tr>
+<td><code>PSETG</code></td>
+<td>SUBR</td>
+<td><code>subrs/prelude</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PURE?</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td>&lt;PURE? any&gt; (env-manual 3.10.4, the UNLINK package's compiled UNPURE</td>
+</tr>
+<tr>
+<td><code>PUREQ</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td>The compiled purity predicate (ITS &quot;MUDDLE;PUREQ NBIN&quot;, FLOADed by the</td>
+</tr>
+<tr>
+<td><code>PYCODE</code></td>
+<td>SUBR</td>
+<td><code>subrs/embed</code></td>
+<td><PYCODE expr-string> -- EVAL a Python expression that yields a callable</td>
+</tr>
+<tr>
+<td><code>PYCOMPILE</code></td>
+<td>SUBR</td>
+<td><code>subrs/embed</code></td>
+<td><PYCOMPILE atom-or-function> -- compile to PYTHON (pymdl/pycomp.py).</td>
+</tr>
+<tr>
+<td><code>PYCOMPILE-RECORD</code></td>
+<td>SUBR</td>
+<td><code>subrs/embed</code></td>
+<td>&lt;PYCOMPILE-RECORD [flush?]&gt; -- what the native compiler has done here.</td>
+</tr>
+<tr>
+<td><code>PYCOMPILE-SOURCE</code></td>
+<td>SUBR</td>
+<td><code>subrs/embed</code></td>
+<td><PYCOMPILE-SOURCE atom-or-function> -- the Python a compile WOULD emit,</td>
+</tr>
+<tr>
+<td><code>PYDEFINE</code></td>
+<td>SUBR</td>
+<td><code>subrs/embed</code></td>
+<td>&lt;PYDEFINE name (params) body-string&gt; -- like DEFINE, but BODY is Python.</td>
+</tr>
+<tr>
+<td><code>RENTRY</code></td>
+<td>FSUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><ENTRY atom...> -- declare ATOMs as the package's external entries: move</td>
+</tr>
+<tr>
+<td><code>REPURE</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td><REPURE> -- write modified pure pages back (the PURITY companion of</td>
+</tr>
+<tr>
+<td><code>RGLOC-CHTYPE</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td><RGLOC-CHTYPE locr> -- the LOCR reinterpreted as its machine WORD</td>
+</tr>
+<tr>
+<td><code>SAV-BLOCK</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><SAV-BLOCK name sav-spec> -- a pure-code block from an era SAV file</td>
+</tr>
+<tr>
+<td><code>SET-PUR</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td><SET-PUR> -- restore pure-page mapping mode (NOPURE's inverse);</td>
+</tr>
+<tr>
+<td><code>SORTX</code></td>
+<td>SUBR</td>
+<td><code>subrs/spec_subrs</code></td>
+<td>&lt;SORT PRED KEY-STRUC [REC-LEN [KEY-OFFSET [OTHER-STRUC OTHER-LEN ...]]]&gt;</td>
+</tr>
+<tr>
+<td><code>SPECIAL</code></td>
+<td>SUBR</td>
+<td><code>subrs/builtins2</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SQUOZE</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td>&lt;SQUOZE string [flags [only-good?]]&gt; -- the DDT &quot;squoze&quot; (radix-40)</td>
+</tr>
+<tr>
+<td><code>STR-BLT</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><STR-BLT uv string word-offset lenfield-offset> -- pack the STRING's</td>
+</tr>
+<tr>
+<td><code>SUBR-LABEL</code></td>
+<td>SUBR</td>
+<td><code>subrs/squoze</code></td>
+<td><SUBR-LABEL atom-or-string> -- the era symbol that names it.</td>
+</tr>
+<tr>
+<td><code>SUBUV</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><SUBUV uvector len> -- a fresh UVECTOR of the first <em>len</em> elements</td>
+</tr>
+<tr>
+<td><code>TDSKDATE</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><TDSKDATE>/<IDSKDATE> -- the current date-time as a FIX (NLUPCRF /</td>
+</tr>
+<tr>
+<td><code>TEMPLATE</code></td>
+<td>SUBR</td>
+<td><code>subrs/template</code></td>
+<td><TEMPLATE name spec...> (ch6.6): define a TYPE <code>name</code> of PRIMTYPE TEMPLATE</td>
+</tr>
+<tr>
+<td><code>UNPURIFY</code></td>
+<td>SUBR</td>
+<td><code>subrs/storage</code></td>
+<td><UNPURIFY pure-object> (env-manual 3.10.4) -- make the storage of a</td>
+</tr>
+<tr>
+<td><code>UNSPECIAL</code></td>
+<td>SUBR</td>
+<td><code>subrs/builtins2</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>UNUSE</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><UNUSE pkg...> -- remove each package's OBLIST from the .OBLIST path.</td>
+</tr>
+<tr>
+<td><code>USE</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><USE pkg...> -- add each package's OBLIST to the current .OBLIST search</td>
+</tr>
+<tr>
+<td><code>USE-DATUM</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><USE pkg...> -- add each package's OBLIST to the current .OBLIST search</td>
+</tr>
+<tr>
+<td><code>USE-TOTAL</code></td>
+<td>SUBR</td>
+<td><code>subrs/oblist</code></td>
+<td><USE pkg...> -- add each package's OBLIST to the current .OBLIST search</td>
+</tr>
+<tr>
+<td><code>ZERO</code></td>
+<td>SUBR</td>
+<td><code>subrs/nlibdb</code></td>
+<td><ZERO data-base addr len> -- zero <em>len</em> words of the database at word</td>
+</tr>
+</tbody>
+</table>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

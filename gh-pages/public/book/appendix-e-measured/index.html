@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix E. Measured differences and discoveries | pymdl</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="../../assets/site.css?v=170293ae">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../../docs/index.html">Docs</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix E. Measured differences and discoveries</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix E. Measured differences and discoveries</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#e1-what-measured-means">E.1. What &quot;measured&quot; means</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#e2-deliberate-differences">E.2. Deliberate differences</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e21-the-substrate">E.2.1. The substrate</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e22-storage">E.2.2. Storage</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e23-files-terminals-and-other-processes">E.2.3. Files, terminals and other processes</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e24-numbers-and-defaults-that-differ">E.2.4. Numbers and defaults that differ</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e25-known-gaps">E.2.5. Known gaps</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#e3-discoveries">E.3. Discoveries</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e31-about-the-language-from-mdl-55-itself">E.3.1. About the language, from MDL 55 itself</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e32-the-manuals-own-errors">E.3.2. The manuals&#x27; own errors</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e33-about-the-eras-own-programs">E.3.3. About the era&#x27;s own programs</a></li>
+<li><a class="section-nav__link section-nav__link--l3" href="#e34-bugs-this-book-found">E.3.4. Bugs this book found</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#e4-where-to-look-next">E.4. Where to look next</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">Documentation</p>
+          <h1 id="appendix-e-measured-differences-and-discoveries">Appendix E. Measured differences and discoveries</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source">Appendix E. Measured differences and discoveries</p>
+        </header>
+        <div class="prose">
+<p><em>Hand-written, from the &quot;Found along the way&quot;, &quot;Measured, MDL 55&quot; and
+&quot;pymdl's own&quot; boxes in the chapters, and from <code>docs/pymdl/harvest.md</code> (the
+working file that gathered the raw material out of code comments, test
+docstrings, <code>CHANGES.md</code> and commit messages).</em></p>
+<p>This appendix exists because the same two questions come up on every page of
+this book and are answered a paragraph at a time: <strong>where does pymdl
+deliberately differ from MDL 55, and what did this project learn about MDL 55
+that the manuals do not say?</strong>  The chapters answer them in place, where the
+reader meets them.  This is the only place they are listed together.</p>
+<p>Three things this appendix is not.  It is not a bug list -- a genuine defect is
+a thing to fix, and the ones found while writing this book were fixed, with
+tests, and are recorded below only as discoveries.  It is not a feature
+comparison -- pymdl is not trying to beat MDL 55 at anything.  And it is not
+exhaustive about the <em>machine</em>: chapter 36 documents the emulator's own
+divergences from real hardware at their own sites, because they are answerable
+only against a specific CPU.</p>
+<h2 id="e1-what-measured-means">E.1. What &quot;measured&quot; means</h2>
+<p>A claim in this book marked <strong>Measured, MDL 55</strong> was obtained by asking the
+question of a real MDL 55 running under an emulated PDP-10 and asking the same
+question of pymdl, and comparing the answers.  Chapter 37 is how that is done;
+the short version is that <code>tools/era_session.py</code> drives one long-lived MDL 55
+through its own terminal, and <code>tools/mdl55_errhandler.py</code> installs an <code>&quot;ERROR&quot;</code>
+interrupt handler (chapter 23, section 21.8.11) so that a question with a wrong
+answer does not end the session.</p>
+<p>Three batteries of such questions are kept:</p>
+<table>
+<thead>
+<tr>
+<th>what</th>
+<th>size</th>
+<th>where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the oracle corpus -- expressions asked of both</td>
+<td>710 forms</td>
+<td><code>tests/data/oracle/corpus*.mdl</code></td>
+</tr>
+<tr>
+<td>the error battery -- generated forms chosen to provoke banners</td>
+<td>about 720 forms from five generators</td>
+<td><code>tests/era_battery/</code></td>
+</tr>
+<tr>
+<td>the compiler shape oracle -- <code>FUNCTION</code>s compiled both ways</td>
+<td>640 shapes</td>
+<td><code>tools/era_oracle.tsv</code></td>
+</tr>
+</tbody>
+</table>
+<p>Those sizes are checkable: the golden file has one line per corpus form, the
+shape oracle one non-comment line per shape, and <code>tests/test_comprehensive_bars.py</code>
+runs the battery's generators.</p>
+<p>The oracle corpus is compared against a golden file of pymdl's <strong>own</strong> answers,
+not the era's: it is a regression net proving pymdl has not silently changed,
+which is a weaker and more honest claim than proving it right.  Re-deriving the
+era side needs the emulator, and <code>tests/test_mdl55_oracle.py</code> is what does it.</p>
+<h2 id="e2-deliberate-differences">E.2. Deliberate differences</h2>
+<p>Each row is a place where pymdl answers differently from MDL 55 <strong>on purpose</strong>,
+because the era's answer depended on a machine or an operating system that is
+not here.  Each names the chapter where it is explained.</p>
+<h3 id="e21-the-substrate">E.2.1. The substrate</h3>
+<table>
+<thead>
+<tr>
+<th>difference</th>
+<th>pymdl</th>
+<th>MDL 55</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compiled code</td>
+<td>Python functions (<code>PYCODE</code>), or era PDP-10 code under the emulator</td>
+<td>PDP-10 machine code</td>
+<td>33, 34</td>
+</tr>
+<tr>
+<td>A <code>SUBR</code></td>
+<td>a Python function</td>
+<td>assembled PDP-10 code in the interpreter</td>
+<td>6</td>
+</tr>
+<tr>
+<td>Recursion depth</td>
+<td>Python's stack, raised at start-up, with an evaluator guard that reports runaway recursion as an MDL error</td>
+<td>the control stack, which <code>GROW</code>s</td>
+<td>13</td>
+</tr>
+<tr>
+<td>Arithmetic width</td>
+<td>36-bit <code>FIX</code>es carried through <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, so <code>&lt;OVERFLOW &lt;&gt;&gt;</code> still wraps</td>
+<td>the hardware</td>
+<td>19, 21</td>
+</tr>
+<tr>
+<td><code>FLOAT</code></td>
+<td>a Python float, <strong>except</strong> that <code>CHTYPE</code> between <code>FIX</code> and <code>FLOAT</code> reinterprets a genuine 36-bit word</td>
+<td>PDP-10 single precision</td>
+<td>9</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>FLOAT</code> row is the one with a seam in it, and chapter 9 has why: <code>&lt;MIN&gt;</code> and
+<code>&lt;MAX&gt;</code> must <code>CHTYPE</code> to the extreme <code>FIX</code>es, because Zork's &quot;biggest number&quot;
+idiom depends on it.</p>
+<h3 id="e22-storage">E.2.2. Storage</h3>
+<table>
+<thead>
+<tr>
+<th>difference</th>
+<th>pymdl</th>
+<th>MDL 55</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The garbage collector</td>
+<td>Python's; <code>GC</code>, <code>BLOAT</code>, <code>BLOAT-STAT</code> and <code>GC-MON</code> all exist and answer the documented shapes, about pymdl's own storage</td>
+<td>a copying or mark-sweep collector over five address spaces</td>
+<td>24</td>
+</tr>
+<tr>
+<td><code>GROW</code>'s collection</td>
+<td>not reproduced; the 32/64 rounding <strong>is</strong></td>
+<td>&quot;requires a garbage collection every time&quot;</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Associations</td>
+<td>held strongly, so one survives until removed by hand</td>
+<td>collected with their item and indicator</td>
+<td>16</td>
+</tr>
+<tr>
+<td>An escaped <code>TUPLE</code></td>
+<td>still readable, but <code>LEGAL?</code> answers <code>#FALSE ()</code> and printing refuses with <code>ILLEGAL-ARGUMENT-BLOCK</code></td>
+<td>read whatever later frames pushed into those stack words</td>
+<td>12</td>
+</tr>
+<tr>
+<td><code>PURIFY</code>, <code>SUBSTITUTE</code></td>
+<td>fully reproduced -- chapters 31 and 33 depend on them</td>
+<td>--</td>
+<td>24</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>TUPLE</code> row is the pattern the whole section follows: pymdl reproduces every
+<strong>honest</strong> observable and declines to reproduce undefined behaviour.  A program
+that obeys the manual cannot tell the difference; one that does not gets a
+definite answer instead of the era's arbitrary one.</p>
+<h3 id="e23-files-terminals-and-other-processes">E.2.3. Files, terminals and other processes</h3>
+<table>
+<thead>
+<tr>
+<th>difference</th>
+<th>pymdl</th>
+<th>MDL 55</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File names</td>
+<td>ITS syntax understood and reported (<code>&quot;DSK:name second&quot;</code>), resolved against a host file root</td>
+<td>real ITS directories</td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>SAVE</code> files</td>
+<td>pymdl's own format, restoring the same observables; an era <code>SAVE</code> file is refused rather than misread</td>
+<td>an image of the address space</td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>GC-DUMP</code> files</td>
+<td>pymdl's own format; sharing and self-reference preserved, as promised</td>
+<td>an image of storage words</td>
+<td>14</td>
+</tr>
+<tr>
+<td>Terminal <code>SUBR</code>s</td>
+<td>present and sensible; a pymdl session is as often a pipe, and <code>TYI</code> reads without waiting for ESC</td>
+<td>a real terminal with ITS interrupt characters</td>
+<td>14, 23</td>
+</tr>
+<tr>
+<td>The <code>&quot;NET&quot;</code> device</td>
+<td><code>OPEN</code> answers a <code>FALSE</code></td>
+<td>ARPANET sockets</td>
+<td>14</td>
+</tr>
+<tr>
+<td>IPC (<code>SEND</code>, <code>IPC-ON</code>, <code>DEMSIG</code>)</td>
+<td>present; answer the documented &quot;nobody is listening&quot; <code>FALSE</code></td>
+<td>ITS inter-process messages</td>
+<td>25</td>
+</tr>
+<tr>
+<td><code>ACTIVATE-CHARS</code></td>
+<td>absent (the manual marks it Tenex-only)</td>
+<td>Tenex and Tops-20 only</td>
+<td>23</td>
+</tr>
+<tr>
+<td>&quot;Dangerous&quot; interrupts</td>
+<td>do not occur; pymdl's faults arrive as <code>ERROR</code></td>
+<td>PDP-10 hardware traps</td>
+<td>23</td>
+</tr>
+<tr>
+<td><code>LOGOUT</code>, <code>VALRET</code></td>
+<td>answer <code>#FALSE ()</code>, the documented &quot;if it does return&quot; case</td>
+<td>talk to the superior process</td>
+<td>25</td>
+</tr>
+</tbody>
+</table>
+<p>An era <code>SAVE</code> file is not lost, only read elsewhere: chapter 33 reads one,
+because the emulator has an address space to read it into.</p>
+<h3 id="e24-numbers-and-defaults-that-differ">E.2.4. Numbers and defaults that differ</h3>
+<table>
+<thead>
+<tr>
+<th>difference</th>
+<th>pymdl</th>
+<th>MDL 55</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.OBLIST</code> in a fresh interpreter</td>
+<td>four entries -- <code>INITIAL</code>, <code>ROOT</code>, and the private oblists of the preloaded <code>PPRINT</code> and <code>EDIT</code> packages</td>
+<td>two, plus whatever was preloaded (section 15.5 allows exactly this)</td>
+<td>18</td>
+</tr>
+<tr>
+<td>Channel numbers</td>
+<td>pymdl's own</td>
+<td>ITS channel numbers, so the manual's <code>&lt;FOO ,INCHAN&gt;</code> is <code>1</code></td>
+<td>17</td>
+</tr>
+<tr>
+<td><code>RANDOM</code></td>
+<td>MDL's own generator, ported instruction for instruction, so the default sequence matches</td>
+<td>the same generator</td>
+<td>6</td>
+</tr>
+<tr>
+<td><code>GVAL</code>/<code>LVAL</code> interference (section 24.4)</td>
+<td>absent; alternating costs nothing</td>
+<td>a cache in the atom block</td>
+<td>26</td>
+</tr>
+<tr>
+<td><code>TIME</code></td>
+<td>this process's CPU seconds</td>
+<td>the MDL job's</td>
+<td>25</td>
+</tr>
+</tbody>
+</table>
+<h3 id="e25-known-gaps">E.2.5. Known gaps</h3>
+<p>These are not departures; they are places where pymdl is simply not finished.
+Each is recorded at its own site in the chapter as well.</p>
+<table>
+<thead>
+<tr>
+<th>gap</th>
+<th>effect</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The <code>&quot;READ&quot;</code>/<code>&quot;WRITE&quot;</code> monitor's third argument</td>
+<td>a <code>FRAME</code> by <code>TYPE</code> that prints as <code>#FRAME PUT</code>, so the manual's own example works; but <code>FUNCT</code> and <code>ARGS</code> reject it as <code>FIRST-ARG-WRONG-TYPE</code></td>
+<td>23</td>
+</tr>
+<tr>
+<td><code>SETLOC</code> through a <code>LOCD</code></td>
+<td>does not fire a <code>&quot;WRITE&quot;</code> monitor set on that locative</td>
+<td>23</td>
+</tr>
+<tr>
+<td>Native compilation coverage</td>
+<td>413 of 439 library <code>FUNCTION</code>s (94.1%); the refusals are honest <code>FALSE</code>s naming the reason</td>
+<td>34</td>
+</tr>
+</tbody>
+</table>
+<h2 id="e3-discoveries">E.3. Discoveries</h2>
+<p>Things this project measured or worked out that neither manual states.  They are
+grouped by where they live, and each names its chapter; the chapter has the
+evidence.</p>
+<h3 id="e31-about-the-language-from-mdl-55-itself">E.3.1. About the language, from MDL 55 itself</h3>
+<table>
+<thead>
+<tr>
+<th>discovery</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An <code>ATOM</code>'s value cell belongs to the <strong>atom</strong>, not its <code>PNAME</code>: <code>FOO</code> and <code>FOO!-INTERRUPTS</code> are different variables with different values</td>
+<td>7, 18</td>
+</tr>
+<tr>
+<td><code>T</code> and <code>ELSE</code> have no value at all -- they are unbound <code>ATOM</code>s that evaluate to themselves, which is the whole of why <code>COND</code> clauses can use them</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>SET</code>, <code>LVAL</code>, <code>VALUE</code>, <code>UNASSIGN</code> and <code>LLOC</code> <strong>reject</strong> a non-<code>ENVIRONMENT</code> in their final argument rather than ignoring it, and <code>SET</code>'s banner says <code>SECOND</code> though the argument is its third</td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>UNASSIGN</code> leaves the binding and removes only the value, so <code>BOUND?</code> still answers <code>T</code></td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>EQVB</code> folds left rather than complementing the exclusive-or of all its arguments; the two agree at two arguments and part company at three</td>
+<td>21</td>
+</tr>
+<tr>
+<td><code>&lt;ASCII -1&gt;</code> is <code>ARGUMENT-OUT-OF-RANGE</code>, not the appendix-4 name <code>BAD-ASCII-CHARACTER</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>A <code>CLOSURE</code> prints its captured bindings: <code>#CLOSURE (#FUNCTION (() .A) ((A 1)))</code></td>
+<td>12</td>
+</tr>
+<tr>
+<td><code>INITIAL</code> has 151 hash buckets and <code>ROOT</code> has 317</td>
+<td>18</td>
+</tr>
+<tr>
+<td><code>PICTURE</code> is a release-55 built-in neither manual documents; <code>&lt;TYPEPRIM PICTURE&gt;</code> is <code>STORAGE</code></td>
+<td>9</td>
+</tr>
+<tr>
+<td><code>^O</code> is <code>^S</code> only <strong>off</strong> ITS; under ITS a typed <code>^O</code> does nothing, which section 16.8's parenthesis says and nobody reads</td>
+<td>19</td>
+</tr>
+<tr>
+<td>The era's initial <code>ACTIVATE-CHARS</code> set is <strong>ordered</strong> <code>^G ^S ^O</code>, not sorted</td>
+<td>23</td>
+</tr>
+<tr>
+<td>The argument checking is irregular per-<code>SUBR</code> in ways no rule predicts; the table of 720 measured forms is the only description</td>
+<td>6, 19</td>
+</tr>
+<tr>
+<td><code>mudsys/primit</code> carries <code>ILLEGAL-ARGUMENT-BLOCK</code>, <code>ILLEGAL-FRAME</code> and <code>ILLEGAL-LOCATIVE</code> as a matched trio, one for each thing that dies when a Function returns</td>
+<td>15</td>
+</tr>
+<tr>
+<td>A <code>FUNCTION</code> application has no <code>FRAME</code> of its own; the <code>EVAL</code> of its calling form stands for it</td>
+<td>19</td>
+</tr>
+<tr>
+<td>MDL 55's own <code>&lt;AND&gt;</code> and <code>&lt;OR&gt;</code> with no arguments compile to code that will not run</td>
+<td>11, 34</td>
+</tr>
+</tbody>
+</table>
+<h3 id="e32-the-manuals-own-errors">E.3.2. The manuals' own errors</h3>
+<p>Roughly thirty places in the two manuals state something the interpreter
+contradicts -- arithmetic that does not add up, brackets that do not balance,
+a <code>DECL</code> that would stop its own example from running.  They are corrected in
+place with <code>~~strikethrough~~</code> and the evidence, not gathered here, because a
+reader meets them while reading the passage and not while consulting a table.
+Chapter 12's <code>INC1</code>, chapter 13's <code>LNUM</code>, chapter 16's <code>PERCENT</code> association and
+chapter 18's <code>INC</code> are the four where the manual's own example does not run
+until the correction is applied.</p>
+<h3 id="e33-about-the-eras-own-programs">E.3.3. About the era's own programs</h3>
+<table>
+<thead>
+<tr>
+<th>discovery</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MIT's <code>newlf.mud</code> ends <code>FIND-FILE</code> with <code>(#FALSE (&quot;File not found&quot;))</code> -- a deliberate reason carried by a one-element <code>COND</code> clause, which is what caught pymdl's <code>COND</code> discarding reasons</td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>%</code> and <code>%.INCHAN</code> are used by era sources to compute parts of a file <strong>as it is read</strong>, so the reader must evaluate with a live interpreter and the real input <code>CHANNEL</code></td>
+<td>20</td>
+</tr>
+<tr>
+<td>The <code>&lt;AND &lt;OPEN ...&gt; ...&gt;</code> idiom of section 8.4.1 appears in the corpus as <code>OR</code>: <code>mat.mud</code> turns a <code>FALSE</code> into its own error, <code>inquire.mud</code> falls back to a second directory</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>EXP-MAC</code>, the compiler's peephole optimizer, is itself a <code>MACRO</code> expander</td>
+<td>20, 34</td>
+</tr>
+<tr>
+<td>Two analyzers in <code>symana.mud</code> carry bugs their sibling copies lack</td>
+<td>34</td>
+</tr>
+<tr>
+<td>The compiler's <code>FILE-COMPILE</code> is a different thing in an era compiler image than in its source</td>
+<td>34</td>
+</tr>
+<tr>
+<td>The assembler <em>moves</em> the atoms <code>*INSERT</code>, <code>ARG</code> and others between oblists, which is what destroyed pymdl's <code>SQUOZE</code> shell until the era's own MDL package replaced it</td>
+<td>35</td>
+</tr>
+<tr>
+<td>Nine of the ten copies of one file on the tape have rotted; the tenth is intact</td>
+<td>38</td>
+</tr>
+<tr>
+<td>MDL's own <code>mudsys</code> makes 23 distinct <code>.CALL</code>s</td>
+<td>36</td>
+</tr>
+</tbody>
+</table>
+<h3 id="e34-bugs-this-book-found">E.3.4. Bugs this book found</h3>
+<p>Writing a chapter means running its examples, and running the manual's examples
+found defects no test had. Each was fixed with a test; the chapter carries the
+story.</p>
+<table>
+<thead>
+<tr>
+<th>defect</th>
+<th>found by</th>
+<th>chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The printer chose brackets from the Python class rather than the <code>TYPE</code>, so one value printed two ways depending on how it was made</td>
+<td><code>&lt;CHUTYPE .LOST LIST&gt;</code> in section 7.6.5.2</td>
+<td>10</td>
+</tr>
+<tr>
+<td>The <code>#TYPE</code> prefix path had the same defect, so an <code>&quot;ARGS&quot;</code> <code>LIST</code> <code>CHTYPE</code>d to <code>FUNCTION</code> printed <code>#FUNCTION &lt;...&gt;</code></td>
+<td><code>FUNCT1</code> in section 9.5</td>
+<td>12</td>
+</tr>
+<tr>
+<td><code>COND</code> returned a fresh empty <code>FALSE</code> instead of the last <code>FALSE</code> it saw, discarding every reason a failing test carried</td>
+<td><code>COUNT-CHAR</code> in section 11.3, and its own comment</td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>SET</code> never consulted a <code>DECL</code> placed on a top-level binding by <code>PUT-DECL</code>, which is the situation <code>PUT-DECL</code> is documented for</td>
+<td>section 14.7.3</td>
+<td>17</td>
+</tr>
+<tr>
+<td>A dead locative and an out-of-range <code>AT</code> answered pymdl's own English rather than era banners</td>
+<td>section 12.1.1</td>
+<td>15</td>
+</tr>
+<tr>
+<td>The native <code>COMPILE</code> leaked a Python exception on a <code>QUOTE</code>d parameter instead of answering a <code>FALSE</code></td>
+<td>section 9.4</td>
+<td>34</td>
+</tr>
+<tr>
+<td><code>FILE-ASSEMBLE</code> died <code>TYPE-MISMATCH</code> because <code>MESSAGE-CHANNEL</code> was set at the wrong time</td>
+<td>chapter 35's E7</td>
+<td>35</td>
+</tr>
+<tr>
+<td><code>ALLTYPES</code> was not in MDL 55's measured type-code order, so the unassembler named <code>FIX</code>'s code <code>FLOAT</code></td>
+<td>chapter 35</td>
+<td>35</td>
+</tr>
+</tbody>
+</table>
+<h2 id="e4-where-to-look-next">E.4. Where to look next</h2>
+<ul>
+<li>Chapter 37 is how the measuring is done, and is the chapter to read before
+adding a row to any of these tables.</li>
+<li><code>docs/pymdl/harvest.md</code> is the working file: 341 hits from code comments and
+docstrings, 19 <code>CHANGES.md</code> sections and 59 commit messages, each tagged with
+the manual section it belongs to.  It is raw material, not prose, and it is
+where a claim's original wording lives.</li>
+<li><code>src/pymdl/mdl/compil/CHANGES.md</code> records every change made to MIT's vendored
+compiler sources, with the diff and the reason; appendix G has the rest of the
+provenance.</li>
+</ul>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>
