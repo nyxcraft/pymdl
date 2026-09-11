@@ -1,90 +1,57 @@
 # pymdl
 
-A from-scratch **MDL (MUDDLE)** interpreter in Python, with the concrete goal of
-**running the original 1977 Zork** from MDL source.
+An implementation of **MDL** (Muddle), MIT's Lisp-family language of 1970 to
+1987, in Python: the language of the two manuals, the debugging tools and the
+library system that grew up around it, and, running interpreted inside it,
+the compiler and the assembler MIT wrote in MDL for MDL.  Where the era ran
+machine code, pymdl carries a PDP-10 to run it on, and a Python peer for every
+piece of it so that the machine can be switched off.
 
-MDL is the MIT Lisp-family language Zork/Dungeon was written in. This project
-recreates the language runtime (reader, type system, evaluator, builtins) in
-Python, then loads the Zork MDL source and runs it.
-
-## Requirements
-
-Pure Python 3 standard library — loading and playing Zork needs **no third-party
-packages**. `pytest` is used for the test suite.  **Python 3.13+ is
-recommended**: `SUBSTITUTE`'s miniature garbage collection (ch22.9.1) sweeps
-live call-frame locals through PEP 667's write-through `f_locals`; on older
-Pythons everything else sweeps and an identity morph covers the rest.
-
-Optional: **`greenlet`** (`pip install greenlet`) enables MDL coroutines
-(ch20: `RESUME`/`SUICIDE`/`BREAK-SEQ`/`1STEP`/`FREE-RUN`) via faithful cooperative
-stack-swapping. It ships prebuilt wheels for Linux/macOS/Windows. Without it, the
-rest of ch20 still works (`PROCESS`, `STATE`, `ME`, `MAIN`, `RESUMER`) and the
-stack-swapping SUBRs raise a clear "needs greenlet" message — the game itself
-uses no coroutines.
-
-## Status
-
-**Route B works: the interpreter loads authentic MDL Zork source and plays.**
-`zork-1977-12-15` boots through to the ending; the loader also drives the
-`zork-1978-01-28` and `zork-1978-04-02` source trees.
-
-- **Interpreter** — reader, type system, printer (round-trip), evaluator,
-  the SUBR/FSUBR set, `#DECL`/`GDECL`, OBLISTs, associations, locatives,
-  `FUNCTION`/`MACRO`/`FSUBR`, the package system (`PACKAGE`/`ENTRY`/`USE`,
-  loaded from authentic `npck` source), coroutines (ch20), and interrupts
-  (ch21, polled + emulated event sources incl. IPC over Unix sockets).
-- **Manual audit** — *The MDL Programming Language* (Galley & Pfister) has been
-  audited chapter by chapter, ch00–24 plus all 9 appendices, against the
-  implementation. See [docs/mdl/](docs/mdl/).
-- **Tests** — `pytest` green (950 passed, 3 xfailed, 1 xpassed).
-
-See also:
-
-- [docs/PLAN.md](docs/PLAN.md) — architecture, routes, and the original build plan.
-- [docs/CONTEXT.md](docs/CONTEXT.md) — decisions, findings, and conversation handoff.
-- [docs/REFERENCES.md](docs/REFERENCES.md) — where the reference material lives.
+The book is [`docs/pymdl/`](docs/pymdl/index.md).  Start with
+[What pymdl is](docs/pymdl/01-what-pymdl-is.md), then
+[Running pymdl](docs/pymdl/02-running-pymdl.md) and
+[Setting up](docs/pymdl/03-setting-up.md).  The two era manuals it is built
+from are vendored beside it, [`docs/mdl/`](docs/mdl/index.md) and
+[`docs/mdl-environment/`](docs/mdl-environment/index.md); until a chapter of
+the book is written, the manual chapter it descends from is the text to read.
 
 ## Running
 
+Python 3 standard library only (3.13 or later recommended); `greenlet` is
+optional and enables the coroutine SUBRs.
+
 ```sh
-# ONE-TIME SETUP: build the system library (PS:<MDLLIB> / LIBMUD;).  It is a
-# build output, not a checked-in artifact -- tools/build_mdllib.py runs the
-# AUTHENTIC era LUP (the Library Update Program, ch4.1.10) over the package
-# sources in mdl/mudbug/ and mdl/mprog/, installing a copy of each beside a
-# real .nlib/.dat pair.  Takes about 40 seconds.  pymdl RUNS without it -- USE
-# falls through to the package sources -- but with it, USE resolves through
-# the era's own library machinery, which is the faithful path.  The test suite
-# builds it for you if it is missing.
-PYTHONPATH=src python tools/build_mdllib.py
-
-PYTHONPATH=src python -m pytest -q          # the test suite
-
-# The ZORK CORPUS lives OUTSIDE pymdl -- pymdl is an MDL implementation, and
-# Zork is a program it runs.  Default location ~/zork-archive; set PYMDL_ZORK
-# to point elsewhere.  The suite carries only the slice it exercises, in
-# tests/zork (the 1977-12-15 game and one save image), so `pytest` needs
-# nothing external.  PYMDL_ZORK points the dev tools at the full corpus.
-
-# play the 1977-12-15 game (interactive: omit commands=)
-PYTHONPATH=src python -c "
-from zork.versions import zork_1977
-zork_1977().play(commands=['look', 'open mailbox', 'quit'])
-"
+PYTHONPATH=src python tools/build_mdllib.py   # once: build the system library (~40 s)
+PYTHONPATH=src python -m pymdl.repl           # the listener; ESC evaluates
+echo '<+ 1 2>' | PYTHONPATH=src python -m pymdl.repl
+PYTHONPATH=src python -m pytest -q            # the test suite
 ```
 
-## How it works, in one paragraph
+`demo/` holds four era programs that load, compile and run -- DOCTOR, the MDL
+ELIZA, among them; its README says how.
 
-`pymdl/` is the language runtime (reader → type system → evaluator → builtins →
-`#DECL`). On top of it, **Route B** loads the dated MDL Zork source trees under
-[src/zork/](src/zork/) (vendored from sources such as
-[PDP-10/zork-1](https://github.com/PDP-10/zork-1)) in dependency order and enters
-the game loop. Hand-assembled PDP-10 routines in the source are skipped on load
-and supplied by per-version Python (`pymac`). Decoding the binary `.save` heap
-image (Route A) is deliberately **off the critical path** because we load source.
+## What is where
 
-## Reference archive
+| | |
+|---|---|
+| `src/pymdl/` | the interpreter: reader, types, evaluator, the built-ins, the package system, the emulator |
+| `src/pymdl/mdl/` | the era's MDL, byte for byte with provenance in `MANIFEST.tsv`: the MUDBUG tools, the library system, MIT's compiler (`compil/`, departures in its `CHANGES.md`), the library packages |
+| `src/pymdl/pymac/` | this machine's code for the era's compiled code |
+| `docs/pymdl/` | the book; `docs/mdl/`, `docs/mdl-environment/` the manuals it reproduces |
+| `tests/` | the suite, including the manuals' worked examples, the era batteries measured on MDL 55, the compiler gate |
+| `tools/` | the build steps and the measuring instruments (`tools/README.md`) |
+| `demo/` | the demos |
 
-This project is driven by the MDL preservation archive at
-**`/home/su-nkisseberth/muddle`** (manuals, the MDL-in-MDL interpreter, PDP-10
-assembly sources, and compiled binaries). We copy in only the pieces we need;
-the archive itself stays the source of truth. See [docs/REFERENCES.md](docs/REFERENCES.md).
+Outside the repository: the MIT tape archive the tools measure against
+(`PYMDL_ERA_CORPUS`, default `~/mdl-1971-1987`), the apsim simulator that runs
+the real MDL 55 for the questions the manuals do not answer, and Zork, which is
+a program pymdl runs and lives in its own repository.
+
+## How it is checked
+
+The manuals' worked examples and this book's examples run in the test suite.
+Where the text is silent, MDL 55 itself is asked, under apsim, and the answer
+becomes a test.  MIT's compiler, running interpreted here, compiles 640 test
+shapes to the same machine words MDL 55 compiles them to, all but five, and
+compiles every function of its own source, of the library's and of the
+debugging tools'.

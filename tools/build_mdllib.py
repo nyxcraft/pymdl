@@ -113,7 +113,10 @@ def build(staging):
             ev("<SETG L-NOISY <>>")
             assert ev('<LUP-ACT "MDLLIB;LIBMUD">') == "T"
             fn1, fn2 = fname.split(".", 1)
-            r = ev('<LUP-ADD-PACK "MDLLIB;%s %s">' % (fn1.upper(), fn2.upper()))
+            # with the DEVICE, as the era's records carry it: L-FILE on the 1976
+            # LIBMUD answers "DSK:MUDBUG;PPRINT FBIN", and a device-less spec
+            # comes back from the same reader as ":MDLLIB;PPRINT MUD"
+            r = ev('<LUP-ADD-PACK "DSK:MDLLIB;%s %s">' % (fn1.upper(), fn2.upper()))
             if r.startswith("#FALSE"):
                 refused.append((pkg, fname, r))
                 continue
@@ -166,7 +169,7 @@ def pymac_records(staging):
     for name, info in sorted(pymaclib.catalog(ip).items()):
         base = os.path.splitext(os.path.basename(info["path"]))[0]
         shutil.copy(info["path"], os.path.join(lib, base + ".pym"))
-        out.append((name, info["entries"], info["rentries"], "MDLLIB;%s PYM" % base.upper()))
+        out.append((name, info["entries"], info["rentries"], "DSK:MDLLIB;%s PYM" % base.upper()))
     return out
 
 
@@ -203,7 +206,7 @@ def main():
                 pkg,
                 [e for e in ents[pkg] if e.isprintable() and " " not in e],
                 [],
-                "MDLLIB;%s %s" % tuple(fname.upper().split(".", 1)),
+                "DSK:MDLLIB;%s %s" % tuple(fname.upper().split(".", 1)),
             )
             for pkg, fname, _ in refused
         ],

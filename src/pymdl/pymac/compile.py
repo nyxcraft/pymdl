@@ -463,16 +463,27 @@ def register(interp):
                         fn = kept
                     else:
                         raise MDLError("COMPILE: not a FUNCTION", nm)
-                out = pycomp.compile_function(interp, fn, nm.name)
-                if isinstance(f, T.Atom):
-                    interp.setg(f.name, out, f.oblist)
                 from pymdl.subrs.io import _emit
 
+                try:
+                    out = pycomp.compile_function(interp, fn, nm.name)
+                except pycomp.Unsupported as e:
+                    # ch5.1.1: a FUNCTION that does not compile is left
+                    # unchanged and the reason goes to the RECORD -- the
+                    # same answer PYCOMPILE gives, not a Python exception
+                    pycomp.record(interp, nm.name, False, e)
+                    _emit(interp, "failed %s: %s\n" % (nm.name, e), chan)
+                    out = T.False_([T.String(str(e))])
+                    continue
+                pycomp.record(interp, nm.name, True)
+                if isinstance(f, T.Atom):
+                    interp.setg(f.name, out, f.oblist)
                 _emit(interp, unparse(out) + "\n", chan)
             return out if out is not None else T.False_()
         sip, _EC, comp, _root = _pcomp()
         out = None
         for f in fns:
+            args_f = f
             if isinstance(f, T.Atom):
                 name, f = f, interp.gval(f.name, f.oblist)
             else:
@@ -492,6 +503,11 @@ def register(interp):
             body = " ".join(unparse(it) for it in f.items)
             _in_session(sip, "<DEFINE %s %s>" % (name.name, body))
             out = _compile_in_session(sip, comp, name.name)
+            # the era's COMPILE (cdrive.mud COMP2) SETLOCs the RSUBR into the
+            # atom's GLOC: the caller's ,NAME is the compiled code afterwards,
+            # as it is on the native path above
+            if isinstance(f_in := args_f, T.Atom) and getattr(out, "type_name", None) == "RSUBR":
+                interp.setg(f_in.name, out, f_in.oblist)
             from pymdl.subrs.io import _emit
 
             _emit(interp, unparse(out) + "\n", chan)

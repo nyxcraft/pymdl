@@ -336,24 +336,26 @@ def s_alltypes(interp, args):
 
     st = interp.__dict__.get("_alltypes")
     if st is None:
-        lead = [
-            "FIX",
-            "FLOAT",
-            "ATOM",
-            "LIST",
-            "FORM",
-            "VECTOR",
-            "UVECTOR",
-            "STRING",
-            "CHARACTER",
-            "FUNCTION",
-            "SUBR",
-            "FSUBR",
-            "FALSE",
-            "SEGMENT",
-            "TUPLE",
-        ]
-        seen, names = set(lead), list(lead)
+        # MDL 55's own vector, measured on ecomp.55save 2026-09-10: element
+        # k+1 is the TYPE whose code is k, and the codes no TYPE is named for
+        # hold the ATOM INTERNAL.  Codes 0-82 (NUMPRI) are the built-ins; the
+        # image's NEWTYPEs follow in creation order, as they do here.  UNASSM
+        # indexes this vector BY CODE (<NTH <ALLTYPES> <+ code 1>>) to name a
+        # TYPE-CODE, and a game PUTs into it by position, so the order is the
+        # era's and not a convenience.
+        lead = (
+            "LOSE FIX FLOAT CHARACTER INTERNAL SUBR FSUBR UNBOUND INTERNAL "
+            "ILLEGAL TIME LIST FORM SEGMENT FUNCTION CLOSURE LOCL FALSE INTERNAL "
+            "UVECTOR OBLIST VECTOR CHANNEL LOCV INTERNAL INTERNAL TAG PROCESS "
+            "INTERNAL INTERNAL INTERNAL INTERNAL MACRO INTERNAL TUPLE INTERNAL "
+            "INTERNAL FRAME STRING ATOM LOCD BYTES ENVIRONMENT ACTIVATION ASOC "
+            "LOCU LOCS LOCA INTERNAL TEMPLATE LOCT LOCR INTERNAL QUICK-RSUBR "
+            "QUICK-ENTRY INTERNAL WORD RSUBR CODE PRIMTYPE-C BITS STORAGE PICTURE "
+            "INTERNAL LINK IHEADER HANDLER LOCAS DECL DISMISS INTERNAL RSUBR-ENTRY "
+            "SPLICE PCODE TYPE-W TYPE-C INTERNAL READA INTERNAL INTERNAL LOCB "
+            "INTERNAL OFFSET"
+        ).split()
+        seen, names = set(lead), list(lead)  # INTERNAL: the era's fillers ARE its INTERNAL type
         for n in list(_BUILTIN_PRIMTYPE) + list(interp.newtypes):
             if n not in seen:
                 seen.add(n)

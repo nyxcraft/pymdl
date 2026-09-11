@@ -568,7 +568,15 @@ def _autoload_1(interp, name, check=None):
     # with no library BUILT still finds them.
     from .subrs.channels import _MDLLIB, _MPROG
 
-    for d in list(getattr(interp, "_package_dirs", None) or []) + [mudbug._MUDBUG, _MDLLIB, _MPROG]:
+    # ...and the root of the vendored MDL tree, where the loose programs live:
+    # MAT (the 1982 cross-reference lister, 5609/mdllib) and INQUIRE (1976
+    # MPROG2) are packages a user USEs, and nothing else reached them
+    for d in list(getattr(interp, "_package_dirs", None) or []) + [
+        mudbug._MUDBUG,
+        _MDLLIB,
+        _MPROG,
+        os.path.dirname(_MPROG),
+    ]:
         for base in bases:
             for ext in _PKG_EXTS:
                 if _try_load(interp, name, os.path.join(d, base + "." + ext), check):

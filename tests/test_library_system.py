@@ -211,8 +211,9 @@ def test_pymac_library(tmp_path):
     assert ev(ip, '<HELLO "bob">') == '"hi bob"'
     # read-only library utilities over the catalog (ch4.1.8)
     ev(ip, '<USE "L">')
-    assert ev(ip, "<L-COUNTP>") == "10"  # two pymacs + built-in DBMAIN/COMPILE/SQUOZE/SORTX
-    # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK  (LUP is the era's MDL, not a pymac)
+    assert ev(ip, "<L-COUNTP>") == "9"  # two pymacs + built-in DBMAIN/COMPILE/SORTX
+    # + TEMPLATE/TEMHLP/TEMHAK (ch6.6) + PRIMHK  (LUP and SQUOZE are the era's
+    # MDL since 2026-09-10, not pymacs)
     assert ev(ip, "<L-COUNTE>") == "24"  # their entries + DBMAIN 8 + COMPILE 5
     # + TEMPLATE 1 + TEMHLP 6 + TEMHAK 2
     assert ev(ip, '<L-FIND "HELLO">') == '![["GREET" "%s"]!]' % tmp_path.name
@@ -252,7 +253,7 @@ def test_datfile_library():
     ip = pymdl.new_interpreter()
     ip._datfiles = [datfile]
     ev(ip, '<USE "L">')
-    assert ev(ip, "<L-COUNTP>") == "67"  # datfile packages + the built-in pymacs
+    assert ev(ip, "<L-COUNTP>") == "66"  # datfile packages + the built-in pymacs
     assert ev(ip, '<L-FIND "SHOW-TAILOR">') == '![["R-TAIL" "LIBMUD"]!]'
     # USE-DATFILE applies side effects: V-DEFS defines NEWTYPE VIEW + OFFSET VWIDTHS
     assert ev(ip, "<VALID-TYPE? VIEW>") == "#FALSE ()"
@@ -501,7 +502,7 @@ def test_dbmain_over_the_pymac_library(tmp_path):
     assert not (tmp_path / "mathx.py").exists()
 
 
-def test_compile_package(tmp_path):
+def test_compile_package(tmp_path, monkeypatch):
     # env-manual ch5.1.1: <USE "COMPILE"> is the ERA compiler -- the vendored
     # ncompi binaries booted in a companion session on first use, PCOMP-style
     # (this test pays that boot; the session is per-process).  FILE-COMPILE
@@ -518,8 +519,12 @@ def test_compile_package(tmp_path):
     # the ERA compiler is now OPT-IN: the package must not reach into a
     # development tree, so it drives ncompi only when PYMDL_ERA_COMPILER names
     # the directory holding era_compiler.py.  A test may of course point at it.
-    _os.environ["PYMDL_ERA_COMPILER"] = _os.path.join(
-        _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools"
+    # ...and it is set for THIS test only: left in os.environ it leaked into
+    # every later test of the process, and the book's <COMPILE SQUARE <>>
+    # example came back era-compiled (2026-09-10)
+    monkeypatch.setenv(
+        "PYMDL_ERA_COMPILER",
+        _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools"),
     )
     (tmp_path / "prog.mud").write_text(
         "<DEFINE LEAF (X) <+ .X 1>>\n<DEFINE MID (X) <LEAF <LEAF .X>>>\n<SETG K 9>\n"

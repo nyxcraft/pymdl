@@ -118,12 +118,59 @@ def _shorthand(form: T.Form):
     return None
 
 
+# The TYPEs that have a printed representation of their own (6.2): everything
+# else prints as `#type representation-as-if-it-were-its-primtype`.  Keyed by
+# TYPE name, valued by TYPEPRIM, because which representation is used is a
+# question about the object's TYPE and not about the Python class carrying it
+# -- the same rule EVAL follows (2.2).  A LOSE UVECTOR CHUTYPEd to FORM and
+# then to LIST is a LIST and prints `()`, though the elements are still Form
+# objects; it printed `#LIST <>` until 2026-09-10, so the same value printed
+# two different ways depending on how it had been made.
+_SYNTAX_TYPES = {
+    "LIST": "LIST",
+    "FORM": "LIST",
+    "SEGMENT": "LIST",
+    "VECTOR": "VECTOR",
+    "UVECTOR": "UVECTOR",
+    "STRING": "STRING",
+    "BYTES": "BYTES",
+}
+
+
 def _natural_type(obj: T.Object) -> str:
+    """The TYPE whose printed representation this object gets.
+
+    Normally the Python class's own -- but an object CHTYPEd (or CHUTYPEd)
+    to another TYPE that has its OWN syntax over the same PRIMTYPE prints in
+    that syntax, with no `#type` prefix.
+    """
     # A non-Object (a Python None that leaked into an error's banner
     # arguments) must not raise here: the exception escapes the interactive
     # listener and ends the session.  MDL cannot print such a thing at all,
     # so name it and move on.
-    return getattr(type(obj), "type_name", "LOSE")
+    cls = getattr(type(obj), "type_name", "LOSE")
+    name = getattr(obj, "type_name", cls)
+    if name != cls and _SYNTAX_TYPES.get(name) == _SYNTAX_TYPES.get(cls) is not None:
+        return name
+    return cls
+
+
+def _repr_type(worn: str, obj: T.Object) -> str:
+    """The syntax a `#TYPE ...` body is printed in: the PRIMTYPE of ``worn``
+    when that is a TYPE with its own representation, else the object's own
+    natural TYPE (which is all an unknown NEWTYPE can offer)."""
+    from .subrs.spec_subrs import _BUILTIN_PRIMTYPE  # lazy: avoid an import cycle
+
+    pt = _BUILTIN_PRIMTYPE.get(worn)
+    if pt is None and _PRINT_INTERP is not None:
+        # a NEWTYPE: only the interpreter knows what it was built on
+        nt = getattr(_PRINT_INTERP, "newtypes", None)
+        if nt is not None:
+            pt = nt.get(worn)
+            pt = _BUILTIN_PRIMTYPE.get(pt, pt)
+    if pt in _SYNTAX_TYPES:
+        return pt
+    return _natural_type(obj)
 
 
 # Current output radix for FIX printing (manual 2.6.1 / UNPARSE/FLATSIZE radix
@@ -490,6 +537,17 @@ def _emit_natural(obj: T.Object, princ: bool, depth: int) -> str | None:
 
     if isinstance(obj, (T.Subr, T.Fsubr)):
         return f"#{obj.type_name} {obj.name}"
+    # the three PRIMTYPE LIST types share a Python class hierarchy but not a
+    # syntax, so dispatch on the TYPE the object is wearing (see _natural_type)
+    if isinstance(obj, (T.Form, T.Segment, T.List)):
+        worn = _natural_type(obj)
+        if worn == "LIST":
+            return "(" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + ")"
+        if worn == "SEGMENT":
+            pre = _shorthand(obj)
+            if pre is not None:
+                return "!" + pre + _emit(obj.items[1], princ, depth + 1)
+            return "!<" + " ".join(_emit(x, princ, depth + 1) for x in obj.items) + "!>"
     if isinstance(obj, T.Form):
         pre = _shorthand(obj)
         if pre is not None:
@@ -583,7 +641,13 @@ def _emit1(obj: T.Object, princ: bool, depth: int = 0) -> str:
     # which prints as a bare [...] (appendix 3's B flag; the 55: [42])
     if obj.type_name != _natural_type(obj) and obj.type_name != "TUPLE":
         saved = obj.type_name
-        obj.type_name = _natural_type(obj)
+        # 6.2: what follows the `#TYPE` is the object as its PRIMTYPE -- which
+        # is a property of the TYPE, not of the Python class carrying it.  An
+        # "ARGS" LIST is a REST of the applying FORM, so it is a Form object
+        # wearing TYPE LIST; CHTYPEd to FUNCTION (9.5's FUNCT1) it printed
+        # `#FUNCTION <...>` until 2026-09-10, because the brackets came from
+        # the class.  FUNCTION's PRIMTYPE is LIST, so they must be `(...)`.
+        obj.type_name = _repr_type(saved, obj)
         try:
             return "#" + saved + " " + _emit(obj, princ, depth + 1)
         finally:

@@ -1,3 +1,59 @@
+<div align="center">
+
+<br>
+
+# The MDL Programming Language
+
+<br>
+<br>
+
+### S. W. Galley
+### Greg Pfister
+
+<br>
+
+May 1979
+
+<br>
+<br>
+
+*Describing MDL release 55 (ITS version)*<br>
+*and release 105 (Tenex and Tops-20 versions)*
+
+<br>
+<br>
+<br>
+<br>
+
+**Laboratory for Computer Science**<br>
+**Massachusetts Institute of Technology**<br>
+Cambridge, Massachusetts 02139
+
+<br>
+<br>
+
+This work was supported by the Advanced Research Projects Agency<br>
+of the Department of Defense and was monitored by the<br>
+Office of Naval Research under contract N00014-75-C-0661.
+
+<br>
+
+Approved for public release; distribution unlimited.
+
+</div>
+
+---
+
+> **Note on this page.**  The transcription in this directory begins at the
+> abstract; the original's title page was not carried over, so this page is a
+> reconstruction rather than a facsimile.  The title, authors, date, the releases
+> described, and the sponsor and distribution statements are all taken from the
+> abstract, acknowledgements and copyright notes that follow or from
+> [`index.md`](index.md).  The laboratory's address is the one printed on the
+> companion volume, [*The MDL Programming
+> Environment*](../mdl-environment/00-front-matter.md).  No report number is
+> given because the transcription does not record one.
+
 # Abstract
 
 The MDL programming language began existence in late 1970 (under the 

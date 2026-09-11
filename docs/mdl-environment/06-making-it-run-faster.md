@@ -441,3 +441,36 @@ definitions, a common practice in large subsystems.
 
 If the TEMPLATE TYPEs are defined in a file which will be edited frequently, a different set of routines is
 used after creating the TEMPLATE TYPEs.
+
+    <DUMP-TEMPLATES descriptions:string>
+
+places the TEMPLATE descriptions (*not* the RSUBRs) in the specified descriptions file. It does so for all
+TEMPLATE TYPEs currently defined.
+
+    <DUMP-RSUBRS rsubrs:string template-type:atom ... >
+
+will perform the same service for the TEMPLATE-generating RSUBRs of the TYPEs given as the second and
+later arguments to DUMP-RSUBRS.
+
+There will now be two files, one containing the TEMPLATE descriptions and the other the RSUBRs. These
+may now be used to create the TEMPLATE TYPEs without USEing "TEMPLATE". To do so:
+
+    <USE "TEMHLP">
+
+This defines the RSUBRs needed to take the TEMPLATE descriptions and make them useful to MDL.
+
+    <FLOAD descriptions:string>
+
+the file of descriptions (the file created with DUMP-TEMPLATES): this *must* be loaded before the RSUBRs
+file. Then load the RSUBRs file (the file created by DUMP-RSUBRS):
+
+    <FLOAD rsubrs:string>
+
+For maximum convenience, it may be necessary to put a FORM in files that create TEMPLATEs: if the
+TEMPLATE files described here exist, FLOAD them; otherwise, <USE "TEMPLATE"> and create the
+TEMPLATEs from scratch. It is of course possible to manually merge the two TEMPLATE definition files
+(preferably by using GROUP-LOAD and GROUP-DUMP), so long as the TEMPLATE descriptions precede the
+TEMPLATE RSUBRs.
+
+TEMPLATE RSUBRs are created with GLUE bits, so it is possible to glue them into groups and to purify
+them.

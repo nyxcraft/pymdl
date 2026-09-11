@@ -7,6 +7,14 @@ by S.W. Galley and Greg Pfister (MIT LCS, 1979) — converted to Markdown.
 - 24 chapters + 9 appendices (`00-front-matter.md` … `appendix-9-*.md`); start
   at [`index.md`](index.md).
 
+**One local addition.**  `00-front-matter.md` opens with a title page that is
+*not* part of the upstream transcription, which begins at the abstract.  It is a
+reconstruction, marked as such in a note on the page itself, assembled only from
+bibliographic facts the transcription already carries: title, authors,
+institution, date, the releases described, and the sponsor and distribution
+statements.  Nothing else in this directory has been changed; on a re-vendor,
+re-apply that block and drop nothing else.
+
 We use it as the spec to check pymdl's fidelity against. Most useful files:
 
 | File | For |

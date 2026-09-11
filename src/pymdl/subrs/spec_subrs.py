@@ -1229,7 +1229,9 @@ def s_at(interp, args):
     if not isinstance(struc, (T._Seq, T.String)):
         raise MDLError("AT needs a structure", struc)
     if not (1 <= n <= struc.length()):
-        raise MDLError(f"AT index {n} out of range", struc)
+        # 12.1.3: out of range is the era's OUT-OF-BOUNDS, the same banner
+        # NTH gives -- both live in mudsys/primit, which implements both
+        raise MDLError("OUT-OF-BOUNDS", struc)
     loctype = _AT_LOCTYPE.get(struc.primtype, "LOCV")
     if getattr(struc, "type_name", None) == "TUPLE":
         loctype = "LOCA"  # 12.1.1: a TUPLE's is a LOCA (the 55)

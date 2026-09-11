@@ -74,6 +74,7 @@ mprog/dow.mud	pymdl STAND-IN		78a4ee102ca7	no era source: the file's own header 
 mprog/itime.mud	9006255/mprog2/itime.udl037, part VERBATIM		f11fe25aba20	LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one <TITLE ITIME> assembly block is rewritten in MDL
 mprog/lsrtns.mud	pymdl STAND-IN		15dfa2a0d75a	no era source: the file's own header says what it stands in for
 mprog/now.mud	9006255/mprog/now.ujfh09	Mar 15  1979	86d76f561d56	the era source VERBATIM, with a pymdl provenance banner ahead of it
+mprog/squoze.mud	9006231/mprog/squoze.undr04	Jun 18  1975	829693bf5a55	EXTRACT: this text lives inside that file; MODIFIED HERE, not byte-equal (99.4% of that file)
 mprog/timfcn.mud	9006255/mprog/timfcn.umss44	Jul 21  1982	53f4ed390066	
 mudbug/clean.mud	9006255/mprog1/clean.umsb06	May 20  1977	0e34144a2f31	
 mudbug/coding.mud	9006231/mprog/assem.undr88	Jan 30  1979	1d1ce3e2b498	

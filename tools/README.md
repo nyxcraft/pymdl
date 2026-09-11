@@ -19,7 +19,6 @@ apsim drivers became one (`era_session.py`).
 | `mdl_manifest.py` | derives `src/pymdl/mdl/MANIFEST.tsv`, provenance for every vendored MDL file, by content-matching against the archive; `--check` for CI | the archive |
 | `vendor_era_data.py` | builds or `--verify`s `tests/data/era`, the era artifacts the suite loads | the archive, for `--verify` |
 | `import_compiler_source.py` | the importer that brought the compiler's MDL into `src/pymdl/mdl/compil` (run once; kept as the record of how) | the archive |
-| `clean_mdl_environment.py` | regenerates the scanned MDL Programming Environment manual's markdown from its OCR layer | nothing |
 
 ## The era compiler (MIT's, running interpreted here)
 
@@ -46,6 +45,13 @@ apsim drivers became one (`era_session.py`).
 | `apsim_difftest.py`, `kl10_difftest.py` | pymdl's PDP-10 instruction semantics against apsim's, one instruction at a time, and its floating point against a pdp10-kl build | apsim; a pdp10-kl build |
 | `callscan.py` (+ `corpus-binary-sweep.tsv`) | every ITS `.CALL` the corpus binaries make, read statically, by frequency -- what `tests/test_its_call.py` asserts is bridged.  The tsv is the 1619-binary sweep deduplicated to 749 | the whole archive |
 | `era_root_subrs.tsv` | which of pymdl's 351 ROOT SUBRs the MDL 55 compiler image has UNASSIGNED (73), measured 2026-09-09; `era_selfhost` withholds accordingly | -- |
+
+## The book (`docs/pymdl/`)
+
+| tool | what it does | needs |
+|---|---|---|
+| `book_gen.py` | generates the book's Appendices A, B, C -- the SUBR catalogue (with the manual's Appendix 2 entries reproduced beside pymdl's), the TYPEs with their era codes, the error names -- from the registry of a fresh interpreter; `--check` for CI | nothing |
+| `book_harvest.py` | gathers every measured discovery in the tree (the "MDL 55, measured" comments, test and tool docstrings, `compil/CHANGES.md`, commit messages) into `docs/pymdl/harvest.md`, keyword-tagged with the chapter it belongs to; a working file for the writing | nothing |
 
 ## Performance and refactoring aids
 

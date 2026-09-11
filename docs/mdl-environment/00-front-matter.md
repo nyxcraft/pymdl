@@ -1,13 +1,41 @@
+<div align="center">
+
+<br>
+
 # The MDL Programming Environment
 
-P. David Lebling
+<br>
+<br>
 
-MIT Laboratory for Computer Science
+### P. David Lebling
 
-May 1980
+<br>
 
-> Cleaned from the OCR text layer of `MDL_Programming_Environment.pdf`.
-> The scanned PDF remains the authority for unclear readings.
+May, 1980
+
+<br>
+<br>
+<br>
+<br>
+
+**Laboratory for Computer Science**<br>
+**Massachusetts Institute of Technology**<br>
+Cambridge, Massachusetts 02139
+
+</div>
+
+---
+
+> **Note on this page.**  This is the document's own title page: page 1 of
+> `MDL_Programming_Environment.pdf` carries exactly these lines and nothing
+> else.  It is laid out to match the companion volume, [*The MDL Programming
+> Language*](../mdl/00-front-matter.md), whose title page had to be
+> reconstructed; this one did not.  The blocks that page carries and this one
+> does not -- the releases described, the sponsor and the distribution statement
+> -- have no counterpart here, because this document states none.
+>
+> The chapters that follow are cleaned from the OCR text layer of that PDF.  The
+> scanned PDF remains the authority for unclear readings.
 
 ## Contents
 

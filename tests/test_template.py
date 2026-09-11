@@ -190,7 +190,9 @@ def test_every_pymac_package_in_the_system_library_loads():
     from pymdl import pymaclib
 
     names = sorted(pymaclib.catalog(pymdl.new_interpreter()))
-    assert len(names) >= 8  # LUP is the era's MDL since 2026-09-10, not a pymac
+    # LUP and SQUOZE are the era's MDL since 2026-09-10 (libmud/nlup.72,
+    # mprog/squoze.undr04), not pymacs
+    assert len(names) >= 7
     for name in names:
         ip = pymdl.new_interpreter()
         if name == "TEMPLATE":

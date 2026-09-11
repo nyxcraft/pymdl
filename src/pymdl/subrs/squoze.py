@@ -102,11 +102,33 @@ def s_rgloc_chtype(interp, args):
 
 @subr("MUDOBJ")
 def s_mudobj(interp, args):
-    """<MUDOBJ address> -- the MDL object at that interpreter-core address, or
-    #FALSE (UNASSM uses it to render operands that point at interpreter
-    objects).  pymdl has no PDP-10 core, so no address holds an object; UNASSM
-    then falls back to printing the operand numerically."""
-    return T.False_()
+    """<MUDOBJ address> -- the SQUOZE name word of the interpreter symbol at
+    that address, as a FIX, or #FALSE when no symbol is there.
+
+    That is what the era's MUDOBJ was: muddle/mudhck.ubtb01 declares it
+    ("VALUE" <OR FALSE FIX> <PRIMTYPE WORD>) and its body is ATOSQ's own
+    internal entry, address in, squoze word out (7005458, 9006231, 9006255
+    all carry the same text).  UNASSM's GET-SUBR CHTYPEs the answer to
+    MUDREF and prints it, which is how `JRST 703120` comes out as
+    `<JRST FINIS>`.  Served from the release symbol table SQUOTA answers
+    from, read the other way.  It answered #FALSE for everything until
+    2026-09-10, on the reasoning that pymdl has no core for an address to
+    point into -- but the symbol table is not core, and the unassembler
+    printed every interpreter reference as a bare octal number."""
+    from .nlibdb import _squoze_table
+
+    key = args[0] if args else None
+    if key is None or not (isinstance(key, T.Fix) or getattr(key, "primtype", None) == "WORD"):
+        return T.False_()
+    addr = getattr(key, "value", 0) & ((1 << 18) - 1)
+    rev = interp.__dict__.get("_squoze_by_address")
+    if rev is None:
+        rev = {}
+        for w, a in _squoze_table(interp).items():
+            rev.setdefault(a, w)
+        interp.__dict__["_squoze_by_address"] = rev
+    w = rev.get(addr)
+    return T.Fix(w) if w is not None else T.False_()
 
 
 # MDL NAME -> the era's ASSEMBLY LABEL, where the two differ.  Harvested from
@@ -290,20 +312,55 @@ def s_hack_name(interp, args):
     return T.Atom(nm)
 
 
+@subr("GET-MUDDLE-SUBR")
+def s_get_muddle_subr(interp, args):
+    """<GET-MUDDLE-SUBR address> -- the ATOM naming the interpreter SUBR whose
+    entry is at that address.
+
+    The era's (muddle/mudhck.ubtb01, beside MUDOBJ) is three instructions:
+    MOVE B,@-1(A) -- the word before a SUBR's entry points at its name atom
+    -- typed ATOM.  UNASSM's GET-SUBR calls it for an MCALL's target, so a
+    compiled <MCALL 2 PRINTSTRING> lists by name.  pymdl has no core word
+    before the entry, but it has the same two facts the word encoded: the
+    release symbol table names the address (MUDOBJ), and the MCALL bridge
+    knows which built-in each assembly label is (PSTRNG is PRINTSTRING,
+    MRETUR is RETURN).  When no built-in answers to the label, the label
+    itself is the atom, which is what a listing wants to see."""
+    from ..pdp10 import _resolve_mcall
+
+    sq = s_mudobj(interp, args)
+    if not isinstance(sq, T.Fix):
+        return T.False_()
+    v = sq.value & ((1 << 32) - 1)
+    out = []
+    while v:
+        v, d = divmod(v, 40)
+        out.append(_SQUOZE_CHARS[d])
+    label = "".join(reversed(out)).strip()
+    name = _resolve_mcall(interp, label) or label
+    return T.Atom(name)
+
+
 @subr("MUDREF-PRINTER")
 def s_mudref_printer(interp, args):
-    """The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD):
-    print a MUDREF word as its interpreter-symbol name when it matches a
-    SQUOTA stand-in address, else as the octal word."""
+    """The MUDREF PRINTTYPE (UNASSM's OUTPUT-MUDREF, lost to an era FLOAD).
+
+    A MUDREF's word is a SQUOZE name (coding.mud: <CHTYPE <SQUOZE <SPNAME
+    .ITM>> MUDREF>; MUDOBJ answers one for an address), and the era's
+    printer -- muddle/mudhck.ubtb01, <TITLE OUTPUT-MUDREF> -- writes `|`, the
+    name decoded radix 50 (the SPT1 loop: IDIVI D,50, digits then letters),
+    and a space.  So `<JRST |FINIS >`, which the `|` reader (MUDREFIN) reads
+    straight back.  This printed the octal word until 2026-09-10, because it
+    compared the word against a name->address table nothing ever filled."""
     from .io import _emit
 
     w = args[0] if args else T.Fix(0)
-    v = getattr(w, "value", 0)
-    for name, addr in interp.__dict__.get("_squota_tab", {}).items():
-        if addr == v:
-            _emit(interp, name)
-            return w
-    _emit(interp, "*%o*" % (v & ((1 << 36) - 1)))
+    v = getattr(w, "value", 0) & ((1 << 32) - 1)
+    out = []
+    while v:
+        v, d = divmod(v, 40)
+        out.append(_SQUOZE_CHARS[d])
+    _emit(interp, "|" + "".join(reversed(out)).strip() + " ")
     return w
 
 

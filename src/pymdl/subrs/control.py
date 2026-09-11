@@ -51,6 +51,12 @@ def f_quote(interp, forms):
 
 @fsubr("COND")
 def f_cond(interp, forms):
+    # 8.3: "If it can't find a non-FALSE, it returns the last FALSE it saw."
+    # The LAST one, not a fresh empty one -- a FALSE carries its reasons (8.1),
+    # and 11.3's COUNT-CHAR is written to hand OPEN's #FALSE (reason file
+    # status) straight back to its caller.  This returned T.False_() until
+    # 2026-09-10, which silently threw every reason away.
+    last = None
     rec = None
     if interp.__dict__.get("_resumable"):
         from .. import resume as _R
@@ -66,14 +72,16 @@ def f_cond(interp, forms):
             if rec is not None:
                 rec[2], rec[3] = _ci, -1
             test = _ev.evaluate(interp, ci[0])
-            if not T.is_false(test):
+            if T.is_false(test):
+                last = test
+            else:
                 result = test
                 for _fi, b in enumerate(ci[1:]):
                     if rec is not None:
                         rec[3] = _fi + 1
                     result = _ev.evaluate(interp, b)
                 return result
-        return T.False_()
+        return last if last is not None else T.False_()
     finally:
         if rec is not None:
             _R.pop(interp, rec)
@@ -88,7 +96,9 @@ def resume_cond(interp, rec, inner):
     if fi == -1:  # pending was the clause TEST
         if T.is_false(val):
             rest = list(clauses[ci + 1 :])
-            return f_cond(interp, rest) if rest else T.False_()
+            # with no clauses left, `val` IS the last FALSE seen (8.3); with
+            # clauses left, f_cond returns the last of THOSE, which is later
+            return f_cond(interp, rest) if rest else val
         result = val
         for b in clause.items[1:]:
             result = _ev.evaluate(interp, b)
@@ -636,6 +646,18 @@ def _env_arg(interp, args, i, who):
         raise e
 
 
+def _cur_binding_id(interp, name):
+    """The id of NAME's innermost binding, the same identity PUT-DECL keys a
+    per-binding DECL by (subrs/oblist._binding_id).  None when the atom has no
+    local binding or its cell was never given an id."""
+    stk = interp.lvals.get(name) or []
+    if not stk:
+        return None
+    ids = interp.lval_ids.get(name) or []
+    idx = len(stk) - 1
+    return ids[idx] if 0 <= idx < len(ids) else None
+
+
 @subr("SET")
 def s_set(interp, args):
     a = _atom_arg(args[0], "SET", "FIRST-ARG-WRONG-TYPE")
@@ -650,12 +672,25 @@ def s_set(interp, args):
         # a callee that binds its own same-named local must not inherit a caller's
         # decl for it (ch9/14; the decl named the caller's binding, not this one).
         stack = getattr(interp, "_decl_stack", None)
-        if stack:
-            frame = stack[-1]
-            if a.name in frame and not matches(interp, val, frame[a.name]):
-                from ..decl import type_mismatch
+        pat = None
+        if stack and a.name in stack[-1]:
+            pat = stack[-1][a.name]
+        else:
+            # 14.7.1: "the DECL of an ATOM is checked each time it is SET".
+            # A DECL put on THIS BINDING by PUT-DECL counts, and at top level
+            # there is no decl frame to hold it -- GET-DECL already answered
+            # from _binding_decls there, but SET did not consult it, so
+            # <PUT-DECL <LLOC Y> FIX> then <SET Y "s"> went through (fixed
+            # 2026-09-10).  Global PUT-DECLs were already checked by SETG.
+            put = getattr(interp, "_binding_decls", None)
+            if put:
+                bid = _cur_binding_id(interp, a.name)
+                if bid is not None and bid in put:
+                    pat = put[bid]
+        if pat is not None and not matches(interp, val, pat):
+            from ..decl import type_mismatch
 
-                raise type_mismatch(a, frame[a.name], val, "SET")
+            raise type_mismatch(a, pat, val, "SET")
     if getattr(interp, "_wmon_lval", False):  # ch21.8.9 WRITE monitor on an LVAL
         from .interrupts import monitor_setlval
 

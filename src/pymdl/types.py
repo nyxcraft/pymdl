@@ -936,14 +936,14 @@ class Locative(Object):
         if self.kind == "asoc":  # locative to an ASOC's value
             return self.container.value
         if self._frame is not None and getattr(self._frame, "dead", False):
-            raise MDLError("locative points to an unbound LVAL")  # frame returned
+            raise MDLError("ILLEGAL-LOCATIVE")  # frame returned
         if self.kind == "dict":
             if self.key not in self.container:
-                raise MDLError("locative points to a vanished GVAL")
+                raise MDLError("ILLEGAL-LOCATIVE")
             return self.container[self.key]
         if self.kind == "list":
             if not (0 <= self.key < len(self.container)):
-                raise MDLError("locative points to an unbound LVAL")
+                raise MDLError("ILLEGAL-LOCATIVE")
             return self.container[self.key]
         return self.container.nth(self.key)  # struct
 
@@ -954,12 +954,12 @@ class Locative(Object):
             self.container.value = val
             return val
         if self._frame is not None and getattr(self._frame, "dead", False):
-            raise MDLError("locative points to an unbound LVAL")  # frame returned
+            raise MDLError("ILLEGAL-LOCATIVE")  # frame returned
         if self.kind == "dict":
             self.container[self.key] = val
         elif self.kind == "list":
             if not (0 <= self.key < len(self.container)):
-                raise MDLError("locative points to an unbound LVAL")
+                raise MDLError("ILLEGAL-LOCATIVE")
             self.container[self.key] = val
         else:
             self.container.set(self.key, val)  # struct

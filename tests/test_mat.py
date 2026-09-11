@@ -228,3 +228,27 @@ def test_loading_the_extension_twice_does_not_recurse(tmp_path):
     pymdl.evaluate_str('<USE "MATXGP">', ip)
     assert pymdl.unparse(pymdl.evaluate_str('<MAT "test.mud/X">', ip)) == '"DONE"'
     assert (tmp_path / "foo.xgp").exists()
+
+
+def test_use_reaches_the_loose_programs(tmp_path):
+    """ch8.2/8.3: MAT and INQUIRE are packages a user USEs.
+
+    They live at the root of the vendored MDL tree rather than in mudbug/ or
+    mprog/ -- MAT came off 5609/mdllib and INQUIRE off 9006255/mprog2, and
+    neither is a debugging tool or one of pymdl's own library packages -- so
+    the package search never reached them and <USE "MAT"> answered
+    PACKAGE MAT NOT-FOUND (found writing the book's chapter 32, 2026-09-10).
+    Loading MAT by an explicit path, as the tests above do, always worked.
+    """
+    import io
+
+    ip = pymdl.new_interpreter()
+    ip.out = io.StringIO()
+    ip._file_root = str(tmp_path)
+    assert pymdl.unparse(pymdl.evaluate_str('<USE "MAT">', ip)) == "USE"
+    assert pymdl.unparse(pymdl.evaluate_str("<TYPE ,MAT>", ip)) == "FUNCTION"
+
+    jp = pymdl.new_interpreter()
+    jp.out = io.StringIO()
+    assert pymdl.unparse(pymdl.evaluate_str('<USE "INQUIRE">', jp)) == "USE"
+    assert pymdl.unparse(pymdl.evaluate_str("<TYPE ,INQUIRE>", jp)) == "FUNCTION"

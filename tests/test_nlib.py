@@ -560,7 +560,11 @@ def test_newlf_dbmain_over_a_pure_mapping_library(tmp_path):
     r, out = ev('<FIND-FILE "SAV;3CACS SAV55">')
     assert "3CACS\tSAV55\t" in out  # length and block too
     r, out = ev('<FIND-FILE "SAV;NOSUCH SAV55">')
-    assert r == "#FALSE ()"
+    # newlf.mud's own last COND clause is `(#FALSE ("File not found"))`, and
+    # manual 8.3 says COND returns the LAST FALSE IT SAW -- reasons and all.
+    # This asserted a bare #FALSE () until 2026-09-10, which was pymdl's COND
+    # discarding the reason MIT deliberately wrote there.
+    assert r == '#FALSE ("File not found")'
     # SPEC-FIND sees every 'file' whose name carries the substring, and the
     # compiler's blocks come in leading-digit families exactly as EDIT did
     r, out = ev('<SPEC-FIND "ITIME">')
@@ -806,7 +810,7 @@ def test_shipped_system_library_serves_bare_checkout():
     assert mp.gvals.get(("DB-OPEN", "LIB")) is not None
     assert em("<APPLICABLE? ,FILE-COMPILE>") == "T"
     hits = _era_entry_find(pymdl.new_interpreter(), "FILE-COMPILE")
-    assert hits == [("COMPILE", "MDLLIB;COMPILE PYM")]
+    assert hits == [("COMPILE", "DSK:MDLLIB;COMPILE PYM")]
 
     # the manifest miss-probe answers unknown names without new db work
     # (the era reader itself is already resident: the 55 boot's nl cascade

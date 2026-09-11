@@ -257,7 +257,15 @@ _POST_SETUP = {
     ),
     # SQUOTA was an interpreter SUBR (squoze -> symbol address);
     # ours serves MUDSAV;SQUOZE TAB55 when reachable
-    "CODING": ("<SETG SQUOTA!-IC ,ISQUOTA>",),
+    # MESSAGE-CHANNEL: the vendored assem.undr88 initialises it to the STRING
+    # "TTY:", which ASSEMBLE's own DECL (<OR CHANNEL FALSE>) refuses when the
+    # assembler runs interpreted -- the era ran it compiled, unchecked, and
+    # its FILE-ASSEMBLE converts a "TTY:" passed as an ARGUMENT to ,OUTCHAN
+    # ("CRETIN TOPS-20 MUDDLE").  The era's own documentation of the package
+    # (7005458/mudman/assem.info, line 26) says what the default IS:
+    # "Initially MESSAGE-CHANNEL!-CODING is what .OUTCHAN was when loaded."
+    # So make it that.
+    "CODING": ("<SETG SQUOTA!-IC ,ISQUOTA>", "<SET MESSAGE-CHANNEL!-CODING ,OUTCHAN>"),
     # the ch6 tools FLOAD hand-crafted helper RSUBRs (MUDDLE;RAND,
     # MUDDLE;ROTATE, MUDDLE;RGLOCS, CLR;NBYTER, BTB;LOC): the
     # vendored era NBINs load and RUN on the in-process PDP-10,
