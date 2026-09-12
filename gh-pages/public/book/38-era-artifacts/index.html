@@ -6,7 +6,7 @@
   <title>38. Era artifacts | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,12 +63,14 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
@@ -79,6 +83,7 @@
 <li><a class="section-nav__link section-nav__link--l2" href="#384-provenance">38.4 Provenance</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#385-what-is-not-here-and-why">38.5 What is not here, and why</a></li>
 </ul></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -86,6 +91,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -98,13 +106,6 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: <code>src/pymdl/mdl/MANIFEST.tsv</code> and <code>tools/mdl_manifest.py</code>,
-<code>tests/data/era/MANIFEST.tsv</code> and <code>tools/vendor_era_data.py</code>,
-<code>src/pymdl/mdlsave.py</code>, <code>src/pymdl/gcdump.py</code>, <code>src/pymdl/its36.py</code>,
-<code>src/pymdl/subrs/nlibdb.py</code>, <code>tools/era_tape_code.py</code>,
-<code>tools/era_tape_diff.py</code>, <code>tools/era_source_audit.py</code>,
-<code>tools/era_source_outliers.py</code>, <code>tools/era_source_ab.py</code>;
-<code>tests/test_mdlsave.py</code>, <code>tests/test_era_binaries.py</code>, <code>tests/test_its36_decode.py</code>.</em></p>
 <p>Everything in this book that is the era's rather than pymdl's came off a
 tape.  This chapter is about the tapes: what the archive is, what pymdl took
 from it and where that lives, the formats those files are in and how they
@@ -355,6 +356,7 @@ measurement needs it, through <code>PYMDL_ERA_CORPUS</code>, read-only.</li>
 </ul>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../37-asking-the-era/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">37. Asking the era</span></a><a class="pager__link pager__link--next" href="../appendix-a-subrs/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Appendix A. The SUBRs and FSUBRs</span></a></nav>
       </article>
     </main>
 

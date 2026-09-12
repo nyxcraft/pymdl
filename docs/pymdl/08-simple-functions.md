@@ -1,10 +1,5 @@
 # 8. Simple functions
 
-*Source: The MDL Programming Language, chapter 5, reproduced;
-`src/pymdl/types.py` (the `FUNCTION` layout), `src/pymdl/eval.py` (binding
-and application), `src/pymdl/subrs/control.py` (`DEFINE`, `FUNCTION`);
-`tests/test_manual_examples.py`, `tests/test_control_bindings.py`.*
-
 ## 5.1. General
 
 The MDL equivalent of a "program" (uncompiled) is an object of `TYPE`

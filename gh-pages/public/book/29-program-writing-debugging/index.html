@@ -6,7 +6,7 @@
   <title>29. Program writing and debugging aids | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,61 +63,35 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">29. Program writing and debugging aids</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#chapter-3-program-writing-and-debugging-aids">Chapter 3. Program Writing and Debugging Aids</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#31-pretty-printing">3.1. Pretty-Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#311-pprint-control-switches">3.1.1. PPRINT Control Switches</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#312-lower-level-pretty-printing">3.1.2. Lower-level Pretty Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#313-ampersand-printing">3.1.3. Ampersand Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#314-examining-the-stack">3.1.4. Examining the Stack</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#32-the-mdl-editor">3.2. The MDL Editor</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#321-the-edit-listen-loop">3.2.1. The Edit &#x27;LISTEN Loop&#x27;</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#322-edit-commands">3.2.2. Edit Commands</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#323-examples">3.2.3. Examples</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#324-edit-command-summary">3.2.4. Edit Command Summary</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#33-debugging-and-the-interpreter">3.3. Debugging and the Interpreter</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#34-loading-and-dumping">3.4. Loading and Dumping</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#35-the-one-step-debugger">3.5. The One-step Debugger</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#351-mdl-debugger-command-summary">3.5.1. MDL Debugger Command Summary</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#352-mdl-debugger-special-features">3.5.2. MDL Debugger Special Features</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#36-execution-tracing">3.6. Execution Tracing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#361-using-trace">3.6.1. Using TRACE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#362-understanding-trace">3.6.2. Understanding TRACE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#37-monitors">3.7. Monitors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#371-monitor-internals">3.7.1. Monitor Internals</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#372-creating-monitors">3.7.2. Creating MONITORs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#373-monitor-events">3.7.3. Monitor Events</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#374-killing-monitors">3.7.4. Killing Monitors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#375-other-monitor-routines">3.7.5. Other Monitor Routines</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#376-what-you-cant-do-with-monitors">3.7.6. What You Can&#x27;t Do with Monitors</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#38-findatom">3.8. FINDATOM</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#39-pinfo">3.9. &quot;PINFO&quot;</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#310-debugging-in-a-run-time-environment">3.10. Debugging in a Run-time Environment</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3101-dfl">3.10.1. DFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3102-rdfl">3.10.2. RDFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3103-un-dfl">3.10.3. UN-DFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3104-unlink">3.10.4. UNLINK</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#311-critic">3.11. CRITIC</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3111-global-problems-with-the-group">3.11.1. Global Problems with the Group</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3112-parameter-list-problems">3.11.2. Parameter List Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3113-unused-atoms">3.11.3. Unused ATOMs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3114-function-calling-errors">3.11.4. Function Calling Errors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3115-specialunspecial-problems">3.11.5. SPECIAL/UNSPECIAL Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3116-decling-problems">3.11.6. DECLing Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3117-miscellaneous">3.11.7. Miscellaneous</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#312-program-environments">3.12. Program Environments</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -123,6 +99,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -135,24 +114,50 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: The MDL Programming Environment, chapter 3, reproduced (the scan's
-text layer restored against the page images where the transcription had
-failed, chiefly in the <code>EDIT</code> transcripts and the command summary);
-<code>src/pymdl/mdl/mudbug/</code> (the tools themselves: <code>pprint.mud</code>, <code>edit.mud</code>,
-<code>debugr.mud</code>, <code>trace.mud</code>, <code>monitr.mud</code>, <code>findatom.mud</code>, <code>pinfo.mud</code>,
-<code>dfl.mud</code>, <code>unlink.mud</code>, <code>critic.mud</code>, <code>grload.mud</code>, <code>env.mud</code>, <code>frmsp.mud</code>,
-<code>frand.mud</code>, <code>cursor.mud</code>, <code>emonit.mud</code>, <code>mend.mud</code>), <code>src/pymdl/mudbug.py</code>
-(how they are loaded), <code>tests/test_mudbug.py</code>, <code>tests/test_rdb.py</code>.</em></p>
-<p>Every tool in this chapter is MIT's own MDL, from the 1981 and 1983 tapes,
-running interpreted on pymdl: <code>&lt;USE &quot;TRACE&quot;&gt;</code> loads <code>trace.mud</code> as it loaded
-<code>MUDBUG;TRACE</code> on ITS.  Two of them, <code>PP</code> and <code>EDIT</code>, are loaded at boot,
-because the MDL 55 a user sat down at was a saved environment with both
-already in it (chapter 27).  Where a tool's behaviour here is the manual's,
-the manual's text stands; where a tool was written to be compiled and does
-something else interpreted, or where pymdl had to supply a piece of the
-machine underneath it, a box says so.  The examples in this chapter that run
-work on a group the book ships, <code>fact.mud</code>: a global <code>LIMIT</code>, a <code>FACT</code> and a
-<code>FACTS</code> that builds a <code>LIST</code> of factorials.</p>
+<p>MDL programs are data structures that can be inspected and changed while
+an interpreter is running. The tools in this chapter use that property to
+print definitions, edit them, trace calls, inspect the stack, and save work.
+<code>PP</code> and <code>EDIT</code> are already loaded in a fresh pymdl. Other tools can be
+loaded as needed; for example, <code>&lt;USE &quot;TRACE&quot;&gt;</code> loads the tracing package.</p>
+<p>Choose a starting point according to the task:</p>
+<table>
+<thead>
+<tr>
+<th>task</th>
+<th>start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read a definition or inspect a suspended call</td>
+<td><a href="#31-pretty-printing">Pretty-printing and stack inspection</a></td>
+</tr>
+<tr>
+<td>Change part of a function interactively</td>
+<td><a href="#32-the-mdl-editor">The MDL editor</a>, then its <a href="#323-examples">worked examples</a></td>
+</tr>
+<tr>
+<td>Load definitions or save an edited group</td>
+<td><a href="#34-loading-and-dumping">Loading and dumping</a></td>
+</tr>
+<tr>
+<td>Follow evaluation one step at a time</td>
+<td><a href="#35-the-one-step-debugger">The one-step debugger</a></td>
+</tr>
+<tr>
+<td>Observe calls or changes to values</td>
+<td><a href="#36-execution-tracing">Tracing</a> and <a href="#37-monitors">monitors</a></td>
+</tr>
+<tr>
+<td>Check a program before running it</td>
+<td><a href="#311-critic">CRITIC</a></td>
+</tr>
+</tbody>
+</table>
+<p>The complete command descriptions follow those workflows. Executable
+examples use the supplied <code>fact.mud</code> group: a global <code>LIMIT</code>, a function
+<code>FACT</code>, and a function <code>FACTS</code> that builds a list of factorials. The source
+is in <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/examples/fact.mud">the example directory</a>.</p>
 <h2 id="chapter-3-program-writing-and-debugging-aids">Chapter 3. Program Writing and Debugging Aids</h2>
 <p>This chapter concentrates on editing and debugging aids for MDL programming.
 The basis for editing and debugging in MDL is twofold: First, MDL is an
@@ -2525,6 +2530,7 @@ marks its scratch load the era's other way, with <code>FILE-COMPILE</code> on
 </blockquote>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../28-package-system/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">28. The package system</span></a><a class="pager__link pager__link--next" href="../30-library-system/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">30. The library system</span></a></nav>
       </article>
     </main>
 

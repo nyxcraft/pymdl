@@ -1,18 +1,14 @@
 # 32. Informational aids
 
-*Source: The MDL Programming Environment, chapter 8, reproduced;
-`src/pymdl/mdl/mat.mud` (MAT, MIT's 1982 source), `src/pymdl/mdl/matxgp.mud`
-(pymdl's extension), `src/pymdl/mdl/inquire.mud` (the MDL side of MUDINQ,
-1976); `tests/test_mat.py`.*
+The environment manual ends with tools for comparing source files,
+producing listings, and querying another MDL session. Their availability
+in pymdl differs. The original assembly-language `MUDCOM` is replaced by a Python
+implementation that uses pymdl's reader. `MAT` runs from its archived 1982 MDL source. The MDL side of
+`MUDINQ`, the `INQUIRE` package, also runs here and exchanges messages over
+pymdl's Unix-socket IPC implementation (chapter 25).
 
-The manual's last chapter is about programs that were not MDL: `MUDCOM`, an
-assembly-language comparer of MDL source files; `MAT`, the listing program;
-`MUDINQ`, the IPC interface.  Two of the three have MDL in them, and pymdl
-carries what survives.  `MAT` is MDL from end to end and runs here from
-its 1982 source, the only revision the archive holds; the MDL half of
-`MUDINQ` -- the `INQUIRE` package that formulates the message and handles
-the acknowledgement -- is here too, though the ITS inter-process device it
-talks over is not.  `MUDCOM` was assembly and is not.
+The historical descriptions follow with notes on the versions and
+facilities available in pymdl.
 
 ## Chapter 8. Informational Aids
 
@@ -97,13 +93,20 @@ Aliases of `MUDCOM`:
    will look for the typical `FUNCTION` names in the files specified in
    `MARC;ZORK FILES`.
 
-> **pymdl's own.**  `MUDCOM` is not here; it was MIDAS, and no source or
-> binary of it is in the archive pymdl draws on.  What it did for COMBAT --
-> tell a compilation which functions changed since the last one -- pymdl's
-> `FILE-COMPILE` does not need, since it compiles the whole file (34.5.2);
-> what `MUDCHK` did, a syntax check faster than a load, `GROUP-LOAD` with the
-> evaluation left out is the nearest thing here (chapter 29); and what
-> `MUDFND` did, `FINDATOM` does over a loaded image rather than over files.
+> **pymdl's own.** The command `PYTHONPATH=src python -m pymdl.mudcom`
+> provides source comparison and checking through pymdl's reader. It is a
+> Python implementation of the interface described here, not the original
+> assembly program. `src/pymdl/mudcom.py` implements comparison, listing,
+> syntax checking, and dependency checking; `tests/test_mudcom.py` checks
+> these operations.
+
+From the repository root, compare two source files or check one without
+loading and evaluating it:
+
+```sh
+PYTHONPATH=src python -m pymdl.mudcom old.mud new.mud
+PYTHONPATH=src python -m pymdl.mudcom /C prog.mud
+```
 
 ## 8.2. The MDL Listing Program MAT
 
@@ -419,13 +422,17 @@ For more details on the operation of the MDL IPC interface, see [3].
 > and `EVAL`s the form, closes the file, and `SEND`s the file name back with
 > a message type the sender's own `IPC` handler recognises, at which point
 > that handler announces `ACKNOWLEDGEMENT FROM` the target and `FILECOPY`s
-> the file to the terminal.  `<USE "INQUIRE">` loads it.  What is not here
-> is the device: `SEND` and the `"IPC"` interrupt exist with the manual's
-> meanings (chapter 23), but there is no second MDL job on the other end of
-> an ITS IPC device, so an `INQUIRE` has no one to reach.  The question it
-> was for -- what is my compilation doing -- has its answer in the same
-> process here: `<STATUS>` (34, 5.1.1) reports on a `FILE-COMPILE` that has
-> run, since a compilation here runs to completion in the caller.
+> the file to the terminal. `<USE "INQUIRE">` loads it. In pymdl, the
+> messages travel over Unix domain sockets between listeners established
+> with `<IPC-ON>` (chapter 25). `tests/test_mudinq.py` checks the inquiry
+> and acknowledgement exchange. pymdl also provides a command-line driver,
+> `PYTHONPATH=src python -m pymdl.mudinq`; `--whom` lists listeners and
+> `--status uname jname` asks a target for its compiler status. Client and
+> target need the same IPC directory and access to the shared file root
+> used for replies (`PYMDL_FILE_ROOT` for the command-line driver).
+> For a compilation in the current
+> session, `<STATUS>` reports the compiler's recorded status (chapter 34,
+> section 5.1.1).
 
 ## References
 

@@ -1,10 +1,5 @@
 # 15. Locatives
 
-*Source: The MDL Programming Language, chapter 12, reproduced;
-`src/pymdl/types.py` (`Locative` and the seven locative `TYPE`s),
-`src/pymdl/subrs/spec_subrs.py` (`LLOC`, `GLOC`, `AT`, `IN`, `SETLOC`);
-`tests/test_locatives.py`.*
-
 There is in MDL a facility for obtaining and working directly with objects
 which roughly correspond to "pointers" in assembly language or "lvals" in BCPL
 or PAL.  In MDL, these are generically known as **locatives** (from "location")

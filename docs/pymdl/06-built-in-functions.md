@@ -1,11 +1,5 @@
 # 6. Built-in functions
 
-*Source: The MDL Programming Language, chapter 3, reproduced;
-`src/pymdl/subrs/` (the built-ins, one module per family),
-`src/pymdl/subrs/arith.py`, `src/pymdl/subrs/registry.py`,
-`src/pymdl/subrs/argcheck.py`; Appendix A of this book, which is the
-catalogue.*
-
 ## 3.1. Representation
 
 Up to this point, all the objects we have been concerned with have had no
@@ -72,7 +66,7 @@ their arguments `EVAL`ed before operating on them (`TYPE` `SUBR`, for
 "subroutine", pronounced "subber") and those which have none of their
 arguments `EVAL`ed (`TYPE` `FSUBR`, historically from Lisp, pronounced
 "effsubber").  Collectively they will be called `F/SUBR`s, although that term
-is not meaningful to the interpreter.  See appendix 2 for a listing of all
+is not meaningful to the interpreter.  See [appendix A](appendix-a-subrs.md) for a listing of all
 `F/SUBR`s and short descriptions.  The term "Subroutine" will be used herein
 to mean both `F/SUBR`s and compiled user programs (`RSUBR`s and
 `RSUBR-ENTRY`s -- chapter 33).
@@ -131,7 +125,7 @@ pname".  "The `FSUBR` pname" will be used with a similar meaning.
 
 The `SUBR` `+` adds numbers.  Most of the usual arithmetic functions are MDL
 `SUBR`s: `+`, `-`, `*`, `/`, `MIN`, `MAX`, `MOD`, `SIN`, `COS`, `ATAN`,
-`SQRT`, `LOG`, `EXP`, `ABS`.  (See appendix 2 for short descriptions of
+`SQRT`, `LOG`, `EXP`, `ABS`.  (See [appendix A](appendix-a-subrs.md) for short descriptions of
 these.)  All except `MOD`, which wants `FIX`es, are indifferent as to whether
 their arguments are `FLOAT` or `FIX` or a mixture.  In the last case they
 exhibit "contagious `FLOAT`ing": one argument of `TYPE` `FLOAT` forces the

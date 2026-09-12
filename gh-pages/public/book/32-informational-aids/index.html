@@ -6,7 +6,7 @@
   <title>32. Informational aids | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,6 +63,7 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
@@ -70,19 +73,17 @@
 <li><a class="section-nav__link section-nav__link--l2" href="#chapter-8-informational-aids">Chapter 8. Informational Aids</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#81-file-comparison-and-checking-with-mudcom">8.1. File Comparison and Checking with MUDCOM</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#82-the-mdl-listing-program-mat">8.2. The MDL Listing Program MAT</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#821-mat-switches">8.2.1. MAT Switches</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#822-subtitles">8.2.2. Subtitles</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#823-mat-definition">8.2.3. MAT Definition</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#824-mat-record-files">8.2.4. MAT Record Files</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#83-the-mdl-ipc-device-interface-mudinq">8.3. The MDL-IPC Device Interface MUDINQ</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#references">References</a></li>
 </ul></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -90,6 +91,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -102,18 +106,14 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: The MDL Programming Environment, chapter 8, reproduced;
-<code>src/pymdl/mdl/mat.mud</code> (MAT, MIT's 1982 source), <code>src/pymdl/mdl/matxgp.mud</code>
-(pymdl's extension), <code>src/pymdl/mdl/inquire.mud</code> (the MDL side of MUDINQ,
-1976); <code>tests/test_mat.py</code>.</em></p>
-<p>The manual's last chapter is about programs that were not MDL: <code>MUDCOM</code>, an
-assembly-language comparer of MDL source files; <code>MAT</code>, the listing program;
-<code>MUDINQ</code>, the IPC interface.  Two of the three have MDL in them, and pymdl
-carries what survives.  <code>MAT</code> is MDL from end to end and runs here from
-its 1982 source, the only revision the archive holds; the MDL half of
-<code>MUDINQ</code> -- the <code>INQUIRE</code> package that formulates the message and handles
-the acknowledgement -- is here too, though the ITS inter-process device it
-talks over is not.  <code>MUDCOM</code> was assembly and is not.</p>
+<p>The environment manual ends with tools for comparing source files,
+producing listings, and querying another MDL session. Their availability
+in pymdl differs. The original assembly-language <code>MUDCOM</code> is replaced by a Python
+implementation that uses pymdl's reader. <code>MAT</code> runs from its archived 1982 MDL source. The MDL side of
+<code>MUDINQ</code>, the <code>INQUIRE</code> package, also runs here and exchanges messages over
+pymdl's Unix-socket IPC implementation (chapter 25).</p>
+<p>The historical descriptions follow with notes on the versions and
+facilities available in pymdl.</p>
 <h2 id="chapter-8-informational-aids">Chapter 8. Informational Aids</h2>
 <p>This chapter discusses a few programs, most written in assembly language
 rather than MDL, which are nonetheless of use to MDL programmers.  Most are
@@ -195,14 +195,18 @@ convention and have a disk file containing the files to be searched
 </li>
 </ol>
 <blockquote>
-<p><strong>pymdl's own.</strong>  <code>MUDCOM</code> is not here; it was MIDAS, and no source or
-binary of it is in the archive pymdl draws on.  What it did for COMBAT --
-tell a compilation which functions changed since the last one -- pymdl's
-<code>FILE-COMPILE</code> does not need, since it compiles the whole file (34.5.2);
-what <code>MUDCHK</code> did, a syntax check faster than a load, <code>GROUP-LOAD</code> with the
-evaluation left out is the nearest thing here (chapter 29); and what
-<code>MUDFND</code> did, <code>FINDATOM</code> does over a loaded image rather than over files.</p>
+<p><strong>pymdl's own.</strong> The command <code>PYTHONPATH=src python -m pymdl.mudcom</code>
+provides source comparison and checking through pymdl's reader. It is a
+Python implementation of the interface described here, not the original
+assembly program. <code>src/pymdl/mudcom.py</code> implements comparison, listing,
+syntax checking, and dependency checking; <code>tests/test_mudcom.py</code> checks
+these operations.</p>
 </blockquote>
+<p>From the repository root, compare two source files or check one without
+loading and evaluating it:</p>
+<pre><code class="language-sh">PYTHONPATH=src python -m pymdl.mudcom old.mud new.mud
+PYTHONPATH=src python -m pymdl.mudcom /C prog.mud
+</code></pre>
 <h2 id="82-the-mdl-listing-program-mat">8.2. The MDL Listing Program MAT</h2>
 <p><code>MAT</code> is a program for producing listings of MDL programs on the Xerox
 Graphics Printer (XGP) or a lineprinter.  (<code>MAT</code> is short for &quot;MDL Atsign&quot;,
@@ -472,13 +476,17 @@ it, installs an <code>ERROR</code> handler that prints the banner and returns, <
 and <code>EVAL</code>s the form, closes the file, and <code>SEND</code>s the file name back with
 a message type the sender's own <code>IPC</code> handler recognises, at which point
 that handler announces <code>ACKNOWLEDGEMENT FROM</code> the target and <code>FILECOPY</code>s
-the file to the terminal.  <code>&lt;USE &quot;INQUIRE&quot;&gt;</code> loads it.  What is not here
-is the device: <code>SEND</code> and the <code>&quot;IPC&quot;</code> interrupt exist with the manual's
-meanings (chapter 23), but there is no second MDL job on the other end of
-an ITS IPC device, so an <code>INQUIRE</code> has no one to reach.  The question it
-was for -- what is my compilation doing -- has its answer in the same
-process here: <code>&lt;STATUS&gt;</code> (34, 5.1.1) reports on a <code>FILE-COMPILE</code> that has
-run, since a compilation here runs to completion in the caller.</p>
+the file to the terminal. <code>&lt;USE &quot;INQUIRE&quot;&gt;</code> loads it. In pymdl, the
+messages travel over Unix domain sockets between listeners established
+with <code>&lt;IPC-ON&gt;</code> (chapter 25). <code>tests/test_mudinq.py</code> checks the inquiry
+and acknowledgement exchange. pymdl also provides a command-line driver,
+<code>PYTHONPATH=src python -m pymdl.mudinq</code>; <code>--whom</code> lists listeners and
+<code>--status uname jname</code> asks a target for its compiler status. Client and
+target need the same IPC directory and access to the shared file root
+used for replies (<code>PYMDL_FILE_ROOT</code> for the command-line driver).
+For a compilation in the current
+session, <code>&lt;STATUS&gt;</code> reports the compiler's recorded status (chapter 34,
+section 5.1.1).</p>
 </blockquote>
 <h2 id="references">References</h2>
 <p>[1] Edward H. Black.  <em>Using MDL's Calico User Interface.</em>  Technical Report
@@ -496,6 +504,7 @@ Division, October, 1977.</p>
 G.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../31-making-it-run-faster/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">31. Making it run faster</span></a><a class="pager__link pager__link--next" href="../33-compiled-programs/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">33. Compiled programs and their files</span></a></nav>
       </article>
     </main>
 

@@ -1,11 +1,5 @@
 # 17. Data-type declarations
 
-*Source: The MDL Programming Language, chapter 14, reproduced;
-`src/pymdl/decl.py` (the Pattern matcher), `src/pymdl/subrs/oblist.py`
-(`GET-DECL`, `PUT-DECL`), `src/pymdl/subrs/control.py` (checking on `SET`,
-`SETG` and function entry), `src/pymdl/types.py` (`TYPE` `OFFSET`);
-`tests/test_decl.py`.*
-
 In MDL, it is possible to declare the permissible range of "types" and/or
 structures that an `ATOM`'s values or a function's arguments or value may have.
 This is done using a special `TYPE`, the `DECL` ("declaration").  A `DECL` is of
@@ -30,7 +24,7 @@ It normally includes `ATOM`s in the argument `LIST` and `ATOM`s whose `LVAL`s ar
 otherwise used in the Function body.
 
 The second kind of `DECL` is rarely seen by the casual MDL user, except in
-appendix 2.  It is called the `RSUBR` `DECL`.  It is used to specify the
+[appendix A](appendix-a-subrs.md).  It is called the `RSUBR` `DECL`.  It is used to specify the
 type/structure of the arguments and result of an `RSUBR` or `RSUBR-ENTRY`
 (chapter 33).  It is of the following form:
 
@@ -77,11 +71,11 @@ the names of all of the built-in and created `TYPE`s, such as `FIX`, `FLOAT` and
 
 - `ANY` allows any `TYPE`.
 - `STRUCTURED` allows any structured `TYPE`, such as `LIST`, `VECTOR`, `FALSE`,
-  `CHANNEL`, etc. (appendix 3).
+  `CHANNEL`, etc. ([appendix B](appendix-b-types.md)).
 - `LOCATIVE` allows any locative `TYPE`, such as are returned by `LLOC`, `GLOC`,
   `AT`, and so on (chapter 15).
 - `APPLICABLE` allows any applicable `TYPE`, such as `FUNCTION`, `SUBR`, `FIX`
-  (!), etc. (appendix 3).
+  (!), etc. ([appendix B](appendix-b-types.md)).
 - Any other `ATOM` can be used to stand for a more complex construct, if an
   association is established on that `ATOM` and the `ATOM` `DECL`.  A common
   example is to `<PUT NUMBER DECL '<OR FIX FLOAT>>` (see below), so that

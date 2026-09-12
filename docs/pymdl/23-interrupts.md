@@ -1,10 +1,5 @@
 # 23. Interrupts
 
-*Source: The MDL Programming Language, chapter 21, reproduced;
-`src/pymdl/subrs/interrupts.py` (`EVENT`, `HANDLER`, `ON`, `OFF`,
-`INTERRUPT`, `INT-LEVEL`, the monitors), `src/pymdl/types.py` (`TYPE`
-`IHEADER` and `TYPE` `HANDLER`); `tests/test_interrupts.py`.*
-
 The MDL interrupt handling facilities provide the ability to say the following:
 whenever "this event" occurs, stop whatever is being done at the time and perform
 "this action"; when "this action" is finished, continue with whatever was
@@ -18,19 +13,14 @@ of the topics in this chapter.  Interrupt handling is a kind of parallel
 processing: a program can be divided into a "main-level" part and one or more
 interrupt handlers that execute only when conditions are ripe.
 
-> **pymdl's own.**  This chapter divides cleanly into a mechanism and a list
-> of events, and pymdl's answer differs between the two halves.  The
-> **mechanism** -- `EVENT`, `HANDLER`, `ON`, `OFF`, `DISABLE`, `ENABLE`,
-> `INTERRUPT`, `INT-LEVEL`, priorities and queueing, and the `IHEADER`/
-> `HANDLER` data structures down to their slot numbers -- is reproduced, and
-> every part of it below is run as an example.  The **events** are a list of
-> things a PDP-10 running ITS could tell you about, and pymdl has whichever
-> of them still mean something: `"GC"`, `"ERROR"`, `"READ"`, `"WRITE"`,
-> `"CLOCK"`, `"BLOCKED"` and user-defined interrupts do; `"SYSDOWN"`,
-> `"IPC"`, `"INFERIOR"`, `"MPV"`, `"PURE"`, `"PARITY"` and the rest describe
-> a machine that is not here.  They are reproduced in full anyway, because
-> this book is also a record of what MDL was, and each section says which is
-> which.
+> **pymdl's own.** The interrupt interface comprises registration,
+> priorities, handlers, and delivery. An interrupt also needs an event
+> source: registering a name alone does not cause it to occur. pymdl
+> supplies sources for events such as terminal input, timers, garbage
+> collection, and IPC messages. IPC uses Unix sockets, as described in
+> [chapter 25](25-mdl-as-a-system-process.md). The historical descriptions
+> below also include ITS system signals and hardware faults; their presence
+> in the manual does not imply that the host generates them in pymdl.
 
 ## 21.1. Definitions of Terms
 
@@ -740,6 +730,11 @@ error then happened normally -- which is the documented fall-through.
 
 `"IPC"` occurs when a message is received on the ITS IPC device (chapter 25).  It
 is not available in the Tenex and Tops-20 versions.
+
+> **pymdl's own.** `<IPC-ON>` opens a Unix domain socket for a pymdl
+> identity. Received messages are delivered through the interrupt queue at
+> a polling point; MDL handlers run on the interpreter thread. See
+> `src/pymdl/subrs/ipc.py` and `tests/test_mudinq.py`.
 
 ### 21.8.13. "INFERIOR"
 

@@ -1,11 +1,8 @@
 # 3. Setting up
 
-*Source: `README.md`, `tools/build_mdllib.py`, `src/pymdl/__init__.py`,
-`tests/conftest.py`.*
-
 ## 3.1 Requirements
 
-pymdl is the Python standard library and nothing else.  Python 3.13 or later
+pymdl runs on Python with the standard library. Python 3.13 or later
 is recommended: `SUBSTITUTE`'s miniature garbage collection (chapter 24)
 sweeps live call-frame locals through the write-through `f_locals` that
 PEP 667 introduced; on an older Python everything else sweeps and an identity
@@ -21,16 +18,16 @@ swapping SUBRs raise an error that says what is missing.
 
 MDL's package system finds packages through a library: on ITS `LIBMUD;`,
 on Tenex `PS:<MDLLIB>`, the same library under two names (chapter 30).  pymdl
-ships the SOURCES of that library's packages and BUILDS the library from
-them, the way the era's librarian did, by running the era's own Library
-Update Program over them:
+ships package sources and builds the library by running MIT's Library
+Update Program (LUP) over them:
 
 ```sh
 PYTHONPATH=src python tools/build_mdllib.py     # about forty seconds
 ```
 
 The output is `src/pymdl/mdl/mdllib/`: a copy of every package source beside
-a real `.nlib` and `.dat` pair, the ch4.1.10 workflow to the letter.  It is a
+an `.nlib` index and a `.dat` data file. [Chapter 30](30-library-system.md)
+explains this library-building workflow in section 4.1.10.  It is a
 build output and is not tracked; the test suite builds it when it is missing.
 pymdl runs without it -- `USE` falls through to the package sources -- but
 with it `USE` resolves through the era's own `ENTRY-FIND` and `DEFER-FIND`,
@@ -42,8 +39,8 @@ which is the faithful path.
 PYTHONPATH=src python -m pytest -q
 ```
 
-About 1,400 tests.  Among them are the manuals' own worked examples, this
-book's examples (every fenced form in `docs/pymdl/`), the era batteries
+The suite includes the manuals' worked examples, this
+book's executable examples (the `mdl` blocks in `docs/pymdl/`), the era batteries
 (`tests/era_battery/`, forms measured on MDL 55 with the answers recorded),
 the compiler gate (`-m gate`: the era compiler compiling and running its
 samples in four configurations) and the assembler reconstructions.  Tests
@@ -57,21 +54,18 @@ that need the archive or apsim skip when they are absent and say so.
 
 A session is release 55 on ITS unless told otherwise.  `PYMDL_OS=tenex` or
 `PYMDL_OS=tops20` in the environment, or `os_name=` to `new_interpreter`,
-makes it release 105, and `,MUDDLE` answers 105.  The splits that follow the
-switch are the ones the manual marks:
+makes it release 105, and `,MUDDLE` answers 105. The effects of the
+personality setting are explained where you use them:
 
-- 11: the default second name is `>` on ITS and `MUD` on Tenex; the `DSK:
-  INPUT.MUD` form of default filespec; CHANNEL slot 1 is a channel number
-  or a JFN; SAVE's crash protection by rename versus by version number;
-  the end-of-file convention; `NETS`; `OPEN` of a socket number.
-- 21: `ACTIVATE-CHARS` exists only on Tenex and TOPS-20, the one marked line
-  of Appendix 5; the ITS-only interrupt classes (IPC, the slow clock, the
-  ITS-delivered signals); MPV-class interrupts go to the superior on Tenex.
-- 23: `XUNAME` is `UNAME` and `XJNAME` is `JNAME` on Tenex; `LOGOUT` is a
-  `^C`-equivalent there; `<QUIT fix>` passes the FIX to the superior on
-  TOPS-20.
-- 1 and Appendix 5: the init file is `MUDDLE INIT` or `MUDDLE.INIT`; the
-  listen quit character is `^G` or `^A`.
+- [Input/output](14-input-output.md): file names, channels, end-of-file
+  conventions, saved files, and network interfaces.
+- [Interrupts](23-interrupts.md): activation characters and the interrupt
+  classes available in each personality.
+- [MDL as a system process](25-mdl-as-a-system-process.md): process names,
+  exits, and inter-process communication.
+- [Running pymdl](02-running-pymdl.md) and
+  [initial settings](appendix-d-knobs.md): the initialization file and
+  listener control characters.
 
 ## 3.5 The era corpus and the era machine
 

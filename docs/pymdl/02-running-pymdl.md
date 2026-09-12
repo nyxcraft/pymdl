@@ -1,8 +1,5 @@
 # 2. Running pymdl
 
-*Source: `src/pymdl/repl.py`, `src/pymdl/subrs/channels.py`, `demo/`; the
-manual's 1.2 (typing at MDL) and 11.2 (file names).*
-
 ## 2.1 Starting
 
 pymdl is a Python package under `src/`; nothing is installed.  From the
@@ -12,19 +9,22 @@ repository root:
 PYTHONPATH=src python -m pymdl.repl
 ```
 
-With no arguments and a terminal on standard input this is MDL's listener,
-described in 2.2.  With files as arguments each file is read and evaluated
-in order and the process exits.  With input piped or redirected, the forms
-on standard input are evaluated one by one, each value printed, and an
-error is reported and the next form read, until the input ends.
+With no arguments and a terminal on standard input, this starts MDL's
+listener (section 2.2). With file arguments, pymdl reads and evaluates the
+files in order, prints the values, and exits. With piped or redirected
+input, it reads standard input to the end before evaluating the forms.
+An evaluation error is reported and processing continues with the next
+form; a reader error stops processing the current input.
 
 ```sh
 echo '<+ 1 2>' | PYTHONPATH=src python -m pymdl.repl      # prints 3
 PYTHONPATH=src python -m pymdl.repl setup.mud game.mud   # runs the two files
 ```
 
-One option is pymdl's own: `--random` or `--random=SEED` seeds `RANDOM`
-before anything runs, so a program that consults it is reproducible.
+By default, `RANDOM` starts with the same sequence in each session. Use
+`--random` to seed it from host entropy for varied runs, or
+`--random=SEED` to choose a reproducible sequence. Both take effect before
+the initialization file or program runs.
 
 ## 2.2 The listener
 
@@ -46,10 +46,12 @@ Typed interrupt characters reach a running program, so `<ON "CHAR" ...>`
 handlers (chapter 23) fire as they did.  Under the Tenex personality the quit
 character is `^A`, as the manual says.
 
-When standard input is not a terminal there is no character mode: a line of
-input is a form, or several, and a newline is as good as an ESC.  Programs
-that read the terminal character by character with `READCHR` see each line
-followed by an ESC, which is what the era's programs expect:
+When standard input is not a terminal, there is no character mode. The
+reader treats newlines as whitespace: a form may span lines, and several
+forms may appear on one line. ESC is not needed to submit batch input.
+Interactive `READCHR` has a separate detail that matters to programs such
+as DOCTOR: the ESC used to submit a form remains available to that form
+when it reads a character.
 
 > **Measured, MDL 55, 2026-09-10.**  A `<READCHR>` typed at the listener,
 > or run by a file being FLOADed, is handed the ESC that activated the
@@ -60,9 +62,11 @@ followed by an ESC, which is what the era's programs expect:
 
 ## 2.3 Ending a session
 
-`<QUIT>` ends the process, as on ITS.  So does end of input on a piped
-session, and `^C` at the terminal.  `<LOGOUT>` and `<VALRET>` exist with the
-manual's meanings (chapter 25).
+`<QUIT>` ends the process. A batch session also ends after its input has
+been processed. At the interactive listener, Ctrl+C clears the input being
+typed or aborts the current evaluation and returns to listening; it does
+not end the session. Outside that listener, Ctrl+C exits with status 130.
+Chapter 25 explains `<LOGOUT>` and `<VALRET>`.
 
 ## 2.4 Files and the file root
 
@@ -128,9 +132,10 @@ MY MOTHER HATES ME$
 TELL ME ABOUT YOUR MOTHER .
 ```
 
-CELEST answers Boston's sunrise for the day, in the era's date-time form --
-the year is 126, counted from 1900 -- and wants declaration checking off
-first, for a reason its own README gives.  DOCTOR is the MDL ELIZA; its
+CELEST reports Boston's sunrise for the current day, so your result will
+differ from this sample dated September 10, 2026. Its date uses years since
+1900: 126 means 2026. Turn declaration checking off before calling `SUNRISE`,
+as explained in the [demo README](../../demo/README.md).  DOCTOR is the MDL ELIZA; its
 last form starts the session as soon as the file has loaded, and every
 sentence ends with ESC.
 

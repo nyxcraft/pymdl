@@ -1,24 +1,16 @@
 # 30. The library system
 
-*Source: The MDL Programming Environment, chapter 4, reproduced;
-`src/pymdl/mdl/libmud/` (`npck.26`, the package system; `nl.2`, the `L`
-utilities; `nlib.17` and `nlibma.1`, the library reader; `nlup.72` and
-`nlupcr.8`, the librarian), `src/pymdl/pkgsys.py`, `src/pymdl/subrs/nlibdb.py`,
-`tools/build_mdllib.py`, `src/pymdl/pymac/dbmain.py`; `tests/test_nlib.py`,
-`tests/test_library_system.py`; `tests/data/libmud-1976.nlib` and `.dat`
-(MIT's 1976 library), `tests/data/libmud-9006255.nlib` and `.dat` (the 1983
-one).*
+The library system connects package and entry names to the files that
+define them. `USE` requests a package explicitly; the dynamic loader can
+find an entry when it is first referenced. Both use the library database,
+which the Library Update Program (`LUP`) maintains.
 
-The library system is the part of the environment that turns a name into a
-file: `USE` looks a `PACKAGE` up in a library, the dynamic loader looks an
-`ENTRY` up in the same library, and the librarian `LUP` writes the library.
-On pymdl every piece of that is MIT's own MDL.  The reader (`LIB`) reads the
-era's library databases as they came off the tapes, and reads the library
-pymdl itself ships; the librarian writes one; and the library pymdl ships is
-*built* by that librarian, at build time, over the vendored packages -- the
-manual's 4.1.10 workflow run as a tool.  The manual's text follows with
-pymdl's notes; 30.3 at the end says what pymdl's library holds and how the
-search finds a package that no era library could hold, a Python one.
+pymdl runs MIT's MDL library reader and librarian with Python support for
+their low-level operations. `tools/build_mdllib.py` uses LUP to build a
+library from the vendored package sources, following the workflow in
+section 4.1.10. This chapter retains the environment manual's account of
+that workflow. Section 30.3 then explains the installed library, search
+paths, and Python packages specific to pymdl.
 
 ## Chapter 4. The Library System
 

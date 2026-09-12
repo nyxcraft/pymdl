@@ -1,11 +1,5 @@
 # 18. Lexical blocking
 
-*Source: The MDL Programming Language, chapter 15, reproduced;
-`src/pymdl/oblist.py` (`TYPE` `OBLIST` and the hashing buckets),
-`src/pymdl/subrs/oblist.py` (`MOBLIST`, `LOOKUP`, `INSERT`, `REMOVE`,
-`BLOCK`/`ENDBLOCK`), `src/pymdl/reader.py` and `src/pymdl/printer.py` (the
-`!-` trailer); `tests/test_oblists.py`.*
-
 Lexical, or static, blocking is another means of preventing identifier
 collisions in MDL.  (The first was dynamic blocking -- binding and
 `ENVIRONMENT`s.)  By using a subset of the MDL lexical blocking facilities, the
@@ -438,7 +432,7 @@ the first time to see how long a `STRING` is needed.)
 ### 15.7.8. SPNAME
 
 `SPNAME` ("shared printed name") is identical to `PNAME`, except that the
-`STRING` it returns shares storage with atom (appendix 1), which is more
+`STRING` it returns shares storage with atom ([appendix H](appendix-h-object-representation.md)), which is more
 efficient if the `STRING` will not be modified.  `PUT`ting into such a `STRING`
 will cause an error.
 

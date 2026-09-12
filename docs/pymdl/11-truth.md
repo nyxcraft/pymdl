@@ -1,10 +1,5 @@
 # 11. Truth
 
-*Source: The MDL Programming Language, chapter 8, reproduced;
-`src/pymdl/types.py` (`TYPE` `FALSE`), `src/pymdl/subrs/pred.py`,
-`src/pymdl/subrs/control.py` (`COND`, `AND`, `OR`);
-`tests/test_equal_predicates.py`, `tests/test_manual_examples.py`.*
-
 ## 8.1. Truth Values
 
 MDL represents "false" with an object of a particular `TYPE`: `TYPE` `FALSE`
@@ -41,7 +36,7 @@ significant attribute of the object in that context is whether its `TYPE` is
 ## 8.2. Predicates
 
 There are numerous MDL `F/SUBR`s which can return a `FALSE` or a true.  See
-appendix 2 to find them all.  Most return either `#FALSE ()` or the `ATOM`
+[appendix A](appendix-a-subrs.md) to find them all.  Most return either `#FALSE ()` or the `ATOM`
 with `PNAME` `T`.  (The latter is for historical reasons, namely Lisp (Moon,
 1974).)  Some predicates which are meaningful now are described next.
 
@@ -103,7 +98,7 @@ equality is the next section's business.
 
     <==? e1:any e2:any>
 
-evaluates to `T` only if e1 is the **same object** as e2 (appendix 1).  Two
+evaluates to `T` only if e1 is the **same object** as e2 ([appendix H](appendix-h-object-representation.md)).  Two
 objects that look the same when `PRINT`ed may not be `==?`.  Two `FIX`es of the
 same "value" are "the same object"; so are two `FLOAT`s of **exactly** the same
 "value".  Empty objects of `PRIMTYPE` `LIST` (and no other structured
@@ -278,7 +273,7 @@ fails for all type-i's, `TYPE?` returns `#FALSE ()`.
 
 evaluates to `T` only if e is of a `TYPE` that can legally be applied to
 arguments in a `FORM`, that is, be (`EVAL` of) the first element of a `FORM`
-being evaluated (appendix 3).
+being evaluated ([appendix B](appendix-b-types.md)).
 
     <MONAD? e>
 

@@ -47,6 +47,20 @@ A chapter's title is its first `# heading`. Order comes from a numeric filename 
 prefix is dropped from the URL: `10-structured-objects.md` publishes as
 `book/10-structured-objects/`.
 
+### Parts
+
+The left rail groups a book's chapters under the parts the book itself declares. Those
+are read off the landing page: a `## Part I -- ...` or `## Appendices` heading, followed
+by a Markdown **table** whose rows link the chapters. Only table rows count, which is
+what keeps a prose section like "Where to begin" -- which links the same chapters in a
+bullet list -- from being mistaken for a part. A book whose landing page has no such
+tables gets a flat rail, and nothing needs configuring either way.
+
+The rail carries what a printed table of contents carries: the part headings, the
+chapter titles, and the sections (`##` only, not `###`) of the chapter being read. Every
+chapter also ends with the page turn -- the chapter before and the chapter after -- so a
+reader going through the book in order never needs the rail.
+
 Adding a chapter needs no change here: drop the `.md` file in the book's directory, rebuild,
 commit. Adding a book means one entry in `site.json`.
 

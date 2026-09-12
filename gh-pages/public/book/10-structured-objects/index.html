@@ -6,7 +6,7 @@
   <title>10. Structured objects | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -46,46 +48,13 @@
 <li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">10. Structured objects</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#71-manipulation">7.1. Manipulation</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#711-length">7.1.1. LENGTH</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#712-nth">7.1.2. NTH</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#713-rest">7.1.3. REST</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#714-put">7.1.4. PUT</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#715-get">7.1.5. GET</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#716-applying-a-fix">7.1.6. APPLYing a FIX</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#717-substruc">7.1.7. SUBSTRUC</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#72-representation-of-basic-structures">7.2. Representation of Basic Structures</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#721-list">7.2.1. LIST</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#722-vector">7.2.2. VECTOR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#723-uvector">7.2.3. UVECTOR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#724-string">7.2.4. STRING</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#725-bytes">7.2.5. BYTES</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#726-template">7.2.6. TEMPLATE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#73-evaluation-of-basic-structures">7.3. Evaluation of Basic Structures</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#74-examples">7.4. Examples</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#75-generation-of-basic-structures">7.5. Generation of Basic Structures</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#751-direct-representation">7.5.1. Direct Representation</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#752-quote">7.5.2. QUOTE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#753-list-vector-uvector-and-string-the-subrs">7.5.3. LIST, VECTOR, UVECTOR, and STRING (the SUBRs)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#754-ilist-ivector-iuvector-and-istring">7.5.4. ILIST, IVECTOR, IUVECTOR, and ISTRING</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#755-form-and-iform">7.5.5. FORM and IFORM</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#76-unique-properties-of-primitive-types">7.6. Unique Properties of Primitive TYPEs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#761-list-the-primtype">7.6.1. LIST (the PRIMTYPE)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#762-array-primtypes">7.6.2. &quot;Array&quot; PRIMTYPEs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#763-vector-primtypes">7.6.3. &quot;Vector&quot; PRIMTYPEs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#764-vector-the-primtype">7.6.4. VECTOR (the PRIMTYPE)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#765-uvector-the-primtype">7.6.5. UVECTOR (the PRIMTYPE)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#766-string-the-primtype-and-character">7.6.6. STRING (the PRIMTYPE) and CHARACTER</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#767-bytes">7.6.7. BYTES</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#768-template">7.6.8. TEMPLATE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#77-segments">7.7. SEGMENTs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#771-representation">7.7.1. Representation</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#772-evaluation">7.7.2. Evaluation</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#773-examples">7.7.3. Examples</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#774-note-on-efficiency">7.7.4. Note on Efficiency</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#775-segments-in-forms">7.7.5. SEGMENTs in FORMs</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#78-self-referencing-structures">7.8. Self-referencing Structures</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#781-self-subset">7.8.1. Self-subset</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#782-self-element">7.8.2. Self-element</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
 <li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
@@ -103,18 +72,21 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -122,6 +94,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -134,11 +109,6 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: The MDL Programming Language, chapter 7, reproduced;
-<code>src/pymdl/types.py</code> (the five structured primitive types),
-<code>src/pymdl/subrs/struc.py</code>, <code>src/pymdl/subrs/spec_subrs.py</code> (<code>SORT</code>,
-<code>SUBSTRUC</code>), <code>src/pymdl/printer.py</code>; <code>tests/test_manual_examples.py</code>,
-<code>tests/test_equal_predicates.py</code>.</em></p>
 <p>This chapter discusses structured objects in general and the five basic
 structured <code>PRIMTYPE</code>s.  [We defer detailed discussion of the structured
 <code>PRIMTYPE</code>s <code>TUPLE</code> (section 12.2) and <code>STORAGE</code> (section 22.2.2).]</p>
@@ -405,7 +375,7 @@ machinery is.</p>
 <h2 id="76-unique-properties-of-primitive-types">7.6. Unique Properties of Primitive TYPEs</h2>
 <h3 id="761-list-the-primtype">7.6.1. LIST (the PRIMTYPE)</h3>
 <p>An object of <code>PRIMTYPE</code> <code>LIST</code> may be considered as a &quot;pointer chain&quot;
-(appendix 1).  Any MDL object may be an element of a <code>PRIMTYPE</code> <code>LIST</code>.  It is
+(<a href="../appendix-h-object-representation/index.html">appendix H</a>).  Any MDL object may be an element of a <code>PRIMTYPE</code> <code>LIST</code>.  It is
 easy to add and remove elements of a <code>PRIMTYPE</code> <code>LIST</code>, but the higher N is,
 the longer it takes to refer to the Nth element.  The <code>SUBR</code>s which work only
 on objects of <code>PRIMTYPE</code> <code>LIST</code> are these:</p>
@@ -438,7 +408,7 @@ the resulting <code>LIST</code>.  References to list are not affected.</p>
 </code></pre>
 <h3 id="762-array-primtypes">7.6.2. &quot;Array&quot; PRIMTYPEs</h3>
 <p><code>VECTOR</code>s, <code>UVECTOR</code>s, and <code>STRING</code>s [and <code>BYTES</code>es and <code>TEMPLATE</code>s] may be
-considered as &quot;arrays&quot; (appendix 1).  It is easy to refer to the Nth element
+considered as &quot;arrays&quot; (<a href="../appendix-h-object-representation/index.html">appendix H</a>).  It is easy to refer to the Nth element
 irrespective of how large N is, and it is relatively difficult to add and
 delete elements.  The following <code>SUBR</code>s can be used only with an object of
 <code>PRIMTYPE</code> <code>VECTOR</code>, <code>UVECTOR</code>, or <code>STRING</code> [or <code>BYTES</code> or <code>TEMPLATE</code>].  (In
@@ -479,7 +449,7 @@ to an integral multiple of X, where X is 32 for <code>PRIMTYPE</code> <code>VECT
 added will be <code>LOSE</code>s if vu is of <code>PRIMTYPE</code> <code>VECTOR</code>, and &quot;empty&quot;
 whatever-they-are's if vu is of <code>PRIMTYPE</code> <code>UVECTOR</code>.  An &quot;empty&quot; object of
 <code>PRIMTYPE</code> <code>WORD</code> contains zero.  An &quot;empty&quot; object of any other <code>PRIMTYPE</code> has
-zero in its &quot;value word&quot; (appendix 1) and is not safe to play with: it should
+zero in its &quot;value word&quot; (<a href="../appendix-h-object-representation/index.html">appendix H</a>) and is not safe to play with: it should
 be replaced via <code>PUT</code>.</p>
 <p>Note that, if elements are added to the beginning of vu, previously-existing
 references to vu will have to use <code>TOP</code> or <code>BACK</code> to get at the added elements.</p>
@@ -555,15 +525,15 @@ loaded.</p>
 <p>Any MDL object may be an element of a <code>PRIMTYPE</code> <code>VECTOR</code>.  A <code>PRIMTYPE</code>
 <code>VECTOR</code> takes two words of storage more than an equivalent <code>PRIMTYPE</code> <code>LIST</code>,
 but takes it all in a contiguous chunk, whereas a <code>PRIMTYPE</code> <code>LIST</code> may be
-physically spread out in storage (appendix 1).  There are no <code>SUBR</code>s or
+physically spread out in storage (<a href="../appendix-h-object-representation/index.html">appendix H</a>).  There are no <code>SUBR</code>s or
 <code>FSUBR</code>s which operate only on <code>PRIMTYPE</code> <code>VECTOR</code>.</p>
 <h3 id="765-uvector-the-primtype">7.6.5. UVECTOR (the PRIMTYPE)</h3>
 <p>The difference between <code>PRIMTYPE</code>s <code>UVECTOR</code> and <code>VECTOR</code> is that every element
 of a <code>PRIMTYPE</code> <code>UVECTOR</code> must be of the same <code>TYPE</code>.  A <code>PRIMTYPE</code> <code>UVECTOR</code>
 takes approximately half the storage of a <code>PRIMTYPE</code> <code>VECTOR</code> or <code>PRIMTYPE</code>
 <code>LIST</code> and, like a <code>PRIMTYPE</code> <code>VECTOR</code>, takes it in a contiguous chunk
-(appendix 1).</p>
-<p>[Note: due to an implementation restriction (appendix 1), <code>PRIMTYPE</code> <code>STRING</code>s,
+(<a href="../appendix-h-object-representation/index.html">appendix H</a>).</p>
+<p>[Note: due to an implementation restriction (<a href="../appendix-h-object-representation/index.html">appendix H</a>), <code>PRIMTYPE</code> <code>STRING</code>s,
 <code>BYTES</code>es, <code>LOCD</code>s (chapter 15), and objects on the control stack (chapter 24)
 may <strong>not</strong> be elements of <code>PRIMTYPE</code> <code>UVECTOR</code>s.]</p>
 <p>The &quot;same <code>TYPE</code>&quot; restriction causes an equivalent restriction to apply to
@@ -703,7 +673,7 @@ runs <code>1</code> to <code>7</code> and then wraps.</p>
 <p>A <code>TEMPLATE</code> is similar to a PL/I &quot;structure&quot; of one level: the elements are
 packed together and reduced in size to save storage space, while an auxiliary
 internal data structure describes the packing format and the elements' real
-<code>TYPE</code>s (appendix 1).  The interpreter is not able to create objects of
+<code>TYPE</code>s (<a href="../appendix-h-object-representation/index.html">appendix H</a>).  The interpreter is not able to create objects of
 <code>PRIMTYPE</code> <code>TEMPLATE</code>; however, it can apply the standard built-in Subroutines
 to them, with the same effects as with other &quot;arrays&quot;.</p>
 <h2 id="77-segments">7.7. SEGMENTs</h2>
@@ -856,6 +826,7 @@ session is likelier to be a pipe than a terminal.</p>
 </blockquote>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../09-data-types/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">9. Data types</span></a><a class="pager__link pager__link--next" href="../11-truth/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">11. Truth</span></a></nav>
       </article>
     </main>
 

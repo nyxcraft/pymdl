@@ -1,23 +1,14 @@
 # 25. MDL as a system process
 
-*Source: The MDL Programming Language, chapter 23, reproduced;
-`src/pymdl/subrs/system.py` (`TIME`, the name `SUBR`s, the exits, the IPC
-family); `tests/test_system.py`.*
-
 This chapter treats MDL considered as executing in an operating-system process,
 and interactions between MDL and other operating-system processes.  See also
 section 21.8.13.
 
-> **pymdl's own.**  This is the shortest chapter in the manual and the one
-> most completely about ITS.  Every `SUBR` in it exists here and answers
-> something sensible, and the honest summary of what "sensible" means is
-> this: the ones that ask about **this** process answer truthfully about the
-> Python process, and the ones that talk to **other** ITS processes -- the
-> whole of section 23.4 -- answer the `FALSE` that ITS itself would have
-> given when nobody was listening.  Nothing pretends.  A program that calls
-> `<SEND ...>` and checks the answer, which is the documented way to use it,
-> behaves correctly; a program that assumes the message arrived was going to
-> be wrong on a quiet ITS too.
+> **pymdl's own.** Process information such as `TIME` refers to the host
+> Python process. IPC is implemented with Unix domain datagram sockets, so
+> pymdl instances on the same host can exchange messages. This preserves
+> MDL's naming and handler interface without an ITS installation. Section
+> 23.4 explains the historical interface and the setup required here.
 
 ## 23.1. TIME
 
@@ -159,11 +150,10 @@ until someone wants it.  Both return `T` if someone accepts the message.
 <SEND "SOMEBODY" "ELSE" "a message">   ⇒ #FALSE ()
 ```
 
-`#FALSE ()` means "no one is listening", which on a machine with no other ITS
-jobs is simply the truth.  Note that this is the documented answer rather than an
-error, so the manual's own way of using `SEND` -- send, and test -- is what works
-here.  `SEND-WAIT`, which "hangs until someone wants it", is the one call in this
-chapter that would never return, and it is not exercised.
+This example assumes that no pymdl instance is listening under the names
+`SOMEBODY` and `ELSE`. `SEND` returns `T` when a recipient accepts the
+message. `SEND-WAIT` retries until delivery succeeds, so it can wait
+indefinitely if the recipient never becomes available.
 
 ### 23.4.2. The "IPC" Interrupt
 
@@ -204,8 +194,13 @@ up on the `"IPC"` interrupt with a priority of `1`.
 <IPC-ON>                   ⇒ T
 ```
 
-Both answer `T`, and the state they toggle is real even though no message will
-ever arrive to exercise it.  Chapter 23's machinery is what would deliver one.
+> **pymdl's own.** A fresh ITS-personality interpreter installs the default
+> `IPC-HANDLER`, but socket listening starts only when `<IPC-ON>` is called.
+> `<IPC-OFF>` closes the socket. Instances communicate through the same
+> rendezvous directory, selected by `PYMDL_IPC_DIR` or, by default,
+> `pymdl-ipc` under the host temporary directory. Give each listener its own
+> pair of names. `tests/test_mudinq.py` checks message and acknowledgement
+> exchange between interpreters.
 
 ### 23.4.5. DEMSIG
 
@@ -219,17 +214,6 @@ otherwise.
 <DEMSIG "NO-SUCH-DAEMON">  ⇒ #FALSE ()
 ```
 
-> **pymdl's own.**  Section 23.4 is where this chapter and chapter 14's
-> `"NET"` device meet: both describe a machine talking to other machines in
-> 1979, through operating-system calls with no modern counterpart worth
-> guessing at, and no program in the corpus of chapter 38 depends on either.
-> The difference in treatment is that `"NET"` is an `OPEN` mode and simply
-> refuses, while IPC is a handful of `SUBR`s each with a documented
-> "nobody is there" answer -- so IPC can be present and truthful where
-> `"NET"` can only be absent.
->
-> Where inter-process communication does happen in this project it happens
-> for real and elsewhere: chapter 37 drives an actual MDL 55 running under
-> the emulator, with pymdl on one side of a pipe and a PDP-10 on the other.
-> That is the modern shape of what this chapter describes, and it is how
-> almost everything the rest of the book calls "measured" was measured.
+> **pymdl's own.** `DEMSIG` addresses an ITS daemon, not an IPC listener.
+> Its behavior should not be inferred from `SEND`: the two use different
+> operating-system mechanisms in the original implementation.

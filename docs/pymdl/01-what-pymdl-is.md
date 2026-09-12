@@ -1,28 +1,30 @@
 # 1. What pymdl is
 
-*Source: the manuals' front matter (M0) and the Environment overview (E1);
-`src/pymdl/__init__.py`.*
+pymdl implements MDL (originally called Muddle), MIT's Lisp-family language,
+in Python. It includes the language interpreter, a package and library
+system, and development tools written in MDL. It also runs MIT's MDL compiler
+and assembler. A PDP-10 emulator executes the machine code they produce and
+compatible binaries preserved in the archive.
 
-pymdl is an implementation of MDL, the MIT language of 1970 to 1987 that
-began life as Muddle, in Python.  It is not a translation of one MDL program
-or a subset for one purpose.  It is the language as the two manuals describe
-it, the debugging tools and library system that grew up around it, and,
-running interpreted inside it, the compiler and the assembler that MIT wrote
-in MDL for MDL.  What the era ran, pymdl runs, and where that is machine
-code rather than MDL, pymdl carries a PDP-10 to run it on.
+This book presents the language, environment, and implementation as one
+account. Part II teaches MDL; Part III covers packages, libraries, editing,
+and debugging. Part IV explains compiled programs, the compilers, the
+assembler, and the emulator.
 
-This book is the manual for that system.  Its Part II is *The MDL
-Programming Language* and its Part III *The MDL Programming Environment*,
-each reproduced and rewritten around what pymdl does; its Part IV is the part
-no era manual has.
+Its foundations are *The MDL Programming Language* by Galley and Pfister
+(1979) and *The MDL Programming Environment* by Lebling (1980). Their
+material belongs in this book, together with the additional information
+needed to use pymdl. You do not need to read them separately.
 
 ## 1.1 Which MDL
 
 The 1979 manual documents two MDLs at once: release 55 on ITS and release
 105 on Tenex and TOPS-20.  They are one language with a handful of
 operating-system splits, and the manual marks each split as it comes.  pymdl
-is a superset of both: it carries every split, and one switch decides which
-personality a session has.
+provides personalities for both, with ITS as the default. These select the
+release number and operating-system conventions described in chapter 3.
+They do not provide a complete installation of either historical operating
+system; the relevant chapters explain how its facilities are implemented.
 
 ```mdl
 ,MUDDLE                       ⇒ 55
@@ -41,7 +43,7 @@ choose the other.
 
 ## 1.2 What pymdl runs
 
-A fresh interpreter has the built-in SUBRs and FSUBRs of Appendix 2, all 275
+A fresh interpreter has the built-in SUBRs and FSUBRs of [Appendix A](appendix-a-subrs.md), all 275
 of them (Appendix A has each beside pymdl's own line), the standard OBLISTs,
 the package system loaded from the era's own `npck` source, and the two
 manuals' machinery: `#DECL` checking, associations, locatives, coroutines,
@@ -72,32 +74,29 @@ runs the real MDL 55 for measurement, is a separate project.
 
 ## 1.3 Compiled code, and this machine's code for it
 
-On the era, much of MDL ran compiled: the compiler itself, the library
+On the original systems, much of MDL ran compiled: the compiler itself, the library
 routines, the debugging tools' assembly parts.  Compiled MDL is PDP-10 machine
 code, and the tapes hold it in three forms -- `NBIN` and `FBIN` files, and the
-pure-code database the environment manual describes in chapter 4.
+pure-code database described in [chapter 30](30-library-system.md).
 
-pymdl takes one position on all of it, and the position decides a great deal
-of the design.  Python is this machine's compiled code.  Wherever the era had
-a hand-assembled or compiled routine that MDL programs call, pymdl has a
-Python function that answers the same way, measured against the original.
-These are called **pymacs**, and there is one for every piece of machine code
-in the tree: the assembler's helpers, the library's data-base primitives, the
-clock routines, the compiler's opcode tables.  The interpreter prefers the
-pymac to the era binary whenever both are present.
+pymdl supplies Python implementations of routines that MDL programs
+originally called as compiled or assembled code. These implementations are
+called **pymacs**, or Python peers. They cover such facilities as library
+database primitives, clock routines, and compiler helpers. When a peer is
+registered for a compiled routine, the interpreter can call it in place of
+the PDP-10 code. The project's tests compare their observable behavior.
 
-The PDP-10 emulator exists for what is left: era artifacts that ARE machine
-code, such as an `FBIN` a compiler produced in 1981, or the code the era
-compiler produces here today.  It is backward compatibility for those
-artifacts, not the goal.  A switch, `PYMDL_NO_PDP10`, turns it off, and
-everything that is not itself era machine code still runs: the compiler
-builds from source and compiles all its samples that way.  Chapter 36 is the
-emulator's own account.
+The PDP-10 emulator executes compiled code that has no selected peer,
+including code produced by MIT's compiler. Setting `PYMDL_NO_PDP10` disables
+that execution path. Interpreted MDL, native Python code, and registered
+peers can still run; an unpeered machine-code call raises an error. Chapter
+36 explains the boundary and the compiler configurations tested without
+the emulator.
 
 ## 1.4 How pymdl knows it is right
 
-The manuals are the specification, and this book's Part II is what pymdl was
-checked against, chapter by chapter, worked example by worked example.  But
+The manuals provide the language specification. Their worked examples,
+and the executable examples in this book, are checked against pymdl.  But
 manuals are silent in places and wrong in a few, and for those the reference
 is the machine.  MDL 55 itself runs under apsim, and the project asks it
 questions, form by form, whenever the text does not settle a point: what
@@ -111,29 +110,34 @@ is quoted in this book where it applies, in a box like this one:
 > distributed has the pretty-printer and the editor loaded, and so does
 > pymdl.
 
-The largest measurement is the compiler's.  MIT's compiler, running
-interpreted in pymdl, compiles 640 test shapes to the same machine words MDL
-55 compiles them to, word for word, all but five (chapter 34).  That is the
-strongest statement of fidelity the project can make: not that pymdl behaves
-as the manual says, but that a 1981 program of 56 modules running on pymdl
-computes what it computed on a KL10.
+The compiler comparison described in chapter 34 uses 640 test shapes. Of
+these, 635 produce the same machine words under pymdl and MDL 55; the chapter
+accounts for the five exceptions. This is evidence about that corpus and
+those compiler configurations, rather than a guarantee for every MDL
+program.
 
 ## 1.5 This book and the two manuals
 
-The manuals stay in the tree, untouched, as `docs/mdl/` and
-`docs/mdl-environment/`.  This book reproduces their text -- every section,
-in the manual's numbering -- and rewrites it in pymdl's voice.  Where pymdl
-does what the era did, the era's sentence stands.  Where it differs, the
-era's words are struck through and the correction follows, or a **Measured**
-box says what the machine said.  Three kinds of box recur:
+This book brings the contents of the two earlier books into a single
+pymdl manual. Editing should make that material clearer and more coherent,
+without abridging it or replacing explanations with references elsewhere.
+The original texts remain available as historical sources; appendix G
+credits their authors and records the provenance.
 
-- **Measured** -- a fact about MDL 55, established on apsim, with its test.
+Historical behavior and pymdl behavior are distinguished where they differ.
+Three kinds of note provide supporting detail:
+
+- **Measured** -- an observation, identified by release or measurement tool
+  and accompanied by its evidence. A measurement on MDL 55 uses apsim; a
+  pymdl benchmark measures the host implementation.
 - **pymdl's own** -- a facility or a default the era never had.
 - **Found along the way** -- something true of MDL that the manuals do not
   say, discovered while making pymdl agree with the machine.
 
-Every form-and-result pair in the book is run by the test suite against a
-fresh interpreter, so what the book shows is what pymdl prints:
+Each fenced `mdl` block runs in one fresh interpreter. Forms within the
+block share state, and values after `⇒` are checked by the test suite. Type
+only the forms, omitting the arrows and results. Historical and interactive
+transcripts marked `mdl-x` are not run by this test:
 
 ```mdl
 <SET X (1 2 3)>               ⇒ (1 2 3)
@@ -142,6 +146,6 @@ fresh interpreter, so what the book shows is what pymdl prints:
 <SQUARE 12>                   ⇒ 144
 ```
 
-Appendices A, B and C are generated from the code and cannot drift from it.
-Appendix E gathers every measured difference and discovery in one table.
-Appendix G is the references.
+Appendices A, B and C are generated from the code; `tools/book_gen.py --check`
+checks that they are current. Appendix E collects recorded differences and
+discoveries. Appendix G gives the references and provenance.

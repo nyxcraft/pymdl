@@ -362,6 +362,13 @@ img { max-width: 100%; height: auto; }
   box-shadow: inset 3px 0 0 var(--brand);
 }
 
+.chapter-nav__part {
+  margin: 1.35rem 0 .4rem; padding: 0 .6rem .3rem;
+  font-size: .7rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase;
+  color: var(--ink-3); border-bottom: 1px solid var(--rule);
+}
+.chapter-nav__part:first-child { margin-top: .2rem; }
+
 .section-nav__list { margin: .2rem 0 .5rem; }
 .section-nav__link {
   display: block; padding: .16rem .6rem .16rem 1.1rem;
@@ -444,6 +451,28 @@ img { max-width: 100%; height: auto; }
   background: var(--paper-2); border: 1px solid var(--rule-2);
   border-bottom-width: 2px; border-radius: 5px;
 }
+
+/* The page turn, at the foot of every chapter. */
+
+.pager {
+  display: flex; gap: 1rem; margin-top: 3rem; padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+.pager__link {
+  flex: 1 1 0; display: flex; flex-direction: column; gap: .15rem;
+  padding: .8rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius);
+  text-decoration: none; color: var(--ink);
+  transition: border-color .14s ease, background .14s ease;
+}
+.pager__link:hover { color: var(--ink); background: var(--paper-2); border-color: var(--rule-2); }
+.pager__link--next { text-align: right; margin-left: auto; }
+.pager__dir { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.pager__link--prev .pager__dir::before { content: "\2190\00a0"; }
+.pager__link--next .pager__dir::after { content: "\00a0\2192"; }
+.pager__title { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; line-height: 1.25; }
+.pager__link:hover .pager__title { color: var(--accent-ink); }
+
+@media (max-width: 40rem) { .pager { flex-direction: column; } .pager__link--next { text-align: left; } }
 
 /* ---------------------------------------------------------------- footer -- */
 

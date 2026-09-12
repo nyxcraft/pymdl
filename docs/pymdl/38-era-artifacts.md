@@ -1,13 +1,5 @@
 # 38. Era artifacts
 
-*Source: `src/pymdl/mdl/MANIFEST.tsv` and `tools/mdl_manifest.py`,
-`tests/data/era/MANIFEST.tsv` and `tools/vendor_era_data.py`,
-`src/pymdl/mdlsave.py`, `src/pymdl/gcdump.py`, `src/pymdl/its36.py`,
-`src/pymdl/subrs/nlibdb.py`, `tools/era_tape_code.py`,
-`tools/era_tape_diff.py`, `tools/era_source_audit.py`,
-`tools/era_source_outliers.py`, `tools/era_source_ab.py`;
-`tests/test_mdlsave.py`, `tests/test_era_binaries.py`, `tests/test_its36_decode.py`.*
-
 Everything in this book that is the era's rather than pymdl's came off a
 tape.  This chapter is about the tapes: what the archive is, what pymdl took
 from it and where that lives, the formats those files are in and how they

@@ -6,7 +6,7 @@
   <title>14. Input and output | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -50,46 +52,15 @@
 <li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">14. Input and output</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#111-conversion-io">11.1. Conversion I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1111-input">11.1.1. Input</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1112-output">11.1.2. Output</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#112-channel-the-type">11.2. CHANNEL (the TYPE)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1121-open">11.2.1. OPEN</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1122-open-nr">11.2.2. OPEN-NR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1123-channel-the-subr">11.2.3. CHANNEL (the SUBR)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1124-file-exists">11.2.4. FILE-EXISTS?</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1125-close">11.2.5. CLOSE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1126-chanlist">11.2.6. CHANLIST</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1127-inchan-and-outchan">11.2.7. INCHAN and OUTCHAN</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1128-contents-of-channels">11.2.8. Contents of CHANNELs</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#113-end-of-file-routine">11.3. End-of-File &quot;Routine&quot;</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#114-imaged-io">11.4. Imaged I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1141-input">11.4.1. Input</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1142-output">11.4.2. Output</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#115-dumped-io">11.5. Dumped I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1151-output-gc-dump">11.5.1. Output: GC-DUMP</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1152-input-gc-read">11.5.2. Input: GC-READ</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#116-save-files">11.6. SAVE Files</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1161-save">11.6.1. SAVE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1162-restore">11.6.2. RESTORE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#117-other-io-functions">11.7. Other I/O Functions</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1171-load">11.7.1. LOAD</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1172-fload">11.7.2. FLOAD</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1173-sname">11.7.3. SNAME</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1174-access">11.7.4. ACCESS</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1175-file-length">11.7.5. FILE-LENGTH</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1176-filecopy">11.7.6. FILECOPY</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1177-reset">11.7.7. RESET</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1178-bufout">11.7.8. BUFOUT</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1179-rename">11.7.9. RENAME</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#118-terminal-channels">11.8. Terminal CHANNELs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1181-echopair">11.8.1. ECHOPAIR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1182-ttyecho">11.8.2. TTYECHO</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1183-tyi">11.8.3. TYI</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#119-internal-channels">11.9. Internal CHANNELs</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#1110-the-net-device-the-arpa-network">11.10. The &quot;NET&quot; Device: the ARPA Network</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11101-netstate">11.10.1. NETSTATE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11102-netacc">11.10.2. NETACC</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11103-nets">11.10.3. NETS</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
 <li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
@@ -103,18 +74,21 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -122,6 +96,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -134,11 +111,6 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: The MDL Programming Language, chapter 11, reproduced;
-<code>src/pymdl/subrs/io.py</code> (the conversion and imaged <code>SUBR</code>s),
-<code>src/pymdl/channel.py</code> (<code>TYPE</code> <code>CHANNEL</code> and its nineteen slots),
-<code>src/pymdl/gcdump.py</code> (<code>GC-DUMP</code>/<code>GC-READ</code>), <code>src/pymdl/savefile.py</code>;
-<code>tests/test_io_channels.py</code>, <code>tests/test_gcdump.py</code>.</em></p>
 <p>The MDL interpreter can transmit information between an object in MDL and an
 external device in three ways.  Historically, the first way was to <strong>convert</strong>
 an object into a string of characters, or vice versa.  The transformation is
@@ -153,13 +125,11 @@ reproduced exactly when input the next time.  Exact reproduction means that any
 sharing between structures or self-reference is preserved; only the garbage
 collector itself can do I/O in this way.</p>
 <blockquote>
-<p><strong>pymdl's own.</strong>  All three exist here, which is worth saying because the
-third is the one that usually does not survive a reimplementation.  A
-<code>GC-DUMP</code> written by pymdl reads back with its sharing intact, and section
-11.5 shows it happening.  The <code>SAVE</code> file of section 11.6 is the fourth,
-and it is the one that is <strong>not</strong> portable in the era's sense: chapter 33
-has what pymdl writes instead and why an era <code>SAVE</code> file is a different
-object.</p>
+<p><strong>pymdl's own.</strong> pymdl supports conversion, image, and dump I/O.
+<code>GC-DUMP</code> preserves sharing between objects when they are read back
+(section 11.5). <code>SAVE</code> records a session in pymdl's own format
+(section 11.6). Historical MDL saved images have a different layout;
+<a href="../38-era-artifacts/index.html">chapter 38</a> explains how they are inspected.</p>
 </blockquote>
 <h2 id="111-conversion-io">11.1. Conversion I/O</h2>
 <p>All conversion-I/O <code>SUBR</code>s in MDL take an optional argument which directs their
@@ -1221,6 +1191,7 @@ language manual is worth reading.</p>
 </blockquote>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../13-looping/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">13. Looping</span></a><a class="pager__link pager__link--next" href="../15-locatives/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">15. Locatives</span></a></nav>
       </article>
     </main>
 

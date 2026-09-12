@@ -1,11 +1,5 @@
 # 28. The package system
 
-*Source: The MDL Programming Environment, chapter 2, reproduced;
-`src/pymdl/mdl/libmud/npck.26` (the `PKG` package, MIT's own),
-`src/pymdl/pkgsys.py` (what pymdl puts around it: the scaffolding and the
-search), `src/pymdl/subrs/oblist.py`; the manual's chapter 15 (this book's
-chapter 18) for `OBLIST`s and `BLOCK`.*
-
 The portion of the MDL environment which provides a uniform facility for
 lexical blocking is known as the Package System.  In one sense it is the most
 basic part of the environment, since it enables many programmers to use each

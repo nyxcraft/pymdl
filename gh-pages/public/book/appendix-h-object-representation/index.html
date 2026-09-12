@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appendix H. Object representation and storage | pymdl</title>
+  <meta name="description" content="">
+  <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
+</head>
+<body class="site-doc">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="page-shell">
+    <header class="site-header site-header--compact">
+      <a class="brand" href="../../index.html">
+        <img class="brand__icon" src="../../assets/logo-pymdl.svg" alt="" aria-hidden="true">
+        <span class="brand__name">pymdl</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../../docs/index.html">Docs</a>
+        <a href="https://github.com/nyxcraft/pymdl">GitHub</a>
+      </nav>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../../index.html">Home</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <a href="../index.html">The pymdl book</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">›</span>
+      <span aria-current="page">Appendix H. Object representation and storage</span>
+    </nav>
+
+    <main id="main-content" class="docs-layout" tabindex="-1">
+      <aside class="docs-sidebar">
+        <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
+        <nav class="section-nav" aria-label="Manual contents">
+<ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
+<li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
+<li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
+<li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
+<li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
+<li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
+<li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
+<li><a class="chapter-nav__link" href="../07-values-of-atoms/index.html">7. Values of atoms</a></li>
+<li><a class="chapter-nav__link" href="../08-simple-functions/index.html">8. Simple functions</a></li>
+<li><a class="chapter-nav__link" href="../09-data-types/index.html">9. Data types</a></li>
+<li><a class="chapter-nav__link" href="../10-structured-objects/index.html">10. Structured objects</a></li>
+<li><a class="chapter-nav__link" href="../11-truth/index.html">11. Truth</a></li>
+<li><a class="chapter-nav__link" href="../12-functions/index.html">12. Functions</a></li>
+<li><a class="chapter-nav__link" href="../13-looping/index.html">13. Looping</a></li>
+<li><a class="chapter-nav__link" href="../14-input-output/index.html">14. Input and output</a></li>
+<li><a class="chapter-nav__link" href="../15-locatives/index.html">15. Locatives</a></li>
+<li><a class="chapter-nav__link" href="../16-association-properties/index.html">16. Association (properties)</a></li>
+<li><a class="chapter-nav__link" href="../17-data-type-declarations/index.html">17. Data-type declarations</a></li>
+<li><a class="chapter-nav__link" href="../18-lexical-blocking/index.html">18. Lexical blocking</a></li>
+<li><a class="chapter-nav__link" href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a></li>
+<li><a class="chapter-nav__link" href="../20-macro-operations/index.html">20. Macro-operations</a></li>
+<li><a class="chapter-nav__link" href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a></li>
+<li><a class="chapter-nav__link" href="../22-coroutines/index.html">22. Coroutines</a></li>
+<li><a class="chapter-nav__link" href="../23-interrupts/index.html">23. Interrupts</a></li>
+<li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
+<li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
+<li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
+<li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
+<li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
+<li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
+<li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
+<li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
+<li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
+<li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
+<li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
+<li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
+<li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
+<li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
+<li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
+<li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
+<li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
+<li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
+<li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
+<li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix H. Object representation and storage</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#h1-values-and-storage-classes">H.1 Values and storage classes</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#h2-basic-data-structures">H.2 Basic data structures</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#h3-the-control-stack">H.3 The control stack</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#h4-variable-bindings">H.4 Variable bindings</a></li>
+</ul></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
+</ul>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <header class="docs-article__header">
+          <p class="eyebrow">The pymdl book</p>
+          <h1 id="appendix-h-object-representation-and-storage">Appendix H. Object representation and storage</h1>
+          <p class="docs-article__summary"></p>
+          <p class="docs-article__source"></p>
+        </header>
+        <div class="prose">
+<p>This appendix explains how the original MDL interpreter represents objects
+in PDP-10 memory. It supplies the layouts behind the language's rules for
+identity, structure sharing, locatives, frames, and bindings. The diagrams
+also help when inspecting archived saved images or compiled code.</p>
+<p>These are historical memory layouts, not Python object layouts. pymdl
+implements MDL objects in Python and translates them at the emulator
+boundary. <a href="../36-the-pdp10-inside/index.html">Chapter 36</a> describes that translation;
+<a href="../38-era-artifacts/index.html">chapter 38</a> explains the saved-image reader. Keep that
+distinction in mind when reading addresses, garbage-collector fields, and
+stack layouts below.</p>
+<p>A lower-case name such as “tuple” denotes storage for an object of the
+corresponding <code>PRIMTYPE</code>, such as <code>TUPLE</code>. Labels inside the diagrams denote
+bit patterns or addresses rather than MDL expressions. All words are
+36 bits and each half-word is 18 bits.</p>
+<h2 id="h1-values-and-storage-classes">H.1 Values and storage classes</h2>
+<p>An MDL value is represented by a <strong>pair</strong> of 36-bit computer words. In general, lists
+consist of pairs chained together by pointers (addresses), and
+vectors consist of contiguous blocks of pairs. <code>==?</code> essentially
+tests two pairs to see whether they contain the same bit patterns.</p>
+<p>The first (lower-addressed) word of a pair is called the <strong><code>TYPE</code>
+word</strong>, because it contains a numeric <strong><code>TYPE</code> code</strong> that represents
+the object's <code>TYPE</code>. The second (higher-addressed) word of a pair is
+called the <strong>value word</strong>, because it contains (part of or the
+beginning of) the &quot;data part&quot; of the object. The <code>TYPE</code> word (and
+sometimes the value word) is considered to be made of a left half and
+a right half. We will picture a pair like this:</p>
+<pre><code>---------------------------------
+|      TYPE     |               |
+| - - - - - - - - - - - - - - - |
+|             value             |
+---------------------------------
+</code></pre>
+<p>where a vertical bar in the middle of a word means the word's halves
+are used independently. You can see that the <code>TYPE</code> code is confined
+to the left half of the <code>TYPE</code> word. (Half-)words are sometimes
+subdivided into <strong>fields</strong> appropriate for the context; fields are
+also pictured as separated by vertical bars. The right half of the
+<code>TYPE</code> word is used for different purposes depending on the <code>TYPE</code> of
+the object and actual location of the value.</p>
+<p>Actually the 18-bit <code>TYPE</code> field is further decoded. The high-order
+(leftmost) bit is the mark bit, used exclusively by the garbage
+collector when it runs. The next two bits are monitor bits, used to
+cause <code>&quot;READ&quot;</code> and <code>&quot;WRITE&quot;</code> interrupts on read and write references
+to the pair. The next bit is used to differentiate between list
+elements and vector dope words. The next bit is unused but could be
+used in the future for an &quot;execute&quot; monitor. The remaining 13 bits
+specify the actual <code>TYPE</code> code. What <code>CHTYPE</code> does is to copy the
+pair and put a new <code>TYPE</code> code into the new pair.</p>
+<p>Each data <code>TYPE</code> (predefined and <code>NEWTYPE</code>s) must belong to one of
+about 25 &quot;storage allocation classes&quot; (roughly corresponding to MDL
+<code>PRIMTYPE</code>s). These classes are characterized primarily by the manner
+in which the garbage collector treats them. Some of these classes
+will now be described.</p>
+<h3 id="h11-one-word">H.1.1 &quot;One Word&quot;</h3>
+<p>This class includes all data that are not pointers to some kind of
+structure. All external (program-available) <code>TYPE</code>s in this class are
+of <code>PRIMTYPE</code> <code>WORD</code>. Example:</p>
+<pre><code>---------------------------------
+|       FIX     |       0       |
+| - - - - - - - - - - - - - - - |
+|              105              |
+---------------------------------
+</code></pre>
+<h3 id="h12-two-word">H.1.2 &quot;Two Word&quot;</h3>
+<p>The members of this class are all 18-bit pointers to list elements.
+All external <code>TYPE</code>s in this class are of <code>PRIMTYPE</code> <code>LIST</code>. Example:</p>
+<pre><code>---------------------------------
+|      LIST     |       0       |
+| - - - - - - - - - - - - - - - |
+|       0       |    pointer    |
+---------------------------------
+</code></pre>
+<p>where <code>pointer</code> is a pointer to the first list element. If there are
+no elements, <code>pointer</code> is zero; thus empty objects of <code>PRIMTYPE</code>
+<code>LIST</code> are <code>==?</code> if their <code>TYPE</code>s are the same.</p>
+<h3 id="h13-two-n-word">H.1.3 &quot;Two N Word&quot;</h3>
+<p>Members of this class are all &quot;counting pointers&quot; to blocks of
+two-word pairs. The right half of a counting pointer is an address,
+and the left half is the negative of the number of 36-bit words in
+the block. (This format is tailored to the PDP-10 <code>AOBJN</code>
+instruction.) The number of pairs in the block (<code>LENGTH</code>) is half
+that number, since each pair is two words. All external <code>TYPE</code>s in
+this class are of <code>PRIMTYPE</code> <code>VECTOR</code>. Example:</p>
+<pre><code>---------------------------------
+|     VECTOR    |       0       |
+| - - - - - - - - - - - - - - - |
+|   -2*length   |    pointer    |
+---------------------------------
+</code></pre>
+<p>where <code>length</code> is the <code>LENGTH</code> of the <code>VECTOR</code> and <code>pointer</code> is the
+location of the start (the element selected by an <code>NTH</code> argument of</p>
+<ol>
+<li>of the <code>VECTOR</code>.</li>
+</ol>
+<h3 id="h14-n-word">H.1.4 &quot;N word&quot;</h3>
+<p>This class is the same as the previous one, except that the block
+contains objects all of the same <code>TYPE</code> without individual <code>TYPE</code>
+words. The <code>TYPE</code> code for all the elements is in vector dope words,
+which are at addresses just larger than the block itself. Thus, any
+object that carries information in its <code>TYPE</code> word cannot go into the
+block: <code>PRIMTYPE</code>s <code>STRING</code>, <code>BYTES</code>, <code>TUPLE</code> (and the corresponding
+locatives <code>LOCS</code>, <code>LOCB</code>, <code>LOCA</code>), <code>FRAME</code>, and <code>LOCD</code>. All external
+<code>TYPE</code>s in this class are of <code>PRIMTYPE</code> <code>UVECTOR</code>. Example:</p>
+<pre><code>---------------------------------
+|    UVECTOR    |       0       |
+| - - - - - - - - - - - - - - - |
+|    -length    |    pointer    |
+---------------------------------
+</code></pre>
+<p>where <code>length</code> is the <code>LENGTH</code> of the <code>UVECTOR</code> and <code>pointer</code> points
+to the beginning of the <code>UVECTOR</code>.</p>
+<h3 id="h15-byte-string-and-character-string">H.1.5 &quot;Byte String&quot; and &quot;Character String&quot;</h3>
+<p>These two classes are almost identical. Byte strings are byte
+pointers to strings of arbitrary-size bytes. <code>PRIMTYPE</code> <code>BYTES</code> is
+the only member of this class. Character strings are byte pointers to
+strings of ASCII characters. <code>PRIMTYPE</code> <code>STRING</code> is the only member
+of this class. Both of these classes consist of a length and a PDP-10
+byte pointer. In the case of character strings, the byte-size field
+in the byte pointer is always seven bits per byte (hence five bytes
+per word). Example:</p>
+<pre><code>---------------------------------
+|     STRING    |    length     |
+| - - - - - - - - - - - - - - - |
+|         byte-pointer          |
+---------------------------------
+</code></pre>
+<p>where <code>length</code> is the <code>LENGTH</code> of the <code>STRING</code> (in bytes) and
+<code>byte-pointer</code> points to a byte just before the beginning of the
+string (an <code>ILDB</code> instruction is needed to get the first byte). A
+newly-created <code>STRING</code> always has <code>*010700*</code> in the left half of
+<code>byte-pointer</code>. Unless the string was created by <code>SPNAME</code>,
+<code>byte-pointer</code> points to a uvector, where the elements (characters)
+of the <code>STRING</code> are stored, packed together five to a word.</p>
+<h3 id="h16-frame">H.1.6 &quot;Frame&quot;</h3>
+<p>This class gives the user program a handle on its control and
+variable-reference structures. All external <code>TYPE</code>s in this class are
+of <code>PRIMTYPE</code> <code>FRAME</code>. Three numbers are needed to designate a frame:
+a unique 18-bit identifying number, a pointer to the frame's storage
+on a control stack, and a pointer to the <code>PROCESS</code> associated with
+the frame. Example:</p>
+<pre><code>---------------------------------
+|     FRAME     |PROCESS-pointer|
+| - - - - - - - - - - - - - - - |
+|   unique-id   | frame-pointer |
+---------------------------------
+</code></pre>
+<p>where <code>PROCESS-pointer</code> points to the dope words of a <code>PROCESS</code>
+vector, and <code>unique-id</code> is used for validating (testing <code>LEGAL?</code>) the
+<code>frame-pointer</code>, which points to a frame for some Subroutine call on
+the control stack.</p>
+<h3 id="h17-tuple">H.1.7 &quot;Tuple&quot;</h3>
+<p>A tuple pointer is a counting pointer to a vector on the control
+stack. It may be a pointer to the arguments to a Subroutine or a
+pointer generated by the <code>&quot;TUPLE&quot;</code> declaration in a <code>FUNCTION</code>. Like
+objects in the previous class, these objects contain a unique
+identifying number used for validation. <code>PRIMTYPE</code> <code>TUPLE</code> is the
+only member of this class. Example:</p>
+<pre><code>---------------------------------
+|     TUPLE     |   unique-id   |
+| - - - - - - - - - - - - - - - |
+|   -2*length   |    pointer    |
+---------------------------------
+</code></pre>
+<h3 id="h18-other-storage-classes">H.1.8 Other Storage Classes</h3>
+<p>The rest of the storage classes include strictly internal <code>TYPE</code>s and
+pointers to special kinds of lists and vectors like locatives,
+<code>ATOM</code>s and <code>ASOC</code>s. A pair for any <code>LOCATIVE</code> except a <code>LOCD</code> looks
+like a pair for the corresponding structure, except of course that
+the <code>TYPE</code> is different. A <code>LOCD</code> pair looks like a tuple pair and
+needs a word and a half for its value; the <code>unique-id</code> refers to a
+binding on the control stack or to the &quot;global stack&quot; if zero. Thus
+<code>LOCD</code>s are in a sense &quot;stack objects&quot; and are more restricted than
+other locatives.</p>
+<p>An <code>OFFSET</code> is stored with the <code>INDEX</code> in the right half of the value
+word and the Pattern in the left half. Since the Pattern can be
+either an <code>ATOM</code> or a <code>FORM</code>, the left half actually points to a
+pair, which points to the actual Pattern. The Pattern <code>ANY</code> is
+recognized as a special case: the left-half pointer is zero, and no
+pair is used. Thus, if you're making the production version of your
+program and want to save some storage, can do something like <code>&lt;SETG FOO &lt;PUT-DECL ,FOO ANY&gt;&gt;</code> for all <code>OFFSET</code>s.</p>
+<h2 id="h2-basic-data-structures">H.2 Basic data structures</h2>
+<h3 id="h21-lists">H.2.1 Lists</h3>
+<p>List elements are pairs linked together by the right halves of their
+first words. The list is terminated by a zero in the right half of
+the last pair. For example the <code>LIST</code> <code>(1 2 3)</code> would look like this:</p>
+<pre><code>-------------
+| LIST | 0  |
+| - - - - - |   -----------     -----------     -----------
+|  0   | ------&gt;| FIX | -------&gt;| FIX | -------&gt;| FIX | 0 |
+-------------   | - - - - |     | - - - - |     | - - - - |
+                |    1    |     |    2    |     |    3    |
+                -----------     -----------     -----------
+</code></pre>
+<p>The use of pointers to tie together elements explains why new
+elements can be added easily to a list, how sharing and circularity
+work, etc. The links go in only one direction through the list, which
+is why a list cannot be <code>BACK</code>ed or <code>TOP</code>ped: there's no way to find
+the <code>REST</code>ed elements.</p>
+<p>Since some MDL values require a word and a half for the value in the
+pair, they do not fit directly into list elements. This problem is
+solved by having &quot;deferred pointers&quot;. Instead of putting the datum
+directly into the list element, a pointer to another pair is used as
+the value with the special internal <code>TYPE</code> <code>DEFER</code>, and the real
+datum is put in the deferred pair. For example the <code>LIST</code> <code>(1 &quot;hello&quot; 3)</code> would look like this:</p>
+<pre><code>-------------
+| LIST | 0  |
+| - - - - - |   -----------     -----------     -----------
+|  0   | ------&gt;| FIX | -------&gt;|DEFER| -------&gt;| FIX | 0 |
+-------------   | - - - - |     | - - - - |     | - - - - |
+                |    1    |     |       -----   |    3    |
+                -----------     ----------- |   -----------
+                                            |
+                                ----------- |
+                                |STRING| 5|&lt;-
+                                | - - - - |
+                                |byte-pntr|
+                                -----------
+</code></pre>
+<h3 id="h22-vectors">H.2.2 Vectors</h3>
+<p>A vector is a block of contiguous words. More than one pair can point
+to the block, possibly at different places in the block; this is how
+sharing occurs among vectors. Pointers that are different arise from
+<code>REST</code> or <code>GROW</code>/<code>BACK</code> operations. The block is followed by two
+&quot;dope words&quot;, at addresses just larger than the largest address in
+the block. Dope words have the following format:</p>
+<pre><code>/                               /
+|                               |
+|                               |
+---------------------------------
+|      type     |      grow     |
+| - - - - - - - - - - - - - - - |
+|     length    |       gc      |
+---------------------------------
+</code></pre>
+<p>The various fields have the following meanings:</p>
+<p><code>type</code> -- The fourth bit from the left (the &quot;vector bit&quot;, <code>40000</code>
+octal) is always one, to distinguish these vector dope words from a
+<code>TYPE</code>/value pair.</p>
+<p>If the high-order bit is zero, then the vector is a <code>UVECTOR</code>, and
+the remaining bits specify the uniform <code>TYPE</code> of the elements.
+<code>CHUTYPE</code> just puts a new <code>TYPE</code> code in this field. Each element is
+limited to a one-word value: clearly <code>PRIMTYPE</code> <code>STRING</code>s and
+<code>BYTES</code>es and stack objects can't go in uniform vectors.</p>
+<p>If the high-order bit is one and the <code>TYPE</code> bits are zero, then this
+is a regular <code>VECTOR</code>.</p>
+<p>If the high-order bit is one and the <code>TYPE</code> bits are not all zero,
+then this is either an <code>ATOM</code>, a <code>PROCESS</code>, an <code>ASOC</code>, or a
+<code>TEMPLATE</code>. The special internal format of these objects will be
+described a little later in this appendix.</p>
+<p><code>length</code> -- The high-order bit is the mark bit, used by the garbage
+collector. The rest of this field specifies the number of words in
+the block, including the dope words. This differs from the length
+given in pairs pointing to this vector, since such pairs may be the
+result of <code>REST</code> operations.</p>
+<p><code>grow</code> -- This is actually two nine-bit fields, specifying either
+growth or shrinkage at both the high and low ends of the vector. The
+fields are usually set only when a stack must be grown or shrunk.</p>
+<p><code>gc</code> -- This is used by the garbage collector to specify where this
+vector is moving during compaction.</p>
+<p>Examples (numbers in octal): the <code>VECTOR</code> <code>[1 &quot;bye&quot; 3]</code> looks like:</p>
+<pre><code>---------------
+| VECTOR |  0 |
+| - - - - - - |         -----------------
+|   -6   |  -----------&gt;|  FIX  |       |
+---------------         | - - - - - - - |
+                        |       1       |
+                        -----------------
+                        | STRING |  3   |
+                        | - - - - - - - |
+                        |  byte pointer |
+                        -----------------
+                        |  FIX  |       |
+                        | - - - - - - - |
+                        |       3       |
+                        -----------------
+                        | 440000 |  0   |
+                        | - - - - - - - |
+                        |   10   |      |
+                        -----------------
+</code></pre>
+<p>The <code>UVECTOR</code> <code>![-1 7 -4!]</code> looks like:</p>
+<pre><code>---------------
+| UVECTOR | 0 |
+| - - - - - - |         -----------------
+|   -3    | -----------&gt;|       -1      |
+---------------         -----------------
+                        |        7      |
+                        -----------------
+                        |       -4      |
+                        -----------------
+                        | 40000+FIX | 0 |
+                        | - - - - - - - |
+                        |   5       |   |
+                        -----------------
+</code></pre>
+<h3 id="h23-atoms">H.2.3 Atoms</h3>
+<p>Internally, atoms are special vector-like objects. An atom contains a
+value cell (the first two words of the block, filled in whenever the
+global or local value of the <code>ATOM</code> is referenced and is not already
+there), an <code>OBLIST</code> pointer, and a print name (<code>PNAME</code>), in the
+following format:</p>
+<pre><code>---------------------------------
+|      type     |     bindid    |
+---------------------------------
+|       pointer-to-value        |
+---------------------------------
+|       pointer-to-oblist       |
+---------------------------------
+|           print-name          |
+/                               /
+/                               /
+|(ASCII with NUL padding on end)|
+---------------------------------
+|      ATOM     |   valid-type  |
+| - - - - - - - - - - - - - - - |
+|     length    |       gc      |
+---------------------------------
+</code></pre>
+<p>If the type field corresponds to <code>TYPE</code> <code>UNBOUND</code>, then the <code>ATOM</code> is
+locally and globally unbound. (This is different from a pair, where
+the same <code>TYPE</code> <code>UNBOUND</code> is used to mean unassigned.) If it
+corresponds to <code>TYPE</code> <code>LOCI</code> (an internal <code>TYPE</code>), then the value
+cell points either to the global stack, if <code>bindid</code> is zero, or to a
+local control stack, if <code>bindid</code> is non-zero. The <code>bindid</code> field is
+used to verify whether the local value pointed to by the value cell
+is valid in the current environment. The <code>pointer-to-OBLIST</code> is
+either a counting pointer to an oblist (uvector). a positive offset
+into the &quot;transfer vector&quot; (for pure <code>ATOM</code>s), or zero, meaning that
+this <code>ATOM</code> is not on an <code>OBLIST</code>. The <code>valid-type</code> field tells
+whether or not the <code>ATOM</code> represents a <code>TYPE</code> and if so the code for
+that <code>TYPE</code>: <code>grow</code> values are never needed for atoms.</p>
+<h3 id="h24-associations">H.2.4 Associations</h3>
+<p>Associations are also special vector-like objects. The first six
+words of the block contain <code>TYPE</code>/value pairs for the <code>ITEM</code>,
+<code>INDICATOR</code> and <code>AVALUE</code> of the <code>ASOC</code>. The next word contains
+forward and backward pointers in the chain for that bucket of the
+association hash table. The last word contains forward and backward
+pointers in the chain of all the associations.</p>
+<pre><code>---------------------------------
+|             ITEM              |
+| - - - - - - - - - - - - - - - |
+|             pair              |
+---------------------------------
+|          INDICATOR            |
+| - - - - - - - - - - - - - - - |
+|             pair              |
+---------------------------------
+|            AVALUE             |
+| - - - - - - - - - - - - - - - |
+|             pair              |
+---------------------------------
+|     bucket-chain-pointers     |
+---------------------------------
+|  association-chain-pointers   |
+---------------------------------
+|      ASOC     |       0       |
+| - - - - - - - - - - - - - - - |
+|    12 octal   |       gc      |
+---------------------------------
+</code></pre>
+<h3 id="h25-processes">H.2.5 Processes</h3>
+<p>A <code>PROCESS</code> vector looks exactly like a vector of <code>TYPE</code>/value pairs.
+It is different only in that the garbage collector treats it
+differently from a normal vector, and it contains extremely volatile
+information when the <code>PROCESS</code> is <code>RUNNING</code>.</p>
+<h3 id="h26-templates">H.2.6 Templates</h3>
+<p>In a template, the number in the type field (left half or first dope
+word) identifies to which &quot;storage allocation class&quot; this <code>TEMPLATE</code>
+belongs, and it is used to find PDP-10 instructions in internal
+tables (frozen uvectors) for performing <code>LENGTH</code>, <code>NTH</code>, and <code>PUT</code>
+operations on any object of this <code>TYPE</code>. The programs to build these
+tables are not part of the interpreter, but the interpreter does know
+how to use them properly. The compiler can put these instructions
+directly in compiled programs if a <code>TEMPLATE</code> is never <code>REST</code>ed;
+otherwise it must let the interpreter discover the appropriate
+instruction. The value word of a template pair contains, not a
+counting pointer, but the number of elements that have been <code>REST</code>ed
+off in the left half and a pointer to the first dope word in the
+right half.</p>
+<h2 id="h3-the-control-stack">H.3 The control stack</h2>
+<p>Accumulators with symbolic names <code>AB</code>, <code>TB</code>, and <code>TP</code> are all
+pointers into the <code>RUNNING</code> <code>PROCESS</code>'s control stack. <code>AB</code>
+(&quot;argument base&quot;) is a pointer to the arguments to the Subroutine now
+being run. It is set up by the Subroutine-call mediator, and its old
+value is always restored after a mediated Subroutine call returns.
+<code>TB</code> (&quot;temporaries base&quot;) points to the frame for the running
+Subroutine and also serves as a stack base pointer. The <code>TB</code> pointer
+is really all that is necessary to return from a Subroutine -- given
+a value to return, for example by <code>ERRET</code> -- since the frame
+specifies the entire state of the calling routine. <code>TP</code> (&quot;temporaries
+pointer&quot;) is the actual stack pointer and always points to the
+current top of the control stack.</p>
+<p>While we're on the subject of accumulators, we might as well be
+complete. Each accumulator contains the value word of a pair, the
+corresponding <code>TYPE</code> words residing in the <code>RUNNING</code> <code>PROCESS</code>
+vector. When a <code>PROCESS</code> is not <code>RUNNING</code> (or when the garbage
+collector is running), the accumulator contents are stored in the
+vector, so that the Objects they point to look like elements of the
+<code>PROCESS</code> and thus are not garbage-collectible.</p>
+<p>Accumulators <code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>, <code>E</code> and <code>O</code> are used almost entirely
+as scratch accumulators, and they are not saved or restored across
+Subroutine calls. Of course the interrupt machinery always saves
+these and all other accumulators. <code>A</code> and <code>B</code> are used to return a
+pair as the value of a Subroutine call. Other than that special
+feature, they are just like the other scratch accumulators.</p>
+<p><code>M</code> and <code>R</code> are used in running <code>RSUBR</code>s. <code>M</code> is always set up to
+point to the start of the <code>RSUBR</code>'s code, which is actually just a
+uniform vector of instructions. All jumps and other references to the
+code use <code>M</code> as an index register. This makes the code
+location-insensitive, which is necessary because the code uvector
+will move around. <code>R</code> is set up to point to the vector of objects
+needed by the <code>RSUBR</code>. This accumulator is necessary because objects
+in garbage-collected space can move around, but the pointers to them
+in the reference vector are always at the same place relative to its
+beginning.</p>
+<p><code>FRM</code> is the internal frame pointer, used in compiled code to keep
+track of pending Subroutine calls when the control stack is heavily
+used. <code>P</code> is the internal-stack pointer, used primarily for internal
+calls in the interpreter.</p>
+<p>One of the nicest features of the MDL environment is the uniformity
+of the calling and returning sequence. All Subroutines -- both
+built-in F/SUBRs and compiled <code>RSUBR(-ENTRY)</code>s -- are called in
+exactly the same way and return the same way. Arguments are always
+passed on the control stack and results always end up in the same
+accumulators. For efficiency reasons, a lot of internal calls within
+the interpreter circumvent the calling sequence. However, all calls
+made by the interpreter when running user programs go through the
+standard calling sequence.</p>
+<p>A Subroutine call is initiated by one of three UUOs (PDP-10
+instructions executed by software rather than hardware). <code>MCALL</code>
+(&quot;MDL call&quot;) is used when the number of arguments is known at
+assemble or compile time, and this number is less than 16. <code>QCALL</code>
+(&quot;quick call&quot;) may be used if, in addition, an <code>RSUBR(-ENTRY)</code> is
+being called that can be called &quot;quickly&quot; by virtue of its having
+special information in its reference vector. <code>ACALL</code> (&quot;accumulator
+call&quot;) is used otherwise. The general method of calling a Subroutine
+is to <code>PUSH</code> (a PDP-10 instruction) pairs representing the arguments
+onto the control stack via <code>TP</code> and then either (1) <code>MCALL</code> or
+<code>QCALL</code> or (2) put the number of arguments into an accumulator and
+<code>ACALL</code>. Upon return the object returned by the Subroutine will be in
+accumulators <code>A</code> and <code>B</code>, and the arguments will have been <code>POP</code>ped
+off the control stack.</p>
+<p>The call mediator stores the contents of <code>P</code> and <code>TP</code> and the address
+of the calling instruction in the current frame (pointed to by <code>TB</code>).
+It also stores MDL's &quot;binding pointer&quot; to the topmost binding in the
+control stack. (The bindings are linked together through the control
+stack so that searching through them is more efficient than looking
+at every object on the stack.) This frame now specifies the entire
+state of the caller when the call occurred. The mediator then builds
+a new frame on the control stack and stores a pointer back to the
+caller's frame (the current contents of <code>TB</code>), a pointer to the
+Subroutine being called, and the new contents of <code>AB</code>, which is a
+counting pointer to the arguments and is computed from the
+information in the <code>MCALL</code> or <code>QCALL</code> instruction or the <code>ACALL</code>
+accumulator. <code>TB</code> is then set up to point to the new frame, and its
+left half is incremented by one, making a new <code>unique-id</code>. The
+mediator then transfers control to the Subroutine.</p>
+<p>A control stack frame has seven words as shown:</p>
+<pre><code>---------------------------------
+|     ENTRY     |  called-addr  |
+---------------------------------
+|   unique-id   |  prev frame   |
+---------------------------------
+|       argument pointer        |
+---------------------------------
+|    saved binding pointer      |
+---------------------------------
+|           saved P             |
+---------------------------------
+|           saved TP            |
+---------------------------------
+|    saved calling address      |
+---------------------------------
+</code></pre>
+<p>The first three words are set up during the call to the Subroutine.
+The rest are filled in when this routine calls another Subroutine.
+The left half of <code>TB</code> is incremented every time a Subroutine call
+occurs and is used as the <code>unique-id</code> for the frame, stored in frame
+and tuple pairs as mentioned before. Obviously this <code>id</code> is not
+strictly unique, since each 256K calls it wraps around to zero. The
+right half of <code>TB</code> is always left pointing one word past the
+saved-calling-address word in the frame. <code>TP</code> is also left pointing
+at that word, since that is the top of the control stack at
+Subroutine entry. The arguments to the called Subroutine are below
+the frame on the control stack (at lower storage addresses), and the
+temporaries for the called Subroutine are above the frame (at higher
+storage addresses). These arguments and temporaries are just pairs
+stored on the control stack while needed: they are all that remain of
+<code>UNSPECIAL</code> values in compiled programs.</p>
+<p>The following figure shows what the control stack might look like
+after several Subroutine calls.</p>
+<pre><code>/               /
+|               |
+-----------------
+|               |
+|  args for S1  |
+|               |
+-----------------
+| frame for S1  |
+----------------- &lt;--
+|               |   |
+| temps for S1  |   |
+|               |   |
+-----------------   |
+|               |   |
+|  args for S2  |   |
+|               |   |
+-----------------   |
+| frame for S2  | ---
+----------------- &lt;------
+|               |       |
+| temps for S2  |       |
+|               |       |
+-----------------       |
+|  args for S3  |       |
+-----------------       |
+| frame for S3  | -------
+-----------------
+|               |
+| temps for S3  |
+|               |
+|               |
+-----------------
+      (top)
+</code></pre>
+<p>The above figure shows the frames all linked together through the
+control stack (the &quot;execution path&quot;), so that it is easy to return to
+the caller of a given Subroutine (<code>ERRET</code> or <code>RETRY</code>).</p>
+<p>Subroutine exit is accomplished simply by the call mediator, which
+loads the right half of <code>TB</code> from the previous frame pointer,
+restores the &quot;binding pointer&quot;, <code>P</code>, and <code>TP</code>, and transfers control
+back to the instruction following the saved calling address.</p>
+<h2 id="h4-variable-bindings">H.4 Variable bindings</h2>
+<p>All local <code>ATOM</code> values are kept on the control stack of the
+<code>PROCESS</code> to which they are local. As described before, the atom
+contains a word that points to the value on the control stack. The
+pointer is actually to a six-word &quot;binding block&quot; on the control
+stack. Binding blocks have the following format:</p>
+<pre><code>---------------------------------
+| BIND or UBIND |      prev     |
+---------------------------------
+|        pointer to ATOM        |
+---------------------------------
+|             value             |
+| - - - - - - - - - - - - - - - |
+|             pair              |
+---------------------------------
+|     decl      |   unique-id   |
+---------------------------------
+|       previous-binding        |
+---------------------------------
+</code></pre>
+<p>where:</p>
+<ul>
+<li><code>BIND</code> means this is a binding for a <code>SPECIAL</code> <code>ATOM</code> (the only
+kind used by compiled programs), and <code>UBIND</code> means this is a binding
+for an <code>UNSPECIAL</code> <code>ATOM</code> -- for <code>SPECIAL</code> checking by the
+interpreter;</li>
+<li><code>prev</code> points to the closest previous binding block for any <code>ATOM</code>
+(the &quot;access path&quot; -- <code>UNWIND</code> objects are also linked in this
+chain);</li>
+<li><code>decl</code> points to a <code>DECL</code> associated with this value, for
+<code>SET(LOC)</code> to check;</li>
+<li><code>unique-id</code> is used for validation of this block; and</li>
+<li><code>previous-binding</code> points to the closest previous binding for this
+<code>ATOM</code> (used in unbinding).</li>
+</ul>
+<p>Bindings are generated by an internal subroutine called <code>SPECBIND</code>
+(name comes from <code>SPECIAL</code>). The caller to <code>SPECBIND</code> <code>PUSH</code>es
+consecutive six-word blocks onto the control stack via <code>TP</code> before
+calling <code>SPECBIND</code>. The first word of each block contains the <code>TYPE</code>
+code for <code>ATOM</code> in its left half and all ones in its right half.
+<code>SPECBIND</code> uses this bit pattern to identify the binding blocks.
+<code>SPECBIND</code>'s caller also fills in the next three words and leaves the
+last two words empty. <code>SPECBIND</code> fills in the rest and leaves the
+&quot;binding pointer&quot; pointing at the topmost binding on the control
+stack. <code>SPECBIND</code> also stores a pointer to the current binding in the
+value cell of the atom.</p>
+<p>Unbinding is accomplished during Subroutine return. When the previous
+frame is being restored, the call mediator checks to see if the saved
+&quot;binding pointer&quot; and the current one are different; if they are,
+<code>SPECSTORE</code> is called. <code>SPECSTORE</code> runs through the binding blocks,
+restoring old value pointers in atoms until the &quot;binding pointer&quot; is
+equal to the one saved in the frame.</p>
+<p>Obviously variable binding is more complicated than this, because
+<code>ATOM</code>s can have both local and global values and even different
+local values in different <code>PROCESS</code>es. The solution to all of these
+additional problems lies in the <code>bindid</code> field of the atom. Each
+<code>PROCESS</code> vector also contains a current <code>bindid</code>. Whenever an ATOM's
+local value is desired, the <code>RUNNING</code> <code>PROCESS</code>'s <code>bindid</code> is checked
+against that of the atom: if they are the same, the atom points to
+the current value; if not, the current <code>PROCESS</code>'s control stack must
+be searched to find a binding block for this <code>ATOM</code>. This binding
+scheme might be called &quot;shallow binding&quot;. The searching is
+facilitated by having all binding blocks linked together. Accessing
+global variables is accomplished in a similar way, using a <code>VECTOR</code>
+that is referred to as the &quot;global stack&quot;. The global stack has only
+an <code>ATOM</code> and a value slot for each variable, since global values
+never get rebound.</p>
+<p><code>EVAL</code> with respect to a different environment causes some additional
+problems. Whenever this kind of <code>EVAL</code> is done, a brand new <code>bindid</code>
+is generated, forcing all current local value cells of atoms to
+appear invalid. Local values must now be obtained by searching the
+control stack, which is inefficient compared to just pulling them out
+of the atoms. (The greatest inefficiency occurs when an <code>ATOM</code>'s
+<code>LVAL</code> is never accessed twice in a row in the same environment.) A
+special block is built on the control stack and linked into the
+binding-block chain. This block is called a &quot;skip block&quot; or
+&quot;environment splice&quot;, and it diverts the &quot;access path&quot; to the new
+environment, causing searches to become relative to this new
+environment.</p>
+
+        </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../appendix-g-references/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Appendix G. References and provenance</span></a><a class="pager__link pager__link--next" href="../appendix-i-indexes/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Appendix I. Topic and name indexes</span></a></nav>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Nicholas J. Kisseberth · <a href="../../index.html">pymdl</a>.</p>
+      <p class="site-footer__attr">Software architecture, design and engineering by <span class="nowrap">Nicholas J. Kisseberth</span>.</p>
+    </footer>
+  </div>
+
+</body>
+</html>

@@ -1,11 +1,5 @@
 # 14. Input and output
 
-*Source: The MDL Programming Language, chapter 11, reproduced;
-`src/pymdl/subrs/io.py` (the conversion and imaged `SUBR`s),
-`src/pymdl/channel.py` (`TYPE` `CHANNEL` and its nineteen slots),
-`src/pymdl/gcdump.py` (`GC-DUMP`/`GC-READ`), `src/pymdl/savefile.py`;
-`tests/test_io_channels.py`, `tests/test_gcdump.py`.*
-
 The MDL interpreter can transmit information between an object in MDL and an
 external device in three ways.  Historically, the first way was to **convert**
 an object into a string of characters, or vice versa.  The transformation is
@@ -22,13 +16,11 @@ reproduced exactly when input the next time.  Exact reproduction means that any
 sharing between structures or self-reference is preserved; only the garbage
 collector itself can do I/O in this way.
 
-> **pymdl's own.**  All three exist here, which is worth saying because the
-> third is the one that usually does not survive a reimplementation.  A
-> `GC-DUMP` written by pymdl reads back with its sharing intact, and section
-> 11.5 shows it happening.  The `SAVE` file of section 11.6 is the fourth,
-> and it is the one that is **not** portable in the era's sense: chapter 33
-> has what pymdl writes instead and why an era `SAVE` file is a different
-> object.
+> **pymdl's own.** pymdl supports conversion, image, and dump I/O.
+> `GC-DUMP` preserves sharing between objects when they are read back
+> (section 11.5). `SAVE` records a session in pymdl's own format
+> (section 11.6). Historical MDL saved images have a different layout;
+> [chapter 38](38-era-artifacts.md) explains how they are inspected.
 
 ## 11.1. Conversion I/O
 

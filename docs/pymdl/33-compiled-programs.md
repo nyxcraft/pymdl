@@ -1,11 +1,5 @@
 # 33. Compiled programs and their files
 
-*Source: The MDL Programming Language, chapter 19, reproduced; The MDL
-Programming Environment 5.3 and 7 for the file formats; `subrs/rsubrs.py`,
-`eval.py` (the RSUBR apply path), `reader.py` (`_read_nbin_rsubr`),
-`its36.py`, `subrs/nlibdb.py`, `pdp10.py` (`apply_fixups`, `execute_rsubr`,
-`execute_pcode`).*
-
 A compiled MDL program is a PDP-10 machine-language program written to run
 in the MDL environment.  This chapter is about the objects it becomes and
 the files it lives in.  How it is produced is chapter 34 (the compilers)
@@ -87,11 +81,13 @@ being re-loaded.  ~~A linked call will forever after go to the same code,
 regardless of the current G/LVAL of the called `ATOM`.~~  In pymdl no call is
 ever permanently linked: the UUO handler resolves the `ATOM` in the
 reference-vector slot through its G/LVAL on every call, so a re-`DEFINE`d or
-re-loaded callee is always the one reached.  Thus, while testing `RSUBR`s,
-you may want to disable linking, by calling the `RSUBR-LINK` `SUBR` with a
-`FALSE` argument.  Calling it with a non-`FALSE` argument enables linking
-thereafter.  It returns the previous state of the link flag, either `T` or
-`#FALSE ()`.  Calling it with no argument returns the current state.
+re-loaded callee is always the one reached.
+
+On the original MDL, callers could disable linking while testing `RSUBR`s
+by calling `RSUBR-LINK` with a `FALSE` argument, and enable it with a
+non-`FALSE` argument. pymdl retains the flag-setting interface, but the
+flag does not change call dispatch. A call with an argument returns the
+previous flag value; a call without arguments returns its current value.
 
 ```mdl
 <RSUBR-LINK>                               ⇒ T
@@ -157,7 +153,7 @@ produces objects of `TYPE` `LOCR` instead of `LOCD`.
 ```
 
 `FREEZE` copies its argument -- the copy is not `==?` to the original -- and
-returns it `CHTYPE`d to its `PRIMTYPE`, as chapter 22 describes; nothing
+returns it `CHTYPE`d to its `PRIMTYPE`, as [chapter 24](24-storage-management.md) describes; nothing
 here relocates, so the copy is the whole of its effect.
 
 ## 19.5 TYPE-C and TYPE-W
@@ -173,7 +169,7 @@ exist, `TYPE-C` ("type code") and `TYPE-W` ("type word"), both of `PRIMTYPE`
     %<TYPE-W type primtype:atom>
 
 The `SUBR` `TYPE-C` produces an internal `TYPE` code for the *type*, and
-`TYPE-W` produces a prototype "`TYPE` word" (appendix 1) for an object of
+`TYPE-W` produces a prototype "`TYPE` word" ([appendix H](appendix-h-object-representation.md)) for an object of
 that `TYPE`.  The *primtype* argument is optional, included only as a check
 against the call to `NEWTYPE`.  `TYPE-W` can also take a third argument, of
 `PRIMTYPE` `WORD`, whose right half is included in the generated "`TYPE`
@@ -195,7 +191,7 @@ To be complete, a similar `SUBR` and `TYPE` should be mentioned here.
 
     <PRIMTYPE-C type>
 
-produces an internal "storage allocation code" (appendix 1) for the *type*.
+produces an internal "storage allocation code" ([appendix H](appendix-h-object-representation.md)) for the *type*.
 The value is of `TYPE` `PRIMTYPE-C`, `PRIMTYPE` `WORD`.  In almost all cases
 the `SUBR` `TYPEPRIM` gives just as much information, except in the case of
 `TEMPLATE`s: all `TYPE`s of `TEMPLATE`s have the same `TYPEPRIM`, but they
@@ -294,12 +290,13 @@ or portion of a file associated with the `FBIN` to round out the triad.
 An initial MDL can have pure `RSUBR`s in it that were "loaded" during the
 initialization procedure.  The files are not page-mapped in until they are
 actually needed.  The "loading" has other side effects, such as the creation
-of `OBLIST`s (chapter 15).  Exactly what is pre-loaded is outside the scope
+of `OBLIST`s ([chapter 18](18-lexical-blocking.md)).  Exactly what is pre-loaded is outside the scope
 of this document.
 
-pymdl reads all three kinds.  A `BINARY` file is text and needs nothing.  An
-`NBIN` and an `FBIN` are ITS binary files, and how they are read is 33.11 and
-33.12.
+pymdl reads all three kinds. `BINARY` and `FBIN` contain textual MDL;
+`NBIN` mixes text with binary words. Archived ITS files also have a host
+encoding that must be decoded. Sections 33.11 and 33.12 distinguish the
+file contents from that encoding.
 
 ## 19.9 Fixups
 

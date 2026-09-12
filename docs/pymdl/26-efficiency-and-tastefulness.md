@@ -1,9 +1,5 @@
 # 26. Efficiency and tastefulness
 
-*Source: The MDL Programming Language, chapter 24, reproduced.  This chapter
-is advice rather than machinery, so its "pymdl's own" boxes say which pieces
-of the advice still bind and which were about a PDP-10.*
-
 ## 24.1. Efficiency
 
 Actually, you make MDL programs efficient by thinking hard about what they
@@ -267,7 +263,7 @@ did not, gathered into a `VECTOR` by the finalf -- section 10.2.1 and section
 ## 24.4. Global and Local Values
 
 In the interpreter the sequence `,X .X ,X .X` is slower than `,X ,X .X .X`
-because of interference between the `GVAL` and `LVAL` mechanisms (appendix 1).
+because of interference between the `GVAL` and `LVAL` mechanisms ([appendix H](appendix-h-object-representation.md)).
 Thus it is not good to use both the `GVAL` and `LVAL` of the same `ATOM`
 frequently, unless references to the `LVAL` will be compiled away (made into
 control stack references).

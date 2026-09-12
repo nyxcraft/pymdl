@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The pymdl book | pymdl</title>
-  <meta name="description" content="38 chapters and 7 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Every fenced example is run as a test.">
+  <meta name="description" content="38 chapters and 10 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Fenced mdl examples are run as tests.">
   <link rel="icon" href="../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home is-active" href="index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,18 +63,21 @@
 <li><a class="chapter-nav__link" href="24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -80,6 +85,9 @@
 <li><a class="chapter-nav__link" href="appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -88,25 +96,66 @@
         <header class="docs-article__header">
           <p class="eyebrow">The pymdl book</p>
           <h1 id="the-pymdl-book">The pymdl book</h1>
-          <p class="docs-article__summary">38 chapters and 7 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Every fenced example is run as a test.</p>
+          <p class="docs-article__summary">38 chapters and 10 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Fenced mdl examples are run as tests.</p>
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p>MDL, as pymdl has it: the language of <em>The MDL Programming Language</em> (Galley &amp;
-Pfister, 1979) and the environment of <em>The MDL Programming Environment</em>
-(Lebling, 1980), reproduced and rewritten around the implementation that runs
-today, and then the parts no era manual could describe.  <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/PLAN.md">PLAN.md</a> is
-the plan and the progress record.</p>
-<p>All 38 chapters and 7 appendices are drafted.  Every fenced <code>mdl</code> example in
-them is run as a test against a fresh interpreter by
-<a href="https://github.com/nyxcraft/pymdl/blob/master/tests/test_book_examples.py"><code>tests/test_book_examples.py</code></a>, so an answer
-printed here is an answer pymdl gives; a block marked <code>mdl-x</code> is shown but not
-run.  The vendored manuals this book reproduces remain beside it as the sources
-and the final authority on what they said: <a href="../mdl/index.html">docs/mdl</a> and
-<a href="../mdl-environment/index.html">docs/mdl-environment</a>.  <a href="appendix-e-measured/index.html">Appendix
-E</a> is where the differences from MDL 55 and the
-discoveries about it are listed together, and <a href="appendix-g-references/index.html">appendix
-G</a> is the provenance.</p>
+<p>This is a self-contained book about pymdl: how to run it, program in MDL,
+and use its development tools. It brings together the language and
+programming-environment material of the earlier MDL books, with explanations
+of pymdl's compilers, PDP-10 emulator, and archived programs. The earlier
+books are sources, not prerequisites; their authors and provenance are
+credited in <a href="appendix-g-references/index.html">appendix G</a>.</p>
+<h2 id="where-to-begin">Where to begin</h2>
+<ul>
+<li><strong>To try pymdl</strong>, read <a href="02-running-pymdl/index.html">Running pymdl</a> and
+<a href="03-setting-up/index.html">Setting up</a>.</li>
+<li><strong>To learn MDL</strong>, continue with Part II. Its progression from expressions
+to functions and structured data introduces the language step by step.</li>
+<li><strong>To work on a larger program</strong>, read Part III for packages, libraries,
+editing, and debugging.</li>
+<li><strong>To compile programs or study old binaries</strong>, read Part IV. Chapter 34
+distinguishes the native Python compiler from MIT's PDP-10 compiler.</li>
+</ul>
+<h2 id="reading-conventions">Reading conventions</h2>
+<p>All instructions and explanations belong in this book. Cross-references
+should lead to the relevant chapter or appendix here. Some section numbers
+still reflect the source books: chapter 14, for example, contains section
+11.7.2 on <code>FLOAD</code>. These are section identifiers within this book; you do
+not need another volume to follow them.</p>
+<p>Historical descriptions of ITS, Tenex, and TOPS-20 provide context for the
+language and its files. Notes labelled <strong>pymdl's own</strong> explain implementation
+choices and differences. <strong>Measured</strong> notes identify observations, including
+the release or tool used; <strong>Found along the way</strong> notes record discoveries.
+Struck-through passages preserve the wording of a technical claim corrected
+in this edition. Ordinary prose edits do not change the underlying claim.
+<a href="appendix-e-measured/index.html">Appendix E</a> collects differences and discoveries;
+<a href="appendix-g-references/index.html">Appendix G</a> records the sources and provenance.</p>
+<h2 id="notation">Notation</h2>
+<p>MDL names and expressions appear in <code>monospace</code>. A name such as
+<code>channel</code> or <code>radix:fix</code> in a calling pattern is a placeholder: replace it
+with a value of the indicated kind. The colon separates the argument's
+name from its type. <code>boolean</code> means that only the argument's truth or
+falsity matters; it is not a separate MDL type. Each function's description
+states which arguments are required and which may be omitted.</p>
+<p>An ellipsis (<code>...</code>) stands for omitted material or additional arguments.
+In terminal transcripts, <code>$</code> represents the ESC key, and <code>^G</code> means
+Ctrl+G. In executable examples, <code>⇒</code> separates an expression from its
+expected result. Type the expression, not the arrow or result.</p>
+<p>For definitions and lookup, use the <a href="appendix-f-glossary/index.html">glossary</a>,
+<a href="appendix-b-types/index.html">type table</a>, <a href="appendix-c-errors/index.html">error explanations</a>,
+and <a href="appendix-i-indexes/index.html">topic and name indexes</a>.</p>
+<h2 id="examples-and-review-status">Examples and review status</h2>
+<p>The book has 38 drafted chapters and 10 appendices. Each fenced <code>mdl</code> block
+runs in one fresh interpreter under
+<a href="https://github.com/nyxcraft/pymdl/blob/master/tests/test_book_examples.py"><code>tests/test_book_examples.py</code></a>. Forms
+within a block share state; results following <code>⇒</code> are checked against the
+returned values. The arrow is notation for the reader, not MDL syntax.
+Blocks marked <code>mdl-x</code>, including historical and interactive transcripts,
+are displayed but not executed by that test. Passing examples do not by
+themselves verify every statement in the surrounding prose.</p>
+<p><a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/PLAN.md">PLAN.md</a> records the drafting history;
+<a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/EDITING.md">EDITING.md</a> records the editorial review and remaining work.</p>
 <h2 id="part-i----pymdl">Part I -- pymdl</h2>
 <table>
 <thead>
@@ -145,7 +194,6 @@ G</a> is the provenance.</p>
 <th>#</th>
 <th>chapter</th>
 <th>file</th>
-<th>from</th>
 <th>status</th>
 </tr>
 </thead>
@@ -154,161 +202,138 @@ G</a> is the provenance.</p>
 <td>4</td>
 <td>Basic introduction</td>
 <td><a href="04-basic-introduction/index.html"><code>04-basic-introduction.md</code></a></td>
-<td><a href="../mdl/01-basic-introduction/index.html">M1</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>5</td>
 <td>Read, evaluate, print</td>
 <td><a href="05-read-evaluate-print/index.html"><code>05-read-evaluate-print.md</code></a></td>
-<td><a href="../mdl/02-read-evaluate-print/index.html">M2</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>6</td>
 <td>Built-in functions</td>
 <td><a href="06-built-in-functions/index.html"><code>06-built-in-functions.md</code></a></td>
-<td><a href="../mdl/03-built-in-functions/index.html">M3</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>7</td>
 <td>Values of atoms</td>
 <td><a href="07-values-of-atoms/index.html"><code>07-values-of-atoms.md</code></a></td>
-<td><a href="../mdl/04-values-of-atoms/index.html">M4</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>8</td>
 <td>Simple functions</td>
 <td><a href="08-simple-functions/index.html"><code>08-simple-functions.md</code></a></td>
-<td><a href="../mdl/05-simple-functions/index.html">M5</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>9</td>
 <td>Data types</td>
 <td><a href="09-data-types/index.html"><code>09-data-types.md</code></a></td>
-<td><a href="../mdl/06-data-types/index.html">M6</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>10</td>
 <td>Structured objects</td>
 <td><a href="10-structured-objects/index.html"><code>10-structured-objects.md</code></a></td>
-<td><a href="../mdl/07-structured-objects/index.html">M7</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>11</td>
 <td>Truth</td>
 <td><a href="11-truth/index.html"><code>11-truth.md</code></a></td>
-<td><a href="../mdl/08-truth/index.html">M8</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>12</td>
 <td>Functions</td>
 <td><a href="12-functions/index.html"><code>12-functions.md</code></a></td>
-<td><a href="../mdl/09-functions/index.html">M9</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>13</td>
 <td>Looping</td>
 <td><a href="13-looping/index.html"><code>13-looping.md</code></a></td>
-<td><a href="../mdl/10-looping/index.html">M10</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>14</td>
 <td>Input/output</td>
 <td><a href="14-input-output/index.html"><code>14-input-output.md</code></a></td>
-<td><a href="../mdl/11-input-output/index.html">M11</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>15</td>
 <td>Locatives</td>
 <td><a href="15-locatives/index.html"><code>15-locatives.md</code></a></td>
-<td><a href="../mdl/12-locatives/index.html">M12</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>16</td>
 <td>Association (properties)</td>
 <td><a href="16-association-properties/index.html"><code>16-association-properties.md</code></a></td>
-<td><a href="../mdl/13-association-properties/index.html">M13</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>17</td>
 <td>Data-type declarations</td>
 <td><a href="17-data-type-declarations/index.html"><code>17-data-type-declarations.md</code></a></td>
-<td><a href="../mdl/14-data-type-declarations/index.html">M14</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>18</td>
 <td>Lexical blocking</td>
 <td><a href="18-lexical-blocking/index.html"><code>18-lexical-blocking.md</code></a></td>
-<td><a href="../mdl/15-lexical-blocking/index.html">M15</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>19</td>
 <td>Errors, frames, etc.</td>
 <td><a href="19-errors-frames-etc/index.html"><code>19-errors-frames-etc.md</code></a></td>
-<td><a href="../mdl/16-errors-frames-etc/index.html">M16</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>20</td>
 <td>Macro-operations</td>
 <td><a href="20-macro-operations/index.html"><code>20-macro-operations.md</code></a></td>
-<td><a href="../mdl/17-macro-operations/index.html">M17</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>21</td>
 <td>Machine words and bits</td>
 <td><a href="21-machine-words-and-bits/index.html"><code>21-machine-words-and-bits.md</code></a></td>
-<td><a href="../mdl/18-machine-words-and-bits/index.html">M18</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>22</td>
 <td>Coroutines</td>
 <td><a href="22-coroutines/index.html"><code>22-coroutines.md</code></a></td>
-<td><a href="../mdl/20-coroutines/index.html">M20</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>23</td>
 <td>Interrupts</td>
 <td><a href="23-interrupts/index.html"><code>23-interrupts.md</code></a></td>
-<td><a href="../mdl/21-interrupts/index.html">M21</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>24</td>
 <td>Storage management</td>
 <td><a href="24-storage-management/index.html"><code>24-storage-management.md</code></a></td>
-<td><a href="../mdl/22-storage-management/index.html">M22</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>25</td>
 <td>MDL as a system process</td>
 <td><a href="25-mdl-as-a-system-process/index.html"><code>25-mdl-as-a-system-process.md</code></a></td>
-<td><a href="../mdl/23-mdl-as-a-system-process/index.html">M23</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>26</td>
 <td>Efficiency and tastefulness</td>
 <td><a href="26-efficiency-and-tastefulness/index.html"><code>26-efficiency-and-tastefulness.md</code></a></td>
-<td><a href="../mdl/24-efficiency-and-tastefulness/index.html">M24</a></td>
 <td>drafted</td>
 </tr>
 </tbody>
@@ -320,7 +345,6 @@ G</a> is the provenance.</p>
 <th>#</th>
 <th>chapter</th>
 <th>file</th>
-<th>from</th>
 <th>status</th>
 </tr>
 </thead>
@@ -329,42 +353,36 @@ G</a> is the provenance.</p>
 <td>27</td>
 <td>Overview</td>
 <td><a href="27-overview/index.html"><code>27-overview.md</code></a></td>
-<td><a href="../mdl-environment/01-overview/index.html">E1</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>28</td>
 <td>The package system</td>
 <td><a href="28-package-system/index.html"><code>28-package-system.md</code></a></td>
-<td><a href="../mdl-environment/02-package-system/index.html">E2</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>29</td>
 <td>Program writing and debugging</td>
 <td><a href="29-program-writing-debugging/index.html"><code>29-program-writing-debugging.md</code></a></td>
-<td><a href="../mdl-environment/03-program-writing-debugging/index.html">E3</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>30</td>
 <td>The library system</td>
 <td><a href="30-library-system/index.html"><code>30-library-system.md</code></a></td>
-<td><a href="../mdl-environment/04-library-system/index.html">E4</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>31</td>
 <td>Making it run faster</td>
 <td><a href="31-making-it-run-faster/index.html"><code>31-making-it-run-faster.md</code></a></td>
-<td><a href="../mdl-environment/06-making-it-run-faster/index.html">E6</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>32</td>
 <td>Informational aids</td>
 <td><a href="32-informational-aids/index.html"><code>32-informational-aids.md</code></a></td>
-<td><a href="../mdl-environment/08-informational-aids/index.html">E8</a></td>
 <td>drafted</td>
 </tr>
 </tbody>
@@ -376,7 +394,6 @@ G</a> is the provenance.</p>
 <th>#</th>
 <th>chapter</th>
 <th>file</th>
-<th>from</th>
 <th>status</th>
 </tr>
 </thead>
@@ -385,42 +402,36 @@ G</a> is the provenance.</p>
 <td>33</td>
 <td>Compiled programs and their files</td>
 <td><a href="33-compiled-programs/index.html"><code>33-compiled-programs.md</code></a></td>
-<td><a href="../mdl/19-compiled-programs/index.html">M19</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>34</td>
 <td>The compilers</td>
 <td><a href="34-the-compilers/index.html"><code>34-the-compilers.md</code></a></td>
-<td><a href="../mdl-environment/05-compiler/index.html">E5</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>35</td>
 <td>The assembler</td>
 <td><a href="35-the-assembler/index.html"><code>35-the-assembler.md</code></a></td>
-<td><a href="../mdl-environment/07-assembler/index.html">E7</a></td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>36</td>
 <td>The PDP-10 inside</td>
 <td><a href="36-the-pdp10-inside/index.html"><code>36-the-pdp10-inside.md</code></a></td>
-<td>--</td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>37</td>
 <td>Asking the era</td>
 <td><a href="37-asking-the-era/index.html"><code>37-asking-the-era.md</code></a></td>
-<td>--</td>
 <td>drafted</td>
 </tr>
 <tr>
 <td>38</td>
 <td>Era artifacts</td>
 <td><a href="38-era-artifacts/index.html"><code>38-era-artifacts.md</code></a></td>
-<td>--</td>
 <td>drafted</td>
 </tr>
 </tbody>
@@ -478,11 +489,31 @@ G</a> is the provenance.</p>
 <td><a href="appendix-g-references/index.html"><code>appendix-g-references.md</code></a></td>
 <td>drafted</td>
 </tr>
+<tr>
+<td>H</td>
+<td>Object representation and storage</td>
+<td><a href="appendix-h-object-representation/index.html"><code>appendix-h-object-representation.md</code></a></td>
+<td>reviewed for coverage</td>
+</tr>
+<tr>
+<td>I</td>
+<td>Topic and name indexes</td>
+<td><a href="appendix-i-indexes/index.html"><code>appendix-i-indexes.md</code></a></td>
+<td>links checked</td>
+</tr>
+<tr>
+<td>J</td>
+<td>Historical prefaces and publication record</td>
+<td><a href="appendix-j-historical-prefaces/index.html"><code>appendix-j-historical-prefaces.md</code></a></td>
+<td>incorporated</td>
+</tr>
 </tbody>
 </table>
-<p>Working files: <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/PLAN.md">PLAN.md</a>, <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/harvest.md">harvest.md</a>.</p>
+<p>Working files: <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/PLAN.md">PLAN.md</a>, <a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/EDITING.md">EDITING.md</a>,
+<a href="https://github.com/nyxcraft/pymdl/blob/master/docs/pymdl/harvest.md">harvest.md</a>.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--next" href="01-what-pymdl-is/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">1. What pymdl is</span></a></nav>
       </article>
     </main>
 

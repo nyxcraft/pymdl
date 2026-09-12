@@ -89,3 +89,63 @@ def test_repo_links_go_to_github_but_pages_and_urls_are_left_alone():
 def test_repo_links_are_a_no_op_without_a_blob_ref():
     html = '<a href="../../tests/test_book_examples.py">t</a>'
     assert rewrite_repo_links(html, "docs/pymdl/index.md", "", set()) == html
+
+
+def test_parts_come_from_table_rows_not_from_prose(tmp_path):
+    """A "Where to begin" section links the same chapters in a bullet list; only the
+    contents tables define the parts."""
+    landing = tmp_path / "index.md"
+    landing.write_text(
+        "# The book\n\n"
+        "## Where to begin\n\n"
+        "- read [Running](02-running.md) first\n\n"
+        "## Part I -- pymdl\n\n"
+        "| # | chapter | file |\n|---|---|---|\n"
+        "| 1 | What it is | [`01-what.md`](01-what.md) |\n"
+        "| 2 | Running | [`02-running.md`](02-running.md) |\n\n"
+        "## Appendices\n\n"
+        "| A | SUBRs | [`appendix-a.md`](appendix-a.md) |\n",
+        encoding="utf-8",
+    )
+    from build_site import parse_parts
+
+    assert parse_parts(landing) == [
+        ("Part I -- pymdl", ["01-what.md", "02-running.md"]),
+        ("Appendices", ["appendix-a.md"]),
+    ]
+
+
+def test_parts_of_a_book_that_declares_none():
+    from build_site import parse_parts
+
+    assert parse_parts(Path("/nonexistent/index.md")) == []
+
+
+def test_pager_names_the_chapters_either_side(tmp_path):
+    from build_site import build_pager
+
+    pages = [
+        {"title": "Landing", "output": "book/index.html"},
+        {"title": "1. One", "output": "book/one/index.html"},
+        {"title": "2. Two", "output": "book/two/index.html"},
+    ]
+    out = tmp_path / "book" / "one" / "index.html"
+    html = build_pager(pages, pages[1], out, tmp_path)
+    assert 'rel="prev"' in html and "Landing" in html
+    assert 'rel="next"' in html and "2. Two" in html
+    # the ends of a book have one arm only
+    assert 'rel="next"' not in build_pager(pages, pages[-1], out, tmp_path)
+    assert 'rel="prev"' not in build_pager(pages, pages[0], out, tmp_path)
+
+
+def test_rail_toc_stops_at_h2():
+    """The rail is a table of contents, so it carries sections and not sub-sections."""
+    from build_site import build_toc
+
+    entries = [
+        {"level": 2, "anchor": "a", "text": "7.1. Manipulation"},
+        {"level": 3, "anchor": "b", "text": "7.1.1. LENGTH"},
+    ]
+    assert "7.1.1. LENGTH" in build_toc(entries)
+    assert "7.1.1. LENGTH" not in build_toc(entries, max_level=2)
+    assert "7.1. Manipulation" in build_toc(entries, max_level=2)

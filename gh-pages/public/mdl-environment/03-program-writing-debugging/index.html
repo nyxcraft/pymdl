@@ -6,7 +6,7 @@
   <title>Chapter 3. Program Writing and Debugging Aids | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -40,45 +40,16 @@
 <li><a class="chapter-nav__link" href="../02-package-system/index.html">Chapter 2. The Package System</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">Chapter 3. Program Writing and Debugging Aids</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#31-pretty-printing">3.1. Pretty-Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#311-pprint-control-switches">3.1.1. PPRINT Control Switches</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#312-lower-level-pretty-printing">3.1.2. Lower-level Pretty Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#313-ampersand-printing">3.1.3. Ampersand Printing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#314-examining-the-stack">3.1.4. Examining the Stack</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#32-the-mdl-editor">3.2. The MDL Editor</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#321-the-edit-listen-loop">3.2.1. The Edit &quot;LISTEN Loop&quot;</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#322-edit-commands">3.2.2. Edit Commands</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#323-examples">3.2.3. Examples</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#324-edit-command-summary">3.2.4. Edit Command Summary</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#33-debugging-and-the-interpreter">3.3. Debugging and the Interpreter</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#34-loading-and-dumping">3.4. Loading and Dumping</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#35-the-one-step-debugger">3.5. The One-step Debugger</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#351-mdl-debugger-command-summary">3.5.1. MDL Debugger Command Summary</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#352-mdl-debugger-special-features">3.5.2. MDL Debugger Special Features</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#36-execution-tracing">3.6. Execution Tracing</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#361-using-trace">3.6.1. Using TRACE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#362-understanding-trace">3.6.2. Understanding TRACE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#37-monitors">3.7. Monitors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#371-monitor-internals">3.7.1. Monitor Internals</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#372-creating-monitors">3.7.2. Creating MONITORs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#373-monitor-events">3.7.3. Monitor Events</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#374-killing-monitors">3.7.4. Killing Monitors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#375-other-monitor-routines">3.7.5. Other Monitor Routines</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#376-what-you-cant-do-with-monitors">3.7.6. What You Can&#x27;t Do with Monitors</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#38-findatom">3.8. FINDATOM</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#39-pinfo">3.9. &quot;PINFO&quot;</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#310-debugging-in-a-run-time-environment">3.10. Debugging in a Run-time Environment</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3101-dfl">3.10.1. DFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3102-rdfl">3.10.2. RDFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3103-un-dfl">3.10.3. UN-DFL</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3104-unlink">3.10.4. UNLINK</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#311-critic">3.11. CRITIC</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3111-global-problems-with-the-group">3.11.1. Global Problems with the Group</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3112-parameter-list-problems">3.11.2. Parameter List Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3113-unused-atoms">3.11.3. Unused ATOMs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3114-function-calling-errors">3.11.4. Function Calling Errors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3115-specialunspecial-problems">3.11.5. SPECIAL/UNSPECIAL Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3116-decling-problems">3.11.6. DECLing Problems</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#3117-miscellaneous">3.11.7. Miscellaneous</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#312-program-environments">3.12. Program Environments</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../04-library-system/index.html">Chapter 4. The Library System</a></li>
@@ -1529,6 +1500,7 @@ For example,
 appropriate environments.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../02-package-system/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Chapter 2. The Package System</span></a><a class="pager__link pager__link--next" href="../04-library-system/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Chapter 4. The Library System</span></a></nav>
       </article>
     </main>
 

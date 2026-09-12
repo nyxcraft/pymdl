@@ -1,10 +1,5 @@
 # 20. Macro-operations
 
-*Source: The MDL Programming Language, chapter 17, reproduced;
-`src/pymdl/reader.py` (`%`, `%%`, `TYPE` `LINK`, the read and parse tables),
-`src/pymdl/subrs/control.py` (`DEFMAC`, `EXPAND`, `TYPE` `MACRO`);
-`tests/test_read_macros.py`, `tests/test_macros.py`.*
-
 ## 17.1. READ Macros
 
 ### 17.1.1. % and %%

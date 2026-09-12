@@ -1,11 +1,5 @@
 # 12. Functions
 
-*Source: The MDL Programming Language, chapter 9, reproduced;
-`src/pymdl/eval.py` (argument-`LIST` binding), `src/pymdl/env.py`
-(`ENVIRONMENT`, `ACTIVATION`, the control stack),
-`src/pymdl/subrs/control.py` (`AGAIN`, `RETURN`, `APPLY`, `CLOSURE`);
-`tests/test_control_bindings.py`, `tests/test_manual_examples.py`.*
-
 This chapter could be named "fun and games with argument `LIST`s".  Its purpose
 is to explain the more complicated things which can be done with `FUNCTION`s,
 and this involves, basically, explaining all the various tokens which can

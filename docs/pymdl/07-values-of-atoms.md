@@ -1,10 +1,5 @@
 # 7. Values of atoms
 
-*Source: The MDL Programming Language, chapter 4, reproduced;
-`src/pymdl/env.py` (the value cells and the binding stack),
-`src/pymdl/subrs/control.py`; `tests/test_control_bindings.py`,
-`tests/test_manual_examples.py`.*
-
 ## 4.1. General
 
 There are two kinds of "value" which can be attached to an `ATOM`.  An `ATOM`

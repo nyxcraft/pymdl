@@ -6,7 +6,7 @@
   <title>25. MDL as a system process | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -64,25 +66,23 @@
 <li><a class="section-nav__link section-nav__link--l2" href="#232-names">23.2. Names</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#233-exits">23.3. Exits</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#234-inter-process-communication">23.4. Inter-process Communication</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#2341-send-and-send-wait">23.4.1. SEND and SEND-WAIT</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#2342-the-ipc-interrupt">23.4.2. The &quot;IPC&quot; Interrupt</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#2343-ipc-off">23.4.3. IPC-OFF</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#2344-ipc-on">23.4.4. IPC-ON</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#2345-demsig">23.4.5. DEMSIG</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -90,6 +90,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -102,23 +105,15 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: The MDL Programming Language, chapter 23, reproduced;
-<code>src/pymdl/subrs/system.py</code> (<code>TIME</code>, the name <code>SUBR</code>s, the exits, the IPC
-family); <code>tests/test_system.py</code>.</em></p>
 <p>This chapter treats MDL considered as executing in an operating-system process,
 and interactions between MDL and other operating-system processes.  See also
 section 21.8.13.</p>
 <blockquote>
-<p><strong>pymdl's own.</strong>  This is the shortest chapter in the manual and the one
-most completely about ITS.  Every <code>SUBR</code> in it exists here and answers
-something sensible, and the honest summary of what &quot;sensible&quot; means is
-this: the ones that ask about <strong>this</strong> process answer truthfully about the
-Python process, and the ones that talk to <strong>other</strong> ITS processes -- the
-whole of section 23.4 -- answer the <code>FALSE</code> that ITS itself would have
-given when nobody was listening.  Nothing pretends.  A program that calls
-<code>&lt;SEND ...&gt;</code> and checks the answer, which is the documented way to use it,
-behaves correctly; a program that assumes the message arrived was going to
-be wrong on a quiet ITS too.</p>
+<p><strong>pymdl's own.</strong> Process information such as <code>TIME</code> refers to the host
+Python process. IPC is implemented with Unix domain datagram sockets, so
+pymdl instances on the same host can exchange messages. This preserves
+MDL's naming and handler interface without an ITS installation. Section
+23.4 explains the historical interface and the setup required here.</p>
 </blockquote>
 <h2 id="231-time">23.1. TIME</h2>
 <p><code>TIME</code> takes any number of arguments, which are evaluated but ignored, and
@@ -234,11 +229,10 @@ default.  <code>SEND</code> returns a <code>FALSE</code> if no one is listening,
 until someone wants it.  Both return <code>T</code> if someone accepts the message.</p>
 <pre><code class="language-mdl">&lt;SEND &quot;SOMEBODY&quot; &quot;ELSE&quot; &quot;a message&quot;&gt;   ⇒ #FALSE ()
 </code></pre>
-<p><code>#FALSE ()</code> means &quot;no one is listening&quot;, which on a machine with no other ITS
-jobs is simply the truth.  Note that this is the documented answer rather than an
-error, so the manual's own way of using <code>SEND</code> -- send, and test -- is what works
-here.  <code>SEND-WAIT</code>, which &quot;hangs until someone wants it&quot;, is the one call in this
-chapter that would never return, and it is not exercised.</p>
+<p>This example assumes that no pymdl instance is listening under the names
+<code>SOMEBODY</code> and <code>ELSE</code>. <code>SEND</code> returns <code>T</code> when a recipient accepts the
+message. <code>SEND-WAIT</code> retries until delivery succeeds, so it can wait
+indefinitely if the recipient never becomes available.</p>
 <h3 id="2342-the-ipc-interrupt">23.4.2. The &quot;IPC&quot; Interrupt</h3>
 <p>When your MDL process receives an IPC message, <code>&quot;IPC&quot;</code> occurs (chapter 23).  A
 handler is called with either four or six arguments gleaned from the message.
@@ -267,8 +261,15 @@ up on the <code>&quot;IPC&quot;</code> interrupt with a priority of <code>1</cod
 <pre><code class="language-mdl">&lt;IPC-OFF&gt;                  ⇒ T
 &lt;IPC-ON&gt;                   ⇒ T
 </code></pre>
-<p>Both answer <code>T</code>, and the state they toggle is real even though no message will
-ever arrive to exercise it.  Chapter 23's machinery is what would deliver one.</p>
+<blockquote>
+<p><strong>pymdl's own.</strong> A fresh ITS-personality interpreter installs the default
+<code>IPC-HANDLER</code>, but socket listening starts only when <code>&lt;IPC-ON&gt;</code> is called.
+<code>&lt;IPC-OFF&gt;</code> closes the socket. Instances communicate through the same
+rendezvous directory, selected by <code>PYMDL_IPC_DIR</code> or, by default,
+<code>pymdl-ipc</code> under the host temporary directory. Give each listener its own
+pair of names. <code>tests/test_mudinq.py</code> checks message and acknowledgement
+exchange between interpreters.</p>
+</blockquote>
 <h3 id="2345-demsig">23.4.5. DEMSIG</h3>
 <pre><code>&lt;DEMSIG daemon:string&gt;
 </code></pre>
@@ -278,22 +279,13 @@ otherwise.</p>
 <pre><code class="language-mdl">&lt;DEMSIG &quot;NO-SUCH-DAEMON&quot;&gt;  ⇒ #FALSE ()
 </code></pre>
 <blockquote>
-<p><strong>pymdl's own.</strong>  Section 23.4 is where this chapter and chapter 14's
-<code>&quot;NET&quot;</code> device meet: both describe a machine talking to other machines in
-1979, through operating-system calls with no modern counterpart worth
-guessing at, and no program in the corpus of chapter 38 depends on either.
-The difference in treatment is that <code>&quot;NET&quot;</code> is an <code>OPEN</code> mode and simply
-refuses, while IPC is a handful of <code>SUBR</code>s each with a documented
-&quot;nobody is there&quot; answer -- so IPC can be present and truthful where
-<code>&quot;NET&quot;</code> can only be absent.</p>
-<p>Where inter-process communication does happen in this project it happens
-for real and elsewhere: chapter 37 drives an actual MDL 55 running under
-the emulator, with pymdl on one side of a pipe and a PDP-10 on the other.
-That is the modern shape of what this chapter describes, and it is how
-almost everything the rest of the book calls &quot;measured&quot; was measured.</p>
+<p><strong>pymdl's own.</strong> <code>DEMSIG</code> addresses an ITS daemon, not an IPC listener.
+Its behavior should not be inferred from <code>SEND</code>: the two use different
+operating-system mechanisms in the original implementation.</p>
 </blockquote>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../24-storage-management/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">24. Storage management</span></a><a class="pager__link pager__link--next" href="../26-efficiency-and-tastefulness/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">26. Efficiency and tastefulness</span></a></nav>
       </article>
     </main>
 

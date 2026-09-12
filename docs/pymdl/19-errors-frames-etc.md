@@ -1,11 +1,5 @@
 # 19. Errors, frames, etc.
 
-*Source: The MDL Programming Language, chapter 16, reproduced;
-`src/pymdl/listener.py` (the `READ`-`EVAL`-`PRINT` loop and its levels),
-`src/pymdl/env.py` (`TYPE` `FRAME` and the control stack),
-`src/pymdl/subrs/control.py` (`ERRET`, `RETRY`, `UNWIND`, `OVERFLOW`);
-`tests/test_errors.py`, `tests/test_listener.py`.*
-
 ## 16.1. LISTEN
 
 This `SUBR` takes any number of arguments.  It first checks the `LVAL`s of
@@ -83,7 +77,7 @@ arguments are of the wrong `TYPE`), it calls `ERROR` with at least two arguments
 including:
 
 1. an `ATOM` whose `PNAME` describes the problem, normally from the `OBLIST`
-   `ERRORS!-` (appendix 4),
+   `ERRORS!-` ([appendix C](appendix-c-errors.md)),
 2. the `ATOM` that names the `SUBR` or `FSUBR`, and
 3. any other information of interest,
 
@@ -107,7 +101,7 @@ is why a program can compare against it and why the trailer prints.
 > **Measured, MDL 55.**  Which `ATOM`, and which extra arguments, is the
 > single most heavily measured thing in this project.  The banner a `SUBR`
 > prints is the most visible way an interpreter can be subtly wrong, so
-> pymdl's table of them was not derived from this chapter or from appendix 4
+> pymdl's table of them was not derived from this chapter or from [appendix C](appendix-c-errors.md)
 > -- every entry was obtained by running the offending form through MDL 55
 > under the emulator and through pymdl and diffing the output, over 720
 > generated forms.  Chapter 6's box has what that turned up about how

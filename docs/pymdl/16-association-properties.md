@@ -1,11 +1,5 @@
 # 16. Association (properties)
 
-*Source: The MDL Programming Language, chapter 13, reproduced;
-`src/pymdl/types.py` (`TYPE` `ASOC` and the association chain),
-`src/pymdl/subrs/assoc.py` (`PUTPROP`, `GETPROP`, `ASSOCIATIONS` and kin),
-`src/pymdl/reader.py` (the `COMMENT` association);
-`tests/test_association.py`.*
-
 There is an "associative" data storage and retrieval system embedded in MDL
 which allows the construction of data structures with arbitrary selectors.  It
 is used via the `SUBR`s described in this chapter.

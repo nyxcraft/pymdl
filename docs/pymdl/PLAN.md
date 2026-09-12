@@ -1,5 +1,14 @@
 # The pymdl book -- plan
 
+This is the original drafting plan and progress record. The first draft is
+complete; [EDITING.md](EDITING.md) records the subsequent editorial review.
+Statements below about work not yet begun describe the planning stage.
+
+**Current editorial direction (2026-09-11):** the book stands on its own and
+includes all material from both source books. Attribution and source notes
+belong in the introduction and appendix G, rather than at every chapter
+opening. This supersedes the per-chapter Source-note convention below.
+
 pymdl has two vendored manuals and no documentation of its own.  *The MDL
 Programming Language* (Galley & Pfister, 1979; `docs/mdl/`) and *The MDL
 Programming Environment* (Lebling, 1980; `docs/mdl-environment/`) are the
@@ -99,7 +108,7 @@ table of contents.
 
 ## The book
 
-Five parts, thirty-eight chapters, seven appendices.  Each row: what the
+Four parts, thirty-eight chapters, seven appendices.  Each row: what the
 chapter covers; where its material is today (manual chapters `M`, environment
 chapters `E`, src modules, tools); its status.
 

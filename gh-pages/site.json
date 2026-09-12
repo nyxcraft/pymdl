@@ -1,7 +1,7 @@
 {
   "site_name": "pymdl",
   "site_tagline": "MDL (Muddle), MIT's Lisp-family language of 1970-1987, in Python.",
-  "site_description": "An implementation of MDL in Python: the language of the two manuals, the debugging tools and the library system that grew up around it, and, running interpreted inside it, the compiler and the assembler MIT wrote in MDL for MDL. A superset of ITS release 55 and Tenex release 105.",
+  "site_description": "An implementation of MDL in Python, with debugging tools, a library system, native and historical compilers, an assembler, and a PDP-10 emulator. ITS release 55 and Tenex release 105 personalities.",
   "github_href": "https://github.com/nyxcraft/pymdl",
   "blob_ref": "master",
   "copyright": "Nicholas J. Kisseberth",
@@ -18,15 +18,15 @@
     "features": [
       {
         "title": "The language of the manuals",
-        "body": "Both era manuals are vendored here and reproduced in the book: <em>The MDL Programming Language</em> (Galley &amp; Pfister, 1979) and <em>The MDL Programming Environment</em> (Lebling, 1980). pymdl is a superset of ITS release 55 and Tenex release 105, and boots as 55. Where the manuals are silent, MDL 55 itself is asked under a simulator and the answer becomes a test."
+        "body": "The book adapts <em>The MDL Programming Language</em> (Galley &amp; Pfister, 1979) and <em>The MDL Programming Environment</em> (Lebling, 1980). Both source manuals are included for comparison. pymdl provides ITS release 55 and Tenex release 105 personalities, defaulting to 55. Measurements on MDL 55 help resolve questions the manuals leave open."
       },
       {
         "title": "The era's own tools, running",
-        "body": "MIT's MDL is carried byte for byte with its provenance: the MUDBUG debugging tools, the library system, and the compiler and assembler MIT wrote in MDL for MDL. They are not reimplemented &mdash; they are loaded and run. The compiler compiles every function of its own source, of the library's, and of the debugging tools'."
+        "body": "pymdl runs archived MDL source for the MUDBUG debugging tools, library system, compiler, and assembler. A manifest records each file's provenance, and changes to the compiler sources are documented. The book describes the tests and compiler measurements used to check their behavior."
       },
       {
         "title": "A PDP-10 when the era needs one",
-        "body": "Era RSUBRs are real PDP-10 machine code, so pymdl carries a KA10/KL10 to run them on &mdash; and a Python peer for every piece of that code, so the machine can be switched off and the same programs still run."
+        "body": "pymdl includes a PDP-10 emulator for historical machine code and code produced by MIT's compiler. Registered Python peers can run selected routines without the emulator. The book explains which execution path a compiled call takes."
       }
     ]
   },
@@ -37,9 +37,9 @@
       "title": "The pymdl book",
       "source": "docs/pymdl/index.md",
       "chapters": "docs/pymdl",
-      "skip": ["PLAN.md", "harvest.md"],
+      "skip": ["PLAN.md", "harvest.md", "EDITING.md"],
       "assets": ["docs/pymdl/examples"],
-      "summary": "38 chapters and 7 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Every fenced example is run as a test.",
+      "summary": "38 chapters and 10 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe. Fenced mdl examples are run as tests.",
       "featured": true
     },
     {

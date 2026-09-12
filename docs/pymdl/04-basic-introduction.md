@@ -1,13 +1,10 @@
 # 4. Basic introduction
 
-*Source: The MDL Programming Language, chapter 1, reproduced; Part I of this
-book (chapters 1 to 3) for how the same things are done here.*
-
-This is where the language manual starts, and this part of the book follows
-it chapter for chapter to the end.  The manual's first chapter is the one
-Part I has already largely replaced -- it tells you how to start the
-interpreter and type at it -- so it is short here, and each section says
-where the pymdl answer is.
+This chapter introduces the listener, input conventions, files, and error
+recovery. Start pymdl using the commands in [chapter 2](02-running-pymdl.md),
+then try the expressions as you read. Part II develops the language from
+these first interactions through functions, data structures, and control
+flow. Compiled programs are covered in chapter 33.
 
 ## 1. Basic Introduction
 
@@ -55,11 +52,10 @@ Typing a character at MDL normally just causes that character to be echoed
 (printed on your terminal) and remembered in a buffer.  The only characters
 for which this is normally not true act as follows:
 
-Typing `$` (ESC) causes MDL to echo dollar-sign and causes the contents of
-the buffer (the characters which you've typed) to be interpreted as an
-expression(s) in MDL.  When this interpretation is done, the result will be
-printed and MDL will wait for more typing.  ESC will be represented by the
-glyph `$` in this document.
+Pressing ESC causes MDL to echo `$` and evaluate the expressions in the
+input buffer. It then prints the results and waits for more input. In the
+manual's transcripts, `$` represents the ESC key; do not type a literal
+dollar sign to submit an expression.
 
 Typing the rubout character (DEL in the ITS and Tops-20 versions, CTRL+A in
 the Tenex version) causes the last character in the buffer -- the one most
@@ -122,7 +118,7 @@ functions" must be referenced in upper case.
 > error here as it was there -- `*ERROR* CONTROL-G?` and a new listening
 > level, measured on MDL 55 -- and not a printed imitation of one; and when
 > standard input is not a terminal there is no character mode at all, so a
-> newline ends a form and none of these keys applies (chapter 2).  The
+> newline is whitespace and forms may span lines (chapter 2).  The
 > Tenex personality's quit character is `^A`, as the manual says.
 
 ## 1.3. Loading a File

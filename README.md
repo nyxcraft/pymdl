@@ -1,19 +1,19 @@
 # pymdl
 
-An implementation of **MDL** (Muddle), MIT's Lisp-family language of 1970 to
-1987, in Python: the language of the two manuals, the debugging tools and the
-library system that grew up around it, and, running interpreted inside it,
-the compiler and the assembler MIT wrote in MDL for MDL.  Where the era ran
-machine code, pymdl carries a PDP-10 to run it on, and a Python peer for every
-piece of it so that the machine can be switched off.
+An implementation of **MDL** (Muddle), MIT's Lisp-family language, in Python.
+pymdl includes the language interpreter, debugging tools, and library system.
+It runs MIT's compiler and assembler as MDL programs, provides a native
+compiler that produces Python code, and includes a PDP-10 emulator for
+compatible machine-code programs. Python peers implement selected routines
+without the emulator.
 
 The book is [`docs/pymdl/`](docs/pymdl/index.md).  Start with
 [What pymdl is](docs/pymdl/01-what-pymdl-is.md), then
 [Running pymdl](docs/pymdl/02-running-pymdl.md) and
 [Setting up](docs/pymdl/03-setting-up.md).  The two era manuals it is built
 from are vendored beside it, [`docs/mdl/`](docs/mdl/index.md) and
-[`docs/mdl-environment/`](docs/mdl-environment/index.md); until a chapter of
-the book is written, the manual chapter it descends from is the text to read.
+[`docs/mdl-environment/`](docs/mdl-environment/index.md). The pymdl book is intended to be
+complete on its own; these originals preserve its historical sources.
 
 ## Running
 
@@ -51,7 +51,6 @@ a program pymdl runs and lives in its own repository.
 
 The manuals' worked examples and this book's examples run in the test suite.
 Where the text is silent, MDL 55 itself is asked, under apsim, and the answer
-becomes a test.  MIT's compiler, running interpreted here, compiles 640 test
-shapes to the same machine words MDL 55 compiles them to, all but five, and
-compiles every function of its own source, of the library's and of the
-debugging tools'.
+becomes a test.  MIT's compiler, running interpreted here, matches MDL 55's output on 635 of 640 compiler test shapes.
+[Chapter 34](docs/pymdl/34-the-compilers.md) describes the exceptions and
+the separate self-compilation, library, and debugging-tool measurements.

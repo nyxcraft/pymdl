@@ -1,15 +1,5 @@
 # 35. The assembler
 
-*Source: The MDL Programming Environment, chapter 7, reproduced;
-`src/pymdl/mdl/mudbug/coding.mud` (the assembler, MIT's `mprog/assem.undr88`
-of January 1979), `mudbug/op.mud` (the opcode table), `mudbug/unassm.mud`,
-`mudbug/rdb.mud`, `src/pymdl/mudbug.py` (how the tools are loaded),
-`src/pymdl/subrs/squoze.py` (SQUOZE, SQUOTA, MUDOBJ, the MUDREF reader and
-printer), `src/pymdl/ddt.py` (the superior DDT), `src/pymdl/mdl/compil/`
-(`atosq.ucr005`, `wofch.mud`, `popwr2.mud`) and its `CHANGES.md`,
-`tests/test_assembler_listener.py`, `tests/test_assembler_reconstructions.py`,
-`tests/test_rdb.py`.*
-
 The MDL assembler is an MDL program, and pymdl runs the era's own: the
 `CODING` package, byte for byte, interpreted.  It turns a file of `FORM`s
 into `RSUBR`s whose code vectors are PDP-10 words, and those words are what

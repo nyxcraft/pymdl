@@ -1,31 +1,16 @@
 # 36. The PDP-10 inside
 
-*Source: `src/pymdl/pdp10.py` (the processor and the interpreter services),
-`src/pymdl/pdp10_word.py` (the word), `src/pymdl/pdp10_its.py` (the
-operating system underneath), `src/pymdl/its36.py` (the 36-bit file
-format), `src/pymdl/ddt.py`; `tests/test_pdp10.py`, `tests/test_its_call.py`,
-`tests/test_its36_decode.py`, `tests/test_type_codes_era.py`,
-`tests/pdp10census.py`; `tools/emubench.py`, `tools/apsim_difftest.py`,
-`tools/kl10_difftest.py`.  No era manual describes this chapter's subject,
-because on the era it was the machine.*
+MDL's historical compiled code is PDP-10 machine code (chapter 33).
+pymdl can execute it in an emulator within the Python process. Applying an
+`RSUBR` loads its code vector and transfers control to the emulator. When
+the compiled code calls an interpreter service, pymdl handles that call
+in Python. Registered Python peers can replace selected compiled routines.
 
-MDL's compiled code is PDP-10 machine code (chapter 33), and the era's
-binaries -- the compiler's own modules, the library's, the debugger's --
-survive as that and nothing else.  pymdl runs them rather than reimplementing
-them: it carries a PDP-10 emulator, in process, whose memory is a view of
-pymdl's own heap and whose "interpreter" is pymdl itself.  A compiled
-`RSUBR` is applied by loading its code vector into that machine and jumping
-to it; when the code calls back into the interpreter, the call lands in
-Python.  This chapter is what that machine is, how MDL objects cross into it
-and back, what operating system it thinks it is running under, and how it is
-switched off.
-
-The emulator exists for fidelity, not speed.  Every emulated instruction is a
-Python step, so era-compiled code runs slower here than pymdl interpreting
-the same `FUNCTION`; what it buys is that MIT's compiler runs on its own
-compiled output (34.7.3's raw configuration), that the era's hand-written
-assembly runs as written, and that every claim about a compiled program can
-be checked against the words rather than argued.
+This chapter explains the processor model, the representation of MDL
+objects at the machine boundary, the emulated ITS services, and the effect
+of disabling the emulator. The emulator supports compatibility with
+archived binaries and newly compiled PDP-10 code. For host performance,
+the native compiler described in chapter 34 is a separate path.
 
 ## 36.1 The machine
 

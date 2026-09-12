@@ -194,6 +194,35 @@ def rewrite_repo_links(html: str, current_source: str, blob_base: str, pages: se
     return re.sub(r'href="([^"]+)"', replace, html)
 
 
+def parse_parts(landing: Path) -> list[tuple[str, list[str]]]:
+    """The parts a book divides itself into, read off its own contents page.
+
+    A landing page lists its chapters in Markdown tables under `## Part I -- ...`,
+    `## Appendices` and so on.  Only links that appear in a TABLE ROW count, which is
+    what separates those lists from a prose "Where to begin" section that links the
+    same chapters.  Returns [(heading, [filenames])] in page order; an empty list for
+    a book whose landing page has no such tables, and the rail stays flat."""
+    parts: list[tuple[str, list[str]]] = []
+    heading = None
+    try:
+        text = landing.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            continue
+        if heading and line.lstrip().startswith("|"):
+            found = re.findall(r"\]\(([^)#]+\.md)\)", line)
+            if found:
+                if not parts or parts[-1][0] != heading:
+                    parts.append((heading, []))
+                for name in found:
+                    if name not in parts[-1][1]:
+                        parts[-1][1].append(name)
+    return parts
+
+
 def chapter_sort_key(path: Path) -> tuple:
     """Numeric-prefixed chapters first, in numeric order, then everything else by name.
 
@@ -257,7 +286,8 @@ def rewrite_img_src(html: str, current_output: Path, output_dir: Path) -> str:
     return re.sub(r'src="([^"]+)"', replace, html)
 
 
-def build_toc(entries: list[dict[str, object]]) -> str:
+def build_toc(entries: list[dict[str, object]], max_level: int = 3) -> str:
+    entries = [e for e in entries if int(e["level"]) <= max_level]
     if not entries:
         return ""
     items = []
@@ -271,13 +301,28 @@ def build_toc(entries: list[dict[str, object]]) -> str:
     return '<ul class="section-nav__list">\n' + "\n".join(items) + "\n</ul>"
 
 
-def build_chapter_nav(pages, current, output_path, output_dir, section_nav_html):
-    """Left-rail nav for a multi-file manual: every chapter as an L1 link, with the
-    current chapter's in-page sections (the H2/H3 `section_nav_html`) nested as L2."""
+def build_chapter_nav(pages, current, output_path, output_dir, section_nav_html, parts=()):
+    """Left-rail nav for a book: its chapters, grouped under the parts the book
+    declares, with the current chapter's own sections nested beneath it.
+
+    The rail is a table of contents, so it carries only what a printed one would --
+    part headings and chapter titles -- and the sections of the chapter being read."""
+    part_of = {}
+    for heading, names in parts:
+        for name in names:
+            part_of.setdefault(name, heading)
+
     items = []
+    emitted = set()
     for p in pages:
         if p.get("is_landing"):
             continue  # the landing is the rail's header link, not a chapter row
+        heading = part_of.get(os.path.basename(p["source"]))
+        if heading and heading not in emitted:
+            emitted.add(heading)
+            # the book writes "--" for an em dash; the rail is not Markdown, so render it
+            label = escape(heading).replace("--", "&#8212;")
+            items.append(f'<li class="chapter-nav__part">{label}</li>')
         active = p is current
         href = relative_href(output_path, output_dir / p["output"])
         cls = "chapter-nav__link" + (" is-active" if active else "")
@@ -286,6 +331,34 @@ def build_chapter_nav(pages, current, output_path, output_dir, section_nav_html)
             f'<li><a class="{cls}" href="{escape(href)}">{escape(str(p["title"]))}</a>{sub}</li>'
         )
     return '<ul class="chapter-nav">\n' + "\n".join(items) + "\n</ul>"
+
+
+def build_pager(pages, current, output_path, output_dir):
+    """The page turn: the chapter before and the chapter after, at the foot of a page.
+
+    A reader going through a book in order should never need the rail."""
+    order = [p for p in pages]
+    i = order.index(current)
+    ends = []
+    if i > 0:
+        prev = order[i - 1]
+        href = relative_href(output_path, output_dir / prev["output"])
+        ends.append(
+            f'<a class="pager__link pager__link--prev" href="{escape(href)}" rel="prev">'
+            f'<span class="pager__dir">Previous</span>'
+            f'<span class="pager__title">{escape(str(prev["title"]))}</span></a>'
+        )
+    if i + 1 < len(order):
+        nxt = order[i + 1]
+        href = relative_href(output_path, output_dir / nxt["output"])
+        ends.append(
+            f'<a class="pager__link pager__link--next" href="{escape(href)}" rel="next">'
+            f'<span class="pager__dir">Next</span>'
+            f'<span class="pager__title">{escape(str(nxt["title"]))}</span></a>'
+        )
+    if not ends:
+        return ""
+    return '<nav class="pager" aria-label="Chapter">' + "".join(ends) + "</nav>"
 
 
 def main() -> int:
@@ -373,6 +446,11 @@ def main() -> int:
     # Path-aware link map: repo-relative source path -> built output (unique per file, so two
     # different README.md files don't collide). The render loop resolves each `.md` link relative
     # to its own source directory and looks it up here.
+    # Each book's parts, read off its own landing page (see parse_parts).
+    parts_by_manual = {
+        slug: parse_parts(ROOT / pages_[0]["source"]) for slug, pages_ in manuals.items()
+    }
+
     source_to_output = {p["source"].replace(os.sep, "/"): p["output"] for p in docs_pages}
 
     # Basename fallback for plain same-folder links and links to README (not a page of its own;
@@ -558,6 +636,8 @@ def main() -> int:
         )
         content_html = rewrite_img_src(content_html, output_path, output_dir)
         toc_html = build_toc(rendered["toc"])  # type: ignore[arg-type]
+        rail_toc_html = build_toc(rendered["toc"], max_level=2)  # type: ignore[arg-type]
+        pager_html = ""
         # Left rail: a multi-file manual gets the full chapter TOC (current chapter's sections
         # nested); a standalone doc page keeps the plain "On this page" section list.
         if page.get("manual"):
@@ -569,7 +649,15 @@ def main() -> int:
                 f'<a class="{home_cls}" href="{escape(landing_href)}">'
                 f"{escape(str(landing['title']))}</a>"
             )
-            sidebar_nav = build_chapter_nav(mpages, page, output_path, output_dir, toc_html)
+            sidebar_nav = build_chapter_nav(
+                mpages,
+                page,
+                output_path,
+                output_dir,
+                rail_toc_html,
+                parts_by_manual.get(page["manual"], ()),
+            )
+            pager_html = build_pager(mpages, page, output_path, output_dir)
         else:
             sidebar_eyebrow = "On this page"
             sidebar_nav = toc_html
@@ -625,6 +713,7 @@ def main() -> int:
                     str(rendered["title"] or "") if rendered["title"] != page["title"] else ""
                 ),
                 "content": content_html,
+                "pager": pager_html,
                 "year": year,
                 "copyright": escape(copyright_holder),
                 "attribution": attribution,

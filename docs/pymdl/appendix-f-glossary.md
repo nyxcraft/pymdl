@@ -1,10 +1,9 @@
 # Appendix F. Glossary
 
-*Hand-written.  Terms that this book uses and neither manual defines, because
-they belong to the machine, the tape, or to pymdl itself.  MDL's own
-vocabulary -- `SUBR`, `FSUBR`, `PRIMTYPE`, `OBLIST`, `DECL` and the rest -- is
-defined where the manual introduces it, and appendix A, B and C are the
-catalogues.  Each entry names the chapter that has the full story.*
+This glossary collects terms used throughout the book, including historical
+machine terminology and names specific to pymdl. Entries distinguish the
+original MDL facility from its implementation here. The cited chapters give
+the full account; appendices A–C catalogue built-ins, types, and errors.
 
 ## The era's machine and operating system
 
@@ -14,8 +13,8 @@ were Tenex and Tops-20, and the manual marks per-system differences throughout.
 pymdl's default personality is ITS.  *Chapter 36.*
 
 **PDP-10** -- Digital's 36-bit machine.  Its word is the `WORD` of chapter 21 and
-the reason a `FIX` is 36 bits.  pymdl emulates the KL10 by default at about
-0.62 microseconds per instruction.  *Chapters 21, 36.*
+the reason a `FIX` is 36 bits.  pymdl includes an emulator for executing MDL
+machine code. Chapter 36 gives its scope and dated performance measurements.  *Chapters 21, 36.*
 
 **DDT** -- the ITS debugger, and also its command interpreter; MDL's "superior
 process" in the manual's sense is usually DDT.  `<VALRET "...">` hands it a
@@ -24,8 +23,8 @@ command.  pymdl has a DDT of its own for looking at emulated memory.
 
 **ITS file name** -- two names and a device, written `DSK:DIRECTORY;FIRST SECOND`
 or, inside MDL, as up to four `STRING`s.  The space between the two name halves
-is where a modern path has a dot.  A second name of `>` means "the next
-version".  *Chapter 14.*
+is where a modern path has a dot.  A second name of `>` selects the newest version on input; pymdl maps
+that default to the bare host filename (chapter 2).  *Chapter 14.*
 
 **SNAME** -- "system name", the directory used by default for file operations;
 `<SNAME>` reads it and `<SNAME string>` sets it.  A hangover from ITS, as the
@@ -41,42 +40,47 @@ reimplementing it.  *Chapters 21, 33, 35.*
 
 ## Compiled code and its files
 
-**RSUBR** -- "runnable subroutine", MDL's name for a compiled program.  It is a
+**RSUBR** -- "relocatable subroutine", MDL's name for a compiled program.  It is a
 `VECTOR`, so a program can take its `LENGTH`, which is the visible difference
 between a compiled routine and a built-in `SUBR`.  *Chapter 33.*
 
 **RSUBR-ENTRY** -- a second entry point into an `RSUBR`, so several `FUNCTION`s
 can be compiled into one.  *Chapters 26, 33.*
 
-**linking** -- replacing an `RSUBR`'s symbolic reference to a routine with the
-routine itself, so the call skips the lookup.  A linked call has cached its
-callee, which is the one place `SETG`ing over a name does not reach; `SUBSTITUTE`
-is how the cache is undone.  *Chapters 7, 24, 33.*
+**linking** -- in the original MDL, replacing an `RSUBR`'s symbolic
+reference with the called routine so later calls skip the lookup. pymdl
+retains the `RSUBR-LINK` flag but resolves symbolic callees on each call;
+it does not use the flag to cache them. *Chapter 33, section 19.3.*
 
-**FBIN** -- a compiled MDL file in the era's binary format, the output of
-`FILE-COMPILE`.  Every one begins with a `<PCODE file>` form naming the source it
-came from.  *Chapters 30, 33, 34.*
+**FBIN** -- a text file containing the impure part of purified `RSUBR`s.
+Their machine code resides separately in a pure-code file or database,
+with associated fixup information. *Chapter 33, section 19.8.*
 
-**NBIN** -- the later binary format, and the one most of the surviving tape is
-in.  *Chapters 33, 38.*
+**NBIN** -- a file containing text and binary words, including the code of
+impure `RSUBR`s. Unlike an `FBIN`, it carries those code vectors in the
+file itself. *Chapter 33, sections 19.8 and 33.11.*
 
-**PCODE** -- the form at the head of an `FBIN` recording which source file and
-revision produced it; chapter 30 has what the library system does with it.
-*Chapters 30, 33.*
+**PCODE** -- the `TYPE` representing a reference into a pure-code block,
+and the `SUBR` that constructs such a reference. Its printed form,
+`%<PCODE name offset>`, identifies the block and an offset within it.
+*Chapter 33, section 19.4.*
 
-**pure block, purification** -- `PURIFY` moves objects into a page space that is
-shared between processes and ignored by the garbage collector.  A compiled
-program's code is the usual thing purified, and a pure block written to a file
-can be mapped back by a later session.  This is what chapter 5's warning against
-modifying a `QUOTE`d object was anticipating.  *Chapters 24, 31, 33.*
+**pure block, purification** -- in the original MDL, purification moves
+objects into storage retained outside the ordinary garbage-collected heap
+and potentially shared between processes. pymdl models purity and retains
+purified objects; its storage management is implemented in Python.
+Purified compiled code can be written to the pure-code database and loaded
+in a later session. *Chapters 24, 31, 33.*
 
-**GLUE** -- the era's mechanism for making a purified `RSUBR` reachable, by
-building a small impure structure that points into the pure block.  *Chapter 31.*
+**GLUE** -- combines compiled routines' code and reference vectors into a
+group, replacing eligible mediated calls (`MCALL`s) within that group with
+direct calls (`PUSHJ`s). This changes the available debugging information
+as well as the call sequence. *Chapter 31, section 6.1.*
 
-**SAV file, `.SAV`** -- the file a `SAVE` writes; on the era an image of the MDL
-address space.  pymdl writes its own format and refuses an era one rather than
-misreading it, but chapter 33 reads era `.SAV` files through the emulator, which
-does have an address space.  *Chapters 14, 33, 38.*
+**SAV file, `.SAV`** -- a saved session. Historical `SAVE` files contain an
+image of MDL storage; pymdl's `SAVE` and `RESTORE` use their own format.
+`mdlsave.py` inspects historical images but does not make them ordinary
+pymdl sessions. *Chapters 14, 38.*
 
 **NLIB** -- the era's library index file, pairing a catalogue with the data file
 that holds the compiled packages.  `tools/build_mdllib.py` builds a real one
@@ -88,11 +92,10 @@ maintains an `NLIB`.  pymdl runs MIT's own copy rather than reimplementing it.
 
 ## pymdl's own vocabulary
 
-**pymac** -- a Python stand-in for a piece of era machine code: a routine pymdl
-supplies in Python where the era supplied assembled instructions.  The doctrine
-is that a pymac is *compiled code*, not a gap: era observables are the test, and
-a pymac that answers what the era's code answered is not a divergence.  Several
-pymacs have since been replaced by MIT's own MDL sources.  *Chapters 31, 33.*
+**pymac** -- a Python implementation of a routine originally supplied as
+compiled or assembled MDL code. A registered peer can be called in place
+of the PDP-10 routine. Tests compare its observable behavior with the
+original. *Chapters 31, 33.*
 
 **PYCODE** -- the `TYPE` a natively compiled MDL routine wears, so that a
 compiled `FUNCTION` prints as `#RSUBR [#PYCODE NAME NAME #FALSE ()]` and a
@@ -121,7 +124,7 @@ compiled" a safe state.  *Chapter 34.*
 Tops-20.  It changes file-name syntax, which interrupts exist, and a handful of
 `SUBR`s' answers.  ITS is the default.  *Chapters 2, 14.*
 
-**the oracle** -- a real MDL 55 running under the emulator, driven by
+**the oracle** -- MIT's MDL 55 running under the separate apsim simulator, driven by
 `tools/era_session.py`, against which pymdl's answers are compared.  "Measured,
 MDL 55" in this book means an answer obtained this way.  *Chapter 37, appendix E.*
 
@@ -140,8 +143,8 @@ release number: `,MUDDLE` is `55` here.  The language was renamed but the
 variable was not.  *Chapter 14.*
 
 **release 55, release 105** -- the ITS and Tenex release numbers of the
-interpreter the 1979 manual documents.  pymdl is a superset of both, defaulting
-to 55.  *Chapter 1.*
+interpreter the 1979 manual documents.  pymdl provides personalities for both, defaulting
+to 55; the relevant chapters describe implementation differences.  *Chapter 1.*
 
 **`LPROG\ !-INTERRUPTS`, `LMAP\ !-INTERRUPTS`, `LERR\ !-INTERRUPTS`** -- the
 three `ATOM`s the interpreter binds to keep track of the innermost `PROG`, the
@@ -155,8 +158,10 @@ preloaded pretty-printer and editor, which section 15.5 explicitly allows.
 *Chapter 18.*
 
 **`PACKAGE` (the oblist)** -- where package names live, so that `USE` can find
-them; distinct from the `PACKAGE` `SUBR` that declares one.  *Chapters 28, 30.*
+them; distinct from the `PACKAGE` function that declares one.  *Chapters 28, 30.*
 
-**"the 55", "the era"** -- throughout this book, MDL release 55 running under
-ITS on an emulated PDP-10: the thing pymdl is measured against.
+**"the 55", "the era"** -- “the 55” means MDL release 55, the main
+reference for behavioral measurements. “The era” more broadly refers to
+the historical MDL systems and archived material; it does not identify a
+single release. Check the release named beside a measurement.
 *Appendix E.*

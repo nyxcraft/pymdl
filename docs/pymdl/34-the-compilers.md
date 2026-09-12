@@ -1,27 +1,22 @@
 # 34. The compilers
 
-*Source: The MDL Programming Environment, chapter 5, reproduced;
-`src/pymdl/pymac/compile.py` (the COMPILE package), `src/pymdl/pycomp.py`
-(the native compiler), `src/pymdl/subrs/embed.py` (PYCODE, PYDEFINE, the
-PYCOMPILE family, the object-file sidecar), `tools/era_compiler.py`,
-`tools/era_oracle.py`, `tools/era_selfhost.py`, `tools/era_refusals.py`,
-`src/pymdl/mdl/compil/` and its `CHANGES.md`.*
+pymdl provides two compilers through the `COMPILE` package. The native
+compiler translates MDL to Python and is the default. MIT's archived
+compiler runs as interpreted MDL and produces PDP-10 code, which pymdl's
+emulator can execute. The two share an interface, but their output,
+configuration, and limitations differ.
 
-pymdl has two compilers.  One is MIT's own: the fifty-six MDL modules of the
-1981 compiler, vendored under `src/pymdl/mdl/compil/`, loaded the way its own
-load file loads them and run interpreted, producing PDP-10 machine words for
-the emulator of chapter 36.  The other is pymdl's: a compiler from MDL to
-Python, this machine's code, which needs no emulator and is the default.
-Both are reached through the interface this chapter reproduces first, the
-`COMPILE` package of the environment manual's chapter 5, and both keep its
-contract: a `FUNCTION` that does not compile is left as it was, and the reason
-is written down.
+For practical use, begin with [Two compilers](#344-two-compilers). Continue
+to [the native compiler](#345-the-native-compiler) for Python output or
+[MIT's compiler](#347-mits-compiler-running-interpreted) for PDP-10 output.
+The later sections describe comparisons with MDL 55, self-compilation,
+and changes to the archived source.
 
-The manual's text follows, section by section, with pymdl's notes in place.
-The rest of the chapter, from 34.4 on, is what no era manual could have said:
-the native compiler and what it refuses, embedding Python, how MIT's compiler
-is made to run here, the word-for-word comparison of its output against MDL 55,
-its compilation of its own source, and the record of what was changed in it.
+Sections 5.1–5.3 explain the historical compiler system:
+the compiler interface, COMBAT, and compiler internals. These explain the
+historical system behind the interface. In particular, PCOMP, NPCOMP, and
+the COMBAT batch service are historical programs, not commands to start
+pymdl's compiler. Notes identify the facilities provided here.
 
 ## Chapter 5. The Compiler
 

@@ -6,7 +6,7 @@
   <title>1. What pymdl is | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,6 +35,7 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link is-active" href="index.html">1. What pymdl is</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#11-which-mdl">1.1 Which MDL</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#12-what-pymdl-runs">1.2 What pymdl runs</a></li>
@@ -44,6 +45,7 @@
 </ul></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -67,18 +69,21 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -86,6 +91,9 @@
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -98,25 +106,27 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Source: the manuals' front matter (M0) and the Environment overview (E1);
-<code>src/pymdl/__init__.py</code>.</em></p>
-<p>pymdl is an implementation of MDL, the MIT language of 1970 to 1987 that
-began life as Muddle, in Python.  It is not a translation of one MDL program
-or a subset for one purpose.  It is the language as the two manuals describe
-it, the debugging tools and library system that grew up around it, and,
-running interpreted inside it, the compiler and the assembler that MIT wrote
-in MDL for MDL.  What the era ran, pymdl runs, and where that is machine
-code rather than MDL, pymdl carries a PDP-10 to run it on.</p>
-<p>This book is the manual for that system.  Its Part II is <em>The MDL
-Programming Language</em> and its Part III <em>The MDL Programming Environment</em>,
-each reproduced and rewritten around what pymdl does; its Part IV is the part
-no era manual has.</p>
+<p>pymdl implements MDL (originally called Muddle), MIT's Lisp-family language,
+in Python. It includes the language interpreter, a package and library
+system, and development tools written in MDL. It also runs MIT's MDL compiler
+and assembler. A PDP-10 emulator executes the machine code they produce and
+compatible binaries preserved in the archive.</p>
+<p>This book presents the language, environment, and implementation as one
+account. Part II teaches MDL; Part III covers packages, libraries, editing,
+and debugging. Part IV explains compiled programs, the compilers, the
+assembler, and the emulator.</p>
+<p>Its foundations are <em>The MDL Programming Language</em> by Galley and Pfister
+(1979) and <em>The MDL Programming Environment</em> by Lebling (1980). Their
+material belongs in this book, together with the additional information
+needed to use pymdl. You do not need to read them separately.</p>
 <h2 id="11-which-mdl">1.1 Which MDL</h2>
 <p>The 1979 manual documents two MDLs at once: release 55 on ITS and release
 105 on Tenex and TOPS-20.  They are one language with a handful of
 operating-system splits, and the manual marks each split as it comes.  pymdl
-is a superset of both: it carries every split, and one switch decides which
-personality a session has.</p>
+provides personalities for both, with ITS as the default. These select the
+release number and operating-system conventions described in chapter 3.
+They do not provide a complete installation of either historical operating
+system; the relevant chapters explain how its facilities are implemented.</p>
 <pre><code class="language-mdl">,MUDDLE                       ⇒ 55
 </code></pre>
 <p><code>,MUDDLE</code> is the switch as era code observed it, since no other global flag
@@ -131,7 +141,7 @@ which is which, and this book keeps those marks.  Where pymdl had to choose
 a default, the choice is stated as such.</p>
 </blockquote>
 <h2 id="12-what-pymdl-runs">1.2 What pymdl runs</h2>
-<p>A fresh interpreter has the built-in SUBRs and FSUBRs of Appendix 2, all 275
+<p>A fresh interpreter has the built-in SUBRs and FSUBRs of <a href="../appendix-a-subrs/index.html">Appendix A</a>, all 275
 of them (Appendix A has each beside pymdl's own line), the standard OBLISTs,
 the package system loaded from the era's own <code>npck</code> source, and the two
 manuals' machinery: <code>#DECL</code> checking, associations, locatives, coroutines,
@@ -189,28 +199,25 @@ project's first goal and is the reason MDL is remembered, is a program pymdl
 runs and lives in its own repository.  And apsim, the PDP-10 simulator that
 runs the real MDL 55 for measurement, is a separate project.</p>
 <h2 id="13-compiled-code-and-this-machines-code-for-it">1.3 Compiled code, and this machine's code for it</h2>
-<p>On the era, much of MDL ran compiled: the compiler itself, the library
+<p>On the original systems, much of MDL ran compiled: the compiler itself, the library
 routines, the debugging tools' assembly parts.  Compiled MDL is PDP-10 machine
 code, and the tapes hold it in three forms -- <code>NBIN</code> and <code>FBIN</code> files, and the
-pure-code database the environment manual describes in chapter 4.</p>
-<p>pymdl takes one position on all of it, and the position decides a great deal
-of the design.  Python is this machine's compiled code.  Wherever the era had
-a hand-assembled or compiled routine that MDL programs call, pymdl has a
-Python function that answers the same way, measured against the original.
-These are called <strong>pymacs</strong>, and there is one for every piece of machine code
-in the tree: the assembler's helpers, the library's data-base primitives, the
-clock routines, the compiler's opcode tables.  The interpreter prefers the
-pymac to the era binary whenever both are present.</p>
-<p>The PDP-10 emulator exists for what is left: era artifacts that ARE machine
-code, such as an <code>FBIN</code> a compiler produced in 1981, or the code the era
-compiler produces here today.  It is backward compatibility for those
-artifacts, not the goal.  A switch, <code>PYMDL_NO_PDP10</code>, turns it off, and
-everything that is not itself era machine code still runs: the compiler
-builds from source and compiles all its samples that way.  Chapter 36 is the
-emulator's own account.</p>
+pure-code database described in <a href="../30-library-system/index.html">chapter 30</a>.</p>
+<p>pymdl supplies Python implementations of routines that MDL programs
+originally called as compiled or assembled code. These implementations are
+called <strong>pymacs</strong>, or Python peers. They cover such facilities as library
+database primitives, clock routines, and compiler helpers. When a peer is
+registered for a compiled routine, the interpreter can call it in place of
+the PDP-10 code. The project's tests compare their observable behavior.</p>
+<p>The PDP-10 emulator executes compiled code that has no selected peer,
+including code produced by MIT's compiler. Setting <code>PYMDL_NO_PDP10</code> disables
+that execution path. Interpreted MDL, native Python code, and registered
+peers can still run; an unpeered machine-code call raises an error. Chapter
+36 explains the boundary and the compiler configurations tested without
+the emulator.</p>
 <h2 id="14-how-pymdl-knows-it-is-right">1.4 How pymdl knows it is right</h2>
-<p>The manuals are the specification, and this book's Part II is what pymdl was
-checked against, chapter by chapter, worked example by worked example.  But
+<p>The manuals provide the language specification. Their worked examples,
+and the executable examples in this book, are checked against pymdl.  But
 manuals are silent in places and wrong in a few, and for those the reference
 is the machine.  MDL 55 itself runs under apsim, and the project asks it
 questions, form by form, whenever the text does not settle a point: what
@@ -224,37 +231,42 @@ manual's Appendix 5 gives the initial path as <code>(INITIAL ROOT)</code>; the M
 distributed has the pretty-printer and the editor loaded, and so does
 pymdl.</p>
 </blockquote>
-<p>The largest measurement is the compiler's.  MIT's compiler, running
-interpreted in pymdl, compiles 640 test shapes to the same machine words MDL
-55 compiles them to, word for word, all but five (chapter 34).  That is the
-strongest statement of fidelity the project can make: not that pymdl behaves
-as the manual says, but that a 1981 program of 56 modules running on pymdl
-computes what it computed on a KL10.</p>
+<p>The compiler comparison described in chapter 34 uses 640 test shapes. Of
+these, 635 produce the same machine words under pymdl and MDL 55; the chapter
+accounts for the five exceptions. This is evidence about that corpus and
+those compiler configurations, rather than a guarantee for every MDL
+program.</p>
 <h2 id="15-this-book-and-the-two-manuals">1.5 This book and the two manuals</h2>
-<p>The manuals stay in the tree, untouched, as <code>docs/mdl/</code> and
-<code>docs/mdl-environment/</code>.  This book reproduces their text -- every section,
-in the manual's numbering -- and rewrites it in pymdl's voice.  Where pymdl
-does what the era did, the era's sentence stands.  Where it differs, the
-era's words are struck through and the correction follows, or a <strong>Measured</strong>
-box says what the machine said.  Three kinds of box recur:</p>
+<p>This book brings the contents of the two earlier books into a single
+pymdl manual. Editing should make that material clearer and more coherent,
+without abridging it or replacing explanations with references elsewhere.
+The original texts remain available as historical sources; appendix G
+credits their authors and records the provenance.</p>
+<p>Historical behavior and pymdl behavior are distinguished where they differ.
+Three kinds of note provide supporting detail:</p>
 <ul>
-<li><strong>Measured</strong> -- a fact about MDL 55, established on apsim, with its test.</li>
+<li><strong>Measured</strong> -- an observation, identified by release or measurement tool
+and accompanied by its evidence. A measurement on MDL 55 uses apsim; a
+pymdl benchmark measures the host implementation.</li>
 <li><strong>pymdl's own</strong> -- a facility or a default the era never had.</li>
 <li><strong>Found along the way</strong> -- something true of MDL that the manuals do not
 say, discovered while making pymdl agree with the machine.</li>
 </ul>
-<p>Every form-and-result pair in the book is run by the test suite against a
-fresh interpreter, so what the book shows is what pymdl prints:</p>
+<p>Each fenced <code>mdl</code> block runs in one fresh interpreter. Forms within the
+block share state, and values after <code>⇒</code> are checked by the test suite. Type
+only the forms, omitting the arrows and results. Historical and interactive
+transcripts marked <code>mdl-x</code> are not run by this test:</p>
 <pre><code class="language-mdl">&lt;SET X (1 2 3)&gt;               ⇒ (1 2 3)
 &lt;REST .X&gt;                     ⇒ (2 3)
 &lt;DEFINE SQUARE (N) &lt;* .N .N&gt;&gt; ⇒ SQUARE
 &lt;SQUARE 12&gt;                   ⇒ 144
 </code></pre>
-<p>Appendices A, B and C are generated from the code and cannot drift from it.
-Appendix E gathers every measured difference and discovery in one table.
-Appendix G is the references.</p>
+<p>Appendices A, B and C are generated from the code; <code>tools/book_gen.py --check</code>
+checks that they are current. Appendix E collects recorded differences and
+discoveries. Appendix G gives the references and provenance.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">The pymdl book</span></a><a class="pager__link pager__link--next" href="../02-running-pymdl/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">2. Running pymdl</span></a></nav>
       </article>
     </main>
 

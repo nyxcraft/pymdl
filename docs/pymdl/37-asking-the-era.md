@@ -1,25 +1,19 @@
 # 37. Asking the era
 
-*Source: `tools/era_session.py`, `tools/era_oracle.py`, `tests/test_mdl55_oracle.py`,
-`tests/era_battery/` (its README and the five generators),
-`tools/mdl55_errhandler.py`, `tools/mdl55_errors.py`, `tools/era_saves.py`,
-`tools/book_harvest.py`; the **Measured** and **Found along the way** boxes
-throughout this book.  No era manual has a chapter like this, because on the
-era the machine was in the next room.*
+The manuals do not settle every question about MDL. Some behavior is
+unspecified; some archived programs belong to a different revision; and
+some printed claims disagree with the surviving interpreter. The project
+uses MDL 55 under apsim to investigate those cases.
 
-The two manuals are the best description of MDL that exists, and they are
-not enough.  They are silent where their authors saw no question (what
-`<1 <ALLTYPES>>` is), they describe a revision that is not quite the one on
-the tapes (`COMPILE`'s second argument, 34's 5.1.1), and here and there they
-are wrong about the machine they describe (the struck lines in Part II).  The
-implementation those manuals describe still runs.  This chapter is how pymdl
-asks it, what the instruments are, how a measurement becomes a test and then
-a line in this book, and the ways an instrument can report an answer while
-having measured nothing, each of which happened here at least once.
+This chapter explains how to ask a reproducible question, compare the
+answer with pymdl, and preserve the result as a test. It also describes
+limitations of the instruments: a simulator can return a plausible answer
+without reproducing the operating-system behavior being investigated.
 
-The rule the whole project works under is one sentence: ask the 55, do not
-reason.  A claim about MDL in this book is measured or it is marked as the
-manual's.
+When a claim concerns MDL 55, prefer a controlled observation to an
+assumption. Record the release, inputs, result, and relevant test. A
+measurement on release 55 does not by itself establish behavior on release
+105 or on every archived revision.
 
 ## 37.1 What "the era" is, here
 
@@ -29,8 +23,8 @@ a PDP-10 and ITS simulation from the `pdp10-xdev` toolchain outside this
 repository (`PYMDL_APSIM`).  It runs on a *writable* copy of an ITS root,
 because MDL writes into its disk -- `RESTORE`, `PRINTB`, `GC-DUMP` -- and the
 copy is of the 1983 tape `9006255`, 37 megabytes, kept under
-`~/scratch/pymdl/era-root` (`PYMDL_ERA_ROOT`) and not under `/tmp`, which was
-reset without warning and took the root with it in the middle of a session.
+`~/scratch/pymdl/era-root` (`PYMDL_ERA_ROOT`). Use a persistent working
+directory: these sessions write files that later measurements may need.
 The same directory holds the saved compiler images `ecomp.55save`,
 `pcomp.55save` and `npcomp.55save`, which a session can `RESTORE` to become
 the compiler of chapter 34.

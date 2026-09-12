@@ -1,39 +1,28 @@
 # 24. Storage management
 
-*Source: The MDL Programming Language, chapter 22, reproduced;
-`src/pymdl/subrs/storage.py` (`GC`, `BLOAT`, `BLOAT-STAT`, `GC-MON`,
-`FREEZE`, `SUBSTITUTE`, `PURIFY`), `src/pymdl/purify.py` (the pure/page
-space chapter 33 actually uses); `tests/test_storage.py`.*
-
 The reason this chapter comes so late in this document is that, except for
 special cases, MDL programs have their storage needs handled automatically.
 There is usually no need even to consider storage management, except as it
-affects efficiency (chapter 27).  This chapter gives some explanation of why this
+affects efficiency ([chapter 26](26-efficiency-and-tastefulness.md)).  This chapter gives some explanation of why this
 is so, and covers those special means by which a program can assume control of
 storage management.
 
-> **pymdl's own.**  This is the chapter with the widest gap between what the
-> manual describes and what actually happens here, and it is worth being
-> exact about the gap rather than glossing it.  The era's five address
-> spaces, the copying collector, the two stacks, the global vector and the
-> `TYPE` vector are a description of a **PDP-10 program's memory**, and
-> pymdl's memory is Python's.  There is no address space to divide and no
-> collector of pymdl's own to tune.
+> **pymdl's own.** The memory layout and collector algorithms described
+> below belong to the original PDP-10 interpreter. pymdl stores its MDL
+> objects in Python and models the storage operations that programs can
+> observe. For example, `BLOAT-STAT` returns a 27-element `UVECTOR`, but
+> its figures describe pymdl's storage rather than a historical PDP-10
+> process. A program that tunes storage from these values needs to account
+> for that difference.
 >
-> What pymdl keeps is every **observable** in the chapter: the `SUBR`s all
-> exist, take the documented arguments, and answer objects of the documented
-> shape -- `BLOAT-STAT` really does fill a 27-element `UVECTOR` of `FIX`es,
-> `GC` really does answer a word count, `GC-MON` really does toggle and
-> return the previous state.  The numbers describe pymdl's own storage rather
-> than a PDP-10's, and a program that merely *reports* them works unchanged
-> while a program that *tunes* against them is tuning something else.
->
-> Two sections are exceptions, and they are the two that matter most for the
-> rest of the book: `SUBSTITUTE` (22.9.1) and `PURIFY` (22.9.2) do exactly
-> what they say, because chapter 33's `RSUBR`s and chapter 31's pure-mapping
-> library are built on them.  Where the era's collector is genuinely
-> reachable is chapter 36, which has a real address space because it is
-> running a real machine.
+> `SUBSTITUTE` (22.9.1) and `PURIFY` (22.9.2) also support the compiled
+> objects and library tools described in chapters 31 and 33. Their
+> implementation is discussed beside each operation. The emulator's
+> address space is a separate representation used to execute compiled
+> code (chapter 36); it is not the memory layout of the Python process.
+
+The following layout is the language manual's description of the original
+interpreter.
 
 The MDL address space is divided into five parts, which are usually called
 
@@ -172,23 +161,74 @@ except when for historical reasons a `STORAGE` is necessary.
 
 ## 22.3. Other Storage
 
-User pure/page space serves two purposes.  First, when a user program maps a file
-into memory, the pages occupied are taken from this space.  Second, objects that
-have been `PURIFY`ed (section 22.9.2) live here, so that they can be shared
-between operating-system processes and need never be examined by the garbage
-collector.
+The spaces below describe the original interpreter. They explain the
+requirements of archived programs; pymdl's corresponding facilities are
+described in sections 22.9.2 and 33.13.
 
-Pure-`RSUBR` mapping space is used for compiled programs that live in files and
-are mapped into memory when needed (chapter 33).
+User pure/page space serves two purposes. First, when a user program
+`PURIFY`s (see below) MDL objects, they are copied into this space.
+Second, so-called hand-crafted `RSUBR`s (assembled but not compiled)
+can call on the interpreter to map pages of disk files into this
+space for arbitrary purposes.
+
+Pure-`RSUBR` mapping space is used by the interpreter to dynamically
+map pages of pure compiled programs into and out of the MDL address
+space. Pure code can refer to impure storage through the "transfer
+vector", another internal vector. This space is the most vulnerable
+to being compressed in size by the long-term growth of other spaces.
+
+Internal storage has both pure and impure parts. The interpreter
+program itself is pure and sharable, while impure storage is used for
+internal pointers, counters, and flags, for example, pointers to the
+boundaries of other spaces. In the pure part of this space are most
+of the `ATOM`s in an initial MDL, along with their `OBLIST` buckets
+(`LIST`s) and `GVAL` slots (a pure extension of the global vector),
+where possible. A `SET` or `SETG` of a pure `ATOM` automatically
+impurifies the `ATOM` and as much of its `OBLIST` bucket as needs to
+be impure.
 
 ## 22.4. Garbage Collection: Details
 
-The garbage collector is called when storage is exhausted, and it can also be
-called explicitly.  Which algorithm it uses, and how it obtains more storage from
-the operating system, are described in the sections above; the mechanism by which
-the "copying" algorithm obtains a second copy of the address space -- an inferior
-operating-system process whose memory is mapped into MDL's own, then destroyed --
-is the kind of detail that makes this chapter a period document.
+In the original interpreter, when either of the garbage-collected spaces (movable or immovable)
+becomes full, MDL goes through the following procedure:
+
+1. A `"DIVERT-AGC"` interrupt occurs if the garbage collection can be
+deferred temporarily by shifting boundaries between storage spaces
+slightly. The interrupt handler may postpone a garbage collection by
+moving boundaries itself with a call to `BLOAT` (below).
+2. The garbage collector begins execution. The "copying" algorithm
+creates an inferior operating-system process (named `AGC` in the ITS
+version) whose address space is used to hold the new copies of
+non-garbage objects. MDL accesses the inferior's address space
+through two pages ("frontier" and "window") in its internal space
+that are shared with the inferior. If the garbage collection occurred
+because movable garbage-collected space was exhausted, then the
+"mark-sweep" algorithm might be used instead (see below) and no
+inferior process is created.
+3. The garbage collector marks and moves all objects that can
+possibly be referenced hereafter. It begins with the `<MAIN>`
+`PROCESS` and the currently running `PROCESS` `<ME>`, considered as
+vectors containing the control stacks, object pointers in live
+registers, etc. Every object in these "`PROCESS` vectors" is marked
+"accessible", and every element of these objects (bindings, etc.),
+and so on recursively. The "copying" algorithm moves objects into the
+inferior process's address space as it marks them.
+4. If the garbage collection is "exhaustive" -- which is possible
+only in the "copying" algorithm -- then both the chain of
+associations and top-level local/global bindings are examined
+thoroughly, which takes more time but is more likely to uncover
+garbage therein. In a normal garbage collection these constructs are
+not treated specially.
+5. Finally, the "mark-sweep" algorithm sweeps through the storage
+space, adding unmarked objects to the internal free lists for later
+re-use. The "copying" algorithm maps the inferior process's address
+space into MDL's own, replacing the old storage with the new compact
+storage, and the inferior process is destroyed.
+
+> **pymdl's own.** pymdl uses Python's collector and its own MDL storage
+> accounting. It does not create an `AGC` inferior process or replace the
+> Python process's address space. `GC` and `BLOAT` expose the MDL interface;
+> their counters and limits describe this implementation.
 
 ## 22.5. GC
 

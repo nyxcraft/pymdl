@@ -6,7 +6,7 @@
   <title>Appendix B. The TYPEs | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,25 +63,34 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
-<li><a class="chapter-nav__link is-active" href="index.html">Appendix B. The TYPEs</a></li>
+<li><a class="chapter-nav__link is-active" href="index.html">Appendix B. The TYPEs</a><ul class="section-nav__list">
+<li><a class="section-nav__link section-nav__link--l2" href="#b1-types-available-in-pymdl">B.1 Types available in pymdl</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#b2-type-behavior-and-representation">B.2 Type behavior and representation</a></li>
+</ul></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
 <li><a class="chapter-nav__link" href="../appendix-d-knobs/index.html">Appendix D. Knobs and initial settings</a></li>
 <li><a class="chapter-nav__link" href="../appendix-e-measured/index.html">Appendix E. Measured differences and discoveries</a></li>
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -93,8 +104,9 @@
         </header>
         <div class="prose">
 <!-- GENERATED by tools/book_gen.py from the code; do not edit by hand -->
+<h2 id="b1-types-available-in-pymdl">B.1 Types available in pymdl</h2>
 <p><code>&lt;ALLTYPES&gt;</code> of a fresh pymdl, each with its <code>PRIMTYPE</code> and, where the
-PDP-10 bridge carries one, the era's type code (octal) -- the number a
+built-in type census carries one, the MDL 55 type code (octal) -- the number a
 compiled RSUBR sees in the left half of a type word.  Generated by
 <code>tools/book_gen.py</code>; 66 types.  The vector is MDL 55's own order --
 element k+1 is the TYPE with code k, the built-ins first -- and the
@@ -111,47 +123,47 @@ codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</
 <tr>
 <td><code>LOSE</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>0</td>
 </tr>
 <tr>
 <td><code>FIX</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>1</td>
 </tr>
 <tr>
 <td><code>FLOAT</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>2</td>
 </tr>
 <tr>
 <td><code>CHARACTER</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>3</td>
 </tr>
 <tr>
 <td><code>SUBR</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>5</td>
 </tr>
 <tr>
 <td><code>FSUBR</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>6</td>
 </tr>
 <tr>
 <td><code>UNBOUND</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>7</td>
 </tr>
 <tr>
 <td><code>ILLEGAL</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>11</td>
 </tr>
 <tr>
 <td><code>TIME</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>12</td>
 </tr>
 <tr>
 <td><code>LIST</code></td>
@@ -166,27 +178,27 @@ codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</
 <tr>
 <td><code>SEGMENT</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>15</td>
 </tr>
 <tr>
 <td><code>FUNCTION</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>16</td>
 </tr>
 <tr>
 <td><code>CLOSURE</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>17</td>
 </tr>
 <tr>
 <td><code>LOCL</code></td>
 <td><code>LOCL</code></td>
-<td></td>
+<td>20</td>
 </tr>
 <tr>
 <td><code>FALSE</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>21</td>
 </tr>
 <tr>
 <td><code>UVECTOR</code></td>
@@ -211,37 +223,37 @@ codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</
 <tr>
 <td><code>LOCV</code></td>
 <td><code>LOCV</code></td>
-<td></td>
+<td>27</td>
 </tr>
 <tr>
 <td><code>TAG</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>32</td>
 </tr>
 <tr>
 <td><code>PROCESS</code></td>
 <td><code>PROCESS</code></td>
-<td></td>
+<td>33</td>
 </tr>
 <tr>
 <td><code>MACRO</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>40</td>
 </tr>
 <tr>
 <td><code>TUPLE</code></td>
 <td><code>TUPLE</code></td>
-<td></td>
+<td>42</td>
 </tr>
 <tr>
 <td><code>FRAME</code></td>
 <td><code>FRAME</code></td>
-<td></td>
+<td>45</td>
 </tr>
 <tr>
 <td><code>STRING</code></td>
 <td><code>STRING</code></td>
-<td></td>
+<td>46</td>
 </tr>
 <tr>
 <td><code>ATOM</code></td>
@@ -251,172 +263,172 @@ codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</
 <tr>
 <td><code>LOCD</code></td>
 <td><code>LOCD</code></td>
-<td></td>
+<td>50</td>
 </tr>
 <tr>
 <td><code>BYTES</code></td>
 <td><code>BYTES</code></td>
-<td></td>
+<td>51</td>
 </tr>
 <tr>
 <td><code>ENVIRONMENT</code></td>
 <td><code>FRAME</code></td>
-<td></td>
+<td>52</td>
 </tr>
 <tr>
 <td><code>ACTIVATION</code></td>
 <td><code>FRAME</code></td>
-<td></td>
+<td>53</td>
 </tr>
 <tr>
 <td><code>ASOC</code></td>
 <td><code>ASOC</code></td>
-<td></td>
+<td>54</td>
 </tr>
 <tr>
 <td><code>LOCU</code></td>
 <td><code>LOCU</code></td>
-<td></td>
+<td>55</td>
 </tr>
 <tr>
 <td><code>LOCS</code></td>
 <td><code>LOCS</code></td>
-<td></td>
+<td>56</td>
 </tr>
 <tr>
 <td><code>LOCA</code></td>
 <td><code>LOCA</code></td>
-<td></td>
+<td>57</td>
 </tr>
 <tr>
 <td><code>TEMPLATE</code></td>
 <td><code>TEMPLATE</code></td>
-<td>25</td>
+<td>61</td>
 </tr>
 <tr>
 <td><code>LOCT</code></td>
 <td><code>LOCT</code></td>
-<td></td>
+<td>62</td>
 </tr>
 <tr>
 <td><code>LOCR</code></td>
 <td><code>LOCR</code></td>
-<td></td>
+<td>63</td>
 </tr>
 <tr>
 <td><code>QUICK-RSUBR</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>65</td>
 </tr>
 <tr>
 <td><code>QUICK-ENTRY</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>66</td>
 </tr>
 <tr>
 <td><code>WORD</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>70</td>
 </tr>
 <tr>
 <td><code>RSUBR</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>71</td>
 </tr>
 <tr>
 <td><code>CODE</code></td>
 <td><code>UVECTOR</code></td>
-<td></td>
+<td>72</td>
 </tr>
 <tr>
 <td><code>PRIMTYPE-C</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>73</td>
 </tr>
 <tr>
 <td><code>BITS</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>74</td>
 </tr>
 <tr>
 <td><code>STORAGE</code></td>
 <td><code>STORAGE</code></td>
-<td></td>
+<td>75</td>
 </tr>
 <tr>
 <td><code>PICTURE</code></td>
 <td><code>STORAGE</code></td>
-<td></td>
+<td>76</td>
 </tr>
 <tr>
 <td><code>LINK</code></td>
 <td><code>ATOM</code></td>
-<td></td>
+<td>100</td>
 </tr>
 <tr>
 <td><code>IHEADER</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>101</td>
 </tr>
 <tr>
 <td><code>HANDLER</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>102</td>
 </tr>
 <tr>
 <td><code>LOCAS</code></td>
 <td><code>LOCAS</code></td>
-<td></td>
+<td>103</td>
 </tr>
 <tr>
 <td><code>DECL</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>104</td>
 </tr>
 <tr>
 <td><code>DISMISS</code></td>
 <td><code>ATOM</code></td>
-<td></td>
+<td>105</td>
 </tr>
 <tr>
 <td><code>RSUBR-ENTRY</code></td>
 <td><code>VECTOR</code></td>
-<td></td>
+<td>107</td>
 </tr>
 <tr>
 <td><code>SPLICE</code></td>
 <td><code>LIST</code></td>
-<td></td>
+<td>110</td>
 </tr>
 <tr>
 <td><code>PCODE</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>111</td>
 </tr>
 <tr>
 <td><code>TYPE-W</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>112</td>
 </tr>
 <tr>
 <td><code>TYPE-C</code></td>
 <td><code>WORD</code></td>
-<td></td>
+<td>113</td>
 </tr>
 <tr>
 <td><code>READA</code></td>
 <td><code>FRAME</code></td>
-<td></td>
+<td>115</td>
 </tr>
 <tr>
 <td><code>LOCB</code></td>
 <td><code>LOCB</code></td>
-<td></td>
+<td>120</td>
 </tr>
 <tr>
 <td><code>OFFSET</code></td>
 <td><code>OFFSET</code></td>
-<td></td>
+<td>122</td>
 </tr>
 <tr>
 <td><code>PYCODE</code></td>
@@ -440,8 +452,597 @@ codes no TYPE is named for hold the ATOM <code>INTERNAL</code>, left out here.</
 </tr>
 </tbody>
 </table>
+<h2 id="b2-type-behavior-and-representation">B.2 Type behavior and representation</h2>
+<p>The following classification records the predefined types of the
+historical interpreter, including evaluation, application, and reading
+restrictions. It complements the current type census above. The type
+facilities and pymdl differences are explained in
+<a href="../09-data-types/index.html">chapter 9</a>; structures are covered in
+<a href="../10-structured-objects/index.html">chapter 10</a>.</p>
+<p>On these two pages is a table showing each of MDL's predefined <code>TYPE</code>s, its primitive type if
+different, and various flags: <code>S</code> for <code>STRUCTURED</code>, <code>E</code> for <code>EVALTYPE</code> not <code>QUOTE</code>, and <code>A</code> for <code>APPLICABLE</code>.</p>
+<p><code>X</code> means that an object of that <code>TYPE</code> cannot be <code>CHTYPE</code>d to and hence cannot be <code>READ</code> in (if
+attempted, a <code>CAN'T-CHTYPE-INTO</code> error is usual).</p>
+<p><code>B</code> means that an object of that <code>TYPE</code> cannot be <code>READ</code> in (if attempted, a <code>STORAGE-TYPES-DIFFER</code>
+error is usual), that instead it is built by the interpreter or <code>CHTYPE</code>d to by a program, and that its
+<code>PRINT</code>ed representation makes it look as though its <code>TYPEPRIM</code> were different.</p>
+<p><code>%</code> means that an object of that <code>TYPE</code> is <code>PRINT</code>ed using <code>%</code> notation and can be <code>READ</code> in only that way.</p>
+<table>
+<thead>
+<tr>
+<th><code>TYPE</code></th>
+<th><code>TYPEPRIM</code></th>
+<th><code>S</code></th>
+<th><code>E</code></th>
+<th><code>A</code></th>
+<th></th>
+<th>comments</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ACTIVATION</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ASOC</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>sic: only one <code>S</code></td>
+</tr>
+<tr>
+<td><code>ATOM</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>BITS</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>BYTES</code></td>
+<td></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CHANNEL</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CHARACTER</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CLOSURE</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>CODE</code></td>
+<td><code>UVECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DECL</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>DISMISS</code></td>
+<td><code>ATOM</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>can be returned by interrupt handler</td>
+</tr>
+<tr>
+<td><code>ENVIRONMENT</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FALSE</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FIX</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td><code>A</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FLOAT</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FORM</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td><code>E</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FRAME</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FSUBR</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>FUNCTION</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>HANDLER</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>IHEADER</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>&quot;interrupt header&quot;</td>
+</tr>
+<tr>
+<td><code>ILLEGAL</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>Garbage collector may put this on non-<code>LEGAL?</code> object.</td>
+</tr>
+<tr>
+<td><code>INTERNAL</code></td>
+<td><code>INTERNAL-TYPE</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>should not be seen by programs</td>
+</tr>
+<tr>
+<td><code>LINK</code></td>
+<td><code>ATOM</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>for terminal shorthand</td>
+</tr>
+<tr>
+<td><code>LIST</code></td>
+<td></td>
+<td><code>S</code></td>
+<td><code>E</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LOCA</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>TUPLE</code></td>
+</tr>
+<tr>
+<td><code>LOCAS</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>ASOC</code></td>
+</tr>
+<tr>
+<td><code>LOCB</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>BYTES</code></td>
+</tr>
+<tr>
+<td><code>LOCD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>locative to G/LVAL</td>
+</tr>
+<tr>
+<td><code>LOCL</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>LIST</code></td>
+</tr>
+<tr>
+<td><code>LOCR</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>locative to <code>GVAL</code> in pure program</td>
+</tr>
+<tr>
+<td><code>LOCS</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>STRING</code></td>
+</tr>
+<tr>
+<td><code>LOCT</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>TEMPLATE</code></td>
+</tr>
+<tr>
+<td><code>LOCU</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>UVECTOR</code></td>
+</tr>
+<tr>
+<td><code>LOCV</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>locative to <code>VECTOR</code></td>
+</tr>
+<tr>
+<td><code>LOSE</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>a place holder</td>
+</tr>
+<tr>
+<td><code>MACRO</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OBLIST</code></td>
+<td><code>UVECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OFFSET</code></td>
+<td><code>OFFSET</code></td>
+<td></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>%</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PCODE</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>&quot;pure code&quot;</td>
+</tr>
+<tr>
+<td><code>PRIMTYPE-C</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>&quot;primtype code&quot;</td>
+</tr>
+<tr>
+<td><code>PROCESS</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>QUICK-ENTRY</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>%</code></td>
+<td>an <code>RSUBR-ENTRY</code> that has been <code>QCALL</code>ed and <code>RSUBR-LINK</code>ed</td>
+</tr>
+<tr>
+<td><code>QUICK-RSUBR</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>%/B</code></td>
+<td>an <code>RSUBR</code> that has been <code>QCALL</code>ed and <code>RSUBR-LINK</code>ed</td>
+</tr>
+<tr>
+<td><code>READA</code></td>
+<td><code>FRAME</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>in eof slot during recursive <code>READ</code> via <code>READ-TABLE</code></td>
+</tr>
+<tr>
+<td><code>RSUBR</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>%/B</code></td>
+<td>if code vector is pure/impure, respectively</td>
+</tr>
+<tr>
+<td><code>RSUBR-ENTRY</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>%</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SEGMENT</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td><code>E</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SPLICE</code></td>
+<td><code>LIST</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>for returning many things via <code>READ-TABLE</code></td>
+</tr>
+<tr>
+<td><code>STORAGE</code></td>
+<td></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td>If possible, use <code>FREEZE</code> <code>SUBR</code> instead.</td>
+</tr>
+<tr>
+<td><code>STRING</code></td>
+<td></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>SUBR</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td><code>A</code></td>
+<td><code>X</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TAG</code></td>
+<td><code>VECTOR</code></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>for non-local <code>GO</code>s</td>
+</tr>
+<tr>
+<td><code>TEMPLATE</code></td>
+<td></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>Built with the TEMPLATE package; see <a href="../31-making-it-run-faster/index.html">chapter 31</a>.</td>
+</tr>
+<tr>
+<td><code>TIME</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>used internally to identify <code>FRAME</code>s</td>
+</tr>
+<tr>
+<td><code>TUPLE</code></td>
+<td></td>
+<td><code>S</code></td>
+<td></td>
+<td></td>
+<td><code>B</code></td>
+<td>vector on the control stack</td>
+</tr>
+<tr>
+<td><code>TYPE-C</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>&quot;type code&quot;</td>
+</tr>
+<tr>
+<td><code>TYPE-W</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>%</code></td>
+<td>&quot;type word&quot;</td>
+</tr>
+<tr>
+<td><code>UNBOUND</code></td>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td><code>X</code></td>
+<td>value of unassigned but bound <code>ATOM</code>, as seen by locatives</td>
+</tr>
+<tr>
+<td><code>UVECTOR</code></td>
+<td></td>
+<td><code>S</code></td>
+<td><code>E</code></td>
+<td></td>
+<td></td>
+<td>&quot;uniform vector&quot;</td>
+</tr>
+<tr>
+<td><code>VECTOR</code></td>
+<td></td>
+<td><code>S</code></td>
+<td><code>E</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>WORD</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../appendix-a-subrs/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Appendix A. The SUBRs and FSUBRs</span></a><a class="pager__link pager__link--next" href="../appendix-c-errors/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Appendix C. The error names</span></a></nav>
       </article>
     </main>
 

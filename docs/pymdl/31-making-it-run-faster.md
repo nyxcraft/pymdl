@@ -1,23 +1,16 @@
 # 31. Making it run faster
 
-*Source: The MDL Programming Environment, chapter 6, reproduced (including
-its last page, which the vendored transcription had dropped);
-`src/pymdl/mdl/mudbug/glue.mud` (MIT's `ELMER`), `pdump.mud`, `subrfy.mud`,
-`purity.mud`, `clean.mud`, `gluer.mud`; `src/pymdl/pymac/templt.py`,
-`temhlp.py`, `temhak.py`; `src/pymdl/ndem.py` (the maintainer demon);
-`tests/test_mudbug.py`, `tests/test_template.py`.*
+The environment manual's optimization tools reorganize compiled MDL for
+the PDP-10: they combine routines, replace mediated calls with direct calls,
+and move data into pure storage. pymdl runs the archived MDL tools,
+including `GLUE`, `PDUMP`, `SUBRFY`, `PURITY`, and `CLEAN`, against the code
+and storage represented by its emulator.
 
-Everything in this chapter is about the PDP-10: mediated calls, `PUSHJ`s,
-pure pages, garbage-collected space.  pymdl carries the era's tools for all
-of it -- `GLUE`, `PDUMP`, `SUBRFY`, `PURITY`, `CLEAN` are MIT's MDL, running
-interpreted -- and the machine they act on is the emulator of chapter 36, so
-a glued group runs, a `PDUMP`ed group comes back out of the pure-mapping
-library word for word, and a `SUBRFY`ed group answers what it answered
-before.  What none of it buys here is speed.  A `PUSHJ` emulated is no faster
-than an `MCALL` emulated, and the way to make an MDL program run faster on
-pymdl is chapter 34's native compiler.  The chapter is reproduced because the
-files it describes are the files the tapes hold, and because the procedures
-are how those files were made.
+Read this chapter to understand those transformations and the archived
+files they produced. Their historical speed benefits are not host
+performance guarantees; a change must be measured on pymdl itself. For
+compilation to Python, start with the native compiler in
+[chapter 34](34-the-compilers.md#345-the-native-compiler).
 
 ## Chapter 6. Making It Run Faster
 

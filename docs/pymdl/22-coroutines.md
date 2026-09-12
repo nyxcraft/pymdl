@@ -1,14 +1,10 @@
 # 22. Coroutines
 
-*Source: The MDL Programming Language, chapter 20, reproduced;
-`src/pymdl/process.py` (`TYPE` `PROCESS` and the switching),
-`src/pymdl/subrs/process.py` (`RESUME`, `STATE`, `BREAK-SEQ`, `1STEP`);
-`tests/test_processes.py`.*
-
-This chapter purports to explain the coroutine primitives of MDL.  It does make
-some attempt to explain coroutines as such, but only as required to specify the
-primitives.  If you are unfamiliar with the basic concepts, confusion will
-probably reign.
+Coroutines let a program suspend one computation and resume another,
+retaining the state needed to continue later. This chapter explains MDL's
+primitives for creating, resuming, and inspecting those computations.
+pymdl requires the optional `greenlet` package for switching between them
+(chapter 3).
 
 A coroutine in MDL is implemented by an object of `TYPE` `PROCESS`.  In this
 manual, this use of the word "process" is distinguished by a capitalization from

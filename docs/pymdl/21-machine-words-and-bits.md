@@ -1,11 +1,5 @@
 # 21. Machine words and bits
 
-*Source: The MDL Programming Language, chapter 18, reproduced;
-`src/pymdl/types.py` (`TYPE` `WORD` and `TYPE` `BITS`),
-`src/pymdl/subrs/bits.py` (`GETBITS`, `PUTBITS`, the Boolean and shift
-`SUBR`s), `src/pymdl/pdp10_word.py` (the 36-bit word the emulator shares);
-`tests/test_bits.py`.*
-
 The MDL facility for dealing with uninterpreted machine words and bits involves
 two data `TYPE`s: `WORD` and `BITS`.  A `WORD` is simply an uninterpreted machine
 word, while a `BITS` is a "pointer" to a set of bits within a `WORD`.  Operating

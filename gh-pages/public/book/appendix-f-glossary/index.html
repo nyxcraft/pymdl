@@ -6,7 +6,7 @@
   <title>Appendix F. Glossary | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,18 +63,21 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -85,6 +90,9 @@
 <li><a class="section-nav__link section-nav__link--l2" href="#things-the-manuals-name-but-do-not-explain">Things the manuals name but do not explain</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../appendix-g-references/index.html">Appendix G. References and provenance</a></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -97,27 +105,26 @@
           <p class="docs-article__source"></p>
         </header>
         <div class="prose">
-<p><em>Hand-written.  Terms that this book uses and neither manual defines, because
-they belong to the machine, the tape, or to pymdl itself.  MDL's own
-vocabulary -- <code>SUBR</code>, <code>FSUBR</code>, <code>PRIMTYPE</code>, <code>OBLIST</code>, <code>DECL</code> and the rest -- is
-defined where the manual introduces it, and appendix A, B and C are the
-catalogues.  Each entry names the chapter that has the full story.</em></p>
+<p>This glossary collects terms used throughout the book, including historical
+machine terminology and names specific to pymdl. Entries distinguish the
+original MDL facility from its implementation here. The cited chapters give
+the full account; appendices A–C catalogue built-ins, types, and errors.</p>
 <h2 id="the-eras-machine-and-operating-system">The era's machine and operating system</h2>
 <p><strong>ITS</strong> -- the Incompatible Timesharing System, the operating system MDL was
 written for at MIT, running on PDP-10 hardware.  The other two supported systems
 were Tenex and Tops-20, and the manual marks per-system differences throughout.
 pymdl's default personality is ITS.  <em>Chapter 36.</em></p>
 <p><strong>PDP-10</strong> -- Digital's 36-bit machine.  Its word is the <code>WORD</code> of chapter 21 and
-the reason a <code>FIX</code> is 36 bits.  pymdl emulates the KL10 by default at about
-0.62 microseconds per instruction.  <em>Chapters 21, 36.</em></p>
+the reason a <code>FIX</code> is 36 bits.  pymdl includes an emulator for executing MDL
+machine code. Chapter 36 gives its scope and dated performance measurements.  <em>Chapters 21, 36.</em></p>
 <p><strong>DDT</strong> -- the ITS debugger, and also its command interpreter; MDL's &quot;superior
 process&quot; in the manual's sense is usually DDT.  <code>&lt;VALRET &quot;...&quot;&gt;</code> hands it a
 command.  pymdl has a DDT of its own for looking at emulated memory.
 <em>Chapters 25, 36.</em></p>
 <p><strong>ITS file name</strong> -- two names and a device, written <code>DSK:DIRECTORY;FIRST SECOND</code>
 or, inside MDL, as up to four <code>STRING</code>s.  The space between the two name halves
-is where a modern path has a dot.  A second name of <code>&gt;</code> means &quot;the next
-version&quot;.  <em>Chapter 14.</em></p>
+is where a modern path has a dot.  A second name of <code>&gt;</code> selects the newest version on input; pymdl maps
+that default to the bare host filename (chapter 2).  <em>Chapter 14.</em></p>
 <p><strong>SNAME</strong> -- &quot;system name&quot;, the directory used by default for file operations;
 <code>&lt;SNAME&gt;</code> reads it and <code>&lt;SNAME string&gt;</code> sets it.  A hangover from ITS, as the
 manual says.  <em>Chapter 14.</em></p>
@@ -128,34 +135,39 @@ word, used by the assembler and the loader for every symbol the era's compiled
 code refers to.  pymdl vendors MIT's own MDL <code>SQUOZE</code> package rather than
 reimplementing it.  <em>Chapters 21, 33, 35.</em></p>
 <h2 id="compiled-code-and-its-files">Compiled code and its files</h2>
-<p><strong>RSUBR</strong> -- &quot;runnable subroutine&quot;, MDL's name for a compiled program.  It is a
+<p><strong>RSUBR</strong> -- &quot;relocatable subroutine&quot;, MDL's name for a compiled program.  It is a
 <code>VECTOR</code>, so a program can take its <code>LENGTH</code>, which is the visible difference
 between a compiled routine and a built-in <code>SUBR</code>.  <em>Chapter 33.</em></p>
 <p><strong>RSUBR-ENTRY</strong> -- a second entry point into an <code>RSUBR</code>, so several <code>FUNCTION</code>s
 can be compiled into one.  <em>Chapters 26, 33.</em></p>
-<p><strong>linking</strong> -- replacing an <code>RSUBR</code>'s symbolic reference to a routine with the
-routine itself, so the call skips the lookup.  A linked call has cached its
-callee, which is the one place <code>SETG</code>ing over a name does not reach; <code>SUBSTITUTE</code>
-is how the cache is undone.  <em>Chapters 7, 24, 33.</em></p>
-<p><strong>FBIN</strong> -- a compiled MDL file in the era's binary format, the output of
-<code>FILE-COMPILE</code>.  Every one begins with a <code>&lt;PCODE file&gt;</code> form naming the source it
-came from.  <em>Chapters 30, 33, 34.</em></p>
-<p><strong>NBIN</strong> -- the later binary format, and the one most of the surviving tape is
-in.  <em>Chapters 33, 38.</em></p>
-<p><strong>PCODE</strong> -- the form at the head of an <code>FBIN</code> recording which source file and
-revision produced it; chapter 30 has what the library system does with it.
-<em>Chapters 30, 33.</em></p>
-<p><strong>pure block, purification</strong> -- <code>PURIFY</code> moves objects into a page space that is
-shared between processes and ignored by the garbage collector.  A compiled
-program's code is the usual thing purified, and a pure block written to a file
-can be mapped back by a later session.  This is what chapter 5's warning against
-modifying a <code>QUOTE</code>d object was anticipating.  <em>Chapters 24, 31, 33.</em></p>
-<p><strong>GLUE</strong> -- the era's mechanism for making a purified <code>RSUBR</code> reachable, by
-building a small impure structure that points into the pure block.  <em>Chapter 31.</em></p>
-<p><strong>SAV file, <code>.SAV</code></strong> -- the file a <code>SAVE</code> writes; on the era an image of the MDL
-address space.  pymdl writes its own format and refuses an era one rather than
-misreading it, but chapter 33 reads era <code>.SAV</code> files through the emulator, which
-does have an address space.  <em>Chapters 14, 33, 38.</em></p>
+<p><strong>linking</strong> -- in the original MDL, replacing an <code>RSUBR</code>'s symbolic
+reference with the called routine so later calls skip the lookup. pymdl
+retains the <code>RSUBR-LINK</code> flag but resolves symbolic callees on each call;
+it does not use the flag to cache them. <em>Chapter 33, section 19.3.</em></p>
+<p><strong>FBIN</strong> -- a text file containing the impure part of purified <code>RSUBR</code>s.
+Their machine code resides separately in a pure-code file or database,
+with associated fixup information. <em>Chapter 33, section 19.8.</em></p>
+<p><strong>NBIN</strong> -- a file containing text and binary words, including the code of
+impure <code>RSUBR</code>s. Unlike an <code>FBIN</code>, it carries those code vectors in the
+file itself. <em>Chapter 33, sections 19.8 and 33.11.</em></p>
+<p><strong>PCODE</strong> -- the <code>TYPE</code> representing a reference into a pure-code block,
+and the <code>SUBR</code> that constructs such a reference. Its printed form,
+<code>%&lt;PCODE name offset&gt;</code>, identifies the block and an offset within it.
+<em>Chapter 33, section 19.4.</em></p>
+<p><strong>pure block, purification</strong> -- in the original MDL, purification moves
+objects into storage retained outside the ordinary garbage-collected heap
+and potentially shared between processes. pymdl models purity and retains
+purified objects; its storage management is implemented in Python.
+Purified compiled code can be written to the pure-code database and loaded
+in a later session. <em>Chapters 24, 31, 33.</em></p>
+<p><strong>GLUE</strong> -- combines compiled routines' code and reference vectors into a
+group, replacing eligible mediated calls (<code>MCALL</code>s) within that group with
+direct calls (<code>PUSHJ</code>s). This changes the available debugging information
+as well as the call sequence. <em>Chapter 31, section 6.1.</em></p>
+<p><strong>SAV file, <code>.SAV</code></strong> -- a saved session. Historical <code>SAVE</code> files contain an
+image of MDL storage; pymdl's <code>SAVE</code> and <code>RESTORE</code> use their own format.
+<code>mdlsave.py</code> inspects historical images but does not make them ordinary
+pymdl sessions. <em>Chapters 14, 38.</em></p>
 <p><strong>NLIB</strong> -- the era's library index file, pairing a catalogue with the data file
 that holds the compiled packages.  <code>tools/build_mdllib.py</code> builds a real one
 through MIT's own LUP.  <em>Chapter 30.</em></p>
@@ -163,11 +175,10 @@ through MIT's own LUP.  <em>Chapter 30.</em></p>
 maintains an <code>NLIB</code>.  pymdl runs MIT's own copy rather than reimplementing it.
 <em>Chapter 30.</em></p>
 <h2 id="pymdls-own-vocabulary">pymdl's own vocabulary</h2>
-<p><strong>pymac</strong> -- a Python stand-in for a piece of era machine code: a routine pymdl
-supplies in Python where the era supplied assembled instructions.  The doctrine
-is that a pymac is <em>compiled code</em>, not a gap: era observables are the test, and
-a pymac that answers what the era's code answered is not a divergence.  Several
-pymacs have since been replaced by MIT's own MDL sources.  <em>Chapters 31, 33.</em></p>
+<p><strong>pymac</strong> -- a Python implementation of a routine originally supplied as
+compiled or assembled MDL code. A registered peer can be called in place
+of the PDP-10 routine. Tests compare its observable behavior with the
+original. <em>Chapters 31, 33.</em></p>
 <p><strong>PYCODE</strong> -- the <code>TYPE</code> a natively compiled MDL routine wears, so that a
 compiled <code>FUNCTION</code> prints as <code>#RSUBR [#PYCODE NAME NAME #FALSE ()]</code> and a
 program can tell what it is looking at.  Named so it cannot be mistaken for
@@ -189,7 +200,7 @@ compiled&quot; a safe state.  <em>Chapter 34.</em></p>
 <p><strong>personality</strong> -- which era operating system pymdl presents: ITS, Tenex or
 Tops-20.  It changes file-name syntax, which interrupts exist, and a handful of
 <code>SUBR</code>s' answers.  ITS is the default.  <em>Chapters 2, 14.</em></p>
-<p><strong>the oracle</strong> -- a real MDL 55 running under the emulator, driven by
+<p><strong>the oracle</strong> -- MIT's MDL 55 running under the separate apsim simulator, driven by
 <code>tools/era_session.py</code>, against which pymdl's answers are compared.  &quot;Measured,
 MDL 55&quot; in this book means an answer obtained this way.  <em>Chapter 37, appendix E.</em></p>
 <p><strong>the corpus</strong> -- the surviving era MDL sources and binaries this project reads
@@ -203,8 +214,8 @@ oracle answers come.  <em>Chapter 37.</em></p>
 release number: <code>,MUDDLE</code> is <code>55</code> here.  The language was renamed but the
 variable was not.  <em>Chapter 14.</em></p>
 <p><strong>release 55, release 105</strong> -- the ITS and Tenex release numbers of the
-interpreter the 1979 manual documents.  pymdl is a superset of both, defaulting
-to 55.  <em>Chapter 1.</em></p>
+interpreter the 1979 manual documents.  pymdl provides personalities for both, defaulting
+to 55; the relevant chapters describe implementation differences.  <em>Chapter 1.</em></p>
 <p><strong><code>LPROG\ !-INTERRUPTS</code>, <code>LMAP\ !-INTERRUPTS</code>, <code>LERR\ !-INTERRUPTS</code></strong> -- the
 three <code>ATOM</code>s the interpreter binds to keep track of the innermost <code>PROG</code>, the
 innermost <code>MAPF</code>/<code>MAPR</code>, and the last <code>ERROR</code> or <code>LISTEN</code>.  The backslash is part
@@ -215,12 +226,15 @@ virgin MDL has.  A fresh pymdl has two more, the private oblists of the
 preloaded pretty-printer and editor, which section 15.5 explicitly allows.
 <em>Chapter 18.</em></p>
 <p><strong><code>PACKAGE</code> (the oblist)</strong> -- where package names live, so that <code>USE</code> can find
-them; distinct from the <code>PACKAGE</code> <code>SUBR</code> that declares one.  <em>Chapters 28, 30.</em></p>
-<p><strong>&quot;the 55&quot;, &quot;the era&quot;</strong> -- throughout this book, MDL release 55 running under
-ITS on an emulated PDP-10: the thing pymdl is measured against.
+them; distinct from the <code>PACKAGE</code> function that declares one.  <em>Chapters 28, 30.</em></p>
+<p><strong>&quot;the 55&quot;, &quot;the era&quot;</strong> -- “the 55” means MDL release 55, the main
+reference for behavioral measurements. “The era” more broadly refers to
+the historical MDL systems and archived material; it does not identify a
+single release. Check the release named beside a measurement.
 <em>Appendix E.</em></p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../appendix-e-measured/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Appendix E. Measured differences and discoveries</span></a><a class="pager__link pager__link--next" href="../appendix-g-references/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Appendix G. References and provenance</span></a></nav>
       </article>
     </main>
 

@@ -6,7 +6,7 @@
   <title>Chapter 11. Input/Output | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -48,46 +48,15 @@
 <li><a class="chapter-nav__link" href="../10-looping/index.html">Chapter 10. Looping</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">Chapter 11. Input/Output</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#111-conversion-io">11.1. Conversion I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1111-input">11.1.1. Input</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1112-output">11.1.2. Output</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#112-channel-the-type">11.2. CHANNEL (the TYPE)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1121-open">11.2.1. OPEN</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1122-open-nr">11.2.2. OPEN-NR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1123-channel-the-subr">11.2.3. CHANNEL (the SUBR)</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1124-file-exists">11.2.4. FILE-EXISTS?</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1125-close">11.2.5. CLOSE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1126-chanlist">11.2.6. CHANLIST</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1127-inchan-and-outchan">11.2.7. INCHAN and OUTCHAN</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1128-contents-of-channels">11.2.8. Contents of CHANNELs</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#113-end-of-file-routine">11.3. End-of-File &quot;Routine&quot;</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#114-imaged-io">11.4. Imaged I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1141-input">11.4.1. Input</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1142-output">11.4.2. Output</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#115-dumped-io">11.5. Dumped I/O</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1151-output-gc-dump">11.5.1. Output: GC-DUMP</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1152-input-gc-read">11.5.2. Input: GC-READ</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#116-save-files">11.6. SAVE Files</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1161-save">11.6.1. SAVE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1162-restore">11.6.2. RESTORE</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#117-other-io-functions">11.7. Other I/O Functions</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1171-load">11.7.1. LOAD</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1172-fload">11.7.2. FLOAD</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1173-sname">11.7.3. SNAME</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1174-access">11.7.4. ACCESS</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1175-file-length">11.7.5. FILE-LENGTH</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1176-filecopy">11.7.6. FILECOPY</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1177-reset">11.7.7. RESET</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1178-bufout">11.7.8. BUFOUT</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1179-rename">11.7.9. RENAME</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#118-terminal-channels">11.8. Terminal CHANNELs</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1181-echopair">11.8.1. ECHOPAIR</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1182-ttyecho">11.8.2. TTYECHO</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#1183-tyi">11.8.3. TYI</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#119-internal-channels">11.9. Internal CHANNELs</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#1110-the-net-device-the-arpa-network">11.10. The &quot;NET&quot; Device: the ARPA Network</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11101-netstate">11.10.1. NETSTATE</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11102-netacc">11.10.2. NETACC</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#11103-nets">11.10.3. NETS</a></li>
 </ul></li>
 <li><a class="chapter-nav__link" href="../12-locatives/index.html">Chapter 12. Locatives</a></li>
 <li><a class="chapter-nav__link" href="../13-association-properties/index.html">Chapter 13. Association (Properties)</a></li>
@@ -1015,6 +984,7 @@ Tenex and Tops-20 do not do it unless and until <code>NETS</code> is called.
 operating-system buffers are emptied <strong>now</strong>.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../10-looping/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Chapter 10. Looping</span></a><a class="pager__link pager__link--next" href="../12-locatives/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Chapter 12. Locatives</span></a></nav>
       </article>
     </main>
 

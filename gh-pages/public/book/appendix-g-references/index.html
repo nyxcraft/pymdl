@@ -6,7 +6,7 @@
   <title>Appendix G. References and provenance | pymdl</title>
   <meta name="description" content="">
   <link rel="icon" href="../../assets/logo-pymdl.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/site.css?v=1e74932a">
+  <link rel="stylesheet" href="../../assets/site.css?v=7df9f686">
 </head>
 <body class="site-doc">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -35,9 +35,11 @@
         <p class="docs-sidebar__eyebrow"><a class="chapter-nav__home" href="../index.html">The pymdl book</a></p>
         <nav class="section-nav" aria-label="Manual contents">
 <ul class="chapter-nav">
+<li class="chapter-nav__part">Part I &#8212; pymdl</li>
 <li><a class="chapter-nav__link" href="../01-what-pymdl-is/index.html">1. What pymdl is</a></li>
 <li><a class="chapter-nav__link" href="../02-running-pymdl/index.html">2. Running pymdl</a></li>
 <li><a class="chapter-nav__link" href="../03-setting-up/index.html">3. Setting up</a></li>
+<li class="chapter-nav__part">Part II &#8212; the language, as pymdl has it</li>
 <li><a class="chapter-nav__link" href="../04-basic-introduction/index.html">4. Basic introduction</a></li>
 <li><a class="chapter-nav__link" href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a></li>
 <li><a class="chapter-nav__link" href="../06-built-in-functions/index.html">6. Built-in functions</a></li>
@@ -61,18 +63,21 @@
 <li><a class="chapter-nav__link" href="../24-storage-management/index.html">24. Storage management</a></li>
 <li><a class="chapter-nav__link" href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a></li>
 <li><a class="chapter-nav__link" href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a></li>
+<li class="chapter-nav__part">Part III &#8212; the programming environment</li>
 <li><a class="chapter-nav__link" href="../27-overview/index.html">27. Overview</a></li>
 <li><a class="chapter-nav__link" href="../28-package-system/index.html">28. The package system</a></li>
 <li><a class="chapter-nav__link" href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a></li>
 <li><a class="chapter-nav__link" href="../30-library-system/index.html">30. The library system</a></li>
 <li><a class="chapter-nav__link" href="../31-making-it-run-faster/index.html">31. Making it run faster</a></li>
 <li><a class="chapter-nav__link" href="../32-informational-aids/index.html">32. Informational aids</a></li>
+<li class="chapter-nav__part">Part IV &#8212; compiled code, the machine, and the era</li>
 <li><a class="chapter-nav__link" href="../33-compiled-programs/index.html">33. Compiled programs and their files</a></li>
 <li><a class="chapter-nav__link" href="../34-the-compilers/index.html">34. The compilers</a></li>
 <li><a class="chapter-nav__link" href="../35-the-assembler/index.html">35. The assembler</a></li>
 <li><a class="chapter-nav__link" href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a></li>
 <li><a class="chapter-nav__link" href="../37-asking-the-era/index.html">37. Asking the era</a></li>
 <li><a class="chapter-nav__link" href="../38-era-artifacts/index.html">38. Era artifacts</a></li>
+<li class="chapter-nav__part">Appendices</li>
 <li><a class="chapter-nav__link" href="../appendix-a-subrs/index.html">Appendix A. The SUBRs and FSUBRs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-b-types/index.html">Appendix B. The TYPEs</a></li>
 <li><a class="chapter-nav__link" href="../appendix-c-errors/index.html">Appendix C. The error names</a></li>
@@ -81,13 +86,15 @@
 <li><a class="chapter-nav__link" href="../appendix-f-glossary/index.html">Appendix F. Glossary</a></li>
 <li><a class="chapter-nav__link is-active" href="index.html">Appendix G. References and provenance</a><ul class="section-nav__list">
 <li><a class="section-nav__link section-nav__link--l2" href="#g1-the-two-manuals">G.1. The two manuals</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#works-the-manuals-themselves-cite">Works the manuals themselves cite</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#g2-the-era-material-pymdl-vendors">G.2. The era material pymdl vendors</a></li>
-<li><a class="section-nav__link section-nav__link--l3" href="#changes-to-vendored-material">Changes to vendored material</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#g3-checking-this-book">G.3. Checking this book</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#g4-external-material-this-project-used-but-does-not-ship">G.4. External material this project used but does not ship</a></li>
 <li><a class="section-nav__link section-nav__link--l2" href="#g5-citation">G.5. Citation</a></li>
+<li><a class="section-nav__link section-nav__link--l2" href="#g6-chapter-sources">G.6. Chapter sources</a></li>
 </ul></li>
+<li><a class="chapter-nav__link" href="../appendix-h-object-representation/index.html">Appendix H. Object representation and storage</a></li>
+<li><a class="chapter-nav__link" href="../appendix-i-indexes/index.html">Appendix I. Topic and name indexes</a></li>
+<li><a class="chapter-nav__link" href="../appendix-j-historical-prefaces/index.html">Appendix J. Historical prefaces and publication record</a></li>
 </ul>
         </nav>
       </aside>
@@ -103,13 +110,19 @@
 <p><em>Hand-written.  Where this book's text came from, where pymdl's vendored era
 material came from, and how to check either.</em></p>
 <h2 id="g1-the-two-manuals">G.1. The two manuals</h2>
-<p>This book reproduces two documents.  Both are academic work published by MIT's
-Laboratory for Computer Science, and both are reproduced here in full rather
-than summarised, as the introduction says.</p>
+<p>This book is based on two manuals published by MIT's Laboratory for
+Computer Science. Its scope is their complete contents, edited into a
+self-contained account of pymdl and extended with implementation-specific
+material. The vendored transcriptions preserve the original wording and
+organization for historical reference; they are not required reading.</p>
 <p><strong>S. W. Galley and Greg Pfister, <em>The MDL Programming Language</em>.  MIT
 Laboratory for Computer Science, 1979.</strong>  Twenty-four chapters and nine
-appendices, covering release 55 (ITS) and release 105 (Tenex/Tops-20).  This is
-Part II of this book, chapters 4 through 26, one chapter per manual chapter.
+appendices, covering release 55 (ITS) and release 105 (Tenex/Tops-20).  Its language chapters form
+Part II of this book, chapters 4 through 26; its chapter 19 on compiled
+programs appears in book chapter 33. This book reorganizes the appendix
+material by subject. That reorganization does not reduce its scope: any
+source material not yet incorporated must be treated as an omission to fix,
+not as a reason to send the reader to the original.
 The vendored Markdown transcription is <code>docs/mdl/</code>, converted from
 <code>https://github.com/taradinoc/mdl-docs</code> (vendored 2026-06-27).</p>
 <p><strong>P. David Lebling, <em>The MDL Programming Environment</em>.  MIT Laboratory for
@@ -133,17 +146,29 @@ remain in git history.)  That directory's README states the transcription
 conventions: OCR restoration is silent, but a correction to something the manual
 actually said is marked.</p>
 <p>Both manuals are also cited in the introduction, which is where a reader meets
-them first.  Within the chapters, quotations are unmarked: Part II's chapters
-<strong>are</strong> the manual's chapters, and the material this book adds is set off in
-boxes labelled <strong>Found along the way</strong>, <strong>Measured, MDL 55</strong>, or <strong>pymdl's own</strong>.</p>
+them first. The chapter sources are collected in section G.6. Historical text
+is incorporated into the prose rather than enclosed in quotation marks.
+Introductions and sections numbered for this book develop the pymdl account;
+labelled notes identify implementation details, measurements, and discoveries.</p>
+<p>The storage-layout account is included in <a href="../appendix-h-object-representation/index.html">appendix H</a>.
+<a href="../appendix-i-indexes/index.html">Appendix I</a> supplies topic and name indexes with
+links into this book. The historical prefaces, acknowledgements, publication
+statements, and distribution record are preserved in
+<a href="../appendix-j-historical-prefaces/index.html">appendix J</a>. These supplement the
+subroutine catalogue, type classifications, error explanations, and initial
+settings in appendices A–D.</p>
 <h3 id="works-the-manuals-themselves-cite">Works the manuals themselves cite</h3>
 <ul>
+<li><strong>Hewitt, Carl. <em>Planner: A Language for Manipulating Models and Proving
+Theorems in a Robot</em>. Proceedings of the International Joint Conference
+on Artificial Intelligence, May 1969.</strong> Cited in the historical abstract
+for Planner's role in MDL's original design goals.</li>
 <li><strong>Moon, David A.  <em>MacLisp Reference Manual</em>.  MIT, 1974.</strong>  Cited throughout
 the language manual for Lisp comparisons -- the <code>ATOM</code> <code>T</code>, &quot;pure Lisp&quot;, and
 the origin of the word &quot;special&quot; for the control stack.</li>
 <li><strong>Lebling, P. David, 1979.</strong>  The language manual's forward reference to the
 environment manual above, made repeatedly and never resolved in that volume.
-Chapters 27 through 32 are where it lands.</li>
+Chapters 27 through 32, 34, and 35 cover that material here.</li>
 </ul>
 <h2 id="g2-the-era-material-pymdl-vendors">G.2. The era material pymdl vendors</h2>
 <p>pymdl ships a quantity of MIT's own MDL source, because running the era's
@@ -240,7 +265,9 @@ the reason, and the manifest records the current hash.  A reader who wants MIT's
 file exactly as the tape has it should take the archive path from the manifest
 and read that.</p>
 <h2 id="g3-checking-this-book">G.3. Checking this book</h2>
-<p>Everything in Part II and most of Part III is checkable by running it.</p>
+<p>The following checks cover executable examples and generated reference
+material. They support technical review but do not replace reading the
+prose against the manuals and implementation.</p>
 <ul>
 <li><strong>The examples are tests.</strong>  Every fenced <code>```mdl</code> block in
 <code>docs/pymdl/*.md</code> is executed against a fresh interpreter by
@@ -280,8 +307,99 @@ does not depend on material it does not ship.</li>
 <p>If you cite this book, cite the manuals it reproduces first.  The reproduction
 is faithful and the corrections are marked, but Galley, Pfister and Lebling
 wrote the text; this book adds the boxes, the measurements, and Parts I and IV.</p>
+<h2 id="g6-chapter-sources">G.6. Chapter sources</h2>
+<p>The source and implementation notes are collected here for provenance and
+technical review. They are not prerequisites for reading the chapters.</p>
+<h3 id="1-what-pymdl-is">1. What pymdl is</h3>
+<p><a href="../01-what-pymdl-is/index.html">1. What pymdl is</a> is based on: the manuals' front matter (M0) and the Environment overview (E1); <code>src/pymdl/__init__.py</code>.</p>
+<h3 id="2-running-pymdl">2. Running pymdl</h3>
+<p><a href="../02-running-pymdl/index.html">2. Running pymdl</a> is based on: <code>src/pymdl/repl.py</code>, <code>src/pymdl/subrs/channels.py</code>, <code>demo/</code>; the manual's 1.2 (typing at MDL) and 11.2 (file names).</p>
+<h3 id="3-setting-up">3. Setting up</h3>
+<p><a href="../03-setting-up/index.html">3. Setting up</a> is based on: <code>README.md</code>, <code>tools/build_mdllib.py</code>, <code>src/pymdl/__init__.py</code>, <code>tests/conftest.py</code>.</p>
+<h3 id="4-basic-introduction">4. Basic introduction</h3>
+<p><a href="../04-basic-introduction/index.html">4. Basic introduction</a> is based on: <a href="../../mdl/01-basic-introduction/index.html">The MDL Programming Language, chapter 1</a>, adapted; Part I of this book (chapters 1 to 3) for how the same things are done here.</p>
+<h3 id="5-read-evaluate-and-print">5. Read, evaluate, and print</h3>
+<p><a href="../05-read-evaluate-print/index.html">5. Read, evaluate, and print</a> is based on: <a href="../../mdl/02-read-evaluate-print/index.html">The MDL Programming Language, chapter 2</a>, adapted; <code>src/pymdl/reader.py</code>, <code>src/pymdl/eval.py</code>, <code>src/pymdl/printer.py</code>; <code>tests/test_reader_printer.py</code>, <code>tests/test_manual_examples.py</code>, <code>tests/test_validation.py</code>.</p>
+<h3 id="6-built-in-functions">6. Built-in functions</h3>
+<p><a href="../06-built-in-functions/index.html">6. Built-in functions</a> is based on: <a href="../../mdl/03-built-in-functions/index.html">The MDL Programming Language, chapter 3</a>, adapted; <code>src/pymdl/subrs/</code> (the built-ins, one module per family), <code>src/pymdl/subrs/arith.py</code>, <code>src/pymdl/subrs/registry.py</code>, <code>src/pymdl/subrs/argcheck.py</code>; Appendix A of this book, which is the catalogue.</p>
+<h3 id="7-values-of-atoms">7. Values of atoms</h3>
+<p><a href="../07-values-of-atoms/index.html">7. Values of atoms</a> is based on: <a href="../../mdl/04-values-of-atoms/index.html">The MDL Programming Language, chapter 4</a>, adapted; <code>src/pymdl/env.py</code> (the value cells and the binding stack), <code>src/pymdl/subrs/control.py</code>; <code>tests/test_control_bindings.py</code>, <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="8-simple-functions">8. Simple functions</h3>
+<p><a href="../08-simple-functions/index.html">8. Simple functions</a> is based on: <a href="../../mdl/05-simple-functions/index.html">The MDL Programming Language, chapter 5</a>, adapted; <code>src/pymdl/types.py</code> (the <code>FUNCTION</code> layout), <code>src/pymdl/eval.py</code> (binding and application), <code>src/pymdl/subrs/control.py</code> (<code>DEFINE</code>, <code>FUNCTION</code>); <code>tests/test_manual_examples.py</code>, <code>tests/test_control_bindings.py</code>.</p>
+<h3 id="9-data-types">9. Data types</h3>
+<p><a href="../09-data-types/index.html">9. Data types</a> is based on: <a href="../../mdl/06-data-types/index.html">The MDL Programming Language, chapter 6</a>, adapted; <code>src/pymdl/types.py</code>, <code>src/pymdl/subrs/type_ops.py</code>, <code>src/pymdl/subrs/spec_subrs.py</code> (the type census); Appendix B of this book, which is the manual's appendix 3; <code>tests/test_manual_examples.py</code>, <code>tests/test_type_codes_era.py</code>.</p>
+<h3 id="10-structured-objects">10. Structured objects</h3>
+<p><a href="../10-structured-objects/index.html">10. Structured objects</a> is based on: <a href="../../mdl/07-structured-objects/index.html">The MDL Programming Language, chapter 7</a>, adapted; <code>src/pymdl/types.py</code> (the five structured primitive types), <code>src/pymdl/subrs/struc.py</code>, <code>src/pymdl/subrs/spec_subrs.py</code> (<code>SORT</code>, <code>SUBSTRUC</code>), <code>src/pymdl/printer.py</code>; <code>tests/test_manual_examples.py</code>, <code>tests/test_equal_predicates.py</code>.</p>
+<h3 id="11-truth">11. Truth</h3>
+<p><a href="../11-truth/index.html">11. Truth</a> is based on: <a href="../../mdl/08-truth/index.html">The MDL Programming Language, chapter 8</a>, adapted; <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>FALSE</code>), <code>src/pymdl/subrs/pred.py</code>, <code>src/pymdl/subrs/control.py</code> (<code>COND</code>, <code>AND</code>, <code>OR</code>); <code>tests/test_equal_predicates.py</code>, <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="12-functions">12. Functions</h3>
+<p><a href="../12-functions/index.html">12. Functions</a> is based on: <a href="../../mdl/09-functions/index.html">The MDL Programming Language, chapter 9</a>, adapted; <code>src/pymdl/eval.py</code> (argument-<code>LIST</code> binding), <code>src/pymdl/env.py</code> (<code>ENVIRONMENT</code>, <code>ACTIVATION</code>, the control stack), <code>src/pymdl/subrs/control.py</code> (<code>AGAIN</code>, <code>RETURN</code>, <code>APPLY</code>, <code>CLOSURE</code>); <code>tests/test_control_bindings.py</code>, <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="13-looping">13. Looping</h3>
+<p><a href="../13-looping/index.html">13. Looping</a> is based on: <a href="../../mdl/10-looping/index.html">The MDL Programming Language, chapter 10</a>, adapted; <code>src/pymdl/subrs/control.py</code> (<code>PROG</code>, <code>REPEAT</code>, <code>BIND</code>, <code>GO</code>, <code>TAG</code>), <code>src/pymdl/subrs/control.py</code> (<code>MAPF</code>, <code>MAPR</code> and the <code>MAP*</code> escapes); <code>tests/test_control_bindings.py</code>, <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="14-input-and-output">14. Input and output</h3>
+<p><a href="../14-input-output/index.html">14. Input and output</a> is based on: <a href="../../mdl/11-input-output/index.html">The MDL Programming Language, chapter 11</a>, adapted; <code>src/pymdl/subrs/io.py</code> (the conversion and imaged <code>SUBR</code>s), <code>src/pymdl/subrs/channels.py</code> (channel operations), <code>src/pymdl/gcdump.py</code> (<code>GC-DUMP</code>/<code>GC-READ</code>), <code>src/pymdl/subrs/builtins2.py</code>; <code>tests/test_read_print.py</code>, <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="15-locatives">15. Locatives</h3>
+<p><a href="../15-locatives/index.html">15. Locatives</a> is based on: <a href="../../mdl/12-locatives/index.html">The MDL Programming Language, chapter 12</a>, adapted; <code>src/pymdl/types.py</code> (<code>Locative</code> and the seven locative <code>TYPE</code>s), <code>src/pymdl/subrs/spec_subrs.py</code> (<code>LLOC</code>, <code>GLOC</code>, <code>AT</code>, <code>IN</code>, <code>SETLOC</code>); <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="16-association-properties">16. Association (properties)</h3>
+<p><a href="../16-association-properties/index.html">16. Association (properties)</a> is based on: <a href="../../mdl/13-association-properties/index.html">The MDL Programming Language, chapter 13</a>, adapted; <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>ASOC</code> and the association chain), <code>src/pymdl/subrs/assoc.py</code> (<code>PUTPROP</code>, <code>GETPROP</code>, <code>ASSOCIATIONS</code> and kin), <code>src/pymdl/reader.py</code> (the <code>COMMENT</code> association); <code>tests/test_associations.py</code>.</p>
+<h3 id="17-data-type-declarations">17. Data-type declarations</h3>
+<p><a href="../17-data-type-declarations/index.html">17. Data-type declarations</a> is based on: <a href="../../mdl/14-data-type-declarations/index.html">The MDL Programming Language, chapter 14</a>, adapted; <code>src/pymdl/decl.py</code> (the Pattern matcher), <code>src/pymdl/subrs/oblist.py</code> (<code>GET-DECL</code>, <code>PUT-DECL</code>), <code>src/pymdl/subrs/control.py</code> (checking on <code>SET</code>, <code>SETG</code> and function entry), <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>OFFSET</code>); <code>tests/test_decl.py</code>.</p>
+<h3 id="18-lexical-blocking">18. Lexical blocking</h3>
+<p><a href="../18-lexical-blocking/index.html">18. Lexical blocking</a> is based on: <a href="../../mdl/15-lexical-blocking/index.html">The MDL Programming Language, chapter 15</a>, adapted; <code>src/pymdl/types.py</code> (MDL objects), <code>src/pymdl/subrs/oblist.py</code> (<code>MOBLIST</code>, <code>LOOKUP</code>, <code>INSERT</code>, <code>REMOVE</code>, <code>BLOCK</code>/<code>ENDBLOCK</code>), <code>src/pymdl/reader.py</code> and <code>src/pymdl/printer.py</code> (the <code>!-</code> trailer); <code>tests/test_remove_makes_new_atom.py</code>.</p>
+<h3 id="19-errors-frames-etc">19. Errors, frames, etc.</h3>
+<p><a href="../19-errors-frames-etc/index.html">19. Errors, frames, etc.</a> is based on: <a href="../../mdl/16-errors-frames-etc/index.html">The MDL Programming Language, chapter 16</a>, adapted; <code>src/pymdl/repl.py</code> (the <code>READ</code>-<code>EVAL</code>-<code>PRINT</code> loop and its levels), <code>src/pymdl/env.py</code> (<code>TYPE</code> <code>FRAME</code> and the control stack), <code>src/pymdl/subrs/errctl.py</code> (<code>ERRET</code>, <code>RETRY</code>, <code>UNWIND</code>, <code>OVERFLOW</code>); <code>tests/test_error_routing.py</code>, <code>tests/test_repl.py</code>.</p>
+<h3 id="20-macro-operations">20. Macro-operations</h3>
+<p><a href="../20-macro-operations/index.html">20. Macro-operations</a> is based on: <a href="../../mdl/17-macro-operations/index.html">The MDL Programming Language, chapter 17</a>, adapted; <code>src/pymdl/reader.py</code> (<code>%</code>, <code>%%</code>, <code>TYPE</code> <code>LINK</code>, the read and parse tables), <code>src/pymdl/subrs/control.py</code> (<code>DEFMAC</code>, <code>EXPAND</code>, <code>TYPE</code> <code>MACRO</code>); <code>tests/test_macros.py</code>, <code>tests/test_macros.py</code>.</p>
+<h3 id="21-machine-words-and-bits">21. Machine words and bits</h3>
+<p><a href="../21-machine-words-and-bits/index.html">21. Machine words and bits</a> is based on: <a href="../../mdl/18-machine-words-and-bits/index.html">The MDL Programming Language, chapter 18</a>, adapted; <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>WORD</code> and <code>TYPE</code> <code>BITS</code>), <code>src/pymdl/subrs/builtins2.py</code> (<code>GETBITS</code>, <code>PUTBITS</code>, the Boolean and shift <code>SUBR</code>s), <code>src/pymdl/pdp10_word.py</code> (the 36-bit word the emulator shares); <code>tests/test_putbits_two_args.py</code>.</p>
+<h3 id="22-coroutines">22. Coroutines</h3>
+<p><a href="../22-coroutines/index.html">22. Coroutines</a> is based on: <a href="../../mdl/20-coroutines/index.html">The MDL Programming Language, chapter 20</a>, adapted; <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>PROCESS</code>), <code>src/pymdl/subrs/process.py</code> (<code>RESUME</code>, <code>STATE</code>, <code>BREAK-SEQ</code>, <code>1STEP</code>); <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="23-interrupts">23. Interrupts</h3>
+<p><a href="../23-interrupts/index.html">23. Interrupts</a> is based on: <a href="../../mdl/21-interrupts/index.html">The MDL Programming Language, chapter 21</a>, adapted; <code>src/pymdl/subrs/interrupts.py</code> (<code>EVENT</code>, <code>HANDLER</code>, <code>ON</code>, <code>OFF</code>, <code>INTERRUPT</code>, <code>INT-LEVEL</code>, the monitors), <code>src/pymdl/types.py</code> (<code>TYPE</code> <code>IHEADER</code> and <code>TYPE</code> <code>HANDLER</code>); <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="24-storage-management">24. Storage management</h3>
+<p><a href="../24-storage-management/index.html">24. Storage management</a> is based on: <a href="../../mdl/22-storage-management/index.html">The MDL Programming Language, chapter 22</a>, adapted; <code>src/pymdl/subrs/storage.py</code> (<code>GC</code>, <code>BLOAT</code>, <code>BLOAT-STAT</code>, <code>GC-MON</code>, <code>PURIFY</code>), <code>src/pymdl/subrs/builtins2.py</code> (<code>FREEZE</code>, <code>SUBSTITUTE</code>), <code>src/pymdl/subrs/nlibdb.py</code> (the pure/page space chapter 33 actually uses); <code>tests/test_manual_examples.py</code>.</p>
+<h3 id="25-mdl-as-a-system-process">25. MDL as a system process</h3>
+<p><a href="../25-mdl-as-a-system-process/index.html">25. MDL as a system process</a> is based on: <a href="../../mdl/23-mdl-as-a-system-process/index.html">The MDL Programming Language, chapter 23</a>, adapted; <code>src/pymdl/subrs/system.py</code> (<code>TIME</code>, the name <code>SUBR</code>s, and exits), <code>src/pymdl/subrs/ipc.py</code> (IPC); <code>tests/test_manual_examples.py</code>, <code>tests/test_mudinq.py</code>.</p>
+<h3 id="26-efficiency-and-tastefulness">26. Efficiency and tastefulness</h3>
+<p><a href="../26-efficiency-and-tastefulness/index.html">26. Efficiency and tastefulness</a> is based on: <a href="../../mdl/24-efficiency-and-tastefulness/index.html">The MDL Programming Language, chapter 24</a>, adapted. This chapter is advice rather than machinery, so its &quot;pymdl's own&quot; boxes say which pieces of the advice still bind and which were about a PDP-10.</p>
+<h3 id="27-overview">27. Overview</h3>
+<p><a href="../27-overview/index.html">27. Overview</a> is based on: <a href="../../mdl-environment/01-overview/index.html">The MDL Programming Environment, chapter 1</a>, adapted; <code>src/pymdl/mdl/</code> and <code>src/pymdl/mudbug.py</code> for what of it pymdl carries.</p>
+<h3 id="28-the-package-system">28. The package system</h3>
+<p><a href="../28-package-system/index.html">28. The package system</a> is based on: <a href="../../mdl-environment/02-package-system/index.html">The MDL Programming Environment, chapter 2</a>, adapted; <code>src/pymdl/mdl/libmud/npck.26</code> (the <code>PKG</code> package, MIT's own), <code>src/pymdl/pkgsys.py</code> (what pymdl puts around it: the scaffolding and the search), <code>src/pymdl/subrs/oblist.py</code>; the manual's chapter 15 (this book's chapter 18) for <code>OBLIST</code>s and <code>BLOCK</code>.</p>
+<h3 id="29-program-writing-and-debugging-aids">29. Program writing and debugging aids</h3>
+<p><a href="../29-program-writing-debugging/index.html">29. Program writing and debugging aids</a> is based on: <a href="../../mdl-environment/03-program-writing-debugging/index.html">The MDL Programming Environment, chapter 3</a>, adapted (the scan's text layer restored against the page images where the transcription had failed, chiefly in the <code>EDIT</code> transcripts and the command summary); <code>src/pymdl/mdl/mudbug/</code> (the tools themselves: <code>pprint.mud</code>, <code>edit.mud</code>, <code>debugr.mud</code>, <code>trace.mud</code>, <code>monitr.mud</code>, <code>findatom.mud</code>, <code>pinfo.mud</code>, <code>dfl.mud</code>, <code>unlink.mud</code>, <code>critic.mud</code>, <code>grload.mud</code>, <code>env.mud</code>, <code>frmsp.mud</code>, <code>frand.mud</code>, <code>cursor.mud</code>, <code>emonit.mud</code>, <code>mend.mud</code>), <code>src/pymdl/mudbug.py</code> (how they are loaded), <code>tests/test_mudbug.py</code>, <code>tests/test_rdb.py</code>.</p>
+<h3 id="30-the-library-system">30. The library system</h3>
+<p><a href="../30-library-system/index.html">30. The library system</a> is based on: <a href="../../mdl-environment/04-library-system/index.html">The MDL Programming Environment, chapter 4</a>, adapted; <code>src/pymdl/mdl/libmud/</code> (<code>npck.26</code>, the package system; <code>nl.2</code>, the <code>L</code> utilities; <code>nlib.17</code> and <code>nlibma.1</code>, the library reader; <code>nlup.72</code> and <code>nlupcr.8</code>, the librarian), <code>src/pymdl/pkgsys.py</code>, <code>src/pymdl/subrs/nlibdb.py</code>, <code>tools/build_mdllib.py</code>, <code>src/pymdl/pymac/dbmain.py</code>; <code>tests/test_nlib.py</code>, <code>tests/test_library_system.py</code>; <code>tests/data/libmud-1976.nlib</code> and <code>.dat</code> (MIT's 1976 library), <code>tests/data/libmud-9006255.nlib</code> and <code>.dat</code> (the 1983 one).</p>
+<h3 id="31-making-it-run-faster">31. Making it run faster</h3>
+<p><a href="../31-making-it-run-faster/index.html">31. Making it run faster</a> is based on: <a href="../../mdl-environment/06-making-it-run-faster/index.html">The MDL Programming Environment, chapter 6</a>, adapted (including its last page, which the vendored transcription had dropped); <code>src/pymdl/mdl/mudbug/glue.mud</code> (MIT's <code>ELMER</code>), <code>pdump.mud</code>, <code>subrfy.mud</code>, <code>purity.mud</code>, <code>clean.mud</code>, <code>gluer.mud</code>; <code>src/pymdl/pymac/templt.py</code>, <code>temhlp.py</code>, <code>temhak.py</code>; <code>src/pymdl/ndem.py</code> (the maintainer demon); <code>tests/test_mudbug.py</code>, <code>tests/test_template.py</code>.</p>
+<h3 id="32-informational-aids">32. Informational aids</h3>
+<p><a href="../32-informational-aids/index.html">32. Informational aids</a> is based on: <a href="../../mdl-environment/08-informational-aids/index.html">The MDL Programming Environment, chapter 8</a>, adapted; <code>src/pymdl/mdl/mat.mud</code> (MAT, MIT's 1982 source), <code>src/pymdl/mdl/matxgp.mud</code> (pymdl's extension), <code>src/pymdl/mdl/inquire.mud</code> (the MDL side of MUDINQ, 1976); <code>src/pymdl/mudcom.py</code>, <code>src/pymdl/mudinq.py</code>; <code>tests/test_mat.py</code>, <code>tests/test_mudcom.py</code>, <code>tests/test_mudinq.py</code>.</p>
+<h3 id="33-compiled-programs-and-their-files">33. Compiled programs and their files</h3>
+<p><a href="../33-compiled-programs/index.html">33. Compiled programs and their files</a> is based on: <a href="../../mdl/19-compiled-programs/index.html">The MDL Programming Language, chapter 19</a>, adapted; The MDL Programming Environment 5.3 and 7 for the file formats; <code>subrs/rsubrs.py</code>, <code>eval.py</code> (the RSUBR apply path), <code>reader.py</code> (<code>_read_nbin_rsubr</code>), <code>its36.py</code>, <code>subrs/nlibdb.py</code>, <code>pdp10.py</code> (<code>apply_fixups</code>, <code>execute_rsubr</code>, <code>execute_pcode</code>).</p>
+<h3 id="34-the-compilers">34. The compilers</h3>
+<p><a href="../34-the-compilers/index.html">34. The compilers</a> is based on: <a href="../../mdl-environment/05-compiler/index.html">The MDL Programming Environment, chapter 5</a>, adapted; <code>src/pymdl/pymac/compile.py</code> (the COMPILE package), <code>src/pymdl/pycomp.py</code> (the native compiler), <code>src/pymdl/subrs/embed.py</code> (PYCODE, PYDEFINE, the PYCOMPILE family, the object-file sidecar), <code>tools/era_compiler.py</code>, <code>tools/era_oracle.py</code>, <code>tools/era_selfhost.py</code>, <code>tools/era_refusals.py</code>, <code>src/pymdl/mdl/compil/</code> and its <code>CHANGES.md</code>.</p>
+<h3 id="35-the-assembler">35. The assembler</h3>
+<p><a href="../35-the-assembler/index.html">35. The assembler</a> is based on: <a href="../../mdl-environment/07-assembler/index.html">The MDL Programming Environment, chapter 7</a>, adapted; <code>src/pymdl/mdl/mudbug/coding.mud</code> (the assembler, MIT's <code>mprog/assem.undr88</code> of January 1979), <code>mudbug/op.mud</code> (the opcode table), <code>mudbug/unassm.mud</code>, <code>mudbug/rdb.mud</code>, <code>src/pymdl/mudbug.py</code> (how the tools are loaded), <code>src/pymdl/subrs/squoze.py</code> (SQUOZE, SQUOTA, MUDOBJ, the MUDREF reader and printer), <code>src/pymdl/ddt.py</code> (the superior DDT), <code>src/pymdl/mdl/compil/</code> (<code>atosq.ucr005</code>, <code>wofch.mud</code>, <code>popwr2.mud</code>) and its <code>CHANGES.md</code>, <code>tests/test_assembler_listener.py</code>, <code>tests/test_assembler_reconstructions.py</code>, <code>tests/test_rdb.py</code>.</p>
+<h3 id="36-the-pdp-10-inside">36. The PDP-10 inside</h3>
+<p><a href="../36-the-pdp10-inside/index.html">36. The PDP-10 inside</a> is based on: <code>src/pymdl/pdp10.py</code> (the processor and the interpreter services), <code>src/pymdl/pdp10_word.py</code> (the word), <code>src/pymdl/pdp10_its.py</code> (the operating system underneath), <code>src/pymdl/its36.py</code> (the 36-bit file format), <code>src/pymdl/ddt.py</code>; <code>tests/test_pdp10.py</code>, <code>tests/test_its_call.py</code>, <code>tests/test_its36_decode.py</code>, <code>tests/test_type_codes_era.py</code>, <code>tests/pdp10census.py</code>; <code>tools/emubench.py</code>, <code>tools/apsim_difftest.py</code>, <code>tools/kl10_difftest.py</code>. No era manual describes this chapter's subject, because on the era it was the machine.</p>
+<h3 id="37-asking-the-era">37. Asking the era</h3>
+<p><a href="../37-asking-the-era/index.html">37. Asking the era</a> is based on: <code>tools/era_session.py</code>, <code>tools/era_oracle.py</code>, <code>tests/test_mdl55_oracle.py</code>, <code>tests/era_battery/</code> (its README and the five generators), <code>tools/mdl55_errhandler.py</code>, <code>tools/mdl55_errors.py</code>, <code>tools/era_saves.py</code>, <code>tools/book_harvest.py</code>; the <strong>Measured</strong> and <strong>Found along the way</strong> boxes throughout this book. No era manual has a chapter like this, because on the era the machine was in the next room.</p>
+<h3 id="38-era-artifacts">38. Era artifacts</h3>
+<p><a href="../38-era-artifacts/index.html">38. Era artifacts</a> is based on: <code>src/pymdl/mdl/MANIFEST.tsv</code> and <code>tools/mdl_manifest.py</code>, <code>tests/data/era/MANIFEST.tsv</code> and <code>tools/vendor_era_data.py</code>, <code>src/pymdl/mdlsave.py</code>, <code>src/pymdl/gcdump.py</code>, <code>src/pymdl/its36.py</code>, <code>src/pymdl/subrs/nlibdb.py</code>, <code>tools/era_tape_code.py</code>, <code>tools/era_tape_diff.py</code>, <code>tools/era_source_audit.py</code>, <code>tools/era_source_outliers.py</code>, <code>tools/era_source_ab.py</code>; <code>tests/test_mdlsave.py</code>, <code>tests/test_era_binaries.py</code>, <code>tests/test_its36_decode.py</code>.</p>
+<h3 id="reference-material-added-in-this-review">Reference material added in this review</h3>
+<p>Appendix H incorporates the language book's complete “A Look Inside”
+appendix, with its diagrams and an explicit distinction between historical
+memory layouts and pymdl's Python representation. Appendix I incorporates
+the language topic and name indexes and all 146 recoverable environment
+index terms; its destinations are chapters in this book. Appendix J retains
+the substantive front matter of both source books and the original language
+book's distribution record. Reconstructed title-page layout and duplicate
+tables of contents are replaced by publication details and this book's own
+contents. Appendices B and C now include the complete source tables of type
+classification and error explanations, generated from the vendored texts.</p>
 
         </div>
+<nav class="pager" aria-label="Chapter"><a class="pager__link pager__link--prev" href="../appendix-f-glossary/index.html" rel="prev"><span class="pager__dir">Previous</span><span class="pager__title">Appendix F. Glossary</span></a><a class="pager__link pager__link--next" href="../appendix-h-object-representation/index.html" rel="next"><span class="pager__dir">Next</span><span class="pager__title">Appendix H. Object representation and storage</span></a></nav>
       </article>
     </main>
 

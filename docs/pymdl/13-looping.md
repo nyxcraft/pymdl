@@ -1,10 +1,5 @@
 # 13. Looping
 
-*Source: The MDL Programming Language, chapter 10, reproduced;
-`src/pymdl/subrs/control.py` (`PROG`, `REPEAT`, `BIND`, `GO`, `TAG`),
-`src/pymdl/subrs/mapf.py` (`MAPF`, `MAPR` and the `MAP*` escapes);
-`tests/test_control_bindings.py`, `tests/test_manual_examples.py`.*
-
 ## 10.1. PROG and REPEAT
 
 `PROG` and `REPEAT` are almost identical `FSUBR`s which make it possible to vary

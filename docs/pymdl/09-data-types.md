@@ -1,11 +1,5 @@
 # 9. Data types
 
-*Source: The MDL Programming Language, chapter 6, reproduced;
-`src/pymdl/types.py`, `src/pymdl/subrs/type_ops.py`,
-`src/pymdl/subrs/spec_subrs.py` (the type census); Appendix B of this book,
-which is the manual's appendix 3; `tests/test_manual_examples.py`,
-`tests/test_type_codes_era.py`.*
-
 ## 6.1. General
 
 A MDL object consists of two parts: its `TYPE` and its "data part" (appendix
@@ -116,7 +110,7 @@ Examples:
     <CHTYPE any type>
 
 ("change type") returns a new object that has `TYPE` type and the same "data
-part" as any (appendix 1).
+part" as any ([appendix H](appendix-h-object-representation.md)).
 
 ```mdl
 <CHTYPE (+ 2 2) FORM>      ⇒ <+ 2 2>
@@ -175,7 +169,7 @@ elements of the `PRIMTYPE` `TEMPLATE` as arguments."]
 returns a `VECTOR` (chapter 10) containing just those `ATOM`s which can
 currently be returned by `TYPE` or `PRIMTYPE`.  This is the very "`TYPE`
 vector" (section 22.1) that the interpreter uses: look, but don't touch.  No
-examples: try it, or see appendix 3.
+examples: try it, or see [appendix B](appendix-b-types.md).
 
 ```mdl
 <TYPE <ALLTYPES>>          ⇒ VECTOR

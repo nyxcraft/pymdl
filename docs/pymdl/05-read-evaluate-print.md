@@ -1,10 +1,5 @@
 # 5. Read, evaluate, and print
 
-*Source: The MDL Programming Language, chapter 2, reproduced;
-`src/pymdl/reader.py`, `src/pymdl/eval.py`, `src/pymdl/printer.py`;
-`tests/test_reader_printer.py`, `tests/test_manual_examples.py`,
-`tests/test_validation.py`.*
-
 ## 2.1. General
 
 Once you type `$` and all brackets are correctly paired and nested, the

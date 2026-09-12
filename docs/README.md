@@ -6,19 +6,21 @@ authority on what they said.
 
 | | |
 |---|---|
-| [The pymdl book](pymdl/index.md) | 38 chapters and 7 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe -- the PDP-10 emulator, the compilers, the assembler, and how the era is asked. |
+| [The pymdl book](pymdl/index.md) | 38 chapters and 10 appendices: pymdl itself, the language as pymdl has it, the environment, and the parts no era manual could describe -- the PDP-10 emulator, the compilers, the assembler, and how the era is asked. |
 | [The MDL Programming Language](mdl/index.md) | Galley & Pfister, MIT LCS, May 1979. Releases 55 (ITS) and 105 (Tenex). The language manual. |
 | [The MDL Programming Environment](mdl-environment/index.md) | Lebling, MIT LCS, May 1980. The package system, the editor, the debugging tools, the library system, the compiler and the assembler. |
 
 ## Which to read
 
-Read the **book** to use pymdl. It reproduces both manuals rather than
-summarising them, so it is complete on its own, and it says where pymdl
-differs from the era and what running the manuals' own examples discovered --
-[appendix E](pymdl/appendix-e-measured.md) collects both.
+Read the **book** to use pymdl. It is intended to contain all the material
+from both earlier books, edited into a coherent account of pymdl, plus the
+compilers, emulator, and archived files. You should not need the earlier
+books to supply a missing explanation. The [reading guide](pymdl/index.md)
+introduces its organization; [appendix E](pymdl/appendix-e-measured.md)
+collects recorded differences and discoveries.
 
 Read a **manual** when the question is what the era said, exactly. The book
-marks its corrections visibly (~~struck text~~ followed by the correction), so
+marks technical corrections visibly (~~struck text~~ followed by the correction), so
 the manuals are where the uncorrected print is.
 
 ## How these files are checked

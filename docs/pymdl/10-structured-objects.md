@@ -1,11 +1,5 @@
 # 10. Structured objects
 
-*Source: The MDL Programming Language, chapter 7, reproduced;
-`src/pymdl/types.py` (the five structured primitive types),
-`src/pymdl/subrs/struc.py`, `src/pymdl/subrs/spec_subrs.py` (`SORT`,
-`SUBSTRUC`), `src/pymdl/printer.py`; `tests/test_manual_examples.py`,
-`tests/test_equal_predicates.py`.*
-
 This chapter discusses structured objects in general and the five basic
 structured `PRIMTYPE`s.  [We defer detailed discussion of the structured
 `PRIMTYPE`s `TUPLE` (section 12.2) and `STORAGE` (section 22.2.2).]
@@ -349,7 +343,7 @@ analogous to `LIST` and `ILIST`.  Example:
 ### 7.6.1. LIST (the PRIMTYPE)
 
 An object of `PRIMTYPE` `LIST` may be considered as a "pointer chain"
-(appendix 1).  Any MDL object may be an element of a `PRIMTYPE` `LIST`.  It is
+([appendix H](appendix-h-object-representation.md)).  Any MDL object may be an element of a `PRIMTYPE` `LIST`.  It is
 easy to add and remove elements of a `PRIMTYPE` `LIST`, but the higher N is,
 the longer it takes to refer to the Nth element.  The `SUBR`s which work only
 on objects of `PRIMTYPE` `LIST` are these:
@@ -396,7 +390,7 @@ the resulting `LIST`.  References to list are not affected.
 ### 7.6.2. "Array" PRIMTYPEs
 
 `VECTOR`s, `UVECTOR`s, and `STRING`s [and `BYTES`es and `TEMPLATE`s] may be
-considered as "arrays" (appendix 1).  It is easy to refer to the Nth element
+considered as "arrays" ([appendix H](appendix-h-object-representation.md)).  It is easy to refer to the Nth element
 irrespective of how large N is, and it is relatively difficult to add and
 delete elements.  The following `SUBR`s can be used only with an object of
 `PRIMTYPE` `VECTOR`, `UVECTOR`, or `STRING` [or `BYTES` or `TEMPLATE`].  (In
@@ -449,7 +443,7 @@ to an integral multiple of X, where X is 32 for `PRIMTYPE` `VECTOR` and 64 for
 added will be `LOSE`s if vu is of `PRIMTYPE` `VECTOR`, and "empty"
 whatever-they-are's if vu is of `PRIMTYPE` `UVECTOR`.  An "empty" object of
 `PRIMTYPE` `WORD` contains zero.  An "empty" object of any other `PRIMTYPE` has
-zero in its "value word" (appendix 1) and is not safe to play with: it should
+zero in its "value word" ([appendix H](appendix-h-object-representation.md)) and is not safe to play with: it should
 be replaced via `PUT`.
 
 Note that, if elements are added to the beginning of vu, previously-existing
@@ -542,7 +536,7 @@ interchanged pairs of elements of each of its structured arguments.
 Any MDL object may be an element of a `PRIMTYPE` `VECTOR`.  A `PRIMTYPE`
 `VECTOR` takes two words of storage more than an equivalent `PRIMTYPE` `LIST`,
 but takes it all in a contiguous chunk, whereas a `PRIMTYPE` `LIST` may be
-physically spread out in storage (appendix 1).  There are no `SUBR`s or
+physically spread out in storage ([appendix H](appendix-h-object-representation.md)).  There are no `SUBR`s or
 `FSUBR`s which operate only on `PRIMTYPE` `VECTOR`.
 
 ### 7.6.5. UVECTOR (the PRIMTYPE)
@@ -551,9 +545,9 @@ The difference between `PRIMTYPE`s `UVECTOR` and `VECTOR` is that every element
 of a `PRIMTYPE` `UVECTOR` must be of the same `TYPE`.  A `PRIMTYPE` `UVECTOR`
 takes approximately half the storage of a `PRIMTYPE` `VECTOR` or `PRIMTYPE`
 `LIST` and, like a `PRIMTYPE` `VECTOR`, takes it in a contiguous chunk
-(appendix 1).
+([appendix H](appendix-h-object-representation.md)).
 
-[Note: due to an implementation restriction (appendix 1), `PRIMTYPE` `STRING`s,
+[Note: due to an implementation restriction ([appendix H](appendix-h-object-representation.md)), `PRIMTYPE` `STRING`s,
 `BYTES`es, `LOCD`s (chapter 15), and objects on the control stack (chapter 24)
 may **not** be elements of `PRIMTYPE` `UVECTOR`s.]
 
@@ -733,7 +727,7 @@ runs `1` to `7` and then wraps.
 A `TEMPLATE` is similar to a PL/I "structure" of one level: the elements are
 packed together and reduced in size to save storage space, while an auxiliary
 internal data structure describes the packing format and the elements' real
-`TYPE`s (appendix 1).  The interpreter is not able to create objects of
+`TYPE`s ([appendix H](appendix-h-object-representation.md)).  The interpreter is not able to create objects of
 `PRIMTYPE` `TEMPLATE`; however, it can apply the standard built-in Subroutines
 to them, with the same effects as with other "arrays".
 

@@ -1,24 +1,26 @@
 # 29. Program writing and debugging aids
 
-*Source: The MDL Programming Environment, chapter 3, reproduced (the scan's
-text layer restored against the page images where the transcription had
-failed, chiefly in the `EDIT` transcripts and the command summary);
-`src/pymdl/mdl/mudbug/` (the tools themselves: `pprint.mud`, `edit.mud`,
-`debugr.mud`, `trace.mud`, `monitr.mud`, `findatom.mud`, `pinfo.mud`,
-`dfl.mud`, `unlink.mud`, `critic.mud`, `grload.mud`, `env.mud`, `frmsp.mud`,
-`frand.mud`, `cursor.mud`, `emonit.mud`, `mend.mud`), `src/pymdl/mudbug.py`
-(how they are loaded), `tests/test_mudbug.py`, `tests/test_rdb.py`.*
+MDL programs are data structures that can be inspected and changed while
+an interpreter is running. The tools in this chapter use that property to
+print definitions, edit them, trace calls, inspect the stack, and save work.
+`PP` and `EDIT` are already loaded in a fresh pymdl. Other tools can be
+loaded as needed; for example, `<USE "TRACE">` loads the tracing package.
 
-Every tool in this chapter is MIT's own MDL, from the 1981 and 1983 tapes,
-running interpreted on pymdl: `<USE "TRACE">` loads `trace.mud` as it loaded
-`MUDBUG;TRACE` on ITS.  Two of them, `PP` and `EDIT`, are loaded at boot,
-because the MDL 55 a user sat down at was a saved environment with both
-already in it (chapter 27).  Where a tool's behaviour here is the manual's,
-the manual's text stands; where a tool was written to be compiled and does
-something else interpreted, or where pymdl had to supply a piece of the
-machine underneath it, a box says so.  The examples in this chapter that run
-work on a group the book ships, `fact.mud`: a global `LIMIT`, a `FACT` and a
-`FACTS` that builds a `LIST` of factorials.
+Choose a starting point according to the task:
+
+| task | start here |
+|---|---|
+| Read a definition or inspect a suspended call | [Pretty-printing and stack inspection](#31-pretty-printing) |
+| Change part of a function interactively | [The MDL editor](#32-the-mdl-editor), then its [worked examples](#323-examples) |
+| Load definitions or save an edited group | [Loading and dumping](#34-loading-and-dumping) |
+| Follow evaluation one step at a time | [The one-step debugger](#35-the-one-step-debugger) |
+| Observe calls or changes to values | [Tracing](#36-execution-tracing) and [monitors](#37-monitors) |
+| Check a program before running it | [CRITIC](#311-critic) |
+
+The complete command descriptions follow those workflows. Executable
+examples use the supplied `fact.mud` group: a global `LIMIT`, a function
+`FACT`, and a function `FACTS` that builds a list of factorials. The source
+is in [the example directory](examples/fact.mud).
 
 ## Chapter 3. Program Writing and Debugging Aids
 
