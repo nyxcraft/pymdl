@@ -380,17 +380,39 @@ def main() -> int:
     basename_to_output = {os.path.basename(p["source"]).lower(): p["output"] for p in docs_pages}
     basename_to_output.setdefault("readme.md", "index.html")
 
+    # The home page shows each book as a book: a coloured spine, then a face carrying the
+    # mark, the series line, the title, a rule, the blurb, and how many pages are in it.
+    # The spine colour is `.cover--<slug>` in the stylesheet; a book without a rule of its
+    # own falls back to the brand.
+    MARK = (
+        '<svg class="cover__mark" viewBox="0 0 64 48" aria-hidden="true" focusable="false">'
+        '<path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" '
+        'stroke-linejoin="round" d="M22 8 L10 24 L22 40"/>'
+        '<path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" '
+        'stroke-linejoin="round" d="M42 8 L54 24 L42 40"/>'
+        '<circle cx="32" cy="24" r="4.5" fill="currentColor"/></svg>'
+    )
+    series_by_slug = {e["slug"]: e.get("series", "") for e in config["docs"]}
+
     featured_pages = [page for page in docs_pages if page["featured"]] or docs_pages
     docs_cards = []
     for page in featured_pages:
+        count = len(manuals.get(page["slug"], [page]))
+        series = series_by_slug.get(page["slug"], "")
         docs_cards.append(
-            "\n".join(
+            "".join(
                 [
-                    '<article class="doc-card">',
-                    f'  <h3><a href="{escape(page["href"])}">{escape(page["title"])}</a></h3>',
-                    f"  <p>{escape(page['summary'])}</p>",
-                    f'  <a class="doc-card__link" href="{escape(page["href"])}">Open</a>',
-                    "</article>",
+                    f'<article class="cover cover--{escape(page["slug"])}">',
+                    '<span class="cover__spine" aria-hidden="true"></span>',
+                    '<span class="cover__face">',
+                    MARK,
+                    f'<span class="cover__series">{escape(series)}</span>',
+                    f'<h3 class="cover__title"><a href="{escape(page["href"])}">'
+                    f"{escape(page['title'])}</a></h3>",
+                    '<span class="cover__rule" aria-hidden="true"></span>',
+                    f'<span class="cover__blurb">{escape(page["summary"])}</span>',
+                    f'<span class="cover__meta">{count} page{"s" if count != 1 else ""}</span>',
+                    "</span></article>",
                 ]
             )
         )
@@ -494,13 +516,16 @@ def main() -> int:
             ),
             "primary_href": escape(hero_primary),
             "secondary_href": escape(hero_secondary),
-            "docs_cards": "\n".join(docs_cards),
+            "docs_cards": "".join(docs_cards),
             "hero_title": escape(home.get("title", config["site_name"])),
             "hero_sub": home.get("subtitle", ""),
             "hero_primary_label": escape(home.get("primary_label", "Get started")),
             "hero_secondary_label": escape(home.get("secondary_label", "How it works")),
             "features": features_html,
             "visual": visual_html,
+            # With no diagram the hero's second column would be empty, so the copy
+            # gets the full width instead of 1.15fr of it.
+            "hero_mod": "" if visual_html else " hero--solo",
             "docs_heading": escape(home.get("docs_heading", "Documentation")),
             "license_line": license_line_tmpl,
             "year": year,

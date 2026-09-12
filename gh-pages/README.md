@@ -37,8 +37,9 @@ A book is an entry in `site.json`'s `docs` list:
 | `chapters` | a directory whose other `*.md` files are auto-rendered as chapters |
 | `skip` | filenames in that directory not to publish (working files) |
 | `assets` | non-Markdown files or directories to copy to `<slug>/` |
-| `summary` | the card text on the home page |
-| `featured` | whether the home page shows a card for it |
+| `summary` | the blurb on the book's cover on the home page |
+| `series` | the small line above the cover's title, e.g. `MIT LCS · May 1979` |
+| `featured` | whether the home page shelves a cover for it |
 | `template` | `doc` (with the chapter rail) or `page` (plain, full width) |
 
 A chapter's title is its first `# heading`. Order comes from a numeric filename prefix
@@ -63,6 +64,13 @@ The Markdown is written to read correctly on GitHub, and the builder keeps it th
   `test_build_site.py` pins the rule and `check_links.py` catches any that break.
 
 ## The home page
+
+A featured book is drawn as a book: a coloured spine, then a face carrying the
+mark, the `series` line, the title, a rule, the `summary` and its page count.
+The spine colour is a `.cover--<slug>` rule in `assets/site.css`, light and dark;
+a book without one falls back to the brand colour, so a new book looks right
+before anyone picks a colour for it. Keep a `summary` to a sentence or two --
+the blurb is clamped to nine lines so the covers stand the same height.
 
 The landing page's hero, feature strip and diagram are content, so they live in `site.json`
 under `home` rather than in `templates/home.html`. The `body` of a feature and the `what` of

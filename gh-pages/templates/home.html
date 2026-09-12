@@ -23,7 +23,7 @@
     </header>
 
     <main id="main-content" tabindex="-1">
-      <section class="hero">
+      <section class="hero{{ hero_mod }}">
         <div class="hero__copy">
           <h1>{{ hero_title }}<span class="hero__sub">{{ hero_sub }}</span></h1>
           {{ attribution_hero }}
@@ -45,9 +45,7 @@
           <p class="eyebrow">Documentation</p>
           <h2>{{ docs_heading }}</h2>
         </div>
-        <div class="doc-grid">
-{{ docs_cards }}
-        </div>
+        <div class="shelf">{{ docs_cards }}</div>
       </section>
     </main>
 
