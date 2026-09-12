@@ -562,6 +562,15 @@ def main() -> int:
             if license_page
             else github_href
         )
+        # A chapter's breadcrumb and eyebrow name its book; a standalone page keeps the
+        # docs index and the generic label.
+        if page.get("manual"):
+            landing = manuals[page["manual"]][0]
+            crumb_label = str(landing["title"])
+            crumb_href = relative_href(output_path, output_dir / landing["output"])
+        else:
+            crumb_label, crumb_href = "Docs", docs_href
+
         template = "page.html" if page["template"] == "page" else "doc.html"
 
         doc_html = render_template(
@@ -577,12 +586,19 @@ def main() -> int:
                 "status_badge": status_badge,
                 "github_href": escape(github_href),
                 "docs_href": escape(docs_href),
+                "crumb_label": escape(crumb_label),
+                "crumb_href": escape(crumb_href),
+                "eyebrow": escape(crumb_label if page.get("manual") else "Documentation"),
                 "reference_href": escape(reference_href),
                 "toc": toc_html,
                 "sidebar_nav": sidebar_nav,
                 "sidebar_eyebrow": sidebar_eyebrow,
                 "page_anchor": escape(str(rendered["anchor"] or "")),
-                "source_title": escape(str(rendered["title"] or "")),
+                # The article header prints the title already, so this second line is shown
+                # only when the Markdown's own H1 differs from the configured page title.
+                "source_title": escape(
+                    str(rendered["title"] or "") if rendered["title"] != page["title"] else ""
+                ),
                 "content": content_html,
                 "year": year,
                 "copyright": escape(copyright_holder),

@@ -50,7 +50,7 @@
         {
           "name": "PDP-10",
           "what": "compiled RSUBRs, as machine code",
-          "detail": "KA10/KL10 emulator &#183; or the Python peer, machine off"
+          "detail": "KA10/KL10 emulator · or the Python peer, machine off"
         }
       ]
     }
