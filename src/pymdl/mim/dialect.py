@@ -158,6 +158,52 @@ def _mim_type_p(prev):
     return type_p
 
 
+#: MIM's HANDLER is the INT package's and names its interrupt CLASS with a
+#: STRING -- <DEFINE HANDLER (CNAM APP "OPTIONAL" (LEV 0) (ARG <>))>,
+#: int.mud:150 -- where 55/105 takes the IHEADER that <EVENT> hands back
+#: (appendix 2).  The two are the same operation with the lookup inlined, so
+#: a STRING here is turned into that IHEADER and passed on.
+#:
+#: MIMC needs it to COMPILE, not just to load: PASS1 wraps every macro
+#: expansion in one --
+#:     <DEFINE PMACRO (OBJ AP "AUX" ERR TEM)
+#:        <ON <SET ERR <HANDLER "ERROR" ,MACROERR 100>>>
+#:        ... <EXPAND .OBJ> ... <OFF .ERR>
+#: -- so the moment a module uses a MACRO (ROT32 is one), compiling it needs
+#: HANDLER to answer.  The handler catches an error DURING expansion and turns
+#: it into a COMPILE-ERROR; an expansion that does not error never calls it.
+#: NOT ARMED, and the difference is deliberate.  Building the HANDLER on
+#: pymdl's own <EVENT "ERROR" ...> and installing it makes EVERY MDL error
+#: inside the compiler call MACROERR, including the ones MIMC raises and
+#: handles itself, and the first one arrives before PMACRO's <SETG ERR .ERR>
+#: has run (measured: "GVAL of unassigned atom: ERR").  So the object answers
+#: the protocol -- <ON> and <OFF> take it, PMACRO gets its ERR -- without
+#: arming an interrupt.  The consequence, stated rather than hidden: a macro
+#: whose expansion ERRORS propagates the error here where MIMC would have
+#: turned it into <COMPILE-ERROR "ERROR during macro expansion" ...>.  For a
+#: compiler being measured against MIT's output that is the better failure.
+def _mim_handler(prev):
+    def handler(interp, args):
+        if args and isinstance(args[0], T.String):
+            v = T.Vector([args[0], args[1] if len(args) > 1 else T.False_()])
+            v.type_name = "HANDLER"
+            return v
+        return prev(interp, args)
+
+    return handler
+
+
+def _mim_on_off(prev):
+    """<ON h> / <OFF h> on an unarmed MIM HANDLER: hand it straight back."""
+
+    def on_off(interp, args):
+        if args and isinstance(args[0], T._Seq) and args[0].type_name == "HANDLER":
+            return args[0]
+        return prev(interp, args)
+
+    return on_off
+
+
 def _s_element_decl(interp, args):
     """<ELEMENT-DECL offset> -- the type allowed in the slot the OFFSET
     reaches (mim.txt:128), #FALSE when the OFFSET was made without one."""
@@ -258,6 +304,9 @@ _WRAPPERS = {
     "EQVB": _mim_word_to_fix,
     "OFFSET": _mim_offset,
     "CHTYPE": _mim_chtype,
+    "HANDLER": _mim_handler,
+    "ON": _mim_on_off,
+    "OFF": _mim_on_off,
     "TYPE?": _mim_type_p,
 }
 

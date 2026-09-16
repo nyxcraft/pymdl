@@ -797,7 +797,16 @@ class Reader:
             tp = _typeprim_of(self.interp, name.name)
             if tp is None:
                 raise ReadError(f"#{name.name}: not a TYPE (6.3.4)")
-            if getattr(obj, "primtype", None) != tp:
+            op = getattr(obj, "primtype", None)
+            # `tp` came from the TYPE table, which a dialect may have rewritten
+            # (MIM gives WORD PRIMTYPE FIX), while `op` is the Python storage
+            # class and still says WORD.  Put the object's side through the
+            # same table, exactly as CHTYPE does -- otherwise MIMC's own
+            # `<SETG 32MASK #WORD *37777777777*>` cannot be READ.
+            _over = getattr(self.interp, "_mim_primtypes", None)
+            if _over is not None:
+                op = _over.get(getattr(obj, "type_name", None), _over.get(op, op))
+            if op != tp:
                 raise ReadError(
                     f"#{name.name}: PRIMTYPE of object is not TYPEPRIM of the TYPE (6.3.4)"
                 )

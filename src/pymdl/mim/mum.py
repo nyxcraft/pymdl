@@ -74,19 +74,21 @@ def _type_entry(interp, name, index, code):
     return v
 
 
-#: MIM calls a routine by name with CALL.  PEEP writes <CALL TYPE .A> where a
-#: 55 would write <TYPE .A>, and mimlib's backquote.mud reaches into the
-#: kernel the same way, <CALL NTHR READ-TABLE ,M$$LVAL>; the M-code
-#: instruction of the same name is what MIMC emits for an ordinary call
-#: (codgen's own output: <CALL '^ZGETPROP 2 = TEMP32>).  So CALL applies its
-#: first argument -- an ATOM naming a routine, or an applicable already -- to
-#: the rest.  An ATOM in MDL evaluates to itself, which is why the name
-#: arrives unevaluated-looking and has to be resolved here.
+#: MIM calls a routine by name: PEEP writes <CALL TYPE .A> where a 55 writes
+#: <TYPE .A>, and mimlib's backquote.mud reaches the kernel with <CALL NTHR
+#: READ-TABLE ,M$$LVAL>.  So CALL applies its first argument -- an ATOM naming
+#: a routine, or an applicable already -- to the rest.
 #:
-#: NOTE mimc.mload instead does <SETG CALL `CALL>, making ,CALL the opcode
-#: ATOM; under that setting PEEP's own <CALL TYPE .A> cannot run at all, so
-#: the load file belongs to an environment where something else supplied the
-#: routine.  This is the reading that lets the compiler work.
+#: This does NOT clash with <CALL ...> being the M-code call instruction that
+#: MIMC both emits and compiles (IFSYS-MIMC brackets its arms with a pair of
+#: them).  Compiling one dispatches on the head ATOM, not on its value --
+#:     <PROG APPLICATION ((APPLY <1 .OBJ>)) <APPLY <OR <GETPROP .APPLY
+#:           PAPPLY-OBJECT> ...>>                        pass1.mud:655
+#: matching <PUTPROP `CALL PAPPLY-OBJECT ,P-CALL> (pass1.mud:1695) -- so what
+#: ,CALL holds is free, and PEEP is the only thing that reads it.
+#: (mimc.mload sets it to the ATOM instead, <SETG CALL `CALL>; under that
+#: setting PEEP's own rule cannot run, so this reading is the one that lets
+#: the whole compiler work.)
 def _s_call(interp, args):
     from ..env import MDLError
     from ..eval import apply_evaluated
@@ -97,6 +99,44 @@ def _s_call(interp, args):
     if isinstance(fn, T.Atom) and not T.is_applicable(fn):
         fn = interp.gval(fn.name, fn.oblist)
     return apply_evaluated(interp, fn, list(args[1:]))
+
+
+#: <IFSYS ("UNIX" forms...) ("TOPS20" forms...)> -- MIM's system conditional.
+#: MIMC needs it to EXIST before it will compile one: PASS1 registers its own
+#: handler only if the name has a value --
+#:     <COND (<AND <GASSIGNED? IFSYS> <GASSIGNED? PIFSYS>>
+#:            <PUTPROP ,IFSYS PAPPLY-OBJECT ,PIFSYS>)>   pass1.mud:1765
+#: -- and root-stuff.mud interns the ATOM without assigning it.  Unregistered,
+#: <IFSYS ...> compiles into a runtime CALL with its arms CONSed up as data,
+#: where MIT's own .mima brackets them: <IFSYS "UNIX"> ... <ENDIF "UNIX">.
+#: ROT32 expands into one, so every module that rotates depends on this.
+#:
+#: The arm-matching rule is PIFSYS's own (pass1.mud:1752): a name matches
+#: itself, "UNIX" also matches a VAX or MAC target, and "VAX"/"MAC" match a
+#: UNIX one.
+_SYS_ALIASES = {
+    "UNIX": ("UNIX", "VAX", "MAC"),
+    "VAX": ("VAX", "UNIX"),
+    "MAC": ("MAC", "UNIX"),
+    "TOPS20": ("TOPS20",),
+}
+
+
+def _f_ifsys(interp, forms):
+    from ..eval import evaluate
+
+    here = getattr(interp, "_mim_system", "UNIX")
+    last = T.False_()
+    for arm in forms:
+        items = getattr(arm, "items", None)
+        if not items:
+            continue
+        name = items[0]
+        name = name.value if isinstance(name, T.String) else getattr(name, "name", None)
+        if name in _SYS_ALIASES.get(here, (here,)) or name == here:
+            for f in items[1:]:
+                last = evaluate(interp, f)
+    return last
 
 
 def type_codes(interp):
@@ -135,6 +175,8 @@ def install(interp):
     # M$$PTYPE with no package behind it, so they have to be here as well --
     # and MSETG's guard passes a redeclaration to the SAME value.
     interp.setg("CALL", T.Subr("CALL", _s_call))
+    interp.setg("IFSYS", T.Fsubr("IFSYS", _f_ifsys))
+    interp.__dict__.setdefault("_mim_system", "UNIX")
     for name, value in (
         ("M$$NTYPE", _NTYPE),
         ("M$$PTYPE", _PTYPE),

@@ -725,7 +725,14 @@ def s_expand(interp, args):
     otherwise just evaluate FORM.  Done in a top-level environment so identical
     invocations expand identically."""
     form = args[0] if args else T.False_()
-    if isinstance(form, T.Form) and form.items:
+    # A FORM by TYPE, not by Python class: EVAL "dispatches on the TYPE, not
+    # the Python class" (see eval._eval_as), and a LIST CHTYPEd to FORM is a
+    # form.  MIMC builds one to expand -- PASS1's IFSYS handler ends
+    #     <PMACRO <CHTYPE (IFSYS-MIMC !<REST .OBJ>) FORM> .AP>
+    # -- and with the class test this fell through to plain EVAL, which ran
+    # BOTH of a MACRO's EVALs (17.2.1) and evaluated the expansion instead of
+    # returning it.
+    if getattr(form, "type_name", None) == "FORM" and getattr(form, "items", None):
         fn = form.items[0]
         if isinstance(fn, T.Atom):
             try:

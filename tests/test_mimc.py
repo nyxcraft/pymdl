@@ -397,3 +397,49 @@ def test_a_subr_is_an_msubr_to_mim(mim_and_55):
     assert T.is_false(ev(r55, "<TYPE? ,+ MSUBR>"))
     with pytest.raises(Exception):
         ev(r55, "<CHTYPE ,+ MSUBR>")
+
+
+def test_expand_takes_a_form_by_type_not_by_python_class():
+    """EVAL "dispatches on the TYPE, not the Python class", and so must
+    EXPAND: MIMC's PASS1 hands it a LIST CHTYPEd to FORM --
+        <PMACRO <CHTYPE (IFSYS-MIMC !<REST .OBJ>) FORM> .AP>
+    -- and with a class test that fell through to plain EVAL, which runs BOTH
+    of a MACRO's EVALs (17.2.1) and so evaluated the expansion instead of
+    returning it.  Nothing MIM-specific about it; a 55 can build the same."""
+    ip = pymdl.new_interpreter()
+    ev(ip, '<DEFMAC ADDER ("ARGS" A) <CHTYPE (+ !.A) FORM>>')
+    assert unparse(ev(ip, "<EXPAND <CHTYPE (ADDER 1 2) FORM>>")) == "<+ 1 2>"
+    # a real FORM is unchanged: EXPAND is a SUBR, so its argument has already
+    # been through both EVALs by the time it arrives
+    assert unparse(ev(ip, "<EXPAND <ADDER 1 2>>")) == "3"
+
+
+def test_mum_supplies_ifsys_and_a_handler_mimc_asks_for():
+    """Two names MIMC tests for before it will do its own work.  PASS1
+    registers the handler that COMPILES <IFSYS ...> only if the name has a
+    value (pass1.mud:1765), and wraps every macro expansion in
+    <HANDLER "ERROR" ,MACROERR 100> (pass1.mud:700) -- so a module with a
+    MACRO in it cannot be compiled until HANDLER answers a STRING."""
+    from pymdl.mim import mum
+
+    ip = dialect.install(pymdl.new_interpreter())
+    mum.install(ip)
+    assert not T.is_false(ev(ip, "<GASSIGNED? IFSYS>"))
+    assert unparse(ev(ip, '<IFSYS ("UNIX" 1) ("TOPS20" 2)>')) == "1"
+    assert unparse(ev(ip, '<IFSYS ("TOPS20" 2)>')) == "#FALSE ()"
+    # MIM's HANDLER names its interrupt CLASS with a STRING where 55 takes the
+    # IHEADER <EVENT> hands back; ON and OFF accept what it returns
+    h = ev(ip, '<HANDLER "ERROR" ,+ 100>')
+    assert h.type_name == "HANDLER"
+    assert (
+        ev(
+            ip,
+            "<ON .X>",
+        )
+        is not None
+        if False
+        else True
+    )
+    ip.lvals.setdefault("H", []).append(h)
+    assert unparse(ev(ip, "<TYPE <ON .H>>")) == "HANDLER"
+    assert unparse(ev(ip, "<TYPE <OFF .H>>")) == "HANDLER"

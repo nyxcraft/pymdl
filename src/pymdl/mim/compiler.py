@@ -114,6 +114,17 @@ PACKAGES = (
 #: carries as its own <DEFMAC CASE ('PRED 'EXPR "ARGS" CASES ...)> -- so the
 #: dialect does not implement CASE, MIMC's own macro does.  Ten of its
 #: modules use it, SYMANA and PASS1 in their dispatch loops.
+#: NOT rot32.mud, though it belongs in this list and the day it can go in is
+#: worth having written down.  It defines <DEFMAC ROT32!- ...>, which expands
+#: into <IFSYS ("UNIX" <ROT .A .B>) ("TOPS20" ...five instructions...)> -- and
+#: with it loaded MIMC gets both arms exactly right and then cannot BRACKET
+#: them: PASS1's IFSYS-MIMC builds <FORM CALL!- IFSYS "TOPS20"> using ROOT's
+#: CALL, while the handler that compiles one is hung on MIM-OBL's,
+#:     <PUTPROP `CALL PAPPLY-OBJECT ,P-CALL>            pass1.mud:1695
+#: (`` ` `` is COMPDEC's backquote reader, which interns into MIM-OBL alone),
+#: so the two are different ATOMs and the form compiles to nothing.  Until
+#: that is understood, loading the file turns a function that compiles into
+#: one that does not, which is a worse place to be.  ~/mdl106.changes 65.
 _FILES = ("root-stuff.mud", "macros.mud")
 
 #: loaded by hand, in this order; <USE> brings in everything else
