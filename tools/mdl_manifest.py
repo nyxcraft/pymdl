@@ -198,6 +198,19 @@ CURATED = {
         "the record of every difference between this directory and the archived "
         "originals, with the diffs; not era material",
     ),
+    # the same record for the two MIM directories.  Both are byte-identical
+    # copies throughout, so theirs says where the files came from and what
+    # dialect they are written in, rather than listing diffs there are none of
+    "mimc/CHANGES.md": (
+        "pymdl's own",
+        "the record of what is in this directory, where it came from and what "
+        "MIM dialect it needs; not era material",
+    ),
+    "mimlib/CHANGES.md": (
+        "pymdl's own",
+        "the record of which MIM library modules are vendored and why the rest "
+        "are not; not era material",
+    ),
     "matxgp.mud": (
         "pymdl's own, for ch8.2.1's /X and /F",
         "the vendored mat.mud is the ONLY mat source in the archive and has "

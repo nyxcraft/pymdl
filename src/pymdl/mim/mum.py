@@ -50,18 +50,16 @@ _ENTRY_LEN = 6
 #: the era's own size, so an index MIMC computes lands inside the table
 TYPE_INFO_SIZE = 1024
 
-#: MUM's primtype names, keyed by the code MIM gives them.  PRIMCODE maps the
-#: other way and maps two names onto 0 (the 55's WORD and MIM's own FIX), so
-#: the answer MUM would give is named here rather than inverted out of it.
-_PRIMTYPE_NAME = {
-    0: "FIX",
-    1: "LIST",
-    2: "RECORD",
-    4: "BYTES",
-    5: "STRING",
-    6: "UVECTOR",
-    7: "VECTOR",
-}
+#: MUM's primtype names, keyed by the code MIM gives them -- PRIMCODE inverted,
+#: which keeps the two in step instead of writing the list twice.  Two names
+#: map onto 0 there (the 55's WORD and MIM's own FIX) and MIM's is the answer
+#: MUM gives, so that one is pinned.  Code 2 is the "record" primtype, whose
+#: NAME is ATOM: mim.txt:54, "OBLISTs are now primtype ATOM rather than
+#: UVECTOR" -- there is no primtype called RECORD to answer with, and naming
+#: one made <TYPE-C <PRIMTYPE .OBJ>> a BAD-TYPE-NAME for five of hash.mud's
+#: eight functions.
+_PRIMTYPE_NAME = {code: name for name, code in PRIMCODE.items()}
+_PRIMTYPE_NAME[0] = "FIX"
 
 
 def _type_entry(interp, name, index, code):
@@ -69,7 +67,7 @@ def _type_entry(interp, name, index, code):
     root-stuff.mud interns and MIMC-GRDUMP DECLs)."""
     slots = [T.False_() for _ in range(_ENTRY_LEN)]
     slots[_NTYPE - 1] = T.Atom(name)
-    slots[_PTYPE - 1] = T.Atom(_PRIMTYPE_NAME.get(code & 63, "RECORD"))
+    slots[_PTYPE - 1] = T.Atom(_PRIMTYPE_NAME.get(code & 63, T.ATOM_PT))
     slots[_TYOFF - 1] = T.Fix(index)
     v = T.Vector(slots)
     v.type_name = "TYPE-ENTRY"
