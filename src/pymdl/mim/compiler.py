@@ -264,12 +264,37 @@ def load(interp=None, root=None, verbose=False):
 
 def compile_function(interp, name):
     """``<COMPILE name>`` -- MIMC's own entry point (CDRIVE).  Returns the
-    M-code it produced, as the LIST of instructions MIMC builds."""
-    from .. import eval as _ev
+    M-code it produced, as the LIST of instructions MIMC builds.
 
+    *name* may be a STRING/str to read (so ``"FOO"`` works), or an ATOM
+    already interned -- which is how a module's own functions have to be
+    reached, since they live on its INTERNAL oblist and a ``!-IHASH`` trailer
+    written here would intern a DIFFERENT atom of that name.
+    """
+    from .. import eval as _ev
+    from .. import types as T
+
+    if isinstance(name, T.Atom):
+        return _ev.evaluate(interp, T.Form([T.Atom("COMPILE", "CDRIVE"), name]))
     for obj in _forms(interp, f"<COMPILE {name}>"):
         return _ev.evaluate(interp, obj)
     raise MimcError("no form")
+
+
+def functions_of(interp, oblist_name):
+    """Every ATOM on *oblist_name* whose GVAL is a FUNCTION, in name order --
+    the functions of one loaded module, ready for compile_function."""
+    from .. import types as T
+
+    ob = getattr(interp, "oblists", {}).get(oblist_name)
+    if ob is None:
+        return []
+    out = []
+    for atom in getattr(ob, "table", {}).values():
+        v = interp.gvals.get((atom.name, atom.oblist))
+        if isinstance(v, T.Function) and v.type_name == "FUNCTION":
+            out.append(atom)
+    return sorted(out, key=lambda a: a.name)
 
 
 #: the OBLIST trailers MIMC's own reading path puts on M-code names
