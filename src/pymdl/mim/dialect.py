@@ -101,6 +101,63 @@ def _mim_offset(prev):
     return offset
 
 
+# ---------------------------------------------------------------- MSUBRs
+#
+# mim.txt: "MSUBR replaces RSUBR/SUBR/FSUBR" -- in MIM there are no SUBRs at
+# all, every callable is an MSUBR, and mim.txt gives the shape:
+#
+#     #MSUBR [name-of-IMSUBR:ATOM name-of-routine:ATOM decl:LIST offset:FIX]
+#
+# MIMC asks two things of one.  It CHTYPEs a node's SUBR to MSUBR and reads
+# slot 2 -- symana.mud:452 and codgen.mud:1304, both
+#     (NM <2 <CHTYPE <NODE-SUBR .NOD> MSUBR>>)
+# and then only ever compares NM with a name (<==? .NM SET>, <==? .NM
+# UNASSIGN>); and it asks <TYPE? ,.ATM MSUBR> to mean "is this a compiled
+# routine" -- MANIFESTQ refusing to fold one as a constant (symana.mud:861),
+# GVAL-ANA taking its return type from the SUBR database (symana.mud:937),
+# mapgen.mud:974, and pass1.mud:773 taking <2 .AP> for the node's name.
+#
+# So a pymdl SUBR, seen through MIM's eyes, IS an MSUBR whose slot 2 is its
+# name.  Slots 1, 3 and 4 -- the IMSUBR it came from, its DECL, its offset in
+# a code vector -- have no meaning for a routine that is Python rather than
+# M-code, and nothing MIMC does on this path reads them, so they are #FALSE
+# rather than invented.  (Its DECL is not lost: SUBRTY's own database has it,
+# keyed by the SUBR object, and that is where SUBR-TYPE reads it from.)
+_MSUBR_NAME_SLOT = 2
+
+
+def _as_msubr(obj):
+    """The MSUBR view of a pymdl SUBR/FSUBR, or None if it is not one."""
+    if not isinstance(obj, (T.Subr, T.Fsubr)):
+        return None
+    slots = [T.False_(), T.Atom(obj.name), T.False_(), T.False_()]
+    v = T.Vector(slots)
+    v.type_name = "MSUBR"
+    return v
+
+
+def _mim_chtype(prev):
+    def chtype(interp, args):
+        if len(args) > 1 and isinstance(args[1], T.Atom) and args[1].name == "MSUBR":
+            v = _as_msubr(args[0])
+            if v is not None:
+                return v
+        return prev(interp, args)
+
+    return chtype
+
+
+def _mim_type_p(prev):
+    def type_p(interp, args):
+        if isinstance(args[0], (T.Subr, T.Fsubr)):
+            for want in args[1:]:
+                if isinstance(want, T.Atom) and want.name == "MSUBR":
+                    return want
+        return prev(interp, args)
+
+    return type_p
+
+
 def _s_element_decl(interp, args):
     """<ELEMENT-DECL offset> -- the type allowed in the slot the OFFSET
     reaches (mim.txt:128), #FALSE when the OFFSET was made without one."""
@@ -200,6 +257,8 @@ _WRAPPERS = {
     "XORB": _mim_word_to_fix,
     "EQVB": _mim_word_to_fix,
     "OFFSET": _mim_offset,
+    "CHTYPE": _mim_chtype,
+    "TYPE?": _mim_type_p,
 }
 
 #: SUBRs MIM has that 55/105 does not
@@ -255,6 +314,15 @@ def _read_slot(struct, idx):
     Returns the slot, or None to let the 55's error stand."""
     if isinstance(struct, T.Offset) and 1 <= idx <= _offset_slots(struct):
         return _offset_slot(struct, idx)
+    if isinstance(struct, (T.Subr, T.Fsubr)):
+        # a SUBR IS an MSUBR in MIM, so it is indexable, and PASS1 indexes one
+        # without CHTYPEing first:
+        #     <COND (<TYPE? .AP MSUBR> <2 .AP>) (ELSE <1 .OBJ>)>   pass1.mud:773
+        # Without this, TYPE? answering MSUBR -- which it must, see _as_msubr
+        # -- would be a promise the next line could not collect on.
+        v = _as_msubr(struct)
+        if v is not None and 1 <= idx <= len(v.items):
+            return v.items[idx - 1]
     return None
 
 
@@ -269,6 +337,14 @@ def install(interp):
         interp.gvals[(name, None)] = T.Subr(name, wrap(cur.fn))
     for name, fn in _ADDED.items():
         interp.gvals[(name, None)] = T.Subr(name, fn)
+    # ADECL, the TYPE the reader builds for `OBJECT:DECL`, and the rule that
+    # makes one evaluate to its object rather than to a copy of itself
+    # ADECL, the TYPE the reader builds for `OBJECT:DECL`.  Its evaluation
+    # rule -- an ADECL evaluates to its object -- is the language's, so it
+    # lives in eval.py behind interp._mim rather than in _evaltypes, which is
+    # skipped while a library FUNCTION runs (and MIMC's PASS1 is one).
+    interp.newtypes.setdefault("ADECL", T.VECTOR_PT)
+    interp.newtypes.setdefault("MSUBR", T.VECTOR_PT)
     interp._mim_read_slot = _read_slot  # the applied-FIX path, eval.py
     interp._mim_primtypes = _MIM_PRIMTYPES  # subrs/spec_subrs.builtin_primtype
     interp._mim = True

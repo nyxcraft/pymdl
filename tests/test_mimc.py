@@ -353,3 +353,47 @@ def test_call_applies_a_routine_by_name(mim_and_55):
     assert unparse(ev(mim, "<CALL ,+ 2 3>")) == "5"  # an applicable serves too
     with pytest.raises(Exception):
         ev(r55, "<CALL TYPE 5>")  # 55 has no CALL at all
+
+
+def test_an_adecl_is_an_object_with_its_decl_kept(mim_and_55):
+    """mim.txt, "Changes in types".  The DECL has to SURVIVE the read: MIMC's
+    own hash.mud declares <DEFINE HASH-ATOM (ATM:ATOM POS:FIX)> and carries no
+    #DECL at all, so the ADECL is the only statement of POS's type -- and
+    without it MIMC cannot open-code <+ .POS ,ONE-IN-LH>."""
+    mim, r55 = mim_and_55
+    assert unparse(ev(mim, "<TYPE <QUOTE X:FIX>>")) == "ADECL"
+    assert unparse(ev(mim, "<LENGTH <QUOTE X:FIX>>")) == "2"  # pass1.mud:250
+    assert unparse(ev(mim, "<1 <QUOTE X:FIX>>")) == "X"
+    assert unparse(ev(mim, "<2 <QUOTE X:FIX>>")) == "FIX"
+    # an ADECL EVALUATES to its object -- death.mud writes <2 <1 .CODE>:FORM>
+    ev(mim, "<SET L (9 8 7)>")
+    assert unparse(ev(mim, "<2 .L>:FIX")) == "8"
+    assert unparse(ev(mim, "<+ <2 .L>:FIX 1>")) == "9"  # pass1.mud:687
+    # ... and it is bound in every list that binds: parameters, AUX, PROG
+    ev(mim, "<DEFINE AD1 (X:FIX) <+ .X 1>>")
+    assert unparse(ev(mim, "<AD1 5>")) == "6"
+    assert unparse(ev(mim, "<PROG ((N:FIX 3)) .N>")) == "3"
+    assert unparse(ev(mim, "<REPEAT ((I:FIX 4)) <RETURN .I>>")) == "4"
+    ev(mim, '<DEFINE AD2 (A "AUX" L:<PRIMTYPE LIST>) <LENGTH .A>>')
+    assert unparse(ev(mim, "<AD2 (1 2)>")) == "2"
+    # SET and friends name the ATOM through it
+    assert unparse(ev(mim, "<PROG (Q) <SET Q:FIX 7> .Q>")) == "7"
+    # in 55 a colon is an ordinary constituent, so none of this exists
+    assert unparse(ev(r55, "<TYPE MOVE:ARG>")) == "ATOM"
+    with pytest.raises(Exception):
+        ev(r55, "<PROG ((N:FIX 3)) .N>")
+
+
+def test_a_subr_is_an_msubr_to_mim(mim_and_55):
+    """mim.txt: "MSUBR replaces RSUBR/SUBR/FSUBR" -- MIM has no SUBRs, and
+    MIMC asks a node's routine for <2 ...>, its name, after CHTYPEing it
+    (symana.mud:452, codgen.mud:1304) or directly (pass1.mud:773)."""
+    mim, r55 = mim_and_55
+    assert unparse(ev(mim, "<TYPE? ,+ MSUBR>")) == "MSUBR"
+    assert unparse(ev(mim, "<2 <CHTYPE ,+ MSUBR>>")) == "+"
+    assert unparse(ev(mim, "<2 ,+>")) == "+"  # indexed without CHTYPE first
+    assert unparse(ev(mim, "<LENGTH <CHTYPE ,+ MSUBR>>")) == "4"
+    # 55 has neither the TYPE nor the reading
+    assert T.is_false(ev(r55, "<TYPE? ,+ MSUBR>"))
+    with pytest.raises(Exception):
+        ev(r55, "<CHTYPE ,+ MSUBR>")

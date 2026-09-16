@@ -449,15 +449,25 @@ class Reader:
 
     def _read_adecl(self) -> T.Object:
         """``read`` on a MIM interpreter: an object, then its ADECL if one
-        follows.  The DECL is READ (so it is consumed, and a structured one
-        like ``<PRIMTYPE LIST>`` does not become a stray argument) and then
-        DROPPED: MIMC declares the same names again in its #DECLs, which is
-        the form pymdl's checker already reads, so nothing is lost but the
-        duplicate.  An ADECL TYPE of its own would be the fuller job."""
+        follows -- ``AP:ATOM``, ``L:<PRIMTYPE LIST>``, ``<1 .CODE>:FORM``.
+
+        The result is a real ADECL: a two-element VECTOR of the object and its
+        DECL, CHTYPEd to ADECL.  Two elements exactly, because MIMC says so --
+        PASS1 answers a longer one with <COMPILE-ERROR "Bad ADECL:  " .OBJ>
+        and reads <1 .OBJ> and <2 .OBJ> (pass1.mud:249).
+
+        It MATTERS that the DECL survives.  MIMC's own hash.mud declares
+        <DEFINE HASH-ATOM (ATM:ATOM POS:FIX)> and carries NO #DECL at all, so
+        the ADECL is the only statement of POS's type; dropping it (which this
+        did until 2026-09-16) left MIMC unable to open-code <+ .POS ,ONE-IN-LH>
+        and doubled the function's compiled length."""
         obj = Reader.read(self)
         while self.i < self.n and self.s[self.i] == ":":
             self.i += 1
-            Reader.read(self)  # the DECL, advisory here
+            decl = Reader.read(self)
+            v = T.Vector([obj, decl])
+            v.type_name = "ADECL"
+            obj = v
         return obj
 
     def read(self) -> T.Object:

@@ -256,6 +256,17 @@ def _evaluate(interp: Interpreter, obj: T.Object) -> T.Object:
     t = type(obj)
     tn = obj.type_name
 
+    # MIM's ADECL -- `OBJECT:DECL` -- evaluates to its OBJECT.  This is the
+    # LANGUAGE's rule, not a user EVALTYPE, so it is not behind the
+    # _evaltypes gate below: that one is skipped while a library FUNCTION is
+    # running (_in_sysfn), and MIMC's own PASS1 writes <+ <2 .L>:FIX 1>.
+    # 55/105 has no ADECL TYPE and no interpreter of them, so an interpreter
+    # that mim/dialect.py has not touched never takes this branch.
+    if tn == "ADECL" and interp._mim:
+        items = getattr(obj, "items", None)
+        if items:
+            return _evaluate(interp, items[0])
+
     # EVALTYPE (ch6.4.4) comes first: a TYPE -- built-in or NEWTYPE -- may
     # be declared to evaluate as another TYPE of its TYPEPRIM (<EVALTYPE
     # GRITCH LIST>, <EVALTYPE LIST FORM>: the 55 honours both) or by an
@@ -1680,11 +1691,21 @@ def _param_parts(p):
             and isinstance(it[1], T.Atom)
         ):
             return it[1], None, True
+    if isinstance(p, T._Seq) and p.type_name == "ADECL":
+        # MIM writes a parameter's DECL beside it, `AP:ATOM`, and the reader
+        # makes that an ADECL of (ATOM DECL) -- which is NOT (ATOM default):
+        # taking it as one would bind an "AUX" parameter to its own DECL.
+        # 55/105 has no ADECL TYPE, so this cannot fire there.
+        it = p.items
+        if it and isinstance(it[0], T.Atom):
+            return it[0], None, False
     if isinstance(p, T._Seq):  # (ATOM default) or ('ATOM default)
         it = p.items
         if it:
             head = it[0]
             default = it[1] if len(it) > 1 else None
+            if isinstance(head, T._Seq) and head.type_name == "ADECL" and head.items:
+                head = head.items[0]  # MIM: (NAME:DECL init) -- see above
             if isinstance(head, T.Atom):
                 return head, default, False
             if isinstance(head, T.Form):

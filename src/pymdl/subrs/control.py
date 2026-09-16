@@ -372,11 +372,22 @@ def _run_prog(interp, forms, loop, bind_lprog=True):
                 # simply skipped.  AUX itself was always right here; only
                 # PROG/REPEAT/BIND were wrong.
                 bound.append((_lkey(b), interp.bind(b, UNASSIGNED)))
-            elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], T.Atom):
+            elif isinstance(b, T._Seq) and b.items and isinstance(b.items[0], (T.Atom, T._Seq)):
                 # a PROG/REPEAT binding list is an AUX list (ch10), so a
                 # top-level <TUPLE ...>/<ITUPLE ...> initialiser builds here
+                atom = b.items[0]
+                if isinstance(atom, T._Seq):
+                    # MIM declares a bound variable in place, `(CODELEN:FIX
+                    # <REMOVE-DEADS .CODE>)` -- an ADECL of (ATOM DECL) where
+                    # 55/105 has only an ATOM.  55 has no ADECL TYPE, so this
+                    # cannot fire there.  death.mud binds eleven that way.
+                    if atom.type_name != "ADECL" or not atom.items:
+                        raise MDLError("bad PROG binding", b)
+                    atom = atom.items[0]
+                    if not isinstance(atom, T.Atom):
+                        raise MDLError("bad PROG binding", b)
                 init = _ev._eval_param_init(interp, b.items[1]) if len(b.items) > 1 else UNASSIGNED
-                bound.append((_lkey(b.items[0]), interp.bind(b.items[0], init)))
+                bound.append((_lkey(atom), interp.bind(atom, init)))
             else:
                 raise MDLError("bad PROG binding", b)
         if actname:
@@ -607,6 +618,11 @@ def _atom_arg(o, who, err="NON-ATOMIC-ARGUMENT"):
     """The ATOM a value SUBR names.  MDL 55 (2026-08-16) is not uniform here:
     <SETG 5 1>, <LVAL 5>, <GVAL 5> and <VALUE 5> are NON-ATOMIC-ARGUMENT, but
     <SET 5 1> is FIRST-ARG-WRONG-TYPE SET."""
+    if isinstance(o, T._Seq) and o.type_name == "ADECL" and o.items:
+        # MIM attaches a DECL to the ATOM in place -- <SET HASH:FIX ...>,
+        # ,ATM:ATOM -- and the ATOM is what these SUBRs are naming.  55/105
+        # has no ADECL TYPE, so this cannot fire there.
+        o = o.items[0]
     if not isinstance(o, T.Atom):
         e = MDLError(err, T.Atom(who))
         e._era_args = [T.Atom(err, "ERRORS"), T.Atom(who)]
