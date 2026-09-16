@@ -359,6 +359,14 @@ class Interpreter:
         # the effective default was mutable.  Declaring the READ default broke
         # timer arming with "'tuple' object does not support item assignment"
         # -- the same mistake as _gc_pending, made first and caught later.
+        # MIM -- Machine-Independent MDL, the successor dialect -- differs from
+        # 55/105 in ways no CHTYPE or SUBR can express: `AP:ATOM` READS as an
+        # ADECL, a TUPLE's PRIMTYPE is VECTOR, `"VALUE"` is an argument-list
+        # marker.  mim/dialect.py sets this (and the _mim_* hooks beside it) on
+        # the interpreters it is installed on; every other interpreter is a
+        # 55/105 one and takes the unchanged path.  Declared here rather than
+        # left to getattr so that what an interpreter holds is visible.
+        self._mim = False
         self._int_timers = []  # armed interrupt timers (ch21.8)
         self._channels = []  # open CHANNELs, for <CHANNELS>/cleanup
         self._decl_stack = []  # active #DECL scopes, for the checker

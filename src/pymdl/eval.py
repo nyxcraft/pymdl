@@ -978,6 +978,19 @@ def _apply_index(interp, idx, args, decl=None, call_form=None):
         if not _in_range(struct, idx):
             raise _index_out_of_bounds(struct, args)  # the 55's name
     elif not isinstance(struct, T._Seq):
+        # MIM -- a later dialect, not 55 or 105 -- gives some objects a
+        # STRUCTURED primtype that this interpreter does not: its OFFSET is
+        # PRIMTYPE VECTOR with the index in slot 1, which is how MIMC's
+        # COMPDEC reads one (<OFFSET <1 ,KIDS> NODE>).  mim/dialect.py sets
+        # the hook on the interpreters it is installed on; every other
+        # interpreter has no such attribute and falls straight through to the
+        # 55's error, unchanged.
+        if len(args) < 2:
+            _mim = getattr(interp, "_mim_read_slot", None)
+            if _mim is not None:
+                _r = _mim(struct, idx)
+                if _r is not None:
+                    return _r
         # One argument is a READ, and the 55 lets NTH blame itself: <1 5>
         # banners FIRST-ARG-WRONG-TYPE NTH (2026-08-16).  TWO arguments is
         # the PUT hack, and there the 55 catches it in the DISPATCHER before
@@ -1294,6 +1307,16 @@ def _apply_function(interp, fn: T.Function, args, raw=False, call_form=None):
         while i < len(params):
             p = params[i]
             i += 1
+            # MIM writes the FUNCTION's own value DECL into the argument list,
+            # as its compiled headers do -- <GFCN ^T$READ ("VALUE" ANY VECTOR)
+            # T$INCHAN4> -- and MIMC's DEATH declares itself that way:
+            #     (INST "AUX" (N <LENGTH .INST>) "VALUE" ATOM)
+            # 55/105 has no such marker (the value DECL is #DECL's (VALUE)),
+            # so this is read only on interpreters running MIM: the marker and
+            # the DECL after it bind nothing.
+            if isinstance(p, T.String) and p.value == "VALUE" and interp._mim:
+                i += 1  # skip the DECL that follows
+                continue
             # mode markers are STRINGs
             if isinstance(p, T.String) and p.value in _MARKERS:
                 m = _MARKER_ALIAS.get(p.value, p.value)

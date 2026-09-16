@@ -468,6 +468,21 @@ _BUILTIN_PRIMTYPE = {
 }
 
 
+def builtin_primtype(interp, name):
+    """The PRIMTYPE of a builtin TYPE name, or None.
+
+    A later dialect may re-primtype the builtins wholesale -- MIM gives FIX and
+    friends PRIMTYPE FIX rather than WORD, and TUPLE PRIMTYPE VECTOR rather
+    than its own (mim.txt:49, :58) -- so the table is consulted through here.
+    mim/dialect.py sets the override on the interpreters it is installed on;
+    every other interpreter has no such attribute and reads the table plain.
+    """
+    over = getattr(interp, "_mim_primtypes", None)
+    if over is not None and name in over:
+        return over[name]
+    return _BUILTIN_PRIMTYPE.get(name)
+
+
 @subr("TYPEPRIM")
 def s_typeprim(interp, args):
     a = args[0]
@@ -479,7 +494,7 @@ def s_typeprim(interp, args):
         raise e
     name = a.name
     if name in _BUILTIN_PRIMTYPE:
-        return T.Atom(_BUILTIN_PRIMTYPE[name])
+        return T.Atom(builtin_primtype(interp, name))
     if name in interp.newtypes:
         pt = interp.newtypes[name]
         # newtype primtype may itself be a user type; resolve one level

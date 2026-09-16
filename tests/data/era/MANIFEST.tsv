@@ -109,4 +109,7 @@ mdl/9006260/clr/atosq.nbin	mdl/9006260/clr/atosq.nbin	b239f75bc328	copy
 mdl/9006260/clr/byter.nbin	mdl/9006260/clr/byter.nbin	37f72be97cdd	copy
 mdl/9006260/clr/subrad.nbin	mdl/9006260/clr/subrad.nbin	d68b4bf82fda	copy
 muddle/<mdl.comp>/pcomp.load.13	muddle/<mdl.comp>/pcomp.load.13	3d633dada0f0	copy
+muddle/mim/development/mim/boot/boot.mima	muddle/mim/development/mim/boot/boot.mima	055b23e98e66	copy
+muddle/mim/development/mim/mimc/hash.mima	muddle/mim/development/mim/mimc/hash.mima	0bb73ac9515c	copy
+muddle/mim/development/mim/mimc/hash.mud	muddle/mim/development/mim/mimc/hash.mud	50338c6efab7	copy
 zsystem/mdl/zac.mud.18	zsystem/mdl/zac.mud.18	c4f1a42ff320	copy

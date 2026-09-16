@@ -69,6 +69,51 @@ libmud/npck.26	9006255/libmud/npck.26	Mar 24  1981	a23de8d8ed08
 libmud/pcksbr.2	9006255/libmud/pcksbr.2	Oct 24  1980	1da7c3d184a3	
 mat.mud	5609/mdllib/mat.mud.1	Jun 24  1982	46e6485965de	
 matxgp.mud	pymdl's own, for ch8.2.1's /X and /F		408c0fd9d0a6	the vendored mat.mud is the ONLY mat source in the archive and has neither switch -- nor /D /R /W, and it has an undocumented /N where the manual gives /W -- so the manual describes a later revision; these are added beside it, never inside it
+mimc/CHANGES.md	pymdl's own		cfa8603a49dc	the record of what is in this directory, where it came from and what MIM dialect it needs; not era material
+mimc/advmess.mud	~/muddle/mim/development/mim/mimc/advmess.mud		19b1e168147e	
+mimc/allr.mud	~/muddle/mim/development/mim/mimc/allr.mud		7ddbfa6ae16b	
+mimc/bitsana.mud	~/muddle/mim/development/mim/mimc/bitsana.mud		474165e8b81f	
+mimc/bitsgen.mud	~/muddle/mim/development/mim/mimc/bitsgen.mud		3c0a9b8dbbc8	
+mimc/buildl.mud	~/muddle/mim/development/mim/mimc/buildl.mud		389e8b2bb659	
+mimc/carana.mud	~/muddle/mim/development/mim/mimc/carana.mud		bc0b565300a5	
+mimc/cargen.mud	~/muddle/mim/development/mim/mimc/cargen.mud		00c0bd001309	
+mimc/casecomp.mud	~/muddle/mim/development/mim/mimc/casecomp.mud		75f64dcef119	
+mimc/casefcn.mud	~/muddle/mim/development/mim/mimc/casefcn.mud		0b45aa32b68b	
+mimc/cdrive.mud	~/muddle/mim/development/mim/mimc/cdrive.mud		abcd1b0612e4	
+mimc/chkdcl.mud	~/muddle/mim/development/mim/mimc/chkdcl.mud		ab4b0e997a3b	
+mimc/codgen.mud	~/muddle/mim/development/mim/mimc/codgen.mud		042d8b5f6b73	
+mimc/comfil.mud	~/muddle/mim/development/mim/mimc/comfil.mud		38b26a82361e	
+mimc/compdec.mud	~/muddle/mim/development/mim/mimc/compdec.mud		735452427329	
+mimc/death.mud	~/muddle/mim/development/mim/mimc/death.mud		5c165952009b	
+mimc/file-index.mud	~/muddle/mim/development/mim/mimc/file-index.mud		8c208f3a2b79	
+mimc/getord.mud	~/muddle/mim/development/mim/mimc/getord.mud		83ff8631b22a	
+mimc/hash.mud	~/muddle/mim/development/mim/mimc/hash.mud		50338c6efab7	
+mimc/lnqgen.mud	~/muddle/mim/development/mim/mimc/lnqgen.mud		25485353f5c0	
+mimc/load-new.mud	~/muddle/mim/development/mim/mimc/load-new.mud		f7c5c2439c15	
+mimc/macros.mud	~/muddle/mim/development/mim/mimc/macros.mud		9610bd528278	
+mimc/mapana.mud	~/muddle/mim/development/mim/mimc/mapana.mud		b2562513a481	
+mimc/mapgen.mud	~/muddle/mim/development/mim/mimc/mapgen.mud		3f3e9fb79404	
+mimc/mimc-grdump.mud	~/muddle/mim/development/mim/mimc/mimc-grdump.mud		2fe0a4fd8faa	
+mimc/mimgen.mud	~/muddle/mim/development/mim/mimc/mimgen.mud		9bfacd3edafd	
+mimc/mmqgen.mud	~/muddle/mim/development/mim/mimc/mmqgen.mud		67fef6e3f76a	
+mimc/mset.mud	~/muddle/mim/development/mim/mimc/mset.mud		a67663cec35c	
+mimc/msetc.mud	~/muddle/mim/development/mim/mimc/msetc.mud		6a85d01df9ef	
+mimc/newrep.mud	~/muddle/mim/development/mim/mimc/newrep.mud		41f66392b047	
+mimc/nnotana.mud	~/muddle/mim/development/mim/mimc/nnotana.mud		8d7a8e095dfb	
+mimc/notana.mud	~/muddle/mim/development/mim/mimc/notana.mud		89b2e9a554d9	
+mimc/notgen.mud	~/muddle/mim/development/mim/mimc/notgen.mud		eac012bcc3e8	
+mimc/nprint.mud	~/muddle/mim/development/mim/mimc/nprint.mud		5e45eb669248	
+mimc/nsymana.mud	~/muddle/mim/development/mim/mimc/nsymana.mud		f2701c5e150a	
+mimc/pass1.mud	~/muddle/mim/development/mim/mimc/pass1.mud		d0cacea8f144	
+mimc/peep.mud	~/muddle/mim/development/mim/mimc/peep.mud		506fd51997db	
+mimc/root-stuff.mud	~/muddle/mim/development/mim/mimc/root-stuff.mud		da614feed492	
+mimc/rot32.mud	~/muddle/mim/development/mim/mimc/rot32.mud		2366260a0276	
+mimc/strana.mud	~/muddle/mim/development/mim/mimc/strana.mud		9e3c2f427283	
+mimc/strgen.mud	~/muddle/mim/development/mim/mimc/strgen.mud		76da25f8a8e7	
+mimc/subrty.mud	~/muddle/mim/development/mim/mimc/subrty.mud		10a559297b8d	
+mimc/symana.mud	~/muddle/mim/development/mim/mimc/symana.mud		b1c13a1bbf5a	
+mimlib/CHANGES.md	pymdl's own		f87ba1099ab2	the record of which MIM library modules are vendored and why the rest are not; not era material
+mimlib/list-hacks.mud	~/muddle/mim/development/mim/vax/mimlib/list-hacks.mud		948453e0b1b8	
 mprog/datime.mud	pymdl STAND-IN		94044b75fbdb	no era source: the file's own header says what it stands in for
 mprog/dow.mud	pymdl STAND-IN		78a4ee102ca7	no era source: the file's own header says what it stands in for
 mprog/itime.mud	9006255/mprog2/itime.udl037, part VERBATIM		f11fe25aba20	LTIME, ZONE, ZONELIST and BTIME are the era's MDL unchanged; its one <TITLE ITIME> assembly block is rewritten in MDL

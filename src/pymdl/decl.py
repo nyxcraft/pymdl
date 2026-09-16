@@ -71,10 +71,19 @@ def _named_decl(interp, atom):
     return None
 
 
-def _obj_pt(obj):
+def _obj_pt(interp, obj):
     """The observable PRIMTYPE of an object.  appendix-3: TUPLE is its own
     PRIMTYPE (pymdl shares VECTOR storage for it, so key off the TYPE name)."""
-    if getattr(obj, "type_name", None) == "TUPLE":
+    name = getattr(obj, "type_name", None)
+    # A later dialect may re-primtype the builtins: MIM makes a TUPLE PRIMTYPE
+    # VECTOR and a FIX PRIMTYPE FIX (mim.txt:58, :49), and MIMC's own CHKDCL
+    # declares <DEFINE TYPE-MERGE ("TUPLE" TYPS) #DECL ((TYPS) <PRIMTYPE
+    # VECTOR> ...)> on the strength of it.  mim/dialect.py sets the override;
+    # an interpreter without it reads the 55's primtypes, below, unchanged.
+    over = getattr(interp, "_mim_primtypes", None)
+    if over is not None and name in over:
+        return over[name]
+    if name == "TUPLE":
         return "TUPLE"
     return getattr(obj, "primtype", None)
 
@@ -140,7 +149,7 @@ def matches(interp, obj, pattern, exact=False, seen=None) -> bool:
             return bool(rest) and obj == rest[0]
         if head == "PRIMTYPE":
             want = _atom_name(rest[0]) if rest else None
-            return _obj_pt(obj) == want
+            return _obj_pt(interp, obj) == want
         if head == "ANY":
             return True
         if head in ("SPECIAL", "UNSPECIAL"):  # specialty wrapper: match inner

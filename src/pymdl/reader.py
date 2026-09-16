@@ -150,6 +150,15 @@ class Reader:
         # wider surface is oracle-checked.
         self.eof_closes = eof_closes
         self.interp = interp  # when set, honor an active <BLOCK> read path
+        # MIM reads `OBJECT:DECL` as an ADECL -- `AP:ATOM`, `L:<PRIMTYPE LIST>`,
+        # even `<1 .CODE>:FORM` -- where 55/105 reads ':' as an ordinary
+        # constituent and makes `AP:ATOM` one ATOM of that name.  The two
+        # readings are incompatible (our own PDP-10 compiler has 1396 atoms
+        # like MOVE:ARG and BRANCH:TAG), so this follows the interpreter:
+        # mim/dialect.py sets ._mim, and only then is `read` the ADECL one.
+        self._adecl = bool(getattr(interp, "_mim", False))
+        if self._adecl:
+            self.read = self._read_adecl
         # input radix for FIXes (manual 2.6.1 / PARSE radix arg); 10 by default.
         # FLOATs and *octal* are always their own radix.  NOT clamped to >= 2:
         # the era simply multiplies by whatever it was given, so <PARSE "123" 0>
@@ -260,6 +269,19 @@ class Reader:
                 return ("alias", chr(inner.value & 0x7F), False)
             if T.is_applicable(inner):
                 return ("apply", inner, False)
+        # MIM's read-table entry is a VECTOR.  Its format is not written down
+        # (mim.txt promises "more on this in a bit" and the document ends
+        # first), so it is read from the ONE the corpus builds -- COMPDEC's,
+        # installing its own backquote reader under the MIM arm of the same
+        # <TYPEPRIM FIX> test used elsewhere:
+        #     <PUT .READ-TABLE ,BQ+1 [!\` <ASCII !\`> T ,BQ-RD <>]>
+        #     ... the 55 arm next to it being <PUT .READ-TABLE ,BQ+1 ,BQ-RD>
+        # so element 4 is the macro the bare entry would have been, and
+        # element 3 the break flag a bare applicable gets implicitly.
+        if self._adecl and isinstance(e, T._Seq) and e.type_name == "VECTOR":
+            it = e.items
+            if len(it) >= 4 and T.is_applicable(it[3]):
+                return ("apply", it[3], not T.is_false(it[2]))
         return None
 
     def _run_read_macro(self, fn, c):
@@ -379,8 +401,12 @@ class Reader:
                 # ITS pads a text file's last word with ^C: pad at the tail is
                 # end-of-file, not the start of an NBIN binary portion (19.8)
                 self.i = self.n
-            elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in _WS):
-                # a lone '\' used as a page/section separator in the sources
+            elif c == "\\" and (self.i + 1 >= self.n or self.s[self.i + 1] in "\n\r"):
+                # a lone '\' at the end of a line: a page/section separator in
+                # the sources.  Only before a NEWLINE -- 2.6.3.3 makes backslash
+                # an escape for ANY character, so `\ ` is the ATOM whose PNAME
+                # is one space (MIMC writes `<PUSH '\ >` for it), and _read_token
+                # must see it.
                 self.i += 1
             elif table is not None and c not in _WS and c not in '<([{">' and self._xlates_to_ws(c):
                 # a read-table entry that TRANSLATES a non-whitespace character
@@ -420,6 +446,19 @@ class Reader:
             # drops %%form (_SKIP), exactly as inside a structure (ch17.1.3.1)
             self._read_element(out)
         return out
+
+    def _read_adecl(self) -> T.Object:
+        """``read`` on a MIM interpreter: an object, then its ADECL if one
+        follows.  The DECL is READ (so it is consumed, and a structured one
+        like ``<PRIMTYPE LIST>`` does not become a stray argument) and then
+        DROPPED: MIMC declares the same names again in its #DECLs, which is
+        the form pymdl's checker already reads, so nothing is lost but the
+        duplicate.  An ADECL TYPE of its own would be the fuller job."""
+        obj = Reader.read(self)
+        while self.i < self.n and self.s[self.i] == ":":
+            self.i += 1
+            Reader.read(self)  # the DECL, advisory here
+        return obj
 
     def read(self) -> T.Object:
         self._skip_ws()
@@ -573,6 +612,16 @@ class Reader:
             ch = self._next()
             if ch == "":
                 raise ReadError("EOF after !\\")
+            if ch == "\\":
+                # The character may itself be backslash-escaped: `!\\ ` is the
+                # CHARACTER space and `!\\\` the CHARACTER backslash.  MDL 55
+                # (2026-09-15): <ASCII <1 '(!\\ X)>> is 32, <ASCII <1 '(!\\\ X)>>
+                # is 92, both LISTs of length 2.  This is how grload.mud's
+                # `<MAPRET !\\\ .C>` yields two values on the era; pymdl used
+                # to get the same count by swallowing the `\ ` as a divider.
+                ch = self._next()
+                if ch == "":
+                    raise ReadError("EOF after !\\\\")
             return T.Character(ch)
         if nxt == '"':
             # the archaic CHARACTER notation !"c (pre-!\ syntax; era tool
@@ -879,6 +928,8 @@ class Reader:
                 buf.append(c)
                 self.i += 1
                 continue
+            if c == ":" and self._adecl:
+                break  # MIM: ':' opens an ADECL, so it ends the PNAME
             if not _is_constituent(c):
                 break
             buf.append(c)

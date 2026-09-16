@@ -1,0 +1,275 @@
+"""MIM's dialect of MDL, installed on one interpreter.
+
+MIM (Machine-Independent MDL) is not release 55 or 105.  ``~/muddle/mim/mim.txt``
+-- "MIM-Muddle differences", the era's own list -- names what changed, and
+MIMC's sources are written in the changed language.  pymdl is a 55+105
+interpreter and stays one: an interpreter that has not had ``install`` called
+on it behaves exactly as before, and every difference below is reached through
+state that only ``install`` sets.
+
+Only the differences MIMC's own sources exercise are implemented, and each one
+is cited to mim.txt or to the source that forced it:
+
+  * an OFFSET is a structure; ``<1 off>`` is its index      mim.txt:128
+  * ``<PUT-DECL atom d>`` is ``<PUTPROP atom DECL d>``      mim.txt:138
+  * the PRIMTYPE of FIX and friends is FIX, not WORD        mim.txt:49
+  * the PRIMTYPE of TUPLE is VECTOR                         mim.txt:58
+  * LSH and the bitwise SUBRs answer a FIX, not a WORD      death.mud:142,150
+  * ``OBJECT:DECL`` reads as an ADECL          mim.txt, "Changes in types"
+  * ``"VALUE"`` is an argument-list marker                  death.mud:277
+
+Four of those are not SUBR behaviour, so they are not done here.  Each is a
+single opt-in branch in the code that owns the path, inert without the state:
+
+  eval.py       the applied-FIX case (``interp._mim_read_slot``) and the
+                ``"VALUE"`` marker (``interp._mim``)
+  decl.py       the DECL checker's view of an object's PRIMTYPE
+  type_ops.py   ``_typeprim_of`` and CHTYPE's storage-class compare
+  spec_subrs.py ``builtin_primtype``, the TYPE table's one reader
+  reader.py     ADECLs, and MIM's VECTOR read-table entry
+
+ADECLs have to be READING rather than binding: the DECL can attach to any
+object (death.mud writes ``<2 <1 .CODE>:FORM>``), and the short name must be
+interned through the OBLIST path in force at the time or ``CODE:LIST`` binds
+an atom in IDEATH while the body's ``.CODE`` reads the default one.  That also
+settles why this can never be global: in 55/105 ``:`` is an ordinary
+constituent, and our own vendored PDP-10 compiler has 1396 atoms that depend
+on it (``MOVE:ARG``, ``BRANCH:TAG``, and cdrive.mud binds ``(TAG:COUNT 0)``).
+The two readings cannot both be right, so the interpreter says which is.
+
+The rest of mim.txt -- MSUBRs replacing RSUBRs, locatives replaced by
+GBIND/LBIND, STACK objects, MULTI-RETURN, EXIT, ^A for ^S -- belongs to running
+M-code rather than to compiling it, and is the MIM machine's business
+(``machine.py``).  CASE is not here either, though mim.txt calls it built-in:
+MIMC carries its own ``<DEFMAC CASE ...>`` in macros.mud, so the macro serves.
+"""
+
+from __future__ import annotations
+
+from .. import types as T
+from ..env import MDLError
+
+#: mim.txt:128 -- "OFFSETs now have three slots, rather than two.  The first
+#: two are the same: the index, and the type of object the offset may be
+#: applied to; the third is the type of object allowed in the slot referenced."
+#: pymdl's OFFSET (55/105) is its own PRIMTYPE and answers <INDEX> and
+#: <GET-DECL>; MIM's is PRIMTYPE VECTOR (the 68k kernel sets
+#: ``t.offs = pt.vec + shft*26``), so NTH and LENGTH reach the slots.  MIMC
+#: uses only slot 1, eight times, all in COMPDEC:
+#:     <SETG KIDS <OFFSET 5 NODE>>  ...  <SETG CLAUSES <OFFSET <1 ,KIDS> NODE>>
+#: MIMC never SUPPLIES a third slot (all 62 of its OFFSETs take two
+#: arguments), but it does need the ACCESSOR to exist: NOTANA registers every
+#: one of its analyzers -- ==?, N==?, TYPE?, =?, N=?, NOT, VALID-TYPE?,
+#: TYPE-C, INDEX, PUT-DECL, GET-DECL -- behind one guard,
+#:     <COND (<AND <GASSIGNED? NOT-ANA> <GASSIGNED? ELEMENT-DECL>> ...)>
+#: and without ELEMENT-DECL the whole block is skipped, so MIMC compiles
+#: <==? .X 0> into a call back into EVAL instead of a test.
+_OFFSET_SLOTS = 2
+_ELEMENT_DECL_SLOT = 3
+
+
+def _offset_slots(off):
+    """The slots this OFFSET has: two, or three when one was supplied."""
+    n = _OFFSET_SLOTS
+    if getattr(off, "_mim_element_decl", None) is not None:
+        n = _ELEMENT_DECL_SLOT
+    return n
+
+
+def _offset_slot(off, n):
+    if n == 1:
+        return T.Fix(off.index)
+    if n == 2:
+        return off.decl if off.decl is not None else T.Atom("ANY")
+    if n == _ELEMENT_DECL_SLOT:
+        e = getattr(off, "_mim_element_decl", None)
+        return e if e is not None else T.False_()
+    raise MDLError("OUT-OF-BOUNDS", off)
+
+
+def _mim_offset(prev):
+    """<OFFSET n type [element-type]> -- mim.txt:128's third argument, which
+    "need not be supplied"."""
+
+    def offset(interp, args):
+        extra = args[2] if len(args) > 2 else None
+        off = prev(interp, args[:2] if extra is not None else args)
+        if extra is not None:
+            off._mim_element_decl = extra
+        return off
+
+    return offset
+
+
+def _s_element_decl(interp, args):
+    """<ELEMENT-DECL offset> -- the type allowed in the slot the OFFSET
+    reaches (mim.txt:128), #FALSE when the OFFSET was made without one."""
+    if not args or not isinstance(args[0], T.Offset):
+        e = MDLError("FIRST-ARG-WRONG-TYPE", T.Atom("ELEMENT-DECL"))
+        e._era_args = [T.Atom("FIRST-ARG-WRONG-TYPE", "ERRORS"), T.Atom("ELEMENT-DECL")]
+        raise e
+    return _offset_slot(args[0], _ELEMENT_DECL_SLOT)
+
+
+def _mim_nth(prev):
+    def nth(interp, args):
+        if args and isinstance(args[0], T.Offset):
+            n = args[1].value if len(args) > 1 and isinstance(args[1], T.Fix) else 1
+            return _offset_slot(args[0], n)
+        return prev(interp, args)
+
+    return nth
+
+
+def _mim_length(prev):
+    def length(interp, args):
+        if args and isinstance(args[0], T.Offset):
+            return T.Fix(_offset_slots(args[0]))
+        return prev(interp, args)
+
+    return length
+
+
+#: mim.txt:138 -- "Decls may still be associated with atoms, but the syntax is
+#: different.  Before, one used <PUTPROP atom DECL 'decl>.  Now, one uses
+#: <PUT-DECL atom 'decl>.  <GET-DECL atom> returns the decl, if it's there."
+#: So for an ATOM the two SUBRs ARE the association, not the global value's
+#: DECL that 55 reaches through the same names -- in MIM a value decl is
+#: reached through the binding, <GET-DECL <GBIND .ATM>> (mimc/hash.mud:30).
+#: COMPDEC writes both spellings side by side, which settles it:
+#:     <COND (,MIM <PUT-DECL SYMBOL '<OR SYMTAB TEMP COMMON>>)
+#:           (ELSE <PUTPROP SYMBOL DECL '<OR SYMTAB TEMP COMMON>>)>
+#: Note SYMBOL and REP-STATE are not TYPEs -- they are DECL abbreviations --
+#: so this is the association for any ATOM, with no test of what it names.
+_DECL = T.Atom("DECL")
+
+
+def _mim_put_decl(prev):
+    def put_decl(interp, args):
+        if args and isinstance(args[0], T.Atom):
+            from ..subrs.assoc import s_putprop
+
+            return s_putprop(interp, [args[0], _DECL, args[1]])
+        return prev(interp, args)
+
+    return put_decl
+
+
+def _mim_get_decl(prev):
+    def get_decl(interp, args):
+        if args and isinstance(args[0], T.Atom):
+            from ..subrs.assoc import s_getprop
+
+            return s_getprop(interp, [args[0], _DECL])
+        return prev(interp, args)
+
+    return get_decl
+
+
+#: The shift and bitwise SUBRs answer a WORD in 55/105 (ch21: they produce a
+#: PDP-10 machine word, not an integer) and a FIX in MIM, which has no 36-bit
+#: word to produce -- mim.txt:49 again, "the PRIMTYPE of FIXes ... is now FIX".
+#: MIMC's DEATH settles it twice on one page: it DECLARES the result a FIX,
+#:     <DEFMAC /32 ('X) <FORM LSH .X -5>>
+#:     ... (WD:FIX <+ </32 .NUM> 1>) ...
+#: and it compares another with ==?, which in MDL is false across TYPEs:
+#:     <COND (<==? <ANDB <NTH .L .WD> <LSH 1 .BIT>> 0> ...)>
+#: Under the 55's typing CONSTRUCT-TEMPS dies at <- .UVSIZE 1>, UVSIZE being
+#: the WORD that <LSH> handed back.
+def _mim_word_to_fix(prev):
+    def f(interp, args):
+        r = prev(interp, args)
+        if isinstance(r, T.Fix) and r.type_name == "WORD":
+            return T.Fix(r.value)
+        return r
+
+    return f
+
+
+#: SUBR name -> the wrapper that gives it MIM behaviour, falling through to
+#: the 55/105 one for every argument MIM does not treat differently.
+_WRAPPERS = {
+    "NTH": _mim_nth,
+    "LENGTH": _mim_length,
+    "PUT-DECL": _mim_put_decl,
+    "GET-DECL": _mim_get_decl,
+    "LSH": _mim_word_to_fix,
+    "ROT": _mim_word_to_fix,
+    "ANDB": _mim_word_to_fix,
+    "ORB": _mim_word_to_fix,
+    "XORB": _mim_word_to_fix,
+    "EQVB": _mim_word_to_fix,
+    "OFFSET": _mim_offset,
+}
+
+#: SUBRs MIM has that 55/105 does not
+_ADDED = {"ELEMENT-DECL": _s_element_decl}
+
+
+# ------------------------------------------------------------- the primtypes
+#
+# mim.txt:49 -- "The PRIMTYPE of FIXes, FLOATs, and friends is now FIX.  There
+# is still a type WORD."  COMPDEC tests for exactly this to tell the two
+# environments apart:
+#     <COND (<N==? <TYPEPRIM FIX> FIX> <FLOAD "PS:<COMPIL>POPWR2.FBIN">)>
+# On the PDP-10 the test is true and POPWR2 arrives as a compiled pure-code
+# pointer; under MIM it is false and cargen.mud:1070's MDL DEFINE serves.
+#
+# mim.txt:58 -- "TUPLEs are now PRIMTYPE VECTOR, rather than TUPLE."  CHKDCL
+# depends on it: <DEFINE TYPE-MERGE ("TUPLE" TYPS) #DECL ((TYPS) <PRIMTYPE
+# VECTOR> ...)> declares its own TUPLE that way, so under the 55's primtypes
+# (where a TUPLE is its own) the DECL checker rejects MIMC's own call.
+#
+# The MIM machine agrees about both: its primtype codes are PFIX PLIST PRECORD
+# PBYTES PSTRING PUVECTOR PVECTOR (machine.py PRIMCODE) -- no WORD, no TUPLE.
+#
+# NOT DONE, for want of anything that needs it: mim.txt:54, "OBLISTs are now
+# primtype ATOM rather than UVECTOR".  pymdl builds and reads OBLISTs itself,
+# so re-primtyping one has a blast radius MIMC gives no reason to accept.
+_MIM_PRIMTYPES = dict.fromkeys(
+    (
+        "BITS",
+        "CHARACTER",
+        "FIX",
+        "FLOAT",
+        "FSUBR",
+        "ILLEGAL",
+        "LOSE",
+        "PCODE",
+        "PRIMTYPE-C",
+        "PYCODE",
+        "SUBR",
+        "TIME",
+        "TYPE-C",
+        "TYPE-W",
+        "UNBOUND",
+        "WORD",
+    ),
+    "FIX",
+)
+_MIM_PRIMTYPES["TUPLE"] = "VECTOR"
+
+
+def _read_slot(struct, idx):
+    """eval.py's hook for ``<1 obj>`` where *obj* is not structured in 55/105.
+    Returns the slot, or None to let the 55's error stand."""
+    if isinstance(struct, T.Offset) and 1 <= idx <= _offset_slots(struct):
+        return _offset_slot(struct, idx)
+    return None
+
+
+def install(interp):
+    """Make *interp* speak MIM.  Idempotent; returns the interpreter."""
+    if getattr(interp, "_mim", False):
+        return interp
+    for name, wrap in _WRAPPERS.items():
+        cur = interp.gvals.get((name, None))
+        if cur is None:  # a core-only interpreter may not have it
+            continue
+        interp.gvals[(name, None)] = T.Subr(name, wrap(cur.fn))
+    for name, fn in _ADDED.items():
+        interp.gvals[(name, None)] = T.Subr(name, fn)
+    interp._mim_read_slot = _read_slot  # the applied-FIX path, eval.py
+    interp._mim_primtypes = _MIM_PRIMTYPES  # subrs/spec_subrs.builtin_primtype
+    interp._mim = True
+    return interp

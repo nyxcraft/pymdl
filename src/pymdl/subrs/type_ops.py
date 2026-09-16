@@ -37,13 +37,14 @@ def s_primtype(interp, args):
 def _typeprim_of(interp, name):
     """The PRIMTYPE of a TYPE name, or None if it is not a known TYPE (mirrors
     TYPEPRIM without raising)."""
-    from .spec_subrs import _BUILTIN_PRIMTYPE  # lazy: avoid import cycle
+    from .spec_subrs import _BUILTIN_PRIMTYPE, builtin_primtype  # lazy: import cycle
 
     if name in _BUILTIN_PRIMTYPE:
-        return _BUILTIN_PRIMTYPE[name]
+        return builtin_primtype(interp, name)  # a dialect may re-primtype it
     if name in interp.newtypes:
         pt = interp.newtypes[name]
-        return _BUILTIN_PRIMTYPE.get(pt, pt)
+        r = builtin_primtype(interp, pt)
+        return r if r is not None else pt
     return None
 
 
@@ -109,7 +110,17 @@ def s_chtype(interp, args):
                 e._env_frame = act
                 e.type_name = "ENVIRONMENT"
                 return e
-    if getattr(obj, "primtype", None) != target_prim:
+    obj_prim = getattr(obj, "primtype", None)
+    # `target_prim` came from the TYPE table, which a dialect may have
+    # rewritten (MIM gives FIX PRIMTYPE FIX where 55 gives WORD), while
+    # `obj_prim` is the Python storage class and still says WORD.  Put the
+    # object's side through the same table so the two are compared in one
+    # vocabulary; without it MIMC cannot compile <* .N 3>, whose generator
+    # CHTYPEs between FIX and TYPE-C.  No override, no change.
+    _over = getattr(interp, "_mim_primtypes", None)
+    if _over is not None:
+        obj_prim = _over.get(getattr(obj, "type_name", None), _over.get(obj_prim, obj_prim))
+    if obj_prim != target_prim:
         # the 55 (2026-08-16): a PRIMTYPE mismatch is STORAGE-TYPES-DIFFER
         # CHTYPE -- appendix 4's own example is <CHTYPE 1 LIST>.
         # CANT-CHTYPE-INTO is the OTHER case: primtypes agree but the target
