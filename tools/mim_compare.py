@@ -37,14 +37,37 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import pymdl
 from pymdl.mim import compiler, load_text
 
+#: Where the era's own .mima live.  Vendored first, but PER FILE: only a
+#: couple are vendored (the tests need those), and the other 78 are in the
+#: read-only archive, so a directory-level choice measured one module and
+#: reported "no era .mima" for the rest.
+_MIMA_ROOTS = (
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "tests",
+        "data",
+        "era",
+        "muddle",
+        "mim",
+        "development",
+        "mim",
+    ),
+    os.path.expanduser("~/muddle/mim/development/mim"),
+)
 
-#: where the era's own .mima live, vendored first then the archive
-def _mima_dir():
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    vendored = os.path.join(here, "tests", "data", "era", "muddle", "mim", "development", "mim")
-    if os.path.isdir(vendored):
-        return vendored
-    return os.path.expanduser("~/muddle/mim/development/mim")
+
+def _era_mima(module):
+    """The .mima for *module*, vendored copy preferred, or None."""
+    for root in _MIMA_ROOTS:
+        for sub in ("", "mimc", "20", "20c", "vaxc", "boot"):
+            p = (
+                os.path.join(root, sub, module + ".mima")
+                if sub
+                else os.path.join(root, module + ".mima")
+            )
+            if os.path.exists(p):
+                return p
+    return None
 
 
 def _era_functions(path, system):
@@ -56,22 +79,60 @@ def _era_functions(path, system):
 def _ours(module, system, verbose=False):
     """Compile every function of *module* with MIMC, newest definition wins."""
     interp, _report = compiler.load()
-    src = os.path.join(compiler.SOURCE_ROOT, module + ".mud")
-    n, err = compiler._load_file(interp, src)
-    if err:
-        return None, f"{module}.mud stopped after {n} forms: {err[:120]}"
-    compiler._run(interp, '<USE "CDRIVE">')
-    # a module's own functions live on its INTERNAL oblist, "I" + its name
-    oblist = "I" + module.upper()
-    atoms = compiler.functions_of(interp, oblist) or compiler.functions_of(interp, module.upper())
+    # No <USE "CDRIVE"> here.  compile_function reaches COMPILE by its ATOM,
+    # so the USE buys nothing -- and it costs: done after the module is loaded
+    # it reloads packages and orphans the FUNCTIONs we were about to compile
+    # (HASH vanished that way), done before it DROPs COMPDEC and the next
+    # module's own <USE "COMPDEC"> then fails.
+    # Most of these modules ARE MIMC -- 33 of the 80 pairs are its own -- so
+    # they are already loaded and re-loading one into an interpreter that has
+    # it breaks the package system ("PACKAGE COMPDEC NOT-FOUND").  Load the
+    # file only when the module is not there yet.
+    if not _module_atoms(interp, module):
+        src = os.path.join(compiler.SOURCE_ROOT, module + ".mud")
+        n, err = compiler._load_file(interp, src)
+        if err:
+            return None, f"{module}.mud stopped after {n} forms: {err[:120]}"
+    # A module's functions are split between two OBLISTs: the ones it ENTRYs
+    # are on the package's, the rest on its INTERNAL one ("I" + the name).
+    # Take both -- HASH itself is an ENTRY, and looking only at the internal
+    # oblist left the biggest function in the file unmeasured.  pymdl names a
+    # nested one "IHASH!-HASH", so match on the leading segment.
+    atoms = _module_atoms(interp, module)
     out = {}
     for atom in atoms:
         try:
             code = compiler.compile_function(interp, atom)
-            out[atom.name] = [_op(x) for x in getattr(code, "items", code)]
         except Exception as e:  # a gap, recorded rather than raised
             out[atom.name] = f"{type(e).__name__}: {str(e)[:60]}"
+            continue
+        # Through the SAME loader the era side goes through, so both are
+        # normalised the same way -- most of all, an <IFSYS> arm for another
+        # system is dropped on both sides rather than on one.  A function that
+        # rotates carries two arms in MIT's file too; comparing our raw output
+        # against their loaded one counted theirs once and ours twice.
+        try:
+            mod = load_text(pymdl.new_interpreter(), compiler.mima_text(code), system=system)
+            fn = mod.functions.get(atom.name)
+            out[atom.name] = [i.op for i in fn.code] if fn else "loader lost it"
+        except Exception as e:
+            out[atom.name] = f"reload: {type(e).__name__}: {str(e)[:48]}"
     return out, None
+
+
+def _module_atoms(interp, module):
+    """A module's FUNCTIONs, from both OBLISTs it uses: the ones it ENTRYs are
+    on the package's, the rest on its INTERNAL one ("I" + the name).  pymdl
+    names a nested oblist "IHASH!-HASH", so match on the leading segment."""
+    want = {"I" + module.upper(), module.upper()}
+    atoms, seen = [], set()
+    for name in getattr(interp, "oblists", {}):
+        if name.split("!-")[0] in want:
+            for a in compiler.functions_of(interp, name):
+                if a.name not in seen:
+                    seen.add(a.name)
+                    atoms.append(a)
+    return atoms
 
 
 def _op(instr):
@@ -86,6 +147,9 @@ def _op(instr):
 
 
 def _era_ops(fn, keep_arms):
+    """The era function's opcodes.  TEMP is the loader's marker for the end of
+    argument binding, not an instruction MIMC emitted, so it goes from both
+    sides; IFSYS/ENDIF bracket an arm the loader has already selected."""
     ops = []
     for ins in fn.code:
         if not keep_arms and ins.op in ("IFSYS", "ENDIF"):
@@ -95,14 +159,8 @@ def _era_ops(fn, keep_arms):
 
 
 def compare(module, system="UNIX", keep_arms=False, verbose=False):
-    era_path = os.path.join(_mima_dir(), *module.split("/")) + ".mima"
-    if not os.path.exists(era_path):
-        for sub in ("mimc", "20", "20c", "vaxc", "boot"):
-            p = os.path.join(_mima_dir(), sub, module + ".mima")
-            if os.path.exists(p):
-                era_path = p
-                break
-    if not os.path.exists(era_path):
+    era_path = _era_mima(module)
+    if era_path is None:
         return None, f"no era .mima for {module}"
     era = _era_functions(era_path, system)
     ours, err = _ours(module, system, verbose)
@@ -117,7 +175,7 @@ def compare(module, system="UNIX", keep_arms=False, verbose=False):
         elif isinstance(mine, str):
             rows.append((name, mine, len(want), 0))
         else:
-            got = [o for o in mine if o is not None]
+            got = [o for o in mine if o is not None and o not in ("IFSYS", "ENDIF")]
             same = got == want
             rows.append((name, "SAME" if same else "differs", len(want), len(got)))
             if verbose and not same:
@@ -140,11 +198,15 @@ def main(argv):
         mods = sorted(
             os.path.basename(p)[:-4]
             for p in glob.glob(os.path.join(compiler.SOURCE_ROOT, "*.mud"))
-            if os.path.exists(os.path.join(_mima_dir(), "mimc", os.path.basename(p)[:-4] + ".mima"))
+            if _era_mima(os.path.basename(p)[:-4])
         )
     total = same = 0
     for module in mods:
-        rows, err = compare(module, args.system, args.arms, args.verbose)
+        try:
+            rows, err = compare(module, args.system, args.arms, args.verbose)
+        except Exception as e:  # one module must not end the run
+            print(f"\n{module}: {type(e).__name__}: {str(e)[:90]}")
+            continue
         if err:
             print(f"{module}: {err}")
             continue

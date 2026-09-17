@@ -139,6 +139,227 @@ def _f_ifsys(interp, forms):
     return last
 
 
+#: <STACK structure-builder> -- MIM builds VECTORs, UVECTORs, STRINGs and
+#: BYTES on the stack (mim.txt:145).  Its own description of the difference is
+#: the whole specification pymdl needs: "These objects are on the stack, and
+#: vanish when the function that built them returns.  Aside from that, they
+#: are first-class objects."  pymdl has no MDL stack to allocate on and a
+#: garbage collector that makes the lifetime moot, so the structure itself is
+#: the peer -- the pymac doctrine, one level up.  MIMC writes <STACK <VECTOR
+#: !.TO>> while compiling, so HASH cannot be compiled without it.
+def _s_stack(interp, args):
+    from ..env import MDLError
+
+    if not args:
+        raise MDLError("TOO-FEW-ARGUMENTS-SUPPLIED", T.Atom("STACK"))
+    return args[0]
+
+
+# ------------------------------------------------------- MIM's channel types
+#
+# MIM's channels are USER-EXTENSIBLE, and MIMC uses that rather than any
+# built-in internal channel.  NPRINT declares a type and supplies its
+# operations, then opens one to measure and truncate what it prints:
+#
+#     <NEW-CHANNEL-TYPE INTCHAN DEFAULT
+#                       OPEN INTCHAN-OPEN  CLOSE INTCHAN-CLOSE
+#                       WRITE-BYTE INTCHAN-WRITE-BYTE
+#                       WRITE-BUFFER INTCHAN-WRITE-BUFFER>
+#     ...
+#     (OUTCHAN <CHANNEL-OPEN INTCHAN "" <COND (.FLAT <>) (.OUTC)> 0 .MAX>)
+#
+# The handlers are named by ATOM and looked up when called, not when declared
+# -- INTCHAN-OPEN is DEFINEd forty lines after the declaration that names it.
+# The calling convention is visible in their own argument lists: OPEN gets
+# (TYPE OPER NAME rest...) and every other operation gets (CHANNEL OPER
+# args...), with the OPEN handler returning the channel's DATA, which
+# <CHANNEL-DATA> hands back.
+_CHANTYPES = "_mim_chantypes"
+
+
+def _chantypes(interp):
+    return interp.__dict__.setdefault(_CHANTYPES, {})
+
+
+def _handler(interp, ops, op):
+    """The applicable for operation *op*, resolved now rather than at
+    declaration: MIMC names handlers that do not exist yet."""
+    name = ops.get(op)
+    if name is None:
+        return None
+    if isinstance(name, T.Atom):
+        try:
+            return interp.gval(name.name, name.oblist)
+        except Exception:
+            return None
+    return name
+
+
+def _s_new_channel_type(interp, args):
+    """<NEW-CHANNEL-TYPE name base OP handler OP handler ...>."""
+    if not args:
+        return T.False_()
+    ops = {}
+    rest = list(args[2:]) if len(args) > 2 else []
+    for i in range(0, len(rest) - 1, 2):
+        key = rest[i]
+        ops[getattr(key, "name", None) or str(key)] = rest[i + 1]
+    _chantypes(interp)[getattr(args[0], "name", str(args[0]))] = ops
+    return args[0]
+
+
+def _s_channel_open(interp, args):
+    """<CHANNEL-OPEN TYPE name rest...> -- the type's OPEN handler builds the
+    DATA, and the CHANNEL carries it."""
+    from ..eval import apply_evaluated
+    from ..subrs.channels import _channel
+
+    if not args:
+        return T.False_()
+    tname = getattr(args[0], "name", str(args[0]))
+    ops = _chantypes(interp).get(tname)
+    if ops is None:
+        return T.False_()
+    op = T.Atom("OPEN")
+    fn = _handler(interp, ops, "OPEN")
+    data = apply_evaluated(interp, fn, [args[0], op] + list(args[1:])) if fn else T.False_()
+    ch = _channel()
+    ch._mim_chantype = tname
+    ch._mim_data = data
+    interp._channels.append(ch)
+    return ch
+
+
+def _s_channel_data(interp, args):
+    d = getattr(args[0], "_mim_data", None) if args else None
+    return d if d is not None else T.False_()
+
+
+def _s_channel_op(interp, args):
+    """<CHANNEL-OP channel OP args...>."""
+    from ..eval import apply_evaluated
+
+    if len(args) < 2:
+        return T.False_()
+    ch, op = args[0], args[1]
+    tname = getattr(ch, "_mim_chantype", None)
+    if tname is None:  # an ordinary pymdl CHANNEL: the ops we can answer
+        return _plain_channel_op(interp, ch, getattr(op, "name", ""), list(args[2:]))
+    ops = _chantypes(interp).get(tname) or {}
+    fn = _handler(interp, ops, getattr(op, "name", ""))
+    if fn is None:
+        return T.False_()
+    return apply_evaluated(interp, fn, [ch, op] + list(args[2:]))
+
+
+def _plain_channel_op(interp, ch, op, rest):
+    """The handful of operations MIMC asks of a channel that is pymdl's own."""
+    from ..subrs.io import s_princ
+
+    if op in ("WRITE-BYTE", "WRITE-BUFFER") and rest:
+        s_princ(interp, [rest[0], ch])
+        return rest[0]
+    return T.False_()
+
+
+def mim_channel_write(interp, ch, text):
+    """io._emit1's hook: send *text* to a MIM channel's WRITE-BUFFER handler.
+    Returns True when it took it."""
+    from ..eval import apply_evaluated
+
+    tname = getattr(ch, "_mim_chantype", None)
+    if tname is None:
+        return False
+    ops = _chantypes(interp).get(tname) or {}
+    fn = _handler(interp, ops, "WRITE-BUFFER") or _handler(interp, ops, "WRITE-BYTE")
+    if fn is None:
+        return True  # a channel of a type that cannot write: the text is gone
+    op = T.Atom("WRITE-BUFFER" if ops.get("WRITE-BUFFER") is not None else "WRITE-BYTE")
+    if op.name == "WRITE-BUFFER":
+        apply_evaluated(interp, fn, [ch, op, T.String(text)])
+    else:
+        for c in text:
+            apply_evaluated(interp, fn, [ch, op, T.Character(c)])
+    return True
+
+
+#: MUM's channel geometry accessors, read with one argument and set with two:
+#: NODE-PRINT does <M-HLEN .OUTCHAN <- <M-HLEN .OUTC> 2>> to give its internal
+#: channel a width two columns inside the real one.  The MIM save's own
+#: inventory lists them together (M-HLEN M-HPOS M-VLEN M-VPOS ...), and they
+#: are the era's names for the geometry pymdl already keeps in a CHANNEL's
+#: elements: 13 is the line length, 14 the current column, 15 the page length,
+#: 16 the line number (11.2.8).
+_GEOMETRY = {"M-HLEN": 13, "M-HPOS": 14, "M-VLEN": 15, "M-VPOS": 16}
+
+
+def _geometry_subr(slot):
+    def f(interp, args):
+        if not args:
+            return T.Fix(0)
+        ch = args[0]
+        if len(args) > 1:
+            try:
+                ch.set(slot, args[1])
+            except Exception:
+                pass
+            return args[1]
+        try:
+            return ch.nth(slot)
+        except Exception:
+            return T.Fix(0)
+
+    return f
+
+
+#: <GBIND atom> and <LBIND atom> -- MIM's replacement for locatives (mim.txt:
+#: "locatives gone").  A binding is a record: the M-code corpus reads <NTHR
+#: gbind 1> for the value and <NTHR gbind 3> for the DECL, and <NTHR atom 1>
+#: for an atom's GBIND or FALSE.
+#:
+#: MIMC needs them ASSIGNED before it needs them to work, and that is the
+#: sharper point.  NOTANA registers eleven analyzers in ONE form, and the list
+#: ends
+#:     <PUTPROP ,LBIND ANALYSIS ,ATOM-PART-ANA>
+#:     <PUTPROP ,GBIND ANALYSIS ,ATOM-PART-ANA>
+#:     <PUTPROP ,S=? ANALYSIS ,S=?-ANA> ...
+#: so an unassigned ,LBIND raises partway through and the registrations after
+#: it never happen -- silently, because the module is pulled in by <USE>.
+#: Without them MIMC compiles <GBIND .ATM> as a CALL where MIT open-codes an
+#: NTHR.
+_BINDING_SLOTS = 3
+
+
+def _binding(interp, atom, local):
+    """The GBIND or LBIND record for *atom*, or #FALSE when it has no such
+    binding.  Three slots: the value, the ATOM, and its DECL."""
+    name, oblist = atom.name, atom.oblist
+    if local:
+        stack = interp.lvals.get(name)
+        if not stack:
+            return T.False_()
+        value = stack[-1]
+    else:
+        if not interp.gassigned(name, oblist):
+            return T.False_()
+        value = interp.gval(name, oblist)
+    decl = interp.gdecls.get((name, oblist))
+    v = T.Vector([value, atom, decl if decl is not None else T.False_()])
+    v.type_name = "LBIND" if local else "GBIND"
+    return v
+
+
+def _binding_subr(local):
+    def f(interp, args):
+        from ..env import MDLError
+
+        if not args or not isinstance(args[0], T.Atom):
+            raise MDLError("NON-ATOMIC-ARGUMENT", T.Atom("LBIND" if local else "GBIND"))
+        return _binding(interp, args[0], local)
+
+    return f
+
+
 def type_codes(interp):
     """The TypeCodes this interpreter uses -- one per interpreter, shared by
     the dialect's TYPE-C and by any Machine built on it, so a code means the
@@ -176,6 +397,15 @@ def install(interp):
     # and MSETG's guard passes a redeclaration to the SAME value.
     interp.setg("CALL", T.Subr("CALL", _s_call))
     interp.setg("IFSYS", T.Fsubr("IFSYS", _f_ifsys))
+    interp.setg("STACK", T.Subr("STACK", _s_stack))
+    interp.setg("GBIND", T.Subr("GBIND", _binding_subr(False)))
+    interp.setg("LBIND", T.Subr("LBIND", _binding_subr(True)))
+    interp.setg("NEW-CHANNEL-TYPE", T.Subr("NEW-CHANNEL-TYPE", _s_new_channel_type))
+    interp.setg("CHANNEL-OPEN", T.Subr("CHANNEL-OPEN", _s_channel_open))
+    interp.setg("CHANNEL-DATA", T.Subr("CHANNEL-DATA", _s_channel_data))
+    interp.setg("CHANNEL-OP", T.Subr("CHANNEL-OP", _s_channel_op))
+    for gname, slot in _GEOMETRY.items():
+        interp.setg(gname, T.Subr(gname, _geometry_subr(slot)))
     interp.__dict__.setdefault("_mim_system", "UNIX")
     for name, value in (
         ("M$$NTYPE", _NTYPE),

@@ -124,13 +124,14 @@ def _mim_offset(prev):
 # rather than invented.  (Its DECL is not lost: SUBRTY's own database has it,
 # keyed by the SUBR object, and that is where SUBR-TYPE reads it from.)
 _MSUBR_NAME_SLOT = 2
+_MSUBR_LEN = 4
 
 
 def _as_msubr(obj):
     """The MSUBR view of a pymdl SUBR/FSUBR, or None if it is not one."""
     if not isinstance(obj, (T.Subr, T.Fsubr)):
         return None
-    slots = [T.False_(), T.Atom(obj.name), T.False_(), T.False_()]
+    slots = [T.False_(), T.Atom(obj.name)] + [T.False_()] * (_MSUBR_LEN - 2)
     v = T.Vector(slots)
     v.type_name = "MSUBR"
     return v
@@ -145,6 +146,25 @@ def _mim_chtype(prev):
         return prev(interp, args)
 
     return chtype
+
+
+def _mim_type(prev):
+    """<TYPE subr> is MSUBR.  This is the one that pays: PASS1 compiles a call
+    by asking the TYPE of the thing called --
+        <GETPROP <TYPE .APPLY> PAPPLY-TYPE>                  pass1.mud:660
+    -- and the only registration for a callable is
+        <COND (<GASSIGNED? RSUBR-FCN> <PUTPROP MSUBR PAPPLY-TYPE ,RSUBR-FCN>)>
+    so with SUBR as the answer every call to a builtin fell through to PAPDEF,
+    "Form not being compiled", and from there to SPECIALIZE, which makes each
+    variable the form touches SPECIAL and drags in GETS/BBIND/FIXBIND binding
+    machinery MIT's output does not have."""
+
+    def type_(interp, args):
+        if args and isinstance(args[0], (T.Subr, T.Fsubr)):
+            return T.Atom("MSUBR")
+        return prev(interp, args)
+
+    return type_
 
 
 def _mim_type_p(prev):
@@ -204,6 +224,22 @@ def _mim_on_off(prev):
     return on_off
 
 
+#: mim.txt, "Changes in types": "UVECTORs must be of UTYPE FIX.  In
+#: consequence, UTYPE and CHUTYPE no longer exist."  In 55/105 an <IUVECTOR n>
+#: with no initial value is filled with LOSE -- uninitialised -- and the first
+#: <PUT uv i 0> into one is then TYPES-DIFFER-IN-UNIFORM-VECTOR, since primit's
+#: USTUF reads the UTYPE out of the dope word and refuses a FIX.  MIMC builds
+#: its DEATH bitmaps that way, so five of hash.mud's eight functions stopped
+#: there.  Under MIM the UTYPE is FIX whether or not a fill was given.
+def _mim_iuvector(prev):
+    def iuvector(interp, args):
+        if len(args) == 1:
+            return prev(interp, [args[0], T.Fix(0)])
+        return prev(interp, args)
+
+    return iuvector
+
+
 def _s_element_decl(interp, args):
     """<ELEMENT-DECL offset> -- the type allowed in the slot the OFFSET
     reaches (mim.txt:128), #FALSE when the OFFSET was made without one."""
@@ -228,6 +264,8 @@ def _mim_length(prev):
     def length(interp, args):
         if args and isinstance(args[0], T.Offset):
             return T.Fix(_offset_slots(args[0]))
+        if args and isinstance(args[0], (T.Subr, T.Fsubr)):
+            return T.Fix(_MSUBR_LEN)  # a SUBR seen as the MSUBR it is in MIM
         return prev(interp, args)
 
     return length
@@ -305,9 +343,11 @@ _WRAPPERS = {
     "OFFSET": _mim_offset,
     "CHTYPE": _mim_chtype,
     "HANDLER": _mim_handler,
+    "IUVECTOR": _mim_iuvector,
     "ON": _mim_on_off,
     "OFF": _mim_on_off,
     "TYPE?": _mim_type_p,
+    "TYPE": _mim_type,
 }
 
 #: SUBRs MIM has that 55/105 does not
@@ -375,6 +415,25 @@ def _read_slot(struct, idx):
     return None
 
 
+#: MIM's own TYPEs.  The 68k kernel lists all 49 of them (t.unb .. t.kentry,
+#: ~/mdl106.changes 45) and machine.py already carries that list with the
+#: PRIMTYPEs to go with it, so the two cannot drift.  MIMC needs them to be
+#: TYPEs and not merely names: hash.mud asks <TYPE? .OBJ GVAL>, and MIMC's
+#: VALID-TYPE? answers "Argument to TYPE? not a type" for anything the
+#: interpreter does not know, which kills the compile.
+def _register_mim_types(interp):
+    from ..subrs.type_ops import _typeprim_of
+    from .machine import _MIM_PRIMTYPE, BUILTIN_TYPES
+
+    for name in BUILTIN_TYPES:
+        if _typeprim_of(interp, name) is not None:
+            continue  # pymdl has it already
+        interp.newtypes.setdefault(name, _MIM_PRIMTYPE.get(name, T.ATOM_PT))
+    # ADECL is the reader's, and MSUBR is how a SUBR presents itself
+    interp.newtypes.setdefault("ADECL", T.VECTOR_PT)
+    interp.newtypes.setdefault("MSUBR", T.VECTOR_PT)
+
+
 def install(interp):
     """Make *interp* speak MIM.  Idempotent; returns the interpreter."""
     if getattr(interp, "_mim", False):
@@ -392,8 +451,7 @@ def install(interp):
     # rule -- an ADECL evaluates to its object -- is the language's, so it
     # lives in eval.py behind interp._mim rather than in _evaltypes, which is
     # skipped while a library FUNCTION runs (and MIMC's PASS1 is one).
-    interp.newtypes.setdefault("ADECL", T.VECTOR_PT)
-    interp.newtypes.setdefault("MSUBR", T.VECTOR_PT)
+    _register_mim_types(interp)
     interp._mim_read_slot = _read_slot  # the applied-FIX path, eval.py
     interp._mim_primtypes = _MIM_PRIMTYPES  # subrs/spec_subrs.builtin_primtype
     interp._mim = True

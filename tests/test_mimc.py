@@ -17,6 +17,8 @@ vendored PDP-10 compiler is written against.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 import pymdl
@@ -443,3 +445,80 @@ def test_mum_supplies_ifsys_and_a_handler_mimc_asks_for():
     ip.lvals.setdefault("H", []).append(h)
     assert unparse(ev(ip, "<TYPE <ON .H>>")) == "HANDLER"
     assert unparse(ev(ip, "<TYPE <OFF .H>>")) == "HANDLER"
+
+
+# ------------------------------------------------- against MIT's own output
+
+
+def _era_hash_mima():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(
+        here, "tests", "data", "era", "muddle", "mim", "development", "mim", "mimc", "hash.mima"
+    )
+
+
+def _opcodes(fn):
+    """One function's instructions, minus the loader's own TEMP marker and the
+    IFSYS/ENDIF brackets around an arm it has already selected."""
+    return [i.op for i in fn.code if i.op not in ("TEMP", "IFSYS", "ENDIF")]
+
+
+@pytest.mark.skipif(not os.path.exists(_era_hash_mima()), reason="hash.mima not vendored")
+def test_what_mimc_emits_here_is_what_mit_emitted():
+    """The bar: compile hash.mud's functions and line the opcodes up with the
+    .mima MIT's own MIMC produced from the same source.  ALL EIGHT match.
+
+    Both sides go through this repo's loader, so both are normalised the same
+    way -- an <IFSYS> arm for another system is dropped on both, not on one.
+    What is NOT compared is the text: we print an OBLIST trailer where the
+    era's reading path left the name bare, #FCN-ATOM where MIMC's printer
+    writes a ^Z, #ADECL [T FIX] where MIM writes T:FIX.  None of those is a
+    difference in the code generated.
+    """
+    # its OWN MIMC, not the module fixture's: that one has had <USE "CDRIVE">
+    # and other tests' DEFINEs put through it, and a re-USE reloads packages
+    # and orphans the very FUNCTIONs we mean to compile
+    interp, _report = compiler.load()
+    compiler._load_file(interp, os.path.join(compiler.SOURCE_ROOT, "hash.mud"))
+    era = load_text(pymdl.new_interpreter(), open(_era_hash_mima(), encoding="latin-1").read())
+
+    matched, differs, failed = [], {}, {}
+    for atom in _module_functions(interp, "hash"):
+        era_fn = era.functions.get(atom.name)
+        if era_fn is None:
+            continue
+        try:
+            text = compiler.mima_text(compiler.compile_function(interp, atom))
+            ours = load_text(pymdl.new_interpreter(), text).functions[atom.name]
+        except Exception as e:  # a gap, named rather than hidden
+            failed[atom.name] = f"{type(e).__name__}: {str(e)[:60]}"
+            continue
+        if _opcodes(ours) == _opcodes(era_fn):
+            matched.append(atom.name)
+        else:
+            differs[atom.name] = (len(_opcodes(era_fn)), len(_opcodes(ours)))
+
+    assert not failed, failed
+    assert not differs, differs
+    assert sorted(matched) == [
+        "HASH",
+        "HASH-ATOM",
+        "HASH-BYTES",
+        "HASH-LIST",
+        "HASH-STRING",
+        "HASH-UVECTOR",
+        "HASH-VECTOR",
+        "NEWTYPE?",
+    ]
+
+
+def _module_functions(interp, module):
+    want = {"I" + module.upper(), module.upper()}
+    out, seen = [], set()
+    for name in getattr(interp, "oblists", {}):
+        if name.split("!-")[0] in want:
+            for a in compiler.functions_of(interp, name):
+                if a.name not in seen:
+                    seen.add(a.name)
+                    out.append(a)
+    return out

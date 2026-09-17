@@ -114,18 +114,12 @@ PACKAGES = (
 #: carries as its own <DEFMAC CASE ('PRED 'EXPR "ARGS" CASES ...)> -- so the
 #: dialect does not implement CASE, MIMC's own macro does.  Ten of its
 #: modules use it, SYMANA and PASS1 in their dispatch loops.
-#: NOT rot32.mud, though it belongs in this list and the day it can go in is
-#: worth having written down.  It defines <DEFMAC ROT32!- ...>, which expands
-#: into <IFSYS ("UNIX" <ROT .A .B>) ("TOPS20" ...five instructions...)> -- and
-#: with it loaded MIMC gets both arms exactly right and then cannot BRACKET
-#: them: PASS1's IFSYS-MIMC builds <FORM CALL!- IFSYS "TOPS20"> using ROOT's
-#: CALL, while the handler that compiles one is hung on MIM-OBL's,
-#:     <PUTPROP `CALL PAPPLY-OBJECT ,P-CALL>            pass1.mud:1695
-#: (`` ` `` is COMPDEC's backquote reader, which interns into MIM-OBL alone),
-#: so the two are different ATOMs and the form compiles to nothing.  Until
-#: that is understood, loading the file turns a function that compiles into
-#: one that does not, which is a worse place to be.  ~/mdl106.changes 65.
-_FILES = ("root-stuff.mud", "macros.mud")
+#: rot32.mud is the third, and the same kind: one global macro, <DEFMAC
+#: ROT32!- ...>, expanding into <IFSYS ("UNIX" <ROT .A .B>) ("TOPS20"
+#: ...five instructions...)>.  MIT's own hash.mima carries both arms, so a
+#: module that rotates cannot be compiled to match without it.  It needs
+#: _bridge_call_atom below.
+_FILES = ("root-stuff.mud", "macros.mud", "rot32.mud")
 
 #: loaded by hand, in this order; <USE> brings in everything else
 _ROOTS = ("COMPDEC", "CDRIVE")
@@ -265,6 +259,7 @@ def load(interp=None, root=None, verbose=False):
     # to SUBRTY's raw AC-assignment lists.  MIMC says so itself: every one of
     # its surviving COMBAT plans begins <SET CAREFUL!-COMPDEC!-PACKAGE <>>.
     _run(interp, "<DECL-CHECK <>>")
+    _bridge_call_atom(interp)
     have = loaded_packages(interp)
     return interp, {
         "packages": have,
@@ -273,9 +268,72 @@ def load(interp=None, root=None, verbose=False):
     }
 
 
-def compile_function(interp, name):
+def _bridge_call_atom(interp):
+    """Give ROOT's CALL the handler PASS1 hung on MIM-OBL's.
+
+    MIMC has exactly one PUTPROP written through COMPDEC's backquote reader:
+
+        <COND (<GASSIGNED? P-CALL> <PUTPROP `CALL PAPPLY-OBJECT ,P-CALL>)>
+
+    and BQ-RD binds OBLIST to (,MIM-OBL) alone, so `` `CALL `` is MIM-OBL's
+    atom.  PASS1 then BUILDS the forms that handler is for with the ROOT
+    trailer instead --
+
+        <SET STUFF (<FORM CALL!- IFSYS <1 .L>> !<REST .L>
+                    <FORM CALL!- ENDIF <1 .L>> !.STUFF)>      pass1.mud:1780
+
+    -- and `!-`<separator> is ROOT (manual 15.5: "the specific trailer
+    !-separator will ALWAYS cause references to that OBLIST").  Here those are
+    two ATOMs and the second never finds the handler, so <IFSYS ...> compiles
+    to nothing: "Form not being compiled: <CALL IFSYS \"TOPS20\"".
+
+    In MIT's environment they were plainly one -- their hash.mima has the
+    brackets -- and HOW they were one is not established.  What is not in
+    doubt is that both spellings name the same M-code opcode, so the handler
+    belongs on both, and the evidence that this is the right reconstruction is
+    the output: with it, HASH-ATOM compiles to MIT's instruction sequence
+    exactly, both IFSYS arms and the same temp numbers.
+    """
+    from ..subrs.assoc import s_getprop, s_putprop
+
+    def atom(name, oblist):
+        ob = getattr(interp, "oblists", {}).get(oblist)
+        return getattr(ob, "table", {}).get(name) if ob else None
+
+    ind = atom("PAPPLY-OBJECT", "PASS1")
+    src, dst = atom("CALL", "MIM-OBL"), atom("CALL", "ROOT")
+    if ind is None or src is None or dst is None:
+        return False
+    prop = s_getprop(interp, [src, ind])
+    if T_is_false(prop):
+        return False
+    s_putprop(interp, [dst, ind, prop])
+    return True
+
+
+def T_is_false(obj):
+    from .. import types as T
+
+    return T.is_false(obj)
+
+
+def compile_function(interp, name, careful=False):
     """``<COMPILE name>`` -- MIMC's own entry point (CDRIVE).  Returns the
     M-code it produced, as the LIST of instructions MIMC builds.
+
+    CAREFUL is MIMC's own safety switch, the first of COMPILE's optionals:
+
+        <DEFINE COMPILE (FCN "OPTIONAL" (CAREFUL T) (REASONABLE T)
+                             (ANALY-OK T) (VERBOSE <>) ...)>   cdrive.mud:31
+
+    With it on, a generator guards what it cannot prove -- NOTGEN follows an
+    <NTHR atom 1> with <TYPE? .W <TYPE-CODE FALSE> + COMPERR> in case the
+    ATOM has no GBIND (notgen.mud:680).  It is OFF here because that is how
+    MIT compiled: every surviving MIMC plan in the archive begins
+
+        PS:<MIM.MDL>APPLY.MUDN<SET CAREFUL!-COMPDEC!-PACKAGE <>>
+
+    and with it on our HASH carried three guards MIT's has none of.
 
     *name* may be a STRING/str to read (so ``"FOO"`` works), or an ATOM
     already interned -- which is how a module's own functions have to be
@@ -285,9 +343,10 @@ def compile_function(interp, name):
     from .. import eval as _ev
     from .. import types as T
 
+    flag = T.Atom("T") if careful else T.False_()
     if isinstance(name, T.Atom):
-        return _ev.evaluate(interp, T.Form([T.Atom("COMPILE", "CDRIVE"), name]))
-    for obj in _forms(interp, f"<COMPILE {name}>"):
+        return _ev.evaluate(interp, T.Form([T.Atom("COMPILE", "CDRIVE"), name, flag]))
+    for obj in _forms(interp, f"<COMPILE {name} {'T' if careful else '<>'}>"):
         return _ev.evaluate(interp, obj)
     raise MimcError("no form")
 

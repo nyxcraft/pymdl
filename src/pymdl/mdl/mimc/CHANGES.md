@@ -111,6 +111,35 @@ node, so FALSE is the setting that compiles normally, and COMPDEC defaults its
 sibling switch the same way (`<SETG DEATH <>>`, compdec.mud:316).
 `compiler.py` says as much at the line that sets it.
 
+## Measured against MIT's own output
+
+`tools/mim_compare.py` compiles a module here and lines the opcodes up with
+the `.mima` MIT's MIMC produced from the same source. For `hash.mud`:
+**all eight of its functions match MIT's instruction sequence exactly** —
+including HASH itself at 133 instructions, and HASH-ATOM in both its `<IFSYS>`
+arms down to the same temp numbers.
+
+Getting there needed these, every one a piece of MIT's environment rather
+than a difference in the compiler:
+
+| | |
+| --- | --- |
+| `rot32.mud` loaded | its `<DEFMAC ROT32!-...>` is what expands to the `<ROT>` / five-instruction pair |
+| `IFSYS` and `HANDLER` assigned | PASS1 registers its own handlers only if they are (pass1.mud:1765, :700) |
+| `STACK` supplied | MIMC writes `<STACK <VECTOR !.TO>>` while compiling |
+| `<IUVECTOR n>` filled with FIX | mim.txt: "UVECTORs must be of UTYPE FIX" |
+| the CALL-atom bridge | see `compiler.py::_bridge_call_atom` |
+| MIM's 49 TYPEs registered | `<TYPE? .OBJ GVAL>` is otherwise "not a type" |
+| `<TYPE subr>` answering MSUBR | PASS1 compiles a call by `<GETPROP <TYPE .APPLY> PAPPLY-TYPE>` |
+| `GBIND`/`LBIND` assigned | an unassigned one truncates NOTANA's eleven registrations |
+| the channel-type layer | NPRINT prints compile messages through its own `INTCHAN` |
+| **CAREFUL off** | every surviving MIT plan begins `<SET CAREFUL!-COMPDEC!-PACKAGE <>>` |
+
+`CAREFUL` was the last of them and the most quietly decisive: with MIMC's own
+safety switch on, NOTGEN follows an `<NTHR atom 1>` with `<TYPE? .W <TYPE-CODE
+FALSE> + COMPERR>` in case the ATOM has no GBIND (notgen.mud:680). MIT
+compiled with it off, and says so in every plan file the archive kept.
+
 ## What does not load
 
 `COMFIL`, the file driver, stops at
