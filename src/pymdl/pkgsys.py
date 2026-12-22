@@ -515,16 +515,20 @@ def _autoload_1(interp, name, check=None):
                         # the ITS "newest version" second name: any extension,
                         # highest numeric version first, then source names --
                         # era "LSRTNS >" found "lsrtns 20"; here it finds
-                        # lsrtns.mud/lsrtns.20 alike
+                        # lsrtns.mud/lsrtns.20 alike.  Ties are broken by
+                        # source extension, then by name, never by the order
+                        # the directory happens to list: on btrfs "twoway.fbin"
+                        # listed before "twoway.mud", and the tie went to the
+                        # object file.
                         import glob as _g
 
                         def _vkey(pp):
                             e = pp.rsplit(".", 1)[-1]
-                            return (1, int(e)) if e.isdigit() else (0, 0)
+                            if e.isdigit():
+                                return (0, -int(e), pp)
+                            return (1 if e.lower() in _PKG_EXTS else 2, 0, pp)
 
-                        for pp in sorted(
-                            _g.glob(os.path.join(d, base + ".*")), key=_vkey, reverse=True
-                        ):
+                        for pp in sorted(_g.glob(os.path.join(d, base + ".*")), key=_vkey):
                             if _try_load(interp, name, pp, check):
                                 return
                         continue
